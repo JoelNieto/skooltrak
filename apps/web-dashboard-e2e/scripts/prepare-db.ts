@@ -418,6 +418,21 @@ async function seedOrgInvitation(
     data: { id: randomUUID(), accountId: sysadmin.id, providerId: 'credential', userId: sysadmin.id, password: passwordHash },
   });
 
+  const prospect = await prisma.user.create({
+    data: {
+      email: fx.prospect.email,
+      name: `${fx.prospect.firstName} ${fx.prospect.lastName}`,
+      firstName: fx.prospect.firstName,
+      lastName: fx.prospect.lastName,
+      password: passwordHash,
+      emailVerified: true,
+      onboardingStep: 'choose-path',
+    },
+  });
+  await prisma.account.create({
+    data: { id: randomUUID(), accountId: prospect.id, providerId: 'credential', userId: prospect.id, password: passwordHash },
+  });
+
   const invited = await prisma.organization.create({
     data: { name: fx.organization, slug: 'instituto-invitado-e2e', description: '', onboardingCompleted: false },
   });

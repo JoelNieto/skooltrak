@@ -69,9 +69,10 @@ export const DASHBOARD_ROUTES: Route[] = [
         title: 'Elige tu camino | Skooltrak',
       },
       {
+        // IAM-001 FR .17: organizations are created by invitation only.
         path: 'create-school',
-        loadComponent: () => import('./onboarding/create-school'),
-        title: 'Crear escuela | Skooltrak',
+        redirectTo: 'choose-path',
+        pathMatch: 'full',
       },
       {
         path: 'join-school',
@@ -110,7 +111,7 @@ export const DASHBOARD_ROUTES: Route[] = [
       },
       {
         path: 'acknowledge',
-        redirectTo: 'create-school',
+        redirectTo: 'choose-path',
         pathMatch: 'full',
       },
       { path: '', redirectTo: 'choose-path', pathMatch: 'full' },

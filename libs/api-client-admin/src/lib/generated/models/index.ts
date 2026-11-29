@@ -19,7 +19,6 @@ export * from './createPeriodInput';
 export * from './createPermissionInput';
 export * from './createRoleInput';
 export * from './createSchoolInput';
-export * from './createSchoolWithOrgInput';
 export * from './createSubjectInput';
 export * from './createUserInput';
 export * from './invitedAdminInput';

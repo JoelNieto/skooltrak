@@ -74,7 +74,6 @@ export * from './createRoleInput';
 export * from './createSchoolHabitMetricInput';
 export * from './createSchoolInput';
 export * from './createSchoolPeriodInput';
-export * from './createSchoolWithOrgInput';
 export * from './createStoreCategoryInput';
 export * from './createStoreProductInput';
 export * from './createStudentGradeInput';

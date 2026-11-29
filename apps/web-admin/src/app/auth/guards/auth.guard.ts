@@ -7,14 +7,15 @@ import Auth from '../auth';
 export const authGuard: CanActivateChildFn = () => {
   const auth = inject(Auth);
   const router = inject(Router);
-  const isLoading$ = toObservable(auth.isUserLoading);
+  const isReady$ = toObservable(auth.isUserReady);
 
-  return isLoading$.pipe(
-    filter((isLoading) => !isLoading),
+  return isReady$.pipe(
+    filter((isReady) => isReady),
     map(() => {
       // Check the signal value directly after loading completes
       // to avoid race conditions with combineLatest
-      const isAuthenticated = auth.isAuthenticated();
+      // IAM-001 BR .2: platform admins only; Auth signs anyone else out.
+      const isAuthenticated = auth.isAuthenticated() && auth.isPlatformAdmin();
       if (!isAuthenticated) {
         return router.createUrlTree(['/login']);
       }

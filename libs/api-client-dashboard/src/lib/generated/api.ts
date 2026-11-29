@@ -89,7 +89,6 @@ import type {
   CreateSchoolHabitMetricInput,
   CreateSchoolInput,
   CreateSchoolPeriodInput,
-  CreateSchoolWithOrgInput,
   CreateStoreCategoryInput,
   CreateStoreProductInput,
   CreateStudentGradeInput,
@@ -823,17 +822,17 @@ export class SkooltrakDashboardAPIService {
   }
 
 /**
- * @summary Create organization + school for onboarding (returns new JWT)
+ * @deprecated
+ * @summary Removed: organizations are created by platform admins with an invitation (IAM-001). Always 403.
  */
- authSessionControllerCreateSchoolWithOrganization<TData = void>(createSchoolWithOrgInput: CreateSchoolWithOrgInput, options?: HttpClientBodyOptions): Observable<TData>;
- authSessionControllerCreateSchoolWithOrganization<TData = void>(createSchoolWithOrgInput: CreateSchoolWithOrgInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- authSessionControllerCreateSchoolWithOrganization<TData = void>(createSchoolWithOrgInput: CreateSchoolWithOrgInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+ authSessionControllerCreateSchoolWithOrganization<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
+ authSessionControllerCreateSchoolWithOrganization<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ authSessionControllerCreateSchoolWithOrganization<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   authSessionControllerCreateSchoolWithOrganization<TData = void>(
-    createSchoolWithOrgInput: CreateSchoolWithOrgInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.post<TData>(
-      `/api/v1/auth/create-school-with-organization`,
-      createSchoolWithOrgInput,{
+      `/api/v1/auth/create-school-with-organization`,undefined,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
       }
@@ -842,8 +841,7 @@ export class SkooltrakDashboardAPIService {
 
     if (options?.observe === 'response') {
       return this.http.post<TData>(
-      `/api/v1/auth/create-school-with-organization`,
-      createSchoolWithOrgInput,{
+      `/api/v1/auth/create-school-with-organization`,undefined,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
       }
@@ -851,8 +849,7 @@ export class SkooltrakDashboardAPIService {
     }
 
     return this.http.post<TData>(
-      `/api/v1/auth/create-school-with-organization`,
-      createSchoolWithOrgInput,{
+      `/api/v1/auth/create-school-with-organization`,undefined,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

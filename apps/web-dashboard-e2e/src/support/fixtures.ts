@@ -130,5 +130,7 @@ export const data = {
     expiredToken: 'e2e-org-invitation-expired-token-0001',
     school: { name: 'Sede Central E2E', shortName: 'SCE2E' },
     sysadmin: { email: 'sysadmin.e2e@skooltrak.test', firstName: 'Sara', lastName: 'Plataforma' },
+    /** IAM-001-S02: signed up without an invitation (no organization, step `choose-path`). */
+    prospect: { email: 'prospecto.e2e@skooltrak.test', firstName: 'Pablo', lastName: 'Prospecto' },
   },
 } as const;

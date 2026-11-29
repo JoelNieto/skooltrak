@@ -58,7 +58,7 @@ When this ships, a platform admin (`SYSADMIN`) creates the organization in `web-
 - **FR-IAM-001.16** — The wizard records the current step, so the console shows *En configuración · n/5* and the admin resumes where they left off. Finishing (the existing `complete-onboarding`) makes the organization *Activa*.
 
 **Self-service removed**
-- **FR-IAM-001.17** — A prospective user without an invitation no longer sees "Crear una Escuela" on `/onboarding/choose-path`. They see "Unirme a una escuela", "Tengo un código de mi hijo", and a "¿Quieres llevar Skooltrak a tu institución?" card linking to a contact destination (Open question 3).
+- **FR-IAM-001.17** — A prospective user without an invitation no longer sees "Crear una Escuela" on `/onboarding/choose-path`. They see "Unirme a una escuela", "Tengo un código de mi hijo", and a "¿Quieres llevar Skooltrak a tu institución?" card whose "Solicitar una demostración" link opens an email to info@skooltrak.com.
 
 ## 4. Business rules
 
@@ -144,8 +144,9 @@ Design reference: the approved canvas, boards 1–9.
 - [x] **7. Legacy users mid-setup at release**: they finish the wizard as today (BR .15).
 - [x] **6. Gap found**: `OrganizationsController` (`libs/auth/src/lib/organizations/organizations.controller.ts`) lets any authenticated user create, list, update and delete organizations (`BetterAuthGuard` only), and `web-admin` doesn't check the role at login. Accepted as scope: S02 fixes both (BR .1, BR .2).
 
+- [x] **3. Contact destination** (2026-11-29): "Solicitar una demostración" is a `mailto:` link to **info@skooltrak.com** for now (FR .17).
+
 **Deferred**
-- [ ] **3. Contact destination** for "Solicitar una demostración" on choose-path (URL or email). Decide before S02 starts; it affects copy only.
 - [ ] **4. Better-auth `Invitation` table**: nothing in the product uses it except the dashboard's `/accept-invitation/:id`. Left as is; to be reviewed in a later IAM FRD.
 - [ ] **5. "Copiar enlace" with hashed tokens**: the plain token can't be recovered after creation. Proposal: copying re-issues the token (a silent resend without email) and logs `ORG_INVITATION_RESENT`. Alternative: store the token encrypted. Decide before S03 starts.
 
@@ -154,7 +155,7 @@ Design reference: the approved canvas, boards 1–9.
 | Slice | Title | FRs / BRs | Status |
 |---|---|---|---|
 | [IAM-001-S01](../slices/IAM-001-S01-create-and-accept-invitation.md) | Create org with admin invitation → accept with new account → first school in invited org | .1 .2 .11 .12 .15 · BR .1 (new endpoints) .3 (first-school) .4 .5 .6 .11 .12 | Ready |
-| IAM-001-S02 | Close self-service creation: lock org endpoints and web-admin to SYSADMIN, choose-path without "Crear escuela" | .17 · BR .1 (existing endpoints) .2 .3 .15 | Proposed |
+| [IAM-001-S02](../slices/IAM-001-S02-close-self-service.md) | Close self-service creation: lock org endpoints and web-admin to SYSADMIN, choose-path without "Crear escuela" | .17 · BR .1 (existing endpoints) .2 .3 .15 | In progress |
 | IAM-001-S03 | Resend, revoke, copy link, unusable-link states and "Pedir un enlace nuevo" | .3 .7 .8 .9 .14 .18 · BR .5 .7 .8 .9 .14 | Proposed |
 | IAM-001-S04 | Delivery failures, status column, filters and search | .4 .5 · BR .10 | Proposed |
 | IAM-001-S05 | Accept with an existing account (no organization), wrong-account state, refuse emails already in an organization | .13 .14 (otra cuenta) · BR .6 .13 | Proposed |

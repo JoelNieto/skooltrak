@@ -6,6 +6,13 @@ import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { authClient } from './auth-client';
 
+/** The console is for platform admins only (IAM-001 BR .2). */
+export const PLATFORM_ONLY_MESSAGE = 'Esta consola es solo para el equipo de Skooltrak.';
+
+export function isPlatformAdmin(me: { role?: { name?: string | null } | null } | null | undefined): boolean {
+  return me?.role?.name?.toUpperCase() === 'SYSADMIN';
+}
+
 @Service()
 export default class Auth {
   private platformId = inject(PLATFORM_ID);
@@ -18,6 +25,12 @@ export default class Auth {
   private userLoadStatus = signal<'idle' | 'loading' | 'resolved' | 'error'>('idle');
   public user = computed(() => this.userState());
   public isUserLoading = computed(() => this.userLoadStatus() === 'loading');
+  public isPlatformAdmin = computed(() => isPlatformAdmin(this.userState()));
+  /** `/auth/me` has answered (or there is nothing to load); guards decide only after this. */
+  public isUserReady = computed(() => {
+    const status = this.userLoadStatus();
+    return status === 'resolved' || status === 'error';
+  });
 
   private sessionState = signal<{
     user?: any;
@@ -92,9 +105,8 @@ export default class Auth {
 
       const accessToken = res?.accessToken;
       if (accessToken) {
+        // Navigation to /home happens once `/auth/me` confirms a platform admin (#loadCurrentUser).
         this.token.set(accessToken);
-        this.isSigning.set(false);
-        this.#router.navigate(['/home']);
         return true;
       }
 
@@ -120,6 +132,15 @@ export default class Auth {
 
     try {
       const me = await firstValueFrom(this.http.get<any>('/api/v1/auth/me'));
+      if (!isPlatformAdmin(me)) {
+        // IAM-001 BR .2: any other role is signed out of the console.
+        this.#toasts.showError(PLATFORM_ONLY_MESSAGE);
+        this.isSigning.set(false);
+        this.userState.set(null);
+        this.userLoadStatus.set('resolved');
+        await this.logout();
+        return;
+      }
       this.userState.set(me ?? null);
       this.userLoadStatus.set('resolved');
 

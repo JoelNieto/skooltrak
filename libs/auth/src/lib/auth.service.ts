@@ -11,10 +11,8 @@ import { randomBytes, randomUUID } from 'crypto';
 import * as jwt from 'jsonwebtoken';
 import { auth, verifyMagicLinkInternally } from './better-auth';
 import { OnboardingStep, assertTransition } from './onboarding-step';
-import { createOrgAdminRole } from './organizations/org-admin-role';
 import type { Prisma } from '@generated/prisma';
 import { RateLimiter } from './rate-limiter';
-import { CreateSchoolWithOrgInput } from './dto/create-school-with-org.input';
 import { LinkChildInput } from './dto/link-child.input';
 import { RequestJoinSchoolInput } from './dto/request-join-school.input';
 import { SignUpInput } from './dto/sign-up.input';
@@ -107,13 +105,6 @@ export class AuthService {
   private getRandomPastelColor() {
     const hue = Math.floor(Math.random() * 360);
     return `hsl(${hue}, 70%, 80%)`;
-  }
-
-  private generateSlug(name: string): string {
-    return name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '');
   }
 
   /**
@@ -575,91 +566,6 @@ export class AuthService {
     // Generate JWT
     const accessToken = this.generateJwt(user);
     return { accessToken };
-  }
-
-  // ==========================================
-  // School + Organization creation (onboarding path 1)
-  // ==========================================
-
-  /**
-   * Create an organization and school for a user who chose to create a new school.
-   */
-  async createSchoolWithOrganization(userId: string, input: CreateSchoolWithOrgInput) {
-    const { schoolName, schoolShortName } = input;
-
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) throw new Error('Usuario no encontrado');
-    if (user.organizationId) throw new Error('El usuario ya pertenece a una organización');
-
-    // Generate unique slug
-    const baseSlug = this.generateSlug(schoolName);
-    let slug = baseSlug;
-    let counter = 1;
-    while (await this.prisma.organization.findFirst({ where: { slug } })) {
-      slug = `${baseSlug}-${counter}`;
-      counter++;
-    }
-
-    const result = await this.prisma.$transaction(async (tx) => {
-      // 1. Create Organization
-      const organization = await tx.organization.create({
-        data: {
-          name: schoolName,
-          slug,
-          description: '',
-          active: true,
-          onboardingCompleted: false,
-        },
-      });
-
-      // 2. Create ORG_ADMIN Role for this organization with all permissions
-      const role = await createOrgAdminRole(tx, organization.id);
-
-      // 3. Assign role and org to user
-      const updatedUser = await tx.user.update({
-        where: { id: userId },
-        data: {
-          roleId: role.id,
-          organizationId: organization.id,
-        },
-        include: { role: { include: { permissions: true } } },
-      });
-
-      // 4. Create Member (owner)
-      await tx.member.create({
-        data: {
-          id: randomUUID(),
-          organizationId: organization.id,
-          userId: userId,
-          role: 'owner',
-        },
-      });
-
-      // 5. Create School
-      const school = await tx.school.create({
-        data: {
-          name: schoolName,
-          shortName: schoolShortName,
-          organizationId: organization.id,
-          logo: '',
-          address: '',
-          city: '',
-          state: '',
-          zip: '',
-          country: '',
-          email: '',
-          phone: '',
-          website: '',
-        },
-      });
-
-      return { user: updatedUser, organization, school };
-    });
-
-    // Persist the onboarding step through the enforced state machine.
-    await this.transitionOnboardingStep(userId, OnboardingStep.SCHOOL_SETUP);
-
-    return result;
   }
 
   // ==========================================

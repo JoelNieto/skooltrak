@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  ForbiddenException,
   Get,
   NotFoundException,
   Patch,
@@ -17,7 +18,6 @@ import type { AuthenticatedRequest } from './auth.guard';
 import { AllowAnonymous, BetterAuthGuard, PermissionsGuard, RequirePermissions } from './auth.guard';
 import { AuthService } from './auth.service';
 import { Perm } from './permissions/permissions.constants';
-import { CreateSchoolWithOrgInput } from './dto/create-school-with-org.input';
 import { RequestJoinSchoolInput } from './dto/request-join-school.input';
 import { LinkChildInput } from './dto/link-child.input';
 import { SignUpInput } from './dto/sign-up.input';
@@ -215,16 +215,13 @@ export class AuthSessionController {
 
   @Post('create-school-with-organization')
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Create organization + school for onboarding (returns new JWT)' })
-  async createSchoolWithOrganization(@Req() req: AuthenticatedRequest, @Body() input: CreateSchoolWithOrgInput) {
-    const sessionUserId = (req.session as { user?: { id?: string } } | undefined)?.user?.id;
-    const userId = req.user?.userId ?? sessionUserId;
-    if (!userId) {
-      throw new UnauthorizedException('No autenticado');
-    }
-    const result = await this.authService.createSchoolWithOrganization(userId, input);
-    const accessToken = this.authService.generateJwt(result.user);
-    return { accessToken, schoolId: result.school.id };
+  @ApiOperation({
+    summary: 'Removed: organizations are created by platform admins with an invitation (IAM-001). Always 403.',
+    deprecated: true,
+  })
+  createSchoolWithOrganization(): never {
+    // IAM-001 BR .3. Kept for one release so old clients get a clear answer; then removed.
+    throw new ForbiddenException('La creación de organizaciones es por invitación.');
   }
 
   @Post('resend-invitation')

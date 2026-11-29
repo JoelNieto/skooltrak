@@ -3,8 +3,7 @@ import type { Prisma } from '@generated/prisma';
 /**
  * Create the per-organization `ORG_ADMIN` role holding every permission.
  *
- * Shared by the legacy self-service path (`AuthService.createSchoolWithOrganization`)
- * and the invitation path (IAM-001), so both produce an identical admin role.
+ * Used when a platform admin creates an organization with its admin invitation (IAM-001).
  */
 export async function createOrgAdminRole(tx: Prisma.TransactionClient, organizationId: string) {
   const allPermissions = await tx.permission.findMany({ select: { id: true } });
@@ -19,7 +18,7 @@ export async function createOrgAdminRole(tx: Prisma.TransactionClient, organizat
   });
 }
 
-/** URL-safe slug from a name (same rules as the legacy onboarding path). */
+/** URL-safe slug from a name. */
 export function slugify(name: string): string {
   return name
     .toLowerCase()

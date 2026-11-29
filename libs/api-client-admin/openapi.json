@@ -732,18 +732,9 @@
     },
     "/api/v1/auth/create-school-with-organization": {
       "post": {
+        "deprecated": true,
         "operationId": "AuthSessionController_createSchoolWithOrganization",
         "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateSchoolWithOrgInput"
-              }
-            }
-          }
-        },
         "responses": {
           "201": {
             "description": ""
@@ -754,7 +745,7 @@
             "bearer": []
           }
         ],
-        "summary": "Create organization + school for onboarding (returns new JWT)",
+        "summary": "Removed: organizations are created by platform admins with an invitation (IAM-001). Always 403.",
         "tags": [
           "auth"
         ]
@@ -2780,10 +2771,6 @@
         "properties": {}
       },
       "SignUpInput": {
-        "type": "object",
-        "properties": {}
-      },
-      "CreateSchoolWithOrgInput": {
         "type": "object",
         "properties": {}
       },

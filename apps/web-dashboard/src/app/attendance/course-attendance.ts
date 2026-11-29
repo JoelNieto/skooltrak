@@ -1,26 +1,37 @@
 import {
-  Alert,
   Badge,
   BadgeTone,
   Button,
   Confirmation,
   Icon,
-  Loader,
   Modal,
-  Pagination,
-  Paginator,
+  UiField,
+  UiFilterChip,
+  UiFilterMenu,
+  UiPaginator,
   UiRowAction,
   UiRowActions,
   UiSelect,
+  UiSortHeader,
   UiTable,
+  UiTableCount,
+  UiTableEmpty,
+  UiTableError,
+  UiTableNoResults,
+  UiTablePanel,
+  UiTableSkeleton,
+  UiTableToolbar,
+  listState,
+  tableQuery,
 } from '#/ui';
 import { DatePipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
-import { Component, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Prisma } from '@generated/prisma';
-import { forkJoin, map, of, tap } from 'rxjs';
+import { forkJoin, map, of } from 'rxjs';
+import { toFetchQueryRecord } from '../core/fetch-query-params';
 import AttendanceForm from './attendance-form';
 type StudentType = Prisma.StudentGetPayload<{ include: { classGroup: true } }>;
 
@@ -62,113 +73,142 @@ const STATUS_TONES: Record<string, BadgeTone> = {
 
 @Component({
   selector: 'app-course-attendance',
-  imports: [Alert, UiTable, Badge, UiSelect, Button, Loader, FormsModule, DatePipe, Paginator, Icon, UiRowActions],
-  providers: [Pagination],
+  imports: [
+    Badge,
+    Button,
+    DatePipe,
+    FormsModule,
+    Icon,
+    UiField,
+    UiFilterChip,
+    UiFilterMenu,
+    UiPaginator,
+    UiRowActions,
+    UiSelect,
+    UiSortHeader,
+    UiTable,
+    UiTableCount,
+    UiTableEmpty,
+    UiTableError,
+    UiTableNoResults,
+    UiTablePanel,
+    UiTableSkeleton,
+    UiTableToolbar,
+  ],
   template: `
-    <div class="flex flex-col md:flex-row justify-between gap-4 mb-4">
-      <div class="flex gap-2 items-center">
-        <select uiSelect [ngModel]="selectedGroupId()" (ngModelChange)="selectedGroupId.set($event)">
-          <option value="">Todos los grupos</option>
-          @for (group of groupsResource.value(); track group.id) {
-            <option [value]="group.id">{{ group.name }}</option>
-          }
-        </select>
-      </div>
+    <div class="mb-4 flex justify-end">
       <button uiButton variant="primary" [disabled]="!groupsResource.hasValue()" (click)="openForm()">
         <ui-icon name="plus" />
         Nueva asistencia
       </button>
     </div>
 
-    @if (sessionsResource.isLoading()) {
-      <lib-loader />
-    }
-
-    @if (sessionsResource.error()) {
-      <div uiAlert tone="danger">
-        <ui-icon name="circle-alert" />
-        Error al cargar las sesiones de asistencia
-      </div>
-    }
-
-    @if (sessionsResource.hasValue()) {
-      <div class="overflow-x-auto">
-        <table uiTable zebra>
-          <thead>
-            <tr>
-              <th>Fecha</th>
-              <th>Grupo</th>
-              <th>Presentes</th>
-              <th>Ausentes</th>
-              <th>Tardanzas</th>
-              <th>Otros</th>
-              <th class="text-right">Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (session of sessionsResource.value(); track session.id) {
-              @let stats = getStats(session);
-              <tr>
-                <td>
-                  <span class="font-medium">
-                    {{ session.date | date: 'fullDate' }}
-                  </span>
-                </td>
-                <td>
-                  <span uiBadge>
-                    {{ session.classGroup.name }}
-                  </span>
-                </td>
-                <td>
-                  <span uiBadge tone="success" class="gap-1">
-                    <ui-icon name="check" class="text-sm!" />
-                    {{ stats.present }}
-                  </span>
-                </td>
-                <td>
-                  <span uiBadge tone="danger" class="gap-1">
-                    <ui-icon name="x" class="text-sm!" />
-                    {{ stats.absent }}
-                  </span>
-                </td>
-                <td>
-                  <span uiBadge tone="warning" class="gap-1">
-                    <ui-icon name="clock" class="text-sm!" />
-                    {{ stats.late }}
-                  </span>
-                </td>
-                <td>
-                  <span uiBadge tone="info" class="gap-1">
-                    {{ stats.other }}
-                  </span>
-                </td>
-                <td class="text-right">
-                  <ui-row-actions
-                    [actions]="rowActions"
-                    [label]="'Acciones para ' + session.classGroup.name"
-                    (action)="onRowAction($event, session)"
-                  />
-                </td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="7" class="text-center py-8 text-ink-muted">No hay sesiones de asistencia registradas</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-
-      <div class="flex justify-end mt-4">
-        <lib-paginator
-          [count]="pagination.count()"
-          [take]="pagination.take()"
-          [skip]="pagination.skip()"
-          (skipChange)="pagination.updateSkip($event)"
-          (takeChange)="pagination.updateTake($event)"
-        />
-      </div>
-    }
+    <ui-table-panel>
+      <ui-table-toolbar label="Filtrar asistencias">
+        <ui-filter-menu [activeCount]="query.activeFilters()" (clear)="query.clearFilters()">
+          <ui-field label="Grupo">
+            <select uiSelect [(ngModel)]="query.filters.classGroupId">
+              <option value="">Todos los grupos</option>
+              @for (group of groupsResource.value(); track group.id) {
+                <option [value]="group.id">{{ group.name }}</option>
+              }
+            </select>
+          </ui-field>
+        </ui-filter-menu>
+        <ui-table-count [total]="total()" one="sesión" other="sesiones" />
+        @if (query.activeFilters()) {
+          <ng-container uiToolbarChips>
+            <ui-filter-chip [label]="'Grupo: ' + selectedGroupName()" (remove)="query.filters.classGroupId.set('')" />
+            <button uiButton variant="ghost" size="sm" type="button" (click)="query.clear()">Limpiar filtros</button>
+          </ng-container>
+        }
+      </ui-table-toolbar>
+      <table uiTable [(sort)]="query.sort" [attr.aria-busy]="sessionsResource.isLoading()">
+        <thead>
+          <tr>
+            <th uiSortHeader="date">Fecha</th>
+            <th uiSortHeader="classGroup">Grupo</th>
+            <th>Presentes</th>
+            <th>Ausentes</th>
+            <th>Tardanzas</th>
+            <th>Otros</th>
+            <th class="w-12"><span class="sr-only">Acciones</span></th>
+          </tr>
+        </thead>
+        @switch (sessionsList.phase()) {
+          @case ('skeleton') {
+            <tbody uiTableSkeleton [rows]="query.pageSize()" [columns]="7"></tbody>
+          }
+          @case ('error') {
+            <tbody>
+              <tr uiTableError [columns]="7" (retry)="sessionsResource.reload()"></tr>
+            </tbody>
+          }
+          @case ('ready') {
+            <tbody>
+              @for (session of sessionsList.rows()?.data; track session.id) {
+                @let stats = getStats(session);
+                <tr>
+                  <td>
+                    <span class="font-medium">
+                      {{ session.date | date: 'fullDate' }}
+                    </span>
+                  </td>
+                  <td>
+                    <span uiBadge>
+                      {{ session.classGroup.name }}
+                    </span>
+                  </td>
+                  <td>
+                    <span uiBadge tone="success" class="gap-1">
+                      <ui-icon name="check" class="text-sm!" />
+                      {{ stats.present }}
+                    </span>
+                  </td>
+                  <td>
+                    <span uiBadge tone="danger" class="gap-1">
+                      <ui-icon name="x" class="text-sm!" />
+                      {{ stats.absent }}
+                    </span>
+                  </td>
+                  <td>
+                    <span uiBadge tone="warning" class="gap-1">
+                      <ui-icon name="clock" class="text-sm!" />
+                      {{ stats.late }}
+                    </span>
+                  </td>
+                  <td>
+                    <span uiBadge tone="info" class="gap-1">
+                      {{ stats.other }}
+                    </span>
+                  </td>
+                  <td class="text-right">
+                    <ui-row-actions
+                      [actions]="rowActions"
+                      [label]="'Acciones para ' + session.classGroup.name"
+                      (action)="onRowAction($event, session)"
+                    />
+                  </td>
+                </tr>
+              } @empty {
+                @if (query.filtered()) {
+                  <tr uiTableNoResults [columns]="7" (clear)="query.clear()"></tr>
+                } @else {
+                  <tr
+                    uiTableEmpty
+                    [columns]="7"
+                    icon="clipboard-list"
+                    title="Aún no hay asistencias"
+                    description="Las sesiones de asistencia que registres aparecerán aquí."
+                  ></tr>
+                }
+              }
+            </tbody>
+          }
+        }
+      </table>
+      <ui-paginator [query]="query" [total]="total()" />
+    </ui-table-panel>
 
     <!-- Session Detail Modal -->
     @if (selectedSession()) {
@@ -224,8 +264,11 @@ export default class CourseAttendance {
   #http = inject(HttpClient);
   #modal = inject(Modal);
   #confirmation = inject(Confirmation);
-  public pagination = inject(Pagination);
-  public selectedGroupId = signal<string>('');
+  /** Newest first. */
+  protected readonly query = tableQuery({
+    sort: { active: 'date', direction: 'desc' },
+    filters: { classGroupId: '' },
+  });
   public selectedSession = signal<AttendanceSessionType | null>(null);
 
   public groupsResource = httpResource<{ id: string; name: string }[]>(() => {
@@ -234,35 +277,26 @@ export default class CourseAttendance {
   });
 
   public sessionsResource = rxResource({
-    params: () => ({
-      courseId: this.courseId(),
-      classGroupId: this.selectedGroupId() || undefined,
-      skip: this.pagination.skip(),
-      take: this.pagination.take(),
-    }),
+    params: () =>
+      toFetchQueryRecord({
+        ...this.query.params(),
+        courseId: this.courseId(),
+        classGroupId: this.query.filters.classGroupId(),
+      }),
     stream: ({ params }) => {
-      if (!params.courseId) return of([]);
-      const q: Record<string, string> = {
-        courseId: params.courseId,
-        skip: String(params.skip),
-        take: String(params.take),
-      };
-      if (params.classGroupId) {
-        q['classGroupId'] = params.classGroupId;
-      }
+      if (!params['courseId']) return of({ data: [] as AttendanceSessionType[], total: 0 });
       return forkJoin({
-        count: this.#http.get<number>('/api/v1/attendance/sessions/count', { params: q }),
-        sessions: this.#http.get<AttendanceSessionType[]>('/api/v1/attendance/sessions', { params: q }),
-      }).pipe(
-        tap(({ count }) => this.pagination.updateCount(count ?? 0)),
-        map(({ sessions }) => sessions ?? []),
-      );
+        total: this.#http.get<number>('/api/v1/attendance/sessions/count', { params }),
+        data: this.#http.get<AttendanceSessionType[]>('/api/v1/attendance/sessions', { params }),
+      }).pipe(map(({ total, data }) => ({ data: data ?? [], total: total ?? 0 })));
     },
   });
-
-  constructor() {
-    this.pagination.updateTake(10);
-  }
+  /** sessions with smooth loading: previous rows stay while the next page / sort / filter loads. */
+  protected readonly sessionsList = listState(this.sessionsResource);
+  protected readonly total = computed(() => this.sessionsList.rows()?.total ?? 0);
+  protected readonly selectedGroupName = computed(
+    () => this.groupsResource.value()?.find((g) => g.id === this.query.filters.classGroupId())?.name ?? '',
+  );
 
   getStats(session: AttendanceSessionType) {
     const records = session.records;

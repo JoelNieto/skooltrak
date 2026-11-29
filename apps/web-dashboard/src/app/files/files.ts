@@ -1,32 +1,36 @@
 import {
   Badge,
   Button,
-  Card,
-  debounceSignal,
   Icon,
-  listState,
   Modal,
   PageHeader,
   Toast,
-  UiInputGroup,
+  UiPaginator,
   UiRowAction,
   UiRowActions,
+  UiSortHeader,
   UiTab,
   UiTabContent,
   UiTable,
+  UiTableCount,
   UiTableEmpty,
   UiTableError,
+  UiTableNoResults,
+  UiTablePanel,
+  UiTableSearch,
   UiTableSkeleton,
   UiTableToolbar,
   UiTabList,
   UiTabPanel,
   UiTabs,
+  listState,
+  tableQuery,
 } from '#/ui';
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
-import { Component, inject, Signal, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { Component, computed, inject, signal } from '@angular/core';
 import { toFetchQueryRecord } from '../core/fetch-query-params';
+import { PaginatedResponse } from '../core/pagination-meta';
 import FileShareForm from './file-share-form';
 
 type UserInfo = {
@@ -53,26 +57,28 @@ type FileItem = {
 @Component({
   selector: 'app-files',
   imports: [
-    Card,
-    UiTable,
-    UiTableEmpty,
-    UiTableError,
-    UiTableSkeleton,
-    UiTableToolbar,
-    UiRowActions,
     Badge,
     Button,
-    FormsModule,
     DatePipe,
-    NgTemplateOutlet,
+    Icon,
     PageHeader,
-    UiInputGroup,
+    UiPaginator,
+    UiRowActions,
+    UiSortHeader,
     UiTab,
     UiTabContent,
+    UiTable,
+    UiTableCount,
+    UiTableEmpty,
+    UiTableError,
+    UiTableNoResults,
+    UiTablePanel,
+    UiTableSearch,
+    UiTableSkeleton,
+    UiTableToolbar,
     UiTabList,
     UiTabPanel,
     UiTabs,
-    Icon,
   ],
   template: `
     <lib-page-header
@@ -81,18 +87,6 @@ type FileItem = {
       subtitle="Archivos compartidos conmigo"
     />
 
-    <ui-table-toolbar label="Buscar archivos" class="mt-4">
-      <label uiInputGroup size="sm">
-        <ui-icon name="search" class="text-base text-ink-subtle" />
-        <input
-          aria-label="Buscar archivos"
-          class="pl-0"
-          type="search"
-          placeholder="Buscar archivos..."
-          [(ngModel)]="searchText"
-        />
-      </label>
-    </ui-table-toolbar>
     <div uiTabs class="mt-4 flex flex-col gap-4">
       <div uiTabList [(selectedTab)]="tab" aria-label="Archivos">
         <button uiTab value="compartidos-conmigo">Compartidos conmigo</button>
@@ -100,23 +94,27 @@ type FileItem = {
       </div>
       <div uiTabPanel value="compartidos-conmigo">
         <ng-template uiTabContent>
-          <div uiCard class="overflow-x-auto">
-            <table uiTable [attr.aria-busy]="sharedFilesResource.isLoading()">
+          <ui-table-panel>
+            <ui-table-toolbar label="Filtrar archivos compartidos conmigo">
+              <ui-table-search [query]="sharedQuery" placeholder="Buscar por nombre" />
+              <ui-table-count [total]="sharedTotal()" one="archivo" other="archivos" />
+            </ui-table-toolbar>
+            <table uiTable [(sort)]="sharedQuery.sort" [attr.aria-busy]="sharedFilesResource.isLoading()">
               <thead>
                 <tr>
-                  <th>Nombre</th>
+                  <th uiSortHeader="name">Nombre</th>
                   <th>Propietario</th>
                   <th>Curso</th>
-                  <th>Tipo</th>
-                  <th>Tamaño</th>
+                  <th uiSortHeader="mimeType">Tipo</th>
+                  <th uiSortHeader="size">Tamaño</th>
                   <th>Acceso</th>
-                  <th>Actualizado</th>
+                  <th uiSortHeader="updatedAt">Actualizado</th>
                   <th class="w-12"><span class="sr-only">Acciones</span></th>
                 </tr>
               </thead>
               @switch (sharedFilesList.phase()) {
                 @case ('skeleton') {
-                  <tbody uiTableSkeleton [columns]="8"></tbody>
+                  <tbody uiTableSkeleton [rows]="sharedQuery.pageSize()" [columns]="8"></tbody>
                 }
                 @case ('error') {
                   <tbody>
@@ -125,7 +123,7 @@ type FileItem = {
                 }
                 @case ('ready') {
                   <tbody>
-                    @for (file of sharedFilesList.rows() ?? []; track file.id) {
+                    @for (file of sharedFilesList.rows()?.data; track file.id) {
                       <tr>
                         <td class="font-medium">{{ file.name }}</td>
                         <td>
@@ -162,8 +160,8 @@ type FileItem = {
                         </td>
                       </tr>
                     } @empty {
-                      @if (searchText()) {
-                        <ng-container *ngTemplateOutlet="noResults; context: { $implicit: 8 }" />
+                      @if (sharedQuery.filtered()) {
+                        <tr uiTableNoResults [columns]="8" (clear)="sharedQuery.clear()"></tr>
                       } @else {
                         <tr
                           uiTableEmpty
@@ -178,26 +176,31 @@ type FileItem = {
                 }
               }
             </table>
-          </div>
+            <ui-paginator [query]="sharedQuery" [total]="sharedTotal()" />
+          </ui-table-panel>
         </ng-template>
       </div>
       <div uiTabPanel value="mis-archivos">
         <ng-template uiTabContent>
-          <div uiCard class="overflow-x-auto">
-            <table uiTable [attr.aria-busy]="ownedFilesResource.isLoading()">
+          <ui-table-panel>
+            <ui-table-toolbar label="Filtrar mis archivos">
+              <ui-table-search [query]="ownedQuery" placeholder="Buscar por nombre" />
+              <ui-table-count [total]="ownedTotal()" one="archivo" other="archivos" />
+            </ui-table-toolbar>
+            <table uiTable [(sort)]="ownedQuery.sort" [attr.aria-busy]="ownedFilesResource.isLoading()">
               <thead>
                 <tr>
-                  <th>Nombre</th>
+                  <th uiSortHeader="name">Nombre</th>
                   <th>Curso</th>
-                  <th>Tipo</th>
-                  <th>Tamaño</th>
-                  <th>Actualizado</th>
+                  <th uiSortHeader="mimeType">Tipo</th>
+                  <th uiSortHeader="size">Tamaño</th>
+                  <th uiSortHeader="updatedAt">Actualizado</th>
                   <th class="w-12"><span class="sr-only">Acciones</span></th>
                 </tr>
               </thead>
               @switch (ownedFilesList.phase()) {
                 @case ('skeleton') {
-                  <tbody uiTableSkeleton [columns]="6"></tbody>
+                  <tbody uiTableSkeleton [rows]="ownedQuery.pageSize()" [columns]="6"></tbody>
                 }
                 @case ('error') {
                   <tbody>
@@ -206,7 +209,7 @@ type FileItem = {
                 }
                 @case ('ready') {
                   <tbody>
-                    @for (file of ownedFilesList.rows() ?? []; track file.id) {
+                    @for (file of ownedFilesList.rows()?.data; track file.id) {
                       <tr>
                         <td class="font-medium">{{ file.name }}</td>
                         <td class="text-ink-muted">{{ courseLabel(file) }}</td>
@@ -224,8 +227,8 @@ type FileItem = {
                         </td>
                       </tr>
                     } @empty {
-                      @if (searchText()) {
-                        <ng-container *ngTemplateOutlet="noResults; context: { $implicit: 6 }" />
+                      @if (ownedQuery.filtered()) {
+                        <tr uiTableNoResults [columns]="6" (clear)="ownedQuery.clear()"></tr>
                       } @else {
                         <tr uiTableEmpty [columns]="6" icon="folder" title="Aún no has subido archivos"></tr>
                       }
@@ -234,21 +237,11 @@ type FileItem = {
                 }
               }
             </table>
-          </div>
+            <ui-paginator [query]="ownedQuery" [total]="ownedTotal()" />
+          </ui-table-panel>
         </ng-template>
       </div>
     </div>
-    <ng-template #noResults let-columns>
-      <tr
-        uiTableEmpty
-        [columns]="columns"
-        icon="search-x"
-        title="Sin resultados"
-        description="Ningún archivo coincide con la búsqueda."
-      >
-        <button uiButton variant="ghost" size="sm" (click)="searchText.set('')">Limpiar búsqueda</button>
-      </tr>
-    </ng-template>
   `,
 })
 export default class FilesPage {
@@ -257,28 +250,25 @@ export default class FilesPage {
   #http = inject(HttpClient);
   #toast = inject(Toast);
   #modal = inject(Modal);
-  public searchText = signal<string>('');
-  #debouncedSearch: Signal<string>;
+  /** Each tab is its own list: its own search, sort and page. Newest first. */
+  protected readonly sharedQuery = tableQuery({ sort: { active: 'updatedAt', direction: 'desc' } });
+  protected readonly ownedQuery = tableQuery({ sort: { active: 'updatedAt', direction: 'desc' } });
 
-  public sharedFilesResource = httpResource<FileItem[]>(
-    () => ({
-      url: '/api/v1/files/shared-with-me',
-      params: toFetchQueryRecord({ search: this.#debouncedSearch() }),
-    }),
-    { defaultValue: [] },
-  );
+  public sharedFilesResource = httpResource<PaginatedResponse<FileItem>>(() => ({
+    url: '/api/v1/files/shared-with-me',
+    params: toFetchQueryRecord(this.sharedQuery.params()),
+  }));
 
-  public ownedFilesResource = httpResource<FileItem[]>(
-    () => ({
-      url: '/api/v1/files/owned',
-      params: toFetchQueryRecord({ search: this.#debouncedSearch() }),
-    }),
-    { defaultValue: [] },
-  );
+  public ownedFilesResource = httpResource<PaginatedResponse<FileItem>>(() => ({
+    url: '/api/v1/files/owned',
+    params: toFetchQueryRecord(this.ownedQuery.params()),
+  }));
 
   /** Both lists with smooth loading: rows stay while a search or reload is in flight. */
   protected readonly sharedFilesList = listState(this.sharedFilesResource);
   protected readonly ownedFilesList = listState(this.ownedFilesResource);
+  protected readonly sharedTotal = computed(() => this.sharedFilesList.rows()?.meta.total ?? 0);
+  protected readonly ownedTotal = computed(() => this.ownedFilesList.rows()?.meta.total ?? 0);
 
   /** The actions in each row's menu (ui-row-actions). */
   protected readonly sharedActions: UiRowAction[] = [
@@ -302,10 +292,6 @@ export default class FilesPage {
         this.openShareModal(file);
         break;
     }
-  }
-
-  constructor() {
-    this.#debouncedSearch = debounceSignal(this.searchText, 400);
   }
 
   openFile(fileId: string) {

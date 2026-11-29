@@ -1,8 +1,29 @@
-import { Badge, Card, PaginatorV2, UiInput, UiSelect, UiTable, UiTableEmpty, UiTableError, UiTableSkeleton, UiTableToolbar, listState } from '#/ui';
+import {
+  Badge,
+  Button,
+  UiField,
+  UiFilterChip,
+  UiFilterMenu,
+  UiInput,
+  UiPaginator,
+  UiSelect,
+  UiSortHeader,
+  UiTable,
+  UiTableCount,
+  UiTableEmpty,
+  UiTableError,
+  UiTableNoResults,
+  UiTablePanel,
+  UiTableSkeleton,
+  UiTableToolbar,
+  listState,
+  tableQuery,
+} from '#/ui';
 import { httpResource } from '@angular/common/http';
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { toFetchQueryRecord } from '../../core/fetch-query-params';
 import Store from '../../core/store';
 import { FinancePaymentList, money, PAYMENT_METHOD_LABEL, PaymentMethod, shortDate } from '../finance.types';
 import { FinanceRefresh } from './finance-shell';
@@ -10,39 +31,76 @@ import { FinanceRefresh } from './finance-shell';
 /** Finanzas › Pagos (FR-FIN-001.15): the school's payments, newest first, with their receipts. */
 @Component({
   selector: 'app-finance-payments',
-  imports: [Badge, Card, FormsModule, PaginatorV2, RouterLink, UiInput, UiSelect, UiTable, UiTableEmpty, UiTableError, UiTableSkeleton, UiTableToolbar],
+  imports: [
+    Badge,
+    Button,
+    FormsModule,
+    RouterLink,
+    UiField,
+    UiFilterChip,
+    UiFilterMenu,
+    UiInput,
+    UiPaginator,
+    UiSelect,
+    UiSortHeader,
+    UiTable,
+    UiTableCount,
+    UiTableEmpty,
+    UiTableError,
+    UiTableNoResults,
+    UiTablePanel,
+    UiTableSkeleton,
+    UiTableToolbar,
+  ],
   template: `
-    <ui-table-toolbar label="Filtrar pagos">
-      <select uiSelect size="sm" class="w-48" aria-label="Método" [ngModel]="method()" (ngModelChange)="method.set($event)">
-        <option value="">Todos los métodos</option>
-        @for (m of methods; track m.value) {
-          <option [value]="m.value">{{ m.label }}</option>
+    <ui-table-panel>
+      <ui-table-toolbar label="Filtrar pagos">
+        <ui-filter-menu [activeCount]="query.activeFilters()" (clear)="query.clearFilters()">
+          <ui-field label="Método">
+            <select uiSelect [(ngModel)]="query.filters.method">
+              <option value="">Todos los métodos</option>
+              @for (m of methods; track m.value) {
+                <option [value]="m.value">{{ m.label }}</option>
+              }
+            </select>
+          </ui-field>
+          <ui-field label="Desde">
+            <input uiInput type="date" [(ngModel)]="query.filters.from" />
+          </ui-field>
+          <ui-field label="Hasta">
+            <input uiInput type="date" [(ngModel)]="query.filters.to" />
+          </ui-field>
+        </ui-filter-menu>
+        <ui-table-count [total]="list.rows()?.total" one="pago" other="pagos" />
+        @if (query.activeFilters()) {
+          <ng-container uiToolbarChips>
+            @if (query.filters.method()) {
+              <ui-filter-chip [label]="'Método: ' + methodName(query.filters.method())" (remove)="query.filters.method.set('')" />
+            }
+            @if (query.filters.from()) {
+              <ui-filter-chip [label]="'Desde: ' + date(query.filters.from())" (remove)="query.filters.from.set('')" />
+            }
+            @if (query.filters.to()) {
+              <ui-filter-chip [label]="'Hasta: ' + date(query.filters.to())" (remove)="query.filters.to.set('')" />
+            }
+            <button uiButton variant="ghost" size="sm" type="button" (click)="query.clear()">Limpiar filtros</button>
+          </ng-container>
         }
-      </select>
-      <label class="flex items-center gap-2 text-sm text-ink-muted">
-        Desde <input uiInput size="sm" type="date" aria-label="Desde" [ngModel]="from()" (ngModelChange)="from.set($event)" />
-      </label>
-      <label class="flex items-center gap-2 text-sm text-ink-muted">
-        Hasta <input uiInput size="sm" type="date" aria-label="Hasta" [ngModel]="to()" (ngModelChange)="to.set($event)" />
-      </label>
-      <span uiToolbarEnd class="text-sm text-ink-muted">{{ countLabel() }}</span>
-    </ui-table-toolbar>
-
-    <div uiCard class="overflow-x-auto mt-4">
-      <table uiTable [attr.aria-busy]="payments.isLoading()">
+      </ui-table-toolbar>
+      <table uiTable [(sort)]="query.sort" [attr.aria-busy]="payments.isLoading()">
         <thead>
           <tr>
-            <th>Recibo</th>
-            <th>Fecha</th>
+            <th uiSortHeader="receiptNumber">Recibo</th>
+            <th uiSortHeader="receivedAt">Fecha</th>
             <th>Cuenta</th>
-            <th>Método</th>
+            <th uiSortHeader="method">Método</th>
             <th>Referencia</th>
-            <th class="text-right">Monto</th>
+            <th uiSortHeader="amount" class="text-right">Monto</th>
           </tr>
         </thead>
         @switch (list.phase()) {
           @case ('skeleton') {
-            <tbody uiTableSkeleton [rows]="6" [columns]="6"></tbody>
+            <tbody uiTableSkeleton [rows]="query.pageSize()" [columns]="6"></tbody>
           }
           @case ('error') {
             <tbody><tr uiTableError [columns]="6" (retry)="payments.reload()"></tr></tbody>
@@ -67,22 +125,18 @@ import { FinanceRefresh } from './finance-shell';
                   <td class="text-right font-semibold" [class.line-through]="p.status === 'VOIDED'">{{ fmt(p.amount) }}</td>
                 </tr>
               } @empty {
-                <tr uiTableEmpty [columns]="6" icon="receipt" title="Sin pagos" description="Los pagos registrados aparecerán aquí."></tr>
+                @if (query.filtered()) {
+                  <tr uiTableNoResults [columns]="6" (clear)="query.clear()"></tr>
+                } @else {
+                  <tr uiTableEmpty [columns]="6" icon="receipt" title="Sin pagos" description="Los pagos registrados aparecerán aquí."></tr>
+                }
               }
             </tbody>
           }
         }
       </table>
-      <div class="p-4">
-        <lib-paginator
-          [total]="list.rows()?.total ?? 0"
-          [page]="page()"
-          [pageSize]="pageSize()"
-          (pageChange)="page.set($event)"
-          (pageSizeChange)="pageSize.set($event)"
-        />
-      </div>
-    </div>
+      <ui-paginator [query]="query" [total]="list.rows()?.total ?? 0" />
+    </ui-table-panel>
   `,
 })
 export default class PaymentsPage {
@@ -91,11 +145,11 @@ export default class PaymentsPage {
 
   protected readonly methodLabel = PAYMENT_METHOD_LABEL;
   protected readonly methods = (['BANK_TRANSFER', 'YAPPY', 'CARD'] as PaymentMethod[]).map((value) => ({ value, label: PAYMENT_METHOD_LABEL[value] }));
-  protected readonly method = signal<string>('');
-  protected readonly from = signal('');
-  protected readonly to = signal('');
-  protected readonly page = signal(1);
-  protected readonly pageSize = signal(25);
+  protected readonly query = tableQuery({
+    sort: { active: 'receivedAt', direction: 'desc' },
+    pageSize: 25,
+    filters: { method: '', from: '', to: '' },
+  });
 
   protected readonly payments = httpResource<FinancePaymentList>(() => {
     const schoolId = this.store.currentSchoolId();
@@ -103,31 +157,14 @@ export default class PaymentsPage {
     this.refresh.version();
     return {
       url: '/api/v1/finance/payments',
-      params: {
-        schoolId,
-        page: this.page(),
-        take: this.pageSize(),
-        ...(this.method() ? { method: this.method() } : {}),
-        ...(this.from() ? { from: this.from() } : {}),
-        ...(this.to() ? { to: this.to() } : {}),
-      },
+      params: toFetchQueryRecord({ ...this.query.params(), schoolId, ...this.query.filterValues() }),
     };
   });
   protected readonly list = listState(this.payments);
 
-  constructor() {
-    effect(() => {
-      this.method();
-      this.from();
-      this.to();
-      untracked(() => this.page.set(1));
-    });
+  protected methodName(method: string) {
+    return PAYMENT_METHOD_LABEL[method as PaymentMethod] ?? method;
   }
-
-  protected readonly countLabel = computed(() => {
-    const total = this.list.rows()?.total;
-    return total == null ? '' : total === 1 ? '1 pago' : `${total} pagos`;
-  });
 
   protected fmt(amount: number) {
     return money(amount, this.payments.value()?.currencyCode);

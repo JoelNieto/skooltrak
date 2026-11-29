@@ -9,8 +9,16 @@ import { Request } from 'express';
 import { PrismaService, TEACHER_PERSONAL_DETAILS } from '../prisma.service';
 import { CreateTeacherInput } from './dto/create-teacher.input';
 import { UpdateTeacherInput } from './dto/update-teacher.input';
+import { listOrderBy, ListSorts } from '../list-order';
 
 export const EMAIL_IN_OTHER_ORGANIZATION = 'Ese correo ya pertenece a una cuenta de otra organización';
+
+/** The columns the list sorts by (the table's uiSortHeader keys). */
+const TEACHER_SORTS = {
+  name: (d) => [{ firstName: d }, { fatherName: d }],
+  createdAt: (d) => ({ createdAt: d }),
+  updatedAt: (d) => ({ updatedAt: d }),
+} satisfies ListSorts<Prisma.TeacherOrderByWithRelationInput>;
 
 @Injectable({ scope: Scope.REQUEST })
 export class TeachersService {
@@ -204,9 +212,10 @@ export class TeachersService {
         include: { user: true },
         skip,
         take: pageSize,
-        orderBy: {
-          [orderBy ?? 'createdAt']: orderDirection,
-        },
+        orderBy: listOrderBy<Prisma.TeacherOrderByWithRelationInput>({ orderBy, orderDirection }, TEACHER_SORTS, {
+          orderBy: 'name',
+          orderDirection: 'asc',
+        }),
       }),
       this.prisma.teacher.count({
         where: {

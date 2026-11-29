@@ -2,26 +2,28 @@ import {
   Badge,
   Breadcrumbs,
   Button,
-  Card,
   Confirmation,
   Icon,
-  Pagination,
-  PaginatorV2,
   Toast,
-  UiInputGroup,
+  UiPaginator,
   UiRowAction,
   UiRowActions,
+  UiSortHeader,
   UiTable,
+  UiTableCount,
   UiTableEmpty,
   UiTableError,
+  UiTableNoResults,
+  UiTablePanel,
+  UiTableSearch,
   UiTableSkeleton,
   UiTableToolbar,
   listState,
+  tableQuery,
 } from '#/ui';
 import { DatePipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
-import { afterRenderEffect, Component, computed, inject, signal } from '@angular/core';
-import { debounce, form, FormField } from '@angular/forms/signals';
+import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Prisma } from '@generated/prisma';
 import { catchError, filter, of, switchMap } from 'rxjs';
@@ -39,51 +41,52 @@ type Teacher = Prisma.TeacherGetPayload<{ include: { user: true } }> & {
 @Component({
   selector: 'app-teachers',
   imports: [
-    UiTableToolbar,
-    Breadcrumbs,
-    Card,
-    UiTable,
     Badge,
+    Breadcrumbs,
     Button,
     DatePipe,
-    PaginatorV2,
-    FormField,
-    RouterLink,
-    UiInputGroup,
     Icon,
+    RouterLink,
+    UiPaginator,
     UiRowActions,
+    UiSortHeader,
+    UiTable,
+    UiTableCount,
     UiTableEmpty,
     UiTableError,
+    UiTableNoResults,
+    UiTablePanel,
+    UiTableSearch,
     UiTableSkeleton,
+    UiTableToolbar,
   ],
-  providers: [Pagination],
   template: `
     <ui-breadcrumbs [items]="[{ label: 'Inicio', link: '/' }, { label: 'Docentes' }]" />
-    <h1 class="text-2xl font-semibold mb-2">Docentes</h1>
-    <ui-table-toolbar>
-      <label uiInputGroup size="sm">
-        <ui-icon name="search" class="text-base text-ink-subtle" />
-        <input aria-label="Buscar" class="pl-0" type="search" placeholder="Buscar..." [formField]="form.searchText" />
-      </label>
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <h1 class="text-2xl font-semibold">Docentes</h1>
       @if (auth.hasPermission('MANAGE_TEACHERS')) {
-        <a uiToolbarEnd uiButton variant="primary" size="sm" routerLink="/teachers/new">
-          <ui-icon name="circle-plus" class="text-base" /> Agregar Profesor
+        <a uiButton variant="primary" routerLink="/teachers/new">
+          <ui-icon name="circle-plus" class="text-base" /> Agregar docente
         </a>
       }
-    </ui-table-toolbar>
-    <div uiCard class="overflow-x-auto mt-4">
-      <table uiTable [attr.aria-busy]="teachers.isLoading()">
+    </div>
+    <ui-table-panel>
+      <ui-table-toolbar label="Filtrar docentes">
+        <ui-table-search [query]="query" placeholder="Buscar por nombre o correo" />
+        <ui-table-count [total]="total()" one="docente" other="docentes" />
+      </ui-table-toolbar>
+      <table uiTable [(sort)]="query.sort" [attr.aria-busy]="teachers.isLoading()">
         <thead>
           <tr>
-            <th>Nombre</th>
-            <th>Creado</th>
-            <th>Actualizado</th>
+            <th uiSortHeader="name">Nombre</th>
+            <th uiSortHeader="createdAt">Creado</th>
+            <th uiSortHeader="updatedAt">Actualizado</th>
             <th class="w-12"><span class="sr-only">Acciones</span></th>
           </tr>
         </thead>
         @switch (teachersList.phase()) {
           @case ('skeleton') {
-            <tbody uiTableSkeleton [rows]="pageSize()" [columns]="4"></tbody>
+            <tbody uiTableSkeleton [rows]="query.pageSize()" [columns]="4"></tbody>
           }
           @case ('error') {
             <tbody>
@@ -141,14 +144,8 @@ type Teacher = Prisma.TeacherGetPayload<{ include: { user: true } }> & {
                   </td>
                 </tr>
               } @empty {
-                @if (form.searchText().value()) {
-                  <tr
-                    uiTableEmpty
-                    [columns]="4"
-                    icon="search-x"
-                    title="Sin resultados"
-                    description="Ningún resultado coincide con la búsqueda."
-                  ></tr>
+                @if (query.filtered()) {
+                  <tr uiTableNoResults [columns]="4" (clear)="query.clear()"></tr>
                 } @else {
                   <tr uiTableEmpty [columns]="4" icon="users" title="Aún no hay docentes"></tr>
                 }
@@ -157,43 +154,22 @@ type Teacher = Prisma.TeacherGetPayload<{ include: { user: true } }> & {
           }
         }
       </table>
-      <div class="p-4 rounded-b-lg ">
-        <lib-paginator
-          [total]="total()"
-          [page]="page()"
-          [pageSize]="pageSize()"
-          (pageChange)="page.set($event)"
-          (pageSizeChange)="pageSize.set($event)"
-        />
-      </div>
-    </div>
+      <ui-paginator [query]="query" [total]="total()" />
+    </ui-table-panel>
   `,
 })
 export default class Teachers {
   public store = inject(Store);
   private http = inject(HttpClient);
   public auth = inject(Auth);
-  public pagination = inject(Pagination);
   #confirmation = inject(Confirmation);
   #toasts = inject(Toast);
-  searchText = signal('');
-  public page = signal(1);
-  public pageSize = signal(10);
+  protected readonly query = tableQuery({ sort: { active: 'name', direction: 'asc' } });
   total = computed(() => this.teachersList.rows()?.meta.total ?? 0);
-  public formModel = signal<{ searchText: string }>({ searchText: '' });
-  public form = form(this.formModel, (f) => {
-    debounce(f.searchText, 400);
-  });
 
   public teachers = httpResource<PaginatedResponse<Teacher>>(() => ({
     url: '/api/v1/teachers',
-    params: toFetchQueryRecord({
-      page: this.page(),
-      pageSize: this.pageSize(),
-      search: this.form().value().searchText,
-      orderBy: this.pagination.sortBy(),
-      orderDirection: this.pagination.sortOrder(),
-    }),
+    params: toFetchQueryRecord(this.query.params()),
   }));
   /** teachers with smooth loading: previous rows stay while the next page / sort / search loads. */
   protected readonly teachersList = listState(this.teachers);
@@ -211,12 +187,6 @@ export default class Teachers {
     const id = teacher.user?.id;
     if (!id) return null;
     return this.avatarMap.value()?.[id] ?? null;
-  }
-
-  constructor() {
-    afterRenderEffect(() => {
-      this.pagination.updateSearch(this.searchText());
-    });
   }
 
   public resendInvitationForTeacher(teacher: { user?: { email?: string } | null }) {

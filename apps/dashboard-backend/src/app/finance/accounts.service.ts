@@ -2,6 +2,7 @@ import { AuthUserContext } from '@/auth';
 import { Prisma } from '@generated/prisma';
 import { ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { CLOCK, Clock, daysBetween, schoolLocalTime } from '../home/home-time';
+import { ListOrderQuery } from '../list-order';
 import { PrismaService } from '../prisma.service';
 import { planAccountSync } from './account-sync';
 import { accountNumber, cents, chargeStatus, fromCents, outstandingCents } from './charge-status';
@@ -52,6 +53,14 @@ interface Totals {
 }
 
 const PAGE_SIZE = 25;
+
+/** The columns the accounts list sorts by (the table's uiSortHeader keys). */
+const ACCOUNT_SORTS: Record<string, (a: FinanceAccountSummary, b: FinanceAccountSummary) => number> = {
+  name: (a, b) => a.name.localeCompare(b.name, 'es'),
+  dueAmount: (a, b) => a.dueAmount - b.dueAmount,
+  overdueAmount: (a, b) => a.overdueAmount - b.overdueAmount,
+  creditAmount: (a, b) => a.creditAmount - b.creditAmount,
+};
 
 @Injectable()
 export class AccountsService {
@@ -133,7 +142,7 @@ export class AccountsService {
   /** FR-FIN-001.2. The caller must already be finance staff of the school. */
   async list(
     schoolId: string,
-    filters: { q?: string; overdue?: boolean; page?: number; take?: number },
+    filters: ListOrderQuery & { q?: string; overdue?: boolean; page?: number; take?: number },
   ): Promise<FinanceAccountList> {
     await this.sync(schoolId);
     const school = await this.prisma.school.findUniqueOrThrow({
@@ -152,7 +161,14 @@ export class AccountsService {
       .filter((a) => !q || searchText(a).includes(q))
       .map((a) => this.summary(a, totals.get(a.id), today));
     if (filters.overdue) items = items.filter((a) => a.overdueAmount > 0);
-    items.sort((a, b) => b.overdueAmount - a.overdueAmount || a.name.localeCompare(b.name, 'es'));
+    // Sorted here (the totals are computed, not columns): a known column, else most overdue first; the
+    // name and then the account number break ties, so pages never repeat or skip an account.
+    const known = !!filters.orderBy && Object.prototype.hasOwnProperty.call(ACCOUNT_SORTS, filters.orderBy);
+    const compare = ACCOUNT_SORTS[known ? (filters.orderBy as string) : 'overdueAmount'];
+    const dir = (known ? (filters.orderDirection ?? 'asc') : 'desc') === 'desc' ? -1 : 1;
+    items.sort(
+      (a, b) => compare(a, b) * dir || a.name.localeCompare(b.name, 'es') || a.number.localeCompare(b.number),
+    );
 
     const take = Math.min(Math.max(filters.take ?? PAGE_SIZE, 1), 100);
     const page = Math.max(filters.page ?? 1, 1);

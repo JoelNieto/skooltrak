@@ -1,29 +1,32 @@
 import {
   Button,
-  Card,
   Confirmation,
   Icon,
   Modal,
-  PaginatorV2,
   Toast,
   UiField,
   UiFilterChip,
   UiFilterMenu,
-  UiInputGroup,
+  UiPaginator,
   UiRowAction,
   UiRowActions,
   UiSelect,
+  UiSortHeader,
   UiTable,
+  UiTableCount,
   UiTableEmpty,
   UiTableError,
+  UiTableNoResults,
+  UiTablePanel,
+  UiTableSearch,
   UiTableSkeleton,
   UiTableToolbar,
   listState,
+  tableQuery,
 } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { debounce, form, FormField } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import { Prisma, StudyPlan } from '@generated/prisma';
 import { filter, switchMap } from 'rxjs';
@@ -46,65 +49,69 @@ type CourseType = Prisma.CourseGetPayload<{
 @Component({
   selector: 'app-courses',
   imports: [
-    Card,
-    UiTable,
-    UiSelect,
     Button,
-    PaginatorV2,
-    RouterLink,
     FormsModule,
-    FormField,
-    UiInputGroup,
     Icon,
-    UiRowActions,
-    UiTableEmpty,
-    UiTableError,
-    UiTableSkeleton,
+    RouterLink,
     UiField,
     UiFilterChip,
     UiFilterMenu,
+    UiPaginator,
+    UiRowActions,
+    UiSelect,
+    UiSortHeader,
+    UiTable,
+    UiTableCount,
+    UiTableEmpty,
+    UiTableError,
+    UiTableNoResults,
+    UiTablePanel,
+    UiTableSearch,
+    UiTableSkeleton,
     UiTableToolbar,
   ],
-  template: `<ui-table-toolbar label="Filtrar cursos">
-      <label uiInputGroup size="sm">
-        <ui-icon name="search" class="text-base text-ink-subtle" />
-        <input type="search" placeholder="Buscar curso" aria-label="Buscar curso" [formField]="form.searchText" />
-      </label>
-      <ui-filter-menu [activeCount]="form.studyPlanId().value() ? 1 : 0" (clear)="form.studyPlanId().value.set('')">
-        <ui-field label="Plan de estudios">
-          <select uiSelect [formField]="form.studyPlanId">
-            <option value="">Todos los planes</option>
-            @for (studyPlan of studyPlans.value(); track studyPlan.id) {
-              <option [value]="studyPlan.id">{{ studyPlan.name }}</option>
-            }
-          </select>
-        </ui-field>
-      </ui-filter-menu>
-      <button uiToolbarEnd uiButton variant="primary" size="sm" type="button" (click)="editCourse()">
+  template: `
+    <div class="mb-4 flex justify-end">
+      <button uiButton variant="primary" type="button" (click)="editCourse()">
         <ui-icon name="circle-plus" class="text-base" /> Nuevo curso
       </button>
-      @if (form.studyPlanId().value()) {
-        <ng-container uiToolbarChips>
-          <ui-filter-chip [label]="'Plan: ' + selectedStudyPlanName()" (remove)="form.studyPlanId().value.set('')" />
-        </ng-container>
-      }
-    </ui-table-toolbar>
-    <div uiCard class="overflow-x-auto mt-4">
-      <table uiTable [attr.aria-busy]="courses.isLoading()">
+    </div>
+    <ui-table-panel>
+      <ui-table-toolbar label="Filtrar cursos">
+        <ui-table-search [query]="query" placeholder="Buscar por nombre o código" />
+        <ui-filter-menu [activeCount]="query.activeFilters()" (clear)="query.clearFilters()">
+          <ui-field label="Plan de estudios">
+            <select uiSelect [(ngModel)]="query.filters.studyPlanId">
+              <option value="">Todos los planes</option>
+              @for (studyPlan of studyPlans.value(); track studyPlan.id) {
+                <option [value]="studyPlan.id">{{ studyPlan.name }}</option>
+              }
+            </select>
+          </ui-field>
+        </ui-filter-menu>
+        <ui-table-count [total]="total()" one="curso" other="cursos" />
+        @if (query.activeFilters()) {
+          <ng-container uiToolbarChips>
+            <ui-filter-chip [label]="'Plan: ' + selectedStudyPlanName()" (remove)="query.filters.studyPlanId.set('')" />
+            <button uiButton variant="ghost" size="sm" type="button" (click)="query.clear()">Limpiar filtros</button>
+          </ng-container>
+        }
+      </ui-table-toolbar>
+      <table uiTable [(sort)]="query.sort" [attr.aria-busy]="courses.isLoading()">
         <thead>
           <tr>
-            <th>Nombre</th>
-            <th>Nombre corto</th>
-            <th>Código</th>
-            <th>Asignatura</th>
-            <th>Plan de estudio</th>
-            <th>Docente</th>
+            <th uiSortHeader="name">Nombre</th>
+            <th uiSortHeader="shortName">Nombre corto</th>
+            <th uiSortHeader="code">Código</th>
+            <th uiSortHeader="subject">Asignatura</th>
+            <th uiSortHeader="studyPlan">Plan de estudio</th>
+            <th uiSortHeader="teacher">Docente</th>
             <th class="w-12"><span class="sr-only">Acciones</span></th>
           </tr>
         </thead>
         @switch (coursesList.phase()) {
           @case ('skeleton') {
-            <tbody uiTableSkeleton [rows]="pageSize()" [columns]="7"></tbody>
+            <tbody uiTableSkeleton [rows]="query.pageSize()" [columns]="7"></tbody>
           }
           @case ('error') {
             <tbody>
@@ -140,14 +147,8 @@ type CourseType = Prisma.CourseGetPayload<{
                   </td>
                 </tr>
               } @empty {
-                @if (form.searchText().value()) {
-                  <tr
-                    uiTableEmpty
-                    [columns]="7"
-                    icon="search-x"
-                    title="Sin resultados"
-                    description="Ningún resultado coincide con la búsqueda."
-                  ></tr>
+                @if (query.filtered()) {
+                  <tr uiTableNoResults [columns]="7" (clear)="query.clear()"></tr>
                 } @else {
                   <tr uiTableEmpty [columns]="7" icon="book-open" title="Aún no hay cursos"></tr>
                 }
@@ -156,21 +157,14 @@ type CourseType = Prisma.CourseGetPayload<{
           }
         }
       </table>
-      <div class="p-4 rounded-b-lg ">
-        <lib-paginator
-          [total]="total()"
-          [page]="page()"
-          [pageSize]="pageSize()"
-          (pageChange)="page.set($event)"
-          (pageSizeChange)="pageSize.set($event)"
-        />
-      </div>
-    </div> `,
+      <ui-paginator [query]="query" [total]="total()" />
+    </ui-table-panel>
+  `,
 })
 export default class Courses {
   /** Name of the selected filter, for its chip. */
   protected readonly selectedStudyPlanName = computed(
-    () => (this.studyPlans.value() ?? []).find((x) => x.id === this.form.studyPlanId().value())?.name ?? '',
+    () => (this.studyPlans.value() ?? []).find((x) => x.id === this.query.filters.studyPlanId())?.name ?? '',
   );
   #modal = inject(Modal);
   #http = inject(HttpClient);
@@ -178,19 +172,12 @@ export default class Courses {
   #store = inject(Store);
   #toast = inject(Toast);
 
-  private formModel = signal<{ searchText: string; studyPlanId: string }>({
-    searchText: '',
-    studyPlanId: '',
-  });
-
-  public form = form(this.formModel, (f) => {
-    debounce(f.searchText, 400);
+  protected readonly query = tableQuery({
+    sort: { active: 'name', direction: 'asc' },
+    filters: { studyPlanId: '' },
   });
 
   public total = computed(() => this.coursesList.rows()?.meta.total ?? 0);
-
-  public page = signal(1);
-  public pageSize = signal(10);
 
   public studyPlans = httpResource<StudyPlan[]>(
     () => {
@@ -214,11 +201,9 @@ export default class Courses {
     return {
       url: '/api/v1/courses',
       params: toFetchQueryRecord({
+        ...this.query.params(),
         schoolId,
-        page: this.page(),
-        pageSize: this.pageSize(),
-        search: this.form.searchText().value(),
-        studyPlanId: this.form.studyPlanId().value(),
+        studyPlanId: this.query.filters.studyPlanId(),
       }),
     };
   });

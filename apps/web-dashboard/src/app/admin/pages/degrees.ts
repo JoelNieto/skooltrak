@@ -1,22 +1,29 @@
 import {
   Button,
-  Card,
   Confirmation,
   Icon,
   Modal,
-  Paginator,
   Toast,
+  UiPaginator,
   UiRowAction,
   UiRowActions,
+  UiSortHeader,
   UiTable,
+  UiTableCount,
   UiTableEmpty,
   UiTableError,
+  UiTableNoResults,
+  UiTablePanel,
+  UiTableSearch,
   UiTableSkeleton,
+  UiTableToolbar,
+  clientRows,
   listState,
+  tableQuery,
 } from '#/ui';
 import { DatePipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { filter, switchMap } from 'rxjs';
 import { toFetchQueryRecord } from '../../core/fetch-query-params';
 import Store from '../../core/store';
@@ -33,36 +40,46 @@ type DegreeRow = {
 @Component({
   selector: 'app-degrees',
   imports: [
-    Card,
-    UiTable,
     Button,
     DatePipe,
-    Paginator,
     Icon,
+    UiPaginator,
     UiRowActions,
+    UiSortHeader,
+    UiTable,
+    UiTableCount,
     UiTableEmpty,
     UiTableError,
+    UiTableNoResults,
+    UiTablePanel,
+    UiTableSearch,
     UiTableSkeleton,
+    UiTableToolbar,
   ],
 
-  template: ` <div class="flex justify-end">
+  template: `
+    <div class="mb-4 flex justify-end">
       <button uiButton variant="primary" (click)="editDegree()"><ui-icon name="circle-plus" /> Agregar nivel</button>
     </div>
-    <div uiCard class="overflow-x-auto mt-4">
-      <table uiTable [attr.aria-busy]="degrees.isLoading()">
+    <ui-table-panel>
+      <ui-table-toolbar label="Filtrar niveles">
+        <ui-table-search [query]="query" placeholder="Buscar nivel" />
+        <ui-table-count [total]="view.total()" one="nivel" other="niveles" />
+      </ui-table-toolbar>
+      <table uiTable [(sort)]="query.sort" [attr.aria-busy]="degrees.isLoading()">
         <thead>
           <tr>
-            <th>Nombre</th>
-            <th>Nombre corto</th>
+            <th uiSortHeader="name">Nombre</th>
+            <th uiSortHeader="shortName">Nombre corto</th>
             <th>Escuela</th>
-            <th>Fecha de creación</th>
-            <th>Fecha de actualización</th>
+            <th uiSortHeader="createdAt">Fecha de creación</th>
+            <th uiSortHeader="updatedAt">Fecha de actualización</th>
             <th class="w-12"><span class="sr-only">Acciones</span></th>
           </tr>
         </thead>
         @switch (degreesList.phase()) {
           @case ('skeleton') {
-            <tbody uiTableSkeleton [columns]="6"></tbody>
+            <tbody uiTableSkeleton [rows]="query.pageSize()" [columns]="6"></tbody>
           }
           @case ('error') {
             <tbody>
@@ -71,7 +88,7 @@ type DegreeRow = {
           }
           @case ('ready') {
             <tbody>
-              @for (degree of degreesList.rows(); track degree.id) {
+              @for (degree of view.rows(); track degree.id) {
                 <tr>
                   <td>{{ degree.name }}</td>
                   <td>{{ degree.shortName }}</td>
@@ -87,22 +104,19 @@ type DegreeRow = {
                   </td>
                 </tr>
               } @empty {
-                <tr uiTableEmpty [columns]="6" icon="school" title="Aún no hay niveles"></tr>
+                @if (query.filtered()) {
+                  <tr uiTableNoResults [columns]="6" (clear)="query.clear()"></tr>
+                } @else {
+                  <tr uiTableEmpty [columns]="6" icon="school" title="Aún no hay niveles"></tr>
+                }
               }
             </tbody>
           }
         }
       </table>
-      <div class="p-4 rounded-b-lg">
-        <lib-paginator
-          [count]="pagination().count"
-          [take]="pagination().take"
-          [skip]="pagination().skip"
-          (skipChange)="updateSkip($event)"
-          (takeChange)="updateTake($event)"
-        />
-      </div>
-    </div>`,
+      <ui-paginator [query]="query" [total]="view.total()" />
+    </ui-table-panel>
+  `,
 })
 export default class Degrees {
   #http = inject(HttpClient);
@@ -111,22 +125,7 @@ export default class Degrees {
   private modal = inject(Modal);
   private confirmation = inject(Confirmation);
 
-  public pagination = signal({
-    take: 10,
-    skip: 0,
-    count: 0,
-  });
-
-  public take = computed(() => this.pagination().take);
-  public skip = computed(() => this.pagination().skip);
-
-  public updateSkip(skip: number) {
-    this.pagination.update((prev) => ({ ...prev, skip }));
-  }
-
-  public updateTake(take: number) {
-    this.pagination.update((prev) => ({ ...prev, take }));
-  }
+  protected readonly query = tableQuery({ sort: { active: 'createdAt', direction: 'asc' } });
 
   public degrees = httpResource<DegreeRow[]>(
     () => {
@@ -134,35 +133,23 @@ export default class Degrees {
       if (!schoolId) return undefined;
       return {
         url: `/api/v1/degrees/by-school`,
-        params: toFetchQueryRecord({
-          schoolId,
-          take: this.take(),
-          skip: this.skip(),
-        }),
+        params: toFetchQueryRecord({ schoolId }),
       };
     },
     { defaultValue: [] },
   );
   /** degrees with smooth loading: previous rows stay while the next page / sort / search loads. */
   protected readonly degreesList = listState(this.degrees);
-
-  #degreesCount = httpResource<number>(() => {
-    const schoolId = this.store.currentSchoolId();
-    if (!schoolId) return undefined;
-    return {
-      url: `/api/v1/degrees/by-school/count`,
-      params: toFetchQueryRecord({ schoolId }),
-    };
+  /** A school has a handful of levels: they come in full and sort, search and page here. */
+  protected readonly view = clientRows(this.degreesList.rows, this.query, {
+    search: (d) => [d.name, d.shortName],
+    sort: {
+      name: (d) => d.name,
+      shortName: (d) => d.shortName,
+      createdAt: (d) => d.createdAt,
+      updatedAt: (d) => d.updatedAt,
+    },
   });
-
-  constructor() {
-    effect(() => {
-      const count = this.#degreesCount.value();
-      if (count != null) {
-        this.pagination.update((prev) => ({ ...prev, count }));
-      }
-    });
-  }
 
   public editDegree(degree?: DegreeRow) {
     this.modal

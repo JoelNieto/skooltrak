@@ -1,24 +1,28 @@
 import {
   Badge,
   Button,
-  Card,
-  debounceSignal,
   Icon,
-  listState,
   Modal,
   Toast,
-  UiInputGroup,
+  UiPaginator,
+  UiSortHeader,
   UiTable,
+  UiTableCount,
   UiTableEmpty,
   UiTableError,
+  UiTableNoResults,
+  UiTablePanel,
+  UiTableSearch,
   UiTableSkeleton,
   UiTableToolbar,
+  listState,
+  tableQuery,
 } from '#/ui';
 import { DatePipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
-import { Component, inject, input, Signal, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { Component, computed, inject, input } from '@angular/core';
 import { toFetchQueryRecord } from '../core/fetch-query-params';
+import { PaginatedResponse } from '../core/pagination-meta';
 import CourseFileUploadForm from './course-file-upload-form';
 
 type CourseFile = {
@@ -33,53 +37,48 @@ type CourseFile = {
 @Component({
   selector: 'app-course-files',
   imports: [
-    Card,
-    UiTable,
-    UiTableEmpty,
-    UiTableError,
-    UiTableSkeleton,
-    UiTableToolbar,
     Badge,
     Button,
-    FormsModule,
     DatePipe,
-    UiInputGroup,
     Icon,
+    UiPaginator,
+    UiSortHeader,
+    UiTable,
+    UiTableCount,
+    UiTableEmpty,
+    UiTableError,
+    UiTableNoResults,
+    UiTablePanel,
+    UiTableSearch,
+    UiTableSkeleton,
+    UiTableToolbar,
   ],
   template: `
-    <ui-table-toolbar>
-      <label uiInputGroup size="sm">
-        <ui-icon name="search" class="text-base text-ink-subtle" />
-        <input
-          aria-label="Buscar archivos"
-          class="pl-0"
-          type="search"
-          placeholder="Buscar archivos..."
-          [(ngModel)]="searchText"
-        />
-      </label>
-      @if (!readOnly()) {
-        <button uiToolbarEnd uiButton variant="primary" size="sm" (click)="openUploadModal()">
-          <ui-icon name="file-up" class="text-base" />
-          Subir archivos
-        </button>
-      }
-    </ui-table-toolbar>
-    <div uiCard class="overflow-x-auto mt-4">
-      <table uiTable [attr.aria-busy]="filesResource.isLoading()">
+    <ui-table-panel>
+      <ui-table-toolbar label="Filtrar archivos">
+        <ui-table-search [query]="query" placeholder="Buscar por nombre" />
+        <ui-table-count [total]="total()" one="archivo" other="archivos" />
+        @if (!readOnly()) {
+          <button uiToolbarEnd uiButton variant="primary" size="sm" (click)="openUploadModal()">
+            <ui-icon name="file-up" class="text-base" />
+            Subir archivos
+          </button>
+        }
+      </ui-table-toolbar>
+      <table uiTable [(sort)]="query.sort" [attr.aria-busy]="filesResource.isLoading()">
         <thead>
           <tr>
-            <th>Nombre</th>
-            <th>Tipo</th>
-            <th>Tamaño</th>
+            <th uiSortHeader="name">Nombre</th>
+            <th uiSortHeader="mimeType">Tipo</th>
+            <th uiSortHeader="size">Tamaño</th>
             <th>Acceso</th>
-            <th>Actualizado</th>
+            <th uiSortHeader="updatedAt">Actualizado</th>
             <th class="w-12"><span class="sr-only">Abrir</span></th>
           </tr>
         </thead>
         @switch (filesList.phase()) {
           @case ('skeleton') {
-            <tbody uiTableSkeleton [columns]="6"></tbody>
+            <tbody uiTableSkeleton [rows]="query.pageSize()" [columns]="6"></tbody>
           }
           @case ('error') {
             <tbody>
@@ -88,7 +87,7 @@ type CourseFile = {
           }
           @case ('ready') {
             <tbody>
-              @for (file of filesList.rows() ?? []; track file.id) {
+              @for (file of filesList.rows()?.data; track file.id) {
                 <tr>
                   <td class="font-medium">{{ file.name }}</td>
                   <td class="text-ink-muted">{{ file.mimeType }}</td>
@@ -122,16 +121,8 @@ type CourseFile = {
                   </td>
                 </tr>
               } @empty {
-                @if (searchText()) {
-                  <tr
-                    uiTableEmpty
-                    [columns]="6"
-                    icon="search-x"
-                    title="Sin resultados"
-                    description="Ningún archivo coincide con la búsqueda."
-                  >
-                    <button uiButton variant="ghost" size="sm" (click)="searchText.set('')">Limpiar búsqueda</button>
-                  </tr>
+                @if (query.filtered()) {
+                  <tr uiTableNoResults [columns]="6" (clear)="query.clear()"></tr>
                 } @else {
                   <tr uiTableEmpty [columns]="6" icon="folder-open" title="Aún no hay archivos en este curso">
                     @if (!readOnly()) {
@@ -144,7 +135,8 @@ type CourseFile = {
           }
         }
       </table>
-    </div>
+      <ui-paginator [query]="query" [total]="total()" />
+    </ui-table-panel>
   `,
 })
 export default class CourseFiles {
@@ -154,28 +146,17 @@ export default class CourseFiles {
   public courseId = input.required<string>();
   /** A homeroom teacher's read-only view (BR-ACA-001.16): no uploads. */
   public readOnly = input(false);
-  public searchText = signal<string>('');
-  #debouncedSearch: Signal<string>;
+  /** Newest first. */
+  protected readonly query = tableQuery({ sort: { active: 'updatedAt', direction: 'desc' } });
 
-  public filesResource = httpResource<CourseFile[]>(
-    () => ({
-      url: '/api/v1/files/for-course',
-      params: toFetchQueryRecord({
-        courseId: this.courseId(),
-        pageSize: 50,
-        page: 1,
-        search: this.#debouncedSearch(),
-      }),
-    }),
-    { defaultValue: [] },
-  );
+  public filesResource = httpResource<PaginatedResponse<CourseFile>>(() => ({
+    url: '/api/v1/files/for-course',
+    params: toFetchQueryRecord({ ...this.query.params(), courseId: this.courseId() }),
+  }));
 
   /** files with smooth loading: rows stay while a search or reload is in flight. */
   protected readonly filesList = listState(this.filesResource);
-
-  constructor() {
-    this.#debouncedSearch = debounceSignal(this.searchText, 400);
-  }
+  protected readonly total = computed(() => this.filesList.rows()?.meta.total ?? 0);
 
   openFile(fileId: string) {
     this.#http.post<{ downloadUrl: string }>('/api/v1/files/download-url', { fileId }).subscribe({

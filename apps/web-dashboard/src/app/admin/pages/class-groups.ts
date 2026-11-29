@@ -1,29 +1,33 @@
 import {
   Button,
-  Card,
   Confirmation,
   Icon,
   Modal,
-  PaginatorV2,
   Toast,
   UiField,
   UiFilterChip,
   UiFilterMenu,
-  UiInputGroup,
+  UiPaginator,
   UiRowAction,
   UiRowActions,
   UiSelect,
+  UiSortHeader,
   UiTable,
+  UiTableCount,
   UiTableEmpty,
   UiTableError,
+  UiTableNoResults,
+  UiTablePanel,
+  UiTableSearch,
   UiTableSkeleton,
   UiTableToolbar,
   listState,
+  tableQuery,
 } from '#/ui';
 import { DatePipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
-import { debounce, form, FormField } from '@angular/forms/signals';
+import { Component, computed, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { filter, switchMap } from 'rxjs';
 import { toFetchQueryRecord } from '../../core/fetch-query-params';
@@ -48,65 +52,69 @@ type StudyPlanRow = {
 @Component({
   selector: 'app-groups',
   imports: [
-    Card,
-    UiTable,
-    UiSelect,
     Button,
     DatePipe,
-    RouterLink,
-    PaginatorV2,
-    FormField,
-    UiInputGroup,
+    FormsModule,
     Icon,
-    UiRowActions,
-    UiTableEmpty,
-    UiTableError,
-    UiTableSkeleton,
+    RouterLink,
     UiField,
     UiFilterChip,
     UiFilterMenu,
+    UiPaginator,
+    UiRowActions,
+    UiSelect,
+    UiSortHeader,
+    UiTable,
+    UiTableCount,
+    UiTableEmpty,
+    UiTableError,
+    UiTableNoResults,
+    UiTablePanel,
+    UiTableSearch,
+    UiTableSkeleton,
     UiTableToolbar,
   ],
   template: `
-    <ui-table-toolbar label="Filtrar grupos">
-      <label uiInputGroup size="sm">
-        <ui-icon name="search" class="text-base text-ink-subtle" />
-        <input type="search" placeholder="Buscar grupo" aria-label="Buscar grupo" [formField]="form.searchText" />
-      </label>
-      <ui-filter-menu [activeCount]="form.studyPlanId().value() ? 1 : 0" (clear)="form.studyPlanId().value.set('')">
-        <ui-field label="Plan de estudios">
-          <select uiSelect [formField]="form.studyPlanId">
-            <option value="">Todos los planes</option>
-            @for (studyPlan of studyPlans.value()?.data; track studyPlan.id) {
-              <option [value]="studyPlan.id">{{ studyPlan.name }}</option>
-            }
-          </select>
-        </ui-field>
-      </ui-filter-menu>
-      <button uiToolbarEnd uiButton variant="primary" size="sm" type="button" (click)="editClassGroup()">
+    <div class="mb-4 flex justify-end">
+      <button uiButton variant="primary" type="button" (click)="editClassGroup()">
         <ui-icon name="circle-plus" class="text-base" /> Nuevo grupo
       </button>
-      @if (form.studyPlanId().value()) {
-        <ng-container uiToolbarChips>
-          <ui-filter-chip [label]="'Plan: ' + selectedStudyPlanName()" (remove)="form.studyPlanId().value.set('')" />
-        </ng-container>
-      }
-    </ui-table-toolbar>
-    <div uiCard class="overflow-x-auto mt-4">
-      <table uiTable [attr.aria-busy]="classGroups.isLoading()">
+    </div>
+    <ui-table-panel>
+      <ui-table-toolbar label="Filtrar grupos">
+        <ui-table-search [query]="query" placeholder="Buscar grupo" />
+        <ui-filter-menu [activeCount]="query.activeFilters()" (clear)="query.clearFilters()">
+          <ui-field label="Plan de estudios">
+            <select uiSelect [(ngModel)]="query.filters.studyPlanId">
+              <option value="">Todos los planes</option>
+              @for (studyPlan of studyPlans.value()?.data; track studyPlan.id) {
+                <option [value]="studyPlan.id">{{ studyPlan.name }}</option>
+              }
+            </select>
+          </ui-field>
+        </ui-filter-menu>
+        <ui-table-count [total]="total()" one="grupo" other="grupos" />
+        @if (query.activeFilters()) {
+          <ng-container uiToolbarChips>
+            <ui-filter-chip [label]="'Plan: ' + selectedStudyPlanName()" (remove)="query.filters.studyPlanId.set('')" />
+            <button uiButton variant="ghost" size="sm" type="button" (click)="query.clear()">Limpiar filtros</button>
+          </ng-container>
+        }
+      </ui-table-toolbar>
+      <table uiTable [(sort)]="query.sort" [attr.aria-busy]="classGroups.isLoading()">
         <thead>
           <tr>
-            <th>Nombre</th>
-            <th>Profesor</th>
-            <th>Plan de estudio</th>
-            <th>Fecha de creación</th>
-            <th>Fecha de actualización</th>
+            <th uiSortHeader="name">Nombre</th>
+            <th uiSortHeader="teacher">Profesor</th>
+            <th uiSortHeader="studyPlan">Plan de estudio</th>
+            <th uiSortHeader="createdAt">Fecha de creación</th>
+            <th uiSortHeader="updatedAt">Fecha de actualización</th>
             <th class="w-12"><span class="sr-only">Acciones</span></th>
           </tr>
         </thead>
         @switch (classGroupsList.phase()) {
           @case ('skeleton') {
-            <tbody uiTableSkeleton [rows]="pageSize()" [columns]="6"></tbody>
+            <tbody uiTableSkeleton [rows]="query.pageSize()" [columns]="6"></tbody>
           }
           @case ('error') {
             <tbody>
@@ -139,14 +147,8 @@ type StudyPlanRow = {
                   </td>
                 </tr>
               } @empty {
-                @if (form.searchText().value()) {
-                  <tr
-                    uiTableEmpty
-                    [columns]="6"
-                    icon="search-x"
-                    title="Sin resultados"
-                    description="Ningún resultado coincide con la búsqueda."
-                  ></tr>
+                @if (query.filtered()) {
+                  <tr uiTableNoResults [columns]="6" (clear)="query.clear()"></tr>
                 } @else {
                   <tr uiTableEmpty [columns]="6" icon="users" title="Aún no hay grupos"></tr>
                 }
@@ -155,59 +157,37 @@ type StudyPlanRow = {
           }
         }
       </table>
-      <div class="p-4 rounded-b-lg">
-        <lib-paginator
-          [total]="total()"
-          [page]="page()"
-          [pageSize]="pageSize()"
-          (pageChange)="page.set($event)"
-          (pageSizeChange)="pageSize.set($event)"
-        />
-      </div>
-    </div>
+      <ui-paginator [query]="query" [total]="total()" />
+    </ui-table-panel>
   `,
 })
 export default class ClassGroups {
   /** Name of the selected filter, for its chip. */
   protected readonly selectedStudyPlanName = computed(
-    () => (this.studyPlans.value()?.data ?? []).find((x) => x.id === this.form.studyPlanId().value())?.name ?? '',
+    () => (this.studyPlans.value()?.data ?? []).find((x) => x.id === this.query.filters.studyPlanId())?.name ?? '',
   );
   private modal = inject(Modal);
   private http = inject(HttpClient);
   private store = inject(Store);
   private confirmation = inject(Confirmation);
   private toasts = inject(Toast);
-  private formModel = signal<{ searchText: string; teacherId: string; studyPlanId: string }>({
-    searchText: '',
-    teacherId: '',
-    studyPlanId: '',
+  protected readonly query = tableQuery({
+    sort: { active: 'name', direction: 'asc' },
+    filters: { studyPlanId: '' },
   });
-
-  public form = form(this.formModel, (f) => {
-    // Add validation rules here if needed
-    debounce(f.searchText, 400);
-  });
-
-  pageSize = signal(10);
-  page = signal(1);
   total = computed(() => this.classGroupsList.rows()?.meta?.total ?? 0);
 
   public classGroups = httpResource<PaginatedResponse<ClassGroupRow>>(() => {
     const schoolId = this.store.currentSchoolId();
-    const page = this.page();
-    const pageSize = this.pageSize();
     if (!schoolId) {
       return undefined;
     }
     return {
       url: '/api/v1/class-groups',
       params: toFetchQueryRecord({
+        ...this.query.params(),
         schoolId,
-        page,
-        pageSize,
-        search: this.form.searchText().value(),
-        teacherId: this.form.teacherId().value(),
-        studyPlanId: this.form.studyPlanId().value(),
+        studyPlanId: this.query.filters.studyPlanId(),
       }),
     };
   });

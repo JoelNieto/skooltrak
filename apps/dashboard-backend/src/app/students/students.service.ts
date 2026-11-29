@@ -22,6 +22,7 @@ import { PrismaService, STUDENT_PERSONAL_DETAILS } from '../prisma.service';
 import { CreateStudentInput } from './dto/create-student.input';
 import { UpdateStudentInput } from './dto/update-student.input';
 import { PLAN_METRIC_INCLUDE, withEffectiveMetric } from '../study-plans/plan-settings';
+import { listOrderBy, ListSorts } from '../list-order';
 
 export const STUDENT_DENIED = 'No tienes acceso a este estudiante';
 export const REFS_DENIED = 'La escuela o el grupo no pertenecen a tu organización';
@@ -35,6 +36,15 @@ const STAFF_ROLES = new Set(['ORG_ADMIN', 'ADMIN', 'SYSADMIN', 'TEACHER']);
 export function isStudentStaff(user: AuthUserContext | undefined): boolean {
   return STAFF_ROLES.has(user?.role?.toUpperCase() ?? '');
 }
+
+/** The columns the list sorts by (the table's uiSortHeader keys). */
+const STUDENT_SORTS = {
+  name: (d) => [{ firstName: d }, { fatherName: d }],
+  documentId: (d) => ({ documentId: d }),
+  enrollmentStatus: (d) => ({ enrollmentStatus: d }),
+  classGroup: (d) => ({ classGroup: { name: d } }),
+  createdAt: (d) => ({ createdAt: d }),
+} satisfies ListSorts<Prisma.StudentOrderByWithRelationInput>;
 
 @Injectable({ scope: Scope.REQUEST })
 export class StudentsService {
@@ -379,31 +389,33 @@ export class StudentsService {
     const req = this.request;
     const { organizationId } = req.user as any;
 
-    const orConditions: Prisma.StudentWhereInput[] = [
-      { user: { firstName: { contains: search, mode: 'insensitive' } } },
-      { user: { lastName: { contains: search, mode: 'insensitive' } } },
-      { user: { email: { contains: search, mode: 'insensitive' } } },
-    ];
+    const where: Prisma.StudentWhereInput = {
+      organizationId,
+      ...(search
+        ? {
+            OR: [
+              { firstName: { contains: search, mode: 'insensitive' } },
+              { fatherName: { contains: search, mode: 'insensitive' } },
+              { motherName: { contains: search, mode: 'insensitive' } },
+              { documentId: { contains: search, mode: 'insensitive' } },
+              { user: { email: { contains: search, mode: 'insensitive' } } },
+            ],
+          }
+        : {}),
+    };
 
     const [data, total] = await this.prisma.$transaction([
       this.prisma.student.findMany({
-        where: {
-          organizationId,
-          OR: orConditions,
-        },
+        where,
         include: { classGroup: true, user: true },
         skip,
         take: pageSize,
-        orderBy: {
-          [orderBy ?? 'createdAt']: orderDirection,
-        },
+        orderBy: listOrderBy<Prisma.StudentOrderByWithRelationInput>({ orderBy, orderDirection }, STUDENT_SORTS, {
+          orderBy: 'name',
+          orderDirection: 'asc',
+        }),
       }),
-      this.prisma.student.count({
-        where: {
-          organizationId,
-          OR: orConditions,
-        },
-      }),
+      this.prisma.student.count({ where }),
     ]);
     return new PaginatedResponseDto(data, total, page, pageSize);
   }

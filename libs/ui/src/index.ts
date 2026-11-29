@@ -46,3 +46,5 @@ export * from './lib/ui/components/skeleton';
 export * from './lib/ui/components/table-states';
 export * from './lib/ui/components/table-toolbar';
 export * from './lib/ui/components/filter-menu';
+export * from './lib/ui/components/table-panel';
+export * from './lib/ui/services/table-query';

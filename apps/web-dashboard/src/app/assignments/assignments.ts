@@ -2,13 +2,21 @@ import {
   Badge,
   Breadcrumbs,
   Button,
-  Card,
   Icon,
+  UiPaginator,
+  UiSortHeader,
   UiTable,
+  UiTableCount,
   UiTableEmpty,
   UiTableError,
+  UiTableNoResults,
+  UiTablePanel,
+  UiTableSearch,
   UiTableSkeleton,
+  UiTableToolbar,
+  clientRows,
   listState,
+  tableQuery,
 } from '#/ui';
 import { DatePipe } from '@angular/common';
 import { Component, Pipe, PipeTransform, computed, inject, signal } from '@angular/core';
@@ -35,54 +43,79 @@ export class StripHtmlPipe implements PipeTransform {
 @Component({
   selector: 'app-assignments',
   imports: [
+    Badge,
     Breadcrumbs,
-    Card,
+    Button,
+    DatePipe,
+    Icon,
+    RouterLink,
+    StripHtmlPipe,
+    UiPaginator,
+    UiSortHeader,
     UiTable,
+    UiTableCount,
     UiTableEmpty,
     UiTableError,
+    UiTableNoResults,
+    UiTablePanel,
+    UiTableSearch,
     UiTableSkeleton,
-    Badge,
-    Button,
-    RouterLink,
-    DatePipe,
-    StripHtmlPipe,
-    Icon,
+    UiTableToolbar,
   ],
 
   template: `<ui-breadcrumbs [items]="[{ label: 'Inicio', link: '/' }, { label: 'Asignaciones' }]" />
-    <h1 class="text-2xl font-semibold mb-2">Asignaciones</h1>
-    <div class="flex items-center gap-2 justify-between px-8">
-      <div class="flex items-center gap-2 flex-1">
-        <button uiButton iconOnly aria-label="Semana anterior" (click)="previousWeek()">
-          <ui-icon name="chevron-left" />
-        </button>
-
-        <button uiButton iconOnly aria-label="Semana siguiente" (click)="nextWeek()">
-          <ui-icon name="chevron-right" />
-        </button>
-      </div>
-      <div class="flex-1 text-center text-ink-strong">{{ startDate() | date }} - {{ endDate() | date }}</div>
-      <div class="flex-1 flex justify-end">
-        <button uiButton (click)="today()"><ui-icon name="calendar-check" /> Hoy</button>
-      </div>
-    </div>
-    <div uiCard class="overflow-x-auto mt-4">
-      <table uiTable [attr.aria-busy]="assignmentDatesResource.isLoading()">
+    <h1 class="mb-4 text-2xl font-semibold">Asignaciones</h1>
+    <ui-table-panel>
+      <ui-table-toolbar label="Filtrar asignaciones">
+        <div class="flex items-center gap-1">
+          <button
+            uiButton
+            variant="ghost"
+            size="sm"
+            iconOnly
+            type="button"
+            aria-label="Semana anterior"
+            (click)="previousWeek()"
+          >
+            <ui-icon name="chevron-left" />
+          </button>
+          <span class="min-w-48 text-center text-sm font-medium text-ink-strong"
+            >{{ startDate() | date }} – {{ endDate() | date }}</span
+          >
+          <button
+            uiButton
+            variant="ghost"
+            size="sm"
+            iconOnly
+            type="button"
+            aria-label="Semana siguiente"
+            (click)="nextWeek()"
+          >
+            <ui-icon name="chevron-right" />
+          </button>
+          <button uiButton size="sm" type="button" (click)="today()">
+            <ui-icon name="calendar-check" class="text-base" /> Hoy
+          </button>
+        </div>
+        <ui-table-search [query]="query" placeholder="Buscar por título, curso o profesor" />
+        <ui-table-count [total]="view.total()" one="asignación" other="asignaciones" />
+      </ui-table-toolbar>
+      <table uiTable [(sort)]="query.sort" [attr.aria-busy]="assignmentDatesResource.isLoading()">
         <thead>
           <tr>
-            <th>Título</th>
+            <th uiSortHeader="title">Título</th>
             <th>Detalles</th>
-            <th>Fecha de entrega</th>
+            <th uiSortHeader="date">Fecha de entrega</th>
             @if (!isStudent()) {
-              <th>Grupo</th>
+              <th uiSortHeader="classGroup">Grupo</th>
             }
-            <th>Curso</th>
-            <th>Profesor</th>
+            <th uiSortHeader="course">Curso</th>
+            <th uiSortHeader="teacher">Profesor</th>
           </tr>
         </thead>
         @switch (assignmentsList.phase()) {
           @case ('skeleton') {
-            <tbody uiTableSkeleton [columns]="columns()"></tbody>
+            <tbody uiTableSkeleton [rows]="query.pageSize()" [columns]="columns()"></tbody>
           }
           @case ('error') {
             <tbody>
@@ -91,7 +124,7 @@ export class StripHtmlPipe implements PipeTransform {
           }
           @case ('ready') {
             <tbody>
-              @for (item of assignmentsList.rows() ?? []; track item.id) {
+              @for (item of view.rows(); track item.id) {
                 <tr>
                   <td>
                     <a [routerLink]="['/assignments', item.assignment.id]" class="link link-primary">{{
@@ -114,19 +147,24 @@ export class StripHtmlPipe implements PipeTransform {
                   </td>
                 </tr>
               } @empty {
-                <tr
-                  uiTableEmpty
-                  [columns]="columns()"
-                  icon="calendar-x"
-                  title="No hay asignaciones esta semana"
-                  description="Usa las flechas para ver otras semanas."
-                ></tr>
+                @if (query.filtered()) {
+                  <tr uiTableNoResults [columns]="columns()" (clear)="query.clear()"></tr>
+                } @else {
+                  <tr
+                    uiTableEmpty
+                    [columns]="columns()"
+                    icon="calendar-x"
+                    title="No hay asignaciones esta semana"
+                    description="Usa las flechas para ver otras semanas."
+                  ></tr>
+                }
               }
             </tbody>
           }
         }
       </table>
-    </div>`,
+      <ui-paginator [query]="query" [total]="view.total()" />
+    </ui-table-panel> `,
 })
 export default class Assignments {
   private store = inject(Store);
@@ -140,16 +178,22 @@ export default class Assignments {
   public startDate = computed(() => startOfWeek(this.currentDate(), { weekStartsOn: 1 }));
   public endDate = computed(() => endOfWeek(this.currentDate(), { weekStartsOn: 1 }));
 
+  /** Soonest first. A new week starts again on its first page. */
+  protected readonly query = tableQuery({ sort: { active: 'date', direction: 'asc' } });
+
   public nextWeek() {
     this.currentDate.set(addDays(this.currentDate(), 7));
+    this.query.page.set(1);
   }
 
   public previousWeek() {
     this.currentDate.set(subDays(this.currentDate(), 7));
+    this.query.page.set(1);
   }
 
   public today() {
     this.currentDate.set(new Date());
+    this.query.page.set(1);
   }
 
   public assignmentDatesResource = rxResource({
@@ -198,4 +242,19 @@ export default class Assignments {
   });
   /** assignments with smooth loading: this week's rows stay while the next week loads. */
   protected readonly assignmentsList = listState(this.assignmentDatesResource);
+  /** The week's assignments come in full; search, sort and pages apply here. */
+  protected readonly view = clientRows(this.assignmentsList.rows, this.query, {
+    search: (r) => [r.assignment.title, r.assignment.course.name, teacherName(r.assignment.teacher), r.classGroup.name],
+    sort: {
+      title: (r) => r.assignment.title,
+      date: (r) => r.date,
+      classGroup: (r) => r.classGroup.name,
+      course: (r) => r.assignment.course.name,
+      teacher: (r) => teacherName(r.assignment.teacher),
+    },
+  });
+}
+
+function teacherName(t: { firstName: string; fatherName: string }): string {
+  return `${t.firstName} ${t.fatherName}`;
 }

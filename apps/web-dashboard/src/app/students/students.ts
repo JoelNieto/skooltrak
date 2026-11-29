@@ -3,26 +3,28 @@ import {
   BadgeTone,
   Breadcrumbs,
   Button,
-  Card,
   Confirmation,
   Icon,
-  Pagination,
-  PaginatorV2,
   Toast,
-  UiInputGroup,
+  UiPaginator,
   UiRowAction,
   UiRowActions,
+  UiSortHeader,
   UiTable,
+  UiTableCount,
   UiTableEmpty,
   UiTableError,
+  UiTableNoResults,
+  UiTablePanel,
+  UiTableSearch,
   UiTableSkeleton,
   UiTableToolbar,
   listState,
+  tableQuery,
 } from '#/ui';
 import { DatePipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { $Enums } from '@generated/prisma';
 import { filter, of, switchMap } from 'rxjs';
@@ -56,59 +58,53 @@ type StudentRow = {
 
 @Component({
   imports: [
-    UiTableToolbar,
-    Breadcrumbs,
-    Card,
-    UiTable,
     Badge,
+    Breadcrumbs,
     Button,
     DatePipe,
-    RouterLink,
-    PaginatorV2,
-    FormsModule,
-    UiInputGroup,
     Icon,
+    RouterLink,
+    UiPaginator,
     UiRowActions,
+    UiSortHeader,
+    UiTable,
+    UiTableCount,
     UiTableEmpty,
     UiTableError,
+    UiTableNoResults,
+    UiTablePanel,
+    UiTableSearch,
     UiTableSkeleton,
+    UiTableToolbar,
   ],
-  providers: [Pagination],
   template: `
     <ui-breadcrumbs [items]="[{ label: 'Inicio', link: '/' }, { label: 'Alumnos' }]" />
-    <h1 class="text-2xl font-semibold mb-2">Alumnos</h1>
-    <ui-table-toolbar>
-      <label uiInputGroup size="sm">
-        <ui-icon name="search" class="text-base text-ink-subtle" />
-        <input
-          aria-label="Buscar"
-          class="pl-0"
-          type="search"
-          placeholder="Buscar..."
-          [(ngModel)]="searchText"
-          (input)="pagination.updateSearch($event.target.value)"
-        />
-      </label>
-      <a uiToolbarEnd uiButton variant="primary" size="sm" routerLink="/students/new">
-        <ui-icon name="circle-plus" class="text-base" /> Agregar Alumno
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <h1 class="text-2xl font-semibold">Alumnos</h1>
+      <a uiButton variant="primary" routerLink="/students/new">
+        <ui-icon name="circle-plus" class="text-base" /> Agregar alumno
       </a>
-    </ui-table-toolbar>
-    <div uiCard class="overflow-x-auto mt-4">
-      <table uiTable [attr.aria-busy]="students.isLoading()">
+    </div>
+    <ui-table-panel>
+      <ui-table-toolbar label="Filtrar alumnos">
+        <ui-table-search [query]="query" placeholder="Buscar por nombre, documento o correo" />
+        <ui-table-count [total]="total()" one="alumno" other="alumnos" />
+      </ui-table-toolbar>
+      <table uiTable [(sort)]="query.sort" [attr.aria-busy]="students.isLoading()">
         <thead>
           <tr>
-            <th>Nombre</th>
+            <th uiSortHeader="name">Nombre</th>
             <th>Correo</th>
-            <th>Documento</th>
-            <th>Estado</th>
-            <th>Grupo</th>
-            <th>Fecha de creación</th>
+            <th uiSortHeader="documentId">Documento</th>
+            <th uiSortHeader="enrollmentStatus">Estado</th>
+            <th uiSortHeader="classGroup">Grupo</th>
+            <th uiSortHeader="createdAt">Fecha de creación</th>
             <th class="w-12"><span class="sr-only">Acciones</span></th>
           </tr>
         </thead>
         @switch (studentsList.phase()) {
           @case ('skeleton') {
-            <tbody uiTableSkeleton [rows]="pageSize()" [columns]="7"></tbody>
+            <tbody uiTableSkeleton [rows]="query.pageSize()" [columns]="7"></tbody>
           }
           @case ('error') {
             <tbody>
@@ -161,14 +157,8 @@ type StudentRow = {
                   </td>
                 </tr>
               } @empty {
-                @if (searchText()) {
-                  <tr
-                    uiTableEmpty
-                    [columns]="7"
-                    icon="search-x"
-                    title="Sin resultados"
-                    description="Ningún resultado coincide con la búsqueda."
-                  ></tr>
+                @if (query.filtered()) {
+                  <tr uiTableNoResults [columns]="7" (clear)="query.clear()"></tr>
                 } @else {
                   <tr
                     uiTableEmpty
@@ -183,38 +173,21 @@ type StudentRow = {
           }
         }
       </table>
-      <div class="p-4 rounded-b-lg ">
-        <lib-paginator
-          [total]="total()"
-          [page]="page()"
-          [pageSize]="pageSize()"
-          (pageChange)="page.set($event)"
-          (pageSizeChange)="pageSize.set($event)"
-        />
-      </div>
-    </div>
+      <ui-paginator [query]="query" [total]="total()" />
+    </ui-table-panel>
   `,
 })
 export default class Students {
   private http = inject(HttpClient);
   private toasts = inject(Toast);
   private confirmation = inject(Confirmation);
-  public searchText = signal('');
-  public pagination = inject(Pagination);
+  protected readonly query = tableQuery({ sort: { active: 'name', direction: 'asc' } });
   public auth = inject(Auth);
-  public page = signal(1);
-  public pageSize = signal(10);
   public total = computed(() => this.studentsList.rows()?.meta?.total ?? 0);
 
   public students = httpResource<PaginatedResponse<StudentRow>>(() => ({
     url: '/api/v1/students',
-    params: toFetchQueryRecord({
-      page: this.page(),
-      pageSize: this.pageSize(),
-      search: this.searchText(),
-      orderBy: this.pagination.sortBy(),
-      orderDirection: this.pagination.sortOrder(),
-    }),
+    params: toFetchQueryRecord(this.query.params()),
   }));
   /** students with smooth loading: previous rows stay while the next page / sort / search loads. */
   protected readonly studentsList = listState(this.students);

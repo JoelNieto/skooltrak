@@ -11,6 +11,7 @@ type PaginationState = {
   sortOrder: 'asc' | 'desc';
 };
 
+/** @deprecated Lists use tableQuery() (table-query.ts). Kept for web-admin. */
 @Injectable()
 export class Pagination {
   #search = signal('');

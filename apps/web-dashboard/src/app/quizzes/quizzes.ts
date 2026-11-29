@@ -1,16 +1,24 @@
 import {
   Breadcrumbs,
   Button,
-  Card,
   Confirmation,
   Toast,
+  UiPaginator,
   UiRowAction,
   UiRowActions,
+  UiSortHeader,
   UiTable,
+  UiTableCount,
   UiTableEmpty,
   UiTableError,
+  UiTableNoResults,
+  UiTablePanel,
+  UiTableSearch,
   UiTableSkeleton,
+  UiTableToolbar,
+  clientRows,
   listState,
+  tableQuery,
 } from '#/ui';
 import { DatePipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
@@ -34,40 +42,50 @@ type QuizListItem = {
   selector: 'app-quizzes',
   imports: [
     Breadcrumbs,
-    Card,
+    Button,
+    DatePipe,
+    RouterLink,
+    StripHtmlPipe,
+    UiPaginator,
+    UiRowActions,
+    UiSortHeader,
     UiTable,
+    UiTableCount,
     UiTableEmpty,
     UiTableError,
+    UiTableNoResults,
+    UiTablePanel,
+    UiTableSearch,
     UiTableSkeleton,
-    UiRowActions,
-    Button,
-    RouterLink,
-    DatePipe,
-    StripHtmlPipe,
+    UiTableToolbar,
   ],
   template: `
     <ui-breadcrumbs [items]="[{ label: 'Inicio', link: '/' }, { label: 'Quizes' }]" />
-    <div class="flex items-center justify-between">
-      <h1 class="text-2xl font-semibold mb-2">Quizes</h1>
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <h1 class="text-2xl font-semibold">Quizes</h1>
       @if (canManage()) {
         <a uiButton variant="primary" routerLink="new">Nuevo quiz</a>
       }
     </div>
-    <div uiCard class="overflow-x-auto mt-4">
-      <table uiTable [attr.aria-busy]="quizzesResource.isLoading()">
+    <ui-table-panel>
+      <ui-table-toolbar label="Filtrar quizzes">
+        <ui-table-search [query]="query" placeholder="Buscar por título, curso o profesor" />
+        <ui-table-count [total]="view.total()" one="quiz" other="quizzes" />
+      </ui-table-toolbar>
+      <table uiTable [(sort)]="query.sort" [attr.aria-busy]="quizzesResource.isLoading()">
         <thead>
           <tr>
-            <th>Título</th>
+            <th uiSortHeader="title">Título</th>
             <th>Descripción</th>
-            <th>Curso</th>
-            <th>Profesor</th>
-            <th>Creado</th>
+            <th uiSortHeader="course">Curso</th>
+            <th uiSortHeader="teacher">Profesor</th>
+            <th uiSortHeader="createdAt">Creado</th>
             <th class="w-12"><span class="sr-only">Acciones</span></th>
           </tr>
         </thead>
         @switch (quizzesList.phase()) {
           @case ('skeleton') {
-            <tbody uiTableSkeleton [columns]="6"></tbody>
+            <tbody uiTableSkeleton [rows]="query.pageSize()" [columns]="6"></tbody>
           }
           @case ('error') {
             <tbody>
@@ -76,7 +94,7 @@ type QuizListItem = {
           }
           @case ('ready') {
             <tbody>
-              @for (item of quizzesList.rows() ?? []; track item.id) {
+              @for (item of view.rows(); track item.id) {
                 <tr>
                   <td>
                     <a [routerLink]="['/quizzes', item.id]" class="link link-primary">
@@ -102,17 +120,22 @@ type QuizListItem = {
                   </td>
                 </tr>
               } @empty {
-                <tr uiTableEmpty [columns]="6" icon="list-checks" title="Aún no hay quizzes">
-                  @if (canManage()) {
-                    <a uiButton size="sm" routerLink="new">Nuevo quiz</a>
-                  }
-                </tr>
+                @if (query.filtered()) {
+                  <tr uiTableNoResults [columns]="6" (clear)="query.clear()"></tr>
+                } @else {
+                  <tr uiTableEmpty [columns]="6" icon="list-checks" title="Aún no hay quizzes">
+                    @if (canManage()) {
+                      <a uiButton size="sm" routerLink="new">Nuevo quiz</a>
+                    }
+                  </tr>
+                }
               }
             </tbody>
           }
         }
       </table>
-    </div>
+      <ui-paginator [query]="query" [total]="view.total()" />
+    </ui-table-panel>
   `,
 })
 export default class Quizzes {
@@ -133,6 +156,17 @@ export default class Quizzes {
 
   /** quizzes with smooth loading: rows stay while the list reloads after a delete. */
   protected readonly quizzesList = listState(this.quizzesResource);
+  /** Newest first. The organization's quizzes come in full; search, sort and pages apply here. */
+  protected readonly query = tableQuery({ sort: { active: 'createdAt', direction: 'desc' } });
+  protected readonly view = clientRows(this.quizzesList.rows, this.query, {
+    search: (q) => [q.title, q.course?.name, teacherName(q)],
+    sort: {
+      title: (q) => q.title,
+      course: (q) => q.course?.name,
+      teacher: (q) => teacherName(q),
+      createdAt: (q) => q.createdAt,
+    },
+  });
 
   protected readonly canManage = computed(() => this.auth.hasPermission('MANAGE_QUIZZES'));
 
@@ -170,4 +204,8 @@ export default class Quizzes {
         },
       });
   }
+}
+
+function teacherName(q: QuizListItem): string | undefined {
+  return q.teacher ? `${q.teacher.firstName} ${q.teacher.fatherName}` : undefined;
 }

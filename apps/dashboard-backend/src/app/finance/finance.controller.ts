@@ -48,10 +48,12 @@ export class FinanceController {
   @Get('accounts')
   @RequirePermissions(Perm.VIEW_FINANCIALS)
   @ApiOperation({ summary: 'Family accounts of a school (FR-FIN-001.2)' })
-  @ApiQuery({ name: 'q', required: false })
+  @ApiQuery({ name: 'search', required: false, description: 'Also accepted as `q`' })
   @ApiQuery({ name: 'overdue', required: false, type: Boolean })
   @ApiQuery({ name: 'page', required: false, type: Number })
-  @ApiQuery({ name: 'take', required: false, type: Number })
+  @ApiQuery({ name: 'pageSize', required: false, type: Number, description: 'Also accepted as `take`' })
+  @ApiQuery({ name: 'orderBy', required: false, enum: ['name', 'dueAmount', 'overdueAmount', 'creditAmount'] })
+  @ApiQuery({ name: 'orderDirection', required: false, enum: ['asc', 'desc'] })
   async listAccounts(
     @Req() req: AuthenticatedRequest,
     @Query('schoolId') schoolId: string,
@@ -59,13 +61,20 @@ export class FinanceController {
     @Query('overdue') overdue?: string,
     @Query('page') page?: string,
     @Query('take') take?: string,
+    @Query('search') search?: string,
+    @Query('pageSize') pageSize?: string,
+    @Query('orderBy') orderBy?: string,
+    @Query('orderDirection') orderDirection?: string,
   ): Promise<FinanceAccountList> {
     await assertFinanceStaffOfSchool(this.prisma, req.user, schoolId);
+    const size = pageSize ?? take;
     return this.accounts.list(schoolId, {
-      q,
+      q: search ?? q,
       overdue: overdue === 'true',
       page: page ? Number(page) || 1 : 1,
-      take: take ? Number(take) || undefined : undefined,
+      take: size ? Number(size) || undefined : undefined,
+      orderBy,
+      orderDirection: orderDirection === 'desc' || orderDirection === 'asc' ? orderDirection : undefined,
     });
   }
 
@@ -218,7 +227,9 @@ export class FinanceController {
   @ApiQuery({ name: 'from', required: false })
   @ApiQuery({ name: 'to', required: false })
   @ApiQuery({ name: 'page', required: false, type: Number })
-  @ApiQuery({ name: 'take', required: false, type: Number })
+  @ApiQuery({ name: 'pageSize', required: false, type: Number, description: 'Also accepted as `take`' })
+  @ApiQuery({ name: 'orderBy', required: false, enum: ['receiptNumber', 'receivedAt', 'method', 'amount'] })
+  @ApiQuery({ name: 'orderDirection', required: false, enum: ['asc', 'desc'] })
   async listPayments(
     @Req() req: AuthenticatedRequest,
     @Query('schoolId') schoolId: string,
@@ -227,14 +238,20 @@ export class FinanceController {
     @Query('to') to?: string,
     @Query('page') page?: string,
     @Query('take') take?: string,
+    @Query('pageSize') pageSize?: string,
+    @Query('orderBy') orderBy?: string,
+    @Query('orderDirection') orderDirection?: string,
   ): Promise<FinancePaymentList> {
     await assertFinanceStaffOfSchool(this.prisma, req.user, schoolId);
+    const size = pageSize ?? take;
     return this.payments.list(schoolId, {
       method: method && method in PaymentMethod ? (method as PaymentMethod) : undefined,
       from,
       to,
       page: page ? Number(page) || 1 : 1,
-      take: take ? Number(take) || undefined : undefined,
+      take: size ? Number(size) || undefined : undefined,
+      orderBy,
+      orderDirection: orderDirection === 'desc' || orderDirection === 'asc' ? orderDirection : undefined,
     });
   }
 

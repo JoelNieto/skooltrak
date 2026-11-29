@@ -1,23 +1,58 @@
 import {
   Badge,
   Button,
-  Card,
   Icon,
-  listState,
   Toast,
+  UiField,
+  UiFilterChip,
+  UiFilterMenu,
   UiIconName,
+  UiPaginator,
+  UiSelect,
+  UiSortHeader,
   UiTable,
+  UiTableCount,
   UiTableEmpty,
   UiTableError,
+  UiTableNoResults,
+  UiTablePanel,
+  UiTableSearch,
   UiTableSkeleton,
+  UiTableToolbar,
+  clientRows,
+  listState,
+  tableQuery,
 } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, inject, input, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
+
+type SubmissionFilter = '' | 'submitted' | 'pending' | 'unreviewed';
 
 @Component({
   selector: 'app-assignment-submissions-list',
-  imports: [Card, UiTable, UiTableEmpty, UiTableError, UiTableSkeleton, Badge, Button, Icon],
+  imports: [
+    Badge,
+    Button,
+    FormsModule,
+    Icon,
+    UiField,
+    UiFilterChip,
+    UiFilterMenu,
+    UiPaginator,
+    UiSelect,
+    UiSortHeader,
+    UiTable,
+    UiTableCount,
+    UiTableEmpty,
+    UiTableError,
+    UiTableNoResults,
+    UiTablePanel,
+    UiTableSearch,
+    UiTableSkeleton,
+    UiTableToolbar,
+  ],
   template: `
     <div class="space-y-4">
       @let students = studentsList.rows() ?? [];
@@ -44,20 +79,43 @@ import { firstValueFrom } from 'rxjs';
         </div>
       }
 
-      <div uiCard class="overflow-x-auto">
-        <table uiTable [attr.aria-busy]="studentsResource.isLoading()">
+      <ui-table-panel>
+        <ui-table-toolbar label="Filtrar entregas">
+          <ui-table-search [query]="query" placeholder="Buscar estudiante" />
+          <ui-filter-menu [activeCount]="query.activeFilters()" (clear)="query.clearFilters()">
+            <ui-field label="Estado">
+              <select uiSelect [(ngModel)]="query.filters.status">
+                <option value="">Todos</option>
+                <option value="submitted">Entregados</option>
+                <option value="pending">Pendientes</option>
+                <option value="unreviewed">Entregados sin revisar</option>
+              </select>
+            </ui-field>
+          </ui-filter-menu>
+          <ui-table-count [total]="view.total()" one="estudiante" other="estudiantes" />
+          @if (query.activeFilters()) {
+            <ng-container uiToolbarChips>
+              <ui-filter-chip
+                [label]="'Estado: ' + statusLabel[query.filters.status()]"
+                (remove)="query.filters.status.set('')"
+              />
+              <button uiButton variant="ghost" size="sm" type="button" (click)="query.clear()">Limpiar filtros</button>
+            </ng-container>
+          }
+        </ui-table-toolbar>
+        <table uiTable [(sort)]="query.sort" [attr.aria-busy]="studentsResource.isLoading()">
           <thead>
             <tr>
-              <th>Estudiante</th>
-              <th>Estado</th>
-              <th>Fecha de entrega</th>
+              <th uiSortHeader="name">Estudiante</th>
+              <th uiSortHeader="status">Estado</th>
+              <th uiSortHeader="submittedAt">Fecha de entrega</th>
               <th>Archivo</th>
               <th><span class="sr-only">Acciones</span></th>
             </tr>
           </thead>
           @switch (studentsList.phase()) {
             @case ('skeleton') {
-              <tbody uiTableSkeleton [columns]="5"></tbody>
+              <tbody uiTableSkeleton [rows]="query.pageSize()" [columns]="5"></tbody>
             }
             @case ('error') {
               <tbody>
@@ -71,7 +129,7 @@ import { firstValueFrom } from 'rxjs';
             }
             @case ('ready') {
               <tbody>
-                @for (student of students; track student.id ?? '') {
+                @for (student of view.rows(); track student.id) {
                   @let submission = student.assignmentSubmissions[0];
                   <tr>
                     <td>
@@ -163,13 +221,18 @@ import { firstValueFrom } from 'rxjs';
                     </td>
                   </tr>
                 } @empty {
-                  <tr uiTableEmpty [columns]="5" icon="users" title="No hay estudiantes inscritos en este curso"></tr>
+                  @if (query.filtered()) {
+                    <tr uiTableNoResults [columns]="5" (clear)="query.clear()"></tr>
+                  } @else {
+                    <tr uiTableEmpty [columns]="5" icon="users" title="No hay estudiantes inscritos en este curso"></tr>
+                  }
                 }
               </tbody>
             }
           }
         </table>
-      </div>
+        <ui-paginator [query]="query" [total]="view.total()" />
+      </ui-table-panel>
     </div>
   `,
 })
@@ -199,6 +262,41 @@ export default class AssignmentSubmissionsList {
 
   /** students with smooth loading: rows stay while the list reloads after a review. */
   protected readonly studentsList = listState(this.studentsResource);
+
+  /** The whole class on one page by default (a roster), alphabetical by surname. */
+  protected readonly query = tableQuery({
+    sort: { active: 'name', direction: 'asc' },
+    pageSize: 50,
+    filters: { status: '' as SubmissionFilter },
+  });
+  protected readonly statusLabel: Record<SubmissionFilter, string> = {
+    '': 'Todos',
+    submitted: 'Entregados',
+    pending: 'Pendientes',
+    unreviewed: 'Entregados sin revisar',
+  };
+  protected readonly view = clientRows(this.studentsList.rows, this.query, {
+    search: (s) => [s.firstName, s.fatherName, s.motherName],
+    sort: {
+      name: (s) => `${s.fatherName} ${s.motherName} ${s.firstName}`,
+      // Pending first when ascending, then delivered, then reviewed.
+      status: (s) => (!s.assignmentSubmissions[0] ? 0 : s.assignmentSubmissions[0].reviewedAt ? 2 : 1),
+      submittedAt: (s) => (s.assignmentSubmissions[0]?.submittedAt as string | Date | undefined) ?? null,
+    },
+    filter: (s, f) => {
+      const submission = s.assignmentSubmissions[0];
+      switch (f.status) {
+        case 'submitted':
+          return !!submission;
+        case 'pending':
+          return !submission;
+        case 'unreviewed':
+          return !!submission && !submission.reviewedAt;
+        default:
+          return true;
+      }
+    },
+  });
 
   /** BR-HOM-001.17: the course's teacher marks a submission reviewed (feeds "Entregas por revisar"). */
   async toggleReviewed(submission: { id: string; reviewedAt?: string | null }) {

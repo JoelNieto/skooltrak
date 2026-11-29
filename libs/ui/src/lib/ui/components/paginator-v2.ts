@@ -63,6 +63,7 @@ type PageItem = number | 'ellipsis';
     }
   `,
 })
+/** @deprecated Lists use tableQuery() with ui-paginator (table-panel.ts). Kept for web-admin. */
 export class PaginatorV2 {
   public page = model.required<number>();
   public pageSize = model.required<number>();

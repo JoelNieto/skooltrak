@@ -6,14 +6,19 @@ import { AttendanceFilterInput } from './dto/attendance-filter.input';
 import { CreateAttendanceSessionInput } from './dto/create-attendance-session.input';
 import { UpdateAttendanceRecordInput } from './dto/update-attendance-record.input';
 
+/** Paging as `page` + `pageSize` (the shared list query) or, as before, `skip` + `take`. */
 function filterFromQuery(q: Record<string, string | undefined>): AttendanceFilterInput {
+  const pageSize = q['pageSize'] != null ? Math.min(Math.max(Number(q['pageSize']) || 10, 1), 100) : undefined;
+  const page = q['page'] != null ? Math.max(Number(q['page']) || 1, 1) : undefined;
   return {
     courseId: q['courseId']!,
     classGroupId: q['classGroupId'],
     startDate: q['startDate'] ? new Date(q['startDate']) : undefined,
     endDate: q['endDate'] ? new Date(q['endDate']) : undefined,
-    skip: q['skip'] != null ? Number(q['skip']) : undefined,
-    take: q['take'] != null ? Number(q['take']) : undefined,
+    skip: pageSize && page ? (page - 1) * pageSize : q['skip'] != null ? Number(q['skip']) : undefined,
+    take: pageSize ?? (q['take'] != null ? Number(q['take']) : undefined),
+    orderBy: q['orderBy'],
+    orderDirection: q['orderDirection'] === 'asc' ? 'asc' : q['orderDirection'] === 'desc' ? 'desc' : undefined,
   };
 }
 

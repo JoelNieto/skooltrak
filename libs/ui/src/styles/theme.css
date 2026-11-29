@@ -689,6 +689,79 @@ h3 {
   }
 }
 
+/* Search box (ui-table-search) and result count (ui-table-count) in the toolbar. */
+.ui-table-toolbar-filters > .ui-table-search {
+  display: flex;
+  flex: 1 1 14rem;
+  max-width: 22rem;
+  > .ui-input-group {
+    width: 100%;
+  }
+}
+.ui-table-count {
+  font-size: 0.8125rem;
+  color: var(--ui-ink-subtle);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* List frame (ui-table-panel): toolbar, table and paginator in one card, divided by hairlines. */
+.ui-table-panel {
+  overflow: hidden;
+}
+.ui-table-panel-toolbar {
+  padding: 0.875rem 1rem;
+  border-bottom: 1px solid var(--ui-line);
+  &:empty {
+    display: none;
+  }
+}
+.ui-table-panel-body {
+  overflow-x: auto;
+}
+.ui-table-panel-footer {
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--ui-line);
+  &:empty,
+  &:not(:has(> .ui-paginator:not([hidden]))) {
+    display: none;
+  }
+}
+
+/* Paginator (ui-paginator): rows per page, the range shown and the page buttons. */
+.ui-paginator {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  font-size: 0.8125rem;
+  color: var(--ui-ink-muted);
+  &[hidden] {
+    display: none;
+  }
+}
+.ui-paginator-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  > select {
+    width: auto;
+  }
+}
+.ui-paginator-range {
+  margin: 0 auto 0 0;
+}
+.ui-paginator-pages {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+}
+.ui-paginator-gap {
+  padding-inline: 0.25rem;
+  color: var(--ui-ink-subtle);
+}
+
 /* Filter menu (ui-filter-menu): a button with the active count and a floating panel of filters. */
 .ui-filter-menu-trigger.ui-filter-menu-on {
   background-color: var(--ui-action-subtle);

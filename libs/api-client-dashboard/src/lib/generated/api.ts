@@ -100,6 +100,7 @@ import type {
   DegreesControllerFindManyBySchoolIdParams,
   DuplicateStudyPlanInput,
   FilesControllerFilesAccessibleParams,
+  FilesControllerFilesForCourseParams,
   FilesControllerFilesOwnedParams,
   FilesControllerFilesSharedWithMeParams,
   FinanceControllerFeeAssignmentsParams,
@@ -9540,34 +9541,36 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
 /**
  * @summary Files for course
  */
- filesControllerFilesForCourse<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
- filesControllerFilesForCourse<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- filesControllerFilesForCourse<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+ filesControllerFilesForCourse<TData = void>(params?: FilesControllerFilesForCourseParams, options?: HttpClientBodyOptions): Observable<TData>;
+ filesControllerFilesForCourse<TData = void>(params?: FilesControllerFilesForCourseParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ filesControllerFilesForCourse<TData = void>(params?: FilesControllerFilesForCourseParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   filesControllerFilesForCourse<TData = void>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    params?: FilesControllerFilesForCourseParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
     if (options?.observe === 'events') {
       return this.http.get<TData>(
       `/api/v1/files/for-course`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
+        params: filteredParams,}
     );
     }
 
     if (options?.observe === 'response') {
       return this.http.get<TData>(
       `/api/v1/files/for-course`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
+        params: filteredParams,}
     );
     }
 
     return this.http.get<TData>(
       `/api/v1/files/for-course`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
-      }
+        params: filteredParams,}
     );
   }
 

@@ -5,11 +5,23 @@
  * REST API for dashboard, shell, and store clients
  * OpenAPI spec version: 1.0
  */
+import type { FinanceControllerListAccountsOrderBy } from './financeControllerListAccountsOrderBy';
+import type { FinanceControllerListAccountsOrderDirection } from './financeControllerListAccountsOrderDirection';
 
 export type FinanceControllerListAccountsParams = {
 schoolId: string;
-q?: string;
+q: string;
 overdue?: boolean;
 page?: number;
-take?: number;
+take: string;
+/**
+ * Also accepted as `q`
+ */
+search?: string;
+/**
+ * Also accepted as `take`
+ */
+pageSize?: number;
+orderBy?: FinanceControllerListAccountsOrderBy;
+orderDirection?: FinanceControllerListAccountsOrderDirection;
 };

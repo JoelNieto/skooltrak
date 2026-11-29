@@ -11,6 +11,7 @@ import {
 import { REQUEST } from '@nestjs/core';
 import { Request } from 'express';
 import { enrolledIn } from '../courses/course-roster';
+import { listOrderBy, ListSorts } from '../list-order';
 import { PrismaService } from '../prisma.service';
 import { AttendanceFilterInput } from './dto/attendance-filter.input';
 import { CreateAttendanceSessionInput } from './dto/create-attendance-session.input';
@@ -30,6 +31,12 @@ const STAFF_ROLES = new Set([...ADMIN_ROLES, 'TEACHER']);
  * - one student's records and stats: staff of the student's organization, the student, or a
  *   linked parent.
  */
+/** The columns the sessions list sorts by (the table's uiSortHeader keys). */
+const ATTENDANCE_SORTS = {
+  date: (d) => ({ date: d }),
+  classGroup: (d) => [{ classGroup: { name: d } }, { date: 'desc' }],
+} satisfies ListSorts<Prisma.AttendanceSessionOrderByWithRelationInput>;
+
 @Injectable({ scope: Scope.REQUEST })
 export class AttendanceService {
   constructor(
@@ -160,7 +167,10 @@ export class AttendanceService {
       where,
       skip,
       take,
-      orderBy: { date: 'desc' },
+      orderBy: listOrderBy<Prisma.AttendanceSessionOrderByWithRelationInput>(filter, ATTENDANCE_SORTS, {
+        orderBy: 'date',
+        orderDirection: 'desc',
+      }),
       include: {
         course: true,
         classGroup: true,

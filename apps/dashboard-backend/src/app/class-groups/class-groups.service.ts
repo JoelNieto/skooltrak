@@ -4,6 +4,16 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { CreateClassGroupInput } from './dto/create-class-group.input';
 import { UpdateClassGroupInput } from './dto/update-class-group.input';
+import { listOrderBy, ListSorts } from '../list-order';
+
+/** The columns the list sorts by (the table's uiSortHeader keys). */
+const CLASS_GROUP_SORTS = {
+  name: (d) => ({ name: d }),
+  teacher: (d) => [{ teacher: { firstName: d } }, { teacher: { fatherName: d } }],
+  studyPlan: (d) => ({ studyPlan: { name: d } }),
+  createdAt: (d) => ({ createdAt: d }),
+  updatedAt: (d) => ({ updatedAt: d }),
+} satisfies ListSorts<Prisma.ClassGroupOrderByWithRelationInput>;
 
 @Injectable()
 export class ClassGroupsService {
@@ -16,7 +26,7 @@ export class ClassGroupsService {
 
   /** `organizationId`: the caller's; the list never leaves it. `onlyGroupIds`: a student's own group. */
   async findAll(fetchDataInput: FetchDataQueryDto, organizationId: string, onlyGroupIds?: string[]) {
-    const { skip, page, pageSize, schoolId, search, studyPlanId, teacherId } = fetchDataInput;
+    const { skip, page, pageSize, schoolId, search, studyPlanId, teacherId, orderBy, orderDirection } = fetchDataInput;
     let where: Prisma.ClassGroupWhereInput = {
       organizationId,
       ...(onlyGroupIds ? { id: { in: onlyGroupIds } } : {}),
@@ -44,6 +54,14 @@ export class ClassGroupsService {
         where,
         skip,
         take: pageSize,
+        orderBy: listOrderBy<Prisma.ClassGroupOrderByWithRelationInput>(
+          { orderBy, orderDirection },
+          CLASS_GROUP_SORTS,
+          {
+            orderBy: 'name',
+            orderDirection: 'asc',
+          },
+        ),
       }),
       this.prisma.classGroup.count({ where }),
     ]);

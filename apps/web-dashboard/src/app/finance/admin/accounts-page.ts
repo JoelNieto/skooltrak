@@ -1,24 +1,29 @@
 import {
   Badge,
-  Card,
   Icon,
-  PaginatorV2,
   UiCheckbox,
   UiChoice,
   UiFilterChip,
   UiFilterMenu,
-  UiInputGroup,
+  UiPaginator,
+  UiSortHeader,
   UiTable,
+  UiTableCount,
   UiTableEmpty,
   UiTableError,
+  UiTableNoResults,
+  UiTablePanel,
+  UiTableSearch,
   UiTableSkeleton,
   UiTableToolbar,
   listState,
+  tableQuery,
 } from '#/ui';
 import { httpResource } from '@angular/common/http';
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { debounce, form, FormField } from '@angular/forms/signals';
+import { Component, effect, inject, input, untracked } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { toFetchQueryRecord } from '../../core/fetch-query-params';
 import Store from '../../core/store';
 import { FinanceAccountList, FinanceAccountSummary, money, overdueLabel } from '../finance.types';
 import { FinanceRefresh } from './finance-shell';
@@ -28,61 +33,56 @@ import { FinanceRefresh } from './finance-shell';
   selector: 'app-finance-accounts',
   imports: [
     Badge,
-    Card,
-    FormField,
+    FormsModule,
     Icon,
-    PaginatorV2,
     RouterLink,
     UiCheckbox,
     UiChoice,
     UiFilterChip,
     UiFilterMenu,
-    UiInputGroup,
+    UiPaginator,
+    UiSortHeader,
     UiTable,
+    UiTableCount,
     UiTableEmpty,
     UiTableError,
+    UiTableNoResults,
+    UiTablePanel,
+    UiTableSearch,
     UiTableSkeleton,
     UiTableToolbar,
   ],
   template: `
-    <ui-table-toolbar label="Filtrar cuentas">
-      <label uiInputGroup size="sm" class="w-full sm:w-96">
-        <ui-icon name="search" class="text-base text-ink-subtle" />
-        <input
-          type="search"
-          placeholder="Buscar por estudiante, acudiente o cédula"
-          aria-label="Buscar cuenta"
-          [formField]="filters.q"
-        />
-      </label>
-      <ui-filter-menu [activeCount]="filters.overdue().value() ? 1 : 0" (clear)="filters.overdue().value.set(false)">
-        <ui-choice label="Solo con saldo vencido">
-          <input uiCheckbox type="checkbox" [formField]="filters.overdue" />
-        </ui-choice>
-      </ui-filter-menu>
-      <span uiToolbarEnd class="text-sm text-ink-muted">{{ countLabel() }}</span>
-      @if (filters.overdue().value()) {
-        <ng-container uiToolbarChips>
-          <ui-filter-chip label="Con saldo vencido" (remove)="filters.overdue().value.set(false)" />
-        </ng-container>
-      }
-    </ui-table-toolbar>
-
-    <div uiCard class="overflow-x-auto mt-4">
-      <table uiTable [attr.aria-busy]="accounts.isLoading()">
+    <ui-table-panel>
+      <ui-table-toolbar label="Filtrar cuentas">
+        <ui-table-search [query]="query" label="Buscar cuenta" placeholder="Buscar por estudiante, acudiente o cédula" />
+        <ui-filter-menu [activeCount]="query.activeFilters()" (clear)="query.clearFilters()">
+          <ui-choice label="Solo con saldo vencido">
+            <input uiCheckbox type="checkbox" [(ngModel)]="query.filters.overdue" />
+          </ui-choice>
+        </ui-filter-menu>
+        <ui-table-count [total]="list.rows()?.total" one="cuenta" other="cuentas" />
+        @if (query.activeFilters()) {
+          <ng-container uiToolbarChips>
+            <ui-filter-chip label="Con saldo vencido" (remove)="query.filters.overdue.set(false)" />
+            <button uiButton variant="ghost" size="sm" type="button" (click)="query.clear()">Limpiar filtros</button>
+          </ng-container>
+        }
+      </ui-table-toolbar>
+      <table uiTable [(sort)]="query.sort" [attr.aria-busy]="accounts.isLoading()">
         <thead>
           <tr>
-            <th>Cuenta</th>
+            <th uiSortHeader="name">Cuenta</th>
             <th>Acudientes</th>
             <th>Estudiantes</th>
-            <th class="text-right">Por pagar</th>
-            <th class="text-right">Vencido</th>
-            <th class="text-right">Saldo a favor</th>
+            <th uiSortHeader="dueAmount" class="text-right">Por pagar</th>
+            <th uiSortHeader="overdueAmount" class="text-right">Vencido</th>
+            <th uiSortHeader="creditAmount" class="text-right">Saldo a favor</th>
           </tr>
         </thead>
         @switch (list.phase()) {
           @case ('skeleton') {
-            <tbody uiTableSkeleton [rows]="8" [columns]="6"></tbody>
+            <tbody uiTableSkeleton [rows]="query.pageSize()" [columns]="6"></tbody>
           }
           @case ('error') {
             <tbody>
@@ -128,14 +128,8 @@ import { FinanceRefresh } from './finance-shell';
                   </td>
                 </tr>
               } @empty {
-                @if (filters.q().value() || filters.overdue().value()) {
-                  <tr
-                    uiTableEmpty
-                    [columns]="6"
-                    icon="search-x"
-                    title="Sin resultados"
-                    description="Ninguna cuenta coincide con los filtros."
-                  ></tr>
+                @if (query.filtered()) {
+                  <tr uiTableNoResults [columns]="6" (clear)="query.clear()"></tr>
                 } @else {
                   <tr
                     uiTableEmpty
@@ -150,17 +144,9 @@ import { FinanceRefresh } from './finance-shell';
           }
         }
       </table>
-      <div class="p-4">
-        <lib-paginator
-          [total]="list.rows()?.total ?? 0"
-          [page]="page()"
-          [pageSize]="pageSize()"
-          (pageChange)="page.set($event)"
-          (pageSizeChange)="pageSize.set($event)"
-        />
-      </div>
-    </div>
-    <p class="text-sm text-ink-muted mt-4">
+      <ui-paginator [query]="query" [total]="list.rows()?.total ?? 0" />
+    </ui-table-panel>
+    <p class="mt-4 text-sm text-ink-muted">
       Cada estudiante pertenece a una sola cuenta por colegio. Los hermanos con el mismo acudiente comparten cuenta.
     </p>
   `,
@@ -172,10 +158,12 @@ export default class AccountsPage {
   private store = inject(Store);
   private refresh = inject(FinanceRefresh);
 
-  private filterModel = signal({ q: '', overdue: false });
-  protected readonly filters = form(this.filterModel, (p) => debounce(p.q, 300));
-  protected readonly page = signal(1);
-  protected readonly pageSize = signal(25);
+  /** Most overdue first, as the list opens from the home "Cargos vencidos" tile. */
+  protected readonly query = tableQuery({
+    sort: { active: 'overdueAmount', direction: 'desc' },
+    pageSize: 25,
+    filters: { overdue: false },
+  });
 
   protected readonly accounts = httpResource<FinanceAccountList>(() => {
     const schoolId = this.store.currentSchoolId();
@@ -183,33 +171,20 @@ export default class AccountsPage {
     this.refresh.version();
     return {
       url: '/api/v1/finance/accounts',
-      params: {
+      params: toFetchQueryRecord({
+        ...this.query.params(),
         schoolId,
-        page: this.page(),
-        take: this.pageSize(),
-        ...(this.filters.q().value().trim() ? { q: this.filters.q().value().trim() } : {}),
-        ...(this.filters.overdue().value() ? { overdue: 'true' } : {}),
-      },
+        overdue: this.query.filters.overdue() || null,
+      }),
     };
   });
   protected readonly list = listState(this.accounts);
 
   constructor() {
     effect(() => {
-      if (this.overdue() === 'true') untracked(() => this.filters.overdue().value.set(true));
-    });
-    // A new search or filter starts again on the first page.
-    effect(() => {
-      this.filters.q().value();
-      this.filters.overdue().value();
-      untracked(() => this.page.set(1));
+      if (this.overdue() === 'true') untracked(() => this.query.filters.overdue.set(true));
     });
   }
-
-  protected readonly countLabel = computed(() => {
-    const total = this.list.rows()?.total;
-    return total == null ? '' : total === 1 ? '1 cuenta' : `${total} cuentas`;
-  });
 
   protected fmt(amount: number) {
     return money(amount, this.accounts.value()?.currencyCode);

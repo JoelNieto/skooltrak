@@ -134,3 +134,37 @@ export class UiTableError {
   readonly retryLabel = input('Reintentar');
   readonly retry = output<void>();
 }
+
+/**
+ * No rows match the search or filters: `<tr uiTableNoResults [columns]="4" (clear)="query.clear()">`.
+ * The other half of uiTableEmpty, with the wording and the "Limpiar filtros" button every list uses:
+ *
+ *   @empty {
+ *     @if (query.filtered()) { <tr uiTableNoResults [columns]="4" (clear)="query.clear()"></tr> }
+ *     @else { <tr uiTableEmpty [columns]="4" title="Aún no hay materias" icon="book-open"></tr> }
+ *   }
+ */
+@Component({
+  // Attribute selector on purpose: the host must stay a native table element.
+  // eslint-disable-next-line @angular-eslint/component-selector
+  selector: 'tr[uiTableNoResults]',
+  imports: [Button, Icon],
+  host: { class: 'ui-table-state-row' },
+  template: `
+    <td class="ui-table-state-cell" [attr.colspan]="columns()">
+      <div class="ui-table-state">
+        <span class="ui-table-state-icon"><ui-icon name="search-x" /></span>
+        <p class="ui-table-state-title">Sin resultados</p>
+        <p class="ui-table-state-text">{{ description() }}</p>
+        <div class="ui-table-state-actions">
+          <button uiButton size="sm" type="button" (click)="clear.emit()">Limpiar filtros</button>
+        </div>
+      </div>
+    </td>
+  `,
+})
+export class UiTableNoResults {
+  readonly columns = input.required<number>();
+  readonly description = input('Nada coincide con la búsqueda o los filtros.');
+  readonly clear = output<void>();
+}

@@ -6,6 +6,8 @@
  * OpenAPI spec version: 1.0
  */
 import type { FinanceControllerListPaymentsMethod } from './financeControllerListPaymentsMethod';
+import type { FinanceControllerListPaymentsOrderBy } from './financeControllerListPaymentsOrderBy';
+import type { FinanceControllerListPaymentsOrderDirection } from './financeControllerListPaymentsOrderDirection';
 
 export type FinanceControllerListPaymentsParams = {
 schoolId: string;
@@ -13,5 +15,11 @@ method?: FinanceControllerListPaymentsMethod;
 from?: string;
 to?: string;
 page?: number;
-take?: number;
+take: string;
+/**
+ * Also accepted as `take`
+ */
+pageSize?: number;
+orderBy?: FinanceControllerListPaymentsOrderBy;
+orderDirection?: FinanceControllerListPaymentsOrderDirection;
 };

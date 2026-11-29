@@ -7,14 +7,18 @@ import {
   Modal,
   Toast,
   UiField,
+  UiPaginator,
   UiRowAction,
   UiRowActions,
   UiSelect,
+  UiSortHeader,
   UiTable,
   UiTableEmpty,
   UiTableError,
   UiTableSkeleton,
+  clientRows,
   listState,
+  tableQuery,
 } from '#/ui';
 import { DatePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse, httpResource } from '@angular/common/http';
@@ -45,8 +49,10 @@ const nextDay = (iso: string) => {
     FormsModule,
     Icon,
     UiField,
+    UiPaginator,
     UiRowActions,
     UiSelect,
+    UiSortHeader,
     UiTable,
     UiTableEmpty,
     UiTableError,
@@ -104,13 +110,13 @@ const nextDay = (iso: string) => {
       }
 
       <div class="mt-4 overflow-x-auto">
-        <table uiTable [attr.aria-busy]="resource.isLoading()">
+        <table uiTable [(sort)]="query.sort" [attr.aria-busy]="resource.isLoading()">
           <thead>
             <tr>
-              <th>Nombre</th>
-              <th>Nombre corto</th>
-              <th>Inicio</th>
-              <th>Fin</th>
+              <th uiSortHeader="name">Nombre</th>
+              <th uiSortHeader="shortName">Nombre corto</th>
+              <th uiSortHeader="startDate">Inicio</th>
+              <th uiSortHeader="endDate">Fin</th>
               <th>Calificaciones y hábitos</th>
               @if (editable()) {
                 <th><span class="sr-only">Acciones</span></th>
@@ -128,7 +134,7 @@ const nextDay = (iso: string) => {
             }
             @case ('ready') {
               <tbody>
-                @for (period of periods(); track period.id) {
+                @for (period of view.rows(); track period.id) {
                   <tr>
                     <td>{{ period.name }}</td>
                     <td>{{ period.shortName || '—' }}</td>
@@ -163,6 +169,7 @@ const nextDay = (iso: string) => {
             }
           }
         </table>
+        <ui-paginator class="mt-3" [query]="query" [total]="view.total()" />
       </div>
     </div>
   `,
@@ -194,6 +201,16 @@ export class SchoolPeriods {
   protected readonly list = listState(this.resource);
   protected readonly data = computed(() => this.list.rows() ?? null);
   protected readonly periods = computed(() => this.data()?.periods ?? []);
+  /** In calendar order unless a header says otherwise. */
+  protected readonly query = tableQuery({ sort: { active: 'startDate', direction: 'asc' } });
+  protected readonly view = clientRows(this.periods, this.query, {
+    sort: {
+      name: (p) => p.name,
+      shortName: (p) => p.shortName,
+      startDate: (p) => p.startDate,
+      endDate: (p) => p.endDate,
+    },
+  });
 
   /** Own periods are edited row by row; global ones are read-only here. */
   protected readonly editable = computed(() => this.canManage() && !!this.data()?.custom);

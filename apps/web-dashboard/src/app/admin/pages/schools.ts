@@ -1,25 +1,28 @@
 import {
   Button,
-  Card,
   Confirmation,
   Icon,
-  Pagination,
-  Paginator,
   Toast,
-  UiInputGroup,
+  UiPaginator,
   UiRowAction,
   UiRowActions,
+  UiSortHeader,
   UiTable,
+  UiTableCount,
   UiTableEmpty,
   UiTableError,
+  UiTableNoResults,
+  UiTablePanel,
+  UiTableSearch,
   UiTableSkeleton,
   UiTableToolbar,
+  clientRows,
   listState,
+  tableQuery,
 } from '#/ui';
 import { DatePipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
-import { afterRenderEffect, Component, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { filter, switchMap } from 'rxjs';
 
@@ -37,55 +40,49 @@ type SchoolRow = {
 @Component({
   selector: 'app-schools',
   imports: [
-    UiTableToolbar,
-    Card,
-    UiTable,
     Button,
     DatePipe,
-    Paginator,
-    FormsModule,
-    RouterLink,
-    UiInputGroup,
     Icon,
+    RouterLink,
+    UiPaginator,
     UiRowActions,
+    UiSortHeader,
+    UiTable,
+    UiTableCount,
     UiTableEmpty,
     UiTableError,
+    UiTableNoResults,
+    UiTablePanel,
+    UiTableSearch,
     UiTableSkeleton,
+    UiTableToolbar,
   ],
-  providers: [Pagination],
   template: `
-    <ui-table-toolbar>
-      <label uiInputGroup size="sm">
-        <ui-icon name="search" class="text-base text-ink-subtle" />
-        <input
-          aria-label="Buscar"
-          class="pl-0"
-          type="search"
-          placeholder="Buscar..."
-          [(ngModel)]="searchText"
-          (input)="pagination.updateSearch($event.target.value)"
-        />
-      </label>
-      <a uiToolbarEnd uiButton variant="primary" size="sm" routerLink="/schools/new">
-        <ui-icon name="circle-plus" class="text-base" /> Agregar Colegio
+    <div class="mb-4 flex justify-end">
+      <a uiButton variant="primary" routerLink="/schools/new">
+        <ui-icon name="circle-plus" class="text-base" /> Agregar colegio
       </a>
-    </ui-table-toolbar>
-    <div uiCard class="overflow-x-auto mt-4">
-      <table uiTable [attr.aria-busy]="schools.isLoading()">
+    </div>
+    <ui-table-panel>
+      <ui-table-toolbar label="Filtrar colegios">
+        <ui-table-search [query]="query" placeholder="Buscar por nombre o ciudad" />
+        <ui-table-count [total]="view.total()" one="colegio" other="colegios" />
+      </ui-table-toolbar>
+      <table uiTable [(sort)]="query.sort" [attr.aria-busy]="schools.isLoading()">
         <thead>
           <tr>
-            <th>Colegio</th>
-            <th>Abreviatura</th>
-            <th>Ciudad</th>
+            <th uiSortHeader="name">Colegio</th>
+            <th uiSortHeader="shortName">Abreviatura</th>
+            <th uiSortHeader="city">Ciudad</th>
             <th>Email</th>
             <th>Teléfono</th>
-            <th>Creado</th>
+            <th uiSortHeader="createdAt">Creado</th>
             <th class="w-12"><span class="sr-only">Acciones</span></th>
           </tr>
         </thead>
         @switch (schoolsList.phase()) {
           @case ('skeleton') {
-            <tbody uiTableSkeleton [rows]="pagination.take()" [columns]="7"></tbody>
+            <tbody uiTableSkeleton [rows]="query.pageSize()" [columns]="7"></tbody>
           }
           @case ('error') {
             <tbody>
@@ -94,7 +91,7 @@ type SchoolRow = {
           }
           @case ('ready') {
             <tbody>
-              @for (school of schoolsList.rows() ?? []; track school.id) {
+              @for (school of view.rows(); track school.id) {
                 <tr>
                   <td>
                     <a [routerLink]="['/schools', school.id]" class="flex items-center gap-3 hover:opacity-80">
@@ -124,14 +121,8 @@ type SchoolRow = {
                   </td>
                 </tr>
               } @empty {
-                @if (searchText()) {
-                  <tr
-                    uiTableEmpty
-                    [columns]="7"
-                    icon="search-x"
-                    title="Sin resultados"
-                    description="Ningún resultado coincide con la búsqueda."
-                  ></tr>
+                @if (query.filtered()) {
+                  <tr uiTableNoResults [columns]="7" (clear)="query.clear()"></tr>
                 } @else {
                   <tr uiTableEmpty [columns]="7" icon="school" title="Aún no hay colegios"></tr>
                 }
@@ -140,34 +131,29 @@ type SchoolRow = {
           }
         }
       </table>
-      <div class="p-4 rounded-b-lg">
-        <lib-paginator
-          [count]="pagination.count()"
-          [take]="pagination.take()"
-          [skip]="pagination.skip()"
-          (skipChange)="pagination.updateSkip($event)"
-          (takeChange)="pagination.updateTake($event)"
-        />
-      </div>
-    </div>
+      <ui-paginator [query]="query" [total]="view.total()" />
+    </ui-table-panel>
   `,
 })
 export default class Schools {
   #http = inject(HttpClient);
   #confirmation = inject(Confirmation);
   #toast = inject(Toast);
-  pagination = inject(Pagination);
-  searchText = signal('');
+  protected readonly query = tableQuery({ sort: { active: 'name', direction: 'asc' } });
 
   public schools = httpResource<SchoolRow[]>(() => '/api/v1/schools', { defaultValue: [] });
   /** schools with smooth loading: previous rows stay while the next page / sort / search loads. */
   protected readonly schoolsList = listState(this.schools);
-
-  constructor() {
-    afterRenderEffect(() => {
-      this.pagination.updateSearch(this.searchText());
-    });
-  }
+  /** The organization's schools come in full; search, sort and pages apply here. */
+  protected readonly view = clientRows(this.schoolsList.rows, this.query, {
+    search: (s) => [s.name, s.shortName, s.city],
+    sort: {
+      name: (s) => s.name,
+      shortName: (s) => s.shortName,
+      city: (s) => s.city,
+      createdAt: (s) => s.createdAt,
+    },
+  });
 
   public deleteSchool(school: SchoolRow) {
     this.#confirmation

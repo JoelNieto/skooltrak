@@ -6,13 +6,17 @@ import {
   Icon,
   Modal,
   Toast,
+  UiPaginator,
   UiRowAction,
   UiRowActions,
+  UiSortHeader,
   UiTable,
   UiTableEmpty,
   UiTableError,
   UiTableSkeleton,
+  clientRows,
   listState,
+  tableQuery,
 } from '#/ui';
 import { HttpClient, HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, input } from '@angular/core';
@@ -31,7 +35,9 @@ import SchoolHabitMetricForm, { SchoolHabitMetricRow, SchoolHabitMetricsResponse
     Badge,
     Button,
     Icon,
+    UiPaginator,
     UiRowActions,
+    UiSortHeader,
     UiTable,
     UiTableEmpty,
     UiTableError,
@@ -78,13 +84,13 @@ import SchoolHabitMetricForm, { SchoolHabitMetricRow, SchoolHabitMetricsResponse
       }
 
       <div class="mt-4 overflow-x-auto">
-        <table uiTable [attr.aria-busy]="resource.isLoading()">
+        <table uiTable [(sort)]="query.sort" [attr.aria-busy]="resource.isLoading()">
           <thead>
             <tr>
-              <th>Orden</th>
-              <th>Nombre</th>
+              <th uiSortHeader="order">Orden</th>
+              <th uiSortHeader="name">Nombre</th>
               <th>Descripción</th>
-              <th>Estado</th>
+              <th uiSortHeader="active">Estado</th>
               <th>Evaluaciones</th>
               @if (editable()) {
                 <th><span class="sr-only">Acciones</span></th>
@@ -102,7 +108,7 @@ import SchoolHabitMetricForm, { SchoolHabitMetricRow, SchoolHabitMetricsResponse
             }
             @case ('ready') {
               <tbody>
-                @for (metric of metrics(); track metric.id) {
+                @for (metric of view.rows(); track metric.id) {
                   <tr>
                     <td>{{ metric.order }}</td>
                     <td>{{ metric.name }}</td>
@@ -138,6 +144,7 @@ import SchoolHabitMetricForm, { SchoolHabitMetricRow, SchoolHabitMetricsResponse
             }
           }
         </table>
+        <ui-paginator class="mt-3" [query]="query" [total]="view.total()" />
       </div>
     </div>
   `,
@@ -159,6 +166,11 @@ export class SchoolHabitMetrics {
   protected readonly list = listState(this.resource);
   protected readonly data = computed(() => this.list.rows() ?? null);
   protected readonly metrics = computed(() => this.data()?.metrics ?? []);
+  /** In the school's own order unless a header says otherwise. */
+  protected readonly query = tableQuery({ sort: { active: 'order', direction: 'asc' } });
+  protected readonly view = clientRows(this.metrics, this.query, {
+    sort: { order: (m) => m.order, name: (m) => m.name, active: (m) => (m.active ? 0 : 1) },
+  });
 
   /** Own metrics are edited row by row; global ones are read-only here. */
   protected readonly editable = computed(() => this.canManage() && !!this.data()?.custom);

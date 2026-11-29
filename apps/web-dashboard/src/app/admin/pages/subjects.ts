@@ -1,14 +1,10 @@
 import {
   Button,
-  Card,
   Confirmation,
   Icon,
   Modal,
-  Pagination,
-  PaginatorV2,
   Toast,
   UiIconName,
-  UiInputGroup,
   UI_ICONS,
   UiRowAction,
   UiRowActions,
@@ -16,14 +12,19 @@ import {
   UiTable,
   UiTableEmpty,
   UiTableError,
+  UiPaginator,
+  UiTableCount,
+  UiTableNoResults,
+  UiTablePanel,
+  UiTableSearch,
   UiTableSkeleton,
   UiTableToolbar,
   listState,
+  tableQuery,
 } from '#/ui';
 import { DatePipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Prisma } from '@generated/prisma';
 
@@ -35,23 +36,23 @@ import SubjectsForm from '../forms/subjects-form';
 @Component({
   selector: 'app-subjects',
   imports: [
-    UiTableToolbar,
-    UiSortHeader,
-    Card,
-    UiTable,
     Button,
     DatePipe,
-    RouterLink,
-    PaginatorV2,
-    FormsModule,
-    UiInputGroup,
     Icon,
+    RouterLink,
+    UiPaginator,
     UiRowActions,
+    UiSortHeader,
+    UiTable,
+    UiTableCount,
     UiTableEmpty,
     UiTableError,
+    UiTableNoResults,
+    UiTablePanel,
+    UiTableSearch,
     UiTableSkeleton,
+    UiTableToolbar,
   ],
-  providers: [Pagination],
 
   template: `
     <div class="flex justify-end">
@@ -59,44 +60,25 @@ import SubjectsForm from '../forms/subjects-form';
         <ui-icon name="plus" class="text-base" /> Nueva asignatura
       </button>
     </div>
-    <div uiCard class="overflow-hidden">
-      <div class="border-b border-line px-4 py-3.5">
-        <ui-table-toolbar>
-          <label uiInputGroup size="sm" class="w-full sm:w-70">
-            <ui-icon name="search" class="text-base text-ink-subtle" />
-            <input
-              aria-label="Buscar asignaturas"
-              class="pl-0"
-              type="search"
-              placeholder="Buscar por nombre o código"
-              [(ngModel)]="searchText"
-            />
-          </label>
-          <span uiToolbarEnd class="text-[13px] text-ink-subtle" aria-live="polite">
-            {{ total() }} {{ total() === 1 ? 'asignatura' : 'asignaturas' }}
-          </span>
-        </ui-table-toolbar>
-      </div>
-      <div class="overflow-x-auto">
-      <table
-        uiTable
-        [sort]="pagination.sort()"
-        (sortChange)="pagination.setSort($event)"
-        [attr.aria-busy]="subjects.isLoading()"
-      >
+    <ui-table-panel>
+      <ui-table-toolbar label="Filtrar asignaturas">
+        <ui-table-search [query]="query" placeholder="Buscar por nombre o código" />
+        <ui-table-count [total]="total()" one="asignatura" other="asignaturas" />
+      </ui-table-toolbar>
+      <table uiTable [(sort)]="query.sort" [attr.aria-busy]="subjects.isLoading()">
         <thead>
           <tr>
             <th class="w-12"><span class="sr-only">Ícono</span></th>
             <th uiSortHeader="name" class="w-1/4">Nombre</th>
             <th uiSortHeader="code" class="w-1/6">Código</th>
-            <th class="w-1/6">Área</th>
+            <th uiSortHeader="area" class="w-1/6">Área</th>
             <th uiSortHeader="updatedAt">Actualizado</th>
             <th class="w-12"><span class="sr-only">Acciones</span></th>
           </tr>
         </thead>
         @switch (subjectsList.phase()) {
           @case ('skeleton') {
-            <tbody uiTableSkeleton [rows]="pageSize()" [columns]="6"></tbody>
+            <tbody uiTableSkeleton [rows]="query.pageSize()" [columns]="6"></tbody>
           }
           @case ('error') {
             <tbody>
@@ -141,14 +123,8 @@ import SubjectsForm from '../forms/subjects-form';
                   </td>
                 </tr>
               } @empty {
-                @if (searchText()) {
-                  <tr
-                    uiTableEmpty
-                    [columns]="6"
-                    icon="search-x"
-                    title="Sin resultados"
-                    description="Ningún resultado coincide con la búsqueda."
-                  ></tr>
+                @if (query.filtered()) {
+                  <tr uiTableNoResults [columns]="6" (clear)="query.clear()"></tr>
                 } @else {
                   <tr uiTableEmpty [columns]="6" icon="book-open" title="Aún no hay materias"></tr>
                 }
@@ -157,17 +133,8 @@ import SubjectsForm from '../forms/subjects-form';
           }
         }
       </table>
-      </div>
-      <div class="border-t border-line p-4">
-        <lib-paginator
-          [total]="total()"
-          [page]="page()"
-          [pageSize]="pageSize()"
-          (pageChange)="page.set($event)"
-          (pageSizeChange)="pageSize.set($event)"
-        />
-      </div>
-    </div>
+      <ui-paginator [query]="query" [total]="total()" />
+    </ui-table-panel>
 
     <a
       routerLink="/admin/courses"
@@ -198,22 +165,13 @@ export default class Subjects {
   #confirmation = inject(Confirmation);
   #modal = inject(Modal);
   #toast = inject(Toast);
-  pagination = inject(Pagination);
-  searchText = signal('');
-  public page = signal(1);
-  public pageSize = signal(10);
+  protected readonly query = tableQuery({ sort: { active: 'name', direction: 'asc' } });
 
   total = computed(() => this.subjectsList.rows()?.meta?.total ?? 0);
 
   public subjects = httpResource<PaginatedResponse<Prisma.SubjectGetPayload<false>>>(() => ({
     url: '/api/v1/subjects',
-    params: toFetchQueryRecord({
-      page: this.page(),
-      pageSize: this.pageSize(),
-      search: this.searchText(),
-      orderBy: this.pagination.sortBy(),
-      orderDirection: this.pagination.sortOrder(),
-    }),
+    params: toFetchQueryRecord(this.query.params()),
   }));
   /** subjects with smooth loading: previous rows stay while the next page / sort / search loads. */
   protected readonly subjectsList = listState(this.subjects);

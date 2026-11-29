@@ -6,10 +6,11 @@ import { ConfigService } from '@nestjs/config';
 import { REQUEST } from '@nestjs/core';
 import { Request } from 'express';
 import { ACTIVE_ENROLLMENT } from '../courses/course-roster';
+import { listOrderBy, ListSorts } from '../list-order';
 import { PrismaService } from '../prisma.service';
 import { CreateFileInput } from './dto/create-file.input';
 
-import { FetchDataQueryDto } from '@/api-contracts';
+import { FetchDataQueryDto, PaginatedResponseDto } from '@/api-contracts';
 import { CreateFileUploadInput } from './dto/create-file-upload.input';
 import { FetchCourseFilesInput } from './dto/fetch-course-files.input';
 import { RemoveShareInput } from './dto/remove-share.input';
@@ -32,6 +33,14 @@ type AuthUserContext = {
   userId: string;
   organizationId?: string | null;
 };
+
+/** The columns the file lists sort by (the table's uiSortHeader keys). */
+const FILE_SORTS = {
+  name: (d) => ({ name: d }),
+  mimeType: (d) => ({ mimeType: d }),
+  size: (d) => ({ size: d }),
+  updatedAt: (d) => ({ updatedAt: d }),
+} satisfies ListSorts<Prisma.FileOrderByWithRelationInput>;
 
 @Injectable({ scope: Scope.REQUEST })
 export class FilesService {
@@ -80,7 +89,7 @@ export class FilesService {
 
   async findAccessible(query: FetchDataQueryDto) {
     const { userId, organizationId } = this.getUserContext();
-    const { pageSize, skip, search, orderBy, orderDirection } = query;
+    const { search } = query;
     if (!organizationId) {
       throw new ForbiddenException('Organization context is required.');
     }
@@ -108,58 +117,78 @@ export class FilesService {
       });
     }
 
-    const orderByField = orderBy ?? 'createdAt';
+    const where: Prisma.FileWhereInput = {
+      organizationId,
+      deletedAt: null,
+      OR: orConditions,
+      name: search ? { contains: search, mode: 'insensitive' } : undefined,
+    };
+    const [files, total] = await this.prisma.$transaction([
+      this.prisma.file.findMany({
+        where,
+        skip: query.skip,
+        take: query.pageSize,
+        orderBy: listOrderBy<Prisma.FileOrderByWithRelationInput>(query, FILE_SORTS, {
+          orderBy: 'updatedAt',
+          orderDirection: 'desc',
+        }),
+        include: this.fileInclude,
+      }),
+      this.prisma.file.count({ where }),
+    ]);
 
-    const files = await this.prisma.file.findMany({
-      where: {
-        organizationId,
-        deletedAt: null,
-        OR: orConditions,
-        name: search ? { contains: search, mode: 'insensitive' } : undefined,
-      },
-      skip,
-      take: pageSize,
-      orderBy: { [orderByField]: orderDirection },
-      include: this.fileInclude,
-    });
-
-    return files.map((file) => ({
-      ...file,
-      access: this.resolvePermission(file, userId, accessContext),
-    }));
+    return new PaginatedResponseDto(
+      files.map((file) => ({
+        ...file,
+        access: this.resolvePermission(file, userId, accessContext),
+      })),
+      total,
+      query.page,
+      query.pageSize,
+    );
   }
 
   async findOwned(query: FetchDataQueryDto) {
     const { userId, organizationId } = this.getUserContext();
-    const { skip, search, pageSize, orderBy, orderDirection } = query;
+    const { search } = query;
     if (!organizationId) {
       throw new ForbiddenException('Organization context is required.');
     }
 
-    const orderByField = orderBy ?? 'createdAt';
+    const where: Prisma.FileWhereInput = {
+      organizationId,
+      deletedAt: null,
+      ownerId: userId,
+      name: search ? { contains: search, mode: 'insensitive' } : undefined,
+    };
+    const [files, total] = await this.prisma.$transaction([
+      this.prisma.file.findMany({
+        where,
+        skip: query.skip,
+        take: query.pageSize,
+        orderBy: listOrderBy<Prisma.FileOrderByWithRelationInput>(query, FILE_SORTS, {
+          orderBy: 'updatedAt',
+          orderDirection: 'desc',
+        }),
+        include: this.fileInclude,
+      }),
+      this.prisma.file.count({ where }),
+    ]);
 
-    const files = await this.prisma.file.findMany({
-      where: {
-        organizationId,
-        deletedAt: null,
-        ownerId: userId,
-        name: search ? { contains: search, mode: 'insensitive' } : undefined,
-      },
-      skip,
-      take: pageSize,
-      orderBy: { [orderByField]: orderDirection },
-      include: this.fileInclude,
-    });
-
-    return files.map((file) => ({
-      ...file,
-      access: $Enums.FilePermission.EDIT,
-    }));
+    return new PaginatedResponseDto(
+      files.map((file) => ({
+        ...file,
+        access: $Enums.FilePermission.EDIT,
+      })),
+      total,
+      query.page,
+      query.pageSize,
+    );
   }
 
   async findSharedWithMe(query: FetchDataQueryDto) {
     const { userId, organizationId } = this.getUserContext();
-    const { orderBy, skip, pageSize, search } = query;
+    const { search } = query;
     if (!organizationId) {
       throw new ForbiddenException('Organization context is required.');
     }
@@ -187,32 +216,41 @@ export class FilesService {
       });
     }
 
-    const orderByField = orderBy ?? 'createdAt';
-    const orderDirection = query.orderDirection ?? 'desc';
+    const where: Prisma.FileWhereInput = {
+      organizationId,
+      deletedAt: null,
+      ownerId: { not: userId },
+      OR: orConditions,
+      name: search ? { contains: search, mode: 'insensitive' } : undefined,
+    };
+    const [files, total] = await this.prisma.$transaction([
+      this.prisma.file.findMany({
+        where,
+        skip: query.skip,
+        take: query.pageSize,
+        orderBy: listOrderBy<Prisma.FileOrderByWithRelationInput>(query, FILE_SORTS, {
+          orderBy: 'updatedAt',
+          orderDirection: 'desc',
+        }),
+        include: this.fileInclude,
+      }),
+      this.prisma.file.count({ where }),
+    ]);
 
-    const files = await this.prisma.file.findMany({
-      where: {
-        organizationId,
-        deletedAt: null,
-        ownerId: { not: userId },
-        OR: orConditions,
-        name: search ? { contains: search, mode: 'insensitive' } : undefined,
-      },
-      skip,
-      take: pageSize,
-      orderBy: { [orderByField]: orderDirection },
-      include: this.fileInclude,
-    });
-
-    return files.map((file) => ({
-      ...file,
-      access: this.resolvePermission(file, userId, accessContext),
-    }));
+    return new PaginatedResponseDto(
+      files.map((file) => ({
+        ...file,
+        access: this.resolvePermission(file, userId, accessContext),
+      })),
+      total,
+      query.page,
+      query.pageSize,
+    );
   }
 
   async findByCourse(query: FetchCourseFilesInput) {
     const { userId, organizationId } = this.getUserContext();
-    const { orderBy, search, pageSize, skip, courseId } = query;
+    const { search, courseId } = query;
     Logger.log(`Finding files for course ${courseId} with query: ${JSON.stringify(query)}`, 'FilesService');
     if (!organizationId) {
       throw new ForbiddenException('Organization context is required.');
@@ -242,27 +280,36 @@ export class FilesService {
       });
     }
 
-    const orderByField = orderBy ?? 'createdAt';
-    const orderDirection = query.orderDirection ?? 'desc';
+    const where: Prisma.FileWhereInput = {
+      organizationId,
+      deletedAt: null,
+      sharesCourses: { some: { courseId } },
+      OR: orConditions,
+      name: search ? { contains: search, mode: 'insensitive' } : undefined,
+    };
+    const [files, total] = await this.prisma.$transaction([
+      this.prisma.file.findMany({
+        where,
+        skip: query.skip,
+        take: query.pageSize,
+        orderBy: listOrderBy<Prisma.FileOrderByWithRelationInput>(query, FILE_SORTS, {
+          orderBy: 'updatedAt',
+          orderDirection: 'desc',
+        }),
+        include: this.fileInclude,
+      }),
+      this.prisma.file.count({ where }),
+    ]);
 
-    const files = await this.prisma.file.findMany({
-      where: {
-        organizationId,
-        deletedAt: null,
-        sharesCourses: { some: { courseId } },
-        OR: orConditions,
-        name: search ? { contains: search, mode: 'insensitive' } : undefined,
-      },
-      skip: skip ?? 0, // Ensure skip defaults to 0
-      take: pageSize != null ? Number(pageSize) : 10, // Ensure take is a number, default to 10
-      orderBy: { [orderByField]: orderDirection },
-      include: this.fileInclude,
-    });
-
-    return files.map((file) => ({
-      ...file,
-      access: this.resolvePermission(file, userId, accessContext),
-    }));
+    return new PaginatedResponseDto(
+      files.map((file) => ({
+        ...file,
+        access: this.resolvePermission(file, userId, accessContext),
+      })),
+      total,
+      query.page,
+      query.pageSize,
+    );
   }
 
   async createUploadUrl(input: CreateFileUploadInput) {

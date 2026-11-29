@@ -33,11 +33,18 @@ export function toFetchQueryParams(q: FetchQueryParams): HttpParams {
   return p;
 }
 
-/** Plain query map for `httpResource({ params })`. */
-export function toFetchQueryRecord(q: FetchQueryParams): Record<string, string> {
+/** A list endpoint's own filters beside the shared ones (`overdue`, `method`…); empty values are left out. */
+type ExtraParams = Record<string, string | number | boolean | null | undefined>;
+
+/**
+ * Plain query map for `httpResource({ params })`. Lists spread a tableQuery's params and add their
+ * filters: `toFetchQueryRecord({ ...this.query.params(), schoolId, status: this.query.filters.status() })`.
+ * Empty strings, null, undefined and false are dropped, so an "off" filter sends nothing.
+ */
+export function toFetchQueryRecord(q: FetchQueryParams & ExtraParams): Record<string, string> {
   const record: Record<string, string> = {};
   for (const [key, value] of Object.entries(q)) {
-    if (value === undefined || value === null || value === '') continue;
+    if (value === undefined || value === null || value === '' || value === false) continue;
     record[key] = String(value);
   }
   return record;

@@ -2,6 +2,7 @@ import { AuthUserContext } from '@/auth';
 import { PaymentMethod, PaymentStatus, Prisma } from '@generated/prisma';
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { CLOCK, Clock, schoolLocalTime } from '../home/home-time';
+import { listOrderBy, ListOrderQuery, ListSorts } from '../list-order';
 import { PrismaService } from '../prisma.service';
 import { accountNumber, cents, fromCents, outstandingCents } from './charge-status';
 import { RegisterPaymentInput } from './dto/payments.input';
@@ -20,6 +21,14 @@ export const PAYMENT_NOT_COMPLETED = 'Solo se anulan pagos completados';
 export const PAYMENT_CREDIT_USED = 'El saldo a favor de este pago ya fue usado';
 
 const PAGE_SIZE = 25;
+
+/** The columns the payments list sorts by (the table's uiSortHeader keys). */
+const PAYMENT_SORTS = {
+  receiptNumber: (d) => ({ receiptNumber: d }),
+  receivedAt: (d) => [{ receivedAt: d }, { receiptNumber: d }],
+  method: (d) => ({ method: d }),
+  amount: (d) => ({ amount: d }),
+} satisfies ListSorts<Prisma.PaymentOrderByWithRelationInput>;
 
 const ACCOUNT_NAME_SELECT = {
   id: true,
@@ -393,7 +402,7 @@ export class PaymentsService {
   /** FR-FIN-001.15 payments list. The caller must already be finance staff of the school. */
   async list(
     schoolId: string,
-    filters: { method?: PaymentMethod; from?: string; to?: string; page?: number; take?: number },
+    filters: ListOrderQuery & { method?: PaymentMethod; from?: string; to?: string; page?: number; take?: number },
   ): Promise<FinancePaymentList> {
     const day = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(`${d}T00:00:00.000Z`) : undefined);
     const from = day(filters.from);
@@ -411,7 +420,10 @@ export class PaymentsService {
       this.prisma.payment.findMany({
         where,
         select: SUMMARY_SELECT,
-        orderBy: [{ receivedAt: 'desc' }, { receiptNumber: 'desc' }],
+        orderBy: listOrderBy<Prisma.PaymentOrderByWithRelationInput>(filters, PAYMENT_SORTS, {
+          orderBy: 'receivedAt',
+          orderDirection: 'desc',
+        }),
         skip: (page - 1) * take,
         take,
       }),

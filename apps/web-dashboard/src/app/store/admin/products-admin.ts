@@ -3,17 +3,32 @@ import {
   Alert,
   Badge,
   Button,
-  Card,
   Toast,
+  UiCheckbox,
+  UiChoice,
+  UiField,
+  UiFilterChip,
+  UiFilterMenu,
+  UiPaginator,
   UiRowAction,
   UiRowActions,
+  UiSelect,
+  UiSortHeader,
   UiTable,
+  UiTableCount,
   UiTableEmpty,
   UiTableError,
+  UiTableNoResults,
+  UiTablePanel,
+  UiTableSearch,
   UiTableSkeleton,
+  UiTableToolbar,
+  clientRows,
   listState,
+  tableQuery,
 } from '#/ui';
 import { Component, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { map, of } from 'rxjs';
@@ -22,7 +37,31 @@ import { storeBaseSegments } from '../store-nav';
 
 @Component({
   selector: 'app-products-admin',
-  imports: [Alert, Card, UiTable, UiTableEmpty, UiTableError, UiTableSkeleton, UiRowActions, Badge, Button, RouterLink],
+  imports: [
+    Alert,
+    Badge,
+    Button,
+    FormsModule,
+    RouterLink,
+    UiCheckbox,
+    UiChoice,
+    UiField,
+    UiFilterChip,
+    UiFilterMenu,
+    UiPaginator,
+    UiRowActions,
+    UiSelect,
+    UiSortHeader,
+    UiTable,
+    UiTableCount,
+    UiTableEmpty,
+    UiTableError,
+    UiTableNoResults,
+    UiTablePanel,
+    UiTableSearch,
+    UiTableSkeleton,
+    UiTableToolbar,
+  ],
   template: `
     <div class="flex justify-between items-center mb-4">
       <h3 class="text-lg font-medium">Productos</h3>
@@ -31,21 +70,51 @@ import { storeBaseSegments } from '../store-nav';
     @if (!school.currentSchoolId()) {
       <div uiAlert tone="warning">Selecciona una escuela.</div>
     } @else {
-      <div uiCard class="overflow-x-auto">
-        <table uiTable [attr.aria-busy]="products.isLoading()">
+      <ui-table-panel>
+        <ui-table-toolbar label="Filtrar productos">
+          <ui-table-search [query]="query" placeholder="Buscar producto" />
+          <ui-filter-menu [activeCount]="query.activeFilters()" (clear)="query.clearFilters()">
+            <ui-field label="Estado">
+              <select uiSelect [(ngModel)]="query.filters.active">
+                <option value="">Todos</option>
+                <option value="yes">Activos</option>
+                <option value="no">Inactivos</option>
+              </select>
+            </ui-field>
+            <ui-choice label="Solo con alguna talla agotada">
+              <input uiCheckbox type="checkbox" [(ngModel)]="query.filters.outOfStock" />
+            </ui-choice>
+          </ui-filter-menu>
+          <ui-table-count [total]="view.total()" one="producto" other="productos" />
+          @if (query.activeFilters()) {
+            <ng-container uiToolbarChips>
+              @if (query.filters.active()) {
+                <ui-filter-chip
+                  [label]="query.filters.active() === 'yes' ? 'Activos' : 'Inactivos'"
+                  (remove)="query.filters.active.set('')"
+                />
+              }
+              @if (query.filters.outOfStock()) {
+                <ui-filter-chip label="Con talla agotada" (remove)="query.filters.outOfStock.set(false)" />
+              }
+              <button uiButton variant="ghost" size="sm" type="button" (click)="query.clear()">Limpiar filtros</button>
+            </ng-container>
+          }
+        </ui-table-toolbar>
+        <table uiTable [(sort)]="query.sort" [attr.aria-busy]="products.isLoading()">
           <thead>
             <tr>
-              <th>Nombre</th>
-              <th>Stock total</th>
+              <th uiSortHeader="name">Nombre</th>
+              <th uiSortHeader="totalStock">Stock total</th>
               <th>Alerta</th>
-              <th>Precio</th>
-              <th>Activo</th>
+              <th uiSortHeader="price">Precio</th>
+              <th uiSortHeader="active">Activo</th>
               <th class="w-12"><span class="sr-only">Acciones</span></th>
             </tr>
           </thead>
           @switch (productsList.phase()) {
             @case ('skeleton') {
-              <tbody uiTableSkeleton [columns]="6"></tbody>
+              <tbody uiTableSkeleton [rows]="query.pageSize()" [columns]="6"></tbody>
             }
             @case ('error') {
               <tbody>
@@ -54,7 +123,7 @@ import { storeBaseSegments } from '../store-nav';
             }
             @case ('ready') {
               <tbody>
-                @for (p of productsList.rows() ?? []; track p.id) {
+                @for (p of view.rows(); track p.id) {
                   <tr>
                     <td>{{ p.name }}</td>
                     <td>{{ p.totalStock }}</td>
@@ -76,15 +145,20 @@ import { storeBaseSegments } from '../store-nav';
                     </td>
                   </tr>
                 } @empty {
-                  <tr uiTableEmpty [columns]="6" icon="store" title="Aún no hay productos">
-                    <a uiButton size="sm" routerLink="new">Nuevo producto</a>
-                  </tr>
+                  @if (query.filtered()) {
+                    <tr uiTableNoResults [columns]="6" (clear)="query.clear()"></tr>
+                  } @else {
+                    <tr uiTableEmpty [columns]="6" icon="store" title="Aún no hay productos">
+                      <a uiButton size="sm" routerLink="new">Nuevo producto</a>
+                    </tr>
+                  }
                 }
               </tbody>
             }
           }
         </table>
-      </div>
+        <ui-paginator [query]="query" [total]="view.total()" />
+      </ui-table-panel>
     }
   `,
 })
@@ -104,6 +178,22 @@ export default class ProductsAdmin {
 
   /** products with smooth loading: previous rows stay while the list reloads. */
   protected readonly productsList = listState(this.products);
+
+  protected readonly query = tableQuery({
+    sort: { active: 'name', direction: 'asc' },
+    filters: { active: '' as '' | 'yes' | 'no', outOfStock: false },
+  });
+  /** The school's products come in full; search, filters, sort and pages apply here. */
+  protected readonly view = clientRows(this.productsList.rows, this.query, {
+    search: (p) => p.name,
+    sort: {
+      name: (p) => p.name,
+      totalStock: (p) => p.totalStock,
+      price: (p) => Number(p.price),
+      active: (p) => p.active,
+    },
+    filter: (p, f) => (!f.active || (f.active === 'yes') === !!p.active) && (!f.outOfStock || !!p.hasOutOfStockVariant),
+  });
 
   /** The actions in each row's menu (ui-row-actions). */
   protected rowActions(id: string): UiRowAction[] {

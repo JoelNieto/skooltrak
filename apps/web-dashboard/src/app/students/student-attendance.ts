@@ -1,6 +1,33 @@
-import { Badge, BadgeTone, Card, CardBody, Loader, PageHeader, StatCard, UiTable } from '#/ui';
+import {
+  Badge,
+  BadgeTone,
+  Button,
+  Card,
+  CardBody,
+  Loader,
+  PageHeader,
+  StatCard,
+  UiField,
+  UiFilterChip,
+  UiFilterMenu,
+  UiPaginator,
+  UiSelect,
+  UiSortHeader,
+  UiTable,
+  UiTableCount,
+  UiTableEmpty,
+  UiTableError,
+  UiTableNoResults,
+  UiTablePanel,
+  UiTableSkeleton,
+  UiTableToolbar,
+  clientRows,
+  listState,
+  tableQuery,
+} from '#/ui';
 import { DatePipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
+import { FormsModule } from '@angular/forms';
 import { Component, inject } from '@angular/core';
 import Store from '../core/store';
 import { isValidId } from '../core/validators';
@@ -50,7 +77,31 @@ const STATUS_TONES: Record<string, BadgeTone> = {
 
 @Component({
   selector: 'app-student-attendance',
-  imports: [UiTable, Badge, Card, CardBody, Loader, PageHeader, StatCard, DatePipe],
+  imports: [
+    Badge,
+    Button,
+    Card,
+    CardBody,
+    DatePipe,
+    FormsModule,
+    Loader,
+    PageHeader,
+    StatCard,
+    UiField,
+    UiFilterChip,
+    UiFilterMenu,
+    UiPaginator,
+    UiSelect,
+    UiSortHeader,
+    UiTable,
+    UiTableCount,
+    UiTableEmpty,
+    UiTableError,
+    UiTableNoResults,
+    UiTablePanel,
+    UiTableSkeleton,
+    UiTableToolbar,
+  ],
   template: `
     <lib-page-header title="Mi Asistencia" subtitle="Resumen de asistencia por curso y sesiones recientes." />
 
@@ -82,50 +133,83 @@ const STATUS_TONES: Record<string, BadgeTone> = {
       <div uiCardBody>
         <h2 class="text-lg font-semibold text-ink-strong">Registro reciente</h2>
 
-        @if (recordsResource.isLoading()) {
-          <lib-loader />
-        }
-
-        @if (recordsResource.hasValue()) {
-          <div class="overflow-x-auto">
-            <table uiTable>
-              <thead>
-                <tr>
-                  <th>Fecha</th>
-                  <th>Curso</th>
-                  <th>Estado</th>
-                  <th>Observación</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (record of recordsResource.value(); track record.id) {
-                  <tr>
-                    <td>
-                      @if (record.attendanceSession) {
-                        {{ record.attendanceSession.date | date: 'fullDate' }}
-                      } @else {
-                        -
-                      }
-                    </td>
-                    <td>{{ record.attendanceSession?.course?.subject?.name ?? '-' }}</td>
-                    <td>
-                      <span uiBadge [tone]="statusTone(record.status)">
-                        {{ getStatusLabel(record.status) }}
-                      </span>
-                    </td>
-                    <td class="text-sm text-ink-muted">
-                      {{ record.comment || '-' }}
-                    </td>
-                  </tr>
-                } @empty {
-                  <tr>
-                    <td colspan="4" class="text-center py-8 text-ink-muted">No hay registros de asistencia</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        }
+        <ui-table-panel class="mt-4">
+          <ui-table-toolbar label="Filtrar asistencia">
+            <ui-filter-menu [activeCount]="query.activeFilters()" (clear)="query.clearFilters()">
+              <ui-field label="Estado">
+                <select uiSelect [(ngModel)]="query.filters.status">
+                  <option value="">Todos</option>
+                  @for (s of statuses; track s) {
+                    <option [value]="s">{{ getStatusLabel(s) }}</option>
+                  }
+                </select>
+              </ui-field>
+            </ui-filter-menu>
+            <ui-table-count [total]="view.total()" one="registro" other="registros" />
+            @if (query.activeFilters()) {
+              <ng-container uiToolbarChips>
+                <ui-filter-chip
+                  [label]="'Estado: ' + getStatusLabel(query.filters.status())"
+                  (remove)="query.filters.status.set('')"
+                />
+                <button uiButton variant="ghost" size="sm" type="button" (click)="query.clear()">
+                  Limpiar filtros
+                </button>
+              </ng-container>
+            }
+          </ui-table-toolbar>
+          <table uiTable [(sort)]="query.sort" [attr.aria-busy]="recordsResource.isLoading()">
+            <thead>
+              <tr>
+                <th uiSortHeader="date">Fecha</th>
+                <th uiSortHeader="course">Curso</th>
+                <th uiSortHeader="status">Estado</th>
+                <th>Observación</th>
+              </tr>
+            </thead>
+            @switch (records.phase()) {
+              @case ('skeleton') {
+                <tbody uiTableSkeleton [rows]="query.pageSize()" [columns]="4"></tbody>
+              }
+              @case ('error') {
+                <tbody>
+                  <tr uiTableError [columns]="4" (retry)="recordsResource.reload()"></tr>
+                </tbody>
+              }
+              @case ('ready') {
+                <tbody>
+                  @for (record of view.rows(); track record.id) {
+                    <tr>
+                      <td>
+                        @if (record.attendanceSession) {
+                          {{ record.attendanceSession.date | date: 'fullDate' }}
+                        } @else {
+                          -
+                        }
+                      </td>
+                      <td>{{ record.attendanceSession?.course?.subject?.name ?? '-' }}</td>
+                      <td>
+                        <span uiBadge [tone]="statusTone(record.status)">
+                          {{ getStatusLabel(record.status) }}
+                        </span>
+                      </td>
+                      <td class="text-sm text-ink-muted">
+                        {{ record.comment || '-' }}
+                      </td>
+                    </tr>
+                  } @empty {
+                    @if (query.filtered()) {
+                      <tr uiTableNoResults [columns]="4" (clear)="query.clear()"></tr>
+                    } @else {
+                      <tr uiTableEmpty [columns]="4" icon="calendar-check" title="No hay registros de asistencia"></tr>
+                    }
+                  }
+                </tbody>
+              }
+            }
+          </table>
+          <ui-paginator [query]="query" [total]="view.total()" />
+        </ui-table-panel>
       </div>
     </div>
   `,
@@ -146,6 +230,22 @@ export default class StudentAttendance {
     },
     { defaultValue: [] },
   );
+  protected readonly records = listState(this.recordsResource);
+
+  protected readonly statuses = Object.keys(STATUS_LABELS);
+  /** Newest first. */
+  protected readonly query = tableQuery({
+    sort: { active: 'date', direction: 'desc' },
+    filters: { status: '' },
+  });
+  protected readonly view = clientRows(this.records.rows, this.query, {
+    sort: {
+      date: (r) => r.attendanceSession?.date,
+      course: (r) => r.attendanceSession?.course?.subject?.name,
+      status: (r) => this.getStatusLabel(r.status),
+    },
+    filter: (r, f) => !f.status || r.status === f.status,
+  });
 
   getStatusLabel(status: string): string {
     return STATUS_LABELS[status] || status;

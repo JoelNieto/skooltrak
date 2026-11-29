@@ -1,3 +1,4 @@
+import { Prisma } from '@generated/prisma';
 import { FetchDataQueryDto, PaginatedResponseDto } from '@/api-contracts';
 import type { AuthUserContext } from '@/auth';
 import { ForbiddenException, Inject, Injectable, Scope } from '@nestjs/common';
@@ -6,10 +7,19 @@ import { Request } from 'express';
 import { PrismaService } from '../prisma.service';
 import { CreateSubjectInput } from './dto/create-subject.input';
 import { UpdateSubjectInput } from './dto/update-subject.input';
+import { listOrderBy, ListSorts } from '../list-order';
 
 export const SUBJECT_DENIED = 'No tienes acceso a esta asignatura';
 
 /** Every subject read and write is limited to the caller's organization. */
+/** The columns the list sorts by (the table's uiSortHeader keys). */
+const SUBJECT_SORTS = {
+  name: (d) => ({ name: d }),
+  code: (d) => ({ code: d }),
+  area: (d) => ({ area: d }),
+  updatedAt: (d) => ({ updatedAt: d }),
+} satisfies ListSorts<Prisma.SubjectOrderByWithRelationInput>;
+
 @Injectable({ scope: Scope.REQUEST })
 export class SubjectsService {
   constructor(
@@ -103,9 +113,10 @@ export class SubjectsService {
         },
         skip,
         take: pageSize,
-        orderBy: {
-          [orderBy ?? 'name']: orderDirection,
-        },
+        orderBy: listOrderBy<Prisma.SubjectOrderByWithRelationInput>({ orderBy, orderDirection }, SUBJECT_SORTS, {
+          orderBy: 'name',
+          orderDirection: 'asc',
+        }),
       }),
       this.prisma.subject.count({
         where: {

@@ -1,16 +1,21 @@
 import {
   Breadcrumbs,
-  Card,
-  Pagination,
-  PaginatorV2,
+  UiPaginator,
+  UiSortHeader,
   UiTable,
+  UiTableCount,
   UiTableEmpty,
   UiTableError,
+  UiTableNoResults,
+  UiTablePanel,
+  UiTableSearch,
   UiTableSkeleton,
+  UiTableToolbar,
   listState,
+  tableQuery,
 } from '#/ui';
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { httpResource } from '@angular/common/http';
@@ -27,24 +32,42 @@ type ClassGroupRow = {
   studyPlan?: { name?: string };
 };
 @Component({
-  imports: [Breadcrumbs, Card, UiTable, UiTableEmpty, UiTableError, UiTableSkeleton, RouterLink, DatePipe, PaginatorV2],
-  providers: [Pagination],
+  imports: [
+    Breadcrumbs,
+    DatePipe,
+    RouterLink,
+    UiPaginator,
+    UiSortHeader,
+    UiTable,
+    UiTableCount,
+    UiTableEmpty,
+    UiTableError,
+    UiTableNoResults,
+    UiTablePanel,
+    UiTableSearch,
+    UiTableSkeleton,
+    UiTableToolbar,
+  ],
   template: `<ui-breadcrumbs [items]="[{ label: 'Inicio', link: '/' }, { label: 'Grupos' }]" />
-    <h1 class="text-2xl font-semibold">Grupos</h1>
-    <div uiCard class="overflow-x-auto mt-4">
-      <table uiTable [attr.aria-busy]="classGroupsResource.isLoading()">
+    <h1 class="mb-4 text-2xl font-semibold">Grupos</h1>
+    <ui-table-panel>
+      <ui-table-toolbar label="Filtrar grupos">
+        <ui-table-search [query]="query" placeholder="Buscar grupo" />
+        <ui-table-count [total]="total()" one="grupo" other="grupos" />
+      </ui-table-toolbar>
+      <table uiTable [(sort)]="query.sort" [attr.aria-busy]="classGroupsResource.isLoading()">
         <thead>
           <tr>
-            <th>Nombre</th>
-            <th>Profesor</th>
-            <th>Plan de estudio</th>
-            <th>Fecha de creación</th>
-            <th>Fecha de actualización</th>
+            <th uiSortHeader="name">Nombre</th>
+            <th uiSortHeader="teacher">Profesor</th>
+            <th uiSortHeader="studyPlan">Plan de estudio</th>
+            <th uiSortHeader="createdAt">Fecha de creación</th>
+            <th uiSortHeader="updatedAt">Fecha de actualización</th>
           </tr>
         </thead>
         @switch (classGroupsList.phase()) {
           @case ('skeleton') {
-            <tbody uiTableSkeleton [rows]="pageSize()" [columns]="5"></tbody>
+            <tbody uiTableSkeleton [rows]="query.pageSize()" [columns]="5"></tbody>
           }
           @case ('error') {
             <tbody>
@@ -64,28 +87,23 @@ type ClassGroupRow = {
                   <td>{{ group.updatedAt | date: 'short' }}</td>
                 </tr>
               } @empty {
-                <tr uiTableEmpty [columns]="5" icon="users" title="Aún no hay grupos"></tr>
+                @if (query.filtered()) {
+                  <tr uiTableNoResults [columns]="5" (clear)="query.clear()"></tr>
+                } @else {
+                  <tr uiTableEmpty [columns]="5" icon="users" title="Aún no hay grupos"></tr>
+                }
               }
             </tbody>
           }
         }
       </table>
-      <div class="p-4 rounded-b-lg">
-        <lib-paginator
-          [total]="total()"
-          [page]="page()"
-          [pageSize]="pageSize()"
-          (pageChange)="page.set($event)"
-          (pageSizeChange)="pageSize.set($event)"
-        />
-      </div>
-    </div>`,
+      <ui-paginator [query]="query" [total]="total()" />
+    </ui-table-panel> `,
 })
 export default class Groups {
   private store = inject(Store);
   public total = computed(() => this.classGroupsList.rows()?.meta.total ?? 0);
-  public page = signal(1);
-  public pageSize = signal(10);
+  protected readonly query = tableQuery({ sort: { active: 'name', direction: 'asc' } });
 
   public classGroupsResource = httpResource<PaginatedResponse<ClassGroupRow>>(() => {
     const schoolId = this.store.currentSchoolId();
@@ -95,9 +113,8 @@ export default class Groups {
     return {
       url: '/api/v1/class-groups',
       params: toFetchQueryRecord({
+        ...this.query.params(),
         schoolId,
-        page: this.page(),
-        pageSize: this.pageSize(),
       }),
     };
   });

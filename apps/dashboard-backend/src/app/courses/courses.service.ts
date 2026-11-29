@@ -15,6 +15,7 @@ import { CreateCourseInput } from './dto/create-course.input';
 import { UpdateCourseInput } from './dto/update-course.input';
 import { PLAN_METRIC_INCLUDE, withEffectiveMetric } from '../study-plans/plan-settings';
 import { uniqueCourseCode } from './course-code';
+import { listOrderBy, ListSorts } from '../list-order';
 
 export const COURSE_DENIED = 'No tienes acceso a este curso';
 export const STUDY_PLAN_NOT_FOUND = 'El plan de estudio seleccionado no existe';
@@ -33,6 +34,16 @@ export function withResolvedColor<T extends { id: string; color?: string | null 
  * Every course read and write is limited to the caller's organization. A course, study plan,
  * subject or teacher of another organization is treated as if it did not exist.
  */
+/** The columns the list sorts by (the table's uiSortHeader keys). */
+const COURSE_SORTS = {
+  name: (d) => ({ name: d }),
+  shortName: (d) => ({ shortName: d }),
+  code: (d) => ({ code: d }),
+  subject: (d) => ({ subject: { name: d } }),
+  studyPlan: (d) => ({ studyPlan: { name: d } }),
+  teacher: (d) => [{ teacher: { firstName: d } }, { teacher: { fatherName: d } }],
+} satisfies ListSorts<Prisma.CourseOrderByWithRelationInput>;
+
 @Injectable({ scope: Scope.REQUEST })
 export class CoursesService {
   constructor(
@@ -166,8 +177,6 @@ export class CoursesService {
     const req = this.request;
     const { role, userId } = req.user as any;
     const { skip, pageSize, page, schoolId, search, studyPlanId, orderBy, orderDirection } = fetchDataInput;
-    const orderField = orderBy ?? 'createdAt';
-    const orderDir = orderDirection ?? 'asc';
     let where: Prisma.CourseWhereInput = {
       organizationId,
       schoolId,
@@ -216,9 +225,10 @@ export class CoursesService {
             },
           },
         },
-        orderBy: {
-          [orderField]: orderDir,
-        },
+        orderBy: listOrderBy<Prisma.CourseOrderByWithRelationInput>({ orderBy, orderDirection }, COURSE_SORTS, {
+          orderBy: 'name',
+          orderDirection: 'asc',
+        }),
       }),
       this.prisma.course.count({ where }),
     ]);

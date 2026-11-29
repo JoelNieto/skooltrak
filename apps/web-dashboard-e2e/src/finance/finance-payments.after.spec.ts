@@ -106,7 +106,8 @@ test.describe('Offline payments (admin)', () => {
     const rows = page.getByTestId('payment-row');
     await expect(rows).toHaveCount(2);
     await expect(rows.first()).toContainText('R-000002');
-    await page.getByLabel('Método').selectOption({ label: 'Yappy' });
+    await page.getByRole('button', { name: 'Filtros' }).click();
+    await page.getByRole('dialog', { name: 'Filtros' }).getByLabel('Método').selectOption({ label: 'Yappy' });
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText(yappy.reference);
   });

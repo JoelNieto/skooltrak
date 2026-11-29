@@ -10,4 +10,9 @@ export class AttendanceFilterInput {
     skip?: number;
 
     take?: number;
+
+    /** A column of ATTENDANCE_SORTS; anything else sorts newest first. */
+    orderBy?: string;
+
+    orderDirection?: 'asc' | 'desc';
 }

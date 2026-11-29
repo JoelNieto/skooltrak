@@ -1,18 +1,26 @@
 import {
   Badge,
   Button,
-  Card,
   Confirmation,
   Icon,
   Modal,
   Toast,
+  UiPaginator,
   UiRowActions,
   UiSelect,
+  UiSortHeader,
   UiTable,
+  UiTableCount,
   UiTableEmpty,
   UiTableError,
+  UiTableNoResults,
+  UiTablePanel,
+  UiTableSearch,
   UiTableSkeleton,
+  UiTableToolbar,
+  clientRows,
   listState,
+  tableQuery,
 } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
@@ -34,16 +42,22 @@ import { FinanceRefresh } from './finance-shell';
   imports: [
     Badge,
     Button,
-    Card,
     FormsModule,
     Icon,
     RouterLink,
+    UiPaginator,
     UiRowActions,
     UiSelect,
+    UiSortHeader,
     UiTable,
+    UiTableCount,
     UiTableEmpty,
     UiTableError,
+    UiTableNoResults,
+    UiTablePanel,
+    UiTableSearch,
     UiTableSkeleton,
+    UiTableToolbar,
   ],
   template: `
     <section class="flex flex-col gap-3" aria-labelledby="fee-items-title">
@@ -56,14 +70,14 @@ import { FinanceRefresh } from './finance-shell';
           <ui-icon name="plus" /> Nuevo concepto
         </button>
       </div>
-      <div uiCard class="overflow-x-auto">
-        <table uiTable [attr.aria-busy]="items.isLoading()">
+      <ui-table-panel>
+        <table uiTable [(sort)]="itemQuery.sort" [attr.aria-busy]="items.isLoading()">
           <thead>
             <tr>
-              <th>Concepto</th>
-              <th>Tipo</th>
+              <th uiSortHeader="name">Concepto</th>
+              <th uiSortHeader="kind">Tipo</th>
               <th>Calendario</th>
-              <th class="text-right">Monto</th>
+              <th uiSortHeader="amount" class="text-right">Monto</th>
               <th><span class="sr-only">Acciones</span></th>
             </tr>
           </thead>
@@ -76,7 +90,7 @@ import { FinanceRefresh } from './finance-shell';
             }
             @case ('ready') {
               <tbody>
-                @for (i of itemList.rows()?.items; track i.id) {
+                @for (i of itemView.rows(); track i.id) {
                   <tr data-testid="fee-item-row" [class.opacity-60]="!i.active">
                     <td class="font-semibold text-ink-strong">
                       {{ i.name }}
@@ -104,7 +118,8 @@ import { FinanceRefresh } from './finance-shell';
             }
           }
         </table>
-      </div>
+        <ui-paginator [query]="itemQuery" [total]="itemView.total()" />
+      </ui-table-panel>
     </section>
 
     <section class="flex flex-col gap-3 mt-8" aria-labelledby="fee-assignments-title">
@@ -118,7 +133,7 @@ import { FinanceRefresh } from './finance-shell';
         <div class="flex flex-wrap items-center gap-2">
           <label class="flex items-center gap-2 text-sm text-ink-muted">
             Año
-            <select uiSelect class="w-28" aria-label="Año escolar" [ngModel]="year()" (ngModelChange)="year.set(+$event)">
+            <select uiSelect class="w-28" aria-label="Año escolar" [ngModel]="year()" (ngModelChange)="year.set(+$event); assignmentQuery.page.set(1)">
               @for (y of years(); track y) {
                 <option [ngValue]="y">{{ y }}</option>
               }
@@ -132,13 +147,17 @@ import { FinanceRefresh } from './finance-shell';
           </a>
         </div>
       </div>
-      <div uiCard class="overflow-x-auto">
-        <table uiTable [attr.aria-busy]="assignments.isLoading()">
+      <ui-table-panel>
+        <ui-table-toolbar label="Filtrar asignaciones">
+          <ui-table-search [query]="assignmentQuery" placeholder="Buscar por concepto, nivel o plan" />
+          <ui-table-count [total]="assignmentView.total()" one="asignación" other="asignaciones" />
+        </ui-table-toolbar>
+        <table uiTable [(sort)]="assignmentQuery.sort" [attr.aria-busy]="assignments.isLoading()">
           <thead>
             <tr>
-              <th>Concepto</th>
-              <th>Aplica a</th>
-              <th class="text-right">Monto</th>
+              <th uiSortHeader="feeItem">Concepto</th>
+              <th uiSortHeader="target">Aplica a</th>
+              <th uiSortHeader="amount" class="text-right">Monto</th>
               <th><span class="sr-only">Acciones</span></th>
             </tr>
           </thead>
@@ -151,7 +170,7 @@ import { FinanceRefresh } from './finance-shell';
             }
             @case ('ready') {
               <tbody>
-                @for (a of assignmentList.rows(); track a.id) {
+                @for (a of assignmentView.rows(); track a.id) {
                   <tr data-testid="fee-assignment-row">
                     <td class="font-semibold text-ink-strong">{{ a.feeItem.name }}</td>
                     <td>{{ targetLabel(a) }}</td>
@@ -170,19 +189,24 @@ import { FinanceRefresh } from './finance-shell';
                     </td>
                   </tr>
                 } @empty {
-                  <tr
-                    uiTableEmpty
-                    [columns]="4"
-                    icon="layers"
-                    [title]="'Sin asignaciones en ' + year()"
-                    description="Asigna los conceptos a un nivel o a un plan de estudio."
-                  ></tr>
+                  @if (assignmentQuery.filtered()) {
+                    <tr uiTableNoResults [columns]="4" (clear)="assignmentQuery.clear()"></tr>
+                  } @else {
+                    <tr
+                      uiTableEmpty
+                      [columns]="4"
+                      icon="layers"
+                      [title]="'Sin asignaciones en ' + year()"
+                      description="Asigna los conceptos a un nivel o a un plan de estudio."
+                    ></tr>
+                  }
                 }
               </tbody>
             }
           }
         </table>
-      </div>
+        <ui-paginator [query]="assignmentQuery" [total]="assignmentView.total()" />
+      </ui-table-panel>
     </section>
   `,
 })
@@ -206,6 +230,12 @@ export default class CatalogPage {
     return { url: '/api/v1/finance/fee-items', params: { schoolId } };
   });
   protected readonly itemList = listState(this.items);
+  protected readonly itemQuery = tableQuery({ sort: { active: 'name', direction: 'asc' } });
+  protected readonly itemView = clientRows(
+    computed(() => this.itemList.rows()?.items),
+    this.itemQuery,
+    { sort: { name: (i) => i.name, kind: (i) => this.kindLabel[i.kind], amount: (i) => i.amount } },
+  );
 
   protected readonly targets = httpResource<FeeTargets>(() => {
     const schoolId = this.store.currentSchoolId();
@@ -220,6 +250,11 @@ export default class CatalogPage {
     return { url: '/api/v1/finance/fee-assignments', params: { schoolId, year } };
   });
   protected readonly assignmentList = listState(this.assignments);
+  protected readonly assignmentQuery = tableQuery({ sort: { active: 'feeItem', direction: 'asc' } });
+  protected readonly assignmentView = clientRows(this.assignmentList.rows, this.assignmentQuery, {
+    search: (a) => [a.feeItem.name, this.targetLabel(a)],
+    sort: { feeItem: (a) => a.feeItem.name, target: (a) => this.targetLabel(a), amount: (a) => a.amount },
+  });
 
   protected readonly years = computed(() => yearOptions(this.targets.value()?.currentYear ?? new Date().getFullYear()));
 

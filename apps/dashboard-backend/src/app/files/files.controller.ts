@@ -1,4 +1,5 @@
 import { FetchDataQueryDto } from '@/api-contracts';
+import { FetchCourseFilesInput } from './dto/fetch-course-files.input';
 import { BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
 import { Body, Controller, Get, Logger, Param, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -58,7 +59,7 @@ export class FilesController {
 
   @Get('for-course')
   @ApiOperation({ summary: 'Files for course' })
-  filesForCourse(@Query() query: FetchDataQueryDto & { courseId: string }) {
+  filesForCourse(@Query() query: FetchCourseFilesInput) {
     Logger.log(`Fetching files for course ${query.courseId} with query: ${JSON.stringify(query)}`, 'FilesController');
     return this.filesService.findByCourse(query);
   }

@@ -1,29 +1,33 @@
 import {
   Button,
-  Card,
   Confirmation,
   Icon,
   Modal,
-  PaginatorV2,
   Toast,
   UiField,
   UiFilterChip,
   UiFilterMenu,
-  UiInputGroup,
+  UiPaginator,
   UiRowAction,
   UiRowActions,
   UiSelect,
+  UiSortHeader,
   UiTable,
+  UiTableCount,
   UiTableEmpty,
   UiTableError,
+  UiTableNoResults,
+  UiTablePanel,
+  UiTableSearch,
   UiTableSkeleton,
   UiTableToolbar,
   listState,
+  tableQuery,
 } from '#/ui';
 import { DatePipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
-import { debounce, form, FormField } from '@angular/forms/signals';
+import { Component, computed, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { filter, switchMap } from 'rxjs';
 import { toFetchQueryRecord } from '../../core/fetch-query-params';
 import { PaginatedResponse } from '../../core/pagination-meta';
@@ -48,68 +52,73 @@ type DegreeRow = {
 @Component({
   selector: 'app-study-plans',
   imports: [
-    Card,
-    UiTable,
-    UiSelect,
     Button,
     DatePipe,
-    PaginatorV2,
-    FormField,
-    UiInputGroup,
+    FormsModule,
     Icon,
-    UiRowActions,
-    UiTableEmpty,
-    UiTableError,
-    UiTableSkeleton,
     UiField,
     UiFilterChip,
     UiFilterMenu,
+    UiPaginator,
+    UiRowActions,
+    UiSelect,
+    UiSortHeader,
+    UiTable,
+    UiTableCount,
+    UiTableEmpty,
+    UiTableError,
+    UiTableNoResults,
+    UiTablePanel,
+    UiTableSearch,
+    UiTableSkeleton,
     UiTableToolbar,
   ],
 
-  template: `<ui-table-toolbar label="Filtrar planes de estudio">
-      <label uiInputGroup size="sm">
-        <ui-icon name="search" class="text-base text-ink-subtle" />
-        <input type="search" placeholder="Buscar plan" aria-label="Buscar plan" [formField]="form.searchText" />
-      </label>
-      <ui-filter-menu [activeCount]="form.degreeId().value() ? 1 : 0" (clear)="form.degreeId().value.set('')">
-        <ui-field label="Nivel">
-          <select uiSelect [formField]="form.degreeId">
-            <option value="">Todos los niveles</option>
-            @for (degree of degrees.value(); track degree.id) {
-              <option [value]="degree.id">{{ degree.name }}</option>
-            }
-          </select>
-        </ui-field>
-      </ui-filter-menu>
-      <button uiToolbarEnd uiButton variant="ghost" size="sm" type="button" (click)="bulkCreate()">
+  template: `
+    <div class="mb-4 flex flex-wrap justify-end gap-2">
+      <button uiButton variant="ghost" type="button" (click)="bulkCreate()">
         <ui-icon name="list-ordered" class="text-base" /> Crear varios
       </button>
-      <button uiToolbarEnd uiButton variant="primary" size="sm" type="button" (click)="editStudyPlan()">
+      <button uiButton variant="primary" type="button" (click)="editStudyPlan()">
         <ui-icon name="circle-plus" class="text-base" /> Nuevo plan
       </button>
-      @if (form.degreeId().value()) {
-        <ng-container uiToolbarChips>
-          <ui-filter-chip [label]="'Nivel: ' + selectedDegreeName()" (remove)="form.degreeId().value.set('')" />
-        </ng-container>
-      }
-    </ui-table-toolbar>
-    <div uiCard class="mt-4">
-      <table uiTable [attr.aria-busy]="studyPlans.isLoading()">
+    </div>
+    <ui-table-panel>
+      <ui-table-toolbar label="Filtrar planes de estudio">
+        <ui-table-search [query]="query" placeholder="Buscar plan" />
+        <ui-filter-menu [activeCount]="query.activeFilters()" (clear)="query.clearFilters()">
+          <ui-field label="Nivel">
+            <select uiSelect [(ngModel)]="query.filters.degreeId">
+              <option value="">Todos los niveles</option>
+              @for (degree of degrees.value(); track degree.id) {
+                <option [value]="degree.id">{{ degree.name }}</option>
+              }
+            </select>
+          </ui-field>
+        </ui-filter-menu>
+        <ui-table-count [total]="total()" one="plan" other="planes" />
+        @if (query.activeFilters()) {
+          <ng-container uiToolbarChips>
+            <ui-filter-chip [label]="'Nivel: ' + selectedDegreeName()" (remove)="query.filters.degreeId.set('')" />
+            <button uiButton variant="ghost" size="sm" type="button" (click)="query.clear()">Limpiar filtros</button>
+          </ng-container>
+        }
+      </ui-table-toolbar>
+      <table uiTable [(sort)]="query.sort" [attr.aria-busy]="studyPlans.isLoading()">
         <thead>
           <tr>
-            <th>Nombre</th>
-            <th>Nombre corto</th>
-            <th>Grado</th>
-            <th>Nivel</th>
-            <th>Creado</th>
-            <th>Actualizado</th>
-            <th>Acciones</th>
+            <th uiSortHeader="name">Nombre</th>
+            <th uiSortHeader="shortName">Nombre corto</th>
+            <th uiSortHeader="level">Grado</th>
+            <th uiSortHeader="degree">Nivel</th>
+            <th uiSortHeader="createdAt">Creado</th>
+            <th uiSortHeader="updatedAt">Actualizado</th>
+            <th class="w-12"><span class="sr-only">Acciones</span></th>
           </tr>
         </thead>
         @switch (studyPlansList.phase()) {
           @case ('skeleton') {
-            <tbody uiTableSkeleton [rows]="pageSize()" [columns]="7"></tbody>
+            <tbody uiTableSkeleton [rows]="query.pageSize()" [columns]="7"></tbody>
           }
           @case ('error') {
             <tbody>
@@ -135,14 +144,8 @@ type DegreeRow = {
                   </td>
                 </tr>
               } @empty {
-                @if (form.searchText().value()) {
-                  <tr
-                    uiTableEmpty
-                    [columns]="7"
-                    icon="search-x"
-                    title="Sin resultados"
-                    description="Ningún resultado coincide con la búsqueda."
-                  ></tr>
+                @if (query.filtered()) {
+                  <tr uiTableNoResults [columns]="7" (clear)="query.clear()"></tr>
                 } @else {
                   <tr uiTableEmpty [columns]="7" icon="clipboard-list" title="Aún no hay planes de estudio"></tr>
                 }
@@ -151,33 +154,23 @@ type DegreeRow = {
           }
         }
       </table>
-      <div class="p-4 rounded-b-lg ">
-        <lib-paginator
-          [total]="total()"
-          [page]="page()"
-          [pageSize]="pageSize()"
-          (pageChange)="page.set($event)"
-          (pageSizeChange)="pageSize.set($event)"
-        />
-      </div>
-    </div>`,
+      <ui-paginator [query]="query" [total]="total()" />
+    </ui-table-panel>
+  `,
 })
 export default class StudyPlans {
   /** Name of the selected filter, for its chip. */
   protected readonly selectedDegreeName = computed(
-    () => (this.degrees.value() ?? []).find((x) => x.id === this.form.degreeId().value())?.name ?? '',
+    () => (this.degrees.value() ?? []).find((x) => x.id === this.query.filters.degreeId())?.name ?? '',
   );
   private http = inject(HttpClient);
   private store = inject(Store);
   private toast = inject(Toast);
   private modal = inject(Modal);
   private confirmation = inject(Confirmation);
-  searchText = computed(() => this.formModel().searchText);
-
-  formModel = signal<{ searchText: string; degreeId: string }>({ searchText: '', degreeId: '' });
-
-  form = form(this.formModel, (f) => {
-    debounce(f.searchText, 400);
+  protected readonly query = tableQuery({
+    sort: { active: 'level', direction: 'asc' },
+    filters: { degreeId: '' },
   });
 
   public pagination = computed(() => this.studyPlansList.rows()?.meta);
@@ -194,14 +187,8 @@ export default class StudyPlans {
     { defaultValue: [] },
   );
 
-  pageSize = signal(10);
-  page = signal(1);
-
   public studyPlans = httpResource<PaginatedResponse<StudyPlanRow>>(() => {
     const schoolId = this.store.currentSchoolId();
-    const page = this.page();
-    const pageSize = this.pageSize();
-
     if (!schoolId) {
       return undefined;
     }
@@ -209,11 +196,9 @@ export default class StudyPlans {
     return {
       url: '/api/v1/study-plans',
       params: toFetchQueryRecord({
+        ...this.query.params(),
         schoolId,
-        page,
-        pageSize,
-        degreeId: this.form.degreeId().value(),
-        search: this.form.searchText().value(),
+        degreeId: this.query.filters.degreeId(),
       }),
     };
   });
@@ -227,7 +212,7 @@ export default class StudyPlans {
         size: 'large',
         data: {
           studyPlan,
-          degreeId: this.form.degreeId().value() || undefined,
+          degreeId: this.query.filters.degreeId() || undefined,
         },
       })
       .closed.subscribe(() => {
@@ -240,7 +225,7 @@ export default class StudyPlans {
     this.modal
       .open(StudyPlansBulkForm, {
         title: 'Crear varios planes de estudio',
-        data: { degreeId: this.form.degreeId().value() || undefined },
+        data: { degreeId: this.query.filters.degreeId() || undefined },
       })
       .closed.subscribe(() => this.studyPlans.reload());
   }

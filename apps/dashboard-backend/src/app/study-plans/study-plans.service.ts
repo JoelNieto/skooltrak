@@ -14,6 +14,7 @@ import { CreateStudyPlanInput } from './dto/create-study-plan.input';
 import { DuplicateStudyPlanInput } from './dto/duplicate-study-plan.input';
 import { UpdateStudyPlanInput } from './dto/update-study-plan.input';
 import { settingsScalars } from './plan-settings-writes';
+import { listOrderBy, ListSorts } from '../list-order';
 
 export const PLAN_NAME_TAKEN = 'Ya existe un plan de estudio con ese nombre en la escuela';
 export const COPY_SAME_PLAN = 'Elige un plan de origen distinto';
@@ -27,6 +28,16 @@ const PLAN_INCLUDE = {
   school: true,
   gradeMetric: true,
 } as const satisfies Prisma.StudyPlanInclude;
+
+/** The columns the list sorts by (the table's uiSortHeader keys). */
+const STUDY_PLAN_SORTS = {
+  name: (d) => ({ name: d }),
+  shortName: (d) => ({ shortName: d }),
+  level: (d) => [{ degree: { name: d } }, { level: d }],
+  degree: (d) => [{ degree: { name: d } }, { level: 'asc' }],
+  createdAt: (d) => ({ createdAt: d }),
+  updatedAt: (d) => ({ updatedAt: d }),
+} satisfies ListSorts<Prisma.StudyPlanOrderByWithRelationInput>;
 
 @Injectable()
 export class StudyPlansService {
@@ -180,9 +191,6 @@ export class StudyPlansService {
   async findMany(fetchDataInput: FetchDataQueryDto) {
     const { skip, page, pageSize, schoolId, search, degreeId, orderBy, orderDirection } = fetchDataInput;
 
-    const orderField = orderBy ?? 'createdAt';
-    const orderDir = orderDirection ?? 'asc';
-
     let where: Prisma.StudyPlanWhereInput = {
       schoolId,
       OR: [
@@ -201,7 +209,10 @@ export class StudyPlansService {
         skip,
         take: pageSize,
         include: PLAN_INCLUDE,
-        orderBy: { [orderField]: orderDir },
+        orderBy: listOrderBy<Prisma.StudyPlanOrderByWithRelationInput>({ orderBy, orderDirection }, STUDY_PLAN_SORTS, {
+          orderBy: 'level',
+          orderDirection: 'asc',
+        }),
       }),
       this.prisma.studyPlan.count({ where }),
     ]);

@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Ready |
+| **Status** | In build |
 | **Context** | IAM — Identity & Access (see [capabilities](../capabilities.md)) |
 | **Owner** | Joel Nieto |
-| **Last updated** | 2026-11-28 |
+| **Last updated** | 2026-11-29 |
 | **Related** | Approved designs: [Org Invitation Onboarding](https://claude.ai/artifact/5K2dYEJVu5sfR4aK53Z8xC) · `.kilo/plans/1783890506900-onboarding-analysis-readme.md` · SET school setup wizard (`/onboarding/setup`) |
 
 ## 1. Problem & outcome
@@ -153,7 +153,7 @@ Design reference: the approved canvas, boards 1–9.
 
 | Slice | Title | FRs / BRs | Status |
 |---|---|---|---|
-| [IAM-001-S01](../slices/IAM-001-S01-create-and-accept-invitation.md) | Create org with admin invitation → accept with new account → first school in invited org | .1 .2 .11 .12 .15 · BR .1 (new endpoints) .3 (first-school) .4 .5 .6 .11 .12 | Ready |
+| [IAM-001-S01](../slices/IAM-001-S01-create-and-accept-invitation.md) | Create org with admin invitation → accept with new account → first school in invited org | .1 .2 .11 .12 .15 · BR .1 (new endpoints) .3 (first-school) .4 .5 .6 .11 .12 | In progress: merged in [#106](https://github.com/JoelNieto/skooltrak/pull/106); e2e `@FR-IAM-001` not yet run |
 | IAM-001-S02 | Close self-service creation: lock org endpoints and web-admin to SYSADMIN, choose-path without "Crear escuela" | .17 · BR .1 (existing endpoints) .2 .3 .15 | Proposed |
 | IAM-001-S03 | Resend, revoke, copy link, unusable-link states and "Pedir un enlace nuevo" | .3 .7 .8 .9 .14 .18 · BR .5 .7 .8 .9 .14 | Proposed |
 | IAM-001-S04 | Delivery failures, status column, filters and search | .4 .5 · BR .10 | Proposed |

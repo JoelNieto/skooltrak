@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [IAM-001](../frd/IAM-001-org-invitation-onboarding.md) |
 | **Implements** | FR-IAM-001.1, FR-IAM-001.2, FR-IAM-001.11, FR-IAM-001.12, FR-IAM-001.15 · BR-IAM-001.1 (new endpoints only), .3 (first-school endpoint), .4, .5, .6, .11, .12 · FR-IAM-001.4 partially (badges *Invitación enviada* / *Aceptada* only) |
-| **Status** | In progress |
+| **Status** | In progress (merged in [#106](https://github.com/JoelNieto/skooltrak/pull/106); Done once the e2e spec passes) |
 | **Branch** | `feat/IAM-001-S01-create-and-accept-invitation` |
 | **Estimate** | 3 days |
 
@@ -74,6 +74,6 @@ And submitting step 1 again returns 409 "La organización ya tiene escuelas"
 - Setup progress n/5 and the detail page (S06).
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test): `ORG_ADMIN` → 403 on create; another org's admin → 403/409 on first-school
+- [ ] Acceptance criteria pass: unit tests and CI are green; `web-dashboard-e2e/src/onboarding/org-invitation.spec.ts` (`--grep @FR-IAM-001`) has not run yet. CI has no e2e job, and the cloud session could not reset the e2e database.
+- [x] Cross-tenant / wrong-role access refused (test): `ORG_ADMIN` → 403 on create; another org's admin → 403/409 on first-school
 - [ ] FRD slice table + `capabilities.md` updated

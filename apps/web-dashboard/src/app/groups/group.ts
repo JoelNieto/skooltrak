@@ -19,7 +19,6 @@ import { isValidId } from '../core/validators';
 import GroupCourses from './group-courses';
 import GroupHabits from './group-habits';
 import GroupHome from './group-home';
-import GroupSchedule from './group-schedule';
 import GroupStudents from './group-students';
 import { CommunicationApi } from '../communication/communication-api';
 
@@ -31,7 +30,6 @@ import { CommunicationApi } from '../communication/communication-api';
     Loader,
     GroupStudents,
     GroupCourses,
-    GroupSchedule,
     GroupHabits,
     GroupHome,
     UiTab,
@@ -108,10 +106,6 @@ import { CommunicationApi } from '../communication/communication-api';
               <ui-icon name="book-open" class="text-xl" />
               Cursos
             </button>
-            <button uiTab value="horario">
-              <ui-icon name="calendar-days" class="text-xl" />
-              Horario
-            </button>
             @if (canManageHabits()) {
               <button uiTab value="habitos">
                 <ui-icon name="brain" class="text-xl" />
@@ -121,7 +115,7 @@ import { CommunicationApi } from '../communication/communication-api';
           </div>
           <div uiTabPanel value="inicio">
             <ng-template uiTabContent>
-              <app-group-home [groupId]="id()" [schoolId]="group.schoolId" />
+              <app-group-home [groupId]="id()" [groupName]="group.name" [schoolId]="group.schoolId" />
             </ng-template>
           </div>
           <div uiTabPanel uiCard value="estudiantes" class="p-6">
@@ -132,11 +126,6 @@ import { CommunicationApi } from '../communication/communication-api';
           <div uiTabPanel uiCard value="cursos" class="p-6">
             <ng-template uiTabContent>
               <app-group-courses [courses]="$any(group.courses ?? [])" />
-            </ng-template>
-          </div>
-          <div uiTabPanel uiCard value="horario" class="p-6">
-            <ng-template uiTabContent>
-              <app-group-schedule [id]="id()" [groupName]="group.name" />
             </ng-template>
           </div>
           @if (canManageHabits()) {

@@ -62,7 +62,7 @@ Everything else is removed.
 - **FR-COM-003.21**: A member who hasn't confirmed a post that asks for confirmation (FR .6, .8) **24 hours** after it was published gets **one email reminder** naming the channel and when the post was published, with a link to the channel. The email never copies the post itself (§8) (BR .15).
 
 ## 4. Business rules
-- **BR-COM-003.1**: Only staff create channels and start direct conversations. Parents and students never can (`403`).
+- **BR-COM-003.1**: Only staff create channels and start direct conversations. Parents and students never can (`403`). *Amended by [COM-004](COM-004-parent-initiated-messages.md) BR .2: parents may start a conversation with their children's teachers and with the school inbox.*
 - **BR-COM-003.2**: A teacher can only create or manage a `COURSE` channel for a course they teach, or a `CLASS_GROUP` channel for a group related to one of their courses (the group's study plan contains a course they teach; homeroom alone doesn't count, same as BR-COM-002.7). `ORGANIZATION`, `SCHOOL` and `STUDY_PLAN` channels are for school admins only (`403`).
 - **BR-COM-003.3**: A channel's **managers** are the people who could create it: school admins of its organization for every channel, and teachers per BR .2. Only managers post, see read counts and receipts, and edit or archive the channel.
 - **BR-COM-003.4**: The audience of a channel is the people who have an account and are active students, or parents of active students, at the channel's level:

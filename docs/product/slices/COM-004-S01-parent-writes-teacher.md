@@ -1,0 +1,66 @@
+# COM-004-S01 — Parent writes to a child's teacher
+
+| | |
+|---|---|
+| **FRD** | [COM-004](../frd/COM-004-parent-initiated-messages.md) |
+| **Implements** | FR-COM-004.1, .2, .3; BR-COM-004.1, .2, .3, .11 (BR-COM-003.1 amended; BR-COM-003.7, .9 kept) |
+| **Status** | Proposed |
+| **Branch** | `feat/COM-004-S01-parent-writes-teacher` |
+| **Estimate** | 2 days |
+
+## User-visible outcome
+"As a parent, I can press *Nuevo mensaje*, pick my child and one of their teachers, and write to them. The teacher sees it in *Mensajes directos* and answers."
+
+## Acceptance criteria
+```gherkin
+Background:
+  Given Paula is the parent of Ana (active, group 7°A)
+  And the teacher Luis teaches Matemáticas, with Ana on its roster
+  And the teacher Marta is the homeroom teacher of 7°A
+  And the teacher Omar teaches only courses Ana is not on
+
+Scenario: the parent sees only her child's teachers @FR-COM-004.1 @BR-COM-004.1
+  When Paula opens "Mensajes directos" and presses "Nuevo mensaje"
+  And chooses Ana
+  Then she sees "Luis" with "Matemáticas" and "Marta" with "Consejero/a de 7°A"
+  And she does not see "Omar"
+
+Scenario: the parent starts the conversation @FR-COM-004.2 @FR-COM-004.3
+  When Paula chooses Luis and writes "¿Puedo hablar sobre la última prueba?"
+  Then the conversation opens with her message, about Ana
+  And Luis sees it in "Mensajes directos" with 1 unread
+  And Luis replies and Paula sees the reply
+
+Scenario: writing again reopens the same conversation @FR-COM-004.2 @BR-COM-004.3
+  Given Luis had already written to Paula about Ana
+  When Paula starts a new message to Luis about Ana
+  Then her message is added to that conversation and no second one is created
+
+Scenario: out-of-reach teacher, unlinked child, empty message @BR-COM-004.1 @BR-COM-004.2 @BR-COM-004.3
+  When Paula posts to start a conversation with Omar about Ana, she gets 403
+  When she posts about a student she isn't linked to, she gets 404
+  When she posts without a child, she gets 400
+  When she posts with an empty message, she gets 400
+
+Scenario: students and other organizations stay out @BR-COM-003.7 @BR-COM-004.1
+  When Ana (student) calls "GET direct/teachers", she gets 403
+  When a parent of another organization asks for Ana's teachers, they get 404
+```
+
+## Layers touched
+- [ ] Prisma migration: `DirectConversation.startedById String?` (backfilled to `staffUserId`), for the adoption metric. No other schema change: the conversation stays `(staffUserId = teacher, parentUserId, studentId)`.
+- [ ] Nest (`communication/`): `parentReachableTeachers(parentUserId, studentId)` in `communication-access.ts` (BR .1: active roster course teachers + homeroom teacher, with a user account); `DirectService.teachers()`; `DirectService.start()` branches on role, so a parent needs `teacherUserId` + `studentId` + `body`; staff behaviour unchanged. `GET direct/teachers` under `@RequirePermissions(Perm.COMMUNICATION_DIRECT)`. Reuses `requireDirectUser` (BR-COM-003.7).
+- [ ] OpenAPI → `bun run openapi`
+- [ ] Angular `communication-api.ts`: `teachers(studentId)`, extended `start`.
+- [ ] Angular `direct.ts`: show *Nuevo mensaje* to parents; child picker (skipped with one child) → teacher list with course chips and homeroom badge → composer. `libs/ui` components only.
+- [ ] Tests: Nest unit tests for reach (roster, homeroom, excluded enrolment, inactive child, teacher without account, cross-tenant 404, student 403); Playwright `@FR-COM-004.1` – `.3` with a new parent/teacher fixture in `fixtures.ts` + `scripts/prepare-db.ts`.
+
+## Out of scope for this slice
+- The school inbox (S02+).
+- Notifications to the teacher beyond the existing unread badge.
+
+## Done checklist
+- [ ] Acceptance criteria pass
+- [ ] Cross-tenant / wrong-role access refused (test)
+- [ ] FRD slice table + `capabilities.md` updated
+- [ ] `personas.md` permission matrix: Parent → Communication "`VIEW` + `DIRECT` (starts with their children's teachers)"

@@ -2,40 +2,28 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import GroupHome from './group-home';
+import Auth from '../auth/auth';
+import GroupCourses from './group-courses';
+import GroupHome, { weekStartOf } from './group-home';
+import GroupStudents from './group-students';
 
-const course = (id: string, name: string, first: string) => ({
-  id,
-  name,
-  code: id,
-  shortName: id,
+const MAT = {
+  id: 'c-mat',
+  name: 'Matemática',
+  code: 'MAT-7',
+  shortName: 'MAT',
   color: null,
-  subject: { id: `s-${id}`, name, code: id },
-  teacher: { id: `t-${id}`, user: { firstName: first, lastName: 'Docente' } },
-});
-const MAT = course('c-mat', 'Matemática', 'Luis');
-const CIE = course('c-cie', 'Ciencias', 'Marta');
+  subject: { id: 's-mat', name: 'Matemática', code: 'MAT', icon: 'calculator' },
+  teacher: { id: 't1', firstName: 'Luis', fatherName: 'Castillo', user: { firstName: 'Luis', lastName: 'Castillo' } },
+};
 
-const slot = (id: string, c: typeof MAT, weekday: string, startTime: string, endTime: string) => ({
-  id,
-  classGroupId: 'g1',
-  courseId: c.id,
-  course: c,
-  weekday,
-  startTime,
-  endTime,
-  location: 'Aula 204',
-  remote: false,
-  remoteLink: '',
-  recess: false,
+describe('weekStartOf', () => {
+  it('gives the Monday of a school day, and the coming Monday on weekends', () => {
+    expect(weekStartOf(new Date(2026, 11, 2, 10)).getDate()).toBe(30);
+    expect(weekStartOf(new Date(2026, 11, 5, 10))).toEqual(new Date(2026, 11, 7));
+    expect(weekStartOf(new Date(2026, 11, 6, 10))).toEqual(new Date(2026, 11, 7));
+  });
 });
-
-const SLOTS = [
-  slot('m1', MAT, 'MONDAY', '07:00', '07:45'),
-  slot('m2', CIE, 'MONDAY', '09:35', '10:20'),
-  slot('w1', CIE, 'WEDNESDAY', '07:00', '07:45'),
-  slot('w2', MAT, 'WEDNESDAY', '09:35', '10:20'),
-];
 
 describe('GroupHome', () => {
   let fixture: ComponentFixture<GroupHome>;
@@ -44,20 +32,39 @@ describe('GroupHome', () => {
 
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    // Wednesday, Dec 2 2026, 10:00: Math (09:35–10:20) is in progress.
-    vi.setSystemTime(new Date(2026, 11, 2, 10, 0));
+    vi.setSystemTime(new Date(2026, 11, 2, 10, 0)); // Wednesday
     await TestBed.configureTestingModule({
       imports: [GroupHome],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: Auth, useValue: { hasPermission: () => false } },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(GroupHome);
     fixture.componentRef.setInput('groupId', 'g1');
+    fixture.componentRef.setInput('groupName', '7°A');
     fixture.componentRef.setInput('schoolId', 'sch1');
     http = TestBed.inject(HttpTestingController);
     el = fixture.nativeElement;
     fixture.detectChanges();
     TestBed.tick();
-    http.expectOne('/api/v1/groups-schedules/by-class-group/g1').flush(SLOTS);
+    http.expectOne('/api/v1/groups-schedules/by-class-group/g1').flush([
+      {
+        id: 'a',
+        classGroupId: 'g1',
+        courseId: MAT.id,
+        course: MAT,
+        weekday: 'WEDNESDAY',
+        startTime: '09:35',
+        endTime: '10:20',
+        location: 'Aula 204',
+        remote: false,
+        remoteLink: '',
+        recess: false,
+      },
+    ]);
     http
       .expectOne((r) => r.url === '/api/v1/assignments/dates/by-school')
       .flush([
@@ -82,32 +89,72 @@ describe('GroupHome', () => {
     vi.useRealTimers();
   });
 
-  it('lays out the week by period, with the shared break between', () => {
-    expect(el.textContent).toContain('30 nov – 4 dic 2026');
-    expect(el.textContent).toContain('4 clases');
-    expect(el.textContent).toContain('Recreo · 07:45 – 09:35');
-  });
-
-  it('highlights the class in progress and selects it by default', () => {
-    const now = el.querySelector('[aria-label^="Matemática, en curso"]');
-    expect(now).toBeTruthy();
-    const card = el.querySelector('[aria-label="Clase seleccionada"]')?.textContent ?? '';
-    expect(card).toContain('EN CURSO');
-    expect(card).toContain('20 min restantes');
-    expect(card).toContain('Hoja de trabajo 4.2');
+  it('shows the weekly schedule view', () => {
+    expect(el.querySelector('app-group-schedule')).toBeTruthy();
+    expect(el.querySelectorAll('.schedule-block')).toHaveLength(1);
   });
 
   it('lists what is due this week, flagging tomorrow', () => {
     const due = el.querySelector('[aria-labelledby="group-home-due"]')?.textContent ?? '';
+    expect(due).toContain('30 nov – 4 dic');
     expect(due).toContain('Hoja de trabajo 4.2');
     expect(due).toContain('Jue · Mañana');
   });
 
-  it('shows another class when picked', () => {
-    (el.querySelector('[aria-label^="Ciencias, Marta Docente"]') as HTMLButtonElement).click();
+  it('says when the group has no channel', () => {
+    const channel = el.querySelector('[aria-labelledby="group-home-channel"]')?.textContent ?? '';
+    expect(channel).toContain('Este grupo aún no tiene un canal.');
+  });
+});
+
+describe('GroupStudents', () => {
+  it('searches by name or document, ignoring accents', async () => {
+    await TestBed.configureTestingModule({
+      imports: [GroupStudents],
+      providers: [provideRouter([])],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(GroupStudents);
+    fixture.componentRef.setInput('students', [
+      {
+        id: 's1',
+        firstName: 'José',
+        fatherName: 'Pérez',
+        documentId: '8-123-456',
+        enrollmentStatus: 'ACTIVE',
+        user: null,
+      },
+      {
+        id: 's2',
+        firstName: 'Ana',
+        fatherName: 'Ruiz',
+        documentId: '8-999-111',
+        enrollmentStatus: 'RETIRED',
+        user: null,
+      },
+    ]);
     fixture.detectChanges();
-    const card = el.querySelector('[aria-label="Clase seleccionada"]')?.textContent ?? '';
-    expect(card).toContain('Ciencias');
-    expect(card).toContain('YA TERMINÓ');
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelectorAll('li')).toHaveLength(2);
+    expect(el.textContent).toContain('Retirado');
+    fixture.componentInstance.search.set('jose');
+    fixture.detectChanges();
+    expect(el.querySelectorAll('li')).toHaveLength(1);
+    expect(el.textContent).toContain('José Pérez');
+  });
+});
+
+describe('GroupCourses', () => {
+  it('shows each course with its code and teacher', async () => {
+    await TestBed.configureTestingModule({
+      imports: [GroupCourses],
+      providers: [provideRouter([])],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(GroupCourses);
+    fixture.componentRef.setInput('courses', [MAT]);
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Matemática');
+    expect(text).toContain('MAT-7');
+    expect(text).toContain('Luis Castillo');
   });
 });

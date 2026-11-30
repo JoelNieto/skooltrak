@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In build (S01–S06, S08 in review) |
+| **Status** | In build (every slice S01–S08 in review) |
 | **Context** | COM — Communication (see [capabilities](../capabilities.md#com-communication)) |
 | **Owner** | — |
 | **Last updated** | 2026-11-30 |
@@ -81,7 +81,7 @@ When this ships, a parent can:
   - `kind` enum `TEACHER` | `SCHOOL_INBOX` (default `TEACHER`; existing rows stay `TEACHER`);
   - `startedById` (who opened it: staff or parent), for the metric and BR .11;
   - for `SCHOOL_INBOX` only: `schoolId`, `categoryId`, `subject`, `assigneeUserId?`, `status` (`OPEN` | `RESOLVED`), `resolvedAt?`, `resolvedById?`. `staffUserId` becomes nullable, because an inbox conversation has no single staff participant.
-- `TeacherMessagingPreference` (`teacherUserId` unique, `acceptsParentMessages Boolean @default(true)`, `officeHours String?`), or the same two fields on `Teacher`.
+- `Teacher` gains `acceptsParentMessages Boolean @default(true)` and `officeHours String?` *(S07)*.
 - `SchoolInboxHandler` (`schoolId`, `userId`, unique pair).
 - `SchoolInboxCategory` (`schoolId`, `name`, `position`, `active`, `defaultAssigneeUserId?`).
 - `DirectInboxRead` (`conversationId`, `userId`, `lastReadAt`): per-handler read state (BR .10).
@@ -98,7 +98,7 @@ All under `/api/v1/communication` unless noted.
 | `GET direct/teachers?studentId=` | Teachers a parent may write to for a child, with their *horario de atención* | `COMMUNICATION_DIRECT` | .1 .6, BR .1 .12 |
 | `POST direct/teachers` | A parent starts or reopens the conversation `{ teacherUserId, studentId, body }` (staff keep `POST direct`, which still refuses parents) | `COMMUNICATION_DIRECT` | .2, BR .2 .3 .12 |
 | `GET direct/:id` · `POST direct/:id/messages` | Extended: `open` flag; sending is refused when closed (BR .11) | `COMMUNICATION_DIRECT` | .4 |
-| `GET direct/preferences` · `PUT direct/preferences` | Teacher's opt-out and office hours | `COMMUNICATION_DIRECT` (teachers only, `403` otherwise) | .5 .6 |
+| `GET direct/preferences` · `PUT direct/preferences` | Teacher's opt-out and office hours (stored on `Teacher.acceptsParentMessages`, `Teacher.officeHours`) | `COMMUNICATION_DIRECT` (teachers only, `403` otherwise) | .5 .6 |
 | `GET direct/schools?studentId=` | The school inbox the parent may write to, with its active categories | `COMMUNICATION_DIRECT` | .7, BR .4 |
 | `POST direct/inbox` | Parent starts an inbox conversation `{ studentId, categoryId, subject, body }` | `COMMUNICATION_DIRECT` | .7, BR .4 .5 .13 |
 | `GET direct` / `GET direct/:id` | Extended: the parent's inbox conversations, anonymised (BR .14) | `COMMUNICATION_DIRECT` | .8 |
@@ -161,5 +161,5 @@ Events / side effects: none in v1 (the UI polls, as in COM-003). No email (Q5, d
 | [COM-004-S04](../slices/COM-004-S04-resolve-reopen.md) | Resolve / reopen and parent-facing status | .8 (status) .9 (*Resueltas*) .12, BR .9 .10 | In review |
 | [COM-004-S05](../slices/COM-004-S05-inbox-badges.md) | Inbox badges, *por responder*, home widget for handlers | .13, BR .10 | In review |
 | [COM-004-S06](../slices/COM-004-S06-categories.md) | Categories: admin management, defaults, parent picks one, filter, auto-assign | .7 (category) .9 (filter) .12 (change) .16, BR .13 | In review |
-| COM-004-S07 | Teacher preferences: opt-out and *horario de atención* | .5 .6, BR .12 | Proposed |
+| [COM-004-S07](../slices/COM-004-S07-teacher-preferences.md) | Teacher preferences: opt-out and *horario de atención* | .5 .6, BR .12 | In review |
 | [COM-004-S08](../slices/COM-004-S08-invite-staff.md) | Admins invite office staff to a school's inbox (Q9) | .17, BR .15 | In review |

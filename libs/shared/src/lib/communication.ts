@@ -192,6 +192,8 @@ export interface DirectConversationDetail extends DirectConversationSummary {
    * longer active or linked. A closed conversation stays readable and accepts no messages.
    */
   open: boolean;
+  /** COM-004 FR .6: for a parent in a conversation with a teacher, the teacher's *horario de atención*. */
+  officeHours: string | null;
 }
 
 /** COM-004 FR .1: a teacher a parent may write to about one of their children. */
@@ -202,6 +204,16 @@ export interface DirectTeacher {
   courses: string[];
   /** The child's class group when this teacher is its homeroom teacher. */
   homeroomOf: string | null;
+  /** COM-004 FR .6: the teacher's *horario de atención*, informational. */
+  officeHours: string | null;
+}
+
+/** COM-004 FR .5, .6: a teacher's direct-message preferences. */
+export interface DirectPreferences {
+  /** Off: parents can't start new conversations with the teacher (BR .12). */
+  acceptsParentMessages: boolean;
+  /** Shown to parents; ≤ 120 characters. */
+  officeHours: string | null;
 }
 
 /** FR-COM-003.20: a report on a direct conversation, as admins see it. */

@@ -10,10 +10,13 @@ import {
   DirectService,
   EMPTY_MESSAGE,
   INBOX_UNAVAILABLE,
+  OFFICE_HOURS_LENGTH,
   SUBJECT_LENGTH,
   PARENTS_ONLY,
   STUDENT_NOT_FOUND,
+  TEACHER_NOT_ACCEPTING,
   TEACHER_NOT_REACHABLE,
+  TEACHERS_ONLY,
 } from './direct.service';
 
 /**
@@ -45,7 +48,15 @@ function teacherIds(where: unknown, out: string[] = []): string[] {
 const mentionsParent = (where: unknown) => JSON.stringify(where).includes('"userId":"u-parent"');
 
 function setup() {
-  const state = { active: true, linked: true, taught: new Set(['T-luis', 'T-marta']), handlers: 1 };
+  const state = {
+    active: true,
+    linked: true,
+    taught: new Set(['T-luis', 'T-marta']),
+    handlers: 1,
+    // COM-004-S07: teacher preferences, by user id.
+    accepts: {} as Record<string, boolean>,
+    hours: {} as Record<string, string | null>,
+  };
   const conversations: Array<Record<string, unknown>> = [];
   const events: Array<Record<string, unknown>> = [];
   const messages: Array<Record<string, unknown>> = [];
@@ -70,8 +81,20 @@ function setup() {
     },
     teacher: {
       findFirst: jest.fn(async ({ where }) =>
-        where.organizationId === 'org-1' && TEACHERS[where.userId] ? { id: TEACHERS[where.userId] } : null,
+        where.organizationId === 'org-1' && TEACHERS[where.userId]
+          ? {
+              id: TEACHERS[where.userId],
+              acceptsParentMessages: state.accepts[where.userId] ?? true,
+              officeHours: state.hours[where.userId] ?? null,
+            }
+          : null,
       ),
+      update: jest.fn(async ({ where, data }) => {
+        const userId = Object.keys(TEACHERS).find((k) => TEACHERS[k] === where.id) as string;
+        if (data.acceptsParentMessages !== undefined) state.accepts[userId] = data.acceptsParentMessages;
+        if (data.officeHours !== undefined) state.hours[userId] = data.officeHours;
+        return { acceptsParentMessages: state.accepts[userId] ?? true, officeHours: state.hours[userId] ?? null };
+      }),
       findMany: jest.fn(async () => [
         { user: person('u-luis'), courses: [{ name: 'Matemáticas' }], classGroups: [] },
         { user: person('u-marta'), courses: [], classGroups: [{ name: '7°A' }] },
@@ -99,14 +122,22 @@ function setup() {
             messages: [],
           };
         }
-        return (
-          conversations.find(
-            (x) =>
-              x['staffUserId'] === where.staffUserId &&
-              x['parentUserId'] === where.parentUserId &&
-              x['studentId'] === where.studentId,
-          ) ?? null
-        );
+        return conversations.find(
+          (x) =>
+            x['staffUserId'] === where.staffUserId &&
+            x['parentUserId'] === where.parentUserId &&
+            x['studentId'] === where.studentId,
+        )
+          ? (() => {
+              const c = conversations.find(
+                (x) =>
+                  x['staffUserId'] === where.staffUserId &&
+                  x['parentUserId'] === where.parentUserId &&
+                  x['studentId'] === where.studentId,
+              ) as Record<string, unknown>;
+              return { ...c, _count: { messages: messages.filter((m) => m['conversationId'] === c['id']).length } };
+            })()
+          : null;
       }),
       create: jest.fn(async ({ data }) => {
         const c = {
@@ -184,8 +215,8 @@ describe('DirectService: parent writes to a teacher (COM-004-S01)', () => {
   it("lists the child's course teachers and homeroom teacher @FR-COM-004.1 @BR-COM-004.1", async () => {
     const { service, prisma } = setup();
     await expect(service.teachers(paula, 'st-1')).resolves.toEqual([
-      { userId: 'u-luis', name: 'u-luis', courses: ['Matemáticas'], homeroomOf: null },
-      { userId: 'u-marta', name: 'u-marta', courses: [], homeroomOf: '7°A' },
+      { userId: 'u-luis', name: 'u-luis', courses: ['Matemáticas'], homeroomOf: null, officeHours: null },
+      { userId: 'u-marta', name: 'u-marta', courses: [], homeroomOf: '7°A', officeHours: null },
     ]);
     const [[{ where }]] = prisma.teacher.findMany.mock.calls as unknown as [[{ where: { OR: unknown[] } }]];
     expect(where).toMatchObject({ organizationId: 'org-1', userId: { not: null } });
@@ -464,5 +495,69 @@ describe('DirectService: parent writes to the school inbox (COM-004-S02)', () =>
 
     await service.startInbox(paula, { ...ask, categoryId: 'K4' });
     expect(conversations[1]).toMatchObject({ categoryId: 'K4', assigneeUserId: null });
+  });
+});
+
+describe('DirectService: teacher preferences (COM-004-S07)', () => {
+  it("hides opted-out teachers from parents and shows the others' office hours @FR-COM-004.1 @FR-COM-004.6 @BR-COM-004.12", async () => {
+    const { service, prisma } = setup();
+    prisma.teacher.findMany.mockResolvedValueOnce([
+      {
+        user: person('u-luis'),
+        courses: [{ name: 'Matemáticas' }],
+        classGroups: [],
+        officeHours: 'Lunes a viernes, 7:00–15:00',
+      },
+    ] as never);
+    const teachers = await service.teachers(paula, 'st-1');
+    expect(teachers[0].officeHours).toBe('Lunes a viernes, 7:00–15:00');
+    const [[{ where }]] = prisma.teacher.findMany.mock.calls as unknown as [[{ where: Record<string, unknown> }]];
+    expect(where['acceptsParentMessages']).toBe(true);
+  });
+
+  it('refuses new conversations with an opted-out teacher, but lets existing ones go on @BR-COM-004.12', async () => {
+    const { service, state, conversations } = setup();
+    state.accepts['u-luis'] = false;
+    await expect(service.startWithTeacher(paula, start)).rejects.toThrow(new ForbiddenException(TEACHER_NOT_ACCEPTING));
+    expect(conversations).toEqual([]);
+
+    state.accepts['u-luis'] = true;
+    await service.startWithTeacher(paula, start);
+    state.accepts['u-luis'] = false;
+    await expect(service.startWithTeacher(paula, { ...start, body: 'Una pregunta más' })).resolves.toMatchObject({
+      id: 'D1',
+    });
+  });
+
+  it("shows the parent the teacher's office hours in the conversation @FR-COM-004.6", async () => {
+    const { service, state } = setup();
+    state.hours['u-luis'] = 'Martes y jueves, 13:00–14:00';
+    const detail = await service.startWithTeacher(paula, start);
+    expect(detail.officeHours).toBe('Martes y jueves, 13:00–14:00');
+    // The teacher's own view doesn't need it.
+    expect((await service.get(luis, detail.id)).officeHours).toBeNull();
+  });
+
+  it('lets teachers read and change their preferences @FR-COM-004.5 @FR-COM-004.6', async () => {
+    const { service } = setup();
+    await expect(service.preferences(luis)).resolves.toEqual({ acceptsParentMessages: true, officeHours: null });
+    await expect(
+      service.updatePreferences(luis, { acceptsParentMessages: false, officeHours: '  Lunes, 7:00–8:00  ' }),
+    ).resolves.toEqual({ acceptsParentMessages: false, officeHours: 'Lunes, 7:00–8:00' });
+    await expect(service.updatePreferences(luis, { officeHours: '' })).resolves.toEqual({
+      acceptsParentMessages: false,
+      officeHours: null,
+    });
+    await expect(service.updatePreferences(luis, { officeHours: 'x'.repeat(121) })).rejects.toThrow(
+      new BadRequestException(OFFICE_HOURS_LENGTH),
+    );
+  });
+
+  it('is for teachers only @FR-COM-004.5', async () => {
+    const { service } = setup();
+    await expect(service.preferences(paula)).rejects.toThrow(new ForbiddenException(TEACHERS_ONLY));
+    await expect(service.updatePreferences(ana, { acceptsParentMessages: false })).rejects.toThrow(
+      new ForbiddenException(TEACHERS_ONLY),
+    );
   });
 });

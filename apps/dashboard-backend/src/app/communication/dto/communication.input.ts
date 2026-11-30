@@ -141,6 +141,18 @@ export class StartTeacherDirectInput {
   body: string;
 }
 
+/** `PUT /v1/communication/direct/preferences` (FR-COM-004.5, .6): a teacher's preferences. */
+export class DirectPreferencesInput {
+  @IsOptional()
+  @IsBoolean()
+  acceptsParentMessages?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120, { message: 'El horario de atención debe tener hasta 120 caracteres' })
+  officeHours?: string | null;
+}
+
 /** `POST /v1/communication/direct/inbox` (FR-COM-004.7): a parent writes to the school's inbox. */
 export class StartInboxInput {
   @IsString()

@@ -1,6 +1,6 @@
 import { AuthenticatedRequest, BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
 import { CommunicationUnread, CREATABLE_CHANNEL_SCOPES, CreatableChannelScopeKey } from '@/shared';
-import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { ChannelsService } from './channels.service';
 import { DirectService } from './direct.service';
@@ -9,6 +9,7 @@ import {
   CreateChannelInput,
   CreateChannelPostInput,
   CreateChannelReplyInput,
+  DirectPreferencesInput,
   ReportDirectInput,
   ResolveDirectReportInput,
   SendDirectMessageInput,
@@ -183,6 +184,21 @@ export class CommunicationController {
   @ApiOperation({ summary: "A parent starts or reopens a conversation with a child's teacher (FR-COM-004.2)" })
   startTeacherDirect(@Req() req: AuthenticatedRequest, @Body() input: StartTeacherDirectInput) {
     return this.direct.startWithTeacher(req.user, input);
+  }
+
+  // COM-004-S07. Declared before `direct/:id` so "preferences" isn't read as an id.
+  @Get('direct/preferences')
+  @RequirePermissions(Perm.COMMUNICATION_DIRECT)
+  @ApiOperation({ summary: "A teacher's direct-message preferences (FR-COM-004.5, .6)" })
+  directPreferences(@Req() req: AuthenticatedRequest) {
+    return this.direct.preferences(req.user);
+  }
+
+  @Put('direct/preferences')
+  @RequirePermissions(Perm.COMMUNICATION_DIRECT)
+  @ApiOperation({ summary: 'Accept parent messages or not, and the horario de atención (FR-COM-004.5, .6)' })
+  updateDirectPreferences(@Req() req: AuthenticatedRequest, @Body() input: DirectPreferencesInput) {
+    return this.direct.updatePreferences(req.user, input);
   }
 
   // COM-004-S02. Declared before `direct/:id` so "schools" isn't read as an id.

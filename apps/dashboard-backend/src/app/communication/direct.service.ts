@@ -6,6 +6,7 @@ import {
   DirectReport,
   DirectReview,
   DirectInboxSchool,
+  DirectPreferences,
   DirectTeacher,
   ParentInboxStatusKey,
   personName,
@@ -50,6 +51,9 @@ export const EMPTY_MESSAGE = 'El mensaje no puede estar vacío';
 export const INBOX_UNAVAILABLE = 'Esta escuela aún no recibe mensajes de acudientes';
 export const SUBJECT_LENGTH = 'El asunto debe tener entre 3 y 120 caracteres';
 export const CATEGORY_REQUIRED = 'Elige una categoría';
+export const TEACHER_NOT_ACCEPTING = 'Este docente no recibe mensajes nuevos de acudientes';
+export const TEACHERS_ONLY = 'Solo los docentes tienen estas preferencias';
+export const OFFICE_HOURS_LENGTH = 'El horario de atención debe tener hasta 120 caracteres';
 
 const PERSON = { select: { id: true, name: true, firstName: true, lastName: true } } as const;
 const MAX_CONVERSATIONS = 100;
@@ -172,6 +176,8 @@ export class DirectService {
       where: {
         organizationId: student.organizationId,
         userId: { not: null },
+        // BR .12: teachers who turned parent messages off aren't offered (no reason is shown).
+        acceptsParentMessages: true,
         OR: [
           { courses: { some: { enrollments: { some: { studentId, excluded: false } } } } },
           ...(student.classGroupId ? [{ classGroups: { some: { id: student.classGroupId } } }] : []),
@@ -186,6 +192,7 @@ export class DirectService {
           select: { name: true },
         },
         classGroups: { where: { id: student.classGroupId ?? '' }, select: { name: true } },
+        officeHours: true,
       },
     });
     return rows.flatMap((t) =>
@@ -196,6 +203,7 @@ export class DirectService {
               name: personName(t.user),
               courses: t.courses.map((c) => c.name),
               homeroomOf: t.classGroups[0]?.name ?? null,
+              officeHours: t.officeHours ?? null,
             },
           ]
         : [],
@@ -213,7 +221,7 @@ export class DirectService {
     const student = await this.parentChild(parent.userId, input.studentId);
     const teacher = await this.prisma.teacher.findFirst({
       where: { userId: input.teacherUserId, organizationId: student.organizationId },
-      select: { id: true },
+      select: { id: true, acceptsParentMessages: true },
     });
     const taught =
       !!teacher && (await this.prisma.student.count({ where: { AND: [{ id: student.id }, taughtByWhere(teacher.id)] } })) > 0;
@@ -225,12 +233,58 @@ export class DirectService {
       parentUserId: parent.userId,
       studentId: student.id,
     };
-    const existing = await this.prisma.directConversation.findFirst({ where: key, select: { id: true } });
+    const existing = await this.prisma.directConversation.findFirst({
+      where: key,
+      select: { id: true, _count: { select: { messages: true } } },
+    });
+    // BR .12: opted out, the teacher gets no NEW conversations; one that already has messages goes on.
+    if (teacher?.acceptsParentMessages === false && !existing?._count?.messages) {
+      throw new ForbiddenException(TEACHER_NOT_ACCEPTING);
+    }
     const id =
       existing?.id ??
       (await this.prisma.directConversation.create({ data: { ...key, startedById: parent.userId }, select: { id: true } })).id;
     await this.send(user, id, { body: input.body });
     return this.get(user, id);
+  }
+
+  // ── Teacher preferences (COM-004-S07) ───────────────────────────────────
+
+  /** FR .5, .6: the caller's preferences; teachers only (403). */
+  async preferences(user: AuthUserContext | undefined): Promise<DirectPreferences> {
+    const teacher = await this.requireTeacherRecord(user);
+    return { acceptsParentMessages: teacher.acceptsParentMessages, officeHours: teacher.officeHours ?? null };
+  }
+
+  /** FR .5, .6: switch parent-started messages on/off and set the horario de atención (≤ 120, empty clears). */
+  async updatePreferences(user: AuthUserContext | undefined, input: Partial<DirectPreferences>): Promise<DirectPreferences> {
+    const teacher = await this.requireTeacherRecord(user);
+    const data: { acceptsParentMessages?: boolean; officeHours?: string | null } = {};
+    if (input.acceptsParentMessages !== undefined) data.acceptsParentMessages = input.acceptsParentMessages;
+    if (input.officeHours !== undefined) {
+      const hours = (input.officeHours ?? '').trim();
+      if (hours.length > 120) throw new BadRequestException(OFFICE_HOURS_LENGTH);
+      data.officeHours = hours || null;
+    }
+    const row = await this.prisma.teacher.update({
+      where: { id: teacher.id },
+      data,
+      select: { acceptsParentMessages: true, officeHours: true },
+    });
+    return { acceptsParentMessages: row.acceptsParentMessages, officeHours: row.officeHours ?? null };
+  }
+
+  private async requireTeacherRecord(user: AuthUserContext | undefined) {
+    const me = requireUser(user);
+    const teacher =
+      roleOf(me) === 'TEACHER' && me.organizationId
+        ? await this.prisma.teacher.findFirst({
+            where: { userId: me.userId, organizationId: me.organizationId },
+            select: { id: true, acceptsParentMessages: true, officeHours: true },
+          })
+        : null;
+    if (!teacher) throw new ForbiddenException(TEACHERS_ONLY);
+    return teacher;
   }
 
   // ── Parent → school inbox (COM-004-S02) ─────────────────────────────────
@@ -371,15 +425,25 @@ export class DirectService {
       take: MAX_MESSAGES,
       include: { sender: PERSON },
     });
-    const [openReports, open] = await Promise.all([
+    const [openReports, open, officeHours] = await Promise.all([
       this.prisma.directConversationReport.count({ where: { conversationId, resolvedAt: null } }),
       this.isOpen(conversation),
+      // COM-004 FR .6: the parent sees the teacher's horario de atención.
+      side === 'PARENT' && conversation.kind !== 'SCHOOL_INBOX' && conversation.staffUserId
+        ? this.prisma.teacher
+            .findFirst({
+              where: { userId: conversation.staffUserId, organizationId: conversation.organizationId },
+              select: { officeHours: true },
+            })
+            .then((t) => t?.officeHours ?? null)
+        : Promise.resolve(null),
     ]);
     return {
       ...this.summary(conversation, me.userId, 0),
       side,
       reported: openReports > 0,
       open,
+      officeHours,
       messages: messages.reverse().map((m) => ({
         id: m.id,
         body: m.body,

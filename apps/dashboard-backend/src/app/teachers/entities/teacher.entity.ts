@@ -32,6 +32,9 @@ export class Teacher
     about: string;
     teacherSince: number | null;
     memberSince: Date | null;
+    /** COM-004-S07: parents may start conversations; horario de atención. */
+    acceptsParentMessages: boolean;
+    officeHours: string | null;
     user: User | null;
     createdAt: Date;
     updatedAt: Date;

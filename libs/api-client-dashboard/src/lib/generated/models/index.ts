@@ -91,6 +91,7 @@ export * from './createTeacherInput';
 export * from './createUserInput';
 export * from './degreesControllerDegreesBySchoolIdCountParams';
 export * from './degreesControllerFindManyBySchoolIdParams';
+export * from './directPreferencesInput';
 export * from './duplicateStudyPlanInput';
 export * from './feeKind';
 export * from './feeSchedule';

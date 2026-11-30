@@ -550,33 +550,37 @@ model Parent {
 }
 
 model Teacher {
-  id                 String              @id @default(cuid())
-  firstName          String
-  middleName         String
-  fatherName         String
-  motherName         String
-  documentId         String
-  organizationId     String
-  organization       Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  birthDate          DateTime
-  address            String              @default("")
-  phoneNumber        String              @default("")
-  personalEmail      String              @default("")
-  about              String              @default("")
-  teacherSince       Int?
-  memberSince        DateTime?
-  subjects           Subject[]
-  gender             Gender
-  classGroups        ClassGroup[]
-  courses            Course[]
-  user               User?               @relation(fields: [userId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  userId             String?             @unique
-  createdAt          DateTime            @default(now())
-  updatedAt          DateTime            @updatedAt
-  assignments        Assignment[]
-  quizzes            Quiz[]
-  attendanceSessions AttendanceSession[]
-  habitEvaluations   HabitEvaluation[]
+  id                    String              @id @default(cuid())
+  firstName             String
+  middleName            String
+  fatherName            String
+  motherName            String
+  documentId            String
+  organizationId        String
+  organization          Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  birthDate             DateTime
+  address               String              @default("")
+  phoneNumber           String              @default("")
+  personalEmail         String              @default("")
+  about                 String              @default("")
+  teacherSince          Int?
+  memberSince           DateTime?
+  subjects              Subject[]
+  gender                Gender
+  classGroups           ClassGroup[]
+  courses               Course[]
+  user                  User?               @relation(fields: [userId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  userId                String?             @unique
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+  assignments           Assignment[]
+  quizzes               Quiz[]
+  attendanceSessions    AttendanceSession[]
+  habitEvaluations      HabitEvaluation[]
+  /// COM-004 FR .5, BR .12: off, parents can't start new conversations with this teacher.
+  acceptsParentMessages Boolean             @default(true)
+  /// COM-004 FR .6: shown to parents; informational only (≤ 120 characters).
+  officeHours           String?
 
   @@map("teachers")
 }

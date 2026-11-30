@@ -106,6 +106,7 @@ import type {
   CreateUserInput,
   DegreesControllerDegreesBySchoolIdCountParams,
   DegreesControllerFindManyBySchoolIdParams,
+  DirectPreferencesInput,
   DuplicateStudyPlanInput,
   FilesControllerFilesAccessibleParams,
   FilesControllerFilesForCourseParams,
@@ -6585,6 +6586,77 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
     return this.http.post<TData>(
       `/api/v1/communication/direct/teachers`,
       startTeacherDirectInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary A teacher's direct-message preferences (FR-COM-004.5, .6)
+ */
+ communicationControllerDirectPreferences<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
+ communicationControllerDirectPreferences<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ communicationControllerDirectPreferences<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  communicationControllerDirectPreferences<TData = void>(
+     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/communication/direct/preferences`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/communication/direct/preferences`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/communication/direct/preferences`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Accept parent messages or not, and the horario de atención (FR-COM-004.5, .6)
+ */
+ communicationControllerUpdateDirectPreferences<TData = void>(directPreferencesInput: DirectPreferencesInput, options?: HttpClientBodyOptions): Observable<TData>;
+ communicationControllerUpdateDirectPreferences<TData = void>(directPreferencesInput: DirectPreferencesInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ communicationControllerUpdateDirectPreferences<TData = void>(directPreferencesInput: DirectPreferencesInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  communicationControllerUpdateDirectPreferences<TData = void>(
+    directPreferencesInput: DirectPreferencesInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(
+      `/api/v1/communication/direct/preferences`,
+      directPreferencesInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(
+      `/api/v1/communication/direct/preferences`,
+      directPreferencesInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.put<TData>(
+      `/api/v1/communication/direct/preferences`,
+      directPreferencesInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

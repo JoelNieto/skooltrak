@@ -11,6 +11,7 @@ import {
   ThreadComposer,
   ThreadScrollPane,
   Toast,
+  UiCheckbox,
   UiInput,
   UiSelect,
 } from '#/ui';
@@ -59,6 +60,7 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
     MessageBubble,
     ThreadComposer,
     ThreadScrollPane,
+    UiCheckbox,
     UiInput,
     UiSelect,
     FormsModule,
@@ -71,11 +73,19 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
       [subtitle]="isStaff() ? 'Conversaciones uno a uno con acudientes.' : 'Conversaciones con el personal y los docentes de la escuela.'"
       [actionLabel]="canStart() ? 'Nuevo mensaje' : undefined"
       actionIcon="plus"
-      (action)="picking.set(true)"
+      (action)="prefsOpen.set(false); picking.set(true)"
     />
 
     <div class="flex flex-col md:flex-row gap-4 md:h-[calc(100vh-12rem)]">
       <aside class="md:w-80 shrink-0 border border-line rounded-lg flex flex-col bg-surface-1 min-h-0" aria-label="Conversaciones">
+        @if (isTeacher()) {
+          <!-- COM-004 FR .5, .6 -->
+          <div class="p-2 border-b border-line flex justify-end">
+            <button uiButton variant="ghost" size="sm" type="button" (click)="openPreferences()">
+              <ui-icon name="settings" /> Preferencias
+            </button>
+          </div>
+        }
         @if (list.isLoading() && !list.hasValue()) {
           <div class="flex justify-center py-8"><span uiSpinner></span></div>
         } @else {
@@ -124,7 +134,47 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
       </aside>
 
       <section class="flex-1 border border-line rounded-lg flex flex-col bg-surface-1 min-w-0 min-h-96">
-        @if (picking() && isParent()) {
+        @if (prefsOpen()) {
+          <!-- COM-004 FR .5, .6: the teacher's preferences for parent-started messages. -->
+          <form class="p-4 grid gap-4 content-start" (submit)="savePreferences($event)" aria-label="Preferencias de mensajes">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="type-label text-ink-strong">Preferencias</h2>
+              <button uiButton variant="ghost" size="sm" type="button" (click)="prefsOpen.set(false)">Cancelar</button>
+            </div>
+            <label class="flex items-start gap-3">
+              <input
+                uiCheckbox
+                type="checkbox"
+                name="accepts"
+                class="mt-1"
+                [ngModel]="accepts()"
+                (ngModelChange)="accepts.set($event)"
+              />
+              <span>
+                <span class="block font-medium text-ink-strong">Recibir mensajes de acudientes</span>
+                <span class="block text-sm text-ink-muted">
+                  Si lo desactivas, los acudientes no podrán iniciar conversaciones nuevas contigo. Las que ya existen
+                  siguen abiertas y tú puedes seguir escribiéndoles.
+                </span>
+              </span>
+            </label>
+            <label class="grid gap-1">
+              <span class="font-medium text-ink-strong text-sm">Horario de atención</span>
+              <input
+                uiInput
+                name="officeHours"
+                maxlength="120"
+                placeholder="Por ejemplo: Lunes a viernes, 7:00–15:00"
+                [ngModel]="officeHours()"
+                (ngModelChange)="officeHours.set($event)"
+              />
+              <span class="text-xs text-ink-muted">Los acudientes lo ven al escribirte. Es solo informativo.</span>
+            </label>
+            <div class="flex justify-end">
+              <button uiButton variant="primary" size="sm" type="submit" [disabled]="savingPrefs()">Guardar</button>
+            </div>
+          </form>
+        } @else if (picking() && isParent()) {
           <!-- COM-004 FR .1–.2: the parent picks a child, then one of the child's teachers, and writes. -->
           <div class="p-4 grid gap-4 content-start overflow-y-auto" data-testid="parent-new-message">
             <div class="flex items-center justify-between gap-2">
@@ -191,6 +241,11 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
                         (click)="chooseTeacher(t.userId)"
                       >
                         <span class="block font-medium text-ink-strong">{{ t.name }}</span>
+                        @if (t.officeHours) {
+                          <span class="flex items-center gap-1 text-xs text-ink-muted mt-1">
+                            <ui-icon name="clock" /> {{ t.officeHours }}
+                          </span>
+                        }
                         <span class="flex flex-wrap gap-1 mt-1">
                           @if (t.homeroomOf) {
                             <span uiBadge tone="info" size="sm">Consejero/a de {{ t.homeroomOf }}</span>
@@ -245,6 +300,12 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
                     [ngModel]="draft()"
                     (ngModelChange)="draft.set($event)"
                   ></textarea>
+                  @if (!toSchool()) {
+                    <!-- COM-004 FR .6 / Q7: what to expect; informational only. -->
+                    <p class="text-xs text-ink-muted">
+                      {{ selectedTeacher()?.officeHours ? 'Horario de atención: ' + selectedTeacher()?.officeHours : 'Los docentes responden en horario escolar.' }}
+                    </p>
+                  }
                   <div class="flex justify-end">
                     <button uiButton variant="primary" size="sm" type="submit" [disabled]="!canSend() || starting()">
                       <ui-icon name="send" /> Enviar
@@ -368,6 +429,11 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
               }
             </lib-thread-scroll-pane>
             @if (c.open) {
+              @if (c.officeHours) {
+                <p class="px-3 pt-2 text-xs text-ink-muted flex items-center gap-1" data-testid="office-hours">
+                  <ui-icon name="clock" /> Horario de atención: {{ c.officeHours }}
+                </p>
+              }
               <lib-thread-composer [disabled]="sending()" (send)="send($event)" />
             } @else {
               <!-- COM-004 FR .4, BR .11: closed when the teacher no longer teaches the child. -->
@@ -417,6 +483,12 @@ export default class Direct {
   readonly isParent = computed(() => this.#auth.isParent());
   /** COM-004: staff start conversations with parents, and parents with their children's teachers. */
   readonly canStart = computed(() => this.isStaff() || this.isParent());
+  // ── COM-004-S07: teacher preferences ──
+  readonly isTeacher = computed(() => this.#auth.isTeacher());
+  readonly prefsOpen = signal(false);
+  readonly accepts = signal(true);
+  readonly officeHours = signal('');
+  readonly savingPrefs = signal(false);
   readonly picking = signal(false);
   readonly query = signal('');
   readonly starting = signal(false);
@@ -462,6 +534,7 @@ export default class Direct {
     loader: ({ params }): Promise<DirectTeacher[]> => this.#api.directTeachers(params.studentId),
   });
   readonly teacherUserId = signal<string | null>(null);
+  readonly selectedTeacher = computed(() => (this.teachers.value() ?? []).find((t) => t.userId === this.teacherUserId()) ?? null);
   readonly draft = signal('');
   // ── COM-004-S02: parent → school inbox ──
   readonly inboxSchools = resource({
@@ -522,6 +595,33 @@ export default class Direct {
       this.#toast.showError(errorMessage(e));
     } finally {
       this.starting.set(false);
+    }
+  }
+
+  /** COM-004 FR .5, .6. */
+  async openPreferences() {
+    try {
+      const p = await this.#api.directPreferences();
+      this.accepts.set(p.acceptsParentMessages);
+      this.officeHours.set(p.officeHours ?? '');
+      this.picking.set(false);
+      this.prefsOpen.set(true);
+    } catch (e) {
+      this.#toast.showError(errorMessage(e));
+    }
+  }
+
+  async savePreferences(event: Event) {
+    event.preventDefault();
+    this.savingPrefs.set(true);
+    try {
+      await this.#api.updateDirectPreferences({ acceptsParentMessages: this.accepts(), officeHours: this.officeHours().trim() });
+      this.#toast.showSuccess('Preferencias guardadas');
+      this.prefsOpen.set(false);
+    } catch (e) {
+      this.#toast.showError(errorMessage(e));
+    } finally {
+      this.savingPrefs.set(false);
     }
   }
 

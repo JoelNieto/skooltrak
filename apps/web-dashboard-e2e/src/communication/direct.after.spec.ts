@@ -134,6 +134,85 @@ test('a parent only reaches the teachers of their own active children @BR-COM-00
   expect((await request.get(`${API}/direct/teachers`, { headers: student, params: { studentId: beto } })).status()).toBe(403);
 });
 
+// ── COM-004-S07: teacher preferences ──────────────────────────────────────
+const hours = 'Lunes a viernes, 7:00–15:00';
+
+test.describe('Teacher preferences', () => {
+  test.describe('as the teacher', () => {
+    test.use({ storageState: storageStatePath('teacher') });
+
+    test('sets office hours @FR-COM-004.6', async ({ page }) => {
+      await page.goto('/communication/direct');
+      await page.getByRole('button', { name: 'Preferencias' }).click();
+      const form = page.getByRole('form', { name: 'Preferencias de mensajes' });
+      await expect(form.getByRole('checkbox', { name: /Recibir mensajes de acudientes/ })).toBeChecked();
+      await form.getByRole('textbox', { name: 'Horario de atención' }).fill(hours);
+      await form.getByRole('button', { name: 'Guardar' }).click();
+      await expect(form).toHaveCount(0);
+    });
+  });
+
+  test.describe('as the parent', () => {
+    test.use({ storageState: storageStatePath('parent') });
+
+    test("sees the teacher's office hours @FR-COM-004.6", async ({ page }) => {
+      await page.goto('/communication/direct');
+      await page.getByRole('link', { name: /Sobre Beto E2E/ }).click();
+      await expect(page.getByTestId('office-hours')).toContainText(hours);
+
+      await page.getByRole('button', { name: 'Nuevo mensaje' }).first().click();
+      const picker = page.getByTestId('parent-new-message');
+      await picker.getByRole('group', { name: 'Acudido' }).getByRole('button', { name: /Beto/ }).click();
+      await expect(
+        picker.getByRole('list', { name: 'Docentes' }).getByRole('button', { name: new RegExp(teacherName) }),
+      ).toContainText(hours);
+    });
+  });
+
+  test.describe('as the teacher, opting out', () => {
+    test.use({ storageState: storageStatePath('teacher') });
+
+    test('turns parent messages off @FR-COM-004.5', async ({ page }) => {
+      await page.goto('/communication/direct');
+      await page.getByRole('button', { name: 'Preferencias' }).click();
+      const form = page.getByRole('form', { name: 'Preferencias de mensajes' });
+      await form.getByRole('checkbox', { name: /Recibir mensajes de acudientes/ }).uncheck();
+      await form.getByRole('button', { name: 'Guardar' }).click();
+      await expect(form).toHaveCount(0);
+    });
+  });
+
+  test('an opted-out teacher is not offered, but existing conversations go on @BR-COM-004.12', async ({ request }) => {
+    const parent = await bearer(request, 'parent');
+    const teacher = await bearer(request, 'teacher');
+    const { children } = (await (await request.get('/api/v1/home/parent/children', { headers: parent })).json()) as {
+      children: { studentId: string; name: string }[];
+    };
+    const beto = children.find((c) => c.name.startsWith('Beto'))?.studentId ?? '';
+    const teachers = (await (
+      await request.get(`${API}/direct/teachers`, { headers: parent, params: { studentId: beto } })
+    ).json()) as {
+      userId: string;
+    }[];
+    expect(teachers.map((t) => t.userId)).not.toContain(userIdOf(teacher));
+    // Paula already talks with Tomás about Beto: that conversation goes on.
+    const res = await request.post(`${API}/direct/teachers`, {
+      headers: parent,
+      data: { teacherUserId: userIdOf(teacher), studentId: beto, body: 'Gracias por avisar.' },
+    });
+    expect(res.ok()).toBeTruthy();
+    // Preferences are the teacher's own.
+    expect((await request.get(`${API}/direct/preferences`, { headers: parent })).status()).toBe(403);
+
+    // Put things back for any later run.
+    const reset = await request.put(`${API}/direct/preferences`, {
+      headers: teacher,
+      data: { acceptsParentMessages: true, officeHours: '' },
+    });
+    expect(await reset.json()).toEqual({ acceptsParentMessages: true, officeHours: null });
+  });
+});
+
 test('a teacher cannot write to parents outside their courses and groups @BR-COM-003.8', async ({ request }) => {
   const teacher = await bearer(request, 'otherTeacher');
   // `otherTeacher` teaches the 8° course; Beto is in 7°.

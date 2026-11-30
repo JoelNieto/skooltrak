@@ -7,6 +7,7 @@
  */
 
 export * from './acceptOrgInvitationInput';
+export * from './addInboxHandlerInput';
 export * from './addToCartInput';
 export * from './adminHomeControllerAttentionParams';
 export * from './adminHomeControllerKpisParams';
@@ -27,6 +28,7 @@ export * from './classGroupsControllerCountOrderDirection';
 export * from './classGroupsControllerCountParams';
 export * from './classGroupsControllerFindAllOrderDirection';
 export * from './classGroupsControllerFindAllParams';
+export * from './communicationControllerDirectSchoolsParams';
 export * from './communicationControllerDirectTeachersParams';
 export * from './communicationControllerRecentParams';
 export * from './communicationControllerRecipientsParams';
@@ -118,6 +120,7 @@ export * from './gradesControllerFindByCourseIdParams';
 export * from './groupsSchedulesControllerMineParams';
 export * from './habitEvaluationsControllerFindByGroupParams';
 export * from './habitMetricsControllerFindAllParams';
+export * from './inboxControllerListParams';
 export * from './invitedAdminInput';
 export * from './linkChildInput';
 export * from './notificationsControllerListParams';
@@ -159,6 +162,7 @@ export * from './sendDirectMessageInput';
 export * from './shareFileInput';
 export * from './signUpInput';
 export * from './startDirectInput';
+export * from './startInboxInput';
 export * from './startTeacherDirectInput';
 export * from './storeControllerMyStoreCartParams';
 export * from './storeControllerMyStoreOrdersParams';

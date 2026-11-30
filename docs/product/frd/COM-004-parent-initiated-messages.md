@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In build (S01 in review) |
+| **Status** | In build (S01, S02 in review) |
 | **Context** | COM — Communication (see [capabilities](../capabilities.md#com-communication)) |
 | **Owner** | — |
 | **Last updated** | 2026-11-30 |
@@ -103,8 +103,9 @@ All under `/api/v1/communication` unless noted.
 | `POST inbox/:id/messages` | Handler replies (implicit take) | `COMMUNICATION_INBOX` | .11, BR .8 |
 | `POST inbox/:id/assign` | `{ assigneeUserId }`, or take (self) | `COMMUNICATION_INBOX` | .10, BR .7 |
 | `POST inbox/:id/resolve` · `POST inbox/:id/reopen` · `PATCH inbox/:id` (category) | Status, category | `COMMUNICATION_INBOX` | .12, BR .9 |
+| `GET inbox/schools` | Schools the caller handles, for the school filter | `COMMUNICATION_INBOX` | .9 |
 | `GET inbox/handlers?schoolId=` | Who can be assigned | `COMMUNICATION_INBOX` | .10 |
-| `GET/POST/DELETE schools/:schoolId/inbox/handlers` | Manage handlers | Admin (`403` otherwise) | .15 |
+| `GET/POST inbox/schools/:schoolId/handlers` · `DELETE inbox/schools/:schoolId/handlers/:userId` | Manage handlers (GET also returns the users who could be added) | Admin (`403` otherwise) | .15 |
 | `GET/POST/PATCH/DELETE schools/:schoolId/inbox/categories` | Manage categories | Admin (`403` otherwise) | .16, BR .13 |
 | `GET unread` | Extended: `{ channels, direct, inbox }` | `COMMUNICATION_VIEW` | .13 |
 
@@ -140,13 +141,14 @@ Events / side effects: none in v1 (the UI polls, as in COM-003). No email (Q5, d
 - [x] **Q5: Email notifications.** **Deferred (2026-11-30).** No email in v1. A later digest for unanswered conversations can follow the COM-003-S05 job pattern.
 - [x] **Q6: When the child leaves the course or group.** **Decided (2026-11-30):** the conversation becomes read-only for both sides until the relationship comes back (FR .4, BR .11).
 - [x] **Q7: Teacher opt-out / office hours.** **Decided (2026-11-30):** in v1. An on/off switch for new parent-started conversations, plus an informational *horario de atención* (FR .5, .6, BR .12).
+- [ ] **Q9: How does a school admin give someone the `STAFF` role?** *(found in S02)* Today a user's role can only be set from the platform console (web-admin → Usuarios); join requests only offer Docente, Estudiante and Acudiente. *Suggestion:* add *Personal administrativo* as a role a school admin can invite or approve, in its own slice (IAM). Until then, the platform admin sets it.
 - [ ] **Q8: Defaults to confirm.** The five default categories, office hours as free text (not a weekly schedule), opt-out hiding the teacher silently, and handlers still able to write after the family leaves the school (BR .11). Proposed as written; change them before S06 / S07 if needed.
 
 ## 11. Slices
 | Slice | Title | FRs | Status |
 |---|---|---|---|
 | [COM-004-S01](../slices/COM-004-S01-parent-writes-teacher.md) | Parent writes to a child's teacher; closed when the relationship ends | .1–.4, BR .1–.3 .11 | In review |
-| COM-004-S02 | `STAFF` role + `COMMUNICATION_INBOX`; admins choose each school's handlers; parent writes to *Personal de la escuela*; handlers see and answer, anonymised for parents (no assignment, fixed "Otros" category) | .7–.9 .11 .14 .15, BR .4–.6 .10 .14 | Proposed |
+| [COM-004-S02](../slices/COM-004-S02-school-inbox.md) | `STAFF` role + `COMMUNICATION_INBOX`; admins choose each school's handlers; parent writes to *Personal de la escuela*; handlers see and answer, anonymised for parents (no assignment yet; no category until S06) | .7–.9 .11 .15, BR .4–.6 .14 | In review |
 | COM-004-S03 | Take, assign and reassign, with history | .10, BR .7 .8 | Proposed |
 | COM-004-S04 | Resolve / reopen and parent-facing status | .12, BR .9 | Proposed |
 | COM-004-S05 | Inbox badges, *por responder*, home widget for handlers | .13, BR .10 | Proposed |

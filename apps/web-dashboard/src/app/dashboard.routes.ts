@@ -5,6 +5,7 @@ import {
   onboardingCompletedGuard,
   onboardingGuard,
   parentGuard,
+  staffGuard,
   permissionGuard,
   studentGuard,
   teacherGuard,
@@ -157,6 +158,12 @@ export const DASHBOARD_ROUTES: Route[] = [
         path: 'home',
         canMatch: [parentGuard],
         loadComponent: () => import('./parent-home'),
+      },
+      // COM-004: school office staff's home is the school inbox until they get one of their own (S05).
+      {
+        path: 'home',
+        canMatch: [staffGuard],
+        loadComponent: () => import('./communication/inbox'),
       },
       {
         path: 'courses',
@@ -370,6 +377,17 @@ export const DASHBOARD_ROUTES: Route[] = [
         path: 'communication/direct/:id',
         canActivate: [permissionGuard('COMMUNICATION_DIRECT')],
         loadComponent: () => import('./communication/direct'),
+      },
+      // COM-004 FR .9: the school inbox (Personal de la escuela), for its handlers.
+      {
+        path: 'communication/inbox',
+        canActivate: [permissionGuard('COMMUNICATION_INBOX')],
+        loadComponent: () => import('./communication/inbox'),
+      },
+      {
+        path: 'communication/inbox/:id',
+        canActivate: [permissionGuard('COMMUNICATION_INBOX')],
+        loadComponent: () => import('./communication/inbox'),
       },
       // COM-003 FR .20, BR .14: reported conversations, read-only, for admins.
       {

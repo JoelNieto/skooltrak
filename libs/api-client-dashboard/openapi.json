@@ -6251,6 +6251,65 @@
         ]
       }
     },
+    "/api/v1/communication/direct/schools": {
+      "get": {
+        "operationId": "CommunicationController_directSchools",
+        "parameters": [
+          {
+            "name": "studentId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The school inbox a parent may write to about a child (FR-COM-004.7, BR-COM-004.4)",
+        "tags": [
+          "communication"
+        ]
+      }
+    },
+    "/api/v1/communication/direct/inbox": {
+      "post": {
+        "operationId": "CommunicationController_startInbox",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartInboxInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A parent writes to \"Personal de la escuela\" (FR-COM-004.7)",
+        "tags": [
+          "communication"
+        ]
+      }
+    },
     "/api/v1/communication/direct/reports": {
       "get": {
         "operationId": "CommunicationController_listDirectReports",
@@ -6441,6 +6500,242 @@
           }
         ],
         "summary": "Send a direct message (FR-COM-003.13)",
+        "tags": [
+          "communication"
+        ]
+      }
+    },
+    "/api/v1/communication/inbox": {
+      "get": {
+        "operationId": "InboxController_list",
+        "parameters": [
+          {
+            "name": "schoolId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Inbox conversations of the schools the caller handles (FR-COM-004.9)",
+        "tags": [
+          "communication"
+        ]
+      }
+    },
+    "/api/v1/communication/inbox/schools": {
+      "get": {
+        "operationId": "InboxController_schools",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Schools whose inbox the caller handles (BR-COM-004.6)",
+        "tags": [
+          "communication"
+        ]
+      }
+    },
+    "/api/v1/communication/inbox/schools/{schoolId}/handlers": {
+      "get": {
+        "operationId": "InboxController_handlers",
+        "parameters": [
+          {
+            "name": "schoolId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A school's inbox handlers and who could be added, for admins (FR-COM-004.15)",
+        "tags": [
+          "communication"
+        ]
+      },
+      "post": {
+        "operationId": "InboxController_addHandler",
+        "parameters": [
+          {
+            "name": "schoolId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddInboxHandlerInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a handler to a school's inbox, for admins (FR-COM-004.15)",
+        "tags": [
+          "communication"
+        ]
+      }
+    },
+    "/api/v1/communication/inbox/schools/{schoolId}/handlers/{userId}": {
+      "delete": {
+        "operationId": "InboxController_removeHandler",
+        "parameters": [
+          {
+            "name": "schoolId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a handler from a school's inbox, for admins (FR-COM-004.15, BR-COM-004.6)",
+        "tags": [
+          "communication"
+        ]
+      }
+    },
+    "/api/v1/communication/inbox/{id}": {
+      "get": {
+        "operationId": "InboxController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "An inbox conversation with its messages (FR-COM-004.9)",
+        "tags": [
+          "communication"
+        ]
+      }
+    },
+    "/api/v1/communication/inbox/{id}/messages": {
+      "post": {
+        "operationId": "InboxController_send",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendDirectMessageInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A handler answers (FR-COM-004.11)",
         "tags": [
           "communication"
         ]
@@ -12691,6 +12986,10 @@
         "type": "object",
         "properties": {}
       },
+      "StartInboxInput": {
+        "type": "object",
+        "properties": {}
+      },
       "ResolveDirectReportInput": {
         "type": "object",
         "properties": {}
@@ -12700,6 +12999,10 @@
         "properties": {}
       },
       "SendDirectMessageInput": {
+        "type": "object",
+        "properties": {}
+      },
+      "AddInboxHandlerInput": {
         "type": "object",
         "properties": {}
       },

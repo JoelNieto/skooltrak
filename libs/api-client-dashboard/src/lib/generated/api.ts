@@ -27,6 +27,7 @@ import {
 
 import type {
   AcceptOrgInvitationInput,
+  AddInboxHandlerInput,
   AddToCartInput,
   AdminHomeControllerAttentionParams,
   AdminHomeControllerKpisParams,
@@ -45,6 +46,7 @@ import type {
   CheckoutStoreInput,
   ClassGroupsControllerCountParams,
   ClassGroupsControllerFindAllParams,
+  CommunicationControllerDirectSchoolsParams,
   CommunicationControllerDirectTeachersParams,
   CommunicationControllerRecentParams,
   CommunicationControllerRecipientsParams,
@@ -122,6 +124,7 @@ import type {
   GroupsSchedulesControllerMineParams,
   HabitEvaluationsControllerFindByGroupParams,
   HabitMetricsControllerFindAllParams,
+  InboxControllerListParams,
   LinkChildInput,
   NotificationsControllerListParams,
   OrganizationsControllerListInvitationsParams,
@@ -157,6 +160,7 @@ import type {
   ShareFileInput,
   SignUpInput,
   StartDirectInput,
+  StartInboxInput,
   StartTeacherDirectInput,
   StoreControllerMyStoreCartParams,
   StoreControllerMyStoreOrdersParams,
@@ -6581,6 +6585,79 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
   }
 
 /**
+ * @summary The school inbox a parent may write to about a child (FR-COM-004.7, BR-COM-004.4)
+ */
+ communicationControllerDirectSchools<TData = void>(params: CommunicationControllerDirectSchoolsParams, options?: HttpClientBodyOptions): Observable<TData>;
+ communicationControllerDirectSchools<TData = void>(params: CommunicationControllerDirectSchoolsParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ communicationControllerDirectSchools<TData = void>(params: CommunicationControllerDirectSchoolsParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  communicationControllerDirectSchools<TData = void>(
+    params: CommunicationControllerDirectSchoolsParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/communication/direct/schools`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/communication/direct/schools`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/communication/direct/schools`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
+    );
+  }
+
+/**
+ * @summary A parent writes to "Personal de la escuela" (FR-COM-004.7)
+ */
+ communicationControllerStartInbox<TData = void>(startInboxInput: StartInboxInput, options?: HttpClientBodyOptions): Observable<TData>;
+ communicationControllerStartInbox<TData = void>(startInboxInput: StartInboxInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ communicationControllerStartInbox<TData = void>(startInboxInput: StartInboxInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  communicationControllerStartInbox<TData = void>(
+    startInboxInput: StartInboxInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/communication/direct/inbox`,
+      startInboxInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/communication/direct/inbox`,
+      startInboxInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/communication/direct/inbox`,
+      startInboxInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
  * @summary The organization's reported direct conversations, for admins (FR-COM-003.20)
  */
  communicationControllerListDirectReports<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
@@ -6798,6 +6875,264 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
 
     return this.http.post<TData>(
       `/api/v1/communication/direct/${id}/messages`,
+      sendDirectMessageInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Inbox conversations of the schools the caller handles (FR-COM-004.9)
+ */
+ inboxControllerList<TData = void>(params?: InboxControllerListParams, options?: HttpClientBodyOptions): Observable<TData>;
+ inboxControllerList<TData = void>(params?: InboxControllerListParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ inboxControllerList<TData = void>(params?: InboxControllerListParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  inboxControllerList<TData = void>(
+    params?: InboxControllerListParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/communication/inbox`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/communication/inbox`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/communication/inbox`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
+    );
+  }
+
+/**
+ * @summary Schools whose inbox the caller handles (BR-COM-004.6)
+ */
+ inboxControllerSchools<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
+ inboxControllerSchools<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ inboxControllerSchools<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  inboxControllerSchools<TData = void>(
+     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/communication/inbox/schools`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/communication/inbox/schools`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/communication/inbox/schools`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary A school's inbox handlers and who could be added, for admins (FR-COM-004.15)
+ */
+ inboxControllerHandlers<TData = void>(schoolId: string, options?: HttpClientBodyOptions): Observable<TData>;
+ inboxControllerHandlers<TData = void>(schoolId: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ inboxControllerHandlers<TData = void>(schoolId: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  inboxControllerHandlers<TData = void>(
+    schoolId: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/communication/inbox/schools/${schoolId}/handlers`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/communication/inbox/schools/${schoolId}/handlers`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/communication/inbox/schools/${schoolId}/handlers`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Add a handler to a school's inbox, for admins (FR-COM-004.15)
+ */
+ inboxControllerAddHandler<TData = void>(schoolId: string,
+    addInboxHandlerInput: AddInboxHandlerInput, options?: HttpClientBodyOptions): Observable<TData>;
+ inboxControllerAddHandler<TData = void>(schoolId: string,
+    addInboxHandlerInput: AddInboxHandlerInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ inboxControllerAddHandler<TData = void>(schoolId: string,
+    addInboxHandlerInput: AddInboxHandlerInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  inboxControllerAddHandler<TData = void>(
+    schoolId: string,
+    addInboxHandlerInput: AddInboxHandlerInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/communication/inbox/schools/${schoolId}/handlers`,
+      addInboxHandlerInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/communication/inbox/schools/${schoolId}/handlers`,
+      addInboxHandlerInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/communication/inbox/schools/${schoolId}/handlers`,
+      addInboxHandlerInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Remove a handler from a school's inbox, for admins (FR-COM-004.15, BR-COM-004.6)
+ */
+ inboxControllerRemoveHandler<TData = void>(schoolId: string,
+    userId: string, options?: HttpClientBodyOptions): Observable<TData>;
+ inboxControllerRemoveHandler<TData = void>(schoolId: string,
+    userId: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ inboxControllerRemoveHandler<TData = void>(schoolId: string,
+    userId: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  inboxControllerRemoveHandler<TData = void>(
+    schoolId: string,
+    userId: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(
+      `/api/v1/communication/inbox/schools/${schoolId}/handlers/${userId}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(
+      `/api/v1/communication/inbox/schools/${schoolId}/handlers/${userId}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.delete<TData>(
+      `/api/v1/communication/inbox/schools/${schoolId}/handlers/${userId}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary An inbox conversation with its messages (FR-COM-004.9)
+ */
+ inboxControllerGet<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ inboxControllerGet<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ inboxControllerGet<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  inboxControllerGet<TData = void>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/communication/inbox/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/communication/inbox/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/communication/inbox/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary A handler answers (FR-COM-004.11)
+ */
+ inboxControllerSend<TData = void>(id: string,
+    sendDirectMessageInput: SendDirectMessageInput, options?: HttpClientBodyOptions): Observable<TData>;
+ inboxControllerSend<TData = void>(id: string,
+    sendDirectMessageInput: SendDirectMessageInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ inboxControllerSend<TData = void>(id: string,
+    sendDirectMessageInput: SendDirectMessageInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  inboxControllerSend<TData = void>(
+    id: string,
+    sendDirectMessageInput: SendDirectMessageInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/communication/inbox/${id}/messages`,
+      sendDirectMessageInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/communication/inbox/${id}/messages`,
+      sendDirectMessageInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/communication/inbox/${id}/messages`,
       sendDirectMessageInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',

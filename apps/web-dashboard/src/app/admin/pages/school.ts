@@ -14,10 +14,12 @@ import {
 } from '#/ui';
 import { DatePipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
-import { Component, input } from '@angular/core';
+import { Component, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import Auth from '../../auth/auth';
 import { isValidId } from '../../core/validators';
 import { SchoolHabitMetrics } from '../components/school-habit-metrics';
+import { SchoolInboxHandlers } from '../components/school-inbox-handlers';
 import { SchoolPeriods } from '../components/school-periods';
 
 type SchoolDetail = {
@@ -57,6 +59,7 @@ type SchoolDetail = {
     Icon,
     SchoolPeriods,
     SchoolHabitMetrics,
+    SchoolInboxHandlers,
   ],
   template: `
     @if (schoolResource.isLoading()) {
@@ -116,6 +119,10 @@ type SchoolDetail = {
               <button uiTab value="location">Ubicación</button>
               <button uiTab value="periods">Periodos</button>
               <button uiTab value="habits">Hábitos</button>
+              @if (isAdmin()) {
+                <!-- COM-004 FR .15 -->
+                <button uiTab value="inbox">Bandeja</button>
+              }
             </div>
           </div>
           <div class="p-1">
@@ -288,6 +295,15 @@ type SchoolDetail = {
                 <app-school-habit-metrics [schoolId]="school.id" />
               </ng-template>
             </div>
+
+            <!-- Inbox Tab (COM-004 FR .15) -->
+            @if (isAdmin()) {
+              <div uiTabPanel value="inbox">
+                <ng-template uiTabContent>
+                  <app-school-inbox-handlers [schoolId]="school.id" />
+                </ng-template>
+              </div>
+            }
           </div>
         </div>
       } @else {
@@ -298,6 +314,8 @@ type SchoolDetail = {
 })
 export default class School {
   public id = input.required<string>();
+  /** COM-004 FR .15: admins choose who handles the school's inbox. */
+  protected readonly isAdmin = inject(Auth).isAdmin;
   public schoolResource = httpResource<SchoolDetail | null>(() =>
     isValidId(this.id()) ? `/api/v1/schools/${this.id()}` : undefined,
   );

@@ -10,8 +10,10 @@ import type {
   CommunicationUnread,
   DirectConversationDetail,
   DirectRecipient,
+  DirectInboxSchool,
   DirectReport,
   DirectTeacher,
+  InboxHandler,
 } from '@/shared';
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
@@ -137,6 +139,36 @@ export class CommunicationApi {
   /** COM-004 FR .2: a parent starts (or reopens) the conversation with a child's teacher. */
   startTeacherDirect(teacherUserId: string, studentId: string, body: string) {
     return firstValueFrom(this.#http.post<DirectConversationDetail>(`${API}/direct/teachers`, { teacherUserId, studentId, body }));
+  }
+
+  /** COM-004 FR .7: the school inbox the parent may write to about a child (empty while it has no handler). */
+  inboxSchools(studentId: string) {
+    return firstValueFrom(this.#http.get<DirectInboxSchool[]>(`${API}/direct/schools`, { params: { studentId } }));
+  }
+
+  /** COM-004 FR .7: a parent writes to "Personal de la escuela". */
+  startInbox(studentId: string, subject: string, body: string) {
+    return firstValueFrom(this.#http.post<DirectConversationDetail>(`${API}/direct/inbox`, { studentId, subject, body }));
+  }
+
+  /** COM-004 FR .11: a handler answers in the school inbox. */
+  sendInbox(conversationId: string, body: string) {
+    return firstValueFrom(this.#http.post<{ id: string; createdAt: string }>(`${API}/inbox/${conversationId}/messages`, { body }));
+  }
+
+  /** COM-004 FR .15: admins choose who handles a school's inbox. */
+  inboxHandlers(schoolId: string) {
+    return firstValueFrom(
+      this.#http.get<{ handlers: InboxHandler[]; candidates: InboxHandler[] }>(`${API}/inbox/schools/${schoolId}/handlers`),
+    );
+  }
+
+  addInboxHandler(schoolId: string, userId: string) {
+    return firstValueFrom(this.#http.post<InboxHandler[]>(`${API}/inbox/schools/${schoolId}/handlers`, { userId }));
+  }
+
+  removeInboxHandler(schoolId: string, userId: string) {
+    return firstValueFrom(this.#http.delete<InboxHandler[]>(`${API}/inbox/schools/${schoolId}/handlers/${userId}`));
   }
 
   /** COM-003 FR .20: a participant reports the conversation. */

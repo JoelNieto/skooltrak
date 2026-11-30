@@ -1,5 +1,5 @@
 import { ChannelReplyVisibilityKey, CREATABLE_CHANNEL_SCOPES, CreatableChannelScopeKey } from '@/shared';
-import { IsBoolean, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsBoolean, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 const VISIBILITIES: ChannelReplyVisibilityKey[] = ['PUBLIC', 'PRIVATE'];
 
@@ -139,6 +139,30 @@ export class StartTeacherDirectInput {
   @IsNotEmpty({ message: 'El mensaje no puede estar vacío' })
   @MaxLength(5000)
   body: string;
+}
+
+/** `POST /v1/communication/direct/inbox` (FR-COM-004.7): a parent writes to the school's inbox. */
+export class StartInboxInput {
+  @IsString()
+  @IsNotEmpty({ message: 'Elige a tu acudido' })
+  studentId: string;
+
+  @IsString()
+  @MinLength(3, { message: 'El asunto debe tener entre 3 y 120 caracteres' })
+  @MaxLength(120, { message: 'El asunto debe tener entre 3 y 120 caracteres' })
+  subject: string;
+
+  @IsString()
+  @IsNotEmpty({ message: 'El mensaje no puede estar vacío' })
+  @MaxLength(5000)
+  body: string;
+}
+
+/** `POST /v1/communication/inbox/schools/:schoolId/handlers` (FR-COM-004.15). */
+export class AddInboxHandlerInput {
+  @IsString()
+  @IsNotEmpty()
+  userId: string;
 }
 
 /** `POST /v1/communication/direct/:id/report` (FR-COM-003.20). */

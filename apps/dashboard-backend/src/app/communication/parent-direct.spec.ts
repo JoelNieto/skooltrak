@@ -3,10 +3,13 @@ import { BadRequestException, ForbiddenException, NotFoundException } from '@nes
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 
 import { NO_STUDENTS_DIRECT } from './communication-access';
+import { SCHOOL_STAFF } from '@/shared';
 import {
   CONVERSATION_CLOSED,
   DirectService,
   EMPTY_MESSAGE,
+  INBOX_UNAVAILABLE,
+  SUBJECT_LENGTH,
   PARENTS_ONLY,
   STUDENT_NOT_FOUND,
   TEACHER_NOT_REACHABLE,
@@ -41,7 +44,7 @@ function teacherIds(where: unknown, out: string[] = []): string[] {
 const mentionsParent = (where: unknown) => JSON.stringify(where).includes('"userId":"u-parent"');
 
 function setup() {
-  const state = { active: true, linked: true, taught: new Set(['T-luis', 'T-marta']) };
+  const state = { active: true, linked: true, taught: new Set(['T-luis', 'T-marta']), handlers: 1 };
   const conversations: Array<Record<string, unknown>> = [];
   const messages: Array<Record<string, unknown>> = [];
   const studentOk = () => state.active && state.linked;
@@ -51,10 +54,12 @@ function setup() {
       findFirst: jest.fn(async ({ where }) => {
         const id = where.AND[0].id;
         return id === 'st-1' && mentionsParent(where) && studentOk()
-          ? { id: 'st-1', organizationId: 'org-1', classGroupId: 'G7A' }
+          ? { id: 'st-1', organizationId: 'org-1', classGroupId: 'G7A', schoolId: 'S1' }
           : null;
       }),
       count: jest.fn(async ({ where }) => {
+        // COM-004 BR .11, inbox: an active linked child in the school.
+        if (where.AND[0].schoolId) return where.AND[0].schoolId === 'S1' && mentionsParent(where) && studentOk() ? 1 : 0;
         if (where.AND[0].id !== 'st-1') return 0;
         if (mentionsParent(where) && !studentOk()) return 0;
         return teacherIds(where).some((t) => state.taught.has(t)) ? 1 : 0;
@@ -78,15 +83,18 @@ function setup() {
               x['id'] === where.id &&
               (x['staffUserId'] === asStaff['staffUserId'] || x['parentUserId'] === asParent['parentUserId']),
           );
-          return c
-            ? {
-                ...c,
-                staffUser: person(c['staffUserId'] as string),
-                parentUser: person(c['parentUserId'] as string),
-                student: null,
-                messages: [],
-              }
-            : null;
+          if (!c) return null;
+          const staffUserId = c['staffUserId'] as string | undefined;
+          return {
+            staffUserId: null,
+            schoolId: null,
+            ...c,
+            staffUser: staffUserId ? person(staffUserId) : null,
+            parentUser: person(c['parentUserId'] as string),
+            student: null,
+            school: c['schoolId'] ? { id: c['schoolId'], name: 'Colegio' } : null,
+            messages: [],
+          };
         }
         return (
           conversations.find(
@@ -112,8 +120,17 @@ function setup() {
     },
     directMessage: {
       create: jest.fn((args) => args),
-      findMany: jest.fn(async () => []),
+      findMany: jest.fn(async ({ where }) =>
+        messages
+          .filter((m) => m['conversationId'] === where.conversationId)
+          .map((m, i) => ({ id: `M${i}`, ...m, sender: person(m['senderId'] as string), createdAt: new Date() }))
+          .reverse(),
+      ),
     },
+    school: {
+      findFirst: jest.fn(async ({ where }) => (where.id === 'S1' && state.handlers > 0 ? { id: 'S1', name: 'Colegio' } : null)),
+    },
+    schoolInboxHandler: { count: jest.fn(async () => state.handlers) },
     directConversationReport: { count: jest.fn(async () => 0) },
     $transaction: jest.fn(async (ops: Array<{ data: Record<string, unknown> }>) => {
       messages.push(ops[0].data);
@@ -253,5 +270,69 @@ describe('DirectService: parent writes to a teacher (COM-004-S01)', () => {
     const openCheck = calls[calls.length - 1][0].where;
     // BR .1 (teaches or counsels the child) or BR-COM-003.8 (the teacher's courses and related groups).
     expect(openCheck.AND[2].OR).toHaveLength(2);
+  });
+});
+
+const ask = { studentId: 'st-1', subject: 'Certificado de notas', body: '¿Me envían el certificado de Ana?' };
+
+describe('DirectService: parent writes to the school inbox (COM-004-S02)', () => {
+  it("offers the child's school once it has a handler @FR-COM-004.7 @BR-COM-004.4", async () => {
+    const { service, state } = setup();
+    await expect(service.inboxSchools(paula, 'st-1')).resolves.toEqual([{ id: 'S1', name: 'Colegio' }]);
+    state.handlers = 0;
+    await expect(service.inboxSchools(paula, 'st-1')).resolves.toEqual([]);
+    await expect(service.startInbox(paula, ask)).rejects.toThrow(new ForbiddenException(INBOX_UNAVAILABLE));
+  });
+
+  it('starts a new conversation with the school for every question @FR-COM-004.7 @BR-COM-004.5', async () => {
+    const { service, conversations, messages } = setup();
+    const detail = await service.startInbox(paula, ask);
+    await service.startInbox(paula, { ...ask, subject: 'Horario de diciembre' });
+    expect(conversations).toEqual([
+      expect.objectContaining({
+        kind: 'SCHOOL_INBOX',
+        organizationId: 'org-1',
+        schoolId: 'S1',
+        subject: 'Certificado de notas',
+        parentUserId: 'u-parent',
+        studentId: 'st-1',
+        startedById: 'u-parent',
+      }),
+      expect.objectContaining({ subject: 'Horario de diciembre' }),
+    ]);
+    expect(conversations[0]).not.toHaveProperty('staffUserId');
+    expect(messages[0]).toMatchObject({ conversationId: 'D1', senderId: 'u-parent', body: ask.body });
+    expect(detail).toMatchObject({ kind: 'SCHOOL_INBOX', counterpart: SCHOOL_STAFF, subject: 'Certificado de notas', side: 'PARENT', open: true });
+  });
+
+  it('checks the child, the subject and the message @BR-COM-004.4 @BR-COM-004.5', async () => {
+    const { service, conversations } = setup();
+    await expect(service.startInbox(paula, { ...ask, studentId: 'st-9' })).rejects.toThrow(new NotFoundException(STUDENT_NOT_FOUND));
+    await expect(service.startInbox(otherParent, ask)).rejects.toThrow(new NotFoundException(STUDENT_NOT_FOUND));
+    await expect(service.startInbox(paula, { ...ask, subject: ' ab ' })).rejects.toThrow(new BadRequestException(SUBJECT_LENGTH));
+    await expect(service.startInbox(paula, { ...ask, subject: 'x'.repeat(121) })).rejects.toThrow(new BadRequestException(SUBJECT_LENGTH));
+    await expect(service.startInbox(paula, { ...ask, body: ' ' })).rejects.toThrow(new BadRequestException(EMPTY_MESSAGE));
+    await expect(service.startInbox(luis, ask)).rejects.toThrow(new ForbiddenException(PARENTS_ONLY));
+    expect(conversations).toEqual([]);
+  });
+
+  it('never shows the parent who answered @BR-COM-004.14', async () => {
+    const { service, messages } = setup();
+    const { id } = await service.startInbox(paula, ask);
+    messages.push({ conversationId: id, senderId: 'u-staff', body: 'Se lo enviamos mañana.' });
+    const detail = await service.get(paula, id);
+    expect(detail.messages.map((m) => [m.body, m.sender, m.mine])).toEqual([
+      [ask.body, { id: 'u-parent', name: 'u-parent' }, true],
+      ['Se lo enviamos mañana.', SCHOOL_STAFF, false],
+    ]);
+    expect(JSON.stringify(detail)).not.toContain('u-staff');
+  });
+
+  it('closes it for the parent once they have no active child in the school @BR-COM-004.11', async () => {
+    const { service, state } = setup();
+    const { id } = await service.startInbox(paula, ask);
+    state.active = false;
+    await expect(service.get(paula, id)).resolves.toMatchObject({ open: false });
+    await expect(service.send(paula, id, { body: 'Hola' })).rejects.toThrow(new ForbiddenException(CONVERSATION_CLOSED));
   });
 });

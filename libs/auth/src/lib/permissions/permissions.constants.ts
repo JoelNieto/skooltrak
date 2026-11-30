@@ -82,6 +82,8 @@ export enum Perm {
   COMMUNICATION_VIEW = 'COMMUNICATION_VIEW',
   COMMUNICATION_CHANNELS = 'COMMUNICATION_CHANNELS',
   COMMUNICATION_DIRECT = 'COMMUNICATION_DIRECT',
+  // COM-004: the school inbox (Personal de la escuela)
+  COMMUNICATION_INBOX = 'COMMUNICATION_INBOX',
   // Home dashboards (HOM-001)
   VIEW_SCHOOL_DASHBOARD = 'VIEW_SCHOOL_DASHBOARD',
 }
@@ -132,6 +134,7 @@ export const PERMISSION_DESCRIPTIONS: Record<Perm, string> = {
   [Perm.COMMUNICATION_VIEW]: 'Read channels and reply where allowed',
   [Perm.COMMUNICATION_CHANNELS]: 'Create and manage channels',
   [Perm.COMMUNICATION_DIRECT]: 'Use direct messages between staff and parents',
+  [Perm.COMMUNICATION_INBOX]: "Answer parents' questions in the school inbox of the schools one handles",
   [Perm.VIEW_SCHOOL_DASHBOARD]: 'View the school dashboard on the home page',
 };
 
@@ -144,6 +147,8 @@ export const ALL_PERMISSIONS = Object.values(Perm);
 export enum DefaultRole {
   ORG_ADMIN = 'ORG_ADMIN',
   TEACHER = 'TEACHER',
+  /** COM-004: school office staff, the school inbox's handlers. */
+  STAFF = 'STAFF',
   STUDENT = 'STUDENT',
   PARENT = 'PARENT',
 }
@@ -186,6 +191,16 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<DefaultRole, Perm[]> = {
     Perm.COMMUNICATION_DIRECT,
   ],
 
+  [DefaultRole.STAFF]: [
+    Perm.VIEW_SCHOOLS,
+    Perm.VIEW_STUDENTS,
+    Perm.VIEW_PARENTS,
+    Perm.VIEW_CLASS_GROUPS,
+    Perm.COMMUNICATION_VIEW,
+    Perm.COMMUNICATION_DIRECT,
+    Perm.COMMUNICATION_INBOX,
+  ],
+
   [DefaultRole.STUDENT]: [
     Perm.VIEW_FINANCIALS,
     Perm.VIEW_COURSES,
@@ -225,6 +240,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<DefaultRole, Perm[]> = {
 export const DEFAULT_ROLE_DESCRIPTIONS: Record<DefaultRole, string> = {
   [DefaultRole.ORG_ADMIN]: 'Organization Administrator',
   [DefaultRole.TEACHER]: 'Teacher',
+  [DefaultRole.STAFF]: 'School office staff',
   [DefaultRole.STUDENT]: 'Student',
   [DefaultRole.PARENT]: 'Parent or Guardian',
 };

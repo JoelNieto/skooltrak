@@ -138,10 +138,24 @@ export interface RecentChannelPost {
   confirmed: boolean;
 }
 
+/** COM-004: a conversation with one teacher or member of staff, or with a school's inbox. */
+export type DirectConversationKindKey = 'TEACHER' | 'SCHOOL_INBOX';
+
+/**
+ * COM-004 BR .14: how a parent sees every staff member who writes in a school inbox conversation.
+ * The handler's real name and id never reach the parent.
+ */
+export const SCHOOL_STAFF_NAME = 'Personal de la escuela';
+export const SCHOOL_STAFF: CommPerson = { id: 'school-staff', name: SCHOOL_STAFF_NAME };
+
 export interface DirectConversationSummary {
   id: string;
-  /** The other side of the conversation. */
+  kind: DirectConversationKindKey;
+  /** The other side of the conversation; `SCHOOL_STAFF` for a parent's inbox conversation. */
   counterpart: CommPerson;
+  /** COM-004 SCHOOL_INBOX only. */
+  subject: string | null;
+  school: { id: string; name: string } | null;
   student: { id: string; name: string } | null;
   lastMessageAt: string;
   lastMessagePreview: string | null;
@@ -212,6 +226,47 @@ export interface DirectReview {
 export interface DirectRecipient {
   student: { id: string; name: string; group: string | null };
   parents: CommPerson[];
+}
+
+/** COM-004 FR .7: a school whose inbox the parent may write to about a child. */
+export interface DirectInboxSchool {
+  id: string;
+  name: string;
+}
+
+/** COM-004 FR .9: an inbox conversation as its school's handlers see it. */
+export interface InboxConversationSummary {
+  id: string;
+  school: { id: string; name: string };
+  parent: CommPerson;
+  student: { id: string; name: string } | null;
+  subject: string;
+  lastMessageAt: string;
+  lastMessagePreview: string | null;
+  /** The latest message is from the parent, so the school owes an answer. */
+  awaitingAnswer: boolean;
+}
+
+export interface InboxMessage {
+  id: string;
+  body: string;
+  /** The real author, for staff; parents see `SCHOOL_STAFF` instead (BR-COM-004.14). */
+  sender: CommPerson | null;
+  fromParent: boolean;
+  mine: boolean;
+  createdAt: string;
+}
+
+export interface InboxConversationDetail extends InboxConversationSummary {
+  messages: InboxMessage[];
+}
+
+/** COM-004 FR .15: a handler of a school's inbox, or a user who could be one. */
+export interface InboxHandler {
+  userId: string;
+  name: string;
+  email: string;
+  role: string | null;
 }
 
 export interface CommunicationUnread {

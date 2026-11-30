@@ -5,9 +5,12 @@ import {
   DirectRecipient,
   DirectReport,
   DirectReview,
+  DirectInboxSchool,
   DirectTeacher,
   personName,
   preview,
+  SCHOOL_STAFF,
+  SCHOOL_STAFF_NAME,
 } from '@/shared';
 import { Prisma } from '@generated/prisma';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
@@ -27,6 +30,7 @@ import {
   ResolveDirectReportInput,
   SendDirectMessageInput,
   StartDirectInput,
+  StartInboxInput,
   StartTeacherDirectInput,
 } from './dto/communication.input';
 
@@ -41,6 +45,8 @@ export const STUDENT_NOT_FOUND = 'Estudiante no encontrado';
 export const TEACHER_NOT_REACHABLE = 'Solo puedes escribir a los docentes de tu acudido';
 export const CONVERSATION_CLOSED = 'Esta conversación está cerrada';
 export const EMPTY_MESSAGE = 'El mensaje no puede estar vacío';
+export const INBOX_UNAVAILABLE = 'Esta escuela aún no recibe mensajes de acudientes';
+export const SUBJECT_LENGTH = 'El asunto debe tener entre 3 y 120 caracteres';
 
 const PERSON = { select: { id: true, name: true, firstName: true, lastName: true } } as const;
 const MAX_CONVERSATIONS = 100;
@@ -50,6 +56,7 @@ const MAX_RECIPIENTS = 30;
 const CONVERSATION_INCLUDE = {
   staffUser: PERSON,
   parentUser: PERSON,
+  school: { select: { id: true, name: true } },
   student: { select: { id: true, firstName: true, fatherName: true } },
   messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { body: true, senderId: true, createdAt: true } },
 } satisfies Prisma.DirectConversationInclude;
@@ -57,7 +64,7 @@ const CONVERSATION_INCLUDE = {
 type ConversationRow = Prisma.DirectConversationGetPayload<{ include: typeof CONVERSATION_INCLUDE }>;
 
 const STUDENT_NAME = { select: { id: true, firstName: true, fatherName: true } } as const;
-const PARTIES = { staffUser: PERSON, parentUser: PERSON, student: STUDENT_NAME } as const;
+const PARTIES = { staffUser: PERSON, parentUser: PERSON, student: STUDENT_NAME, school: { select: { name: true } } } as const;
 const REPORT_INCLUDE = {
   reportedBy: PERSON,
   resolvedBy: PERSON,
@@ -71,6 +78,12 @@ const who = (u: { id: string; name: string | null; firstName: string; lastName: 
   u ? { id: u.id, name: personName(u) } : null;
 const studentOf = (s: { id: string; firstName: string; fatherName: string } | null) =>
   s ? { id: s.id, name: `${s.firstName} ${s.fatherName}`.trim() } : null;
+/**
+ * The staff side of a conversation, for admins reviewing a report: the member of staff, or for a
+ * school inbox conversation (no single staff participant) the school's inbox.
+ */
+const staffSide = (c: { staffUser: Parameters<typeof who>[0]; school?: { name: string } | null }) =>
+  who(c.staffUser) ?? { id: SCHOOL_STAFF.id, name: c.school ? `${SCHOOL_STAFF_NAME} · ${c.school.name}` : SCHOOL_STAFF_NAME };
 
 /**
  * COM-003 direct messages: one-to-one between staff and a parent. Staff start them, parents reply,
@@ -209,6 +222,52 @@ export class DirectService {
     return this.get(user, id);
   }
 
+  // ── Parent → school inbox (COM-004-S02) ─────────────────────────────────
+
+  /**
+   * COM-004 FR .7, BR .4: the school inbox the parent may write to about a child. That's the child's
+   * school, once it has at least one handler; otherwise none.
+   */
+  async inboxSchools(user: AuthUserContext | undefined, studentId: string): Promise<DirectInboxSchool[]> {
+    const parent = this.requireParent(user);
+    const student = await this.parentChild(parent.userId, studentId);
+    const school = await this.prisma.school.findFirst({
+      where: { id: student.schoolId, inboxHandlers: { some: {} } },
+      select: { id: true, name: true },
+    });
+    return school ? [school] : [];
+  }
+
+  /**
+   * COM-004 FR .7, BR .4, .5: a parent writes to *Personal de la escuela* about a child. Every
+   * message starts a new conversation, so each question is followed up on its own.
+   */
+  async startInbox(user: AuthUserContext | undefined, input: StartInboxInput): Promise<DirectConversationDetail> {
+    const parent = this.requireParent(user);
+    const subject = input.subject?.trim() ?? '';
+    if (subject.length < 3 || subject.length > 120) throw new BadRequestException(SUBJECT_LENGTH);
+    if (!input.body?.trim()) throw new BadRequestException(EMPTY_MESSAGE);
+    const student = await this.parentChild(parent.userId, input.studentId);
+    const handlers = await this.prisma.schoolInboxHandler.count({ where: { schoolId: student.schoolId } });
+    if (!handlers) throw new ForbiddenException(INBOX_UNAVAILABLE);
+
+    const { id } = await this.prisma.directConversation.create({
+      data: {
+        organizationId: student.organizationId,
+        kind: 'SCHOOL_INBOX',
+        schoolId: student.schoolId,
+        subject,
+        parentUserId: parent.userId,
+        studentId: student.id,
+        startedById: parent.userId,
+      },
+      select: { id: true },
+    });
+    await this.send(user, id, { body: input.body });
+    console.log(`[Direct] inbox conversation ${id} started in school ${student.schoolId}`);
+    return this.get(user, id);
+  }
+
   /** FR .12: start or reopen the conversation with a parent (about a child). */
   async start(user: AuthUserContext | undefined, input: StartDirectInput): Promise<DirectConversationDetail> {
     const staff = await requireStaff(this.prisma, user);
@@ -259,6 +318,8 @@ export class DirectService {
     const me = this.requireDirectUser(user);
     const conversation = await this.participantConversation(me.userId, conversationId);
     const side = conversation.staffUserId === me.userId ? 'STAFF' : 'PARENT';
+    // COM-004 BR .14: in a school inbox conversation the parent never sees who answered.
+    const anonymise = conversation.kind === 'SCHOOL_INBOX';
     const now = new Date();
     await this.prisma.directConversation.update({
       where: { id: conversationId },
@@ -284,7 +345,7 @@ export class DirectService {
         id: m.id,
         body: m.body,
         mine: m.senderId === me.userId,
-        sender: m.sender ? { id: m.sender.id, name: personName(m.sender) } : null,
+        sender: anonymise && m.senderId !== me.userId ? SCHOOL_STAFF : m.sender ? { id: m.sender.id, name: personName(m.sender) } : null,
         createdAt: m.createdAt.toISOString(),
         readByCounterpart: m.senderId === me.userId && !!otherReadAt && otherReadAt >= m.createdAt,
       })),
@@ -381,7 +442,7 @@ export class DirectService {
     ]);
     return {
       conversationId,
-      staff: who(conversation.staffUser) as { id: string; name: string },
+      staff: staffSide(conversation),
       parent: who(conversation.parentUser) as { id: string; name: string },
       student: studentOf(conversation.student),
       messages: messages.map((m) => ({ id: m.id, body: m.body, sender: who(m.sender), createdAt: m.createdAt.toISOString() })),
@@ -422,7 +483,7 @@ export class DirectService {
     return {
       id: r.id,
       conversationId: r.conversationId,
-      staff: who(r.conversation.staffUser) as { id: string; name: string },
+      staff: staffSide(r.conversation),
       parent: who(r.conversation.parentUser) as { id: string; name: string },
       student: studentOf(r.conversation.student),
       reportedBy: who(r.reportedBy) as { id: string; name: string },
@@ -445,7 +506,7 @@ export class DirectService {
   private async parentChild(parentUserId: string, studentId: string) {
     const student = await this.prisma.student.findFirst({
       where: { AND: [{ id: studentId }, parentChildWhere(parentUserId)] },
-      select: { id: true, organizationId: true, classGroupId: true },
+      select: { id: true, organizationId: true, classGroupId: true, schoolId: true },
     });
     if (!student) throw new NotFoundException(STUDENT_NOT_FOUND);
     return student;
@@ -458,8 +519,21 @@ export class DirectService {
    * started, it can also be BR-COM-003.8 (the teacher's own reach). Conversations without a child, and
    * those with staff who aren't teachers (admins), are always open.
    */
-  private async isOpen(c: { organizationId: string; staffUserId: string; parentUserId: string; studentId: string | null; startedById?: string | null }): Promise<boolean> {
-    if (!c.studentId) return true;
+  private async isOpen(c: {
+    organizationId: string;
+    kind: 'TEACHER' | 'SCHOOL_INBOX';
+    staffUserId: string | null;
+    schoolId: string | null;
+    parentUserId: string;
+    studentId: string | null;
+    startedById?: string | null;
+  }): Promise<boolean> {
+    // COM-004 BR .11: the parent writes in a school's inbox while they have an active child there.
+    if (c.kind === 'SCHOOL_INBOX') {
+      if (!c.schoolId) return false;
+      return (await this.prisma.student.count({ where: { AND: [{ schoolId: c.schoolId }, parentChildWhere(c.parentUserId)] } })) > 0;
+    }
+    if (!c.studentId || !c.staffUserId) return true;
     const teacher = await this.prisma.teacher.findFirst({
       where: { userId: c.staffUserId, organizationId: c.organizationId },
       select: { id: true },
@@ -507,7 +581,11 @@ export class DirectService {
     const last = c.messages[0];
     return {
       id: c.id,
-      counterpart: { id: counterpart.id, name: personName(counterpart) },
+      kind: c.kind,
+      // COM-004 BR .14: a parent's inbox conversation is with the school, never with a person.
+      counterpart: counterpart ? { id: counterpart.id, name: personName(counterpart) } : SCHOOL_STAFF,
+      subject: c.subject,
+      school: c.school,
       student: c.student ? { id: c.student.id, name: `${c.student.firstName} ${c.student.fatherName}`.trim() } : null,
       lastMessageAt: (last?.createdAt ?? c.lastMessageAt).toISOString(),
       lastMessagePreview: last ? preview(last.body) : null,

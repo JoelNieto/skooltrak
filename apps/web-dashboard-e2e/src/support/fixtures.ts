@@ -13,6 +13,8 @@ export const personas = {
   student: { email: 'student.e2e@skooltrak.test', firstName: 'Ana', lastName: 'E2E', role: 'STUDENT' },
   /** Guardian of the first related student (HOM-001-S03 family thread; parent home later). */
   parent: { email: 'parent.e2e@skooltrak.test', firstName: 'Paula', lastName: 'Acudiente', role: 'PARENT' },
+  /** COM-004-S02: school office staff (Personal administrativo); the admin makes her a handler of the school inbox. */
+  staff: { email: 'staff.e2e@skooltrak.test', firstName: 'Sofía', lastName: 'Secretaría', role: 'STAFF' },
 } as const;
 
 export type PersonaKey = keyof typeof personas;

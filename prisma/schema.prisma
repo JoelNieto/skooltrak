@@ -105,6 +105,8 @@ model User {
   directReportsFiled     DirectConversationReport[] @relation("DirectReportBy")
   directReportsResolved  DirectConversationReport[] @relation("DirectReportResolver")
   directReviews          DirectConversationAccess[]
+  inboxHandlerOf         SchoolInboxHandler[]       @relation("InboxHandler")
+  inboxHandlersAdded     SchoolInboxHandler[]       @relation("InboxHandlerAddedBy")
   channelPostReminders   ChannelPostReminder[]
   directMessages         DirectMessage[]
 
@@ -281,6 +283,9 @@ model School {
   periods                  Period[]
   habitMetrics             HabitMetric[]
   channels                 Channel[]
+  /// COM-004: the school inbox (Personal de la escuela).
+  inboxHandlers            SchoolInboxHandler[]
+  inboxConversations       DirectConversation[]
 
   @@map("schools")
 }
@@ -1170,12 +1175,24 @@ model ChannelPostReminder {
 }
 
 /// One-to-one conversation started by staff with a parent, optionally about one child (COM-003 FR .12).
+/// COM-004: a conversation with one member of staff (a teacher, COM-003) or with a school's inbox.
+enum DirectConversationKind {
+  TEACHER
+  SCHOOL_INBOX
+}
+
 model DirectConversation {
   id               String                     @id @default(cuid())
   organizationId   String
   organization     Organization               @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  staffUserId      String
-  staffUser        User                       @relation("DirectStaff", fields: [staffUserId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  kind             DirectConversationKind     @default(TEACHER)
+  /// The member of staff; null for a SCHOOL_INBOX conversation, which every handler of the school sees.
+  staffUserId      String?
+  staffUser        User?                      @relation("DirectStaff", fields: [staffUserId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  /// COM-004: SCHOOL_INBOX only, the school whose inbox it is in, and the parent's subject.
+  schoolId         String?
+  school           School?                    @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  subject          String?
   parentUserId     String
   parentUser       User                       @relation("DirectParent", fields: [parentUserId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   studentId        String?
@@ -1194,7 +1211,24 @@ model DirectConversation {
   @@index([staffUserId, lastMessageAt])
   @@index([parentUserId, lastMessageAt])
   @@index([studentId])
+  @@index([schoolId, kind, lastMessageAt])
   @@map("direct_conversations")
+}
+
+/// COM-004 FR .15, BR .6: a user who handles a school's inbox. Admins handle every school without a row.
+model SchoolInboxHandler {
+  id        String   @id @default(cuid())
+  schoolId  String
+  school    School   @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  userId    String
+  user      User     @relation("InboxHandler", fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  addedById String?
+  addedBy   User?    @relation("InboxHandlerAddedBy", fields: [addedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([schoolId, userId])
+  @@index([userId])
+  @@map("school_inbox_handlers")
 }
 
 model DirectMessage {

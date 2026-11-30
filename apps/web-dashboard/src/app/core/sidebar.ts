@@ -603,6 +603,10 @@ export class Sidebar {
             } as NavItem,
           ]
         : []),
+      // COM-004 FR .9: the school inbox, for its handlers (and admins).
+      ...(can('COMMUNICATION_INBOX')
+        ? [{ label: 'Bandeja de la escuela', icon: 'inbox', link: 'communication/inbox' } as NavItem]
+        : []),
       // COM-003 FR .20
       ...(this.auth.isAdmin()
         ? [{ label: 'Conversaciones reportadas', icon: 'flag', link: 'communication/direct-reports' } as NavItem]

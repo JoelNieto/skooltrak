@@ -87,7 +87,7 @@ Code: `communication` (REST `/v1/communication/channels`, `/v1/communication/dir
 | Channels at org / school / plan / group / course level, with read counts and read confirmations | Shipped (assignment Q&A channels S02, *por responder* for managers S03); in review: reporting direct conversations S04, email reminders for unconfirmed posts S05 | [COM-003](frd/COM-003-channels-and-direct.md) |
 | Direct messages staff ↔ parents | Shipped | [COM-003](frd/COM-003-channels-and-direct.md) |
 | Parents start direct messages with their children's teachers | In review (COM-004-S01) | [COM-004](frd/COM-004-parent-initiated-messages.md) |
-| School inbox (*Personal de la escuela*): parents ask general questions, office staff take, assign, answer and resolve them | Partial (in review: S02 write, answer, handlers per school; S03 take, assign and reassign with history; S08 admins invite office staff. Status, badges, categories planned) | [COM-004](frd/COM-004-parent-initiated-messages.md) |
+| School inbox (*Personal de la escuela*): parents ask general questions, office staff take, assign, answer and resolve them | Partial (in review: S02 write, answer, handlers per school; S03 take, assign and reassign with history; S04 resolve/reopen and the parent's status; S08 admins invite office staff. Badges, categories planned) | [COM-004](frd/COM-004-parent-initiated-messages.md) |
 | Broadcasts, v2 threads, chats, legacy messages, newsletters | Removed (replaced by COM-003) | [COM-002](frd/COM-002-broadcasts.md) |
 
 ## FIN: Finance

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In build (S01, S02, S03, S08 in review) |
+| **Status** | In build (S01–S04, S08 in review) |
 | **Context** | COM — Communication (see [capabilities](../capabilities.md#com-communication)) |
 | **Owner** | — |
 | **Last updated** | 2026-11-30 |
@@ -66,7 +66,7 @@ When this ships, a parent can:
 - **BR-COM-004.6**: **Who sees an inbox conversation.** The parent who started it, and every user who holds `COMMUNICATION_INBOX` **and** is a handler of its school (`SchoolInboxHandler`). Admins of the organization see every school. Anyone else gets `404`, so the conversation's existence isn't revealed (as BR-COM-003.9). Removing a handler from a school removes their access immediately, and their open assignments in that school become *Sin asignar*.
 - **BR-COM-004.7**: **Assignment.** An assignee must be a current handler of the conversation's school (`400` *"La persona no atiende la bandeja de esta escuela"*). *Tomar* is only accepted on unassigned conversations (`409` if someone took it first, so the UI refreshes). Only the current assignee or an admin may reassign (`403`). Assigning doesn't send the parent a message. The parent only sees the status change.
 - **BR-COM-004.8**: Any handler of the school may reply, assigned or not. Replying to an **unassigned** conversation assigns it to the replier (an implicit *Tomar*), so it never stays *Sin asignar* after a staff answer.
-- **BR-COM-004.9**: **Status** is stored as `OPEN` (unassigned or assigned) or `RESOLVED`. A parent message on a `RESOLVED` conversation sets it back to `OPEN` and keeps the assignee. Only the assignee or an admin resolves (`403`). Resolving twice is a no-op.
+- **BR-COM-004.9**: **Status** is stored as `OPEN` (unassigned or assigned) or `RESOLVED`. A parent message on a `RESOLVED` conversation sets it back to `OPEN` and keeps the assignee. Only the assignee or an admin resolves (`403`). Resolving twice is a no-op. *(S04)* *Todas*, *Sin asignar* and *Asignadas a mí* list open conversations only; *Resueltas* lists the resolved ones. A staff answer on a resolved conversation doesn't reopen it (a handler can add a closing note); reopening is explicit (*Reabrir*) or by the parent writing. Removing a handler leaves their resolved conversations as they were.
 - **BR-COM-004.10**: **Por responder** for the inbox: an `OPEN` conversation whose latest message is from the parent. *Unread* for a handler is per user: the messages since that handler last opened it. Opening an inbox conversation never marks it read for **other** handlers. The parent's *Leído* indicator (FR-COM-003.13) turns on when **any** handler has read the message.
 - **BR-COM-004.11**: **Closed when the relationship ends** *(decided 2026-11-30, Q6)*. A teacher–parent conversation about a child accepts new messages only while the child's enrolment is `ACTIVE`, the parent is still linked to the child, and the teacher still reaches the child: per BR .1 for a conversation the parent started, and per BR-COM-003.8 for one the teacher started. Otherwise both sides get `403` *"Esta conversación está cerrada"* and see the banner (FR .4). It reopens by itself if the relationship comes back. Messages stay readable. An inbox conversation follows the same rule for the parent: they can't write once they have no active linked child in that school. Handlers can still write, to close the matter.
 - **BR-COM-004.12**: **Teacher opt-out** *(decided 2026-11-30, Q7)*. With *"Recibir mensajes de acudientes"* off, the teacher isn't listed (FR .1), and a parent's attempt to start a **new** conversation with them gets `403` *"Este docente no recibe mensajes nuevos de acudientes"*. Reopening a conversation that already has messages is allowed (it's not new), and so are BR .11 and the teacher's own starts. The opt-out isn't shown to parents as a reason. The teacher simply doesn't appear.
@@ -157,7 +157,7 @@ Events / side effects: none in v1 (the UI polls, as in COM-003). No email (Q5, d
 | [COM-004-S01](../slices/COM-004-S01-parent-writes-teacher.md) | Parent writes to a child's teacher; closed when the relationship ends | .1–.4, BR .1–.3 .11 | In review |
 | [COM-004-S02](../slices/COM-004-S02-school-inbox.md) | `STAFF` role + `COMMUNICATION_INBOX`; admins choose each school's handlers; parent writes to *Personal de la escuela*; handlers see and answer, anonymised for parents (no assignment yet; no category until S06) | .7–.9 .11 .15, BR .4–.6 .14 | In review |
 | [COM-004-S03](../slices/COM-004-S03-assignment.md) | Take, assign and reassign, with history | .9 (filters) .10, BR .6 (unassign on removal) .7 .8 | In review |
-| COM-004-S04 | Resolve / reopen and parent-facing status | .12, BR .9 | Proposed |
+| [COM-004-S04](../slices/COM-004-S04-resolve-reopen.md) | Resolve / reopen and parent-facing status | .8 (status) .9 (*Resueltas*) .12, BR .9 .10 | In review |
 | COM-004-S05 | Inbox badges, *por responder*, home widget for handlers | .13, BR .10 | Proposed |
 | COM-004-S06 | Categories: admin management, defaults, parent picks one, filter, auto-assign | .16, BR .13 | Proposed |
 | COM-004-S07 | Teacher preferences: opt-out and *horario de atención* | .5 .6, BR .12 | Proposed |

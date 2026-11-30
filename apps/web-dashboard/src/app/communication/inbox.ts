@@ -1,4 +1,5 @@
 import {
+  Alert,
   Badge,
   Button,
   EmptyState,
@@ -31,11 +32,12 @@ import { CommunicationApi } from './communication-api';
 const API = '/api/v1/communication/inbox';
 const REFRESH_MS = 15_000;
 
-/** COM-004 FR .9: the list filters (*Resueltas* comes with S04). */
+/** COM-004 FR .9: the list filters. The first three show open conversations; *Resueltas* the rest. */
 const FILTERS: { key: InboxFilterKey; label: string }[] = [
   { key: 'ALL', label: 'Todas' },
   { key: 'UNASSIGNED', label: 'Sin asignar' },
   { key: 'MINE', label: 'Asignadas a mí' },
+  { key: 'RESOLVED', label: 'Resueltas' },
 ];
 
 /** A message or an assignment change, in the order they happened. */
@@ -43,10 +45,16 @@ type TimelineItem =
   | { kind: 'message'; at: string; message: InboxMessage }
   | { kind: 'event'; at: string; event: InboxEvent };
 
-/** COM-004 FR .10: how staff read an assignment change in the conversation. */
-export function eventText(e: InboxEvent): string {
+/** COM-004 FR .10, .12: how staff read an assignment or status change in the conversation. */
+export function eventText(e: InboxEvent, parentId?: string): string {
   const actor = e.actor?.name;
   const assignee = e.assignee?.name ?? 'alguien';
+  if (e.type === 'RESOLVED') return `${actor ?? 'Alguien'} marcó la conversación como resuelta`;
+  if (e.type === 'REOPENED') {
+    return e.actor && e.actor.id === parentId
+      ? `${e.actor.name} escribió de nuevo y la conversación se reabrió`
+      : `${actor ?? 'Alguien'} reabrió la conversación`;
+  }
   if (e.type === 'UNASSIGNED') return `${assignee} dejó de atender la bandeja; la conversación quedó sin asignar`;
   if (!actor) return `Asignada automáticamente a ${assignee}`;
   if (e.actor?.id === e.assignee?.id) return `${actor} tomó la conversación`;
@@ -56,12 +64,14 @@ export function eventText(e: InboxEvent): string {
 /**
  * COM-004 *Bandeja de la escuela* (FR .9–.11): the questions parents send to "Personal de la
  * escuela" in the schools the caller handles. A handler takes one or an admin assigns it; any handler
- * answers, and parents never see who did (BR .14). Status (resolve/reopen) comes with S04.
+ * answers, and parents never see who did (BR .14). The assignee or an admin resolves it; any handler,
+ * or the parent writing again, reopens it (FR .12, BR .9).
  */
 @Component({
   selector: 'app-inbox',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    Alert,
     PageHeader,
     RouterLink,
     Badge,
@@ -143,6 +153,9 @@ export function eventText(e: InboxEvent): string {
                     </span>
                     <span class="block text-xs text-ink-muted truncate">{{ c.lastMessagePreview }}</span>
                     <span class="flex items-center gap-1 text-xs text-ink-muted mt-1">
+                      @if (c.status === 'RESOLVED') {
+                        <span uiBadge tone="success" size="sm">Resuelta</span>
+                      }
                       @if (c.assignee) {
                         <ui-icon name="user" /> {{ c.assignee.name }}
                       } @else {
@@ -222,7 +235,47 @@ export function eventText(e: InboxEvent): string {
                     </button>
                   </form>
                 }
+                <!-- COM-004 FR .12 -->
+                @if (c.canResolve) {
+                  <button
+                    uiButton
+                    variant="secondary"
+                    size="sm"
+                    type="button"
+                    [disabled]="assigning()"
+                    (click)="resolve()"
+                  >
+                    <ui-icon name="circle-check" /> Marcar como resuelta
+                  </button>
+                }
               </div>
+              @if (c.status === 'RESOLVED') {
+                <div
+                  uiAlert
+                  tone="success"
+                  class="flex flex-wrap items-center justify-between gap-2"
+                  data-testid="inbox-resolved"
+                >
+                  <span>
+                    Resuelta{{ c.resolvedBy ? ' por ' + c.resolvedBy.name : '' }}
+                    @if (c.resolvedAt) {
+                      · {{ c.resolvedAt | date: 'short' }}
+                    }
+                  </span>
+                  @if (c.canReopen) {
+                    <button
+                      uiButton
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      [disabled]="assigning()"
+                      (click)="reopen()"
+                    >
+                      <ui-icon name="undo-2" /> Reabrir
+                    </button>
+                  }
+                </div>
+              }
             </header>
             <lib-thread-scroll-pane [itemCount]="timeline().length" [lastIsMine]="lastIsStaff()" [resetKey]="c.id">
               @for (item of timeline(); track $index) {
@@ -235,7 +288,7 @@ export function eventText(e: InboxEvent): string {
                   />
                 } @else {
                   <p class="text-center text-xs text-ink-muted py-1" data-testid="inbox-event">
-                    {{ eventText(item.event) }} · {{ item.event.createdAt | date: 'short' }}
+                    {{ eventText(item.event, c.parent.id) }} · {{ item.event.createdAt | date: 'short' }}
                   </p>
                 }
               }
@@ -338,12 +391,26 @@ export default class Inbox {
     return this.#assign(to, 'Conversación reasignada');
   }
 
-  async #assign(assigneeUserId: string | undefined, success: string) {
+  /** FR .12: the assignee or an admin marks it resolved. */
+  resolve() {
+    return this.#change((id) => this.#api.resolveInbox(id), 'Conversación resuelta');
+  }
+
+  /** FR .12: any handler reopens it. */
+  reopen() {
+    return this.#change((id) => this.#api.reopenInbox(id), 'Conversación reabierta');
+  }
+
+  #assign(assigneeUserId: string | undefined, success: string) {
+    return this.#change((id) => this.#api.assignInbox(id, assigneeUserId), success);
+  }
+
+  async #change(action: (id: string) => Promise<unknown>, success: string) {
     const id = this.id();
     if (!id) return;
     this.assigning.set(true);
     try {
-      await this.#api.assignInbox(id, assigneeUserId);
+      await action(id);
       this.#toast.showSuccess(success);
       this.reassignTo.set('');
     } catch (e) {

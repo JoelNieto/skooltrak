@@ -7,6 +7,7 @@ import {
   DirectReview,
   DirectInboxSchool,
   DirectTeacher,
+  ParentInboxStatusKey,
   personName,
   preview,
   SCHOOL_STAFF,
@@ -78,6 +79,13 @@ const who = (u: { id: string; name: string | null; firstName: string; lastName: 
   u ? { id: u.id, name: personName(u) } : null;
 const studentOf = (s: { id: string; firstName: string; fatherName: string } | null) =>
   s ? { id: s.id, name: `${s.firstName} ${s.fatherName}`.trim() } : null;
+/** COM-004 FR .8: the status a parent sees; null for a teacher conversation. */
+function inboxStatusFor(c: { kind: string; status: string; assigneeUserId: string | null }): ParentInboxStatusKey | null {
+  if (c.kind !== 'SCHOOL_INBOX') return null;
+  if (c.status === 'RESOLVED') return 'RESOLVED';
+  return c.assigneeUserId ? 'IN_PROGRESS' : 'RECEIVED';
+}
+
 /**
  * The staff side of a conversation, for admins reviewing a report: the member of staff, or for a
  * school inbox conversation (no single staff participant) the school's inbox.
@@ -374,6 +382,10 @@ export class DirectService {
         },
       }),
     ]);
+    // COM-004 BR .9: the parent writing again reopens a resolved inbox conversation (assignee kept).
+    if (conversation.kind === 'SCHOOL_INBOX' && conversation.parentUserId === me.userId) {
+      await reopenInbox(this.prisma, conversationId, me.userId);
+    }
     return { id: message.id, createdAt: message.createdAt.toISOString() };
   }
 
@@ -585,6 +597,7 @@ export class DirectService {
       // COM-004 BR .14: a parent's inbox conversation is with the school, never with a person.
       counterpart: counterpart ? { id: counterpart.id, name: personName(counterpart) } : SCHOOL_STAFF,
       subject: c.subject,
+      inboxStatus: inboxStatusFor(c),
       school: c.school,
       student: c.student ? { id: c.student.id, name: `${c.student.firstName} ${c.student.fatherName}`.trim() } : null,
       lastMessageAt: (last?.createdAt ?? c.lastMessageAt).toISOString(),
@@ -593,4 +606,18 @@ export class DirectService {
       unread,
     };
   }
+}
+
+/**
+ * COM-004 BR .9: a resolved inbox conversation goes back to OPEN, keeping its assignee, and the
+ * history records who reopened it (a handler, or the parent by writing again). No-op when open.
+ */
+export async function reopenInbox(prisma: PrismaService, conversationId: string, actorId: string): Promise<boolean> {
+  const updated = await prisma.directConversation.updateMany({
+    where: { id: conversationId, kind: 'SCHOOL_INBOX', status: 'RESOLVED' },
+    data: { status: 'OPEN', resolvedAt: null, resolvedById: null },
+  });
+  if (!updated.count) return false;
+  await prisma.directInboxEvent.create({ data: { conversationId, type: 'REOPENED', actorId } });
+  return true;
 }

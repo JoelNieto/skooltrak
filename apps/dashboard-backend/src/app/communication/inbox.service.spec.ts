@@ -11,6 +11,7 @@ import { NO_STUDENTS_DIRECT } from './communication-access';
 import { EMPTY_MESSAGE } from './direct.service';
 import {
   ALREADY_TAKEN,
+  ONLY_ASSIGNEE_RESOLVES,
   EMAIL_HAS_OTHER_ROLE,
   EMAIL_IN_OTHER_ORGANIZATION,
   INBOX_ADMINS_ONLY,
@@ -48,6 +49,10 @@ const conversation = (id: string, schoolId: string) => ({
   school: { id: schoolId, name: schoolId },
   assigneeUserId: null as string | null,
   assignee: null as ReturnType<typeof person> | null,
+  status: 'OPEN' as 'OPEN' | 'RESOLVED',
+  resolvedAt: null as Date | null,
+  resolvedById: null as string | null,
+  resolvedBy: null as ReturnType<typeof person> | null,
   messages: [{ body: '¿Me envían el certificado?', senderId: 'u-parent', createdAt: new Date('2026-12-01T10:00:00Z') }],
 });
 
@@ -88,12 +93,14 @@ function setup() {
     const id = (where.AND.find((w) => 'id' in w) as { id?: string } | undefined)?.id;
     const schoolId = (where.AND.find((w) => 'schoolId' in w) as { schoolId?: string } | undefined)?.schoolId;
     const assignee = where.AND.find((w) => 'assigneeUserId' in w) as { assigneeUserId: string | null } | undefined;
+    const status = where.AND.find((w) => 'status' in w) as { status: string } | undefined;
     return rows.filter(
       (r) =>
         schools.includes(r.schoolId) &&
         (!id || r.id === id) &&
         (!schoolId || r.schoolId === schoolId) &&
-        (!assignee || r.assigneeUserId === assignee.assigneeUserId),
+        (!assignee || r.assigneeUserId === assignee.assigneeUserId) &&
+        (!status || r.status === status.status),
     );
   };
   const prisma = {
@@ -109,7 +116,12 @@ function setup() {
       findMany: jest.fn(async ({ where }) =>
         where.AND
           ? visible(where)
-          : rows.filter((r) => r.schoolId === where.schoolId && r.assigneeUserId === where.assigneeUserId),
+          : rows.filter(
+              (r) =>
+                r.schoolId === where.schoolId &&
+                r.assigneeUserId === where.assigneeUserId &&
+                (!where.status || r.status === where.status),
+            ),
       ),
       findFirst: jest.fn(async ({ where }) => visible(where)[0] ?? null),
       update: jest.fn(async () => ({})),
@@ -117,9 +129,19 @@ function setup() {
         const hit = rows.filter((r) =>
           where.id?.in
             ? where.id.in.includes(r.id)
-            : r.id === where.id && (!('assigneeUserId' in where) || r.assigneeUserId === where.assigneeUserId),
+            : r.id === where.id &&
+              (!('assigneeUserId' in where) || r.assigneeUserId === where.assigneeUserId) &&
+              (!('status' in where) || r.status === where.status),
         );
-        hit.forEach((r) => assign(r, data.assigneeUserId));
+        hit.forEach((r) => {
+          if ('assigneeUserId' in data) assign(r, data.assigneeUserId);
+          if ('status' in data) {
+            r.status = data.status;
+            r.resolvedAt = data.resolvedAt;
+            r.resolvedById = data.resolvedById;
+            r.resolvedBy = data.resolvedById ? person(data.resolvedById) : null;
+          }
+        });
         return { count: hit.length };
       }),
     },
@@ -343,6 +365,59 @@ describe('InboxService (COM-004-S02)', () => {
         actorId: 'u-admin',
         assigneeUserId: 'u-staff',
       });
+    });
+  });
+
+  describe('status (COM-004-S04)', () => {
+    it('lets the assignee resolve it; it leaves the open lists for Resueltas @FR-COM-004.12 @FR-COM-004.9', async () => {
+      const { service, events } = setup();
+      await service.assign(sofia, 'I1');
+      const detail = await service.resolve(sofia, 'I1');
+      expect(detail).toMatchObject({
+        status: 'RESOLVED',
+        resolvedBy: { id: 'u-staff' },
+        canResolve: false,
+        canReopen: true,
+        canTake: false,
+        awaitingAnswer: false,
+      });
+      expect(events[events.length - 1]).toEqual({ conversationId: 'I1', type: 'RESOLVED', actorId: 'u-staff' });
+      expect((await service.list(sofia)).map((c) => c.id)).toEqual([]);
+      expect((await service.list(sofia, { filter: 'RESOLVED' })).map((c) => c.id)).toEqual(['I1']);
+      // Twice: no change, no second event.
+      await service.resolve(sofia, 'I1');
+      expect(events.filter((e) => e['type'] === 'RESOLVED')).toHaveLength(1);
+    });
+
+    it('lets only the assignee or an admin resolve @BR-COM-004.9', async () => {
+      const { service, handlers } = setup();
+      handlers.push({ schoolId: 'S1', userId: 'u-staff2' });
+      const sofia2 = user('u-staff2', 'STAFF');
+      await expect(service.resolve(sofia, 'I1')).rejects.toThrow(new ForbiddenException(ONLY_ASSIGNEE_RESOLVES));
+      await service.assign(sofia, 'I1');
+      await expect(service.resolve(sofia2, 'I1')).rejects.toThrow(new ForbiddenException(ONLY_ASSIGNEE_RESOLVES));
+      await expect(service.resolve(admin, 'I1')).resolves.toMatchObject({
+        status: 'RESOLVED',
+        resolvedBy: { id: 'u-admin' },
+      });
+    });
+
+    it('lets any handler reopen it, keeping the assignee @FR-COM-004.12', async () => {
+      const { service, handlers, events } = setup();
+      handlers.push({ schoolId: 'S1', userId: 'u-staff2' });
+      await service.assign(sofia, 'I1');
+      await service.resolve(sofia, 'I1');
+      const detail = await service.reopen(user('u-staff2', 'STAFF'), 'I1');
+      expect(detail).toMatchObject({ status: 'OPEN', resolvedAt: null, assignee: { id: 'u-staff' }, canReopen: false });
+      expect(events[events.length - 1]).toEqual({ conversationId: 'I1', type: 'REOPENED', actorId: 'u-staff2' });
+    });
+
+    it("keeps a removed handler's resolved conversations as they were @BR-COM-004.6", async () => {
+      const { service, rows } = setup();
+      await service.assign(sofia, 'I1');
+      await service.resolve(sofia, 'I1');
+      await service.removeHandler(admin, 'S1', 'u-staff');
+      expect(rows[0]).toMatchObject({ status: 'RESOLVED', assigneeUserId: 'u-staff' });
     });
   });
 

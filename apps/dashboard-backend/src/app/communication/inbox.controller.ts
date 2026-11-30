@@ -96,6 +96,18 @@ export class InboxController {
     return this.inbox.assign(req.user, id, input.assigneeUserId);
   }
 
+  @Post(':id/resolve')
+  @ApiOperation({ summary: 'Mark an inbox conversation resolved (FR-COM-004.12, BR-COM-004.9)' })
+  resolve(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    return this.inbox.resolve(req.user, id);
+  }
+
+  @Post(':id/reopen')
+  @ApiOperation({ summary: 'Reopen a resolved inbox conversation (FR-COM-004.12)' })
+  reopen(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    return this.inbox.reopen(req.user, id);
+  }
+
   @Post(':id/messages')
   @ApiOperation({ summary: 'A handler answers (FR-COM-004.11)' })
   send(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() input: SendDirectMessageInput) {

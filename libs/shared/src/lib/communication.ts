@@ -155,6 +155,11 @@ export interface DirectConversationSummary {
   counterpart: CommPerson;
   /** COM-004 SCHOOL_INBOX only. */
   subject: string | null;
+  /**
+   * COM-004 FR .8, SCHOOL_INBOX only (null otherwise): what the parent sees, *Recibido* (nobody has it
+   * yet), *En atención* or *Resuelto*.
+   */
+  inboxStatus: ParentInboxStatusKey | null;
   school: { id: string; name: string } | null;
   student: { id: string; name: string } | null;
   lastMessageAt: string;
@@ -228,6 +233,14 @@ export interface DirectRecipient {
   parents: CommPerson[];
 }
 
+/** COM-004 FR .8: the status a parent sees on an inbox conversation. */
+export type ParentInboxStatusKey = 'RECEIVED' | 'IN_PROGRESS' | 'RESOLVED';
+export const PARENT_INBOX_STATUS_LABELS: Record<ParentInboxStatusKey, string> = {
+  RECEIVED: 'Recibido',
+  IN_PROGRESS: 'En atención',
+  RESOLVED: 'Resuelto',
+};
+
 /** COM-004 FR .7: a school whose inbox the parent may write to about a child. */
 export interface DirectInboxSchool {
   id: string;
@@ -247,16 +260,20 @@ export interface InboxConversationSummary {
   awaitingAnswer: boolean;
   /** COM-004 FR .10: the handler following it up; null while *Sin asignar*. Staff only. */
   assignee: CommPerson | null;
+  /** COM-004 FR .12, BR .9. */
+  status: 'OPEN' | 'RESOLVED';
+  resolvedAt: string | null;
+  resolvedBy: CommPerson | null;
 }
 
-/** COM-004 FR .9: the handler's list filters (*Resueltas* comes with S04). */
-export const INBOX_FILTERS = ['ALL', 'UNASSIGNED', 'MINE'] as const;
+/** COM-004 FR .9: the handler's list filters. The first three list open conversations only. */
+export const INBOX_FILTERS = ['ALL', 'UNASSIGNED', 'MINE', 'RESOLVED'] as const;
 export type InboxFilterKey = (typeof INBOX_FILTERS)[number];
 
 /** COM-004 FR .10: one change to an inbox conversation's assignment, shown to staff. */
 export interface InboxEvent {
   id: string;
-  type: 'ASSIGNED' | 'UNASSIGNED';
+  type: 'ASSIGNED' | 'UNASSIGNED' | 'RESOLVED' | 'REOPENED';
   /** Who did it; null when it happened automatically. */
   actor: CommPerson | null;
   /** ASSIGNED: the new assignee. UNASSIGNED: the one who was assigned. */
@@ -282,6 +299,10 @@ export interface InboxConversationDetail extends InboxConversationSummary {
   canTake: boolean;
   /** The caller is its assignee or an admin, so they can assign it to another handler (BR .7). */
   canReassign: boolean;
+  /** Open, and the caller is its assignee or an admin (BR .9). */
+  canResolve: boolean;
+  /** Resolved: any handler of the school can reopen it (FR .12). */
+  canReopen: boolean;
 }
 
 /** COM-004 FR .15: a handler of a school's inbox, or a user who could be one. */

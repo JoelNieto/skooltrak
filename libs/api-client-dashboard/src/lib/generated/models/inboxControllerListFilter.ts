@@ -13,4 +13,5 @@ export const InboxControllerListFilter = {
   ALL: 'ALL',
   UNASSIGNED: 'UNASSIGNED',
   MINE: 'MINE',
+  RESOLVED: 'RESOLVED',
 } as const;

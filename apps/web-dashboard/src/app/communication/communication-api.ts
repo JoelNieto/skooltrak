@@ -117,7 +117,9 @@ export class CommunicationApi {
   async managedChannelFor(scope: 'COURSE' | 'CLASS_GROUP', targetId: string): Promise<string | null> {
     const channels = await firstValueFrom(this.#http.get<ChannelSummary[]>(`${API}/channels`));
     const key = scope === 'COURSE' ? 'courseId' : 'classGroupId';
-    return channels.find((c) => c.role === 'MANAGER' && !c.archived && c.scope === scope && c[key] === targetId)?.id ?? null;
+    return (
+      channels.find((c) => c.role === 'MANAGER' && !c.archived && c.scope === scope && c[key] === targetId)?.id ?? null
+    );
   }
 
   // ── Direct ──────────────────────────────────────────────────────────────
@@ -139,7 +141,9 @@ export class CommunicationApi {
 
   /** COM-004 FR .2: a parent starts (or reopens) the conversation with a child's teacher. */
   startTeacherDirect(teacherUserId: string, studentId: string, body: string) {
-    return firstValueFrom(this.#http.post<DirectConversationDetail>(`${API}/direct/teachers`, { teacherUserId, studentId, body }));
+    return firstValueFrom(
+      this.#http.post<DirectConversationDetail>(`${API}/direct/teachers`, { teacherUserId, studentId, body }),
+    );
   }
 
   /** COM-004 FR .7: the school inbox the parent may write to about a child (empty while it has no handler). */
@@ -149,25 +153,44 @@ export class CommunicationApi {
 
   /** COM-004 FR .7: a parent writes to "Personal de la escuela". */
   startInbox(studentId: string, subject: string, body: string) {
-    return firstValueFrom(this.#http.post<DirectConversationDetail>(`${API}/direct/inbox`, { studentId, subject, body }));
+    return firstValueFrom(
+      this.#http.post<DirectConversationDetail>(`${API}/direct/inbox`, { studentId, subject, body }),
+    );
   }
 
   /** COM-004 FR .11: a handler answers in the school inbox. */
   sendInbox(conversationId: string, body: string) {
-    return firstValueFrom(this.#http.post<{ id: string; createdAt: string }>(`${API}/inbox/${conversationId}/messages`, { body }));
+    return firstValueFrom(
+      this.#http.post<{ id: string; createdAt: string }>(`${API}/inbox/${conversationId}/messages`, { body }),
+    );
   }
 
   /** COM-004 FR .10: take (no assignee) or assign an inbox conversation. */
   assignInbox(conversationId: string, assigneeUserId?: string) {
     return firstValueFrom(
-      this.#http.post<InboxConversationDetail>(`${API}/inbox/${conversationId}/assign`, assigneeUserId ? { assigneeUserId } : {}),
+      this.#http.post<InboxConversationDetail>(
+        `${API}/inbox/${conversationId}/assign`,
+        assigneeUserId ? { assigneeUserId } : {},
+      ),
     );
+  }
+
+  /** COM-004 FR .12: the assignee or an admin marks an inbox conversation resolved. */
+  resolveInbox(conversationId: string) {
+    return firstValueFrom(this.#http.post<InboxConversationDetail>(`${API}/inbox/${conversationId}/resolve`, {}));
+  }
+
+  /** COM-004 FR .12: any handler reopens a resolved inbox conversation. */
+  reopenInbox(conversationId: string) {
+    return firstValueFrom(this.#http.post<InboxConversationDetail>(`${API}/inbox/${conversationId}/reopen`, {}));
   }
 
   /** COM-004 FR .15: admins choose who handles a school's inbox. */
   inboxHandlers(schoolId: string) {
     return firstValueFrom(
-      this.#http.get<{ handlers: InboxHandler[]; candidates: InboxHandler[] }>(`${API}/inbox/schools/${schoolId}/handlers`),
+      this.#http.get<{ handlers: InboxHandler[]; candidates: InboxHandler[] }>(
+        `${API}/inbox/schools/${schoolId}/handlers`,
+      ),
     );
   }
 

@@ -289,6 +289,90 @@ test('only the assignee or an admin reassigns, and only to handlers @BR-COM-004.
   expect(forParent).not.toContain(personas.staff.firstName);
 });
 
+// ── COM-004-S04: resolve and reopen; the status parents see ───────────────
+// Now: "Certificado de notas" is Sofía's (she answered it); "Horario de diciembre" is unassigned again.
+
+test.describe('as the parent, following up', () => {
+  test.use({ storageState: storageStatePath('parent') });
+
+  test('sees "En atención" and "Recibido", never who @FR-COM-004.8', async ({ page }) => {
+    await page.goto('/communication/direct');
+    await expect(page.getByRole('link', { name: new RegExp(subject) })).toContainText('En atención');
+    await expect(page.getByRole('link', { name: new RegExp(second.subject) })).toContainText('Recibido');
+  });
+});
+
+test.describe('as the office staff, resolving', () => {
+  test.use({ storageState: storageStatePath('staff') });
+
+  test('marks her conversation resolved; it moves to "Resueltas" @FR-COM-004.12 @FR-COM-004.9', async ({ page }) => {
+    await page.goto('/communication/inbox');
+    await page.getByRole('link', { name: new RegExp(subject) }).click();
+    await page.getByTestId('inbox-assignment').getByRole('button', { name: 'Marcar como resuelta' }).click();
+    await expect(page.getByTestId('inbox-resolved')).toContainText(`Resuelta por ${staffName}`);
+    await expect(
+      page.getByTestId('inbox-event').filter({ hasText: `${staffName} marcó la conversación como resuelta` }),
+    ).toBeVisible();
+
+    const filters = page.getByRole('group', { name: 'Filtro' });
+    await filters.getByRole('button', { name: 'Todas' }).click();
+    await expect(page.getByRole('link', { name: new RegExp(subject) })).toHaveCount(0);
+    await filters.getByRole('button', { name: 'Resueltas' }).click();
+    await expect(page.getByRole('link', { name: new RegExp(subject) })).toContainText('Resuelta');
+  });
+});
+
+test('only the assignee or an admin resolves @BR-COM-004.9', async ({ request }) => {
+  // "Horario de diciembre" is unassigned: Sofía doesn't have it.
+  const staff = await bearer(request, 'staff');
+  expect((await request.post(`${API}/inbox/${secondId}/resolve`, { headers: staff })).status()).toBe(403);
+  const teacher = await bearer(request, 'teacher');
+  expect((await request.post(`${API}/inbox/${secondId}/resolve`, { headers: teacher })).status()).toBe(403);
+});
+
+test.describe('as the parent, writing again', () => {
+  test.use({ storageState: storageStatePath('parent') });
+
+  test('sees "Resuelto", and writing again reopens it @FR-COM-004.8 @BR-COM-004.9', async ({ page }) => {
+    await page.goto('/communication/direct');
+    await page.getByRole('link', { name: new RegExp(subject) }).click();
+    await expect(page.getByTestId('inbox-status')).toHaveText('Resuelto');
+    await page
+      .getByRole('textbox', { name: 'Escribe un mensaje…' })
+      .fill('Perdón, ¿también la constancia de matrícula?');
+    await page.getByRole('textbox', { name: 'Escribe un mensaje…' }).press('Enter');
+    await expect(page.getByTestId('inbox-status')).toHaveText('En atención');
+  });
+});
+
+test.describe('as the admin, reopening', () => {
+  test.use({ storageState: storageStatePath('admin') });
+
+  test('sees it back with Sofía, then resolves and reopens it by hand @FR-COM-004.12 @BR-COM-004.9', async ({
+    page,
+  }) => {
+    const parentNameFull = `${personas.parent.firstName} ${personas.parent.lastName}`;
+    const adminName = `${personas.admin.firstName} ${personas.admin.lastName}`;
+    await page.goto('/communication/inbox');
+    await page.getByRole('link', { name: new RegExp(subject) }).click();
+    await expect(page.getByTestId('inbox-assignment')).toContainText(`Asignada a ${staffName}`);
+    await expect(
+      page
+        .getByTestId('inbox-event')
+        .filter({ hasText: `${parentNameFull} escribió de nuevo y la conversación se reabrió` }),
+    ).toBeVisible();
+
+    await page.getByTestId('inbox-assignment').getByRole('button', { name: 'Marcar como resuelta' }).click();
+    await expect(page.getByTestId('inbox-resolved')).toContainText(`Resuelta por ${adminName}`);
+    await page.getByTestId('inbox-resolved').getByRole('button', { name: 'Reabrir' }).click();
+    await expect(page.getByTestId('inbox-resolved')).toHaveCount(0);
+    await expect(
+      page.getByTestId('inbox-event').filter({ hasText: `${adminName} reabrió la conversación` }),
+    ).toBeVisible();
+    await expect(page.getByTestId('inbox-assignment')).toContainText(`Asignada a ${staffName}`);
+  });
+});
+
 test('only handlers and admins reach the inbox @BR-COM-004.6 @BR-COM-003.7', async ({ request }) => {
   const staff = await bearer(request, 'staff');
   const [conversation] = (await (await request.get(`${API}/inbox`, { headers: staff })).json()) as { id: string }[];

@@ -1,6 +1,7 @@
 import {
   Alert,
   Badge,
+  BadgeTone,
   Button,
   EmptyState,
   Icon,
@@ -18,6 +19,8 @@ import {
   DirectInboxSchool,
   DirectRecipient,
   DirectTeacher,
+  PARENT_INBOX_STATUS_LABELS,
+  ParentInboxStatusKey,
 } from '@/shared';
 import { DatePipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
@@ -92,6 +95,9 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
                     </span>
                     @if (c.subject) {
                       <span class="block text-xs text-ink-strong truncate">{{ c.subject }}</span>
+                    }
+                    @if (c.inboxStatus) {
+                      <span uiBadge size="sm" [tone]="statusTone[c.inboxStatus]">{{ statusLabel[c.inboxStatus] }}</span>
                     }
                     @if (c.student) {
                       <span class="block text-xs text-ink-muted truncate">Sobre {{ c.student.name }}</span>
@@ -288,6 +294,12 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
                   @if (c.subject) {
                     <p class="text-sm text-ink-strong">{{ c.subject }}</p>
                   }
+                  <!-- COM-004 FR .8: never who; only how it's going. -->
+                  @if (c.inboxStatus) {
+                    <span uiBadge size="sm" data-testid="inbox-status" [tone]="statusTone[c.inboxStatus]">
+                      {{ statusLabel[c.inboxStatus] }}
+                    </span>
+                  }
                   @if (c.student) {
                     <p class="text-sm text-ink-muted">Sobre {{ c.student.name }}</p>
                   }
@@ -382,6 +394,9 @@ export default class Direct {
   #ctx = inject(ParentContext);
 
   readonly isStaff = computed(() => !this.#auth.isParent() && !this.#auth.isStudent());
+  /** COM-004 FR .8. */
+  readonly statusLabel = PARENT_INBOX_STATUS_LABELS;
+  readonly statusTone: Record<ParentInboxStatusKey, BadgeTone> = { RECEIVED: 'neutral', IN_PROGRESS: 'info', RESOLVED: 'success' };
   readonly isParent = computed(() => this.#auth.isParent());
   /** COM-004: staff start conversations with parents, and parents with their children's teachers. */
   readonly canStart = computed(() => this.isStaff() || this.isParent());

@@ -6541,7 +6541,8 @@
               "enum": [
                 "ALL",
                 "UNASSIGNED",
-                "MINE"
+                "MINE",
+                "RESOLVED"
               ],
               "type": "string"
             }
@@ -6817,6 +6818,64 @@
           }
         ],
         "summary": "Take (no assignee) or assign an inbox conversation (FR-COM-004.10, BR-COM-004.7)",
+        "tags": [
+          "communication"
+        ]
+      }
+    },
+    "/api/v1/communication/inbox/{id}/resolve": {
+      "post": {
+        "operationId": "InboxController_resolve",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Mark an inbox conversation resolved (FR-COM-004.12, BR-COM-004.9)",
+        "tags": [
+          "communication"
+        ]
+      }
+    },
+    "/api/v1/communication/inbox/{id}/reopen": {
+      "post": {
+        "operationId": "InboxController_reopen",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reopen a resolved inbox conversation (FR-COM-004.12)",
         "tags": [
           "communication"
         ]

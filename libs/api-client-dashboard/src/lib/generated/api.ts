@@ -7221,6 +7221,74 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
   }
 
 /**
+ * @summary Mark an inbox conversation resolved (FR-COM-004.12, BR-COM-004.9)
+ */
+ inboxControllerResolve<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ inboxControllerResolve<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ inboxControllerResolve<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  inboxControllerResolve<TData = void>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/communication/inbox/${id}/resolve`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/communication/inbox/${id}/resolve`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/communication/inbox/${id}/resolve`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Reopen a resolved inbox conversation (FR-COM-004.12)
+ */
+ inboxControllerReopen<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ inboxControllerReopen<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ inboxControllerReopen<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  inboxControllerReopen<TData = void>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/communication/inbox/${id}/reopen`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/communication/inbox/${id}/reopen`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/communication/inbox/${id}/reopen`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
  * @summary A handler answers (FR-COM-004.11)
  */
  inboxControllerSend<TData = void>(id: string,

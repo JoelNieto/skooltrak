@@ -21,7 +21,7 @@ import { randomBytes, randomUUID } from 'crypto';
 import { PrismaService } from '../prisma.service';
 import { EMAIL_IN_OTHER_ORGANIZATION } from '../teachers/teachers.service';
 import { isAdminRole, NO_STUDENTS_DIRECT, requireUser, roleOf } from './communication-access';
-import { EMPTY_MESSAGE } from './direct.service';
+import { EMPTY_MESSAGE, reopenInbox } from './direct.service';
 
 export const INBOX_CONVERSATION_NOT_FOUND = 'Conversación no encontrada';
 export const SCHOOL_NOT_FOUND = 'Escuela no encontrada';
@@ -33,6 +33,8 @@ export { EMAIL_IN_OTHER_ORGANIZATION };
 export const ALREADY_TAKEN = 'Otra persona ya tomó esta conversación';
 export const ONLY_ASSIGNEE = 'Solo quien atiende la conversación o un administrador puede reasignarla';
 export const NOT_A_HANDLER = 'La persona no atiende la bandeja de esta escuela';
+export const ONLY_ASSIGNEE_RESOLVES =
+  'Solo quien atiende la conversación o un administrador puede marcarla como resuelta';
 /** COM-004-S08: the seeded role of school office staff. */
 export const STAFF_ROLE = 'STAFF';
 
@@ -56,6 +58,7 @@ const INBOX_INCLUDE = {
   student: { select: { id: true, firstName: true, fatherName: true } },
   school: { select: { id: true, name: true } },
   assignee: PERSON,
+  resolvedBy: PERSON,
   messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { body: true, senderId: true, createdAt: true } },
 } satisfies Prisma.DirectConversationInclude;
 const ADMIN_ROLE_NAMES = ['ORG_ADMIN', 'ADMIN', 'SYSADMIN'];
@@ -127,6 +130,8 @@ export class InboxService {
           this.accessWhere(me),
           ...(filter.schoolId ? [{ schoolId: filter.schoolId }] : []),
           // FR .9: Sin asignar / Asignadas a mí / Todas.
+          // FR .9: *Resueltas* lists resolved ones; every other filter lists open ones.
+          { status: filter.filter === 'RESOLVED' ? ('RESOLVED' as const) : ('OPEN' as const) },
           ...(filter.filter === 'UNASSIGNED' ? [{ assigneeUserId: null }] : []),
           ...(filter.filter === 'MINE' ? [{ assigneeUserId: me.userId }] : []),
           { messages: { some: {} } },
@@ -173,8 +178,10 @@ export class InboxService {
           createdAt: e.createdAt.toISOString(),
         }),
       ),
-      canTake: !conversation.assigneeUserId,
+      canTake: conversation.status === 'OPEN' && !conversation.assigneeUserId,
       canReassign: me.admin || conversation.assigneeUserId === me.userId,
+      canResolve: conversation.status === 'OPEN' && (me.admin || conversation.assigneeUserId === me.userId),
+      canReopen: conversation.status === 'RESOLVED',
       messages: messages.reverse().map((m) => ({
         id: m.id,
         body: m.body,
@@ -259,6 +266,32 @@ export class InboxService {
     await this.prisma.directInboxEvent.create({
       data: { conversationId, type: 'ASSIGNED', actorId: me.userId, assigneeUserId: target },
     });
+    return this.get(user, conversationId);
+  }
+
+  // ── Status (FR .12, BR .9) ──────────────────────────────────────────────
+
+  /** FR .12, BR .9: the assignee or an admin marks it resolved (403 otherwise). Resolving twice changes nothing. */
+  async resolve(user: AuthUserContext | undefined, conversationId: string): Promise<InboxConversationDetail> {
+    const me = this.requireInboxUser(user);
+    const conversation = await this.accessible(me, conversationId);
+    if (conversation.status === 'RESOLVED') return this.get(user, conversationId);
+    if (!me.admin && conversation.assigneeUserId !== me.userId) throw new ForbiddenException(ONLY_ASSIGNEE_RESOLVES);
+    const updated = await this.prisma.directConversation.updateMany({
+      where: { id: conversationId, status: 'OPEN' },
+      data: { status: 'RESOLVED', resolvedAt: new Date(), resolvedById: me.userId },
+    });
+    if (updated.count) {
+      await this.prisma.directInboxEvent.create({ data: { conversationId, type: 'RESOLVED', actorId: me.userId } });
+    }
+    return this.get(user, conversationId);
+  }
+
+  /** FR .12: any handler of the school reopens a resolved conversation; the assignee stays. */
+  async reopen(user: AuthUserContext | undefined, conversationId: string): Promise<InboxConversationDetail> {
+    const me = this.requireInboxUser(user);
+    await this.accessible(me, conversationId);
+    await reopenInbox(this.prisma, conversationId, me.userId);
     return this.get(user, conversationId);
   }
 
@@ -446,7 +479,7 @@ export class InboxService {
     await this.prisma.schoolInboxHandler.deleteMany({ where: { schoolId, userId } });
     // BR .6: their assignments in this school go back to *Sin asignar*, and the history says so.
     const assigned = await this.prisma.directConversation.findMany({
-      where: { kind: 'SCHOOL_INBOX', schoolId, assigneeUserId: userId },
+      where: { kind: 'SCHOOL_INBOX', schoolId, assigneeUserId: userId, status: 'OPEN' },
       select: { id: true },
     });
     if (assigned.length) {
@@ -540,8 +573,12 @@ export class InboxService {
       subject: c.subject ?? '',
       lastMessageAt: (last?.createdAt ?? c.lastMessageAt).toISOString(),
       lastMessagePreview: last ? preview(last.body) : null,
-      awaitingAnswer: !!last && last.senderId === c.parentUserId,
+      // BR .10: only open conversations await an answer.
+      awaitingAnswer: c.status === 'OPEN' && !!last && last.senderId === c.parentUserId,
       assignee: who(c.assignee),
+      status: c.status,
+      resolvedAt: c.resolvedAt?.toISOString() ?? null,
+      resolvedBy: who(c.resolvedBy),
     };
   }
 }

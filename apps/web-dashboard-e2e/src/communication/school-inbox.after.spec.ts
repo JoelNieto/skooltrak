@@ -71,6 +71,47 @@ test.describe('as the admin', () => {
   });
 });
 
+test.describe('as the admin, inviting', () => {
+  test.use({ storageState: storageStatePath('admin') });
+  const invitee = { firstName: 'Marta', lastName: 'Recepción', email: 'recepcion.e2e@skooltrak.test' };
+
+  test('invites office staff who have no account yet @FR-COM-004.17 @BR-COM-004.15', async ({ page, request }) => {
+    const admin = await bearer(request, 'admin');
+    const schools = (await (await request.get('/api/v1/schools', { headers: admin })).json()) as { id: string; name: string }[];
+    const school = schools.find((s) => s.name === data.school);
+
+    await page.goto(`/schools/${school?.id}`);
+    await page.getByRole('tab', { name: 'Bandeja' }).click();
+    const form = page.getByRole('form', { name: 'Invitar personal administrativo' });
+    await form.getByRole('textbox', { name: 'Nombre' }).fill(invitee.firstName);
+    await form.getByRole('textbox', { name: 'Apellido' }).fill(invitee.lastName);
+    await form.getByRole('textbox', { name: 'Correo' }).fill(invitee.email);
+    await form.getByRole('button', { name: 'Enviar invitación' }).click();
+
+    const row = page
+      .getByRole('list', { name: 'Personas que atienden la bandeja' })
+      .getByRole('listitem')
+      .filter({ hasText: `${invitee.firstName} ${invitee.lastName}` });
+    // The e2e stack has no real email provider, so the send may be recorded as failed; either way the
+    // account exists, is a handler, and can be sent the invitation again.
+    await expect(row).toContainText(/Invitación enviada|Invitación pendiente|No se pudo enviar la invitación/);
+    await expect(row.getByRole('button', { name: `Reenviar invitación a ${invitee.firstName} ${invitee.lastName}` })).toBeVisible();
+
+    // The login page recognises the pending account as office staff.
+    const pending = (await (
+      await request.post('/api/v1/auth/check-pending-invitation', { data: { email: invitee.email } })
+    ).json()) as { hasPendingInvitation: boolean; role?: string };
+    expect(pending).toMatchObject({ hasPendingInvitation: true, role: 'staff' });
+
+    // A teacher's email is never turned into an office-staff account.
+    const res = await request.post(`${API}/inbox/schools/${school?.id}/invitations`, {
+      headers: admin,
+      data: { firstName: 'X', lastName: 'Y', email: personas.teacher.email },
+    });
+    expect(res.status()).toBe(409);
+  });
+});
+
 test.describe('as the parent', () => {
   test.use({ storageState: storageStatePath('parent') });
 

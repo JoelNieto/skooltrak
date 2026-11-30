@@ -1,5 +1,5 @@
 import { ChannelReplyVisibilityKey, CREATABLE_CHANNEL_SCOPES, CreatableChannelScopeKey } from '@/shared';
-import { IsBoolean, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 const VISIBILITIES: ChannelReplyVisibilityKey[] = ['PUBLIC', 'PRIVATE'];
 
@@ -156,6 +156,23 @@ export class StartInboxInput {
   @IsNotEmpty({ message: 'El mensaje no puede estar vacío' })
   @MaxLength(5000)
   body: string;
+}
+
+/** `POST /v1/communication/inbox/schools/:schoolId/invitations` (FR-COM-004.17). */
+export class InviteStaffInput {
+  @IsString()
+  @IsNotEmpty({ message: 'Indica el nombre' })
+  @MaxLength(80)
+  firstName: string;
+
+  @IsString()
+  @IsNotEmpty({ message: 'Indica el apellido' })
+  @MaxLength(80)
+  lastName: string;
+
+  @IsEmail({}, { message: 'Indica un correo válido' })
+  @MaxLength(254)
+  email: string;
 }
 
 /** `POST /v1/communication/inbox/schools/:schoolId/handlers` (FR-COM-004.15). */

@@ -267,6 +267,11 @@ export interface InboxHandler {
   name: string;
   email: string;
   role: string | null;
+  /**
+   * COM-004 FR .17: the invitation of someone who hasn't set up their account yet (`null` once they
+   * have): sending, sent, or the email failed.
+   */
+  invitation: 'PENDING' | 'SENT' | 'FAILED' | null;
 }
 
 export interface CommunicationUnread {

@@ -125,6 +125,7 @@ import type {
   HabitEvaluationsControllerFindByGroupParams,
   HabitMetricsControllerFindAllParams,
   InboxControllerListParams,
+  InviteStaffInput,
   LinkChildInput,
   NotificationsControllerListParams,
   OrganizationsControllerListInvitationsParams,
@@ -7021,6 +7022,47 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
     return this.http.post<TData>(
       `/api/v1/communication/inbox/schools/${schoolId}/handlers`,
       addInboxHandlerInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Invite office staff to a school's inbox, for admins (FR-COM-004.17)
+ */
+ inboxControllerInviteStaff<TData = void>(schoolId: string,
+    inviteStaffInput: InviteStaffInput, options?: HttpClientBodyOptions): Observable<TData>;
+ inboxControllerInviteStaff<TData = void>(schoolId: string,
+    inviteStaffInput: InviteStaffInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ inboxControllerInviteStaff<TData = void>(schoolId: string,
+    inviteStaffInput: InviteStaffInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  inboxControllerInviteStaff<TData = void>(
+    schoolId: string,
+    inviteStaffInput: InviteStaffInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/communication/inbox/schools/${schoolId}/invitations`,
+      inviteStaffInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/communication/inbox/schools/${schoolId}/invitations`,
+      inviteStaffInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/communication/inbox/schools/${schoolId}/invitations`,
+      inviteStaffInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

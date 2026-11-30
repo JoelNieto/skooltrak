@@ -122,6 +122,7 @@ export * from './habitEvaluationsControllerFindByGroupParams';
 export * from './habitMetricsControllerFindAllParams';
 export * from './inboxControllerListParams';
 export * from './invitedAdminInput';
+export * from './inviteStaffInput';
 export * from './linkChildInput';
 export * from './notificationsControllerListParams';
 export * from './organizationsControllerListInvitationsParams';

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In build (S01, S02 in review) |
+| **Status** | In build (S01, S02, S08 in review) |
 | **Context** | COM — Communication (see [capabilities](../capabilities.md#com-communication)) |
 | **Owner** | — |
 | **Last updated** | 2026-11-30 |
@@ -55,6 +55,8 @@ When this ships, a parent can:
 - **FR-COM-004.15**: On the school page, under **Bandeja de la escuela**, an admin can add and remove the school's **handlers**, choosing from users of the organization who hold `COMMUNICATION_INBOX`. Until a school has at least one handler, parents don't see *Personal de la escuela* for it (BR .4).
 - **FR-COM-004.16**: In the same place, an admin manages the school's **categories**: name (≤ 40 characters), order, active/inactive and an optional **default assignee** (one of the school's handlers). New schools, and existing schools when S06 ships, start with *Pagos y estado de cuenta*, *Matrícula y documentos*, *Horarios y calendario*, *Transporte* and *Otros*, none with a default assignee.
 
+- **FR-COM-004.17**: *(decided 2026-11-30, Q9)* On the same tab, an admin can **invite office staff** who have no account yet: *Nombre*, *Apellido* and *Correo*. That creates their account with the *Personal administrativo* role (`STAFF`) in the organization, makes them a handler of that school, and emails them a link to set their password, as for invited teachers. Until they do, their row shows *Invitación enviada*, *Invitación pendiente* or *No se pudo enviar la invitación*, with **Reenviar** (BR .15).
+
 ## 4. Business rules
 - **BR-COM-004.1**: **Teachers a parent can reach.** For a linked child whose enrolment is `ACTIVE`, a parent can reach (a) the teacher of every course where the child is on the active roster (`CourseEnrollment` not excluded; ACA-001 BR .15), and (b) the homeroom teacher of the child's class group (`ClassGroup.teacherId`). The teacher must have a user account. This is **narrower** than the teacher's own reach (BR-COM-003.8, which includes "related groups"): parents only reach teachers who actually teach or counsel their child. Any other teacher gets `403` *"Solo puedes escribir a los docentes de tu acudido"*, and a child the parent isn't linked to gets `404`.
 - **BR-COM-004.2**: **BR-COM-003.1 amended.** Parents may start a direct conversation only with a teacher as in BR .1, and only with a chosen child. They may not start one with an admin, a `STAFF` user or another parent (`403`), or without a child (`400`). Students still never start or see anything (BR-COM-003.7).
@@ -70,6 +72,8 @@ When this ships, a parent can:
 - **BR-COM-004.12**: **Teacher opt-out** *(decided 2026-11-30, Q7)*. With *"Recibir mensajes de acudientes"* off, the teacher isn't listed (FR .1), and a parent's attempt to start a **new** conversation with them gets `403` *"Este docente no recibe mensajes nuevos de acudientes"*. Reopening a conversation that already has messages is allowed (it's not new), and so are BR .11 and the teacher's own starts. The opt-out isn't shown to parents as a reason. The teacher simply doesn't appear.
 - **BR-COM-004.13**: **Categories.** The category must be an active category of the conversation's school (`400`). If the category has a default assignee who is still a handler of the school, the new conversation is assigned to them (history: *"Asignada automáticamente por categoría"*). Otherwise it stays *Sin asignar*. Deactivating a category hides it from parents and keeps it on existing conversations. A category in use can't be deleted (`409`), only deactivated. A school always keeps at least one active category (`400`).
 - **BR-COM-004.14**: **Anonymous staff to parents** *(decided 2026-11-30, Q3)*. Every response a **parent** receives (`GET direct`, `GET direct/:id`) shows staff messages, status changes and the assignee as *Personal de la escuela*, with no user id or name. Staff endpoints and the admin review of a report (FR .14) include the real names. The sender is always stored.
+
+- **BR-COM-004.15**: **Inviting office staff.** Only the organization's admins invite (`403`), to a school of their organization (`404`). The email is trimmed and lower-cased. An existing `STAFF` account of the same organization is simply added as a handler, with no new email. Any other existing account is never taken over: one of another organization gets `409` *"Ese correo ya pertenece a una cuenta de otra organización"*, and any other role or an account without an organization gets `409` *"Ese correo ya tiene una cuenta con otro rol"*. If the email can't be sent, the account and the handler stay and the failure is recorded, so the admin can resend. Invited accounts skip onboarding. The invitation link works like a teacher's: 24 hours, and resending invalidates the previous link.
 
 ## 5. Data
 *(Proposed; confirm in S01/S02.)*
@@ -105,7 +109,9 @@ All under `/api/v1/communication` unless noted.
 | `POST inbox/:id/resolve` · `POST inbox/:id/reopen` · `PATCH inbox/:id` (category) | Status, category | `COMMUNICATION_INBOX` | .12, BR .9 |
 | `GET inbox/schools` | Schools the caller handles, for the school filter | `COMMUNICATION_INBOX` | .9 |
 | `GET inbox/handlers?schoolId=` | Who can be assigned | `COMMUNICATION_INBOX` | .10 |
-| `GET/POST inbox/schools/:schoolId/handlers` · `DELETE inbox/schools/:schoolId/handlers/:userId` | Manage handlers (GET also returns the users who could be added) | Admin (`403` otherwise) | .15 |
+| `GET/POST inbox/schools/:schoolId/handlers` · `DELETE inbox/schools/:schoolId/handlers/:userId` | Manage handlers (GET also returns the users who could be added, and each one's invitation status) | Admin (`403` otherwise) | .15 |
+| `POST inbox/schools/:schoolId/invitations` | Invite office staff `{ firstName, lastName, email }` | Admin (`403` otherwise) | .17, BR .15 |
+| `POST /api/v1/auth/resend-invitation` (existing) | Resend the invitation; now also for `STAFF` accounts | authenticated | .17 |
 | `GET/POST/PATCH/DELETE schools/:schoolId/inbox/categories` | Manage categories | Admin (`403` otherwise) | .16, BR .13 |
 | `GET unread` | Extended: `{ channels, direct, inbox }` | `COMMUNICATION_VIEW` | .13 |
 
@@ -141,7 +147,7 @@ Events / side effects: none in v1 (the UI polls, as in COM-003). No email (Q5, d
 - [x] **Q5: Email notifications.** **Deferred (2026-11-30).** No email in v1. A later digest for unanswered conversations can follow the COM-003-S05 job pattern.
 - [x] **Q6: When the child leaves the course or group.** **Decided (2026-11-30):** the conversation becomes read-only for both sides until the relationship comes back (FR .4, BR .11).
 - [x] **Q7: Teacher opt-out / office hours.** **Decided (2026-11-30):** in v1. An on/off switch for new parent-started conversations, plus an informational *horario de atención* (FR .5, .6, BR .12).
-- [ ] **Q9: How does a school admin give someone the `STAFF` role?** *(found in S02)* Today a user's role can only be set from the platform console (web-admin → Usuarios); join requests only offer Docente, Estudiante and Acudiente. *Suggestion:* add *Personal administrativo* as a role a school admin can invite or approve, in its own slice (IAM). Until then, the platform admin sets it.
+- [x] **Q9: How does a school admin give someone the `STAFF` role?** *(found in S02)* **Decided (2026-11-30):** the school admin invites office staff from the school's *Bandeja* tab (FR .17, BR .15, slice S08). Join requests still don't offer the role.
 - [ ] **Q8: Defaults to confirm.** The five default categories, office hours as free text (not a weekly schedule), opt-out hiding the teacher silently, and handlers still able to write after the family leaves the school (BR .11). Proposed as written; change them before S06 / S07 if needed.
 
 ## 11. Slices
@@ -154,3 +160,4 @@ Events / side effects: none in v1 (the UI polls, as in COM-003). No email (Q5, d
 | COM-004-S05 | Inbox badges, *por responder*, home widget for handlers | .13, BR .10 | Proposed |
 | COM-004-S06 | Categories: admin management, defaults, parent picks one, filter, auto-assign | .16, BR .13 | Proposed |
 | COM-004-S07 | Teacher preferences: opt-out and *horario de atención* | .5 .6, BR .12 | Proposed |
+| [COM-004-S08](../slices/COM-004-S08-invite-staff.md) | Admins invite office staff to a school's inbox (Q9) | .17, BR .15 | In review |

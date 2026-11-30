@@ -1,7 +1,7 @@
 import { AuthenticatedRequest, BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
 import { Body, Controller, Delete, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { AddInboxHandlerInput, SendDirectMessageInput } from './dto/communication.input';
+import { AddInboxHandlerInput, InviteStaffInput, SendDirectMessageInput } from './dto/communication.input';
 import { InboxService } from './inbox.service';
 
 /** COM-004: the school inbox (*Personal de la escuela*), for its handlers and admins. */
@@ -48,6 +48,12 @@ export class InboxController {
     @Body() input: AddInboxHandlerInput,
   ) {
     return this.inbox.addHandler(req.user, schoolId, input.userId);
+  }
+
+  @Post('schools/:schoolId/invitations')
+  @ApiOperation({ summary: "Invite office staff to a school's inbox, for admins (FR-COM-004.17)" })
+  inviteStaff(@Req() req: AuthenticatedRequest, @Param('schoolId') schoolId: string, @Body() input: InviteStaffInput) {
+    return this.inbox.inviteStaff(req.user, schoolId, input);
   }
 
   @Delete('schools/:schoolId/handlers/:userId')

@@ -1,8 +1,11 @@
-import { AuthUserContext } from '@/auth';
+import { AuthUserContext, OnboardingStep, sendUserInvitation } from '@/auth';
 import { InboxConversationDetail, InboxConversationSummary, InboxHandler, personName, preview } from '@/shared';
 import { Prisma } from '@generated/prisma';
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import * as bcrypt from 'bcrypt';
+import { randomBytes, randomUUID } from 'crypto';
 import { PrismaService } from '../prisma.service';
+import { EMAIL_IN_OTHER_ORGANIZATION } from '../teachers/teachers.service';
 import { isAdminRole, NO_STUDENTS_DIRECT, requireUser, roleOf } from './communication-access';
 import { EMPTY_MESSAGE } from './direct.service';
 
@@ -11,12 +14,24 @@ export const SCHOOL_NOT_FOUND = 'Escuela no encontrada';
 export const INBOX_ADMINS_ONLY = 'Solo los administradores eligen quién atiende la bandeja';
 export const NOT_AN_INBOX_USER = 'La persona no tiene permiso para atender la bandeja de la escuela';
 export const INBOX_PERMISSION = 'COMMUNICATION_INBOX';
+export const EMAIL_HAS_OTHER_ROLE = 'Ese correo ya tiene una cuenta con otro rol';
+export { EMAIL_IN_OTHER_ORGANIZATION };
+/** COM-004-S08: the seeded role of school office staff. */
+export const STAFF_ROLE = 'STAFF';
 
 const PAGE_SIZE = 50;
 const MAX_MESSAGES = 200;
 const PERSON = { select: { id: true, name: true, firstName: true, lastName: true } } as const;
 const HANDLER_USER = {
-  select: { id: true, name: true, firstName: true, lastName: true, email: true, role: { select: { name: true } } },
+  select: {
+    id: true,
+    name: true,
+    firstName: true,
+    lastName: true,
+    email: true,
+    emailVerified: true,
+    role: { select: { name: true } },
+  },
 } as const;
 
 const INBOX_INCLUDE = {
@@ -171,10 +186,109 @@ export class InboxService {
         ...HANDLER_USER,
       }),
     ]);
+    const pending = [...handlers.map((h) => h.user), ...candidates].filter((u) => !u.emailVerified).map((u) => u.id);
+    const statuses = pending.length
+      ? await this.prisma.invitationStatus.findMany({ where: { userId: { in: pending } }, select: { userId: true, status: true } })
+      : [];
+    const invitation = new Map(statuses.map((s) => [s.userId, s.status]));
     return {
-      handlers: handlers.map((h) => this.toHandler(h.user)),
-      candidates: candidates.map((u) => this.toHandler(u)),
+      handlers: handlers.map((h) => this.toHandler(h.user, invitation)),
+      candidates: candidates.map((u) => this.toHandler(u, invitation)),
     };
+  }
+
+  /**
+   * COM-004 FR .17, BR .15: an admin invites a member of office staff to this school's inbox. That
+   * creates their account with the *Personal administrativo* role in the admin's organization, makes
+   * them a handler of the school, and emails them a link to set their password, as for invited
+   * teachers. An existing STAFF account of the organization is just added. No other account is ever
+   * taken over (409).
+   */
+  async inviteStaff(
+    user: AuthUserContext | undefined,
+    schoolId: string,
+    input: { firstName: string; lastName: string; email: string },
+  ): Promise<InboxHandler[]> {
+    const admin = await this.requireAdminOfSchool(user, schoolId);
+    const email = input.email.trim().toLowerCase();
+    const firstName = input.firstName.trim();
+    const lastName = input.lastName.trim();
+    if (!firstName || !lastName) throw new BadRequestException('Indica el nombre y el apellido');
+
+    const existing = await this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true, organizationId: true, role: { select: { name: true } } },
+    });
+    if (existing) {
+      if (existing.organizationId && existing.organizationId !== admin.organizationId) {
+        throw new ConflictException(EMAIL_IN_OTHER_ORGANIZATION);
+      }
+      if (existing.organizationId !== admin.organizationId || existing.role?.name !== STAFF_ROLE) {
+        throw new ConflictException(EMAIL_HAS_OTHER_ROLE);
+      }
+      return this.addHandler(user, schoolId, existing.id);
+    }
+
+    const [role, organization] = await Promise.all([
+      this.prisma.role.findFirstOrThrow({ where: { organizationId: null, name: STAFF_ROLE }, select: { id: true } }),
+      this.prisma.organization.findUnique({ where: { id: admin.organizationId }, select: { name: true } }),
+    ]);
+    // Random placeholder secret: usable only after the invitee sets their own password from the email.
+    const password = bcrypt.hashSync(randomBytes(32).toString('hex'), 10);
+    const created = await this.prisma.$transaction(async (tx) => {
+      const account = await tx.user.create({
+        data: {
+          email,
+          firstName,
+          lastName,
+          name: `${firstName} ${lastName}`,
+          password,
+          organizationId: admin.organizationId,
+          roleId: role.id,
+          emailVerified: false,
+          // Admin-created accounts skip onboarding, as invited teachers do.
+          onboardingStep: OnboardingStep.COMPLETED,
+        },
+        select: { id: true },
+      });
+      await tx.account.create({
+        data: { id: randomUUID(), accountId: account.id, providerId: 'credential', userId: account.id, password },
+      });
+      await tx.schoolInboxHandler.create({ data: { schoolId, userId: account.id, addedById: admin.userId } });
+      return account;
+    });
+
+    try {
+      await sendUserInvitation({
+        prisma: this.prisma,
+        email,
+        name: `${firstName} ${lastName}`,
+        role: 'staff',
+        organizationName: organization?.name || 'Skooltrak',
+      });
+      await this.prisma.invitationStatus.upsert({
+        where: { userId: created.id },
+        create: { userId: created.id, status: 'SENT' },
+        update: { status: 'SENT', detail: null },
+      });
+      await this.prisma.onboardingAuditLog.create({
+        data: { action: 'INVITATION_CREATED', userId: created.id, organizationId: admin.organizationId, detail: 'role=STAFF' },
+      });
+    } catch (error) {
+      // The account and the handler stay; the admin sees "No se pudo enviar" and can resend.
+      const detail = (error as Error).message;
+      await this.prisma.invitationStatus.upsert({
+        where: { userId: created.id },
+        create: { userId: created.id, status: 'FAILED', detail },
+        update: { status: 'FAILED', detail },
+      });
+      await this.prisma.onboardingAuditLog.create({
+        data: { action: 'INVITATION_EMAIL_FAILED', userId: created.id, organizationId: admin.organizationId, detail: 'role=STAFF' },
+      });
+    }
+    // ids only: never the email address (personal data) in the application logs.
+    console.log(`[Inbox] staff user ${created.id} invited to school ${schoolId} by ${admin.userId}`);
+    return (await this.handlers(user, schoolId)).handlers;
   }
 
   /** FR .15: add a handler. Only users of the organization whose role has COMMUNICATION_INBOX (400). */
@@ -253,8 +367,15 @@ export class InboxService {
     return { userId: me.userId, organizationId: me.organizationId };
   }
 
-  private toHandler(u: HandlerUserRow): InboxHandler {
-    return { userId: u.id, name: personName(u), email: u.email, role: u.role?.name ?? null };
+  private toHandler(u: HandlerUserRow, invitation: Map<string, string>): InboxHandler {
+    const status = invitation.get(u.id);
+    return {
+      userId: u.id,
+      name: personName(u),
+      email: u.email,
+      role: u.role?.name ?? null,
+      invitation: u.emailVerified ? null : status === 'SENT' || status === 'FAILED' ? status : 'PENDING',
+    };
   }
 
   private summary(c: InboxRow): InboxConversationSummary {

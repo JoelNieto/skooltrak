@@ -1,10 +1,17 @@
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
+const sendUserInvitation = jest.fn();
+jest.mock('@/auth', () => ({
+  OnboardingStep: { COMPLETED: 'completed' },
+  sendUserInvitation: (...args: unknown[]) => sendUserInvitation(...args),
+}));
 
 import { NO_STUDENTS_DIRECT } from './communication-access';
 import { EMPTY_MESSAGE } from './direct.service';
 import {
+  EMAIL_HAS_OTHER_ROLE,
+  EMAIL_IN_OTHER_ORGANIZATION,
   INBOX_ADMINS_ONLY,
   INBOX_CONVERSATION_NOT_FOUND,
   InboxService,
@@ -50,6 +57,14 @@ function setup() {
   const rows = [conversation('I1', 'S1'), conversation('I2', 'S2')];
   const handlers: Array<{ schoolId: string; userId: string }> = [{ schoolId: 'S1', userId: 'u-staff' }];
   const sent: unknown[] = [];
+  const created: Array<Record<string, unknown>> = [];
+  const statuses: Array<{ userId: string; status: string }> = [];
+  const existing: Record<string, { id: string; organizationId: string | null; role: { name: string } | null }> = {
+    'sofia@colegio.test': { id: 'u-staff', organizationId: 'org-1', role: { name: 'STAFF' } },
+    'luis@colegio.test': { id: 'u-teacher', organizationId: 'org-1', role: { name: 'TEACHER' } },
+    'otra@colegio.test': { id: 'u-x', organizationId: 'org-2', role: { name: 'STAFF' } },
+    'nueva@gmail.test': { id: 'u-y', organizationId: null, role: null },
+  };
   const visible = (where: { AND: Array<Record<string, unknown>> }) => {
     const access = where.AND.find((w) => 'kind' in w) as {
       organizationId: string;
@@ -93,10 +108,17 @@ function setup() {
       ]),
       create: jest.fn((args) => args),
     },
-    $transaction: jest.fn(async (ops: Array<{ data: unknown }>) => {
+    $transaction: jest.fn(async (ops: Array<{ data: unknown }> | ((tx: unknown) => Promise<unknown>)) => {
+      // COM-004-S08: the invitation runs an interactive transaction on the same mock.
+      if (typeof ops === 'function') return ops(prisma);
       sent.push(ops[0].data);
       return [{ id: 'M3', createdAt: new Date() }, {}];
     }),
+    role: { findFirstOrThrow: jest.fn(async () => ({ id: 'role-staff' })) },
+    organization: { findUnique: jest.fn(async () => ({ name: 'Organización 1' })) },
+    account: { create: jest.fn(async () => ({})) },
+    invitationStatus: { findMany: jest.fn(async () => statuses), upsert: jest.fn(async ({ create }) => statuses.push(create)) },
+    onboardingAuditLog: { create: jest.fn(async () => ({})) },
     schoolInboxHandler: {
       findMany: jest.fn(async ({ where }) =>
         handlers
@@ -104,12 +126,19 @@ function setup() {
           .map((h) => ({ user: { ...person(h.userId), email: `${h.userId}@x`, role: { name: 'STAFF' } } })),
       ),
       upsert: jest.fn(async ({ create }) => handlers.push({ schoolId: create.schoolId, userId: create.userId })),
+      create: jest.fn(async ({ data }) => handlers.push({ schoolId: data.schoolId, userId: data.userId })),
       deleteMany: jest.fn(async ({ where }) => {
         const i = handlers.findIndex((h) => h.schoolId === where.schoolId && h.userId === where.userId);
         if (i >= 0) handlers.splice(i, 1);
       }),
     },
     user: {
+      // COM-004-S08: accounts that already exist, by email.
+      findUnique: jest.fn(async ({ where }) => existing[where.email] ?? null),
+      create: jest.fn(async ({ data }) => {
+        created.push(data);
+        return { id: 'u-new' };
+      }),
       // Eligible: u-staff and u-staff2 (STAFF role, org-1); never admins, teachers or other organizations.
       findMany: jest.fn(async () => [{ ...person('u-staff2'), email: 'u-staff2@x', role: { name: 'STAFF' } }]),
       count: jest.fn(async ({ where }) =>
@@ -117,7 +146,7 @@ function setup() {
       ),
     },
   };
-  return { service: new InboxService(prisma as never), prisma, handlers, sent };
+  return { service: new InboxService(prisma as never), prisma, handlers, sent, created, statuses };
 }
 
 describe('InboxService (COM-004-S02)', () => {
@@ -214,6 +243,69 @@ describe('InboxService (COM-004-S02)', () => {
         new ForbiddenException(INBOX_ADMINS_ONLY),
       );
       await expect(service.handlers(foreignAdmin, 'S1')).rejects.toThrow(new NotFoundException(SCHOOL_NOT_FOUND));
+    });
+  });
+
+  describe('inviting office staff (FR-COM-004.17)', () => {
+    const invite = { firstName: ' Marta ', lastName: 'Ruiz', email: ' Marta.Ruiz@Colegio.test ' };
+    beforeEach(() => sendUserInvitation.mockReset());
+
+    it('creates the STAFF account, makes it a handler and emails the invitation @FR-COM-004.17 @BR-COM-004.15', async () => {
+      const { service, created, handlers, statuses } = setup();
+      const list = await service.inviteStaff(admin, 'S1', invite);
+      expect(created).toEqual([
+        expect.objectContaining({
+          email: 'marta.ruiz@colegio.test',
+          firstName: 'Marta',
+          lastName: 'Ruiz',
+          organizationId: 'org-1',
+          roleId: 'role-staff',
+          emailVerified: false,
+          onboardingStep: 'completed',
+        }),
+      ]);
+      expect(handlers).toContainEqual({ schoolId: 'S1', userId: 'u-new' });
+      expect(sendUserInvitation).toHaveBeenCalledWith(
+        expect.objectContaining({ email: 'marta.ruiz@colegio.test', role: 'staff', organizationName: 'Organización 1' }),
+      );
+      expect(statuses).toEqual([{ userId: 'u-new', status: 'SENT' }]);
+      expect(list.map((h) => h.userId)).toEqual(['u-staff', 'u-new']);
+    });
+
+    it('keeps the account when the email fails, so the admin can resend @BR-COM-004.15', async () => {
+      const { service, created, statuses } = setup();
+      sendUserInvitation.mockRejectedValueOnce(new Error('smtp down'));
+      await service.inviteStaff(admin, 'S1', invite);
+      expect(created).toHaveLength(1);
+      expect(statuses).toEqual([{ userId: 'u-new', status: 'FAILED', detail: 'smtp down' }]);
+    });
+
+    it('adds an existing STAFF account of the organization without inviting it again @BR-COM-004.15', async () => {
+      const { service, created } = setup();
+      await service.inviteStaff(admin, 'S2', { ...invite, email: 'sofia@colegio.test' });
+      expect(created).toEqual([]);
+      expect(sendUserInvitation).not.toHaveBeenCalled();
+    });
+
+    it('never takes over another account @BR-COM-004.15', async () => {
+      const { service, created } = setup();
+      await expect(service.inviteStaff(admin, 'S1', { ...invite, email: 'luis@colegio.test' })).rejects.toThrow(
+        new ConflictException(EMAIL_HAS_OTHER_ROLE),
+      );
+      await expect(service.inviteStaff(admin, 'S1', { ...invite, email: 'nueva@gmail.test' })).rejects.toThrow(
+        new ConflictException(EMAIL_HAS_OTHER_ROLE),
+      );
+      await expect(service.inviteStaff(admin, 'S1', { ...invite, email: 'otra@colegio.test' })).rejects.toThrow(
+        new ConflictException(EMAIL_IN_OTHER_ORGANIZATION),
+      );
+      expect(created).toEqual([]);
+    });
+
+    it('is for admins of the school only @FR-COM-004.17', async () => {
+      const { service, created } = setup();
+      await expect(service.inviteStaff(sofia, 'S1', invite)).rejects.toThrow(new ForbiddenException(INBOX_ADMINS_ONLY));
+      await expect(service.inviteStaff(foreignAdmin, 'S1', invite)).rejects.toThrow(new NotFoundException(SCHOOL_NOT_FOUND));
+      expect(created).toEqual([]);
     });
   });
 });

@@ -167,6 +167,16 @@ export class CommunicationApi {
     return firstValueFrom(this.#http.post<InboxHandler[]>(`${API}/inbox/schools/${schoolId}/handlers`, { userId }));
   }
 
+  /** COM-004 FR .17: invite office staff (new STAFF account) straight into a school's inbox. */
+  inviteStaff(schoolId: string, invite: { firstName: string; lastName: string; email: string }) {
+    return firstValueFrom(this.#http.post<InboxHandler[]>(`${API}/inbox/schools/${schoolId}/invitations`, invite));
+  }
+
+  /** The invitation email again, for someone who hasn't set up their account (shared with teachers and students). */
+  resendInvitation(email: string) {
+    return firstValueFrom(this.#http.post<boolean>('/api/v1/auth/resend-invitation', { email }));
+  }
+
   removeInboxHandler(schoolId: string, userId: string) {
     return firstValueFrom(this.#http.delete<InboxHandler[]>(`${API}/inbox/schools/${schoolId}/handlers/${userId}`));
   }

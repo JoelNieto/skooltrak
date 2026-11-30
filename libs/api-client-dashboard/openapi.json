@@ -6636,6 +6636,45 @@
         ]
       }
     },
+    "/api/v1/communication/inbox/schools/{schoolId}/invitations": {
+      "post": {
+        "operationId": "InboxController_inviteStaff",
+        "parameters": [
+          {
+            "name": "schoolId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteStaffInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Invite office staff to a school's inbox, for admins (FR-COM-004.17)",
+        "tags": [
+          "communication"
+        ]
+      }
+    },
     "/api/v1/communication/inbox/schools/{schoolId}/handlers/{userId}": {
       "delete": {
         "operationId": "InboxController_removeHandler",
@@ -13003,6 +13042,10 @@
         "properties": {}
       },
       "AddInboxHandlerInput": {
+        "type": "object",
+        "properties": {}
+      },
+      "InviteStaffInput": {
         "type": "object",
         "properties": {}
       },

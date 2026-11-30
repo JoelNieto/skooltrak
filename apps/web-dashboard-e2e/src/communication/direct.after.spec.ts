@@ -1,5 +1,5 @@
 import { APIRequestContext, expect, test } from '@playwright/test';
-import { E2E_PASSWORD, personas, storageStatePath } from '../support/fixtures';
+import { data, E2E_PASSWORD, personas, storageStatePath } from '../support/fixtures';
 
 /**
  * COM-003 direct messages (staff ↔ parent), and COM-004-S01: the parent writes to a child's teacher. Runs after the other specs (`*.after.spec.ts`): it adds
@@ -107,15 +107,24 @@ test('a parent only reaches the teachers of their own active children @BR-COM-00
   };
   const beto = children.find((c) => c.name.startsWith('Beto'))?.studentId ?? '';
   expect(beto).not.toBe('');
-  const [carla] = (await (await request.get(`${API}/direct/recipients?q=Carla`, { headers: teacher })).json()) as {
-    student: { id: string };
+  // Carla is on the teacher's course but isn't Paula's child.
+  const admin = await bearer(request, 'admin');
+  const courses = (await (
+    await request.get('/api/v1/courses', { headers: admin, params: { search: data.courses.teacherOwn.name, pageSize: 10 } })
+  ).json()) as { data: { id: string; name: string }[] };
+  const courseId = courses.data.find((c) => c.name === data.courses.teacherOwn.name)?.id ?? '';
+  const roster = (await (await request.get(`/api/v1/students/by-course/${courseId}`, { headers: admin })).json()) as {
+    id: string;
+    firstName: string;
   }[];
+  const carla = roster.find((s) => s.firstName === 'Carla')?.id ?? '';
+  expect(carla).not.toBe('');
 
   const send = (data: Record<string, unknown>) => request.post(`${API}/direct/teachers`, { headers: parent, data });
   expect((await send({ teacherUserId: userIdOf(otherTeacher), studentId: beto, body: 'Hola' })).status()).toBe(403);
-  // Carla isn't Paula's child: as if she didn't exist.
-  expect((await send({ teacherUserId: userIdOf(teacher), studentId: carla.student.id, body: 'Hola' })).status()).toBe(404);
-  expect((await request.get(`${API}/direct/teachers`, { headers: parent, params: { studentId: carla.student.id } })).status()).toBe(404);
+  // Not Paula's child: as if Carla didn't exist.
+  expect((await send({ teacherUserId: userIdOf(teacher), studentId: carla, body: 'Hola' })).status()).toBe(404);
+  expect((await request.get(`${API}/direct/teachers`, { headers: parent, params: { studentId: carla } })).status()).toBe(404);
   expect((await send({ teacherUserId: userIdOf(teacher), body: 'Hola' })).status()).toBe(400);
   expect((await send({ teacherUserId: userIdOf(teacher), studentId: beto, body: '' })).status()).toBe(400);
 

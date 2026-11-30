@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In build (S01–S05, S08 in review) |
+| **Status** | In build (S01–S06, S08 in review) |
 | **Context** | COM — Communication (see [capabilities](../capabilities.md#com-communication)) |
 | **Owner** | — |
 | **Last updated** | 2026-11-30 |
@@ -112,7 +112,8 @@ All under `/api/v1/communication` unless noted.
 | `GET/POST inbox/schools/:schoolId/handlers` · `DELETE inbox/schools/:schoolId/handlers/:userId` | Manage handlers (GET also returns the users who could be added, and each one's invitation status) | Admin (`403` otherwise) | .15 |
 | `POST inbox/schools/:schoolId/invitations` | Invite office staff `{ firstName, lastName, email }` | Admin (`403` otherwise) | .17, BR .15 |
 | `POST /api/v1/auth/resend-invitation` (existing) | Resend the invitation; now also for `STAFF` accounts | authenticated | .17 |
-| `GET/POST/PATCH/DELETE schools/:schoolId/inbox/categories` | Manage categories | Admin (`403` otherwise) | .16, BR .13 |
+| `GET/POST inbox/schools/:schoolId/categories` · `PATCH/DELETE inbox/schools/:schoolId/categories/:id` | Manage categories (`PATCH` renames, (de)activates, moves `UP`/`DOWN`, sets or clears the default assignee) | Admin (`403` otherwise) | .16, BR .13 |
+| `GET inbox/categories?schoolId=` · `PATCH inbox/:id { categoryId }` | Categories to filter by; move a conversation | `COMMUNICATION_INBOX` | .9 .12 |
 | `GET unread` | Extended: `{ channels, direct, inbox }` | `COMMUNICATION_VIEW` | .13 |
 
 Events / side effects: none in v1 (the UI polls, as in COM-003). No email (Q5, deferred).
@@ -159,6 +160,6 @@ Events / side effects: none in v1 (the UI polls, as in COM-003). No email (Q5, d
 | [COM-004-S03](../slices/COM-004-S03-assignment.md) | Take, assign and reassign, with history | .9 (filters) .10, BR .6 (unassign on removal) .7 .8 | In review |
 | [COM-004-S04](../slices/COM-004-S04-resolve-reopen.md) | Resolve / reopen and parent-facing status | .8 (status) .9 (*Resueltas*) .12, BR .9 .10 | In review |
 | [COM-004-S05](../slices/COM-004-S05-inbox-badges.md) | Inbox badges, *por responder*, home widget for handlers | .13, BR .10 | In review |
-| COM-004-S06 | Categories: admin management, defaults, parent picks one, filter, auto-assign | .16, BR .13 | Proposed |
+| [COM-004-S06](../slices/COM-004-S06-categories.md) | Categories: admin management, defaults, parent picks one, filter, auto-assign | .7 (category) .9 (filter) .12 (change) .16, BR .13 | In review |
 | COM-004-S07 | Teacher preferences: opt-out and *horario de atención* | .5 .6, BR .12 | Proposed |
 | [COM-004-S08](../slices/COM-004-S08-invite-staff.md) | Admins invite office staff to a school's inbox (Q9) | .17, BR .15 | In review |

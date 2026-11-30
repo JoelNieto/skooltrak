@@ -1,13 +1,29 @@
 import { AuthenticatedRequest, BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
-import { BadRequestException, Body, Controller, Delete, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { INBOX_FILTERS, InboxFilterKey } from '@/shared';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import {
   AddInboxHandlerInput,
   AssignInboxInput,
+  CreateInboxCategoryInput,
   InviteStaffInput,
   SendDirectMessageInput,
+  UpdateInboxCategoryInput,
+  UpdateInboxConversationInput,
 } from './dto/communication.input';
+import { InboxCategoriesService } from './inbox-categories.service';
 import { InboxService } from './inbox.service';
 
 /** COM-004: the school inbox (*Personal de la escuela*), for its handlers and admins. */
@@ -17,7 +33,10 @@ import { InboxService } from './inbox.service';
 @RequirePermissions(Perm.COMMUNICATION_INBOX)
 @Controller('v1/communication/inbox')
 export class InboxController {
-  constructor(private readonly inbox: InboxService) {}
+  constructor(
+    private readonly inbox: InboxService,
+    private readonly categories: InboxCategoriesService,
+  ) {}
 
   @Get()
   @ApiQuery({ name: 'schoolId', required: false })
@@ -31,12 +50,64 @@ export class InboxController {
     @Query('q') q?: string,
     @Query('page') page?: string,
     @Query('filter') filter?: string,
+    @Query('categoryId') categoryId?: string,
   ) {
     const key = (INBOX_FILTERS as readonly string[]).includes(filter ?? '') ? (filter as InboxFilterKey) : 'ALL';
-    return this.inbox.list(req.user, { schoolId: schoolId || undefined, q, page: Number(page) || 0, filter: key });
+    return this.inbox.list(req.user, {
+      schoolId: schoolId || undefined,
+      q,
+      page: Number(page) || 0,
+      filter: key,
+      categoryId: categoryId || undefined,
+    });
   }
 
   // Declared before `:id` so "handlers" isn't read as an id.
+  @Get('categories')
+  @ApiQuery({ name: 'schoolId', required: true })
+  @ApiOperation({ summary: 'Categories of a school the caller handles (FR-COM-004.9, .12)' })
+  categoryOptions(@Req() req: AuthenticatedRequest, @Query('schoolId') schoolId: string) {
+    if (!schoolId) throw new BadRequestException('Indica la escuela');
+    return this.inbox.categoryOptions(req.user, schoolId);
+  }
+
+  @Get('schools/:schoolId/categories')
+  @ApiOperation({ summary: "A school's inbox categories, for admins (FR-COM-004.16)" })
+  listCategories(@Req() req: AuthenticatedRequest, @Param('schoolId') schoolId: string) {
+    return this.categories.list(req.user, schoolId);
+  }
+
+  @Post('schools/:schoolId/categories')
+  @ApiOperation({ summary: 'Add an inbox category, for admins (FR-COM-004.16)' })
+  createCategory(
+    @Req() req: AuthenticatedRequest,
+    @Param('schoolId') schoolId: string,
+    @Body() input: CreateInboxCategoryInput,
+  ) {
+    return this.categories.create(req.user, schoolId, input);
+  }
+
+  @Patch('schools/:schoolId/categories/:categoryId')
+  @ApiOperation({ summary: 'Rename, (de)activate, move or set the default assignee of a category (FR-COM-004.16)' })
+  updateCategory(
+    @Req() req: AuthenticatedRequest,
+    @Param('schoolId') schoolId: string,
+    @Param('categoryId') categoryId: string,
+    @Body() input: UpdateInboxCategoryInput,
+  ) {
+    return this.categories.update(req.user, schoolId, categoryId, input);
+  }
+
+  @Delete('schools/:schoolId/categories/:categoryId')
+  @ApiOperation({ summary: 'Delete an unused category (FR-COM-004.16, BR-COM-004.13)' })
+  removeCategory(
+    @Req() req: AuthenticatedRequest,
+    @Param('schoolId') schoolId: string,
+    @Param('categoryId') categoryId: string,
+  ) {
+    return this.categories.remove(req.user, schoolId, categoryId);
+  }
+
   @Get('handlers')
   @ApiQuery({ name: 'schoolId', required: true })
   @ApiOperation({ summary: 'Handlers of a school the caller handles, to assign to (FR-COM-004.10)' })
@@ -106,6 +177,12 @@ export class InboxController {
   @ApiOperation({ summary: 'Reopen a resolved inbox conversation (FR-COM-004.12)' })
   reopen(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     return this.inbox.reopen(req.user, id);
+  }
+
+  @Patch(':id')
+  @ApiOperation({ summary: 'Move an inbox conversation to another category (FR-COM-004.12)' })
+  update(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() input: UpdateInboxConversationInput) {
+    return this.inbox.changeCategory(req.user, id, input.categoryId);
   }
 
   @Post(':id/messages')

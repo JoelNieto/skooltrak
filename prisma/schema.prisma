@@ -111,6 +111,7 @@ model User {
   inboxEventsAssigned    DirectInboxEvent[]         @relation("InboxEventAssignee")
   inboxResolved          DirectConversation[]       @relation("InboxResolvedBy")
   inboxReads             DirectInboxRead[]
+  inboxCategoriesDefault SchoolInboxCategory[]      @relation("InboxCategoryAssignee")
   inboxHandlersAdded     SchoolInboxHandler[]       @relation("InboxHandlerAddedBy")
   channelPostReminders   ChannelPostReminder[]
   directMessages         DirectMessage[]
@@ -291,6 +292,7 @@ model School {
   /// COM-004: the school inbox (Personal de la escuela).
   inboxHandlers            SchoolInboxHandler[]
   inboxConversations       DirectConversation[]
+  inboxCategories          SchoolInboxCategory[]
 
   @@map("schools")
 }
@@ -1203,6 +1205,9 @@ model DirectConversation {
   assignee         User?                      @relation("InboxAssignee", fields: [assigneeUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
   inboxEvents      DirectInboxEvent[]
   inboxReads       DirectInboxRead[]
+  /// COM-004 FR .7, BR .13: SCHOOL_INBOX only; null for conversations started before categories (S06).
+  categoryId       String?
+  category         SchoolInboxCategory?       @relation(fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   /// COM-004 FR .12, BR .9: SCHOOL_INBOX only. A parent's new message reopens a resolved one.
   status           DirectInboxStatus          @default(OPEN)
   resolvedAt       DateTime?
@@ -1237,6 +1242,28 @@ enum DirectInboxEventType {
   UNASSIGNED
   RESOLVED
   REOPENED
+  CATEGORY_CHANGED
+}
+
+/// COM-004 FR .16, BR .13: a school's inbox categories (Pagos, Transporte…), chosen by the parent.
+model SchoolInboxCategory {
+  id                    String               @id @default(cuid())
+  schoolId              String
+  school                School               @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  name                  String
+  position              Int
+  active                Boolean              @default(true)
+  /// New conversations in this category go to this handler, while they still handle the school.
+  defaultAssigneeUserId String?
+  defaultAssignee       User?                @relation("InboxCategoryAssignee", fields: [defaultAssigneeUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+  conversations         DirectConversation[]
+  events                DirectInboxEvent[]
+
+  @@unique([schoolId, name])
+  @@index([schoolId, position])
+  @@map("school_inbox_categories")
 }
 
 /// COM-004 BR .10: when each handler last opened an inbox conversation (unread is per handler).
@@ -1270,6 +1297,9 @@ model DirectInboxEvent {
   /// ASSIGNED: the new assignee. UNASSIGNED: the one who was assigned.
   assigneeUserId String?
   assignee       User?                @relation("InboxEventAssignee", fields: [assigneeUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  /// CATEGORY_CHANGED: the new category.
+  categoryId     String?
+  category       SchoolInboxCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull, onUpdate: Cascade)
   createdAt      DateTime             @default(now())
 
   @@index([conversationId, createdAt])

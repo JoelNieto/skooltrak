@@ -11,6 +11,8 @@ import { NO_STUDENTS_DIRECT } from './communication-access';
 import { EMPTY_MESSAGE } from './direct.service';
 import {
   ALREADY_TAKEN,
+  CATEGORY_NOT_IN_SCHOOL,
+  CATEGORY_ONLY_OPEN,
   ONLY_ASSIGNEE_RESOLVES,
   EMAIL_HAS_OTHER_ROLE,
   EMAIL_IN_OTHER_ORGANIZATION,
@@ -53,6 +55,8 @@ const conversation = (id: string, schoolId: string) => ({
   resolvedAt: null as Date | null,
   resolvedById: null as string | null,
   resolvedBy: null as ReturnType<typeof person> | null,
+  categoryId: 'K1' as string | null,
+  category: { id: 'K1', name: 'Pagos' } as { id: string; name: string } | null,
   messages: [{ body: '¿Me envían el certificado?', senderId: 'u-parent', createdAt: new Date('2026-12-01T10:00:00Z') }],
 });
 
@@ -125,7 +129,15 @@ function setup() {
             ),
       ),
       findFirst: jest.fn(async ({ where }) => visible(where)[0] ?? null),
-      update: jest.fn(async () => ({})),
+      update: jest.fn(async ({ where, data }) => {
+        // COM-004-S06: a category change.
+        const row = rows.find((r) => r.id === where.id);
+        if (row && data.categoryId) {
+          row.categoryId = data.categoryId;
+          row.category = { id: data.categoryId, name: data.categoryId };
+        }
+        return {};
+      }),
       updateMany: jest.fn(async ({ where, data }) => {
         const hit = rows.filter((r) =>
           where.id?.in
@@ -145,6 +157,29 @@ function setup() {
         });
         return { count: hit.length };
       }),
+    },
+    // COM-004-S06: S1's categories K1 (active), K2 (active), K3 (inactive); S2's K9.
+    schoolInboxCategory: {
+      count: jest.fn(async ({ where }) => {
+        if (where.id) {
+          const all: Record<string, [string, boolean]> = {
+            K1: ['S1', true],
+            K2: ['S1', true],
+            K3: ['S1', false],
+            K9: ['S2', true],
+          };
+          const c = all[where.id];
+          return c && c[0] === where.schoolId && c[1] === where.active ? 1 : 0;
+        }
+        return 3;
+      }),
+      createMany: jest.fn(),
+      findMany: jest.fn(async () => [
+        { id: 'K1', name: 'Pagos', active: true },
+        { id: 'K2', name: 'Transporte', active: true },
+        { id: 'K3', name: 'Uniformes', active: false },
+      ]),
+      updateMany: jest.fn(async () => ({ count: 1 })),
     },
     // COM-004-S05: per-handler read state.
     directInboxRead: {
@@ -170,6 +205,7 @@ function setup() {
             ...e,
             actor: e['actorId'] ? person(e['actorId'] as string) : null,
             assignee: e['assigneeUserId'] ? person(e['assigneeUserId'] as string) : null,
+            category: e['categoryId'] ? { id: e['categoryId'], name: e['categoryId'] } : null,
             createdAt: new Date(),
           })),
       ),
@@ -380,6 +416,56 @@ describe('InboxService (COM-004-S02)', () => {
         type: 'UNASSIGNED',
         actorId: 'u-admin',
         assigneeUserId: 'u-staff',
+      });
+    });
+  });
+
+  describe('categories (COM-004-S06)', () => {
+    it('filters by category @FR-COM-004.9', async () => {
+      const { service, prisma } = setup();
+      await service.list(sofia, { categoryId: 'K2' });
+      const { where } = prisma.directConversation.findMany.mock.calls[0][0] as { where: { AND: object[] } };
+      expect(where.AND).toContainEqual({ categoryId: 'K2' });
+    });
+
+    it('lets any handler move an open conversation to another active category of its school @FR-COM-004.12 @BR-COM-004.13', async () => {
+      const { service, events } = setup();
+      const detail = await service.changeCategory(sofia, 'I1', 'K2');
+      expect(detail.category).toEqual({ id: 'K2', name: 'K2' });
+      expect(events).toEqual([
+        { conversationId: 'I1', type: 'CATEGORY_CHANGED', actorId: 'u-staff', categoryId: 'K2' },
+      ]);
+      for (const categoryId of ['K3', 'K9', 'nope']) {
+        await expect(service.changeCategory(sofia, 'I1', categoryId)).rejects.toThrow(
+          new BadRequestException(CATEGORY_NOT_IN_SCHOOL),
+        );
+      }
+      await expect(service.changeCategory(sofia, 'I2', 'K9')).rejects.toThrow(
+        new NotFoundException(INBOX_CONVERSATION_NOT_FOUND),
+      );
+    });
+
+    it('keeps a resolved conversation in its category @FR-COM-004.12', async () => {
+      const { service } = setup();
+      await service.assign(sofia, 'I1');
+      await service.resolve(sofia, 'I1');
+      await expect(service.changeCategory(sofia, 'I1', 'K2')).rejects.toThrow(
+        new BadRequestException(CATEGORY_ONLY_OPEN),
+      );
+    });
+
+    it('lists the categories of a school the caller handles @FR-COM-004.9', async () => {
+      const { service } = setup();
+      expect((await service.categoryOptions(sofia, 'S1')).map((c) => c.id)).toEqual(['K1', 'K2', 'K3']);
+      await expect(service.categoryOptions(sofia, 'S2')).rejects.toThrow(new NotFoundException(SCHOOL_NOT_FOUND));
+    });
+
+    it("stops a removed handler from getting a category's new conversations @BR-COM-004.13", async () => {
+      const { service, prisma } = setup();
+      await service.removeHandler(admin, 'S1', 'u-staff');
+      expect(prisma.schoolInboxCategory.updateMany).toHaveBeenCalledWith({
+        where: { schoolId: 'S1', defaultAssigneeUserId: 'u-staff' },
+        data: { defaultAssigneeUserId: null },
       });
     });
   });

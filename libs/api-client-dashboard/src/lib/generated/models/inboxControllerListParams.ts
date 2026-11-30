@@ -12,4 +12,5 @@ schoolId?: string;
 q?: string;
 page?: string;
 filter?: InboxControllerListFilter;
+categoryId: string;
 };

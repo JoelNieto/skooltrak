@@ -3,6 +3,7 @@ import {
   InboxConversationDetail,
   InboxConversationSummary,
   InboxEvent,
+  InboxCategoryOption,
   InboxFilterKey,
   InboxHandler,
   personName,
@@ -23,6 +24,7 @@ import { EMAIL_IN_OTHER_ORGANIZATION } from '../teachers/teachers.service';
 import { isAdminRole, NO_STUDENTS_DIRECT, requireUser, roleOf } from './communication-access';
 import { EMPTY_MESSAGE, reopenInbox } from './direct.service';
 import { awaitsAnswer, openInboxRows } from './inbox-attention';
+import { ensureInboxCategories } from './inbox-categories.service';
 
 export const INBOX_CONVERSATION_NOT_FOUND = 'Conversación no encontrada';
 export const SCHOOL_NOT_FOUND = 'Escuela no encontrada';
@@ -34,6 +36,8 @@ export { EMAIL_IN_OTHER_ORGANIZATION };
 export const ALREADY_TAKEN = 'Otra persona ya tomó esta conversación';
 export const ONLY_ASSIGNEE = 'Solo quien atiende la conversación o un administrador puede reasignarla';
 export const NOT_A_HANDLER = 'La persona no atiende la bandeja de esta escuela';
+export const CATEGORY_ONLY_OPEN = 'Solo se cambia la categoría de una conversación abierta';
+export const CATEGORY_NOT_IN_SCHOOL = 'Elige una categoría activa de esta escuela';
 export const ONLY_ASSIGNEE_RESOLVES =
   'Solo quien atiende la conversación o un administrador puede marcarla como resuelta';
 /** COM-004-S08: the seeded role of school office staff. */
@@ -60,6 +64,7 @@ const INBOX_INCLUDE = {
   school: { select: { id: true, name: true } },
   assignee: PERSON,
   resolvedBy: PERSON,
+  category: { select: { id: true, name: true } },
   messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { body: true, senderId: true, createdAt: true } },
 } satisfies Prisma.DirectConversationInclude;
 const ADMIN_ROLE_NAMES = ['ORG_ADMIN', 'ADMIN', 'SYSADMIN'];
@@ -100,7 +105,7 @@ export class InboxService {
   /** FR .9: the conversations of the schools the caller handles, newest activity first. */
   async list(
     user: AuthUserContext | undefined,
-    filter: { schoolId?: string; q?: string; page?: number; filter?: InboxFilterKey } = {},
+    filter: { schoolId?: string; q?: string; page?: number; filter?: InboxFilterKey; categoryId?: string } = {},
   ): Promise<InboxConversationSummary[]> {
     const me = this.requireInboxUser(user);
     const terms = (filter.q ?? '').trim().split(/\s+/).filter(Boolean).slice(0, 4);
@@ -130,6 +135,8 @@ export class InboxService {
         AND: [
           this.accessWhere(me),
           ...(filter.schoolId ? [{ schoolId: filter.schoolId }] : []),
+          // FR .9: category filter.
+          ...(filter.categoryId ? [{ categoryId: filter.categoryId }] : []),
           // FR .9: Sin asignar / Asignadas a mí / Todas.
           // FR .9: *Resueltas* lists resolved ones; every other filter lists open ones.
           { status: filter.filter === 'RESOLVED' ? ('RESOLVED' as const) : ('OPEN' as const) },
@@ -169,7 +176,7 @@ export class InboxService {
       this.prisma.directInboxEvent.findMany({
         where: { conversationId },
         orderBy: { createdAt: 'asc' },
-        include: { actor: PERSON, assignee: PERSON },
+        include: { actor: PERSON, assignee: PERSON, category: { select: { id: true, name: true } } },
       }),
     ]);
     return {
@@ -180,6 +187,7 @@ export class InboxService {
           type: e.type,
           actor: who(e.actor),
           assignee: who(e.assignee),
+          category: e.category,
           createdAt: e.createdAt.toISOString(),
         }),
       ),
@@ -187,6 +195,7 @@ export class InboxService {
       canReassign: me.admin || conversation.assigneeUserId === me.userId,
       canResolve: conversation.status === 'OPEN' && (me.admin || conversation.assigneeUserId === me.userId),
       canReopen: conversation.status === 'RESOLVED',
+      canChangeCategory: conversation.status === 'OPEN',
       messages: messages.reverse().map((m) => ({
         id: m.id,
         body: m.body,
@@ -298,6 +307,45 @@ export class InboxService {
     const me = this.requireInboxUser(user);
     await this.accessible(me, conversationId);
     await reopenInbox(this.prisma, conversationId, me.userId);
+    return this.get(user, conversationId);
+  }
+
+  // ── Categories (FR .9, .12) ─────────────────────────────────────────────
+
+  /** FR .9, .12: the categories of a school the caller handles, to filter by or move a conversation to. */
+  async categoryOptions(user: AuthUserContext | undefined, schoolId: string): Promise<InboxCategoryOption[]> {
+    const me = this.requireInboxUser(user);
+    const school = await this.prisma.school.count({ where: { AND: [{ id: schoolId }, this.handledSchoolWhere(me)] } });
+    if (!school) throw new NotFoundException(SCHOOL_NOT_FOUND);
+    await ensureInboxCategories(this.prisma, schoolId);
+    return this.prisma.schoolInboxCategory.findMany({
+      where: { schoolId },
+      orderBy: [{ position: 'asc' }, { name: 'asc' }],
+      select: { id: true, name: true, active: true },
+    });
+  }
+
+  /**
+   * FR .12, BR .13: any handler moves an open conversation to another active category of its school
+   * (400 otherwise). Recorded in the history; the assignee doesn't change.
+   */
+  async changeCategory(
+    user: AuthUserContext | undefined,
+    conversationId: string,
+    categoryId: string,
+  ): Promise<InboxConversationDetail> {
+    const me = this.requireInboxUser(user);
+    const conversation = await this.accessible(me, conversationId);
+    if (conversation.status !== 'OPEN') throw new BadRequestException(CATEGORY_ONLY_OPEN);
+    if (conversation.categoryId === categoryId) return this.get(user, conversationId);
+    const category = await this.prisma.schoolInboxCategory.count({
+      where: { id: categoryId, schoolId: conversation.schoolId ?? '', active: true },
+    });
+    if (!category) throw new BadRequestException(CATEGORY_NOT_IN_SCHOOL);
+    await this.prisma.directConversation.update({ where: { id: conversationId }, data: { categoryId } });
+    await this.prisma.directInboxEvent.create({
+      data: { conversationId, type: 'CATEGORY_CHANGED', actorId: me.userId, categoryId },
+    });
     return this.get(user, conversationId);
   }
 
@@ -483,6 +531,11 @@ export class InboxService {
   async removeHandler(user: AuthUserContext | undefined, schoolId: string, userId: string): Promise<InboxHandler[]> {
     const admin = await this.requireAdminOfSchool(user, schoolId);
     await this.prisma.schoolInboxHandler.deleteMany({ where: { schoolId, userId } });
+    // BR .13: nor do they keep getting a category's new conversations.
+    await this.prisma.schoolInboxCategory.updateMany({
+      where: { schoolId, defaultAssigneeUserId: userId },
+      data: { defaultAssigneeUserId: null },
+    });
     // BR .6: their assignments in this school go back to *Sin asignar*, and the history says so.
     const assigned = await this.prisma.directConversation.findMany({
       where: { kind: 'SCHOOL_INBOX', schoolId, assigneeUserId: userId, status: 'OPEN' },
@@ -622,6 +675,7 @@ export class InboxService {
       // BR .10: only open conversations await an answer.
       awaitingAnswer: c.status === 'OPEN' && !!last && last.senderId === c.parentUserId,
       assignee: who(c.assignee),
+      category: c.category,
       status: c.status,
       resolvedAt: c.resolvedAt?.toISOString() ?? null,
       resolvedBy: who(c.resolvedBy),

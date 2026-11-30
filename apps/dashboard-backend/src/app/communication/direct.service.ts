@@ -26,6 +26,7 @@ import {
   roleOf,
   taughtByWhere,
 } from './communication-access';
+import { ensureInboxCategories } from './inbox-categories.service';
 import {
   ReportDirectInput,
   ResolveDirectReportInput,
@@ -48,6 +49,7 @@ export const CONVERSATION_CLOSED = 'Esta conversación está cerrada';
 export const EMPTY_MESSAGE = 'El mensaje no puede estar vacío';
 export const INBOX_UNAVAILABLE = 'Esta escuela aún no recibe mensajes de acudientes';
 export const SUBJECT_LENGTH = 'El asunto debe tener entre 3 y 120 caracteres';
+export const CATEGORY_REQUIRED = 'Elige una categoría';
 
 const PERSON = { select: { id: true, name: true, firstName: true, lastName: true } } as const;
 const MAX_CONVERSATIONS = 100;
@@ -58,6 +60,7 @@ const CONVERSATION_INCLUDE = {
   staffUser: PERSON,
   parentUser: PERSON,
   school: { select: { id: true, name: true } },
+  category: { select: { name: true } },
   student: { select: { id: true, firstName: true, fatherName: true } },
   messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { body: true, senderId: true, createdAt: true } },
 } satisfies Prisma.DirectConversationInclude;
@@ -243,7 +246,15 @@ export class DirectService {
       where: { id: student.schoolId, inboxHandlers: { some: {} } },
       select: { id: true, name: true },
     });
-    return school ? [school] : [];
+    if (!school) return [];
+    // COM-004 FR .7, .16: the parent picks one of the school's active categories.
+    await ensureInboxCategories(this.prisma, school.id);
+    const categories = await this.prisma.schoolInboxCategory.findMany({
+      where: { schoolId: school.id, active: true },
+      orderBy: [{ position: 'asc' }, { name: 'asc' }],
+      select: { id: true, name: true },
+    });
+    return [{ ...school, categories }];
   }
 
   /**
@@ -258,19 +269,39 @@ export class DirectService {
     const student = await this.parentChild(parent.userId, input.studentId);
     const handlers = await this.prisma.schoolInboxHandler.count({ where: { schoolId: student.schoolId } });
     if (!handlers) throw new ForbiddenException(INBOX_UNAVAILABLE);
+    // BR .13: an active category of the child's school.
+    const category = await this.prisma.schoolInboxCategory.findFirst({
+      where: { id: input.categoryId, schoolId: student.schoolId, active: true },
+      select: { id: true, defaultAssigneeUserId: true },
+    });
+    if (!category) throw new BadRequestException(CATEGORY_REQUIRED);
+    // BR .13: the category's default assignee gets it, while they still handle the school.
+    const assigneeUserId =
+      category.defaultAssigneeUserId &&
+      (await this.prisma.schoolInboxHandler.count({
+        where: { schoolId: student.schoolId, userId: category.defaultAssigneeUserId },
+      }))
+        ? category.defaultAssigneeUserId
+        : null;
 
     const { id } = await this.prisma.directConversation.create({
       data: {
         organizationId: student.organizationId,
         kind: 'SCHOOL_INBOX',
         schoolId: student.schoolId,
+        categoryId: category.id,
         subject,
         parentUserId: parent.userId,
         studentId: student.id,
         startedById: parent.userId,
+        assigneeUserId,
       },
       select: { id: true },
     });
+    if (assigneeUserId) {
+      // No actor: it happened automatically ("Asignada automáticamente…").
+      await this.prisma.directInboxEvent.create({ data: { conversationId: id, type: 'ASSIGNED', assigneeUserId } });
+    }
     await this.send(user, id, { body: input.body });
     console.log(`[Direct] inbox conversation ${id} started in school ${student.schoolId}`);
     return this.get(user, id);
@@ -598,6 +629,7 @@ export class DirectService {
       counterpart: counterpart ? { id: counterpart.id, name: personName(counterpart) } : SCHOOL_STAFF,
       subject: c.subject,
       inboxStatus: inboxStatusFor(c),
+      category: c.category?.name ?? null,
       school: c.school,
       student: c.student ? { id: c.student.id, name: `${c.student.firstName} ${c.student.fatherName}`.trim() } : null,
       lastMessageAt: (last?.createdAt ?? c.lastMessageAt).toISOString(),

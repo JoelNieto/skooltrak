@@ -83,6 +83,7 @@ import type {
   CreateGradeBucketInput,
   CreateGradeInput,
   CreateGroupsScheduleInput,
+  CreateInboxCategoryInput,
   CreateOrganizationInput,
   CreateOrganizationWithInvitationInput,
   CreateParentInput,
@@ -126,6 +127,7 @@ import type {
   HabitEvaluationsControllerFindByGroupParams,
   HabitMetricsControllerFindAllParams,
   InboxControllerAssigneesParams,
+  InboxControllerCategoryOptionsParams,
   InboxControllerListParams,
   InviteStaffInput,
   LinkChildInput,
@@ -201,6 +203,8 @@ import type {
   UpdateGradeBucketInput,
   UpdateGradeInput,
   UpdateGroupsScheduleInput,
+  UpdateInboxCategoryInput,
+  UpdateInboxConversationInput,
   UpdateOrganizationInput,
   UpdateParentInput,
   UpdatePeriodInput,
@@ -6888,11 +6892,11 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
 /**
  * @summary Inbox conversations of the schools the caller handles (FR-COM-004.9)
  */
- inboxControllerList<TData = void>(params?: InboxControllerListParams, options?: HttpClientBodyOptions): Observable<TData>;
- inboxControllerList<TData = void>(params?: InboxControllerListParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- inboxControllerList<TData = void>(params?: InboxControllerListParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+ inboxControllerList<TData = void>(params: InboxControllerListParams, options?: HttpClientBodyOptions): Observable<TData>;
+ inboxControllerList<TData = void>(params: InboxControllerListParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ inboxControllerList<TData = void>(params: InboxControllerListParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   inboxControllerList<TData = void>(
-    params?: InboxControllerListParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    params: InboxControllerListParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
 
     if (options?.observe === 'events') {
@@ -6918,6 +6922,200 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
     ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
         params: filteredParams,}
+    );
+  }
+
+/**
+ * @summary Categories of a school the caller handles (FR-COM-004.9, .12)
+ */
+ inboxControllerCategoryOptions<TData = void>(params: InboxControllerCategoryOptionsParams, options?: HttpClientBodyOptions): Observable<TData>;
+ inboxControllerCategoryOptions<TData = void>(params: InboxControllerCategoryOptionsParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ inboxControllerCategoryOptions<TData = void>(params: InboxControllerCategoryOptionsParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  inboxControllerCategoryOptions<TData = void>(
+    params: InboxControllerCategoryOptionsParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/communication/inbox/categories`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/communication/inbox/categories`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/communication/inbox/categories`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
+    );
+  }
+
+/**
+ * @summary A school's inbox categories, for admins (FR-COM-004.16)
+ */
+ inboxControllerListCategories<TData = void>(schoolId: string, options?: HttpClientBodyOptions): Observable<TData>;
+ inboxControllerListCategories<TData = void>(schoolId: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ inboxControllerListCategories<TData = void>(schoolId: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  inboxControllerListCategories<TData = void>(
+    schoolId: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/communication/inbox/schools/${schoolId}/categories`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/communication/inbox/schools/${schoolId}/categories`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/communication/inbox/schools/${schoolId}/categories`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Add an inbox category, for admins (FR-COM-004.16)
+ */
+ inboxControllerCreateCategory<TData = void>(schoolId: string,
+    createInboxCategoryInput: CreateInboxCategoryInput, options?: HttpClientBodyOptions): Observable<TData>;
+ inboxControllerCreateCategory<TData = void>(schoolId: string,
+    createInboxCategoryInput: CreateInboxCategoryInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ inboxControllerCreateCategory<TData = void>(schoolId: string,
+    createInboxCategoryInput: CreateInboxCategoryInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  inboxControllerCreateCategory<TData = void>(
+    schoolId: string,
+    createInboxCategoryInput: CreateInboxCategoryInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/communication/inbox/schools/${schoolId}/categories`,
+      createInboxCategoryInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/communication/inbox/schools/${schoolId}/categories`,
+      createInboxCategoryInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/communication/inbox/schools/${schoolId}/categories`,
+      createInboxCategoryInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Rename, (de)activate, move or set the default assignee of a category (FR-COM-004.16)
+ */
+ inboxControllerUpdateCategory<TData = void>(schoolId: string,
+    categoryId: string,
+    updateInboxCategoryInput: UpdateInboxCategoryInput, options?: HttpClientBodyOptions): Observable<TData>;
+ inboxControllerUpdateCategory<TData = void>(schoolId: string,
+    categoryId: string,
+    updateInboxCategoryInput: UpdateInboxCategoryInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ inboxControllerUpdateCategory<TData = void>(schoolId: string,
+    categoryId: string,
+    updateInboxCategoryInput: UpdateInboxCategoryInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  inboxControllerUpdateCategory<TData = void>(
+    schoolId: string,
+    categoryId: string,
+    updateInboxCategoryInput: UpdateInboxCategoryInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.patch<TData>(
+      `/api/v1/communication/inbox/schools/${schoolId}/categories/${categoryId}`,
+      updateInboxCategoryInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.patch<TData>(
+      `/api/v1/communication/inbox/schools/${schoolId}/categories/${categoryId}`,
+      updateInboxCategoryInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.patch<TData>(
+      `/api/v1/communication/inbox/schools/${schoolId}/categories/${categoryId}`,
+      updateInboxCategoryInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Delete an unused category (FR-COM-004.16, BR-COM-004.13)
+ */
+ inboxControllerRemoveCategory<TData = void>(schoolId: string,
+    categoryId: string, options?: HttpClientBodyOptions): Observable<TData>;
+ inboxControllerRemoveCategory<TData = void>(schoolId: string,
+    categoryId: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ inboxControllerRemoveCategory<TData = void>(schoolId: string,
+    categoryId: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  inboxControllerRemoveCategory<TData = void>(
+    schoolId: string,
+    categoryId: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(
+      `/api/v1/communication/inbox/schools/${schoolId}/categories/${categoryId}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(
+      `/api/v1/communication/inbox/schools/${schoolId}/categories/${categoryId}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.delete<TData>(
+      `/api/v1/communication/inbox/schools/${schoolId}/categories/${categoryId}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
     );
   }
 
@@ -7173,6 +7371,47 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
 
     return this.http.get<TData>(
       `/api/v1/communication/inbox/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Move an inbox conversation to another category (FR-COM-004.12)
+ */
+ inboxControllerUpdate<TData = void>(id: string,
+    updateInboxConversationInput: UpdateInboxConversationInput, options?: HttpClientBodyOptions): Observable<TData>;
+ inboxControllerUpdate<TData = void>(id: string,
+    updateInboxConversationInput: UpdateInboxConversationInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ inboxControllerUpdate<TData = void>(id: string,
+    updateInboxConversationInput: UpdateInboxConversationInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  inboxControllerUpdate<TData = void>(
+    id: string,
+    updateInboxConversationInput: UpdateInboxConversationInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.patch<TData>(
+      `/api/v1/communication/inbox/${id}`,
+      updateInboxConversationInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.patch<TData>(
+      `/api/v1/communication/inbox/${id}`,
+      updateInboxConversationInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.patch<TData>(
+      `/api/v1/communication/inbox/${id}`,
+      updateInboxConversationInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

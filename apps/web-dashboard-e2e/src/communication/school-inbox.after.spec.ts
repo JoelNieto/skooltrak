@@ -26,6 +26,21 @@ async function bearer(request: APIRequestContext, persona: keyof typeof personas
   return { Authorization: `Bearer ${((await res.json()) as { accessToken: string }).accessToken}` };
 }
 
+/** COM-004-S06: a category the parent may pick for the child's school, by name. */
+async function categoryIdOf(
+  request: APIRequestContext,
+  parent: Bearer,
+  studentId: string,
+  name: string,
+): Promise<string> {
+  const [school] = (await (
+    await request.get(`${API}/direct/schools`, { headers: parent, params: { studentId } })
+  ).json()) as {
+    categories: { id: string; name: string }[];
+  }[];
+  return school?.categories.find((c) => c.name === name)?.id ?? '';
+}
+
 async function anaId(request: APIRequestContext, parent: Bearer): Promise<string> {
   const { children } = (await (await request.get('/api/v1/home/parent/children', { headers: parent })).json()) as {
     children: { studentId: string; name: string }[];
@@ -43,7 +58,8 @@ test('until the school has a handler, parents cannot write to it @BR-COM-004.4',
   ).toEqual([]);
   const res = await request.post(`${API}/direct/inbox`, {
     headers: parent,
-    data: { studentId: ana, subject, body: question },
+    // A category id is required by the API; the missing handler is what's refused.
+    data: { studentId: ana, categoryId: 'any', subject, body: question },
   });
   expect(res.status()).toBe(403);
 });
@@ -126,6 +142,15 @@ test.describe('as the parent', () => {
     const picker = page.getByTestId('parent-new-message');
     await picker.getByRole('group', { name: 'Acudido' }).getByRole('button', { name: /Ana/ }).click();
     await picker.getByRole('button', { name: new RegExp(`Personal de la escuela · ${data.school}`) }).click();
+    // COM-004-S06: the school's default categories, in order.
+    await expect(picker.getByRole('combobox', { name: 'Categoría' }).locator('option:not([disabled])')).toHaveText([
+      'Pagos y estado de cuenta',
+      'Matrícula y documentos',
+      'Horarios y calendario',
+      'Transporte',
+      'Otros',
+    ]);
+    await picker.getByRole('combobox', { name: 'Categoría' }).selectOption({ label: 'Matrícula y documentos' });
     await picker.getByRole('textbox', { name: 'Asunto' }).fill(subject);
     await picker.getByRole('textbox', { name: 'Mensaje' }).fill(question);
     await picker.getByRole('button', { name: 'Enviar' }).click();
@@ -239,9 +264,15 @@ let secondId = '';
 
 test('the parent asks a second question @FR-COM-004.7', async ({ request }) => {
   const parent = await bearer(request, 'parent');
+  const studentId = await anaId(request, parent);
   const res = await request.post(`${API}/direct/inbox`, {
     headers: parent,
-    data: { studentId: await anaId(request, parent), subject: second.subject, body: second.body },
+    data: {
+      studentId,
+      categoryId: await categoryIdOf(request, parent, studentId, 'Horarios y calendario'),
+      subject: second.subject,
+      body: second.body,
+    },
   });
   expect(res.ok()).toBeTruthy();
   secondId = ((await res.json()) as { id: string }).id;
@@ -416,6 +447,129 @@ test.describe('as the admin, reopening', () => {
     ).toBeVisible();
     await expect(page.getByTestId('inbox-assignment')).toContainText(`Asignada a ${staffName}`);
   });
+});
+
+// ── COM-004-S06: categories ────────────────────────────────────────────────
+const third = { subject: 'Talla del uniforme', body: '¿Dónde se compra el uniforme de educación física?' };
+
+test.describe('as the admin, categories', () => {
+  test.use({ storageState: storageStatePath('admin') });
+
+  test('adds "Uniformes" for Sofía and deactivates "Transporte" @FR-COM-004.16 @BR-COM-004.13', async ({
+    page,
+    request,
+  }) => {
+    const admin = await bearer(request, 'admin');
+    const schools = (await (await request.get('/api/v1/schools', { headers: admin })).json()) as {
+      id: string;
+      name: string;
+    }[];
+    await page.goto(`/schools/${schools.find((s) => s.name === data.school)?.id}`);
+    await page.getByRole('tab', { name: 'Bandeja' }).click();
+    const card = page.getByTestId('school-inbox-categories');
+    const list = card.getByRole('list', { name: 'Categorías' });
+    await expect(list.getByRole('listitem')).toHaveCount(5);
+
+    await card.getByRole('textbox', { name: 'Nueva categoría' }).fill('Uniformes');
+    await card.getByRole('button', { name: 'Agregar' }).click();
+    await card.getByRole('combobox', { name: 'Asignar automáticamente Uniformes' }).selectOption({ label: staffName });
+    await expect(card.getByRole('combobox', { name: 'Asignar automáticamente Uniformes' })).toHaveValue(/.+/);
+
+    const transporte = list.getByRole('listitem').filter({ hasText: 'Transporte' });
+    await transporte.getByRole('button', { name: 'Desactivar' }).click();
+    await expect(transporte).toContainText('Inactiva');
+
+    // "Matrícula y documentos" has a conversation: it can't be deleted, only deactivated.
+    await expect(list.getByRole('button', { name: 'Eliminar Matrícula y documentos' })).toHaveCount(0);
+  });
+});
+
+test.describe('as the parent, with categories', () => {
+  test.use({ storageState: storageStatePath('parent') });
+
+  test('asks about uniforms; it goes straight to someone @FR-COM-004.7 @BR-COM-004.13', async ({ page }) => {
+    await page.goto('/communication/direct');
+    await page.getByRole('button', { name: 'Nuevo mensaje' }).first().click();
+    const picker = page.getByTestId('parent-new-message');
+    await picker.getByRole('group', { name: 'Acudido' }).getByRole('button', { name: /Ana/ }).click();
+    await picker.getByRole('button', { name: new RegExp(`Personal de la escuela · ${data.school}`) }).click();
+    const category = picker.getByRole('combobox', { name: 'Categoría' });
+    await expect(category.locator('option', { hasText: 'Transporte' })).toHaveCount(0);
+    await category.selectOption({ label: 'Uniformes' });
+    await picker.getByRole('textbox', { name: 'Asunto' }).fill(third.subject);
+    await picker.getByRole('textbox', { name: 'Mensaje' }).fill(third.body);
+    await picker.getByRole('button', { name: 'Enviar' }).click();
+
+    await expect(page.getByRole('paragraph').filter({ hasText: third.body })).toBeVisible();
+    await expect(page.getByTestId('inbox-status')).toHaveText('En atención');
+    await expect(page.getByText(staffName)).toHaveCount(0);
+  });
+});
+
+test.describe('as the office staff, categories', () => {
+  test.use({ storageState: storageStatePath('staff') });
+
+  test('sees it assigned automatically, filters by category and moves it @FR-COM-004.9 @FR-COM-004.12', async ({
+    page,
+  }) => {
+    await page.goto('/communication/inbox');
+    await page.getByRole('combobox', { name: 'Categoría' }).selectOption({ label: 'Uniformes' });
+    await expect(page.getByRole('link', { name: new RegExp(subject) })).toHaveCount(0);
+    await page.getByRole('link', { name: new RegExp(third.subject) }).click();
+
+    await expect(page.getByTestId('inbox-assignment')).toContainText(`Asignada a ${staffName}`);
+    await expect(
+      page.getByTestId('inbox-event').filter({ hasText: `Asignada automáticamente por categoría a ${staffName}` }),
+    ).toBeVisible();
+
+    await page
+      .getByTestId('inbox-category')
+      .getByRole('combobox', { name: 'Cambiar categoría' })
+      .selectOption({ label: 'Otros' });
+    await expect(page.getByTestId('inbox-category')).toContainText('Otros');
+    await expect(
+      page.getByTestId('inbox-event').filter({ hasText: `${staffName} cambió la categoría a Otros` }),
+    ).toBeVisible();
+  });
+});
+
+test('categories in use stay; inactive ones are refused @BR-COM-004.13', async ({ request }) => {
+  const admin = await bearer(request, 'admin');
+  const schools = (await (await request.get('/api/v1/schools', { headers: admin })).json()) as {
+    id: string;
+    name: string;
+  }[];
+  const schoolId = schools.find((s) => s.name === data.school)?.id ?? '';
+  const categories = (await (
+    await request.get(`${API}/inbox/schools/${schoolId}/categories`, { headers: admin })
+  ).json()) as {
+    id: string;
+    name: string;
+    active: boolean;
+  }[];
+  const byName = (n: string) => categories.find((c) => c.name === n)?.id ?? '';
+  expect(
+    (
+      await request.delete(`${API}/inbox/schools/${schoolId}/categories/${byName('Matrícula y documentos')}`, {
+        headers: admin,
+      })
+    ).status(),
+  ).toBe(409);
+
+  const parent = await bearer(request, 'parent');
+  const res = await request.post(`${API}/direct/inbox`, {
+    headers: parent,
+    data: {
+      studentId: await anaId(request, parent),
+      categoryId: byName('Transporte'),
+      subject: 'Ruta',
+      body: '¿Hay ruta?',
+    },
+  });
+  expect(res.status()).toBe(400);
+  // Office staff don't manage categories.
+  const staff = await bearer(request, 'staff');
+  expect((await request.get(`${API}/inbox/schools/${schoolId}/categories`, { headers: staff })).status()).toBe(403);
 });
 
 test('only handlers and admins reach the inbox @BR-COM-004.6 @BR-COM-003.7', async ({ request }) => {

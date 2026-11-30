@@ -147,6 +147,11 @@ export class StartInboxInput {
   @IsNotEmpty({ message: 'Elige a tu acudido' })
   studentId: string;
 
+  /** COM-004 FR .7, BR .13: one of the school's active categories. */
+  @IsString()
+  @IsNotEmpty({ message: 'Elige una categoría' })
+  categoryId: string;
+
   @IsString()
   @MinLength(3, { message: 'El asunto debe tener entre 3 y 120 caracteres' })
   @MaxLength(120, { message: 'El asunto debe tener entre 3 y 120 caracteres' })
@@ -163,6 +168,46 @@ export class AssignInboxInput {
   @IsOptional()
   @IsString()
   assigneeUserId?: string;
+}
+
+/** `POST /v1/communication/inbox/schools/:schoolId/categories` (FR-COM-004.16). */
+export class CreateInboxCategoryInput {
+  @IsString()
+  @IsNotEmpty({ message: 'Indica el nombre' })
+  @MaxLength(40)
+  name: string;
+
+  @IsOptional()
+  @IsString()
+  defaultAssigneeUserId?: string | null;
+}
+
+/** `PATCH /v1/communication/inbox/schools/:schoolId/categories/:id` (FR-COM-004.16). */
+export class UpdateInboxCategoryInput {
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  name?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  active?: boolean;
+
+  @IsOptional()
+  @IsIn(['UP', 'DOWN'])
+  move?: 'UP' | 'DOWN';
+
+  /** A handler of the school, or null to clear. */
+  @IsOptional()
+  @IsString()
+  defaultAssigneeUserId?: string | null;
+}
+
+/** `PATCH /v1/communication/inbox/:id` (FR-COM-004.12): move to another category. */
+export class UpdateInboxConversationInput {
+  @IsString()
+  @IsNotEmpty()
+  categoryId: string;
 }
 
 /** `POST /v1/communication/inbox/schools/:schoolId/invitations` (FR-COM-004.17). */

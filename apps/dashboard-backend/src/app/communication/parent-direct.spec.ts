@@ -5,6 +5,7 @@ jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 import { NO_STUDENTS_DIRECT } from './communication-access';
 import { SCHOOL_STAFF } from '@/shared';
 import {
+  CATEGORY_REQUIRED,
   CONVERSATION_CLOSED,
   DirectService,
   EMPTY_MESSAGE,
@@ -142,7 +143,31 @@ function setup() {
         where.id === 'S1' && state.handlers > 0 ? { id: 'S1', name: 'Colegio' } : null,
       ),
     },
-    schoolInboxHandler: { count: jest.fn(async () => state.handlers) },
+    schoolInboxHandler: {
+      // A handler row for the school; u-gone used to handle it.
+      count: jest.fn(async ({ where }) => (where.userId === 'u-gone' ? 0 : state.handlers)),
+    },
+    // COM-004-S06: S1's categories. K1 "Pagos" (no default), K2 "Transporte" → u-staff, K3 inactive, K4 → u-gone.
+    schoolInboxCategory: {
+      count: jest.fn(async () => 4),
+      createMany: jest.fn(),
+      findMany: jest.fn(async () => [
+        { id: 'K1', name: 'Pagos' },
+        { id: 'K2', name: 'Transporte' },
+      ]),
+      findFirst: jest.fn(async ({ where }) => {
+        const all: Record<string, { active: boolean; defaultAssigneeUserId: string | null }> = {
+          K1: { active: true, defaultAssigneeUserId: null },
+          K2: { active: true, defaultAssigneeUserId: 'u-staff' },
+          K3: { active: false, defaultAssigneeUserId: null },
+          K4: { active: true, defaultAssigneeUserId: 'u-gone' },
+        };
+        const c = all[where.id];
+        return c && where.schoolId === 'S1' && c.active === where.active
+          ? { id: where.id, defaultAssigneeUserId: c.defaultAssigneeUserId }
+          : null;
+      }),
+    },
     directConversationReport: { count: jest.fn(async () => 0) },
     directInboxEvent: { create: jest.fn(async ({ data }) => events.push(data)) },
     $transaction: jest.fn(async (ops: Array<{ data: Record<string, unknown> }>) => {
@@ -286,12 +311,26 @@ describe('DirectService: parent writes to a teacher (COM-004-S01)', () => {
   });
 });
 
-const ask = { studentId: 'st-1', subject: 'Certificado de notas', body: '¿Me envían el certificado de Ana?' };
+const ask = {
+  studentId: 'st-1',
+  categoryId: 'K1',
+  subject: 'Certificado de notas',
+  body: '¿Me envían el certificado de Ana?',
+};
 
 describe('DirectService: parent writes to the school inbox (COM-004-S02)', () => {
   it("offers the child's school once it has a handler @FR-COM-004.7 @BR-COM-004.4", async () => {
     const { service, state } = setup();
-    await expect(service.inboxSchools(paula, 'st-1')).resolves.toEqual([{ id: 'S1', name: 'Colegio' }]);
+    await expect(service.inboxSchools(paula, 'st-1')).resolves.toEqual([
+      {
+        id: 'S1',
+        name: 'Colegio',
+        categories: [
+          { id: 'K1', name: 'Pagos' },
+          { id: 'K2', name: 'Transporte' },
+        ],
+      },
+    ]);
     state.handlers = 0;
     await expect(service.inboxSchools(paula, 'st-1')).resolves.toEqual([]);
     await expect(service.startInbox(paula, ask)).rejects.toThrow(new ForbiddenException(INBOX_UNAVAILABLE));
@@ -400,5 +439,30 @@ describe('DirectService: parent writes to the school inbox (COM-004-S02)', () =>
   it('leaves teacher conversations without an inbox status @FR-COM-004.8', async () => {
     const { service } = setup();
     expect((await service.startWithTeacher(paula, start)).inboxStatus).toBeNull();
+  });
+
+  it('needs an active category of the school @FR-COM-004.7 @BR-COM-004.13', async () => {
+    const { service, conversations } = setup();
+    for (const categoryId of ['K3', 'nope', '']) {
+      await expect(service.startInbox(paula, { ...ask, categoryId })).rejects.toThrow(
+        new BadRequestException(CATEGORY_REQUIRED),
+      );
+    }
+    expect(conversations).toEqual([]);
+    await service.startInbox(paula, ask);
+    expect(conversations[0]).toMatchObject({ categoryId: 'K1', assigneeUserId: null });
+  });
+
+  it("goes straight to the category's default assignee, while they still handle the school @BR-COM-004.13", async () => {
+    const { service, conversations, events } = setup();
+    const detail = await service.startInbox(paula, { ...ask, categoryId: 'K2' });
+    expect(conversations[0]).toMatchObject({ categoryId: 'K2', assigneeUserId: 'u-staff' });
+    expect(events).toEqual([{ conversationId: 'D1', type: 'ASSIGNED', assigneeUserId: 'u-staff' }]);
+    // The parent sees "En atención", never who.
+    expect(detail.inboxStatus).toBe('IN_PROGRESS');
+    expect(JSON.stringify(detail)).not.toContain('u-staff');
+
+    await service.startInbox(paula, { ...ask, categoryId: 'K4' });
+    expect(conversations[1]).toMatchObject({ categoryId: 'K4', assigneeUserId: null });
   });
 });

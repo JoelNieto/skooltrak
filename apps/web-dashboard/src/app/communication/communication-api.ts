@@ -13,6 +13,7 @@ import type {
   DirectInboxSchool,
   DirectReport,
   DirectTeacher,
+  InboxCategory,
   InboxConversationDetail,
   InboxHandler,
 } from '@/shared';
@@ -152,9 +153,39 @@ export class CommunicationApi {
   }
 
   /** COM-004 FR .7: a parent writes to "Personal de la escuela". */
-  startInbox(studentId: string, subject: string, body: string) {
+  startInbox(studentId: string, categoryId: string, subject: string, body: string) {
     return firstValueFrom(
-      this.#http.post<DirectConversationDetail>(`${API}/direct/inbox`, { studentId, subject, body }),
+      this.#http.post<DirectConversationDetail>(`${API}/direct/inbox`, { studentId, categoryId, subject, body }),
+    );
+  }
+
+  /** COM-004 FR .12: any handler moves an open conversation to another category. */
+  changeInboxCategory(conversationId: string, categoryId: string) {
+    return firstValueFrom(this.#http.patch<InboxConversationDetail>(`${API}/inbox/${conversationId}`, { categoryId }));
+  }
+
+  /** COM-004 FR .16: a school's inbox categories, for its admins. */
+  inboxCategories(schoolId: string) {
+    return firstValueFrom(this.#http.get<InboxCategory[]>(`${API}/inbox/schools/${schoolId}/categories`));
+  }
+
+  createInboxCategory(schoolId: string, input: { name: string; defaultAssigneeUserId?: string | null }) {
+    return firstValueFrom(this.#http.post<InboxCategory[]>(`${API}/inbox/schools/${schoolId}/categories`, input));
+  }
+
+  updateInboxCategory(
+    schoolId: string,
+    categoryId: string,
+    input: { name?: string; active?: boolean; move?: 'UP' | 'DOWN'; defaultAssigneeUserId?: string | null },
+  ) {
+    return firstValueFrom(
+      this.#http.patch<InboxCategory[]>(`${API}/inbox/schools/${schoolId}/categories/${categoryId}`, input),
+    );
+  }
+
+  removeInboxCategory(schoolId: string, categoryId: string) {
+    return firstValueFrom(
+      this.#http.delete<InboxCategory[]>(`${API}/inbox/schools/${schoolId}/categories/${categoryId}`),
     );
   }
 

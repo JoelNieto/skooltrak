@@ -12,6 +12,7 @@ import {
   ThreadScrollPane,
   Toast,
   UiInput,
+  UiSelect,
 } from '#/ui';
 import {
   DirectConversationDetail,
@@ -59,6 +60,7 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
     ThreadComposer,
     ThreadScrollPane,
     UiInput,
+    UiSelect,
     FormsModule,
     DatePipe,
   ],
@@ -94,7 +96,9 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
                       {{ c.counterpart.name }}
                     </span>
                     @if (c.subject) {
-                      <span class="block text-xs text-ink-strong truncate">{{ c.subject }}</span>
+                      <span class="block text-xs text-ink-strong truncate">
+                        {{ c.subject }}{{ c.category ? ' · ' + c.category : '' }}
+                      </span>
                     }
                     @if (c.inboxStatus) {
                       <span uiBadge size="sm" [tone]="statusTone[c.inboxStatus]">{{ statusLabel[c.inboxStatus] }}</span>
@@ -209,6 +213,19 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
                   [attr.aria-label]="toSchool() ? 'Mensaje a la escuela' : 'Mensaje al docente'"
                 >
                   @if (toSchool()) {
+                    <!-- COM-004 FR .7: the category is required. -->
+                    <select
+                      uiSelect
+                      name="category"
+                      aria-label="Categoría"
+                      [ngModel]="categoryId()"
+                      (ngModelChange)="categoryId.set($event)"
+                    >
+                      <option value="" disabled>Categoría…</option>
+                      @for (k of schoolCategories(); track k.id) {
+                        <option [value]="k.id">{{ k.name }}</option>
+                      }
+                    </select>
                     <input
                       uiInput
                       name="subject"
@@ -292,7 +309,7 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
                     {{ c.counterpart.name }}{{ c.kind === 'SCHOOL_INBOX' && c.school ? ' · ' + c.school.name : '' }}
                   </h2>
                   @if (c.subject) {
-                    <p class="text-sm text-ink-strong">{{ c.subject }}</p>
+                    <p class="text-sm text-ink-strong">{{ c.subject }}{{ c.category ? ' · ' + c.category : '' }}</p>
                   }
                   <!-- COM-004 FR .8: never who; only how it's going. -->
                   @if (c.inboxStatus) {
@@ -456,11 +473,14 @@ export default class Direct {
   });
   readonly toSchool = signal(false);
   readonly subject = signal('');
+  /** COM-004 FR .7: the school's active categories; the parent picks one. */
+  readonly categoryId = signal('');
+  readonly schoolCategories = computed(() => this.inboxSchools.value()?.[0]?.categories ?? []);
   readonly canSend = computed(() => {
     if (!this.draft().trim()) return false;
     if (!this.toSchool()) return !!this.teacherUserId();
     const subject = this.subject().trim();
-    return subject.length >= 3 && subject.length <= 120;
+    return !!this.categoryId() && subject.length >= 3 && subject.length <= 120;
   });
 
   readonly recipients = resource({
@@ -509,6 +529,7 @@ export default class Direct {
     this.#chosenChild.set(studentId);
     this.teacherUserId.set(null);
     this.toSchool.set(false);
+    this.categoryId.set('');
   }
 
   chooseTeacher(userId: string) {
@@ -526,6 +547,7 @@ export default class Direct {
     this.teacherUserId.set(null);
     this.toSchool.set(false);
     this.subject.set('');
+    this.categoryId.set('');
     this.draft.set('');
   }
 
@@ -542,7 +564,7 @@ export default class Direct {
     this.starting.set(true);
     try {
       const c = this.toSchool()
-        ? await this.#api.startInbox(studentId, this.subject().trim(), body)
+        ? await this.#api.startInbox(studentId, this.categoryId(), this.subject().trim(), body)
         : await this.#api.startTeacherDirect(teacherUserId as string, studentId, body);
       this.cancelPicking();
       this.list.reload();

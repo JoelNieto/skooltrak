@@ -16,6 +16,7 @@ import {
 import {
   InboxConversationDetail,
   InboxConversationSummary,
+  InboxCategoryOption,
   InboxEvent,
   InboxFilterKey,
   InboxHandler,
@@ -56,7 +57,8 @@ export function eventText(e: InboxEvent, parentId?: string): string {
       : `${actor ?? 'Alguien'} reabrió la conversación`;
   }
   if (e.type === 'UNASSIGNED') return `${assignee} dejó de atender la bandeja; la conversación quedó sin asignar`;
-  if (!actor) return `Asignada automáticamente a ${assignee}`;
+  if (e.type === 'CATEGORY_CHANGED') return `${actor ?? 'Alguien'} cambió la categoría a ${e.category?.name ?? '—'}`;
+  if (!actor) return `Asignada automáticamente por categoría a ${assignee}`;
   if (e.actor?.id === e.assignee?.id) return `${actor} tomó la conversación`;
   return `${actor} asignó la conversación a ${assignee}`;
 }
@@ -130,6 +132,15 @@ export function eventText(e: InboxEvent, parentId?: string): string {
               }
             </select>
           }
+          <!-- COM-004 FR .9: categories belong to a school, so the filter needs one. -->
+          @if (filterSchoolId()) {
+            <select uiSelect aria-label="Categoría" [ngModel]="categoryId()" (ngModelChange)="categoryId.set($event)">
+              <option value="">Todas las categorías</option>
+              @for (k of filterCategories.value() ?? []; track k.id) {
+                <option [value]="k.id">{{ k.name }}{{ k.active ? '' : ' (inactiva)' }}</option>
+              }
+            </select>
+          }
         </div>
         @if (list.isLoading() && !list.hasValue()) {
           <div class="flex justify-center py-8"><span uiSpinner></span></div>
@@ -145,6 +156,9 @@ export function eventText(e: InboxEvent, parentId?: string): string {
                 >
                   <span class="min-w-0 flex-1">
                     <span class="block font-medium text-ink-strong truncate">{{ c.subject }}</span>
+                    @if (c.category) {
+                      <span class="block text-xs text-ink-muted truncate">{{ c.category.name }}</span>
+                    }
                     <span class="block text-xs text-ink-muted truncate">
                       {{ c.parent.name }}
                       @if (c.student) {
@@ -202,6 +216,26 @@ export function eventText(e: InboxEvent, parentId?: string): string {
                   }
                   · {{ c.school.name }}
                 </p>
+              </div>
+              <!-- COM-004 FR .12: the category, and moving it while open. -->
+              <div class="flex flex-wrap items-center gap-2" data-testid="inbox-category">
+                <span class="text-sm text-ink-muted flex items-center gap-1">
+                  <ui-icon name="tag" /> {{ c.category?.name ?? 'Sin categoría' }}
+                </span>
+                @if (c.canChangeCategory && moveOptions().length) {
+                  <select
+                    uiSelect
+                    aria-label="Cambiar categoría"
+                    [ngModel]="''"
+                    (ngModelChange)="changeCategory($event)"
+                    [disabled]="assigning()"
+                  >
+                    <option value="" disabled>Cambiar categoría…</option>
+                    @for (k of moveOptions(); track k.id) {
+                      <option [value]="k.id">{{ k.name }}</option>
+                    }
+                  </select>
+                }
               </div>
               <!-- COM-004 FR .10: who follows it up. -->
               <div class="flex flex-wrap items-center gap-2" data-testid="inbox-assignment">
@@ -328,13 +362,22 @@ export default class Inbox {
   readonly filter = signal<InboxFilterKey>('ALL');
   readonly query = signal('');
   readonly schoolId = signal('');
+  readonly categoryId = signal('');
   readonly sending = signal(false);
   readonly assigning = signal(false);
   readonly reassignTo = signal('');
 
   readonly schools = httpResource<{ id: string; name: string }[]>(() => `${API}/schools`, { defaultValue: [] });
   readonly list = httpResource<InboxConversationSummary[]>(
-    () => ({ url: API, params: { q: this.query().trim(), schoolId: this.schoolId(), filter: this.filter() } }),
+    () => ({
+      url: API,
+      params: {
+        q: this.query().trim(),
+        schoolId: this.schoolId(),
+        filter: this.filter(),
+        categoryId: this.filterSchoolId() ? this.categoryId() : '',
+      },
+    }),
     { defaultValue: [] },
   );
   readonly conversation = httpResource<InboxConversationDetail>(() => {
@@ -342,6 +385,31 @@ export default class Inbox {
     return id ? `${API}/${id}` : undefined;
   });
   /** FR .10: the school's handlers, to reassign to. */
+  /** COM-004 FR .9: the chosen school, or the only one the caller handles. */
+  readonly filterSchoolId = computed(() => {
+    const schools = this.schools.value() ?? [];
+    return this.schoolId() || (schools.length === 1 ? schools[0].id : '');
+  });
+  readonly filterCategories = httpResource<InboxCategoryOption[]>(
+    () => {
+      const schoolId = this.filterSchoolId();
+      return schoolId ? { url: `${API}/categories`, params: { schoolId } } : undefined;
+    },
+    { defaultValue: [] },
+  );
+  /** FR .12: the conversation's school's other active categories. */
+  readonly conversationCategories = httpResource<InboxCategoryOption[]>(
+    () => {
+      const c = this.conversation.value();
+      return c?.canChangeCategory ? { url: `${API}/categories`, params: { schoolId: c.school.id } } : undefined;
+    },
+    { defaultValue: [] },
+  );
+  readonly moveOptions = computed(() => {
+    const current = this.conversation.value()?.category?.id;
+    return (this.conversationCategories.value() ?? []).filter((k) => k.active && k.id !== current);
+  });
+
   readonly assignees = httpResource<InboxHandler[]>(
     () => {
       const c = this.conversation.value();
@@ -401,6 +469,12 @@ export default class Inbox {
   }
 
   /** FR .12: the assignee or an admin marks it resolved. */
+  /** FR .12: any handler moves the open conversation to another category. */
+  changeCategory(categoryId: string) {
+    if (!categoryId) return;
+    return this.#change((id) => this.#api.changeInboxCategory(id, categoryId), 'Categoría cambiada');
+  }
+
   resolve() {
     return this.#change((id) => this.#api.resolveInbox(id), 'Conversación resuelta');
   }

@@ -19,6 +19,7 @@ import { RouterLink } from '@angular/router';
 import Auth from '../../auth/auth';
 import { isValidId } from '../../core/validators';
 import { SchoolHabitMetrics } from '../components/school-habit-metrics';
+import { SchoolInboxCategories } from '../components/school-inbox-categories';
 import { SchoolInboxHandlers } from '../components/school-inbox-handlers';
 import { SchoolPeriods } from '../components/school-periods';
 
@@ -60,6 +61,7 @@ type SchoolDetail = {
     SchoolPeriods,
     SchoolHabitMetrics,
     SchoolInboxHandlers,
+    SchoolInboxCategories,
   ],
   template: `
     @if (schoolResource.isLoading()) {
@@ -300,7 +302,11 @@ type SchoolDetail = {
             @if (isAdmin()) {
               <div uiTabPanel value="inbox">
                 <ng-template uiTabContent>
-                  <app-school-inbox-handlers [schoolId]="school.id" />
+                  <div class="grid gap-4">
+                    <app-school-inbox-handlers [schoolId]="school.id" />
+                    <!-- COM-004 FR .16 -->
+                    <app-school-inbox-categories [schoolId]="school.id" />
+                  </div>
                 </ng-template>
               </div>
             }

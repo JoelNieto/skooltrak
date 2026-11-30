@@ -160,6 +160,8 @@ export interface DirectConversationSummary {
    * yet), *En atención* or *Resuelto*.
    */
   inboxStatus: ParentInboxStatusKey | null;
+  /** COM-004 FR .8, SCHOOL_INBOX only: the category's name. */
+  category: string | null;
   school: { id: string; name: string } | null;
   student: { id: string; name: string } | null;
   lastMessageAt: string;
@@ -245,6 +247,27 @@ export const PARENT_INBOX_STATUS_LABELS: Record<ParentInboxStatusKey, string> = 
 export interface DirectInboxSchool {
   id: string;
   name: string;
+  /** COM-004 FR .7, .16: the school's active categories, in order; the parent picks one. */
+  categories: { id: string; name: string }[];
+}
+
+/** COM-004 FR .16: a category as the school's admins manage it. */
+export interface InboxCategory {
+  id: string;
+  name: string;
+  position: number;
+  active: boolean;
+  /** New conversations in this category go to this handler (BR .13). */
+  defaultAssignee: CommPerson | null;
+  /** Conversations in it; a category in use can only be deactivated, not deleted. */
+  conversations: number;
+}
+
+/** COM-004 FR .9, .12: a category for staff to filter by or move a conversation to. */
+export interface InboxCategoryOption {
+  id: string;
+  name: string;
+  active: boolean;
 }
 
 /** COM-004 FR .9: an inbox conversation as its school's handlers see it. */
@@ -262,6 +285,8 @@ export interface InboxConversationSummary {
   unread: number;
   /** COM-004 FR .10: the handler following it up; null while *Sin asignar*. Staff only. */
   assignee: CommPerson | null;
+  /** COM-004 FR .7: null for conversations started before categories existed. */
+  category: { id: string; name: string } | null;
   /** COM-004 FR .12, BR .9. */
   status: 'OPEN' | 'RESOLVED';
   resolvedAt: string | null;
@@ -275,11 +300,13 @@ export type InboxFilterKey = (typeof INBOX_FILTERS)[number];
 /** COM-004 FR .10: one change to an inbox conversation's assignment, shown to staff. */
 export interface InboxEvent {
   id: string;
-  type: 'ASSIGNED' | 'UNASSIGNED' | 'RESOLVED' | 'REOPENED';
+  type: 'ASSIGNED' | 'UNASSIGNED' | 'RESOLVED' | 'REOPENED' | 'CATEGORY_CHANGED';
   /** Who did it; null when it happened automatically. */
   actor: CommPerson | null;
   /** ASSIGNED: the new assignee. UNASSIGNED: the one who was assigned. */
   assignee: CommPerson | null;
+  /** CATEGORY_CHANGED: the new category. */
+  category: { id: string; name: string } | null;
   createdAt: string;
 }
 
@@ -305,6 +332,8 @@ export interface InboxConversationDetail extends InboxConversationSummary {
   canResolve: boolean;
   /** Resolved: any handler of the school can reopen it (FR .12). */
   canReopen: boolean;
+  /** Open: any handler can move it to another active category (FR .12). */
+  canChangeCategory: boolean;
 }
 
 /** COM-004 FR .15: a handler of a school's inbox, or a user who could be one. */

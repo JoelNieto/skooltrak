@@ -1,4 +1,4 @@
-import { Badge, Button, EmptyState, Icon, Toast, UiInputGroup } from '#/ui';
+import { Badge, Button, EmptyState, Icon, ModalFooter, Toast, UiInputGroup } from '#/ui';
 import { HttpClient, HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -25,7 +25,7 @@ export interface RosterEntry {
  */
 @Component({
   selector: 'app-course-roster-dialog',
-  imports: [Badge, Button, EmptyState, Icon, UiInputGroup],
+  imports: [Badge, Button, EmptyState, Icon, UiInputGroup, ModalFooter],
   template: `
     <div class="flex flex-col gap-5">
       <section aria-labelledby="roster-add" class="flex flex-col gap-2">
@@ -139,7 +139,7 @@ export interface RosterEntry {
         }
       </section>
 
-      <div class="flex justify-end">
+      <div uiModalFooter class="flex justify-end">
         <button uiButton variant="primary" type="button" (click)="closeModal.emit(changed())">Listo</button>
       </div>
     </div>

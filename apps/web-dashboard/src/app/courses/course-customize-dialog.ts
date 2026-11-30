@@ -4,6 +4,7 @@ import {
   courseColorVar,
   CourseCover,
   Icon,
+  ModalFooter,
   Toast,
   UiTab,
   UiTabContent,
@@ -26,7 +27,7 @@ const COVER_RULE = 'La portada debe ser una imagen JPEG, PNG o WebP de hasta 2 M
  */
 @Component({
   selector: 'app-course-customize-dialog',
-  imports: [Alert, Button, CourseCover, Icon, UiTabs, UiTabList, UiTab, UiTabPanel, UiTabContent],
+  imports: [Alert, Button, CourseCover, Icon, UiTabs, UiTabList, UiTab, UiTabPanel, UiTabContent, ModalFooter],
   template: `
     <div class="flex flex-col gap-5">
       <ui-course-cover [color]="color()" [icon]="shownIcon()" [image]="coverUrl()" />
@@ -148,7 +149,7 @@ const COVER_RULE = 'La portada debe ser una imagen JPEG, PNG o WebP de hasta 2 M
         }
       </section>
 
-      <div class="flex justify-end">
+      <div uiModalFooter class="flex justify-end">
         <button uiButton variant="primary" type="button" (click)="closeModal.emit(changed())">Listo</button>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { Button, Toast, UiCheckbox, UiField, UiInput, UiSelect } from '#/ui';
+import { Button, ModalFooter, Toast, UiCheckbox, UiField, UiInput, UiSelect } from '#/ui';
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -30,7 +30,7 @@ interface OpenCharge {
  */
 @Component({
   selector: 'app-finance-payment-form',
-  imports: [Button, FormsModule, UiCheckbox, UiField, UiInput, UiSelect],
+  imports: [Button, FormsModule, UiCheckbox, UiField, UiInput, UiSelect, ModalFooter],
   template: `
     <form class="flex flex-col gap-4" (submit)="onSubmit($event)">
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -118,7 +118,7 @@ interface OpenCharge {
         <input uiInput type="text" name="note" maxlength="500" [ngModel]="note()" (ngModelChange)="note.set($event)" />
       </ui-field>
 
-      <div class="flex justify-end gap-2">
+      <div uiModalFooter class="flex justify-end gap-2">
         <button uiButton variant="ghost" type="button" (click)="closeModal.emit()">Cancelar</button>
         <button uiButton variant="primary" type="submit" [disabled]="saving() || overAllocated()">Registrar pago</button>
       </div>

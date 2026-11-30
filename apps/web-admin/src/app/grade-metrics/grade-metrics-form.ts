@@ -1,4 +1,4 @@
-import { Button, Toast, UiField, UiInput } from '#/ui';
+import { Button, ModalFooter, Toast, UiField, UiInput } from '#/ui';
 import { HttpClient } from '@angular/common/http';
 import { afterRenderEffect, Component, inject, input, output, signal } from '@angular/core';
 import { form, FormField, min, required } from '@angular/forms/signals';
@@ -6,7 +6,7 @@ import { Prisma } from '@generated/prisma';
 import { firstValueFrom } from 'rxjs';
 @Component({
   selector: 'app-grade-metrics-form',
-  imports: [UiField, UiInput, Button, FormField],
+  imports: [UiField, UiInput, Button, FormField, ModalFooter],
   template: `<form (submit)="onSubmit($event)">
     <ui-field label="Nombre" [field]="form.name">
       <input uiInput type="text" [formField]="form.name" />
@@ -23,7 +23,7 @@ import { firstValueFrom } from 'rxjs';
     <ui-field label="Minimo de excelencia" [field]="form.minimumExcellence">
       <input uiInput type="number" [formField]="form.minimumExcellence" />
     </ui-field>
-    <div class="flex justify-end gap-2 mt-4">
+    <div uiModalFooter class="flex justify-end gap-2">
       <button uiButton variant="ghost" type="button" (click)="closeModal.emit(false)">Cancelar</button>
       <button uiButton variant="primary" type="submit">Guardar</button>
     </div>

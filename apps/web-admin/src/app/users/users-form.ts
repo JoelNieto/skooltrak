@@ -1,4 +1,4 @@
-import { Button, Toast, UiField, UiInput, UiSelect } from '#/ui';
+import { Button, ModalFooter, Toast, UiField, UiInput, UiSelect } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { afterRenderEffect, Component, inject, input, output, signal } from '@angular/core';
 import { form, FormField, required } from '@angular/forms/signals';
@@ -7,7 +7,7 @@ import { firstValueFrom } from 'rxjs';
 
 @Component({
   selector: 'app-users-form',
-  imports: [UiField, UiInput, UiSelect, Button, FormField],
+  imports: [UiField, UiInput, UiSelect, Button, FormField, ModalFooter],
   template: `<form (submit)="onSubmit($event)">
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <ui-field label="Nombre" [field]="form.firstName">
@@ -39,7 +39,7 @@ import { firstValueFrom } from 'rxjs';
         <input uiInput type="password" [formField]="form.password" id="password" />
       </ui-field>
     </div>
-    <div class="flex justify-end gap-2 mt-4">
+    <div uiModalFooter class="flex justify-end gap-2">
       <button uiButton variant="ghost" (click)="closeModal.emit()">Cancelar</button>
       <button uiButton variant="primary" type="submit">Guardar</button>
     </div>

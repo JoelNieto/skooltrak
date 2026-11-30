@@ -1,4 +1,4 @@
-import { Button, Toast, UiField, UiInput } from '#/ui';
+import { Button, ModalFooter, Toast, UiField, UiInput } from '#/ui';
 import { HttpClient } from '@angular/common/http';
 import { afterRenderEffect, Component, inject, input, output, signal } from '@angular/core';
 import { form, FormField, required } from '@angular/forms/signals';
@@ -7,7 +7,7 @@ import { firstValueFrom } from 'rxjs';
 
 @Component({
   selector: 'app-permissions-form',
-  imports: [UiField, UiInput, Button, FormField],
+  imports: [UiField, UiInput, Button, FormField, ModalFooter],
   template: `<form (submit)="onSubmit($event)">
     <ui-field label="Descripción" [field]="form.description">
       <input uiInput id="description" [formField]="form.description" />
@@ -15,7 +15,7 @@ import { firstValueFrom } from 'rxjs';
     <ui-field label="ID Descriptivo" [field]="form.descriptiveId">
       <input uiInput id="descriptiveId" [formField]="form.descriptiveId" />
     </ui-field>
-    <div class="flex justify-end mt-4">
+    <div uiModalFooter class="flex justify-end">
       <button uiButton variant="primary" type="submit">Guardar</button>
     </div>
   </form>`,

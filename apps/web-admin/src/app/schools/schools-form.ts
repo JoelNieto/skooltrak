@@ -1,4 +1,4 @@
-import { Button, Toast, UiField, UiInput, UiSelect } from '#/ui';
+import { Button, ModalFooter, Toast, UiField, UiInput, UiSelect } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { afterRenderEffect, Component, computed, inject, input, output, signal } from '@angular/core';
 import { form, FormField, required } from '@angular/forms/signals';
@@ -7,7 +7,7 @@ import { firstValueFrom } from 'rxjs';
 
 @Component({
   selector: 'app-schools-form',
-  imports: [UiField, UiInput, UiSelect, Button, FormField],
+  imports: [UiField, UiInput, UiSelect, Button, FormField, ModalFooter],
   template: `<form (submit)="onSubmit($event)">
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <ui-field label="Nombre" [field]="form.name">
@@ -54,7 +54,7 @@ import { firstValueFrom } from 'rxjs';
         <input uiInput type="url" id="website" [formField]="form.website" />
       </ui-field>
     </div>
-    <div class="flex justify-end mt-4">
+    <div uiModalFooter class="flex justify-end">
       <button uiButton variant="primary" type="submit">Guardar</button>
     </div>
   </form>`,

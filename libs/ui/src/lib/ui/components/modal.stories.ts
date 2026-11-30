@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { expect, screen, userEvent, within } from 'storybook/test';
 import { Confirmation } from '../services/confirmation';
@@ -6,21 +6,27 @@ import { Modal } from '../services/modal';
 import { DialogData } from '../types/dialog.type';
 import { Button } from './button';
 import { UiField, UiInput } from './field';
+import { ModalFooter } from './modal-footer';
 
 type ModalSize = 'small' | 'medium' | 'large' | 'full';
 
 /** Content rendered inside the modal: receives `data`, closes itself through `closeModal`. */
 @Component({
   selector: 'ui-story-modal-content',
-  imports: [Button, UiField, UiInput],
+  imports: [Button, ModalFooter, UiField, UiInput],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="mt-4 flex flex-col gap-4">
+    <div class="flex flex-col gap-4">
       <p class="text-sm text-ink-muted">{{ data()['message'] }}</p>
       <ui-field label="Nombre del curso" required>
         <input uiInput placeholder="Matemáticas 7° A" />
       </ui-field>
-      <div class="flex justify-end gap-2">
+      @for (n of extraFields(); track n) {
+        <ui-field [label]="'Campo ' + n">
+          <input uiInput />
+        </ui-field>
+      }
+      <div uiModalFooter class="flex justify-end gap-2">
         <button uiButton variant="ghost" type="button" (click)="closeModal.emit(null)">Cancelar</button>
         <button uiButton variant="primary" type="button" (click)="closeModal.emit('saved')">Guardar</button>
       </div>
@@ -30,6 +36,10 @@ type ModalSize = 'small' | 'medium' | 'large' | 'full';
 class ModalContent {
   readonly data = input<Record<string, unknown>>({});
   readonly closeModal = output<unknown>();
+  /** Filler fields so a story can show the body scrolling under the fixed header and footer. */
+  readonly extraFields = computed(() =>
+    Array.from({ length: Number(this.data()['extraFields'] ?? 0) }, (_, i) => i + 1),
+  );
 }
 
 @Component({
@@ -48,6 +58,7 @@ class ModalDemo {
   readonly title = input('Nuevo curso');
   readonly size = input<ModalSize>('medium');
   readonly showCloseButton = input(true);
+  readonly extraFields = input(0);
   readonly result = signal<string | null>(null);
 
   open() {
@@ -56,7 +67,7 @@ class ModalDemo {
         title: this.title(),
         size: this.size(),
         showCloseButton: this.showCloseButton(),
-        data: { message: 'Los cursos agrupan a los estudiantes de una sección.' },
+        data: { message: 'Los cursos agrupan a los estudiantes de una sección.', extraFields: this.extraFields() },
       })
       .closed.subscribe((value) => this.result.set(String(value ?? 'cancelado')));
   }
@@ -93,7 +104,20 @@ class ConfirmationDemo {
 }
 
 const modalUsage = `// The content component receives \`data\` and closes the modal by emitting \`closeModal\`.
-@Component({ selector: 'app-new-course', template: \`…\` })
+// Mark its action row with \`uiModalFooter\`: the header and that row stay put while the body scrolls.
+@Component({
+  selector: 'app-new-course',
+  imports: [Button, ModalFooter],
+  template: \`
+    <form (submit)="save($event)">
+      …fields…
+      <div uiModalFooter class="flex justify-end gap-2">
+        <button uiButton variant="ghost" type="button" (click)="closeModal.emit()">Cancelar</button>
+        <button uiButton variant="primary" type="submit">Guardar</button>
+      </div>
+    </form>
+  \`,
+})
 export class NewCourse {
   readonly data = input<Record<string, unknown>>({});
   readonly closeModal = output<unknown>();
@@ -140,7 +164,7 @@ const meta: Meta<ModalDemo> = {
   argTypes: {
     size: { control: 'inline-radio', options: ['small', 'medium', 'large', 'full'] },
   },
-  args: { title: 'Nuevo curso', size: 'medium', showCloseButton: true },
+  args: { title: 'Nuevo curso', size: 'medium', showCloseButton: true, extraFields: 0 },
 };
 
 export default meta;
@@ -155,6 +179,11 @@ export const Opened: Story = {
     // DaisyUI fades the dialog in, so assert it is open rather than already fully visible.
     await expect(await screen.findByRole('dialog')).toHaveAttribute('open');
   },
+};
+
+/** More content than fits the viewport: the body scrolls while the header and footer stay fixed. */
+export const LongContent: Story = {
+  args: { extraFields: 20 },
 };
 
 export const Confirm: StoryObj<ConfirmationDemo> = {

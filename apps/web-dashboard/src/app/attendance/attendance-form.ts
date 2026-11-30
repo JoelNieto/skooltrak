@@ -1,4 +1,4 @@
-import { Alert, Button, Icon, Loader, Toast, UiField, UiIconName, UiInput, UiSelect, UiTable } from '#/ui';
+import { Alert, Button, Icon, Loader, ModalFooter, Toast, UiField, UiIconName, UiInput, UiSelect, UiTable } from '#/ui';
 import { NgClass } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import {
@@ -75,7 +75,7 @@ const STATUS_OPTIONS: { value: string; label: string; icon: UiIconName; color: s
 
 @Component({
   selector: 'app-attendance-form',
-  imports: [Alert, UiTable, UiInput, UiSelect, Button, FormField, Loader, NgClass, UiField, Icon],
+  imports: [Alert, UiTable, UiInput, UiSelect, Button, FormField, Loader, NgClass, UiField, Icon, ModalFooter],
   template: `
     <form (submit)="onSubmit($event)" class="flex flex-col gap-4">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -177,7 +177,7 @@ const STATUS_OPTIONS: { value: string; label: string; icon: UiIconName; color: s
         </div>
       }
 
-      <div class="modal-action">
+      <div uiModalFooter class="flex justify-end gap-2">
         <button uiButton type="button" (click)="closeModal.emit()">Cancelar</button>
         <button uiButton [loading]="isSubmitting()" variant="primary" type="submit" [disabled]="isSubmitting()">
           {{ isEditing() ? 'Actualizar' : 'Guardar' }}

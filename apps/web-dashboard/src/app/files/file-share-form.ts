@@ -1,4 +1,4 @@
-import { Badge, Button, Toast, UiField, UiInput, UiSelect } from '#/ui';
+import { Badge, Button, ModalFooter, Toast, UiField, UiInput, UiSelect } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { afterRenderEffect, Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { NonNullableFormBuilder } from '@angular/forms';
@@ -22,7 +22,7 @@ interface FileShareFormData {
 
 @Component({
   selector: 'app-file-share-form',
-  imports: [Badge, UiField, UiInput, UiSelect, Button, FormField],
+  imports: [Badge, UiField, UiInput, UiSelect, Button, FormField, ModalFooter],
   template: `<form (submit)="onSubmit($event)">
     <div class="flex flex-col gap-4">
       <ui-field label="Compartir con" [field]="form.targetType">
@@ -75,7 +75,7 @@ interface FileShareFormData {
         </select>
       </ui-field>
     </div>
-    <div class="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+    <div uiModalFooter class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
       <button uiButton variant="ghost" class="w-full sm:w-auto" type="button" (click)="closeModal.emit(undefined)">
         Cancelar
       </button>

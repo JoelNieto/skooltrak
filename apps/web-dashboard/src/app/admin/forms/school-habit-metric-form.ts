@@ -1,4 +1,4 @@
-import { Button, Toast, UiField, UiInput, UiToggle } from '#/ui';
+import { Button, ModalFooter, Toast, UiField, UiInput, UiToggle } from '#/ui';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -25,7 +25,7 @@ export interface SchoolHabitMetricsResponse {
 /** Creates or edits one of a school's own habits and aptitudes. */
 @Component({
   selector: 'app-school-habit-metric-form',
-  imports: [UiField, UiInput, UiToggle, Button, FormsModule],
+  imports: [UiField, UiInput, UiToggle, Button, FormsModule, ModalFooter],
   template: `
     <form (submit)="onSubmit($event)">
       @if (!data().metric && !data().custom) {
@@ -49,7 +49,7 @@ export interface SchoolHabitMetricsResponse {
           Activo (se evalúa y aparece en el boletín)
         </label>
       </div>
-      <div class="flex justify-end gap-2 mt-4">
+      <div uiModalFooter class="flex justify-end gap-2">
         <button uiButton variant="ghost" type="button" (click)="closeModal.emit(false)">Cancelar</button>
         <button uiButton variant="primary" type="submit" [disabled]="saving()">Guardar</button>
       </div>

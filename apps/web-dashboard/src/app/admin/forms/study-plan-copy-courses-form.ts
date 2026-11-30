@@ -1,4 +1,4 @@
-import { Button, Toast, UiCheckbox, UiChoice, UiField, UiSelect } from '#/ui';
+import { Button, ModalFooter, Toast, UiCheckbox, UiChoice, UiField, UiSelect } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import Store from '../../core/store';
@@ -12,7 +12,7 @@ type PlanCourse = { id: string; subjectId: string; subject: { name: string } };
  */
 @Component({
   selector: 'app-study-plan-copy-courses-form',
-  imports: [UiField, UiSelect, UiChoice, UiCheckbox, Button],
+  imports: [UiField, UiSelect, UiChoice, UiCheckbox, Button, ModalFooter],
   template: `
     <form (submit)="onSubmit($event)" class="flex flex-col gap-4">
       <p class="text-sm text-ink-muted">Copia materias de otro plan a {{ data()?.studyPlan?.name }}.</p>
@@ -64,7 +64,7 @@ type PlanCourse = { id: string; subjectId: string; subject: { name: string } };
         }
       }
 
-      <div class="flex justify-end gap-2">
+      <div uiModalFooter class="flex justify-end gap-2">
         <button uiButton variant="ghost" type="button" (click)="closeModal.emit()">Cancelar</button>
         <button uiButton variant="primary" type="submit" [disabled]="saving() || !selected().size" [loading]="saving()">
           Copiar {{ selected().size ? selected().size : '' }} {{ selected().size === 1 ? 'materia' : 'materias' }}

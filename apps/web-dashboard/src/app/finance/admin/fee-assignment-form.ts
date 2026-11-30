@@ -1,4 +1,4 @@
-import { Button, Toast, UiField, UiInput, UiSelect } from '#/ui';
+import { Button, ModalFooter, Toast, UiField, UiInput, UiSelect } from '#/ui';
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { form, FormField, required } from '@angular/forms/signals';
@@ -11,7 +11,7 @@ import { apiError, FeeItem, FeeTargets } from '../finance.types';
  */
 @Component({
   selector: 'app-finance-fee-assignment-form',
-  imports: [Button, FormField, UiField, UiInput, UiSelect],
+  imports: [Button, FormField, UiField, UiInput, UiSelect, ModalFooter],
   template: `
     <form class="flex flex-col gap-4" (submit)="onSubmit($event)">
       <p class="text-sm text-ink-muted">Año escolar {{ data().year }}</p>
@@ -43,7 +43,7 @@ import { apiError, FeeItem, FeeTargets } from '../finance.types';
       <ui-field label="Monto" [hint]="amountHint()">
         <input uiInput type="number" step="0.01" inputmode="decimal" placeholder="Monto del concepto" [formField]="form.amount" />
       </ui-field>
-      <div class="flex justify-end gap-2">
+      <div uiModalFooter class="flex justify-end gap-2">
         <button uiButton variant="ghost" type="button" (click)="closeModal.emit()">Cancelar</button>
         <button uiButton variant="primary" type="submit" [disabled]="saving()">Asignar</button>
       </div>

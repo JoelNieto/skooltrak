@@ -1,11 +1,11 @@
-import { Button, Toast, UiField, UiInput } from '#/ui';
+import { Button, ModalFooter, Toast, UiField, UiInput } from '#/ui';
 import { HttpClient } from '@angular/common/http';
 import { afterRenderEffect, Component, inject, input, output, signal } from '@angular/core';
 import { form, FormField, required } from '@angular/forms/signals';
 
 @Component({
   selector: 'app-grade-bucket-form',
-  imports: [UiField, UiInput, Button, FormField],
+  imports: [UiField, UiInput, Button, FormField, ModalFooter],
   template: `
     <form (submit)="onSubmit($event)">
       <ui-field label="Nombre" [field]="form.name">
@@ -14,7 +14,7 @@ import { form, FormField, required } from '@angular/forms/signals';
       <ui-field label="Ponderacion" [field]="form.weight">
         <input uiInput id="weight" [formField]="form.weight" type="number" />
       </ui-field>
-      <div class="flex justify-end gap-2 mt-2">
+      <div uiModalFooter class="flex justify-end gap-2">
         <button uiButton variant="ghost" type="button" (click)="closeModal.emit(false)">Cancelar</button>
         <button uiButton variant="primary" type="submit">Guardar</button>
       </div>

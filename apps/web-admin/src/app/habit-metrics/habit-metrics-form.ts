@@ -1,4 +1,4 @@
-import { Button, Toast, UiCheckbox, UiChoice, UiField, UiInput } from '#/ui';
+import { Button, ModalFooter, Toast, UiCheckbox, UiChoice, UiField, UiInput } from '#/ui';
 import { HttpClient } from '@angular/common/http';
 import { afterRenderEffect, Component, inject, input, output, signal } from '@angular/core';
 import { form, FormField, min, required } from '@angular/forms/signals';
@@ -7,7 +7,7 @@ import { firstValueFrom } from 'rxjs';
 
 @Component({
   selector: 'app-habit-metrics-form',
-  imports: [UiCheckbox, UiChoice, UiField, UiInput, Button, FormField],
+  imports: [UiCheckbox, UiChoice, UiField, UiInput, Button, FormField, ModalFooter],
   template: `<form (submit)="onSubmit($event)">
     <ui-field label="Nombre" [field]="form.name">
       <input uiInput type="text" [formField]="form.name" placeholder="Ej: Responsabilidad, Respeto, Puntualidad" />
@@ -28,7 +28,7 @@ import { firstValueFrom } from 'rxjs';
         <input uiCheckbox tone="neutral" type="checkbox" [formField]="form.active" />
       </ui-choice>
     </div>
-    <div class="flex justify-end gap-2 mt-4">
+    <div uiModalFooter class="flex justify-end gap-2">
       <button uiButton variant="ghost" type="button" (click)="closeModal.emit(false)">Cancelar</button>
       <button uiButton variant="primary" type="submit">Guardar</button>
     </div>

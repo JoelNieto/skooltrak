@@ -57,6 +57,8 @@ function setup(opts: { openReport?: boolean; report?: Record<string, unknown> | 
   const accesses: unknown[] = [];
   const reports: unknown[] = [];
   const prisma = {
+    // COM-004-S07: the parent's view looks up the teacher's office hours.
+    teacher: { findFirst: jest.fn(async () => null) },
     directConversation: {
       findFirst: jest.fn(async ({ where }) => {
         if (where.id !== 'D1') return null;

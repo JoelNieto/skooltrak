@@ -1,5 +1,7 @@
 import {
+  Alert,
   Badge,
+  BadgeTone,
   Button,
   EmptyState,
   Icon,
@@ -9,9 +11,19 @@ import {
   ThreadComposer,
   ThreadScrollPane,
   Toast,
+  UiCheckbox,
   UiInput,
+  UiSelect,
 } from '#/ui';
-import { DirectConversationDetail, DirectConversationSummary, DirectRecipient } from '@/shared';
+import {
+  DirectConversationDetail,
+  DirectConversationSummary,
+  DirectInboxSchool,
+  DirectRecipient,
+  DirectTeacher,
+  PARENT_INBOX_STATUS_LABELS,
+  ParentInboxStatusKey,
+} from '@/shared';
 import { DatePipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, resource, signal } from '@angular/core';
@@ -20,18 +32,24 @@ import { Router, RouterLink } from '@angular/router';
 import Auth from '../auth/auth';
 import { errorMessage } from './channel-form';
 import { CommunicationApi } from './communication-api';
+import { ParentContext } from '../parent/parent-context.service';
 
 const API = '/api/v1/communication';
 const REFRESH_MS = 15_000;
 
+/** `GET /api/v1/home/parent/children` (HOM-001 FR .18): the parent's linked children. */
+type ParentChildren = { defaultStudentId: string | null; children: { studentId: string; name: string }[] };
+
 /**
- * COM-003 direct messages (FR .12–.14): staff ↔ parent, one to one. Staff start conversations;
- * parents reply. Students never reach this page (route needs COMMUNICATION_DIRECT, API refuses them).
+ * COM-003 direct messages (FR .12–.14): staff ↔ parent, one to one. Staff start conversations with
+ * parents; since COM-004-S01 parents also start them with their children's teachers. Students never
+ * reach this page (route needs COMMUNICATION_DIRECT, API refuses them).
  */
 @Component({
   selector: 'app-direct',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    Alert,
     PageHeader,
     RouterLink,
     Badge,
@@ -42,7 +60,9 @@ const REFRESH_MS = 15_000;
     MessageBubble,
     ThreadComposer,
     ThreadScrollPane,
+    UiCheckbox,
     UiInput,
+    UiSelect,
     FormsModule,
     DatePipe,
   ],
@@ -51,13 +71,21 @@ const REFRESH_MS = 15_000;
       [breadcrumbs]="[{ label: 'Inicio', link: '/' }, { label: 'Mensajes directos' }]"
       title="Mensajes directos"
       [subtitle]="isStaff() ? 'Conversaciones uno a uno con acudientes.' : 'Conversaciones con el personal y los docentes de la escuela.'"
-      [actionLabel]="isStaff() ? 'Nuevo mensaje' : undefined"
+      [actionLabel]="canStart() ? 'Nuevo mensaje' : undefined"
       actionIcon="plus"
-      (action)="picking.set(true)"
+      (action)="prefsOpen.set(false); picking.set(true)"
     />
 
     <div class="flex flex-col md:flex-row gap-4 md:h-[calc(100vh-12rem)]">
       <aside class="md:w-80 shrink-0 border border-line rounded-lg flex flex-col bg-surface-1 min-h-0" aria-label="Conversaciones">
+        @if (isTeacher()) {
+          <!-- COM-004 FR .5, .6 -->
+          <div class="p-2 border-b border-line flex justify-end">
+            <button uiButton variant="ghost" size="sm" type="button" (click)="openPreferences()">
+              <ui-icon name="settings" /> Preferencias
+            </button>
+          </div>
+        }
         @if (list.isLoading() && !list.hasValue()) {
           <div class="flex justify-center py-8"><span uiSpinner></span></div>
         } @else {
@@ -71,7 +99,20 @@ const REFRESH_MS = 15_000;
                   [attr.aria-current]="c.id === id() ? 'page' : null"
                 >
                   <span class="min-w-0 flex-1">
-                    <span class="block font-medium text-ink-strong truncate">{{ c.counterpart.name }}</span>
+                    <span class="flex items-center gap-1 font-medium text-ink-strong truncate">
+                      @if (c.kind === 'SCHOOL_INBOX') {
+                        <ui-icon name="school" />
+                      }
+                      {{ c.counterpart.name }}
+                    </span>
+                    @if (c.subject) {
+                      <span class="block text-xs text-ink-strong truncate">
+                        {{ c.subject }}{{ c.category ? ' · ' + c.category : '' }}
+                      </span>
+                    }
+                    @if (c.inboxStatus) {
+                      <span uiBadge size="sm" [tone]="statusTone[c.inboxStatus]">{{ statusLabel[c.inboxStatus] }}</span>
+                    }
                     @if (c.student) {
                       <span class="block text-xs text-ink-muted truncate">Sobre {{ c.student.name }}</span>
                     }
@@ -93,7 +134,188 @@ const REFRESH_MS = 15_000;
       </aside>
 
       <section class="flex-1 border border-line rounded-lg flex flex-col bg-surface-1 min-w-0 min-h-96">
-        @if (picking()) {
+        @if (prefsOpen()) {
+          <!-- COM-004 FR .5, .6: the teacher's preferences for parent-started messages. -->
+          <form class="p-4 grid gap-4 content-start" (submit)="savePreferences($event)" aria-label="Preferencias de mensajes">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="type-label text-ink-strong">Preferencias</h2>
+              <button uiButton variant="ghost" size="sm" type="button" (click)="prefsOpen.set(false)">Cancelar</button>
+            </div>
+            <label class="flex items-start gap-3">
+              <input
+                uiCheckbox
+                type="checkbox"
+                name="accepts"
+                class="mt-1"
+                [ngModel]="accepts()"
+                (ngModelChange)="accepts.set($event)"
+              />
+              <span>
+                <span class="block font-medium text-ink-strong">Recibir mensajes de acudientes</span>
+                <span class="block text-sm text-ink-muted">
+                  Si lo desactivas, los acudientes no podrán iniciar conversaciones nuevas contigo. Las que ya existen
+                  siguen abiertas y tú puedes seguir escribiéndoles.
+                </span>
+              </span>
+            </label>
+            <label class="grid gap-1">
+              <span class="font-medium text-ink-strong text-sm">Horario de atención</span>
+              <input
+                uiInput
+                name="officeHours"
+                maxlength="120"
+                placeholder="Por ejemplo: Lunes a viernes, 7:00–15:00"
+                [ngModel]="officeHours()"
+                (ngModelChange)="officeHours.set($event)"
+              />
+              <span class="text-xs text-ink-muted">Los acudientes lo ven al escribirte. Es solo informativo.</span>
+            </label>
+            <div class="flex justify-end">
+              <button uiButton variant="primary" size="sm" type="submit" [disabled]="savingPrefs()">Guardar</button>
+            </div>
+          </form>
+        } @else if (picking() && isParent()) {
+          <!-- COM-004 FR .1–.2: the parent picks a child, then one of the child's teachers, and writes. -->
+          <div class="p-4 grid gap-4 content-start overflow-y-auto" data-testid="parent-new-message">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="type-label text-ink-strong">Nuevo mensaje</h2>
+              <button uiButton variant="ghost" size="sm" type="button" (click)="cancelPicking()">Cancelar</button>
+            </div>
+            @if (children().length > 1) {
+              <div class="grid gap-2">
+                <p class="text-sm font-medium text-ink-strong">¿Sobre quién?</p>
+                <div class="flex flex-wrap gap-2" role="group" aria-label="Acudido">
+                  @for (ch of children(); track ch.studentId) {
+                    <button
+                      uiButton
+                      size="sm"
+                      type="button"
+                      [variant]="ch.studentId === childId() ? 'primary' : 'secondary'"
+                      [attr.aria-pressed]="ch.studentId === childId()"
+                      (click)="chooseChild(ch.studentId)"
+                    >
+                      {{ ch.name }}
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+            @if (childrenRes.isLoading() || teachers.isLoading()) {
+              <div class="flex justify-center py-4"><span uiSpinner size="sm"></span></div>
+            } @else if (!childId()) {
+              <p class="text-sm text-ink-muted">No tienes acudidos vinculados.</p>
+            } @else if (teachers.error()) {
+              <p class="text-sm text-ink-muted">No puedes escribir a los docentes de este acudido.</p>
+            } @else {
+              <div class="grid gap-2">
+                <p class="text-sm font-medium text-ink-strong">¿A quién?</p>
+                <!-- COM-004 FR .7: the school inbox, for general questions (BR .4: only once it has a handler). -->
+                @for (sch of inboxSchools.value() ?? []; track sch.id) {
+                  <button
+                    type="button"
+                    class="w-full text-left rounded-lg border px-3 py-2 transition-colors hover:bg-surface-2"
+                    [class.border-action]="toSchool()"
+                    [class.bg-action-subtle]="toSchool()"
+                    [class.border-line]="!toSchool()"
+                    [attr.aria-pressed]="toSchool()"
+                    (click)="chooseSchool()"
+                  >
+                    <span class="flex items-center gap-1 font-medium text-ink-strong">
+                      <ui-icon name="school" /> Personal de la escuela · {{ sch.name }}
+                    </span>
+                    <span class="block text-xs text-ink-muted mt-1">
+                      Para preguntas generales: pagos, documentos, horarios, transporte…
+                    </span>
+                  </button>
+                }
+                <ul class="grid gap-2" aria-label="Docentes">
+                  @for (t of teachers.value() ?? []; track t.userId) {
+                    <li>
+                      <button
+                        type="button"
+                        class="w-full text-left rounded-lg border px-3 py-2 transition-colors hover:bg-surface-2"
+                        [class.border-action]="t.userId === teacherUserId()"
+                        [class.bg-action-subtle]="t.userId === teacherUserId()"
+                        [class.border-line]="t.userId !== teacherUserId()"
+                        [attr.aria-pressed]="t.userId === teacherUserId()"
+                        (click)="chooseTeacher(t.userId)"
+                      >
+                        <span class="block font-medium text-ink-strong">{{ t.name }}</span>
+                        @if (t.officeHours) {
+                          <span class="flex items-center gap-1 text-xs text-ink-muted mt-1">
+                            <ui-icon name="clock" /> {{ t.officeHours }}
+                          </span>
+                        }
+                        <span class="flex flex-wrap gap-1 mt-1">
+                          @if (t.homeroomOf) {
+                            <span uiBadge tone="info" size="sm">Consejero/a de {{ t.homeroomOf }}</span>
+                          }
+                          @for (course of t.courses; track course) {
+                            <span uiBadge tone="neutral" size="sm">{{ course }}</span>
+                          }
+                        </span>
+                      </button>
+                    </li>
+                  } @empty {
+                    <li class="text-sm text-ink-muted">Este acudido aún no tiene docentes con cuenta.</li>
+                  }
+                </ul>
+              </div>
+              @if (teacherUserId() || toSchool()) {
+                <form
+                  class="grid gap-2"
+                  (submit)="startNew($event)"
+                  [attr.aria-label]="toSchool() ? 'Mensaje a la escuela' : 'Mensaje al docente'"
+                >
+                  @if (toSchool()) {
+                    <!-- COM-004 FR .7: the category is required. -->
+                    <select
+                      uiSelect
+                      name="category"
+                      aria-label="Categoría"
+                      [ngModel]="categoryId()"
+                      (ngModelChange)="categoryId.set($event)"
+                    >
+                      <option value="" disabled>Categoría…</option>
+                      @for (k of schoolCategories(); track k.id) {
+                        <option [value]="k.id">{{ k.name }}</option>
+                      }
+                    </select>
+                    <input
+                      uiInput
+                      name="subject"
+                      aria-label="Asunto"
+                      placeholder="Asunto (por ejemplo: Certificado de notas)"
+                      maxlength="120"
+                      [ngModel]="subject()"
+                      (ngModelChange)="subject.set($event)"
+                    />
+                  }
+                  <textarea
+                    uiInput
+                    rows="4"
+                    name="body"
+                    aria-label="Mensaje"
+                    placeholder="Escribe tu mensaje…"
+                    [ngModel]="draft()"
+                    (ngModelChange)="draft.set($event)"
+                  ></textarea>
+                  @if (!toSchool()) {
+                    <!-- COM-004 FR .6 / Q7: what to expect; informational only. -->
+                    <p class="text-xs text-ink-muted">
+                      {{ selectedTeacher()?.officeHours ? 'Horario de atención: ' + selectedTeacher()?.officeHours : 'Los docentes responden en horario escolar.' }}
+                    </p>
+                  }
+                  <div class="flex justify-end">
+                    <button uiButton variant="primary" size="sm" type="submit" [disabled]="!canSend() || starting()">
+                      <ui-icon name="send" /> Enviar
+                    </button>
+                  </div>
+                </form>
+              }
+            }
+          </div>
+        } @else if (picking()) {
           <div class="p-4 grid gap-3 content-start overflow-y-auto">
             <div class="flex items-center justify-between gap-2">
               <h2 class="type-label text-ink-strong">Nuevo mensaje</h2>
@@ -144,7 +366,18 @@ const REFRESH_MS = 15_000;
             <header class="p-3 border-b border-line">
               <div class="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <h2 class="font-semibold text-ink-strong">{{ c.counterpart.name }}</h2>
+                  <h2 class="font-semibold text-ink-strong">
+                    {{ c.counterpart.name }}{{ c.kind === 'SCHOOL_INBOX' && c.school ? ' · ' + c.school.name : '' }}
+                  </h2>
+                  @if (c.subject) {
+                    <p class="text-sm text-ink-strong">{{ c.subject }}{{ c.category ? ' · ' + c.category : '' }}</p>
+                  }
+                  <!-- COM-004 FR .8: never who; only how it's going. -->
+                  @if (c.inboxStatus) {
+                    <span uiBadge size="sm" data-testid="inbox-status" [tone]="statusTone[c.inboxStatus]">
+                      {{ statusLabel[c.inboxStatus] }}
+                    </span>
+                  }
                   @if (c.student) {
                     <p class="text-sm text-ink-muted">Sobre {{ c.student.name }}</p>
                   }
@@ -195,15 +428,35 @@ const REFRESH_MS = 15_000;
                 </p>
               }
             </lib-thread-scroll-pane>
-            <lib-thread-composer [disabled]="sending()" (send)="send($event)" />
+            @if (c.open) {
+              @if (c.officeHours) {
+                <p class="px-3 pt-2 text-xs text-ink-muted flex items-center gap-1" data-testid="office-hours">
+                  <ui-icon name="clock" /> Horario de atención: {{ c.officeHours }}
+                </p>
+              }
+              <lib-thread-composer [disabled]="sending()" (send)="send($event)" />
+            } @else {
+              <!-- COM-004 FR .4, BR .11: closed when the teacher no longer teaches the child. -->
+              <div class="p-3 border-t border-line">
+                <div uiAlert tone="warning" data-testid="direct-closed">
+                  @if (c.kind === 'SCHOOL_INBOX') {
+                    Esta conversación está cerrada: ya no tienes acudidos activos en {{ c.school?.name }}.
+                  } @else if (c.side === 'PARENT') {
+                    Esta conversación está cerrada: {{ c.counterpart.name }} ya no es docente de {{ c.student?.name }}.
+                  } @else {
+                    Esta conversación está cerrada: ya no eres docente de {{ c.student?.name }}.
+                  }
+                </div>
+              </div>
+            }
           }
         } @else {
           <div class="p-4">
             <lib-empty-state
               title="Elige una conversación"
-              [description]="isStaff() ? 'O empieza una nueva con un acudiente.' : 'Aquí verás los mensajes que te envíe la escuela.'"
+              [description]="isStaff() ? 'O empieza una nueva con un acudiente.' : 'O escribe a un docente o a la escuela.'"
               icon="message-circle"
-              [actionLabel]="isStaff() ? 'Nuevo mensaje' : undefined"
+              [actionLabel]="canStart() ? 'Nuevo mensaje' : undefined"
               (action)="picking.set(true)"
             />
           </div>
@@ -221,7 +474,21 @@ export default class Direct {
   /** Route param on /communication/direct/:id. */
   readonly id = input<string>();
 
+  #ctx = inject(ParentContext);
+
   readonly isStaff = computed(() => !this.#auth.isParent() && !this.#auth.isStudent());
+  /** COM-004 FR .8. */
+  readonly statusLabel = PARENT_INBOX_STATUS_LABELS;
+  readonly statusTone: Record<ParentInboxStatusKey, BadgeTone> = { RECEIVED: 'neutral', IN_PROGRESS: 'info', RESOLVED: 'success' };
+  readonly isParent = computed(() => this.#auth.isParent());
+  /** COM-004: staff start conversations with parents, and parents with their children's teachers. */
+  readonly canStart = computed(() => this.isStaff() || this.isParent());
+  // ── COM-004-S07: teacher preferences ──
+  readonly isTeacher = computed(() => this.#auth.isTeacher());
+  readonly prefsOpen = signal(false);
+  readonly accepts = signal(true);
+  readonly officeHours = signal('');
+  readonly savingPrefs = signal(false);
   readonly picking = signal(false);
   readonly query = signal('');
   readonly starting = signal(false);
@@ -243,8 +510,54 @@ export default class Direct {
     return !!messages[messages.length - 1]?.mine;
   });
 
+  // ── COM-004-S01: parent → teacher ──
+  readonly childrenRes = httpResource<ParentChildren>(() =>
+    this.isParent() && this.picking() ? '/api/v1/home/parent/children' : undefined,
+  );
+  readonly children = computed(() => this.childrenRes.value()?.children ?? []);
+  readonly #chosenChild = signal<string | null>(null);
+  /** The chosen child, else the shared switcher's child, else the parent home's default. */
+  readonly childId = computed(() => {
+    const list = this.children();
+    const has = (id: string | null | undefined) => !!id && list.some((c) => c.studentId === id);
+    const chosen = this.#chosenChild();
+    if (has(chosen)) return chosen;
+    const ctx = this.#ctx.selectedChild()?.studentId;
+    if (has(ctx)) return ctx as string;
+    return this.childrenRes.value()?.defaultStudentId ?? list[0]?.studentId ?? null;
+  });
+  readonly teachers = resource({
+    params: () => {
+      const studentId = this.isParent() && this.picking() ? this.childId() : null;
+      return studentId ? { studentId } : undefined;
+    },
+    loader: ({ params }): Promise<DirectTeacher[]> => this.#api.directTeachers(params.studentId),
+  });
+  readonly teacherUserId = signal<string | null>(null);
+  readonly selectedTeacher = computed(() => (this.teachers.value() ?? []).find((t) => t.userId === this.teacherUserId()) ?? null);
+  readonly draft = signal('');
+  // ── COM-004-S02: parent → school inbox ──
+  readonly inboxSchools = resource({
+    params: () => {
+      const studentId = this.isParent() && this.picking() ? this.childId() : null;
+      return studentId ? { studentId } : undefined;
+    },
+    loader: ({ params }): Promise<DirectInboxSchool[]> => this.#api.inboxSchools(params.studentId),
+  });
+  readonly toSchool = signal(false);
+  readonly subject = signal('');
+  /** COM-004 FR .7: the school's active categories; the parent picks one. */
+  readonly categoryId = signal('');
+  readonly schoolCategories = computed(() => this.inboxSchools.value()?.[0]?.categories ?? []);
+  readonly canSend = computed(() => {
+    if (!this.draft().trim()) return false;
+    if (!this.toSchool()) return !!this.teacherUserId();
+    const subject = this.subject().trim();
+    return !!this.categoryId() && subject.length >= 3 && subject.length <= 120;
+  });
+
   readonly recipients = resource({
-    params: () => (this.picking() ? { q: this.query().trim() } : undefined),
+    params: () => (this.picking() && this.isStaff() ? { q: this.query().trim() } : undefined),
     loader: async ({ params, abortSignal }): Promise<DirectRecipient[]> => {
       await new Promise((resolve) => setTimeout(resolve, 250));
       if (abortSignal.aborted) return [];
@@ -276,6 +589,84 @@ export default class Direct {
       const c = await this.#api.startDirect(parentUserId, studentId);
       this.picking.set(false);
       this.query.set('');
+      this.list.reload();
+      this.#router.navigate(['/communication/direct', c.id]);
+    } catch (e) {
+      this.#toast.showError(errorMessage(e));
+    } finally {
+      this.starting.set(false);
+    }
+  }
+
+  /** COM-004 FR .5, .6. */
+  async openPreferences() {
+    try {
+      const p = await this.#api.directPreferences();
+      this.accepts.set(p.acceptsParentMessages);
+      this.officeHours.set(p.officeHours ?? '');
+      this.picking.set(false);
+      this.prefsOpen.set(true);
+    } catch (e) {
+      this.#toast.showError(errorMessage(e));
+    }
+  }
+
+  async savePreferences(event: Event) {
+    event.preventDefault();
+    this.savingPrefs.set(true);
+    try {
+      await this.#api.updateDirectPreferences({ acceptsParentMessages: this.accepts(), officeHours: this.officeHours().trim() });
+      this.#toast.showSuccess('Preferencias guardadas');
+      this.prefsOpen.set(false);
+    } catch (e) {
+      this.#toast.showError(errorMessage(e));
+    } finally {
+      this.savingPrefs.set(false);
+    }
+  }
+
+  chooseChild(studentId: string) {
+    this.#chosenChild.set(studentId);
+    this.teacherUserId.set(null);
+    this.toSchool.set(false);
+    this.categoryId.set('');
+  }
+
+  chooseTeacher(userId: string) {
+    this.teacherUserId.set(userId);
+    this.toSchool.set(false);
+  }
+
+  chooseSchool() {
+    this.toSchool.set(true);
+    this.teacherUserId.set(null);
+  }
+
+  cancelPicking() {
+    this.picking.set(false);
+    this.teacherUserId.set(null);
+    this.toSchool.set(false);
+    this.subject.set('');
+    this.categoryId.set('');
+    this.draft.set('');
+  }
+
+  /**
+   * COM-004 FR .2: start or reopen the conversation with the chosen teacher; FR .7: or start a new
+   * one with the school's inbox. Either way with the first message.
+   */
+  async startNew(event: Event) {
+    event.preventDefault();
+    const teacherUserId = this.teacherUserId();
+    const studentId = this.childId();
+    const body = this.draft().trim();
+    if (!this.canSend() || !studentId) return;
+    this.starting.set(true);
+    try {
+      const c = this.toSchool()
+        ? await this.#api.startInbox(studentId, this.categoryId(), this.subject().trim(), body)
+        : await this.#api.startTeacherDirect(teacherUserId as string, studentId, body);
+      this.cancelPicking();
       this.list.reload();
       this.#router.navigate(['/communication/direct', c.id]);
     } catch (e) {

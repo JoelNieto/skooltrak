@@ -101,9 +101,18 @@ model User {
   channelPostReads       ChannelPostRead[]
   directAsStaff          DirectConversation[]       @relation("DirectStaff")
   directAsParent         DirectConversation[]       @relation("DirectParent")
+  directStarted          DirectConversation[]       @relation("DirectStartedBy")
   directReportsFiled     DirectConversationReport[] @relation("DirectReportBy")
   directReportsResolved  DirectConversationReport[] @relation("DirectReportResolver")
   directReviews          DirectConversationAccess[]
+  inboxHandlerOf         SchoolInboxHandler[]       @relation("InboxHandler")
+  inboxAssigned          DirectConversation[]       @relation("InboxAssignee")
+  inboxEventsActed       DirectInboxEvent[]         @relation("InboxEventActor")
+  inboxEventsAssigned    DirectInboxEvent[]         @relation("InboxEventAssignee")
+  inboxResolved          DirectConversation[]       @relation("InboxResolvedBy")
+  inboxReads             DirectInboxRead[]
+  inboxCategoriesDefault SchoolInboxCategory[]      @relation("InboxCategoryAssignee")
+  inboxHandlersAdded     SchoolInboxHandler[]       @relation("InboxHandlerAddedBy")
   channelPostReminders   ChannelPostReminder[]
   directMessages         DirectMessage[]
 
@@ -280,6 +289,10 @@ model School {
   periods                  Period[]
   habitMetrics             HabitMetric[]
   channels                 Channel[]
+  /// COM-004: the school inbox (Personal de la escuela).
+  inboxHandlers            SchoolInboxHandler[]
+  inboxConversations       DirectConversation[]
+  inboxCategories          SchoolInboxCategory[]
 
   @@map("schools")
 }
@@ -537,33 +550,37 @@ model Parent {
 }
 
 model Teacher {
-  id                 String              @id @default(cuid())
-  firstName          String
-  middleName         String
-  fatherName         String
-  motherName         String
-  documentId         String
-  organizationId     String
-  organization       Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  birthDate          DateTime
-  address            String              @default("")
-  phoneNumber        String              @default("")
-  personalEmail      String              @default("")
-  about              String              @default("")
-  teacherSince       Int?
-  memberSince        DateTime?
-  subjects           Subject[]
-  gender             Gender
-  classGroups        ClassGroup[]
-  courses            Course[]
-  user               User?               @relation(fields: [userId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  userId             String?             @unique
-  createdAt          DateTime            @default(now())
-  updatedAt          DateTime            @updatedAt
-  assignments        Assignment[]
-  quizzes            Quiz[]
-  attendanceSessions AttendanceSession[]
-  habitEvaluations   HabitEvaluation[]
+  id                    String              @id @default(cuid())
+  firstName             String
+  middleName            String
+  fatherName            String
+  motherName            String
+  documentId            String
+  organizationId        String
+  organization          Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  birthDate             DateTime
+  address               String              @default("")
+  phoneNumber           String              @default("")
+  personalEmail         String              @default("")
+  about                 String              @default("")
+  teacherSince          Int?
+  memberSince           DateTime?
+  subjects              Subject[]
+  gender                Gender
+  classGroups           ClassGroup[]
+  courses               Course[]
+  user                  User?               @relation(fields: [userId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  userId                String?             @unique
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+  assignments           Assignment[]
+  quizzes               Quiz[]
+  attendanceSessions    AttendanceSession[]
+  habitEvaluations      HabitEvaluation[]
+  /// COM-004 FR .5, BR .12: off, parents can't start new conversations with this teacher.
+  acceptsParentMessages Boolean             @default(true)
+  /// COM-004 FR .6: shown to parents; informational only (≤ 120 characters).
+  officeHours           String?
 
   @@map("teachers")
 }
@@ -1169,16 +1186,44 @@ model ChannelPostReminder {
 }
 
 /// One-to-one conversation started by staff with a parent, optionally about one child (COM-003 FR .12).
+/// COM-004: a conversation with one member of staff (a teacher, COM-003) or with a school's inbox.
+enum DirectConversationKind {
+  TEACHER
+  SCHOOL_INBOX
+}
+
 model DirectConversation {
   id               String                     @id @default(cuid())
   organizationId   String
   organization     Organization               @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  staffUserId      String
-  staffUser        User                       @relation("DirectStaff", fields: [staffUserId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  kind             DirectConversationKind     @default(TEACHER)
+  /// The member of staff; null for a SCHOOL_INBOX conversation, which every handler of the school sees.
+  staffUserId      String?
+  staffUser        User?                      @relation("DirectStaff", fields: [staffUserId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  /// COM-004: SCHOOL_INBOX only, the school whose inbox it is in, and the parent's subject.
+  schoolId         String?
+  school           School?                    @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  subject          String?
+  /// COM-004 FR .10: the handler who follows the inbox conversation up; null while unassigned.
+  assigneeUserId   String?
+  assignee         User?                      @relation("InboxAssignee", fields: [assigneeUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  inboxEvents      DirectInboxEvent[]
+  inboxReads       DirectInboxRead[]
+  /// COM-004 FR .7, BR .13: SCHOOL_INBOX only; null for conversations started before categories (S06).
+  categoryId       String?
+  category         SchoolInboxCategory?       @relation(fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  /// COM-004 FR .12, BR .9: SCHOOL_INBOX only. A parent's new message reopens a resolved one.
+  status           DirectInboxStatus          @default(OPEN)
+  resolvedAt       DateTime?
+  resolvedById     String?
+  resolvedBy       User?                      @relation("InboxResolvedBy", fields: [resolvedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
   parentUserId     String
   parentUser       User                       @relation("DirectParent", fields: [parentUserId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   studentId        String?
   student          Student?                   @relation(fields: [studentId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  /// COM-004: who opened it, staff or the parent (BR-COM-004.11 and the adoption metric).
+  startedById      String?
+  startedBy        User?                      @relation("DirectStartedBy", fields: [startedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
   staffLastReadAt  DateTime?
   parentLastReadAt DateTime?
   lastMessageAt    DateTime                   @default(now())
@@ -1190,7 +1235,95 @@ model DirectConversation {
   @@index([staffUserId, lastMessageAt])
   @@index([parentUserId, lastMessageAt])
   @@index([studentId])
+  @@index([schoolId, kind, lastMessageAt])
+  @@index([assigneeUserId])
   @@map("direct_conversations")
+}
+
+/// COM-004 FR .10: what happened to an inbox conversation's assignment (later also its status).
+enum DirectInboxEventType {
+  ASSIGNED
+  UNASSIGNED
+  RESOLVED
+  REOPENED
+  CATEGORY_CHANGED
+}
+
+/// COM-004 FR .16, BR .13: a school's inbox categories (Pagos, Transporte…), chosen by the parent.
+model SchoolInboxCategory {
+  id                    String               @id @default(cuid())
+  schoolId              String
+  school                School               @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  name                  String
+  position              Int
+  active                Boolean              @default(true)
+  /// New conversations in this category go to this handler, while they still handle the school.
+  defaultAssigneeUserId String?
+  defaultAssignee       User?                @relation("InboxCategoryAssignee", fields: [defaultAssigneeUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+  conversations         DirectConversation[]
+  events                DirectInboxEvent[]
+
+  @@unique([schoolId, name])
+  @@index([schoolId, position])
+  @@map("school_inbox_categories")
+}
+
+/// COM-004 BR .10: when each handler last opened an inbox conversation (unread is per handler).
+model DirectInboxRead {
+  conversationId String
+  conversation   DirectConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  userId         String
+  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  lastReadAt     DateTime
+
+  @@id([conversationId, userId])
+  @@index([userId])
+  @@map("direct_inbox_reads")
+}
+
+/// COM-004 BR .9: an inbox conversation is open (unassigned or assigned) or resolved.
+enum DirectInboxStatus {
+  OPEN
+  RESOLVED
+}
+
+/// COM-004 FR .10: the assignment history of an inbox conversation, shown to staff only.
+model DirectInboxEvent {
+  id             String               @id @default(cuid())
+  conversationId String
+  conversation   DirectConversation   @relation(fields: [conversationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  type           DirectInboxEventType
+  /// Who did it; null when it happened automatically.
+  actorId        String?
+  actor          User?                @relation("InboxEventActor", fields: [actorId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  /// ASSIGNED: the new assignee. UNASSIGNED: the one who was assigned.
+  assigneeUserId String?
+  assignee       User?                @relation("InboxEventAssignee", fields: [assigneeUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  /// CATEGORY_CHANGED: the new category.
+  categoryId     String?
+  category       SchoolInboxCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  createdAt      DateTime             @default(now())
+
+  @@index([conversationId, createdAt])
+  @@map("direct_inbox_events")
+}
+
+/// COM-004 FR .15, BR .6: a user who handles a school's inbox. Admins handle every school without a row.
+model SchoolInboxHandler {
+  id        String   @id @default(cuid())
+  schoolId  String
+  school    School   @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  userId    String
+  user      User     @relation("InboxHandler", fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  addedById String?
+  addedBy   User?    @relation("InboxHandlerAddedBy", fields: [addedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([schoolId, userId])
+  @@index([userId])
+  @@map("school_inbox_handlers")
 }
 
 model DirectMessage {

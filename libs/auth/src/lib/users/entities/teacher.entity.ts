@@ -8,6 +8,9 @@ export class UserTeacher
   phoneNumber: string;
   personalEmail: string;
   about: string;
+  /** COM-004-S07 */
+  acceptsParentMessages: boolean;
+  officeHours: string | null;
     id: string;
     firstName: string;
     middleName: string;

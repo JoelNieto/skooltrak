@@ -49,6 +49,14 @@ export const studentGuard: CanMatchFn = async () => {
   return urlTreeIfMeMissing(auth, router) ?? auth.role() === 'STUDENT';
 };
 
+/** COM-004: school office staff (Personal administrativo). */
+export const staffGuard: CanMatchFn = async () => {
+  const auth = inject(Auth);
+  const router = inject(Router);
+  await auth.waitUntilReady();
+  return urlTreeIfMeMissing(auth, router) ?? auth.role() === 'STAFF';
+};
+
 export const parentGuard: CanMatchFn = async () => {
   const auth = inject(Auth);
   const router = inject(Router);

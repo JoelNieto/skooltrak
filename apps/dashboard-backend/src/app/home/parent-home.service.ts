@@ -1,4 +1,4 @@
-import { personName, preview } from '@/shared';
+import { personName, preview, SCHOOL_STAFF_NAME } from '@/shared';
 import type { AuthUserContext } from '@/auth';
 import { AttendanceStatus } from '@generated/prisma';
 import { ForbiddenException, Injectable } from '@nestjs/common';
@@ -207,6 +207,7 @@ export class ParentHomeService {
       select: {
         id: true,
         parentLastReadAt: true,
+        kind: true,
         staffUser: { select: { name: true, firstName: true, lastName: true } },
         messages: {
           orderBy: { createdAt: 'desc' },
@@ -220,8 +221,9 @@ export class ParentHomeService {
       const last = c.messages[0];
       return {
         id: c.id,
-        title: personName(c.staffUser),
-        senderName: personName(last.sender),
+        // COM-004 BR .14: a school inbox conversation is with "Personal de la escuela", never a person.
+        title: c.kind === 'SCHOOL_INBOX' ? SCHOOL_STAFF_NAME : personName(c.staffUser),
+        senderName: c.kind === 'SCHOOL_INBOX' && last.senderId !== userId ? SCHOOL_STAFF_NAME : personName(last.sender),
         lastMessageAt: last.createdAt.toISOString(),
         preview: preview(last.body, PREVIEW_LENGTH),
         unread: last.senderId !== userId && (!c.parentLastReadAt || last.createdAt > c.parentLastReadAt),

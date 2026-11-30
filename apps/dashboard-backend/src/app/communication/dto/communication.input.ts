@@ -1,5 +1,5 @@
 import { ChannelReplyVisibilityKey, CREATABLE_CHANNEL_SCOPES, CreatableChannelScopeKey } from '@/shared';
-import { IsBoolean, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 const VISIBILITIES: ChannelReplyVisibilityKey[] = ['PUBLIC', 'PRIVATE'];
 
@@ -121,6 +121,129 @@ export class StartDirectInput {
   @IsString()
   @MaxLength(5000)
   body?: string;
+}
+
+/** `POST /v1/communication/direct/teachers` (FR-COM-004.2): a parent writes to a child's teacher. */
+export class StartTeacherDirectInput {
+  @IsString()
+  @IsNotEmpty()
+  teacherUserId: string;
+
+  /** The child the conversation is about (required, BR-COM-004.2). */
+  @IsString()
+  @IsNotEmpty({ message: 'Elige a tu acudido' })
+  studentId: string;
+
+  /** The first message (required, BR-COM-004.3). */
+  @IsString()
+  @IsNotEmpty({ message: 'El mensaje no puede estar vacío' })
+  @MaxLength(5000)
+  body: string;
+}
+
+/** `PUT /v1/communication/direct/preferences` (FR-COM-004.5, .6): a teacher's preferences. */
+export class DirectPreferencesInput {
+  @IsOptional()
+  @IsBoolean()
+  acceptsParentMessages?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120, { message: 'El horario de atención debe tener hasta 120 caracteres' })
+  officeHours?: string | null;
+}
+
+/** `POST /v1/communication/direct/inbox` (FR-COM-004.7): a parent writes to the school's inbox. */
+export class StartInboxInput {
+  @IsString()
+  @IsNotEmpty({ message: 'Elige a tu acudido' })
+  studentId: string;
+
+  /** COM-004 FR .7, BR .13: one of the school's active categories. */
+  @IsString()
+  @IsNotEmpty({ message: 'Elige una categoría' })
+  categoryId: string;
+
+  @IsString()
+  @MinLength(3, { message: 'El asunto debe tener entre 3 y 120 caracteres' })
+  @MaxLength(120, { message: 'El asunto debe tener entre 3 y 120 caracteres' })
+  subject: string;
+
+  @IsString()
+  @IsNotEmpty({ message: 'El mensaje no puede estar vacío' })
+  @MaxLength(5000)
+  body: string;
+}
+
+/** `POST /v1/communication/inbox/:id/assign` (FR-COM-004.10). No assignee: the caller takes it. */
+export class AssignInboxInput {
+  @IsOptional()
+  @IsString()
+  assigneeUserId?: string;
+}
+
+/** `POST /v1/communication/inbox/schools/:schoolId/categories` (FR-COM-004.16). */
+export class CreateInboxCategoryInput {
+  @IsString()
+  @IsNotEmpty({ message: 'Indica el nombre' })
+  @MaxLength(40)
+  name: string;
+
+  @IsOptional()
+  @IsString()
+  defaultAssigneeUserId?: string | null;
+}
+
+/** `PATCH /v1/communication/inbox/schools/:schoolId/categories/:id` (FR-COM-004.16). */
+export class UpdateInboxCategoryInput {
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  name?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  active?: boolean;
+
+  @IsOptional()
+  @IsIn(['UP', 'DOWN'])
+  move?: 'UP' | 'DOWN';
+
+  /** A handler of the school, or null to clear. */
+  @IsOptional()
+  @IsString()
+  defaultAssigneeUserId?: string | null;
+}
+
+/** `PATCH /v1/communication/inbox/:id` (FR-COM-004.12): move to another category. */
+export class UpdateInboxConversationInput {
+  @IsString()
+  @IsNotEmpty()
+  categoryId: string;
+}
+
+/** `POST /v1/communication/inbox/schools/:schoolId/invitations` (FR-COM-004.17). */
+export class InviteStaffInput {
+  @IsString()
+  @IsNotEmpty({ message: 'Indica el nombre' })
+  @MaxLength(80)
+  firstName: string;
+
+  @IsString()
+  @IsNotEmpty({ message: 'Indica el apellido' })
+  @MaxLength(80)
+  lastName: string;
+
+  @IsEmail({}, { message: 'Indica un correo válido' })
+  @MaxLength(254)
+  email: string;
+}
+
+/** `POST /v1/communication/inbox/schools/:schoolId/handlers` (FR-COM-004.15). */
+export class AddInboxHandlerInput {
+  @IsString()
+  @IsNotEmpty()
+  userId: string;
 }
 
 /** `POST /v1/communication/direct/:id/report` (FR-COM-003.20). */

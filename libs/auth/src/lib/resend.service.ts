@@ -10,6 +10,17 @@ if (!apiKey) {
 
 const resend = new Resend(apiKey);
 
+
+/** Accounts created by the school and set up by the invitee (COM-004-S08 adds office staff). */
+export type InvitedRole = 'teacher' | 'student' | 'staff';
+const INVITED_ROLE_LABELS: Record<InvitedRole, string> = {
+  teacher: 'docente',
+  student: 'estudiante',
+  staff: 'personal administrativo',
+};
+/** The seeded role behind each invited role. */
+export const INVITED_ROLE_NAMES: Record<string, InvitedRole> = { TEACHER: 'teacher', STUDENT: 'student', STAFF: 'staff' };
+
 export async function sendEmail({ to, subject, html }: { to: string; subject: string; html: string }) {
   const from = process.env['EMAIL_FROM'] || 'noreply@skooltrak.com';
 
@@ -41,11 +52,11 @@ export async function sendWelcomeEmail({
 }: {
   to: string;
   name: string;
-  role: 'teacher' | 'student';
+  role: InvitedRole;
   organizationName: string;
   resetPasswordUrl: string;
 }) {
-  const roleLabel = role === 'teacher' ? 'docente' : 'estudiante';
+  const roleLabel = INVITED_ROLE_LABELS[role];
   const subject = `Bienvenido a Skooltrak - Configura tu cuenta`;
 
   const html = `
@@ -99,7 +110,7 @@ export async function sendUserInvitation({
   prisma: PrismaClient;
   email: string;
   name: string;
-  role: 'teacher' | 'student';
+  role: InvitedRole;
   organizationName: string;
 }) {
   const appUrl = process.env['APP_URL'] || 'http://localhost:4200';

@@ -1,6 +1,6 @@
 import { AuthUserContext } from '@/auth';
 import { EnrollmentStatus, Prisma } from '@generated/prisma';
-import { ForbiddenException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { ACTIVE_ENROLLMENT } from '../courses/course-roster';
 import { PrismaService } from '../prisma.service';
 import { teacherClassGroupWhere } from '../teachers/teacher-scope';
@@ -97,4 +97,40 @@ export function reachableStudentWhere(staff: StaffCaller): Prisma.StudentWhereIn
       { classGroup: teacherClassGroupWhere(staff.teacherId) },
     ],
   };
+}
+
+/**
+ * COM-004 BR .1: the students a teacher teaches or counsels. The teacher of a course the student is
+ * on (active roster), or the homeroom teacher of the student's class group. This is narrower than
+ * {@link reachableStudentWhere}, so a parent only reaches the teachers who actually teach their child.
+ */
+export function taughtByWhere(teacherId: string): Prisma.StudentWhereInput {
+  return {
+    OR: [
+      { courseEnrollments: { some: { ...ACTIVE_ENROLLMENT, course: { teacherId } } } },
+      { classGroup: { teacherId } },
+    ],
+  };
+}
+
+/** COM-004 BR .1 / .11: an active student linked to the parent user. */
+export function parentChildWhere(parentUserId: string): Prisma.StudentWhereInput {
+  return { enrollmentStatus: EnrollmentStatus.ACTIVE, parents: { some: { userId: parentUserId } } };
+}
+
+export const SCHOOL_ADMINS_ONLY = 'Solo los administradores configuran la bandeja de la escuela';
+export const SCHOOL_NOT_FOUND = 'Escuela no encontrada';
+
+/** COM-004: an admin of the organization the school belongs to (403 for anyone else, 404 for another organization's school). */
+export async function requireSchoolAdmin(
+  prisma: PrismaService,
+  user: AuthUserContext | undefined,
+  schoolId: string,
+  forbidden = SCHOOL_ADMINS_ONLY,
+): Promise<{ userId: string; organizationId: string }> {
+  const me = requireUser(user);
+  if (!isAdminRole(roleOf(me)) || !me.organizationId) throw new ForbiddenException(forbidden);
+  const school = await prisma.school.count({ where: { id: schoolId, organizationId: me.organizationId } });
+  if (!school) throw new NotFoundException(SCHOOL_NOT_FOUND);
+  return { userId: me.userId, organizationId: me.organizationId };
 }

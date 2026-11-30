@@ -32,6 +32,8 @@ type AdminAttention = {
     overdueCharges: { count: number; amount: number; families: number } | null;
     failedImports: number;
     plansWithoutScale: number;
+    /** COM-004 FR .13 */
+    inbox: { total: number; unassigned: number; awaitingAnswer: number };
   };
 };
 
@@ -435,6 +437,22 @@ export default class Home {
         label: t.failedImports === 1 ? 'Importación con errores' : 'Importaciones con errores',
         detail: 'Últimos 30 días',
         link: '/admin/imports',
+      });
+    }
+    // COM-004 FR .13: parents' questions waiting in the school inbox.
+    const inboxCount = t.inbox?.total ?? 0;
+    if (inboxCount) {
+      const parts = [
+        t.inbox.unassigned ? `${t.inbox.unassigned} sin asignar` : '',
+        t.inbox.awaitingAnswer ? `${t.inbox.awaitingAnswer} por responder` : '',
+      ].filter(Boolean);
+      tiles.push({
+        icon: 'inbox',
+        iconClass: 'bg-action-subtle text-action',
+        count: inboxCount,
+        label: inboxCount === 1 ? 'Pregunta en la bandeja' : 'Preguntas en la bandeja',
+        detail: parts.join(' · '),
+        link: '/communication/inbox',
       });
     }
     if (t.plansWithoutScale) {

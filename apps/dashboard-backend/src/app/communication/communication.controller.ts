@@ -1,17 +1,21 @@
 import { AuthenticatedRequest, BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
 import { CommunicationUnread, CREATABLE_CHANNEL_SCOPES, CreatableChannelScopeKey } from '@/shared';
-import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { ChannelsService } from './channels.service';
 import { DirectService } from './direct.service';
+import { InboxService } from './inbox.service';
 import {
   CreateChannelInput,
   CreateChannelPostInput,
   CreateChannelReplyInput,
+  DirectPreferencesInput,
   ReportDirectInput,
   ResolveDirectReportInput,
   SendDirectMessageInput,
   StartDirectInput,
+  StartInboxInput,
+  StartTeacherDirectInput,
   UpdateChannelInput,
 } from './dto/communication.input';
 
@@ -25,16 +29,19 @@ export class CommunicationController {
   constructor(
     private readonly channels: ChannelsService,
     private readonly direct: DirectService,
+    private readonly inbox: InboxService,
   ) {}
 
   @Get('unread')
   @ApiOperation({ summary: 'Unread channel posts and direct messages (FR-COM-003.15)' })
   async unread(@Req() req: AuthenticatedRequest): Promise<CommunicationUnread> {
-    const [channels, direct] = await Promise.all([
+    const [channels, direct, inbox] = await Promise.all([
       this.channels.unreadCount(req.user),
       this.direct.unreadCount(req.user),
+      // COM-004 FR .13
+      this.inbox.badge(req.user),
     ]);
-    return { channels, direct };
+    return { channels, direct, inbox };
   }
 
   // ── Channels ────────────────────────────────────────────────────────────
@@ -160,6 +167,55 @@ export class CommunicationController {
   @ApiOperation({ summary: 'Start or reopen a conversation with a parent (FR-COM-003.12)' })
   startDirect(@Req() req: AuthenticatedRequest, @Body() input: StartDirectInput) {
     return this.direct.start(req.user, input);
+  }
+
+  // COM-004-S01. Declared before `direct/:id` so "teachers" isn't read as an id.
+  @Get('direct/teachers')
+  @RequirePermissions(Perm.COMMUNICATION_DIRECT)
+  @ApiQuery({ name: 'studentId', required: true })
+  @ApiOperation({ summary: "Teachers a parent may write to about a child (FR-COM-004.1, BR-COM-004.1)" })
+  directTeachers(@Req() req: AuthenticatedRequest, @Query('studentId') studentId: string) {
+    if (!studentId) throw new BadRequestException('Elige a tu acudido');
+    return this.direct.teachers(req.user, studentId);
+  }
+
+  @Post('direct/teachers')
+  @RequirePermissions(Perm.COMMUNICATION_DIRECT)
+  @ApiOperation({ summary: "A parent starts or reopens a conversation with a child's teacher (FR-COM-004.2)" })
+  startTeacherDirect(@Req() req: AuthenticatedRequest, @Body() input: StartTeacherDirectInput) {
+    return this.direct.startWithTeacher(req.user, input);
+  }
+
+  // COM-004-S07. Declared before `direct/:id` so "preferences" isn't read as an id.
+  @Get('direct/preferences')
+  @RequirePermissions(Perm.COMMUNICATION_DIRECT)
+  @ApiOperation({ summary: "A teacher's direct-message preferences (FR-COM-004.5, .6)" })
+  directPreferences(@Req() req: AuthenticatedRequest) {
+    return this.direct.preferences(req.user);
+  }
+
+  @Put('direct/preferences')
+  @RequirePermissions(Perm.COMMUNICATION_DIRECT)
+  @ApiOperation({ summary: 'Accept parent messages or not, and the horario de atención (FR-COM-004.5, .6)' })
+  updateDirectPreferences(@Req() req: AuthenticatedRequest, @Body() input: DirectPreferencesInput) {
+    return this.direct.updatePreferences(req.user, input);
+  }
+
+  // COM-004-S02. Declared before `direct/:id` so "schools" isn't read as an id.
+  @Get('direct/schools')
+  @RequirePermissions(Perm.COMMUNICATION_DIRECT)
+  @ApiQuery({ name: 'studentId', required: true })
+  @ApiOperation({ summary: "The school inbox a parent may write to about a child (FR-COM-004.7, BR-COM-004.4)" })
+  directSchools(@Req() req: AuthenticatedRequest, @Query('studentId') studentId: string) {
+    if (!studentId) throw new BadRequestException('Elige a tu acudido');
+    return this.direct.inboxSchools(req.user, studentId);
+  }
+
+  @Post('direct/inbox')
+  @RequirePermissions(Perm.COMMUNICATION_DIRECT)
+  @ApiOperation({ summary: 'A parent writes to "Personal de la escuela" (FR-COM-004.7)' })
+  startInbox(@Req() req: AuthenticatedRequest, @Body() input: StartInboxInput) {
+    return this.direct.startInbox(req.user, input);
   }
 
   // FR-COM-003.20, BR .14 (S04). Declared before `direct/:id` so "reports" isn't read as an id.

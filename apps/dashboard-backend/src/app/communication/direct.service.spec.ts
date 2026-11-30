@@ -96,8 +96,8 @@ describe('DirectService (COM-003)', () => {
     await service.start(teacher, { parentUserId: 'u-parent', studentId: 'st-1' });
     await service.start(admin, { parentUserId: 'u-parent', studentId: 'st-9' });
     expect(created).toEqual([
-      { organizationId: 'org-1', staffUserId: 'u-teacher', parentUserId: 'u-parent', studentId: 'st-1' },
-      { organizationId: 'org-1', staffUserId: 'u-admin', parentUserId: 'u-parent', studentId: 'st-9' },
+      { organizationId: 'org-1', staffUserId: 'u-teacher', parentUserId: 'u-parent', studentId: 'st-1', startedById: 'u-teacher' },
+      { organizationId: 'org-1', staffUserId: 'u-admin', parentUserId: 'u-parent', studentId: 'st-9', startedById: 'u-admin' },
     ]);
   });
 

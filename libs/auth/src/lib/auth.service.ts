@@ -20,7 +20,7 @@ import { RequestJoinSchoolInput } from './dto/request-join-school.input';
 import { SignUpInput } from './dto/sign-up.input';
 import { PrismaService } from './prisma.service';
 import { AuthTokenService } from './auth-token.service';
-import { sendEmail, sendMagicLinkEmail, sendUserInvitation } from './resend.service';
+import { INVITED_ROLE_NAMES, InvitedRole, sendEmail, sendMagicLinkEmail, sendUserInvitation } from './resend.service';
 
 /** Enrollment codes older than this are considered expired and must be regenerated. */
 export const ENROLLMENT_CODE_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
@@ -289,7 +289,7 @@ export class AuthService {
    */
   async checkPendingInvitation(email: string): Promise<{
     hasPendingInvitation: boolean;
-    role?: 'student' | 'teacher';
+    role?: InvitedRole;
     organizationName?: string;
   }> {
     const user = await this.prisma.user.findUnique({
@@ -301,11 +301,11 @@ export class AuthService {
       return { hasPendingInvitation: false };
     }
 
-    const roleName = user.role?.name;
-    if (roleName === 'STUDENT' || roleName === 'TEACHER') {
+    const role = INVITED_ROLE_NAMES[user.role?.name ?? ''];
+    if (role) {
       return {
         hasPendingInvitation: true,
-        role: roleName.toLowerCase() as 'student' | 'teacher',
+        role,
         organizationName: user.organization?.name ?? undefined,
       };
     }
@@ -332,7 +332,7 @@ export class AuthService {
       throw new Error('Usuario no encontrado');
     }
 
-    const role = user.role?.name === 'TEACHER' ? 'teacher' : 'student';
+    const role: InvitedRole = INVITED_ROLE_NAMES[user.role?.name ?? ''] ?? 'student';
     const name =
       role === 'teacher' && user.teacher
         ? `${user.teacher.firstName} ${user.teacher.fatherName}`
@@ -397,12 +397,10 @@ export class AuthService {
       throw new Error('Este usuario ya completó su registro');
     }
 
-    const roleName = user.role?.name;
-    if (roleName !== 'STUDENT' && roleName !== 'TEACHER') {
-      throw new Error('Solo se pueden reenviar invitaciones para estudiantes y docentes');
+    const role = INVITED_ROLE_NAMES[user.role?.name ?? ''];
+    if (!role) {
+      throw new Error('Solo se pueden reenviar invitaciones para estudiantes, docentes y personal administrativo');
     }
-
-    const role = roleName.toLowerCase() as 'teacher' | 'student';
     const name =
       role === 'teacher' && user.teacher
         ? `${user.teacher.firstName} ${user.teacher.fatherName}`

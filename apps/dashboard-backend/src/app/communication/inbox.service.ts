@@ -22,6 +22,7 @@ import { PrismaService } from '../prisma.service';
 import { EMAIL_IN_OTHER_ORGANIZATION } from '../teachers/teachers.service';
 import { isAdminRole, NO_STUDENTS_DIRECT, requireUser, roleOf } from './communication-access';
 import { EMPTY_MESSAGE, reopenInbox } from './direct.service';
+import { awaitsAnswer, openInboxRows } from './inbox-attention';
 
 export const INBOX_CONVERSATION_NOT_FOUND = 'Conversación no encontrada';
 export const SCHOOL_NOT_FOUND = 'Escuela no encontrada';
@@ -143,17 +144,21 @@ export class InboxService {
       take: PAGE_SIZE,
       include: INBOX_INCLUDE,
     });
-    return rows.map((c) => this.summary(c));
+    const unread = await this.unreadFor(
+      me.userId,
+      rows.map((c) => c.id),
+    );
+    return rows.map((c) => this.summary(c, unread.get(c.id) ?? 0));
   }
 
   /** FR .9: a conversation with its messages and their real authors. Opening it marks it read for the parent's *Leído*. */
   async get(user: AuthUserContext | undefined, conversationId: string): Promise<InboxConversationDetail> {
     const me = this.requireInboxUser(user);
     const conversation = await this.accessible(me, conversationId);
-    await this.prisma.directConversation.update({
-      where: { id: conversationId },
-      data: { staffLastReadAt: new Date() },
-    });
+    const now = new Date();
+    // The parent's *Leído* turns on when any handler reads it; unread is per handler (BR .10).
+    await this.prisma.directConversation.update({ where: { id: conversationId }, data: { staffLastReadAt: now } });
+    await this.markRead(conversationId, me.userId, now);
     const [messages, events] = await Promise.all([
       this.prisma.directMessage.findMany({
         where: { conversationId },
@@ -214,6 +219,7 @@ export class InboxService {
         data: { lastMessageAt: now, staffLastReadAt: now },
       }),
     ]);
+    await this.markRead(conversationId, me.userId, now);
     // BR .8: an implicit *Tomar*. Only if still unassigned, so a concurrent take wins cleanly.
     const taken = await this.prisma.directConversation.updateMany({
       where: { id: conversationId, assigneeUserId: null },
@@ -500,7 +506,46 @@ export class InboxService {
     return (await this.handlers(user, schoolId)).handlers;
   }
 
+  /**
+   * FR .13, BR .10: the sidebar badge. Open conversations of the schools the caller handles that
+   * nobody has taken, plus the caller's own awaiting an answer. 0 for anyone who handles no inbox.
+   */
+  async badge(user: AuthUserContext | undefined): Promise<number> {
+    const role = roleOf(user);
+    if (!user?.userId || !user.organizationId || role === 'STUDENT' || role === 'PARENT') return 0;
+    const me: InboxCaller = { userId: user.userId, organizationId: user.organizationId, admin: isAdminRole(role) };
+    const rows = await openInboxRows(this.prisma, this.accessWhere(me));
+    return rows.filter((r) => !r.assigneeUserId || (r.assigneeUserId === me.userId && awaitsAnswer(r))).length;
+  }
+
   // ── Internals ───────────────────────────────────────────────────────────
+
+  private markRead(conversationId: string, userId: string, at: Date) {
+    return this.prisma.directInboxRead.upsert({
+      where: { conversationId_userId: { conversationId, userId } },
+      create: { conversationId, userId, lastReadAt: at },
+      update: { lastReadAt: at },
+    });
+  }
+
+  /** BR .10: per conversation, the messages from others since the caller last opened it. */
+  private async unreadFor(userId: string, conversationIds: string[]): Promise<Map<string, number>> {
+    if (!conversationIds.length) return new Map();
+    const reads = await this.prisma.directInboxRead.findMany({
+      where: { userId, conversationId: { in: conversationIds } },
+      select: { conversationId: true, lastReadAt: true },
+    });
+    const lastRead = new Map(reads.map((r) => [r.conversationId, r.lastReadAt]));
+    const counts = await Promise.all(
+      conversationIds.map((conversationId) => {
+        const since = lastRead.get(conversationId);
+        return this.prisma.directMessage.count({
+          where: { conversationId, NOT: { senderId: userId }, ...(since ? { createdAt: { gt: since } } : {}) },
+        });
+      }),
+    );
+    return new Map(conversationIds.map((id, i) => [id, counts[i]]));
+  }
 
   /** Students never get here, whatever their role was granted (as BR-COM-003.7). */
   private requireInboxUser(user: AuthUserContext | undefined): InboxCaller {
@@ -563,7 +608,7 @@ export class InboxService {
     };
   }
 
-  private summary(c: InboxRow): InboxConversationSummary {
+  private summary(c: InboxRow, unread = 0): InboxConversationSummary {
     const last = c.messages[0];
     return {
       id: c.id,
@@ -573,6 +618,7 @@ export class InboxService {
       subject: c.subject ?? '',
       lastMessageAt: (last?.createdAt ?? c.lastMessageAt).toISOString(),
       lastMessagePreview: last ? preview(last.body) : null,
+      unread,
       // BR .10: only open conversations await an answer.
       awaitingAnswer: c.status === 'OPEN' && !!last && last.senderId === c.parentUserId,
       assignee: who(c.assignee),

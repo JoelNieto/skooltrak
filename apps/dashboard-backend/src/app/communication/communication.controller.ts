@@ -4,6 +4,7 @@ import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post,
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { ChannelsService } from './channels.service';
 import { DirectService } from './direct.service';
+import { InboxService } from './inbox.service';
 import {
   CreateChannelInput,
   CreateChannelPostInput,
@@ -27,16 +28,19 @@ export class CommunicationController {
   constructor(
     private readonly channels: ChannelsService,
     private readonly direct: DirectService,
+    private readonly inbox: InboxService,
   ) {}
 
   @Get('unread')
   @ApiOperation({ summary: 'Unread channel posts and direct messages (FR-COM-003.15)' })
   async unread(@Req() req: AuthenticatedRequest): Promise<CommunicationUnread> {
-    const [channels, direct] = await Promise.all([
+    const [channels, direct, inbox] = await Promise.all([
       this.channels.unreadCount(req.user),
       this.direct.unreadCount(req.user),
+      // COM-004 FR .13
+      this.inbox.badge(req.user),
     ]);
-    return { channels, direct };
+    return { channels, direct, inbox };
   }
 
   // ── Channels ────────────────────────────────────────────────────────────

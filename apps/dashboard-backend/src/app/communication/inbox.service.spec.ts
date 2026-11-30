@@ -72,6 +72,7 @@ function setup() {
   handlerRows = handlers;
   const sent: unknown[] = [];
   const events: Array<Record<string, unknown>> = [];
+  const reads = new Map<string, Date>();
   const assign = (row: (typeof rows)[number], userId: string | null) => {
     row.assigneeUserId = userId;
     row.assignee = userId ? person(userId) : null;
@@ -145,6 +146,19 @@ function setup() {
         return { count: hit.length };
       }),
     },
+    // COM-004-S05: per-handler read state.
+    directInboxRead: {
+      upsert: jest.fn(async ({ where, update }) => {
+        const k = `${where.conversationId_userId.conversationId}|${where.conversationId_userId.userId}`;
+        reads.set(k, update.lastReadAt);
+      }),
+      findMany: jest.fn(async ({ where }) =>
+        (where.conversationId.in as string[]).flatMap((conversationId) => {
+          const lastReadAt = reads.get(`${conversationId}|${where.userId}`);
+          return lastReadAt ? [{ conversationId, lastReadAt }] : [];
+        }),
+      ),
+    },
     directInboxEvent: {
       create: jest.fn(async ({ data }) => events.push(data)),
       createMany: jest.fn(async ({ data }) => events.push(...data)),
@@ -178,6 +192,8 @@ function setup() {
         },
       ]),
       create: jest.fn((args) => args),
+      // One message from the parent per conversation, at 10:00; unread unless opened since.
+      count: jest.fn(async ({ where }) => (where.NOT.senderId === 'u-parent' || where.createdAt ? 0 : 1)),
     },
     $transaction: jest.fn(async (ops: Array<{ data: unknown }> | ((tx: unknown) => Promise<unknown>)) => {
       // COM-004-S08: the invitation runs an interactive transaction on the same mock.
@@ -365,6 +381,43 @@ describe('InboxService (COM-004-S02)', () => {
         actorId: 'u-admin',
         assigneeUserId: 'u-staff',
       });
+    });
+  });
+
+  describe('badges (COM-004-S05)', () => {
+    it('counts unread per handler; opening marks it read only for that handler @BR-COM-004.10', async () => {
+      const { service, handlers } = setup();
+      handlers.push({ schoolId: 'S1', userId: 'u-staff2' });
+      const sofia2 = user('u-staff2', 'STAFF');
+      expect((await service.list(sofia)).map((c) => c.unread)).toEqual([1]);
+      await service.get(sofia, 'I1');
+      expect((await service.list(sofia)).map((c) => c.unread)).toEqual([0]);
+      expect((await service.list(sofia2)).map((c) => c.unread)).toEqual([1]);
+    });
+
+    it("badges unassigned ones and the caller's own awaiting an answer @FR-COM-004.13 @BR-COM-004.10", async () => {
+      const { service, prisma } = setup();
+      const open = (assigneeUserId: string | null, last: string) => ({
+        assigneeUserId,
+        parentUserId: 'u-parent',
+        messages: [{ senderId: last }],
+      });
+      prisma.directConversation.findMany.mockResolvedValueOnce([
+        open(null, 'u-parent'),
+        open(null, 'u-staff2'),
+        open('u-staff', 'u-parent'),
+        open('u-staff', 'u-staff'),
+        open('u-staff2', 'u-parent'),
+      ] as never);
+      await expect(service.badge(sofia)).resolves.toBe(3);
+      const { where } = prisma.directConversation.findMany.mock.calls[0][0] as { where: { AND: unknown[] } };
+      expect(where.AND[1]).toEqual({ kind: 'SCHOOL_INBOX', status: 'OPEN', messages: { some: {} } });
+    });
+
+    it('is 0 for parents and students @FR-COM-004.13', async () => {
+      const { service } = setup();
+      await expect(service.badge(parent)).resolves.toBe(0);
+      await expect(service.badge(student)).resolves.toBe(0);
     });
   });
 

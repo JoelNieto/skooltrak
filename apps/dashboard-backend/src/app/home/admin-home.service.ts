@@ -5,6 +5,7 @@ import { ACTIVE_ENROLLMENT } from '../courses/course-roster';
 import { PrismaService } from '../prisma.service';
 import { cents, fromCents, outstandingCents } from '../finance/charge-status';
 import { AdminAttention, AdminKpis } from './entities/admin-home.entity';
+import { inboxAttention } from '../communication/inbox-attention';
 import { addCount, attendanceRate, AttendanceStatusCounts } from './home-attendance';
 import { toThresholds } from './home-grades';
 import { PeriodRef, resolvePeriodPair } from './home-period';
@@ -47,7 +48,7 @@ export class AdminHomeService {
     const { organizationId, school, local } = ctx;
     const today = utcDate(local.date);
 
-    const [me, { current }, joinRows, missedAttendance, overdueCharges, failedImports, plansWithoutScale] =
+    const [me, { current }, joinRows, missedAttendance, overdueCharges, failedImports, plansWithoutScale, inbox] =
       await Promise.all([
         this.prisma.user.findUnique({ where: { id: ctx.userId }, select: { firstName: true, name: true } }),
         resolvePeriodPair(this.prisma, school, local.date),
@@ -66,6 +67,8 @@ export class AdminHomeService {
           },
         }),
         this.prisma.studyPlan.count({ where: { schoolId: school.id, ...PLAN_WITHOUT_METRIC } }),
+        // COM-004 FR .13
+        inboxAttention(this.prisma, organizationId, school.id),
       ]);
 
     const close = periodClose(current, local.date);
@@ -93,6 +96,7 @@ export class AdminHomeService {
         overdueCharges,
         failedImports,
         plansWithoutScale,
+        inbox,
       },
     };
   }

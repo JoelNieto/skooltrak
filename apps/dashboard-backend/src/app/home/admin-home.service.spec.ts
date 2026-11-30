@@ -40,6 +40,8 @@ describe('AdminHomeService (HOM-001-S08)', () => {
       },
       importJob: { count: jest.fn().mockResolvedValue(o['imports'] ?? 0) },
       studyPlan: { count: jest.fn().mockResolvedValue(o['plans'] ?? 0) },
+      // COM-004 FR .13: the school inbox's open conversations.
+      directConversation: { findMany: jest.fn().mockResolvedValue(o['inbox'] ?? []) },
       course: {
         findMany: jest.fn().mockImplementation(({ select }) =>
           Promise.resolve(select._count ? (o['courseCounts'] ?? []) : (o['courseScales'] ?? [])),
@@ -85,6 +87,13 @@ describe('AdminHomeService (HOM-001-S08)', () => {
         ],
         imports: 1,
         plans: 3,
+        // Unassigned and awaiting; unassigned after a staff answer; assigned and awaiting; assigned and answered.
+        inbox: [
+          { assigneeUserId: null, parentUserId: 'p1', messages: [{ senderId: 'p1' }] },
+          { assigneeUserId: null, parentUserId: 'p2', messages: [{ senderId: 'staff' }] },
+          { assigneeUserId: 'staff', parentUserId: 'p3', messages: [{ senderId: 'p3' }] },
+          { assigneeUserId: 'staff', parentUserId: 'p4', messages: [{ senderId: 'staff' }] },
+        ],
       });
 
       const { tiles, firstName } = await service.attention(admin, SCHOOL);
@@ -96,7 +105,19 @@ describe('AdminHomeService (HOM-001-S08)', () => {
         overdueCharges: { count: 3, amount: 350, families: 2 },
         failedImports: 1,
         plansWithoutScale: 3,
+        inbox: { total: 3, unassigned: 2, awaitingAnswer: 2 },
       });
+      // COM-004: only the school's own open inbox conversations.
+      expect(prisma.directConversation.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            AND: [
+              { organizationId: ORG, schoolId: SCHOOL },
+              { kind: 'SCHOOL_INBOX', status: 'OPEN', messages: { some: {} } },
+            ],
+          },
+        }),
+      );
       expect(prisma.classGroupWeeklySchedule.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In build (S01–S04, S08 in review) |
+| **Status** | In build (S01–S05, S08 in review) |
 | **Context** | COM — Communication (see [capabilities](../capabilities.md#com-communication)) |
 | **Owner** | — |
 | **Last updated** | 2026-11-30 |
@@ -158,7 +158,7 @@ Events / side effects: none in v1 (the UI polls, as in COM-003). No email (Q5, d
 | [COM-004-S02](../slices/COM-004-S02-school-inbox.md) | `STAFF` role + `COMMUNICATION_INBOX`; admins choose each school's handlers; parent writes to *Personal de la escuela*; handlers see and answer, anonymised for parents (no assignment yet; no category until S06) | .7–.9 .11 .15, BR .4–.6 .14 | In review |
 | [COM-004-S03](../slices/COM-004-S03-assignment.md) | Take, assign and reassign, with history | .9 (filters) .10, BR .6 (unassign on removal) .7 .8 | In review |
 | [COM-004-S04](../slices/COM-004-S04-resolve-reopen.md) | Resolve / reopen and parent-facing status | .8 (status) .9 (*Resueltas*) .12, BR .9 .10 | In review |
-| COM-004-S05 | Inbox badges, *por responder*, home widget for handlers | .13, BR .10 | Proposed |
+| [COM-004-S05](../slices/COM-004-S05-inbox-badges.md) | Inbox badges, *por responder*, home widget for handlers | .13, BR .10 | In review |
 | COM-004-S06 | Categories: admin management, defaults, parent picks one, filter, auto-assign | .16, BR .13 | Proposed |
 | COM-004-S07 | Teacher preferences: opt-out and *horario de atención* | .5 .6, BR .12 | Proposed |
 | [COM-004-S08](../slices/COM-004-S08-invite-staff.md) | Admins invite office staff to a school's inbox (Q9) | .17, BR .15 | In review |

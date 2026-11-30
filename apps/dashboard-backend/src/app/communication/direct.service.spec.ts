@@ -42,9 +42,7 @@ function setup(opts: { existing?: boolean } = {}) {
   const prisma = {
     teacher: { findFirst: jest.fn(async ({ where }) => (where.userId === 'u-teacher' ? { id: 'T1' } : null)) },
     student: {
-      findFirst: jest.fn(async ({ where }) =>
-        ['st-1', 'st-9'].includes(where.id) ? { id: where.id, parents: [{ id: 'p1' }] } : null,
-      ),
+      findFirst: jest.fn(async ({ where }) => (['st-1', 'st-9'].includes(where.id) ? { id: where.id, parents: [{ id: 'p1' }] } : null)),
       count: jest.fn(async ({ where }) => (reaches(where, where.AND[0].id) ? 1 : 0)),
     },
     parent: { count: jest.fn(async () => 1) },
@@ -52,10 +50,7 @@ function setup(opts: { existing?: boolean } = {}) {
       findFirst: jest.fn(async ({ where }) => {
         if (where.OR) {
           const [asStaff, asParent] = where.OR as Array<Record<string, string>>;
-          const staffIds = [
-            conversation.staffUserId,
-            ...created.map((c) => (c as { staffUserId: string }).staffUserId),
-          ];
+          const staffIds = [conversation.staffUserId, ...created.map((c) => (c as { staffUserId: string }).staffUserId)];
           if (where.id !== 'D1') return null;
           if (asParent['parentUserId'] === conversation.parentUserId) return conversation;
           return staffIds.includes(asStaff['staffUserId'])
@@ -89,12 +84,8 @@ describe('DirectService (COM-003)', () => {
 
   it('only lets staff start a conversation @BR-COM-003.1', async () => {
     const { service } = setup();
-    await expect(service.start(parent, { parentUserId: 'u-parent' })).rejects.toThrow(
-      new ForbiddenException(STAFF_ONLY),
-    );
-    await expect(service.start(student, { parentUserId: 'u-parent' })).rejects.toThrow(
-      new ForbiddenException(STAFF_ONLY),
-    );
+    await expect(service.start(parent, { parentUserId: 'u-parent' })).rejects.toThrow(new ForbiddenException(STAFF_ONLY));
+    await expect(service.start(student, { parentUserId: 'u-parent' })).rejects.toThrow(new ForbiddenException(STAFF_ONLY));
   });
 
   it("limits teachers to their students' parents; admins reach the organization @BR-COM-003.8", async () => {
@@ -105,20 +96,8 @@ describe('DirectService (COM-003)', () => {
     await service.start(teacher, { parentUserId: 'u-parent', studentId: 'st-1' });
     await service.start(admin, { parentUserId: 'u-parent', studentId: 'st-9' });
     expect(created).toEqual([
-      {
-        organizationId: 'org-1',
-        staffUserId: 'u-teacher',
-        parentUserId: 'u-parent',
-        studentId: 'st-1',
-        startedById: 'u-teacher',
-      },
-      {
-        organizationId: 'org-1',
-        staffUserId: 'u-admin',
-        parentUserId: 'u-parent',
-        studentId: 'st-9',
-        startedById: 'u-admin',
-      },
+      { organizationId: 'org-1', staffUserId: 'u-teacher', parentUserId: 'u-parent', studentId: 'st-1', startedById: 'u-teacher' },
+      { organizationId: 'org-1', staffUserId: 'u-admin', parentUserId: 'u-parent', studentId: 'st-9', startedById: 'u-admin' },
     ]);
   });
 
@@ -144,9 +123,7 @@ describe('DirectService (COM-003)', () => {
     await expect(service.get(user('u-other-parent', 'PARENT'), 'D1')).rejects.toThrow(
       new NotFoundException(CONVERSATION_NOT_FOUND),
     );
-    await expect(service.send(admin, 'D1', { body: 'Hola' })).rejects.toThrow(
-      new NotFoundException(CONVERSATION_NOT_FOUND),
-    );
+    await expect(service.send(admin, 'D1', { body: 'Hola' })).rejects.toThrow(new NotFoundException(CONVERSATION_NOT_FOUND));
   });
 
   it('lets the parent reply @FR-COM-003.13', async () => {

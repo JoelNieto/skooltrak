@@ -47,7 +47,7 @@ export class CommunicationApi {
       merge(timer(0, UNREAD_POLL_MS), this.#refreshUnread).pipe(
         switchMap(() => this.#http.get<CommunicationUnread>(`${API}/unread`)),
       ),
-    defaultValue: { channels: 0, direct: 0 },
+    defaultValue: { channels: 0, direct: 0, inbox: 0 },
   });
 
   refreshUnread() {

@@ -256,8 +256,10 @@ export interface InboxConversationSummary {
   subject: string;
   lastMessageAt: string;
   lastMessagePreview: string | null;
-  /** The latest message is from the parent, so the school owes an answer. */
+  /** The latest message is from the parent, so the school owes an answer (open ones only, BR .10). */
   awaitingAnswer: boolean;
+  /** COM-004 BR .10: messages from others since the caller last opened it; per handler. */
+  unread: number;
   /** COM-004 FR .10: the handler following it up; null while *Sin asignar*. Staff only. */
   assignee: CommPerson | null;
   /** COM-004 FR .12, BR .9. */
@@ -321,6 +323,11 @@ export interface InboxHandler {
 export interface CommunicationUnread {
   channels: number;
   direct: number;
+  /**
+   * COM-004 FR .13: school inbox conversations needing the caller, those nobody has taken plus the
+   * caller's own awaiting an answer. 0 for anyone who handles no inbox.
+   */
+  inbox: number;
 }
 
 export function personName(u: { name?: string | null; firstName?: string | null; lastName?: string | null } | null): string {

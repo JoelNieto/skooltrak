@@ -136,6 +136,41 @@ test.describe('as the parent', () => {
   });
 });
 
+// ── COM-004-S05: what needs the staff ──────────────────────────────────────
+test.describe('as the admin, at home', () => {
+  test.use({ storageState: storageStatePath('admin') });
+
+  test('the new question shows on the badges and the admin home @FR-COM-004.13 @BR-COM-004.10', async ({
+    page,
+    request,
+  }) => {
+    // Sofía's sidebar badge: one conversation nobody has taken.
+    const staff = await bearer(request, 'staff');
+    const unread = (await (await request.get(`${API}/unread`, { headers: staff })).json()) as { inbox: number };
+    expect(unread.inbox).toBe(1);
+    const list = (await (await request.get(`${API}/inbox`, { headers: staff })).json()) as {
+      subject: string;
+      unread: number;
+    }[];
+    expect(list.find((c) => c.subject === subject)?.unread).toBe(1);
+    // Teachers handle no inbox.
+    const teacher = await bearer(request, 'teacher');
+    expect(((await (await request.get(`${API}/unread`, { headers: teacher })).json()) as { inbox: number }).inbox).toBe(
+      0,
+    );
+
+    await page.goto('/home');
+    const tile = page.getByRole('link', { name: /Pregunta en la bandeja/ });
+    await expect(tile).toContainText('1 sin asignar · 1 por responder');
+    await tile.click();
+    await expect(page).toHaveURL(/\/communication\/inbox/);
+    // The admin opened the inbox list, not the conversation: Sofía's unread is untouched.
+    expect(
+      ((await (await request.get(`${API}/inbox`, { headers: staff })).json()) as { unread: number }[])[0].unread,
+    ).toBe(1);
+  });
+});
+
 test.describe('as the office staff', () => {
   test.use({ storageState: storageStatePath('staff') });
 
@@ -152,6 +187,16 @@ test.describe('as the office staff', () => {
     await page.getByRole('textbox', { name: 'Escribe un mensaje…' }).fill(answer);
     await page.getByRole('textbox', { name: 'Escribe un mensaje…' }).press('Enter');
     await expect(page.getByRole('paragraph').filter({ hasText: answer })).toBeVisible();
+
+    // COM-004-S05: opened and answered, so nothing needs Sofía any more.
+    await expect
+      .poll(async () => {
+        const res = await page.request.get(`${API}/unread`, {
+          headers: { Authorization: `Bearer ${await page.evaluate(() => localStorage.getItem('access_token'))}` },
+        });
+        return ((await res.json()) as { inbox: number }).inbox;
+      })
+      .toBe(0);
 
     // COM-004-S03, BR .8: answering an unassigned conversation assigns it to whoever answered.
     await expect(page.getByTestId('inbox-assignment')).toContainText(`Asignada a ${staffName}`);

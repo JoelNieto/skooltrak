@@ -4,14 +4,7 @@ import { validate } from 'class-validator';
 
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 
-import {
-  channelStudentWhere,
-  isClosed,
-  memberCanReply,
-  memberChannelWhere,
-  MemberContext,
-  memberKinds,
-} from './channel-audience';
+import { channelStudentWhere, isClosed, memberCanReply, memberChannelWhere, MemberContext, memberKinds } from './channel-audience';
 import {
   ADMIN_LEVEL_ONLY,
   ARCHIVED,
@@ -36,13 +29,7 @@ const teacher = user('u-teacher', 'TEACHER');
 const parent = user('u-parent', 'PARENT');
 const student = user('u-student', 'STUDENT');
 
-const placement = {
-  organizationId: 'org-1',
-  schoolId: 'S1',
-  classGroup: { studyPlanId: 'P1' },
-  classGroupId: 'G1',
-  courseEnrollments: [{ courseId: 'C1' }],
-};
+const placement = { organizationId: 'org-1', schoolId: 'S1', classGroup: { studyPlanId: 'P1' }, classGroupId: 'G1', courseEnrollments: [{ courseId: 'C1' }] };
 
 const channel = (over: Record<string, unknown> = {}) => ({
   id: 'CH1',
@@ -69,9 +56,7 @@ const channel = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-function setup(
-  opts: { channel?: ReturnType<typeof channel> | null; manages?: boolean; post?: Record<string, unknown> | null } = {},
-) {
+function setup(opts: { channel?: ReturnType<typeof channel> | null; manages?: boolean; post?: Record<string, unknown> | null } = {}) {
   const ch = opts.channel === undefined ? channel() : opts.channel;
   const created: unknown[] = [];
   const replies: unknown[] = [];
@@ -90,18 +75,12 @@ function setup(
     studyPlan: { findFirst: jest.fn(async () => ({ id: 'P1', schoolId: 'S1' })) },
     classGroup: {
       findFirst: jest.fn(async ({ where }) =>
-        where.id === 'G1' && (!where.studyPlan || where.studyPlan.courses.some.teacherId === 'T1')
-          ? { id: 'G1', schoolId: 'S1' }
-          : null,
+        where.id === 'G1' && (!where.studyPlan || where.studyPlan.courses.some.teacherId === 'T1') ? { id: 'G1', schoolId: 'S1' } : null,
       ),
     },
     course: {
       findFirst: jest.fn(async ({ where }) =>
-        where.id === 'C1'
-          ? { id: 'C1', schoolId: 'S1', teacherId: 'T1' }
-          : where.id === 'C2'
-            ? { id: 'C2', schoolId: 'S1', teacherId: 'T9' }
-            : null,
+        where.id === 'C1' ? { id: 'C1', schoolId: 'S1', teacherId: 'T1' } : where.id === 'C2' ? { id: 'C2', schoolId: 'S1', teacherId: 'T9' } : null,
       ),
     },
     channel: {
@@ -113,9 +92,7 @@ function setup(
       }),
     },
     channelPost: {
-      findFirst: jest.fn(async () =>
-        opts.post === undefined ? { id: 'POST1', requiresConfirmation: true } : opts.post,
-      ),
+      findFirst: jest.fn(async () => (opts.post === undefined ? { id: 'POST1', requiresConfirmation: true } : opts.post)),
     },
     channelPostRead: {
       findUnique: jest.fn(async () => null),
@@ -131,14 +108,7 @@ function setup(
 }
 
 const input = (over: Record<string, unknown> = {}) =>
-  ({
-    scope: 'CLASS_GROUP',
-    targetId: 'G1',
-    name: 'Avisos',
-    audienceStudents: true,
-    audienceParents: true,
-    ...over,
-  }) as never;
+  ({ scope: 'CLASS_GROUP', targetId: 'G1', name: 'Avisos', audienceStudents: true, audienceParents: true, ...over }) as never;
 
 describe('ChannelsService (COM-003)', () => {
   describe('creating', () => {
@@ -165,13 +135,7 @@ describe('ChannelsService (COM-003)', () => {
       await service.create(teacher, input({ scope: 'COURSE', targetId: 'C1' }));
       await service.create(teacher, input({ scope: 'CLASS_GROUP', targetId: 'G1' }));
       expect(created).toEqual([
-        expect.objectContaining({
-          scope: 'COURSE',
-          courseId: 'C1',
-          schoolId: 'S1',
-          organizationId: 'org-1',
-          createdById: 'u-teacher',
-        }),
+        expect.objectContaining({ scope: 'COURSE', courseId: 'C1', schoolId: 'S1', organizationId: 'org-1', createdById: 'u-teacher' }),
         expect.objectContaining({ scope: 'CLASS_GROUP', classGroupId: 'G1', schoolId: 'S1' }),
       ]);
       await expect(service.create(teacher, input({ scope: 'COURSE', targetId: 'C2' }))).rejects.toThrow(
@@ -181,9 +145,9 @@ describe('ChannelsService (COM-003)', () => {
 
     it('needs an audience, and only lets an included audience reply @FR-COM-003.2 @FR-COM-003.3', async () => {
       const { service, created } = setup();
-      await expect(service.create(admin, input({ audienceStudents: false, audienceParents: false }))).rejects.toThrow(
-        new BadRequestException(AUDIENCE_REQUIRED),
-      );
+      await expect(
+        service.create(admin, input({ audienceStudents: false, audienceParents: false })),
+      ).rejects.toThrow(new BadRequestException(AUDIENCE_REQUIRED));
       await service.create(
         admin,
         input({ audienceStudents: false, studentsCanReply: true, parentsCanReply: true, replyVisibility: 'PUBLIC' }),
@@ -232,9 +196,7 @@ describe('ChannelsService (COM-003)', () => {
     it('files a private reply under the member, a public one under nobody @FR-COM-003.4 @BR-COM-003.5', async () => {
       const priv = setup();
       await priv.service.reply(parent, 'CH1', 'POST1', { body: ' Gracias ' });
-      expect(priv.replies).toEqual([
-        { postId: 'POST1', authorId: 'u-parent', threadUserId: 'u-parent', body: 'Gracias' },
-      ]);
+      expect(priv.replies).toEqual([{ postId: 'POST1', authorId: 'u-parent', threadUserId: 'u-parent', body: 'Gracias' }]);
 
       const pub = setup({ channel: channel({ replyVisibility: 'PUBLIC' }) });
       await pub.service.reply(parent, 'CH1', 'POST1', { body: 'Gracias' });
@@ -260,9 +222,7 @@ describe('ChannelsService (COM-003)', () => {
         }),
       ]);
       const plain = setup({ post: { id: 'POST1', requiresConfirmation: false } });
-      await expect(plain.service.confirm(parent, 'CH1', 'POST1')).rejects.toThrow(
-        new BadRequestException(NO_CONFIRMATION),
-      );
+      await expect(plain.service.confirm(parent, 'CH1', 'POST1')).rejects.toThrow(new BadRequestException(NO_CONFIRMATION));
     });
   });
 
@@ -284,9 +244,7 @@ describe('ChannelsService (COM-003)', () => {
 
     it('does not post to an archived channel @FR-COM-003.5', async () => {
       const { service } = setup({ manages: true, channel: channel({ archivedAt: new Date() }) });
-      await expect(service.createPost(admin, 'CH1', { body: 'Hola' })).rejects.toThrow(
-        new ForbiddenException(ARCHIVED),
-      );
+      await expect(service.createPost(admin, 'CH1', { body: 'Hola' })).rejects.toThrow(new ForbiddenException(ARCHIVED));
     });
   });
 

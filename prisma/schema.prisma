@@ -110,6 +110,7 @@ model User {
   inboxEventsActed       DirectInboxEvent[]         @relation("InboxEventActor")
   inboxEventsAssigned    DirectInboxEvent[]         @relation("InboxEventAssignee")
   inboxResolved          DirectConversation[]       @relation("InboxResolvedBy")
+  inboxReads             DirectInboxRead[]
   inboxHandlersAdded     SchoolInboxHandler[]       @relation("InboxHandlerAddedBy")
   channelPostReminders   ChannelPostReminder[]
   directMessages         DirectMessage[]
@@ -1201,6 +1202,7 @@ model DirectConversation {
   assigneeUserId   String?
   assignee         User?                      @relation("InboxAssignee", fields: [assigneeUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
   inboxEvents      DirectInboxEvent[]
+  inboxReads       DirectInboxRead[]
   /// COM-004 FR .12, BR .9: SCHOOL_INBOX only. A parent's new message reopens a resolved one.
   status           DirectInboxStatus          @default(OPEN)
   resolvedAt       DateTime?
@@ -1235,6 +1237,19 @@ enum DirectInboxEventType {
   UNASSIGNED
   RESOLVED
   REOPENED
+}
+
+/// COM-004 BR .10: when each handler last opened an inbox conversation (unread is per handler).
+model DirectInboxRead {
+  conversationId String
+  conversation   DirectConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  userId         String
+  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  lastReadAt     DateTime
+
+  @@id([conversationId, userId])
+  @@index([userId])
+  @@map("direct_inbox_reads")
 }
 
 /// COM-004 BR .9: an inbox conversation is open (unassigned or assigned) or resolved.

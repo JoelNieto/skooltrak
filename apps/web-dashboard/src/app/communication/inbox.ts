@@ -165,8 +165,13 @@ export function eventText(e: InboxEvent, parentId?: string): string {
                   </span>
                   <span class="flex flex-col items-end gap-1 shrink-0">
                     <span class="text-[11px] text-ink-muted">{{ c.lastMessageAt | date: 'short' }}</span>
+                    @if (c.unread > 0) {
+                      <span uiBadge tone="new" size="sm" [attr.aria-label]="c.unread + ' sin leer'">{{
+                        c.unread
+                      }}</span>
+                    }
                     @if (c.awaitingAnswer) {
-                      <span uiBadge tone="new" size="sm">Por responder</span>
+                      <span uiBadge tone="warning" size="sm">Por responder</span>
                     }
                   </span>
                 </a>
@@ -366,7 +371,11 @@ export default class Inbox {
 
   constructor() {
     effect(() => {
-      if (this.conversation.hasValue()) this.list.reload();
+      // Opening one marks it read for me and may change the sidebar badge (FR .13).
+      if (this.conversation.hasValue()) {
+        this.list.reload();
+        this.#api.refreshUnread();
+      }
     });
     effect(() => {
       if (this.id()) this.reassignTo.set('');

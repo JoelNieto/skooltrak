@@ -21,6 +21,8 @@ export class AdminAttentionTiles {
   /** FAILED or with errors, last 30 days. */
   failedImports: number;
   plansWithoutScale: number;
+  /** COM-004 FR .13: the school inbox's open conversations nobody has taken, and those awaiting an answer. */
+  inbox: { total: number; unassigned: number; awaitingAnswer: number };
 }
 
 export class AdminAttention {

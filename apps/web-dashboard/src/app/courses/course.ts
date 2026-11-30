@@ -789,7 +789,7 @@ export default class Course {
 
   public addAssignment() {
     this.modal.open(AssignmentForm, {
-      title: 'Nueva asignacion',
+      title: 'Nueva asignación',
       size: 'large',
       data: {
         courseId: this.id(),

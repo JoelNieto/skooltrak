@@ -6194,6 +6194,63 @@
         ]
       }
     },
+    "/api/v1/communication/direct/teachers": {
+      "get": {
+        "operationId": "CommunicationController_directTeachers",
+        "parameters": [
+          {
+            "name": "studentId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Teachers a parent may write to about a child (FR-COM-004.1, BR-COM-004.1)",
+        "tags": [
+          "communication"
+        ]
+      },
+      "post": {
+        "operationId": "CommunicationController_startTeacherDirect",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartTeacherDirectInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A parent starts or reopens a conversation with a child's teacher (FR-COM-004.2)",
+        "tags": [
+          "communication"
+        ]
+      }
+    },
     "/api/v1/communication/direct/reports": {
       "get": {
         "operationId": "CommunicationController_listDirectReports",
@@ -12627,6 +12684,10 @@
         "properties": {}
       },
       "StartDirectInput": {
+        "type": "object",
+        "properties": {}
+      },
+      "StartTeacherDirectInput": {
         "type": "object",
         "properties": {}
       },

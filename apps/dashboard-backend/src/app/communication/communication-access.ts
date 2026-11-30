@@ -98,3 +98,22 @@ export function reachableStudentWhere(staff: StaffCaller): Prisma.StudentWhereIn
     ],
   };
 }
+
+/**
+ * COM-004 BR .1: the students a teacher teaches or counsels. The teacher of a course the student is
+ * on (active roster), or the homeroom teacher of the student's class group. This is narrower than
+ * {@link reachableStudentWhere}, so a parent only reaches the teachers who actually teach their child.
+ */
+export function taughtByWhere(teacherId: string): Prisma.StudentWhereInput {
+  return {
+    OR: [
+      { courseEnrollments: { some: { ...ACTIVE_ENROLLMENT, course: { teacherId } } } },
+      { classGroup: { teacherId } },
+    ],
+  };
+}
+
+/** COM-004 BR .1 / .11: an active student linked to the parent user. */
+export function parentChildWhere(parentUserId: string): Prisma.StudentWhereInput {
+  return { enrollmentStatus: EnrollmentStatus.ACTIVE, parents: { some: { userId: parentUserId } } };
+}

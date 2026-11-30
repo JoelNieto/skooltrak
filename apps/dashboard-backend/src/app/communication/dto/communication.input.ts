@@ -123,6 +123,24 @@ export class StartDirectInput {
   body?: string;
 }
 
+/** `POST /v1/communication/direct/teachers` (FR-COM-004.2): a parent writes to a child's teacher. */
+export class StartTeacherDirectInput {
+  @IsString()
+  @IsNotEmpty()
+  teacherUserId: string;
+
+  /** The child the conversation is about (required, BR-COM-004.2). */
+  @IsString()
+  @IsNotEmpty({ message: 'Elige a tu acudido' })
+  studentId: string;
+
+  /** The first message (required, BR-COM-004.3). */
+  @IsString()
+  @IsNotEmpty({ message: 'El mensaje no puede estar vacío' })
+  @MaxLength(5000)
+  body: string;
+}
+
 /** `POST /v1/communication/direct/:id/report` (FR-COM-003.20). */
 export class ReportDirectInput {
   @IsString()

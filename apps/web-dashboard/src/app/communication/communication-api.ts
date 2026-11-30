@@ -11,6 +11,7 @@ import type {
   DirectConversationDetail,
   DirectRecipient,
   DirectReport,
+  DirectTeacher,
 } from '@/shared';
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
@@ -126,6 +127,16 @@ export class CommunicationApi {
     return firstValueFrom(
       this.#http.post<DirectConversationDetail>(`${API}/direct`, { parentUserId, ...(studentId ? { studentId } : {}) }),
     );
+  }
+
+  /** COM-004 FR .1: the teachers a parent may write to about a child. */
+  directTeachers(studentId: string) {
+    return firstValueFrom(this.#http.get<DirectTeacher[]>(`${API}/direct/teachers`, { params: { studentId } }));
+  }
+
+  /** COM-004 FR .2: a parent starts (or reopens) the conversation with a child's teacher. */
+  startTeacherDirect(teacherUserId: string, studentId: string, body: string) {
+    return firstValueFrom(this.#http.post<DirectConversationDetail>(`${API}/direct/teachers`, { teacherUserId, studentId, body }));
   }
 
   /** COM-003 FR .20: a participant reports the conversation. */

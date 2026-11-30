@@ -1,4 +1,5 @@
 import {
+  Alert,
   Badge,
   Button,
   EmptyState,
@@ -11,7 +12,7 @@ import {
   Toast,
   UiInput,
 } from '#/ui';
-import { DirectConversationDetail, DirectConversationSummary, DirectRecipient } from '@/shared';
+import { DirectConversationDetail, DirectConversationSummary, DirectRecipient, DirectTeacher } from '@/shared';
 import { DatePipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, resource, signal } from '@angular/core';
@@ -20,18 +21,24 @@ import { Router, RouterLink } from '@angular/router';
 import Auth from '../auth/auth';
 import { errorMessage } from './channel-form';
 import { CommunicationApi } from './communication-api';
+import { ParentContext } from '../parent/parent-context.service';
 
 const API = '/api/v1/communication';
 const REFRESH_MS = 15_000;
 
+/** `GET /api/v1/home/parent/children` (HOM-001 FR .18): the parent's linked children. */
+type ParentChildren = { defaultStudentId: string | null; children: { studentId: string; name: string }[] };
+
 /**
- * COM-003 direct messages (FR .12–.14): staff ↔ parent, one to one. Staff start conversations;
- * parents reply. Students never reach this page (route needs COMMUNICATION_DIRECT, API refuses them).
+ * COM-003 direct messages (FR .12–.14): staff ↔ parent, one to one. Staff start conversations with
+ * parents; since COM-004-S01 parents also start them with their children's teachers. Students never
+ * reach this page (route needs COMMUNICATION_DIRECT, API refuses them).
  */
 @Component({
   selector: 'app-direct',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    Alert,
     PageHeader,
     RouterLink,
     Badge,
@@ -51,7 +58,7 @@ const REFRESH_MS = 15_000;
       [breadcrumbs]="[{ label: 'Inicio', link: '/' }, { label: 'Mensajes directos' }]"
       title="Mensajes directos"
       [subtitle]="isStaff() ? 'Conversaciones uno a uno con acudientes.' : 'Conversaciones con el personal y los docentes de la escuela.'"
-      [actionLabel]="isStaff() ? 'Nuevo mensaje' : undefined"
+      [actionLabel]="canStart() ? 'Nuevo mensaje' : undefined"
       actionIcon="plus"
       (action)="picking.set(true)"
     />
@@ -93,7 +100,90 @@ const REFRESH_MS = 15_000;
       </aside>
 
       <section class="flex-1 border border-line rounded-lg flex flex-col bg-surface-1 min-w-0 min-h-96">
-        @if (picking()) {
+        @if (picking() && isParent()) {
+          <!-- COM-004 FR .1–.2: the parent picks a child, then one of the child's teachers, and writes. -->
+          <div class="p-4 grid gap-4 content-start overflow-y-auto" data-testid="parent-new-message">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="type-label text-ink-strong">Nuevo mensaje</h2>
+              <button uiButton variant="ghost" size="sm" type="button" (click)="cancelPicking()">Cancelar</button>
+            </div>
+            @if (children().length > 1) {
+              <div class="grid gap-2">
+                <p class="text-sm font-medium text-ink-strong">¿Sobre quién?</p>
+                <div class="flex flex-wrap gap-2" role="group" aria-label="Acudido">
+                  @for (ch of children(); track ch.studentId) {
+                    <button
+                      uiButton
+                      size="sm"
+                      type="button"
+                      [variant]="ch.studentId === childId() ? 'primary' : 'secondary'"
+                      [attr.aria-pressed]="ch.studentId === childId()"
+                      (click)="chooseChild(ch.studentId)"
+                    >
+                      {{ ch.name }}
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+            @if (childrenRes.isLoading() || teachers.isLoading()) {
+              <div class="flex justify-center py-4"><span uiSpinner size="sm"></span></div>
+            } @else if (!childId()) {
+              <p class="text-sm text-ink-muted">No tienes acudidos vinculados.</p>
+            } @else if (teachers.error()) {
+              <p class="text-sm text-ink-muted">No puedes escribir a los docentes de este acudido.</p>
+            } @else {
+              <div class="grid gap-2">
+                <p class="text-sm font-medium text-ink-strong">¿A quién?</p>
+                <ul class="grid gap-2" aria-label="Docentes">
+                  @for (t of teachers.value() ?? []; track t.userId) {
+                    <li>
+                      <button
+                        type="button"
+                        class="w-full text-left rounded-lg border px-3 py-2 transition-colors hover:bg-surface-2"
+                        [class.border-action]="t.userId === teacherUserId()"
+                        [class.bg-action-subtle]="t.userId === teacherUserId()"
+                        [class.border-line]="t.userId !== teacherUserId()"
+                        [attr.aria-pressed]="t.userId === teacherUserId()"
+                        (click)="teacherUserId.set(t.userId)"
+                      >
+                        <span class="block font-medium text-ink-strong">{{ t.name }}</span>
+                        <span class="flex flex-wrap gap-1 mt-1">
+                          @if (t.homeroomOf) {
+                            <span uiBadge tone="info" size="sm">Consejero/a de {{ t.homeroomOf }}</span>
+                          }
+                          @for (course of t.courses; track course) {
+                            <span uiBadge tone="neutral" size="sm">{{ course }}</span>
+                          }
+                        </span>
+                      </button>
+                    </li>
+                  } @empty {
+                    <li class="text-sm text-ink-muted">Este acudido aún no tiene docentes con cuenta.</li>
+                  }
+                </ul>
+              </div>
+              @if (teacherUserId()) {
+                <form class="grid gap-2" (submit)="startWithTeacher($event)" aria-label="Mensaje al docente">
+                  <textarea
+                    uiInput
+                    rows="4"
+                    name="body"
+                    aria-label="Mensaje"
+                    placeholder="Escribe tu mensaje…"
+                    [ngModel]="draft()"
+                    (ngModelChange)="draft.set($event)"
+                  ></textarea>
+                  <div class="flex justify-end">
+                    <button uiButton variant="primary" size="sm" type="submit" [disabled]="!draft().trim() || starting()">
+                      <ui-icon name="send" /> Enviar
+                    </button>
+                  </div>
+                </form>
+              }
+            }
+          </div>
+        } @else if (picking()) {
           <div class="p-4 grid gap-3 content-start overflow-y-auto">
             <div class="flex items-center justify-between gap-2">
               <h2 class="type-label text-ink-strong">Nuevo mensaje</h2>
@@ -195,15 +285,28 @@ const REFRESH_MS = 15_000;
                 </p>
               }
             </lib-thread-scroll-pane>
-            <lib-thread-composer [disabled]="sending()" (send)="send($event)" />
+            @if (c.open) {
+              <lib-thread-composer [disabled]="sending()" (send)="send($event)" />
+            } @else {
+              <!-- COM-004 FR .4, BR .11: closed when the teacher no longer teaches the child. -->
+              <div class="p-3 border-t border-line">
+                <div uiAlert tone="warning" data-testid="direct-closed">
+                  @if (c.side === 'PARENT') {
+                    Esta conversación está cerrada: {{ c.counterpart.name }} ya no es docente de {{ c.student?.name }}.
+                  } @else {
+                    Esta conversación está cerrada: ya no eres docente de {{ c.student?.name }}.
+                  }
+                </div>
+              </div>
+            }
           }
         } @else {
           <div class="p-4">
             <lib-empty-state
               title="Elige una conversación"
-              [description]="isStaff() ? 'O empieza una nueva con un acudiente.' : 'Aquí verás los mensajes que te envíe la escuela.'"
+              [description]="isStaff() ? 'O empieza una nueva con un acudiente.' : 'O escribe a un docente de tu acudido.'"
               icon="message-circle"
-              [actionLabel]="isStaff() ? 'Nuevo mensaje' : undefined"
+              [actionLabel]="canStart() ? 'Nuevo mensaje' : undefined"
               (action)="picking.set(true)"
             />
           </div>
@@ -221,7 +324,12 @@ export default class Direct {
   /** Route param on /communication/direct/:id. */
   readonly id = input<string>();
 
+  #ctx = inject(ParentContext);
+
   readonly isStaff = computed(() => !this.#auth.isParent() && !this.#auth.isStudent());
+  readonly isParent = computed(() => this.#auth.isParent());
+  /** COM-004: staff start conversations with parents, and parents with their children's teachers. */
+  readonly canStart = computed(() => this.isStaff() || this.isParent());
   readonly picking = signal(false);
   readonly query = signal('');
   readonly starting = signal(false);
@@ -243,8 +351,34 @@ export default class Direct {
     return !!messages[messages.length - 1]?.mine;
   });
 
+  // ── COM-004-S01: parent → teacher ──
+  readonly childrenRes = httpResource<ParentChildren>(() =>
+    this.isParent() && this.picking() ? '/api/v1/home/parent/children' : undefined,
+  );
+  readonly children = computed(() => this.childrenRes.value()?.children ?? []);
+  readonly #chosenChild = signal<string | null>(null);
+  /** The chosen child, else the shared switcher's child, else the parent home's default. */
+  readonly childId = computed(() => {
+    const list = this.children();
+    const has = (id: string | null | undefined) => !!id && list.some((c) => c.studentId === id);
+    const chosen = this.#chosenChild();
+    if (has(chosen)) return chosen;
+    const ctx = this.#ctx.selectedChild()?.studentId;
+    if (has(ctx)) return ctx as string;
+    return this.childrenRes.value()?.defaultStudentId ?? list[0]?.studentId ?? null;
+  });
+  readonly teachers = resource({
+    params: () => {
+      const studentId = this.isParent() && this.picking() ? this.childId() : null;
+      return studentId ? { studentId } : undefined;
+    },
+    loader: ({ params }): Promise<DirectTeacher[]> => this.#api.directTeachers(params.studentId),
+  });
+  readonly teacherUserId = signal<string | null>(null);
+  readonly draft = signal('');
+
   readonly recipients = resource({
-    params: () => (this.picking() ? { q: this.query().trim() } : undefined),
+    params: () => (this.picking() && this.isStaff() ? { q: this.query().trim() } : undefined),
     loader: async ({ params, abortSignal }): Promise<DirectRecipient[]> => {
       await new Promise((resolve) => setTimeout(resolve, 250));
       if (abortSignal.aborted) return [];
@@ -276,6 +410,37 @@ export default class Direct {
       const c = await this.#api.startDirect(parentUserId, studentId);
       this.picking.set(false);
       this.query.set('');
+      this.list.reload();
+      this.#router.navigate(['/communication/direct', c.id]);
+    } catch (e) {
+      this.#toast.showError(errorMessage(e));
+    } finally {
+      this.starting.set(false);
+    }
+  }
+
+  chooseChild(studentId: string) {
+    this.#chosenChild.set(studentId);
+    this.teacherUserId.set(null);
+  }
+
+  cancelPicking() {
+    this.picking.set(false);
+    this.teacherUserId.set(null);
+    this.draft.set('');
+  }
+
+  /** COM-004 FR .2: start or reopen the conversation with the chosen teacher, with the first message. */
+  async startWithTeacher(event: Event) {
+    event.preventDefault();
+    const teacherUserId = this.teacherUserId();
+    const studentId = this.childId();
+    const body = this.draft().trim();
+    if (!teacherUserId || !studentId || !body) return;
+    this.starting.set(true);
+    try {
+      const c = await this.#api.startTeacherDirect(teacherUserId, studentId, body);
+      this.cancelPicking();
       this.list.reload();
       this.#router.navigate(['/communication/direct', c.id]);
     } catch (e) {

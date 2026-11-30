@@ -5,6 +5,7 @@ import {
   DirectRecipient,
   DirectReport,
   DirectReview,
+  DirectTeacher,
   personName,
   preview,
 } from '@/shared';
@@ -14,12 +15,20 @@ import { PrismaService } from '../prisma.service';
 import {
   isAdminRole,
   NO_STUDENTS_DIRECT,
+  parentChildWhere,
   reachableStudentWhere,
   requireStaff,
   requireUser,
   roleOf,
+  taughtByWhere,
 } from './communication-access';
-import { ReportDirectInput, ResolveDirectReportInput, SendDirectMessageInput, StartDirectInput } from './dto/communication.input';
+import {
+  ReportDirectInput,
+  ResolveDirectReportInput,
+  SendDirectMessageInput,
+  StartDirectInput,
+  StartTeacherDirectInput,
+} from './dto/communication.input';
 
 export const CONVERSATION_NOT_FOUND = 'Conversación no encontrada';
 export const PARENT_NOT_REACHABLE = 'Solo puedes escribir a acudientes de tus estudiantes';
@@ -27,6 +36,11 @@ export const PARENT_NOT_LINKED = 'El acudiente no está vinculado a ese estudian
 export const ADMINS_ONLY = 'Solo los administradores revisan conversaciones reportadas';
 export const REPORT_NOT_FOUND = 'Reporte no encontrado';
 export const ALREADY_RESOLVED = 'Este reporte ya fue resuelto';
+export const PARENTS_ONLY = 'Solo los acudientes escriben a los docentes desde aquí';
+export const STUDENT_NOT_FOUND = 'Estudiante no encontrado';
+export const TEACHER_NOT_REACHABLE = 'Solo puedes escribir a los docentes de tu acudido';
+export const CONVERSATION_CLOSED = 'Esta conversación está cerrada';
+export const EMPTY_MESSAGE = 'El mensaje no puede estar vacío';
 
 const PERSON = { select: { id: true, name: true, firstName: true, lastName: true } } as const;
 const MAX_CONVERSATIONS = 100;
@@ -120,6 +134,81 @@ export class DirectService {
     }));
   }
 
+  // ── Parent → teacher (COM-004) ──────────────────────────────────────────
+
+  /**
+   * COM-004 FR .1, BR .1: the teachers a parent may write to about a child. They are the teachers of
+   * the child's courses (active roster) and the child's homeroom teacher, each with a user account. A
+   * child the parent isn't linked to, or who isn't active, is 404.
+   */
+  async teachers(user: AuthUserContext | undefined, studentId: string): Promise<DirectTeacher[]> {
+    const parent = this.requireParent(user);
+    const student = await this.parentChild(parent.userId, studentId);
+    const rows = await this.prisma.teacher.findMany({
+      where: {
+        organizationId: student.organizationId,
+        userId: { not: null },
+        OR: [
+          { courses: { some: { enrollments: { some: { studentId, excluded: false } } } } },
+          ...(student.classGroupId ? [{ classGroups: { some: { id: student.classGroupId } } }] : []),
+        ],
+      },
+      orderBy: [{ fatherName: 'asc' }, { firstName: 'asc' }],
+      select: {
+        user: PERSON,
+        courses: {
+          where: { enrollments: { some: { studentId, excluded: false } } },
+          orderBy: { name: 'asc' },
+          select: { name: true },
+        },
+        classGroups: { where: { id: student.classGroupId ?? '' }, select: { name: true } },
+      },
+    });
+    return rows.flatMap((t) =>
+      t.user
+        ? [
+            {
+              userId: t.user.id,
+              name: personName(t.user),
+              courses: t.courses.map((c) => c.name),
+              homeroomOf: t.classGroups[0]?.name ?? null,
+            },
+          ]
+        : [],
+    );
+  }
+
+  /**
+   * COM-004 FR .2, BR .1–.3: a parent writes to one of the child's teachers. This starts the
+   * conversation about that child, or reopens the existing one with the same teacher, parent and
+   * child (including one the teacher started).
+   */
+  async startWithTeacher(user: AuthUserContext | undefined, input: StartTeacherDirectInput): Promise<DirectConversationDetail> {
+    const parent = this.requireParent(user);
+    if (!input.body?.trim()) throw new BadRequestException(EMPTY_MESSAGE);
+    const student = await this.parentChild(parent.userId, input.studentId);
+    const teacher = await this.prisma.teacher.findFirst({
+      where: { userId: input.teacherUserId, organizationId: student.organizationId },
+      select: { id: true },
+    });
+    const taught =
+      !!teacher && (await this.prisma.student.count({ where: { AND: [{ id: student.id }, taughtByWhere(teacher.id)] } })) > 0;
+    if (!taught) throw new ForbiddenException(TEACHER_NOT_REACHABLE);
+
+    const key = {
+      organizationId: student.organizationId,
+      staffUserId: input.teacherUserId,
+      parentUserId: parent.userId,
+      studentId: student.id,
+    };
+    const existing = await this.prisma.directConversation.findFirst({ where: key, select: { id: true } });
+    const id =
+      existing?.id ??
+      (await this.prisma.directConversation.create({ data: { ...key, startedById: parent.userId }, select: { id: true } })).id;
+    await this.send(user, id, { body: input.body });
+    return this.get(user, id);
+  }
+
   /** FR .12: start or reopen the conversation with a parent (about a child). */
   async start(user: AuthUserContext | undefined, input: StartDirectInput): Promise<DirectConversationDetail> {
     const staff = await requireStaff(this.prisma, user);
@@ -156,6 +245,7 @@ export class DirectService {
             staffUserId: staff.userId,
             parentUserId: input.parentUserId,
             studentId,
+            startedById: staff.userId,
           },
           select: { id: true },
         })
@@ -181,11 +271,15 @@ export class DirectService {
       take: MAX_MESSAGES,
       include: { sender: PERSON },
     });
-    const openReports = await this.prisma.directConversationReport.count({ where: { conversationId, resolvedAt: null } });
+    const [openReports, open] = await Promise.all([
+      this.prisma.directConversationReport.count({ where: { conversationId, resolvedAt: null } }),
+      this.isOpen(conversation),
+    ]);
     return {
       ...this.summary(conversation, me.userId, 0),
       side,
       reported: openReports > 0,
+      open,
       messages: messages.reverse().map((m) => ({
         id: m.id,
         body: m.body,
@@ -206,7 +300,8 @@ export class DirectService {
     const me = this.requireDirectUser(user);
     const conversation = await this.participantConversation(me.userId, conversationId);
     const body = input.body.trim();
-    if (!body) throw new BadRequestException('El mensaje no puede estar vacío');
+    if (!body) throw new BadRequestException(EMPTY_MESSAGE);
+    if (!(await this.isOpen(conversation))) throw new ForbiddenException(CONVERSATION_CLOSED);
     const now = new Date();
     const [message] = await this.prisma.$transaction([
       this.prisma.directMessage.create({ data: { conversationId, senderId: me.userId, body, createdAt: now } }),
@@ -337,6 +432,47 @@ export class DirectService {
       resolvedBy: who(r.resolvedBy),
       resolution: r.resolution,
     };
+  }
+
+  /** COM-004 BR .2: only parents write to teachers this way (students get BR .7's message). */
+  private requireParent(user: AuthUserContext | undefined): AuthUserContext {
+    const me = this.requireDirectUser(user);
+    if (roleOf(me) !== 'PARENT') throw new ForbiddenException(PARENTS_ONLY);
+    return me;
+  }
+
+  /** COM-004 BR .1: an active child linked to the parent, in any organization; 404 otherwise. */
+  private async parentChild(parentUserId: string, studentId: string) {
+    const student = await this.prisma.student.findFirst({
+      where: { AND: [{ id: studentId }, parentChildWhere(parentUserId)] },
+      select: { id: true, organizationId: true, classGroupId: true },
+    });
+    if (!student) throw new NotFoundException(STUDENT_NOT_FOUND);
+    return student;
+  }
+
+  /**
+   * COM-004 BR .11: a teacher–parent conversation about a child accepts messages only while the child
+   * is active and linked to the parent, and the teacher still reaches the child. For a conversation the
+   * parent started, that means BR .1 (the teacher teaches or counsels the child). For one the teacher
+   * started, it can also be BR-COM-003.8 (the teacher's own reach). Conversations without a child, and
+   * those with staff who aren't teachers (admins), are always open.
+   */
+  private async isOpen(c: { organizationId: string; staffUserId: string; parentUserId: string; studentId: string | null; startedById?: string | null }): Promise<boolean> {
+    if (!c.studentId) return true;
+    const teacher = await this.prisma.teacher.findFirst({
+      where: { userId: c.staffUserId, organizationId: c.organizationId },
+      select: { id: true },
+    });
+    if (!teacher) return true;
+    const reach: Prisma.StudentWhereInput[] = [taughtByWhere(teacher.id)];
+    if (c.startedById !== c.parentUserId) {
+      reach.push(reachableStudentWhere({ userId: c.staffUserId, organizationId: c.organizationId, admin: false, teacherId: teacher.id }));
+    }
+    const count = await this.prisma.student.count({
+      where: { AND: [{ id: c.studentId }, parentChildWhere(c.parentUserId), { OR: reach }] },
+    });
+    return count > 0;
   }
 
   /** BR .7: students never reach direct messages, whatever their role was granted. */

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Ready (S01 Ready; decisions of 2026-11-30 below) |
+| **Status** | In build (S01 in review) |
 | **Context** | COM — Communication (see [capabilities](../capabilities.md#com-communication)) |
 | **Owner** | — |
 | **Last updated** | 2026-11-30 |
@@ -92,8 +92,8 @@ All under `/api/v1/communication` unless noted.
 | Method & path | Purpose | Permission | FRs |
 |---|---|---|---|
 | `GET direct/teachers?studentId=` | Teachers a parent may write to for a child, with their *horario de atención* | `COMMUNICATION_DIRECT` | .1 .6, BR .1 .12 |
-| `POST direct` | Extended: a parent sends `{ teacherUserId, studentId, body }` (staff keep `{ parentUserId, … }`) | `COMMUNICATION_DIRECT` | .2, BR .2 .3 .12 |
-| `POST direct/:id/messages` | Extended: refused when closed (BR .11) | `COMMUNICATION_DIRECT` | .4 |
+| `POST direct/teachers` | A parent starts or reopens the conversation `{ teacherUserId, studentId, body }` (staff keep `POST direct`, which still refuses parents) | `COMMUNICATION_DIRECT` | .2, BR .2 .3 .12 |
+| `GET direct/:id` · `POST direct/:id/messages` | Extended: `open` flag; sending is refused when closed (BR .11) | `COMMUNICATION_DIRECT` | .4 |
 | `GET direct/preferences` · `PUT direct/preferences` | Teacher's opt-out and office hours | `COMMUNICATION_DIRECT` (teachers only, `403` otherwise) | .5 .6 |
 | `GET direct/schools?studentId=` | The school inbox the parent may write to, with its active categories | `COMMUNICATION_DIRECT` | .7, BR .4 |
 | `POST direct/inbox` | Parent starts an inbox conversation `{ studentId, categoryId, subject, body }` | `COMMUNICATION_DIRECT` | .7, BR .4 .5 .13 |
@@ -145,7 +145,7 @@ Events / side effects: none in v1 (the UI polls, as in COM-003). No email (Q5, d
 ## 11. Slices
 | Slice | Title | FRs | Status |
 |---|---|---|---|
-| [COM-004-S01](../slices/COM-004-S01-parent-writes-teacher.md) | Parent writes to a child's teacher; closed when the relationship ends | .1–.4, BR .1–.3 .11 | Ready |
+| [COM-004-S01](../slices/COM-004-S01-parent-writes-teacher.md) | Parent writes to a child's teacher; closed when the relationship ends | .1–.4, BR .1–.3 .11 | In review |
 | COM-004-S02 | `STAFF` role + `COMMUNICATION_INBOX`; admins choose each school's handlers; parent writes to *Personal de la escuela*; handlers see and answer, anonymised for parents (no assignment, fixed "Otros" category) | .7–.9 .11 .14 .15, BR .4–.6 .10 .14 | Proposed |
 | COM-004-S03 | Take, assign and reassign, with history | .10, BR .7 .8 | Proposed |
 | COM-004-S04 | Resolve / reopen and parent-facing status | .12, BR .9 | Proposed |

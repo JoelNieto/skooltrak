@@ -166,6 +166,21 @@ export interface DirectConversationDetail extends DirectConversationSummary {
   messages: DirectMessage[];
   /** FR-COM-003.20: the conversation has an open report, so its organization's admins may read it. */
   reported: boolean;
+  /**
+   * COM-004 BR .11: false once the teacher no longer teaches or counsels the child, or the child is no
+   * longer active or linked. A closed conversation stays readable and accepts no messages.
+   */
+  open: boolean;
+}
+
+/** COM-004 FR .1: a teacher a parent may write to about one of their children. */
+export interface DirectTeacher {
+  userId: string;
+  name: string;
+  /** Names of the child's courses this teacher teaches. */
+  courses: string[];
+  /** The child's class group when this teacher is its homeroom teacher. */
+  homeroomOf: string | null;
 }
 
 /** FR-COM-003.20: a report on a direct conversation, as admins see it. */

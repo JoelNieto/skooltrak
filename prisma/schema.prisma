@@ -101,6 +101,7 @@ model User {
   channelPostReads       ChannelPostRead[]
   directAsStaff          DirectConversation[]       @relation("DirectStaff")
   directAsParent         DirectConversation[]       @relation("DirectParent")
+  directStarted          DirectConversation[]       @relation("DirectStartedBy")
   directReportsFiled     DirectConversationReport[] @relation("DirectReportBy")
   directReportsResolved  DirectConversationReport[] @relation("DirectReportResolver")
   directReviews          DirectConversationAccess[]
@@ -1179,6 +1180,9 @@ model DirectConversation {
   parentUser       User                       @relation("DirectParent", fields: [parentUserId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   studentId        String?
   student          Student?                   @relation(fields: [studentId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  /// COM-004: who opened it, staff or the parent (BR-COM-004.11 and the adoption metric).
+  startedById      String?
+  startedBy        User?                      @relation("DirectStartedBy", fields: [startedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
   staffLastReadAt  DateTime?
   parentLastReadAt DateTime?
   lastMessageAt    DateTime                   @default(now())

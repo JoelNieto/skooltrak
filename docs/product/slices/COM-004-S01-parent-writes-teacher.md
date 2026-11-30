@@ -4,8 +4,8 @@
 |---|---|
 | **FRD** | [COM-004](../frd/COM-004-parent-initiated-messages.md) |
 | **Implements** | FR-COM-004.1, .2, .3, .4; BR-COM-004.1, .2, .3, .11 (BR-COM-003.1 amended; BR-COM-003.7, .9 kept) |
-| **Status** | Ready |
-| **Branch** | `feat/COM-004-S01-parent-writes-teacher` |
+| **Status** | In review |
+| **Branch** | `claude/confident-ramanujan-qhosc0` |
 | **Estimate** | 2–3 days |
 | **Decided** | 2026-11-30: conversations close for both sides when the teacher no longer teaches the child (Q6) |
 
@@ -57,12 +57,12 @@ Scenario: students and other organizations stay out @BR-COM-003.7 @BR-COM-004.1
 ```
 
 ## Layers touched
-- [ ] Prisma migration: `DirectConversation.startedById String?` (backfilled to `staffUserId`), for the adoption metric. No other schema change: the conversation stays `(staffUserId = teacher, parentUserId, studentId)`.
-- [ ] Nest (`communication/`): `parentReachableTeachers(parentUserId, studentId)` in `communication-access.ts` (BR .1: active roster course teachers + homeroom teacher, with a user account); `DirectService.teachers()`; `DirectService.start()` branches on role, so a parent needs `teacherUserId` + `studentId` + `body`; staff behaviour unchanged. `DirectService.send()` and `get()` check BR .11 (an `open` flag on the detail; parent-started → BR .1 reach, teacher-started → BR-COM-003.8 reach, child active and linked). `GET direct/teachers` under `@RequirePermissions(Perm.COMMUNICATION_DIRECT)`. Reuses `requireDirectUser` (BR-COM-003.7).
-- [ ] OpenAPI → `bun run openapi`
-- [ ] Angular `communication-api.ts`: `teachers(studentId)`, extended `start`.
-- [ ] Angular `direct.ts`: closed banner + hidden composer when `open` is false; show *Nuevo mensaje* to parents; child picker (skipped with one child) → teacher list with course chips and homeroom badge → composer. `libs/ui` components only.
-- [ ] Tests: Nest unit tests for reach (roster, homeroom, excluded enrolment, inactive child, teacher without account, cross-tenant 404, student 403, closed conversation 403 for both sides and reopening); Playwright `@FR-COM-004.1` – `.4` with a new parent/teacher fixture in `fixtures.ts` + `scripts/prepare-db.ts`.
+- [x] Prisma migration: `DirectConversation.startedById String?` (backfilled to `staffUserId`), for the adoption metric. No other schema change: the conversation stays `(staffUserId = teacher, parentUserId, studentId)`.
+- [x] Nest (`communication/`): `parentReachableTeachers(parentUserId, studentId)` in `communication-access.ts` (BR .1: active roster course teachers + homeroom teacher, with a user account); `DirectService.teachers()`; `DirectService.start()` branches on role, so a parent needs `teacherUserId` + `studentId` + `body`; staff behaviour unchanged. `DirectService.send()` and `get()` check BR .11 (an `open` flag on the detail; parent-started → BR .1 reach, teacher-started → BR-COM-003.8 reach, child active and linked). `GET direct/teachers` and `POST direct/teachers` under `@RequirePermissions(Perm.COMMUNICATION_DIRECT)` (a separate endpoint, so the staff `POST direct` keeps refusing parents). Reuses `requireDirectUser` (BR-COM-003.7).
+- [x] OpenAPI → `bun run openapi`
+- [x] Angular `communication-api.ts`: `teachers(studentId)`, extended `start`.
+- [x] Angular `direct.ts`: closed banner + hidden composer when `open` is false; show *Nuevo mensaje* to parents; child picker (skipped with one child) → teacher list with course chips and homeroom badge → composer. `libs/ui` components only.
+- [x] Tests: Nest unit tests for reach (roster, homeroom, excluded enrolment, inactive child, teacher without account, cross-tenant 404, student 403, closed conversation 403 for both sides and reopening); Playwright `@FR-COM-004.1` – `.4` using the existing dataset (Paula → Tomás about Beto, reopening the COM-003 conversation; Olga not listed) in `direct.after.spec.ts`. The closing scenario (FR .4) is covered by Nest unit tests only: toggling a roster in e2e would race the other `after` specs that assert on the same rosters.
 
 ## Out of scope for this slice
 - The school inbox (S02+).

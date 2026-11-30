@@ -12,6 +12,7 @@ import {
   ResolveDirectReportInput,
   SendDirectMessageInput,
   StartDirectInput,
+  StartTeacherDirectInput,
   UpdateChannelInput,
 } from './dto/communication.input';
 
@@ -160,6 +161,23 @@ export class CommunicationController {
   @ApiOperation({ summary: 'Start or reopen a conversation with a parent (FR-COM-003.12)' })
   startDirect(@Req() req: AuthenticatedRequest, @Body() input: StartDirectInput) {
     return this.direct.start(req.user, input);
+  }
+
+  // COM-004-S01. Declared before `direct/:id` so "teachers" isn't read as an id.
+  @Get('direct/teachers')
+  @RequirePermissions(Perm.COMMUNICATION_DIRECT)
+  @ApiQuery({ name: 'studentId', required: true })
+  @ApiOperation({ summary: "Teachers a parent may write to about a child (FR-COM-004.1, BR-COM-004.1)" })
+  directTeachers(@Req() req: AuthenticatedRequest, @Query('studentId') studentId: string) {
+    if (!studentId) throw new BadRequestException('Elige a tu acudido');
+    return this.direct.teachers(req.user, studentId);
+  }
+
+  @Post('direct/teachers')
+  @RequirePermissions(Perm.COMMUNICATION_DIRECT)
+  @ApiOperation({ summary: "A parent starts or reopens a conversation with a child's teacher (FR-COM-004.2)" })
+  startTeacherDirect(@Req() req: AuthenticatedRequest, @Body() input: StartTeacherDirectInput) {
+    return this.direct.startWithTeacher(req.user, input);
   }
 
   // FR-COM-003.20, BR .14 (S04). Declared before `direct/:id` so "reports" isn't read as an id.

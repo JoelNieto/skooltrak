@@ -45,6 +45,7 @@ import type {
   CheckoutStoreInput,
   ClassGroupsControllerCountParams,
   ClassGroupsControllerFindAllParams,
+  CommunicationControllerDirectTeachersParams,
   CommunicationControllerRecentParams,
   CommunicationControllerRecipientsParams,
   CommunicationControllerRepliesParams,
@@ -156,6 +157,7 @@ import type {
   ShareFileInput,
   SignUpInput,
   StartDirectInput,
+  StartTeacherDirectInput,
   StoreControllerMyStoreCartParams,
   StoreControllerMyStoreOrdersParams,
   StoreControllerStoreCategoriesAdminParams,
@@ -6502,6 +6504,79 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
     ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
         params: filteredParams,}
+    );
+  }
+
+/**
+ * @summary Teachers a parent may write to about a child (FR-COM-004.1, BR-COM-004.1)
+ */
+ communicationControllerDirectTeachers<TData = void>(params: CommunicationControllerDirectTeachersParams, options?: HttpClientBodyOptions): Observable<TData>;
+ communicationControllerDirectTeachers<TData = void>(params: CommunicationControllerDirectTeachersParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ communicationControllerDirectTeachers<TData = void>(params: CommunicationControllerDirectTeachersParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  communicationControllerDirectTeachers<TData = void>(
+    params: CommunicationControllerDirectTeachersParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/communication/direct/teachers`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/communication/direct/teachers`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/communication/direct/teachers`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
+    );
+  }
+
+/**
+ * @summary A parent starts or reopens a conversation with a child's teacher (FR-COM-004.2)
+ */
+ communicationControllerStartTeacherDirect<TData = void>(startTeacherDirectInput: StartTeacherDirectInput, options?: HttpClientBodyOptions): Observable<TData>;
+ communicationControllerStartTeacherDirect<TData = void>(startTeacherDirectInput: StartTeacherDirectInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ communicationControllerStartTeacherDirect<TData = void>(startTeacherDirectInput: StartTeacherDirectInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  communicationControllerStartTeacherDirect<TData = void>(
+    startTeacherDirectInput: StartTeacherDirectInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/communication/direct/teachers`,
+      startTeacherDirectInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/communication/direct/teachers`,
+      startTeacherDirectInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/communication/direct/teachers`,
+      startTeacherDirectInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
     );
   }
 

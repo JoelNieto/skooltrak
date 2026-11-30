@@ -2,7 +2,6 @@ import {
   Breadcrumbs,
   Button,
   Card,
-  CardBody,
   Icon,
   Loader,
   Toast,
@@ -19,6 +18,7 @@ import Auth from '../auth/auth';
 import { isValidId } from '../core/validators';
 import GroupCourses from './group-courses';
 import GroupHabits from './group-habits';
+import GroupHome from './group-home';
 import GroupSchedule from './group-schedule';
 import GroupStudents from './group-students';
 import { CommunicationApi } from '../communication/communication-api';
@@ -27,13 +27,13 @@ import { CommunicationApi } from '../communication/communication-api';
   imports: [
     Breadcrumbs,
     Card,
-    CardBody,
     Button,
     Loader,
     GroupStudents,
     GroupCourses,
     GroupSchedule,
     GroupHabits,
+    GroupHome,
     UiTab,
     UiTabContent,
     UiTabList,
@@ -50,40 +50,56 @@ import { CommunicationApi } from '../communication/communication-api';
         <ui-breadcrumbs
           [items]="[{ label: 'Inicio', link: '/' }, { label: 'Grupos', link: '/groups' }, { label: group.name }]"
         />
-        <div uiCard>
-          <div uiCardBody class="flex flex-row justify-between items-center">
-            <div>
-              <h1 class="text-xl  font-semibold">{{ group.name }}</h1>
-              <h3 class="text-ink-muted">{{ group.studyPlan?.name }} / {{ group.studyPlan?.degree?.name }}</h3>
-              <div class="flex items-center gap-2">
-                <div class="avatar avatar-placeholder">
-                  <div class="text-white w-7 rounded-full" [style.background]="group.teacher?.color">
-                    <span class="text-xs">{{ group.teacher?.initials }}</span>
-                  </div>
-                </div>
-                {{ group.teacher?.name }}
-              </div>
+        <header class="mt-2 flex flex-wrap items-end justify-between gap-4">
+          <div class="flex flex-col gap-2">
+            <div class="flex flex-wrap items-center gap-3">
+              <h1 class="font-display text-[32px] leading-[38px] font-bold tracking-tight text-ink-strong">
+                {{ group.name }}
+              </h1>
+              @if (planLabel()) {
+                <span class="rounded-full bg-surface-2 px-2.5 py-1 text-xs font-semibold text-ink">{{
+                  planLabel()
+                }}</span>
+              }
             </div>
+            <div class="flex flex-wrap gap-4 text-sm text-ink-muted">
+              <span class="flex items-center gap-1.5">
+                <ui-icon name="user" class="text-base" />
+                Consejero:
+                <strong class="font-semibold text-ink-strong">{{ tutorName() }}</strong>
+              </span>
+              <span class="flex items-center gap-1.5">
+                <ui-icon name="users" class="text-base" />
+                {{ studentCount() }} {{ studentCount() === 1 ? 'estudiante' : 'estudiantes' }}
+              </span>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button uiButton type="button" (click)="tab.set('estudiantes')">Estudiantes</button>
             @if (canOpenChannel()) {
               <button
                 uiButton
-                variant="ghost"
+                variant="primary"
                 type="button"
                 [loading]="openingChannel()"
                 [disabled]="openingChannel()"
                 (click)="openChannel()"
               >
                 @if (!openingChannel()) {
-                  <ui-icon name="megaphone" />
+                  <ui-icon name="message-circle" class="text-lg" />
                 }
-                Canal
+                Mensaje al grupo
               </button>
             }
           </div>
-        </div>
+        </header>
 
         <div uiTabs class="mt-4 flex flex-col gap-4">
           <div uiTabList [(selectedTab)]="tab" aria-label="Secciones del grupo">
+            <button uiTab value="inicio">
+              <ui-icon name="house" class="text-xl" />
+              Inicio
+            </button>
             <button uiTab value="estudiantes">
               <ui-icon name="users" class="text-xl" />
               Estudiantes
@@ -102,6 +118,11 @@ import { CommunicationApi } from '../communication/communication-api';
                 Hábitos y actitudes
               </button>
             }
+          </div>
+          <div uiTabPanel value="inicio">
+            <ng-template uiTabContent>
+              <app-group-home [groupId]="id()" [schoolId]="group.schoolId" />
+            </ng-template>
           </div>
           <div uiTabPanel uiCard value="estudiantes" class="p-6">
             <ng-template uiTabContent>
@@ -134,7 +155,7 @@ import { CommunicationApi } from '../communication/communication-api';
 })
 export default class Group {
   /** Selected section; the tab list and panels follow it. */
-  readonly tab = signal('estudiantes');
+  readonly tab = signal('inicio');
   public id = input.required<string>();
   private router = inject(Router);
   private toast = inject(Toast);
@@ -179,6 +200,21 @@ export default class Group {
     return group.teacher?.user?.id === user.id;
   });
 
+  /** "Premedia · Plan Básico General" */
+  protected readonly planLabel = computed(() => {
+    const plan = this.groupResource.value()?.studyPlan;
+    return [plan?.degree?.name, plan?.name].filter(Boolean).join(' · ');
+  });
+
+  /** The group's counselor (consejero): the teacher assigned to it. */
+  protected readonly tutorName = computed(() => {
+    const t = this.groupResource.value()?.teacher;
+    if (!t) return 'Sin asignar';
+    return t.user?.name || [t.firstName, t.fatherName].filter(Boolean).join(' ') || 'Sin asignar';
+  });
+
+  protected readonly studentCount = computed(() => this.groupResource.value()?.students?.length ?? 0);
+
   public groupResource = httpResource<ClassGroupDetail | null>(() =>
     isValidId(this.id()) ? `/api/v1/class-groups/${this.id()}` : undefined,
   );
@@ -187,8 +223,13 @@ export default class Group {
 type ClassGroupDetail = {
   id: string;
   name: string;
+  schoolId?: string;
   studyPlan?: { name?: string; degree?: { name?: string } };
-  teacher?: { name?: string; initials?: string; color?: string; user?: { id?: string } };
+  teacher?: {
+    firstName?: string;
+    fatherName?: string;
+    user?: { id?: string; name?: string | null } | null;
+  } | null;
   students?: unknown[];
   courses?: unknown[];
 };

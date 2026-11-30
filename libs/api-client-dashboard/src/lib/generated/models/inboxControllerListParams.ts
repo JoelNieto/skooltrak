@@ -5,9 +5,11 @@
  * REST API for dashboard, shell, and store clients
  * OpenAPI spec version: 1.0
  */
+import type { InboxControllerListFilter } from './inboxControllerListFilter';
 
 export type InboxControllerListParams = {
 schoolId?: string;
 q?: string;
 page?: string;
+filter?: InboxControllerListFilter;
 };

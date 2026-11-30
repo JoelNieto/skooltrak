@@ -10,12 +10,15 @@ jest.mock('@/auth', () => ({
 import { NO_STUDENTS_DIRECT } from './communication-access';
 import { EMPTY_MESSAGE } from './direct.service';
 import {
+  ALREADY_TAKEN,
   EMAIL_HAS_OTHER_ROLE,
   EMAIL_IN_OTHER_ORGANIZATION,
   INBOX_ADMINS_ONLY,
   INBOX_CONVERSATION_NOT_FOUND,
   InboxService,
+  NOT_A_HANDLER,
   NOT_AN_INBOX_USER,
+  ONLY_ASSIGNEE,
   SCHOOL_NOT_FOUND,
 } from './inbox.service';
 
@@ -43,6 +46,8 @@ const conversation = (id: string, schoolId: string) => ({
   parentUser: person('u-parent'),
   student: { id: 'st-1', firstName: 'Ana', fatherName: 'Pérez' },
   school: { id: schoolId, name: schoolId },
+  assigneeUserId: null as string | null,
+  assignee: null as ReturnType<typeof person> | null,
   messages: [{ body: '¿Me envían el certificado?', senderId: 'u-parent', createdAt: new Date('2026-12-01T10:00:00Z') }],
 });
 
@@ -50,13 +55,22 @@ const conversation = (id: string, schoolId: string) => ({
 function schoolsFor(where: { organizationId?: string; inboxHandlers?: { some: { userId: string } } }): string[] {
   if (where.organizationId !== 'org-1') return [];
   if (!where.inboxHandlers) return ['S1', 'S2'];
-  return where.inboxHandlers.some.userId === 'u-staff' ? ['S1'] : [];
+  const userId = where.inboxHandlers.some.userId;
+  return ['S1', 'S2'].filter((id) => handlerRows.some((h) => h.schoolId === id && h.userId === userId));
 }
+/** The current test's handler rows (setup() resets them). */
+let handlerRows: Array<{ schoolId: string; userId: string }> = [];
 
 function setup() {
   const rows = [conversation('I1', 'S1'), conversation('I2', 'S2')];
   const handlers: Array<{ schoolId: string; userId: string }> = [{ schoolId: 'S1', userId: 'u-staff' }];
+  handlerRows = handlers;
   const sent: unknown[] = [];
+  const events: Array<Record<string, unknown>> = [];
+  const assign = (row: (typeof rows)[number], userId: string | null) => {
+    row.assigneeUserId = userId;
+    row.assignee = userId ? person(userId) : null;
+  };
   const created: Array<Record<string, unknown>> = [];
   const statuses: Array<{ userId: string; status: string }> = [];
   const existing: Record<string, { id: string; organizationId: string | null; role: { name: string } | null }> = {
@@ -73,21 +87,56 @@ function setup() {
     const schools = access.organizationId === 'org-1' ? schoolsFor(access.school) : [];
     const id = (where.AND.find((w) => 'id' in w) as { id?: string } | undefined)?.id;
     const schoolId = (where.AND.find((w) => 'schoolId' in w) as { schoolId?: string } | undefined)?.schoolId;
+    const assignee = where.AND.find((w) => 'assigneeUserId' in w) as { assigneeUserId: string | null } | undefined;
     return rows.filter(
-      (r) => schools.includes(r.schoolId) && (!id || r.id === id) && (!schoolId || r.schoolId === schoolId),
+      (r) =>
+        schools.includes(r.schoolId) &&
+        (!id || r.id === id) &&
+        (!schoolId || r.schoolId === schoolId) &&
+        (!assignee || r.assigneeUserId === assignee.assigneeUserId),
     );
   };
   const prisma = {
     school: {
       findMany: jest.fn(async ({ where }) => schoolsFor(where).map((id) => ({ id, name: id }))),
-      count: jest.fn(async ({ where }) =>
-        where.organizationId === 'org-1' && ['S1', 'S2'].includes(where.id) ? 1 : 0,
-      ),
+      count: jest.fn(async ({ where }) => {
+        // COM-004-S03 assignees(): a school the caller handles.
+        if (where.AND) return schoolsFor(where.AND[1]).includes(where.AND[0].id) ? 1 : 0;
+        return where.organizationId === 'org-1' && ['S1', 'S2'].includes(where.id) ? 1 : 0;
+      }),
     },
     directConversation: {
-      findMany: jest.fn(async ({ where }) => visible(where)),
+      findMany: jest.fn(async ({ where }) =>
+        where.AND
+          ? visible(where)
+          : rows.filter((r) => r.schoolId === where.schoolId && r.assigneeUserId === where.assigneeUserId),
+      ),
       findFirst: jest.fn(async ({ where }) => visible(where)[0] ?? null),
       update: jest.fn(async () => ({})),
+      updateMany: jest.fn(async ({ where, data }) => {
+        const hit = rows.filter((r) =>
+          where.id?.in
+            ? where.id.in.includes(r.id)
+            : r.id === where.id && (!('assigneeUserId' in where) || r.assigneeUserId === where.assigneeUserId),
+        );
+        hit.forEach((r) => assign(r, data.assigneeUserId));
+        return { count: hit.length };
+      }),
+    },
+    directInboxEvent: {
+      create: jest.fn(async ({ data }) => events.push(data)),
+      createMany: jest.fn(async ({ data }) => events.push(...data)),
+      findMany: jest.fn(async ({ where }) =>
+        events
+          .filter((e) => e['conversationId'] === where.conversationId)
+          .map((e, i) => ({
+            id: `E${i}`,
+            ...e,
+            actor: e['actorId'] ? person(e['actorId'] as string) : null,
+            assignee: e['assigneeUserId'] ? person(e['assigneeUserId'] as string) : null,
+            createdAt: new Date(),
+          })),
+      ),
     },
     directMessage: {
       findMany: jest.fn(async () => [
@@ -111,13 +160,17 @@ function setup() {
     $transaction: jest.fn(async (ops: Array<{ data: unknown }> | ((tx: unknown) => Promise<unknown>)) => {
       // COM-004-S08: the invitation runs an interactive transaction on the same mock.
       if (typeof ops === 'function') return ops(prisma);
+      if (!('data' in ops[0])) return Promise.all(ops);
       sent.push(ops[0].data);
       return [{ id: 'M3', createdAt: new Date() }, {}];
     }),
     role: { findFirstOrThrow: jest.fn(async () => ({ id: 'role-staff' })) },
     organization: { findUnique: jest.fn(async () => ({ name: 'Organización 1' })) },
     account: { create: jest.fn(async () => ({})) },
-    invitationStatus: { findMany: jest.fn(async () => statuses), upsert: jest.fn(async ({ create }) => statuses.push(create)) },
+    invitationStatus: {
+      findMany: jest.fn(async () => statuses),
+      upsert: jest.fn(async ({ create }) => statuses.push(create)),
+    },
     onboardingAuditLog: { create: jest.fn(async () => ({})) },
     schoolInboxHandler: {
       findMany: jest.fn(async ({ where }) =>
@@ -127,6 +180,9 @@ function setup() {
       ),
       upsert: jest.fn(async ({ create }) => handlers.push({ schoolId: create.schoolId, userId: create.userId })),
       create: jest.fn(async ({ data }) => handlers.push({ schoolId: data.schoolId, userId: data.userId })),
+      count: jest.fn(async ({ where }) =>
+        handlers.some((h) => h.schoolId === where.schoolId && h.userId === where.userId) ? 1 : 0,
+      ),
       deleteMany: jest.fn(async ({ where }) => {
         const i = handlers.findIndex((h) => h.schoolId === where.schoolId && h.userId === where.userId);
         if (i >= 0) handlers.splice(i, 1);
@@ -141,12 +197,14 @@ function setup() {
       }),
       // Eligible: u-staff and u-staff2 (STAFF role, org-1); never admins, teachers or other organizations.
       findMany: jest.fn(async () => [{ ...person('u-staff2'), email: 'u-staff2@x', role: { name: 'STAFF' } }]),
-      count: jest.fn(async ({ where }) =>
-        ['u-staff', 'u-staff2'].includes(where.id) && where.organizationId === 'org-1' ? 1 : 0,
-      ),
+      count: jest.fn(async ({ where }) => {
+        // COM-004-S03: is the assignee an admin of the organization (they handle every school)?
+        if (where.role?.name?.in) return where.id === 'u-admin' && where.organizationId === 'org-1' ? 1 : 0;
+        return ['u-staff', 'u-staff2'].includes(where.id) && where.organizationId === 'org-1' ? 1 : 0;
+      }),
     },
   };
-  return { service: new InboxService(prisma as never), prisma, handlers, sent, created, statuses };
+  return { service: new InboxService(prisma as never), prisma, handlers, sent, created, statuses, rows, events };
 }
 
 describe('InboxService (COM-004-S02)', () => {
@@ -202,6 +260,89 @@ describe('InboxService (COM-004-S02)', () => {
     expect(prisma.directConversation.update).toHaveBeenCalledWith({
       where: { id: 'I1' },
       data: { staffLastReadAt: expect.any(Date) },
+    });
+  });
+
+  describe('assignment (COM-004-S03)', () => {
+    const sofia2 = user('u-staff2', 'STAFF');
+
+    it('lets a handler take an unassigned conversation, with history @FR-COM-004.10', async () => {
+      const { service } = setup();
+      const detail = await service.assign(sofia, 'I1');
+      expect(detail.assignee).toEqual({ id: 'u-staff', name: 'u-staff' });
+      expect(detail.history).toEqual([
+        expect.objectContaining({
+          type: 'ASSIGNED',
+          actor: { id: 'u-staff', name: 'u-staff' },
+          assignee: { id: 'u-staff', name: 'u-staff' },
+        }),
+      ]);
+      expect(detail).toMatchObject({ canTake: false, canReassign: true });
+    });
+
+    it('filters Sin asignar and Asignadas a mí @FR-COM-004.9', async () => {
+      const { service } = setup();
+      await service.assign(admin, 'I2');
+      expect((await service.list(admin, { filter: 'UNASSIGNED' })).map((c) => c.id)).toEqual(['I1']);
+      expect((await service.list(admin, { filter: 'MINE' })).map((c) => c.id)).toEqual(['I2']);
+      expect((await service.list(admin, { filter: 'ALL' })).map((c) => c.id)).toEqual(['I1', 'I2']);
+    });
+
+    it('refuses taking one someone already took (409) @BR-COM-004.7', async () => {
+      const { service, handlers } = setup();
+      handlers.push({ schoolId: 'S1', userId: 'u-staff2' });
+      await service.assign(sofia, 'I1');
+      await expect(service.assign(sofia2, 'I1')).rejects.toThrow(new ConflictException(ALREADY_TAKEN));
+    });
+
+    it('lets only the assignee or an admin reassign, to a handler of the school @BR-COM-004.7', async () => {
+      const { service, handlers, events } = setup();
+      handlers.push({ schoolId: 'S1', userId: 'u-staff2' });
+      // Unassigned: a handler can't hand it to someone else; an admin can.
+      await expect(service.assign(sofia, 'I1', 'u-staff2')).rejects.toThrow(new ForbiddenException(ONLY_ASSIGNEE));
+      await service.assign(admin, 'I1', 'u-staff2');
+      // Assigned to u-staff2: Sofía can't reassign it.
+      await expect(service.assign(sofia, 'I1', 'u-admin')).rejects.toThrow(new ForbiddenException(ONLY_ASSIGNEE));
+      // The assignee passes it on; only to someone who handles the school.
+      await expect(service.assign(sofia2, 'I1', 'u-teacher')).rejects.toThrow(new BadRequestException(NOT_A_HANDLER));
+      const detail = await service.assign(sofia2, 'I1', 'u-staff');
+      expect(detail.assignee?.id).toBe('u-staff');
+      expect(events.map((e) => [e['actorId'], e['assigneeUserId']])).toEqual([
+        ['u-admin', 'u-staff2'],
+        ['u-staff2', 'u-staff'],
+      ]);
+    });
+
+    it('lists the handlers of a school the caller handles @FR-COM-004.10', async () => {
+      const { service } = setup();
+      expect((await service.assignees(sofia, 'S1')).map((h) => h.userId)).toEqual(['u-staff']);
+      await expect(service.assignees(sofia, 'S2')).rejects.toThrow(new NotFoundException(SCHOOL_NOT_FOUND));
+    });
+
+    it('assigns an unassigned conversation to whoever answers it @BR-COM-004.8', async () => {
+      const { service, rows, events } = setup();
+      await service.send(sofia, 'I1', 'Se lo enviamos mañana.');
+      expect(rows[0].assigneeUserId).toBe('u-staff');
+      expect(events).toEqual([
+        { conversationId: 'I1', type: 'ASSIGNED', actorId: 'u-staff', assigneeUserId: 'u-staff' },
+      ]);
+      // Already assigned: answering doesn't change it.
+      await service.send(admin, 'I1', 'Y le confirmo por aquí.');
+      expect(rows[0].assigneeUserId).toBe('u-staff');
+      expect(events).toHaveLength(1);
+    });
+
+    it("puts a removed handler's conversations back to Sin asignar @BR-COM-004.6", async () => {
+      const { service, rows, events } = setup();
+      await service.assign(sofia, 'I1');
+      await service.removeHandler(admin, 'S1', 'u-staff');
+      expect(rows[0].assigneeUserId).toBeNull();
+      expect(events[events.length - 1]).toEqual({
+        conversationId: 'I1',
+        type: 'UNASSIGNED',
+        actorId: 'u-admin',
+        assigneeUserId: 'u-staff',
+      });
     });
   });
 
@@ -266,7 +407,11 @@ describe('InboxService (COM-004-S02)', () => {
       ]);
       expect(handlers).toContainEqual({ schoolId: 'S1', userId: 'u-new' });
       expect(sendUserInvitation).toHaveBeenCalledWith(
-        expect.objectContaining({ email: 'marta.ruiz@colegio.test', role: 'staff', organizationName: 'Organización 1' }),
+        expect.objectContaining({
+          email: 'marta.ruiz@colegio.test',
+          role: 'staff',
+          organizationName: 'Organización 1',
+        }),
       );
       expect(statuses).toEqual([{ userId: 'u-new', status: 'SENT' }]);
       expect(list.map((h) => h.userId)).toEqual(['u-staff', 'u-new']);
@@ -304,7 +449,9 @@ describe('InboxService (COM-004-S02)', () => {
     it('is for admins of the school only @FR-COM-004.17', async () => {
       const { service, created } = setup();
       await expect(service.inviteStaff(sofia, 'S1', invite)).rejects.toThrow(new ForbiddenException(INBOX_ADMINS_ONLY));
-      await expect(service.inviteStaff(foreignAdmin, 'S1', invite)).rejects.toThrow(new NotFoundException(SCHOOL_NOT_FOUND));
+      await expect(service.inviteStaff(foreignAdmin, 'S1', invite)).rejects.toThrow(
+        new NotFoundException(SCHOOL_NOT_FOUND),
+      );
       expect(created).toEqual([]);
     });
   });

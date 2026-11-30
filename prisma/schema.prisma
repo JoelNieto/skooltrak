@@ -106,6 +106,9 @@ model User {
   directReportsResolved  DirectConversationReport[] @relation("DirectReportResolver")
   directReviews          DirectConversationAccess[]
   inboxHandlerOf         SchoolInboxHandler[]       @relation("InboxHandler")
+  inboxAssigned          DirectConversation[]       @relation("InboxAssignee")
+  inboxEventsActed       DirectInboxEvent[]         @relation("InboxEventActor")
+  inboxEventsAssigned    DirectInboxEvent[]         @relation("InboxEventAssignee")
   inboxHandlersAdded     SchoolInboxHandler[]       @relation("InboxHandlerAddedBy")
   channelPostReminders   ChannelPostReminder[]
   directMessages         DirectMessage[]
@@ -1193,6 +1196,10 @@ model DirectConversation {
   schoolId         String?
   school           School?                    @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   subject          String?
+  /// COM-004 FR .10: the handler who follows the inbox conversation up; null while unassigned.
+  assigneeUserId   String?
+  assignee         User?                      @relation("InboxAssignee", fields: [assigneeUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  inboxEvents      DirectInboxEvent[]
   parentUserId     String
   parentUser       User                       @relation("DirectParent", fields: [parentUserId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   studentId        String?
@@ -1212,7 +1219,32 @@ model DirectConversation {
   @@index([parentUserId, lastMessageAt])
   @@index([studentId])
   @@index([schoolId, kind, lastMessageAt])
+  @@index([assigneeUserId])
   @@map("direct_conversations")
+}
+
+/// COM-004 FR .10: what happened to an inbox conversation's assignment (later also its status).
+enum DirectInboxEventType {
+  ASSIGNED
+  UNASSIGNED
+}
+
+/// COM-004 FR .10: the assignment history of an inbox conversation, shown to staff only.
+model DirectInboxEvent {
+  id             String               @id @default(cuid())
+  conversationId String
+  conversation   DirectConversation   @relation(fields: [conversationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  type           DirectInboxEventType
+  /// Who did it; null when it happened automatically.
+  actorId        String?
+  actor          User?                @relation("InboxEventActor", fields: [actorId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  /// ASSIGNED: the new assignee. UNASSIGNED: the one who was assigned.
+  assigneeUserId String?
+  assignee       User?                @relation("InboxEventAssignee", fields: [assigneeUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  createdAt      DateTime             @default(now())
+
+  @@index([conversationId, createdAt])
+  @@map("direct_inbox_events")
 }
 
 /// COM-004 FR .15, BR .6: a user who handles a school's inbox. Admins handle every school without a row.

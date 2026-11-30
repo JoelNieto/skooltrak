@@ -245,6 +245,23 @@ export interface InboxConversationSummary {
   lastMessagePreview: string | null;
   /** The latest message is from the parent, so the school owes an answer. */
   awaitingAnswer: boolean;
+  /** COM-004 FR .10: the handler following it up; null while *Sin asignar*. Staff only. */
+  assignee: CommPerson | null;
+}
+
+/** COM-004 FR .9: the handler's list filters (*Resueltas* comes with S04). */
+export const INBOX_FILTERS = ['ALL', 'UNASSIGNED', 'MINE'] as const;
+export type InboxFilterKey = (typeof INBOX_FILTERS)[number];
+
+/** COM-004 FR .10: one change to an inbox conversation's assignment, shown to staff. */
+export interface InboxEvent {
+  id: string;
+  type: 'ASSIGNED' | 'UNASSIGNED';
+  /** Who did it; null when it happened automatically. */
+  actor: CommPerson | null;
+  /** ASSIGNED: the new assignee. UNASSIGNED: the one who was assigned. */
+  assignee: CommPerson | null;
+  createdAt: string;
 }
 
 export interface InboxMessage {
@@ -259,6 +276,12 @@ export interface InboxMessage {
 
 export interface InboxConversationDetail extends InboxConversationSummary {
   messages: InboxMessage[];
+  /** COM-004 FR .10, oldest first. */
+  history: InboxEvent[];
+  /** Unassigned: the caller can *Tomar* it. */
+  canTake: boolean;
+  /** The caller is its assignee or an admin, so they can assign it to another handler (BR .7). */
+  canReassign: boolean;
 }
 
 /** COM-004 FR .15: a handler of a school's inbox, or a user who could be one. */

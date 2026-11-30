@@ -1,5 +1,6 @@
 import {
   Badge,
+  Button,
   EmptyState,
   Icon,
   MessageBubble,
@@ -11,7 +12,14 @@ import {
   UiInput,
   UiSelect,
 } from '#/ui';
-import { InboxConversationDetail, InboxConversationSummary } from '@/shared';
+import {
+  InboxConversationDetail,
+  InboxConversationSummary,
+  InboxEvent,
+  InboxFilterKey,
+  InboxHandler,
+  InboxMessage,
+} from '@/shared';
 import { DatePipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal } from '@angular/core';
@@ -23,10 +31,32 @@ import { CommunicationApi } from './communication-api';
 const API = '/api/v1/communication/inbox';
 const REFRESH_MS = 15_000;
 
+/** COM-004 FR .9: the list filters (*Resueltas* comes with S04). */
+const FILTERS: { key: InboxFilterKey; label: string }[] = [
+  { key: 'ALL', label: 'Todas' },
+  { key: 'UNASSIGNED', label: 'Sin asignar' },
+  { key: 'MINE', label: 'Asignadas a mí' },
+];
+
+/** A message or an assignment change, in the order they happened. */
+type TimelineItem =
+  | { kind: 'message'; at: string; message: InboxMessage }
+  | { kind: 'event'; at: string; event: InboxEvent };
+
+/** COM-004 FR .10: how staff read an assignment change in the conversation. */
+export function eventText(e: InboxEvent): string {
+  const actor = e.actor?.name;
+  const assignee = e.assignee?.name ?? 'alguien';
+  if (e.type === 'UNASSIGNED') return `${assignee} dejó de atender la bandeja; la conversación quedó sin asignar`;
+  if (!actor) return `Asignada automáticamente a ${assignee}`;
+  if (e.actor?.id === e.assignee?.id) return `${actor} tomó la conversación`;
+  return `${actor} asignó la conversación a ${assignee}`;
+}
+
 /**
- * COM-004 *Bandeja de la escuela* (FR .9, .11): the questions parents send to "Personal de la
- * escuela" in the schools the caller handles. Any handler answers; parents never see who did
- * (BR .14). Assignment and status come in later slices (S03, S04).
+ * COM-004 *Bandeja de la escuela* (FR .9–.11): the questions parents send to "Personal de la
+ * escuela" in the schools the caller handles. A handler takes one or an admin assigns it; any handler
+ * answers, and parents never see who did (BR .14). Status (resolve/reopen) comes with S04.
  */
 @Component({
   selector: 'app-inbox',
@@ -35,6 +65,7 @@ const REFRESH_MS = 15_000;
     PageHeader,
     RouterLink,
     Badge,
+    Button,
     Icon,
     Spinner,
     EmptyState,
@@ -59,6 +90,20 @@ const REFRESH_MS = 15_000;
         aria-label="Conversaciones de la bandeja"
       >
         <div class="p-2 grid gap-2 border-b border-line">
+          <div class="flex flex-wrap gap-1" role="group" aria-label="Filtro">
+            @for (f of filters; track f.key) {
+              <button
+                uiButton
+                size="sm"
+                type="button"
+                [variant]="filter() === f.key ? 'primary' : 'ghost'"
+                [attr.aria-pressed]="filter() === f.key"
+                (click)="filter.set(f.key)"
+              >
+                {{ f.label }}
+              </button>
+            }
+          </div>
           <input
             uiInput
             type="search"
@@ -97,6 +142,13 @@ const REFRESH_MS = 15_000;
                       }
                     </span>
                     <span class="block text-xs text-ink-muted truncate">{{ c.lastMessagePreview }}</span>
+                    <span class="flex items-center gap-1 text-xs text-ink-muted mt-1">
+                      @if (c.assignee) {
+                        <ui-icon name="user" /> {{ c.assignee.name }}
+                      } @else {
+                        <span uiBadge tone="warning" size="sm">Sin asignar</span>
+                      }
+                    </span>
                   </span>
                   <span class="flex flex-col items-end gap-1 shrink-0">
                     <span class="text-[11px] text-ink-muted">{{ c.lastMessageAt | date: 'short' }}</span>
@@ -122,24 +174,70 @@ const REFRESH_MS = 15_000;
               <lib-empty-state title="Conversación no disponible" icon="circle-alert" color="warning" />
             </div>
           } @else if (conversation.value(); as c) {
-            <header class="p-3 border-b border-line">
-              <h2 class="font-semibold text-ink-strong">{{ c.subject }}</h2>
-              <p class="text-sm text-ink-muted">
-                {{ c.parent.name }}
-                @if (c.student) {
-                  · Sobre {{ c.student.name }}
+            <header class="p-3 border-b border-line grid gap-2">
+              <div>
+                <h2 class="font-semibold text-ink-strong">{{ c.subject }}</h2>
+                <p class="text-sm text-ink-muted">
+                  {{ c.parent.name }}
+                  @if (c.student) {
+                    · Sobre {{ c.student.name }}
+                  }
+                  · {{ c.school.name }}
+                </p>
+              </div>
+              <!-- COM-004 FR .10: who follows it up. -->
+              <div class="flex flex-wrap items-center gap-2" data-testid="inbox-assignment">
+                @if (c.assignee) {
+                  <span class="text-sm text-ink-strong">Asignada a {{ c.assignee.name }}</span>
+                } @else {
+                  <span uiBadge tone="warning" size="sm">Sin asignar</span>
                 }
-                · {{ c.school.name }}
-              </p>
+                @if (c.canTake) {
+                  <button uiButton variant="primary" size="sm" type="button" [disabled]="assigning()" (click)="take()">
+                    <ui-icon name="user-plus" /> Tomar
+                  </button>
+                }
+                @if (c.canReassign && reassignOptions().length) {
+                  <form class="flex items-center gap-1" (submit)="reassign($event)" aria-label="Reasignar">
+                    <select
+                      uiSelect
+                      name="assignee"
+                      aria-label="Reasignar a"
+                      [ngModel]="reassignTo()"
+                      (ngModelChange)="reassignTo.set($event)"
+                    >
+                      <option value="" disabled>Reasignar a…</option>
+                      @for (h of reassignOptions(); track h.userId) {
+                        <option [value]="h.userId">{{ h.name }}</option>
+                      }
+                    </select>
+                    <button
+                      uiButton
+                      variant="secondary"
+                      size="sm"
+                      type="submit"
+                      [disabled]="!reassignTo() || assigning()"
+                    >
+                      Reasignar
+                    </button>
+                  </form>
+                }
+              </div>
             </header>
-            <lib-thread-scroll-pane [itemCount]="c.messages.length" [lastIsMine]="lastIsStaff()" [resetKey]="c.id">
-              @for (m of c.messages; track m.id) {
-                <lib-message-bubble
-                  [body]="m.body"
-                  [senderName]="m.sender?.name ?? ''"
-                  [sentAt]="(m.createdAt | date: 'short') ?? ''"
-                  [mine]="!m.fromParent"
-                />
+            <lib-thread-scroll-pane [itemCount]="timeline().length" [lastIsMine]="lastIsStaff()" [resetKey]="c.id">
+              @for (item of timeline(); track $index) {
+                @if (item.kind === 'message') {
+                  <lib-message-bubble
+                    [body]="item.message.body"
+                    [senderName]="item.message.sender?.name ?? ''"
+                    [sentAt]="(item.message.createdAt | date: 'short') ?? ''"
+                    [mine]="!item.message.fromParent"
+                  />
+                } @else {
+                  <p class="text-center text-xs text-ink-muted py-1" data-testid="inbox-event">
+                    {{ eventText(item.event) }} · {{ item.event.createdAt | date: 'short' }}
+                  </p>
+                }
               }
             </lib-thread-scroll-pane>
             <p class="px-3 pt-2 text-xs text-ink-muted flex items-center gap-1">
@@ -167,18 +265,45 @@ export default class Inbox {
   /** Route param on /communication/inbox/:id. */
   readonly id = input<string>();
 
+  readonly filters = FILTERS;
+  readonly eventText = eventText;
+  readonly filter = signal<InboxFilterKey>('ALL');
   readonly query = signal('');
   readonly schoolId = signal('');
   readonly sending = signal(false);
+  readonly assigning = signal(false);
+  readonly reassignTo = signal('');
 
   readonly schools = httpResource<{ id: string; name: string }[]>(() => `${API}/schools`, { defaultValue: [] });
   readonly list = httpResource<InboxConversationSummary[]>(
-    () => ({ url: API, params: { q: this.query().trim(), schoolId: this.schoolId() } }),
+    () => ({ url: API, params: { q: this.query().trim(), schoolId: this.schoolId(), filter: this.filter() } }),
     { defaultValue: [] },
   );
   readonly conversation = httpResource<InboxConversationDetail>(() => {
     const id = this.id();
     return id ? `${API}/${id}` : undefined;
+  });
+  /** FR .10: the school's handlers, to reassign to. */
+  readonly assignees = httpResource<InboxHandler[]>(
+    () => {
+      const c = this.conversation.value();
+      return c?.canReassign ? { url: `${API}/handlers`, params: { schoolId: c.school.id } } : undefined;
+    },
+    { defaultValue: [] },
+  );
+  readonly reassignOptions = computed(() => {
+    const current = this.conversation.value()?.assignee?.id;
+    return (this.assignees.value() ?? []).filter((h) => h.userId !== current);
+  });
+
+  readonly timeline = computed<TimelineItem[]>(() => {
+    const c = this.conversation.value();
+    if (!c) return [];
+    const items: TimelineItem[] = [
+      ...c.messages.map((message) => ({ kind: 'message' as const, at: message.createdAt, message })),
+      ...c.history.map((event) => ({ kind: 'event' as const, at: event.createdAt, event })),
+    ];
+    return items.sort((a, b) => a.at.localeCompare(b.at));
   });
 
   readonly lastIsStaff = computed(() => {
@@ -190,11 +315,45 @@ export default class Inbox {
     effect(() => {
       if (this.conversation.hasValue()) this.list.reload();
     });
+    effect(() => {
+      if (this.id()) this.reassignTo.set('');
+    });
     const timer = setInterval(() => {
       this.list.reload();
       if (this.id()) this.conversation.reload();
     }, REFRESH_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
+
+  /** FR .10: the caller takes the conversation. */
+  take() {
+    return this.#assign(undefined, 'Conversación tomada');
+  }
+
+  /** FR .10: the assignee or an admin hands it to another handler. */
+  reassign(event: Event) {
+    event.preventDefault();
+    const to = this.reassignTo();
+    if (!to) return;
+    return this.#assign(to, 'Conversación reasignada');
+  }
+
+  async #assign(assigneeUserId: string | undefined, success: string) {
+    const id = this.id();
+    if (!id) return;
+    this.assigning.set(true);
+    try {
+      await this.#api.assignInbox(id, assigneeUserId);
+      this.#toast.showSuccess(success);
+      this.reassignTo.set('');
+    } catch (e) {
+      // 409: someone else took it first; the reload below shows who.
+      this.#toast.showError(errorMessage(e));
+    } finally {
+      this.assigning.set(false);
+      this.conversation.reload();
+      this.list.reload();
+    }
   }
 
   async send(body: string) {

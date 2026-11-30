@@ -77,7 +77,10 @@ test.describe('as the admin, inviting', () => {
 
   test('invites office staff who have no account yet @FR-COM-004.17 @BR-COM-004.15', async ({ page, request }) => {
     const admin = await bearer(request, 'admin');
-    const schools = (await (await request.get('/api/v1/schools', { headers: admin })).json()) as { id: string; name: string }[];
+    const schools = (await (await request.get('/api/v1/schools', { headers: admin })).json()) as {
+      id: string;
+      name: string;
+    }[];
     const school = schools.find((s) => s.name === data.school);
 
     await page.goto(`/schools/${school?.id}`);
@@ -95,7 +98,9 @@ test.describe('as the admin, inviting', () => {
     // The e2e stack has no real email provider, so the send may be recorded as failed; either way the
     // account exists, is a handler, and can be sent the invitation again.
     await expect(row).toContainText(/Invitación enviada|Invitación pendiente|No se pudo enviar la invitación/);
-    await expect(row.getByRole('button', { name: `Reenviar invitación a ${invitee.firstName} ${invitee.lastName}` })).toBeVisible();
+    await expect(
+      row.getByRole('button', { name: `Reenviar invitación a ${invitee.firstName} ${invitee.lastName}` }),
+    ).toBeVisible();
 
     // The login page recognises the pending account as office staff.
     const pending = (await (
@@ -147,6 +152,12 @@ test.describe('as the office staff', () => {
     await page.getByRole('textbox', { name: 'Escribe un mensaje…' }).fill(answer);
     await page.getByRole('textbox', { name: 'Escribe un mensaje…' }).press('Enter');
     await expect(page.getByRole('paragraph').filter({ hasText: answer })).toBeVisible();
+
+    // COM-004-S03, BR .8: answering an unassigned conversation assigns it to whoever answered.
+    await expect(page.getByTestId('inbox-assignment')).toContainText(`Asignada a ${staffName}`);
+    await expect(
+      page.getByTestId('inbox-event').filter({ hasText: `${staffName} tomó la conversación` }),
+    ).toBeVisible();
   });
 });
 
@@ -174,6 +185,108 @@ test.describe('as the parent, again', () => {
       expect(body).not.toContain(personas.staff.email);
     }
   });
+});
+
+// ── COM-004-S03: take, assign and reassign ──────────────────────────────────
+const second = { subject: 'Horario de diciembre', body: '¿Cuál es el horario de la última semana de clases?' };
+const inviteeName = 'Marta Recepción';
+let secondId = '';
+
+test('the parent asks a second question @FR-COM-004.7', async ({ request }) => {
+  const parent = await bearer(request, 'parent');
+  const res = await request.post(`${API}/direct/inbox`, {
+    headers: parent,
+    data: { studentId: await anaId(request, parent), subject: second.subject, body: second.body },
+  });
+  expect(res.ok()).toBeTruthy();
+  secondId = ((await res.json()) as { id: string }).id;
+});
+
+test.describe('as the office staff, assigning', () => {
+  test.use({ storageState: storageStatePath('staff') });
+
+  test('finds it under "Sin asignar" and takes it @FR-COM-004.9 @FR-COM-004.10', async ({ page }) => {
+    await page.goto('/communication/inbox');
+    const filters = page.getByRole('group', { name: 'Filtro' });
+    await filters.getByRole('button', { name: 'Sin asignar' }).click();
+    await expect(page.getByRole('link', { name: new RegExp(subject) })).toHaveCount(0);
+    await page.getByRole('link', { name: new RegExp(second.subject) }).click();
+
+    await page.getByTestId('inbox-assignment').getByRole('button', { name: 'Tomar' }).click();
+    await expect(page.getByTestId('inbox-assignment')).toContainText(`Asignada a ${staffName}`);
+    await expect(
+      page.getByTestId('inbox-event').filter({ hasText: `${staffName} tomó la conversación` }),
+    ).toBeVisible();
+
+    await filters.getByRole('button', { name: 'Asignadas a mí' }).click();
+    await expect(page.getByRole('link', { name: new RegExp(second.subject) })).toBeVisible();
+    await filters.getByRole('button', { name: 'Sin asignar' }).click();
+    await expect(page.getByRole('link', { name: new RegExp(second.subject) })).toHaveCount(0);
+  });
+});
+
+test.describe('as the admin, assigning', () => {
+  test.use({ storageState: storageStatePath('admin') });
+
+  test('reassigns it to another handler @FR-COM-004.10 @BR-COM-004.7', async ({ page }) => {
+    await page.goto(`/communication/inbox/${secondId}`);
+    const assignment = page.getByTestId('inbox-assignment');
+    await assignment.getByRole('combobox', { name: 'Reasignar a' }).selectOption({ label: inviteeName });
+    await assignment.getByRole('button', { name: 'Reasignar' }).click();
+    await expect(assignment).toContainText(`Asignada a ${inviteeName}`);
+    const adminName = `${personas.admin.firstName} ${personas.admin.lastName}`;
+    await expect(
+      page.getByTestId('inbox-event').filter({ hasText: `${adminName} asignó la conversación a ${inviteeName}` }),
+    ).toBeVisible();
+  });
+});
+
+test('only the assignee or an admin reassigns, and only to handlers @BR-COM-004.7 @BR-COM-004.6', async ({
+  request,
+}) => {
+  const staff = await bearer(request, 'staff');
+  const admin = await bearer(request, 'admin');
+  const teacher = await bearer(request, 'teacher');
+  const assign = (headers: Bearer, data: Record<string, string> = {}) =>
+    request.post(`${API}/inbox/${secondId}/assign`, { headers, data });
+
+  // Marta has it now: Sofía can't take it back (409) nor hand it on (403).
+  expect((await assign(staff)).status()).toBe(409);
+  const detail = (await (await request.get(`${API}/inbox/${secondId}`, { headers: admin })).json()) as {
+    assignee: { id: string; name: string } | null;
+    parent: { id: string };
+  };
+  expect((await assign(staff, { assigneeUserId: detail.parent.id })).status()).toBe(403);
+  // An admin can, but only to someone who handles the school.
+  const teacherId = JSON.parse(Buffer.from(teacher.Authorization.split('.')[1], 'base64url').toString())
+    .userId as string;
+  expect((await assign(admin, { assigneeUserId: teacherId })).status()).toBe(400);
+  // Teachers don't reach the inbox at all.
+  expect((await assign(teacher)).status()).toBe(403);
+
+  // Removing Marta from the school's handlers puts her conversations back to "Sin asignar".
+  const schools = (await (await request.get('/api/v1/schools', { headers: admin })).json()) as {
+    id: string;
+    name: string;
+  }[];
+  const schoolId = schools.find((s) => s.name === data.school)?.id ?? '';
+  const martaId = detail.assignee?.id ?? '';
+  expect(detail.assignee?.name).toBe(inviteeName);
+  expect(
+    (await request.delete(`${API}/inbox/schools/${schoolId}/handlers/${martaId}`, { headers: admin })).ok(),
+  ).toBeTruthy();
+  const after = (await (await request.get(`${API}/inbox/${secondId}`, { headers: admin })).json()) as {
+    assignee: unknown;
+    history: { type: string }[];
+  };
+  expect(after.assignee).toBeNull();
+  expect(after.history.map((e) => e.type)).toEqual(['ASSIGNED', 'ASSIGNED', 'UNASSIGNED']);
+
+  // The parent was never told who handled it.
+  const parent = await bearer(request, 'parent');
+  const forParent = await (await request.get(`${API}/direct/${secondId}`, { headers: parent })).text();
+  expect(forParent).not.toContain(inviteeName);
+  expect(forParent).not.toContain(personas.staff.firstName);
 });
 
 test('only handlers and admins reach the inbox @BR-COM-004.6 @BR-COM-003.7', async ({ request }) => {

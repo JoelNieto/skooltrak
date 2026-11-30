@@ -158,6 +158,13 @@ export class StartInboxInput {
   body: string;
 }
 
+/** `POST /v1/communication/inbox/:id/assign` (FR-COM-004.10). No assignee: the caller takes it. */
+export class AssignInboxInput {
+  @IsOptional()
+  @IsString()
+  assigneeUserId?: string;
+}
+
 /** `POST /v1/communication/inbox/schools/:schoolId/invitations` (FR-COM-004.17). */
 export class InviteStaffInput {
   @IsString()

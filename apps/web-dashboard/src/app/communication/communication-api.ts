@@ -13,6 +13,7 @@ import type {
   DirectInboxSchool,
   DirectReport,
   DirectTeacher,
+  InboxConversationDetail,
   InboxHandler,
 } from '@/shared';
 import { HttpClient } from '@angular/common/http';
@@ -154,6 +155,13 @@ export class CommunicationApi {
   /** COM-004 FR .11: a handler answers in the school inbox. */
   sendInbox(conversationId: string, body: string) {
     return firstValueFrom(this.#http.post<{ id: string; createdAt: string }>(`${API}/inbox/${conversationId}/messages`, { body }));
+  }
+
+  /** COM-004 FR .10: take (no assignee) or assign an inbox conversation. */
+  assignInbox(conversationId: string, assigneeUserId?: string) {
+    return firstValueFrom(
+      this.#http.post<InboxConversationDetail>(`${API}/inbox/${conversationId}/assign`, assigneeUserId ? { assigneeUserId } : {}),
+    );
   }
 
   /** COM-004 FR .15: admins choose who handles a school's inbox. */

@@ -6532,6 +6532,19 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "filter",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "ALL",
+                "UNASSIGNED",
+                "MINE"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -6545,6 +6558,35 @@
           }
         ],
         "summary": "Inbox conversations of the schools the caller handles (FR-COM-004.9)",
+        "tags": [
+          "communication"
+        ]
+      }
+    },
+    "/api/v1/communication/inbox/handlers": {
+      "get": {
+        "operationId": "InboxController_assignees",
+        "parameters": [
+          {
+            "name": "schoolId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Handlers of a school the caller handles, to assign to (FR-COM-004.10)",
         "tags": [
           "communication"
         ]
@@ -6736,6 +6778,45 @@
           }
         ],
         "summary": "An inbox conversation with its messages (FR-COM-004.9)",
+        "tags": [
+          "communication"
+        ]
+      }
+    },
+    "/api/v1/communication/inbox/{id}/assign": {
+      "post": {
+        "operationId": "InboxController_assign",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignInboxInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take (no assignee) or assign an inbox conversation (FR-COM-004.10, BR-COM-004.7)",
         "tags": [
           "communication"
         ]
@@ -13046,6 +13127,10 @@
         "properties": {}
       },
       "InviteStaffInput": {
+        "type": "object",
+        "properties": {}
+      },
+      "AssignInboxInput": {
         "type": "object",
         "properties": {}
       },

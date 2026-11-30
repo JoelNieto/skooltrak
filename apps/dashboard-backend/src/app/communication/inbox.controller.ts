@@ -1,7 +1,13 @@
 import { AuthenticatedRequest, BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
-import { Body, Controller, Delete, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { INBOX_FILTERS, InboxFilterKey } from '@/shared';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { AddInboxHandlerInput, InviteStaffInput, SendDirectMessageInput } from './dto/communication.input';
+import {
+  AddInboxHandlerInput,
+  AssignInboxInput,
+  InviteStaffInput,
+  SendDirectMessageInput,
+} from './dto/communication.input';
 import { InboxService } from './inbox.service';
 
 /** COM-004: the school inbox (*Personal de la escuela*), for its handlers and admins. */
@@ -17,14 +23,26 @@ export class InboxController {
   @ApiQuery({ name: 'schoolId', required: false })
   @ApiQuery({ name: 'q', required: false })
   @ApiQuery({ name: 'page', required: false })
+  @ApiQuery({ name: 'filter', required: false, enum: INBOX_FILTERS })
   @ApiOperation({ summary: 'Inbox conversations of the schools the caller handles (FR-COM-004.9)' })
   list(
     @Req() req: AuthenticatedRequest,
     @Query('schoolId') schoolId?: string,
     @Query('q') q?: string,
     @Query('page') page?: string,
+    @Query('filter') filter?: string,
   ) {
-    return this.inbox.list(req.user, { schoolId: schoolId || undefined, q, page: Number(page) || 0 });
+    const key = (INBOX_FILTERS as readonly string[]).includes(filter ?? '') ? (filter as InboxFilterKey) : 'ALL';
+    return this.inbox.list(req.user, { schoolId: schoolId || undefined, q, page: Number(page) || 0, filter: key });
+  }
+
+  // Declared before `:id` so "handlers" isn't read as an id.
+  @Get('handlers')
+  @ApiQuery({ name: 'schoolId', required: true })
+  @ApiOperation({ summary: 'Handlers of a school the caller handles, to assign to (FR-COM-004.10)' })
+  assignees(@Req() req: AuthenticatedRequest, @Query('schoolId') schoolId: string) {
+    if (!schoolId) throw new BadRequestException('Indica la escuela');
+    return this.inbox.assignees(req.user, schoolId);
   }
 
   // Declared before `:id` so "schools" isn't read as an id.
@@ -70,6 +88,12 @@ export class InboxController {
   @ApiOperation({ summary: 'An inbox conversation with its messages (FR-COM-004.9)' })
   get(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     return this.inbox.get(req.user, id);
+  }
+
+  @Post(':id/assign')
+  @ApiOperation({ summary: 'Take (no assignee) or assign an inbox conversation (FR-COM-004.10, BR-COM-004.7)' })
+  assign(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() input: AssignInboxInput) {
+    return this.inbox.assign(req.user, id, input.assigneeUserId);
   }
 
   @Post(':id/messages')

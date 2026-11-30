@@ -1,7 +1,21 @@
 import { AuthUserContext, OnboardingStep, sendUserInvitation } from '@/auth';
-import { InboxConversationDetail, InboxConversationSummary, InboxHandler, personName, preview } from '@/shared';
+import {
+  InboxConversationDetail,
+  InboxConversationSummary,
+  InboxEvent,
+  InboxFilterKey,
+  InboxHandler,
+  personName,
+  preview,
+} from '@/shared';
 import { Prisma } from '@generated/prisma';
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { randomBytes, randomUUID } from 'crypto';
 import { PrismaService } from '../prisma.service';
@@ -16,6 +30,9 @@ export const NOT_AN_INBOX_USER = 'La persona no tiene permiso para atender la ba
 export const INBOX_PERMISSION = 'COMMUNICATION_INBOX';
 export const EMAIL_HAS_OTHER_ROLE = 'Ese correo ya tiene una cuenta con otro rol';
 export { EMAIL_IN_OTHER_ORGANIZATION };
+export const ALREADY_TAKEN = 'Otra persona ya tomó esta conversación';
+export const ONLY_ASSIGNEE = 'Solo quien atiende la conversación o un administrador puede reasignarla';
+export const NOT_A_HANDLER = 'La persona no atiende la bandeja de esta escuela';
 /** COM-004-S08: the seeded role of school office staff. */
 export const STAFF_ROLE = 'STAFF';
 
@@ -38,8 +55,12 @@ const INBOX_INCLUDE = {
   parentUser: PERSON,
   student: { select: { id: true, firstName: true, fatherName: true } },
   school: { select: { id: true, name: true } },
+  assignee: PERSON,
   messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { body: true, senderId: true, createdAt: true } },
 } satisfies Prisma.DirectConversationInclude;
+const ADMIN_ROLE_NAMES = ['ORG_ADMIN', 'ADMIN', 'SYSADMIN'];
+const who = (u: { id: string; name: string | null; firstName: string; lastName: string } | null) =>
+  u ? { id: u.id, name: personName(u) } : null;
 type InboxRow = Prisma.DirectConversationGetPayload<{ include: typeof INBOX_INCLUDE }>;
 
 type HandlerUserRow = Prisma.UserGetPayload<typeof HANDLER_USER>;
@@ -75,7 +96,7 @@ export class InboxService {
   /** FR .9: the conversations of the schools the caller handles, newest activity first. */
   async list(
     user: AuthUserContext | undefined,
-    filter: { schoolId?: string; q?: string; page?: number } = {},
+    filter: { schoolId?: string; q?: string; page?: number; filter?: InboxFilterKey } = {},
   ): Promise<InboxConversationSummary[]> {
     const me = this.requireInboxUser(user);
     const terms = (filter.q ?? '').trim().split(/\s+/).filter(Boolean).slice(0, 4);
@@ -105,6 +126,9 @@ export class InboxService {
         AND: [
           this.accessWhere(me),
           ...(filter.schoolId ? [{ schoolId: filter.schoolId }] : []),
+          // FR .9: Sin asignar / Asignadas a mí / Todas.
+          ...(filter.filter === 'UNASSIGNED' ? [{ assigneeUserId: null }] : []),
+          ...(filter.filter === 'MINE' ? [{ assigneeUserId: me.userId }] : []),
           { messages: { some: {} } },
           ...match,
         ],
@@ -125,14 +149,32 @@ export class InboxService {
       where: { id: conversationId },
       data: { staffLastReadAt: new Date() },
     });
-    const messages = await this.prisma.directMessage.findMany({
-      where: { conversationId },
-      orderBy: { createdAt: 'desc' },
-      take: MAX_MESSAGES,
-      include: { sender: PERSON },
-    });
+    const [messages, events] = await Promise.all([
+      this.prisma.directMessage.findMany({
+        where: { conversationId },
+        orderBy: { createdAt: 'desc' },
+        take: MAX_MESSAGES,
+        include: { sender: PERSON },
+      }),
+      this.prisma.directInboxEvent.findMany({
+        where: { conversationId },
+        orderBy: { createdAt: 'asc' },
+        include: { actor: PERSON, assignee: PERSON },
+      }),
+    ]);
     return {
       ...this.summary(conversation),
+      history: events.map(
+        (e): InboxEvent => ({
+          id: e.id,
+          type: e.type,
+          actor: who(e.actor),
+          assignee: who(e.assignee),
+          createdAt: e.createdAt.toISOString(),
+        }),
+      ),
+      canTake: !conversation.assigneeUserId,
+      canReassign: me.admin || conversation.assigneeUserId === me.userId,
       messages: messages.reverse().map((m) => ({
         id: m.id,
         body: m.body,
@@ -144,7 +186,10 @@ export class InboxService {
     };
   }
 
-  /** FR .11, BR .8 (no assignment yet): any handler of the school answers. */
+  /**
+   * FR .11, BR .8: any handler of the school answers, assigned or not. Answering an unassigned
+   * conversation assigns it to whoever answered, so it never stays *Sin asignar* after a staff answer.
+   */
   async send(
     user: AuthUserContext | undefined,
     conversationId: string,
@@ -162,7 +207,82 @@ export class InboxService {
         data: { lastMessageAt: now, staffLastReadAt: now },
       }),
     ]);
+    // BR .8: an implicit *Tomar*. Only if still unassigned, so a concurrent take wins cleanly.
+    const taken = await this.prisma.directConversation.updateMany({
+      where: { id: conversationId, assigneeUserId: null },
+      data: { assigneeUserId: me.userId },
+    });
+    if (taken.count) {
+      await this.prisma.directInboxEvent.create({
+        data: { conversationId, type: 'ASSIGNED', actorId: me.userId, assigneeUserId: me.userId },
+      });
+    }
     return { id: message.id, createdAt: message.createdAt.toISOString() };
+  }
+
+  // ── Assignment (FR .10) ─────────────────────────────────────────────────
+
+  /**
+   * FR .10, BR .7: *Tomar* (no assignee given, or the caller) an unassigned conversation, or assign
+   * it to another handler of its school. Only the current assignee or an admin reassigns (403);
+   * taking one somebody already took is 409, so the UI refreshes. The parent gets no message.
+   */
+  async assign(
+    user: AuthUserContext | undefined,
+    conversationId: string,
+    assigneeUserId?: string,
+  ): Promise<InboxConversationDetail> {
+    const me = this.requireInboxUser(user);
+    const conversation = await this.accessible(me, conversationId);
+    const target = assigneeUserId || me.userId;
+    const current = conversation.assigneeUserId;
+    if (target === current) return this.get(user, conversationId);
+
+    if (current) {
+      if (!me.admin && current !== me.userId) {
+        throw target === me.userId ? new ConflictException(ALREADY_TAKEN) : new ForbiddenException(ONLY_ASSIGNEE);
+      }
+    } else if (target !== me.userId && !me.admin) {
+      // Unassigned: a handler takes it for themselves; only admins hand it to someone else.
+      throw new ForbiddenException(ONLY_ASSIGNEE);
+    }
+    if (!(await this.handlesSchool(target, me.organizationId, conversation.schoolId))) {
+      throw new BadRequestException(NOT_A_HANDLER);
+    }
+
+    // Optimistic: only if nobody changed the assignee since we read it.
+    const updated = await this.prisma.directConversation.updateMany({
+      where: { id: conversationId, assigneeUserId: current },
+      data: { assigneeUserId: target },
+    });
+    if (!updated.count) throw new ConflictException(ALREADY_TAKEN);
+    await this.prisma.directInboxEvent.create({
+      data: { conversationId, type: 'ASSIGNED', actorId: me.userId, assigneeUserId: target },
+    });
+    return this.get(user, conversationId);
+  }
+
+  /** FR .10: the handlers of a school the caller handles, to reassign a conversation to. */
+  async assignees(user: AuthUserContext | undefined, schoolId: string): Promise<InboxHandler[]> {
+    const me = this.requireInboxUser(user);
+    const school = await this.prisma.school.count({ where: { AND: [{ id: schoolId }, this.handledSchoolWhere(me)] } });
+    if (!school) throw new NotFoundException(SCHOOL_NOT_FOUND);
+    const rows = await this.prisma.schoolInboxHandler.findMany({
+      where: { schoolId },
+      orderBy: { createdAt: 'asc' },
+      select: { user: HANDLER_USER },
+    });
+    return rows.map((h) => this.toHandler(h.user, new Map()));
+  }
+
+  /** BR .7: a handler of the school, or an admin of the organization (admins handle every school). */
+  private async handlesSchool(userId: string, organizationId: string, schoolId: string | null): Promise<boolean> {
+    if (!schoolId) return false;
+    const [handler, admin] = await Promise.all([
+      this.prisma.schoolInboxHandler.count({ where: { schoolId, userId } }),
+      this.prisma.user.count({ where: { id: userId, organizationId, role: { name: { in: ADMIN_ROLE_NAMES } } } }),
+    ]);
+    return handler + admin > 0;
   }
 
   // ── Admins choose the handlers (FR .15) ─────────────────────────────────
@@ -188,7 +308,10 @@ export class InboxService {
     ]);
     const pending = [...handlers.map((h) => h.user), ...candidates].filter((u) => !u.emailVerified).map((u) => u.id);
     const statuses = pending.length
-      ? await this.prisma.invitationStatus.findMany({ where: { userId: { in: pending } }, select: { userId: true, status: true } })
+      ? await this.prisma.invitationStatus.findMany({
+          where: { userId: { in: pending } },
+          select: { userId: true, status: true },
+        })
       : [];
     const invitation = new Map(statuses.map((s) => [s.userId, s.status]));
     return {
@@ -272,7 +395,12 @@ export class InboxService {
         update: { status: 'SENT', detail: null },
       });
       await this.prisma.onboardingAuditLog.create({
-        data: { action: 'INVITATION_CREATED', userId: created.id, organizationId: admin.organizationId, detail: 'role=STAFF' },
+        data: {
+          action: 'INVITATION_CREATED',
+          userId: created.id,
+          organizationId: admin.organizationId,
+          detail: 'role=STAFF',
+        },
       });
     } catch (error) {
       // The account and the handler stay; the admin sees "No se pudo enviar" and can resend.
@@ -283,7 +411,12 @@ export class InboxService {
         update: { status: 'FAILED', detail },
       });
       await this.prisma.onboardingAuditLog.create({
-        data: { action: 'INVITATION_EMAIL_FAILED', userId: created.id, organizationId: admin.organizationId, detail: 'role=STAFF' },
+        data: {
+          action: 'INVITATION_EMAIL_FAILED',
+          userId: created.id,
+          organizationId: admin.organizationId,
+          detail: 'role=STAFF',
+        },
       });
     }
     // ids only: never the email address (personal data) in the application logs.
@@ -311,6 +444,25 @@ export class InboxService {
   async removeHandler(user: AuthUserContext | undefined, schoolId: string, userId: string): Promise<InboxHandler[]> {
     const admin = await this.requireAdminOfSchool(user, schoolId);
     await this.prisma.schoolInboxHandler.deleteMany({ where: { schoolId, userId } });
+    // BR .6: their assignments in this school go back to *Sin asignar*, and the history says so.
+    const assigned = await this.prisma.directConversation.findMany({
+      where: { kind: 'SCHOOL_INBOX', schoolId, assigneeUserId: userId },
+      select: { id: true },
+    });
+    if (assigned.length) {
+      const ids = assigned.map((c) => c.id);
+      await this.prisma.$transaction([
+        this.prisma.directConversation.updateMany({ where: { id: { in: ids } }, data: { assigneeUserId: null } }),
+        this.prisma.directInboxEvent.createMany({
+          data: ids.map((conversationId) => ({
+            conversationId,
+            type: 'UNASSIGNED' as const,
+            actorId: admin.userId,
+            assigneeUserId: userId,
+          })),
+        }),
+      ]);
+    }
     console.log(`[Inbox] user ${userId} removed as handler of school ${schoolId} by ${admin.userId}`);
     return (await this.handlers(user, schoolId)).handlers;
   }
@@ -353,7 +505,7 @@ export class InboxService {
       organizationId,
       banned: false,
       role: {
-        name: { notIn: ['ORG_ADMIN', 'ADMIN', 'SYSADMIN'] },
+        name: { notIn: ADMIN_ROLE_NAMES },
         permissions: { some: { descriptiveId: INBOX_PERMISSION } },
       },
     };
@@ -389,6 +541,7 @@ export class InboxService {
       lastMessageAt: (last?.createdAt ?? c.lastMessageAt).toISOString(),
       lastMessagePreview: last ? preview(last.body) : null,
       awaitingAnswer: !!last && last.senderId === c.parentUserId,
+      assignee: who(c.assignee),
     };
   }
 }

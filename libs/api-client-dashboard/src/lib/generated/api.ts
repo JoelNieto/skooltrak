@@ -31,6 +31,7 @@ import type {
   AddToCartInput,
   AdminHomeControllerAttentionParams,
   AdminHomeControllerKpisParams,
+  AssignInboxInput,
   AssignmentSubmissionsControllerMyAssignmentSubmissionParams,
   AssignmentsControllerFindAssignmentByCourseIdParams,
   AssignmentsControllerFindAssignmentBySchoolIdParams,
@@ -124,6 +125,7 @@ import type {
   GroupsSchedulesControllerMineParams,
   HabitEvaluationsControllerFindByGroupParams,
   HabitMetricsControllerFindAllParams,
+  InboxControllerAssigneesParams,
   InboxControllerListParams,
   InviteStaffInput,
   LinkChildInput,
@@ -6920,6 +6922,42 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
   }
 
 /**
+ * @summary Handlers of a school the caller handles, to assign to (FR-COM-004.10)
+ */
+ inboxControllerAssignees<TData = void>(params: InboxControllerAssigneesParams, options?: HttpClientBodyOptions): Observable<TData>;
+ inboxControllerAssignees<TData = void>(params: InboxControllerAssigneesParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ inboxControllerAssignees<TData = void>(params: InboxControllerAssigneesParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  inboxControllerAssignees<TData = void>(
+    params: InboxControllerAssigneesParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/communication/inbox/handlers`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/communication/inbox/handlers`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/communication/inbox/handlers`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
+    );
+  }
+
+/**
  * @summary Schools whose inbox the caller handles (BR-COM-004.6)
  */
  inboxControllerSchools<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
@@ -7135,6 +7173,47 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
 
     return this.http.get<TData>(
       `/api/v1/communication/inbox/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Take (no assignee) or assign an inbox conversation (FR-COM-004.10, BR-COM-004.7)
+ */
+ inboxControllerAssign<TData = void>(id: string,
+    assignInboxInput: AssignInboxInput, options?: HttpClientBodyOptions): Observable<TData>;
+ inboxControllerAssign<TData = void>(id: string,
+    assignInboxInput: AssignInboxInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ inboxControllerAssign<TData = void>(id: string,
+    assignInboxInput: AssignInboxInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  inboxControllerAssign<TData = void>(
+    id: string,
+    assignInboxInput: AssignInboxInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/communication/inbox/${id}/assign`,
+      assignInboxInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/communication/inbox/${id}/assign`,
+      assignInboxInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/communication/inbox/${id}/assign`,
+      assignInboxInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

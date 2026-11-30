@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In build (S01, S02, S08 in review) |
+| **Status** | In build (S01, S02, S03, S08 in review) |
 | **Context** | COM — Communication (see [capabilities](../capabilities.md#com-communication)) |
 | **Owner** | — |
 | **Last updated** | 2026-11-30 |
@@ -148,6 +148,7 @@ Events / side effects: none in v1 (the UI polls, as in COM-003). No email (Q5, d
 - [x] **Q6: When the child leaves the course or group.** **Decided (2026-11-30):** the conversation becomes read-only for both sides until the relationship comes back (FR .4, BR .11).
 - [x] **Q7: Teacher opt-out / office hours.** **Decided (2026-11-30):** in v1. An on/off switch for new parent-started conversations, plus an informational *horario de atención* (FR .5, .6, BR .12).
 - [x] **Q9: How does a school admin give someone the `STAFF` role?** *(found in S02)* **Decided (2026-11-30):** the school admin invites office staff from the school's *Bandeja* tab (FR .17, BR .15, slice S08). Join requests still don't offer the role.
+- [x] **Q10: May office staff start direct conversations with parents?** *(found in S08)* `STAFF` holds `COMMUNICATION_DIRECT`, and COM-003 gives non-teacher staff roles organization-wide reach, so office staff can write to any parent of the organization, as admins can. **Decided (2026-11-30):** yes, keep it.
 - [ ] **Q8: Defaults to confirm.** The five default categories, office hours as free text (not a weekly schedule), opt-out hiding the teacher silently, and handlers still able to write after the family leaves the school (BR .11). Proposed as written; change them before S06 / S07 if needed.
 
 ## 11. Slices
@@ -155,7 +156,7 @@ Events / side effects: none in v1 (the UI polls, as in COM-003). No email (Q5, d
 |---|---|---|---|
 | [COM-004-S01](../slices/COM-004-S01-parent-writes-teacher.md) | Parent writes to a child's teacher; closed when the relationship ends | .1–.4, BR .1–.3 .11 | In review |
 | [COM-004-S02](../slices/COM-004-S02-school-inbox.md) | `STAFF` role + `COMMUNICATION_INBOX`; admins choose each school's handlers; parent writes to *Personal de la escuela*; handlers see and answer, anonymised for parents (no assignment yet; no category until S06) | .7–.9 .11 .15, BR .4–.6 .14 | In review |
-| COM-004-S03 | Take, assign and reassign, with history | .10, BR .7 .8 | Proposed |
+| [COM-004-S03](../slices/COM-004-S03-assignment.md) | Take, assign and reassign, with history | .9 (filters) .10, BR .6 (unassign on removal) .7 .8 | In review |
 | COM-004-S04 | Resolve / reopen and parent-facing status | .12, BR .9 | Proposed |
 | COM-004-S05 | Inbox badges, *por responder*, home widget for handlers | .13, BR .10 | Proposed |
 | COM-004-S06 | Categories: admin management, defaults, parent picks one, filter, auto-assign | .16, BR .13 | Proposed |

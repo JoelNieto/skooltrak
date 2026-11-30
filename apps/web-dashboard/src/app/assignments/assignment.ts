@@ -1,20 +1,24 @@
 import {
   Badge,
   Breadcrumbs,
+  Button,
   Card,
   CardBody,
-  CardTitle,
+  courseColorVar,
   EditorViewer,
+  EmptyState,
   Error as ErrorComponent,
   Icon,
   Loader,
 } from '#/ui';
-import { DatePipe } from '@angular/common';
+import { resolveCourseColor } from '@/shared';
 import { httpResource } from '@angular/common/http';
-import { Component, inject, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import Auth from '../auth/auth';
+import Store from '../core/store';
 import { isValidId } from '../core/validators';
+import { assignmentTypeInfo, dueParts, dueState } from './assignment-meta';
 import AssignmentSubmissionForm from './assignment-submission-form';
 import AssignmentSubmissionsList from './assignment-submissions-list';
 
@@ -22,23 +26,26 @@ type AssignmentDetail = {
   id: string;
   title: string;
   details: string;
+  type: string;
   date: string;
   requireSubmission: boolean;
-  course: { id: string; name: string };
-  teacher?: { user?: { id?: string }; userId?: string | null };
+  course: { id: string; name: string; color?: string | null };
+  teacher?: { firstName?: string; fatherName?: string; userId?: string | null } | null;
+  dates?: { id: string; date: string; classGroup: { id: string; name: string } }[];
+  channel?: { id: string; closesAt: string | null; archivedAt: string | null } | null;
 };
 
 @Component({
   imports: [
     Breadcrumbs,
     Badge,
+    Button,
     Card,
     CardBody,
-    CardTitle,
     RouterLink,
-    DatePipe,
     Loader,
     EditorViewer,
+    EmptyState,
     ErrorComponent,
     AssignmentSubmissionForm,
     AssignmentSubmissionsList,
@@ -46,8 +53,8 @@ type AssignmentDetail = {
   ],
   template: `
     @defer {
-      @if (assignmentResource.hasValue() && assignmentResource.value()) {
-        @let assignment = assignmentResource.value()!;
+      @if (vm(); as vm) {
+        @let assignment = vm.assignment;
         <ui-breadcrumbs
           [items]="[
             { label: 'Inicio', link: '/' },
@@ -55,50 +62,167 @@ type AssignmentDetail = {
             { label: assignment.title },
           ]"
         />
-        <div uiCard class="mt-4">
-          <div uiCardBody class="flex flex-row justify-between items-start">
-            <div>
-              <h1 class="text-xl font-semibold mb-2">{{ assignment.title }}</h1>
-              <a uiBadge tone="action" [routerLink]="['/courses', assignment.course.id]">
-                {{ assignment.course.name }}
-              </a>
-              <p class="flex items-center gap-2 mt-2">
-                <ui-icon name="calendar-days" />
-                {{ assignment.date | date: 'medium' }}
-              </p>
-            </div>
-          </div>
-        </div>
-        <div uiCard class="mt-4">
-          <div uiCardBody>
-            <h3 uiCardTitle>Detalles</h3>
-            <lib-editor-viewer class="type-body" [innerHTML]="assignment.details" />
-          </div>
-        </div>
 
-        @if (assignment.requireSubmission) {
-          <div uiCard class="mt-4">
-            <div uiCardBody>
-              <h3 uiCardTitle class="flex items-center gap-2">
-                <ui-icon name="clipboard-check" />
-                Entregas
-              </h3>
-              @if (auth.isStudent()) {
-                <app-assignment-submission-form [assignmentId]="assignment.id" />
-              }
-              @if (auth.isAdmin() || auth.isTeacher()) {
-                <app-assignment-submissions-list [assignmentId]="assignment.id" />
-              }
+        <!-- Header: course colour, type, title, teacher and the next due date at a glance. -->
+        <section uiCard class="mt-4 overflow-hidden" aria-labelledby="assignment-title">
+          <div class="h-2" [style.background-color]="vm.color" aria-hidden="true"></div>
+          <div class="flex flex-col gap-5 px-6 py-5 md:flex-row md:items-start md:justify-between md:px-8">
+            <div class="flex min-w-0 gap-4">
+              <span
+                class="hidden size-14 shrink-0 items-center justify-center rounded-2xl text-2xl text-white sm:flex"
+                [style.background-color]="vm.color"
+                aria-hidden="true"
+              >
+                <ui-icon [name]="vm.type.icon" />
+              </span>
+              <div class="flex min-w-0 flex-col gap-2">
+                <div class="flex flex-wrap items-center gap-2 text-sm">
+                  <span class="font-semibold uppercase tracking-wide text-ink-muted">{{ vm.type.label }}</span>
+                  <span class="text-ink-subtle" aria-hidden="true">·</span>
+                  <a class="font-medium text-ink hover:text-action hover:underline" [routerLink]="['/courses', assignment.course.id]">
+                    {{ assignment.course.name }}
+                  </a>
+                </div>
+                <h1 id="assignment-title" class="text-2xl font-bold text-ink-strong md:text-3xl">{{ assignment.title }}</h1>
+                <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-ink">
+                  @if (vm.teacher; as teacher) {
+                    <span class="flex items-center gap-2">
+                      <span
+                        class="flex size-7 items-center justify-center rounded-full bg-action-subtle text-xs font-semibold text-action"
+                        aria-hidden="true"
+                        >{{ teacher.initials }}</span
+                      >
+                      Prof. {{ teacher.name }}
+                    </span>
+                  }
+                  <span class="flex items-center gap-1.5">
+                    <ui-icon [name]="assignment.requireSubmission ? 'cloud-upload' : 'clipboard-check'" class="text-ink-muted" />
+                    {{ assignment.requireSubmission ? 'Entrega en línea' : 'Sin entrega en línea' }}
+                  </span>
+                </div>
+              </div>
             </div>
+
+            @if (vm.next; as next) {
+              <div class="flex shrink-0 flex-col gap-1 rounded-xl bg-surface-0 px-4 py-3 md:min-w-56 md:text-right">
+                <span class="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                  {{ vm.dueRows.length > 1 ? 'Próxima entrega' : 'Fecha de entrega' }}
+                </span>
+                <span class="font-semibold text-ink-strong first-letter:uppercase">{{ next.day }}</span>
+                <span class="flex items-center gap-2 text-sm text-ink md:justify-end">
+                  {{ next.time }}
+                  <span uiBadge size="sm" [tone]="next.state.tone">{{ next.state.label }}</span>
+                </span>
+              </div>
+            }
           </div>
-        }
+        </section>
+
+        <div class="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <!-- Main column -->
+          <div class="flex min-w-0 flex-col gap-4">
+            <section uiCard aria-labelledby="instructions-title">
+              <div uiCardBody class="gap-3">
+                <h2 id="instructions-title" class="flex items-center gap-2 text-lg font-semibold text-ink-strong">
+                  <ui-icon name="file-text" class="text-ink-muted" />
+                  Instrucciones
+                </h2>
+                @if (vm.hasDetails) {
+                  <lib-editor-viewer class="type-body" [innerHTML]="assignment.details" />
+                } @else {
+                  <p class="text-ink-muted">El docente no agregó instrucciones para esta asignación.</p>
+                }
+              </div>
+            </section>
+
+            @if (assignment.requireSubmission && vm.isStaff) {
+              <section uiCard aria-labelledby="submissions-title">
+                <div uiCardBody class="gap-3">
+                  <h2 id="submissions-title" class="flex items-center gap-2 text-lg font-semibold text-ink-strong">
+                    <ui-icon name="clipboard-check" class="text-ink-muted" />
+                    Entregas
+                  </h2>
+                  <app-assignment-submissions-list [assignmentId]="assignment.id" />
+                </div>
+              </section>
+            }
+          </div>
+
+          <!-- Side column -->
+          <aside class="flex flex-col gap-4">
+            @if (assignment.requireSubmission && auth.isStudent()) {
+              <section uiCard class="border-2 border-action" aria-labelledby="my-submission-title">
+                <div uiCardBody class="gap-3">
+                  <h2 id="my-submission-title" class="flex items-center gap-2 text-lg font-semibold text-ink-strong">
+                    <ui-icon name="cloud-upload" class="text-action" />
+                    Tu entrega
+                  </h2>
+                  <app-assignment-submission-form [assignmentId]="assignment.id" />
+                </div>
+              </section>
+            }
+
+            <section uiCard aria-labelledby="dates-title">
+              <div uiCardBody class="gap-3">
+                <h2 id="dates-title" class="flex items-center gap-2 text-lg font-semibold text-ink-strong">
+                  <ui-icon name="calendar-clock" class="text-ink-muted" />
+                  {{ vm.dueRows.length > 1 ? 'Fechas por grupo' : 'Fecha de entrega' }}
+                </h2>
+                @if (vm.dueRows.length) {
+                  <ul class="flex flex-col divide-y divide-line">
+                    @for (row of vm.dueRows; track row.id) {
+                      <li class="flex items-start justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                        <div class="flex min-w-0 flex-col">
+                          @if (row.group) {
+                            <span class="font-semibold text-ink-strong">{{ row.group }}</span>
+                          }
+                          <span class="text-sm text-ink first-letter:uppercase">{{ row.day }}</span>
+                          <span class="text-sm text-ink-muted">{{ row.time }}</span>
+                        </div>
+                        <span uiBadge size="sm" class="shrink-0" [tone]="row.state.tone">{{ row.state.label }}</span>
+                      </li>
+                    }
+                  </ul>
+                } @else {
+                  <p class="text-sm text-ink-muted">Sin fecha asignada.</p>
+                }
+              </div>
+            </section>
+
+            @if (vm.channel; as channel) {
+              <section uiCard aria-labelledby="qa-title">
+                <div uiCardBody class="gap-3">
+                  <h2 id="qa-title" class="flex items-center gap-2 text-lg font-semibold text-ink-strong">
+                    <ui-icon name="messages-square" class="text-ink-muted" />
+                    Preguntas
+                  </h2>
+                  <p class="text-sm text-ink">
+                    @if (channel.closed) {
+                      El canal de preguntas ya cerró. Puedes leer las respuestas.
+                    } @else if (auth.isStudent()) {
+                      ¿Tienes dudas? Pregunta en el canal; todo el grupo ve las respuestas.
+                    } @else {
+                      Responde las dudas de los estudiantes en el canal de la asignación.
+                    }
+                  </p>
+                  <a uiButton size="sm" [routerLink]="['/communication/channels', channel.id]">
+                    <ui-icon name="message-circle" />
+                    {{ channel.closed ? 'Ver preguntas' : 'Abrir el canal' }}
+                  </a>
+                </div>
+              </section>
+            }
+          </aside>
+        </div>
       } @else if (assignmentResource.error()) {
-        <lib-error
-          (retry)="assignmentResource.reload()"
-          [description]="$safeNavigationMigration(assignmentResource.error()?.message)"
+        <lib-error (retry)="assignmentResource.reload()" [description]="assignmentResource.error()?.message" />
+      } @else if (!assignmentResource.isLoading()) {
+        <lib-empty-state
+          class="mt-4"
+          icon="search-x"
+          title="No se encontró la asignación"
+          description="Puede que se haya eliminado o que no tengas acceso."
         />
-      } @else {
-        <div>No se encontró la asignación</div>
       }
     } @placeholder (minimum 1s) {
       <lib-loader />
@@ -110,6 +234,7 @@ type AssignmentDetail = {
 export default class Assignment {
   public id = input.required<string>();
   public auth = inject(Auth);
+  private store = inject(Store);
 
   public assignmentResource = httpResource<AssignmentDetail>(() => {
     if (!isValidId(this.id())) return undefined;
@@ -119,6 +244,50 @@ export default class Assignment {
         console.error(err);
         return new Error('Error al cargar la asignación');
       },
+    };
+  });
+
+  private timezone = computed(() => this.store.currentSchool()?.timezone ?? 'America/Panama');
+
+  public vm = computed(() => {
+    if (!this.assignmentResource.hasValue()) return null;
+    const assignment = this.assignmentResource.value();
+    if (!assignment?.id) return null;
+    const tz = this.timezone();
+    const now = new Date();
+
+    // Dates per class group; students and parents only get their group's (the API filters them).
+    const sources = assignment.dates?.length
+      ? assignment.dates.map((d) => ({ id: d.id, date: d.date, group: d.classGroup?.name ?? null }))
+      : assignment.date
+        ? [{ id: 'default', date: assignment.date, group: null }]
+        : [];
+    const dueRows = sources.map((s) => ({ ...s, ...dueParts(s.date, tz), state: dueState(s.date, tz, now) }));
+    const next = dueRows.find((r) => !r.state.past) ?? dueRows[dueRows.length - 1] ?? null;
+
+    const teacher = assignment.teacher;
+    const teacherName = [teacher?.firstName, teacher?.fatherName].filter(Boolean).join(' ');
+    const channel = assignment.channel;
+
+    return {
+      assignment,
+      color: courseColorVar(resolveCourseColor(assignment.course.id, assignment.course.color)),
+      type: assignmentTypeInfo(assignment.type),
+      teacher: teacherName
+        ? { name: teacherName, initials: teacherName.split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase() }
+        : null,
+      dueRows,
+      next,
+      hasDetails: /<(img|iframe|video)/i.test(assignment.details ?? '') || !!assignment.details?.replace(/<[^>]*>|&nbsp;/g, '').trim(),
+      isStaff: this.auth.isAdmin() || this.auth.isTeacher(),
+      // COM-003 FR .17: the Q&A channel's audience is students; staff manage it. Parents don't see it.
+      channel:
+        channel && !this.auth.isParent()
+          ? {
+              id: channel.id,
+              closed: !!channel.archivedAt || (!!channel.closesAt && new Date(channel.closesAt).getTime() < now.getTime()),
+            }
+          : null,
     };
   });
 }

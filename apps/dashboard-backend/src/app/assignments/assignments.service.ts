@@ -108,7 +108,13 @@ export class AssignmentsService {
   findOne(id: string, classGroupIds?: string[]) {
     return this.prisma.assignment.findUnique({
       where: { id },
-      include: { course: true, teacher: true, dates: { where: inGroups(classGroupIds), include: { classGroup: true } } },
+      include: {
+        course: true,
+        teacher: true,
+        dates: { where: inGroups(classGroupIds), include: { classGroup: true }, orderBy: { date: 'asc' } },
+        // COM-003 FR .17: the detail page links to its Q&A channel.
+        channel: { select: { id: true, closesAt: true, archivedAt: true } },
+      },
     });
   }
 

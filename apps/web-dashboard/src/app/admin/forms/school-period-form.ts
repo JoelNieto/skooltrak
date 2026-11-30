@@ -1,4 +1,4 @@
-import { Button, Toast, UiField, UiInput } from '#/ui';
+import { Button, ModalFooter, Toast, UiField, UiInput } from '#/ui';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -32,7 +32,7 @@ const day = (iso: string) => iso.slice(0, 10);
  */
 @Component({
   selector: 'app-school-period-form',
-  imports: [UiField, UiInput, Button, FormsModule],
+  imports: [UiField, UiInput, Button, FormsModule, ModalFooter],
   template: `
     <form (submit)="onSubmit($event)">
       @if (!data().period && !data().custom) {
@@ -55,7 +55,7 @@ const day = (iso: string) => iso.slice(0, 10);
           <input uiInput type="date" name="endDate" [(ngModel)]="endDate" />
         </ui-field>
       </div>
-      <div class="flex justify-end gap-2 mt-4">
+      <div uiModalFooter class="flex justify-end gap-2">
         <button uiButton variant="ghost" type="button" (click)="closeModal.emit(false)">Cancelar</button>
         <button uiButton variant="primary" type="submit" [disabled]="saving()">Guardar</button>
       </div>

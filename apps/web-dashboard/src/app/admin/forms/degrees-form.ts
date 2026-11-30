@@ -1,4 +1,4 @@
-import { Button, Toast, UiField, UiInput, UiSelect } from '#/ui';
+import { Button, ModalFooter, Toast, UiField, UiInput, UiSelect } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { afterRenderEffect, Component, inject, input, output, signal } from '@angular/core';
 import { disabled, form, FormField, required } from '@angular/forms/signals';
@@ -15,7 +15,7 @@ import {
 /** A degree (level) and the settings its study plans inherit. */
 @Component({
   selector: 'app-degrees-form',
-  imports: [UiField, UiInput, UiSelect, Button, FormField, PlanSettingsFields],
+  imports: [UiField, UiInput, UiSelect, Button, FormField, PlanSettingsFields, ModalFooter],
   template: `<form (submit)="onSubmit($event)">
     <div class="flex flex-col gap-2">
       <ui-field label="Nombre" [field]="form.name">
@@ -43,7 +43,7 @@ import {
         />
       </section>
     </div>
-    <div class="flex justify-end gap-2 mt-4">
+    <div uiModalFooter class="flex justify-end gap-2">
       <button uiButton variant="ghost" (click)="closeModal.emit()" type="button">Cancelar</button>
       <button uiButton variant="primary" type="submit" [disabled]="saving()">Guardar</button>
     </div>

@@ -1,10 +1,10 @@
-import { Button, TextEditor, Toast, UiCheckbox, UiChoice, UiField, UiInput, UiSelect } from '#/ui';
+import { Button, ModalFooter, TextEditor, Toast, UiCheckbox, UiChoice, UiField, UiInput, UiSelect } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { form, FormField, required } from '@angular/forms/signals';
 @Component({
   selector: 'app-grades-form',
-  imports: [UiCheckbox, UiChoice, UiField, UiInput, UiSelect, Button, FormField, TextEditor],
+  imports: [UiCheckbox, UiChoice, UiField, UiInput, UiSelect, Button, FormField, TextEditor, ModalFooter],
   template: `<form (submit)="onSubmit($event)">
     <div class="flex flex-col md:grid md:grid-cols-4 gap-4">
       <ui-field
@@ -42,7 +42,7 @@ import { form, FormField, required } from '@angular/forms/signals';
         <input uiCheckbox type="checkbox" [formField]="form.published" />
       </ui-choice>
     </div>
-    <div class="flex justify-end gap-2">
+    <div uiModalFooter class="flex justify-end gap-2">
       <button uiButton type="button" (click)="closeModal.emit(false)">Cancelar</button>
       <button uiButton variant="primary" type="submit">Guardar</button>
     </div>

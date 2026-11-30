@@ -1,4 +1,4 @@
-import { Button, Toast, UiChoice, UiField, UiInput, UiSelect, UiToggle } from '#/ui';
+import { Button, ModalFooter, Toast, UiChoice, UiField, UiInput, UiSelect, UiToggle } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { afterRenderEffect, Component, inject, input, model, output, signal } from '@angular/core';
 import { form, FormField, required } from '@angular/forms/signals';
@@ -7,7 +7,7 @@ import { firstValueFrom } from 'rxjs';
 import { MAX_PAGE_SIZE } from '../core/fetch-query-params';
 @Component({
   selector: 'app-roles-form',
-  imports: [UiField, UiChoice, UiInput, UiSelect, UiToggle, Button, FormField],
+  imports: [UiField, UiChoice, UiInput, UiSelect, UiToggle, Button, FormField, ModalFooter],
   template: `
     <form (submit)="createRole($event)">
       <ui-field label="Nombre" [field]="form.name">
@@ -40,7 +40,7 @@ import { MAX_PAGE_SIZE } from '../core/fetch-query-params';
           </ui-choice>
         }
       </fieldset>
-      <div class="flex justify-end mt-4">
+      <div uiModalFooter class="flex justify-end">
         <button uiButton variant="primary" type="submit">Guardar</button>
       </div>
     </form>

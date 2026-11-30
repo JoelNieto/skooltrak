@@ -1,13 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { DialogData } from '../types/dialog.type';
 import { Button, ButtonVariant } from './button';
+import { ModalFooter } from './modal-footer';
 
 @Component({
   selector: 'lib-confirmation',
-  imports: [Button],
+  imports: [Button, ModalFooter],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<p class="my-4">{{ data().message }}</p>
-    <div class="flex justify-end gap-2">
+    <div uiModalFooter class="flex justify-end gap-2">
       @if (!data().hideCancel) {
         <button uiButton variant="ghost" type="button" (click)="closeModal.emit(false)">
           {{ data().cancelText || 'Cancelar' }}

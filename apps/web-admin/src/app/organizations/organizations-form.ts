@@ -1,4 +1,4 @@
-import { Button, Toast, UiField, UiInput } from '#/ui';
+import { Button, ModalFooter, Toast, UiField, UiInput } from '#/ui';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { afterRenderEffect, Component, computed, inject, input, output, signal } from '@angular/core';
 import { email, form, FormField, required } from '@angular/forms/signals';
@@ -11,7 +11,7 @@ import { firstValueFrom } from 'rxjs';
  */
 @Component({
   selector: 'app-organizations-form',
-  imports: [UiField, UiInput, Button, FormField],
+  imports: [UiField, UiInput, Button, FormField, ModalFooter],
   template: `
     <form (submit)="onSubmit($event)" class="flex flex-col gap-6">
       <fieldset class="flex flex-col gap-4">
@@ -47,7 +47,7 @@ import { firstValueFrom } from 'rxjs';
         </fieldset>
       }
 
-      <div class="flex justify-end">
+      <div uiModalFooter class="flex justify-end">
         <button uiButton variant="primary" type="submit" [loading]="saving()" [disabled]="saving()">
           {{ isEdit() ? 'Guardar' : 'Crear y enviar invitación' }}
         </button>

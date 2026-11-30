@@ -1,4 +1,4 @@
-import { Button, Toast, UiCheckbox, UiChoice, UiField, UiInput, UiSelect } from '#/ui';
+import { Button, ModalFooter, Toast, UiCheckbox, UiChoice, UiField, UiInput, UiSelect } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { afterRenderEffect, Component, inject, input, output, signal } from '@angular/core';
 import { form, FormField, required } from '@angular/forms/signals';
@@ -6,7 +6,7 @@ import { Prisma } from '@generated/prisma';
 import Store from '../../core/store';
 @Component({
   selector: 'app-class-groups-form',
-  imports: [UiCheckbox, UiChoice, UiField, UiInput, UiSelect, Button, FormField],
+  imports: [UiCheckbox, UiChoice, UiField, UiInput, UiSelect, Button, FormField, ModalFooter],
   template: `<form (submit)="onSubmit($event)">
     <div class="flex flex-col md:grid md:grid-cols-2 gap-2">
       <ui-field label="Nombre" [field]="form.name">
@@ -32,7 +32,7 @@ import Store from '../../core/store';
         <input uiCheckbox type="checkbox" id="active" [formField]="form.active" />
       </ui-choice>
     </div>
-    <div class="flex justify-end mt-4 gap-2">
+    <div uiModalFooter class="flex justify-end gap-2">
       <button uiButton variant="ghost" type="button" (click)="closeModal.emit()">Cancelar</button>
       <button uiButton variant="primary" type="submit">Guardar</button>
     </div>

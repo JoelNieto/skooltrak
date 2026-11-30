@@ -1,4 +1,4 @@
-import { Button, UiField, UiInput } from '#/ui';
+import { Button, ModalFooter, UiField, UiInput } from '#/ui';
 import { Component, computed, input, output, signal } from '@angular/core';
 import { isValidReason } from './gradebook-draft';
 
@@ -8,7 +8,7 @@ import { isValidReason } from './gradebook-draft';
  */
 @Component({
   selector: 'app-gradebook-reason-dialog',
-  imports: [Button, UiField, UiInput],
+  imports: [Button, UiField, UiInput, ModalFooter],
   template: `
     <form class="flex flex-col gap-4" (submit)="$event.preventDefault(); confirm()">
       <p class="text-sm text-ink">
@@ -18,7 +18,7 @@ import { isValidReason } from './gradebook-draft';
       <ui-field label="Motivo del cambio" hint="Entre 3 y 300 caracteres." [error]="touched() && !valid() ? 'Indica el motivo del cambio' : null">
         <textarea uiInput rows="3" maxlength="300" [value]="reason()" (input)="reason.set($any($event.target).value)" (blur)="touched.set(true)"></textarea>
       </ui-field>
-      <div class="flex justify-end gap-2">
+      <div uiModalFooter class="flex justify-end gap-2">
         <button uiButton variant="ghost" type="button" (click)="closeModal.emit(false)">Cancelar</button>
         <button uiButton variant="primary" type="submit" [disabled]="!valid()">Guardar cambios</button>
       </div>

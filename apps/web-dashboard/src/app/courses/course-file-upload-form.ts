@@ -1,4 +1,4 @@
-import { Button, Toast, UiField, UiSelect } from '#/ui';
+import { Button, ModalFooter, Toast, UiField, UiSelect } from '#/ui';
 import { HttpClient } from '@angular/common/http';
 import { Component, inject, input, output, signal } from '@angular/core';
 import { form, FormField, required } from '@angular/forms/signals';
@@ -8,7 +8,7 @@ type UploadResult = { created: boolean };
 
 @Component({
   selector: 'app-course-file-upload-form',
-  imports: [UiField, UiSelect, Button, FormField],
+  imports: [UiField, UiSelect, Button, FormField, ModalFooter],
   template: `<form (submit)="onSubmit($event)">
     <div class="flex flex-col gap-4">
       <ui-field label="Archivo">
@@ -24,7 +24,7 @@ type UploadResult = { created: boolean };
         </select>
       </ui-field>
     </div>
-    <div class="mt-6 flex justify-end gap-2">
+    <div uiModalFooter class="flex justify-end gap-2">
       <button uiButton variant="ghost" type="button" (click)="closeModal.emit(undefined)">Cancelar</button>
       <button uiButton variant="primary" type="submit">Subir</button>
     </div>

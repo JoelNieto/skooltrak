@@ -1,4 +1,4 @@
-import { Button, Toast, UiCheckbox, UiChoice, UiField, UiInput, UiSelect } from '#/ui';
+import { Button, ModalFooter, Toast, UiCheckbox, UiChoice, UiField, UiInput, UiSelect } from '#/ui';
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, input, OnInit, output, signal } from '@angular/core';
 import { disabled, form, FormField, max, maxLength, min, required } from '@angular/forms/signals';
@@ -13,7 +13,7 @@ import { apiError, FEE_KIND_LABEL, FeeItem, FeeKind, FeeSchedule, MONTH_NAMES } 
  */
 @Component({
   selector: 'app-finance-fee-item-form',
-  imports: [Button, FormField, UiCheckbox, UiChoice, UiField, UiInput, UiSelect],
+  imports: [Button, FormField, UiCheckbox, UiChoice, UiField, UiInput, UiSelect, ModalFooter],
   template: `
     <form class="flex flex-col gap-4" (submit)="onSubmit($event)">
       <ui-field label="Nombre" [field]="form.name">
@@ -89,7 +89,7 @@ import { apiError, FEE_KIND_LABEL, FeeItem, FeeKind, FeeSchedule, MONTH_NAMES } 
         </p>
       }
 
-      <div class="flex justify-end gap-2">
+      <div uiModalFooter class="flex justify-end gap-2">
         <button uiButton variant="ghost" type="button" (click)="closeModal.emit()">Cancelar</button>
         <button uiButton variant="primary" type="submit" [disabled]="saving()">{{ item() ? 'Guardar' : 'Crear concepto' }}</button>
       </div>

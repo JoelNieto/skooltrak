@@ -2,12 +2,17 @@ import { NgClass } from '@angular/common';
 import { Component, ElementRef, input, output, viewChild, ViewContainerRef } from '@angular/core';
 import { Button } from './button';
 import { Icon } from './icon';
+
+/**
+ * Dialog shell used by the `Modal` service. The box never grows past the viewport: the header stays
+ * fixed, the body scrolls, and a content row marked with `uiModalFooter` sticks to the bottom.
+ */
 @Component({
   selector: 'lib-modal',
   imports: [Button, NgClass, Icon],
   template: `<dialog #dialog class="modal">
     <div
-      class="modal-content modal-box"
+      class="modal-content modal-box flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden p-0"
       [ngClass]="{
         'sm:w-1/3 sm:max-w-sm w-[90vw]': size() === 'small',
         'sm:w-2/3 sm:max-w-2xl w-[90vw]': size() === 'medium',
@@ -15,15 +20,21 @@ import { Icon } from './icon';
         'sm:w-full sm:max-w-[90vw] w-[90vw]': size() === 'full',
       }"
     >
-      <form method="dialog">
+      <header class="flex shrink-0 items-start gap-4 px-6 pt-6 pb-4">
+        <h3 class="min-w-0 flex-1 text-lg font-bold">{{ title() }}</h3>
         @if (showCloseButton()) {
-          <button uiButton variant="ghost" size="sm" iconOnly class="absolute right-4 top-6">
-            <ui-icon name="x" class="text-xl" />
-          </button>
+          <form method="dialog" class="-mt-1 -mr-2 shrink-0">
+            <button uiButton variant="ghost" size="sm" iconOnly aria-label="Cerrar">
+              <ui-icon name="x" class="text-xl" />
+            </button>
+          </form>
         }
-      </form>
-      <h3 class="text-lg font-bold">{{ title() }}</h3>
-      <ng-container #content></ng-container>
+      </header>
+      <div
+        class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-6 has-[[data-modal-footer]]:pb-0 [&>*]:block"
+      >
+        <ng-container #content></ng-container>
+      </div>
     </div>
   </dialog>`,
 })

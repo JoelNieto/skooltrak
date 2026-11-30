@@ -1,4 +1,4 @@
-import { Button, Icon, Toast, UiField, UiInput } from '#/ui';
+import { Button, Icon, ModalFooter, Toast, UiField, UiInput } from '#/ui';
 import { DEFAULT_SUBJECT_ICON, SUBJECT_ICONS } from '@/shared';
 import { HttpClient } from '@angular/common/http';
 import { afterRenderEffect, Component, inject, input, output, signal } from '@angular/core';
@@ -7,7 +7,7 @@ import { Prisma } from '@generated/prisma';
 
 @Component({
   selector: 'app-subjects-form',
-  imports: [UiField, UiInput, Button, FormField, Icon],
+  imports: [UiField, UiInput, Button, FormField, Icon, ModalFooter],
   template: `<form (submit)="onSubmit($event)" novalidate="novalidate">
     <div class="flex flex-col gap-2">
       <ui-field label="Nombre" [field]="form.name">
@@ -49,7 +49,7 @@ import { Prisma } from '@generated/prisma';
         <p class="text-xs text-ink-muted">Se muestra en la portada de cada curso de esta asignatura.</p>
       </fieldset>
     </div>
-    <div class="flex justify-end gap-2 mt-4">
+    <div uiModalFooter class="flex justify-end gap-2">
       <button uiButton variant="ghost" (click)="closeModal.emit()" type="button">Cancelar</button>
       <button uiButton variant="primary" type="submit">Guardar</button>
     </div>

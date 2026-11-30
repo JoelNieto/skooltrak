@@ -1,4 +1,4 @@
-import { Button, Toast, UiField, UiInput } from '#/ui';
+import { Button, ModalFooter, Toast, UiField, UiInput } from '#/ui';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { afterRenderEffect, Component, inject, input, output, signal } from '@angular/core';
 import { form, FormField, max, min } from '@angular/forms/signals';
@@ -6,7 +6,7 @@ import { Prisma } from '@generated/prisma';
 
 @Component({
   selector: 'app-student-grade-form',
-  imports: [UiField, UiInput, Button, FormField],
+  imports: [UiField, UiInput, Button, FormField, ModalFooter],
   template: `<form (submit)="onSubmit($event)">
     <div class="flex flex-col gap-3">
       <ui-field label="Calificacion" [field]="form.score">
@@ -25,7 +25,7 @@ import { Prisma } from '@generated/prisma';
         </ui-field>
       }
     </div>
-    <div class="flex justify-end gap-2 mt-2">
+    <div uiModalFooter class="flex justify-end gap-2">
       <button uiButton variant="ghost" type="button" (click)="closeModal.emit(false)">Cancelar</button>
       <button uiButton variant="primary" type="submit">Guardar</button>
     </div>

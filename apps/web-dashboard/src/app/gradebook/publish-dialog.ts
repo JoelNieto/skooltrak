@@ -1,4 +1,4 @@
-import { Button, UiCheckbox, UiChoice } from '#/ui';
+import { Button, ModalFooter, UiCheckbox, UiChoice } from '#/ui';
 import { DatePipe } from '@angular/common';
 import { Component, computed, input, OnInit, output, signal } from '@angular/core';
 
@@ -16,7 +16,7 @@ export interface PublishableColumn {
  */
 @Component({
   selector: 'app-gradebook-publish-dialog',
-  imports: [Button, DatePipe, UiCheckbox, UiChoice],
+  imports: [Button, DatePipe, UiCheckbox, UiChoice, ModalFooter],
   template: `
     <div class="flex flex-col gap-4">
       <p class="text-sm text-ink">
@@ -31,7 +31,7 @@ export interface PublishableColumn {
           </ui-choice>
         }
       </fieldset>
-      <div class="flex justify-end gap-2">
+      <div uiModalFooter class="flex justify-end gap-2">
         <button uiButton variant="ghost" type="button" (click)="closeModal.emit(false)">Cancelar</button>
         <button uiButton variant="primary" type="button" [disabled]="!count()" (click)="closeModal.emit([...chosen()])">
           {{ count() === 1 ? 'Publicar 1 calificación' : 'Publicar ' + count() + ' calificaciones' }}

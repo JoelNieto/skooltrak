@@ -1,4 +1,4 @@
-import { Button, Toast, UiField, UiInput } from '#/ui';
+import { Button, ModalFooter, Toast, UiField, UiInput } from '#/ui';
 import { Component, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { apiError } from './finance.types';
@@ -17,14 +17,14 @@ export interface ReasonDialogData {
  */
 @Component({
   selector: 'app-finance-reason-dialog',
-  imports: [Button, FormsModule, UiField, UiInput],
+  imports: [Button, FormsModule, UiField, UiInput, ModalFooter],
   template: `
     <form class="flex flex-col gap-4" (submit)="confirm($event)">
       <p class="text-ink-muted">{{ data().message }}</p>
       <ui-field label="Motivo">
         <textarea uiInput name="reason" rows="3" maxlength="500" [ngModel]="reason()" (ngModelChange)="reason.set($event)"></textarea>
       </ui-field>
-      <div class="flex justify-end gap-2">
+      <div uiModalFooter class="flex justify-end gap-2">
         <button uiButton variant="ghost" type="button" (click)="closeModal.emit()">Volver</button>
         <button uiButton variant="danger" type="submit" [disabled]="saving() || !reason().trim()">{{ data().confirmText }}</button>
       </div>

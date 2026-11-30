@@ -1,5 +1,5 @@
 import { suggestedPlanName, suggestedPlanShortName } from '#/shared';
-import { Button, Toast, UiCheckbox, UiChoice, UiField, UiInput, UiSelect } from '#/ui';
+import { Button, ModalFooter, Toast, UiCheckbox, UiChoice, UiField, UiInput, UiSelect } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { form, FormField, min, required } from '@angular/forms/signals';
@@ -12,7 +12,7 @@ import { DegreeOption } from './study-plans-forms';
  */
 @Component({
   selector: 'app-study-plan-duplicate-form',
-  imports: [UiField, UiInput, UiSelect, UiChoice, UiCheckbox, Button, FormField],
+  imports: [UiField, UiInput, UiSelect, UiChoice, UiCheckbox, Button, FormField, ModalFooter],
   template: `
     <form (submit)="onSubmit($event)" class="flex flex-col gap-4">
       <p class="text-sm text-ink-muted">Copia de {{ data()?.studyPlan?.name }}.</p>
@@ -37,7 +37,7 @@ import { DegreeOption } from './study-plans-forms';
       <ui-choice label="Copiar las materias" hint="Con su color, ícono y categorías de calificación; sin docente.">
         <input uiCheckbox type="checkbox" [formField]="form.copyCourses" />
       </ui-choice>
-      <div class="flex justify-end gap-2">
+      <div uiModalFooter class="flex justify-end gap-2">
         <button uiButton variant="ghost" type="button" (click)="closeModal.emit()">Cancelar</button>
         <button uiButton variant="primary" type="submit" [disabled]="saving()" [loading]="saving()">Duplicar</button>
       </div>

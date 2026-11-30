@@ -1,5 +1,5 @@
 import { suggestedPlanName } from '#/shared';
-import { Button, Toast, UiField, UiInput, UiSelect } from '#/ui';
+import { Button, ModalFooter, Toast, UiField, UiInput, UiSelect } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { form, FormField, max, min, required, validate } from '@angular/forms/signals';
@@ -14,7 +14,7 @@ const MAX_PLANS = 20;
  */
 @Component({
   selector: 'app-study-plans-bulk-form',
-  imports: [UiField, UiInput, UiSelect, Button, FormField],
+  imports: [UiField, UiInput, UiSelect, Button, FormField, ModalFooter],
   template: `
     <form (submit)="onSubmit($event)" class="flex flex-col gap-4">
       <ui-field label="Nivel" [field]="form.degreeId">
@@ -48,7 +48,7 @@ const MAX_PLANS = 20;
         </div>
       }
 
-      <div class="flex justify-end gap-2">
+      <div uiModalFooter class="flex justify-end gap-2">
         <button uiButton variant="ghost" type="button" (click)="closeModal.emit()">Cancelar</button>
         <button uiButton variant="primary" type="submit" [disabled]="saving()" [loading]="saving()">
           Crear planes

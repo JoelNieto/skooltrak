@@ -1,4 +1,4 @@
-import { Button, Toast, UiField, UiInput, UiSelect } from '#/ui';
+import { Button, ModalFooter, Toast, UiField, UiInput, UiSelect } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { form, FormField, maxLength, min, required } from '@angular/forms/signals';
@@ -16,7 +16,7 @@ type Target = 'student' | 'group';
  */
 @Component({
   selector: 'app-finance-charge-form',
-  imports: [Button, FormField, StudentSearch, UiField, UiInput, UiSelect],
+  imports: [Button, FormField, StudentSearch, UiField, UiInput, UiSelect, ModalFooter],
   template: `
     <form class="flex flex-col gap-4" (submit)="onSubmit($event)">
       @if (accountStudents().length) {
@@ -79,7 +79,7 @@ type Target = 'student' | 'group';
         </ui-field>
       </div>
 
-      <div class="flex justify-end gap-2">
+      <div uiModalFooter class="flex justify-end gap-2">
         <button uiButton variant="ghost" type="button" (click)="closeModal.emit()">Cancelar</button>
         <button uiButton variant="primary" type="submit" [disabled]="saving()">Crear cargo</button>
       </div>

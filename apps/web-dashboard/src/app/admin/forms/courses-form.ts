@@ -1,4 +1,4 @@
-import { Alert, Button, courseColorVar, Icon, Toast, UiField, UiInput, UiSelect } from '#/ui';
+import { Alert, Button, courseColorVar, Icon, ModalFooter, Toast, UiField, UiInput, UiSelect } from '#/ui';
 import { COURSE_COLORS, CourseColorKey } from '@/shared';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { afterRenderEffect, ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
@@ -33,6 +33,7 @@ interface CourseModel {
     FormField,
     Icon,
     SubjectCombobox,
+    ModalFooter,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<form (submit)="onSubmit($event)">
@@ -107,7 +108,7 @@ interface CourseModel {
         <span>{{ errorMessage() }}</span>
       </div>
     }
-    <div class="flex justify-end gap-2 mt-4">
+    <div uiModalFooter class="flex justify-end gap-2">
       <button uiButton variant="ghost" type="button" (click)="closeModal.emit()">Cancelar</button>
       <button uiButton variant="primary" type="submit">Guardar</button>
     </div>

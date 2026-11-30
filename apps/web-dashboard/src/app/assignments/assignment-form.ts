@@ -1,4 +1,4 @@
-import { Button, Icon, TextEditor, Toast, UiChoice, UiField, UiInput, UiSelect, UiToggle } from '#/ui';
+import { Button, Icon, ModalFooter, TextEditor, Toast, UiChoice, UiField, UiInput, UiSelect, UiToggle } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { afterRenderEffect, Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { applyEach, form, FormField, required } from '@angular/forms/signals';
@@ -22,7 +22,7 @@ interface AssignmentFormData {
 
 @Component({
   selector: 'app-assignment-form',
-  imports: [UiChoice, UiField, UiInput, UiSelect, UiToggle, Button, Icon, TextEditor, FormField],
+  imports: [UiChoice, UiField, UiInput, UiSelect, UiToggle, Button, Icon, TextEditor, FormField, ModalFooter],
   template: `<form class="flex flex-col gap-6" (submit)="onSubmit($event)" novalidate>
     <!-- 1. What kind of work -->
     <fieldset class="flex flex-col gap-3">
@@ -150,7 +150,7 @@ interface AssignmentFormData {
       </ui-choice>
     </div>
 
-    <div class="-mx-1 flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
+    <div uiModalFooter class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
       <button uiButton variant="ghost" type="button" (click)="closeModal.emit()">Cancelar</button>
       <button uiButton variant="primary" type="submit" [loading]="saving()" [disabled]="saving()">
         <ui-icon name="send" />

@@ -1,5 +1,5 @@
 import { suggestedPlanName, suggestedPlanShortName } from '#/shared';
-import { Alert, Button, Icon, Toast, UiField, UiInput, UiSelect } from '#/ui';
+import { Alert, Button, Icon, ModalFooter, Toast, UiField, UiInput, UiSelect } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { afterRenderEffect, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { form, FormField, min, required } from '@angular/forms/signals';
@@ -41,7 +41,7 @@ export function nextLevel(degree: DegreeOption | undefined): number {
  */
 @Component({
   selector: 'app-study-plan-form',
-  imports: [Alert, UiField, UiInput, UiSelect, Button, FormField, Icon, PlanSettingsFields],
+  imports: [Alert, UiField, UiInput, UiSelect, Button, FormField, Icon, PlanSettingsFields, ModalFooter],
   template: `
     <form (submit)="onSubmit($event)">
       <div class="flex flex-col md:grid md:grid-cols-4 md:gap-4 gap-2">
@@ -101,7 +101,7 @@ export function nextLevel(degree: DegreeOption | undefined): number {
           </div>
         </details>
       </div>
-      <div class="flex justify-end gap-2 mt-4">
+      <div uiModalFooter class="flex justify-end gap-2">
         <button uiButton variant="ghost" type="button" (click)="closeModal.emit()">Cancelar</button>
         <button uiButton variant="primary" type="submit" [disabled]="saving()">Guardar</button>
       </div>

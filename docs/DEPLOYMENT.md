@@ -191,6 +191,28 @@ schema. Keep each migration backward-compatible with the release before it:
 | Change a secret | edit `.env` (leave `IMAGE_TAG` alone), then `docker compose up -d` |
 | Reload routing | `docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile` |
 
+### Demo organization
+
+`prisma/scripts/seed-demo.ts` adds **Red Educativa Valle Alto**, a fictional school (Primaria +
+Premedia, ~150 students) with the 2026 year simulated up to now: attendance, assignments and
+hand-ins, grades, quizzes, habits, channels, parent–teacher messages, the school inbox, family
+accounts with payments, and store orders. It prints the logins to demo with and their stories.
+Run it from your machine against the **direct** Neon URL:
+
+```bash
+DATABASE_URL='<direct url>' DEMO_PASSWORD='<shared demo password>' DEMO_EMAIL_DOMAIN='<domain you control>' \
+  CLOUDFLARE_R2_ENDPOINT=... CLOUDFLARE_R2_ACCESS_KEY_ID=... CLOUDFLARE_R2_SECRET_ACCESS_KEY=... CLOUDFLARE_R2_BUCKET=... \
+  bun run db:seed-demo --yes            # --fresh replaces an existing demo; --until=2026-11-30 pins "now"
+bun run db:seed-demo --reset --yes      # removes the demo org, its users and its files
+```
+
+- The same year comes back on every `--fresh`, so re-seed before a demo to move "now" forward and
+  undo what the last demo changed. Names, stories and amounts live in `prisma/scripts/demo/fixtures.ts`.
+- Every demo user shares `DEMO_PASSWORD`; it is never in the repo. Use an email domain you
+  control: password resets and invitations triggered during a demo go to those addresses.
+- Without the R2 variables the hand-ins are still listed, but their files don't download.
+- Try it against a Neon branch first.
+
 ## Check before a launch
 
 - [ ] Sign up → verification email arrives → log in → log out.

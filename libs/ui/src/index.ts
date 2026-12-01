@@ -10,7 +10,7 @@ export * from './lib/ui/components/combobox';
 export * from './lib/ui/components/field';
 export * from './lib/ui/components/icon';
 export * from './lib/ui/icons/icons';
-export * from './lib/ui/components/calendar';
+export * from './lib/ui/components/month-calendar';
 export * from './lib/ui/components/chart-placeholder';
 export * from './lib/ui/components/editor-menu';
 export * from './lib/ui/components/editor-viewer';

@@ -86,7 +86,13 @@ describe('PushService — direct messages (MOB-002-S01)', () => {
       title: 'Colegio E2E',
       body: 'Nuevo mensaje de Tomás Docente',
       urgency: 'IMPORTANT',
-      data: { type: 'direct', entityId: 'conv-1', organizationId: 'org-1' },
+      data: {
+        type: 'direct',
+        entityId: 'conv-1',
+        organizationId: 'org-1',
+        // MOB-004 FR .2: the shared link, with the organization.
+        deepLink: expect.stringMatching(/^https?:\/\/[^/]+\/communication\/direct\/conv-1\?org=org-1$/),
+      },
     });
   });
 

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft |
+| **Status** | In build |
 | **Context** | MOB — Mobile app (see [capabilities](../capabilities.md#mob-mobile-app)) |
 | **Owner** | Joel |
 | **Last updated** | 2026-12-01 |
@@ -53,7 +53,7 @@ No new `Perm.*` key. A link grants nothing: access is always decided by the norm
 | `GET /.well-known/apple-app-site-association` (served by `web-dashboard`) | iOS Universal Links association | public | .1 |
 | `GET /.well-known/assetlinks.json` (served by `web-dashboard`) | Android App Links association | public | .1 |
 
-Backend: a shared link-building helper (`buildAppLink(organizationId, path)`) used by notifications, the invitation and reminder emails and the share buttons. Existing places that build links need review.
+Backend: a shared link-building helper used by notifications, the invitation and reminder emails and the share buttons. *As built (S01):* `buildAppLink(path, { organizationId?, query? })` in `libs/shared/src/lib/app-link.ts`; every existing link site was converted, and a test fails if a server file builds a link from `APP_URL`/`DASHBOARD_URL` by hand.
 
 Events / side effects: none.
 
@@ -77,11 +77,11 @@ Events / side effects: none.
 - [x] Links carry the school/organization. **Decided (2026-12-01).** The parameter is `org`, because the tenant in the code is the organization. **Name confirmed (2026-12-02).**
 - [ ] Do links need the specific school inside an organization too, for organizations with several schools?
 - [ ] Should authentication links open in the app later (magic-link sign-in, invitations)?
-- [ ] Where do emails and shared links get their base URL in staging and dev?
+- [ ] Where do emails and shared links get their base URL in staging and dev? *S01: from that backend's `DASHBOARD_URL` or `APP_URL`, so each environment links to itself once its variables are set.*
 
 ## 11. Slices
 | Slice | Title | FRs | Status |
 |---|---|---|---|
-| MOB-004-S01 | One link builder that adds `?org=` to emails, notifications and share links | .2 | Proposed |
+| [MOB-004-S01](../slices/MOB-004-S01-link-builder.md) | One link builder that adds `?org=` to emails, notifications and share links | .2 | In review |
 | MOB-004-S02 | Open the app from a link (association files per environment, supported destinations, push taps) | .1 .3 .6 | Proposed |
 | MOB-004-S03 | Sign-in first, no-access and missing-content screens, links without `org` | .4 .5 .7 | Proposed |

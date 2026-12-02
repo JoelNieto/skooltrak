@@ -1,5 +1,5 @@
 import { sendEmail } from '@/auth';
-import { personName } from '@/shared';
+import { buildAppLink, personName } from '@/shared';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../prisma.service';
@@ -99,7 +99,6 @@ export class ConfirmationRemindersService {
         channel: true,
       },
     });
-    const appUrl = process.env['APP_URL'] || 'http://localhost:4200';
     let sent = 0;
     let failed = 0;
 
@@ -128,7 +127,7 @@ export class ConfirmationRemindersService {
           name: personName(user),
           channel: post.channel.name,
           publishedAt: post.createdAt,
-          url: `${appUrl}/communication/channels/${post.channel.id}`,
+          url: buildAppLink(`/communication/channels/${post.channel.id}`, { organizationId: post.channel.organizationId }),
         });
         try {
           const result = (await this.send({ to: user.email, subject, html })) as { error?: unknown } | undefined;

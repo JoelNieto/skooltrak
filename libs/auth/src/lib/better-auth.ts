@@ -1,3 +1,4 @@
+import { buildAppLink } from '@/shared';
 import { PrismaClient } from '@generated/prisma';
 import { PrismaPg } from '@prisma/adapter-pg';
 import * as bcrypt from 'bcrypt';
@@ -155,7 +156,7 @@ function createProductionAuth() {
       organization({
         sendInvitationEmail: async (data) => {
           console.log('[Better Auth] sendInvitationEmail called');
-          const inviteLink = `${process.env['APP_URL']}/accept-invitation/${data.id}`;
+          const inviteLink = buildAppLink(`/accept-invitation/${encodeURIComponent(data.id)}`);
           try {
             await sendEmail({
               to: data.email,

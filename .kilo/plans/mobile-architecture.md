@@ -196,7 +196,7 @@ The slices are defined in the FRDs (each one vertical, per the product README). 
 3. MOB-001-S03 Updates without the store (Capgo, rollback drill) — *in progress: Capgo app `io.quadratics.skooltrak` with a `production` channel; OTA verified on an iPhone (2026-12-02). `apps/mobile/package.json` marks the Capacitor project root for Capgo. Next: environment channels, min native version, CI upload, rollback drill*
 4. MOB-003-S01 Inicio for guardians — *in review (web parent home now shares its types and labels through `libs/shared/parent-home.ts`)*
 5. MOB-003-S02 Mensajes: one list, read channels, confirm reading — *in review (channel/direct summaries gained `organizationId`)*
-6. MOB-004-S01 One link builder with `?org=` (backend, can run in parallel)
+6. MOB-004-S01 One link builder with `?org=` (backend, can run in parallel) — *in review: `buildAppLink` in `libs/shared/app-link.ts`*
 7. MOB-002-S01 Push for a new direct message (device registration, FCM) — *server side built early; app side after 5 and 6*
 8. MOB-003-S03 Reply in channels and direct messages
 9. MOB-002-S02 Urgency on channel posts · MOB-002-S03 Daily digest · MOB-002-S04 Notification settings

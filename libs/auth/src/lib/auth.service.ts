@@ -1,3 +1,4 @@
+import { buildAppLink } from '@/shared';
 import {
   ForbiddenException,
   HttpException,
@@ -217,8 +218,7 @@ export class AuthService {
     });
 
     // Build verification URL
-    const appUrl = process.env['APP_URL'] || 'http://localhost:4200';
-    const verificationUrl = `${appUrl}/register?token=${token}&email=${encodeURIComponent(email)}`;
+    const verificationUrl = buildAppLink('/register', { query: { token, email } });
 
     // Send email via Resend
     await sendEmail({
@@ -365,7 +365,6 @@ export class AuthService {
       throw error;
     }
 
-    const appUrl = process.env['APP_URL'] || 'http://localhost:4200';
     const verification = await this.prisma.verification.findFirst({
       where: { identifier: user.email },
       orderBy: { createdAt: 'desc' },
@@ -376,7 +375,7 @@ export class AuthService {
     }
 
     return {
-      url: `${appUrl}/reset-password?token=${verification.value}&email=${encodeURIComponent(user.email)}`,
+      url: buildAppLink('/reset-password', { query: { token: verification.value, email: user.email } }),
     };
   }
 
@@ -1633,8 +1632,7 @@ export class AuthService {
       metadata: { email: user.email },
     });
 
-    const appUrl = process.env['APP_URL'] || 'http://localhost:4200';
-    const url = `${appUrl}/auth/magic-link-callback?token=${raw}`;
+    const url = buildAppLink('/auth/magic-link-callback', { query: { token: raw } });
 
     try {
       await sendMagicLinkEmail({
@@ -1788,8 +1786,7 @@ export class AuthService {
       createdById,
     });
 
-    const appUrl = process.env['APP_URL'] || 'http://localhost:4200';
-    const url = `${appUrl}/onboarding/connect-child?token=${raw}`;
+    const url = buildAppLink('/onboarding/connect-child', { query: { token: raw } });
 
     await this.audit({
       action: 'CHILD_CONNECT_ISSUED',

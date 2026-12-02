@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [MOB-002](../frd/MOB-002-notifications-and-live-updates.md) |
 | **Implements** | FR-MOB-002.2, .4 (direct messages) · BR-MOB-002.3 (direct row), .4, .7, .9 · *pending:* FR .1 (permission prompt), FR .2 on the phone, FR .6 (tap opens the conversation) |
-| **Status** | In progress: server side done and tested; the conversation screen exists (`/messages/direct/:id`, MOB-003-S02); the app side waits for MOB-004-S01 (the `deepLink` builder), per the plan's build order |
+| **Status** | In progress: server side done and tested; the conversation screen exists (`/messages/direct/:id`, MOB-003-S02); the push now carries `deepLink` (MOB-004-S01); the app side (permission prompt, registration, tap) is next |
 | **Branch** | `claude/serene-meitner-pp4x4d` |
 | **Estimate** | 3 days (about 1.5 done) |
 

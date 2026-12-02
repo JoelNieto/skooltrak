@@ -66,7 +66,7 @@ test('a guardian registers the phone @FR-MOB-002.2', async ({ request }) => {
   expect(await other.json()).toEqual({ removed: 0 });
 });
 
-test('a direct message from staff pushes an Importante notice without the text @FR-MOB-002.4 @BR-MOB-002.4', async ({
+test('a direct message from staff pushes an Importante notice without the text, linking with ?org= @FR-MOB-002.4 @BR-MOB-002.4 @FR-MOB-004.2 @FR-MOB-004.3', async ({
   request,
 }) => {
   const teacher = await webSession(request, 'teacher');
@@ -91,6 +91,13 @@ test('a direct message from staff pushes an Importante notice without the text @
   expect(push.body).toBe(`Nuevo mensaje de ${personas.teacher.firstName} ${personas.teacher.lastName}`);
   expect(JSON.stringify(push)).not.toContain(MESSAGE);
   expect(push.data).toMatchObject({ type: 'direct', entityId: conversationId });
+
+  // MOB-004-S01: the push carries the shared link to the conversation, with its organization.
+  const parentHeaders = await phoneSession(request, 'parent');
+  const [org] = (await (await request.get(`${API}/v1/me/organizations`, { headers: parentHeaders })).json()) as { id: string }[];
+  expect(push.data['organizationId']).toBe(org.id);
+  expect(new URL(push.data['deepLink']).pathname).toBe(`/communication/direct/${conversationId}`);
+  expect(new URL(push.data['deepLink']).searchParams.get('org')).toBe(org.id);
 
   // The parent answering pushes nothing (staff get no push in this release).
   const parent = await phoneSession(request, 'parent');

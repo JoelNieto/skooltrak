@@ -1,5 +1,5 @@
 import { AuthUserContext } from '@/auth';
-import { personName } from '@/shared';
+import { buildAppLink, personName } from '@/shared';
 import { Inject, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { RegisterDeviceInput } from './push.input';
@@ -96,8 +96,16 @@ export class PushService {
         title: schoolName,
         body: `Nuevo mensaje de ${from}`,
         urgency: 'IMPORTANT',
-        // Ids only (BR .4); MOB-004-S01 adds the shared `deepLink`.
-        data: { type: 'direct', entityId: conversation.id, organizationId: conversation.organizationId },
+        // Ids only (BR .4). `deepLink` is the shared web link with `?org=` (MOB-004 FR .2, .3): the
+        // app resolves it like any other link, and it works on the web too.
+        data: {
+          type: 'direct',
+          entityId: conversation.id,
+          organizationId: conversation.organizationId,
+          deepLink: buildAppLink(`/communication/direct/${conversation.id}`, {
+            organizationId: conversation.organizationId,
+          }),
+        },
       });
     } catch (error) {
       this.#logger.error(`push for conversation ${conversationId} failed: ${(error as Error).message}`);

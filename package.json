@@ -14,6 +14,8 @@
   "private": true,
   "imports": {
     "#/ui": "./libs/ui/src/index.ts",
+    "#/ui/icons": "./libs/ui/src/lib/ui/icons/icons.ts",
+    "#/ui/*": "./libs/ui/src/lib/ui/components/*.ts",
     "#/client-auth": "./libs/client-auth/src/index.ts",
     "#/shared": "./libs/shared/src/index.ts"
   },

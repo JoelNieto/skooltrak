@@ -1,99 +1,254 @@
+import { Alert } from '#/ui/alert';
 import { Button } from '#/ui/button';
+import { EmptyState } from '#/ui/empty-state';
 import { Icon } from '#/ui/icon';
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { displayNameOf } from '../core/mobile-access';
+import { Skeleton } from '#/ui/skeleton';
+import { ParentChildHomeResponse, ParentChildrenResponse } from '@/shared';
+import { HttpClient } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, linkedSignal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { catchError, forkJoin, map, of } from 'rxjs';
+import { openExternal, webAppLink } from '../core/external-link';
 import { MySchools } from '../core/my-schools';
 import { Session } from '../core/session';
-import { SchoolCrest } from '../schools/school-crest';
+import { AttentionItem, AttentionList } from './attention-list';
+import { ChildDetail } from './child-detail';
+import { ALL_CHILDREN, ChildSwitcher, HomeSelection } from './child-switcher';
+
+const SELECTION_KEY = 'skooltrak.home.selection';
+const DANGER_FIRST = { danger: 0, warning: 1 } as const;
+
+/** One child's home in the combined view, or the failure to load it. */
+type ChildResult = { studentId: string; name: string; home: ParentChildHomeResponse | null };
 
 /**
- * The guardian's landing screen. MOB-001-S01 only proves the session works; the school picker
- * (MOB-001-S02) and the family experience (MOB-003) fill it in.
+ * MOB-003-S01: the guardian's Inicio.
+ * - **Todos los hijos** (the default, FR .1): every child's "Requiere tu atención" alerts in one
+ *   list, each labelled with the child and the school (BR-MOB-003.6).
+ * - One child (FR .2): what the web parent home shows for that child.
+ * The choice is remembered on the phone (FR .3). Focusing a child at another school makes that
+ * school active, so the screen shows its branding (FR-MOB-001.7).
  */
 @Component({
   selector: 'mob-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Button, Icon, RouterLink, SchoolCrest],
+  imports: [Alert, AttentionList, Button, ChildDetail, ChildSwitcher, EmptyState, Icon, Skeleton],
   template: `
-    <header class="bar">
-      @if (schools.active(); as school) {
-        <div class="school" data-testid="active-school">
-          <mob-school-crest [name]="school.name" [logoUrl]="school.logoUrl" [primaryColor]="school.primaryColor" />
-          <div class="school-text">
-            <span class="school-name">{{ school.name }}</span>
-            @if (schools.canSwitch()) {
-              <a routerLink="/schools" class="switch" data-testid="switch-school">Cambiar colegio</a>
+    <div class="page" data-testid="family-home">
+      <h1 class="title">{{ greeting() }}</h1>
+
+      @if (children.error()) {
+        <div uiAlert tone="danger" class="mx">
+          <ui-icon name="circle-alert" />
+          <span>No se pudieron cargar tus hijos.</span>
+          <button uiButton variant="ghost" size="sm" type="button" (click)="children.reload()">Reintentar</button>
+        </div>
+      } @else if (children.value(); as data) {
+        @if (data.children.length === 0) {
+          <div class="mx">
+            <lib-empty-state
+              title="Sin hijos vinculados"
+              description="Vincula a tus hijos desde la web con su código de matrícula para ver su progreso."
+              icon="users"
+            />
+          </div>
+        } @else {
+          <mob-child-switcher [children]="data.children" [selected]="selection()" (choose)="select($event)" />
+
+          <div class="mx body">
+            @if (selection() === all) {
+              <section class="section" aria-label="Requiere tu atención · Todos">
+                <h2 class="h">Requiere tu atención</h2>
+                @if (combined.isLoading()) {
+                  <div class="skeletons" aria-busy="true" aria-label="Cargando alertas">
+                    <div uiSkeleton class="block h-20 w-full"></div>
+                    <div uiSkeleton class="block h-20 w-full"></div>
+                  </div>
+                } @else {
+                  @for (failed of failedChildren(); track failed.studentId) {
+                    <div uiAlert tone="danger" data-testid="child-error">
+                      <ui-icon name="circle-alert" />
+                      <span>No se pudo cargar la información de {{ failed.name }}.</span>
+                      <button uiButton variant="ghost" size="sm" type="button" (click)="combined.reload()">Reintentar</button>
+                    </div>
+                  }
+                  @if (allAlerts().length) {
+                    <mob-attention-list [items]="allAlerts()" (open)="openWeb($event)" />
+                  } @else if (!failedChildren().length) {
+                    <lib-empty-state
+                      title="Todo al día"
+                      description="Ninguno de tus hijos tiene ausencias, tareas vencidas, notas bajas ni pagos pendientes."
+                      icon="circle-check-big"
+                      color="success"
+                    />
+                  }
+                }
+              </section>
+            } @else {
+              @if (child.error()) {
+                <div uiAlert tone="danger">
+                  <ui-icon name="circle-alert" />
+                  <span>No se pudo cargar la información de tu hijo.</span>
+                  <button uiButton variant="ghost" size="sm" type="button" (click)="child.reload()">Reintentar</button>
+                </div>
+              } @else if (child.value(); as home) {
+                <mob-child-detail [home]="home" (open)="openWeb($event)" />
+              } @else {
+                <div class="skeletons" aria-busy="true" aria-label="Cargando">
+                  <div uiSkeleton class="block h-20 w-full"></div>
+                  <div uiSkeleton class="block h-32 w-full"></div>
+                </div>
+              }
             }
           </div>
+        }
+      } @else {
+        <div class="mx skeletons" aria-busy="true" aria-label="Cargando">
+          <div uiSkeleton class="block h-14 w-full"></div>
+          <div uiSkeleton class="block h-24 w-full"></div>
         </div>
       }
-      <a uiButton variant="ghost" iconOnly routerLink="/account" aria-label="Mi cuenta" data-testid="account-link">
-        <ui-icon name="user" />
-      </a>
-    </header>
-    <main class="screen" data-testid="family-home">
-      <h1 class="title">Hola, {{ firstName() }}</h1>
-      <p class="body">Muy pronto verás aquí a tus acudidos, sus tareas, notas y mensajes de la escuela.</p>
-    </main>
+    </div>
   `,
   styles: `
-    :host {
-      display: block;
-      min-height: 100dvh;
-      background: var(--ui-surface-0);
-      color: var(--ui-ink-strong);
-    }
-    .bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: calc(env(safe-area-inset-top) + 0.75rem) 1rem 0.75rem;
-      border-bottom: 1px solid var(--ui-line);
-      background: var(--ui-surface-1);
-    }
-    .school {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      min-width: 0;
-      --crest-size: 2.5rem;
-    }
-    .school-text {
+    .page {
       display: flex;
       flex-direction: column;
-      min-width: 0;
-    }
-    .school-name {
-      font-weight: 600;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .switch {
-      font-size: 0.8125rem;
-      color: var(--ui-action);
-      text-decoration: none;
-    }
-    .screen {
-      padding: 1.5rem 1.5rem calc(env(safe-area-inset-bottom) + 2rem);
+      gap: 0.75rem;
+      padding-top: 1.25rem;
     }
     .title {
-      margin: 0;
+      margin: 0 1rem;
       font-family: var(--font-display);
       font-size: 1.5rem;
     }
+    .mx {
+      margin: 0 1rem;
+    }
     .body {
-      color: var(--ui-ink-muted);
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    .section {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .h {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 600;
+    }
+    .skeletons {
+      display: flex;
+      flex-direction: column;
+      gap: 0.625rem;
     }
   `,
 })
 export class Home {
+  readonly #http = inject(HttpClient);
   readonly #session = inject(Session);
-  protected readonly schools = inject(MySchools);
+  readonly #schools = inject(MySchools);
+  protected readonly all = ALL_CHILDREN;
 
-  protected readonly firstName = computed(() => {
-    const user = this.#session.user();
-    return user ? (user.firstName ?? displayNameOf(user)) : '';
+  protected readonly children = rxResource({
+    stream: () => this.#http.get<ParentChildrenResponse>('/api/v1/home/parent/children'),
   });
+
+  /** FR .3: the remembered choice while that child is still linked, else Todos. */
+  protected readonly selection = linkedSignal<HomeSelection>(() => {
+    const remembered = this.#readSelection();
+    const list = this.children.value()?.children ?? [];
+    return remembered && list.some((c) => c.studentId === remembered) ? remembered : ALL_CHILDREN;
+  });
+
+  protected readonly greeting = computed(() => {
+    const name = this.children.value()?.firstName;
+    return name ? `Hola, ${name}` : 'Hola';
+  });
+
+  /** FR .1: each child's home, loaded side by side; one failing doesn't hide the others. */
+  protected readonly combined = rxResource({
+    params: () => {
+      const list = this.children.value()?.children;
+      return this.selection() === ALL_CHILDREN && list?.length ? list : undefined;
+    },
+    stream: ({ params: list }) =>
+      forkJoin(
+        list.map((c) =>
+          this.#http.get<ParentChildHomeResponse>(`/api/v1/home/parent/child/${c.studentId}`).pipe(
+            map((home): ChildResult => ({ studentId: c.studentId, name: c.name, home })),
+            catchError(() => of<ChildResult>({ studentId: c.studentId, name: c.name, home: null })),
+          ),
+        ),
+      ),
+  });
+
+  protected readonly failedChildren = computed(() => (this.combined.value() ?? []).filter((r) => !r.home));
+
+  protected readonly allAlerts = computed<AttentionItem[]>(() =>
+    (this.combined.value() ?? [])
+      .flatMap((r) =>
+        (r.home?.alerts ?? []).map((alert) => ({
+          alert,
+          child: { name: r.home?.student.name ?? r.name, school: r.home?.student.school.name ?? '' },
+        })),
+      )
+      .sort((a, b) => DANGER_FIRST[a.alert.tone] - DANGER_FIRST[b.alert.tone]),
+  );
+
+  protected readonly child = rxResource({
+    params: () => (this.selection() === ALL_CHILDREN ? undefined : this.selection()),
+    stream: ({ params: studentId }) =>
+      this.#http.get<ParentChildHomeResponse>(`/api/v1/home/parent/child/${studentId}`),
+  });
+
+  constructor() {
+    // FR-MOB-001.7: a focused child's screen belongs to that child's school.
+    effect(() => {
+      const selected = this.selection();
+      if (selected === ALL_CHILDREN) return;
+      const school = this.#schools.schools().find((s) => s.children.some((c) => c.id === selected));
+      if (school && this.#schools.active()?.id !== school.id) {
+        void this.#schools.choose(school).catch(() => undefined);
+      }
+    });
+  }
+
+  protected select(selection: HomeSelection): void {
+    this.selection.set(selection);
+    this.#writeSelection(selection);
+  }
+
+  /** Alerts and messages point to web pages until their screens arrive in the app (MOB-003-S02+). */
+  protected openWeb(link: string): void {
+    void openExternal(webAppLink(link));
+  }
+
+  #key(): string | null {
+    const userId = this.#session.user()?.id;
+    return userId ? `${SELECTION_KEY}.${userId}` : null;
+  }
+
+  #readSelection(): string | null {
+    const key = this.#key();
+    if (!key) return null;
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  }
+
+  #writeSelection(selection: HomeSelection): void {
+    const key = this.#key();
+    if (!key) return;
+    try {
+      localStorage.setItem(key, selection);
+    } catch {
+      // Storage unavailable: Inicio opens on Todos next time.
+    }
+  }
 }

@@ -14,103 +14,38 @@ import {
   TimeAgoPipe,
   UiIconName,
 } from '#/ui';
+import {
+  ACCOUNT_STATUS_LABELS,
+  assignmentTypeOf,
+  attendanceKpi,
+  averageKpi,
+  balanceKpi,
+  formatMoney,
+  GRADE_BAND_TONES,
+  gradeText,
+  HomeWorkItem,
+  ParentAccountResponse,
+  ParentAlertKind,
+  ParentChildHomeResponse,
+  ParentChildrenResponse,
+  ParentChildSummary,
+  pendingKpi,
+  workDueLabel,
+  workStatusOf,
+} from '@/shared';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { LinkedChild, ParentContext } from './parent/parent-context.service';
 import { RecentChannelPosts } from './communication/recent-channel-posts';
 
-type Ref = { id: string; name: string };
+type ParentChild = ParentChildSummary;
+type ParentChildren = ParentChildrenResponse;
+type AlertKind = ParentAlertKind;
+type ParentChildHome = ParentChildHomeResponse;
+type WorkItem = HomeWorkItem;
+type ParentAccount = ParentAccountResponse;
 
-/** `GET /api/v1/home/parent/children` (HOM-001 FR .18). */
-type ParentChild = {
-  studentId: string;
-  name: string;
-  organizationId: string;
-  classGroup: Ref | null;
-  school: Ref;
-  alertCount: number;
-};
-type ParentChildren = { firstName: string; defaultStudentId: string | null; children: ParentChild[] };
-
-type AlertKind = 'ABSENCE' | 'OVERDUE_WORK' | 'BELOW_PASS' | 'CHARGE_OVERDUE' | 'CHARGE_DUE_SOON' | 'LATE';
-
-/** `GET /api/v1/home/parent/child/:studentId` (HOM-001 FR .19 .20). */
-type ParentChildHome = {
-  student: { id: string; name: string; firstName: string; classGroup: Ref | null; school: Ref };
-  currencyCode: string;
-  alerts: {
-    kind: AlertKind;
-    tone: 'danger' | 'warning';
-    title: string;
-    detail: string;
-    action: { label: string; link: string };
-  }[];
-  kpis: {
-    average: { value: number | null; max: number | null; delta: number | null; previousPeriodName: string | null };
-    attendance: { rate: number | null; absences: number; late: number } | null;
-    pending: { total: number; overdue: number };
-    balance: { amount: number; overdue: number } | null;
-  };
-  work: WorkItem[];
-  recentGrades: { id: string; title: string; course: Ref; score: number; band: GradeBand | null; date: string }[];
-  messages: {
-    id: string;
-    title: string;
-    senderName: string;
-    lastMessageAt: string;
-    preview: string;
-    unread: boolean;
-  }[];
-};
-
-type AssignmentType = 'HOMEWORK' | 'EXAM' | 'QUIZ' | 'PROJECT' | 'PAPER' | 'NEW';
-type WorkStatus = 'CALIFICADA' | 'EXENTA' | 'PENDIENTE' | 'ENTREGADO' | 'VENCIDA' | 'PRESENCIAL';
-type GradeBand = 'EXCELLENT' | 'PASSING' | 'BELOW';
-type WorkItem = {
-  assignmentId: string;
-  title: string;
-  type: AssignmentType;
-  course: Ref;
-  dueAt: string;
-  status: WorkStatus;
-  /** The published score when CALIFICADA (FR-ACA-001.17). */
-  score: number | null;
-};
-
-/** `GET /api/v1/home/parent/child/:studentId/account` (HOM-001 FR .22). */
-type ParentAccount = {
-  currencyCode: string;
-  status: 'AL_DIA' | 'PENDIENTE' | 'VENCIDO';
-  balance: number;
-  overdue: number;
-  nextCharge: { description: string; outstanding: number; dueDate: string } | null;
-  lastPayment: { amount: number; paidAt: string } | null;
-};
-
-const ASSIGNMENT_TYPES: Record<AssignmentType, { label: string; tone: BadgeTone }> = {
-  NEW: { label: 'Nuevo', tone: 'neutral' },
-  HOMEWORK: { label: 'Tarea', tone: 'info' },
-  EXAM: { label: 'Examen', tone: 'warning' },
-  PROJECT: { label: 'Proyecto', tone: 'action' },
-  QUIZ: { label: 'Quiz', tone: 'neutral' },
-  PAPER: { label: 'Ensayo', tone: 'success' },
-};
-const WORK_STATUS: Record<WorkStatus, { label: string; tone: BadgeTone }> = {
-  // FR-ACA-001.17: the label of CALIFICADA gets the score ("Calificada · 4.5").
-  CALIFICADA: { label: 'Calificada', tone: 'success' },
-  EXENTA: { label: 'Exenta', tone: 'neutral' },
-  PENDIENTE: { label: 'Pendiente', tone: 'warning' },
-  ENTREGADO: { label: 'Entregado', tone: 'success' },
-  VENCIDA: { label: 'Vencida', tone: 'danger' },
-  PRESENCIAL: { label: 'Presencial', tone: 'neutral' },
-};
-const BAND_BADGE: Record<GradeBand, BadgeTone> = { EXCELLENT: 'success', PASSING: 'action', BELOW: 'danger' };
-const ACCOUNT_STATUS: Record<ParentAccount['status'], { label: string; tone: BadgeTone }> = {
-  AL_DIA: { label: 'Al día', tone: 'success' },
-  PENDIENTE: { label: 'Pendiente', tone: 'warning' },
-  VENCIDO: { label: 'Vencido', tone: 'danger' },
-};
 const shortDate = new Intl.DateTimeFormat('es', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 const monthName = new Intl.DateTimeFormat('es', { month: 'long', timeZone: 'UTC' });
 
@@ -123,8 +58,6 @@ const ALERT_ICONS: Record<AlertKind, UiIconName> = {
   LATE: 'clock',
 };
 
-const percent = new Intl.NumberFormat('es', { style: 'percent', maximumFractionDigits: 0 });
-const grade = (n: number) => n.toFixed(1);
 
 @Component({
   selector: 'app-parent-home',
@@ -525,29 +458,25 @@ export default class ParentHome {
 
   public averageValue = computed(() => {
     if (this.home.isLoading()) return '…';
-    const avg = this.home.value()?.kpis.average;
-    if (!avg || avg.value === null) return '—';
-    return avg.max !== null ? `${grade(avg.value)} / ${grade(avg.max)}` : grade(avg.value);
+    const kpis = this.home.value()?.kpis;
+    return kpis ? averageKpi(kpis).value : '—';
   });
 
   public averageHelper = computed(() => {
     if (this.home.error()) return 'No se pudo cargar';
-    const avg = this.home.value()?.kpis.average;
-    if (!avg || avg.delta === null || !avg.previousPeriodName) return 'Este periodo';
-    if (avg.delta === 0) return `Igual que en ${avg.previousPeriodName}`;
-    return `${avg.delta > 0 ? '+' : '−'}${grade(Math.abs(avg.delta))} vs ${avg.previousPeriodName}`;
+    const kpis = this.home.value()?.kpis;
+    return kpis ? averageKpi(kpis).helper : 'Este periodo';
   });
 
   public attendanceValue = computed(() => {
     if (this.home.isLoading()) return '…';
-    const rate = this.home.value()?.kpis.attendance?.rate;
-    return rate === null || rate === undefined ? '—' : percent.format(rate);
+    const kpis = this.home.value()?.kpis;
+    return kpis ? attendanceKpi(kpis).value : '—';
   });
 
   public attendanceHelper = computed(() => {
-    const a = this.home.value()?.kpis.attendance;
-    if (!a) return 'Sin periodo activo';
-    return `${plural(a.absences, 'ausencia', 'ausencias')} · ${plural(a.late, 'tardanza', 'tardanzas')}`;
+    const kpis = this.home.value()?.kpis;
+    return kpis ? attendanceKpi(kpis).helper : 'Sin periodo activo';
   });
 
   public pendingValue = computed(() =>
@@ -555,24 +484,19 @@ export default class ParentHome {
   );
 
   public pendingHelper = computed(() => {
-    const p = this.home.value()?.kpis.pending;
-    if (!p || p.total === 0) return 'Nada pendiente';
-    return p.overdue > 0 ? plural(p.overdue, 'vencida', 'vencidas') : 'Próximas dos semanas';
+    const kpis = this.home.value()?.kpis;
+    return kpis ? pendingKpi(kpis).helper : 'Nada pendiente';
   });
 
   public balanceValue = computed(() => {
     const home = this.home.value();
     if (this.home.isLoading()) return '…';
-    if (!home?.kpis.balance) return '—';
-    return this.money(home.kpis.balance.amount, home.currencyCode);
+    return home ? (balanceKpi(home.kpis, home.currencyCode)?.value ?? '—') : '—';
   });
 
   public balanceHelper = computed(() => {
     const home = this.home.value();
-    const b = home?.kpis.balance;
-    if (!home || !b) return '';
-    if (b.overdue > 0) return `${this.money(b.overdue, home.currencyCode)} vencido`;
-    return b.amount > 0 ? 'Sin pagos vencidos' : 'Al día con los pagos';
+    return home ? (balanceKpi(home.kpis, home.currencyCode)?.helper ?? '') : '';
   });
 
   select(child: ParentChild) {
@@ -608,7 +532,7 @@ export default class ParentHome {
   }
 
   money(amount: number, currency: string) {
-    return new Intl.NumberFormat('es-MX', { style: 'currency', currency }).format(amount);
+    return formatMoney(amount, currency);
   }
 
   private toLinked(child: ParentChild): LinkedChild {
@@ -630,29 +554,23 @@ export default class ParentHome {
     return id && balance !== undefined && balance !== null ? `/api/v1/home/parent/child/${id}/account` : undefined;
   });
 
-  protected readonly bandBadge = BAND_BADGE;
+  protected readonly bandBadge: Record<string, BadgeTone> = GRADE_BAND_TONES;
   public currentMonth = computed(() => monthName.format(new Date()));
 
-  typeOf(item: WorkItem) {
-    return ASSIGNMENT_TYPES[item.type] ?? ASSIGNMENT_TYPES.NEW;
+  typeOf(item: WorkItem): { label: string; tone: BadgeTone } {
+    return assignmentTypeOf(item);
   }
 
-  statusOf(item: WorkItem) {
-    const status = WORK_STATUS[item.status];
-    return item.status === 'CALIFICADA' && item.score !== null
-      ? { ...status, label: `${status.label} · ${item.score.toFixed(1)}` }
-      : status;
+  statusOf(item: WorkItem): { label: string; tone: BadgeTone } {
+    return workStatusOf(item);
   }
 
-  accountStatus(acc: ParentAccount) {
-    return ACCOUNT_STATUS[acc.status];
+  accountStatus(acc: ParentAccount): { label: string; tone: BadgeTone } {
+    return ACCOUNT_STATUS_LABELS[acc.status];
   }
 
   dueLabel(item: WorkItem): string {
-    const when = new Intl.DateTimeFormat('es', { weekday: 'short', day: 'numeric', month: 'short' }).format(
-      new Date(item.dueAt),
-    );
-    return item.status === 'VENCIDA' ? `venció ${when}` : `vence ${when}`;
+    return workDueLabel(item);
   }
 
   gradeDate(iso: string): string {
@@ -665,10 +583,6 @@ export default class ParentHome {
   }
 
   gradeText(n: number): string {
-    return grade(n);
+    return gradeText(n);
   }
-}
-
-function plural(n: number, one: string, many: string) {
-  return `${n} ${n === 1 ? one : many}`;
 }

@@ -73,7 +73,8 @@ describe('MySchools (MOB-001-S02)', () => {
     http.expectOne('/api/v1/me/organizations').flush(twoOrgs);
     await loading;
 
-    const north = schools.schools().find((s) => s.id === 'sch-north')!;
+    const north = schools.schools().find((s) => s.id === 'sch-north');
+    if (!north) throw new Error('Colegio Norte is listed');
     const choosing = schools.choose(north);
     const req = http.expectOne('/api/v1/organizations/active');
     expect(req.request.body).toEqual({ organizationId: 'org-b' });

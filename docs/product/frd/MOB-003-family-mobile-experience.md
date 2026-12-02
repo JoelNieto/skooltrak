@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Draft |
+| **Status** | In build |
 | **Context** | MOB — Mobile app (see [capabilities](../capabilities.md#mob-mobile-app)) |
 | **Owner** | Joel |
-| **Last updated** | 2026-12-01 |
+| **Last updated** | 2026-12-02 |
 | **Related** | Technical plan: [`.kilo/plans/mobile-architecture.md`](../../../.kilo/plans/mobile-architecture.md) · [MOB-001](MOB-001-mobile-app-foundation.md) · [MOB-002](MOB-002-notifications-and-live-updates.md) · [HOM-001](HOM-001-persona-home-dashboards.md) (parent home) · [COM-003](COM-003-channels-and-direct.md) · [COM-004](COM-004-parent-initiated-messages.md) · [FIN-001](FIN-001-financing-module.md) · `apps/web-dashboard/src/app/parent/` |
 
 ## 1. Problem & outcome
@@ -93,16 +93,16 @@ Responses are untyped in the generated OpenAPI client (see `docs/api-clients.md`
 
 ## 10. Open questions
 - [x] Home and inbox open on all schools together, with a filter. **Decided (2026-12-01).**
-- [ ] HOM-001 BR .9 opens the parent home on a default child. Do we keep *Todos los hijos* as the mobile default, as decided for the combined view?
+- [x] HOM-001 BR .9 opens the parent home on a default child. Do we keep *Todos los hijos* as the mobile default? **Built as decided in the plan (2026-12-01): Inicio opens on Todos**, then on the remembered choice (FR .3). The web keeps BR-HOM-001.9.
 - [ ] Can a guardian start a conversation with a teacher or the school inbox (COM-004) from the app in the first release, or only reply?
 - [ ] Does the child's attendance get its own screen, or only the Inicio KPI?
-- [ ] Is a single `attention?child=all` endpoint needed, or are the existing per-child calls fast enough?
+- [ ] Is a single `attention?child=all` endpoint needed, or are the existing per-child calls fast enough? *S01 uses one call per child; measure on a real phone before deciding.*
 - [ ] What counts as "recent" for the offline cache (how many messages and how old)?
 
 ## 11. Slices
 | Slice | Title | FRs | Status |
 |---|---|---|---|
-| MOB-003-S01 | Inicio for guardians: Todos los hijos plus one child | .1 .2 .3 | Proposed |
+| [MOB-003-S01](../slices/MOB-003-S01-inicio.md) | Inicio for guardians: Todos los hijos plus one child | .1 .2 .3 | In review |
 | MOB-003-S02 | Mensajes: one list across schools, read channels, confirm reading | .4 .5 .7 | Proposed |
 | MOB-003-S03 | Reply in channels and direct messages | .5 .6 | Proposed |
 | MOB-003-S04 | Horario and Calificaciones per child | .8 .9 | Proposed |

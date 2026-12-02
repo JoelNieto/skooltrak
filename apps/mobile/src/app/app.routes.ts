@@ -21,17 +21,23 @@ export const appRoutes: Route[] = [
     title: 'Elige un colegio · Skooltrak',
     loadComponent: () => import('./schools/school-picker').then((m) => m.SchoolPicker),
   },
+  // The guardian's app: an active school, the school header and the bottom tabs (MOB-003 §7).
   {
-    path: 'home',
+    path: '',
     canActivate: [familyGuard, activeSchoolGuard],
-    title: 'Inicio · Skooltrak',
-    loadComponent: () => import('./home/home').then((m) => m.Home),
-  },
-  {
-    path: 'account',
-    canActivate: [familyGuard, activeSchoolGuard],
-    title: 'Mi cuenta · Skooltrak',
-    loadComponent: () => import('./account/account').then((m) => m.Account),
+    loadComponent: () => import('./family/family-shell').then((m) => m.FamilyShell),
+    children: [
+      {
+        path: 'home',
+        title: 'Inicio · Skooltrak',
+        loadComponent: () => import('./home/home').then((m) => m.Home),
+      },
+      {
+        path: 'account',
+        title: 'Mi cuenta · Skooltrak',
+        loadComponent: () => import('./account/account').then((m) => m.Account),
+      },
+    ],
   },
   { path: '**', redirectTo: '' },
 ];

@@ -36,6 +36,9 @@
       ],
       "#/ui/*": [
         "libs/ui/src/lib/ui/components/*"
+      ],
+      "#/ui/icons": [
+        "libs/ui/src/lib/ui/icons/icons.ts"
       ]
     }
   },

@@ -193,8 +193,8 @@ The slices are defined in the FRDs (each one vertical, per the product README). 
 0. **Environments** (platform work): `staging` and `dev` hosts, Compose stacks, databases, deploy workflows, Capacitor origins in `CORS_ORIGINS` and `TRUSTED_ORIGINS`.
 1. MOB-001-S01 Sign in and out on the phone (scaffold, `bearer` plugin, secure storage, web-only screen) — *in review*
 2. MOB-001-S02 Choose my school (`me/organizations`, active organization, branding) — *in review; the picker lists schools*
-3. MOB-001-S03 Updates without the store (Capgo, rollback drill)
-4. MOB-003-S01 Inicio for guardians
+3. MOB-001-S03 Updates without the store (Capgo, rollback drill) — *paused: Capgo CLI login works on the `skooltrak` environment (`api.capgo.app` allowed, Node needs `NODE_USE_ENV_PROXY=1`); onboarding continues through Capgo MCP in a new session*
+4. MOB-003-S01 Inicio for guardians — *in review (web parent home now shares its types and labels through `libs/shared/parent-home.ts`)*
 5. MOB-003-S02 Mensajes: one list, read channels, confirm reading
 6. MOB-004-S01 One link builder with `?org=` (backend, can run in parallel)
 7. MOB-002-S01 Push for a new direct message (device registration, FCM) — *server side built early; app side after 5 and 6*

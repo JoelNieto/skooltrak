@@ -1,0 +1,128 @@
+import { Icon } from '#/ui/icon';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { MySchools } from '../core/my-schools';
+import { SchoolCrest } from '../schools/school-crest';
+
+/**
+ * The guardian's app frame (MOB-003 §7): the active school on top (FR-MOB-001.7) and the bottom
+ * tabs. Tabs arrive with their slices: Inicio (MOB-003-S01) and Más (account, school picker) now;
+ * Mensajes, Horario and Notificaciones later.
+ */
+@Component({
+  selector: 'mob-family-shell',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [Icon, RouterLink, RouterLinkActive, RouterOutlet, SchoolCrest],
+  template: `
+    <header class="bar">
+      @if (schools.active(); as school) {
+        <div class="school" data-testid="active-school">
+          <mob-school-crest [name]="school.name" [logoUrl]="school.logoUrl" [primaryColor]="school.primaryColor" />
+          <div class="school-text">
+            <span class="school-name">{{ school.name }}</span>
+            @if (schools.canSwitch()) {
+              <a routerLink="/schools" class="switch" data-testid="switch-school">Cambiar colegio</a>
+            }
+          </div>
+        </div>
+      }
+    </header>
+
+    <main class="content">
+      <router-outlet />
+    </main>
+
+    <nav class="tabs" aria-label="Secciones">
+      <a routerLink="/home" routerLinkActive="tab-active" ariaCurrentWhenActive="page" class="tab">
+        <ui-icon name="house" />
+        <span>Inicio</span>
+      </a>
+      <a
+        routerLink="/account"
+        routerLinkActive="tab-active"
+        ariaCurrentWhenActive="page"
+        class="tab"
+        data-testid="account-link"
+      >
+        <ui-icon name="menu" />
+        <span>Más</span>
+      </a>
+    </nav>
+  `,
+  styles: `
+    :host {
+      display: flex;
+      flex-direction: column;
+      min-height: 100dvh;
+      background: var(--ui-surface-0);
+      color: var(--ui-ink-strong);
+    }
+    .bar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      min-height: 3.5rem;
+      padding: calc(env(safe-area-inset-top) + 0.5rem) 1rem 0.5rem;
+      border-bottom: 1px solid var(--ui-line);
+      background: var(--ui-surface-1);
+    }
+    .school {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-width: 0;
+      --crest-size: 2.5rem;
+    }
+    .school-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .school-name {
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .switch {
+      font-size: 0.8125rem;
+      color: var(--ui-action);
+      text-decoration: none;
+    }
+    .content {
+      flex: 1;
+      padding-bottom: calc(env(safe-area-inset-bottom) + 4.5rem);
+    }
+    .tabs {
+      position: fixed;
+      inset: auto 0 0 0;
+      z-index: 10;
+      display: flex;
+      justify-content: space-around;
+      padding: 0.375rem 0.5rem calc(env(safe-area-inset-bottom) + 0.375rem);
+      border-top: 1px solid var(--ui-line);
+      background: var(--ui-surface-1);
+    }
+    .tab {
+      flex: 1;
+      min-height: 3rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.125rem;
+      font-size: 0.75rem;
+      color: var(--ui-ink-muted);
+      text-decoration: none;
+    }
+    .tab-active {
+      color: var(--ui-action);
+      font-weight: 600;
+    }
+  `,
+})
+export class FamilyShell {
+  protected readonly schools = inject(MySchools);
+}

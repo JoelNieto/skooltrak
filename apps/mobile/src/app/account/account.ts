@@ -18,14 +18,8 @@ import { Session } from '../core/session';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Button, Icon, RouterLink],
   template: `
-    <header class="bar">
-      <a uiButton variant="ghost" iconOnly routerLink="/home" aria-label="Volver">
-        <ui-icon name="arrow-left" />
-      </a>
-      <h1 class="bar-title">Mi cuenta</h1>
-    </header>
-
-    <main class="screen" data-testid="account">
+    <section class="screen" data-testid="account">
+      <h1 class="title">Mi cuenta</h1>
       <dl class="facts">
         <div>
           <dt>Nombre</dt>
@@ -64,33 +58,22 @@ import { Session } from '../core/session';
         <ui-icon name="log-out" />
         Cerrar sesión
       </button>
-    </main>
+    </section>
   `,
   styles: `
     :host {
       display: block;
-      min-height: 100dvh;
-      background: var(--ui-surface-0);
-      color: var(--ui-ink-strong);
     }
-    .bar {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      padding: calc(env(safe-area-inset-top) + 0.75rem) 1rem 0.75rem;
-      border-bottom: 1px solid var(--ui-line);
-      background: var(--ui-surface-1);
-    }
-    .bar-title {
+    .title {
       margin: 0;
-      font-size: 1.125rem;
-      font-weight: 600;
+      font-family: var(--font-display);
+      font-size: 1.5rem;
     }
     .screen {
       display: flex;
       flex-direction: column;
       gap: 1.5rem;
-      padding: 1.5rem 1.5rem calc(env(safe-area-inset-bottom) + 2rem);
+      padding: 1.25rem 1rem 1.5rem;
     }
     .facts {
       margin: 0;

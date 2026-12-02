@@ -20,6 +20,8 @@ module.exports = {
   prismaAdapter: () => ({}),
   magicLink: () => ({}),
   organization: () => ({}),
+  // MOB-001-S01: the bearer plugin (mobile sessions).
+  bearer: () => ({}),
   // @thallesp/nestjs-better-auth
   AuthModule,
   Session: noopDecorator,

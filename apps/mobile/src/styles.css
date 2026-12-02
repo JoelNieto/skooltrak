@@ -1,0 +1,37 @@
+/* Mobile app global styles. Design tokens and base styles come from libs/ui (theme.css), so the app
+ * looks like the web app and follows the phone's light/dark setting.
+ * No web fonts are loaded from third parties (FRD §8, privacy): the theme falls back to system fonts. */
+@import 'tailwindcss';
+@import '@angular/cdk/overlay-prebuilt.css';
+@import '../../../libs/ui/src/styles/theme.css';
+
+@source '../../../libs/ui/src/**/*.ts';
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--ui-surface-0);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+/* FR-MOB-001.7: school branding, as on the web (web-dashboard styles.css). core/school-branding.ts
+ * sets the school colour and a readable dark-theme variant; the action colour follows the theme. */
+:root {
+  --app-school: var(--color-primary);
+}
+:root[data-school-brand] {
+  --color-primary: var(--app-school-primary);
+  --color-primary-content: var(--app-school-primary-content);
+}
+:root[data-school-brand][data-theme='dark'] {
+  --color-primary: var(--app-school-primary-dark);
+  --color-primary-content: var(--app-school-primary-dark-content);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-school-brand]:not([data-theme]) {
+    --color-primary: var(--app-school-primary-dark);
+    --color-primary-content: var(--app-school-primary-dark-content);
+  }
+}

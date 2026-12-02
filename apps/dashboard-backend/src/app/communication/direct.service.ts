@@ -15,8 +15,9 @@ import {
   SCHOOL_STAFF_NAME,
 } from '@/shared';
 import { Prisma } from '@generated/prisma';
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
+import { PushService } from '../push/push.service';
 import {
   isAdminRole,
   NO_STUDENTS_DIRECT,
@@ -106,7 +107,11 @@ const staffSide = (c: { staffUser: Parameters<typeof who>[0]; school?: { name: s
  */
 @Injectable()
 export class DirectService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    // MOB-002: optional so unit tests can build the service with Prisma alone.
+    @Optional() private readonly push?: PushService,
+  ) {}
 
   /** FR .14: the caller's conversations, latest activity first. */
   async list(user: AuthUserContext | undefined): Promise<DirectConversationSummary[]> {
@@ -481,6 +486,8 @@ export class DirectService {
     if (conversation.kind === 'SCHOOL_INBOX' && conversation.parentUserId === me.userId) {
       await reopenInbox(this.prisma, conversationId, me.userId);
     }
+    // MOB-002-S01: staff writing pushes to the parent's phones (fire and forget; never blocks the send).
+    void this.push?.directMessageSent(conversationId, me.userId);
     return { id: message.id, createdAt: message.createdAt.toISOString() };
   }
 
@@ -689,6 +696,7 @@ export class DirectService {
     return {
       id: c.id,
       kind: c.kind,
+      organizationId: c.organizationId,
       // COM-004 BR .14: a parent's inbox conversation is with the school, never with a person.
       counterpart: counterpart ? { id: counterpart.id, name: personName(counterpart) } : SCHOOL_STAFF,
       subject: c.subject,

@@ -1,0 +1,31 @@
+# MOB-001-S03 — Updates without the store
+
+| | |
+|---|---|
+| **FRD** | [MOB-001](../frd/MOB-001-mobile-app-foundation.md) |
+| **Implements** | FR-MOB-001.9, .10 · BR-MOB-001.6 (partially: one `production` channel so far) |
+| **Status** | In progress: live updates set up and verified on an iPhone; per-environment channels, minimum native version and CI upload still to do |
+| **Branch** | `claude/serene-meitner-pp4x4d` |
+| **Estimate** | 2 days |
+
+## User-visible outcome
+"As a guardian, the app picks up web changes on its own: it downloads them in the background and uses them the next time I open it, without a store update. A broken update never strands me: the app goes back to the last working version."
+
+## What was done (Capgo's guided Live Updates onboarding, 2026-12-02)
+- Capgo app **`io.quadratics.skooltrak`** ("Skooltrak") registered in the "Quadratic Solution" organization, with a **`production`** channel (iOS and Android). Bundle encryption skipped: the bundle holds no secrets, and the API authorizes every call.
+- `@capgo/capacitor-updater` added (root `package.json` and `apps/mobile/package.json`), configured in `apps/mobile/capacitor.config.ts` (`CapacitorUpdater`, `autoUpdate: 'atBackground'`) and synced into the iOS project.
+- `CapacitorUpdater.notifyAppReady()` runs right after Angular bootstraps (`apps/mobile/src/main.ts`), so a bundle that never starts is rolled back (FR .10). The onboarding first wrote it into the repo-root `index.ts` (the API-client barrel); moved by hand.
+- `apps/mobile/package.json` (new): marks `apps/mobile` as the Capacitor project root in the monorepo, so Capgo finds `ios/` and `android/`. Dependencies are still installed from the root; keep the versions in sync. Its `build` script runs `nx run mobile:build:production`.
+- Verified end to end: a test bundle (`0.0.1`, sign-in heading "Inicia sesión (Capgo test)") uploaded to `production` reached the iPhone over the air and was applied (FR .9). The test change was reverted in the repo; the device keeps that bundle until the next upload.
+- Cloud environment `skooltrak`: `api.capgo.app` and `files.capgo.app` allowed (the CLI and uploads); Node needs `NODE_USE_ENV_PROXY=1` behind the session proxy.
+
+## Still to do in this slice
+- [ ] Upload a clean bundle (`0.0.2` or higher) to `production`, so test devices leave the test heading.
+- [ ] Channels per environment (`dev`, `staging`) and per-environment bundle ids (open question in MOB-001 §10).
+- [ ] Each bundle declares the minimum native version it needs (BR .6); review the channel's `disable_auto_update` (`major`) against the versioning plan (native `MAJOR.MINOR`, bundle `MAJOR.MINOR.PATCH`).
+- [ ] CI: upload to the `staging` channel on merge to `main`; promote to `production` after QA.
+- [ ] Rollback drill: ship a deliberately broken bundle and confirm the automatic rollback (FR .10).
+- [ ] Android device check.
+
+## Out of scope for this slice
+- Capgo Builder (cloud native builds and store publishing): available, not started.

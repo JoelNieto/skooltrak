@@ -148,6 +148,7 @@ export * from './processStorePaymentInput';
 export * from './publishGradesInput';
 export * from './quizzesControllerFindAllParams';
 export * from './reasonInput';
+export * from './registerDeviceInput';
 export * from './registerPaymentInput';
 export * from './registerPaymentInputMethod';
 export * from './removeShareInput';

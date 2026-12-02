@@ -1,5 +1,6 @@
 /**
- * Colour helpers for school branding (school-theme.service.ts and the sidebar's crest monogram).
+ * Colour helpers for school branding: the web app's school-theme.service.ts and sidebar crest, and the
+ * mobile app's school branding (MOB-001-S02).
  * Plain functions so they can be unit tested without a DOM.
  */
 

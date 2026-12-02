@@ -1,0 +1,36 @@
+import nx from '@nx/eslint-plugin';
+import baseConfig from '../../eslint.base.config.mjs';
+
+export default [
+  // Native projects (Capacitor): generated code and a copy of the built web layer.
+  { ignores: ['android/**', 'ios/**'] },
+  ...nx.configs['flat/angular'],
+  ...nx.configs['flat/angular-template'],
+  ...baseConfig,
+  {
+    files: ['**/*.ts'],
+    rules: {
+      '@angular-eslint/directive-selector': [
+        'error',
+        {
+          type: 'attribute',
+          prefix: 'mob',
+          style: 'camelCase',
+        },
+      ],
+      '@angular-eslint/component-selector': [
+        'error',
+        {
+          type: 'element',
+          prefix: 'mob',
+          style: 'kebab-case',
+        },
+      ],
+    },
+  },
+  {
+    files: ['**/*.html'],
+    // Override or add rules here
+    rules: {},
+  },
+];

@@ -1,6 +1,6 @@
 import { isPlatformBrowser } from '@angular/common';
 import { effect, inject, PLATFORM_ID, Service } from '@angular/core';
-import { darkVariant, getContentColor, isValidHex } from './school-colors';
+import { darkVariant, getContentColor, isValidHex } from '@/shared';
 import Store from './store';
 
 /**

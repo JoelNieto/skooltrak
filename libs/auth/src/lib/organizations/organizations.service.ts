@@ -8,6 +8,11 @@ import { orgInvitationState } from './org-invitation-state';
 export class OrganizationsService {
   constructor(private prisma: PrismaService) {}
 
+  /** BR-MOB-001.3: whether the user belongs to the organization (Better Auth `Member`). */
+  async isMember(userId: string, organizationId: string): Promise<boolean> {
+    return (await this.prisma.member.count({ where: { userId, organizationId } })) > 0;
+  }
+
   create(createOrganizationInput: CreateOrganizationInput) {
     return this.prisma.organization.create({ data: createOrganizationInput });
   }

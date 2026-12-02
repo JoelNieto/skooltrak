@@ -1,3 +1,4 @@
+import { buildAppLink } from '@/shared';
 import { PrismaClient } from '@generated/prisma';
 import { randomUUID } from 'crypto';
 import { Resend } from 'resend';
@@ -113,7 +114,6 @@ export async function sendUserInvitation({
   role: InvitedRole;
   organizationName: string;
 }) {
-  const appUrl = process.env['APP_URL'] || 'http://localhost:4200';
 
   // Generate a unique token for password reset
   const token = randomUUID();
@@ -131,7 +131,7 @@ export async function sendUserInvitation({
   });
 
   // Build the password reset URL (include email for resend flow when link expires)
-  const resetPasswordUrl = `${appUrl}/reset-password?token=${token}&email=${encodeURIComponent(email)}`;
+  const resetPasswordUrl = buildAppLink('/reset-password', { query: { token, email } });
 
   // Don't log resetPasswordUrl: the token in it lets anyone set this account's password.
   console.log(`[Email Service] Generated invitation for a ${role}`);

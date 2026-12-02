@@ -1,3 +1,4 @@
+import { buildAppLink } from '@/shared';
 import {
   ConflictException,
   ForbiddenException,
@@ -51,8 +52,7 @@ export interface OrgInvitationPreview {
 
 /** Link to the invitee's accept page in web-dashboard. */
 export function orgInvitationLink(token: string): string {
-  const base = process.env['DASHBOARD_URL'] || process.env['APP_URL'] || 'http://localhost:4200';
-  return `${base.replace(/\/$/, '')}/invitacion/${token}`;
+  return buildAppLink(`/invitacion/${encodeURIComponent(token)}`);
 }
 
 /**

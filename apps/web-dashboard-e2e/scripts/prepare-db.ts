@@ -388,10 +388,93 @@ async function seedFixtures(databaseUrl: string) {
     }
 
     await seedOrgInvitation(prisma, passwordHash, roleId);
+    await seedMultiSchoolGuardian(prisma, passwordHash, roleId);
 
     console.log(`✓ Seeded e2e fixtures (org ${org.id})`);
   } finally {
     await prisma.$disconnect();
+  }
+}
+
+/** MOB-001-S02: a guardian (PARENT) with one child in each of two separate organizations. */
+async function seedMultiSchoolGuardian(
+  prisma: PrismaClient,
+  passwordHash: string,
+  roleId: (name: string) => Promise<string>,
+) {
+  const fx = data.multiSchoolGuardian;
+  const orgs = [];
+  for (const [i, s] of fx.schools.entries()) {
+    const organization = await prisma.organization.create({
+      data: { name: s.organization, description: 'Datos de prueba e2e (MOB-001)', onboardingCompleted: true },
+    });
+    const school = await prisma.school.create({
+      data: {
+        organizationId: organization.id,
+        name: s.school,
+        shortName: s.shortName,
+        logo: '',
+        primaryColor: s.primaryColor,
+        address: 'Calle 2',
+        city: 'Ciudad',
+        state: 'Estado',
+        zip: '0000',
+        country: 'PA',
+        email: `colegio${i}@skooltrak.test`,
+        phone: '000-0000',
+        website: 'https://skooltrak.test',
+        currentYear: new Date().getFullYear(),
+      },
+    });
+    const student = await prisma.student.create({
+      data: {
+        firstName: s.child,
+        middleName: '',
+        fatherName: fx.lastName,
+        motherName: '',
+        documentId: `E2E-MOB-${i + 1}`,
+        organizationId: organization.id,
+        schoolId: school.id,
+        birthDate: new Date('2014-03-01'),
+        gender: 'FEMALE',
+        address: 'Calle 2',
+        phone: '000-0000',
+      },
+    });
+    orgs.push({ organization, student });
+  }
+
+  const user = await prisma.user.create({
+    data: {
+      email: fx.email,
+      name: `${fx.firstName} ${fx.lastName}`,
+      firstName: fx.firstName,
+      lastName: fx.lastName,
+      password: passwordHash,
+      emailVerified: true,
+      roleId: await roleId('PARENT'),
+      organizationId: orgs[0].organization.id,
+      onboardingStep: 'completed',
+    },
+  });
+  await prisma.account.create({
+    data: { id: randomUUID(), accountId: user.id, providerId: 'credential', userId: user.id, password: passwordHash },
+  });
+  for (const [i, { organization, student }] of orgs.entries()) {
+    await prisma.member.create({ data: { id: randomUUID(), organizationId: organization.id, userId: user.id, role: 'member' } });
+    await prisma.parent.create({
+      data: {
+        firstName: fx.firstName,
+        fatherName: fx.lastName,
+        documentId: `E2E-MOB-PAR-${i + 1}`,
+        phone: '000-0000',
+        email: fx.email,
+        relationship: 'Madre',
+        organizationId: organization.id,
+        userId: user.id,
+        students: { connect: { id: student.id } },
+      },
+    });
   }
 }
 

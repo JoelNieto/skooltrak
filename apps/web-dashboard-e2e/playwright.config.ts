@@ -1,7 +1,11 @@
 import { defineConfig, devices } from '@playwright/test';
 import { nxE2EPreset } from '@nx/playwright/preset';
 import { workspaceRoot } from '@nx/devkit';
-import { E2E_API_PORT, E2E_WEB_PORT, e2eDatabaseUrl } from './scripts/e2e-env';
+import { mkdirSync } from 'fs';
+import { dirname } from 'path';
+import { E2E_API_PORT, E2E_MOBILE_PORT, E2E_PUSH_FILE, E2E_WEB_PORT, e2eDatabaseUrl } from './scripts/e2e-env';
+
+mkdirSync(dirname(E2E_PUSH_FILE), { recursive: true });
 
 /**
  * The e2e stack is isolated from the dev stack:
@@ -34,11 +38,27 @@ export default defineConfig({
             // Not PORT: the Angular dev server would take it too and collide with the API.
             API_PORT: String(E2E_API_PORT),
             DATABASE_URL: e2eDatabaseUrl(),
+            // MOB-001: the mobile app signs in through Better Auth from its own origin, which must be
+            // trusted (on a phone: capacitor://localhost and https://localhost).
+            TRUSTED_ORIGINS: [process.env['TRUSTED_ORIGINS'], `http://localhost:${E2E_MOBILE_PORT}`]
+              .filter(Boolean)
+              .join(','),
+            // MOB-002: pushes go to a file the mobile specs read, never to Firebase.
+            PUSH_SENDER: 'file',
+            PUSH_FILE_PATH: E2E_PUSH_FILE,
           },
         },
         {
           command: 'bun nx run web-dashboard:serve:e2e --excludeTaskDependencies --tui=false',
           url: baseURL,
+          reuseExistingServer: false,
+          cwd: workspaceRoot,
+          timeout: 240_000,
+        },
+        // MOB-001: the mobile app's web layer in a phone-sized browser, proxied to the same e2e API.
+        {
+          command: 'bun nx run mobile:serve:e2e --excludeTaskDependencies --tui=false',
+          url: `http://localhost:${E2E_MOBILE_PORT}`,
           reuseExistingServer: false,
           cwd: workspaceRoot,
           timeout: 240_000,
@@ -51,7 +71,22 @@ export default defineConfig({
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['setup'],
+      testIgnore: [/\.after\.spec\.ts$/, /\/mobile\//],
+    },
+    // MOB-001: specs under src/mobile drive apps/mobile (served on its own port) as a phone would.
+    // They sign in through the app itself, so they don't need the `setup` storage states.
+    {
+      name: 'mobile',
+      use: { ...devices['Pixel 7'], baseURL: process.env['MOBILE_BASE_URL'] || `http://localhost:${E2E_MOBILE_PORT}` },
+      testMatch: /\/mobile\/.*\.spec\.ts$/,
       testIgnore: /\.after\.spec\.ts$/,
+    },
+    // MOB-002-S01 writes to Paula, so it runs last, after every spec that counts her messages.
+    {
+      name: 'mobile-after',
+      use: { ...devices['Pixel 7'], baseURL: process.env['MOBILE_BASE_URL'] || `http://localhost:${E2E_MOBILE_PORT}` },
+      dependencies: ['after-void'],
+      testMatch: /\/mobile\/.*\.after\.spec\.ts$/,
     },
     // Specs that add organization-wide data (e.g. ACA-001-S11 imports a student) run once every other
     // spec has finished, so the counts those specs assert (active students, group sizes) stay stable.
@@ -61,7 +96,7 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['chromium'],
       testMatch: /\.after\.spec\.ts$/,
-      testIgnore: [/assignment-channels\.after\.spec\.ts$/, /finance-(payments|checkout|void)\.after\.spec\.ts$/],
+      testIgnore: [/\/mobile\//, /assignment-channels\.after\.spec\.ts$/, /finance-(payments|checkout|void)\.after\.spec\.ts$/],
     },
     // COM-003-S02 creates assignment Q&A channels on the teacher's course, which the course page's
     // Canales tab counts (ACA-001 FR .29); it runs once `after` is done so those counts stay stable.

@@ -2,12 +2,14 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Param,
   Patch,
   Post,
   Query,
   Req,
+  UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -198,13 +200,38 @@ export class OrganizationsController {
     @Req() req: Request,
     @Body() body: { organizationId?: string | null },
   ): Promise<boolean> {
+    // BR-MOB-001.3: refuse an organization the caller doesn't belong to before calling Better Auth,
+    // which clears the session's active organization before it refuses.
+    const userId = (req as Request & { user?: { userId?: string } }).user?.userId;
+    if (!userId) throw new UnauthorizedException('No autenticado');
+    if (body.organizationId && !(await this.organizationsService.isMember(userId, body.organizationId))) {
+      throw new ForbiddenException('No perteneces a esta organización');
+    }
     const headers = new Headers();
-    const cookies = req.headers.cookie;
-    if (cookies) headers.set('cookie', cookies);
-    await authApi.setActiveOrganization({
-      body: { organizationId: body.organizationId },
-      headers,
-    });
+    // MOB-001-S02: the mobile app's session travels as a bearer session token (not a JWT), which
+    // Better Auth's bearer plugin reads. Then only that header is forwarded, so the session changed
+    // is the one BetterAuthGuard authenticated, never a cookie the client also happens to hold.
+    const authorization = req.headers.authorization;
+    const token = authorization?.startsWith('Bearer ') ? authorization.slice(7) : null;
+    if (token && token.split('.').length !== 3) {
+      headers.set('authorization', authorization as string);
+    } else if (req.headers.cookie) {
+      headers.set('cookie', req.headers.cookie);
+    }
+    try {
+      await authApi.setActiveOrganization({
+        body: { organizationId: body.organizationId },
+        headers,
+      });
+    } catch (error) {
+      // Better Auth refuses an organization the user isn't a member of (BR-MOB-001.3).
+      const status = (error as { statusCode?: number; status?: number | string }).statusCode;
+      if (status === 401) throw new UnauthorizedException('No autenticado');
+      if (status === 403 || status === 400) {
+        throw new ForbiddenException('No perteneces a esta organización');
+      }
+      throw error;
+    }
     return true;
   }
 

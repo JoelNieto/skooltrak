@@ -15,6 +15,7 @@ import {
 const channel = (over: Partial<ChannelSummary>): ChannelSummary => ({
   id: 'c',
   scope: 'COURSE',
+  organizationId: 'org',
   targetName: 'Matemáticas 7°',
   schoolId: 's',
   studyPlanId: null,

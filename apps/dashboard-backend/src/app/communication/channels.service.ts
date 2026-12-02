@@ -521,6 +521,7 @@ export class ChannelsService {
     return {
       id: c.id,
       scope: c.scope,
+      organizationId: c.organizationId,
       targetName: targetName(c),
       schoolId: c.schoolId,
       studyPlanId: c.studyPlanId,

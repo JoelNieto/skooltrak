@@ -1,0 +1,118 @@
+# MOB-001 — Mobile app foundation
+
+| | |
+|---|---|
+| **Status** | In build |
+| **Context** | MOB — Mobile app (see [capabilities](../capabilities.md#mob-mobile-app)) |
+| **Owner** | Joel |
+| **Last updated** | 2026-12-02 (S02) |
+| **Related** | Technical plan: [`.kilo/plans/mobile-architecture.md`](../../../.kilo/plans/mobile-architecture.md) · [IAM](../capabilities.md#iam-identity--access) · [HOM-001](HOM-001-persona-home-dashboards.md) · [COM-003](COM-003-channels-and-direct.md) · [FIN-001](FIN-001-financing-module.md) · [MOB-002](MOB-002-notifications-and-live-updates.md) · [MOB-003](MOB-003-family-mobile-experience.md) · [MOB-004](MOB-004-deep-links.md) · `apps/mobile` |
+
+## 1. Problem & outcome
+Guardians follow their children through the web app only. On a phone they have to open a browser, sign in again and find the right page, and the web app can't tell them anything while it's closed. Families with children at more than one school have to switch between them by hand.
+
+When this ships, a guardian installs one app, **Skooltrak**, from the App Store or Google Play, signs in with the account they already use on the web, and stays signed in. They pick among their schools, and the app updates itself without waiting for store review. Everyone else who signs in is told clearly that their role is web-only for now.
+
+**Success metric (proposal):** 60 % of guardians with a linked child at a launched school open the app at least once a week, 8 weeks after that school's launch.
+
+## 2. Personas & access
+| Persona | Can | Permission | Scope |
+|---|---|---|---|
+| Parent / guardian | Install, sign in and out, choose the active school, delete their account | existing session; role `PARENT` | Linked children, possibly across organizations |
+| School admin, Teacher, School office staff, Student | Sign in and see a "web only" screen | — | — |
+| Prospective user (no organization or role yet) | Sign in and see a "finish setting up on the web" screen | — | — |
+
+Role and permissions are the ones already seeded (see [personas](../personas.md)). No new `Perm.*` key.
+
+## 3. Functional requirements
+
+### Install and session
+- **FR-MOB-001.1**: A person can install **Skooltrak** from the App Store (iOS 16+) or Google Play (Android 8+, API 26). It is one app for every school.
+- **FR-MOB-001.2**: A guardian signs in with the same email and password they use on the web.
+- **FR-MOB-001.3**: The session survives closing and reopening the app, until the user signs out or the session expires. The credential is kept in the phone's secure storage.
+- **FR-MOB-001.4**: A user signs out from the app. The session ends on the server, and the cached data and the push registration of that phone are removed.
+- **FR-MOB-001.5**: *"¿Olvidaste tu contraseña?"* opens the web page `/forgot-password` in the phone's browser. The app has no reset screen in this release.
+
+### Schools
+- **FR-MOB-001.6**: A guardian with linked children in more than one organization sees them in a school picker and chooses the **active** organization. The app remembers the last choice. A guardian with only one organization skips the picker.
+  - *Decided (2026-12-02):* the picker lists **schools** (the schools the guardian's children attend, each with those children); choosing one makes its organization the active one. A guardian whose children all attend one school skips the picker.
+- **FR-MOB-001.7**: Every screen that belongs to a school shows that school's name and logo, and uses its theme colors where the school has set them. Items from several schools in one list each show their own school.
+- **FR-MOB-001.8**: A user whose role has no mobile experience yet (any role other than `PARENT`) or who hasn't finished onboarding sees a screen that says the feature is available on the web, with a link to the web app and a sign-out button. They never see data in the app.
+
+### Updates
+- **FR-MOB-001.9**: Changes to the web layer of the app reach users without a store release: the app downloads an update in the background and applies it the next time it opens.
+- **FR-MOB-001.10**: If an update breaks the app so that it can't start, the phone returns to the previous working version by itself.
+
+### Account
+- **FR-MOB-001.11**: A user can request **deletion of their account** from the app's account screen, after a confirmation. The user sees that the request was received, and gets an email confirming it.
+
+## 4. Business rules
+- **BR-MOB-001.1**: The session credential is stored only in the operating system's secure storage (Keychain on iOS, Keystore on Android). It is never written to web storage, logs or crash reports.
+- **BR-MOB-001.2**: Mobile signs in through Better Auth's bearer-token support, so the existing session (and its active organization) works as on the web. The legacy JWT path in `BetterAuthGuard` is not used by mobile, because it ignores the active organization and is deprecated.
+  - *As built (S01):* the API never resolved Better Auth sessions before this slice. `AuthModule` registers the library with `disableGlobalAuthGuard: true`, so `request.session` is never set and the web app authenticates only through the JWT path. S01 adds the `bearer` plugin and a session-token path to `BetterAuthGuard`: a bearer token that isn't a JWT is looked up as a Better Auth session (only the `Authorization` header is passed on, so cookies still don't authenticate anything), and the organization comes from `session.activeOrganizationId`, falling back to the user's organization. An unknown, expired or signed-out token gets 401 `Invalid session`. The web JWT path is unchanged.
+- **BR-MOB-001.3**: Organization context is decided on the server (`session.activeOrganizationId`, set through the existing `POST /v1/organizations/active`). Any organization id sent by the client is only a hint, and every request is still checked against the user's memberships and linked children.
+- **BR-MOB-001.4**: In this release the only role with a mobile experience is `PARENT`. A user holds one role today (`User.role`), so a person who is a teacher in one organization and a guardian in another is not supported and sees the web-only screen.
+- **BR-MOB-001.5**: Each build talks only to its own environment (production, staging or dev), and to its own push project. Staging and dev hold test data only, never copies of production data.
+- **BR-MOB-001.6**: An update may change only the web layer. Anything that adds or changes native code, permissions or entitlements ships through the stores. Each update declares the minimum native version it needs, and older installs don't receive it.
+- **BR-MOB-001.7**: A deletion request doesn't delete anything by itself. It is recorded, confirmed to the user, and handled as described in the open questions.
+
+## 5. Data
+- Entities touched: `User`, `Session` and `Member` (Better Auth, unchanged); `Parent` (linked children per organization), read-only.
+- New: `AccountDeletionRequest` (`id`, `userId`, `requestedAt`, `status` `PENDING | DONE | REJECTED`, `resolvedAt`, `resolvedById`).
+- Tenancy: the organization list contains only organizations where the user has a `Parent` profile with a linked child, or is a member. The user can only act on their own deletion request.
+- Audit: deletion requests are recorded with their status changes. Sign-ins are already logged by Better Auth.
+
+## 6. API surface
+| Method & path | Purpose | Permission | FRs |
+|---|---|---|---|
+| `POST /api/auth/sign-in/email` | Sign in (existing). With the bearer plugin enabled, the response carries the session token (`token` in the body, `set-auth-token` header) | public | .2 |
+| `POST /api/auth/sign-out` | End the session (existing) | session | .4 |
+| `GET /api/v1/auth/me` | Current user, role and onboarding step (existing); the app uses it to choose between the family app and the web-only screen | session | .3 .8 |
+| `GET /api/v1/me/organizations` *(new, S02)* | Organizations where the user has linked children, each with the schools those children attend (name, signed logo URL, theme colours), the children, and which one is active | session | .6 .7 |
+| `POST /api/v1/organizations/active` | Set the active organization (existing). *As built (S02):* forwards the phone's bearer session token, and refuses with 403 *"No perteneces a esta organización"* an organization the caller isn't a member of, before Better Auth runs (Better Auth clears the active organization before refusing) | session | .6 |
+| `POST /api/v1/me/account-deletion-request` *(new)* | Record a deletion request | session | .11 |
+
+Events / side effects: confirmation email through the existing Resend sender; an in-app notification to the platform admin about a new deletion request.
+
+## 7. UX
+- Screens: splash, sign-in, school picker (only with more than one organization), web-only screen, account (name, email, version, sign out, delete account).
+- The rest of the app is described in [MOB-003](MOB-003-family-mobile-experience.md).
+- States: loading, offline (sign-in needs a connection), wrong credentials, session expired (back to sign-in, nothing else lost), no permission (web-only screen).
+- All text is in Spanish.
+
+## 8. Non-functional
+- **Privacy:** students are minors (Ley 81 de 2019). Collect only what the app needs, and no advertising or tracking SDKs. Crash reporting, if any, must not include personal data.
+- **Store requirements:** privacy labels (App Store) and Data safety form (Play), in-app account deletion, and demo accounts for reviewers (a guardian with children in two organizations).
+- **Environments:** production `app.skooltrak.com`, staging `staging.skooltrak.com` and dev `dev.skooltrak.com`. Staging and dev don't exist yet (see prerequisites).
+- **Performance (proposal):** the sign-in screen is usable within 3 seconds of launch on a mid-range Android phone.
+- **Bundle size:** the app is a client-rendered Angular build with lazy-loaded routes, so updates stay small. *As built (S01):* 523 kB initial (111 kB transferred). The app imports `libs/ui` components one by one (`#/ui/<component>`) because the `#/ui` barrel pulls in the rich-text editor and doubles the bundle.
+
+## 9. Out of scope
+- Mobile experiences for admins, teachers, students and office staff (later phases, separate FRDs).
+- White-label apps per school (decided against: a guardian can have children at several schools).
+- Biometric unlock, password reset inside the app, sign-in with magic link, tablet layouts.
+- Offline sign-in.
+
+## 10. Open questions
+- [x] One app for all schools. **Decided (2026-12-01).**
+- [x] Minimum OS: iOS 16 and Android 8 (API 26). **Decided (2026-12-01).** Checked against Capacitor 8 (2026-12-02): it supports iOS 15+ and Android API 24+, so both minimums hold. Set in the native projects.
+- [x] Hosts and bundle id. **Decided (2026-12-01):** `app.skooltrak.com`, `staging.skooltrak.com`, `dev.skooltrak.com`; `io.quadratics.skooltrak`.
+- [ ] Account deletion: who handles the request, within how many days, and what happens to a guardian's data when the school still holds records about the child (FR .11, BR .7)?
+- [ ] Force update: what should an old install do when the API changes in a way it can't handle (block with an "update the app" screen)?
+- [x] Branding: the school picker shows **schools**, and the app takes the chosen school's branding. **Decided (2026-12-02).**
+- [ ] Per-environment bundle ids (`.staging`, `.dev`) so a staging build can sit next to production?
+- [ ] Apple seller name (Quadratics or Skooltrak) and crash-reporting tool.
+- [ ] A person can't hold two roles today (BR .4). Is that acceptable for guardians who are also staff?
+- [ ] *Found in S01:* `GET /api/v1/auth/me` returns the user's `password` hash (`AuthService.getUser` includes every `User` column, and the `libs/auth` Prisma client has no default `omit`). The web app gets it too. Proposed: an IAM fix slice that selects the fields the clients need. It blocks shipping the app to stores.
+- [ ] *Found in S01:* should cookie-only Better Auth sessions also authenticate API requests on the web? Today they don't (see BR .2 as built); S01 leaves that unchanged.
+
+## 11. Slices
+Prerequisite (platform work, not a slice): build the `staging` and `dev` environments (DNS, Caddy, Compose stacks, separate databases, deploy workflows), and add the Capacitor origins (`capacitor://localhost`, `https://localhost`) to `CORS_ORIGINS` and `TRUSTED_ORIGINS` on the dashboard API. Without the second part, sign-in on a phone fails with Better Auth's 403 `INVALID_ORIGIN`.
+
+| Slice | Title | FRs | Status |
+|---|---|---|---|
+| [MOB-001-S01](../slices/MOB-001-S01-sign-in-and-out.md) | Sign in and out on the phone (app shell, bearer sign-in, secure storage, web-only screen) | .1 .2 .3 .4 .5 .8 | In review |
+| [MOB-001-S02](../slices/MOB-001-S02-choose-my-school.md) | Choose my school (organizations list, active organization, school branding) | .6 .7 | In review |
+| [MOB-001-S03](../slices/MOB-001-S03-updates-without-the-store.md) | Updates without the store (Capgo channels, automatic rollback) | .9 .10 | In progress (live updates verified on iPhone; environments, CI and rollback drill to do) |
+| MOB-001-S04 | Delete my account | .11 | Proposed |
+| MOB-001-S05 | Store-ready build (TestFlight and Play internal testing, privacy labels, demo accounts) | .1 | Proposed |

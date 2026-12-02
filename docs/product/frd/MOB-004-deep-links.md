@@ -74,7 +74,7 @@ Events / side effects: none.
 - QR codes.
 
 ## 10. Open questions
-- [x] Links carry the school/organization. **Decided (2026-12-01).** The parameter is called `org` because the tenant in the code is the organization; confirm the name.
+- [x] Links carry the school/organization. **Decided (2026-12-01).** The parameter is `org`, because the tenant in the code is the organization. **Name confirmed (2026-12-02).**
 - [ ] Do links need the specific school inside an organization too, for organizations with several schools?
 - [ ] Should authentication links open in the app later (magic-link sign-in, invitations)?
 - [ ] Where do emails and shared links get their base URL in staging and dev?

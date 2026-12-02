@@ -1,5 +1,6 @@
-import { expect, Page, test } from '@playwright/test';
-import { E2E_PASSWORD, personas } from '../support/fixtures';
+import { expect, test } from '@playwright/test';
+import { personas } from '../support/fixtures';
+import { navigateInApp, signIn } from './mobile-helpers';
 import { E2E_API_PORT, E2E_WEB_PORT } from '../../scripts/e2e-env';
 
 /**
@@ -8,28 +9,6 @@ import { E2E_API_PORT, E2E_WEB_PORT } from '../../scripts/e2e-env';
  */
 
 const API = `http://localhost:${E2E_API_PORT}`;
-
-async function signIn(page: Page, email: string, password = E2E_PASSWORD): Promise<string | null> {
-  await page.goto('/');
-  await expect(page).toHaveURL(/\/sign-in$/);
-  await page.getByLabel('Correo electrónico').fill(email);
-  await page.getByLabel('Contraseña').fill(password);
-  const response = page.waitForResponse((r) => r.url().endsWith('/api/auth/sign-in/email'));
-  await page.getByRole('button', { name: 'Iniciar sesión' }).click();
-  const body = (await (await response).json().catch(() => null)) as { token?: string } | null;
-  return body?.token ?? null;
-}
-
-/**
- * Navigates inside the running app (a reload would drop the in-memory session the browser build
- * uses instead of the phone's secure storage).
- */
-async function navigateInApp(page: Page, path: string): Promise<void> {
-  await page.evaluate((url) => {
-    history.pushState({}, '', url);
-    dispatchEvent(new PopStateEvent('popstate', { state: {} }));
-  }, path);
-}
 
 test.describe('Mobile sign-in', () => {
   test('a guardian signs in with their web credentials and lands in the family app @FR-MOB-001.2 @FR-MOB-001.3', async ({

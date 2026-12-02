@@ -2708,6 +2708,40 @@ export class SkooltrakDashboardAPIService {
   }
 
 /**
+ * @summary Organizations where the caller has linked children, each with those schools and their branding
+ */
+ meControllerOrganizations<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
+ meControllerOrganizations<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ meControllerOrganizations<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  meControllerOrganizations<TData = void>(
+     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/me/organizations`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/me/organizations`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/me/organizations`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
  * @summary Create school
  */
  schoolsControllerCreate<TData = void>(createSchoolInput: CreateSchoolInput, options?: HttpClientBodyOptions): Observable<TData>;

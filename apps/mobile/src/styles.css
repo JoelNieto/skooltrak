@@ -15,3 +15,23 @@ body {
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
 }
+
+/* FR-MOB-001.7: school branding, as on the web (web-dashboard styles.css). core/school-branding.ts
+ * sets the school colour and a readable dark-theme variant; the action colour follows the theme. */
+:root {
+  --app-school: var(--color-primary);
+}
+:root[data-school-brand] {
+  --color-primary: var(--app-school-primary);
+  --color-primary-content: var(--app-school-primary-content);
+}
+:root[data-school-brand][data-theme='dark'] {
+  --color-primary: var(--app-school-primary-dark);
+  --color-primary-content: var(--app-school-primary-dark-content);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-school-brand]:not([data-theme]) {
+    --color-primary: var(--app-school-primary-dark);
+    --color-primary-content: var(--app-school-primary-dark-content);
+  }
+}

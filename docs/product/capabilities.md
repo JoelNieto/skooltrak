@@ -130,7 +130,7 @@ Code: `apps/mobile` (Angular + Capacitor 8; native projects in `apps/mobile/andr
 
 | Capability | Status | FRD |
 |---|---|---|
-| One Skooltrak app for iOS and Android: sign in, choose school, web-only screen for other roles, updates without the store, account deletion | Partial (S01 sign in/out, secure storage and web-only screen in review; S02 school picker, S03 updates, S04 deletion, S05 store builds planned) | [MOB-001](frd/MOB-001-mobile-app-foundation.md) |
+| One Skooltrak app for iOS and Android: sign in, choose school, web-only screen for other roles, updates without the store, account deletion | Partial (in review: S01 sign in/out, secure storage and web-only screen; S02 school picker with the school's branding; planned: S03 updates, S04 deletion, S05 store builds) | [MOB-001](frd/MOB-001-mobile-app-foundation.md) |
 | Push notifications by urgency (emergency, important, routine), daily 6 pm digest, mute per school and type, live updates while the app is open | Partial (S01: device registration and the push for a staff direct message built on the server; the app side is pending) | [MOB-002](frd/MOB-002-notifications-and-live-updates.md) |
 | Family experience: Inicio across children, Mensajes across schools, schedule, grades, notifications, offline reading | Planned | [MOB-003](frd/MOB-003-family-mobile-experience.md) |
 | Deep links from emails, notifications and shared links, with the organization in the link | Planned | [MOB-004](frd/MOB-004-deep-links.md) |

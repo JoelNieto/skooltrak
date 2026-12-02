@@ -192,7 +192,7 @@ The slices are defined in the FRDs (each one vertical, per the product README). 
 
 0. **Environments** (platform work): `staging` and `dev` hosts, Compose stacks, databases, deploy workflows, Capacitor origins in `CORS_ORIGINS` and `TRUSTED_ORIGINS`.
 1. MOB-001-S01 Sign in and out on the phone (scaffold, `bearer` plugin, secure storage, web-only screen) — *in review*
-2. MOB-001-S02 Choose my school (`me/organizations`, active organization, branding)
+2. MOB-001-S02 Choose my school (`me/organizations`, active organization, branding) — *in review; the picker lists schools*
 3. MOB-001-S03 Updates without the store (Capgo, rollback drill)
 4. MOB-003-S01 Inicio for guardians
 5. MOB-003-S02 Mensajes: one list, read channels, confirm reading
@@ -214,6 +214,6 @@ Tracked in each FRD's section 10. The ones that block the earliest slices:
 3. Push preview: no message text on the lock screen, as proposed (MOB-002)?
 4. Should Inicio default to "Todos los hijos" even though HOM-001 BR .9 defaults to one child (MOB-003)?
 5. Can guardians start conversations from the app in the first release (MOB-003)?
-6. Is `?org=` the right parameter name, and do links also need the school inside an organization (MOB-004)?
+6. ~~Is `?org=` the right parameter name~~ (confirmed 2026-12-02), and do links also need the school inside an organization (MOB-004)?
 7. Apple seller name (Quadratics or Skooltrak) and the crash-reporting tool.
 8. Per-environment bundle IDs (`.staging`, `.dev`) and whether Capgo gets one app per ID or one app with channels.

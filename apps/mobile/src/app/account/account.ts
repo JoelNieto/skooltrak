@@ -6,6 +6,7 @@ import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { environment } from '../../environments/environment';
 import { displayNameOf } from '../core/mobile-access';
+import { MySchools } from '../core/my-schools';
 import { Session } from '../core/session';
 
 /**
@@ -34,6 +35,17 @@ import { Session } from '../core/session';
           <dt>Correo</dt>
           <dd>{{ email() }}</dd>
         </div>
+        @if (schools.active(); as school) {
+          <div>
+            <dt>Colegio</dt>
+            <dd>
+              {{ school.name }}
+              @if (schools.canSwitch()) {
+                <a routerLink="/schools" class="switch">Cambiar</a>
+              }
+            </dd>
+          </div>
+        }
         <div>
           <dt>Versión</dt>
           <dd data-testid="app-version">{{ version() }}</dd>
@@ -98,6 +110,12 @@ import { Session } from '../core/session';
     dt {
       color: var(--ui-ink-muted);
     }
+    .switch {
+      display: block;
+      font-size: 0.8125rem;
+      color: var(--ui-action);
+      text-decoration: none;
+    }
     dd {
       margin: 0;
       text-align: right;
@@ -107,6 +125,7 @@ import { Session } from '../core/session';
 })
 export class Account {
   readonly #session = inject(Session);
+  protected readonly schools = inject(MySchools);
 
   protected readonly name = computed(() => {
     const user = this.#session.user();

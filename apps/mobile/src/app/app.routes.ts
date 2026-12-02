@@ -1,5 +1,5 @@
 import { Route } from '@angular/router';
-import { familyGuard, landingGuard, signedOutGuard, webOnlyGuard } from './core/guards';
+import { activeSchoolGuard, familyGuard, landingGuard, signedOutGuard, webOnlyGuard } from './core/guards';
 
 export const appRoutes: Route[] = [
   { path: '', pathMatch: 'full', canActivate: [landingGuard], children: [] },
@@ -16,14 +16,20 @@ export const appRoutes: Route[] = [
     loadComponent: () => import('./web-only/web-only').then((m) => m.WebOnly),
   },
   {
-    path: 'home',
+    path: 'schools',
     canActivate: [familyGuard],
+    title: 'Elige un colegio · Skooltrak',
+    loadComponent: () => import('./schools/school-picker').then((m) => m.SchoolPicker),
+  },
+  {
+    path: 'home',
+    canActivate: [familyGuard, activeSchoolGuard],
     title: 'Inicio · Skooltrak',
     loadComponent: () => import('./home/home').then((m) => m.Home),
   },
   {
     path: 'account',
-    canActivate: [familyGuard],
+    canActivate: [familyGuard, activeSchoolGuard],
     title: 'Mi cuenta · Skooltrak',
     loadComponent: () => import('./account/account').then((m) => m.Account),
   },

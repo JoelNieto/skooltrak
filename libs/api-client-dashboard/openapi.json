@@ -2008,6 +2008,26 @@
         ]
       }
     },
+    "/api/v1/me/organizations": {
+      "get": {
+        "operationId": "MeController_organizations",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Organizations where the caller has linked children, each with those schools and their branding",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/api/v1/schools": {
       "post": {
         "operationId": "SchoolsController_create",

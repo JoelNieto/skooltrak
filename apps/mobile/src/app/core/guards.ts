@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router, UrlTree } from '@angular/router';
 import { MobileAccess } from './mobile-access';
+import { MySchools } from './my-schools';
 import { Session } from './session';
 
 /** The screen that fits a session: sign-in, the family app, or the web-only screen. */
@@ -44,3 +45,13 @@ export const familyGuard = sessionGuard((s) => s.status() === 'signed-in' && s.a
 export const webOnlyGuard = sessionGuard(
   (s) => s.status() === 'signed-in' && s.access() !== null && s.access() !== 'family',
 );
+
+/**
+ * MOB-001-S02: the family screens need an active school. The only school, or the remembered one,
+ * opens directly; otherwise the guardian chooses in the picker (FR-MOB-001.6).
+ */
+export const activeSchoolGuard: CanActivateFn = async (): Promise<boolean | UrlTree> => {
+  const schools = inject(MySchools);
+  const router = inject(Router);
+  return (await schools.restore()) || router.createUrlTree(['/schools']);
+};

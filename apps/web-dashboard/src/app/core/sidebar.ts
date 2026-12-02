@@ -25,7 +25,7 @@ import Auth from '../auth/auth';
 import { CommunicationApi } from '../communication/communication-api';
 import { NotificationsBadge } from '../notifications/notifications-badge';
 import { RailTooltip } from './rail-tooltip';
-import { getContentColor, isValidHex, schoolInitials } from './school-colors';
+import { getContentColor, isValidHex, schoolInitials } from '@/shared';
 import { SidebarLayout } from './sidebar-layout';
 import Store, { CurrentSchool } from './store';
 import { ThemePreference, ThemeService } from './theme.service';

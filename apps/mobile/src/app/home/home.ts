@@ -1,10 +1,11 @@
-import { BrandLogo } from '#/ui/brand-logo';
 import { Button } from '#/ui/button';
 import { Icon } from '#/ui/icon';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { displayNameOf } from '../core/mobile-access';
+import { MySchools } from '../core/my-schools';
 import { Session } from '../core/session';
+import { SchoolCrest } from '../schools/school-crest';
 
 /**
  * The guardian's landing screen. MOB-001-S01 only proves the session works; the school picker
@@ -13,10 +14,20 @@ import { Session } from '../core/session';
 @Component({
   selector: 'mob-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BrandLogo, Button, Icon, RouterLink],
+  imports: [Button, Icon, RouterLink, SchoolCrest],
   template: `
     <header class="bar">
-      <ui-brand-logo class="brand" />
+      @if (schools.active(); as school) {
+        <div class="school" data-testid="active-school">
+          <mob-school-crest [name]="school.name" [logoUrl]="school.logoUrl" [primaryColor]="school.primaryColor" />
+          <div class="school-text">
+            <span class="school-name">{{ school.name }}</span>
+            @if (schools.canSwitch()) {
+              <a routerLink="/schools" class="switch" data-testid="switch-school">Cambiar colegio</a>
+            }
+          </div>
+        </div>
+      }
       <a uiButton variant="ghost" iconOnly routerLink="/account" aria-label="Mi cuenta" data-testid="account-link">
         <ui-icon name="user" />
       </a>
@@ -41,8 +52,28 @@ import { Session } from '../core/session';
       border-bottom: 1px solid var(--ui-line);
       background: var(--ui-surface-1);
     }
-    .brand {
-      height: 1.75rem;
+    .school {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-width: 0;
+      --crest-size: 2.5rem;
+    }
+    .school-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .school-name {
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .switch {
+      font-size: 0.8125rem;
+      color: var(--ui-action);
+      text-decoration: none;
     }
     .screen {
       padding: 1.5rem 1.5rem calc(env(safe-area-inset-bottom) + 2rem);
@@ -59,6 +90,7 @@ import { Session } from '../core/session';
 })
 export class Home {
   readonly #session = inject(Session);
+  protected readonly schools = inject(MySchools);
 
   protected readonly firstName = computed(() => {
     const user = this.#session.user();

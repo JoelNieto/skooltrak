@@ -5,7 +5,7 @@
 | **Status** | In build |
 | **Context** | MOB — Mobile app (see [capabilities](../capabilities.md#mob-mobile-app)) |
 | **Owner** | Joel |
-| **Last updated** | 2026-12-02 |
+| **Last updated** | 2026-12-02 (S02) |
 | **Related** | Technical plan: [`.kilo/plans/mobile-architecture.md`](../../../.kilo/plans/mobile-architecture.md) · [IAM](../capabilities.md#iam-identity--access) · [HOM-001](HOM-001-persona-home-dashboards.md) · [COM-003](COM-003-channels-and-direct.md) · [FIN-001](FIN-001-financing-module.md) · [MOB-002](MOB-002-notifications-and-live-updates.md) · [MOB-003](MOB-003-family-mobile-experience.md) · [MOB-004](MOB-004-deep-links.md) · `apps/mobile` |
 
 ## 1. Problem & outcome
@@ -35,6 +35,7 @@ Role and permissions are the ones already seeded (see [personas](../personas.md)
 
 ### Schools
 - **FR-MOB-001.6**: A guardian with linked children in more than one organization sees them in a school picker and chooses the **active** organization. The app remembers the last choice. A guardian with only one organization skips the picker.
+  - *Decided (2026-12-02):* the picker lists **schools** (the schools the guardian's children attend, each with those children); choosing one makes its organization the active one. A guardian whose children all attend one school skips the picker.
 - **FR-MOB-001.7**: Every screen that belongs to a school shows that school's name and logo, and uses its theme colors where the school has set them. Items from several schools in one list each show their own school.
 - **FR-MOB-001.8**: A user whose role has no mobile experience yet (any role other than `PARENT`) or who hasn't finished onboarding sees a screen that says the feature is available on the web, with a link to the web app and a sign-out button. They never see data in the app.
 
@@ -67,8 +68,8 @@ Role and permissions are the ones already seeded (see [personas](../personas.md)
 | `POST /api/auth/sign-in/email` | Sign in (existing). With the bearer plugin enabled, the response carries the session token (`token` in the body, `set-auth-token` header) | public | .2 |
 | `POST /api/auth/sign-out` | End the session (existing) | session | .4 |
 | `GET /api/v1/auth/me` | Current user, role and onboarding step (existing); the app uses it to choose between the family app and the web-only screen | session | .3 .8 |
-| `GET /api/v1/me/organizations` *(new)* | Organizations where the user has linked children, each with its schools (name, logo, theme) | session | .6 .7 |
-| `POST /api/v1/organizations/active` | Set the active organization (existing) | session | .6 |
+| `GET /api/v1/me/organizations` *(new, S02)* | Organizations where the user has linked children, each with the schools those children attend (name, signed logo URL, theme colours), the children, and which one is active | session | .6 .7 |
+| `POST /api/v1/organizations/active` | Set the active organization (existing). *As built (S02):* forwards the phone's bearer session token, and refuses with 403 *"No perteneces a esta organización"* an organization the caller isn't a member of, before Better Auth runs (Better Auth clears the active organization before refusing) | session | .6 |
 | `POST /api/v1/me/account-deletion-request` *(new)* | Record a deletion request | session | .11 |
 
 Events / side effects: confirmation email through the existing Resend sender; an in-app notification to the platform admin about a new deletion request.
@@ -98,7 +99,7 @@ Events / side effects: confirmation email through the existing Resend sender; an
 - [x] Hosts and bundle id. **Decided (2026-12-01):** `app.skooltrak.com`, `staging.skooltrak.com`, `dev.skooltrak.com`; `io.quadratics.skooltrak`.
 - [ ] Account deletion: who handles the request, within how many days, and what happens to a guardian's data when the school still holds records about the child (FR .11, BR .7)?
 - [ ] Force update: what should an old install do when the API changes in a way it can't handle (block with an "update the app" screen)?
-- [ ] Branding: an organization can have several schools, and branding lives on the school (FR .7). Does the school picker show organizations or schools?
+- [x] Branding: the school picker shows **schools**, and the app takes the chosen school's branding. **Decided (2026-12-02).**
 - [ ] Per-environment bundle ids (`.staging`, `.dev`) so a staging build can sit next to production?
 - [ ] Apple seller name (Quadratics or Skooltrak) and crash-reporting tool.
 - [ ] A person can't hold two roles today (BR .4). Is that acceptable for guardians who are also staff?
@@ -111,7 +112,7 @@ Prerequisite (platform work, not a slice): build the `staging` and `dev` environ
 | Slice | Title | FRs | Status |
 |---|---|---|---|
 | [MOB-001-S01](../slices/MOB-001-S01-sign-in-and-out.md) | Sign in and out on the phone (app shell, bearer sign-in, secure storage, web-only screen) | .1 .2 .3 .4 .5 .8 | In review |
-| MOB-001-S02 | Choose my school (organizations list, active organization, school branding) | .6 .7 | Proposed |
+| [MOB-001-S02](../slices/MOB-001-S02-choose-my-school.md) | Choose my school (organizations list, active organization, school branding) | .6 .7 | In review |
 | MOB-001-S03 | Updates without the store (Capgo channels, automatic rollback) | .9 .10 | Proposed |
 | MOB-001-S04 | Delete my account | .11 | Proposed |
 | MOB-001-S05 | Store-ready build (TestFlight and Play internal testing, privacy labels, demo accounts) | .1 | Proposed |

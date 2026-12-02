@@ -133,4 +133,18 @@ export const data = {
     school: { name: 'Sede Central E2E', shortName: 'SCE2E' },
     sysadmin: { email: 'sysadmin.e2e@skooltrak.test', firstName: 'Sara', lastName: 'Plataforma' },
   },
+  /**
+   * MOB-001-S02: a guardian with one child in each of two other organizations, so the mobile school
+   * picker has two schools. Kept apart from the main organization so no other spec's counts change.
+   * `parent` (Paula) has both children in one school, so she never sees the picker.
+   */
+  multiSchoolGuardian: {
+    email: 'multisede.e2e@skooltrak.test',
+    firstName: 'Marta',
+    lastName: 'Multisede',
+    schools: [
+      { organization: 'Organización Norte E2E', school: 'Colegio Norte E2E', shortName: 'CNE', primaryColor: '#0a7d4f', child: 'Nico' },
+      { organization: 'Organización Sur E2E', school: 'Academia Sur E2E', shortName: 'ASE', primaryColor: '#7a1fa2', child: 'Sofi' },
+    ],
+  },
 } as const;

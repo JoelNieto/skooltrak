@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, Subject } from 'rxjs';
 import { MobileAccess, mobileAccessFor, MobileUser } from './mobile-access';
 import { SessionToken } from './session-token';
 import { TokenStore } from './token-store';
@@ -58,6 +58,8 @@ export class Session {
   readonly user = this.#user.asReadonly();
   /** True after the API ended the session; the sign-in screen explains it once. */
   readonly expired = this.#expired.asReadonly();
+  /** Emits after the session is forgotten on this phone, so other state can clear itself. */
+  readonly signedOut = new Subject<void>();
   readonly access = computed<MobileAccess | null>(() => {
     const user = this.#user();
     return user ? mobileAccessFor(user) : null;
@@ -164,14 +166,16 @@ export class Session {
   }
 
   /**
-   * Removes the token and the user from the phone. Later slices hook in here: cached data (MOB-003)
-   * and this phone's push registration (MOB-002) are removed on sign-out too (FR-MOB-001.4).
+   * Removes the token and the user from the phone, then tells `signedOut` subscribers (the chosen
+   * school and its branding, MOB-001-S02). Cached data (MOB-003) and this phone's push registration
+   * (MOB-002) hook in the same way (FR-MOB-001.4).
    */
   async #forgetLocally(): Promise<void> {
     this.#token.value.set(null);
     this.#user.set(null);
     this.#status.set('signed-out');
     await this.#store.clear();
+    this.signedOut.next();
   }
 }
 

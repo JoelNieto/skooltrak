@@ -6,7 +6,7 @@
 | **Context** | MOB — Mobile app (see [capabilities](../capabilities.md#mob-mobile-app)) |
 | **Owner** | Joel |
 | **Last updated** | 2026-12-02 |
-| **Related** | Technical plan: `claude/MOB-001-mobile-architecture.md` (project doc) · [IAM](../capabilities.md#iam-identity--access) · [HOM-001](HOM-001-persona-home-dashboards.md) · [COM-003](COM-003-channels-and-direct.md) · [FIN-001](FIN-001-financing-module.md) · MOB-002 (notifications and live updates, not yet in the repo) · MOB-003 (family mobile experience, not yet in the repo) · MOB-004 (deep links, not yet in the repo) · `apps/mobile` |
+| **Related** | Technical plan: [`.kilo/plans/mobile-architecture.md`](../../../.kilo/plans/mobile-architecture.md) · [IAM](../capabilities.md#iam-identity--access) · [HOM-001](HOM-001-persona-home-dashboards.md) · [COM-003](COM-003-channels-and-direct.md) · [FIN-001](FIN-001-financing-module.md) · [MOB-002](MOB-002-notifications-and-live-updates.md) · [MOB-003](MOB-003-family-mobile-experience.md) · [MOB-004](MOB-004-deep-links.md) · `apps/mobile` |
 
 ## 1. Problem & outcome
 Guardians follow their children through the web app only. On a phone they have to open a browser, sign in again and find the right page, and the web app can't tell them anything while it's closed. Families with children at more than one school have to switch between them by hand.
@@ -75,7 +75,7 @@ Events / side effects: confirmation email through the existing Resend sender; an
 
 ## 7. UX
 - Screens: splash, sign-in, school picker (only with more than one organization), web-only screen, account (name, email, version, sign out, delete account).
-- The rest of the app is described in MOB-003.
+- The rest of the app is described in [MOB-003](MOB-003-family-mobile-experience.md).
 - States: loading, offline (sign-in needs a connection), wrong credentials, session expired (back to sign-in, nothing else lost), no permission (web-only screen).
 - All text is in Spanish.
 

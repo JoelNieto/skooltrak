@@ -85,7 +85,8 @@ Code: `communication` (REST `/v1/communication/channels`, `/v1/communication/dir
 | Capability | Status | FRD |
 |---|---|---|
 | Channels at org / school / plan / group / course level, with read counts and read confirmations | Shipped (assignment Q&A channels S02, *por responder* for managers S03); in review: reporting direct conversations S04, email reminders for unconfirmed posts S05 | [COM-003](frd/COM-003-channels-and-direct.md) |
-| Direct messages staff ↔ parents | Shipped | [COM-003](frd/COM-003-channels-and-direct.md) |
+| Direct messages staff ↔ parents | Shipped (on mobile, staff messages push to the parent's phone: MOB-002-S01 server side in progress) | [COM-003](frd/COM-003-channels-and-direct.md) |
+| Channel-post urgency (*Emergencia*, *Importante*, *Rutina*) and push to the mobile app; COM-003's "no push, the UI polls" no longer holds for mobile (amended by MOB-002) | Planned (MOB-002-S02) | [MOB-002](frd/MOB-002-notifications-and-live-updates.md) |
 | Parents start direct messages with their children's teachers; teachers can opt out and show office hours | In review (COM-004-S01, S07) | [COM-004](frd/COM-004-parent-initiated-messages.md) |
 | School inbox (*Personal de la escuela*): parents ask general questions, office staff take, assign, answer and resolve them | Partial (in review: S02 write, answer, handlers per school; S03 take, assign and reassign with history; S04 resolve/reopen and the parent's status; S05 per-handler unread, sidebar badge and admin-home tile; S06 categories (admin-managed, parent picks one, filter, auto-assign); S08 admins invite office staff) | [COM-004](frd/COM-004-parent-initiated-messages.md) |
 | Broadcasts, v2 threads, chats, legacy messages, newsletters | Removed (replaced by COM-003) | [COM-002](frd/COM-002-broadcasts.md) |
@@ -123,6 +124,20 @@ Code: `home` (planned); `web-dashboard` `/home` → `home.ts`, `teacher-home.ts`
 | Parent home (per-child alerts, progress, account) | Partial (HOM-001 S06–S07 in review) | [HOM-001](frd/HOM-001-persona-home-dashboards.md) |
 | School admin home (attention, KPIs, academics, finance, reach) | Partial (HOM-001 S08 in review; S09–S10 proposed) | [HOM-001](frd/HOM-001-persona-home-dashboards.md) |
 
+## MOB: Mobile app
+One Skooltrak app for iOS and Android, for every school. Guardians first; every other role sees a web-only screen in this release. Technical plan: [`.kilo/plans/mobile-architecture.md`](../../.kilo/plans/mobile-architecture.md).
+Code: `apps/mobile` (Angular + Capacitor 8; native projects in `apps/mobile/android`, `apps/mobile/ios`; Capgo live updates planned), `libs/mobile-platform` (planned); backend: bearer sessions in `libs/auth`, `dashboard-backend` `push` module and `me/*` endpoints
+
+| Capability | Status | FRD |
+|---|---|---|
+| One Skooltrak app for iOS and Android: sign in, choose school, web-only screen for other roles, updates without the store, account deletion | Partial (S01 sign in/out, secure storage and web-only screen in review; S02 school picker, S03 updates, S04 deletion, S05 store builds planned) | [MOB-001](frd/MOB-001-mobile-app-foundation.md) |
+| Push notifications by urgency (emergency, important, routine), daily 6 pm digest, mute per school and type, live updates while the app is open | Partial (S01: device registration and the push for a staff direct message built on the server; the app side is pending) | [MOB-002](frd/MOB-002-notifications-and-live-updates.md) |
+| Family experience: Inicio across children, Mensajes across schools, schedule, grades, notifications, offline reading | Planned | [MOB-003](frd/MOB-003-family-mobile-experience.md) |
+| Deep links from emails, notifications and shared links, with the organization in the link | Planned | [MOB-004](frd/MOB-004-deep-links.md) |
+| Teacher experience (attendance, messages, gradebook) | Planned (no FRD yet) | — |
+| Student experience (scoped channels, assignments, schedule) | Planned (no FRD yet) | — |
+| Parent finance pages inside the app | Planned (slice to add to FIN-001) | [FIN-001](frd/FIN-001-financing-module.md) |
+
 ## PLT: Platform Administration
 Code: `apps/web-admin`, `apps/admin-backend`
 
@@ -132,15 +147,3 @@ Code: `apps/web-admin`, `apps/admin-backend`
 | Global users, roles, permissions | Live | — |
 | Global grade/habit metrics, periods, subjects (periods grouped by year; schools can replace periods and habits with their own) | Live | — |
 | Restrict admin API to `SYSADMIN` | Planned | — |
-
-## MOB: Mobile app
-One app, **Skooltrak**, for every school (App Store and Google Play), built with Capacitor around an Angular web layer. Only guardians have a mobile experience in this release; every other role sees a "web only" screen.
-Code: `apps/mobile` (Angular + Capacitor 8, native projects in `apps/mobile/android` and `apps/mobile/ios`); bearer sessions in `libs/auth` (`better-auth.ts` bearer plugin, `BetterAuthGuard` session-token path)
-
-| Capability | Status | FRD |
-|---|---|---|
-| App shell, sign-in and sign-out with a bearer session kept in Keychain/Keystore, web-only screen for other roles | Partial (MOB-001-S01 in review) | [MOB-001](frd/MOB-001-mobile-app-foundation.md) |
-| School picker and school branding | Planned (MOB-001-S02) | [MOB-001](frd/MOB-001-mobile-app-foundation.md) |
-| Updates without the store (Capgo) | Planned (MOB-001-S03) | [MOB-001](frd/MOB-001-mobile-app-foundation.md) |
-| Account deletion request | Planned (MOB-001-S04) | [MOB-001](frd/MOB-001-mobile-app-foundation.md) |
-| Store-ready builds (TestFlight, Play internal testing) | Planned (MOB-001-S05) | [MOB-001](frd/MOB-001-mobile-app-foundation.md) |

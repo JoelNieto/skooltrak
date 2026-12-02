@@ -6,6 +6,8 @@ export const E2E_API_PORT = 3100;
 export const E2E_WEB_PORT = 4300;
 /** apps/mobile served for the `mobile` Playwright project (MOB-001). */
 export const E2E_MOBILE_PORT = 4400;
+/** MOB-002: the e2e API writes each push to this file instead of sending it (PUSH_SENDER=file). */
+export const E2E_PUSH_FILE = resolve(__dirname, '../../../dist/.playwright/e2e-pushes.jsonl');
 
 const E2E_DB_MARKER = 'e2e';
 

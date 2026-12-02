@@ -43,8 +43,10 @@ services:
       PORT: 3000
       APP_URL: https://${APP_DOMAIN}
       BETTER_AUTH_URL: https://${APP_DOMAIN}
-      CORS_ORIGINS: https://${APP_DOMAIN}
-      TRUSTED_ORIGINS: https://${APP_DOMAIN}
+      # MOB-001: the mobile app's web view calls the API from capacitor://localhost (iOS) and
+      # https://localhost (Android).
+      CORS_ORIGINS: https://${APP_DOMAIN},capacitor://localhost,https://localhost
+      TRUSTED_ORIGINS: https://${APP_DOMAIN},capacitor://localhost,https://localhost
 
   admin-backend:
     <<: *app

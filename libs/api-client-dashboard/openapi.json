@@ -1949,6 +1949,65 @@
         ]
       }
     },
+    "/api/v1/me/devices": {
+      "post": {
+        "operationId": "DevicesController_register",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterDeviceInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Register or refresh this phone for push notifications",
+        "tags": [
+          "devices"
+        ]
+      }
+    },
+    "/api/v1/me/devices/{token}": {
+      "delete": {
+        "operationId": "DevicesController_unregister",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove this phone (sign-out)",
+        "tags": [
+          "devices"
+        ]
+      }
+    },
     "/api/v1/schools": {
       "post": {
         "operationId": "SchoolsController_create",
@@ -13312,6 +13371,10 @@
         "properties": {}
       },
       "UpdateOrganizationInput": {
+        "type": "object",
+        "properties": {}
+      },
+      "RegisterDeviceInput": {
         "type": "object",
         "properties": {}
       },

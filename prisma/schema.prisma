@@ -94,6 +94,7 @@ model User {
   accounts               Account[]
   members                Member[]
   authTokens             AuthToken[]
+  devices                DeviceRegistration[]
   channelsCreated        Channel[]                  @relation("ChannelCreatedBy")
   channelPosts           ChannelPost[]
   channelReplies         ChannelReply[]             @relation("ChannelReplyAuthor")
@@ -2011,4 +2012,29 @@ model StoreOrderItem {
 
   @@index([orderId])
   @@map("store_order_items")
+}
+
+/// MOB-002 FR .2: a phone registered for push. Devices belong to a user, not to an organization.
+/// The token is unique: when another account signs in on the same phone, the row moves to it.
+model DeviceRegistration {
+  id          String         @id @default(cuid())
+  userId      String
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  platform    DevicePlatform
+  /// FCM registration token (Android and iOS).
+  token       String         @unique
+  appVersion  String?
+  /// The build's environment (production, staging, dev); BR-MOB-002.7.
+  environment String
+  locale      String?
+  lastSeenAt  DateTime       @default(now())
+  createdAt   DateTime       @default(now())
+
+  @@index([userId])
+  @@map("device_registrations")
+}
+
+enum DevicePlatform {
+  IOS
+  ANDROID
 }

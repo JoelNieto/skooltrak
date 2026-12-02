@@ -27,6 +27,7 @@ import { ImportsModule } from './imports/imports.module';
 import { ParentsModule } from './parents/parents.module';
 import { PeriodsModule } from './periods/periods.module';
 import { PrismaModule } from './prisma.module';
+import { PushModule } from './push/push.module';
 import { QuizzesModule } from './quizzes/quizzes.module';
 import { SchoolsModule } from './schools/schools.module';
 import { StoreModule } from './store/store.module';
@@ -43,6 +44,7 @@ const openApiExport = process.env['OPENAPI_EXPORT'] === 'true';
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     AuthModule,
+    PushModule,
     ...(openApiExport ? [] : [ScheduleModule.forRoot()]),
     PrismaModule,
     SchoolsModule,

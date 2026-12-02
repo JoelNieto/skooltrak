@@ -146,6 +146,7 @@ import type {
   PublishGradesInput,
   QuizzesControllerFindAllParams,
   ReasonInput,
+  RegisterDeviceInput,
   RegisterPaymentInput,
   RemoveShareInput,
   ReportDirectInput,
@@ -2629,6 +2630,77 @@ export class SkooltrakDashboardAPIService {
 
     return this.http.delete<TData>(
       `/api/v1/organizations/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Register or refresh this phone for push notifications
+ */
+ devicesControllerRegister<TData = void>(registerDeviceInput: RegisterDeviceInput, options?: HttpClientBodyOptions): Observable<TData>;
+ devicesControllerRegister<TData = void>(registerDeviceInput: RegisterDeviceInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ devicesControllerRegister<TData = void>(registerDeviceInput: RegisterDeviceInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  devicesControllerRegister<TData = void>(
+    registerDeviceInput: RegisterDeviceInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/me/devices`,
+      registerDeviceInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/me/devices`,
+      registerDeviceInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/me/devices`,
+      registerDeviceInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Remove this phone (sign-out)
+ */
+ devicesControllerUnregister<TData = void>(token: string, options?: HttpClientBodyOptions): Observable<TData>;
+ devicesControllerUnregister<TData = void>(token: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ devicesControllerUnregister<TData = void>(token: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  devicesControllerUnregister<TData = void>(
+    token: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(
+      `/api/v1/me/devices/${token}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(
+      `/api/v1/me/devices/${token}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.delete<TData>(
+      `/api/v1/me/devices/${token}`,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

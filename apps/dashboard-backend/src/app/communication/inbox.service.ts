@@ -16,10 +16,12 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { randomBytes, randomUUID } from 'crypto';
 import { PrismaService } from '../prisma.service';
+import { PushService } from '../push/push.service';
 import { EMAIL_IN_OTHER_ORGANIZATION } from '../teachers/teachers.service';
 import { isAdminRole, NO_STUDENTS_DIRECT, requireUser, roleOf } from './communication-access';
 import { EMPTY_MESSAGE, reopenInbox } from './direct.service';
@@ -88,7 +90,11 @@ interface InboxCaller {
  */
 @Injectable()
 export class InboxService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    // MOB-002: optional so unit tests can build the service with Prisma alone.
+    @Optional() private readonly push?: PushService,
+  ) {}
 
   // ── Handlers (FR .9, .11) ───────────────────────────────────────────────
 
@@ -239,6 +245,8 @@ export class InboxService {
         data: { conversationId, type: 'ASSIGNED', actorId: me.userId, assigneeUserId: me.userId },
       });
     }
+    // MOB-002-S01: the parent's phones get a push (fire and forget; never blocks the answer).
+    void this.push?.directMessageSent(conversationId, me.userId);
     return { id: message.id, createdAt: message.createdAt.toISOString() };
   }
 

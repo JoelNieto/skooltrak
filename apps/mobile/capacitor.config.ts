@@ -23,6 +23,13 @@ const config: CapacitorConfig = {
     Keyboard: {
       resizeOnFullScreen: true,
     },
+    // MOB-001-S03: Capgo live updates of the web layer (FR-MOB-001.9, .10). Set up by Capgo's
+    // onboarding; `notifyAppReady()` in src/main.ts confirms each update, or Capgo rolls it back.
+    CapacitorUpdater: {
+      version: '0.0.0',
+      appId: 'io.quadratics.skooltrak',
+      autoUpdate: 'atBackground',
+    },
   },
 };
 

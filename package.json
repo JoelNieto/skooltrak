@@ -43,6 +43,7 @@
     "@capacitor/core": "^8.3.0",
     "@capacitor/ios": "^8.3.0",
     "@capacitor/keyboard": "^8.0.0",
+    "@capgo/capacitor-updater": "^8.54.2",
     "@neon/config": "^1.14.4",
     "@neon/env": "^2.1.7",
     "@nestjs/common": "^11.0.0",

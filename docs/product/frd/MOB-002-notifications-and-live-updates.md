@@ -118,12 +118,12 @@ Events / side effects:
 - [ ] Event → urgency mapping in BR .3: confirm the table.
 - [ ] Badge count on the app icon: wanted?
 - [ ] Where does the old `Notification` model's join-request traffic fit (staff-only types)? Does it stay web-only?
-- [ ] *Found in S01:* the plan lists `@capacitor/push-notifications`, but on iOS that plugin returns an APNs token, not an FCM token. One FCM sending path for both platforms needs `@capacitor-firebase/messaging` (Firebase SDK in the app, `google-services.json` / `GoogleService-Info.plist` per environment). Proposed: use `@capacitor-firebase/messaging`.
+- [x] *Found in S01, decided by building it (2026-12-02): `@capacitor-firebase/messaging`.* The plan lists `@capacitor/push-notifications`, but on iOS that plugin returns an APNs token, not an FCM token. One FCM sending path for both platforms needs `@capacitor-firebase/messaging` (Firebase SDK in the app, `google-services.json` / `GoogleService-Info.plist` per environment). Proposed: use `@capacitor-firebase/messaging`.
 
 ## 11. Slices
 | Slice | Title | FRs | Status |
 |---|---|---|---|
-| [MOB-002-S01](../slices/MOB-002-S01-push-direct-message.md) | A guardian gets a push for a new direct message and opens it (device registration, FCM, permission prompt) | .1 .2 .4 .6 | In progress (server done; the app side waits for MOB-003-S02 and MOB-004-S01, per the plan's order) |
+| [MOB-002-S01](../slices/MOB-002-S01-push-direct-message.md) | A guardian gets a push for a new direct message and opens it (device registration, FCM, permission prompt) | .1 .2 .4 .6 | In review (server and app done; real delivery needs the Firebase files and an APNs key) |
 | MOB-002-S02 | Urgency on channel posts, with immediate pushes for *Importante* and *Emergencia* (amends COM-003) | .3 .4 .7 | Proposed |
 | MOB-002-S03 | Daily digest at 6 pm | .5 | Proposed |
 | MOB-002-S04 | Notification settings per school and type | .8 | Proposed |

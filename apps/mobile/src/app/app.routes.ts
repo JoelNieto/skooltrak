@@ -21,6 +21,12 @@ export const appRoutes: Route[] = [
     title: 'Elige un colegio · Skooltrak',
     loadComponent: () => import('./schools/school-picker').then((m) => m.SchoolPicker),
   },
+  {
+    path: 'notifications-intro',
+    canActivate: [familyGuard],
+    title: 'Notificaciones · Skooltrak',
+    loadComponent: () => import('./notifications/notifications-intro').then((m) => m.NotificationsIntro),
+  },
   // The guardian's app: an active school, the school header and the bottom tabs (MOB-003 §7).
   {
     path: '',

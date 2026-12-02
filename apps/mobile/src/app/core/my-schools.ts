@@ -74,6 +74,20 @@ export class MySchools {
     }
   }
 
+  /**
+   * MOB-004 FR .2: make an organization named by a link the active one. Keeps the active school when
+   * it already belongs to it; otherwise opens that organization's first school. False when the
+   * guardian has no school there (the link's item then can't be theirs).
+   */
+  async chooseOrganization(organizationId: string): Promise<boolean> {
+    await this.load();
+    if (this.active()?.organizationId === organizationId) return true;
+    const school = this.#schools().find((s) => s.organizationId === organizationId);
+    if (!school) return false;
+    await this.choose(school);
+    return true;
+  }
+
   /** FR-MOB-001.6: make this school's organization the active one, then brand the app with it. */
   async choose(school: SchoolChoice): Promise<void> {
     await firstValueFrom(this.#http.post('/api/v1/organizations/active', { organizationId: school.organizationId }));

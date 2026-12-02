@@ -2,6 +2,7 @@ import { Icon } from '#/ui/icon';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { MySchools } from '../core/my-schools';
+import { Push } from '../core/push';
 import { Unread } from '../core/unread';
 import { SchoolCrest } from '../schools/school-crest';
 
@@ -158,5 +159,7 @@ export class FamilyShell {
 
   constructor() {
     void this.unread.refresh();
+    // MOB-002-S01: register this phone for push, or explain why the first time (FR .1, .2).
+    void inject(Push).start();
   }
 }

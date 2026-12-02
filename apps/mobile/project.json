@@ -31,6 +31,10 @@
         ],
         "styles": [
           "apps/mobile/src/styles.css"
+        ],
+        "externalDependencies": [
+          "firebase/messaging",
+          "firebase/app"
         ]
       },
       "configurations": {

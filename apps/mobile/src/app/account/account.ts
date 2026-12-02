@@ -7,6 +7,7 @@ import { Capacitor } from '@capacitor/core';
 import { environment } from '../../environments/environment';
 import { displayNameOf } from '../core/mobile-access';
 import { MySchools } from '../core/my-schools';
+import { Push } from '../core/push';
 import { Session } from '../core/session';
 
 /**
@@ -36,6 +37,25 @@ import { Session } from '../core/session';
               {{ school.name }}
               @if (schools.canSwitch()) {
                 <a routerLink="/schools" class="switch">Cambiar</a>
+              }
+            </dd>
+          </div>
+        }
+        @if (push.status() !== 'unsupported') {
+          <div data-testid="push-status">
+            <dt>Notificaciones</dt>
+            <dd>
+              @switch (push.status()) {
+                @case ('granted') {
+                  Activadas
+                }
+                @case ('denied') {
+                  Desactivadas
+                  <span class="hint">Actívalas en Ajustes › Skooltrak › Notificaciones.</span>
+                }
+                @default {
+                  <button type="button" class="switch" (click)="enablePush()">Activar</button>
+                }
               }
             </dd>
           </div>
@@ -93,8 +113,18 @@ import { Session } from '../core/session';
     dt {
       color: var(--ui-ink-muted);
     }
+    .hint {
+      display: block;
+      font-size: 0.8125rem;
+      color: var(--ui-ink-muted);
+    }
     .switch {
       display: block;
+      margin-left: auto;
+      padding: 0;
+      border: 0;
+      background: none;
+      font: inherit;
       font-size: 0.8125rem;
       color: var(--ui-action);
       text-decoration: none;
@@ -109,6 +139,7 @@ import { Session } from '../core/session';
 export class Account {
   readonly #session = inject(Session);
   protected readonly schools = inject(MySchools);
+  protected readonly push = inject(Push);
 
   protected readonly name = computed(() => {
     const user = this.#session.user();
@@ -125,6 +156,11 @@ export class Account {
         this.version.set(`${info.version} (${info.build})${suffix}`);
       });
     }
+  }
+
+  /** FR-MOB-002.1: turn notifications on later, from Mi cuenta. */
+  protected enablePush(): void {
+    void this.push.enable();
   }
 
   protected async signOut(): Promise<void> {

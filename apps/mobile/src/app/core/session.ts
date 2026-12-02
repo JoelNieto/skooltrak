@@ -58,6 +58,12 @@ export class Session {
   readonly user = this.#user.asReadonly();
   /** True after the API ended the session; the sign-in screen explains it once. */
   readonly expired = this.#expired.asReadonly();
+  /**
+   * Work that needs the session one last time before signing out, e.g. removing this phone's push
+   * registration (FR-MOB-002.2). Failures are ignored: the user asked to leave.
+   */
+  readonly #beforeSignOut: (() => Promise<void>)[] = [];
+
   /** Emits after the session is forgotten on this phone, so other state can clear itself. */
   readonly signedOut = new Subject<void>();
   readonly access = computed<MobileAccess | null>(() => {
@@ -117,8 +123,16 @@ export class Session {
    * Ends the session on the server, then removes everything this phone keeps for it. The local part
    * always runs, even offline: the user asked to leave.
    */
+  /** Registers work to run while the session is still valid, before signing out. */
+  onBeforeSignOut(hook: () => Promise<void>): void {
+    this.#beforeSignOut.push(hook);
+  }
+
   async signOut(): Promise<void> {
     if (this.#token.value()) {
+      if (this.#beforeSignOut.length) {
+        await Promise.all(this.#beforeSignOut.map((hook) => hook().catch(() => undefined)));
+      }
       try {
         await firstValueFrom(this.#http.post('/api/auth/sign-out', {}));
       } catch {

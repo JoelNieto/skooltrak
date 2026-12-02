@@ -9,6 +9,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, linkedSig
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { catchError, forkJoin, map, of } from 'rxjs';
+import { resolveAppLink } from '../core/app-links';
 import { openExternal, webAppLink } from '../core/external-link';
 import { MySchools } from '../core/my-schools';
 import { Session } from '../core/session';
@@ -229,9 +230,9 @@ export class Home {
    * page until their screens arrive (MOB-004 will resolve every supported link).
    */
   protected openWeb(link: string): void {
-    const inApp = /^\/communication\/(channels|direct)\/([^/?#]+)/.exec(link);
+    const inApp = resolveAppLink(link);
     if (inApp) {
-      void this.#router.navigate(['/messages', inApp[1], inApp[2]]);
+      void this.#router.navigate(inApp.route);
       return;
     }
     void openExternal(webAppLink(link));

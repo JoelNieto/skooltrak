@@ -4,6 +4,7 @@ import { Icon } from '#/ui/icon';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { landingPath } from './core/guards';
+import { Push } from './core/push';
 import { Session } from './core/session';
 
 /**
@@ -65,6 +66,8 @@ export class App {
 
   constructor() {
     void this.session.ready();
+    // Listen before anything else, so a tap that launched the app still opens its item (FR-MOB-002.6).
+    void inject(Push).listen();
   }
 
   protected async retry(): Promise<void> {

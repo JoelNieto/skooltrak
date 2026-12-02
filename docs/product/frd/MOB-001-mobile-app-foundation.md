@@ -113,6 +113,6 @@ Prerequisite (platform work, not a slice): build the `staging` and `dev` environ
 |---|---|---|---|
 | [MOB-001-S01](../slices/MOB-001-S01-sign-in-and-out.md) | Sign in and out on the phone (app shell, bearer sign-in, secure storage, web-only screen) | .1 .2 .3 .4 .5 .8 | In review |
 | [MOB-001-S02](../slices/MOB-001-S02-choose-my-school.md) | Choose my school (organizations list, active organization, school branding) | .6 .7 | In review |
-| MOB-001-S03 | Updates without the store (Capgo channels, automatic rollback) | .9 .10 | Proposed |
+| [MOB-001-S03](../slices/MOB-001-S03-updates-without-the-store.md) | Updates without the store (Capgo channels, automatic rollback) | .9 .10 | In progress (live updates verified on iPhone; environments, CI and rollback drill to do) |
 | MOB-001-S04 | Delete my account | .11 | Proposed |
 | MOB-001-S05 | Store-ready build (TestFlight and Play internal testing, privacy labels, demo accounts) | .1 | Proposed |

@@ -7,6 +7,7 @@ import { ParentChildHomeResponse, ParentChildrenResponse } from '@/shared';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, linkedSignal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { Router } from '@angular/router';
 import { catchError, forkJoin, map, of } from 'rxjs';
 import { openExternal, webAppLink } from '../core/external-link';
 import { MySchools } from '../core/my-schools';
@@ -151,6 +152,7 @@ export class Home {
   readonly #http = inject(HttpClient);
   readonly #session = inject(Session);
   readonly #schools = inject(MySchools);
+  readonly #router = inject(Router);
   protected readonly all = ALL_CHILDREN;
 
   protected readonly children = rxResource({
@@ -222,8 +224,16 @@ export class Home {
     this.#writeSelection(selection);
   }
 
-  /** Alerts and messages point to web pages until their screens arrive in the app (MOB-003-S02+). */
+  /**
+   * Channels and direct conversations open in the app (MOB-003-S02); other destinations open the web
+   * page until their screens arrive (MOB-004 will resolve every supported link).
+   */
   protected openWeb(link: string): void {
+    const inApp = /^\/communication\/(channels|direct)\/([^/?#]+)/.exec(link);
+    if (inApp) {
+      void this.#router.navigate(['/messages', inApp[1], inApp[2]]);
+      return;
+    }
     void openExternal(webAppLink(link));
   }
 

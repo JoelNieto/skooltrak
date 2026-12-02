@@ -696,6 +696,7 @@ export class DirectService {
     return {
       id: c.id,
       kind: c.kind,
+      organizationId: c.organizationId,
       // COM-004 BR .14: a parent's inbox conversation is with the school, never with a person.
       counterpart: counterpart ? { id: counterpart.id, name: personName(counterpart) } : SCHOOL_STAFF,
       subject: c.subject,

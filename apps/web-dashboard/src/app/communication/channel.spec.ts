@@ -9,6 +9,7 @@ import { CommunicationApi } from './communication-api';
 const detail: ChannelDetail = {
   id: 'general',
   scope: 'COURSE',
+  organizationId: 'org',
   targetName: 'Matemáticas 7°',
   schoolId: 's',
   studyPlanId: null,

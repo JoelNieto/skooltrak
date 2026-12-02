@@ -44,6 +44,8 @@ export interface ChannelSettings {
 export interface ChannelSummary extends ChannelSettings {
   id: string;
   scope: ChannelScopeKey;
+  /** MOB-003 BR .2: lists can span organizations (a guardian's), so each item names its own. */
+  organizationId: string;
   /** "6.° A", "Matemáticas 7", the school's name… */
   targetName: string;
   schoolId: string | null;
@@ -151,6 +153,8 @@ export const SCHOOL_STAFF: CommPerson = { id: 'school-staff', name: SCHOOL_STAFF
 export interface DirectConversationSummary {
   id: string;
   kind: DirectConversationKindKey;
+  /** MOB-003 BR .2: a guardian's conversations span organizations, so each names its own. */
+  organizationId: string;
   /** The other side of the conversation; `SCHOOL_STAFF` for a parent's inbox conversation. */
   counterpart: CommPerson;
   /** COM-004 SCHOOL_INBOX only. */

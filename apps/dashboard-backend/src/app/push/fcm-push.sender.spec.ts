@@ -20,8 +20,8 @@ const json = (status: number, body: unknown) =>
 
 describe('FcmPushSender', () => {
   it('gets an OAuth token once and sends one FCM v1 request per device', async () => {
-    const fetchFn = jest.fn(async (url: string, _init?: RequestInit) =>
-      url.includes('oauth2') ? json(200, { access_token: 'at', expires_in: 3600 }) : json(200, { name: 'm' }),
+    const fetchFn = jest.fn(async (url: string, init?: RequestInit) =>
+      url.includes('oauth2') || !init ? json(200, { access_token: 'at', expires_in: 3600 }) : json(200, { name: 'm' }),
     );
     const sender = new FcmPushSender(account, fetchFn as never);
     const results = await sender.send(['a', 'b'], message);
@@ -32,7 +32,9 @@ describe('FcmPushSender', () => {
       { token: 'b', outcome: 'sent' },
     ]);
     expect(fetchFn.mock.calls.filter(([url]) => url.includes('oauth2'))).toHaveLength(1);
-    const [url, init] = fetchFn.mock.calls.find(([u]) => u.includes('fcm.googleapis.com'))!;
+    const call = fetchFn.mock.calls.find(([u]) => u.includes('fcm.googleapis.com'));
+    if (!call) throw new Error('an FCM request was sent');
+    const [url, init] = call;
     expect(url).toBe('https://fcm.googleapis.com/v1/projects/skooltrak-test/messages:send');
     expect((init as RequestInit).headers).toMatchObject({ Authorization: 'Bearer at' });
   });

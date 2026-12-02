@@ -51,6 +51,7 @@ The mobile app never shows more than the web shows to the same person. Other rol
 ## 4. Business rules
 - **BR-MOB-003.1**: Every list and screen applies the same visibility rules as the web: only linked children, only published grades, only channels whose audience includes the guardian, and finances only with `VIEW_FINANCIALS`.
 - **BR-MOB-003.2**: Combined lists aggregate only organizations where the signed-in user has a linked child, and each item carries its organization, so nothing from another tenant can appear. The existing `GET channels` and `GET direct` already return the guardian's items across organizations (COM-003 §5).
+  - *As built (S02):* channel and conversation summaries now include `organizationId`.
 - **BR-MOB-003.3**: Students never see direct messages, and the app has no student experience in this release.
 - **BR-MOB-003.4**: Offline is read-only. The cache is keyed by user and organization, cleared on sign-out, and never stores payment receipt images in the phone's gallery.
 - **BR-MOB-003.5**: Replies, confirmations and read marks are saved only on the server. An action that fails is shown as failed and can be retried, and nothing is queued behind the user's back.
@@ -103,7 +104,7 @@ Responses are untyped in the generated OpenAPI client (see `docs/api-clients.md`
 | Slice | Title | FRs | Status |
 |---|---|---|---|
 | [MOB-003-S01](../slices/MOB-003-S01-inicio.md) | Inicio for guardians: Todos los hijos plus one child | .1 .2 .3 | In review |
-| MOB-003-S02 | Mensajes: one list across schools, read channels, confirm reading | .4 .5 .7 | Proposed |
+| [MOB-003-S02](../slices/MOB-003-S02-mensajes.md) | Mensajes: one list across schools, read channels, confirm reading | .4 .5 .7 | In review |
 | MOB-003-S03 | Reply in channels and direct messages | .5 .6 | Proposed |
 | MOB-003-S04 | Horario and Calificaciones per child | .8 .9 | Proposed |
 | MOB-003-S05 | Notification center | .10 | Proposed |

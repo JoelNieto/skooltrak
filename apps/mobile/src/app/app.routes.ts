@@ -33,6 +33,21 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./home/home').then((m) => m.Home),
       },
       {
+        path: 'messages',
+        title: 'Mensajes · Skooltrak',
+        loadComponent: () => import('./messages/messages').then((m) => m.Messages),
+      },
+      {
+        path: 'messages/channels/:id',
+        title: 'Canal · Skooltrak',
+        loadComponent: () => import('./messages/channel-view').then((m) => m.ChannelView),
+      },
+      {
+        path: 'messages/direct/:id',
+        title: 'Conversación · Skooltrak',
+        loadComponent: () => import('./messages/direct-view').then((m) => m.DirectView),
+      },
+      {
         path: 'account',
         title: 'Mi cuenta · Skooltrak',
         loadComponent: () => import('./account/account').then((m) => m.Account),

@@ -49,21 +49,21 @@ export class MeService {
       const schools = new Map<string, MySchool & { logo: string }>();
       for (const student of parent.students) {
         const s = student.school;
-        const school =
-          schools.get(s.id) ??
-          schools
-            .set(s.id, {
-              id: s.id,
-              name: s.name,
-              shortName: s.shortName,
-              logo: s.logo,
-              logoUrl: null,
-              primaryColor: s.primaryColor,
-              secondaryColor: s.secondaryColor,
-              tertiaryColor: s.tertiaryColor,
-              children: [],
-            })
-            .get(s.id)!;
+        let school = schools.get(s.id);
+        if (!school) {
+          school = {
+            id: s.id,
+            name: s.name,
+            shortName: s.shortName,
+            logo: s.logo,
+            logoUrl: null,
+            primaryColor: s.primaryColor,
+            secondaryColor: s.secondaryColor,
+            tertiaryColor: s.tertiaryColor,
+            children: [],
+          };
+          schools.set(s.id, school);
+        }
         school.children.push({
           id: student.id,
           name: `${student.firstName} ${student.fatherName}`.trim(),

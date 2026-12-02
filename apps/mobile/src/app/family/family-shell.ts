@@ -2,12 +2,13 @@ import { Icon } from '#/ui/icon';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { MySchools } from '../core/my-schools';
+import { Unread } from '../core/unread';
 import { SchoolCrest } from '../schools/school-crest';
 
 /**
  * The guardian's app frame (MOB-003 §7): the active school on top (FR-MOB-001.7) and the bottom
- * tabs. Tabs arrive with their slices: Inicio (MOB-003-S01) and Más (account, school picker) now;
- * Mensajes, Horario and Notificaciones later.
+ * tabs. Tabs arrive with their slices: Inicio (MOB-003-S01), Mensajes with the unread total (S02)
+ * and Más (account, school picker) now; Horario and Notificaciones later.
  */
 @Component({
   selector: 'mob-family-shell',
@@ -36,6 +37,15 @@ import { SchoolCrest } from '../schools/school-crest';
       <a routerLink="/home" routerLinkActive="tab-active" ariaCurrentWhenActive="page" class="tab">
         <ui-icon name="house" />
         <span>Inicio</span>
+      </a>
+      <a routerLink="/messages" routerLinkActive="tab-active" ariaCurrentWhenActive="page" class="tab" data-testid="messages-tab">
+        <span class="tab-icon">
+          <ui-icon name="messages-square" />
+          @if (unread.total() > 0) {
+            <span class="tab-badge" data-testid="messages-unread">{{ unread.total() > 99 ? '99+' : unread.total() }}</span>
+          }
+        </span>
+        <span>Mensajes</span>
       </a>
       <a
         routerLink="/account"
@@ -117,6 +127,25 @@ import { SchoolCrest } from '../schools/school-crest';
       color: var(--ui-ink-muted);
       text-decoration: none;
     }
+    .tab-icon {
+      position: relative;
+      display: inline-flex;
+    }
+    .tab-badge {
+      position: absolute;
+      top: -0.375rem;
+      left: 0.875rem;
+      min-width: 1.125rem;
+      height: 1.125rem;
+      padding: 0 0.25rem;
+      display: grid;
+      place-items: center;
+      border-radius: 9999px;
+      background: var(--color-error);
+      color: var(--color-error-content);
+      font-size: 0.6875rem;
+      font-weight: 700;
+    }
     .tab-active {
       color: var(--ui-action);
       font-weight: 600;
@@ -125,4 +154,9 @@ import { SchoolCrest } from '../schools/school-crest';
 })
 export class FamilyShell {
   protected readonly schools = inject(MySchools);
+  protected readonly unread = inject(Unread);
+
+  constructor() {
+    void this.unread.refresh();
+  }
 }

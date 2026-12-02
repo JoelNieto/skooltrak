@@ -56,6 +56,30 @@ export const RequireRoles = (...roles: string[]) => SetMetadata(ROLES_KEY, roles
 export { Session } from '@thallesp/nestjs-better-auth';
 export type { UserSession } from '@thallesp/nestjs-better-auth';
 
+/**
+ * Resolves a Better Auth session from a bearer session token (MOB-001, BR-MOB-001.2). The mobile app
+ * has no cookie jar, so it sends its session token as `Authorization: Bearer <token>`; Better Auth's
+ * `bearer` plugin turns it back into the session. Provided by `AuthModule` under this token so the
+ * guard doesn't import better-auth itself (its ESM build can't load in the Jest setup).
+ */
+export const BEARER_SESSION_RESOLVER = 'BEARER_SESSION_RESOLVER';
+
+export interface BearerSession {
+  userId: string;
+  /** Decided on the server (`POST /v1/organizations/active`), never by the client (BR-MOB-001.3). */
+  activeOrganizationId: string | null;
+}
+
+export interface BearerSessionResolver {
+  /** The session for an `Authorization` header value, or null when it is unknown or expired. */
+  resolve(authorization: string): Promise<BearerSession | null>;
+}
+
+/** The web app's legacy access token is a JWT (three dot-separated parts); session tokens are not. */
+function isJwt(token: string): boolean {
+  return token.split('.').length === 3;
+}
+
 interface JwtPayload {
   userId: string;
   role: string;
@@ -133,6 +157,9 @@ export class BetterAuthGuard implements CanActivate {
 
     if (authHeader?.startsWith('Bearer ')) {
       const token = authHeader.substring(7);
+      if (!isJwt(token)) {
+        return this.authenticateSessionToken(request, authHeader);
+      }
       try {
         const decoded = jwt.verify(token, process.env['JWT_SECRET'] || '') as JwtPayload;
 
@@ -163,6 +190,38 @@ export class BetterAuthGuard implements CanActivate {
     }
 
     throw new UnauthorizedException('Not authenticated');
+  }
+
+  /**
+   * Mobile (BR-MOB-001.2): a Better Auth session token sent as a bearer token. Only the
+   * `Authorization` header is passed on, so cookies never authenticate a request here and the web
+   * app's JWT path is unchanged. The organization comes from the session (BR-MOB-001.3).
+   */
+  private async authenticateSessionToken(request: AuthenticatedRequest, authorization: string): Promise<boolean> {
+    const resolver = this.moduleRef.get<BearerSessionResolver>(BEARER_SESSION_RESOLVER, { strict: false });
+    const session = await resolver.resolve(authorization).catch(() => null);
+    if (!session) {
+      throw new UnauthorizedException('Invalid session');
+    }
+
+    const prisma = this.moduleRef.get(PrismaService, { strict: false });
+    const dbUser = await prisma.user.findUnique({
+      where: { id: session.userId },
+      include: {
+        role: { include: { permissions: true } },
+      },
+    });
+    if (!dbUser) {
+      throw new UnauthorizedException('User not found');
+    }
+
+    request.user = {
+      userId: dbUser.id,
+      organizationId: session.activeOrganizationId || dbUser.organizationId,
+      role: dbUser.role?.name || 'member',
+      permissions: dbUser.role?.permissions?.map((p) => p.descriptiveId) || [],
+    } as AuthUserContext;
+    return true;
   }
 }
 

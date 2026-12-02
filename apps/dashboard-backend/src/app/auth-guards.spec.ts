@@ -6,6 +6,7 @@ import * as jwt from 'jsonwebtoken';
 // eslint-disable-next-line @nx/enforce-module-boundaries
 import {
   AuthenticatedRequest,
+  BEARER_SESSION_RESOLVER,
   BetterAuthGuard,
   IS_PUBLIC_KEY,
   PERMISSIONS_KEY,
@@ -46,10 +47,14 @@ describe('BetterAuthGuard (global)', () => {
     role: { name: 'TEACHER', permissions: [{ descriptiveId: 'MANAGE_GRADES' }] },
   };
   const findUnique = jest.fn();
-  const moduleRef = { get: () => ({ user: { findUnique } }) } as unknown as ModuleRef;
+  const resolveSession = jest.fn();
+  const moduleRef = {
+    get: (token: unknown) => (token === BEARER_SESSION_RESOLVER ? { resolve: resolveSession } : { user: { findUnique } }),
+  } as unknown as ModuleRef;
 
   beforeEach(() => {
     findUnique.mockReset();
+    resolveSession.mockReset().mockResolvedValue(null);
     process.env['JWT_SECRET'] = 'test-secret';
   });
 
@@ -84,6 +89,53 @@ describe('BetterAuthGuard (global)', () => {
       organizationId: 'org-1',
       role: 'TEACHER',
       permissions: ['MANAGE_GRADES'],
+    });
+  });
+
+  describe('mobile session tokens (MOB-001, BR-MOB-001.2)', () => {
+    it('authenticates a Better Auth session sent as a bearer token, with the session organization', async () => {
+      findUnique.mockResolvedValue({ ...dbUser, role: { name: 'PARENT', permissions: [] } });
+      resolveSession.mockResolvedValue({ userId: 'user-1', activeOrganizationId: 'org-2' });
+      const request: Partial<AuthenticatedRequest> = { headers: { authorization: 'Bearer abc123' } };
+      const { context, reflector } = contextFor(request);
+
+      await expect(new BetterAuthGuard(reflector, moduleRef).canActivate(context)).resolves.toBe(true);
+      expect(resolveSession).toHaveBeenCalledWith('Bearer abc123');
+      expect(request.user).toEqual({ userId: 'user-1', organizationId: 'org-2', role: 'PARENT', permissions: [] });
+    });
+
+    it("falls back to the user's organization when the session has no active organization", async () => {
+      findUnique.mockResolvedValue(dbUser);
+      resolveSession.mockResolvedValue({ userId: 'user-1', activeOrganizationId: null });
+      const request: Partial<AuthenticatedRequest> = { headers: { authorization: 'Bearer abc123' } };
+      const { context, reflector } = contextFor(request);
+
+      await expect(new BetterAuthGuard(reflector, moduleRef).canActivate(context)).resolves.toBe(true);
+      expect(request.user?.organizationId).toBe('org-1');
+    });
+
+    it('rejects a session token that is unknown, expired or signed out', async () => {
+      const { context, reflector } = contextFor({ headers: { authorization: 'Bearer ended-session' } });
+      await expect(new BetterAuthGuard(reflector, moduleRef).canActivate(context)).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(findUnique).not.toHaveBeenCalled();
+    });
+
+    it('rejects when the session lookup itself fails', async () => {
+      resolveSession.mockRejectedValue(new Error('db down'));
+      const { context, reflector } = contextFor({ headers: { authorization: 'Bearer abc123' } });
+      await expect(new BetterAuthGuard(reflector, moduleRef).canActivate(context)).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+
+    it('keeps verifying web JWTs on the JWT path', async () => {
+      findUnique.mockResolvedValue(dbUser);
+      const token = jwt.sign({ userId: 'user-1' }, 'test-secret');
+      const { context, reflector } = contextFor({ headers: { authorization: `Bearer ${token}` } });
+      await expect(new BetterAuthGuard(reflector, moduleRef).canActivate(context)).resolves.toBe(true);
+      expect(resolveSession).not.toHaveBeenCalled();
     });
   });
 

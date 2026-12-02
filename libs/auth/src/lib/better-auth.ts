@@ -3,7 +3,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import * as bcrypt from 'bcrypt';
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
-import { magicLink, organization } from 'better-auth/plugins';
+import { bearer, magicLink, organization } from 'better-auth/plugins';
 import { sendEmail } from './resend.service';
 
 function createOpenApiAuthStub(): ReturnType<typeof betterAuth> {
@@ -124,6 +124,15 @@ function createProductionAuth() {
       },
     },
     plugins: [
+      /**
+       * MOB-001 (BR-MOB-001.2): the mobile app has no cookie jar, so it sends the session token
+       * as `Authorization: Bearer <token>` and this plugin turns it back into the session cookie.
+       * The session (and its active organization) then behaves exactly as on the web. Sign-in
+       * returns the token in the body (`token`) and in the `set-auth-token` header.
+       * A legacy JWT in the same header doesn't carry a valid signature, so the plugin ignores it
+       * and `BetterAuthGuard` falls back to its JWT path for the web app.
+       */
+      bearer(),
       /**
        * Registered so that a passwordless login can create a *real* better-auth
        * session (row + signed cookie) without hand-rolling cookie crypto.

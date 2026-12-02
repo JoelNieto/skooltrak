@@ -69,3 +69,4 @@ apps/web-dashboard-e2e/**/.auth/
 
 
 storybook-static
+.vitest

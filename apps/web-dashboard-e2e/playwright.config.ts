@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 import { nxE2EPreset } from '@nx/playwright/preset';
 import { workspaceRoot } from '@nx/devkit';
-import { E2E_API_PORT, E2E_WEB_PORT, e2eDatabaseUrl } from './scripts/e2e-env';
+import { E2E_API_PORT, E2E_MOBILE_PORT, E2E_WEB_PORT, e2eDatabaseUrl } from './scripts/e2e-env';
 
 /**
  * The e2e stack is isolated from the dev stack:
@@ -34,11 +34,24 @@ export default defineConfig({
             // Not PORT: the Angular dev server would take it too and collide with the API.
             API_PORT: String(E2E_API_PORT),
             DATABASE_URL: e2eDatabaseUrl(),
+            // MOB-001: the mobile app signs in through Better Auth from its own origin, which must be
+            // trusted (on a phone: capacitor://localhost and https://localhost).
+            TRUSTED_ORIGINS: [process.env['TRUSTED_ORIGINS'], `http://localhost:${E2E_MOBILE_PORT}`]
+              .filter(Boolean)
+              .join(','),
           },
         },
         {
           command: 'bun nx run web-dashboard:serve:e2e --excludeTaskDependencies --tui=false',
           url: baseURL,
+          reuseExistingServer: false,
+          cwd: workspaceRoot,
+          timeout: 240_000,
+        },
+        // MOB-001: the mobile app's web layer in a phone-sized browser, proxied to the same e2e API.
+        {
+          command: 'bun nx run mobile:serve:e2e --excludeTaskDependencies --tui=false',
+          url: `http://localhost:${E2E_MOBILE_PORT}`,
           reuseExistingServer: false,
           cwd: workspaceRoot,
           timeout: 240_000,
@@ -51,7 +64,14 @@ export default defineConfig({
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['setup'],
-      testIgnore: /\.after\.spec\.ts$/,
+      testIgnore: [/\.after\.spec\.ts$/, /\/mobile\//],
+    },
+    // MOB-001: specs under src/mobile drive apps/mobile (served on its own port) as a phone would.
+    // They sign in through the app itself, so they don't need the `setup` storage states.
+    {
+      name: 'mobile',
+      use: { ...devices['Pixel 7'], baseURL: process.env['MOBILE_BASE_URL'] || `http://localhost:${E2E_MOBILE_PORT}` },
+      testMatch: /\/mobile\/.*\.spec\.ts$/,
     },
     // Specs that add organization-wide data (e.g. ACA-001-S11 imports a student) run once every other
     // spec has finished, so the counts those specs assert (active students, group sizes) stay stable.

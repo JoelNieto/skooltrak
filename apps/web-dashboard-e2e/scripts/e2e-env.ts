@@ -4,6 +4,8 @@ import { resolve } from 'path';
 /** Ports for the isolated e2e stack — distinct from the dev stack (3000/4200). */
 export const E2E_API_PORT = 3100;
 export const E2E_WEB_PORT = 4300;
+/** apps/mobile served for the `mobile` Playwright project (MOB-001). */
+export const E2E_MOBILE_PORT = 4400;
 
 const E2E_DB_MARKER = 'e2e';
 

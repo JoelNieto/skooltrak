@@ -132,3 +132,15 @@ Code: `apps/web-admin`, `apps/admin-backend`
 | Global users, roles, permissions | Live | — |
 | Global grade/habit metrics, periods, subjects (periods grouped by year; schools can replace periods and habits with their own) | Live | — |
 | Restrict admin API to `SYSADMIN` | Planned | — |
+
+## MOB: Mobile app
+One app, **Skooltrak**, for every school (App Store and Google Play), built with Capacitor around an Angular web layer. Only guardians have a mobile experience in this release; every other role sees a "web only" screen.
+Code: `apps/mobile` (Angular + Capacitor 8, native projects in `apps/mobile/android` and `apps/mobile/ios`); bearer sessions in `libs/auth` (`better-auth.ts` bearer plugin, `BetterAuthGuard` session-token path)
+
+| Capability | Status | FRD |
+|---|---|---|
+| App shell, sign-in and sign-out with a bearer session kept in Keychain/Keystore, web-only screen for other roles | Partial (MOB-001-S01 in review) | [MOB-001](frd/MOB-001-mobile-app-foundation.md) |
+| School picker and school branding | Planned (MOB-001-S02) | [MOB-001](frd/MOB-001-mobile-app-foundation.md) |
+| Updates without the store (Capgo) | Planned (MOB-001-S03) | [MOB-001](frd/MOB-001-mobile-app-foundation.md) |
+| Account deletion request | Planned (MOB-001-S04) | [MOB-001](frd/MOB-001-mobile-app-foundation.md) |
+| Store-ready builds (TestFlight, Play internal testing) | Planned (MOB-001-S05) | [MOB-001](frd/MOB-001-mobile-app-foundation.md) |

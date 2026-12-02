@@ -1,0 +1,17 @@
+/* Mobile app global styles. Design tokens and base styles come from libs/ui (theme.css), so the app
+ * looks like the web app and follows the phone's light/dark setting.
+ * No web fonts are loaded from third parties (FRD §8, privacy): the theme falls back to system fonts. */
+@import 'tailwindcss';
+@import '@angular/cdk/overlay-prebuilt.css';
+@import '../../../libs/ui/src/styles/theme.css';
+
+@source '../../../libs/ui/src/**/*.ts';
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--ui-surface-0);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}

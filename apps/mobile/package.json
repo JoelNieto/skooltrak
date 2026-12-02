@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "description": "Skooltrak mobile app (Capacitor). Marks apps/mobile as the Capacitor/Capgo project root in this monorepo; dependencies are installed from the workspace root package.json, keep these versions in sync.",
+  "scripts": {
+    "build": "cd ../.. && bun nx run mobile:build:production --outputStyle=static"
+  },
   "dependencies": {
     "@aparajita/capacitor-secure-storage": "^8.0.1",
     "@capacitor/android": "^8.3.0",

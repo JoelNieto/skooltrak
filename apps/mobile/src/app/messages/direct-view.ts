@@ -5,28 +5,32 @@ import { Icon } from '#/ui/icon';
 import { MessageBubble } from '#/ui/message-bubble';
 import { Skeleton } from '#/ui/skeleton';
 import { DirectConversationDetail, PARENT_INBOX_STATUS_LABELS } from '@/shared';
-import { HttpClient } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { tap } from 'rxjs';
+import { firstValueFrom, tap } from 'rxjs';
 import { MySchools } from '../core/my-schools';
 import { Unread } from '../core/unread';
+import { Composer } from './composer';
 import { rowSchool } from './message-rows';
+import { sendErrorText } from './send-error';
 
 const when = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 /**
- * A direct conversation, read (FR-MOB-003.6 reading part; opening it marks it read on the server,
- * FR .7). The guardian sees when the other side read their messages (*Leído*). Replying arrives with
- * MOB-003-S03. This is also where a direct-message push opens (MOB-002-S01).
+ * A direct conversation (FR-MOB-003.6; opening it marks it read on the server, FR .7). The guardian
+ * sees when the other side read their messages (*Leído*) and replies from the box pinned above the
+ * tabs (MOB-003-S03). A closed conversation stays readable without a box (COM-004 BR .11); a failed
+ * send keeps the text and says why (BR-MOB-003.9). This is also where a direct-message push opens
+ * (MOB-002-S01).
  */
 @Component({
   selector: 'mob-direct-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Alert, Badge, Button, Icon, MessageBubble, RouterLink, Skeleton],
+  imports: [Alert, Badge, Button, Composer, Icon, MessageBubble, RouterLink, Skeleton],
   template: `
-    <div class="page" data-testid="direct">
+    <div class="page" data-testid="direct" [class.with-composer]="conversation.value()?.open">
       <a routerLink="/messages" class="back"><ui-icon name="arrow-left" /> Mensajes</a>
 
       @if (conversation.error()) {
@@ -46,7 +50,10 @@ const when = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', hou
             <span class="sub">Sobre {{ c.student.name }}</span>
           }
           @if (c.inboxStatus) {
-            <span uiBadge tone="info" size="sm">{{ status(c) }}</span>
+            <span uiBadge tone="info" size="sm" data-testid="inbox-status">{{ status(c) }}</span>
+          }
+          @if (c.officeHours) {
+            <span class="sub hours"><ui-icon name="clock" /> Horario de atención: {{ c.officeHours }}</span>
           }
         </header>
 
@@ -62,6 +69,21 @@ const when = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', hou
             <p class="empty">Sin mensajes todavía.</p>
           }
         </div>
+
+        @if (c.open) {
+          <mob-composer
+            pinned
+            [(draft)]="draft"
+            [sending]="sending()"
+            [failed]="failed()"
+            [placeholder]="c.kind === 'SCHOOL_INBOX' ? 'Escribe a la escuela…' : 'Escribe un mensaje…'"
+            (send)="send(c, $event)"
+          />
+        } @else {
+          <p class="closed" data-testid="conversation-closed">
+            <ui-icon name="info" /> Esta conversación está cerrada. Puedes leerla, pero ya no recibe mensajes.
+          </p>
+        }
       } @else {
         <div class="skeletons" aria-busy="true" aria-label="Cargando conversación">
           <div uiSkeleton class="block h-10 w-2/3"></div>
@@ -76,6 +98,26 @@ const when = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', hou
       flex-direction: column;
       gap: 1rem;
       padding: 1rem;
+    }
+    /* Room for the pinned box above the tabs. */
+    .page.with-composer {
+      padding-bottom: 5.5rem;
+    }
+    .hours {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+    .closed {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin: 0;
+      padding: 0.75rem;
+      border-radius: var(--radius-box);
+      background: var(--ui-surface-2);
+      font-size: 0.875rem;
+      color: var(--ui-ink-muted);
     }
     .back {
       display: inline-flex;
@@ -145,6 +187,44 @@ export class DirectView {
         }).name
       : '';
   });
+
+  protected readonly draft = signal('');
+  protected readonly sending = signal(false);
+  protected readonly failed = signal<string | null>(null);
+  private readonly composer = viewChild(Composer);
+
+  /**
+   * FR-MOB-003.6: send, then show it as the last message. Only the server's answer clears the box;
+   * a failure keeps the text and says why (BR-MOB-003.9). A closed conversation reloads, so the box
+   * gives way to the notice.
+   */
+  protected async send(c: DirectConversationDetail, body: string): Promise<void> {
+    this.sending.set(true);
+    this.failed.set(null);
+    try {
+      const sent = await firstValueFrom(
+        this.#http.post<{ id: string; createdAt: string }>(`/api/v1/communication/direct/${c.id}/messages`, { body }),
+      );
+      this.conversation.update((current) =>
+        current && current.id === c.id
+          ? {
+              ...current,
+              messages: [
+                ...current.messages,
+                { id: sent.id, body, mine: true, sender: null, createdAt: sent.createdAt, readByCounterpart: false },
+              ],
+            }
+          : current,
+      );
+      this.draft.set('');
+      this.composer()?.reset();
+    } catch (error) {
+      this.failed.set(sendErrorText(error));
+      if (error instanceof HttpErrorResponse && error.status === 403) this.conversation.reload();
+    } finally {
+      this.sending.set(false);
+    }
+  }
 
   protected status(c: DirectConversationDetail): string {
     return c.inboxStatus ? PARENT_INBOX_STATUS_LABELS[c.inboxStatus] : '';

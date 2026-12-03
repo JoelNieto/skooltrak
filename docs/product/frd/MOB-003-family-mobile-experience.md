@@ -18,7 +18,7 @@ When this ships, a guardian has the same information in the phone's hands: a hom
 ## 2. Personas & access
 | Persona | Can | Permission | Scope |
 |---|---|---|---|
-| Parent / guardian | See home, messages, courses (grades, work, attendance), schedule and notifications for their children; confirm reading; reply to channels and direct messages | `VIEW_GRADES`, `COMMUNICATION_VIEW`, `COMMUNICATION_DIRECT`; finances need `VIEW_FINANCIALS` | Linked children, across organizations |
+| Parent / guardian | See home, messages, courses (grades, work, attendance), schedule and notifications for their children; confirm reading; reply to channels and direct messages; write to their children's teachers or the school's office (COM-004) | `VIEW_GRADES`, `COMMUNICATION_VIEW`, `COMMUNICATION_DIRECT`; finances need `VIEW_FINANCIALS` | Linked children, across organizations |
 
 The mobile app never shows more than the web shows to the same person. Other roles see only the web-only screen (MOB-001 FR .8).
 
@@ -34,6 +34,7 @@ The mobile app never shows more than the web shows to the same person. Other rol
 - **FR-MOB-003.5**: Opening a channel shows its posts. The guardian can **confirm reading** on posts that ask for it, and reply where the channel allows replies (COM-003 FR .6 to .10).
 - **FR-MOB-003.6**: Opening a direct conversation shows its messages. The guardian can reply, and sees when the other side has read them (*Leído*) (COM-003 FR .13).
 - **FR-MOB-003.7**: Opening a channel or conversation marks it read.
+- **FR-MOB-003.14**: From Mensajes (*Escribir*), the guardian starts a conversation as on the web (COM-004): they pick the child (when they have several), then one of the child's teachers who accept parent messages (with the courses they teach the child, *Consejero/a de …* and their *horario de atención*), or **Personal de la escuela** of the child's school (once it has a handler, with a category and a subject). Sending opens the conversation. Writing to a teacher who already has a conversation about that child reopens it (COM-004 BR .1–.3); each message to the school starts a new one (COM-004 BR .5). *Added 2026-12-03: the question in §10 was decided "as on the web".*
 
 ### Courses and schedule
 - **FR-MOB-003.8**: Horario shows each child's weekly class schedule (read-only), with a switcher between children.
@@ -66,6 +67,7 @@ The mobile app never shows more than the web shows to the same person. Other rol
 - **BR-MOB-003.6**: Rows from different schools can look alike, so each item's school and child are always visible without opening it.
 - **BR-MOB-003.7**: Cursos and the course detail show only courses the child is **actively enrolled** in (ACA-001 BR .15) and only **published** grades. Asking for a course the child isn't enrolled in answers **404** *"Curso no encontrado"*; asking for a child who isn't linked to the caller answers **403** (BR-HOM-001.9).
 - **BR-MOB-003.8**: The period must be one of the child's school year (school overrides included, `loadSchoolPeriods`). Any other `periodId` answers **404** *"Periodo no encontrado"*. Without `periodId` the current period applies; a school with no periods gets an empty Cursos with *"Tu colegio aún no tiene periodos"*.
+- **BR-MOB-003.9**: A message or reply is sent only when the guardian presses *Enviar*. While it is being sent the button is busy; if it fails, the text stays in the box with *"No se pudo enviar. Intenta de nuevo."* (BR .5). The server's refusals are shown as it words them: a closed conversation (*"Esta conversación está cerrada"*, no box shown), a channel without parent replies (no *Responder*), a teacher who stopped accepting messages (*"Este docente no recibe mensajes nuevos de acudientes"*), a school without a handler (*Personal de la escuela* isn't offered).
 
 ## 5. Data
 - No new tables. Reads: `Parent`, `Student`, `Channel*`, `DirectConversation` and `DirectMessage`, `Notification`, grade and schedule models, and the finance models for FR .12.
@@ -99,7 +101,6 @@ Responses are untyped in the generated OpenAPI client (see `docs/api-clients.md`
 
 ## 9. Out of scope
 - Teacher, student and staff experiences (later phases).
-- Starting new conversations (to a teacher or the school inbox) from the app in this release.
 - Automatic translation of messages (not present on the web either).
 - Attachments in messages, scheduling, quizzes and assignments' submission.
 - From the course detail (in the design, deferred): *Escribir* to the teacher (starting a conversation is an open question below), the course channel's link, and the assignment's own page.
@@ -108,7 +109,7 @@ Responses are untyped in the generated OpenAPI client (see `docs/api-clients.md`
 ## 10. Open questions
 - [x] Home and inbox open on all schools together, with a filter. **Decided (2026-12-01).**
 - [x] HOM-001 BR .9 opens the parent home on a default child. Do we keep *Todos los hijos* as the mobile default? **Built as decided in the plan (2026-12-01): Inicio opens on Todos**, then on the remembered choice (FR .3). The web keeps BR-HOM-001.9.
-- [ ] Can a guardian start a conversation with a teacher or the school inbox (COM-004) from the app in the first release, or only reply?
+- [x] Can a guardian start a conversation with a teacher or the school inbox (COM-004) from the app in the first release, or only reply? **Yes, as on the web (decided 2026-12-03): FR .14, built in S03.**
 - [x] Does the child's attendance get its own screen, or only the Inicio KPI? **Per course, in the course detail's Asistencia tab (FR .13, 2026-12-03).** A whole-day attendance screen is not planned.
 - [ ] The design's period switcher has an **Año** option. The product has no year average yet (HOM-001 averages are per period): is it the mean of the period averages, or of all the year's grades? *Deferred: S04 ships periods only.*
 - [ ] Is a single `attention?child=all` endpoint needed, or are the existing per-child calls fast enough? *S01 uses one call per child; measure on a real phone before deciding.*
@@ -119,7 +120,7 @@ Responses are untyped in the generated OpenAPI client (see `docs/api-clients.md`
 |---|---|---|---|
 | [MOB-003-S01](../slices/MOB-003-S01-inicio.md) | Inicio for guardians: Todos los hijos plus one child | .1 .2 .3 | In review |
 | [MOB-003-S02](../slices/MOB-003-S02-mensajes.md) | Mensajes: one list across schools, read channels, confirm reading | .4 .5 .7 | In review |
-| MOB-003-S03 | Reply in channels and direct messages | .5 .6 | Proposed |
+| [MOB-003-S03](../slices/MOB-003-S03-responder.md) | Reply in channels and conversations, and write to a teacher or the school | .5 .6 .14 | In progress |
 | [MOB-003-S04](../slices/MOB-003-S04-cursos.md) | Cursos: each child's courses for a period, and a course's detail | .9 .13 | In progress |
 | MOB-003-S05 | Notification center | .10 | Proposed |
 | MOB-003-S06 | Offline reading | .11 | Proposed |

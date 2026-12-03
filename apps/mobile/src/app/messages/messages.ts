@@ -20,7 +20,8 @@ type KindFilter = 'all' | 'channel' | 'direct';
  * FR-MOB-003.4: every channel and direct conversation the guardian belongs to, from all schools, in
  * one list by latest activity. Each row shows its school, title, a preview and its unread count;
  * filters narrow by school and by channels or direct. `GET channels` and `GET direct` already
- * return the guardian's items across organizations (BR-MOB-003.2).
+ * return the guardian's items across organizations (BR-MOB-003.2). *Escribir* starts a conversation
+ * with a teacher or the school (FR .14).
  */
 @Component({
   selector: 'mob-messages',
@@ -102,6 +103,9 @@ type KindFilter = 'all' | 'channel' | 'direct';
           <div uiSkeleton class="block h-16 w-full"></div>
         </div>
       }
+
+      <!-- FR-MOB-003.14: write to a teacher or the school (COM-004). -->
+      <a routerLink="/messages/new" class="write" data-testid="write"><ui-icon name="square-pen" /> Escribir</a>
     </div>
   `,
   styles: `
@@ -110,6 +114,25 @@ type KindFilter = 'all' | 'channel' | 'direct';
       flex-direction: column;
       gap: 0.75rem;
       padding-top: 1.25rem;
+      /* Room for *Escribir* over the last row. */
+      padding-bottom: 4.5rem;
+    }
+    .write {
+      position: fixed;
+      right: 1rem;
+      bottom: calc(env(safe-area-inset-bottom) + 4.75rem);
+      z-index: 9;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-height: 3.25rem;
+      padding: 0 1.25rem;
+      border-radius: 9999px;
+      background: var(--ui-action);
+      color: var(--ui-action-content);
+      font-weight: 600;
+      text-decoration: none;
+      box-shadow: var(--ui-shadow-float);
     }
     .title {
       margin: 0 1rem;

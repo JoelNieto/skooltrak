@@ -123,6 +123,7 @@ Create the environment **`production`** (Settings → Environments) with:
 | Secret | `DEPLOY_SSH_KEY` | The private key from step 4 |
 | Secret | `DEPLOY_KNOWN_HOSTS` | Output of `ssh-keyscan <server>` (pins the server's key) |
 | Variable | `APP_DOMAIN` | e.g. `app.skooltrak.com` (shown as the deployment URL) |
+| Secret | `CAPGO_TOKEN` | Capgo API key limited to **upload** for the app `io.quadratics.skooltrak` (Capgo → Settings → API keys); used by the mobile live update |
 
 Optionally add yourself as a **required reviewer** so each deploy waits for a click.
 
@@ -148,6 +149,13 @@ Merging to `main` runs `deploy.yml`:
    `.env`, pull the new images and restart, then reload Caddy so routing changes apply. `--wait`
    fails the job if a container doesn't become healthy within 3 minutes. The 5 newest images per
    app stay on the server for rollbacks; older ones are removed.
+5. **Mobile live update** (MOB-001-S03): when the `mobile` project changed since the last
+   successful deploy (or the run was started by hand), build it for production and upload it to
+   Capgo's `production` channel as bundle `<MAJOR.MINOR>.<run number>`, where `MAJOR.MINOR` is
+   `apps/mobile/package.json`'s `version` (keep it equal to the store build's version). Phones
+   download it in the background and use it on the next start; a bundle that never starts is
+   rolled back on the phone (`notifyAppReady()`). The upload fails on purpose if the bundle needs
+   native plugins the installed apps don't have: ship a store build first.
 
 Deploys never overlap. A newer push waits for the running one to finish.
 
@@ -177,6 +185,9 @@ schema. Keep each migration backward-compatible with the release before it:
 
   The next push to `main` overwrites `IMAGE_TAG` again, so revert or fix the bad commit before
   merging anything else.
+- **Mobile app**: in Capgo (app `io.quadratics.skooltrak` → Channels → `production`), point the
+  channel back to the previous bundle. Phones switch at their next update check. The next upload
+  from `main` replaces it again, so fix the bad commit first.
 - **Database**: migrations only go forward. Restore the Neon branch to a point before the deploy
   (or branch from it), and roll the code back with it. Don't run old code against a schema that a
   newer migration changed.

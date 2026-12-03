@@ -20,10 +20,10 @@
 - Cloud environment `skooltrak`: `api.capgo.app` and `files.capgo.app` allowed (the CLI and uploads); Node needs `NODE_USE_ENV_PROXY=1` behind the session proxy.
 
 ## Still to do in this slice
-- [ ] Upload a clean bundle (`0.0.2` or higher) to `production`, so test devices leave the test heading.
+- [ ] Upload a clean bundle (`0.0.2` or higher) to `production`, so test devices leave the test heading. *The first CI upload does it; run Deploy by hand if no mobile change merges soon.*
 - [ ] Channels per environment (`dev`, `staging`) and per-environment bundle ids (open question in MOB-001 §10).
 - [ ] Each bundle declares the minimum native version it needs (BR .6); review the channel's `disable_auto_update` (`major`) against the versioning plan (native `MAJOR.MINOR`, bundle `MAJOR.MINOR.PATCH`).
-- [ ] CI: upload to the `staging` channel on merge to `main`; promote to `production` after QA.
+- [x] CI: `deploy.yml` job *Mobile live update* uploads to the `production` channel after each roll-out in which `mobile` changed (bundle `<native MAJOR.MINOR>.<run number>`, `--fail-on-incompatible`). Needs the `CAPGO_TOKEN` secret in the `production` environment. *Changed from the plan:* there is no staging server yet (`staging.skooltrak.com` isn't deployed), so there is no `staging` channel to promote from; add one with the staging environment.
 - [ ] Rollback drill: ship a deliberately broken bundle and confirm the automatic rollback (FR .10).
 - [ ] Android device check.
 

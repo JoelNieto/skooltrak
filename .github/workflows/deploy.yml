@@ -1,6 +1,7 @@
 name: Deploy
 
-# Every push to main: CI → build and push the four images → migrate the database → roll out.
+# Every push to main: CI → build and push the four images → migrate the database → roll out →
+# send the mobile app's web layer to Capgo when it changed (MOB-001-S03).
 # Also runnable by hand (Actions → Deploy → Run workflow), e.g. to redeploy.
 on:
   push:
@@ -123,3 +124,60 @@ jobs:
             | xargs -r docker rmi >/dev/null 2>&1 || true
           docker image prune -f >/dev/null
           EOF
+
+  # MOB-001-S03 (FR-MOB-001.9, .10): the app's web layer reaches phones over the air through Capgo.
+  # Runs after the roll-out, so a new bundle never calls an API that isn't live yet, and only when
+  # the `mobile` project changed since the last successful deploy (nx affected).
+  mobile-bundle:
+    name: Mobile live update
+    needs: deploy
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.2.22
+      - run: bun install --frozen-lockfile
+      - run: bunx prisma generate
+      - uses: nrwl/nx-set-shas@v4
+      - name: Did the mobile app change?
+        id: affected
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || bun nx show projects --affected --json --base="$NX_BASE" --head="$NX_HEAD" | grep -q '"mobile"'; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "The mobile app didn't change: no bundle uploaded." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Build the production bundle
+        if: steps.affected.outputs.changed == 'true'
+        run: bun nx run mobile:build:production --outputStyle=static
+      - name: Upload to the production channel
+        if: steps.affected.outputs.changed == 'true'
+        working-directory: apps/mobile
+        env:
+          CAPGO_TOKEN: ${{ secrets.CAPGO_TOKEN }}
+        # Bundle version = the native app's MAJOR.MINOR (apps/mobile/package.json "version"; bump it
+        # with each store build) + this workflow's run number, so every upload is unique and a re-run
+        # reuses its version (--version-exists-ok). --fail-on-incompatible stops a bundle that needs
+        # native plugins the installed apps don't have: that change needs a store build first.
+        run: |
+          NATIVE=$(node -p "require('./package.json').version.split('.').slice(0, 2).join('.')")
+          BUNDLE="$NATIVE.${{ github.run_number }}"
+          bunx @capgo/cli@8.120.0 bundle upload io.quadratics.skooltrak \
+            --apikey "$CAPGO_TOKEN" \
+            --path ../../dist/apps/mobile/browser \
+            --channel production \
+            --bundle "$BUNDLE" \
+            --comment "${{ github.sha }}" \
+            --package-json ./package.json,../../package.json \
+            --node-modules ../../node_modules \
+            --fail-on-incompatible \
+            --version-exists-ok
+          echo "Uploaded bundle \`$BUNDLE\` (${{ github.sha }}) to the Capgo \`production\` channel." >> "$GITHUB_STEP_SUMMARY"
+

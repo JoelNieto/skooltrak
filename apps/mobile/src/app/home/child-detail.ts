@@ -210,8 +210,8 @@ const dayMonth = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' 
       list-style: none;
       margin: 0;
       padding: 0;
-      border: 1px solid var(--ui-line);
-      border-radius: var(--radius-box);
+      margin-inline: -1rem;
+      border-block: 1px solid var(--ui-line);
       background: var(--ui-surface-1);
     }
     .rows > li + li {
@@ -222,7 +222,7 @@ const dayMonth = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' 
       align-items: center;
       gap: 0.75rem;
       min-height: 3rem;
-      padding: 0.625rem 0.875rem;
+      padding: 0.625rem 1rem;
     }
     .row-button {
       width: 100%;
@@ -271,15 +271,15 @@ const dayMonth = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' 
     }
     .facts {
       margin: 0;
-      border: 1px solid var(--ui-line);
-      border-radius: var(--radius-box);
+      margin-inline: -1rem;
+      border-block: 1px solid var(--ui-line);
       background: var(--ui-surface-1);
     }
     .facts div {
       display: flex;
       justify-content: space-between;
       gap: 1rem;
-      padding: 0.75rem 0.875rem;
+      padding: 0.75rem 1rem;
     }
     .facts div + div {
       border-top: 1px solid var(--ui-line);

@@ -45,19 +45,18 @@ const ALERT_ICONS: Record<ParentAlertKind, UiIconName> = {
   styles: `
     .list {
       list-style: none;
-      margin: 0;
+      margin: 0 -1rem;
       padding: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 0.625rem;
+      border-block: 1px solid var(--ui-line);
+      background: var(--ui-surface-1);
     }
     .item {
       display: flex;
       gap: 0.75rem;
-      padding: 0.875rem;
-      border-radius: var(--radius-field);
-      border: 1px solid var(--ui-line);
-      background: var(--ui-surface-1);
+      padding: 0.875rem 1rem;
+    }
+    .item + .item {
+      border-top: 1px solid var(--ui-line);
     }
     .ico {
       flex: none;

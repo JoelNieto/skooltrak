@@ -69,7 +69,7 @@ const ICONS: Record<string, UiIconName> = {
         </div>
       } @else if (list.value()) {
         @if (items().length) {
-          <ul class="rows mx" role="list" aria-label="Notificaciones">
+          <ul class="rows" role="list" aria-label="Notificaciones">
             @for (n of items(); track n.id) {
               <li>
                 <button
@@ -141,8 +141,7 @@ const ICONS: Record<string, UiIconName> = {
     .rows {
       list-style: none;
       padding: 0;
-      border: 1px solid var(--ui-line);
-      border-radius: var(--radius-box);
+      border-block: 1px solid var(--ui-line);
       background: var(--ui-surface-1);
       overflow: hidden;
     }
@@ -155,7 +154,7 @@ const ICONS: Record<string, UiIconName> = {
       align-items: flex-start;
       gap: 0.75rem;
       min-height: 4rem;
-      padding: 0.875rem;
+      padding: 0.875rem 1rem;
       border: 0;
       background: transparent;
       color: inherit;

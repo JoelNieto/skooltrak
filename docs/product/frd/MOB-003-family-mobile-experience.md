@@ -102,6 +102,7 @@ Responses are untyped in the generated OpenAPI client (see `docs/api-clients.md`
 
 ## 7. UX
 - Bottom tabs, as in the design: **Inicio · Cursos · Mensajes · Pagos · Más**. *Pagos* arrives with FIN-001 (FR .12); until then the bar has four tabs. Horario (FR .8) and Notificaciones (FR .10) open from *Más* and from Inicio; their slices decide the exact entry point (Horario: *Horario de clases* on Inicio's one-child view and in Mi cuenta, S07; Notificaciones: the bell on the top bar, on every screen, S05). (*Amended 2026-12-03*: the earlier plan had *Horario* and *Notificaciones* as tabs.)
+- As in the design (*amended 2026-12-03*): only Inicio has the top bar with the school and the bell; the other screens start with their own title. Lists run edge to edge (no side margin or rounded corners), while summary cards keep them. The course detail has a header in the course's color, with the teacher's card over its edge.
 - Each section loads on its own with a skeleton and an inline *"Reintentar"* on error, as in FR-HOM-001.3.
 - Pull to refresh on lists. Large touch targets, text that follows the system font size, and screen-reader labels.
 - States: empty, loading, error, offline, no permission.

@@ -256,8 +256,8 @@ const HOME_KEY = 'skooltrak.home.selection';
       list-style: none;
       margin: 0;
       padding: 0;
-      border: 1px solid var(--ui-line);
-      border-radius: var(--radius-box);
+      margin-inline: -1rem;
+      border-block: 1px solid var(--ui-line);
       background: var(--ui-surface-1);
     }
     .rows > li + li {
@@ -268,7 +268,7 @@ const HOME_KEY = 'skooltrak.home.selection';
       align-items: flex-start;
       gap: 0.75rem;
       min-height: 4rem;
-      padding: 0.875rem;
+      padding: 0.875rem 1rem;
       color: inherit;
       text-decoration: none;
     }

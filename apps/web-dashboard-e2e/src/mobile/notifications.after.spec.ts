@@ -62,6 +62,12 @@ async function openCenter(page: Page): Promise<void> {
   await expect(page.getByTestId('notification-center')).toBeVisible();
 }
 
+/** The bell is on Inicio only: go there, then ring it. */
+async function ringBell(page: Page): Promise<void> {
+  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Inicio' }).click();
+  await page.getByTestId('notifications-link').click();
+}
+
 const row = (page: Page, text: string) =>
   page.getByRole('list', { name: 'Notificaciones' }).getByRole('button').filter({ hasText: text });
 
@@ -182,22 +188,24 @@ test('each one opens its screen and is then read @FR-MOB-003.10', async ({ page 
   await row(page, COLUMN).click();
   await expect(page).toHaveURL(/\/courses\/[^/]+\/[^/?]+\?tab=grades/);
   await expect(page.getByRole('tab', { name: 'Notas' })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Inicio' }).click();
   await expect(page.getByTestId('notifications-unread')).toHaveText('3');
 
   await page.getByTestId('notifications-link').click();
   await row(page, ABSENCE).click();
   await expect(page.getByRole('tab', { name: 'Asistencia' })).toHaveAttribute('aria-selected', 'true');
 
-  await page.getByTestId('notifications-link').click();
+  await ringBell(page);
   await row(page, MESSAGE).click();
   await expect(page.getByTestId('direct')).toBeVisible();
   await expect(page.getByRole('log', { name: 'Mensajes' })).toContainText(MESSAGE);
 
-  await page.getByTestId('notifications-link').click();
+  await ringBell(page);
   await row(page, POST).click();
   await expect(page).toHaveURL(/\/messages\/channels\/[^/]+$/);
   await expect(page.getByText(POST)).toBeVisible();
 
+  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Inicio' }).click();
   await expect(page.getByTestId('notifications-unread')).toHaveCount(0);
   await page.getByTestId('notifications-link').click();
   await expect(page.getByRole('button', { name: 'Marcar todas como leídas' })).toHaveCount(0);

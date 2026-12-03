@@ -196,7 +196,8 @@ type KindFilter = 'all' | 'channel' | 'direct';
       list-style: none;
       margin: 0;
       padding: 0;
-      border-top: 1px solid var(--ui-line);
+      border-block: 1px solid var(--ui-line);
+      background: var(--ui-surface-1);
     }
     .rows > li {
       border-bottom: 1px solid var(--ui-line);

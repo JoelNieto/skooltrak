@@ -17,6 +17,7 @@ import {
 import { Prisma } from '@generated/prisma';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
+import { notifyDirectMessage, notifyInBackground } from '../notifications/parent-notifications';
 import { PushService } from '../push/push.service';
 import {
   isAdminRole,
@@ -488,6 +489,8 @@ export class DirectService {
     }
     // MOB-002-S01: staff writing pushes to the parent's phones (fire and forget; never blocks the send).
     void this.push?.directMessageSent(conversationId, me.userId);
+    // MOB-003-S05: and leaves the parent an in-app notification (same rule: staff writing only).
+    notifyInBackground(`direct ${conversationId}`, () => notifyDirectMessage(this.prisma, conversationId, me.userId));
     return { id: message.id, createdAt: message.createdAt.toISOString() };
   }
 

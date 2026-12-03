@@ -45,6 +45,7 @@ model Organization {
   authTokens               AuthToken[]
   studentClassGroupHistory StudentClassGroupHistory[]
   channels                 Channel[]
+  notifications            Notification[]
   directConversations      DirectConversation[]
   familyAccounts           FamilyAccount[]
   payments                 Payment[]
@@ -512,6 +513,7 @@ model Student {
   updatedAt                 DateTime                   @updatedAt
   quizSubmissions           QuizSubmission[]
   studentGrades             StudentGrade[]
+  notifications             Notification[]
   attendanceRecords         AttendanceRecord[]
   assignmentSubmissions     AssignmentSubmission[]
   habitEvaluations          StudentHabitEvaluation[]
@@ -1039,17 +1041,26 @@ model InvitationStatus {
 }
 
 model Notification {
-  id          String   @id @default(cuid())
-  recipient   User     @relation(fields: [recipientId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  recipientId String
-  type        String // 'JOIN_REQUEST', 'REQUEST_APPROVED', 'REQUEST_REJECTED'
-  title       String
-  message     String
-  read        Boolean  @default(false)
-  relatedId   String?
-  createdAt   DateTime @default(now())
+  id             String        @id @default(cuid())
+  recipient      User          @relation(fields: [recipientId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  recipientId    String
+  type           String // 'JOIN_REQUEST', 'REQUEST_APPROVED', 'REQUEST_REJECTED'
+  title          String
+  message        String
+  read           Boolean       @default(false)
+  relatedId      String?
+  createdAt      DateTime      @default(now())
+  /// MOB-003-S05: the school it comes from (BR-MOB-003.6); null for notifications made before.
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  /// MOB-003-S05: the child it is about, for a guardian's notifications.
+  studentId      String?
+  student        Student?      @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  /// MOB-003-S05: where opening it leads: a web path with `?org=` (MOB-004 FR .2); the app maps it to its screen.
+  link           String?
 
   @@index([recipientId])
+  @@index([relatedId])
   @@map("notifications")
 }
 

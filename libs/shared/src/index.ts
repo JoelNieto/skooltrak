@@ -12,3 +12,4 @@ export * from './lib/parent-home';
 export * from './lib/parent-courses';
 export * from './lib/app-link';
 export * from './lib/parent-schedule';
+export * from './lib/app-notifications';

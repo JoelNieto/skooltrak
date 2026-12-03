@@ -120,7 +120,7 @@ export class Push {
     } else {
       await this.#schools.restore();
     }
-    await this.#router.navigate(resolved.route);
+    await this.#router.navigate(resolved.route, { queryParams: resolved.queryParams });
   }
 
   async #check(): Promise<PushStatus> {

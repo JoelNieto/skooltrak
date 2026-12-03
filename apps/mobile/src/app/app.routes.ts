@@ -74,6 +74,11 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./messages/direct-view').then((m) => m.DirectView),
       },
       {
+        path: 'notifications',
+        title: 'Notificaciones · Skooltrak',
+        loadComponent: () => import('./notifications/notification-center').then((m) => m.NotificationCenter),
+      },
+      {
         path: 'account',
         title: 'Mi cuenta · Skooltrak',
         loadComponent: () => import('./account/account').then((m) => m.Account),

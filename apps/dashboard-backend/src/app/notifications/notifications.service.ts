@@ -21,11 +21,31 @@ export class NotificationsService {
         where: { recipientId, ...(query.unread ? { read: false } : {}), ...(query.type ? { type: query.type } : {}) },
         orderBy: { createdAt: 'desc' },
         take,
-        select: { id: true, type: true, title: true, message: true, read: true, relatedId: true, createdAt: true },
+        select: {
+          id: true,
+          type: true,
+          title: true,
+          message: true,
+          read: true,
+          relatedId: true,
+          createdAt: true,
+          link: true,
+          organization: { select: { id: true, name: true } },
+          student: { select: { id: true, firstName: true, fatherName: true, school: { select: { name: true } } } },
+        },
       }),
       this.prisma.notification.count({ where: { recipientId, read: false } }),
     ]);
-    return { notifications: rows.map((n) => ({ ...n, createdAt: n.createdAt.toISOString() })), unread };
+    return {
+      notifications: rows.map(({ organization, student, ...n }) => ({
+        ...n,
+        createdAt: n.createdAt.toISOString(),
+        // BR-MOB-003.6: the school and child always show.
+        school: organization ? { organizationId: organization.id, name: student?.school?.name ?? organization.name } : null,
+        student: student ? { id: student.id, name: `${student.firstName} ${student.fatherName}`.trim() } : null,
+      })),
+      unread,
+    };
   }
 
   /** Marks one of the caller's notifications read; someone else's id changes nothing. */

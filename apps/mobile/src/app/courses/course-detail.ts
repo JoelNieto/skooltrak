@@ -16,7 +16,7 @@ import {
   workStatusOf,
 } from '@/shared';
 import { HttpClient } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { CourseAvatar } from './course-avatar';
@@ -102,16 +102,16 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
                 type="button"
                 role="tab"
                 class="tab"
-                [class.tab-on]="tab() === t.id"
-                [attr.aria-selected]="tab() === t.id"
-                (click)="tab.set(t.id)"
+                [class.tab-on]="activeTab() === t.id"
+                [attr.aria-selected]="activeTab() === t.id"
+                (click)="activeTab.set(t.id)"
               >
                 {{ t.label }}
               </button>
             }
           </div>
 
-          @switch (tab()) {
+          @switch (activeTab()) {
             @case ('work') {
               <section role="tabpanel" aria-label="Tareas">
                 @if (d.work.length) {
@@ -351,13 +351,18 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
 export class CourseDetail {
   readonly #http = inject(HttpClient);
 
-  /** Route parameters (`courses/:studentId/:courseId?periodId=`). */
+  /** Route parameters (`courses/:studentId/:courseId?periodId=&tab=`). */
   readonly studentId = input.required<string>();
   readonly courseId = input.required<string>();
   readonly periodId = input<string>();
+  /** `?tab=`: the tab to open on, e.g. from a notification (MOB-003-S05): `grades` or `attendance`. */
+  readonly tab = input<string | undefined>();
 
   protected readonly tabs = TABS;
-  protected readonly tab = signal<Tab>('work');
+  protected readonly activeTab = linkedSignal<Tab>(() => {
+    const asked = this.tab();
+    return TABS.some((t) => t.id === asked) ? (asked as Tab) : 'work';
+  });
 
   protected readonly detail = rxResource({
     params: () => ({ studentId: this.studentId(), courseId: this.courseId(), periodId: this.periodId() }),

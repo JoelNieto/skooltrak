@@ -4,6 +4,8 @@ import { ORG_PARAM } from '@/shared';
 export interface ResolvedLink {
   route: string[];
   organizationId: string | null;
+  /** Query parameters for the in-app route, e.g. the course detail's tab. */
+  queryParams?: Record<string, string>;
 }
 
 /**
@@ -24,6 +26,18 @@ export function resolveAppLink(link: string): ResolvedLink | null {
     url = new URL(link, 'http://app.local');
   } catch {
     return null;
+  }
+  // MOB-003-S05: a child's grades or attendance in one course (grade and attendance notifications).
+  if (url.pathname === '/parent/progress') {
+    const student = url.searchParams.get('student');
+    const course = url.searchParams.get('course');
+    const tab = url.searchParams.get('tab');
+    if (!student || !course) return null;
+    return {
+      route: ['/courses', student, course],
+      organizationId: url.searchParams.get(ORG_PARAM),
+      ...(tab ? { queryParams: { tab } } : {}),
+    };
   }
   for (const { pattern, route } of ROUTES) {
     const match = pattern.exec(url.pathname);

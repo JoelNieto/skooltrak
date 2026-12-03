@@ -13,6 +13,7 @@ import { Request } from 'express';
 import { enrolledIn } from '../courses/course-roster';
 import { listOrderBy, ListSorts } from '../list-order';
 import { PrismaService } from '../prisma.service';
+import { notifyAttendance, notifyInBackground } from '../notifications/parent-notifications';
 import { AttendanceFilterInput } from './dto/attendance-filter.input';
 import { CreateAttendanceSessionInput } from './dto/create-attendance-session.input';
 import { UpdateAttendanceRecordInput } from './dto/update-attendance-record.input';
@@ -120,7 +121,7 @@ export class AttendanceService {
       );
     }
 
-    return this.prisma.attendanceSession.create({
+    const session = await this.prisma.attendanceSession.create({
       data: {
         date: input.date,
         courseId: input.courseId,
@@ -145,6 +146,19 @@ export class AttendanceService {
         },
       },
     });
+    this.notifyGuardians(session.records.map((r) => r.id), userId);
+    return session;
+  }
+
+  /** MOB-003-S05: guardians learn of an absence or a late arrival (fire and forget). */
+  private notifyGuardians(recordIds: string[], actorUserId: string | undefined): void {
+    notifyInBackground(`attendance ${recordIds.length} records`, () =>
+      notifyAttendance(this.prisma, recordIds, actorUserId),
+    );
+  }
+
+  private actorUserId(): string | undefined {
+    return (this.request as { user?: AuthUserContext }).user?.userId;
   }
 
   async findAll(filter: AttendanceFilterInput) {
@@ -233,7 +247,7 @@ export class AttendanceService {
 
     await this.assertCourseStaff(record.attendanceSession.courseId);
 
-    return this.prisma.attendanceRecord.update({
+    const updated = await this.prisma.attendanceRecord.update({
       where: { id: input.id },
       data: {
         status: input.status,
@@ -241,6 +255,8 @@ export class AttendanceService {
       },
       include: { student: { include: { classGroup: true } } },
     });
+    this.notifyGuardians([updated.id], this.actorUserId());
+    return updated;
   }
 
   async updateManyRecords(records: UpdateAttendanceRecordInput[]) {
@@ -260,7 +276,7 @@ export class AttendanceService {
     }
 
     // Update all records in a transaction
-    return this.prisma.$transaction(
+    const updated = await this.prisma.$transaction(
       records.map((record) =>
         this.prisma.attendanceRecord.update({
           where: { id: record.id },
@@ -272,6 +288,8 @@ export class AttendanceService {
         }),
       ),
     );
+    this.notifyGuardians(updated.map((r) => r.id), this.actorUserId());
+    return updated;
   }
 
   async remove(id: string) {

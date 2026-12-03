@@ -14,6 +14,7 @@ import {
 import { Prisma } from '@generated/prisma';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
+import { notifyConfirmationPost, notifyInBackground } from '../notifications/parent-notifications';
 import { teacherClassGroupWhere } from '../teachers/teacher-scope';
 import {
   audienceMembers,
@@ -290,6 +291,10 @@ export class ChannelsService {
       include: { author: PERSON },
     });
     const audience = await audienceMembers(this.prisma, channel);
+    // MOB-003-S05: guardians in the audience get an in-app notification of a post to confirm.
+    if (post.requiresConfirmation) {
+      notifyInBackground(`post ${post.id}`, () => notifyConfirmationPost(this.prisma, post.id));
+    }
     return this.toPost(post, null, 0, { audience: audience.size, read: 0, confirmed: 0 });
   }
 

@@ -10996,7 +10996,7 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
   }
 
 /**
- * @summary List parents
+ * @summary Parent directory of the organization (paginated)
  */
  parentsControllerFindAll<TData = void>(params?: ParentsControllerFindAllParams, options?: HttpClientBodyOptions): Observable<TData>;
  parentsControllerFindAll<TData = void>(params?: ParentsControllerFindAllParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;

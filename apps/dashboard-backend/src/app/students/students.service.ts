@@ -534,7 +534,19 @@ export class StudentsService {
           orderBy: { course: { subject: { name: 'asc' } } },
         },
         user: true,
-        parents: true,
+        // Contact details only: the personal profile (document, occupation, address) stays with the parent.
+        parents: {
+          select: {
+            id: true,
+            firstName: true,
+            fatherName: true,
+            relationship: true,
+            phone: true,
+            email: true,
+            userId: true,
+          },
+          orderBy: { createdAt: 'asc' },
+        },
         studentGrades: {
           include: {
             grade: {

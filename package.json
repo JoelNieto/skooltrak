@@ -7,6 +7,7 @@
     "postinstall": "node tools/apply-package-exports-patches.mjs",
     "serve:dev": "nx run-many --parallel --target=serve --projects=dashboard-backend,web-dashboard",
     "serve:dev:admin": "nx run-many --parallel --target=serve --projects=admin-backend,web-admin",
+    "serve:dev:mobile": "nx run-many --parallel --target=serve --projects=dashboard-backend,mobile",
     "db:add-financial-permissions": "bun run prisma/scripts/add-financial-permissions-to-admins.ts",
     "db:add-roles-permissions": "bun run prisma/scripts/seed-roles-permissions.ts",
     "db:seed-demo": "bun run prisma/scripts/seed-demo.ts",

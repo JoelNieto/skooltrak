@@ -10,7 +10,7 @@ import { sendEmail } from './resend.service';
 function createOpenApiAuthStub(): ReturnType<typeof betterAuth> {
   return {
     options: {
-      trustedOrigins: ['http://localhost:4200', 'http://localhost:4201'],
+      trustedOrigins: ['http://localhost:4200', 'http://localhost:4201', 'http://localhost:4400'],
       hooks: {},
     },
     handler: ((_req: unknown, _res: unknown) => undefined) as unknown as ReturnType<
@@ -39,6 +39,7 @@ function createProductionAuth() {
     trustedOrigins: [
       'http://localhost:4200',
       'http://localhost:4201',
+      'http://localhost:4400', // mobile app in a browser (serve:dev:mobile)
       process.env['APP_URL'] || 'http://localhost:3000',
       ...(process.env['TRUSTED_ORIGINS']
         ? process.env['TRUSTED_ORIGINS'].split(',').map((o) => o.trim())

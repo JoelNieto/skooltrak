@@ -19,6 +19,8 @@
 - Verified end to end: a test bundle (`0.0.1`, sign-in heading "Inicia sesión (Capgo test)") uploaded to `production` reached the iPhone over the air and was applied (FR .9). The test change was reverted in the repo; the device keeps that bundle until the next upload.
 - Cloud environment `skooltrak`: `api.capgo.app` and `files.capgo.app` allowed (the CLI and uploads); Node needs `NODE_USE_ENV_PROXY=1` behind the session proxy.
 
+- Mi cuenta → *Versión* shows the live update a phone runs next to the store version (`1.0 (1) · actualización 1.0.86`), from `CapacitorUpdater.current()`; nothing extra while the built-in web layer runs (`core/app-version.ts`). For support and for checking an update arrived.
+
 ## Still to do in this slice
 - [ ] Upload a clean bundle (`0.0.2` or higher) to `production`, so test devices leave the test heading. *The first CI upload does it; run Deploy by hand if no mobile change merges soon.*
 - [ ] Channels per environment (`dev`, `staging`) and per-environment bundle ids (open question in MOB-001 §10).

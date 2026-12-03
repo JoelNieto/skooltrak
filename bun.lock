@@ -22,7 +22,6 @@
         "@auth0/angular-jwt": "^5.2.0",
         "@aws-sdk/client-s3": "^3.971.0",
         "@aws-sdk/s3-request-presigner": "^3.971.0",
-        "@capacitor-firebase/messaging": "^8.7.0",
         "@capacitor/android": "^8.3.0",
         "@capacitor/app": "^8.0.0",
         "@capacitor/browser": "^8.0.0",
@@ -553,8 +552,6 @@
     "@borewit/text-codec": ["@borewit/text-codec@0.2.1", "", {}, "sha512-k7vvKPbf7J2fZ5klGRD9AeKfUvojuZIQ3BT5u7Jfv+puwXkUBUT5PVyMDfJZpy30CBDXGMgw7fguK/lpOMBvgw=="],
 
     "@bufbuild/protobuf": ["@bufbuild/protobuf@2.11.0", "", {}, "sha512-sBXGT13cpmPR5BMgHE6UEEfEaShh5Ror6rfN3yEK5si7QVrtZg8LEPQb0VVhiLRUslD2yLnXtnRzG035J/mZXQ=="],
-
-    "@capacitor-firebase/messaging": ["@capacitor-firebase/messaging@8.7.0", "", { "peerDependencies": { "@capacitor/core": ">=8.0.0", "firebase": "^12.6.0" }, "optionalPeers": ["firebase"] }, "sha512-KOlfB8y1qNSrR/7qytpKy2scb+SUwJhrSD/rIGytUEFn7YfCBVWdDLMYGsaS9elg1Y5noAu7QX9d1FIWjo1bwg=="],
 
     "@capacitor/android": ["@capacitor/android@8.6.3", "", { "peerDependencies": { "@capacitor/core": "^8.6.0" } }, "sha512-hTRLGYBUr7UoFSvn+1dnTwgPV7q0FgcTAVA6Y2i0wYzEkq3vR3oSaIs6ERO8WiqeIAupbbL74iG3OwM7BA1bcQ=="],
 

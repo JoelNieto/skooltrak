@@ -1,7 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, InjectionToken, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { FirebaseMessaging } from '@capacitor-firebase/messaging';
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { firstValueFrom } from 'rxjs';
@@ -23,10 +22,15 @@ export interface PushPlugin {
   ): Promise<unknown>;
 }
 
-/** FCM on a phone; nothing in a browser build, where the app has no push (MOB-002 §9). */
+/**
+ * The push plugin. None for now: `@capacitor-firebase/messaging` was taken out of the native app
+ * (2026-12-03) until Firebase is set up, so the app runs with push off everywhere ('unsupported').
+ * Reinstalling it means providing `FirebaseMessaging` here on native platforms again (see
+ * docs/product/slices/MOB-002-S01-push-direct-message.md).
+ */
 export const PUSH_PLUGIN = new InjectionToken<PushPlugin | null>('PUSH_PLUGIN', {
   providedIn: 'root',
-  factory: () => (Capacitor.isNativePlatform() ? (FirebaseMessaging as unknown as PushPlugin) : null),
+  factory: () => null,
 });
 
 /** `unsupported`: no push here (browser). Otherwise the system permission. */

@@ -12,5 +12,3 @@ capacitor-cordova-ios-plugins
 App/App/capacitor.config.json
 App/App/config.xml
 
-# Recreated by `cap sync` (SwiftPM symlink option for @capacitor-firebase/messaging); absolute paths.
-App/CapApp-SPM/symlinks

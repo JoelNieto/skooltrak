@@ -527,6 +527,7 @@ test.describe('"Preguntar en el curso" @FR-ACA-001.25', () => {
     unread: 0,
     lastPostAt: '2026-11-01T10:00:00.000Z',
     lastPostPreview: 'Hola',
+    children: [],
     ...over,
   });
   const talk = { studentsCanReply: true, replyVisibility: 'PUBLIC' };

@@ -4,7 +4,7 @@ import { validate } from 'class-validator';
 
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 
-import { channelStudentWhere, isClosed, memberCanReply, memberChannelWhere, MemberContext, memberKinds } from './channel-audience';
+import { channelChildren, channelStudentWhere, isClosed, memberCanReply, memberChannelWhere, MemberContext, memberKinds } from './channel-audience';
 import {
   ADMIN_LEVEL_ONLY,
   ARCHIVED,
@@ -162,7 +162,10 @@ describe('ChannelsService (COM-003)', () => {
     const ctx: MemberContext = {
       userId: 'u-parent',
       asStudent: [],
-      asParent: [{ organizationId: 'org-1', schoolId: 'S1', studyPlanId: 'P1', classGroupId: 'G1', courseIds: ['C1'] }],
+      asParent: [
+        { studentId: 'ana', studentName: 'Ana Pérez', organizationId: 'org-1', schoolId: 'S1', studyPlanId: 'P1', classGroupId: 'G1', courseIds: ['C1'] },
+        { studentId: 'beto', studentName: 'Beto Pérez', organizationId: 'org-1', schoolId: 'S1', studyPlanId: 'P1', classGroupId: 'G2', courseIds: ['C2'] },
+      ],
     };
 
     it('reaches members through every level of their placement @FR-COM-003.7 @BR-COM-003.4', () => {
@@ -171,11 +174,21 @@ describe('ChannelsService (COM-003)', () => {
       expect(at({ scope: 'SCHOOL', schoolId: 'S1' })).toEqual(new Set(['PARENT']));
       expect(at({ scope: 'STUDY_PLAN', studyPlanId: 'P1' })).toEqual(new Set(['PARENT']));
       expect(at({ scope: 'COURSE', courseId: 'C1' })).toEqual(new Set(['PARENT']));
-      expect(at({ scope: 'COURSE', courseId: 'C2' })).toEqual(new Set());
+      expect(at({ scope: 'COURSE', courseId: 'C3' })).toEqual(new Set());
       expect(at({ scope: 'CLASS_GROUP', classGroupId: 'G9' })).toEqual(new Set());
       expect(at({ audienceParents: false })).toEqual(new Set());
       expect(at({ organizationId: 'org-2', scope: 'ORGANIZATION' })).toEqual(new Set());
       expect(memberChannelWhere({ userId: 'x', asStudent: [], asParent: [] })).toBeNull();
+    });
+
+    it('names the children that put a guardian in the channel @BR-MOB-003.6', () => {
+      const kids = (over: Record<string, unknown>) => channelChildren(channel(over) as never, ctx);
+      expect(kids({ scope: 'COURSE', courseId: 'C1' })).toEqual([{ id: 'ana', name: 'Ana Pérez' }]);
+      expect(kids({ scope: 'SCHOOL', schoolId: 'S1' })).toEqual([
+        { id: 'ana', name: 'Ana Pérez' },
+        { id: 'beto', name: 'Beto Pérez' },
+      ]);
+      expect(kids({ scope: 'COURSE', courseId: 'C1', audienceParents: false })).toEqual([]);
     });
 
     it('lets a member reply only when their audience may and the channel is open @BR-COM-003.5', () => {
@@ -267,7 +280,7 @@ describe('ChannelsService (COM-003)', () => {
     const asStudent: MemberContext = {
       userId: 'u-student',
       asStudent: [
-        { organizationId: 'org-1', schoolId: 'S1', studyPlanId: 'P1', classGroupId: 'G1', courseIds: ['C1'] },
+        { studentId: 'st', studentName: 'Sara Ruiz', organizationId: 'org-1', schoolId: 'S1', studyPlanId: 'P1', classGroupId: 'G1', courseIds: ['C1'] },
       ],
       asParent: [],
     };

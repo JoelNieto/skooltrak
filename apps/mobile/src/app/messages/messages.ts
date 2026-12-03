@@ -5,53 +5,55 @@ import { Icon } from '#/ui/icon';
 import { Skeleton } from '#/ui/skeleton';
 import { ChannelSummary, DirectConversationSummary } from '@/shared';
 import { HttpClient } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { MySchools } from '../core/my-schools';
 import { Unread } from '../core/unread';
-import { SchoolCrest } from '../schools/school-crest';
-import { byLatest, channelRow, directRow, MessageRow } from './message-rows';
+import { byLatest, channelRow, directRow, MessageRow, shortWhen } from './message-rows';
+import { RowAvatar } from './row-avatar';
 
 type KindFilter = 'all' | 'channel' | 'direct';
 
 /**
  * FR-MOB-003.4: every channel and direct conversation the guardian belongs to, from all schools, in
- * one list by latest activity. Each row shows its school, title, a preview and its unread count;
+ * one list by latest activity. Each row shows who it is with (the school's crest on the avatar), its
+ * title and time, what or whom it is about and its school, a preview and its unread count;
  * filters narrow by school and by channels or direct. `GET channels` and `GET direct` already
  * return the guardian's items across organizations (BR-MOB-003.2). *Escribir* starts a conversation
  * with a teacher or the school (FR .14).
  */
 @Component({
   selector: 'mob-messages',
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Alert, Button, EmptyState, Icon, RouterLink, SchoolCrest, Skeleton],
+  imports: [Alert, Button, EmptyState, Icon, RouterLink, RowAvatar, Skeleton],
   template: `
     <div class="page" data-testid="messages">
-      <h1 class="title">Mensajes</h1>
+      <header class="bar">
+        <h1 class="title">Mensajes</h1>
+        <!-- FR-MOB-003.14: write to a teacher or the school (COM-004). -->
+        <a routerLink="/messages/new" class="write" data-testid="write"><ui-icon name="square-pen" /> Escribir</a>
+      </header>
 
-      <div class="filters">
-        <div role="group" aria-label="Tipo" class="seg">
-          @for (k of kinds; track k.value) {
-            <button type="button" class="seg-btn" [attr.aria-pressed]="kind() === k.value" (click)="kind.set(k.value)">
-              {{ k.label }}
+      <div role="group" aria-label="Tipo" class="seg">
+        @for (k of kinds; track k.value) {
+          <button type="button" class="seg-btn" [attr.aria-pressed]="kind() === k.value" (click)="kind.set(k.value)">
+            {{ k.label }}
+          </button>
+        }
+      </div>
+      @if (schoolOptions().length > 1) {
+        <div role="group" aria-label="Colegio" class="chips">
+          <button type="button" class="chip" [attr.aria-pressed]="school() === null" (click)="school.set(null)">
+            Todos los colegios
+          </button>
+          @for (s of schoolOptions(); track s.key) {
+            <button type="button" class="chip" [attr.aria-pressed]="school() === s.key" (click)="school.set(s.key)">
+              {{ s.name }}
             </button>
           }
         </div>
-        @if (schoolOptions().length > 1) {
-          <div role="group" aria-label="Colegio" class="chips">
-            <button type="button" class="chip" [attr.aria-pressed]="school() === null" (click)="school.set(null)">
-              Todos los colegios
-            </button>
-            @for (s of schoolOptions(); track s.key) {
-              <button type="button" class="chip" [attr.aria-pressed]="school() === s.key" (click)="school.set(s.key)">
-                {{ s.name }}
-              </button>
-            }
-          </div>
-        }
-      </div>
+      }
 
       @if (lists.error()) {
         <div uiAlert tone="danger" class="mx">
@@ -64,21 +66,26 @@ type KindFilter = 'all' | 'channel' | 'direct';
           <ul class="rows" role="list" aria-label="Conversaciones">
             @for (row of visible(); track row.kind + row.id) {
               <li>
-                <a class="row" [routerLink]="row.link" [attr.data-kind]="row.kind">
-                  <mob-school-crest [name]="row.school.name" [logoUrl]="row.school.logoUrl" [primaryColor]="row.school.primaryColor" />
+                <a class="row" [class.unread]="row.unread > 0" [routerLink]="row.link" [queryParams]="row.query" [attr.data-kind]="row.kind">
+                  <mob-row-avatar [avatar]="row.avatar" [school]="row.school" />
                   <span class="main">
-                    <span class="school">{{ row.school.name }} · {{ row.kind === 'channel' ? 'Canal' : 'Directo' }}</span>
-                    <span class="row-title" [class.unread]="row.unread > 0">{{ row.title }}</span>
-                    @if (row.context) {
-                      <span class="context">{{ row.context }}</span>
-                    }
-                    @if (row.preview) {
-                      <span class="preview">{{ row.preview }}</span>
-                    }
+                    <span class="line">
+                      <span class="row-title">{{ row.title }}</span>
+                      @if (row.at) {
+                        <span class="when">{{ when(row.at) }}</span>
+                      }
+                    </span>
+                    <span class="context">
+                      <span class="sr-only">{{ row.kind === 'channel' ? 'Canal' : 'Directo' }}.</span>
+                      {{ caption(row) }}
+                    </span>
+                    <span class="line">
+                      <span class="preview">{{ row.preview ?? 'Sin mensajes todavía' }}</span>
+                      @if (row.unread > 0) {
+                        <span class="count" [attr.aria-label]="row.unread + ' sin leer'">{{ row.unread }}</span>
+                      }
+                    </span>
                   </span>
-                  @if (row.unread > 0) {
-                    <span class="count" [attr.aria-label]="row.unread + ' sin leer'">{{ row.unread }}</span>
-                  }
                 </a>
               </li>
             }
@@ -98,75 +105,73 @@ type KindFilter = 'all' | 'channel' | 'direct';
         }
       } @else {
         <div class="mx skeletons" aria-busy="true" aria-label="Cargando mensajes">
-          <div uiSkeleton class="block h-16 w-full"></div>
-          <div uiSkeleton class="block h-16 w-full"></div>
-          <div uiSkeleton class="block h-16 w-full"></div>
+          <div uiSkeleton class="block h-14 w-full"></div>
+          <div uiSkeleton class="block h-14 w-full"></div>
+          <div uiSkeleton class="block h-14 w-full"></div>
         </div>
       }
-
-      <!-- FR-MOB-003.14: write to a teacher or the school (COM-004). -->
-      <a routerLink="/messages/new" class="write" data-testid="write"><ui-icon name="square-pen" /> Escribir</a>
     </div>
   `,
   styles: `
     .page {
       display: flex;
       flex-direction: column;
-      gap: 0.75rem;
-      padding-top: 1.25rem;
-      /* Room for *Escribir* over the last row. */
-      padding-bottom: 4.5rem;
+      gap: 0.625rem;
+      padding-top: 0.75rem;
     }
+    .bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin: 0 1rem;
+    }
+    .title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+      line-height: 2rem;
+    }
+    /* *Escribir* sits by the title: a floating button would cover the last row's count. */
     .write {
-      position: fixed;
-      right: 1rem;
-      bottom: calc(env(safe-area-inset-bottom) + 4.75rem);
-      z-index: 9;
       display: inline-flex;
       align-items: center;
-      gap: 0.5rem;
-      min-height: 3.25rem;
-      padding: 0 1.25rem;
+      gap: 0.375rem;
+      min-height: 2.5rem;
+      padding: 0 1rem;
       border-radius: 9999px;
       background: var(--ui-action);
       color: var(--ui-action-content);
+      font-size: 0.875rem;
       font-weight: 600;
       text-decoration: none;
-      box-shadow: var(--ui-shadow-float);
-    }
-    .title {
-      margin: 0 1rem;
-      font-family: var(--font-display);
-      font-size: 1.5rem;
     }
     .mx {
       margin: 0 1rem;
     }
-    .filters {
-      display: flex;
-      flex-direction: column;
-      gap: 0.5rem;
-    }
     .seg {
       display: flex;
+      gap: 0.25rem;
       margin: 0 1rem;
-      border: 1px solid var(--ui-line);
+      padding: 0.1875rem;
       border-radius: 9999px;
-      overflow: hidden;
+      background: var(--ui-surface-2);
     }
     .seg-btn {
       flex: 1;
-      min-height: 2.5rem;
+      min-height: 2.25rem;
       border: 0;
-      background: var(--ui-surface-1);
-      color: inherit;
+      border-radius: 9999px;
+      background: transparent;
+      color: var(--ui-ink-muted);
       font: inherit;
       font-size: 0.875rem;
+      font-weight: 600;
     }
     .seg-btn[aria-pressed='true'] {
-      background: var(--ui-action);
-      color: var(--color-primary-content);
-      font-weight: 600;
+      background: var(--ui-surface-1);
+      color: var(--ui-ink-strong);
+      box-shadow: 0 0 0 1px var(--ui-line);
     }
     .chips {
       display: flex;
@@ -185,77 +190,107 @@ type KindFilter = 'all' | 'channel' | 'direct';
       color: inherit;
       font: inherit;
       font-size: 0.8125rem;
+      font-weight: 600;
       white-space: nowrap;
     }
     .chip[aria-pressed='true'] {
-      border-color: var(--ui-action);
-      color: var(--ui-action);
-      font-weight: 600;
+      border-color: var(--ui-ink-strong);
+      background: var(--ui-ink-strong);
+      color: var(--ui-surface-1);
     }
     .rows {
       list-style: none;
-      margin: 0;
+      margin: 0.25rem 0 0;
       padding: 0;
       border-block: 1px solid var(--ui-line);
       background: var(--ui-surface-1);
     }
-    .rows > li {
-      border-bottom: 1px solid var(--ui-line);
+    .rows > li + li {
+      border-top: 1px solid var(--ui-line);
     }
     .row {
       display: flex;
       align-items: flex-start;
       gap: 0.75rem;
-      min-height: 4rem;
-      padding: 0.75rem 1rem;
+      padding: 0.6875rem 1rem;
       color: inherit;
       text-decoration: none;
-      --crest-size: 2.5rem;
+    }
+    .row:focus-visible {
+      outline: 2px solid var(--ui-action);
+      outline-offset: -2px;
     }
     .main {
       flex: 1;
       min-width: 0;
       display: flex;
       flex-direction: column;
-      gap: 0.125rem;
     }
-    .school {
-      font-size: 0.75rem;
-      color: var(--ui-ink-muted);
+    .line {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
     }
     .row-title {
+      flex: 1;
+      min-width: 0;
+      font-size: 0.9375rem;
+      line-height: 1.25rem;
       font-weight: 500;
-    }
-    .unread {
-      font-weight: 700;
-    }
-    .context {
-      font-size: 0.8125rem;
-      color: var(--ui-ink-muted);
-    }
-    .preview {
-      font-size: 0.875rem;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+    .when {
+      flex: none;
+      font-size: 0.75rem;
+      color: var(--ui-ink-muted);
+    }
+    .context {
+      font-size: 0.75rem;
+      line-height: 1.125rem;
+      color: var(--ui-ink-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .preview {
+      flex: 1;
+      min-width: 0;
+      font-size: 0.8125rem;
+      line-height: 1.25rem;
+      color: var(--ui-ink-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .unread .row-title {
+      font-weight: 700;
+    }
+    .unread .when {
+      color: var(--ui-action);
+      font-weight: 600;
+    }
+    .unread .preview {
+      color: var(--ui-ink-strong);
+    }
     .count {
       flex: none;
-      min-width: 1.5rem;
-      height: 1.5rem;
+      min-width: 1.25rem;
+      height: 1.25rem;
       padding: 0 0.375rem;
       display: grid;
       place-items: center;
       border-radius: 9999px;
       background: var(--ui-action);
-      color: var(--color-primary-content);
-      font-size: 0.75rem;
+      color: var(--ui-action-content);
+      font-size: 0.6875rem;
       font-weight: 700;
     }
     .skeletons {
       display: flex;
       flex-direction: column;
-      gap: 0.625rem;
+      gap: 0.5rem;
     }
   `,
 })
@@ -303,6 +338,16 @@ export class Messages {
   );
 
   protected readonly filtered = computed(() => this.kind() !== 'all' || this.school() !== null);
+  readonly #now = computed(() => (this.lists.value(), new Date()));
+
+  protected when(iso: string): string {
+    return shortWhen(iso, this.#now());
+  }
+
+  /** BR-MOB-003.6: what or whom it is about (the child, the group), then its school. */
+  protected caption(row: MessageRow): string {
+    return [row.context, row.school.name].filter(Boolean).join(' · ');
+  }
 
   constructor() {
     void inject(Unread).refresh();

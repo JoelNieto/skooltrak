@@ -8,6 +8,7 @@ import { UI_ICONS, UiIconName } from '#/ui/icons';
 import { Skeleton } from '#/ui/skeleton';
 import {
   ATTENDANCE_STATUS_LABELS,
+  ChannelSummary,
   DEFAULT_SUBJECT_ICON,
   gradeText,
   HomeTone,
@@ -21,16 +22,19 @@ import {
   workStatusOf,
 } from '@/shared';
 import { HttpClient } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal } from '@angular/core';
+import { Component, computed, effect, inject, input, linkedSignal, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { ChannelFeed } from '../messages/channel-feed';
+import { channelResource } from '../messages/channel-resource';
 
-type Tab = 'work' | 'grades' | 'attendance';
+type Tab = 'work' | 'grades' | 'attendance' | 'channel';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'work', label: 'Tareas' },
   { id: 'grades', label: 'Notas' },
   { id: 'attendance', label: 'Asistencia' },
+  { id: 'channel', label: 'Canal' },
 ];
 
 /** The order the Asistencia tab lists statuses in. */
@@ -43,12 +47,12 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
  * MOB-003-S04, FR-MOB-003.13: one course of one child, for a period, as in the design's course page:
  * a header in the course's color with its icon, name and weekly times; the teacher's card over its
  * edge; three figures (average, attendance in this course, entregas); and the Tareas / Notas /
- * Asistencia tabs over edge-to-edge lists. Published grades only (BR-MOB-003.7).
+ * Asistencia tabs over edge-to-edge lists. Published grades only (BR-MOB-003.7). The course's channel
+ * lives here too, on a *Canal* tab: its posts, confirmations and replies, as in Mensajes.
  */
 @Component({
   selector: 'mob-course-detail',
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Alert, Badge, Button, EmptyState, Icon, RouterLink, Skeleton],
+  imports: [Alert, Badge, Button, ChannelFeed, EmptyState, Icon, RouterLink, Skeleton],
   template: `
     <div class="page" data-testid="course-detail">
       @if (detail.value(); as d) {
@@ -96,23 +100,31 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
         </section>
 
         <div role="tablist" aria-label="Secciones del curso" class="mx seg">
-          @for (t of tabs; track t.id) {
+          @for (t of visibleTabs(); track t.id) {
             <button
               type="button"
               role="tab"
               class="seg-btn"
               [class.seg-on]="activeTab() === t.id"
               [attr.aria-selected]="activeTab() === t.id"
+              [attr.data-testid]="t.id === 'channel' ? 'course-channel-tab' : null"
               (click)="activeTab.set(t.id)"
             >
               {{ t.label }}
+              @if (t.id === 'channel' && channelUnread() > 0) {
+                <span class="seg-count" [attr.aria-label]="channelUnread() + ' sin leer'">{{ channelUnread() }}</span>
+              }
             </button>
           }
         </div>
 
         <div class="sect">
           <h2 class="h">{{ tabLabel() }}</h2>
-          @if (d.period) {
+          @if (activeTab() === 'channel') {
+            @if (openChannel(); as c) {
+              <span class="caption">{{ c.name }}</span>
+            }
+          } @else if (d.period) {
             <span class="caption">{{ d.period.name }}</span>
           }
         </div>
@@ -187,6 +199,50 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
                     description="Aún no hay asistencia tomada en este curso para el periodo."
                     icon="clipboard-check"
                   />
+                </div>
+              }
+            </section>
+          }
+          @case ('channel') {
+            <!-- The course's channels (COM-003, COURSE scope) the guardian is in through this child. -->
+            <section role="tabpanel" aria-label="Canal" data-testid="course-channel">
+              @if (courseChannels().length > 1) {
+                <div role="group" aria-label="Canales del curso" class="chips">
+                  @for (c of courseChannels(); track c.id) {
+                    <button type="button" class="chip" [attr.aria-pressed]="openChannelId() === c.id" (click)="openChannelId.set(c.id)">
+                      {{ c.name }}
+                      @if (c.unread > 0 && !read().has(c.id)) {
+                        <span class="chip-dot" aria-label="Sin leer"></span>
+                      }
+                    </button>
+                  }
+                </div>
+              }
+              @if (channels.error()) {
+                <div uiAlert tone="danger" class="mx">
+                  <ui-icon name="circle-alert" />
+                  <span>No se pudo cargar el canal del curso.</span>
+                  <button uiButton variant="ghost" size="sm" type="button" (click)="channels.reload()">Reintentar</button>
+                </div>
+              } @else if (channels.value() && !courseChannels().length) {
+                <div class="mx">
+                  <lib-empty-state
+                    title="Sin canal"
+                    description="Cuando el docente abra un canal para este curso, sus avisos aparecerán aquí."
+                    icon="messages-square"
+                  />
+                </div>
+              } @else if (feed.error()) {
+                <div uiAlert tone="danger" class="mx">
+                  <ui-icon name="circle-alert" />
+                  <span>No se pudo abrir el canal.</span>
+                  <button uiButton variant="ghost" size="sm" type="button" (click)="feed.reload()">Reintentar</button>
+                </div>
+              } @else if (feed.value(); as c) {
+                <mob-channel-feed [channel]="c" />
+              } @else {
+                <div class="mx skeletons" aria-busy="true" aria-label="Cargando canal">
+                  <div uiSkeleton class="block h-24 w-full"></div>
                 </div>
               }
             </section>
@@ -378,6 +434,61 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
       color: var(--ui-ink-strong);
       box-shadow: 0 0 0 1px var(--ui-line);
     }
+    .seg-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.25rem;
+    }
+    .seg-count {
+      min-width: 1.125rem;
+      height: 1.125rem;
+      padding: 0 0.3125rem;
+      display: grid;
+      place-items: center;
+      border-radius: 9999px;
+      background: var(--ui-action);
+      color: var(--ui-action-content);
+      font-size: 0.6875rem;
+      font-weight: 700;
+    }
+    .chips {
+      display: flex;
+      gap: 0.5rem;
+      overflow-x: auto;
+      padding: 0 1rem 0.75rem;
+      scrollbar-width: none;
+    }
+    .chip {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      min-height: 2.25rem;
+      padding: 0 0.875rem;
+      border-radius: 9999px;
+      border: 1px solid var(--ui-line);
+      background: var(--ui-surface-1);
+      color: inherit;
+      font: inherit;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .chip[aria-pressed='true'] {
+      border-color: var(--ui-ink-strong);
+      background: var(--ui-ink-strong);
+      color: var(--ui-surface-1);
+    }
+    .chip-dot {
+      width: 0.5rem;
+      height: 0.5rem;
+      border-radius: 9999px;
+      background: var(--ui-action);
+    }
+    .chip[aria-pressed='true'] .chip-dot {
+      background: var(--ui-surface-1);
+    }
     .sect {
       display: flex;
       align-items: baseline;
@@ -475,14 +586,21 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
 export class CourseDetail {
   readonly #http = inject(HttpClient);
 
+  constructor() {
+    effect(() => {
+      const opened = this.feed.error() ? undefined : this.feed.value();
+      if (opened) untracked(() => this.read.update((ids) => new Set([...ids, opened.id])));
+    });
+  }
+
   /** Route parameters (`courses/:studentId/:courseId?periodId=&tab=`). */
   readonly studentId = input.required<string>();
   readonly courseId = input.required<string>();
   readonly periodId = input<string>();
-  /** `?tab=`: the tab to open on, e.g. from a notification (MOB-003-S05): `grades` or `attendance`. */
+  /** `?tab=`: the tab to open on, e.g. from a notification (MOB-003-S05) or Mensajes: `grades`, `attendance` or `channel`. */
   readonly tab = input<string | undefined>();
-
-  protected readonly tabs = TABS;
+  /** `?channel=`: with `tab=channel`, which of the course's channels to open (from its row in Mensajes). */
+  readonly channel = input<string | undefined>();
   protected readonly activeTab = linkedSignal<Tab>(() => {
     const asked = this.tab();
     return TABS.some((t) => t.id === asked) ? (asked as Tab) : 'work';
@@ -508,6 +626,40 @@ export class CourseDetail {
     const icon = this.detail.value()?.course.icon;
     return icon && icon in UI_ICONS ? (icon as UiIconName) : (DEFAULT_SUBJECT_ICON as UiIconName);
   });
+  // ── Canal: the course's channels, inside the course ──
+  /** The guardian's channels (cached for offline reading like the rest of Mensajes, FR .11). */
+  protected readonly channels = rxResource({
+    stream: () => this.#http.get<ChannelSummary[]>('/api/v1/communication/channels'),
+  });
+  /** COURSE channels of this course that reach the guardian through this child (BR-MOB-003.6). */
+  protected readonly courseChannels = computed(() =>
+    (this.channels.error() ? [] : (this.channels.value() ?? [])).filter(
+      (c) =>
+        c.scope === 'COURSE' && c.courseId === this.courseId() && (c.children ?? []).some((k) => k.id === this.studentId()),
+    ),
+  );
+  /** The tab shows once the course has a channel, or when it was asked for. */
+  protected readonly visibleTabs = computed(() =>
+    TABS.filter((t) => t.id !== 'channel' || this.courseChannels().length > 0 || this.activeTab() === 'channel'),
+  );
+  protected readonly openChannelId = linkedSignal<string | null>(() => {
+    const list = this.courseChannels();
+    const asked = this.channel();
+    return list.find((c) => c.id === asked)?.id ?? list[0]?.id ?? null;
+  });
+  protected readonly openChannel = computed(() => this.courseChannels().find((c) => c.id === this.openChannelId()) ?? null);
+  /** Opened only while its tab is: opening marks it read (FR .7). */
+  protected readonly feed = channelResource(() =>
+    this.activeTab() === 'channel' ? (this.openChannelId() ?? undefined) : undefined,
+  );
+  /** Channels opened here since the list loaded: they no longer count as unread. */
+  protected readonly read = signal<ReadonlySet<string>>(new Set());
+  protected readonly channelUnread = computed(() =>
+    this.courseChannels()
+      .filter((c) => !this.read().has(c.id))
+      .reduce((n, c) => n + c.unread, 0),
+  );
+
   protected readonly tabLabel = computed(() => TABS.find((t) => t.id === this.activeTab())?.label ?? '');
 
   protected readonly schedule = computed(() => scheduleText(this.detail.value()?.schedule ?? []));

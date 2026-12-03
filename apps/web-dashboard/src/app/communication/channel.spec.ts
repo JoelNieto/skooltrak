@@ -30,6 +30,7 @@ const detail: ChannelDetail = {
   toAnswer: 0,
   lastPostAt: '2026-11-20T10:00:00Z',
   lastPostPreview: 'Traigan compás',
+  children: [],
   canReply: true,
   posts: [
     {

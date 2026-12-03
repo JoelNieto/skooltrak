@@ -36,6 +36,7 @@ const channel = (over: Partial<ChannelSummary>): ChannelSummary => ({
   toAnswer: 0,
   lastPostAt: null,
   lastPostPreview: null,
+  children: [],
   ...over,
 });
 

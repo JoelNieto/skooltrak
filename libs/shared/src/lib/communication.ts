@@ -65,6 +65,11 @@ export interface ChannelSummary extends ChannelSettings {
   toAnswer: number;
   lastPostAt: string | null;
   lastPostPreview: string | null;
+  /**
+   * MOB-003 BR .6: the caller's children that put them in the audience, as a guardian (empty for
+   * staff and students). A course's or assignment's channel opens inside that child's course.
+   */
+  children: { id: string; name: string }[];
 }
 
 /** Read stats of a post, only for managers (FR-COM-003.9). */

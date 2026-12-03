@@ -11,3 +11,4 @@ export * from './lib/my-schools';
 export * from './lib/parent-home';
 export * from './lib/parent-courses';
 export * from './lib/app-link';
+export * from './lib/parent-schedule';

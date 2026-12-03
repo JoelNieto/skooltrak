@@ -7,7 +7,7 @@ import { ParentChildHomeResponse, ParentChildrenResponse } from '@/shared';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, linkedSignal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, map, of } from 'rxjs';
 import { resolveAppLink } from '../core/app-links';
 import { openExternal, webAppLink } from '../core/external-link';
@@ -34,7 +34,7 @@ type ChildResult = { studentId: string; name: string; home: ParentChildHomeRespo
 @Component({
   selector: 'mob-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Alert, AttentionList, Button, ChildDetail, ChildSwitcher, EmptyState, Icon, Skeleton],
+  imports: [Alert, AttentionList, Button, ChildDetail, ChildSwitcher, EmptyState, Icon, RouterLink, Skeleton],
   template: `
     <div class="page" data-testid="family-home">
       <h1 class="title">{{ greeting() }}</h1>
@@ -94,6 +94,11 @@ type ChildResult = { studentId: string; name: string; home: ParentChildHomeRespo
                   <button uiButton variant="ghost" size="sm" type="button" (click)="child.reload()">Reintentar</button>
                 </div>
               } @else if (child.value(); as home) {
+                <a class="shortcut" routerLink="/schedule" [queryParams]="{ child: selection() }" data-testid="schedule-link">
+                  <ui-icon name="calendar-clock" />
+                  <span>Horario de clases</span>
+                  <ui-icon name="chevron-right" class="chev" />
+                </a>
                 <mob-child-detail [home]="home" (open)="openWeb($event)" />
               } @else {
                 <div class="skeletons" aria-busy="true" aria-label="Cargando">
@@ -126,6 +131,25 @@ type ChildResult = { studentId: string; name: string; home: ParentChildHomeRespo
     }
     .mx {
       margin: 0 1rem;
+    }
+    .shortcut {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-height: 3.25rem;
+      padding: 0.75rem 0.875rem;
+      border: 1px solid var(--ui-line);
+      border-radius: var(--radius-box);
+      background: var(--ui-surface-1);
+      color: inherit;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .shortcut > span {
+      flex: 1;
+    }
+    .shortcut .chev {
+      color: var(--ui-ink-muted);
     }
     .body {
       display: flex;

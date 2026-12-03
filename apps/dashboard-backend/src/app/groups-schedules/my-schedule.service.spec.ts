@@ -17,7 +17,10 @@ describe('MyScheduleService', () => {
       school: { timezone: 'America/Panama' },
     },
   ];
-  const teachers = [{ id: 'T1', userId: 'u-luis', organizationId: 'org-1', firstName: 'Luis', fatherName: 'Herrera' }];
+  const teachers = [
+    { id: 'T1', userId: 'u-luis', organizationId: 'org-1', firstName: 'Luis', fatherName: 'Herrera' },
+    { id: 'T2', userId: 'u-eva', organizationId: 'org-1', firstName: 'Eva', fatherName: 'Pinto' },
+  ];
   const row = (id: string, groupId: string, teacherId: string) => ({
     id,
     weekday: 'MONDAY',
@@ -36,7 +39,8 @@ describe('MyScheduleService', () => {
       shortName: 'MAT',
       code: 'MAT7',
       color: 'INDIGO',
-      subject: { name: 'Matemática', code: 'MAT' },
+      icon: id === 'b' ? 'flask-conical' : null,
+      subject: { name: 'Matemática', code: 'MAT', icon: id === 'a' ? 'calculator' : null },
       teacher: { user: { firstName: 'Luis', lastName: 'Herrera' } },
       school: { timezone: 'America/Panama' },
     },
@@ -71,6 +75,14 @@ describe('MyScheduleService', () => {
   const clock = { now: () => new Date('2026-11-23T15:40:00Z') };
   const service = new MyScheduleService(prisma as never, clock);
   const user = (userId: string, role: string) => ({ userId, role, organizationId: 'org-1' }) as never;
+
+  it("gives each class its course's icon, else the subject's, else book-open (MOB-003-S07)", async () => {
+    const mine = await service.mine(user('u-luis', 'TEACHER'));
+    expect(mine.slots.map((s) => `${s.id}:${s.course.icon}`)).toEqual(['a:calculator', 'b:flask-conical']);
+    const eva = await service.mine(user('u-eva', 'TEACHER'));
+    expect(eva.slots.map((s) => `${s.id}:${s.course.icon}`)).toEqual(['c:book-open']);
+    expect(mine.slots[0].course.subject).toEqual({ name: 'Matemática', code: 'MAT' });
+  });
 
   it("gives a student their group's week and the school's local time", async () => {
     const mine = await service.mine(user('u-ana', 'STUDENT'), 'S-other');

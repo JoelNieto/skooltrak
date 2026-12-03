@@ -1,6 +1,7 @@
 import { AuthUserContext } from '@/auth';
 import { WeekDay } from '@generated/prisma';
 import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
+import { DEFAULT_SUBJECT_ICON } from '@/shared';
 import { NO_STUDENT, NOT_LINKED } from '../courses/courses-mine.service';
 import { Clock, CLOCK, schoolLocalTime } from '../home/home-time';
 import { PrismaService } from '../prisma.service';
@@ -23,6 +24,8 @@ export interface MyScheduleSlot {
     shortName: string;
     code: string;
     color: string | null;
+    /** The course's icon, else its subject's, else "book-open" (ACA-001 FR .3). */
+    icon: string;
     subject: { name: string; code: string } | null;
   };
   teacherName: string | null;
@@ -61,7 +64,8 @@ const SLOT_SELECT = {
       shortName: true,
       code: true,
       color: true,
-      subject: { select: { name: true, code: true } },
+      icon: true,
+      subject: { select: { name: true, code: true, icon: true } },
       teacher: { select: { user: { select: { firstName: true, lastName: true } } } },
       school: { select: { timezone: true } },
     },
@@ -84,7 +88,8 @@ type SlotRow = {
     shortName: string;
     code: string;
     color: string | null;
-    subject: { name: string; code: string } | null;
+    icon: string | null;
+    subject: { name: string; code: string; icon: string | null } | null;
     teacher: { user: { firstName: string; lastName: string } | null } | null;
     school: { timezone: string | null };
   };
@@ -109,7 +114,8 @@ function toSlot(row: SlotRow): MyScheduleSlot {
       shortName: row.course.shortName,
       code: row.course.code,
       color: row.course.color,
-      subject: row.course.subject,
+      icon: row.course.icon ?? row.course.subject?.icon ?? DEFAULT_SUBJECT_ICON,
+      subject: row.course.subject ? { name: row.course.subject.name, code: row.course.subject.code } : null,
     },
     teacherName: user ? `${user.firstName} ${user.lastName}`.trim() : null,
     group: row.classGroup,

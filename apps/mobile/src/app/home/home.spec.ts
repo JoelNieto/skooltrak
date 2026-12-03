@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { MySchools } from '../core/my-schools';
 import { Session } from '../core/session';
 import { Home } from './home';
@@ -48,6 +49,7 @@ describe('Home (MOB-003-S01)', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideRouter([]),
         { provide: Session, useValue: { user: signal({ id: 'parent-1' }) } },
         {
           provide: MySchools,
@@ -122,6 +124,8 @@ describe('Home (MOB-003-S01)', () => {
     await settle();
 
     expect(localStorage.getItem('skooltrak.home.selection.parent-1')).toBe('nico');
+    // MOB-003-S07: the way to this child's Horario.
+    expect(el.querySelector('[data-testid="schedule-link"]')?.getAttribute('href')).toBe('/schedule?child=nico');
     expect(choose).toHaveBeenCalledWith(expect.objectContaining({ id: 'sch-2' }));
     expect(el.textContent).toContain('Promedio del periodo');
     expect(el.textContent).toContain('4.0 / 5.0');

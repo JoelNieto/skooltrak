@@ -2,12 +2,17 @@ import { Alert } from '#/ui/alert';
 import { Badge, BadgeTone } from '#/ui/badge';
 import { Button } from '#/ui/button';
 import { EmptyState } from '#/ui/empty-state';
+import { courseColorVar } from '#/ui/course-cover';
 import { Icon } from '#/ui/icon';
+import { UI_ICONS, UiIconName } from '#/ui/icons';
 import { Skeleton } from '#/ui/skeleton';
 import {
   ATTENDANCE_STATUS_LABELS,
+  DEFAULT_SUBJECT_ICON,
   gradeText,
+  HomeTone,
   HomeWorkItem,
+  isCourseColor,
   ParentAttendanceStatus,
   ParentCourseDetailResponse,
   ParentCourseGrade,
@@ -19,7 +24,6 @@ import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { CourseAvatar } from './course-avatar';
 
 type Tab = 'work' | 'grades' | 'attendance';
 
@@ -36,156 +40,175 @@ const percent = new Intl.NumberFormat('es', { style: 'percent', maximumFractionD
 const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 /**
- * MOB-003-S04, FR-MOB-003.13: one course of one child, for a period. The course's weekly times and
- * teacher, three figures (average, attendance in this course, entregas) and the Tareas / Notas /
- * Asistencia tabs. Published grades only (BR-MOB-003.7).
+ * MOB-003-S04, FR-MOB-003.13: one course of one child, for a period, as in the design's course page:
+ * a header in the course's color with its icon, name and weekly times; the teacher's card over its
+ * edge; three figures (average, attendance in this course, entregas); and the Tareas / Notas /
+ * Asistencia tabs over edge-to-edge lists. Published grades only (BR-MOB-003.7).
  */
 @Component({
   selector: 'mob-course-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Alert, Badge, Button, CourseAvatar, EmptyState, Icon, RouterLink, Skeleton],
+  imports: [Alert, Badge, Button, EmptyState, Icon, RouterLink, Skeleton],
   template: `
     <div class="page" data-testid="course-detail">
-      <header class="top">
-        <a routerLink="/courses" class="back" aria-label="Volver a cursos">
-          <ui-icon name="chevron-left" />
-        </a>
-        @if (detail.value(); as d) {
-          <span class="caption">{{ d.student.name }}{{ d.student.classGroup ? ' · ' + d.student.classGroup.name : '' }}</span>
-        }
-      </header>
-
-      @if (detail.error()) {
-        <div uiAlert tone="danger" class="mx">
-          <ui-icon name="circle-alert" />
-          <span>{{ errorText() }}</span>
-          <button uiButton variant="ghost" size="sm" type="button" (click)="detail.reload()">Reintentar</button>
-        </div>
-      } @else if (detail.value(); as d) {
-        <div class="mx body">
-          <div class="heading">
-            <mob-course-avatar size="lg" [color]="d.course.color" [icon]="d.course.icon" />
+      @if (detail.value(); as d) {
+        <header class="head" [style.background-color]="heroColor()" [style.color]="heroInk()">
+          <ui-icon [name]="iconName()" class="head-art" aria-hidden="true" />
+          <div class="head-bar">
+            <a routerLink="/courses" class="head-btn" aria-label="Volver a cursos"><ui-icon name="chevron-left" /></a>
+            <span class="head-caption">{{ d.student.name }}{{ d.student.classGroup ? ' · ' + d.student.classGroup.name : '' }}</span>
+            <span class="head-spacer"></span>
+          </div>
+          <div class="head-body">
+            <span class="head-tile" [style.color]="heroColor()"><ui-icon [name]="iconName()" /></span>
             <div>
               <h1 class="title">{{ d.course.name }}</h1>
               @if (schedule()) {
-                <p class="sub">{{ schedule() }}</p>
+                <p class="head-sub">{{ schedule() }}</p>
               }
             </div>
           </div>
+        </header>
 
-          <div class="card teacher">
-            <ui-icon name="school" class="teacher-icon" />
+        <div class="mx lift">
+          <div class="box teacher">
+            <span class="teacher-icon"><ui-icon name="school" /></span>
             <span class="teacher-text">
               <span class="strong">{{ d.course.teacherName ?? 'Sin docente asignado' }}</span>
-              <span class="sub">Docente de la materia{{ d.period ? ' · ' + d.period.name : '' }}</span>
+              <span class="sub">Docente de la materia</span>
             </span>
           </div>
+        </div>
 
-          <section class="figures" aria-label="Resumen del curso">
-            <div class="card figure">
-              <span class="caption">Promedio</span>
-              <span class="value" [attr.data-band]="d.band">{{ score(d.average) }}</span>
-            </div>
-            <div class="card figure">
-              <span class="caption">Asistencia</span>
-              <span class="value">{{ d.attendance.rate === null ? '—' : pct(d.attendance.rate) }}</span>
-            </div>
-            <div class="card figure">
-              <span class="caption">Entregas</span>
-              <span class="value">{{ d.submissions.total ? d.submissions.handedIn + '/' + d.submissions.total : '—' }}</span>
-            </div>
-          </section>
-
-          <div role="tablist" aria-label="Secciones del curso" class="tabs">
-            @for (t of tabs; track t.id) {
-              <button
-                type="button"
-                role="tab"
-                class="tab"
-                [class.tab-on]="activeTab() === t.id"
-                [attr.aria-selected]="activeTab() === t.id"
-                (click)="activeTab.set(t.id)"
-              >
-                {{ t.label }}
-              </button>
-            }
+        <section class="mx figures" aria-label="Resumen del curso">
+          <div class="box figure">
+            <span class="caption">Promedio</span>
+            <span class="value" [attr.data-band]="d.band">{{ score(d.average) }}</span>
           </div>
+          <div class="box figure">
+            <span class="caption">Asistencia</span>
+            <span class="value">{{ d.attendance.rate === null ? '—' : pct(d.attendance.rate) }}</span>
+          </div>
+          <div class="box figure">
+            <span class="caption">Entregas</span>
+            <span class="value">{{ d.submissions.total ? d.submissions.handedIn + '/' + d.submissions.total : '—' }}</span>
+          </div>
+        </section>
 
-          @switch (activeTab()) {
-            @case ('work') {
-              <section role="tabpanel" aria-label="Tareas">
-                @if (d.work.length) {
-                  <ul class="rows" role="list">
-                    @for (item of d.work; track item.assignmentId) {
-                      <li class="row">
-                        <span class="row-main">
-                          <span class="strong">{{ item.title }}</span>
-                          <span class="sub">{{ due(item) }}</span>
-                        </span>
-                        <span uiBadge [tone]="tone(statusOf(item).tone)">{{ statusOf(item).label }}</span>
-                      </li>
-                    }
-                  </ul>
-                } @else {
+        <div role="tablist" aria-label="Secciones del curso" class="mx seg">
+          @for (t of tabs; track t.id) {
+            <button
+              type="button"
+              role="tab"
+              class="seg-btn"
+              [class.seg-on]="activeTab() === t.id"
+              [attr.aria-selected]="activeTab() === t.id"
+              (click)="activeTab.set(t.id)"
+            >
+              {{ t.label }}
+            </button>
+          }
+        </div>
+
+        <div class="sect">
+          <h2 class="h">{{ tabLabel() }}</h2>
+          @if (d.period) {
+            <span class="caption">{{ d.period.name }}</span>
+          }
+        </div>
+
+        @switch (activeTab()) {
+          @case ('work') {
+            <section role="tabpanel" aria-label="Tareas">
+              @if (d.work.length) {
+                <ul class="rows" role="list">
+                  @for (item of d.work; track item.assignmentId) {
+                    <li class="row">
+                      <span class="row-icon" [attr.data-tone]="statusOf(item).tone"><ui-icon [name]="workIcon(item)" /></span>
+                      <span class="row-main">
+                        <span class="strong">{{ item.title }}</span>
+                        <span class="sub">{{ due(item) }}</span>
+                      </span>
+                      <span uiBadge [tone]="tone(statusOf(item).tone)">{{ statusOf(item).label }}</span>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <div class="mx">
                   <lib-empty-state title="Sin tareas" description="No hay tareas para este periodo." icon="clipboard-list" />
-                }
-              </section>
-            }
-            @case ('grades') {
-              <section role="tabpanel" aria-label="Notas">
-                @if (d.grades.length) {
-                  <ul class="rows" role="list">
-                    @for (g of d.grades; track g.id) {
-                      <li class="row">
-                        <span class="row-main">
-                          <span class="strong">{{ g.title }}</span>
-                          <span class="sub">{{ gradeSub(g) }}</span>
-                        </span>
-                        @if (g.excused) {
-                          <span uiBadge tone="neutral">Exenta</span>
-                        } @else {
-                          <span class="grade" [attr.data-band]="g.band">{{ score(g.score) }}</span>
-                        }
-                      </li>
-                    }
-                  </ul>
-                } @else {
+                </div>
+              }
+            </section>
+          }
+          @case ('grades') {
+            <section role="tabpanel" aria-label="Notas">
+              @if (d.grades.length) {
+                <ul class="rows" role="list">
+                  @for (g of d.grades; track g.id) {
+                    <li class="row">
+                      <span class="row-main">
+                        <span class="strong">{{ g.title }}</span>
+                        <span class="sub">{{ gradeSub(g) }}</span>
+                      </span>
+                      @if (g.excused) {
+                        <span uiBadge tone="neutral">Exenta</span>
+                      } @else {
+                        <span class="grade" [attr.data-band]="g.band">{{ score(g.score) }}</span>
+                      }
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <div class="mx">
                   <lib-empty-state
                     title="Sin notas publicadas"
                     description="Las notas aparecen aquí cuando el docente las publica."
                     icon="star"
                   />
-                }
-              </section>
-            }
-            @case ('attendance') {
-              <section role="tabpanel" aria-label="Asistencia">
-                @if (attendanceRows().length) {
-                  <ul class="rows" role="list">
-                    @for (row of attendanceRows(); track row.status) {
-                      <li class="row">
-                        <span class="row-main strong">{{ row.label }}</span>
-                        <span class="count">{{ row.count }}</span>
-                      </li>
-                    }
-                  </ul>
-                } @else {
+                </div>
+              }
+            </section>
+          }
+          @case ('attendance') {
+            <section role="tabpanel" aria-label="Asistencia">
+              @if (attendanceRows().length) {
+                <ul class="rows" role="list">
+                  @for (row of attendanceRows(); track row.status) {
+                    <li class="row">
+                      <span class="row-main strong">{{ row.label }}</span>
+                      <span class="grade">{{ row.count }}</span>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <div class="mx">
                   <lib-empty-state
                     title="Sin registros de asistencia"
                     description="Aún no hay asistencia tomada en este curso para el periodo."
                     icon="clipboard-check"
                   />
-                }
-              </section>
-            }
+                </div>
+              }
+            </section>
           }
-        </div>
+        }
       } @else {
-        <div class="mx skeletons" aria-busy="true" aria-label="Cargando curso">
-          <div uiSkeleton class="block h-14 w-full"></div>
-          <div uiSkeleton class="block h-20 w-full"></div>
-          <div uiSkeleton class="block h-32 w-full"></div>
-        </div>
+        <header class="plain-bar">
+          <a routerLink="/courses" class="back" aria-label="Volver a cursos"><ui-icon name="chevron-left" /></a>
+        </header>
+        @if (detail.error()) {
+          <div uiAlert tone="danger" class="mx">
+            <ui-icon name="circle-alert" />
+            <span>{{ errorText() }}</span>
+            <button uiButton variant="ghost" size="sm" type="button" (click)="detail.reload()">Reintentar</button>
+          </div>
+        } @else {
+          <div class="mx skeletons" aria-busy="true" aria-label="Cargando curso">
+            <div uiSkeleton class="block h-40 w-full"></div>
+            <div uiSkeleton class="block h-16 w-full"></div>
+            <div uiSkeleton class="block h-32 w-full"></div>
+          </div>
+        }
       }
     </div>
   `,
@@ -193,43 +216,96 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
     .page {
       display: flex;
       flex-direction: column;
-      gap: 0.75rem;
-      padding-top: 0.5rem;
-    }
-    .top {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      padding: 0 0.5rem;
-    }
-    .back {
-      width: 2.75rem;
-      height: 2.75rem;
-      display: grid;
-      place-items: center;
-      border-radius: 9999px;
-      color: inherit;
+      padding-bottom: 1.5rem;
     }
     .mx {
       margin: 0 1rem;
     }
-    .body {
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
+    /* The design's course header: the course's color, under the status bar, rounded at the bottom. */
+    .head {
+      position: relative;
+      overflow: hidden;
+      margin-top: calc(-1 * env(safe-area-inset-top));
+      padding: env(safe-area-inset-top) 0 3rem;
+      border-radius: 0 0 1.75rem 1.75rem;
     }
-    .heading {
+    .head-art {
+      position: absolute;
+      right: -1.875rem;
+      bottom: -2.125rem;
+      font-size: 12.5rem;
+      opacity: 0.14;
+      pointer-events: none;
+    }
+    .head-bar {
+      position: relative;
       display: flex;
       align-items: center;
-      gap: 0.75rem;
+      gap: 0.5rem;
+      min-height: 3.75rem;
+      padding: 1rem 1rem 0.25rem;
+    }
+    .head-btn,
+    .head-spacer {
+      flex: none;
+      width: 2.75rem;
+      height: 2.75rem;
+    }
+    .head-btn {
+      display: grid;
+      place-items: center;
+      border-radius: 9999px;
+      background: color-mix(in oklab, currentColor 16%, transparent);
+      color: inherit;
+      font-size: 1.5rem;
+    }
+    .head-caption {
+      flex: 1;
+      text-align: center;
+      font-size: 0.75rem;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+    }
+    .head-body {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 0.875rem;
+      padding: 0.5rem 1.25rem 0;
+    }
+    .head-body > div {
+      min-width: 0;
+    }
+    .head-tile {
+      flex: none;
+      width: 3.5rem;
+      height: 3.5rem;
+      display: grid;
+      place-items: center;
+      border-radius: 1rem;
+      background: var(--ui-surface-1);
+      font-size: 1.75rem;
     }
     .title {
       margin: 0;
       font-family: var(--font-display);
-      font-size: 1.5rem;
-      line-height: 1.875rem;
+      font-size: 1.625rem;
+      line-height: 2rem;
+      font-weight: 700;
+      color: inherit;
     }
-    .card {
+    .head-sub {
+      margin: 0.125rem 0 0;
+      font-size: 0.875rem;
+      line-height: 1.25rem;
+      opacity: 0.9;
+    }
+    .lift {
+      position: relative;
+      margin-top: -1.875rem;
+      margin-bottom: 1rem;
+    }
+    .box {
       border: 1px solid var(--ui-line);
       border-radius: var(--radius-box);
       background: var(--ui-surface-1);
@@ -238,7 +314,8 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
       display: flex;
       align-items: center;
       gap: 0.75rem;
-      padding: 0.75rem 0.875rem;
+      padding: 0.75rem 0.75rem 0.75rem 0.875rem;
+      box-shadow: 0 6px 16px color-mix(in oklab, var(--ui-ink-strong) 8%, transparent);
     }
     .teacher-icon {
       flex: none;
@@ -248,6 +325,7 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
       place-items: center;
       border-radius: 9999px;
       background: var(--ui-surface-2);
+      font-size: 1.125rem;
     }
     .teacher-text {
       display: flex;
@@ -258,6 +336,7 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 0.625rem;
+      margin-bottom: 1.25rem;
     }
     .figure {
       display: flex;
@@ -275,14 +354,15 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
     .grade[data-band='BELOW'] {
       color: var(--color-error);
     }
-    .tabs {
+    .seg {
       display: flex;
       gap: 0.25rem;
       padding: 0.25rem;
+      margin-bottom: 1rem;
       border-radius: 9999px;
       background: var(--ui-surface-2);
     }
-    .tab {
+    .seg-btn {
       flex: 1;
       min-height: 2.25rem;
       border: 0;
@@ -293,17 +373,29 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
       font-size: 0.875rem;
       font-weight: 600;
     }
-    .tab-on {
+    .seg-on {
       background: var(--ui-surface-1);
       color: var(--ui-ink-strong);
       box-shadow: 0 0 0 1px var(--ui-line);
+    }
+    .sect {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding: 0 1rem 0.5rem;
+    }
+    .h {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.125rem;
+      line-height: 1.5rem;
+      font-weight: 500;
     }
     .rows {
       list-style: none;
       margin: 0;
       padding: 0;
-      border: 1px solid var(--ui-line);
-      border-radius: var(--radius-box);
+      border-block: 1px solid var(--ui-line);
       background: var(--ui-surface-1);
     }
     .rows > li + li {
@@ -314,7 +406,26 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
       align-items: center;
       gap: 0.75rem;
       min-height: 3.5rem;
-      padding: 0.625rem 0.875rem;
+      padding: 0.75rem 1rem;
+    }
+    .row-icon {
+      flex: none;
+      width: 2.5rem;
+      height: 2.5rem;
+      display: grid;
+      place-items: center;
+      border-radius: 9999px;
+      background: var(--ui-surface-2);
+      color: var(--ui-ink-strong);
+      font-size: 1.125rem;
+    }
+    .row-icon[data-tone='danger'] {
+      background: color-mix(in oklab, var(--color-error) 12%, transparent);
+      color: var(--color-error);
+    }
+    .row-icon[data-tone='warning'] {
+      background: color-mix(in oklab, var(--color-warning) 16%, transparent);
+      color: var(--color-warning-content);
     }
     .row-main {
       flex: 1;
@@ -335,11 +446,24 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
       font-weight: 500;
       color: var(--ui-ink-muted);
     }
-    .grade,
-    .count {
+    .grade {
       font-family: var(--font-display);
       font-size: 1.125rem;
       font-weight: 700;
+    }
+    .plain-bar {
+      display: flex;
+      align-items: center;
+      padding: 0.5rem;
+    }
+    .back {
+      width: 2.75rem;
+      height: 2.75rem;
+      display: grid;
+      place-items: center;
+      border-radius: 9999px;
+      color: inherit;
+      font-size: 1.5rem;
     }
     .skeletons {
       display: flex;
@@ -373,6 +497,19 @@ export class CourseDetail {
       ),
   });
 
+  /** The design's header takes the course's color, with its readable ink. */
+  readonly #colorKey = computed(() => {
+    const color = this.detail.value()?.course.color;
+    return isCourseColor(color) ? color : 'SLATE';
+  });
+  protected readonly heroColor = computed(() => courseColorVar(this.#colorKey()));
+  protected readonly heroInk = computed(() => `var(--color-course-${this.#colorKey().toLowerCase()}-content)`);
+  protected readonly iconName = computed<UiIconName>(() => {
+    const icon = this.detail.value()?.course.icon;
+    return icon && icon in UI_ICONS ? (icon as UiIconName) : (DEFAULT_SUBJECT_ICON as UiIconName);
+  });
+  protected readonly tabLabel = computed(() => TABS.find((t) => t.id === this.activeTab())?.label ?? '');
+
   protected readonly schedule = computed(() => scheduleText(this.detail.value()?.schedule ?? []));
 
   protected readonly attendanceRows = computed(() => {
@@ -400,6 +537,11 @@ export class CourseDetail {
   }
   protected tone(t: string): BadgeTone {
     return t as BadgeTone;
+  }
+  /** The row's icon, as in the design: overdue, pending, handed in. */
+  protected workIcon(item: HomeWorkItem): UiIconName {
+    const icons: Partial<Record<HomeTone, UiIconName>> = { danger: 'triangle-alert', warning: 'clock', success: 'check' };
+    return icons[workStatusOf(item).tone] ?? 'clipboard-list';
   }
   protected statusOf(item: HomeWorkItem) {
     return workStatusOf(item);

@@ -5,6 +5,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { MySchools } from '../core/my-schools';
+import { NotificationCount } from '../core/notification-count';
 import { Session } from '../core/session';
 import { Home } from './home';
 
@@ -60,8 +61,10 @@ describe('Home (MOB-003-S01)', () => {
               { id: 'sch-2', children: [{ id: 'nico' }] },
             ]),
             choose,
+            canSwitch: signal(false),
           },
         },
+        { provide: NotificationCount, useValue: { unread: signal(0) } },
       ],
     });
     http = TestBed.inject(HttpTestingController);

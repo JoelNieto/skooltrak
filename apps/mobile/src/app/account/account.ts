@@ -102,9 +102,9 @@ import { Session } from '../core/session';
       align-items: center;
       gap: 0.75rem;
       min-height: 3.25rem;
-      padding: 0.75rem 0.875rem;
-      border: 1px solid var(--ui-line);
-      border-radius: var(--radius-box);
+      padding: 0.75rem 1rem;
+      margin-inline: -1rem;
+      border-block: 1px solid var(--ui-line);
       background: var(--ui-surface-1);
       color: inherit;
       font-weight: 600;
@@ -124,8 +124,8 @@ import { Session } from '../core/session';
     }
     .facts {
       margin: 0;
-      border: 1px solid var(--ui-line);
-      border-radius: var(--radius-box);
+      margin-inline: -1rem;
+      border-block: 1px solid var(--ui-line);
       background: var(--ui-surface-1);
     }
     .facts div {

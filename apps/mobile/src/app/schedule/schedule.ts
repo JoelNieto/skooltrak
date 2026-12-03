@@ -217,8 +217,8 @@ const FALLBACK_KEYS = ['skooltrak.courses.child', 'skooltrak.home.selection'];
       list-style: none;
       margin: 0;
       padding: 0;
-      border: 1px solid var(--ui-line);
-      border-radius: var(--radius-box);
+      margin-inline: -1rem;
+      border-block: 1px solid var(--ui-line);
       background: var(--ui-surface-1);
       overflow: hidden;
     }
@@ -230,7 +230,7 @@ const FALLBACK_KEYS = ['skooltrak.courses.child', 'skooltrak.home.selection'];
       align-items: center;
       gap: 0.75rem;
       min-height: 4rem;
-      padding: 0.75rem 0.875rem;
+      padding: 0.75rem 1rem;
       color: inherit;
       text-decoration: none;
     }
@@ -266,7 +266,7 @@ const FALLBACK_KEYS = ['skooltrak.courses.child', 'skooltrak.home.selection'];
       display: flex;
       align-items: center;
       gap: 0.5rem;
-      padding: 0.625rem 0.875rem;
+      padding: 0.625rem 1rem;
       font-size: 0.8125rem;
       color: var(--ui-ink-muted);
       background: var(--ui-surface-0);

@@ -12,6 +12,7 @@ import { catchError, forkJoin, map, of } from 'rxjs';
 import { resolveAppLink } from '../core/app-links';
 import { openExternal, webAppLink } from '../core/external-link';
 import { MySchools } from '../core/my-schools';
+import { HomeBar } from '../family/home-bar';
 import { Session } from '../core/session';
 import { AttentionItem, AttentionList } from './attention-list';
 import { ChildDetail } from './child-detail';
@@ -34,8 +35,9 @@ type ChildResult = { studentId: string; name: string; home: ParentChildHomeRespo
 @Component({
   selector: 'mob-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Alert, AttentionList, Button, ChildDetail, ChildSwitcher, EmptyState, Icon, RouterLink, Skeleton],
+  imports: [Alert, AttentionList, Button, ChildDetail, ChildSwitcher, EmptyState, HomeBar, Icon, RouterLink, Skeleton],
   template: `
+    <mob-home-bar />
     <div class="page" data-testid="family-home">
       <h1 class="title">{{ greeting() }}</h1>
 
@@ -122,7 +124,7 @@ type ChildResult = { studentId: string; name: string; home: ParentChildHomeRespo
       display: flex;
       flex-direction: column;
       gap: 0.75rem;
-      padding-top: 1.25rem;
+      padding-top: 0.5rem;
     }
     .title {
       margin: 0 1rem;
@@ -137,9 +139,9 @@ type ChildResult = { studentId: string; name: string; home: ParentChildHomeRespo
       align-items: center;
       gap: 0.75rem;
       min-height: 3.25rem;
-      padding: 0.75rem 0.875rem;
-      border: 1px solid var(--ui-line);
-      border-radius: var(--radius-box);
+      padding: 0.75rem 1rem;
+      margin-inline: -1rem;
+      border-block: 1px solid var(--ui-line);
       background: var(--ui-surface-1);
       color: inherit;
       font-weight: 600;

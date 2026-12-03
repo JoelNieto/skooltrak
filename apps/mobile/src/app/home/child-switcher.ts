@@ -7,7 +7,8 @@ export type HomeSelection = typeof ALL_CHILDREN | string;
 
 /**
  * FR-MOB-003.2: "Todos" plus one button per linked child, with the child's group, school and alert
- * count (BR-MOB-003.6). Scrolls sideways when the children don't fit.
+ * count (BR-MOB-003.6). Scrolls sideways when the children don't fit. Cursos (FR-MOB-003.9) shows it
+ * without "Todos" and without the alert counts.
  */
 @Component({
   selector: 'mob-child-switcher',
@@ -15,16 +16,18 @@ export type HomeSelection = typeof ALL_CHILDREN | string;
   imports: [Badge],
   template: `
     <div role="group" aria-label="Elegir hijo" class="switcher">
-      <button
-        type="button"
-        class="chip"
-        [class.chip-on]="selected() === all"
-        [attr.aria-pressed]="selected() === all"
-        (click)="choose.emit(all)"
-      >
-        <span class="chip-name">Todos</span>
-        <span class="chip-sub">{{ children().length === 1 ? '1 hijo' : children().length + ' hijos' }}</span>
-      </button>
+      @if (showAll()) {
+        <button
+          type="button"
+          class="chip"
+          [class.chip-on]="selected() === all"
+          [attr.aria-pressed]="selected() === all"
+          (click)="choose.emit(all)"
+        >
+          <span class="chip-name">Todos</span>
+          <span class="chip-sub">{{ children().length === 1 ? '1 hijo' : children().length + ' hijos' }}</span>
+        </button>
+      }
       @for (child of children(); track child.studentId) {
         <button
           type="button"
@@ -35,7 +38,7 @@ export type HomeSelection = typeof ALL_CHILDREN | string;
         >
           <span class="chip-name">
             {{ child.name }}
-            @if (child.alertCount > 0) {
+            @if (showAlerts() && child.alertCount > 0) {
               <span uiBadge tone="danger" size="sm">{{
                 child.alertCount === 1 ? '1 alerta' : child.alertCount + ' alertas'
               }}</span>
@@ -90,5 +93,8 @@ export class ChildSwitcher {
   readonly children = input.required<ParentChildSummary[]>();
   readonly selected = input.required<HomeSelection>();
   readonly choose = output<HomeSelection>();
+  /** The "Todos" button (Inicio); Cursos is always about one child. */
+  readonly showAll = input(true);
+  readonly showAlerts = input(true);
   protected readonly all = ALL_CHILDREN;
 }

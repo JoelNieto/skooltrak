@@ -1,0 +1,103 @@
+import { AttendanceStatus, WeekDay } from '@generated/prisma';
+import { GradeBandValue, StudentWorkItem } from './student-home.entity';
+import { HomeRef } from './teacher-home.entity';
+
+/** Responses of `GET /v1/home/parent/child/:studentId/courses[/:courseId]` (MOB-003 FR .9, .13). */
+
+export class ParentCoursePeriod {
+  id: string;
+  name: string;
+  /** `YYYY-MM-DD` */
+  startDate: string;
+  /** `YYYY-MM-DD` */
+  endDate: string;
+}
+
+export class ParentCourseScale {
+  maximum: number;
+  minimumApproval: number;
+  minimumExcellence: number;
+}
+
+export class ParentCourseStudent {
+  id: string;
+  name: string;
+  classGroup: HomeRef | null;
+  school: HomeRef;
+}
+
+export class ParentCourseRow {
+  id: string;
+  name: string;
+  /** The course's short name, else its subject's code. */
+  code: string;
+  /** The course's color tag, resolved (ACA-001 BR .11). */
+  color: string;
+  /** The course's icon, else its subject's, else "book-open" (FR-ACA-001.3). */
+  icon: string;
+  teacherName: string | null;
+  /** Weighted average of the period's published scores, one decimal; null without scored grades. */
+  average: number | null;
+  band: GradeBandValue | null;
+  /** Assignments due in the period that are VENCIDA / PENDIENTE (BR-HOM-001.12). */
+  overdue: number;
+  pending: number;
+}
+
+/** FR-MOB-003.9 */
+export class ParentCourses {
+  student: ParentCourseStudent;
+  periods: ParentCoursePeriod[];
+  /** Null when the school has no periods (BR-MOB-003.8). */
+  period: ParentCoursePeriod | null;
+  scale: ParentCourseScale | null;
+  /** Mean of the course averages, one decimal. */
+  average: number | null;
+  courses: ParentCourseRow[];
+}
+
+export class ParentCourseSlot {
+  weekday: WeekDay;
+  startTime: string;
+  endTime: string;
+  location: string;
+}
+
+export class ParentCourseGrade {
+  id: string;
+  title: string;
+  /** ISO instant. */
+  date: string;
+  bucket: string | null;
+  /** Null when not scored. */
+  score: number | null;
+  excused: boolean;
+  band: GradeBandValue | null;
+}
+
+export class ParentCourseHeader {
+  id: string;
+  name: string;
+  code: string;
+  color: string;
+  icon: string;
+  teacherName: string | null;
+}
+
+/** FR-MOB-003.13 */
+export class ParentCourseDetail {
+  student: ParentCourseStudent;
+  course: ParentCourseHeader;
+  schedule: ParentCourseSlot[];
+  periods: ParentCoursePeriod[];
+  period: ParentCoursePeriod | null;
+  scale: ParentCourseScale | null;
+  average: number | null;
+  band: GradeBandValue | null;
+  /** BR-HOM-001.5 in this course over the period up to today. */
+  attendance: { rate: number | null; counts: Partial<Record<AttendanceStatus, number>> };
+  /** Of the assignments that require a submission: handed in (or graded / excused), and all of them. */
+  submissions: { handedIn: number; total: number };
+  work: StudentWorkItem[];
+  grades: ParentCourseGrade[];
+}

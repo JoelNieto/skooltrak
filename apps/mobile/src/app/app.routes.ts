@@ -39,6 +39,16 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./home/home').then((m) => m.Home),
       },
       {
+        path: 'courses',
+        title: 'Cursos · Skooltrak',
+        loadComponent: () => import('./courses/courses').then((m) => m.Courses),
+      },
+      {
+        path: 'courses/:studentId/:courseId',
+        title: 'Curso · Skooltrak',
+        loadComponent: () => import('./courses/course-detail').then((m) => m.CourseDetail),
+      },
+      {
         path: 'messages',
         title: 'Mensajes · Skooltrak',
         loadComponent: () => import('./messages/messages').then((m) => m.Messages),

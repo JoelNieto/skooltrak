@@ -3,6 +3,7 @@ import { PrismaModule } from '../prisma.module';
 import { AdminHomeController } from './admin-home.controller';
 import { AdminHomeService } from './admin-home.service';
 import { CLOCK, systemClock } from './home-time';
+import { ParentCoursesService } from './parent-courses.service';
 import { ParentHomeController } from './parent-home.controller';
 import { ParentHomeService } from './parent-home.service';
 import { StudentHomeController } from './student-home.controller';
@@ -18,6 +19,7 @@ import { TeacherHomeService } from './teacher-home.service';
     TeacherHomeService,
     StudentHomeService,
     ParentHomeService,
+    ParentCoursesService,
     AdminHomeService,
     { provide: CLOCK, useValue: systemClock },
   ],

@@ -1,5 +1,4 @@
 import { Alert } from '#/ui/alert';
-import { Badge } from '#/ui/badge';
 import { Button } from '#/ui/button';
 import { Chip } from '#/ui/chip';
 import { EmptyState } from '#/ui/empty-state';
@@ -8,14 +7,15 @@ import { Icon } from '#/ui/icon';
 import { Skeleton } from '#/ui/skeleton';
 import { DirectConversationDetail, DirectInboxSchool, DirectTeacher, ParentChildrenResponse } from '@/shared';
 import { HttpClient } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { Connectivity, OFFLINE_ACTION } from '../core/connectivity';
 import { catchError, firstValueFrom, of } from 'rxjs';
 import { Session } from '../core/session';
 import { ChildSwitcher } from '../home/child-switcher';
 import { sendErrorText } from './send-error';
+import { ThreadBar } from './thread-bar';
 
 /** Inicio's remembered child: *Escribir* starts on it (FR-MOB-003.3). */
 const HOME_KEY = 'skooltrak.home.selection';
@@ -31,12 +31,10 @@ type Recipient = { kind: 'teacher'; userId: string } | { kind: 'school'; schoolI
  */
 @Component({
   selector: 'mob-new-message',
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Alert, Badge, Button, Chip, ChildSwitcher, EmptyState, Icon, RouterLink, Skeleton, UiField, UiInput],
+  imports: [Alert, Button, Chip, ChildSwitcher, EmptyState, Icon, Skeleton, ThreadBar, UiField, UiInput],
   template: `
     <div class="page" data-testid="new-message">
-      <a routerLink="/messages" class="back"><ui-icon name="arrow-left" /> Mensajes</a>
-      <h1 class="title">Nuevo mensaje</h1>
+      <mob-thread-bar heading="Nuevo mensaje" />
 
       @if (children.error()) {
         <div uiAlert tone="danger" class="mx">
@@ -90,8 +88,11 @@ type Recipient = { kind: 'teacher'; userId: string } | { kind: 'school'; schoolI
                       <span class="option-icon" aria-hidden="true"><ui-icon name="school" /></span>
                       <span class="option-main">
                         <span class="option-title">Personal de la escuela · {{ sch.name }}</span>
-                        <span class="option-sub">Para preguntas generales: pagos, documentos, horarios, transporte…</span>
+                        <span class="option-sub">Pagos, documentos, horarios, transporte…</span>
                       </span>
+                      @if (isSchool(sch)) {
+                        <ui-icon name="circle-check" class="picked" />
+                      }
                     </button>
                   </li>
                 }
@@ -106,18 +107,16 @@ type Recipient = { kind: 'teacher'; userId: string } | { kind: 'school'; schoolI
                       <span class="option-icon initials" aria-hidden="true">{{ initials(t.name) }}</span>
                       <span class="option-main">
                         <span class="option-title">{{ t.name }}</span>
+                        @if (teaches(t); as what) {
+                          <span class="option-sub">{{ what }}</span>
+                        }
                         @if (t.officeHours) {
                           <span class="option-sub hours"><ui-icon name="clock" /> {{ t.officeHours }}</span>
                         }
-                        <span class="option-badges">
-                          @if (t.homeroomOf) {
-                            <span uiBadge tone="info" size="sm">Consejero/a de {{ t.homeroomOf }}</span>
-                          }
-                          @for (course of t.courses; track course) {
-                            <span uiBadge tone="neutral" size="sm">{{ course }}</span>
-                          }
-                        </span>
                       </span>
+                      @if (isTeacher(t)) {
+                        <ui-icon name="circle-check" class="picked" />
+                      }
                     </button>
                   </li>
                 } @empty {
@@ -159,7 +158,7 @@ type Recipient = { kind: 'teacher'; userId: string } | { kind: 'school'; schoolI
                 <textarea
                   uiInput
                   name="body"
-                  rows="5"
+                  rows="4"
                   maxlength="5000"
                   placeholder="Escribe tu mensaje…"
                   [value]="body()"
@@ -207,22 +206,6 @@ type Recipient = { kind: 'teacher'; userId: string } | { kind: 'school'; schoolI
       display: flex;
       flex-direction: column;
       gap: 1rem;
-      padding-top: 0.5rem;
-    }
-    .back {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.25rem;
-      min-height: 2.75rem;
-      margin: 0 1rem;
-      color: var(--ui-action);
-      text-decoration: none;
-      font-size: 0.875rem;
-    }
-    .title {
-      margin: 0 1rem;
-      font-family: var(--font-display);
-      font-size: 1.5rem;
     }
     .mx {
       margin: 0 1rem;
@@ -230,38 +213,43 @@ type Recipient = { kind: 'teacher'; userId: string } | { kind: 'school'; schoolI
     .step {
       display: flex;
       flex-direction: column;
-      gap: 0.625rem;
+      gap: 0.5rem;
     }
     .h {
       margin-top: 0;
       margin-bottom: 0;
-      font-size: 1rem;
+      font-size: 0.8125rem;
       font-weight: 600;
+      color: var(--ui-ink-muted);
     }
     .options {
       list-style: none;
-      margin: 0;
+      margin: 0 -1rem;
       padding: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 0.5rem;
+      border-block: 1px solid var(--ui-line);
+      background: var(--ui-surface-1);
+    }
+    .options > li + li {
+      border-top: 1px solid var(--ui-line);
     }
     .option {
       width: 100%;
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       gap: 0.75rem;
-      padding: 0.75rem;
-      border: 1px solid var(--ui-line);
-      border-radius: var(--radius-box);
-      background: var(--ui-surface-1);
+      padding: 0.625rem 1rem;
+      border: 0;
+      background: transparent;
       color: inherit;
       font: inherit;
       text-align: left;
     }
     .option[aria-pressed='true'] {
-      border-color: var(--ui-action);
-      box-shadow: 0 0 0 1px var(--ui-action);
+      background: var(--ui-action-subtle);
+    }
+    .option:focus-visible {
+      outline: 2px solid var(--ui-action);
+      outline-offset: -2px;
     }
     .option-icon {
       flex: none;
@@ -285,13 +273,15 @@ type Recipient = { kind: 'teacher'; userId: string } | { kind: 'school'; schoolI
       min-width: 0;
       display: flex;
       flex-direction: column;
-      gap: 0.25rem;
     }
     .option-title {
+      font-size: 0.9375rem;
+      line-height: 1.25rem;
       font-weight: 600;
     }
     .option-sub {
-      font-size: 0.8125rem;
+      font-size: 0.75rem;
+      line-height: 1.125rem;
       color: var(--ui-ink-muted);
     }
     .hours {
@@ -299,21 +289,24 @@ type Recipient = { kind: 'teacher'; userId: string } | { kind: 'school'; schoolI
       align-items: center;
       gap: 0.25rem;
     }
-    .option-badges,
+    .picked {
+      flex: none;
+      font-size: 1.25rem;
+      color: var(--ui-action);
+    }
     .categories {
       display: flex;
       flex-wrap: wrap;
       gap: 0.375rem;
     }
-    .none,
-    .offline-note {
-      margin: 0;
-      font-size: 0.8125rem;
-      color: var(--ui-ink-muted);
+    .none {
+      padding: 0.75rem 1rem;
     }
+    .none,
+    .offline-note,
     .hint {
       margin: 0;
-      font-size: 0.875rem;
+      font-size: 0.8125rem;
       color: var(--ui-ink-muted);
     }
     .send {
@@ -395,6 +388,11 @@ export class NewMessage {
   protected isSchool(s: DirectInboxSchool): boolean {
     const to = this.recipient();
     return to?.kind === 'school' && to.schoolId === s.id;
+  }
+
+  /** COM-004 FR .1: what the teacher is to the child, on one line. */
+  protected teaches(t: DirectTeacher): string {
+    return [t.homeroomOf ? `Consejero/a de ${t.homeroomOf}` : null, ...t.courses].filter(Boolean).join(' · ');
   }
 
   protected initials(name: string): string {

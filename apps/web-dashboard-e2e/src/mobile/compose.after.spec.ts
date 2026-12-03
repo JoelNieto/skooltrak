@@ -131,7 +131,7 @@ test('Paula answers the teacher in their conversation, and the teacher gets it @
 
   await page.getByRole('textbox', { name: 'Mensaje' }).fill(message);
   await page.getByRole('button', { name: 'Enviar' }).click();
-  await expect(page.getByRole('log', { name: 'Mensajes' }).locator('lib-message-bubble').last()).toContainText(message);
+  await expect(page.getByRole('log', { name: 'Mensajes' }).locator('[data-message]').last()).toContainText(message);
   await expect(page.getByRole('textbox', { name: 'Mensaje' })).toHaveValue('');
 
   const conversationId = page.url().split('/').pop() ?? '';
@@ -195,7 +195,7 @@ test('Escribir: Paula picks Ana and one of her teachers, and the conversation op
 
   await expect(page).toHaveURL(/\/messages\/direct\/[^/]+$/);
   await expect(page.getByTestId('direct')).toContainText(teacherName);
-  await expect(page.getByRole('log', { name: 'Mensajes' }).locator('lib-message-bubble').last()).toContainText(message);
+  await expect(page.getByRole('log', { name: 'Mensajes' }).locator('[data-message]').last()).toContainText(message);
 });
 
 test('Escribir: Paula writes to the school’s office with a category and a subject @FR-MOB-003.14', async ({ page }) => {

@@ -25,7 +25,7 @@ test('what Paula loaded stays readable offline, read-only, with a banner @FR-MOB
     .filter({ hasText: `Sobre ${ana}` })
     .filter({ hasText: teacherName });
   await conversation.click();
-  const bubbles = page.getByRole('log', { name: 'Mensajes' }).locator('lib-message-bubble');
+  const bubbles = page.getByRole('log', { name: 'Mensajes' }).locator('[data-message]');
   await expect(bubbles.first()).toBeVisible();
   const conversationUrl = new URL(page.url()).pathname;
   await navigateInApp(page, '/home');

@@ -2,69 +2,68 @@ import { Alert } from '#/ui/alert';
 import { Badge } from '#/ui/badge';
 import { Button } from '#/ui/button';
 import { Icon } from '#/ui/icon';
-import { MessageBubble } from '#/ui/message-bubble';
 import { Skeleton } from '#/ui/skeleton';
 import { DirectConversationDetail, PARENT_INBOX_STATUS_LABELS } from '@/shared';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal, viewChild } from '@angular/core';
+import { Component, computed, inject, input, signal, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
 import { firstValueFrom, tap } from 'rxjs';
 import { MySchools } from '../core/my-schools';
 import { Unread } from '../core/unread';
 import { Composer } from './composer';
-import { rowSchool } from './message-rows';
+import { byDay, clockTime, personInitials, RowAvatar as Avatar, rowSchool } from './message-rows';
+import { RowAvatar } from './row-avatar';
 import { sendErrorText } from './send-error';
-
-const when = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+import { ThreadBar } from './thread-bar';
 
 /**
  * A direct conversation (FR-MOB-003.6; opening it marks it read on the server, FR .7). The guardian
  * sees when the other side read their messages (*Leído*) and replies from the box pinned above the
- * tabs (MOB-003-S03). A closed conversation stays readable without a box (COM-004 BR .11); a failed
+ * tabs (MOB-003-S03). Messages are grouped by day, each with its time; the bar on top keeps who it is
+ * with and what it is about (subject, child, school) in view. A closed conversation stays readable without a box (COM-004 BR .11); a failed
  * send keeps the text and says why (BR-MOB-003.9). This is also where a direct-message push opens
  * (MOB-002-S01).
  */
 @Component({
   selector: 'mob-direct-view',
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Alert, Badge, Button, Composer, Icon, MessageBubble, RouterLink, Skeleton],
+  imports: [Alert, Badge, Button, Composer, Icon, RowAvatar, Skeleton, ThreadBar],
   template: `
-    <div class="page" data-testid="direct" [class.with-composer]="conversation.value()?.open">
-      <a routerLink="/messages" class="back"><ui-icon name="arrow-left" /> Mensajes</a>
-
+    <div class="page" data-testid="direct" [class.with-composer]="open()">
       @if (conversation.error()) {
-        <div uiAlert tone="danger">
+        <mob-thread-bar heading="Conversación" />
+        <div uiAlert tone="danger" class="mx">
           <ui-icon name="circle-alert" />
           <span>No se pudo abrir esta conversación.</span>
           <button uiButton variant="ghost" size="sm" type="button" (click)="conversation.reload()">Reintentar</button>
         </div>
       } @else if (conversation.value(); as c) {
-        <header class="head">
-          <span class="school">{{ schoolName() }}</span>
-          <h1 class="title">{{ c.counterpart.name }}</h1>
-          @if (c.subject) {
-            <span class="sub">{{ c.subject }}</span>
-          }
-          @if (c.student) {
-            <span class="sub">Sobre {{ c.student.name }}</span>
-          }
+        <mob-thread-bar [heading]="c.counterpart.name" [sub]="about()">
+          <mob-row-avatar lead [avatar]="avatar()" />
           @if (c.inboxStatus) {
-            <span uiBadge tone="info" size="sm" data-testid="inbox-status">{{ status(c) }}</span>
+            <span uiBadge tone="info" size="sm" class="bar-badge" data-testid="inbox-status">{{ status(c) }}</span>
           }
-          @if (c.officeHours) {
-            <span class="sub hours"><ui-icon name="clock" /> Horario de atención: {{ c.officeHours }}</span>
-          }
-        </header>
+        </mob-thread-bar>
 
         <div class="thread" role="log" aria-label="Mensajes">
-          @for (m of c.messages; track m.id) {
-            <lib-message-bubble
-              [body]="m.body"
-              [senderName]="m.sender?.name ?? ''"
-              [sentAt]="date(m.createdAt) + (m.mine && m.readByCounterpart ? ' · Leído' : '')"
-              [mine]="m.mine"
-            />
+          @if (c.officeHours) {
+            <p class="note"><ui-icon name="clock" /> Horario de atención: {{ c.officeHours }}</p>
+          }
+          @for (day of days(); track day.key) {
+            <p class="day">{{ day.label }}</p>
+            @for (m of day.items; track m.id) {
+              <div class="msg" [class.mine]="m.mine" data-message>
+                @if (!m.mine && m.sender && m.sender.name !== c.counterpart.name) {
+                  <span class="sender">{{ m.sender.name }}</span>
+                }
+                <p class="bubble">{{ m.body }}</p>
+                <span class="stamp">
+                  {{ time(m.createdAt) }}
+                  @if (m.mine && m.readByCounterpart) {
+                    · <span class="read"><ui-icon name="check-check" /> Leído</span>
+                  }
+                </span>
+              </div>
+            }
           } @empty {
             <p class="empty">Sin mensajes todavía.</p>
           }
@@ -85,9 +84,10 @@ const when = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', hou
           </p>
         }
       } @else {
-        <div class="skeletons" aria-busy="true" aria-label="Cargando conversación">
-          <div uiSkeleton class="block h-10 w-2/3"></div>
-          <div uiSkeleton class="block h-16 w-full"></div>
+        <mob-thread-bar heading="Conversación" />
+        <div class="mx skeletons" aria-busy="true" aria-label="Cargando conversación">
+          <div uiSkeleton class="block h-12 w-2/3"></div>
+          <div uiSkeleton class="block h-12 w-2/3 self-end"></div>
         </div>
       }
     </div>
@@ -96,61 +96,104 @@ const when = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', hou
     .page {
       display: flex;
       flex-direction: column;
-      gap: 1rem;
-      padding: 1rem;
     }
     /* Room for the pinned box above the tabs. */
     .page.with-composer {
-      padding-bottom: 5.5rem;
+      padding-bottom: 4.75rem;
     }
-    .hours {
+    .bar-badge {
+      flex: none;
+    }
+    .mx {
+      margin: 1rem;
+    }
+    .thread {
+      display: flex;
+      flex-direction: column;
+      gap: 0.375rem;
+      padding: 0.75rem 0.75rem 1rem;
+    }
+    .note {
+      align-self: center;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      margin: 0 0 0.25rem;
+      padding: 0.25rem 0.75rem;
+      border-radius: 9999px;
+      background: var(--ui-surface-2);
+      font-size: 0.75rem;
+      color: var(--ui-ink-muted);
+    }
+    .day {
+      align-self: center;
+      margin: 0.5rem 0 0.125rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--ui-ink-muted);
+    }
+    .msg {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.125rem;
+      max-width: 82%;
+    }
+    .msg.mine {
+      align-self: flex-end;
+      align-items: flex-end;
+    }
+    .sender {
+      padding: 0 0.5rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--ui-ink-muted);
+    }
+    .bubble {
+      margin: 0;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--ui-line);
+      border-radius: 1.125rem 1.125rem 1.125rem 0.375rem;
+      background: var(--ui-surface-1);
+      font-size: 0.9375rem;
+      line-height: 1.375rem;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .mine .bubble {
+      border-color: transparent;
+      border-radius: 1.125rem 1.125rem 0.375rem 1.125rem;
+      background: var(--ui-action);
+      color: var(--ui-action-content);
+    }
+    .stamp {
       display: inline-flex;
       align-items: center;
       gap: 0.25rem;
+      padding: 0 0.375rem;
+      font-size: 0.6875rem;
+      color: var(--ui-ink-muted);
+    }
+    .read {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.125rem;
+      color: var(--color-success);
+      font-weight: 600;
+    }
+    .empty {
+      text-align: center;
+      color: var(--ui-ink-muted);
     }
     .closed {
       display: flex;
       align-items: center;
       gap: 0.5rem;
-      margin: 0;
+      margin: 0 0.75rem 1rem;
       padding: 0.75rem;
       border-radius: var(--radius-box);
       background: var(--ui-surface-2);
       font-size: 0.875rem;
-      color: var(--ui-ink-muted);
-    }
-    .back {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.25rem;
-      min-height: 2.75rem;
-      color: var(--ui-action);
-      text-decoration: none;
-      font-size: 0.875rem;
-    }
-    .head {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 0.25rem;
-    }
-    .school,
-    .sub {
-      font-size: 0.8125rem;
-      color: var(--ui-ink-muted);
-    }
-    .title {
-      margin: 0;
-      font-family: var(--font-display);
-      font-size: 1.375rem;
-    }
-    .thread {
-      display: flex;
-      flex-direction: column;
-      gap: 0.5rem;
-    }
-    .empty {
-      text-align: center;
       color: var(--ui-ink-muted);
     }
     .skeletons {
@@ -177,16 +220,26 @@ export class DirectView {
         .pipe(tap(() => void this.#unread.refresh())),
   });
 
-  protected readonly schoolName = computed(() => {
-    const c = this.conversation.value();
-    return c
-      ? rowSchool(this.#schools.schools(), {
-          organizationId: c.organizationId,
-          schoolId: c.school?.id,
-          studentId: c.student?.id,
-        }).name
-      : '';
+  /** BR-MOB-003.6: the subject, the child and the school, under the name. */
+  protected readonly about = computed(() => {
+    const c = this.conversation.error() ? undefined : this.conversation.value();
+    if (!c) return '';
+    const school = rowSchool(this.#schools.schools(), {
+      organizationId: c.organizationId,
+      schoolId: c.school?.id,
+      studentId: c.student?.id,
+    }).name;
+    return [c.subject, c.student ? `Sobre ${c.student.name}` : null, school].filter(Boolean).join(' · ');
   });
+
+  protected readonly avatar = computed<Avatar>(() => {
+    const c = this.conversation.error() ? undefined : this.conversation.value();
+    return c?.kind === 'SCHOOL_INBOX' ? { icon: 'school' } : { initials: personInitials(c?.counterpart.name ?? '') };
+  });
+
+  protected readonly open = computed(() => !this.conversation.error() && !!this.conversation.value()?.open);
+
+  protected readonly days = computed(() => byDay((this.conversation.error() ? undefined : this.conversation.value())?.messages ?? [], new Date()));
 
   protected readonly draft = signal('');
   protected readonly sending = signal(false);
@@ -230,7 +283,7 @@ export class DirectView {
     return c.inboxStatus ? PARENT_INBOX_STATUS_LABELS[c.inboxStatus] : '';
   }
 
-  protected date(iso: string): string {
-    return when.format(new Date(iso));
+  protected time(iso: string): string {
+    return clockTime(iso);
   }
 }

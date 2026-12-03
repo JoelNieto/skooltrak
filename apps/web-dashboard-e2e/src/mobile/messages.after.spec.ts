@@ -65,7 +65,9 @@ test('one list with channels and direct conversations, each with its school, and
 
   const list = page.getByRole('list', { name: 'Conversaciones' });
   const channel = list.getByRole('listitem').filter({ hasText: CHANNEL });
-  await expect(channel).toContainText(`${data.school} · Canal`);
+  // BR-MOB-003.6: who it is for, then the school; "Canal" is read out to screen readers.
+  await expect(channel).toContainText(`· ${data.school}`);
+  await expect(channel).toContainText('Canal.');
   await expect(channel).toContainText(POST.slice(0, 20));
   await expect(channel.getByLabel('1 sin leer')).toBeVisible();
 
@@ -74,7 +76,8 @@ test('one list with channels and direct conversations, each with its school, and
     .filter({ hasText: `Sobre ${ana}` })
     .filter({ hasText: teacherName });
   await expect(direct).toContainText(teacherName);
-  await expect(direct).toContainText(`${data.school} · Directo`);
+  await expect(direct).toContainText(`Sobre ${ana} · ${data.school}`);
+  await expect(direct).toContainText('Directo.');
 
   // Filters.
   await page.getByRole('group', { name: 'Tipo' }).getByRole('button', { name: 'Directos' }).click();

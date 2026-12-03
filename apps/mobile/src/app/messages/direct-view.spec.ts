@@ -81,7 +81,7 @@ describe('DirectView (MOB-003-S03)', () => {
     await settle();
   }
 
-  const bubbles = (el: HTMLElement) => [...el.querySelectorAll('lib-message-bubble')].map((b) => b.textContent?.trim());
+  const bubbles = (el: HTMLElement) => [...el.querySelectorAll('[data-message] .bubble')].map((b) => b.textContent?.trim());
 
   afterEach(() => http.verify());
 

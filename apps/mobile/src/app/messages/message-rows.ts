@@ -21,8 +21,14 @@ export interface MessageRow {
   at: string | null;
   unread: number;
   school: RowSchool;
+  /** What the round avatar shows: a person's initials, or an icon for the school's staff or a channel. */
+  avatar: RowAvatar;
   link: string[];
+  /** Query parameters for `link`: a course's channel opens on the course's *Canal* tab. */
+  query: Record<string, string> | null;
 }
+
+export type RowAvatar = { initials: string } | { icon: 'school' | 'users' | 'book-open' };
 
 /**
  * The row's school: the channel's or conversation's own school; else the school of the child the
@@ -42,17 +48,25 @@ export function rowSchool(
   return { id: null, name: inOrg[0]?.organizationName ?? 'Organización', logoUrl: null, primaryColor: null };
 }
 
+/**
+ * A channel's row: who it is for and, BR-MOB-003.6, the children that put the guardian in it. A
+ * course's channel lives in the course (the child's *Canal* tab), so its row opens it there.
+ */
 export function channelRow(c: ChannelSummary, schools: SchoolChoice[]): MessageRow {
+  const children = c.children ?? [];
+  const inCourse = c.scope === 'COURSE' && !!c.courseId && children.length > 0;
   return {
     kind: 'channel',
     id: c.id,
     title: c.name,
-    context: c.targetName,
+    context: [c.targetName, ...children.map((k) => k.name)].filter(Boolean).join(' · ') || null,
     preview: c.lastPostPreview,
     at: c.lastPostAt,
     unread: c.unread,
     school: rowSchool(schools, { organizationId: c.organizationId, schoolId: c.schoolId }),
-    link: ['/messages/channels', c.id],
+    avatar: inCourse ? { icon: 'book-open' } : { icon: 'users' },
+    link: inCourse ? ['/courses', children[0].id, c.courseId as string] : ['/messages/channels', c.id],
+    query: inCourse ? { tab: 'channel', channel: c.id } : null,
   };
 }
 
@@ -69,11 +83,69 @@ export function directRow(d: DirectConversationSummary, schools: SchoolChoice[])
     at: d.lastMessageAt,
     unread: d.unread,
     school: rowSchool(schools, { organizationId: d.organizationId, schoolId: d.school?.id, studentId: d.student?.id }),
+    avatar: d.kind === 'SCHOOL_INBOX' ? { icon: 'school' } : { initials: personInitials(d.counterpart.name) },
     link: ['/messages/direct', d.id],
+    query: null,
   };
 }
 
 /** Latest activity first; rows without activity last. */
 export function byLatest(a: MessageRow, b: MessageRow): number {
   return (b.at ?? '').localeCompare(a.at ?? '');
+}
+
+/** Up to two initials of a person's name: "Tomás Docente" → "TD". */
+export function personInitials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter((w) => /\p{L}/u.test(w[0] ?? ''))
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join('');
+}
+
+const time = new Intl.DateTimeFormat('es', { hour: 'numeric', minute: '2-digit' });
+const weekday = new Intl.DateTimeFormat('es', { weekday: 'short' });
+const dayMonth = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' });
+const dayMonthYear = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', year: 'numeric' });
+const longDay = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric', month: 'long' });
+
+const DAY = 86_400_000;
+const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+const clean = (s: string) => s.replace('.', '');
+
+/** A row's time, as short as it can be: "10:24" today, "lun" this week, "12 nov", "12 nov 2025". */
+export function shortWhen(iso: string, now: Date): string {
+  const at = new Date(iso);
+  const days = Math.round((startOfDay(now) - startOfDay(at)) / DAY);
+  if (days <= 0) return time.format(at);
+  if (days < 7) return clean(weekday.format(at));
+  if (at.getFullYear() === now.getFullYear()) return clean(dayMonth.format(at));
+  return clean(dayMonthYear.format(at));
+}
+
+/** The label between days of a conversation: "Hoy", "Ayer", "lunes, 1 de diciembre". */
+export function dayLabel(iso: string, now: Date): string {
+  const days = Math.round((startOfDay(now) - startOfDay(new Date(iso))) / DAY);
+  if (days === 0) return 'Hoy';
+  if (days === 1) return 'Ayer';
+  const label = longDay.format(new Date(iso));
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+/** A message's time within its day. */
+export function clockTime(iso: string): string {
+  return time.format(new Date(iso));
+}
+
+/** Messages split by the day they were sent, oldest first, as a conversation shows them. */
+export function byDay<T extends { createdAt: string }>(items: T[], now: Date): { key: string; label: string; items: T[] }[] {
+  const days: { key: string; label: string; items: T[] }[] = [];
+  for (const item of items) {
+    const key = new Date(startOfDay(new Date(item.createdAt))).toISOString();
+    const last = days[days.length - 1];
+    if (last?.key === key) last.items.push(item);
+    else days.push({ key, label: dayLabel(item.createdAt, now), items: [item] });
+  }
+  return days;
 }

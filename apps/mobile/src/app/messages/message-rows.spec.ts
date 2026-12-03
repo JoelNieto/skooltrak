@@ -1,6 +1,6 @@
 import { ChannelSummary, DirectConversationSummary } from '@/shared';
 import { SchoolChoice } from '../core/my-schools';
-import { byLatest, channelRow, directRow, rowSchool } from './message-rows';
+import { byDay, byLatest, channelRow, dayLabel, directRow, personInitials, rowSchool, shortWhen } from './message-rows';
 
 const school = (id: string, name: string, organizationId: string, childIds: string[] = []): SchoolChoice => ({
   id,
@@ -43,6 +43,7 @@ describe('message rows (FR-MOB-003.4)', () => {
     unread: 2,
     lastPostAt: '2026-12-01T10:00:00Z',
     lastPostPreview: 'Mañana no hay clases',
+    children: [],
   } as ChannelSummary;
   const direct = {
     id: 'd1',
@@ -69,6 +70,17 @@ describe('message rows (FR-MOB-003.4)', () => {
     expect(rows[0].link).toEqual(['/messages/direct', 'd1']);
   });
 
+  it('opens a course channel inside the child’s course, naming the child @BR-MOB-003.6', () => {
+    const course = { ...channel, scope: 'COURSE', courseId: 'math', targetName: 'Matemáticas 7', children: [{ id: 'nico', name: 'Nico P' }] } as ChannelSummary;
+    const row = channelRow(course, [north, south]);
+    expect(row.context).toBe('Matemáticas 7 · Nico P');
+    expect(row.link).toEqual(['/courses', 'nico', 'math']);
+    expect(row.query).toEqual({ tab: 'channel', channel: 'c1' });
+    expect(row.avatar).toEqual({ icon: 'book-open' });
+    // Any other channel opens on its own screen.
+    expect(channelRow({ ...course, scope: 'CLASS_GROUP' } as ChannelSummary, [north]).link).toEqual(['/messages/channels', 'c1']);
+  });
+
   it('labels a school inbox conversation with its subject and status', () => {
     const row = directRow(
       { ...direct, kind: 'SCHOOL_INBOX', subject: 'Uniformes', inboxStatus: 'IN_PROGRESS', student: null, school: { id: 'south', name: 'Academia Sur' } },
@@ -76,5 +88,42 @@ describe('message rows (FR-MOB-003.4)', () => {
     );
     expect(row.context).toBe('Uniformes · En atención');
     expect(row.school.name).toBe('Academia Sur');
+  });
+});
+
+describe('times and days in Mensajes', () => {
+  // Thursday, 3 December 2026, 15:00 local time.
+  const now = new Date(2026, 11, 3, 15, 0);
+  const at = (d: number, m = 11, y = 2026, h = 10, min = 24) => new Date(y, m, d, h, min).toISOString();
+
+  it('shortWhen: the time today, the weekday this week, then the date', () => {
+    expect(shortWhen(at(3), now)).toMatch(/^10:24/);
+    expect(shortWhen(at(1), now)).toBe('mar');
+    expect(shortWhen(at(12, 10), now)).toBe('12 nov');
+    expect(shortWhen(at(12, 10, 2025), now)).toBe('12 nov 2025');
+  });
+
+  it('dayLabel and byDay: Hoy, Ayer, then the long date, oldest first', () => {
+    expect(dayLabel(at(3), now)).toBe('Hoy');
+    expect(dayLabel(at(2), now)).toBe('Ayer');
+    expect(dayLabel(at(1), now)).toBe('Martes, 1 de diciembre');
+    const days = byDay(
+      [
+        { id: 'a', createdAt: at(2, 11, 2026, 9) },
+        { id: 'b', createdAt: at(3, 11, 2026, 8) },
+        { id: 'c', createdAt: at(3, 11, 2026, 9) },
+      ],
+      now,
+    );
+    expect(days.map((d) => [d.label, d.items.map((i) => i.id)])).toEqual([
+      ['Ayer', ['a']],
+      ['Hoy', ['b', 'c']],
+    ]);
+  });
+
+  it('personInitials: two letters, skipping what is not a word', () => {
+    expect(personInitials('Tomás Docente')).toBe('TD');
+    expect(personInitials('Prof. Diana Castillo Ruiz')).toBe('PD');
+    expect(personInitials('Ana')).toBe('A');
   });
 });

@@ -22,6 +22,7 @@ import {
   MemberContext,
   memberCanReply,
   memberChannelWhere,
+  channelChildren,
   memberContext,
   MemberKind,
   memberKinds,
@@ -59,7 +60,7 @@ type ChannelRow = Prisma.ChannelGetPayload<{ include: typeof CHANNEL_INCLUDE }>;
 /** The caller's relation to one channel. */
 type Access =
   | { role: 'MANAGER'; channel: ChannelRow; staff: StaffCaller }
-  | { role: 'MEMBER'; channel: ChannelRow; kinds: Set<MemberKind> };
+  | { role: 'MEMBER'; channel: ChannelRow; kinds: Set<MemberKind>; ctx: MemberContext };
 
 const MAX_POSTS = 50;
 const MAX_RECENT = 20;
@@ -124,7 +125,14 @@ export class ChannelsService {
 
     return all
       .map((c) =>
-        this.summary(c, managedIds.has(c.id) ? 'MANAGER' : 'MEMBER', unread.get(c.id) ?? 0, last.get(c.id), toAnswer.get(c.id)),
+        this.summary(
+          c,
+          managedIds.has(c.id) ? 'MANAGER' : 'MEMBER',
+          unread.get(c.id) ?? 0,
+          last.get(c.id),
+          toAnswer.get(c.id),
+          managedIds.has(c.id) ? [] : channelChildren(c, ctx),
+        ),
       )
       .sort((a, b) => Number(a.archived) - Number(b.archived) || (b.lastPostAt ?? '').localeCompare(a.lastPostAt ?? ''));
   }
@@ -386,7 +394,14 @@ export class ChannelsService {
     const unread = manager ? 0 : posts.filter((p) => p.reads.length === 0 && p.authorId !== me.userId).length;
     const canReply = manager ? !isClosed(channel) : memberCanReply(channel, access.kinds);
     return {
-      ...this.summary(channel, access.role, unread, posts[0], manager ? (await this.toAnswerByChannel([channel])).get(channel.id) : 0),
+      ...this.summary(
+        channel,
+        access.role,
+        unread,
+        posts[0],
+        manager ? (await this.toAnswerByChannel([channel])).get(channel.id) : 0,
+        access.role === 'MEMBER' ? channelChildren(channel, access.ctx) : [],
+      ),
       canReply,
       posts: posts.map((p) => this.toPost(p, p.reads[0] ?? null, repliesBy.get(p.id) ?? 0, stats?.get(p.id) ?? null)),
     };
@@ -522,6 +537,7 @@ export class ChannelsService {
     unread: number,
     last: { body: string; createdAt: Date } | undefined,
     toAnswer = 0,
+    children: { id: string; name: string }[] = [],
   ): ChannelSummary {
     return {
       id: c.id,
@@ -547,6 +563,7 @@ export class ChannelsService {
       toAnswer: role === 'MANAGER' ? toAnswer : 0,
       lastPostAt: last?.createdAt.toISOString() ?? null,
       lastPostPreview: last ? preview(last.body) : null,
+      children,
     };
   }
 
@@ -630,7 +647,7 @@ export class ChannelsService {
     const ctx: MemberContext = await memberContext(this.prisma, me.userId);
     const kinds = memberKinds(channel, ctx);
     if (!kinds.size) throw new NotFoundException(CHANNEL_NOT_FOUND);
-    return { role: 'MEMBER', channel, kinds };
+    return { role: 'MEMBER', channel, kinds, ctx };
   }
 
   private async manage(user: AuthUserContext | undefined, channelId: string) {

@@ -97,6 +97,9 @@ export async function audienceMembers(prisma: PrismaService, channel: AudienceCh
 
 /** Where a student sits, to work out which channels reach them. */
 export interface StudentPlacement {
+  /** The student, so a guardian's channel can say which child it is about (MOB-003 BR .6). */
+  studentId: string;
+  studentName: string;
   organizationId: string;
   schoolId: string;
   studyPlanId: string | null;
@@ -112,6 +115,9 @@ export interface MemberContext {
 }
 
 const PLACEMENT_SELECT = {
+  id: true,
+  firstName: true,
+  fatherName: true,
   organizationId: true,
   schoolId: true,
   classGroupId: true,
@@ -122,6 +128,8 @@ const PLACEMENT_SELECT = {
 type PlacementRow = Prisma.StudentGetPayload<{ select: typeof PLACEMENT_SELECT }>;
 
 const toPlacement = (s: PlacementRow): StudentPlacement => ({
+  studentId: s.id,
+  studentName: `${s.firstName} ${s.fatherName}`.trim(),
   organizationId: s.organizationId,
   schoolId: s.schoolId,
   studyPlanId: s.classGroup?.studyPlanId ?? null,
@@ -191,6 +199,15 @@ export function memberKinds(channel: AudienceChannel, ctx: MemberContext): Set<M
   if (channel.audienceStudents && ctx.asStudent.some((p) => placed(channel, p))) kinds.add('STUDENT');
   if (channel.audienceParents && ctx.asParent.some((p) => placed(channel, p))) kinds.add('PARENT');
   return kinds;
+}
+
+/**
+ * MOB-003 BR .6: the caller's children that put them in the channel's audience, as a guardian, so a
+ * channel shows whom it is about and a course's channel can open inside that child's course.
+ */
+export function channelChildren(channel: AudienceChannel, ctx: MemberContext): { id: string; name: string }[] {
+  if (!channel.audienceParents) return [];
+  return ctx.asParent.filter((p) => placed(channel, p)).map((p) => ({ id: p.studentId, name: p.studentName }));
 }
 
 /** BR .5: whether a member may reply. */

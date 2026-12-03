@@ -1,0 +1,340 @@
+import type { AuthUserContext } from '@/auth';
+import { CourseColorKey, DEFAULT_SUBJECT_ICON, resolveCourseColor } from '@/shared';
+import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { enrolledCourses } from '../courses/course-roster';
+import { EffectivePeriod, loadSchoolPeriods } from '../periods/school-periods';
+import { PrismaService } from '../prisma.service';
+import { effectiveGradeMetric, planMetricSelect } from '../study-plans/plan-settings';
+import {
+  ParentCourseDetail,
+  ParentCoursePeriod,
+  ParentCourseRow,
+  ParentCourses,
+  ParentCourseStudent,
+} from './entities/parent-courses.entity';
+import { StudentWorkItem } from './entities/student-home.entity';
+import { addCount, attendanceRate, AttendanceStatusCounts } from './home-attendance';
+import { averageKey, gradeBand, GradeThresholds, round1, toThresholds, weightedAverages } from './home-grades';
+import { pickCurrentPeriod } from './home-period';
+import { addDays, CLOCK, Clock, localMidnight, utcDate } from './home-time';
+import { linkedChildOrThrow } from './parent-home.service';
+import { StudentContext, StudentHomeService, workStatus } from './student-home.service';
+
+export const COURSE_NOT_FOUND = 'Curso no encontrado';
+export const PERIOD_NOT_FOUND = 'Periodo no encontrado';
+
+/** Statuses that count as handed in for the course's *entregas* figure (FR-MOB-003.13). */
+const HANDED_IN = new Set(['ENTREGADO', 'CALIFICADA', 'EXENTA']);
+
+const COURSE_SELECT = {
+  id: true,
+  name: true,
+  shortName: true,
+  color: true,
+  icon: true,
+  subject: { select: { code: true, icon: true } },
+  teacher: { select: { firstName: true, fatherName: true } },
+} as const;
+
+type CourseRow = {
+  id: string;
+  name: string;
+  shortName: string;
+  color: string | null;
+  icon: string | null;
+  subject: { code: string; icon: string | null };
+  teacher: { firstName: string; fatherName: string } | null;
+};
+
+/** Where one request reads from: the linked child, their school year and the selected period. */
+interface Scope {
+  ctx: StudentContext;
+  student: ParentCourseStudent;
+  periods: EffectivePeriod[];
+  period: EffectivePeriod | null;
+  scale: GradeThresholds | null;
+}
+
+/**
+ * A guardian's Cursos (MOB-003-S04): one linked child's courses for a period (FR-MOB-003.9) and one
+ * course's detail (FR-MOB-003.13). Scope: the caller's linked children (BR-HOM-001.9), their active
+ * enrollments and published grades only (BR-MOB-003.7), within the child's organization.
+ */
+@Injectable()
+export class ParentCoursesService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly studentHome: StudentHomeService,
+    @Inject(CLOCK) private readonly clock: Clock,
+  ) {}
+
+  /** FR-MOB-003.9 */
+  async courses(user: AuthUserContext | undefined, studentId: string, periodId?: string): Promise<ParentCourses> {
+    const scope = await this.scope(user, studentId, periodId);
+    const { ctx, period, scale } = scope;
+    const courses: CourseRow[] = await this.prisma.course.findMany({
+      where: { organizationId: ctx.organizationId, ...enrolledCourses({ id: ctx.student.id }) },
+      select: COURSE_SELECT,
+      orderBy: { name: 'asc' },
+    });
+    const courseIds = courses.map((c) => c.id);
+
+    const [averages, work] = await Promise.all([
+      this.averages(ctx, period, courseIds),
+      this.work(ctx, period, courseIds),
+    ]);
+
+    const rows: ParentCourseRow[] = courses.map((course) => {
+      const average = averages.get(course.id);
+      const items = work.filter((w) => w.course.id === course.id);
+      return {
+        ...courseHeader(course),
+        average: average === undefined ? null : round1(average),
+        band: gradeBand(average, scale),
+        overdue: items.filter((w) => w.status === 'VENCIDA').length,
+        pending: items.filter((w) => w.status === 'PENDIENTE').length,
+      };
+    });
+    const values = [...averages.values()];
+
+    return {
+      student: scope.student,
+      periods: scope.periods.map(toPeriod),
+      period: period ? toPeriod(period) : null,
+      scale,
+      average: values.length ? round1(values.reduce((a, b) => a + b, 0) / values.length) : null,
+      courses: rows,
+    };
+  }
+
+  /** FR-MOB-003.13 */
+  async course(
+    user: AuthUserContext | undefined,
+    studentId: string,
+    courseId: string,
+    periodId?: string,
+  ): Promise<ParentCourseDetail> {
+    const scope = await this.scope(user, studentId, periodId);
+    const { ctx, period, scale } = scope;
+    // BR-MOB-003.7: only a course the child is actively enrolled in, in the child's organization.
+    const course: CourseRow | null = await this.prisma.course.findFirst({
+      where: { id: courseId, organizationId: ctx.organizationId, ...enrolledCourses({ id: ctx.student.id }) },
+      select: COURSE_SELECT,
+    });
+    if (!course) throw new NotFoundException(COURSE_NOT_FOUND);
+
+    const group = ctx.student.classGroup;
+    const [averages, work, schedule, grades, attendanceRows] = await Promise.all([
+      this.averages(ctx, period, [course.id]),
+      this.work(ctx, period, [course.id]),
+      group
+        ? this.prisma.classGroupWeeklySchedule.findMany({
+            where: { classGroupId: group.id, courseId: course.id, recess: false },
+            select: { weekday: true, startTime: true, endTime: true, location: true },
+          })
+        : Promise.resolve([]),
+      period
+        ? this.prisma.grade.findMany({
+            where: { courseId: course.id, periodId: period.id, published: true },
+            select: {
+              id: true,
+              title: true,
+              date: true,
+              bucket: { select: { name: true } },
+              studentGrades: { where: { studentId: ctx.student.id }, select: { score: true, excused: true } },
+            },
+            orderBy: [{ date: 'desc' }, { id: 'asc' }],
+          })
+        : Promise.resolve([]),
+      period
+        ? this.prisma.attendanceRecord.groupBy({
+            by: ['status'],
+            where: {
+              studentId: ctx.student.id,
+              attendanceSession: {
+                organizationId: ctx.organizationId,
+                courseId: course.id,
+                date: { gte: utcDate(isoDay(period.startDate)), lte: utcDate(minDay(isoDay(period.endDate), ctx.local.date)) },
+              },
+            },
+            _count: { _all: true },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const counts: AttendanceStatusCounts = {};
+    for (const row of attendanceRows) addCount(counts, row.status, row._count._all);
+    const required = work.filter((w) => w.requireSubmission);
+    const average = averages.get(course.id);
+
+    return {
+      student: scope.student,
+      course: courseHeader(course),
+      schedule: schedule.sort((a, b) => WEEKDAYS.indexOf(a.weekday) - WEEKDAYS.indexOf(b.weekday) || a.startTime.localeCompare(b.startTime)),
+      periods: scope.periods.map(toPeriod),
+      period: period ? toPeriod(period) : null,
+      scale,
+      average: average === undefined ? null : round1(average),
+      band: gradeBand(average, scale),
+      attendance: { rate: attendanceRate(counts), counts },
+      submissions: { handedIn: required.filter((w) => HANDED_IN.has(w.status)).length, total: required.length },
+      work,
+      grades: grades.map((g) => {
+        const cell = g.studentGrades[0];
+        const score = cell?.score == null ? null : cell.score.toNumber();
+        return {
+          id: g.id,
+          title: g.title,
+          date: g.date.toISOString(),
+          bucket: g.bucket?.name ?? null,
+          score: cell?.excused ? null : score,
+          excused: !!cell?.excused,
+          band: cell?.excused ? null : gradeBand(score, scale),
+        };
+      }),
+    };
+  }
+
+  /** The linked child (403 otherwise), their school year's periods, the selected one (BR-MOB-003.8) and the scale. */
+  private async scope(user: AuthUserContext | undefined, studentId: string, periodId?: string): Promise<Scope> {
+    if (!user?.userId) throw new ForbiddenException('Not authenticated');
+    const linked = await linkedChildOrThrow(this.prisma, user.userId, studentId);
+    const ctx = await this.studentHome.contextForStudent(linked.id);
+    const group = ctx.student.classGroup;
+
+    const [periods, planRow] = await Promise.all([
+      loadSchoolPeriods(this.prisma, ctx.student.school.id, ctx.student.school.currentYear),
+      group
+        ? this.prisma.classGroup.findUnique({
+            where: { id: group.id },
+            select: { studyPlan: { select: planMetricSelect({ maximum: true, minimumApproval: true, minimumExcellence: true }) } },
+          })
+        : Promise.resolve(null),
+    ]);
+
+    let period: EffectivePeriod | null;
+    if (periodId) {
+      period = periods.find((p) => p.id === periodId) ?? null;
+      if (!period) throw new NotFoundException(PERIOD_NOT_FOUND);
+    } else {
+      // BR-HOM-001.3: the period containing today, else the most recently ended one.
+      const current = pickCurrentPeriod(periods, ctx.local.date);
+      period = current ? (periods.find((p) => p.id === current.id) ?? null) : null;
+    }
+
+    return {
+      ctx,
+      student: {
+        id: linked.id,
+        name: `${linked.firstName} ${linked.fatherName}`.trim(),
+        classGroup: linked.classGroup,
+        school: linked.school,
+      },
+      periods,
+      period,
+      scale: toThresholds(effectiveGradeMetric(planRow?.studyPlan)),
+    };
+  }
+
+  /** Average of the period's published scores per course (ASM-001 BR .4), keyed by course id. */
+  private async averages(ctx: StudentContext, period: EffectivePeriod | null, courseIds: string[]) {
+    const byCourse = new Map<string, number>();
+    if (!period || !courseIds.length) return byCourse;
+    const scores = await this.prisma.studentGrade.findMany({
+      where: {
+        studentId: ctx.student.id,
+        score: { not: null },
+        grade: { published: true, periodId: period.id, courseId: { in: courseIds }, course: { organizationId: ctx.organizationId } },
+      },
+      select: {
+        studentId: true,
+        score: true,
+        grade: { select: { courseId: true, periodId: true, bucketId: true, bucket: { select: { weight: true } } } },
+      },
+    });
+    const averages = weightedAverages(scores);
+    for (const courseId of courseIds) {
+      const average = averages.get(averageKey(ctx.student.id, courseId, period.id));
+      if (average !== undefined) byCourse.set(courseId, average);
+    }
+    return byCourse;
+  }
+
+  /** The courses' assignments due for the child's group in the period, with their status (BR-HOM-001.12). */
+  private async work(ctx: StudentContext, period: EffectivePeriod | null, courseIds: string[]): Promise<StudentWorkItem[]> {
+    const group = ctx.student.classGroup;
+    if (!period || !group || !courseIds.length) return [];
+    const tz = ctx.local.timezone;
+    const now = this.clock.now();
+    const dates = await this.prisma.assignmentDate.findMany({
+      where: {
+        classGroupId: group.id,
+        date: { gte: localMidnight(isoDay(period.startDate), tz), lt: localMidnight(addDays(isoDay(period.endDate), 1), tz) },
+        assignment: { courseId: { in: courseIds }, course: { organizationId: ctx.organizationId } },
+      },
+      select: {
+        date: true,
+        assignment: {
+          select: {
+            id: true,
+            title: true,
+            type: true,
+            requireSubmission: true,
+            course: { select: { id: true, name: true } },
+            submissions: { where: { studentId: ctx.student.id }, select: { submittedAt: true } },
+            grade: {
+              select: {
+                published: true,
+                studentGrades: { where: { studentId: ctx.student.id }, select: { score: true, excused: true } },
+              },
+            },
+          },
+        },
+      },
+      orderBy: [{ date: 'asc' }, { assignmentId: 'asc' }],
+    });
+
+    return dates.map(({ date, assignment }) => {
+      const submission = assignment.submissions[0];
+      const cell = assignment.grade?.published ? assignment.grade.studentGrades[0] : undefined;
+      const graded = cell ? { score: cell.score === null ? null : cell.score.toNumber(), excused: cell.excused } : null;
+      const status = workStatus(
+        { dueAt: date, requireSubmission: assignment.requireSubmission, submitted: !!submission, graded },
+        now,
+      );
+      return {
+        assignmentId: assignment.id,
+        title: assignment.title,
+        type: assignment.type,
+        requireSubmission: assignment.requireSubmission,
+        course: assignment.course,
+        dueAt: date.toISOString(),
+        status,
+        score: status === 'CALIFICADA' ? (graded?.score ?? null) : null,
+        submittedAt: submission ? submission.submittedAt.toISOString() : null,
+      };
+    });
+  }
+}
+
+const WEEKDAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
+
+function courseHeader(course: CourseRow) {
+  const color: CourseColorKey = resolveCourseColor(course.id, course.color);
+  return {
+    id: course.id,
+    name: course.name,
+    code: course.shortName || course.subject.code,
+    color,
+    // FR-ACA-001.3: the teacher's icon for the course, else the subject's.
+    icon: course.icon ?? course.subject.icon ?? DEFAULT_SUBJECT_ICON,
+    teacherName: course.teacher ? `${course.teacher.firstName} ${course.teacher.fatherName}`.trim() : null,
+  };
+}
+
+function toPeriod(p: EffectivePeriod): ParentCoursePeriod {
+  return { id: p.id, name: p.name, startDate: isoDay(p.startDate), endDate: isoDay(p.endDate) };
+}
+
+const isoDay = (d: Date) => d.toISOString().slice(0, 10);
+const minDay = (a: string, b: string) => (a < b ? a : b);

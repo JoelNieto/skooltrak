@@ -135,6 +135,8 @@ import type {
   NotificationsControllerListParams,
   OrganizationsControllerListInvitationsParams,
   OrganizationsControllerListMembersParams,
+  ParentHomeControllerCourseParams,
+  ParentHomeControllerCoursesParams,
   ParentsControllerFindAllParams,
   ParentsControllerGetCountParams,
   PeriodsControllerFindAllParams,
@@ -13789,6 +13791,90 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
+    );
+  }
+
+/**
+ * @summary Guardian's Cursos: one linked child's courses for a period (FR-MOB-003.9)
+ */
+ parentHomeControllerCourses<TData = void>(studentId: string,
+    params?: ParentHomeControllerCoursesParams, options?: HttpClientBodyOptions): Observable<TData>;
+ parentHomeControllerCourses<TData = void>(studentId: string,
+    params?: ParentHomeControllerCoursesParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ parentHomeControllerCourses<TData = void>(studentId: string,
+    params?: ParentHomeControllerCoursesParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  parentHomeControllerCourses<TData = void>(
+    studentId: string,
+    params?: ParentHomeControllerCoursesParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/home/parent/child/${studentId}/courses`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/home/parent/child/${studentId}/courses`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/home/parent/child/${studentId}/courses`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
+    );
+  }
+
+/**
+ * @summary Guardian's Cursos: one course of a linked child, for a period (FR-MOB-003.13)
+ */
+ parentHomeControllerCourse<TData = void>(studentId: string,
+    courseId: string,
+    params?: ParentHomeControllerCourseParams, options?: HttpClientBodyOptions): Observable<TData>;
+ parentHomeControllerCourse<TData = void>(studentId: string,
+    courseId: string,
+    params?: ParentHomeControllerCourseParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ parentHomeControllerCourse<TData = void>(studentId: string,
+    courseId: string,
+    params?: ParentHomeControllerCourseParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  parentHomeControllerCourse<TData = void>(
+    studentId: string,
+    courseId: string,
+    params?: ParentHomeControllerCourseParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/home/parent/child/${studentId}/courses/${courseId}`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/home/parent/child/${studentId}/courses/${courseId}`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/home/parent/child/${studentId}/courses/${courseId}`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
     );
   }
 

@@ -19,7 +19,9 @@ const ana = `${data.relatedStudents[0]} E2E`;
 let channelId: string;
 
 async function webBearer(request: APIRequestContext, persona: keyof typeof personas) {
-  const res = await request.post(`${API}/v1/auth/login`, { data: { email: personas[persona].email, password: E2E_PASSWORD } });
+  const res = await request.post(`${API}/v1/auth/login`, {
+    data: { email: personas[persona].email, password: E2E_PASSWORD },
+  });
   expect(res.ok()).toBeTruthy();
   return { Authorization: `Bearer ${((await res.json()) as { accessToken: string }).accessToken}` };
 }
@@ -67,17 +69,30 @@ test('one list with channels and direct conversations, each with its school, and
   await expect(channel).toContainText(POST.slice(0, 20));
   await expect(channel.getByLabel('1 sin leer')).toBeVisible();
 
-  const direct = list.getByRole('listitem').filter({ hasText: `Sobre ${ana}` });
+  const direct = list
+    .getByRole('listitem')
+    .filter({ hasText: `Sobre ${ana}` })
+    .filter({ hasText: teacherName });
   await expect(direct).toContainText(teacherName);
   await expect(direct).toContainText(`${data.school} · Directo`);
 
   // Filters.
   await page.getByRole('group', { name: 'Tipo' }).getByRole('button', { name: 'Directos' }).click();
   await expect(list.getByRole('listitem').filter({ hasText: CHANNEL })).toHaveCount(0);
-  await expect(list.getByRole('listitem').filter({ hasText: `Sobre ${ana}` })).toBeVisible();
+  await expect(
+    list
+      .getByRole('listitem')
+      .filter({ hasText: `Sobre ${ana}` })
+      .filter({ hasText: teacherName }),
+  ).toBeVisible();
   await page.getByRole('group', { name: 'Tipo' }).getByRole('button', { name: 'Canales' }).click();
   await expect(list.getByRole('listitem').filter({ hasText: CHANNEL })).toBeVisible();
-  await expect(list.getByRole('listitem').filter({ hasText: `Sobre ${ana}` })).toHaveCount(0);
+  await expect(
+    list
+      .getByRole('listitem')
+      .filter({ hasText: `Sobre ${ana}` })
+      .filter({ hasText: teacherName }),
+  ).toHaveCount(0);
 });
 
 test('opening a channel marks it read, and a post that asks for it is confirmed @FR-MOB-003.5 @FR-MOB-003.7', async ({
@@ -96,7 +111,9 @@ test('opening a channel marks it read, and a post that asks for it is confirmed 
 
   // Saved on the server: read and confirmed for Paula.
   const paula = await phoneBearer(request, personas.parent.email);
-  const detail = (await (await request.get(`${API}/v1/communication/channels/${channelId}`, { headers: paula })).json()) as {
+  const detail = (await (
+    await request.get(`${API}/v1/communication/channels/${channelId}`, { headers: paula })
+  ).json()) as {
     unread: number;
     posts: { body: string; readAt: string | null; confirmedAt: string | null }[];
   };
@@ -106,14 +123,23 @@ test('opening a channel marks it read, and a post that asks for it is confirmed 
 
   await page.getByRole('link', { name: 'Mensajes' }).first().click();
   await expect(
-    page.getByRole('list', { name: 'Conversaciones' }).getByRole('listitem').filter({ hasText: CHANNEL }).getByLabel(/sin leer/),
+    page
+      .getByRole('list', { name: 'Conversaciones' })
+      .getByRole('listitem')
+      .filter({ hasText: CHANNEL })
+      .getByLabel(/sin leer/),
   ).toHaveCount(0);
 });
 
-test('a direct conversation opens from the list, read-only for now @FR-MOB-003.6', async ({ page }) => {
+test('a direct conversation opens from the list @FR-MOB-003.6', async ({ page }) => {
   await signIn(page, personas.parent.email);
   await page.getByTestId('messages-tab').click();
-  await page.getByRole('list', { name: 'Conversaciones' }).getByRole('listitem').filter({ hasText: `Sobre ${ana}` }).click();
+  await page
+    .getByRole('list', { name: 'Conversaciones' })
+    .getByRole('listitem')
+    .filter({ hasText: `Sobre ${ana}` })
+    .filter({ hasText: teacherName })
+    .click();
   await expect(page).toHaveURL(/\/messages\/direct\//);
   await expect(page.getByRole('log', { name: 'Mensajes' })).toContainText(data.familyThread.parentMessage);
 });
@@ -122,6 +148,8 @@ test('another family can’t open the channel @BR-MOB-003.1', async ({ request }
   const marta = await phoneBearer(request, data.multiSchoolGuardian.email);
   const res = await request.get(`${API}/v1/communication/channels/${channelId}`, { headers: marta });
   expect([403, 404]).toContain(res.status());
-  const list = (await (await request.get(`${API}/v1/communication/channels`, { headers: marta })).json()) as { id: string }[];
+  const list = (await (await request.get(`${API}/v1/communication/channels`, { headers: marta })).json()) as {
+    id: string;
+  }[];
   expect(list.map((c) => c.id)).not.toContain(channelId);
 });

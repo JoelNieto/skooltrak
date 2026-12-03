@@ -54,6 +54,11 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./messages/messages').then((m) => m.Messages),
       },
       {
+        path: 'messages/new',
+        title: 'Nuevo mensaje · Skooltrak',
+        loadComponent: () => import('./messages/new-message').then((m) => m.NewMessage),
+      },
+      {
         path: 'messages/channels/:id',
         title: 'Canal · Skooltrak',
         loadComponent: () => import('./messages/channel-view').then((m) => m.ChannelView),

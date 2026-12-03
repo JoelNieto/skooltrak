@@ -4,27 +4,32 @@ import { Button } from '#/ui/button';
 import { EmptyState } from '#/ui/empty-state';
 import { Icon } from '#/ui/icon';
 import { Skeleton } from '#/ui/skeleton';
-import { ChannelDetail, ChannelPost } from '@/shared';
+import { ChannelDetail, ChannelPost, ChannelReply, ChannelReplyThread } from '@/shared';
 import { HttpClient } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { catchError, firstValueFrom, map, of, switchMap, tap } from 'rxjs';
 import { MySchools } from '../core/my-schools';
+import { Session } from '../core/session';
 import { Unread } from '../core/unread';
+import { Composer } from './composer';
 import { rowSchool } from './message-rows';
+import { sendErrorText } from './send-error';
 
 const when = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 /**
- * FR-MOB-003.5 (reading and confirming) and .7: a channel's posts. Opening it marks its posts read on
- * the server; a post that asks for it can be confirmed. Confirmations are saved only on the server,
- * and a failed one says so and can be retried (BR-MOB-003.5). Replies arrive with MOB-003-S03.
+ * FR-MOB-003.5 and .7: a channel's posts. Opening it marks its posts read on the server; a post that
+ * asks for it can be confirmed. Confirmations are saved only on the server, and a failed one says so
+ * and can be retried (BR-MOB-003.5). Where the channel lets parents reply (`canReply`), *Responder*
+ * opens the post's replies with a box (MOB-003-S03, COM-003 FR .10): in a private channel the
+ * guardian sees only their own thread with the channel's managers.
  */
 @Component({
   selector: 'mob-channel-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Alert, Badge, Button, EmptyState, Icon, RouterLink, Skeleton],
+  imports: [Alert, Badge, Button, Composer, EmptyState, Icon, RouterLink, Skeleton],
   template: `
     <div class="page" data-testid="channel">
       <a routerLink="/messages" class="back"><ui-icon name="arrow-left" /> Mensajes</a>
@@ -81,8 +86,59 @@ const when = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', hou
                     }
                   }
                 }
-                @if (p.replyCount > 0) {
-                  <p class="replies">{{ p.replyCount === 1 ? '1 respuesta' : p.replyCount + ' respuestas' }}</p>
+                @if (replyable(c) || replyCount(p) > 0) {
+                  <button
+                    type="button"
+                    class="replies-toggle"
+                    [attr.aria-expanded]="openPost() === p.id"
+                    [attr.aria-controls]="'replies-' + p.id"
+                    (click)="toggleReplies(p)"
+                  >
+                    <ui-icon name="message-circle" />
+                    {{ replyLabel(c, p) }}
+                  </button>
+                }
+                @if (openPost() === p.id) {
+                  <section class="thread" [id]="'replies-' + p.id" [attr.aria-label]="'Respuestas a ' + (p.author?.name ?? 'la publicación')">
+                    @if (replies.error()) {
+                      <div uiAlert tone="danger">
+                        <span>No se pudieron cargar las respuestas.</span>
+                        <button uiButton variant="ghost" size="sm" type="button" (click)="replies.reload()">Reintentar</button>
+                      </div>
+                    } @else if (replies.value(); as list) {
+                      @if (list.length) {
+                        <ol class="reply-list" role="list">
+                          @for (r of list; track r.id) {
+                            <li class="reply" [class.mine]="isMine(r)" [attr.data-reply]="r.id">
+                              <span class="reply-meta">
+                                <strong>{{ isMine(r) ? 'Tú' : (r.author?.name ?? 'Escuela') }}</strong>
+                                @if (r.fromManager) {
+                                  <span uiBadge tone="info" size="sm">Docente</span>
+                                }
+                                <span>{{ date(r.createdAt) }}</span>
+                              </span>
+                              <span class="reply-body">{{ r.body }}</span>
+                            </li>
+                          }
+                        </ol>
+                      }
+                      @if (replyable(c)) {
+                        <p class="privacy">
+                          {{ c.replyVisibility === 'PRIVATE' ? 'Solo tú y quienes administran el canal ven tus respuestas.' : 'Todos en el canal ven las respuestas.' }}
+                        </p>
+                        <mob-composer
+                          [(draft)]="replyDraft"
+                          [sending]="replySending()"
+                          [failed]="replyFailed()"
+                          label="Respuesta"
+                          placeholder="Escribe tu respuesta…"
+                          (send)="reply(c, p, $event)"
+                        />
+                      }
+                    } @else {
+                      <div uiSkeleton class="block h-12 w-full" aria-busy="true" aria-label="Cargando respuestas"></div>
+                    }
+                  </section>
                 }
               </li>
             }
@@ -172,9 +228,66 @@ const when = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', hou
       font-size: 0.875rem;
       color: var(--color-success);
     }
-    .replies {
+    .replies-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      min-height: 2.75rem;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--ui-action);
+      font: inherit;
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+    .thread {
+      align-self: stretch;
+      display: flex;
+      flex-direction: column;
+      gap: 0.625rem;
+      padding-top: 0.625rem;
+      border-top: 1px solid var(--ui-line);
+    }
+    .reply-list {
+      list-style: none;
       margin: 0;
-      font-size: 0.8125rem;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .reply {
+      display: flex;
+      flex-direction: column;
+      gap: 0.125rem;
+      max-width: 90%;
+      padding: 0.5rem 0.75rem;
+      border-radius: 0.875rem;
+      background: var(--ui-surface-2);
+    }
+    .reply.mine {
+      align-self: flex-end;
+      background: var(--ui-action-subtle);
+    }
+    .reply-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.375rem;
+      font-size: 0.75rem;
+      color: var(--ui-ink-muted);
+    }
+    .reply-meta strong {
+      color: var(--ui-ink-strong);
+    }
+    .reply-body {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .privacy {
+      margin: 0;
+      font-size: 0.75rem;
       color: var(--ui-ink-muted);
     }
     .mt {
@@ -234,6 +347,76 @@ export class ChannelView {
       this.failed.set(p.id);
     } finally {
       this.confirming.set(null);
+    }
+  }
+
+  // ── Replies (MOB-003-S03) ──
+  readonly #session = inject(Session);
+  /** The post whose replies are open; one at a time. */
+  protected readonly openPost = signal<string | null>(null);
+  protected readonly replyDraft = signal('');
+  protected readonly replySending = signal(false);
+  protected readonly replyFailed = signal<string | null>(null);
+  /** How far each post's count moved since the channel loaded, so it follows without a reload. */
+  readonly #added = signal<Record<string, number>>({});
+  private readonly composer = viewChild(Composer);
+
+  protected readonly replies = rxResource({
+    params: () => {
+      const postId = this.openPost();
+      return postId ? { channelId: this.id(), postId } : undefined;
+    },
+    stream: ({ params }) =>
+      this.#http
+        .get<ChannelReplyThread[]>(`/api/v1/communication/channels/${params.channelId}/posts/${params.postId}/replies`)
+        .pipe(map((threads) => threads.flatMap((t) => t.replies))),
+  });
+
+  /** COM-003 FR .10: members reply where the channel allows it, never in an archived or closed one. */
+  protected replyable(c: ChannelDetail): boolean {
+    return c.canReply && !c.archived;
+  }
+
+  protected replyCount(p: ChannelPost): number {
+    return p.replyCount + (this.#added()[p.id] ?? 0);
+  }
+
+  protected replyLabel(c: ChannelDetail, p: ChannelPost): string {
+    const n = this.replyCount(p);
+    const count = n === 1 ? '1 respuesta' : `${n} respuestas`;
+    if (!this.replyable(c)) return `Ver ${count}`;
+    return n ? `${count} · Responder` : 'Responder';
+  }
+
+  protected toggleReplies(p: ChannelPost): void {
+    this.openPost.update((open) => (open === p.id ? null : p.id));
+    this.replyDraft.set('');
+    this.replyFailed.set(null);
+  }
+
+  protected isMine(r: ChannelReply): boolean {
+    const me = this.#session.user()?.id;
+    return !!me && r.author?.id === me;
+  }
+
+  /** Sent only on *Enviar*; a failure keeps the text and says why (BR-MOB-003.9). */
+  protected async reply(c: ChannelDetail, p: ChannelPost, body: string): Promise<void> {
+    this.replySending.set(true);
+    this.replyFailed.set(null);
+    try {
+      const thread = await firstValueFrom(
+        this.#http.post<ChannelReplyThread>(`/api/v1/communication/channels/${c.id}/posts/${p.id}/replies`, { body }),
+      );
+      // A private channel answers with the guardian's own thread, a public one with every reply: either
+      // way, what the guardian can see, which is what the post's count counts.
+      this.replies.set(thread.replies);
+      this.#added.update((m) => ({ ...m, [p.id]: thread.replies.length - p.replyCount }));
+      this.replyDraft.set('');
+      this.composer()?.reset();
+    } catch (error) {
+      this.replyFailed.set(sendErrorText(error));
+    } finally {
+      this.replySending.set(false);
     }
   }
 

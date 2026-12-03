@@ -97,7 +97,7 @@ export interface ParentCourseDetailResponse {
   grades: ParentCourseGrade[];
 }
 
-const WEEKDAY_SHORT: Record<ParentWeekday, string> = {
+export const WEEKDAY_SHORT: Record<ParentWeekday, string> = {
   MONDAY: 'Lun',
   TUESDAY: 'Mar',
   WEDNESDAY: 'Mié',

@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [MOB-003](../frd/MOB-003-family-mobile-experience.md) |
 | **Implements** | FR-MOB-003.4, .5 (reading and confirming; replies are S03), .7 · FR-MOB-003.6 reading part (replying is S03) · BR-MOB-003.1, .2, .5, .6 |
-| **Status** | In review |
+| **Status** | Done |
 | **Branch** | `claude/serene-meitner-pp4x4d` |
 | **Estimate** | 2–3 days |
 

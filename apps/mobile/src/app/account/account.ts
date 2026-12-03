@@ -13,7 +13,8 @@ import { Push } from '../core/push';
 import { Session } from '../core/session';
 
 /**
- * Account screen (FRD §7): name, email, version (with the live update it runs) and sign-out (FR-MOB-001.4).
+ * Account screen (FRD §7): name, email, version (with the live update it runs) and sign-out (FR-MOB-001.4),
+ * and the way to the children's Horario (MOB-003-S07).
  * "Eliminar mi cuenta" arrives with MOB-001-S04.
  */
 @Component({
@@ -23,6 +24,11 @@ import { Session } from '../core/session';
   template: `
     <section class="screen" data-testid="account">
       <h1 class="title">Mi cuenta</h1>
+      <a class="shortcut" routerLink="/schedule" data-testid="schedule-link">
+        <ui-icon name="calendar-clock" />
+        <span>Horario de clases</span>
+        <ui-icon name="chevron-right" class="chev" />
+      </a>
       <dl class="facts">
         <div>
           <dt>Nombre</dt>
@@ -90,6 +96,25 @@ import { Session } from '../core/session';
       margin: 0;
       font-family: var(--font-display);
       font-size: 1.5rem;
+    }
+    .shortcut {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-height: 3.25rem;
+      padding: 0.75rem 0.875rem;
+      border: 1px solid var(--ui-line);
+      border-radius: var(--radius-box);
+      background: var(--ui-surface-1);
+      color: inherit;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .shortcut > span {
+      flex: 1;
+    }
+    .shortcut .chev {
+      color: var(--ui-ink-muted);
     }
     .screen {
       display: flex;

@@ -37,7 +37,7 @@ The mobile app never shows more than the web shows to the same person. Other rol
 - **FR-MOB-003.14**: From Mensajes (*Escribir*), the guardian starts a conversation as on the web (COM-004): they pick the child (when they have several), then one of the child's teachers who accept parent messages (with the courses they teach the child, *Consejero/a de …* and their *horario de atención*), or **Personal de la escuela** of the child's school (once it has a handler, with a category and a subject). Sending opens the conversation. Writing to a teacher who already has a conversation about that child reopens it (COM-004 BR .1–.3); each message to the school starts a new one (COM-004 BR .5). *Added 2026-12-03: the question in §10 was decided "as on the web".*
 
 ### Courses and schedule
-- **FR-MOB-003.8**: Horario shows each child's weekly class schedule (read-only), with a switcher between children.
+- **FR-MOB-003.8**: Horario shows each child's weekly class schedule (read-only), with a switcher between children (no *Todos*, remembered as Inicio's FR .3). It shows one day at a time, opening on today by the school's clock: the classes in order with their times, the course's color and icon, the teacher and the room (*Virtual* for remote classes), *Ahora* on the class under way and breaks as *Recreo*. A class opens the course's detail (FR .13). It opens from Inicio's one-child view (on that child) and from Mi cuenta (S07).
 - **FR-MOB-003.9**: The **Cursos** tab shows one child's courses for a period (*amended 2026-12-03 to follow the design's Cursos screen; it was a per-course grades list*):
   - a switcher with one button per linked child (no *Todos*: courses belong to one child), remembered like Inicio's (FR .3);
   - a period switcher with the periods of the child's school year, opening on the current one (BR-HOM-001.3);
@@ -87,7 +87,7 @@ Reused as is: the endpoints behind the web parent pages (`home`, `parent`, `comm
 Responses are untyped in the generated OpenAPI client (see `docs/api-clients.md`), so mobile keeps using hand-written data-access services, as the web does. Any slice that touches a controller adds the response types.
 
 ## 7. UX
-- Bottom tabs, as in the design: **Inicio · Cursos · Mensajes · Pagos · Más**. *Pagos* arrives with FIN-001 (FR .12); until then the bar has four tabs. Horario (FR .8) and Notificaciones (FR .10) open from *Más* and from Inicio; their slices decide the exact entry point. (*Amended 2026-12-03*: the earlier plan had *Horario* and *Notificaciones* as tabs.)
+- Bottom tabs, as in the design: **Inicio · Cursos · Mensajes · Pagos · Más**. *Pagos* arrives with FIN-001 (FR .12); until then the bar has four tabs. Horario (FR .8) and Notificaciones (FR .10) open from *Más* and from Inicio; their slices decide the exact entry point (Horario: *Horario de clases* on Inicio's one-child view and in Mi cuenta, S07). (*Amended 2026-12-03*: the earlier plan had *Horario* and *Notificaciones* as tabs.)
 - Each section loads on its own with a skeleton and an inline *"Reintentar"* on error, as in FR-HOM-001.3.
 - Pull to refresh on lists. Large touch targets, text that follows the system font size, and screen-reader labels.
 - States: empty, loading, error, offline, no permission.
@@ -118,11 +118,11 @@ Responses are untyped in the generated OpenAPI client (see `docs/api-clients.md`
 ## 11. Slices
 | Slice | Title | FRs | Status |
 |---|---|---|---|
-| [MOB-003-S01](../slices/MOB-003-S01-inicio.md) | Inicio for guardians: Todos los hijos plus one child | .1 .2 .3 | In review |
-| [MOB-003-S02](../slices/MOB-003-S02-mensajes.md) | Mensajes: one list across schools, read channels, confirm reading | .4 .5 .7 | In review |
-| [MOB-003-S03](../slices/MOB-003-S03-responder.md) | Reply in channels and conversations, and write to a teacher or the school | .5 .6 .14 | In progress |
-| [MOB-003-S04](../slices/MOB-003-S04-cursos.md) | Cursos: each child's courses for a period, and a course's detail | .9 .13 | In progress |
+| [MOB-003-S01](../slices/MOB-003-S01-inicio.md) | Inicio for guardians: Todos los hijos plus one child | .1 .2 .3 | Done |
+| [MOB-003-S02](../slices/MOB-003-S02-mensajes.md) | Mensajes: one list across schools, read channels, confirm reading | .4 .5 .7 | Done |
+| [MOB-003-S03](../slices/MOB-003-S03-responder.md) | Reply in channels and conversations, and write to a teacher or the school | .5 .6 .14 | Merged (one combined e2e rerun pending) |
+| [MOB-003-S04](../slices/MOB-003-S04-cursos.md) | Cursos: each child's courses for a period, and a course's detail | .9 .13 | Done |
 | MOB-003-S05 | Notification center | .10 | Proposed |
 | MOB-003-S06 | Offline reading | .11 | Proposed |
-| MOB-003-S07 | Horario per child | .8 | Proposed |
+| [MOB-003-S07](../slices/MOB-003-S07-horario.md) | Horario per child | .8 | In progress |
 | FIN-001 (new slice) | Parent finance pages inside the app | .12 | Proposed |

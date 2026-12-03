@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [MOB-003](../frd/MOB-003-family-mobile-experience.md) |
 | **Implements** | FR-MOB-003.5 (replies), .6 (replies), .14 · BR-MOB-003.1, .5, .6, .9 · COM-003 FR .10, .13 and COM-004 FR .1, .2, .6, .7 as the guardian sees them |
-| **Status** | In progress |
+| **Status** | Merged (one combined e2e rerun pending) |
 | **Branch** | `feat/MOB-003-S03-responder` |
 | **Estimate** | 2–3 days |
 | **Design** | [Skooltrak Mobile — Parent App](https://claude.ai/artifact/KkYEPjQKBSjG2tAmTef6kP): *Conversation* (composer bar) and *Messages* (*Escribir*) |

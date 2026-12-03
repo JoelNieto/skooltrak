@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [MOB-003](../frd/MOB-003-family-mobile-experience.md) |
 | **Implements** | FR-MOB-003.9, .13 · BR-MOB-003.1, .2, .6, .7, .8 · the *Cursos* tab of §7 |
-| **Status** | In progress |
+| **Status** | Done |
 | **Branch** | `feat/MOB-003-S04-cursos` |
 | **Estimate** | 2–3 days |
 | **Design** | [Skooltrak Mobile — Parent App](https://claude.ai/artifact/KkYEPjQKBSjG2tAmTef6kP): *Courses* and *Course detail* |

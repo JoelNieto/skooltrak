@@ -147,7 +147,7 @@ describe('Push (MOB-002-S01)', () => {
     await flush();
     await flush();
     expect(chooseOrganization).toHaveBeenCalledWith('o2');
-    expect(navigate).toHaveBeenCalledWith(['/messages/direct', 'd1']);
+    expect(navigate).toHaveBeenCalledWith(['/messages/direct', 'd1'], { queryParams: undefined });
   });
 
   it('opens nothing when the guardian has no school in that organization', async () => {

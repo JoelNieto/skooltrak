@@ -49,7 +49,11 @@ The mobile app never shows more than the web shows to the same person. Other rol
   - three tabs: **Tareas** (the course's assignments due in the period, with the status of BR-HOM-001.12: *Vencida*, *Pendiente*, *Entregado*, *Calificada · 4.5*, *Exenta*, *Presencial*), **Notas** (the course's **published** grades in the period, newest first, with the child's score, *Exenta* or *"—"*), and **Asistencia** (the child's records in this course by status: presente, tarde, ausente, excusado).
 
 ### Notifications
-- **FR-MOB-003.10**: Notificaciones lists the guardian's in-app notifications from all schools, newest first. Each can be marked as read, and tapping one opens what it is about.
+- **FR-MOB-003.10**: Notificaciones lists the guardian's in-app notifications from all schools, newest first. Each can be marked as read, and tapping one opens what it is about. (*Detailed 2026-12-03, S05*:)
+  - It opens from a bell on the top bar, on every screen of the family app, with the unread count across schools.
+  - Each row shows the title, the text, the child and the school (BR .6) and when; unread rows stand out.
+  - Opening one marks it read and goes to its screen in its school: the conversation, the channel, or the course's *Notas* or *Asistencia* tab. *Marcar todas como leídas* clears them all.
+  - What a guardian is notified of is BR .10.
 
 ### Offline
 - **FR-MOB-003.11**: What the guardian loaded last (Inicio, the Mensajes list and open conversations, Horario, Calificaciones) stays readable without a connection. A banner says *"Sin conexión · actualizado hace…"*. Actions that need the network (reply, confirm, mark read) are disabled and explain why.
@@ -69,8 +73,17 @@ The mobile app never shows more than the web shows to the same person. Other rol
 - **BR-MOB-003.8**: The period must be one of the child's school year (school overrides included, `loadSchoolPeriods`). Any other `periodId` answers **404** *"Periodo no encontrado"*. Without `periodId` the current period applies; a school with no periods gets an empty Cursos with *"Tu colegio aún no tiene periodos"*.
 - **BR-MOB-003.9**: A message or reply is sent only when the guardian presses *Enviar*. While it is being sent the button is busy; if it fails, the text stays in the box with *"No se pudo enviar. Intenta de nuevo."* (BR .5). The server's refusals are shown as it words them: a closed conversation (*"Esta conversación está cerrada"*, no box shown), a channel without parent replies (no *Responder*), a teacher who stopped accepting messages (*"Este docente no recibe mensajes nuevos de acudientes"*), a school without a handler (*Personal de la escuela* isn't offered).
 
+- **BR-MOB-003.10**: A guardian gets an in-app notification (*decided 2026-12-03*) when:
+  - a teacher or the school's office writes in their conversation (*Mensaje de Tomás Docente* / *Mensaje de la escuela*; the school inbox never names who answered, COM-004 BR .14). Later messages update the unread one rather than adding more;
+  - a post in a channel whose audience includes them asks to confirm reading (COM-003 FR .8);
+  - their child is marked absent or late in a class, once per record and status;
+  - a published grade has their child's score, once per grade and child (scores saved while the grade is a draft notify when it is published).
+
+  Nobody is notified of their own action. Each notification records its school, its child (when there is one) and where it leads. These are made on the server, so the web's notifications page lists them too. Push for them, and per-type settings, are MOB-002.
+
 ## 5. Data
 - No new tables. Reads: `Parent`, `Student`, `Channel*`, `DirectConversation` and `DirectMessage`, `Notification`, grade and schedule models, and the finance models for FR .12.
+- `Notification` gains `organizationId`, `studentId` and `link` (a web path with `?org=`, MOB-004 FR .2), all nullable, for BR .6 and FR .10 (S05). Older notifications have none.
 - Tenancy: scoped per signed-in user through the `Parent` profiles that link them to children; each organization's data is filtered by its own `organizationId`.
 - The offline cache lives only on the phone.
 
@@ -81,13 +94,14 @@ Reused as is: the endpoints behind the web parent pages (`home`, `parent`, `comm
 |---|---|---|---|
 | `GET /api/v1/home/parent/attention?child=all` *(new, only if needed)* | Alerts for all linked children in one call, if the per-child calls prove too chatty on a phone | `VIEW_GRADES` | .1 |
 | `GET …?since=<cursor>` *(new parameter, from [MOB-002](MOB-002-notifications-and-live-updates.md))* | Catch up after a gap | existing | .11 |
+| `GET /api/v1/notifications` *(S05: each item adds `school`, `student`, `link`)*; `PATCH …/:id/read`, `PATCH …/read` | The guardian's notifications across schools, and read marks | signed in; always the caller's own | .10 |
 | `GET /api/v1/home/parent/child/:studentId/courses?periodId=` *(new, S04)* | One child's courses for a period, with averages, bands and work counts, the school year's periods and the scale | `VIEW_GRADES` + linked child | .9 |
 | `GET /api/v1/home/parent/child/:studentId/courses/:courseId?periodId=` *(new, S04)* | One course's detail: teacher, weekly times, average, attendance, entregas, assignments, published grades | `VIEW_GRADES` + linked child + enrolled course | .13 |
 
 Responses are untyped in the generated OpenAPI client (see `docs/api-clients.md`), so mobile keeps using hand-written data-access services, as the web does. Any slice that touches a controller adds the response types.
 
 ## 7. UX
-- Bottom tabs, as in the design: **Inicio · Cursos · Mensajes · Pagos · Más**. *Pagos* arrives with FIN-001 (FR .12); until then the bar has four tabs. Horario (FR .8) and Notificaciones (FR .10) open from *Más* and from Inicio; their slices decide the exact entry point (Horario: *Horario de clases* on Inicio's one-child view and in Mi cuenta, S07). (*Amended 2026-12-03*: the earlier plan had *Horario* and *Notificaciones* as tabs.)
+- Bottom tabs, as in the design: **Inicio · Cursos · Mensajes · Pagos · Más**. *Pagos* arrives with FIN-001 (FR .12); until then the bar has four tabs. Horario (FR .8) and Notificaciones (FR .10) open from *Más* and from Inicio; their slices decide the exact entry point (Horario: *Horario de clases* on Inicio's one-child view and in Mi cuenta, S07; Notificaciones: the bell on the top bar, on every screen, S05). (*Amended 2026-12-03*: the earlier plan had *Horario* and *Notificaciones* as tabs.)
 - Each section loads on its own with a skeleton and an inline *"Reintentar"* on error, as in FR-HOM-001.3.
 - Pull to refresh on lists. Large touch targets, text that follows the system font size, and screen-reader labels.
 - States: empty, loading, error, offline, no permission.
@@ -122,7 +136,7 @@ Responses are untyped in the generated OpenAPI client (see `docs/api-clients.md`
 | [MOB-003-S02](../slices/MOB-003-S02-mensajes.md) | Mensajes: one list across schools, read channels, confirm reading | .4 .5 .7 | Done |
 | [MOB-003-S03](../slices/MOB-003-S03-responder.md) | Reply in channels and conversations, and write to a teacher or the school | .5 .6 .14 | Merged (one combined e2e rerun pending) |
 | [MOB-003-S04](../slices/MOB-003-S04-cursos.md) | Cursos: each child's courses for a period, and a course's detail | .9 .13 | Done |
-| MOB-003-S05 | Notification center | .10 | Proposed |
+| [MOB-003-S05](../slices/MOB-003-S05-notificaciones.md) | Notification center, and what notifies a guardian | .10 · BR .10 | In progress |
 | MOB-003-S06 | Offline reading | .11 | Proposed |
-| [MOB-003-S07](../slices/MOB-003-S07-horario.md) | Horario per child | .8 | In progress |
+| [MOB-003-S07](../slices/MOB-003-S07-horario.md) | Horario per child | .8 | Done |
 | FIN-001 (new slice) | Parent finance pages inside the app | .12 | Proposed |

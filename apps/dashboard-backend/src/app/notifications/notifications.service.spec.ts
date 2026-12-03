@@ -9,7 +9,19 @@ describe('NotificationsService', () => {
     const prisma = {
       notification: {
         findMany: jest.fn().mockResolvedValue([
-          { id: 'n1', type: 'LOW_GRADE_HOMEROOM', title: 't', message: 'm', read: false, relatedId: 'G1:S1', createdAt: at },
+          { id: 'n1', type: 'LOW_GRADE_HOMEROOM', title: 't', message: 'm', read: false, relatedId: 'G1:S1', createdAt: at, link: null, organization: null, student: null },
+          {
+            id: 'n2',
+            type: 'GRADE_PUBLISHED',
+            title: 'Nueva calificación',
+            message: 'Ana Méndez obtuvo 4.0',
+            read: false,
+            relatedId: 'G2:S1',
+            createdAt: at,
+            link: '/parent/progress?student=S1&org=org-2',
+            organization: { id: 'org-2', name: 'Fundación Norte' },
+            student: { id: 'S1', firstName: 'Ana', fatherName: 'Méndez', school: { name: 'Colegio Norte' } },
+          },
         ]),
         count: jest.fn().mockResolvedValue(3),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -23,7 +35,22 @@ describe('NotificationsService', () => {
     const { prisma, service } = build();
     const list = await service.list(user, { unread: true, type: 'LOW_GRADE_HOMEROOM', take: 500 });
     expect(list).toEqual({
-      notifications: [{ id: 'n1', type: 'LOW_GRADE_HOMEROOM', title: 't', message: 'm', read: false, relatedId: 'G1:S1', createdAt: at.toISOString() }],
+      notifications: [
+        { id: 'n1', type: 'LOW_GRADE_HOMEROOM', title: 't', message: 'm', read: false, relatedId: 'G1:S1', createdAt: at.toISOString(), link: null, school: null, student: null },
+        {
+          id: 'n2',
+          type: 'GRADE_PUBLISHED',
+          title: 'Nueva calificación',
+          message: 'Ana Méndez obtuvo 4.0',
+          read: false,
+          relatedId: 'G2:S1',
+          createdAt: at.toISOString(),
+          // MOB-003-S05: the child's school, the child and where it leads.
+          link: '/parent/progress?student=S1&org=org-2',
+          school: { organizationId: 'org-2', name: 'Colegio Norte' },
+          student: { id: 'S1', name: 'Ana Méndez' },
+        },
+      ],
       unread: 3,
     });
     expect(prisma.notification.findMany).toHaveBeenCalledWith(

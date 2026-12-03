@@ -2,6 +2,7 @@ import { Icon } from '#/ui/icon';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { MySchools } from '../core/my-schools';
+import { NotificationCount } from '../core/notification-count';
 import { Push } from '../core/push';
 import { Unread } from '../core/unread';
 import { SchoolCrest } from '../schools/school-crest';
@@ -9,7 +10,7 @@ import { SchoolCrest } from '../schools/school-crest';
 /**
  * The guardian's app frame (MOB-003 §7): the active school on top (FR-MOB-001.7) and the bottom
  * tabs, as in the design: Inicio (MOB-003-S01), Cursos (S04), Mensajes with the unread total (S02)
- * and Más (account, school picker); Pagos arrives with FIN-001.
+ * and Más (account, school picker); Pagos arrives with FIN-001. The bell opens Notificaciones (S05).
  */
 @Component({
   selector: 'mob-family-shell',
@@ -28,6 +29,17 @@ import { SchoolCrest } from '../schools/school-crest';
           </div>
         </div>
       }
+      <a
+        routerLink="/notifications"
+        class="bell"
+        data-testid="notifications-link"
+        [attr.aria-label]="notifications.unread() ? 'Notificaciones, ' + notifications.unread() + ' sin leer' : 'Notificaciones'"
+      >
+        <ui-icon name="bell" />
+        @if (notifications.unread()) {
+          <span class="bell-badge" data-testid="notifications-unread">{{ notifications.unread() > 99 ? '99+' : notifications.unread() }}</span>
+        }
+      </a>
     </header>
 
     <main class="content">
@@ -82,6 +94,33 @@ import { SchoolCrest } from '../schools/school-crest';
       padding: calc(env(safe-area-inset-top) + 0.5rem) 1rem 0.5rem;
       border-bottom: 1px solid var(--ui-line);
       background: var(--ui-surface-1);
+    }
+    .bell {
+      position: relative;
+      margin-left: auto;
+      width: 2.75rem;
+      height: 2.75rem;
+      flex: none;
+      display: grid;
+      place-items: center;
+      border-radius: 9999px;
+      color: var(--ui-ink-strong);
+      font-size: 1.375rem;
+    }
+    .bell-badge {
+      position: absolute;
+      top: 0.25rem;
+      right: 0.125rem;
+      min-width: 1.125rem;
+      height: 1.125rem;
+      padding: 0 0.25rem;
+      display: grid;
+      place-items: center;
+      border-radius: 9999px;
+      background: var(--color-error);
+      color: var(--color-error-content);
+      font-size: 0.6875rem;
+      font-weight: 700;
     }
     .school {
       display: flex;
@@ -160,9 +199,11 @@ import { SchoolCrest } from '../schools/school-crest';
 export class FamilyShell {
   protected readonly schools = inject(MySchools);
   protected readonly unread = inject(Unread);
+  protected readonly notifications = inject(NotificationCount);
 
   constructor() {
     void this.unread.refresh();
+    void this.notifications.refresh();
     // MOB-002-S01: register this phone for push, or explain why the first time (FR .1, .2).
     void inject(Push).start();
   }

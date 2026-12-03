@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [MOB-003](../frd/MOB-003-family-mobile-experience.md) |
 | **Implements** | FR-MOB-003.8 · BR-MOB-003.1, .6 |
-| **Status** | In progress |
+| **Status** | Done |
 | **Branch** | `feat/MOB-003-S07-horario` |
 | **Estimate** | 1 day |
 | **Design** | None in [Skooltrak Mobile — Parent App](https://claude.ai/artifact/KkYEPjQKBSjG2tAmTef6kP): built from the Cursos screen's parts (child switcher, chips, rows with the course's color and icon). |

@@ -1,9 +1,12 @@
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 // The DTOs pull in @/shared, whose barrel loads Angular's ESM build.
 jest.mock('@/shared', () => ({ TransformDateToNoon: () => () => undefined }));
+// MOB-003-S05: the guardians' notifications have their own spec; here only that a write asks for them.
+jest.mock('../notifications/parent-notifications', () => ({ notifyAttendance: jest.fn(), notifyInBackground: jest.fn() }));
 
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Perm, PERMISSIONS_KEY } from '@/auth';
+import { notifyInBackground } from '../notifications/parent-notifications';
 import { AttendanceController } from './attendance.controller';
 import {
   ATTENDANCE_DENIED,
@@ -55,7 +58,7 @@ function setup(user: { userId: string; role: string; organizationId: string | nu
       findUnique: jest.fn(async ({ where }: { where: { id?: string } }) => (where.id ? (sessions[where.id] ?? null) : null)),
       findMany: jest.fn(async () => []),
       count: jest.fn(async () => 0),
-      create: jest.fn(async () => ({ id: 'S-new' })),
+      create: jest.fn(async () => ({ id: 'S-new', records: [{ id: 'R-new' }] })),
       delete: jest.fn(),
     },
     attendanceRecord: {
@@ -63,10 +66,10 @@ function setup(user: { userId: string; role: string; organizationId: string | nu
       findMany: jest.fn(async ({ where }: { where: { id?: { in: string[] }; studentId?: string } }) =>
         where.id ? where.id.in.filter((id) => records[id]).map((id) => records[id]) : [],
       ),
-      update: jest.fn(),
+      update: jest.fn(async ({ where }: { where: { id: string } }) => ({ id: where.id })),
       count: jest.fn(async () => 0),
     },
-    $transaction: jest.fn(async (ops: unknown[]) => ops),
+    $transaction: jest.fn(async (ops: unknown[]) => Promise.all(ops)),
   };
   const service = new AttendanceService(prisma as never, { user } as never);
   return { service, prisma };
@@ -120,6 +123,7 @@ describe('attendance — writes', () => {
   it('the course teacher takes attendance for enrolled students of the group', async () => {
     const { service, prisma } = setup(teacher);
     await service.create(input as never);
+    expect(notifyInBackground).toHaveBeenCalledWith('attendance 1 records', expect.any(Function));
     expect(prisma.attendanceSession.create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ organizationId: 'org-1', courseId: 'C1' }) }),
     );

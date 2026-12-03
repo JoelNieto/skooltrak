@@ -1,4 +1,5 @@
 import { Prisma } from '@generated/prisma';
+import { notifyGradePublished, notifyInBackground } from '../notifications/parent-notifications';
 import { effectiveGradeMetric, planMetricSelect } from '../study-plans/plan-settings';
 
 /**
@@ -107,4 +108,6 @@ export function alertInBackground(
   alertHomeroomTeachers(db, gradeId, opts).catch((error) =>
     console.error(`[HomeroomAlerts] alerts failed for grade ${gradeId}`, error),
   );
+  // MOB-003-S05: each child's guardians learn of the published score.
+  notifyInBackground(`grade ${gradeId}`, () => notifyGradePublished(db as never, gradeId, opts));
 }

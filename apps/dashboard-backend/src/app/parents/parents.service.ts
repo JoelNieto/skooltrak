@@ -1,11 +1,58 @@
-import { FetchDataQueryDto } from '@/api-contracts';
+import { FetchDataQueryDto, PaginatedResponseDto } from '@/api-contracts';
+import { Prisma } from '@generated/prisma';
 import { Inject, Injectable, Scope } from '@nestjs/common';
 import { REQUEST } from '@nestjs/core';
 import { Request } from 'express';
 import { FetchDataInput } from '../fetch-data.input';
+import { listOrderBy, ListSorts } from '../list-order';
 import { PrismaService } from '../prisma.service';
 import { CreateParentInput } from './dto/create-parent.input';
 import { UpdateParentInput } from './dto/update-parent.input';
+
+/** The columns the directory sorts by (the table's uiSortHeader keys). */
+const PARENT_SORTS = {
+  name: (d) => [{ firstName: d }, { fatherName: d }],
+  relationship: (d) => ({ relationship: d }),
+  email: (d) => ({ email: d }),
+  createdAt: (d) => ({ createdAt: d }),
+} satisfies ListSorts<Prisma.ParentOrderByWithRelationInput>;
+
+/**
+ * What staff see of a parent in the directory: contact details and linked students, not the
+ * personal profile (document, occupation, address).
+ */
+const PARENT_DIRECTORY_SELECT = {
+  id: true,
+  firstName: true,
+  middleName: true,
+  fatherName: true,
+  motherName: true,
+  relationship: true,
+  phone: true,
+  email: true,
+  userId: true,
+  createdAt: true,
+  students: {
+    select: { id: true, firstName: true, fatherName: true, classGroup: { select: { id: true, name: true } } },
+    orderBy: [{ firstName: 'asc' }, { fatherName: 'asc' }],
+  },
+} satisfies Prisma.ParentSelect;
+
+function parentSearchWhere(search: string | undefined): Prisma.ParentWhereInput {
+  if (!search) return {};
+  const contains = { contains: search, mode: 'insensitive' } as const;
+  return {
+    OR: [
+      { firstName: contains },
+      { fatherName: contains },
+      { motherName: contains },
+      { email: contains },
+      { phone: contains },
+      { documentId: contains },
+      { students: { some: { OR: [{ firstName: contains }, { fatherName: contains }] } } },
+    ],
+  };
+}
 
 @Injectable({ scope: Scope.REQUEST })
 export class ParentsService {
@@ -26,55 +73,36 @@ export class ParentsService {
     });
   }
 
-  findAll(fetchDataInput: FetchDataQueryDto) {
-    const { skip, pageSize, search, orderBy, orderDirection } = fetchDataInput;
-    const req = this.request;
-    const { organizationId } = req.user as any;
+  /** The organization's parent directory, one page at a time. */
+  async findAll(fetchDataInput: FetchDataQueryDto) {
+    const { skip, pageSize, page, search, orderBy, orderDirection } = fetchDataInput;
+    const where: Prisma.ParentWhereInput = { organizationId: this.organizationId(), ...parentSearchWhere(search) };
 
-    return this.prisma.parent.findMany({
-      where: {
-        organizationId,
-        OR: search
-          ? [
-              { firstName: { contains: search, mode: 'insensitive' } },
-              { fatherName: { contains: search, mode: 'insensitive' } },
-              { email: { contains: search, mode: 'insensitive' } },
-              { documentId: { contains: search, mode: 'insensitive' } },
-            ]
-          : undefined,
-      },
-      include: { students: { include: { user: true } } },
-      skip,
-      take: pageSize,
-      orderBy: {
-        [orderBy ?? 'createdAt']: orderDirection ?? 'desc',
-      },
-    });
+    const [data, total] = await this.prisma.$transaction([
+      this.prisma.parent.findMany({
+        where,
+        select: PARENT_DIRECTORY_SELECT,
+        skip,
+        take: pageSize,
+        orderBy: listOrderBy<Prisma.ParentOrderByWithRelationInput>({ orderBy, orderDirection }, PARENT_SORTS, {
+          orderBy: 'name',
+          orderDirection: 'asc',
+        }),
+      }),
+      this.prisma.parent.count({ where }),
+    ]);
+    return new PaginatedResponseDto(data, total, page, pageSize);
   }
 
   getCount(fetchDataInput: FetchDataInput) {
-    const { search } = fetchDataInput;
-    const req = this.request;
-    const { organizationId } = req.user as any;
-
     return this.prisma.parent.count({
-      where: {
-        organizationId,
-        OR: search
-          ? [
-              { firstName: { contains: search, mode: 'insensitive' } },
-              { fatherName: { contains: search, mode: 'insensitive' } },
-              { email: { contains: search, mode: 'insensitive' } },
-              { documentId: { contains: search, mode: 'insensitive' } },
-            ]
-          : undefined,
-      },
+      where: { organizationId: this.organizationId(), ...parentSearchWhere(fetchDataInput.search) },
     });
   }
 
   findOne(id: string) {
-    return this.prisma.parent.findUniqueOrThrow({
-      where: { id },
+    return this.prisma.parent.findFirstOrThrow({
+      where: { id, organizationId: this.organizationId() },
       include: {
         students: {
           include: { user: true, classGroup: true },
@@ -86,10 +114,18 @@ export class ParentsService {
   findByStudentId(studentId: string) {
     return this.prisma.parent.findMany({
       where: {
+        organizationId: this.organizationId(),
         students: { some: { id: studentId } },
       },
       include: { students: true },
     });
+  }
+
+  /** The caller's organization; lists and lookups never reach past it. */
+  private organizationId(): string {
+    const { organizationId } = (this.request.user ?? {}) as { organizationId?: string };
+    // An empty id matches nothing, so a session without an organization sees no parents.
+    return organizationId ?? '';
   }
 
   async update(id: string, updateParentInput: UpdateParentInput) {

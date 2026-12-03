@@ -8,8 +8,8 @@ import { SchoolCrest } from '../schools/school-crest';
 
 /**
  * The guardian's app frame (MOB-003 §7): the active school on top (FR-MOB-001.7) and the bottom
- * tabs. Tabs arrive with their slices: Inicio (MOB-003-S01), Mensajes with the unread total (S02)
- * and Más (account, school picker) now; Horario and Notificaciones later.
+ * tabs, as in the design: Inicio (MOB-003-S01), Cursos (S04), Mensajes with the unread total (S02)
+ * and Más (account, school picker); Pagos arrives with FIN-001.
  */
 @Component({
   selector: 'mob-family-shell',
@@ -38,6 +38,10 @@ import { SchoolCrest } from '../schools/school-crest';
       <a routerLink="/home" routerLinkActive="tab-active" ariaCurrentWhenActive="page" class="tab">
         <ui-icon name="house" />
         <span>Inicio</span>
+      </a>
+      <a routerLink="/courses" routerLinkActive="tab-active" ariaCurrentWhenActive="page" class="tab" data-testid="courses-tab">
+        <ui-icon name="book-open" />
+        <span>Cursos</span>
       </a>
       <a routerLink="/messages" routerLinkActive="tab-active" ariaCurrentWhenActive="page" class="tab" data-testid="messages-tab">
         <span class="tab-icon">

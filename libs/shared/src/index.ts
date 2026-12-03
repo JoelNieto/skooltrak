@@ -9,4 +9,5 @@ export * from './lib/study-plan-setup';
 export * from './lib/school-colors';
 export * from './lib/my-schools';
 export * from './lib/parent-home';
+export * from './lib/parent-courses';
 export * from './lib/app-link';

@@ -10682,7 +10682,7 @@
             "bearer": []
           }
         ],
-        "summary": "List parents",
+        "summary": "Parent directory of the organization (paginated)",
         "tags": [
           "parents"
         ]
@@ -13179,6 +13179,90 @@
           }
         ],
         "summary": "Parent home: account summary of one linked child (FR-HOM-001.22)",
+        "tags": [
+          "home"
+        ]
+      }
+    },
+    "/api/v1/home/parent/child/{studentId}/courses": {
+      "get": {
+        "operationId": "ParentHomeController_courses",
+        "parameters": [
+          {
+            "name": "studentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "periodId",
+            "required": false,
+            "in": "query",
+            "description": "A period of the child's school year; default the current one",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Guardian's Cursos: one linked child's courses for a period (FR-MOB-003.9)",
+        "tags": [
+          "home"
+        ]
+      }
+    },
+    "/api/v1/home/parent/child/{studentId}/courses/{courseId}": {
+      "get": {
+        "operationId": "ParentHomeController_course",
+        "parameters": [
+          {
+            "name": "studentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "courseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "periodId",
+            "required": false,
+            "in": "query",
+            "description": "A period of the child's school year; default the current one",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Guardian's Cursos: one course of a linked child, for a period (FR-MOB-003.13)",
         "tags": [
           "home"
         ]

@@ -172,7 +172,16 @@ export class StudentsController {
   @ApiOperation({ summary: 'Get student by id' })
   async findOne(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     await this.studentsService.assertCanRead(id);
-    const s = enrichStudent((await this.studentsService.findOne(id)) as Student);
+    const student = enrichStudent((await this.studentsService.findOne(id)) as Student);
+    const s = {
+      ...student,
+      parents: (student.parents ?? []).map(({ userId, ...p }) => ({
+        ...p,
+        name: `${p.firstName} ${p.fatherName}`,
+        // Whether the parent has signed in to Skooltrak (their profile is linked to a user).
+        hasAccount: !!userId,
+      })),
+    };
     // The enrollment code is omitted from every query by default (prisma.service.ts); admins of the
     // student's organization get it back for the student page.
     if (!canManageStudents(req.user) || s.organizationId !== req.user?.organizationId) return s;

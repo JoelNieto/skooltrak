@@ -133,6 +133,8 @@ export * from './linkChildInput';
 export * from './notificationsControllerListParams';
 export * from './organizationsControllerListInvitationsParams';
 export * from './organizationsControllerListMembersParams';
+export * from './parentHomeControllerCourseParams';
+export * from './parentHomeControllerCoursesParams';
 export * from './parentsControllerFindAllOrderDirection';
 export * from './parentsControllerFindAllParams';
 export * from './parentsControllerGetCountOrderDirection';

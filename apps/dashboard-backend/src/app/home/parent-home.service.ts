@@ -183,22 +183,10 @@ export class ParentHomeService {
   }
 
   /** BR-HOM-001.9: the student, only if linked to the caller. */
-  private async linkedChild(userId: string, studentId: string) {
-    const linked = await this.prisma.student.findFirst({
-      where: { id: studentId, parents: { some: { userId } } },
-      select: {
-        id: true,
-        firstName: true,
-        fatherName: true,
-        classGroup: { select: { id: true, name: true } },
-        school: { select: { id: true, name: true } },
-      },
-    });
-    if (!linked) throw new ForbiddenException(NOT_LINKED);
-    return linked;
+  private linkedChild(userId: string, studentId: string) {
+    return linkedChildOrThrow(this.prisma, userId, studentId);
   }
 
-  /** FR-HOM-001.23 (COM-003): the parent's direct conversations about this child, newest first. */
   private async childThreads(userId: string, studentId: string): Promise<ParentThread[]> {
     const conversations = await this.prisma.directConversation.findMany({
       where: { parentUserId: userId, studentId, messages: { some: {} } },
@@ -385,6 +373,25 @@ export function buildAlerts(facts: ChildFacts): ParentAlert[] {
   }
 
   return alerts;
+}
+
+/**
+ * BR-HOM-001.9: the student, only if one of the caller's parent profiles is linked to them (any
+ * organization); 403 otherwise. Shared by the parent home and the guardian's Cursos (MOB-003-S04).
+ */
+export async function linkedChildOrThrow(prisma: PrismaService, userId: string, studentId: string) {
+  const linked = await prisma.student.findFirst({
+    where: { id: studentId, parents: { some: { userId } } },
+    select: {
+      id: true,
+      firstName: true,
+      fatherName: true,
+      classGroup: { select: { id: true, name: true } },
+      school: { select: { id: true, name: true } },
+    },
+  });
+  if (!linked) throw new ForbiddenException(NOT_LINKED);
+  return linked;
 }
 
 function requireUser(user: AuthUserContext | undefined): string {

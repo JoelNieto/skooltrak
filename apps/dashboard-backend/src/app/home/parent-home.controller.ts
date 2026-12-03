@@ -1,7 +1,9 @@
 import { AuthenticatedRequest, BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
-import { Controller, Get, Param, Req, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Controller, Get, Param, Query, Req, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { ParentCourseDetail, ParentCourses } from './entities/parent-courses.entity';
 import { ParentAccount, ParentChildHome, ParentChildren } from './entities/parent-home.entity';
+import { ParentCoursesService } from './parent-courses.service';
 import { ParentHomeService } from './parent-home.service';
 
 /** Parent home sections (HOM-001). Only the caller's linked children (BR-HOM-001.9). */
@@ -11,7 +13,10 @@ import { ParentHomeService } from './parent-home.service';
 @RequirePermissions(Perm.VIEW_GRADES)
 @Controller('v1/home/parent')
 export class ParentHomeController {
-  constructor(private readonly parentHome: ParentHomeService) {}
+  constructor(
+    private readonly parentHome: ParentHomeService,
+    private readonly parentCourses: ParentCoursesService,
+  ) {}
 
   @Get('children')
   @ApiOperation({ summary: 'Parent home: linked children with alert counts (FR-HOM-001.18)' })
@@ -30,5 +35,28 @@ export class ParentHomeController {
   @ApiOperation({ summary: 'Parent home: account summary of one linked child (FR-HOM-001.22)' })
   account(@Req() req: AuthenticatedRequest, @Param('studentId') studentId: string): Promise<ParentAccount> {
     return this.parentHome.account(req.user, studentId);
+  }
+
+  @Get('child/:studentId/courses')
+  @ApiOperation({ summary: "Guardian's Cursos: one linked child's courses for a period (FR-MOB-003.9)" })
+  @ApiQuery({ name: 'periodId', required: false, description: 'A period of the child\'s school year; default the current one' })
+  courses(
+    @Req() req: AuthenticatedRequest,
+    @Param('studentId') studentId: string,
+    @Query('periodId') periodId?: string,
+  ): Promise<ParentCourses> {
+    return this.parentCourses.courses(req.user, studentId, periodId || undefined);
+  }
+
+  @Get('child/:studentId/courses/:courseId')
+  @ApiOperation({ summary: "Guardian's Cursos: one course of a linked child, for a period (FR-MOB-003.13)" })
+  @ApiQuery({ name: 'periodId', required: false, description: 'A period of the child\'s school year; default the current one' })
+  course(
+    @Req() req: AuthenticatedRequest,
+    @Param('studentId') studentId: string,
+    @Param('courseId') courseId: string,
+    @Query('periodId') periodId?: string,
+  ): Promise<ParentCourseDetail> {
+    return this.parentCourses.course(req.user, studentId, courseId, periodId || undefined);
   }
 }

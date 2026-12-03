@@ -46,10 +46,19 @@ export class ParentsController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'List parents' })
+  @ApiOperation({ summary: 'Parent directory of the organization (paginated)' })
   async findAll(@Query() query: FetchDataQueryDto) {
-    const list = await this.parentsService.findAll(query);
-    return list.map((p) => enrichParent(p as Parent));
+    const page = await this.parentsService.findAll(query);
+    return {
+      ...page,
+      data: page.data.map(({ userId, ...p }) => ({
+        ...p,
+        name: `${p.firstName} ${p.fatherName}`,
+        // Whether the parent has signed in to Skooltrak (their profile is linked to a user).
+        hasAccount: !!userId,
+        students: p.students.map((s) => ({ ...s, name: `${s.firstName} ${s.fatherName}` })),
+      })),
+    };
   }
 
   @Get(':id')

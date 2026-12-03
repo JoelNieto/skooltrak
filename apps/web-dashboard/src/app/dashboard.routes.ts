@@ -283,6 +283,14 @@ export const DASHBOARD_ROUTES: Route[] = [
         loadComponent: () => import('./students/student-form'),
       },
       {
+        // The parent directory for staff (admins, teachers, office staff); admins also have it in Administración.
+        path: 'parents',
+        canActivate: [permissionGuard('VIEW_PARENTS')],
+        loadComponent: () => import('./admin/pages/parent-management'),
+        data: { standalone: true },
+        title: 'Padres y acudientes | Skooltrak',
+      },
+      {
         path: 'groups',
         canActivate: [permissionGuard('VIEW_CLASS_GROUPS')],
         loadComponent: () => import('./groups/groups'),

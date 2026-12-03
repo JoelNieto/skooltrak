@@ -5,20 +5,20 @@
 | **Status** | In build |
 | **Context** | MOB — Mobile app (see [capabilities](../capabilities.md#mob-mobile-app)) |
 | **Owner** | Joel |
-| **Last updated** | 2026-12-02 |
-| **Related** | Technical plan: [`.kilo/plans/mobile-architecture.md`](../../../.kilo/plans/mobile-architecture.md) · [MOB-001](MOB-001-mobile-app-foundation.md) · [MOB-002](MOB-002-notifications-and-live-updates.md) · [HOM-001](HOM-001-persona-home-dashboards.md) (parent home) · [COM-003](COM-003-channels-and-direct.md) · [COM-004](COM-004-parent-initiated-messages.md) · [FIN-001](FIN-001-financing-module.md) · `apps/web-dashboard/src/app/parent/` |
+| **Last updated** | 2026-12-03 |
+| **Related** | Technical plan: [`.kilo/plans/mobile-architecture.md`](../../../.kilo/plans/mobile-architecture.md) · [MOB-001](MOB-001-mobile-app-foundation.md) · [MOB-002](MOB-002-notifications-and-live-updates.md) · [HOM-001](HOM-001-persona-home-dashboards.md) (parent home) · [COM-003](COM-003-channels-and-direct.md) · [COM-004](COM-004-parent-initiated-messages.md) · [FIN-001](FIN-001-financing-module.md) · `apps/web-dashboard/src/app/parent/` · Design: [Skooltrak Mobile — Parent App](https://claude.ai/artifact/KkYEPjQKBSjG2tAmTef6kP) (Main, Courses, Course detail, Messages, Payments, More) |
 
 ## 1. Problem & outcome
 The parent pages already exist on the web: the home with a child switcher and "Requiere tu atención", channels and direct messages, the weekly schedule, the progress page and the family account. They are built for a desktop browser, and they need a connection and a sign-in every time.
 
-When this ships, a guardian has the same information in the phone's hands: a home that starts from all their children (across schools), one inbox for every channel and conversation, each child's schedule and published grades, and the recent notifications. What they last saw stays readable without a connection.
+When this ships, a guardian has the same information in the phone's hands: a home that starts from all their children (across schools), one inbox for every channel and conversation, each child's courses with their published grades, work and attendance, each child's schedule, and the recent notifications. What they last saw stays readable without a connection.
 
 **Success metric (proposal):** 70 % of guardians who open the app in a week read or reply to at least one message, and the share of channel posts requiring confirmation that are confirmed within 48 hours rises against the web-only baseline (the COM-003 metric).
 
 ## 2. Personas & access
 | Persona | Can | Permission | Scope |
 |---|---|---|---|
-| Parent / guardian | See home, messages, schedule, grades and notifications for their children; confirm reading; reply to channels and direct messages | `VIEW_GRADES`, `COMMUNICATION_VIEW`, `COMMUNICATION_DIRECT`; finances need `VIEW_FINANCIALS` | Linked children, across organizations |
+| Parent / guardian | See home, messages, courses (grades, work, attendance), schedule and notifications for their children; confirm reading; reply to channels and direct messages; write to their children's teachers or the school's office (COM-004) | `VIEW_GRADES`, `COMMUNICATION_VIEW`, `COMMUNICATION_DIRECT`; finances need `VIEW_FINANCIALS` | Linked children, across organizations |
 
 The mobile app never shows more than the web shows to the same person. Other roles see only the web-only screen (MOB-001 FR .8).
 
@@ -34,10 +34,19 @@ The mobile app never shows more than the web shows to the same person. Other rol
 - **FR-MOB-003.5**: Opening a channel shows its posts. The guardian can **confirm reading** on posts that ask for it, and reply where the channel allows replies (COM-003 FR .6 to .10).
 - **FR-MOB-003.6**: Opening a direct conversation shows its messages. The guardian can reply, and sees when the other side has read them (*Leído*) (COM-003 FR .13).
 - **FR-MOB-003.7**: Opening a channel or conversation marks it read.
+- **FR-MOB-003.14**: From Mensajes (*Escribir*), the guardian starts a conversation as on the web (COM-004): they pick the child (when they have several), then one of the child's teachers who accept parent messages (with the courses they teach the child, *Consejero/a de …* and their *horario de atención*), or **Personal de la escuela** of the child's school (once it has a handler, with a category and a subject). Sending opens the conversation. Writing to a teacher who already has a conversation about that child reopens it (COM-004 BR .1–.3); each message to the school starts a new one (COM-004 BR .5). *Added 2026-12-03: the question in §10 was decided "as on the web".*
 
-### Schedule and grades
+### Courses and schedule
 - **FR-MOB-003.8**: Horario shows each child's weekly class schedule (read-only), with a switcher between children.
-- **FR-MOB-003.9**: Calificaciones shows each child's **published** grades by course, with the period average judged against the child's study plan (HOM-001 FR .2), the same data as the web progress page.
+- **FR-MOB-003.9**: The **Cursos** tab shows one child's courses for a period (*amended 2026-12-03 to follow the design's Cursos screen; it was a per-course grades list*):
+  - a switcher with one button per linked child (no *Todos*: courses belong to one child), remembered like Inicio's (FR .3);
+  - a period switcher with the periods of the child's school year, opening on the current one (BR-HOM-001.3);
+  - a summary: the period average (the mean of the course averages, as FR-HOM-001.13), the number of courses, the pass mark of the child's study plan, and how many assignments are *vencidas* and *pendientes*;
+  - one row per course the child is enrolled in, A–Z: the course's avatar (its color tag and icon, as the web's course covers: ACA-001 FR .1, .3), name and teacher, its average for the period from **published** grades with a bar against the scale's maximum, colored by band (BR-HOM-001.1), and a *"N vencida(s)"* / *"N pendiente(s)"* badge. A course without scored grades shows *"—"*.
+- **FR-MOB-003.13**: Tapping a course opens its detail for the same child and period:
+  - the course's avatar and name, its weekly times and room (*"Lun, mié y vie · 8:40 a. m. · Aula 12"*) and its teacher;
+  - three figures: the period **average**, **attendance** in this course (BR-HOM-001.5, up to today), and **entregas** (assignments that require a submission: handed in or graded, of the total due in the period);
+  - three tabs: **Tareas** (the course's assignments due in the period, with the status of BR-HOM-001.12: *Vencida*, *Pendiente*, *Entregado*, *Calificada · 4.5*, *Exenta*, *Presencial*), **Notas** (the course's **published** grades in the period, newest first, with the child's score, *Exenta* or *"—"*), and **Asistencia** (the child's records in this course by status: presente, tarde, ausente, excusado).
 
 ### Notifications
 - **FR-MOB-003.10**: Notificaciones lists the guardian's in-app notifications from all schools, newest first. Each can be marked as read, and tapping one opens what it is about.
@@ -56,6 +65,9 @@ The mobile app never shows more than the web shows to the same person. Other rol
 - **BR-MOB-003.4**: Offline is read-only. The cache is keyed by user and organization, cleared on sign-out, and never stores payment receipt images in the phone's gallery.
 - **BR-MOB-003.5**: Replies, confirmations and read marks are saved only on the server. An action that fails is shown as failed and can be retried, and nothing is queued behind the user's back.
 - **BR-MOB-003.6**: Rows from different schools can look alike, so each item's school and child are always visible without opening it.
+- **BR-MOB-003.7**: Cursos and the course detail show only courses the child is **actively enrolled** in (ACA-001 BR .15) and only **published** grades. Asking for a course the child isn't enrolled in answers **404** *"Curso no encontrado"*; asking for a child who isn't linked to the caller answers **403** (BR-HOM-001.9).
+- **BR-MOB-003.8**: The period must be one of the child's school year (school overrides included, `loadSchoolPeriods`). Any other `periodId` answers **404** *"Periodo no encontrado"*. Without `periodId` the current period applies; a school with no periods gets an empty Cursos with *"Tu colegio aún no tiene periodos"*.
+- **BR-MOB-003.9**: A message or reply is sent only when the guardian presses *Enviar*. While it is being sent the button is busy; if it fails, the text stays in the box with *"No se pudo enviar. Intenta de nuevo."* (BR .5). The server's refusals are shown as it words them: a closed conversation (*"Esta conversación está cerrada"*, no box shown), a channel without parent replies (no *Responder*), a teacher who stopped accepting messages (*"Este docente no recibe mensajes nuevos de acudientes"*), a school without a handler (*Personal de la escuela* isn't offered).
 
 ## 5. Data
 - No new tables. Reads: `Parent`, `Student`, `Channel*`, `DirectConversation` and `DirectMessage`, `Notification`, grade and schedule models, and the finance models for FR .12.
@@ -69,11 +81,13 @@ Reused as is: the endpoints behind the web parent pages (`home`, `parent`, `comm
 |---|---|---|---|
 | `GET /api/v1/home/parent/attention?child=all` *(new, only if needed)* | Alerts for all linked children in one call, if the per-child calls prove too chatty on a phone | `VIEW_GRADES` | .1 |
 | `GET …?since=<cursor>` *(new parameter, from [MOB-002](MOB-002-notifications-and-live-updates.md))* | Catch up after a gap | existing | .11 |
+| `GET /api/v1/home/parent/child/:studentId/courses?periodId=` *(new, S04)* | One child's courses for a period, with averages, bands and work counts, the school year's periods and the scale | `VIEW_GRADES` + linked child | .9 |
+| `GET /api/v1/home/parent/child/:studentId/courses/:courseId?periodId=` *(new, S04)* | One course's detail: teacher, weekly times, average, attendance, entregas, assignments, published grades | `VIEW_GRADES` + linked child + enrolled course | .13 |
 
 Responses are untyped in the generated OpenAPI client (see `docs/api-clients.md`), so mobile keeps using hand-written data-access services, as the web does. Any slice that touches a controller adds the response types.
 
 ## 7. UX
-- Bottom tabs: **Inicio · Mensajes · Horario · Notificaciones · Más** (account, school picker, settings, and finances later).
+- Bottom tabs, as in the design: **Inicio · Cursos · Mensajes · Pagos · Más**. *Pagos* arrives with FIN-001 (FR .12); until then the bar has four tabs. Horario (FR .8) and Notificaciones (FR .10) open from *Más* and from Inicio; their slices decide the exact entry point. (*Amended 2026-12-03*: the earlier plan had *Horario* and *Notificaciones* as tabs.)
 - Each section loads on its own with a skeleton and an inline *"Reintentar"* on error, as in FR-HOM-001.3.
 - Pull to refresh on lists. Large touch targets, text that follows the system font size, and screen-reader labels.
 - States: empty, loading, error, offline, no permission.
@@ -87,16 +101,17 @@ Responses are untyped in the generated OpenAPI client (see `docs/api-clients.md`
 
 ## 9. Out of scope
 - Teacher, student and staff experiences (later phases).
-- Starting new conversations (to a teacher or the school inbox) from the app in this release.
 - Automatic translation of messages (not present on the web either).
-- Attachments in messages, scheduling, attendance details beyond the home KPI, quizzes and assignments' submission.
+- Attachments in messages, scheduling, quizzes and assignments' submission.
+- From the course detail (in the design, deferred): *Escribir* to the teacher (starting a conversation is an open question below), the course channel's link, and the assignment's own page.
 - Tablet layouts, widgets.
 
 ## 10. Open questions
 - [x] Home and inbox open on all schools together, with a filter. **Decided (2026-12-01).**
 - [x] HOM-001 BR .9 opens the parent home on a default child. Do we keep *Todos los hijos* as the mobile default? **Built as decided in the plan (2026-12-01): Inicio opens on Todos**, then on the remembered choice (FR .3). The web keeps BR-HOM-001.9.
-- [ ] Can a guardian start a conversation with a teacher or the school inbox (COM-004) from the app in the first release, or only reply?
-- [ ] Does the child's attendance get its own screen, or only the Inicio KPI?
+- [x] Can a guardian start a conversation with a teacher or the school inbox (COM-004) from the app in the first release, or only reply? **Yes, as on the web (decided 2026-12-03): FR .14, built in S03.**
+- [x] Does the child's attendance get its own screen, or only the Inicio KPI? **Per course, in the course detail's Asistencia tab (FR .13, 2026-12-03).** A whole-day attendance screen is not planned.
+- [ ] The design's period switcher has an **Año** option. The product has no year average yet (HOM-001 averages are per period): is it the mean of the period averages, or of all the year's grades? *Deferred: S04 ships periods only.*
 - [ ] Is a single `attention?child=all` endpoint needed, or are the existing per-child calls fast enough? *S01 uses one call per child; measure on a real phone before deciding.*
 - [ ] What counts as "recent" for the offline cache (how many messages and how old)?
 
@@ -105,8 +120,9 @@ Responses are untyped in the generated OpenAPI client (see `docs/api-clients.md`
 |---|---|---|---|
 | [MOB-003-S01](../slices/MOB-003-S01-inicio.md) | Inicio for guardians: Todos los hijos plus one child | .1 .2 .3 | In review |
 | [MOB-003-S02](../slices/MOB-003-S02-mensajes.md) | Mensajes: one list across schools, read channels, confirm reading | .4 .5 .7 | In review |
-| MOB-003-S03 | Reply in channels and direct messages | .5 .6 | Proposed |
-| MOB-003-S04 | Horario and Calificaciones per child | .8 .9 | Proposed |
+| [MOB-003-S03](../slices/MOB-003-S03-responder.md) | Reply in channels and conversations, and write to a teacher or the school | .5 .6 .14 | In progress |
+| [MOB-003-S04](../slices/MOB-003-S04-cursos.md) | Cursos: each child's courses for a period, and a course's detail | .9 .13 | In progress |
 | MOB-003-S05 | Notification center | .10 | Proposed |
 | MOB-003-S06 | Offline reading | .11 | Proposed |
+| MOB-003-S07 | Horario per child | .8 | Proposed |
 | FIN-001 (new slice) | Parent finance pages inside the app | .12 | Proposed |

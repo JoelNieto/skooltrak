@@ -2,7 +2,9 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom, Subject } from 'rxjs';
+import { Connectivity } from './connectivity';
 import { MobileAccess, mobileAccessFor, MobileUser } from './mobile-access';
+import { OfflineCache } from './offline-cache';
 import { SessionToken } from './session-token';
 import { TokenStore } from './token-store';
 
@@ -48,6 +50,8 @@ export class Session {
   readonly #router = inject(Router);
   readonly #store = inject(TokenStore);
   readonly #token = inject(SessionToken);
+  readonly #offline = inject(OfflineCache);
+  readonly #connectivity = inject(Connectivity);
 
   readonly #status = signal<SessionStatus>('restoring');
   readonly #user = signal<MobileUser | null>(null);
@@ -109,6 +113,7 @@ export class Session {
     try {
       const user = await this.#loadUser();
       await this.#store.write(token);
+      this.#remember(token, user);
       this.#user.set(user);
       this.#expired.set(false);
       this.#status.set('signed-in');
@@ -152,8 +157,11 @@ export class Session {
       return;
     }
     this.#token.value.set(token);
+    this.#offline.prune();
     try {
-      this.#user.set(await this.#loadUser());
+      const user = await this.#loadUser();
+      this.#remember(token, user);
+      this.#user.set(user);
       this.#status.set('signed-in');
     } catch (error) {
       if (error instanceof HttpErrorResponse && (error.status === 401 || error.status === 403)) {
@@ -161,9 +169,25 @@ export class Session {
         this.#expired.set(true);
         return;
       }
-      // Offline or the API is down: keep the stored session and let the user retry.
+      // MOB-003-S06 (FR-MOB-003.11): offline, open with the last signed-in user to read what the phone
+      // kept; the server checks the session again on the first request that gets through.
+      const known = error instanceof HttpErrorResponse && error.status === 0 ? this.#offline.readSession(token) : null;
+      if (known) {
+        this.#offline.setUser(known.id);
+        this.#connectivity.markOffline();
+        this.#user.set(known);
+        this.#status.set('signed-in');
+        return;
+      }
+      // Offline with nothing kept, or the API is down: keep the stored session and let the user retry.
       this.#status.set('unreachable');
     }
+  }
+
+  /** MOB-003-S06: the cache belongs to this user, and the app can open offline with this session. */
+  #remember(token: string, user: MobileUser): void {
+    this.#offline.setUser(user.id);
+    this.#offline.saveSession(token, user);
   }
 
   #loadUser(): Promise<MobileUser> {
@@ -181,13 +205,14 @@ export class Session {
 
   /**
    * Removes the token and the user from the phone, then tells `signedOut` subscribers (the chosen
-   * school and its branding, MOB-001-S02). Cached data (MOB-003) and this phone's push registration
-   * (MOB-002) hook in the same way (FR-MOB-001.4).
+   * school and its branding, MOB-001-S02), and the data kept for reading offline (MOB-003-S06,
+   * BR-MOB-003.4). This phone's push registration (MOB-002) hooks in before (FR-MOB-001.4).
    */
   async #forgetLocally(): Promise<void> {
     this.#token.value.set(null);
     this.#user.set(null);
     this.#status.set('signed-out');
+    this.#offline.clear();
     await this.#store.clear();
     this.signedOut.next();
   }

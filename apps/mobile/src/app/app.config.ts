@@ -3,11 +3,13 @@ import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { appRoutes } from './app.routes';
 import { apiInterceptor } from './core/api.interceptor';
+import { offlineInterceptor } from './core/offline.interceptor';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(appRoutes, withComponentInputBinding()),
-    provideHttpClient(withFetch(), withInterceptors([apiInterceptor])),
+    // The offline layer sees the app's own `/api/...` paths, before the API's address is added.
+    provideHttpClient(withFetch(), withInterceptors([offlineInterceptor, apiInterceptor])),
   ],
 };

@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { Connectivity } from '../core/connectivity';
 import { MySchools } from '../core/my-schools';
 import { Unread } from '../core/unread';
 import { DirectView } from './direct-view';
@@ -127,6 +128,16 @@ describe('DirectView (MOB-003-S03)', () => {
 
     expect(el.querySelector('mob-composer')).toBeNull();
     expect(el.querySelector('[data-testid="conversation-closed"]')?.textContent).toContain('Esta conversación está cerrada');
+  });
+
+  it('@FR-MOB-003.11 offline, the box is read-only and says why', async () => {
+    const el = await open(conversation());
+    TestBed.inject(Connectivity).markOffline();
+    await settle();
+    expect(el.querySelector<HTMLTextAreaElement>('mob-composer textarea')?.readOnly).toBe(true);
+    expect(el.querySelector<HTMLButtonElement>('mob-composer button[type="submit"]')?.disabled).toBe(true);
+    expect(el.querySelector('[data-testid="offline-note"]')?.textContent).toContain('Sin conexión');
+    TestBed.inject(Connectivity).markOnline();
   });
 
   it('a closed conversation is readable, without a box', async () => {

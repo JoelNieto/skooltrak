@@ -9,6 +9,7 @@ import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { Connectivity, OFFLINE_ACTION } from '../core/connectivity';
 import { catchError, firstValueFrom, map, of, switchMap, tap } from 'rxjs';
 import { MySchools } from '../core/my-schools';
 import { Session } from '../core/session';
@@ -74,11 +75,14 @@ const when = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', hou
                       size="sm"
                       type="button"
                       [loading]="confirming() === p.id"
-                      [disabled]="confirming() !== null"
+                      [disabled]="confirming() !== null || connectivity.offline()"
                       (click)="confirm(c, p)"
                     >
                       Confirmar lectura
                     </button>
+                    @if (connectivity.offline()) {
+                      <p class="offline-note" data-testid="offline-note">{{ offlineAction }}</p>
+                    }
                     @if (failed() === p.id) {
                       <div uiAlert tone="danger" class="mt">
                         <span>No se pudo confirmar. Intenta de nuevo.</span>
@@ -220,6 +224,11 @@ const when = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', hou
       white-space: pre-wrap;
       overflow-wrap: anywhere;
     }
+    .offline-note {
+      margin: 0.375rem 0 0;
+      font-size: 0.8125rem;
+      color: var(--ui-ink-muted);
+    }
     .confirmed {
       display: flex;
       align-items: center;
@@ -304,6 +313,8 @@ export class ChannelView {
   readonly #http = inject(HttpClient);
   readonly #unread = inject(Unread);
   readonly #schools = inject(MySchools);
+  protected readonly connectivity = inject(Connectivity);
+  protected readonly offlineAction = OFFLINE_ACTION;
 
   /** Route parameter. */
   readonly id = input.required<string>();

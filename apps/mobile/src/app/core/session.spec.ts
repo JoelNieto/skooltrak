@@ -3,7 +3,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { apiInterceptor } from './api.interceptor';
+import { Connectivity } from './connectivity';
 import { MobileUser } from './mobile-access';
+import { OfflineCache } from './offline-cache';
 import { Session, SignInFailed } from './session';
 import { MemoryTokenStore, TokenStore } from './token-store';
 
@@ -103,6 +105,38 @@ describe('Session', () => {
     await ready;
     expect(session.status()).toBe('unreachable');
     expect(await store.read()).toBe('tok-123');
+  });
+
+  it('@FR-MOB-003.11 opens offline with the user last signed in with this session, and forgets it on sign-out', async () => {
+    localStorage.clear();
+    await store.write('tok-123');
+    new OfflineCache().saveSession('tok-123', parent);
+    const session = setup();
+    const ready = session.ready();
+    await flush();
+    http.expectOne('/api/v1/auth/me').error(new ProgressEvent('error'), { status: 0 });
+    await ready;
+    expect(session.status()).toBe('signed-in');
+    expect(session.user()?.id).toBe('u1');
+    expect(TestBed.inject(Connectivity).offline()).toBe(true);
+
+    const leaving = session.signOut();
+    await flush();
+    http.expectOne('/api/auth/sign-out').error(new ProgressEvent('error'), { status: 0 });
+    await leaving;
+    expect(Object.keys(localStorage).filter((k) => k.startsWith('skooltrak.offline.'))).toEqual([]);
+  });
+
+  it('@FR-MOB-003.11 does not open offline with another session’s user', async () => {
+    localStorage.clear();
+    await store.write('tok-new');
+    new OfflineCache().saveSession('tok-old', parent);
+    const session = setup();
+    const ready = session.ready();
+    await flush();
+    http.expectOne('/api/v1/auth/me').error(new ProgressEvent('error'), { status: 0 });
+    await ready;
+    expect(session.status()).toBe('unreachable');
   });
 
   it.each([

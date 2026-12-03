@@ -1,6 +1,10 @@
 import { Icon } from '#/ui/icon';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { agoText } from '@/shared';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { interval } from 'rxjs';
+import { Connectivity } from '../core/connectivity';
 import { MySchools } from '../core/my-schools';
 import { NotificationCount } from '../core/notification-count';
 import { Push } from '../core/push';
@@ -11,6 +15,7 @@ import { SchoolCrest } from '../schools/school-crest';
  * The guardian's app frame (MOB-003 §7): the active school on top (FR-MOB-001.7) and the bottom
  * tabs, as in the design: Inicio (MOB-003-S01), Cursos (S04), Mensajes with the unread total (S02)
  * and Más (account, school picker); Pagos arrives with FIN-001. The bell opens Notificaciones (S05).
+ * Offline, a banner says so and how old what is shown is (S06, FR-MOB-003.11).
  */
 @Component({
   selector: 'mob-family-shell',
@@ -41,6 +46,12 @@ import { SchoolCrest } from '../schools/school-crest';
         }
       </a>
     </header>
+    @if (connectivity.offline()) {
+      <div class="offline" role="status" data-testid="offline-banner">
+        <ui-icon name="wifi-off" />
+        <span>{{ offlineText() }}</span>
+      </div>
+    }
 
     <main class="content">
       <router-outlet />
@@ -94,6 +105,20 @@ import { SchoolCrest } from '../schools/school-crest';
       padding: calc(env(safe-area-inset-top) + 0.5rem) 1rem 0.5rem;
       border-bottom: 1px solid var(--ui-line);
       background: var(--ui-surface-1);
+    }
+    .offline {
+      position: sticky;
+      top: calc(env(safe-area-inset-top) + 3.5rem);
+      z-index: 9;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 1rem;
+      background: var(--ui-surface-2);
+      color: var(--ui-ink-strong);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      border-bottom: 1px solid var(--ui-line);
     }
     .bell {
       position: relative;
@@ -200,6 +225,15 @@ export class FamilyShell {
   protected readonly schools = inject(MySchools);
   protected readonly unread = inject(Unread);
   protected readonly notifications = inject(NotificationCount);
+  protected readonly connectivity = inject(Connectivity);
+  /** Ticks every minute so "actualizado hace…" stays true while offline. */
+  readonly #minute = toSignal(interval(60_000), { initialValue: 0 });
+  /** FR-MOB-003.11: "Sin conexión · actualizado hace 5 min". */
+  protected readonly offlineText = computed(() => {
+    this.#minute();
+    const savedAt = this.connectivity.savedAt();
+    return savedAt ? `Sin conexión · actualizado ${agoText(savedAt)}` : 'Sin conexión';
+  });
 
   constructor() {
     void this.unread.refresh();

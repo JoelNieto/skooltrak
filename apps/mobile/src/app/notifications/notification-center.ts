@@ -11,6 +11,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { resolveAppLink } from '../core/app-links';
+import { Connectivity, OFFLINE_ACTION } from '../core/connectivity';
 import { MySchools } from '../core/my-schools';
 import { NotificationCount } from '../core/notification-count';
 
@@ -36,11 +37,22 @@ const ICONS: Record<string, UiIconName> = {
       <div class="head">
         <h1 class="title">Notificaciones</h1>
         @if (unread() > 0) {
-          <button uiButton variant="ghost" size="sm" type="button" [loading]="markingAll()" (click)="markAll()">
+          <button
+            uiButton
+            variant="ghost"
+            size="sm"
+            type="button"
+            [loading]="markingAll()"
+            [disabled]="connectivity.offline()"
+            (click)="markAll()"
+          >
             Marcar todas como leídas
           </button>
         }
       </div>
+      @if (connectivity.offline() && unread() > 0) {
+        <p class="mx offline-note" data-testid="offline-note">{{ offlineAction }}</p>
+      }
 
       @if (failed()) {
         <div uiAlert tone="danger" class="mx" role="alert">
@@ -120,6 +132,11 @@ const ICONS: Record<string, UiIconName> = {
     }
     .mx {
       margin: 0 1rem;
+    }
+    .offline-note {
+      margin: 0;
+      font-size: 0.8125rem;
+      color: var(--ui-ink-muted);
     }
     .rows {
       list-style: none;
@@ -207,6 +224,8 @@ export class NotificationCenter {
   readonly #router = inject(Router);
   readonly #schools = inject(MySchools);
   readonly #count = inject(NotificationCount);
+  protected readonly connectivity = inject(Connectivity);
+  protected readonly offlineAction = OFFLINE_ACTION;
 
   protected readonly list = rxResource({
     stream: () => this.#http.get<AppNotificationList>('/api/v1/notifications'),
@@ -239,7 +258,8 @@ export class NotificationCenter {
   /** Marks it read (if it wasn't) and opens what it is about in its school; a failed mark still opens it. */
   protected async open(n: AppNotification): Promise<void> {
     this.failed.set(null);
-    if (!n.read) {
+    // Offline, it opens what the phone kept and stays unread (read marks live on the server, BR-MOB-003.5).
+    if (!n.read && !this.connectivity.offline()) {
       try {
         await firstValueFrom(this.#http.patch(`/api/v1/notifications/${n.id}/read`, {}));
         this.items.update((list) => list.map((x) => (x.id === n.id ? { ...x, read: true } : x)));

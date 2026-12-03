@@ -11,6 +11,7 @@ import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
+import { Connectivity, OFFLINE_ACTION } from '../core/connectivity';
 import { catchError, firstValueFrom, of } from 'rxjs';
 import { Session } from '../core/session';
 import { ChildSwitcher } from '../home/child-switcher';
@@ -177,7 +178,17 @@ type Recipient = { kind: 'teacher'; userId: string } | { kind: 'school'; schoolI
                   <span>{{ failed() }}</span>
                 </div>
               }
-              <button uiButton variant="primary" type="submit" class="send" [loading]="sending()" [disabled]="!canSend() || sending()">
+              @if (connectivity.offline()) {
+                <p class="offline-note" data-testid="offline-note">{{ offlineAction }}</p>
+              }
+              <button
+                uiButton
+                variant="primary"
+                type="submit"
+                class="send"
+                [loading]="sending()"
+                [disabled]="!canSend() || sending() || connectivity.offline()"
+              >
                 <ui-icon name="send" /> Enviar
               </button>
             </form>
@@ -295,6 +306,11 @@ type Recipient = { kind: 'teacher'; userId: string } | { kind: 'school'; schoolI
       gap: 0.375rem;
     }
     .none,
+    .offline-note {
+      margin: 0;
+      font-size: 0.8125rem;
+      color: var(--ui-ink-muted);
+    }
     .hint {
       margin: 0;
       font-size: 0.875rem;
@@ -314,6 +330,8 @@ export class NewMessage {
   readonly #http = inject(HttpClient);
   readonly #router = inject(Router);
   readonly #session = inject(Session);
+  protected readonly connectivity = inject(Connectivity);
+  protected readonly offlineAction = OFFLINE_ACTION;
 
   protected readonly children = rxResource({
     stream: () => this.#http.get<ParentChildrenResponse>('/api/v1/home/parent/children'),

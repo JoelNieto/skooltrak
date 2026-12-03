@@ -168,6 +168,13 @@ jobs:
         # native plugins the installed apps don't have: that change needs a store build first.
         run: |
           NATIVE=$(node -p "require('./package.json').version.split('.').slice(0, 2).join('.')")
+          # The store app reports capacitor.config.ts's CapacitorUpdater.version to Capgo; if its
+          # MAJOR.MINOR differs, the channel's major-version guard silently withholds these bundles.
+          BUILTIN=$(grep -oE "version: '[0-9]+\.[0-9]+\.[0-9]+'" capacitor.config.ts | grep -oE "[0-9]+\.[0-9]+" | head -1)
+          if [ "$BUILTIN" != "$NATIVE" ]; then
+            echo "::error file=apps/mobile/capacitor.config.ts::CapacitorUpdater.version ($BUILTIN) must match apps/mobile/package.json version ($NATIVE)."
+            exit 1
+          fi
           BUNDLE="$NATIVE.${{ github.run_number }}"
           bunx @capgo/cli@8.120.0 bundle upload io.quadratics.skooltrak \
             --apikey "$CAPGO_TOKEN" \

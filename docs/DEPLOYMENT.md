@@ -152,7 +152,9 @@ Merging to `main` runs `deploy.yml`:
 5. **Mobile live update** (MOB-001-S03): when the `mobile` project changed since the last
    successful deploy (or the run was started by hand), build it for production and upload it to
    Capgo's `production` channel as bundle `<MAJOR.MINOR>.<run number>`, where `MAJOR.MINOR` is
-   `apps/mobile/package.json`'s `version` (keep it equal to the store build's version). Phones
+   `apps/mobile/package.json`'s `version` (keep it, `CapacitorUpdater.version` in
+   `apps/mobile/capacitor.config.ts` and the store build's version equal; the job fails if the
+   first two differ, because the channel withholds bundles of another major version). Phones
    download it in the background and use it on the next start; a bundle that never starts is
    rolled back on the phone (`notifyAppReady()`). The upload fails on purpose if the bundle needs
    native plugins the installed apps don't have: ship a store build first.

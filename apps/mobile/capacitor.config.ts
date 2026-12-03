@@ -26,7 +26,12 @@ const config: CapacitorConfig = {
     // MOB-001-S03: Capgo live updates of the web layer (FR-MOB-001.9, .10). Set up by Capgo's
     // onboarding; `notifyAppReady()` in src/main.ts confirms each update, or Capgo rolls it back.
     CapacitorUpdater: {
-      version: '0.0.0',
+      // The version of the web layer built into the store app. Keep it equal to the store version
+      // (`apps/mobile/package.json` "version", Xcode MARKETING_VERSION, Android versionName): CI
+      // uploads bundles as <MAJOR.MINOR>.<run number>, and the `production` channel only delivers
+      // bundles of the app's own major version. 0.0.0 here kept every 1.0.x update off the phones.
+      // Native setting: a change needs `nx run mobile:cap-sync:production` and a new native build.
+      version: '1.0.0',
       appId: 'io.quadratics.skooltrak',
       autoUpdate: 'atBackground',
     },

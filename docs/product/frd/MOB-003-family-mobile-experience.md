@@ -56,7 +56,7 @@ The mobile app never shows more than the web shows to the same person. Other rol
   - What a guardian is notified of is BR .10.
 
 ### Offline
-- **FR-MOB-003.11**: What the guardian loaded last (Inicio, the Mensajes list and open conversations, Horario, Calificaciones) stays readable without a connection. A banner says *"Sin conexión · actualizado hace…"*. Actions that need the network (reply, confirm, mark read) are disabled and explain why.
+- **FR-MOB-003.11**: What the guardian loaded last (Inicio, Cursos and a course's detail, Horario, the Mensajes lists and recent conversations, Notificaciones) stays readable without a connection, including when the app opens without one. A banner says *"Sin conexión · actualizado hace…"*. Actions that need the network (reply, confirm, mark read, send) are disabled and explain why: *"Sin conexión: podrás hacerlo cuando vuelvas a tener señal."* (S06: the newest 50 messages or posts per conversation or channel, loaded in the last 30 days, decided 2026-12-03.)
 
 ### Finances
 - **FR-MOB-003.12**: The family account pages of FIN-001 (Estado de cuenta, paying with the mock card, receipts) are reachable from the app's *Más* tab. This arrives with the finances phase and is tracked in FIN-001.
@@ -85,7 +85,7 @@ The mobile app never shows more than the web shows to the same person. Other rol
 - No new tables. Reads: `Parent`, `Student`, `Channel*`, `DirectConversation` and `DirectMessage`, `Notification`, grade and schedule models, and the finance models for FR .12.
 - `Notification` gains `organizationId`, `studentId` and `link` (a web path with `?org=`, MOB-004 FR .2), all nullable, for BR .6 and FR .10 (S05). Older notifications have none.
 - Tenancy: scoped per signed-in user through the `Parent` profiles that link them to children; each organization's data is filtered by its own `organizationId`.
-- The offline cache lives only on the phone.
+- The offline cache lives only on the phone, in the app's web storage, per user and organization (S06).
 
 ## 6. API surface
 Reused as is: the endpoints behind the web parent pages (`home`, `parent`, `communication/channels`, `communication/direct`, `communication/unread`, `notifications`, schedule and progress endpoints) and the existing `POST` calls for replies, confirmations and read marks.
@@ -93,7 +93,7 @@ Reused as is: the endpoints behind the web parent pages (`home`, `parent`, `comm
 | Method & path | Purpose | Permission | FRs |
 |---|---|---|---|
 | `GET /api/v1/home/parent/attention?child=all` *(new, only if needed)* | Alerts for all linked children in one call, if the per-child calls prove too chatty on a phone | `VIEW_GRADES` | .1 |
-| `GET …?since=<cursor>` *(new parameter, from [MOB-002](MOB-002-notifications-and-live-updates.md))* | Catch up after a gap | existing | .11 |
+| `GET …?since=<cursor>` *(new parameter, from [MOB-002](MOB-002-notifications-and-live-updates.md))* | Catch up after a gap (*not needed by S06: screens reload whole once back online*) | existing | .11 |
 | `GET /api/v1/notifications` *(S05: each item adds `school`, `student`, `link`)*; `PATCH …/:id/read`, `PATCH …/read` | The guardian's notifications across schools, and read marks | signed in; always the caller's own | .10 |
 | `GET /api/v1/home/parent/child/:studentId/courses?periodId=` *(new, S04)* | One child's courses for a period, with averages, bands and work counts, the school year's periods and the scale | `VIEW_GRADES` + linked child | .9 |
 | `GET /api/v1/home/parent/child/:studentId/courses/:courseId?periodId=` *(new, S04)* | One course's detail: teacher, weekly times, average, attendance, entregas, assignments, published grades | `VIEW_GRADES` + linked child + enrolled course | .13 |
@@ -127,7 +127,7 @@ Responses are untyped in the generated OpenAPI client (see `docs/api-clients.md`
 - [x] Does the child's attendance get its own screen, or only the Inicio KPI? **Per course, in the course detail's Asistencia tab (FR .13, 2026-12-03).** A whole-day attendance screen is not planned.
 - [ ] The design's period switcher has an **Año** option. The product has no year average yet (HOM-001 averages are per period): is it the mean of the period averages, or of all the year's grades? *Deferred: S04 ships periods only.*
 - [ ] Is a single `attention?child=all` endpoint needed, or are the existing per-child calls fast enough? *S01 uses one call per child; measure on a real phone before deciding.*
-- [ ] What counts as "recent" for the offline cache (how many messages and how old)?
+- [x] What counts as "recent" for the offline cache (how many messages and how old)? **The newest 50 messages or posts of each conversation or channel, loaded in the last 30 days; all cleared on sign-out (decided 2026-12-03, S06).**
 
 ## 11. Slices
 | Slice | Title | FRs | Status |
@@ -137,6 +137,6 @@ Responses are untyped in the generated OpenAPI client (see `docs/api-clients.md`
 | [MOB-003-S03](../slices/MOB-003-S03-responder.md) | Reply in channels and conversations, and write to a teacher or the school | .5 .6 .14 | Merged (one combined e2e rerun pending) |
 | [MOB-003-S04](../slices/MOB-003-S04-cursos.md) | Cursos: each child's courses for a period, and a course's detail | .9 .13 | Done |
 | [MOB-003-S05](../slices/MOB-003-S05-notificaciones.md) | Notification center, and what notifies a guardian | .10 · BR .10 | In progress |
-| MOB-003-S06 | Offline reading | .11 | Proposed |
+| [MOB-003-S06](../slices/MOB-003-S06-offline.md) | Offline reading | .11 · BR .4 | In progress |
 | [MOB-003-S07](../slices/MOB-003-S07-horario.md) | Horario per child | .8 | Done |
 | FIN-001 (new slice) | Parent finance pages inside the app | .12 | Proposed |

@@ -1,7 +1,9 @@
 import { MyOrganization, MySchool } from '@/shared';
-import { HttpClient } from '@angular/common/http';
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { Connectivity } from './connectivity';
+import { OfflineCache } from './offline-cache';
 import { SchoolBranding } from './school-branding';
 import { Session } from './session';
 
@@ -28,10 +30,13 @@ export class MySchools {
   readonly #http = inject(HttpClient);
   readonly #session = inject(Session);
   readonly #branding = inject(SchoolBranding);
+  readonly #offline = inject(OfflineCache);
 
   readonly #status = signal<SchoolsStatus>('idle');
   readonly #schools = signal<SchoolChoice[]>([]);
   readonly #activeId = signal<string | null>(null);
+  /** An organization chosen offline, still to be made active on the server. */
+  #pending: string | null = null;
   #loading: Promise<void> | null = null;
 
   readonly status = this.#status.asReadonly();
@@ -41,6 +46,16 @@ export class MySchools {
   readonly canSwitch = computed(() => this.#schools().length > 1);
 
   constructor() {
+    // MOB-003-S06: back online, tell the server the school chosen while offline.
+    const connectivity = inject(Connectivity);
+    effect(() => {
+      if (connectivity.offline() || !this.#pending) return;
+      const organizationId = this.#pending;
+      this.#pending = null;
+      this.#http.post('/api/v1/organizations/active', { organizationId }).subscribe({
+        error: () => (this.#pending ??= organizationId),
+      });
+    });
     this.#session.signedOut.subscribe(() => this.#reset());
   }
 
@@ -88,9 +103,19 @@ export class MySchools {
     return true;
   }
 
-  /** FR-MOB-001.6: make this school's organization the active one, then brand the app with it. */
+  /**
+   * FR-MOB-001.6: make this school's organization the active one, then brand the app with it.
+   * Offline (MOB-003-S06), the choice applies on the phone and reaches the server once back online.
+   */
   async choose(school: SchoolChoice): Promise<void> {
-    await firstValueFrom(this.#http.post('/api/v1/organizations/active', { organizationId: school.organizationId }));
+    try {
+      await firstValueFrom(this.#http.post('/api/v1/organizations/active', { organizationId: school.organizationId }));
+      this.#pending = null;
+    } catch (error) {
+      if (!(error instanceof HttpErrorResponse && error.status === 0)) throw error;
+      this.#pending = school.organizationId;
+    }
+    this.#offline.setOrganization(school.organizationId);
     this.#activeId.set(school.id);
     this.#writeChoice(school.id);
     this.#branding.apply(school);

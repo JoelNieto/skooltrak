@@ -1,7 +1,8 @@
 import { Alert } from '#/ui/alert';
 import { Icon } from '#/ui/icon';
 import { Spinner } from '#/ui/spinner';
-import { booleanAttribute, Component, ElementRef, input, model, output, viewChild } from '@angular/core';
+import { booleanAttribute, Component, ElementRef, inject, input, model, output, viewChild } from '@angular/core';
+import { Connectivity, OFFLINE_ACTION } from '../core/connectivity';
 
 /**
  * The message box under a conversation or a post's replies (MOB-003-S03, BR-MOB-003.9). The parent
@@ -14,7 +15,9 @@ import { booleanAttribute, Component, ElementRef, input, model, output, viewChil
   imports: [Alert, Icon, Spinner],
   host: { '[class.pinned]': 'pinned()' },
   template: `
-    @if (failed()) {
+    @if (connectivity.offline()) {
+      <p class="offline-note" data-testid="offline-note">{{ offlineAction }}</p>
+    } @else if (failed()) {
       <div uiAlert tone="danger" class="failed" role="alert">
         <ui-icon name="circle-alert" />
         <span>{{ failed() }}</span>
@@ -29,7 +32,7 @@ import { booleanAttribute, Component, ElementRef, input, model, output, viewChil
         [attr.aria-label]="label()"
         [placeholder]="placeholder()"
         [value]="draft()"
-        [readOnly]="sending()"
+        [readOnly]="sending() || connectivity.offline()"
         (input)="onInput($event)"
       ></textarea>
       <button
@@ -37,7 +40,7 @@ import { booleanAttribute, Component, ElementRef, input, model, output, viewChil
         class="send"
         aria-label="Enviar"
         [attr.aria-busy]="sending() || null"
-        [disabled]="sending() || !draft().trim()"
+        [disabled]="sending() || !draft().trim() || connectivity.offline()"
       >
         @if (sending()) {
           <span uiSpinner size="sm" label="Enviando"></span>
@@ -60,6 +63,11 @@ import { booleanAttribute, Component, ElementRef, input, model, output, viewChil
       padding: 0.625rem 0.75rem;
       border-top: 1px solid var(--ui-line);
       background: var(--ui-surface-1);
+    }
+    .offline-note {
+      margin: 0;
+      font-size: 0.8125rem;
+      color: var(--ui-ink-muted);
     }
     .box {
       display: flex;
@@ -112,6 +120,9 @@ export class Composer {
   readonly send = output<string>();
 
   private readonly field = viewChild<ElementRef<HTMLTextAreaElement>>('field');
+  /** FR-MOB-003.11: offline, the box is read-only and says why (nothing is queued, BR-MOB-003.5). */
+  protected readonly connectivity = inject(Connectivity);
+  protected readonly offlineAction = OFFLINE_ACTION;
 
   protected onInput(event: Event): void {
     const el = event.target as HTMLTextAreaElement;

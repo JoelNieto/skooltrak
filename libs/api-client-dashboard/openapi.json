@@ -10682,7 +10682,7 @@
             "bearer": []
           }
         ],
-        "summary": "List parents",
+        "summary": "Parent directory of the organization (paginated)",
         "tags": [
           "parents"
         ]

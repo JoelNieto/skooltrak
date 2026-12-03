@@ -32,6 +32,16 @@ import StudentAttendanceReport from './student-attendance-report';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type StudentView = any;
 
+type StudentParent = {
+  id: string;
+  name: string;
+  relationship: string;
+  phone: string;
+  email: string;
+  /** Whether the parent has signed in to Skooltrak. */
+  hasAccount: boolean;
+};
+
 const ENROLLMENT_STATUS_LABELS: Record<$Enums.EnrollmentStatus, string> = {
   ACTIVE: 'Activo',
   CANDIDATE: 'Candidato',
@@ -333,24 +343,45 @@ const ENROLLMENT_STATUS_TONES: Record<$Enums.EnrollmentStatus, BadgeTone> = {
                   </div>
 
                   <!-- Parents Section -->
-                  @if (student.parents && student.parents.length > 0) {
-                    <div class="mt-8 px-4 sm:px-0">
-                      <h3 class="text-base/7 font-semibold">Padres/Representantes</h3>
-                    </div>
-                    <div class="mt-4 border-t border-line">
-                      <dl class="divide-y divide-line">
-                        @for (parent of student.parents; track parent.id) {
-                          <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                            <dt class="text-sm/6 font-medium text-ink-strong">{{ parent.relationship }}</dt>
-                            <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                              <div>{{ parent.name }}</div>
-                              <div class="text-sm text-ink-muted">{{ parent.phone }} · {{ parent.email }}</div>
-                            </dd>
-                          </div>
-                        }
-                      </dl>
-                    </div>
-                  }
+                  <div class="mt-8 px-4 sm:px-0">
+                    <h3 class="text-base/7 font-semibold">Padres y acudientes</h3>
+                  </div>
+                  <div class="mt-4 border-t border-line">
+                    <dl class="divide-y divide-line">
+                      @for (parent of studentParents(student); track parent.id) {
+                        <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
+                          <dt class="text-sm/6 font-medium text-ink-strong">{{ parent.relationship || 'Acudiente' }}</dt>
+                          <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
+                            <div class="flex items-center gap-2">
+                              <span>{{ parent.name }}</span>
+                              @if (parent.hasAccount) {
+                                <span uiBadge tone="success" size="sm">Activo</span>
+                              } @else {
+                                <span uiBadge tone="neutral" size="sm" title="Aún no ha ingresado a Skooltrak">
+                                  Sin cuenta
+                                </span>
+                              }
+                            </div>
+                            <div class="flex flex-wrap gap-x-3 text-sm text-ink-muted">
+                              @if (parent.phone) {
+                                <a class="link link-hover" [href]="'tel:' + parent.phone">{{ parent.phone }}</a>
+                              }
+                              @if (parent.email) {
+                                <a class="link link-hover" [href]="'mailto:' + parent.email">{{ parent.email }}</a>
+                              }
+                            </div>
+                          </dd>
+                        </div>
+                      } @empty {
+                        <p class="px-4 py-6 text-sm text-ink-subtle sm:px-0">
+                          Ningún padre o acudiente vinculado todavía.
+                          @if (auth.hasPermission('MANAGE_STUDENTS')) {
+                            Comparte el código de matrícula o el QR de conexión para que se vinculen.
+                          }
+                        </p>
+                      }
+                    </dl>
+                  </div>
                 </div>
               </ng-template>
             </div>
@@ -455,6 +486,11 @@ export default class Student {
   private store = inject(Store);
   public auth = inject(Auth);
   public periodId = signal<string>('');
+
+  /** The student's parents as `GET /api/v1/students/:id` returns them (contact details only). */
+  studentParents(student: StudentView): StudentParent[] {
+    return student?.parents ?? [];
+  }
 
   getStatusLabel(status: $Enums.EnrollmentStatus): string {
     return ENROLLMENT_STATUS_LABELS[status] || status;

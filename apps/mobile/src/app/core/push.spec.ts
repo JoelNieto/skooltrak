@@ -1,6 +1,3 @@
-// The real plugin's web build imports the Firebase JS SDK, which the app doesn't ship.
-vi.mock('@capacitor-firebase/messaging', () => ({ FirebaseMessaging: {} }));
-
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';

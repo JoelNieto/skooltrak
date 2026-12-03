@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [MOB-002](../frd/MOB-002-notifications-and-live-updates.md) |
 | **Implements** | FR-MOB-002.1, .2, .4 (direct messages), .6 (direct messages) · BR-MOB-002.3 (direct row), .4, .7, .9 · MOB-004 FR .3 (push taps go through the link resolver) |
-| **Status** | In review: server and app done and tested; real delivery needs the Firebase project files and an APNs key (below), then a device check |
+| **Status** | In progress: server done; app logic done and tested, but the native push plugin was **taken out on 2026-12-03** (it broke the iOS build on a Mac: the SwiftPM symlink folder `cap sync` generates was missing) until Firebase is set up. The app runs with push off. |
 | **Branch** | `claude/serene-meitner-pp4x4d` |
 | **Estimate** | 3 days |
 
@@ -80,6 +80,19 @@ Then the registration is deleted
     - no school in that organization → nothing.
   - Vitest: `app-links.spec.ts`.
   - Playwright `mobile/push-direct.after.spec.ts` (server side, including `deepLink` + `org`). The 24 mobile e2e tests pass on the browser build.
+
+## Turning the native part back on
+The 2026-12-03 removal reverted everything that commit `ea53456` added on the native side:
+- the dependency;
+- the `FirebaseMessaging` and `experimental.ios.spm` config;
+- the iOS `AppDelegate` forwarding, `App.entitlements` / `CODE_SIGN_ENTITLEMENTS` and `UIBackgroundModes`;
+- the `firebase/*` externals.
+
+To turn it back on:
+1. Restore those changes (`git show ea53456`).
+2. Provide `FirebaseMessaging` in `PUSH_PLUGIN` (`core/push.ts`).
+3. Run `bunx cap sync` on the Mac, so `ios/App/CapApp-SPM/symlinks/` exists before building in Xcode.
+4. Do the setup below.
 
 ## Setup before real pushes arrive (per environment)
 1. **Firebase project** (production: `io.quadratics.skooltrak`). Add an **iOS app** and an **Android app** with that id.

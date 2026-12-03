@@ -123,7 +123,7 @@ Events / side effects:
 ## 11. Slices
 | Slice | Title | FRs | Status |
 |---|---|---|---|
-| [MOB-002-S01](../slices/MOB-002-S01-push-direct-message.md) | A guardian gets a push for a new direct message and opens it (device registration, FCM, permission prompt) | .1 .2 .4 .6 | In review (server and app done; real delivery needs the Firebase files and an APNs key) |
+| [MOB-002-S01](../slices/MOB-002-S01-push-direct-message.md) | A guardian gets a push for a new direct message and opens it (device registration, FCM, permission prompt) | .1 .2 .4 .6 | In progress (server done; app logic done; native plugin paused until Firebase is set up) |
 | MOB-002-S02 | Urgency on channel posts, with immediate pushes for *Importante* and *Emergencia* (amends COM-003) | .3 .4 .7 | Proposed |
 | MOB-002-S03 | Daily digest at 6 pm | .5 | Proposed |
 | MOB-002-S04 | Notification settings per school and type | .8 | Proposed |

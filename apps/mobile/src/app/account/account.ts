@@ -4,14 +4,16 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { RouterLink } from '@angular/router';
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
+import { CapacitorUpdater } from '@capgo/capacitor-updater';
 import { environment } from '../../environments/environment';
+import { versionText } from '../core/app-version';
 import { displayNameOf } from '../core/mobile-access';
 import { MySchools } from '../core/my-schools';
 import { Push } from '../core/push';
 import { Session } from '../core/session';
 
 /**
- * Account screen (FRD §7): name, email, version and sign-out (FR-MOB-001.4).
+ * Account screen (FRD §7): name, email, version (with the live update it runs) and sign-out (FR-MOB-001.4).
  * "Eliminar mi cuenta" arrives with MOB-001-S04.
  */
 @Component({
@@ -151,10 +153,10 @@ export class Account {
 
   constructor() {
     if (Capacitor.isNativePlatform()) {
-      void App.getInfo().then((info) => {
-        const suffix = environment.name === 'production' ? '' : ` · ${environment.name}`;
-        this.version.set(`${info.version} (${info.build})${suffix}`);
-      });
+      // MOB-001-S03: with the live update the phone runs, if any (the store version doesn't change).
+      void Promise.all([App.getInfo(), CapacitorUpdater.current().catch(() => null)]).then(([info, current]) =>
+        this.version.set(versionText(info, current?.bundle ?? null, environment.name)),
+      );
     }
   }
 

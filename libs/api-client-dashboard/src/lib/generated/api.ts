@@ -2744,6 +2744,108 @@ export class SkooltrakDashboardAPIService {
   }
 
 /**
+ * @summary The caller's pending account deletion request, or null (FR-MOB-001.11)
+ */
+ meControllerDeletionRequest<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
+ meControllerDeletionRequest<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ meControllerDeletionRequest<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  meControllerDeletionRequest<TData = void>(
+     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/me/account-deletion-request`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/me/account-deletion-request`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/me/account-deletion-request`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Request deletion of the caller’s account, in 30 days; ends their app sessions (guardians only, FR-MOB-001.11)
+ */
+ meControllerRequestDeletion<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
+ meControllerRequestDeletion<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ meControllerRequestDeletion<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  meControllerRequestDeletion<TData = void>(
+     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/me/account-deletion-request`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/me/account-deletion-request`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/me/account-deletion-request`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Cancel the caller's pending account deletion request (BR-MOB-001.9)
+ */
+ meControllerCancelDeletion<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
+ meControllerCancelDeletion<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ meControllerCancelDeletion<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  meControllerCancelDeletion<TData = void>(
+     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(
+      `/api/v1/me/account-deletion-request`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(
+      `/api/v1/me/account-deletion-request`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.delete<TData>(
+      `/api/v1/me/account-deletion-request`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
  * @summary Create school
  */
  schoolsControllerCreate<TData = void>(createSchoolInput: CreateSchoolInput, options?: HttpClientBodyOptions): Observable<TData>;

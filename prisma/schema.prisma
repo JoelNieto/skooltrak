@@ -117,8 +117,34 @@ model User {
   inboxHandlersAdded     SchoolInboxHandler[]       @relation("InboxHandlerAddedBy")
   channelPostReminders   ChannelPostReminder[]
   directMessages         DirectMessage[]
+  deletionRequests       AccountDeletionRequest[]
 
   @@map("users")
+}
+
+enum AccountDeletionStatus {
+  PENDING
+  CANCELLED
+  DONE
+  REJECTED
+}
+
+/// MOB-001-S04 (FR-MOB-001.11, BR .7–.10): a user's request to delete their account, carried out
+/// by the server when `dueAt` passes unless cancelled first. One pending request per user.
+model AccountDeletionRequest {
+  id           String                @id @default(cuid())
+  user         User                  @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  userId       String
+  requestedAt  DateTime              @default(now())
+  dueAt        DateTime
+  status       AccountDeletionStatus @default(PENDING)
+  resolvedAt   DateTime?
+  /// Who resolved it: null when the user cancelled it or the server carried it out.
+  resolvedById String?
+
+  @@index([userId, status])
+  @@index([status, dueAt])
+  @@map("account_deletion_requests")
 }
 
 /// The 8 course color tags (ACA-001 BR .11); rendered through libs/ui `--color-course-<key>` tokens.

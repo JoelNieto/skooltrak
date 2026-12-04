@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../prisma.module';
 import { SchoolsModule } from '../schools/schools.module';
+import { AccountDeletionService } from './account-deletion.service';
 import { MeController } from './me.controller';
 import { MeService } from './me.service';
 
@@ -8,6 +9,6 @@ import { MeService } from './me.service';
 @Module({
   imports: [PrismaModule, SchoolsModule],
   controllers: [MeController],
-  providers: [MeService],
+  providers: [MeService, AccountDeletionService],
 })
 export class MeModule {}

@@ -28,3 +28,12 @@ export interface MyOrganization {
   active: boolean;
   schools: MySchool[];
 }
+
+/**
+ * MOB-001-S04 (FR-MOB-001.11): the caller's pending account deletion request. The account is
+ * deleted at `dueAt` unless the request is cancelled first (*Conservar mi cuenta*).
+ */
+export interface AccountDeletionRequestView {
+  requestedAt: string;
+  dueAt: string;
+}

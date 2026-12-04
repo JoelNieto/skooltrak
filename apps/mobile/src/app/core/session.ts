@@ -149,6 +149,15 @@ export class Session {
     await this.#router.navigateByUrl('/sign-in', { replaceUrl: true });
   }
 
+  /**
+   * The server already ended every session of this user (MOB-001-S04: a deletion request), so only
+   * the phone's part is left: forget the token, the user and what was kept.
+   */
+  async endedOnServer(): Promise<void> {
+    await this.#forgetLocally();
+    this.#expired.set(false);
+  }
+
   async #restore(): Promise<void> {
     this.#status.set('restoring');
     const token = await this.#store.read();

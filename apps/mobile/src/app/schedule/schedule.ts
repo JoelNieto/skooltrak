@@ -112,10 +112,7 @@ const FALLBACK_KEYS = ['skooltrak.courses.child', 'skooltrak.home.selection'];
               <section class="mx section" [attr.aria-label]="long[day()]">
                 <h2 class="h" data-testid="schedule-day">
                   {{ long[day()] }}
-                  @if (day() === view.now.weekday) {
-                    <span class="caption">· hoy</span>
-                  }
-                  <span class="caption">· {{ view.group.name }}</span>
+                  <span class="caption">· {{ day() === view.now.weekday ? 'hoy · ' : '' }}{{ view.group.name }}</span>
                 </h2>
                 @if (daySlots().length) {
                   <ul class="rows" role="list" aria-label="Clases">
@@ -241,7 +238,8 @@ const FALLBACK_KEYS = ['skooltrak.courses.child', 'skooltrak.home.selection'];
     }
     .time {
       flex: none;
-      width: 4.5rem;
+      width: 5.5rem;
+      white-space: nowrap;
       display: flex;
       flex-direction: column;
     }

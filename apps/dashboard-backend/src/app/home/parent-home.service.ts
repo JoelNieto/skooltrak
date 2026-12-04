@@ -1,4 +1,4 @@
-import { personName, preview, SCHOOL_STAFF_NAME } from '@/shared';
+import { ORG_PARAM, personName, preview, SCHOOL_STAFF_NAME } from '@/shared';
 import type { AuthUserContext } from '@/auth';
 import { AttendanceStatus } from '@generated/prisma';
 import { ForbiddenException, Injectable } from '@nestjs/common';
@@ -293,6 +293,12 @@ export class ParentHomeService {
   }
 }
 
+/** The child's grades in one course: the web's progress page; the app opens the course's *Notas*. */
+function courseGradesLink(ctx: StudentContext, courseId: string): string {
+  const query = new URLSearchParams({ student: ctx.student.id, course: courseId, tab: 'grades', [ORG_PARAM]: ctx.organizationId });
+  return `/parent/progress?${query.toString()}`;
+}
+
 /** FR-HOM-001.19: danger alerts first, then warnings. */
 export function buildAlerts(facts: ChildFacts): ParentAlert[] {
   const alerts: ParentAlert[] = [];
@@ -322,7 +328,8 @@ export function buildAlerts(facts: ChildFacts): ParentAlert[] {
         tone: 'danger',
         title: `Nota baja en ${course.name}`,
         detail: `Promedio ${course.average?.toFixed(1)} · mínimo para aprobar ${scale.minimumApproval.toFixed(1)}`,
-        action: write,
+        // The course's published grades (as a grade notification opens them), not the message list.
+        action: { label: 'Ver notas', link: courseGradesLink(facts.ctx, course.id) },
       });
     }
   }

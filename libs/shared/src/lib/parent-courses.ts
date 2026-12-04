@@ -123,20 +123,60 @@ export function clockText(time: string): string {
   return `${hour}:${String(m).padStart(2, '0')} ${suffix}`;
 }
 
+const WEEK_ORDER: ParentWeekday[] = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
+/** More groups than this end in "…": the header stays a line or two, Horario has the rest. */
+const MAX_SCHEDULE_GROUPS = 3;
+
+/** "Lun", "Lun y Mié", "Lun, Mié y Vie", "Lun a Vie", "Lun a Mié y Vie": three or more days in a row collapse. */
+function daysText(days: ParentWeekday[]): string {
+  const sorted = [...new Set(days)].sort((a, b) => WEEK_ORDER.indexOf(a) - WEEK_ORDER.indexOf(b));
+  const parts: string[] = [];
+  for (let i = 0; i < sorted.length; ) {
+    let j = i;
+    while (j + 1 < sorted.length && WEEK_ORDER.indexOf(sorted[j + 1]) === WEEK_ORDER.indexOf(sorted[j]) + 1) j++;
+    if (j - i >= 2) parts.push(`${WEEKDAY_SHORT[sorted[i]]} a ${WEEKDAY_SHORT[sorted[j]]}`);
+    else for (let k = i; k <= j; k++) parts.push(WEEKDAY_SHORT[sorted[k]]);
+    i = j + 1;
+  }
+  return listText(parts);
+}
+
+/** "a", "a y b", "a, b y c". */
+function listText(parts: string[]): string {
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} y ${parts[parts.length - 1]}` : (parts[0] ?? '');
+}
+
 /**
- * The course's weekly times in one line, e.g. "Lun, Mié y Vie · 8:40 a. m. · Aula 12" when every slot
- * shares the start and room, else one part per slot: "Lun 8:40 a. m. · Mié 10:00 a. m.". Empty when
- * the course has no slots.
+ * The course's weekly times in one line. Hours shared by the same days go together, and a run of
+ * three or more days collapses: "Lun, Mié y Vie · 8:40 a. m. · Aula 12" or "Lun a Vie · 7:00 a. m. y
+ * 1:00 p. m. · Aula 12" (the room when every slot shares it). Days with different hours are listed
+ * by group, "Lun 8:40 a. m. · Jue 1:00 p. m.", at most three, then "…". Empty without slots.
  */
 export function scheduleText(slots: ParentCourseSlot[]): string {
   if (!slots.length) return '';
-  const sameTime = slots.every((s) => s.startTime === slots[0].startTime && s.location === slots[0].location);
-  if (sameTime) {
-    const days = [...new Set(slots.map((s) => WEEKDAY_SHORT[s.weekday]))];
-    const dayText = days.length > 1 ? `${days.slice(0, -1).join(', ')} y ${days[days.length - 1]}` : days[0];
-    return [dayText, clockText(slots[0].startTime), slots[0].location].filter(Boolean).join(' · ');
+  const daysByTime = new Map<string, ParentWeekday[]>();
+  for (const s of [...slots].sort((a, b) => a.startTime.localeCompare(b.startTime))) {
+    daysByTime.set(s.startTime, [...(daysByTime.get(s.startTime) ?? []), s.weekday]);
   }
-  return slots.map((s) => `${WEEKDAY_SHORT[s.weekday]} ${clockText(s.startTime)}`).join(' · ');
+  // Times on exactly the same days form one group, ordered by their first day, then time.
+  const groups = new Map<string, { days: ParentWeekday[]; times: string[] }>();
+  for (const [time, days] of daysByTime) {
+    const key = [...new Set(days)].sort((a, b) => WEEK_ORDER.indexOf(a) - WEEK_ORDER.indexOf(b)).join(',');
+    const group = groups.get(key) ?? { days, times: [] };
+    group.times.push(time);
+    groups.set(key, group);
+  }
+  const ordered = [...groups.values()].sort(
+    (a, b) => Math.min(...a.days.map((d) => WEEK_ORDER.indexOf(d))) - Math.min(...b.days.map((d) => WEEK_ORDER.indexOf(d))),
+  );
+  const timesText = (times: string[]) => listText(times.map(clockText));
+
+  if (ordered.length === 1) {
+    const location = slots.every((s) => s.location && s.location === slots[0].location) ? slots[0].location : '';
+    return [daysText(ordered[0].days), timesText(ordered[0].times), location].filter(Boolean).join(' · ');
+  }
+  const shown = ordered.slice(0, MAX_SCHEDULE_GROUPS).map((g) => `${daysText(g.days)} ${timesText(g.times)}`);
+  return ordered.length > MAX_SCHEDULE_GROUPS ? `${shown.join(' · ')} · …` : shown.join(' · ');
 }
 
 /** `GET /api/v1/home/parent/child/:studentId/assignments/:assignmentId` (FR-MOB-003.15). */

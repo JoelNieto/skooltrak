@@ -1,6 +1,6 @@
 ---
 name: pr-manager
-description: Handles every pull request operation for the Skooltrak repo — create, update (title/body/base/push new commits), close/delete, and check (status, CI, reviews, mergeability). Use it whenever the user asks to create, update, delete, or check a PR. Never merges.
+description: Use PROACTIVELY and automatically, without the user asking, for every pull request operation in the Skooltrak repo — create, update (title/body/base/push new commits), close/delete, and check (status, CI, reviews, mergeability) — including right after code-writer finishes work that is ready for a PR. The main agent never runs gh PR commands itself. Never merges.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---

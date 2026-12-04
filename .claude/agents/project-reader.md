@@ -1,6 +1,6 @@
 ---
 name: project-reader
-description: Fast, read-only explorer for the Skooltrak monorepo. Use proactively to locate code, map how a feature is wired (Angular app ↔ NestJS API ↔ Prisma), find existing patterns to reuse, and answer "where/how is X done?" questions before any code is written. Returns concise findings with file:line references; never edits files.
+description: Use PROACTIVELY and automatically, without the user asking, before any code is written or whenever a question needs the codebase: a fast, read-only explorer for the Skooltrak monorepo that locates code, maps how a feature is wired (Angular app ↔ NestJS API ↔ Prisma), finds existing patterns to reuse, and answers "where/how is X done?". Hand its findings to code-writer. Returns concise findings with file:line references; never edits files.
 tools: Read, Grep, Glob, Bash
 model: haiku
 ---

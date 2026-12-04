@@ -10,6 +10,7 @@ import { Push } from '../core/push';
 import { ScreenRefresh } from '../core/screen-refresh';
 import { Unread } from '../core/unread';
 import { PullToRefresh } from './pull-to-refresh';
+import { BadgePop, BadgePulse } from './badge-pop';
 
 /** A direct conversation or a channel opened from Mensajes (not Nuevo mensaje, not a course's Canal). */
 export function isFullScreen(url: string): boolean {
@@ -26,7 +27,7 @@ export function isFullScreen(url: string): boolean {
 @Component({
   selector: 'mob-family-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, PullToRefresh, RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [BadgePop, Icon, PullToRefresh, RouterLink, RouterLinkActive, RouterOutlet],
   host: { '[class.tabs-hidden]': 'fullScreen()' },
   template: `
     @if (connectivity.offline()) {
@@ -38,7 +39,7 @@ export function isFullScreen(url: string): boolean {
 
     <mob-pull-to-refresh />
 
-    <main class="content">
+    <main class="content" [attr.aria-busy]="refresh.refreshing() || null">
       <router-outlet />
     </main>
 
@@ -56,7 +57,7 @@ export function isFullScreen(url: string): boolean {
         <span class="tab-icon">
           <ui-icon name="messages-square" />
           @if (unread.total() > 0) {
-            <span class="tab-badge" data-testid="messages-unread">{{ unread.total() > 99 ? '99+' : unread.total() }}</span>
+            <span class="tab-badge" data-testid="messages-unread" [mobBadgePop]="'messages'">{{ unread.total() > 99 ? '99+' : unread.total() }}</span>
           }
         </span>
         <span>Mensajes</span>
@@ -101,8 +102,13 @@ export function isFullScreen(url: string): boolean {
     }
     .content {
       flex: 1;
+      transition: opacity 0.2s var(--ui-ease);
       padding-top: env(safe-area-inset-top);
       padding-bottom: calc(env(safe-area-inset-bottom) + 4.5rem);
+    }
+    /* FR-MOB-001.19: a reload keeps the screen, dimmed, until the new data arrives. */
+    .content[aria-busy='true'] {
+      opacity: 0.55;
     }
     :host(.tabs-hidden) {
       --mob-composer-bottom: 0px;
@@ -162,6 +168,7 @@ export function isFullScreen(url: string): boolean {
 })
 export class FamilyShell {
   protected readonly unread = inject(Unread);
+  protected readonly refresh = inject(ScreenRefresh);
   readonly #router = inject(Router);
   readonly #url = toSignal(
     this.#router.events.pipe(
@@ -184,10 +191,12 @@ export class FamilyShell {
   });
 
   constructor() {
+    // FR-MOB-001.19: watch the counts from the start, so a rise from 0 pops the badge that appears.
+    inject(BadgePulse);
     void this.unread.refresh();
     void this.#notifications.refresh();
     // MOB-001-S06: the tab's unread total and the bell refresh with the screen (FR .12, .13).
-    inject(ScreenRefresh).register(() => Promise.all([this.unread.refresh(), this.#notifications.refresh()]), inject(DestroyRef));
+    this.refresh.register(() => Promise.all([this.unread.refresh(), this.#notifications.refresh()]), inject(DestroyRef));
     // MOB-002-S01: register this phone for push, or explain why the first time (FR .1, .2).
     void inject(Push).start();
   }

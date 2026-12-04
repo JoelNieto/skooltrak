@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [MOB-001](../frd/MOB-001-mobile-app-foundation.md) |
 | **Implements** | FR-MOB-001.19 |
-| **Status** | Proposed |
+| **Status** | In progress |
 | **Branch** | `feat/MOB-001-S10-settle` |
 | **Estimate** | 1 day |
 | **Source** | Motion audit of the family app, 2026-12-04 (items 4, 5 and 7) |
@@ -43,6 +43,13 @@ Then lists appear and choices change at once, nothing pops, and a reload still d
 - [ ] Badges (`family/family-shell.ts`, `family/home-bar.ts`, `account/account.ts`): a small shared directive that adds a one-off `pop` class when the bound number goes up after the first render.
 - [ ] Reduced motion: the theme's global rule already shortens animations and transitions to nothing; check the dim on reload isn't an animation.
 - [ ] Tests: mobile unit for the badge directive (no pop on first value, pop on increase, none on decrease); e2e that a reloading list has `aria-busy` and keeps its rows. Feel checked on a phone.
+
+## As built
+- **Fade in:** one rule in `styles.css` (`settle-in`, 180 ms): the blocks of a screen (children of `.page`, `.screen`, `.body`, sections and tab panels, not placeholders) and every list row fade in when they are added. A reload keeps them, so they don't fade again; new rows (a choice of child, a new message) do.
+- **Dim on reload:** the whole screen dims (the frame's `main.content`, `aria-busy`), not only the list: `ScreenRefresh.refreshing` is on while a pull to refresh or a return from the background reloads.
+- **Choices:** transitions on the day strip, the child switcher and `uiChip` (in the app's `styles.css`, so the web app is unchanged).
+- **Badges:** `family/badge-pop.ts`: `BadgePulse` watches the Mensajes total and the notifications count (started by the frame) and records a rise, ignoring the first count loaded; `[mobBadgePop]` on the tab badge, the bell and Más' Notificaciones row pops once, also when the badge appears because of the rise.
+- Not covered: going back to Cursos (or any screen) loads it again from scratch, so it shows its placeholder and then fades in; keeping a screen's last data across visits is a separate change.
 
 ## Out of scope for this slice
 - Screen transitions (S08), conversations (S11), haptics (S12).

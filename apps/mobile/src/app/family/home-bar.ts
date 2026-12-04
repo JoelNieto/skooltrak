@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { MySchools } from '../core/my-schools';
 import { NotificationCount } from '../core/notification-count';
 import { SchoolCrest } from '../schools/school-crest';
+import { BadgePop } from './badge-pop';
 
 /**
  * Inicio's top bar, as in the design: the active school (FR-MOB-001.7) with *Cambiar colegio*, and
@@ -12,7 +13,7 @@ import { SchoolCrest } from '../schools/school-crest';
  */
 @Component({
   selector: 'mob-home-bar',
-  imports: [Icon, RouterLink, SchoolCrest],
+  imports: [BadgePop, Icon, RouterLink, SchoolCrest],
   template: `
     <header class="bar">
       @if (schools.active(); as school) {
@@ -34,7 +35,7 @@ import { SchoolCrest } from '../schools/school-crest';
       >
         <ui-icon name="bell" />
         @if (notifications.unread()) {
-          <span class="bell-badge" data-testid="notifications-unread">{{ notifications.unread() > 99 ? '99+' : notifications.unread() }}</span>
+          <span class="bell-badge" data-testid="notifications-unread" [mobBadgePop]="'notifications'">{{ notifications.unread() > 99 ? '99+' : notifications.unread() }}</span>
         }
       </a>
     </header>

@@ -205,3 +205,23 @@ test('with reduce motion on, a pressed button darkens but doesn’t shrink @FR-M
   expect(pressed.transform).toBe('none');
   expect(pressed.filter).toContain('brightness');
 });
+
+test('a list fades in, and a reload dims the screen but keeps the list @FR-MOB-001.19', async ({ page }) => {
+  await signIn(page, personas.parent.email);
+  await expect(page).toHaveURL(/\/home$/);
+  await page.getByTestId('messages-tab').click();
+  const first = page.getByRole('list', { name: 'Conversaciones' }).getByRole('listitem').first();
+  await expect(first).toBeVisible();
+  expect(await first.evaluate((el) => getComputedStyle(el).animationName)).toBe('settle-in');
+
+  // A slow reload: the screen dims, the list stays, and it comes back when the data arrives.
+  await page.route(/\/api\/v1\/communication\/channels(\?|$)/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  await pullDown(page);
+  const content = page.locator('main.content');
+  await expect(content).toHaveAttribute('aria-busy', 'true');
+  await expect(first).toBeVisible();
+  await expect(content).not.toHaveAttribute('aria-busy', /.*/, { timeout: 10_000 });
+});

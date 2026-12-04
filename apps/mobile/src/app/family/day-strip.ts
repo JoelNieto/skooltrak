@@ -83,6 +83,9 @@ export interface StripDay {
       gap: 0.125rem;
       color: var(--ui-ink-muted);
       font: inherit;
+      transition:
+        background-color 0.15s var(--ui-ease),
+        color 0.15s var(--ui-ease);
     }
     .day small {
       font-size: 0.6875rem;
@@ -92,6 +95,7 @@ export interface StripDay {
       font-family: var(--font-display);
       font-size: 1.125rem;
       color: var(--ui-ink-strong);
+      transition: color 0.15s var(--ui-ease);
     }
     .day.today b {
       color: var(--ui-action);

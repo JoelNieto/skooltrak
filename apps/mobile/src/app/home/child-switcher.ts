@@ -71,6 +71,7 @@ export type HomeSelection = typeof ALL_CHILDREN | string;
       color: inherit;
       font: inherit;
       text-align: left;
+      transition: border-color 0.15s var(--ui-ease);
     }
     .chip-on {
       border-color: var(--ui-action);

@@ -5,6 +5,7 @@ import { MySchools } from '../core/my-schools';
 import { NotificationCount } from '../core/notification-count';
 import { Push } from '../core/push';
 import { Session } from '../core/session';
+import { BadgePulse } from '../family/badge-pop';
 import { Account, homeChild } from './account';
 
 describe('Más (MOB-003-S14)', () => {
@@ -20,6 +21,7 @@ describe('Más (MOB-003-S14)', () => {
         { provide: MySchools, useValue: { active: signal(null), canSwitch: signal(false) } },
         { provide: Push, useValue: { status: signal('unsupported') } },
         { provide: NotificationCount, useValue: { unread } },
+        { provide: BadgePulse, useValue: { at: signal({ messages: 0, notifications: 0 }) } },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(Account);

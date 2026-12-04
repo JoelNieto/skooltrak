@@ -136,3 +136,34 @@ body {
     animation: none !important;
   }
 }
+
+/* MOB-001-S10, FR-MOB-001.19: what changes on a screen settles in.
+ * - Loaded content fades in over its placeholder: CSS animations run when an element is added, so
+ *   the blocks of a screen and the rows of a list fade in as they appear (a reload keeps them, so
+ *   they don't fade again). Reduce motion: the theme's rule makes it instant.
+ * - A chosen chip eases its fill and border (uiChip toggles utility classes). The day strip and the
+ *   child switcher do the same in their own styles.
+ * - A badge whose count goes up pops once (family/badge-pop.ts). */
+@keyframes settle-in {
+  from {
+    opacity: 0;
+  }
+}
+.content :is(.page, .screen, .body, section, [role='tabpanel']) > :not(.skeletons, [aria-busy='true']),
+.content ul > li {
+  animation: settle-in 180ms var(--ui-ease);
+}
+.ui-chip {
+  transition:
+    background-color 0.15s var(--ui-ease),
+    color 0.15s var(--ui-ease),
+    border-color 0.15s var(--ui-ease);
+}
+@keyframes badge-pop {
+  50% {
+    transform: scale(1.3);
+  }
+}
+.badge-pop {
+  animation: badge-pop 320ms var(--ui-ease);
+}

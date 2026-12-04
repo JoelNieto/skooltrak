@@ -1,0 +1,39 @@
+import { expect, test } from '@playwright/test';
+import { data, personas } from '../support/fixtures';
+import { signIn } from './mobile-helpers';
+
+/**
+ * MOB-003-S11: teachers have initials, the course's teacher card offers Escribir, and a conversation
+ * fills the screen. Read-only: nothing is sent.
+ * docs/product/slices/MOB-003-S11-personas-y-conversaciones.md
+ */
+const ana = `${data.relatedStudents[0]} E2E`;
+const course = data.courses.teacherOwn.name;
+const teacherName = `${personas.teacher.firstName} ${personas.teacher.lastName}`;
+const initials = `${personas.teacher.firstName[0]}${personas.teacher.lastName[0]}`.toUpperCase();
+
+test('a course’s teacher has initials and Escribir opens Nuevo mensaje on the child and the teacher @FR-MOB-003.18', async ({ page }) => {
+  await signIn(page, personas.parent.email);
+  await page.getByTestId('courses-tab').click();
+  await page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(ana) }).click();
+  await page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: course }).click();
+  await expect(page.getByTestId('course-detail')).toBeVisible();
+
+  await expect(page.getByTestId('teacher-avatar')).toHaveText(initials);
+  await page.getByTestId('course-write').click();
+  await expect(page).toHaveURL(/\/messages\/new\?/);
+  await expect(page.locator('[aria-pressed="true"], [aria-checked="true"]').filter({ hasText: teacherName })).toHaveCount(1);
+});
+
+test('a conversation fills the screen, and the tabs come back on the list @FR-MOB-003.18', async ({ page }) => {
+  await signIn(page, personas.parent.email);
+  await page.getByTestId('messages-tab').click();
+  const list = page.getByRole('list', { name: 'Conversaciones' });
+  await list.locator('a[data-kind="direct"]').first().click();
+  await expect(page).toHaveURL(/\/messages\/direct\//);
+  await expect(page.getByRole('navigation', { name: 'Secciones' })).toHaveCount(0);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/messages$/);
+  await expect(page.getByRole('navigation', { name: 'Secciones' })).toBeVisible();
+});

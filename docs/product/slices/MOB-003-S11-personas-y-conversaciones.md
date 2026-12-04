@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [MOB-003](../frd/MOB-003-family-mobile-experience.md) |
 | **Implements** | FR-MOB-003.18 · BR-MOB-003.1, .6 |
-| **Status** | Proposed |
+| **Status** | In progress |
 | **Branch** | `feat/MOB-003-S11-personas` |
 | **Estimate** | 2 days |
 | **Source** | UI audit of the family app, 2026-12-04 (items 8, 9, 13) |

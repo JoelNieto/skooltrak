@@ -11,7 +11,7 @@ import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { MySchools } from '../core/my-schools';
 import { Unread } from '../core/unread';
-import { byLatest, channelRow, directRow, MessageRow, shortWhen } from './message-rows';
+import { byLatest, channelRow, directRow, MessageRow, rowCaption, shortWhen } from './message-rows';
 import { RowAvatar } from './row-avatar';
 import { refreshable } from '../core/screen-refresh';
 
@@ -345,9 +345,9 @@ export class Messages {
     return shortWhen(iso, this.#now());
   }
 
-  /** BR-MOB-003.6: what or whom it is about (the child, the group), then its school. */
+  /** BR-MOB-003.6, FR-MOB-003.18: what or whom it is about, then its school when there are several. */
   protected caption(row: MessageRow): string {
-    return [row.context, row.school.name].filter(Boolean).join(' · ');
+    return rowCaption(row, this.#schools.schools().length);
   }
 
   constructor() {

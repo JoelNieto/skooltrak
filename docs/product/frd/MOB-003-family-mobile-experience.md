@@ -88,7 +88,7 @@ The mobile app never shows more than the web shows to the same person. Other rol
 - **BR-MOB-003.3**: Students never see direct messages, and the app has no student experience in this release.
 - **BR-MOB-003.4**: Offline is read-only. The cache is keyed by user and organization, cleared on sign-out, and never stores payment receipt images in the phone's gallery.
 - **BR-MOB-003.5**: Replies, confirmations and read marks are saved only on the server. An action that fails is shown as failed and can be retried, and nothing is queued behind the user's back.
-- **BR-MOB-003.6**: Rows from different schools can look alike, so each item's school and child are always visible without opening it.
+- **BR-MOB-003.6**: Rows from different schools can look alike, so each item's school and child are always visible without opening it. (*Amended 2026-12-04, FR .18*: in Mensajes, the school's name is written only when the guardian has children at more than one school, and a channel's children only when they have more than one child; the crest on the avatar always shows the school.)
 - **BR-MOB-003.7**: Cursos and the course detail show only courses the child is **actively enrolled** in (ACA-001 BR .15) and only **published** grades. Asking for a course the child isn't enrolled in answers **404** *"Curso no encontrado"*; asking for a child who isn't linked to the caller answers **403** (BR-HOM-001.9).
 - **BR-MOB-003.8**: The period must be one of the child's school year (school overrides included, `loadSchoolPeriods`). Any other `periodId` answers **404** *"Periodo no encontrado"*. Without `periodId` the current period applies; a school with no periods gets an empty Cursos with *"Tu colegio aún no tiene periodos"*.
 - **BR-MOB-003.9**: A message or reply is sent only when the guardian presses *Enviar*. While it is being sent the button is busy; if it fails, the text stays in the box with *"No se pudo enviar. Intenta de nuevo."* (BR .5). The server's refusals are shown as it words them: a closed conversation (*"Esta conversación está cerrada"*, no box shown), a channel without parent replies (no *Responder*), a teacher who stopped accepting messages (*"Este docente no recibe mensajes nuevos de acudientes"*), a school without a handler (*Personal de la escuela* isn't offered).
@@ -174,7 +174,7 @@ Responses are untyped in the generated OpenAPI client (see `docs/api-clients.md`
 | [MOB-003-S08](../slices/MOB-003-S08-tarea.md) | An assignment's page, with the child's submission | .15 · BR .11 | Shipped |
 | [MOB-003-S09](../slices/MOB-003-S09-calendario-tareas.md) | Tareas: one child's assignments week by week | .16 · BR .12 | Shipped |
 | [MOB-003-S10](../slices/MOB-003-S10-inicio-una-vez.md) | Inicio says each thing once | .17 | In progress |
-| [MOB-003-S11](../slices/MOB-003-S11-personas-y-conversaciones.md) | People have faces, conversations get the whole screen | .18 | Proposed |
+| [MOB-003-S11](../slices/MOB-003-S11-personas-y-conversaciones.md) | People have faces, conversations get the whole screen | .18 | In progress |
 | [MOB-003-S12](../slices/MOB-003-S12-notificaciones-por-dia.md) | Notificaciones: a way back, grouped by day | .19 · BR .13 | Proposed |
 | [MOB-003-S13](../slices/MOB-003-S13-dias-y-cursos.md) | One day strip, and a calmer Cursos | .20 | Proposed |
 | [MOB-003-S14](../slices/MOB-003-S14-mas-menu-familiar.md) | Más is the family's menu | .21 | Proposed |

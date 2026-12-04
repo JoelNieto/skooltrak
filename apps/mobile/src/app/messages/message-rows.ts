@@ -48,18 +48,26 @@ export function rowSchool(
   return { id: null, name: inOrg[0]?.organizationName ?? 'Organización', logoUrl: null, primaryColor: null };
 }
 
+/** "Ana", "Ana y Beto", "Ana, Beto y Caro". */
+function namesText(names: string[]): string {
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}` : (names[0] ?? '');
+}
+
 /**
- * A channel's row: who it is for and, BR-MOB-003.6, the children that put the guardian in it. A
- * course's channel lives in the course (the child's *Canal* tab), so its row opens it there.
+ * A channel's row: what it is about (the course or the group) and, BR-MOB-003.6, the children that
+ * put the guardian in it, only when the guardian has more than one child (FR-MOB-003.18). A course's
+ * channel lives in the course (the child's *Canal* tab), so its row opens it there.
  */
 export function channelRow(c: ChannelSummary, schools: SchoolChoice[]): MessageRow {
   const children = c.children ?? [];
   const inCourse = c.scope === 'COURSE' && !!c.courseId && children.length > 0;
+  const manyChildren = new Set(schools.flatMap((s) => s.children.map((k) => k.id))).size > 1;
+  const who = manyChildren ? namesText(children.map((k) => k.name).sort((a, b) => a.localeCompare(b, 'es'))) : '';
   return {
     kind: 'channel',
     id: c.id,
     title: c.name,
-    context: [c.targetName, ...children.map((k) => k.name)].filter(Boolean).join(' · ') || null,
+    context: [c.targetName, who].filter(Boolean).join(' · ') || null,
     preview: c.lastPostPreview,
     at: c.lastPostAt,
     unread: c.unread,
@@ -89,9 +97,23 @@ export function directRow(d: DirectConversationSummary, schools: SchoolChoice[])
   };
 }
 
+/**
+ * The row's second line: what or whom it is about, then its school only when the guardian has
+ * children at more than one school (the crest on the avatar says it otherwise, FR-MOB-003.18).
+ */
+export function rowCaption(row: Pick<MessageRow, 'context' | 'school'>, schoolCount: number): string {
+  return [row.context, schoolCount > 1 ? row.school.name : null].filter(Boolean).join(' · ');
+}
+
 /** Latest activity first; rows without activity last. */
 export function byLatest(a: MessageRow, b: MessageRow): number {
   return (b.at ?? '').localeCompare(a.at ?? '');
+}
+
+/** A teacher's avatar on a course or assignment card: initials, or the school icon without a teacher (FR-MOB-003.18). */
+export function teacherAvatar(name: string | null): RowAvatar {
+  const initials = name ? personInitials(name) : '';
+  return initials ? { initials } : { icon: 'school' };
 }
 
 /** Up to two initials of a person's name: "Tomás Docente" → "TD". */

@@ -88,7 +88,8 @@ test('every control on the main screens has a 44-point tap area @NFR-touch-targe
   await check(); // Mensajes
 
   await navigateInApp(page, '/notifications');
-  await expect(page.getByRole('list', { name: 'Notificaciones' })).toBeVisible();
+  // The list, or its empty state on a fresh database.
+  await expect(page.getByRole('heading', { level: 1, name: 'Notificaciones' })).toBeVisible();
   await check(); // Notificaciones
 
   await page.getByTestId('account-link').click();

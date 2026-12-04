@@ -1,7 +1,7 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 import { E2E_API_PORT, E2E_MOBILE_PORT } from '../../scripts/e2e-env';
 import { data, E2E_PASSWORD, personas } from '../support/fixtures';
-import { signIn } from './mobile-helpers';
+import { navigateInApp, signIn } from './mobile-helpers';
 
 /**
  * MOB-003-S05: Paula's Notificaciones. Tomás (`teacher`) answers her conversation about Ana, posts in
@@ -63,8 +63,9 @@ async function openCenter(page: Page): Promise<void> {
 }
 
 /** The bell is on Inicio only: go there, then ring it. */
+/** Back to Inicio and its bell. A conversation or channel hides the tabs (FR-MOB-003.18), so go there directly. */
 async function ringBell(page: Page): Promise<void> {
-  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Inicio' }).click();
+  await navigateInApp(page, '/home');
   await page.getByTestId('notifications-link').click();
 }
 
@@ -205,7 +206,7 @@ test('each one opens its screen and is then read @FR-MOB-003.10', async ({ page 
   await expect(page).toHaveURL(/\/messages\/channels\/[^/]+$/);
   await expect(page.getByText(POST)).toBeVisible();
 
-  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Inicio' }).click();
+  await navigateInApp(page, '/home');
   await expect(page.getByTestId('notifications-unread')).toHaveCount(0);
   await page.getByTestId('notifications-link').click();
   await expect(page.getByRole('button', { name: 'Marcar todas como leídas' })).toHaveCount(0);

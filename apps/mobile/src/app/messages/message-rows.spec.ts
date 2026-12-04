@@ -1,6 +1,6 @@
 import { ChannelSummary, DirectConversationSummary } from '@/shared';
 import { SchoolChoice } from '../core/my-schools';
-import { byDay, byLatest, channelRow, dayLabel, directRow, personInitials, rowSchool, shortWhen } from './message-rows';
+import { byDay, byLatest, channelRow, dayLabel, directRow, personInitials, rowCaption, rowSchool, shortWhen, teacherAvatar } from './message-rows';
 
 const school = (id: string, name: string, organizationId: string, childIds: string[] = []): SchoolChoice => ({
   id,
@@ -68,6 +68,26 @@ describe('message rows (FR-MOB-003.4)', () => {
       ['channel', 'Avisos', 'Colegio Norte', 'Organización A', 2],
     ]);
     expect(rows[0].link).toEqual(['/messages/direct', 'd1']);
+  });
+
+  it('@FR-MOB-003.18 names the children only when the guardian has more than one', () => {
+    const group = { ...channel, scope: 'CLASS_GROUP', targetName: '7°A', children: [{ id: 'nico', name: 'Nico P' }, { id: 'sofi', name: 'Sofi P' }] } as ChannelSummary;
+    expect(channelRow(group, [north, south]).context).toBe('7°A · Nico P y Sofi P');
+    // In name order, whatever order the API sends them in.
+    expect(channelRow({ ...group, children: [...(group.children ?? [])].reverse() } as ChannelSummary, [north, south]).context).toBe('7°A · Nico P y Sofi P');
+    expect(channelRow({ ...group, children: [{ id: 'nico', name: 'Nico P' }] } as ChannelSummary, [north]).context).toBe('7°A');
+  });
+
+  it('@FR-MOB-003.18 adds the school only when the guardian has children at more than one school', () => {
+    const row = { context: '7°A · Nico P', school: { id: 'north', name: 'Colegio Norte', logoUrl: null, primaryColor: null } };
+    expect(rowCaption(row, 1)).toBe('7°A · Nico P');
+    expect(rowCaption(row, 2)).toBe('7°A · Nico P · Colegio Norte');
+    expect(rowCaption({ ...row, context: null }, 2)).toBe('Colegio Norte');
+  });
+
+  it('@FR-MOB-003.18 shows a teacher with initials, and the school icon without one', () => {
+    expect(teacherAvatar('Tomás Docente')).toEqual({ initials: 'TD' });
+    expect(teacherAvatar(null)).toEqual({ icon: 'school' });
   });
 
   it('opens a course channel inside the child’s course, naming the child @BR-MOB-003.6', () => {

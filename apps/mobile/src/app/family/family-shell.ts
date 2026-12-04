@@ -43,8 +43,8 @@ export function isFullScreen(url: string): boolean {
       <router-outlet />
     </main>
 
-    @if (!fullScreen()) {
-    <nav class="tabs" aria-label="Secciones">
+    <!-- FR-MOB-001.20: a conversation slides the tabs away (out of reach and of the accessibility tree). -->
+    <nav class="tabs" aria-label="Secciones" [attr.inert]="fullScreen() || null">
       <a routerLink="/home" routerLinkActive="tab-active" ariaCurrentWhenActive="page" class="tab">
         <ui-icon name="house" />
         <span>Inicio</span>
@@ -73,7 +73,6 @@ export function isFullScreen(url: string): boolean {
         <span>Más</span>
       </a>
     </nav>
-    }
   `,
   styles: `
     :host {
@@ -128,6 +127,17 @@ export function isFullScreen(url: string): boolean {
       padding: 0.375rem 0.5rem calc(env(safe-area-inset-bottom) + 0.375rem);
       border-top: 1px solid var(--ui-line);
       background: var(--ui-surface-1);
+      transition:
+        transform 0.22s var(--ui-ease),
+        visibility 0s;
+    }
+    /* Slides down, then is hidden (so it can't be reached); comes back up at once visible. */
+    :host(.tabs-hidden) .tabs {
+      transform: translateY(100%);
+      visibility: hidden;
+      transition:
+        transform 0.22s var(--ui-ease),
+        visibility 0s linear 0.22s;
     }
     .tab {
       flex: 1;

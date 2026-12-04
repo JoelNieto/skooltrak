@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [MOB-001](../frd/MOB-001-mobile-app-foundation.md) |
 | **Implements** | FR-MOB-001.21 · BR-MOB-001.13 |
-| **Status** | Proposed |
+| **Status** | In progress |
 | **Branch** | `feat/MOB-001-S12-haptics` |
 | **Estimate** | 1 day (plus a store build) |
 | **Source** | Motion audit of the family app, 2026-12-04 (item 8) |
@@ -50,6 +50,13 @@ Then nothing happens
 - [ ] Android: check that the plugin honours the system's touch-feedback setting; if it doesn't, read it before vibrating or limit haptics to iOS (decide in the slice, recorded in the PR).
 - [ ] Privacy (§8): the plugin sends nothing; no store label changes.
 - [ ] Tests: mobile unit for the service (no-op without the plugin; each kind calls the matching plugin method) and that the callers call it once at the right moment. Feel checked on an iPhone and an Android phone, from a store-type build.
+
+## As built
+- `@capacitor/haptics` 8.0.2, synced into the iOS (Swift Package) and Android (Gradle) projects. The Xcode project file itself doesn't change.
+- `core/haptics.ts`: `Haptics` with `light()` (impact, light), `success()` / `error()` (notification) and `selection()` (selection changed). The plugin comes from `HAPTICS_PLUGIN`; any error it raises is swallowed.
+- **Android: none.** The plugin's Android side calls the `Vibrator` directly, which ignores the phone's touch-feedback setting (BR .13), so haptics are iOS only; iOS's feedback generators are silent when System Haptics is off. Android could get them later through `View.performHapticFeedback`, which honours the setting, in a plugin of our own.
+- Callers: pull to refresh as the spinner starts; sending a message (`direct-view.ts`), a reply (`channel-feed.ts`) or a first message (`new-message.ts`): success or error; confirming a reading (success); the child switcher, the day strip and Cursos' period chips, only when the choice changes.
+- An install built before this slice has no `Haptics` plugin (`Capacitor.isPluginAvailable`), so a live update to it gives no taps and nothing fails.
 
 ## Out of scope for this slice
 - Haptics for every tap (only the moments above).

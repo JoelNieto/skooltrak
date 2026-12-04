@@ -16,6 +16,7 @@ import { personInitials, RowAvatar as Avatar } from './message-rows';
 import { RowAvatar } from './row-avatar';
 import { sendErrorText } from './send-error';
 import { refreshable } from '../core/screen-refresh';
+import { Haptics } from '../core/haptics';
 
 const when = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
@@ -290,6 +291,7 @@ export class ChannelFeed {
   }
 
   readonly #http = inject(HttpClient);
+  readonly #haptics = inject(Haptics);
   readonly #session = inject(Session);
   protected readonly connectivity = inject(Connectivity);
   protected readonly offlineAction = OFFLINE_ACTION;
@@ -314,6 +316,7 @@ export class ChannelFeed {
     try {
       await firstValueFrom(this.#http.post(`/api/v1/communication/channels/${c.id}/posts/${p.id}/confirm`, {}));
       this.#confirmed.update((m) => ({ ...m, [p.id]: new Date().toISOString() }));
+      this.#haptics.success();
     } catch {
       this.failed.set(p.id);
     } finally {
@@ -383,8 +386,10 @@ export class ChannelFeed {
       this.#added.update((m) => ({ ...m, [p.id]: thread.replies.length - p.replyCount }));
       this.replyDraft.set('');
       this.composer()?.reset();
+      this.#haptics.success();
     } catch (error) {
       this.replyFailed.set(sendErrorText(error));
+      this.#haptics.error();
     } finally {
       this.replySending.set(false);
     }

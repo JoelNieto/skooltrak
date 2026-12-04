@@ -1,6 +1,7 @@
 import { Badge } from '#/ui/badge';
 import { ParentChildSummary } from '@/shared';
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { Haptics } from '../core/haptics';
 
 export const ALL_CHILDREN = 'all';
 export type HomeSelection = typeof ALL_CHILDREN | string;
@@ -22,7 +23,7 @@ export type HomeSelection = typeof ALL_CHILDREN | string;
           class="chip"
           [class.chip-on]="selected() === all"
           [attr.aria-pressed]="selected() === all"
-          (click)="choose.emit(all)"
+          (click)="pick(all)"
         >
           <span class="chip-name">Todos</span>
           <span class="chip-sub">{{ children().length === 1 ? '1 hijo' : children().length + ' hijos' }}</span>
@@ -34,7 +35,7 @@ export type HomeSelection = typeof ALL_CHILDREN | string;
           class="chip"
           [class.chip-on]="selected() === child.studentId"
           [attr.aria-pressed]="selected() === child.studentId"
-          (click)="choose.emit(child.studentId)"
+          (click)="pick(child.studentId)"
         >
           <span class="chip-name">
             {{ child.name }}
@@ -94,6 +95,13 @@ export class ChildSwitcher {
   readonly children = input.required<ParentChildSummary[]>();
   readonly selected = input.required<HomeSelection>();
   readonly choose = output<HomeSelection>();
+  readonly #haptics = inject(Haptics);
+
+  /** FR-MOB-001.21: a selection tick when the choice changes. */
+  protected pick(value: HomeSelection): void {
+    if (value !== this.selected()) this.#haptics.selection();
+    this.choose.emit(value);
+  }
   /** The "Todos" button (Inicio); Cursos is always about one child. */
   readonly showAll = input(true);
   readonly showAlerts = input(true);

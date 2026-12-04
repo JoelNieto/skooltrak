@@ -1,6 +1,7 @@
 import { Icon } from '#/ui/icon';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { ScreenRefresh } from '../core/screen-refresh';
+import { Haptics } from '../core/haptics';
 
 /** How far (px, after resistance) the pull must go to refresh on release. */
 export const PULL_THRESHOLD = 64;
@@ -77,6 +78,7 @@ const RESISTANCE = 0.5;
 })
 export class PullToRefresh {
   readonly #refresh = inject(ScreenRefresh);
+  readonly #haptics = inject(Haptics);
   protected readonly distance = signal(0);
   protected readonly refreshing = signal(false);
   protected readonly dragging = signal(false);
@@ -141,6 +143,8 @@ export class PullToRefresh {
     // Offline by the system's own account: nothing to fetch, the offline banner says so.
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
     this.refreshing.set(true);
+    // FR-MOB-001.21: one light tap as the spinner starts.
+    this.#haptics.light();
     try {
       await this.#refresh.refresh();
     } finally {

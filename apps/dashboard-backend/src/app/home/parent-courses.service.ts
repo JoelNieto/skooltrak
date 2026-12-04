@@ -1,6 +1,6 @@
 import type { AuthUserContext } from '@/auth';
 import { CourseColorKey, DEFAULT_SUBJECT_ICON, resolveCourseColor } from '@/shared';
-import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { enrolledCourses } from '../courses/course-roster';
 import { EffectivePeriod, loadSchoolPeriods } from '../periods/school-periods';
 import { PrismaService } from '../prisma.service';
@@ -13,6 +13,8 @@ import {
   ParentCourses,
   ParentCourseStudent,
   ParentSubmissionFile,
+  ParentWeekWork,
+  ParentWeekWorkItem,
 } from './entities/parent-courses.entity';
 import { StudentWorkItem } from './entities/student-home.entity';
 import { addCount, attendanceRate, AttendanceStatusCounts } from './home-attendance';
@@ -27,6 +29,8 @@ export const COURSE_NOT_FOUND = 'Curso no encontrado';
 export const PERIOD_NOT_FOUND = 'Periodo no encontrado';
 export const ASSIGNMENT_NOT_FOUND = 'Tarea no encontrada';
 export const SUBMISSION_NOT_FOUND = 'Entrega no encontrada';
+export const WEEK_OUT_OF_YEAR = 'Semana fuera del año escolar';
+export const WEEK_INVALID = 'Semana inválida';
 
 /** Statuses that count as handed in for the course's *entregas* figure (FR-MOB-003.13). */
 const HANDED_IN = new Set(['ENTREGADO', 'CALIFICADA', 'EXENTA']);
@@ -110,6 +114,49 @@ export class ParentCoursesService {
       scale,
       average: values.length ? round1(values.reduce((a, b) => a + b, 0) / values.length) : null,
       courses: rows,
+    };
+  }
+
+  /** FR-MOB-003.16, BR-MOB-003.12: one week (Monday to Sunday) of the child's assignments across their courses. */
+  async week(user: AuthUserContext | undefined, studentId: string, week?: string): Promise<ParentWeekWork> {
+    const scope = await this.scope(user, studentId);
+    const { ctx } = scope;
+    const today = ctx.local.date;
+    const current = mondayOf(today);
+    let monday = current;
+    if (week) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(week) || Number.isNaN(utcDate(week).getTime()) || isoDay(utcDate(week)) !== week) {
+        throw new BadRequestException(WEEK_INVALID);
+      }
+      monday = mondayOf(week);
+    }
+    const bounds = yearWeeks(scope.periods);
+    // The current week always answers (a school between years still shows it); any other must be in the year.
+    if (monday !== current && bounds && (monday < bounds.first || monday > bounds.last)) {
+      throw new NotFoundException(WEEK_OUT_OF_YEAR);
+    }
+
+    const courses: CourseRow[] = await this.prisma.course.findMany({
+      where: { organizationId: ctx.organizationId, ...enrolledCourses({ id: ctx.student.id }) },
+      select: COURSE_SELECT,
+    });
+    const headers = new Map(courses.map((c) => [c.id, courseHeader(c)]));
+    const isCurrent = monday === current;
+    // On the current week, the last 7 days' overdue work before it comes first (FR-MOB-003.16).
+    const from = isCurrent ? minDay(addDays(today, -7), monday) : monday;
+    const all = await this.workBetween(ctx, from, addDays(monday, 7), [...headers.keys()]);
+    // Every item belongs to one of `headers` (the query is limited to them).
+    const withCourse = (w: StudentWorkItem): ParentWeekWorkItem => ({ ...w, course: headers.get(w.course.id) ?? courseHeaderOf(w.course) });
+    const inWeek = (w: StudentWorkItem) => w.dueAt >= localMidnight(monday, ctx.local.timezone).toISOString();
+
+    return {
+      student: scope.student,
+      today,
+      week: monday,
+      firstWeek: bounds?.first ?? null,
+      lastWeek: bounds?.last ?? null,
+      items: all.filter(inWeek).map(withCourse),
+      overdue: isCurrent ? all.filter((w) => !inWeek(w) && w.status === 'VENCIDA').map(withCourse) : [],
     };
   }
 
@@ -368,14 +415,20 @@ export class ParentCoursesService {
 
   /** The courses' assignments due for the child's group in the period, with their status (BR-HOM-001.12). */
   private async work(ctx: StudentContext, period: EffectivePeriod | null, courseIds: string[]): Promise<StudentWorkItem[]> {
+    if (!period) return [];
+    return this.workBetween(ctx, isoDay(period.startDate), addDays(isoDay(period.endDate), 1), courseIds);
+  }
+
+  /** The courses' assignments due for the child's group from `from` (inclusive) to `to` (exclusive), school days. */
+  private async workBetween(ctx: StudentContext, from: string, to: string, courseIds: string[]): Promise<StudentWorkItem[]> {
     const group = ctx.student.classGroup;
-    if (!period || !group || !courseIds.length) return [];
+    if (!group || !courseIds.length) return [];
     const tz = ctx.local.timezone;
     const now = this.clock.now();
     const dates = await this.prisma.assignmentDate.findMany({
       where: {
         classGroupId: group.id,
-        date: { gte: localMidnight(isoDay(period.startDate), tz), lt: localMidnight(addDays(isoDay(period.endDate), 1), tz) },
+        date: { gte: localMidnight(from, tz), lt: localMidnight(to, tz) },
         assignment: { courseId: { in: courseIds }, course: { organizationId: ctx.organizationId } },
       },
       select: {
@@ -438,9 +491,28 @@ function courseHeader(course: CourseRow) {
   };
 }
 
+function courseHeaderOf(course: { id: string; name: string }) {
+  return { ...course, code: '', color: resolveCourseColor(course.id, null), icon: DEFAULT_SUBJECT_ICON, teacherName: null };
+}
+
 function toPeriod(p: EffectivePeriod): ParentCoursePeriod {
   return { id: p.id, name: p.name, startDate: isoDay(p.startDate), endDate: isoDay(p.endDate) };
 }
 
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 const minDay = (a: string, b: string) => (a < b ? a : b);
+
+/** The Monday of a `YYYY-MM-DD` day's week. */
+export function mondayOf(day: string): string {
+  const weekday = utcDate(day).getUTCDay(); // 0 = Sunday
+  return addDays(day, -((weekday + 6) % 7));
+}
+
+/** The Mondays of the school year's first and last weeks (BR-MOB-003.12); null without periods. */
+function yearWeeks(periods: EffectivePeriod[]): { first: string; last: string } | null {
+  if (!periods.length) return null;
+  const starts = periods.map((p) => isoDay(p.startDate)).sort();
+  const ends = periods.map((p) => isoDay(p.endDate)).sort();
+  const [start, end] = [starts[0], ends[ends.length - 1]];
+  return { first: mondayOf(start), last: mondayOf(end) };
+}

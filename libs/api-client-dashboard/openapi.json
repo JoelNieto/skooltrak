@@ -13324,6 +13324,44 @@
         ]
       }
     },
+    "/api/v1/home/parent/child/{studentId}/work": {
+      "get": {
+        "operationId": "ParentHomeController_week",
+        "parameters": [
+          {
+            "name": "studentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "week",
+            "required": false,
+            "in": "query",
+            "description": "A day of the week (YYYY-MM-DD), within the school year; default the current week",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Guardian's Tareas: one week of a linked child's assignments (FR-MOB-003.16)",
+        "tags": [
+          "home"
+        ]
+      }
+    },
     "/api/v1/home/parent/child/{studentId}/assignments/{assignmentId}": {
       "get": {
         "operationId": "ParentHomeController_assignment",

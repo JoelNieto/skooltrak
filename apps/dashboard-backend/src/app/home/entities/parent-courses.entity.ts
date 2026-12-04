@@ -136,3 +136,24 @@ export class ParentSubmissionFile {
   fileName: string;
   downloadUrl: string;
 }
+
+/** An assignment in the week view: the work item with its course's avatar and teacher (FR-MOB-003.16). */
+export class ParentWeekWorkItem extends StudentWorkItem {
+  declare course: ParentCourseHeader;
+}
+
+/** `GET /v1/home/parent/child/:studentId/work?week=` (FR-MOB-003.16, BR-MOB-003.12). */
+export class ParentWeekWork {
+  student: ParentCourseStudent;
+  /** The school's day, `YYYY-MM-DD`. */
+  today: string;
+  /** The week shown: its Monday, `YYYY-MM-DD`. */
+  week: string;
+  /** The Monday of the school year's first and last weeks; null when the school has no periods. */
+  firstWeek: string | null;
+  lastWeek: string | null;
+  /** Assignments due in the week (Monday to Sunday, the school's clock), by due date. */
+  items: ParentWeekWorkItem[];
+  /** On the current week only: VENCIDA assignments of the last 7 days due before it, oldest first. */
+  overdue: ParentWeekWorkItem[];
+}

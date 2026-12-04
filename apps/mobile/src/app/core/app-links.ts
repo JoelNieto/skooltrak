@@ -39,6 +39,11 @@ export function resolveAppLink(link: string): ResolvedLink | null {
       ...(tab ? { queryParams: { tab } } : {}),
     };
   }
+  // MOB-003-S09: one child's Tareas (Inicio's overdue-work alerts).
+  if (url.pathname === '/tareas') {
+    const child = url.searchParams.get('child');
+    return { route: ['/tareas'], organizationId: null, ...(child ? { queryParams: { child } } : {}) };
+  }
   for (const { pattern, route } of ROUTES) {
     const match = pattern.exec(url.pathname);
     if (match) {

@@ -163,3 +163,26 @@ export interface ParentSubmissionFile {
   fileName: string;
   downloadUrl: string;
 }
+
+/** An assignment in Tareas: the work item with its course's avatar and teacher (FR-MOB-003.16). */
+export interface ParentWeekWorkItem extends Omit<HomeWorkItem, 'course'> {
+  course: ParentCourseDetailResponse['course'];
+  requireSubmission: boolean;
+  submittedAt: string | null;
+}
+
+/** `GET /api/v1/home/parent/child/:studentId/work?week=YYYY-MM-DD` (FR-MOB-003.16, BR-MOB-003.12). */
+export interface ParentWeekWorkResponse {
+  student: ParentCourseDetailResponse['student'];
+  /** The school's day, `YYYY-MM-DD`. */
+  today: string;
+  /** The week shown: its Monday. */
+  week: string;
+  /** Mondays of the school year's first and last weeks; null when the school has no periods. */
+  firstWeek: string | null;
+  lastWeek: string | null;
+  /** Due in the week (Monday to Sunday, the school's clock), by due date. */
+  items: ParentWeekWorkItem[];
+  /** Current week only: the last 7 days' overdue work due before it, oldest first. */
+  overdue: ParentWeekWorkItem[];
+}

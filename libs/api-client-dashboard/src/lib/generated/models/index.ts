@@ -135,6 +135,7 @@ export * from './organizationsControllerListInvitationsParams';
 export * from './organizationsControllerListMembersParams';
 export * from './parentHomeControllerCourseParams';
 export * from './parentHomeControllerCoursesParams';
+export * from './parentHomeControllerWeekParams';
 export * from './parentsControllerFindAllOrderDirection';
 export * from './parentsControllerFindAllParams';
 export * from './parentsControllerGetCountOrderDirection';

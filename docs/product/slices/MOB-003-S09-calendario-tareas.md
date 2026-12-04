@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [MOB-003](../frd/MOB-003-family-mobile-experience.md) |
 | **Implements** | FR-MOB-003.16 · BR-MOB-003.12, .1, .6 |
-| **Status** | Proposed |
+| **Status** | In progress |
 | **Branch** | `feat/MOB-003-S09-tareas` |
 | **Estimate** | 2 days |
 | **Design** | [11 · Calendario de tareas](https://claude.ai/artifact/KkYEPjQKBSjG2tAmTef6kP#artboard-Assignments-schedule) |
@@ -41,18 +41,19 @@ And asking the API for a week outside the year answers 404 "Semana fuera del añ
 ```
 
 ## Layers touched
-- [ ] Prisma: none.
-- [ ] Nest: `GET /v1/home/parent/child/:studentId/work?week=` reuses the student home's work query (`workFor`) with a week's window; returns the week's items, the overdue ones of the last 7 days on the current week, `today`, and the year's first and last weeks. Response type in `libs/shared`; OpenAPI regenerated.
-- [ ] apps/mobile:
+- [x] Prisma: none.
+- [x] Nest: `GET /v1/home/parent/child/:studentId/work?week=` reuses Cursos' work query (`workBetween`) with a week's window; a malformed week answers 400 *"Semana inválida"*; the current week always answers, even between school years; returns the week's items, the overdue ones of the last 7 days on the current week, `today`, and the year's first and last weeks. Response type in `libs/shared`; OpenAPI regenerated.
+- [x] apps/mobile:
   - `assignments/tareas.ts` (route `tareas`, `?child=&week=`): child switcher (Cursos'), week strip, filters, day groups, empty and error states, offline reading.
-  - Entry points: *Tareas* in the Cursos header, *Calendario* in the course's Tareas tab, Inicio's assignment alerts.
-- [ ] Tests: Nest unit (week bounds, overdue only on the current week, wrong child); mobile unit (grouping, filters); Playwright e2e tagged `@FR-MOB-003.16`.
+  - Entry points: *Tareas* in the Cursos header, *Calendario* in the course's Tareas tab, Inicio's *Tarea vencida* alert (*Ver tareas*; it opened the web's progress page before).
+  - The week strip marks days (a dot per assignment, red when overdue) and today; it is not a day picker.
+- [x] Tests: Nest unit (week bounds, overdue only on the current week, wrong child); mobile unit (grouping, filters); Playwright e2e tagged `@FR-MOB-003.16`.
 
 ## Out of scope for this slice
 - *Todos los hijos* in one calendar (decided 2026-12-04: one child at a time).
 - A month view.
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Wrong-child and out-of-year weeks refused (test)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Wrong-child and out-of-year weeks refused (test)
+- [x] FRD slice table + `capabilities.md` updated

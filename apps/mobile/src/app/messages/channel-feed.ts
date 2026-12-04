@@ -15,6 +15,7 @@ import { Composer } from './composer';
 import { personInitials, RowAvatar as Avatar } from './message-rows';
 import { RowAvatar } from './row-avatar';
 import { sendErrorText } from './send-error';
+import { refreshable } from '../core/screen-refresh';
 
 const when = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
@@ -283,6 +284,11 @@ const when = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', hou
   `,
 })
 export class ChannelFeed {
+  constructor() {
+    // MOB-001-S06: reloads on return to the app and on pull to refresh (FR-MOB-001.12, .13).
+    refreshable(this.replies);
+  }
+
   readonly #http = inject(HttpClient);
   readonly #session = inject(Session);
   protected readonly connectivity = inject(Connectivity);

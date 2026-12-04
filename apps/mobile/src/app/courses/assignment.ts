@@ -22,6 +22,7 @@ import { firstValueFrom } from 'rxjs';
 import { Connectivity, OFFLINE_ACTION } from '../core/connectivity';
 import { openExternal } from '../core/external-link';
 import { dueDayText, dueRelative, shortDayText } from './assignment-format';
+import { refreshable } from '../core/screen-refresh';
 
 /**
  * MOB-003-S08, FR-MOB-003.15: one assignment of one child, as in the design's assignment page: a
@@ -413,6 +414,11 @@ import { dueDayText, dueRelative, shortDayText } from './assignment-format';
   `,
 })
 export class AssignmentPage {
+  constructor() {
+    // MOB-001-S06: reloads on return to the app and on pull to refresh (FR-MOB-001.12, .13).
+    refreshable(this.detail);
+  }
+
   readonly #http = inject(HttpClient);
   protected readonly connectivity = inject(Connectivity);
   protected readonly offlineAction = OFFLINE_ACTION;

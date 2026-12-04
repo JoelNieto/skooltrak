@@ -16,6 +16,7 @@ import { Session } from '../core/session';
 import { CourseAvatar } from '../courses/course-avatar';
 import { ChildSwitcher } from '../home/child-switcher';
 import { addDays, byDay, dayHeading, localDay, mondayOf, weekDays, weekRangeText } from './week-format';
+import { refreshable } from '../core/screen-refresh';
 
 /** Cursos' remembered child: Tareas shares it (FR-MOB-003.16, as Inicio's FR .3). */
 const CHILD_KEY = 'skooltrak.courses.child';
@@ -448,6 +449,8 @@ export class TareasPage {
   });
 
   constructor() {
+    // MOB-001-S06: reloads on return to the app and on pull to refresh (FR-MOB-001.12, .13).
+    refreshable(this.children, this.work);
     // FR-MOB-001.7: a child's screen belongs to that child's school.
     effect(() => {
       const selected = this.student();

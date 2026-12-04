@@ -164,5 +164,5 @@ Responses are untyped in the generated OpenAPI client (see `docs/api-clients.md`
 | [MOB-003-S06](../slices/MOB-003-S06-offline.md) | Offline reading | .11 · BR .4 | In progress |
 | [MOB-003-S07](../slices/MOB-003-S07-horario.md) | Horario per child | .8 | Done |
 | [MOB-003-S08](../slices/MOB-003-S08-tarea.md) | An assignment's page, with the child's submission | .15 · BR .11 | Shipped |
-| [MOB-003-S09](../slices/MOB-003-S09-calendario-tareas.md) | Tareas: one child's assignments week by week | .16 · BR .12 | In progress |
+| [MOB-003-S09](../slices/MOB-003-S09-calendario-tareas.md) | Tareas: one child's assignments week by week | .16 · BR .12 | Shipped |
 | FIN-001 (new slice) | Parent finance pages inside the app | .12 | Proposed |

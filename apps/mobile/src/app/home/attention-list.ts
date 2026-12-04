@@ -44,7 +44,7 @@ export function inAppAlert(alert: ParentAlertItem, studentId: string): ParentAle
             }
             <strong class="title">{{ item.alert.title }}</strong>
             <span class="detail">{{ item.alert.detail }}</span>
-            <button type="button" class="action" (click)="open.emit(item.alert.action.link)">
+            <button type="button" class="action tap" (click)="open.emit(item.alert.action.link)">
               {{ item.alert.action.label }}
             </button>
           </div>

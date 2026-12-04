@@ -14,6 +14,7 @@ import { resolveAppLink } from '../core/app-links';
 import { Connectivity, OFFLINE_ACTION } from '../core/connectivity';
 import { MySchools } from '../core/my-schools';
 import { NotificationCount } from '../core/notification-count';
+import { refreshable } from '../core/screen-refresh';
 
 const ICONS: Record<string, UiIconName> = {
   DIRECT_MESSAGE: 'message-circle',
@@ -237,6 +238,8 @@ export class NotificationCenter {
   readonly #now = computed(() => (this.list.value(), new Date()));
 
   constructor() {
+    // MOB-001-S06: reloads on return to the app and on pull to refresh (FR-MOB-001.12, .13).
+    refreshable(this.list);
     // The bell follows what this screen knows.
     effect(() => this.#count.set(this.unread()));
   }

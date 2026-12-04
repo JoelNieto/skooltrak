@@ -25,6 +25,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { rxResource } from '@angular/core/rxjs-interop';
 import { of } from 'rxjs';
 import { AttentionItem, AttentionList, inAppAlert } from './attention-list';
+import { refreshable } from '../core/screen-refresh';
 
 const shortDate = new Intl.DateTimeFormat('es', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 const dayMonth = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' });
@@ -298,6 +299,11 @@ const dayMonth = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' 
   `,
 })
 export class ChildDetail {
+  constructor() {
+    // MOB-001-S06: reloads on return to the app and on pull to refresh (FR-MOB-001.12, .13).
+    refreshable(this.account);
+  }
+
   readonly #http = inject(HttpClient);
 
   readonly home = input.required<ParentChildHomeResponse>();

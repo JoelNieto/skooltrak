@@ -17,6 +17,7 @@ import { Session } from '../core/session';
 import { AttentionItem, AttentionList, inAppAlert } from './attention-list';
 import { ChildDetail } from './child-detail';
 import { ALL_CHILDREN, ChildSwitcher, HomeSelection } from './child-switcher';
+import { refreshable } from '../core/screen-refresh';
 
 const SELECTION_KEY = 'skooltrak.home.selection';
 const DANGER_FIRST = { danger: 0, warning: 1 } as const;
@@ -63,7 +64,7 @@ type ChildResult = { studentId: string; name: string; home: ParentChildHomeRespo
             @if (selection() === all) {
               <section class="section" aria-label="Requiere tu atención · Todos">
                 <h2 class="h">Requiere tu atención</h2>
-                @if (combined.isLoading()) {
+                @if (combined.status() === 'loading') {
                   <div class="skeletons" aria-busy="true" aria-label="Cargando alertas">
                     <div uiSkeleton class="block h-20 w-full"></div>
                     <div uiSkeleton class="block h-20 w-full"></div>
@@ -235,6 +236,8 @@ export class Home {
   });
 
   constructor() {
+    // MOB-001-S06: reloads on return to the app and on pull to refresh (FR-MOB-001.12, .13).
+    refreshable(this.children, this.combined, this.child);
     // FR-MOB-001.7: a focused child's screen belongs to that child's school.
     effect(() => {
       const selected = this.selection();

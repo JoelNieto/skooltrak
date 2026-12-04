@@ -16,6 +16,7 @@ import { RowAvatar } from './row-avatar';
 import { sendErrorText } from './send-error';
 import { ThreadBar } from './thread-bar';
 import { refreshable } from '../core/screen-refresh';
+import { Haptics } from '../core/haptics';
 
 /**
  * A direct conversation (FR-MOB-003.6; opening it marks it read on the server, FR .7). The guardian
@@ -212,6 +213,7 @@ export class DirectView {
 
   readonly #injector = inject(Injector);
   readonly #http = inject(HttpClient);
+  readonly #haptics = inject(Haptics);
   readonly #unread = inject(Unread);
   readonly #schools = inject(MySchools);
 
@@ -279,10 +281,12 @@ export class DirectView {
       );
       this.draft.set('');
       this.composer()?.reset();
+      this.#haptics.success();
       // FR-MOB-001.20: follow the sent message, only when Paula was already reading the end.
       if (wasAtBottom) afterNextRender(() => scrollToEnd(), { injector: this.#injector });
     } catch (error) {
       this.failed.set(sendErrorText(error));
+      this.#haptics.error();
       if (error instanceof HttpErrorResponse && error.status === 403) this.conversation.reload();
     } finally {
       this.sending.set(false);

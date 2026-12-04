@@ -16,6 +16,7 @@ import { Session } from '../core/session';
 import { ChildSwitcher } from '../home/child-switcher';
 import { sendErrorText } from './send-error';
 import { ThreadBar } from './thread-bar';
+import { Haptics } from '../core/haptics';
 
 /** Inicio's remembered child: *Escribir* starts on it (FR-MOB-003.3). */
 const HOME_KEY = 'skooltrak.home.selection';
@@ -321,6 +322,7 @@ type Recipient = { kind: 'teacher'; userId: string } | { kind: 'school'; schoolI
 })
 export class NewMessage {
   readonly #http = inject(HttpClient);
+  readonly #haptics = inject(Haptics);
   readonly #router = inject(Router);
   readonly #session = inject(Session);
   protected readonly connectivity = inject(Connectivity);
@@ -446,9 +448,11 @@ export class NewMessage {
               body,
             }),
       );
+      this.#haptics.success();
       await this.#router.navigate(['/messages/direct', conversation.id], { replaceUrl: true });
     } catch (error) {
       this.failed.set(sendErrorText(error));
+      this.#haptics.error();
     } finally {
       this.sending.set(false);
     }

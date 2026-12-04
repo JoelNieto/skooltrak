@@ -1,4 +1,5 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
+import { Haptics } from '../core/haptics';
 
 /** One day of the strip. */
 export interface StripDay {
@@ -33,7 +34,7 @@ export interface StripDay {
             [class.selected]="d.key === selected()"
             [attr.aria-pressed]="d.key === selected()"
             [attr.aria-label]="d.label"
-            (click)="choose.emit(d.key)"
+            (click)="pick(d.key)"
           >
             <small aria-hidden="true">{{ d.short }}</small>
             @if (d.date !== null) {
@@ -134,6 +135,13 @@ export class DayStrip {
   readonly pickable = input(false);
   readonly selected = input<string | null>(null);
   readonly choose = output<string>();
+  readonly #haptics = inject(Haptics);
+
+  /** FR-MOB-001.21: a selection tick when the chosen day changes. */
+  protected pick(key: string): void {
+    if (key !== this.selected()) this.#haptics.selection();
+    this.choose.emit(key);
+  }
 
   protected readonly hasPips = computed(() => this.days().some((d) => d.pips !== undefined));
 }

@@ -5,6 +5,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Connectivity } from '../core/connectivity';
+import { Haptics } from '../core/haptics';
 import { MySchools } from '../core/my-schools';
 import { Unread } from '../core/unread';
 import { DirectView } from './direct-view';
@@ -43,6 +44,8 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 describe('DirectView (MOB-003-S03)', () => {
   let http: HttpTestingController;
   let fixture: ComponentFixture<DirectView>;
+  const haptics = { light: vi.fn(), success: vi.fn(), error: vi.fn(), selection: vi.fn() };
+  beforeEach(() => Object.values(haptics).forEach((f) => f.mockClear()));
 
   async function settle(): Promise<void> {
     for (let i = 0; i < 3; i++) {
@@ -60,6 +63,7 @@ describe('DirectView (MOB-003-S03)', () => {
         provideHttpClientTesting(),
         { provide: Unread, useValue: { refresh: vi.fn().mockResolvedValue(undefined) } },
         { provide: MySchools, useValue: { schools: signal([]) } },
+        { provide: Haptics, useValue: haptics },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -98,6 +102,9 @@ describe('DirectView (MOB-003-S03)', () => {
 
     expect(bubbles(el).at(-1)).toContain('Gracias, lo revisamos hoy.');
     expect(el.querySelector<HTMLTextAreaElement>('mob-composer textarea')?.value).toBe('');
+    // FR-MOB-001.21: a light success tap once it is sent.
+    expect(haptics.success).toHaveBeenCalledTimes(1);
+    expect(haptics.error).not.toHaveBeenCalled();
   });
 
   it('@BR-MOB-003.9 a failed send keeps the text and asks to try again; the retry sends it', async () => {
@@ -109,6 +116,9 @@ describe('DirectView (MOB-003-S03)', () => {
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('No se pudo enviar. Intenta de nuevo.');
     expect(el.querySelector<HTMLTextAreaElement>('mob-composer textarea')?.value).toBe('Gracias');
     expect(bubbles(el)).toHaveLength(1);
+    // FR-MOB-001.21: an error tap, with the message shown today.
+    expect(haptics.error).toHaveBeenCalledTimes(1);
+    expect(haptics.success).not.toHaveBeenCalled();
 
     el.querySelector<HTMLFormElement>('mob-composer form')?.dispatchEvent(new Event('submit'));
     await settle();

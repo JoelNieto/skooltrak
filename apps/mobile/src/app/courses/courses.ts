@@ -17,6 +17,7 @@ import { ChildSwitcher } from '../home/child-switcher';
 import { CourseAvatar } from './course-avatar';
 import { bandMeterTone } from './course-format';
 import { refreshable } from '../core/screen-refresh';
+import { Haptics } from '../core/haptics';
 
 /** Where Cursos remembers the child, per user (FR-MOB-003.9, as Inicio's FR .3). */
 const CHILD_KEY = 'skooltrak.courses.child';
@@ -79,7 +80,7 @@ const HOME_KEY = 'skooltrak.home.selection';
             @if (view.periods.length > 1) {
               <div role="group" aria-label="Elegir periodo" class="periods">
                 @for (p of view.periods; track p.id) {
-                  <button uiChip [pressed]="view.period?.id === p.id" (click)="period.set(p.id)">{{ p.name }}</button>
+                  <button uiChip [pressed]="view.period?.id === p.id" (click)="pickPeriod(view.period?.id, p.id)">{{ p.name }}</button>
                 }
               </div>
             }
@@ -329,6 +330,13 @@ const HOME_KEY = 'skooltrak.home.selection';
 })
 export class Courses {
   readonly #http = inject(HttpClient);
+  readonly #haptics = inject(Haptics);
+
+  /** FR-MOB-001.21: a selection tick when another period is chosen. */
+  protected pickPeriod(current: string | undefined, id: string): void {
+    if (id !== current) this.#haptics.selection();
+    this.period.set(id);
+  }
   readonly #session = inject(Session);
   readonly #schools = inject(MySchools);
 

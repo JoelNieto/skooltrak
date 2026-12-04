@@ -82,8 +82,11 @@ export default defineConfig({
       testIgnore: /\.after\.spec\.ts$/,
     },
     // MOB-002-S01 writes to Paula, so it runs last, after every spec that counts her messages.
+    // One file at a time: these specs all write to Paula, and `notifications.after` counts her
+    // unread notifications, which another spec's message would change mid-count.
     {
       name: 'mobile-after',
+      workers: 1,
       use: { ...devices['Pixel 7'], baseURL: process.env['MOBILE_BASE_URL'] || `http://localhost:${E2E_MOBILE_PORT}` },
       dependencies: ['after-void'],
       testMatch: /\/mobile\/.*\.after\.spec\.ts$/,

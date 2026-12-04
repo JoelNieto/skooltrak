@@ -1,5 +1,12 @@
 import { Route } from '@angular/router';
-import { activeSchoolGuard, familyGuard, landingGuard, signedOutGuard, webOnlyGuard } from './core/guards';
+import {
+  activeSchoolGuard,
+  familyGuard,
+  landingGuard,
+  noPendingDeletionGuard,
+  signedOutGuard,
+  webOnlyGuard,
+} from './core/guards';
 
 export const appRoutes: Route[] = [
   { path: '', pathMatch: 'full', canActivate: [landingGuard], children: [] },
@@ -17,20 +24,39 @@ export const appRoutes: Route[] = [
   },
   {
     path: 'schools',
-    canActivate: [familyGuard],
+    canActivate: [familyGuard, noPendingDeletionGuard],
     title: 'Elige un colegio · Skooltrak',
     loadComponent: () => import('./schools/school-picker').then((m) => m.SchoolPicker),
   },
   {
     path: 'notifications-intro',
-    canActivate: [familyGuard],
+    canActivate: [familyGuard, noPendingDeletionGuard],
     title: 'Notificaciones · Skooltrak',
     loadComponent: () => import('./notifications/notifications-intro').then((m) => m.NotificationsIntro),
+  },
+  // MOB-001-S04: deleting the account (FR-MOB-001.11, BR-MOB-001.9).
+  {
+    path: 'account/delete',
+    canActivate: [familyGuard],
+    title: 'Eliminar mi cuenta · Skooltrak',
+    loadComponent: () => import('./account/delete-account').then((m) => m.DeleteAccount),
+  },
+  {
+    path: 'account/deletion-requested',
+    canActivate: [signedOutGuard],
+    title: 'Solicitud recibida · Skooltrak',
+    loadComponent: () => import('./account/deletion-requested').then((m) => m.DeletionRequested),
+  },
+  {
+    path: 'keep-account',
+    canActivate: [familyGuard],
+    title: 'Tu cuenta · Skooltrak',
+    loadComponent: () => import('./account/keep-account').then((m) => m.KeepAccount),
   },
   // The guardian's app: an active school, the school header and the bottom tabs (MOB-003 §7).
   {
     path: '',
-    canActivate: [familyGuard, activeSchoolGuard],
+    canActivate: [familyGuard, noPendingDeletionGuard, activeSchoolGuard],
     loadComponent: () => import('./family/family-shell').then((m) => m.FamilyShell),
     children: [
       {

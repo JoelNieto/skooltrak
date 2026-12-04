@@ -14,8 +14,7 @@ import { Session } from '../core/session';
 
 /**
  * Account screen (FRD §7): name, email, version (with the live update it runs) and sign-out (FR-MOB-001.4),
- * and the way to the children's Horario (MOB-003-S07).
- * "Eliminar mi cuenta" arrives with MOB-001-S04.
+ * the way to the children's Horario (MOB-003-S07), and *Eliminar mi cuenta* (FR-MOB-001.11, MOB-001-S04).
  */
 @Component({
   selector: 'mob-account',
@@ -86,6 +85,8 @@ import { Session } from '../core/session';
         <ui-icon name="log-out" />
         Cerrar sesión
       </button>
+
+      <a routerLink="/account/delete" class="delete" data-testid="delete-account-link">Eliminar mi cuenta</a>
     </section>
   `,
   styles: `
@@ -154,6 +155,13 @@ import { Session } from '../core/session';
       font: inherit;
       font-size: 0.8125rem;
       color: var(--ui-action);
+      text-decoration: none;
+    }
+    .delete {
+      align-self: center;
+      padding: 0.75rem 1rem;
+      font-size: 0.875rem;
+      color: var(--color-error);
       text-decoration: none;
     }
     dd {

@@ -139,6 +139,21 @@ describe('BetterAuthGuard (global)', () => {
     });
   });
 
+  it('@BR-MOB-001.10 refuses a banned (for example deleted) account on every path, unless the ban has lapsed', async () => {
+    const token = jwt.sign({ userId: 'user-1' }, 'test-secret');
+    findUnique.mockResolvedValue({ ...dbUser, banned: true, banExpires: null });
+    const web = contextFor({ headers: { authorization: `Bearer ${token}` } });
+    await expect(new BetterAuthGuard(web.reflector, moduleRef).canActivate(web.context)).rejects.toThrow(UnauthorizedException);
+
+    resolveSession.mockResolvedValue({ userId: 'user-1', activeOrganizationId: null });
+    const phone = contextFor({ headers: { authorization: 'Bearer abc123' } });
+    await expect(new BetterAuthGuard(phone.reflector, moduleRef).canActivate(phone.context)).rejects.toThrow(UnauthorizedException);
+
+    findUnique.mockResolvedValue({ ...dbUser, banned: true, banExpires: new Date(Date.now() - 60_000) });
+    const lapsed = contextFor({ headers: { authorization: `Bearer ${token}` } });
+    await expect(new BetterAuthGuard(lapsed.reflector, moduleRef).canActivate(lapsed.context)).resolves.toBe(true);
+  });
+
   it('skips the DB lookup when req.user was already set earlier in the request', async () => {
     const request: Partial<AuthenticatedRequest> = {
       headers: {},

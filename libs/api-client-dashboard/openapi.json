@@ -2028,6 +2028,62 @@
         ]
       }
     },
+    "/api/v1/me/account-deletion-request": {
+      "get": {
+        "operationId": "MeController_deletionRequest",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The caller's pending account deletion request, or null (FR-MOB-001.11)",
+        "tags": [
+          "me"
+        ]
+      },
+      "post": {
+        "operationId": "MeController_requestDeletion",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Request deletion of the caller’s account, in 30 days; ends their app sessions (guardians only, FR-MOB-001.11)",
+        "tags": [
+          "me"
+        ]
+      },
+      "delete": {
+        "operationId": "MeController_cancelDeletion",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cancel the caller's pending account deletion request (BR-MOB-001.9)",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/api/v1/schools": {
       "post": {
         "operationId": "SchoolsController_create",

@@ -388,7 +388,8 @@ async function seedFixtures(databaseUrl: string) {
     }
 
     await seedOrgInvitation(prisma, passwordHash, roleId);
-    await seedMultiSchoolGuardian(prisma, passwordHash, roleId);
+    await seedGuardian(prisma, passwordHash, roleId, data.multiSchoolGuardian, 'MOB');
+    await seedGuardian(prisma, passwordHash, roleId, data.leavingGuardian, 'DEL');
 
     console.log(`✓ Seeded e2e fixtures (org ${org.id})`);
   } finally {
@@ -396,13 +397,25 @@ async function seedFixtures(databaseUrl: string) {
   }
 }
 
-/** MOB-001-S02: a guardian (PARENT) with one child in each of two separate organizations. */
-async function seedMultiSchoolGuardian(
+type GuardianFixture = {
+  email: string;
+  firstName: string;
+  lastName: string;
+  schools: readonly { organization: string; school: string; shortName: string; primaryColor: string; child: string }[];
+};
+
+/**
+ * A guardian (PARENT) with one child in each of their own organizations, apart from the main one so
+ * no other spec's counts change: MOB-001-S02's multi-school guardian, MOB-001-S04's leaving guardian.
+ * `tag` keeps document ids and school emails unique.
+ */
+async function seedGuardian(
   prisma: PrismaClient,
   passwordHash: string,
   roleId: (name: string) => Promise<string>,
+  fx: GuardianFixture,
+  tag: string,
 ) {
-  const fx = data.multiSchoolGuardian;
   const orgs = [];
   for (const [i, s] of fx.schools.entries()) {
     const organization = await prisma.organization.create({
@@ -420,7 +433,7 @@ async function seedMultiSchoolGuardian(
         state: 'Estado',
         zip: '0000',
         country: 'PA',
-        email: `colegio${i}@skooltrak.test`,
+        email: `colegio-${tag.toLowerCase()}${i}@skooltrak.test`,
         phone: '000-0000',
         website: 'https://skooltrak.test',
         currentYear: new Date().getFullYear(),
@@ -432,7 +445,7 @@ async function seedMultiSchoolGuardian(
         middleName: '',
         fatherName: fx.lastName,
         motherName: '',
-        documentId: `E2E-MOB-${i + 1}`,
+        documentId: `E2E-${tag}-${i + 1}`,
         organizationId: organization.id,
         schoolId: school.id,
         birthDate: new Date('2014-03-01'),
@@ -466,7 +479,7 @@ async function seedMultiSchoolGuardian(
       data: {
         firstName: fx.firstName,
         fatherName: fx.lastName,
-        documentId: `E2E-MOB-PAR-${i + 1}`,
+        documentId: `E2E-${tag}-PAR-${i + 1}`,
         phone: '000-0000',
         email: fx.email,
         relationship: 'Madre',

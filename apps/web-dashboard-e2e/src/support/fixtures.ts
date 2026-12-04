@@ -147,4 +147,16 @@ export const data = {
       { organization: 'Organización Sur E2E', school: 'Academia Sur E2E', shortName: 'ASE', primaryColor: '#7a1fa2', child: 'Sofi' },
     ],
   },
+  /**
+   * MOB-001-S04: a guardian who asks to delete the account and keeps it. Asking signs her out
+   * everywhere, so she is nobody else's persona; her school is apart from the main organization.
+   */
+  leavingGuardian: {
+    email: 'despedida.e2e@skooltrak.test',
+    firstName: 'Diana',
+    lastName: 'Despedida',
+    schools: [
+      { organization: 'Organización Oeste E2E', school: 'Colegio Oeste E2E', shortName: 'COE', primaryColor: '#1f5fa2', child: 'Leo' },
+    ],
+  },
 } as const;

@@ -1,5 +1,6 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router, UrlTree } from '@angular/router';
+import { AccountDeletion } from './account-deletion';
 import { MobileAccess } from './mobile-access';
 import { MySchools } from './my-schools';
 import { Session } from './session';
@@ -54,4 +55,14 @@ export const activeSchoolGuard: CanActivateFn = async (): Promise<boolean | UrlT
   const schools = inject(MySchools);
   const router = inject(Router);
   return (await schools.restore()) || router.createUrlTree(['/schools']);
+};
+
+/**
+ * MOB-001-S04 (BR-MOB-001.9): with a deletion request pending, the guardian first chooses to keep
+ * the account or to sign out, on *Conservar mi cuenta*.
+ */
+export const noPendingDeletionGuard: CanActivateFn = async (): Promise<boolean | UrlTree> => {
+  const deletion = inject(AccountDeletion);
+  const router = inject(Router);
+  return !(await deletion.pending()) || router.createUrlTree(['/keep-account']);
 };

@@ -138,7 +138,7 @@ export class BetterAuthGuard implements CanActivate {
         },
       });
 
-      if (!dbUser) {
+      if (!dbUser || isDisabled(dbUser)) {
         throw new UnauthorizedException('User not found');
       }
 
@@ -172,7 +172,7 @@ export class BetterAuthGuard implements CanActivate {
           },
         });
 
-        if (!dbUser) {
+        if (!dbUser || isDisabled(dbUser)) {
           throw new UnauthorizedException('User not found');
         }
 
@@ -211,7 +211,7 @@ export class BetterAuthGuard implements CanActivate {
         role: { include: { permissions: true } },
       },
     });
-    if (!dbUser) {
+    if (!dbUser || isDisabled(dbUser)) {
       throw new UnauthorizedException('User not found');
     }
 
@@ -223,6 +223,14 @@ export class BetterAuthGuard implements CanActivate {
     } as AuthUserContext;
     return true;
   }
+}
+
+/**
+ * A banned account (a deleted one, BR-MOB-001.10, among others) authenticates nothing, whatever
+ * token it still holds. A ban with a past `banExpires` has lapsed.
+ */
+function isDisabled(user: { banned: boolean; banExpires: Date | null }, now = new Date()): boolean {
+  return user.banned && (!user.banExpires || user.banExpires > now);
 }
 
 /**

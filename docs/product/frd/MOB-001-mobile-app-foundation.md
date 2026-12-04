@@ -52,6 +52,14 @@ Role and permissions are the ones already seeded (see [personas](../personas.md)
 - **FR-MOB-001.14**: On Android, the system back button (or back gesture) goes back one screen within the app. On the main screen of Cursos, Mensajes or Más it goes to Inicio, and on Inicio it **sends the app to the background** (it doesn't close it, so coming back is instant). The sign-in screen and the school picker before a school is chosen also send the app to the background. *Decided 2026-12-04.*
 - **FR-MOB-001.15**: Going back to a screen returns to where the guardian had scrolled (e.g. from an assignment back to Tareas or a course). Opening a new screen starts at its top.
 
+### Motion (*added 2026-12-04, from the motion audit*)
+- **FR-MOB-001.16**: On iOS, swiping from the left edge of the screen goes back one screen, with the previous screen following the finger; letting go early cancels it. It goes where Android's back button goes within a stack (FR .14). *Confirmed 2026-12-04: missing today.*
+- **FR-MOB-001.17**: Opening a deeper screen (a course, an assignment, a conversation, Tareas, Horario, Notificaciones) slides it in from the right; going back slides it out. Switching between the tabs' main screens cross-fades. The tab bar stays still. With *reduce motion* on, or on a web view without view transitions, screens change at once.
+- **FR-MOB-001.18**: Everything the guardian taps (rows, buttons, chips, tabs, days) shows it is pressed the moment the finger lands: rows darken, buttons darken or shrink slightly. Scrolling over a list leaves nothing pressed.
+- **FR-MOB-001.19**: Changes inside a screen settle in instead of jumping: loaded lists fade in over their placeholder, a reload dims the list until the new one arrives, a chosen child, day, period or filter eases into place, and a badge whose count goes up pops once. With *reduce motion* on, everything changes at once (a reload still dims).
+- **FR-MOB-001.20**: Opening a conversation slides the tab bar away and moves the message box down with it; going back slides it up. A sent message rises into place and the conversation scrolls smoothly to it, but only when the guardian was already at the bottom.
+- **FR-MOB-001.21**: The phone gives a light haptic tap when an action takes effect: a pull to refresh starts, a message or reply is sent (an error tap if it fails), a reading is confirmed, and a child, day or period is chosen.
+
 ## 4. Business rules
 - **BR-MOB-001.1**: The session credential is stored only in the operating system's secure storage (Keychain on iOS, Keystore on Android). It is never written to web storage, logs or crash reports.
 - **BR-MOB-001.2**: Mobile signs in through Better Auth's bearer-token support, so the existing session (and its active organization) works as on the web. The legacy JWT path in `BetterAuthGuard` is not used by mobile, because it ignores the active organization and is deprecated.
@@ -64,6 +72,9 @@ Role and permissions are the ones already seeded (see [personas](../personas.md)
 - **BR-MOB-001.8**: Only a guardian (role `PARENT`) can request deletion from the app. Other roles get 403 *"Solo las cuentas de acudiente pueden eliminarse desde la app."* A user has at most one pending request; asking again returns the pending one.
 - **BR-MOB-001.9**: Requesting deletion ends all the user's sessions, on every device. While the request is pending, signing in shows the date it will be carried out with *Conservar mi cuenta* (cancels it) and *Cerrar sesión*. A user can only see or cancel their own request.
 - **BR-MOB-001.10**: When a request is due, the server deletes the account: its sessions, credentials, push devices, notifications and memberships go, and its name, email and photo are replaced (name *"Usuario eliminado"*, an unusable email), and it is blocked. The account row stays, so the guardian's messages and replies remain in the school's history under *"Usuario eliminado"*. The school's guardian records (`Parent`) are the school's data: they stay, detached from the account. The user gets an email that the account was deleted.
+- **BR-MOB-001.11**: Swiping back on iOS is off where there is nothing to go back to within a stack: Inicio and the main screens of Cursos, Mensajes and Más (as in other iOS apps), and the screen shown right after signing in or choosing a school (it never returns to sign-in or the school picker). Violated: the swipe does nothing.
+- **BR-MOB-001.12**: A screen change animates once. When the system already animated it (iOS swipe back: `hasUAVisualTransition`), the app's own transition is skipped, as it is for the first screen, sign-in, the school picker and a change of child, week or day on the same screen.
+- **BR-MOB-001.13**: Haptics follow the phone's own setting (system haptics on iOS, touch feedback on Android) and never fail: off a phone, or in an install built before the haptics plugin (updated by live update), they do nothing.
 
 ## 5. Data
 - Entities touched: `User`, `Session` and `Member` (Better Auth, unchanged); `Parent` (linked children per organization), read-only.
@@ -129,3 +140,9 @@ Prerequisite (platform work, not a slice): build the `staging` and `dev` environ
 | [MOB-001-S04](../slices/MOB-001-S04-delete-my-account.md) | Delete my account (30 days, then automatic; keep it by signing in) | .11 · BR .7–.10 | In progress |
 | MOB-001-S05 | Store-ready build (TestFlight and Play internal testing, privacy labels, demo accounts) | .1 | Proposed |
 | [MOB-001-S06](../slices/MOB-001-S06-feels-like-a-phone-app.md) | Feels like a phone app (fresh data on return, pull to refresh, Android back, scroll position, 44-point taps) | .12 .13 .14 .15 · §8 touch targets | In progress |
+| [MOB-001-S07](../slices/MOB-001-S07-swipe-back-on-ios.md) | Swipe back on iOS | .16 · BR .11 | Proposed |
+| [MOB-001-S08](../slices/MOB-001-S08-screen-transitions.md) | Screens move like a phone app (slide in and out, tabs fade) | .17 · BR .12 | Proposed |
+| [MOB-001-S09](../slices/MOB-001-S09-taps-answer.md) | Taps answer at once (pressed states) | .18 | Proposed |
+| [MOB-001-S10](../slices/MOB-001-S10-screens-settle.md) | What changes on a screen settles in (lists, reloads, choices, badges) | .19 | Proposed |
+| [MOB-001-S11](../slices/MOB-001-S11-conversations-move.md) | Conversations move smoothly (tab bar, sent messages) | .20 | Proposed |
+| [MOB-001-S12](../slices/MOB-001-S12-haptics.md) | A light touch back (haptics; needs a store build) | .21 · BR .13 | Proposed |

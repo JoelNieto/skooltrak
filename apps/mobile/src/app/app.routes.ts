@@ -116,7 +116,7 @@ export const appRoutes: Route[] = [
       },
       {
         path: 'account',
-        title: 'Mi cuenta · Skooltrak',
+        title: 'Más · Skooltrak',
         loadComponent: () => import('./account/account').then((m) => m.Account),
       },
     ],

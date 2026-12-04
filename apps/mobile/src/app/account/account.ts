@@ -9,12 +9,15 @@ import { environment } from '../../environments/environment';
 import { versionText } from '../core/app-version';
 import { displayNameOf } from '../core/mobile-access';
 import { MySchools } from '../core/my-schools';
+import { NotificationCount } from '../core/notification-count';
+import { ALL_CHILDREN } from '../home/child-switcher';
 import { Push } from '../core/push';
 import { Session } from '../core/session';
 
 /**
  * Account screen (FRD §7): name, email, version (with the live update it runs) and sign-out (FR-MOB-001.4),
- * the way to the children's Horario (MOB-003-S07), and *Eliminar mi cuenta* (FR-MOB-001.11, MOB-001-S04).
+ * and *Eliminar mi cuenta* (FR-MOB-001.11, MOB-001-S04). Más is also the family's menu (FR-MOB-003.21):
+ * Tareas, Horario de clases and Notificaciones above the account.
  */
 @Component({
   selector: 'mob-account',
@@ -22,12 +25,35 @@ import { Session } from '../core/session';
   imports: [Button, Icon, RouterLink],
   template: `
     <section class="screen" data-testid="account">
-      <h1 class="title">Mi cuenta</h1>
-      <a class="shortcut" routerLink="/schedule" data-testid="schedule-link">
-        <ui-icon name="calendar-clock" />
-        <span>Horario de clases</span>
-        <ui-icon name="chevron-right" class="chev" />
-      </a>
+      <h1 class="title">Más</h1>
+      <!-- FR-MOB-003.21: the family's screens that aren't tabs, on Inicio's remembered child. -->
+      <nav class="screens" aria-label="Pantallas">
+        <a class="shortcut" routerLink="/tareas" [queryParams]="childParams()" data-testid="tareas-link">
+          <ui-icon name="calendar-check" />
+          <span>Tareas</span>
+          <ui-icon name="chevron-right" class="chev" />
+        </a>
+        <a class="shortcut" routerLink="/schedule" [queryParams]="childParams()" data-testid="schedule-link">
+          <ui-icon name="calendar-clock" />
+          <span>Horario de clases</span>
+          <ui-icon name="chevron-right" class="chev" />
+        </a>
+        <a
+          class="shortcut"
+          routerLink="/notifications"
+          data-testid="notifications-link"
+          [attr.aria-label]="notifications.unread() ? 'Notificaciones, ' + notifications.unread() + ' sin leer' : null"
+        >
+          <ui-icon name="bell" />
+          <span>Notificaciones</span>
+          @if (notifications.unread()) {
+            <span class="count" aria-hidden="true" data-testid="menu-unread">{{ notifications.unread() > 99 ? '99+' : notifications.unread() }}</span>
+          }
+          <ui-icon name="chevron-right" class="chev" />
+        </a>
+      </nav>
+
+      <h2 class="h">Mi cuenta</h2>
       <dl class="facts">
         <div>
           <dt>Nombre</dt>
@@ -111,8 +137,37 @@ import { Session } from '../core/session';
       font-weight: 600;
       text-decoration: none;
     }
-    .shortcut > span {
+    .shortcut > span:not(.count) {
       flex: 1;
+    }
+    .screens {
+      display: flex;
+      flex-direction: column;
+      margin-inline: -1rem;
+      border-block: 1px solid var(--ui-line);
+    }
+    .screens .shortcut {
+      margin-inline: 0;
+      border-block: 0;
+    }
+    .screens .shortcut + .shortcut {
+      border-top: 1px solid var(--ui-line);
+    }
+    .count {
+      min-width: 1.5rem;
+      padding: 0.125rem 0.5rem;
+      border-radius: 9999px;
+      background: var(--color-error);
+      color: white;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-align: center;
+    }
+    .h {
+      margin: 0 0 -1rem;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--ui-ink-muted);
     }
     .shortcut .chev {
       color: var(--ui-ink-muted);
@@ -175,6 +230,16 @@ export class Account {
   readonly #session = inject(Session);
   protected readonly schools = inject(MySchools);
   protected readonly push = inject(Push);
+  protected readonly notifications = inject(NotificationCount);
+
+  /**
+   * FR-MOB-003.21: Tareas and Horario open on the child last chosen on Inicio; without one (or on
+   * Todos) they pick their own (remembered, default, first). The screens ignore an unlinked id.
+   */
+  protected readonly childParams = computed(() => {
+    const child = homeChild(this.#session.user()?.id);
+    return child ? { child } : {};
+  });
 
   protected readonly name = computed(() => {
     const user = this.#session.user();
@@ -205,5 +270,16 @@ export class Account {
     } finally {
       this.signingOut.set(false);
     }
+  }
+}
+
+/** Inicio's remembered child (FR-MOB-003.3), or null on *Todos* / nothing stored. */
+export function homeChild(userId: string | undefined): string | null {
+  if (!userId) return null;
+  try {
+    const value = localStorage.getItem(`skooltrak.home.selection.${userId}`);
+    return value && value !== ALL_CHILDREN ? value : null;
+  } catch {
+    return null;
   }
 }

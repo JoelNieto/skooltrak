@@ -43,7 +43,7 @@ test('Horario opens from Inicio on the chosen child and today, with the day’s 
   await expect(classes.last()).toContainText('11:30 p. m.');
 });
 
-test('a class opens its course, and Horario is also in Mi cuenta @FR-MOB-003.8', async ({ page }) => {
+test('a class opens its course, and Horario is also in Más @FR-MOB-003.8', async ({ page }) => {
   await signIn(page, personas.parent.email);
   await expect(page).toHaveURL(/\/home$/);
   await page.getByTestId('account-link').click();

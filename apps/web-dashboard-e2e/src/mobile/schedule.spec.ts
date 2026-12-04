@@ -30,6 +30,9 @@ test('Horario opens from Inicio on the chosen child and today, with the day’s 
     'true',
   );
   await expect(page.getByTestId('schedule-day')).toContainText('hoy');
+  // FR-MOB-003.20: Tareas' strip, each day with its date, all on screen.
+  for (const day of await days.all()) await expect(day).toBeInViewport({ ratio: 1 });
+  await expect(days.first().locator('b')).toHaveText(/^\d{1,2}$/);
   await expect(page.getByTestId('schedule-day')).toContainText(data.classGroups.related);
 
   const classes = page.getByRole('list', { name: 'Clases' }).getByRole('link');

@@ -6,7 +6,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { MySchools } from '../core/my-schools';
 import { Session } from '../core/session';
-import { Schedule } from './schedule';
+import { Schedule, scheduleStrip } from './schedule';
 
 const children: ParentChildrenResponse = {
   firstName: 'Paula',
@@ -113,8 +113,10 @@ describe('Schedule (MOB-003-S07)', () => {
     scheduleRequest('ana').flush(week);
     await settle();
 
-    const days = [...el.querySelectorAll('[aria-label="Elegir día"] button')].map((b) => b.textContent?.trim());
+    // FR-MOB-003.20: Tareas' strip, each day with this week's date.
+    const days = [...el.querySelectorAll('[aria-label="Elegir día"] button small')].map((b) => b.textContent?.trim());
     expect(days).toEqual(['Lun', 'Mar', 'Mié', 'Jue', 'Vie']);
+    expect(el.querySelectorAll('[aria-label="Elegir día"] button b')).toHaveLength(5);
     expect(dayButton(el, 'Mar')?.getAttribute('aria-pressed')).toBe('true');
     expect(dayButton(el, 'Mar')?.getAttribute('aria-label')).toBe('Martes (hoy)');
     expect(el.querySelector('[data-testid="schedule-day"]')?.textContent).toContain('Martes');
@@ -194,5 +196,28 @@ describe('Schedule (MOB-003-S07)', () => {
     scheduleRequest('ana').flush(week);
     await settle();
     expect(el.querySelector('[aria-label="Clases"]')).not.toBeNull();
+  });
+});
+
+describe('Horario’s day strip (FR-MOB-003.20)', () => {
+  it('@FR-MOB-003.20 gives each day this week’s date, today by the school’s clock', () => {
+    // Friday 4 December 2026 on the phone and at the school.
+    const strip = scheduleStrip(['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'], 'FRIDAY', new Date(2026, 11, 4, 10));
+    expect(strip.map((d) => [d.short, d.date])).toEqual([
+      ['Lun', 30],
+      ['Mar', 1],
+      ['Mié', 2],
+      ['Jue', 3],
+      ['Vie', 4],
+      ['Sáb', 5],
+      ['Dom', 6],
+    ]);
+    expect(strip.filter((d) => d.today).map((d) => d.label)).toEqual(['Viernes (hoy)']);
+  });
+
+  it('follows the school’s day when the phone is already on the next one', () => {
+    // The phone says Saturday 5 just after midnight; the school is still on Friday.
+    const strip = scheduleStrip(['MONDAY', 'FRIDAY'], 'FRIDAY', new Date(2026, 11, 5, 0, 30));
+    expect(strip.map((d) => d.date)).toEqual([30, 4]);
   });
 });

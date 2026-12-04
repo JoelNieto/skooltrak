@@ -23,24 +23,26 @@ async function openCursos(page: import('@playwright/test').Page, child: string) 
   await page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(child) }).click();
 }
 
-test('Cursos lists a child’s courses for the current period, with average and work @FR-MOB-003.9', async ({ page }) => {
+test('Cursos lists a child’s courses for the current period, with average and work @FR-MOB-003.9 @FR-MOB-003.20', async ({ page }) => {
   await openCursos(page, ana);
 
   const switcher = page.getByRole('group', { name: 'Elegir hijo' });
   await expect(switcher.getByRole('button', { name: /Todos/ })).toHaveCount(0);
-  await expect(page.getByRole('group', { name: 'Elegir periodo' }).getByRole('button', { name: data.period.name })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  // FR-MOB-003.20: the school year has one period (data.period), so there is nothing to choose.
+  await expect(page.getByRole('group', { name: 'Elegir periodo' })).toHaveCount(0);
 
   const summary = page.getByRole('region', { name: 'Resumen del periodo' });
   await expect(summary).toContainText('aprueba con 3.0');
+  // The summary doesn't repeat the rows' vencidas / pendientes.
+  await expect(summary).not.toContainText('vencida');
 
   const row = page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: course });
   await expect(row).toContainText(teacherName);
   await expect(row).toContainText('4.0');
   await expect(row).toContainText('1 vencida');
   await expect(row).toContainText('1 pendiente');
+  // The bar says what it is.
+  await expect(row.getByRole('progressbar')).toHaveAccessibleName(/^Promedio 4\.0 de 5\.0$/);
 });
 
 test('another child shows their own averages, and the choice is remembered @FR-MOB-003.9', async ({ page }) => {

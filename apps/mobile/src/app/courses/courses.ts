@@ -75,7 +75,8 @@ const HOME_KEY = 'skooltrak.home.selection';
               <button uiButton variant="ghost" size="sm" type="button" (click)="courses.reload()">Reintentar</button>
             </div>
           } @else if (courses.value(); as view) {
-            @if (view.periods.length) {
+            <!-- FR-MOB-003.20: nothing to choose with a single period. -->
+            @if (view.periods.length > 1) {
               <div role="group" aria-label="Elegir periodo" class="periods">
                 @for (p of view.periods; track p.id) {
                   <button uiChip [pressed]="view.period?.id === p.id" (click)="period.set(p.id)">{{ p.name }}</button>
@@ -101,17 +102,6 @@ const HOME_KEY = 'skooltrak.home.selection';
                         · aprueba con {{ score(view.scale.minimumApproval) }}
                       }
                     </span>
-                  </div>
-                  <div class="summary-badges">
-                    @if (totals().overdue) {
-                      <span uiBadge tone="danger">{{ plural(totals().overdue, 'vencida', 'vencidas') }}</span>
-                    }
-                    @if (totals().pending) {
-                      <span uiBadge tone="warning">{{ plural(totals().pending, 'pendiente', 'pendientes') }}</span>
-                    }
-                    @if (!totals().overdue && !totals().pending && view.courses.length) {
-                      <span uiBadge tone="success">Todo al día</span>
-                    }
                   </div>
                 </section>
               }
@@ -250,12 +240,6 @@ const HOME_KEY = 'skooltrak.home.selection';
       flex-direction: column;
       gap: 0.125rem;
     }
-    .summary-badges {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 0.375rem;
-    }
     .big {
       font-family: var(--font-display);
       font-size: 2rem;
@@ -378,14 +362,6 @@ export class Courses {
       this.#http.get<ParentCoursesResponse>(`/api/v1/home/parent/child/${params.studentId}/courses`, {
         params: params.periodId ? { periodId: params.periodId } : {},
       }),
-  });
-
-  protected readonly totals = computed(() => {
-    const rows = this.courses.value()?.courses ?? [];
-    return {
-      overdue: rows.reduce((n, c) => n + c.overdue, 0),
-      pending: rows.reduce((n, c) => n + c.pending, 0),
-    };
   });
 
   constructor() {

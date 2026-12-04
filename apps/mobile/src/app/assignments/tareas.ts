@@ -16,6 +16,7 @@ import { Session } from '../core/session';
 import { CourseAvatar } from '../courses/course-avatar';
 import { ChildSwitcher } from '../home/child-switcher';
 import { addDays, byDay, dayHeading, localDay, mondayOf, weekDays, weekRangeText } from './week-format';
+import { DayStrip, StripDay } from '../family/day-strip';
 import { refreshable } from '../core/screen-refresh';
 
 /** Cursos' remembered child: Tareas shares it (FR-MOB-003.16, as Inicio's FR .3). */
@@ -32,7 +33,7 @@ type Filter = 'all' | 'pending' | 'overdue';
  */
 @Component({
   selector: 'mob-tareas',
-  imports: [Alert, Badge, Button, Chip, ChildSwitcher, CourseAvatar, EmptyState, Icon, NgTemplateOutlet, RouterLink, Skeleton],
+  imports: [Alert, Badge, Button, Chip, ChildSwitcher, CourseAvatar, DayStrip, EmptyState, Icon, NgTemplateOutlet, RouterLink, Skeleton],
   template: `
     <div class="page" data-testid="tareas">
       <div class="appbar">
@@ -105,19 +106,7 @@ type Filter = 'all' | 'pending' | 'overdue';
               </span>
             </div>
 
-            <ul class="strip" role="list" aria-label="Días de la semana">
-              @for (d of days(); track d.day) {
-                <li class="day" [class.today]="d.day === view.today" [attr.aria-label]="dayLabel(d.long, d.count)">
-                  <small aria-hidden="true">{{ d.short }}</small>
-                  <b aria-hidden="true">{{ d.date }}</b>
-                  <span class="pips" aria-hidden="true">
-                    @for (p of d.pips; track $index) {
-                      <i [class.late]="p"></i>
-                    }
-                  </span>
-                </li>
-              }
-            </ul>
+            <mob-day-strip label="Días de la semana" [days]="days()" />
 
             <div role="group" aria-label="Filtrar tareas" class="chips">
               <button uiChip type="button" [pressed]="filter() === 'all'" (click)="filter.set('all')">Todas · {{ counts().all }}</button>
@@ -246,57 +235,6 @@ type Filter = 'all' | 'pending' | 'overdue';
       display: flex;
       align-items: center;
       gap: 0.25rem;
-    }
-    .strip {
-      list-style: none;
-      margin: 0;
-      padding: 0 0.75rem;
-      display: grid;
-      grid-template-columns: repeat(7, minmax(0, 1fr));
-      gap: 0.25rem;
-    }
-    .day {
-      height: 4rem;
-      border-radius: 0.875rem;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 0.125rem;
-      color: var(--ui-ink-muted);
-    }
-    .day small {
-      font-size: 0.6875rem;
-      font-weight: 600;
-    }
-    .day b {
-      font-family: var(--font-display);
-      font-size: 1.125rem;
-      color: var(--ui-ink-strong);
-    }
-    .day.today {
-      background: var(--ui-ink-strong);
-      color: var(--ui-surface-1);
-    }
-    .day.today b {
-      color: var(--ui-surface-1);
-    }
-    .pips {
-      display: flex;
-      gap: 0.1875rem;
-      height: 0.375rem;
-    }
-    .pips i {
-      width: 0.375rem;
-      height: 0.375rem;
-      border-radius: 9999px;
-      background: var(--color-primary);
-    }
-    .pips i.late {
-      background: var(--color-error);
-    }
-    .day.today .pips i:not(.late) {
-      background: var(--ui-surface-1);
     }
     .chips {
       display: flex;
@@ -442,9 +380,16 @@ export class TareasPage {
     const view = this.#view();
     if (!view) return [];
     const due = byDay(view.items);
-    return weekDays(view.week).map((d) => {
+    return weekDays(view.week).map((d): StripDay => {
       const items = due.find((g) => g.day === d.day)?.items ?? [];
-      return { ...d, count: items.length, pips: items.slice(0, 3).map((w) => w.status === 'VENCIDA') };
+      return {
+        key: d.day,
+        short: d.short,
+        date: d.date,
+        label: this.dayLabel(d.long, items.length),
+        today: d.day === view.today,
+        pips: items.slice(0, 3).map((w) => w.status === 'VENCIDA'),
+      };
     });
   });
 

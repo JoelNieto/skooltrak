@@ -13981,6 +13981,82 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
   }
 
 /**
+ * @summary Guardian's assignment page: one assignment of a linked child (FR-MOB-003.15)
+ */
+ parentHomeControllerAssignment<TData = void>(studentId: string,
+    assignmentId: string, options?: HttpClientBodyOptions): Observable<TData>;
+ parentHomeControllerAssignment<TData = void>(studentId: string,
+    assignmentId: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ parentHomeControllerAssignment<TData = void>(studentId: string,
+    assignmentId: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  parentHomeControllerAssignment<TData = void>(
+    studentId: string,
+    assignmentId: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/home/parent/child/${studentId}/assignments/${assignmentId}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/home/parent/child/${studentId}/assignments/${assignmentId}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/home/parent/child/${studentId}/assignments/${assignmentId}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary A short-lived link to a linked child's own submitted file (BR-MOB-003.11)
+ */
+ parentHomeControllerSubmissionFile<TData = void>(studentId: string,
+    assignmentId: string, options?: HttpClientBodyOptions): Observable<TData>;
+ parentHomeControllerSubmissionFile<TData = void>(studentId: string,
+    assignmentId: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ parentHomeControllerSubmissionFile<TData = void>(studentId: string,
+    assignmentId: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  parentHomeControllerSubmissionFile<TData = void>(
+    studentId: string,
+    assignmentId: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/home/parent/child/${studentId}/assignments/${assignmentId}/submission-file`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/home/parent/child/${studentId}/assignments/${assignmentId}/submission-file`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/home/parent/child/${studentId}/assignments/${assignmentId}/submission-file`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
  * @summary Admin home: attention tiles and period-close banner (FR-HOM-001.5, .24)
  */
  adminHomeControllerAttention<TData = void>(params: AdminHomeControllerAttentionParams, options?: HttpClientBodyOptions): Observable<TData>;

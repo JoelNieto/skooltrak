@@ -47,6 +47,20 @@ The mobile app never shows more than the web shows to the same person. Other rol
   - the course's avatar and name, its weekly times and room (*"Lun, mié y vie · 8:40 a. m. · Aula 12"*) and its teacher;
   - three figures: the period **average**, **attendance** in this course (BR-HOM-001.5, up to today), and **entregas** (assignments that require a submission: handed in or graded, of the total due in the period);
   - three tabs: **Tareas** (the course's assignments due in the period, with the status of BR-HOM-001.12: *Vencida*, *Pendiente*, *Entregado*, *Calificada · 4.5*, *Exenta*, *Presencial*), **Notas** (the course's **published** grades in the period, newest first, with the child's score, *Exenta* or *"—"*), and **Asistencia** (the child's records in this course by status: presente, tarde, ausente, excusado).
+- **FR-MOB-003.15**: An assignment opens its own page for the same child (*added 2026-12-04*), from the course detail's Tareas tab and from the calendar (FR .16):
+  - the course (its color, name and teacher), the assignment's title and type, and its status as in FR .13;
+  - the due date for the child's group, with how long is left or how late it is, and whether it is handed in on the platform or in class (*Presencial*);
+  - the teacher's instructions (the assignment's details, as formatted on the web);
+  - the child's submission: *Entregada el 10 nov* and whether the teacher reviewed it, or *Sin entregar*, and the guardian can open the file the child handed in (BR .11);
+  - the grade, once published (*Calificada · 4.5*, or *Exenta*);
+  - *Escribir* to the course's teacher about the child (FR .14).
+- **FR-MOB-003.16**: **Tareas** is one child's assignments week by week (*added 2026-12-04*), across their courses:
+  - the child switcher of Cursos (no *Todos*), remembered as FR .3;
+  - a week strip (Monday to Sunday) that opens on the current week by the school's clock and moves through any week of the child's school year, each day marked when something is due;
+  - filters *Todas*, *Pendientes* and *Vencidas*, with their counts;
+  - the week's assignments grouped by day (*Hoy* first named as such), each with the course's avatar, title, course and teacher, and its status (FR .13); on the current week the overdue ones of the last 7 days come first, under *Vencidas*;
+  - a row opens the assignment (FR .15).
+  It opens from a *Tareas* button in the Cursos header, *Calendario* in a course's Tareas tab, and Inicio's overdue and pending assignment alerts.
 
 ### Notifications
 - **FR-MOB-003.10**: Notificaciones lists the guardian's in-app notifications from all schools, newest first. Each can be marked as read, and tapping one opens what it is about. (*Detailed 2026-12-03, S05*:)
@@ -56,7 +70,7 @@ The mobile app never shows more than the web shows to the same person. Other rol
   - What a guardian is notified of is BR .10.
 
 ### Offline
-- **FR-MOB-003.11**: What the guardian loaded last (Inicio, Cursos and a course's detail, Horario, the Mensajes lists and recent conversations, Notificaciones) stays readable without a connection, including when the app opens without one. A banner says *"Sin conexión · actualizado hace…"*. Actions that need the network (reply, confirm, mark read, send) are disabled and explain why: *"Sin conexión: podrás hacerlo cuando vuelvas a tener señal."* (S06: the newest 50 messages or posts per conversation or channel, loaded in the last 30 days, decided 2026-12-03.)
+- **FR-MOB-003.11**: What the guardian loaded last (Inicio, Cursos and a course's detail, an assignment and the Tareas weeks, Horario, the Mensajes lists and recent conversations, Notificaciones) stays readable without a connection, including when the app opens without one. A banner says *"Sin conexión · actualizado hace…"*. Actions that need the network (reply, confirm, mark read, send) are disabled and explain why: *"Sin conexión: podrás hacerlo cuando vuelvas a tener señal."* (S06: the newest 50 messages or posts per conversation or channel, loaded in the last 30 days, decided 2026-12-03.)
 
 ### Finances
 - **FR-MOB-003.12**: The family account pages of FIN-001 (Estado de cuenta, paying with the mock card, receipts) are reachable from the app's *Más* tab. This arrives with the finances phase and is tracked in FIN-001.
@@ -72,6 +86,9 @@ The mobile app never shows more than the web shows to the same person. Other rol
 - **BR-MOB-003.7**: Cursos and the course detail show only courses the child is **actively enrolled** in (ACA-001 BR .15) and only **published** grades. Asking for a course the child isn't enrolled in answers **404** *"Curso no encontrado"*; asking for a child who isn't linked to the caller answers **403** (BR-HOM-001.9).
 - **BR-MOB-003.8**: The period must be one of the child's school year (school overrides included, `loadSchoolPeriods`). Any other `periodId` answers **404** *"Periodo no encontrado"*. Without `periodId` the current period applies; a school with no periods gets an empty Cursos with *"Tu colegio aún no tiene periodos"*.
 - **BR-MOB-003.9**: A message or reply is sent only when the guardian presses *Enviar*. While it is being sent the button is busy; if it fails, the text stays in the box with *"No se pudo enviar. Intenta de nuevo."* (BR .5). The server's refusals are shown as it words them: a closed conversation (*"Esta conversación está cerrada"*, no box shown), a channel without parent replies (no *Responder*), a teacher who stopped accepting messages (*"Este docente no recibe mensajes nuevos de acudientes"*), a school without a handler (*Personal de la escuela* isn't offered).
+
+- **BR-MOB-003.11**: An assignment's page shows only an assignment of a course the child is actively enrolled in **and** due for the child's group; anything else answers **404** *"Tarea no encontrada"* (a child who isn't linked to the caller: **403**, BR .7). The child's submitted file opens through a short-lived link made for that guardian and that child's submission only; the guardian can't see other students' submissions.
+- **BR-MOB-003.12**: The calendar's week must fall within the child's school year (BR .8). Another week answers **404** *"Semana fuera del año escolar"*, and the strip doesn't move past the year's first and last weeks.
 
 - **BR-MOB-003.10**: A guardian gets an in-app notification (*decided 2026-12-03*) when:
   - a teacher or the school's office writes in their conversation (*Mensaje de Tomás Docente* / *Mensaje de la escuela*; the school inbox never names who answered, COM-004 BR .14). Later messages update the unread one rather than adding more;
@@ -97,6 +114,9 @@ Reused as is: the endpoints behind the web parent pages (`home`, `parent`, `comm
 | `GET /api/v1/notifications` *(S05: each item adds `school`, `student`, `link`)*; `PATCH …/:id/read`, `PATCH …/read` | The guardian's notifications across schools, and read marks | signed in; always the caller's own | .10 |
 | `GET /api/v1/home/parent/child/:studentId/courses?periodId=` *(new, S04)* | One child's courses for a period, with averages, bands and work counts, the school year's periods and the scale | `VIEW_GRADES` + linked child | .9 |
 | `GET /api/v1/home/parent/child/:studentId/courses/:courseId?periodId=` *(new, S04)* | One course's detail: teacher, weekly times, average, attendance, entregas, assignments, published grades | `VIEW_GRADES` + linked child + enrolled course | .13 |
+| `GET /api/v1/home/parent/child/:studentId/assignments/:assignmentId` *(new, S08)* | One assignment for the child: course, teacher, type, due date for the child's group, details, status, submission, published score | `VIEW_GRADES` + linked child + enrolled course + the child's group | .15 |
+| `GET /api/v1/home/parent/child/:studentId/assignments/:assignmentId/submission-file` *(new, S08)* | A short-lived download link to the child's submitted file | same as above | .15 |
+| `GET /api/v1/home/parent/child/:studentId/work?week=YYYY-MM-DD` *(new, S09)* | The child's assignments due in that week (its Monday; default the current week), plus the last 7 days' overdue ones on the current week, and the school year's first and last weeks | `VIEW_GRADES` + linked child | .16 |
 
 Responses are untyped in the generated OpenAPI client (see `docs/api-clients.md`), so mobile keeps using hand-written data-access services, as the web does. Any slice that touches a controller adds the response types.
 
@@ -120,7 +140,8 @@ Responses are untyped in the generated OpenAPI client (see `docs/api-clients.md`
 - Teacher, student and staff experiences (later phases).
 - Automatic translation of messages (not present on the web either).
 - Attachments in messages, scheduling, quizzes and assignments' submission.
-- From the course detail (in the design, deferred): *Escribir* to the teacher (starting a conversation is an open question below), the course channel's link, and the assignment's own page.
+- In the design, but not in the product: materials attached to an assignment (files and links), group work, and a late-acceptance window. An assignment has only its instructions (FR .15); attaching materials would be a teacher-side (ASM) feature first.
+- Handing in an assignment from the app (it is the student's, not the guardian's).
 - Tablet layouts, widgets.
 
 ## 10. Open questions
@@ -142,4 +163,6 @@ Responses are untyped in the generated OpenAPI client (see `docs/api-clients.md`
 | [MOB-003-S05](../slices/MOB-003-S05-notificaciones.md) | Notification center, and what notifies a guardian | .10 · BR .10 | In progress |
 | [MOB-003-S06](../slices/MOB-003-S06-offline.md) | Offline reading | .11 · BR .4 | In progress |
 | [MOB-003-S07](../slices/MOB-003-S07-horario.md) | Horario per child | .8 | Done |
+| [MOB-003-S08](../slices/MOB-003-S08-tarea.md) | An assignment's page, with the child's submission | .15 · BR .11 | In progress |
+| [MOB-003-S09](../slices/MOB-003-S09-calendario-tareas.md) | Tareas: one child's assignments week by week | .16 · BR .12 | Proposed |
 | FIN-001 (new slice) | Parent finance pages inside the app | .12 | Proposed |

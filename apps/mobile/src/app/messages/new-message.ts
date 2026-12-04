@@ -7,7 +7,7 @@ import { Icon } from '#/ui/icon';
 import { Skeleton } from '#/ui/skeleton';
 import { DirectConversationDetail, DirectInboxSchool, DirectTeacher, ParentChildrenResponse } from '@/shared';
 import { HttpClient } from '@angular/common/http';
-import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { Connectivity, OFFLINE_ACTION } from '../core/connectivity';
@@ -326,6 +326,14 @@ export class NewMessage {
   protected readonly connectivity = inject(Connectivity);
   protected readonly offlineAction = OFFLINE_ACTION;
 
+  /**
+   * Presets from the address (`?forChild=&toTeacher=&about=`), e.g. *Escribir* on an assignment
+   * (MOB-003-S08): the child, the teacher (their user id) and what the message is about.
+   */
+  readonly forChild = input<string | undefined>();
+  readonly toTeacher = input<string | undefined>();
+  readonly about = input<string | undefined>();
+
   protected readonly children = rxResource({
     stream: () => this.#http.get<ParentChildrenResponse>('/api/v1/home/parent/children'),
   });
@@ -336,7 +344,7 @@ export class NewMessage {
     const list = data?.children ?? [];
     if (!list.length) return null;
     const linked = (id: string | null | undefined) => (id && list.some((c) => c.studentId === id) ? id : null);
-    return linked(this.#remembered()) ?? linked(data?.defaultStudentId) ?? list[0].studentId;
+    return linked(this.forChild()) ?? linked(this.#remembered()) ?? linked(data?.defaultStudentId) ?? list[0].studentId;
   });
 
   protected readonly teachers = rxResource({
@@ -355,10 +363,21 @@ export class NewMessage {
   });
 
   /** Another child starts the choice over (their teachers and school differ). */
-  protected readonly recipient = linkedSignal<string | null, Recipient | null>({ source: this.child, computation: () => null });
+  protected readonly recipient = linkedSignal<string | null, Recipient | null>({
+    source: this.child,
+    computation: (child) => {
+      // The preset teacher, while on the preset child and among that child's teachers.
+      const userId = this.toTeacher();
+      if (!userId || !child || child !== this.forChild()) return null;
+      return (this.teachers.value() ?? []).some((t) => t.userId === userId) ? { kind: 'teacher', userId } : null;
+    },
+  });
   protected readonly categoryId = linkedSignal<Recipient | null, string>({ source: this.recipient, computation: () => '' });
   protected readonly subject = signal('');
-  protected readonly body = signal('');
+  protected readonly body = linkedSignal(() => {
+    const about = this.about()?.trim();
+    return about ? `Sobre la tarea «${about}»: ` : '';
+  });
   protected readonly sending = signal(false);
   protected readonly failed = signal<string | null>(null);
 

@@ -135,13 +135,15 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
               @if (d.work.length) {
                 <ul class="rows" role="list">
                   @for (item of d.work; track item.assignmentId) {
-                    <li class="row">
-                      <span class="row-icon" [attr.data-tone]="statusOf(item).tone"><ui-icon [name]="workIcon(item)" /></span>
-                      <span class="row-main">
-                        <span class="strong">{{ item.title }}</span>
-                        <span class="sub">{{ due(item) }}</span>
-                      </span>
-                      <span uiBadge [tone]="tone(statusOf(item).tone)">{{ statusOf(item).label }}</span>
+                    <li>
+                      <a class="row link-row" [routerLink]="['/courses', studentId(), courseId(), 'assignments', item.assignmentId]">
+                        <span class="row-icon" [attr.data-tone]="statusOf(item).tone"><ui-icon [name]="workIcon(item)" /></span>
+                        <span class="row-main">
+                          <span class="strong">{{ item.title }}</span>
+                          <span class="sub">{{ due(item) }}</span>
+                        </span>
+                        <span uiBadge [tone]="tone(statusOf(item).tone)">{{ statusOf(item).label }}</span>
+                      </a>
                     </li>
                   }
                 </ul>
@@ -518,6 +520,10 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
       gap: 0.75rem;
       min-height: 3.5rem;
       padding: 0.75rem 1rem;
+    }
+    .link-row {
+      color: inherit;
+      text-decoration: none;
     }
     .row-icon {
       flex: none;

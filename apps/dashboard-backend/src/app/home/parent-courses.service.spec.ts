@@ -1,7 +1,7 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { resolveCourseColor } from '@/shared';
 import { loadSchoolPeriods } from '../periods/school-periods';
-import { COURSE_NOT_FOUND, ParentCoursesService, PERIOD_NOT_FOUND } from './parent-courses.service';
+import { ASSIGNMENT_NOT_FOUND, COURSE_NOT_FOUND, ParentCoursesService, PERIOD_NOT_FOUND, SUBMISSION_NOT_FOUND } from './parent-courses.service';
 
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 jest.mock('../periods/school-periods', () => ({ loadSchoolPeriods: jest.fn() }));
@@ -59,7 +59,9 @@ describe('ParentCoursesService (MOB-003-S04)', () => {
     },
   });
 
-  function build(opts: { linked?: unknown; courses?: unknown[]; course?: unknown; scores?: unknown[]; work?: unknown[] } = {}) {
+  function build(
+    opts: { linked?: unknown; courses?: unknown[]; course?: unknown; scores?: unknown[]; work?: unknown[]; due?: unknown } = {},
+  ) {
     (loadSchoolPeriods as jest.Mock).mockResolvedValue(periods);
     const prisma = {
       student: { findFirst: jest.fn().mockResolvedValue(opts.linked === undefined ? linked : opts.linked) },
@@ -73,14 +75,18 @@ describe('ParentCoursesService (MOB-003-S04)', () => {
         findFirst: jest.fn().mockResolvedValue(opts.course === undefined ? math : opts.course),
       },
       studentGrade: { findMany: jest.fn().mockResolvedValue(opts.scores ?? []) },
-      assignmentDate: { findMany: jest.fn().mockResolvedValue(opts.work ?? []) },
+      assignmentDate: {
+        findMany: jest.fn().mockResolvedValue(opts.work ?? []),
+        findFirst: jest.fn().mockResolvedValue(opts.due ?? null),
+      },
       classGroupWeeklySchedule: { findMany: jest.fn().mockResolvedValue([]) },
       grade: { findMany: jest.fn().mockResolvedValue([]) },
       attendanceRecord: { groupBy: jest.fn().mockResolvedValue([]) },
     };
     const studentHome = { contextForStudent: jest.fn().mockResolvedValue(ctx) };
     const clock = { now: () => now };
-    return { service: new ParentCoursesService(prisma as never, studentHome as never, clock), prisma };
+    const files = { downloadUrl: jest.fn(async (key: string) => `https://r2/${key}?signed`) };
+    return { service: new ParentCoursesService(prisma as never, studentHome as never, clock, files as never), prisma, files };
   }
 
   describe('courses (FR-MOB-003.9)', () => {
@@ -225,6 +231,95 @@ describe('ParentCoursesService (MOB-003-S04)', () => {
       const { service } = build({ linked: null });
 
       await expect(service.course(parent, 'st-other', 'c-math')).rejects.toBeInstanceOf(ForbiddenException);
+    });
+  });
+
+  describe('assignment (FR-MOB-003.15, BR-MOB-003.11)', () => {
+    const due = (opts: { submitted?: boolean; reviewed?: boolean; graded?: number; requireSubmission?: boolean; date?: string } = {}) => ({
+      date: new Date(opts.date ?? '2026-11-19T12:00:00Z'),
+      assignment: {
+        id: 'a-1',
+        title: 'Taller de fracciones',
+        type: 'HOMEWORK',
+        details: '<p>Resolver la guía.</p>',
+        requireSubmission: opts.requireSubmission ?? true,
+        course: { ...math, teacher: { ...math.teacher, userId: 'user-luis' } },
+        submissions: opts.submitted
+          ? [
+              {
+                submittedAt: new Date('2026-11-12T10:00:00Z'),
+                reviewedAt: opts.reviewed ? new Date('2026-11-13T10:00:00Z') : null,
+                file: { name: 'fracciones.pdf', storageKey: 'org-1/sub/fracciones.pdf' },
+              },
+            ]
+          : [],
+        grade: opts.graded === undefined ? null : { published: true, studentGrades: [{ score: decimal(opts.graded), excused: false }] },
+      },
+    });
+
+    it('@FR-MOB-003.15 shows the assignment for the child: course, teacher, due date for the group, details and status', async () => {
+      const { service, prisma } = build({ due: due() });
+      const res = await service.assignment(parent, 'st-ana', 'a-1');
+
+      expect(prisma.assignmentDate.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            assignmentId: 'a-1',
+            classGroupId: 'cg',
+            assignment: { course: expect.objectContaining({ organizationId: 'org-1', enrollments: expect.anything() }) },
+          },
+        }),
+      );
+      expect(res).toMatchObject({
+        id: 'a-1',
+        title: 'Taller de fracciones',
+        details: '<p>Resolver la guía.</p>',
+        dueAt: '2026-11-19T12:00:00.000Z',
+        status: 'PENDIENTE',
+        score: null,
+        submission: null,
+        teacherUserId: 'user-luis',
+        course: { id: 'c-math', name: 'Matemáticas', teacherName: 'Luis Herrera' },
+        student: { id: 'st-ana', name: 'Ana Pérez' },
+      });
+    });
+
+    it('@FR-MOB-003.15 shows the child’s reviewed submission, and the published score', async () => {
+      const { service } = build({ due: due({ submitted: true, reviewed: true, graded: 4.5 }) });
+      const res = await service.assignment(parent, 'st-ana', 'a-1');
+      expect(res.status).toBe('CALIFICADA');
+      expect(res.score).toBe(4.5);
+      expect(res.submission).toEqual({
+        fileName: 'fracciones.pdf',
+        submittedAt: '2026-11-12T10:00:00.000Z',
+        reviewedAt: '2026-11-13T10:00:00.000Z',
+      });
+    });
+
+    it('@FR-MOB-003.15 an assignment handed in class is Presencial; a missed one is Vencida', async () => {
+      expect((await build({ due: due({ requireSubmission: false }) }).service.assignment(parent, 'st-ana', 'a-1')).status).toBe('PRESENCIAL');
+      expect((await build({ due: due({ date: '2026-11-10T12:00:00Z' }) }).service.assignment(parent, 'st-ana', 'a-1')).status).toBe('VENCIDA');
+    });
+
+    it('@BR-MOB-003.11 404 for an assignment not due for the child’s group or course; 403 for a child who isn’t linked', async () => {
+      await expect(build({ due: null }).service.assignment(parent, 'st-ana', 'a-x')).rejects.toEqual(new NotFoundException(ASSIGNMENT_NOT_FOUND));
+      await expect(build({ linked: null, due: due() }).service.assignment(parent, 'st-ana', 'a-1')).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('@BR-MOB-003.11 the file link is for the child’s own submission only', async () => {
+      const { service, prisma, files } = build({ due: due({ submitted: true }) });
+      await expect(service.submissionFile(parent, 'st-ana', 'a-1')).resolves.toEqual({
+        fileName: 'fracciones.pdf',
+        downloadUrl: 'https://r2/org-1/sub/fracciones.pdf?signed',
+      });
+      // Only the child's submission is ever read.
+      const select = prisma.assignmentDate.findFirst.mock.calls[0][0].select.assignment.select;
+      expect(select.submissions.where).toEqual({ studentId: 'st-ana' });
+      expect(files.downloadUrl).toHaveBeenCalledWith('org-1/sub/fracciones.pdf', 'fracciones.pdf');
+
+      const none = build({ due: due() });
+      await expect(none.service.submissionFile(parent, 'st-ana', 'a-1')).rejects.toEqual(new NotFoundException(SUBMISSION_NOT_FOUND));
+      expect(none.files.downloadUrl).not.toHaveBeenCalled();
     });
   });
 });

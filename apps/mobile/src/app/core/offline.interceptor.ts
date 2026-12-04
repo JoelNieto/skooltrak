@@ -15,6 +15,7 @@ const READABLE_OFFLINE: RegExp[] = [
   /^\/api\/v1\/home\/parent\/children$/,
   /^\/api\/v1\/home\/parent\/child\/[^/]+$/,
   /^\/api\/v1\/home\/parent\/child\/[^/]+\/courses(\/[^/]+)?$/,
+  /^\/api\/v1\/home\/parent\/child\/[^/]+\/assignments\/[^/]+$/,
   /^\/api\/v1\/groups-schedules\/mine$/,
   /^\/api\/v1\/communication\/(channels|direct|unread)$/,
   /^\/api\/v1\/communication\/channels\/[^/]+$/,

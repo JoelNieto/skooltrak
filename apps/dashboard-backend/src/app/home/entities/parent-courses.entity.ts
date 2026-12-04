@@ -1,5 +1,5 @@
-import { AttendanceStatus, WeekDay } from '@generated/prisma';
-import { GradeBandValue, StudentWorkItem } from './student-home.entity';
+import { AssignmentType, AttendanceStatus, WeekDay } from '@generated/prisma';
+import { GradeBandValue, StudentWorkItem, StudentWorkStatus } from './student-home.entity';
 import { HomeRef } from './teacher-home.entity';
 
 /** Responses of `GET /v1/home/parent/child/:studentId/courses[/:courseId]` (MOB-003 FR .9, .13). */
@@ -100,4 +100,39 @@ export class ParentCourseDetail {
   submissions: { handedIn: number; total: number };
   work: StudentWorkItem[];
   grades: ParentCourseGrade[];
+}
+
+/** The child's submission of an assignment (FR-MOB-003.15). */
+export class ParentAssignmentSubmission {
+  fileName: string;
+  /** ISO instant. */
+  submittedAt: string;
+  /** ISO instant the teacher marked it reviewed; null = por revisar. */
+  reviewedAt: string | null;
+}
+
+/** `GET /v1/home/parent/child/:studentId/assignments/:assignmentId` (FR-MOB-003.15). */
+export class ParentAssignmentDetail {
+  student: ParentCourseStudent;
+  course: ParentCourseHeader;
+  /** The course teacher's account, for *Escribir* (FR-MOB-003.14); null without a teacher or account. */
+  teacherUserId: string | null;
+  id: string;
+  title: string;
+  type: AssignmentType;
+  /** The teacher's instructions, as the web's editor saved them (HTML). */
+  details: string;
+  requireSubmission: boolean;
+  /** ISO instant the assignment is due for the child's group. */
+  dueAt: string;
+  status: StudentWorkStatus;
+  /** The published score when CALIFICADA; null otherwise. */
+  score: number | null;
+  submission: ParentAssignmentSubmission | null;
+}
+
+/** A short-lived link to the child's submitted file (BR-MOB-003.11). */
+export class ParentSubmissionFile {
+  fileName: string;
+  downloadUrl: string;
 }

@@ -3,7 +3,7 @@
  * `GET /api/v1/home/parent/child/:studentId/courses[/:courseId]` and the Spanish labels the clients show.
  */
 import type { CourseColorKey } from './course-appearance';
-import type { HomeGradeBand, HomeRef, HomeWorkItem } from './parent-home';
+import type { HomeAssignmentType, HomeGradeBand, HomeRef, HomeWorkItem, HomeWorkStatus } from './parent-home';
 
 /** A period of the child's school year (`YYYY-MM-DD` bounds). */
 export interface ParentCoursePeriod {
@@ -137,4 +137,29 @@ export function scheduleText(slots: ParentCourseSlot[]): string {
     return [dayText, clockText(slots[0].startTime), slots[0].location].filter(Boolean).join(' · ');
   }
   return slots.map((s) => `${WEEKDAY_SHORT[s.weekday]} ${clockText(s.startTime)}`).join(' · ');
+}
+
+/** `GET /api/v1/home/parent/child/:studentId/assignments/:assignmentId` (FR-MOB-003.15). */
+export interface ParentAssignmentDetail {
+  student: ParentCourseDetailResponse['student'];
+  course: ParentCourseDetailResponse['course'];
+  /** The course teacher's account, for *Escribir*; null without a teacher. */
+  teacherUserId: string | null;
+  id: string;
+  title: string;
+  type: HomeAssignmentType;
+  /** The teacher's instructions, as the web's editor saved them (HTML). */
+  details: string;
+  requireSubmission: boolean;
+  /** ISO instant it is due for the child's group. */
+  dueAt: string;
+  status: HomeWorkStatus;
+  score: number | null;
+  submission: { fileName: string; submittedAt: string; reviewedAt: string | null } | null;
+}
+
+/** `GET …/assignments/:assignmentId/submission-file` (BR-MOB-003.11): valid for 15 minutes. */
+export interface ParentSubmissionFile {
+  fileName: string;
+  downloadUrl: string;
 }

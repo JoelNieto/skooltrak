@@ -6,11 +6,13 @@ import { EffectivePeriod, loadSchoolPeriods } from '../periods/school-periods';
 import { PrismaService } from '../prisma.service';
 import { effectiveGradeMetric, planMetricSelect } from '../study-plans/plan-settings';
 import {
+  ParentAssignmentDetail,
   ParentCourseDetail,
   ParentCoursePeriod,
   ParentCourseRow,
   ParentCourses,
   ParentCourseStudent,
+  ParentSubmissionFile,
 } from './entities/parent-courses.entity';
 import { StudentWorkItem } from './entities/student-home.entity';
 import { addCount, attendanceRate, AttendanceStatusCounts } from './home-attendance';
@@ -19,9 +21,12 @@ import { pickCurrentPeriod } from './home-period';
 import { addDays, CLOCK, Clock, localMidnight, utcDate } from './home-time';
 import { linkedChildOrThrow } from './parent-home.service';
 import { StudentContext, StudentHomeService, workStatus } from './student-home.service';
+import { SubmissionFileStorage } from './submission-file-storage';
 
 export const COURSE_NOT_FOUND = 'Curso no encontrado';
 export const PERIOD_NOT_FOUND = 'Periodo no encontrado';
+export const ASSIGNMENT_NOT_FOUND = 'Tarea no encontrada';
+export const SUBMISSION_NOT_FOUND = 'Entrega no encontrada';
 
 /** Statuses that count as handed in for the course's *entregas* figure (FR-MOB-003.13). */
 const HANDED_IN = new Set(['ENTREGADO', 'CALIFICADA', 'EXENTA']);
@@ -33,7 +38,7 @@ const COURSE_SELECT = {
   color: true,
   icon: true,
   subject: { select: { code: true, icon: true } },
-  teacher: { select: { firstName: true, fatherName: true } },
+  teacher: { select: { firstName: true, fatherName: true, userId: true } },
 } as const;
 
 type CourseRow = {
@@ -43,7 +48,7 @@ type CourseRow = {
   color: string | null;
   icon: string | null;
   subject: { code: string; icon: string | null };
-  teacher: { firstName: string; fatherName: string } | null;
+  teacher: { firstName: string; fatherName: string; userId: string | null } | null;
 };
 
 /** Where one request reads from: the linked child, their school year and the selected period. */
@@ -66,6 +71,7 @@ export class ParentCoursesService {
     private readonly prisma: PrismaService,
     private readonly studentHome: StudentHomeService,
     @Inject(CLOCK) private readonly clock: Clock,
+    private readonly files: SubmissionFileStorage,
   ) {}
 
   /** FR-MOB-003.9 */
@@ -193,6 +199,106 @@ export class ParentCoursesService {
         };
       }),
     };
+  }
+
+  /**
+   * FR-MOB-003.15: one assignment for a linked child (403 otherwise). BR-MOB-003.11: only one of a
+   * course the child is actively enrolled in, due for the child's group, in the child's organization;
+   * anything else is 404 "Tarea no encontrada", so its existence isn't revealed.
+   */
+  async assignment(user: AuthUserContext | undefined, studentId: string, assignmentId: string): Promise<ParentAssignmentDetail> {
+    const { ctx, student } = await this.child(user, studentId);
+    const due = await this.childAssignment(ctx, assignmentId);
+    const { assignment } = due;
+    const submission = assignment.submissions[0];
+    const cell = assignment.grade?.published ? assignment.grade.studentGrades[0] : undefined;
+    const graded = cell ? { score: cell.score === null ? null : cell.score.toNumber(), excused: cell.excused } : null;
+    const status = workStatus(
+      { dueAt: due.date, requireSubmission: assignment.requireSubmission, submitted: !!submission, graded },
+      this.clock.now(),
+    );
+    return {
+      student,
+      course: courseHeader(assignment.course),
+      teacherUserId: assignment.course.teacher?.userId ?? null,
+      id: assignment.id,
+      title: assignment.title,
+      type: assignment.type,
+      details: assignment.details,
+      requireSubmission: assignment.requireSubmission,
+      dueAt: due.date.toISOString(),
+      status,
+      score: status === 'CALIFICADA' ? (graded?.score ?? null) : null,
+      submission: submission
+        ? {
+            fileName: submission.file.name,
+            submittedAt: submission.submittedAt.toISOString(),
+            reviewedAt: submission.reviewedAt ? submission.reviewedAt.toISOString() : null,
+          }
+        : null,
+    };
+  }
+
+  /** BR-MOB-003.11: a short-lived link to the child's own submitted file, through the same checks. */
+  async submissionFile(user: AuthUserContext | undefined, studentId: string, assignmentId: string): Promise<ParentSubmissionFile> {
+    const { ctx } = await this.child(user, studentId);
+    const { assignment } = await this.childAssignment(ctx, assignmentId);
+    const file = assignment.submissions[0]?.file;
+    if (!file) throw new NotFoundException(SUBMISSION_NOT_FOUND);
+    return { fileName: file.name, downloadUrl: await this.files.downloadUrl(file.storageKey, file.name) };
+  }
+
+  /** The linked child (403 otherwise) and how the page names them. */
+  private async child(user: AuthUserContext | undefined, studentId: string): Promise<{ ctx: StudentContext; student: ParentCourseStudent }> {
+    if (!user?.userId) throw new ForbiddenException('Not authenticated');
+    const linked = await linkedChildOrThrow(this.prisma, user.userId, studentId);
+    const ctx = await this.studentHome.contextForStudent(linked.id);
+    return {
+      ctx,
+      student: { id: linked.id, name: `${linked.firstName} ${linked.fatherName}`.trim(), classGroup: linked.classGroup, school: linked.school },
+    };
+  }
+
+  /** BR-MOB-003.11: the assignment's date for the child's group, with only the child's own submission. */
+  private async childAssignment(ctx: StudentContext, assignmentId: string) {
+    const group = ctx.student.classGroup;
+    if (!group) throw new NotFoundException(ASSIGNMENT_NOT_FOUND);
+    const due = await this.prisma.assignmentDate.findFirst({
+      where: {
+        assignmentId,
+        classGroupId: group.id,
+        assignment: { course: { organizationId: ctx.organizationId, ...enrolledCourses({ id: ctx.student.id }) } },
+      },
+      select: {
+        date: true,
+        assignment: {
+          select: {
+            id: true,
+            title: true,
+            type: true,
+            details: true,
+            requireSubmission: true,
+            course: { select: COURSE_SELECT },
+            submissions: {
+              where: { studentId: ctx.student.id },
+              select: {
+                submittedAt: true,
+                reviewedAt: true,
+                file: { select: { name: true, storageKey: true } },
+              },
+            },
+            grade: {
+              select: {
+                published: true,
+                studentGrades: { where: { studentId: ctx.student.id }, select: { score: true, excused: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!due) throw new NotFoundException(ASSIGNMENT_NOT_FOUND);
+    return due;
   }
 
   /** The linked child (403 otherwise), their school year's periods, the selected one (BR-MOB-003.8) and the scale. */

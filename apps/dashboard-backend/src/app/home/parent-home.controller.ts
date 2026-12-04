@@ -1,7 +1,7 @@
 import { AuthenticatedRequest, BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
 import { Controller, Get, Param, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { ParentCourseDetail, ParentCourses } from './entities/parent-courses.entity';
+import { ParentAssignmentDetail, ParentCourseDetail, ParentCourses, ParentSubmissionFile } from './entities/parent-courses.entity';
 import { ParentAccount, ParentChildHome, ParentChildren } from './entities/parent-home.entity';
 import { ParentCoursesService } from './parent-courses.service';
 import { ParentHomeService } from './parent-home.service';
@@ -58,5 +58,25 @@ export class ParentHomeController {
     @Query('periodId') periodId?: string,
   ): Promise<ParentCourseDetail> {
     return this.parentCourses.course(req.user, studentId, courseId, periodId || undefined);
+  }
+
+  @Get('child/:studentId/assignments/:assignmentId')
+  @ApiOperation({ summary: "Guardian's assignment page: one assignment of a linked child (FR-MOB-003.15)" })
+  assignment(
+    @Req() req: AuthenticatedRequest,
+    @Param('studentId') studentId: string,
+    @Param('assignmentId') assignmentId: string,
+  ): Promise<ParentAssignmentDetail> {
+    return this.parentCourses.assignment(req.user, studentId, assignmentId);
+  }
+
+  @Get('child/:studentId/assignments/:assignmentId/submission-file')
+  @ApiOperation({ summary: "A short-lived link to a linked child's own submitted file (BR-MOB-003.11)" })
+  submissionFile(
+    @Req() req: AuthenticatedRequest,
+    @Param('studentId') studentId: string,
+    @Param('assignmentId') assignmentId: string,
+  ): Promise<ParentSubmissionFile> {
+    return this.parentCourses.submissionFile(req.user, studentId, assignmentId);
   }
 }

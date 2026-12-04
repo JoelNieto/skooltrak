@@ -24,12 +24,13 @@ import {
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, effect, inject, input, linkedSignal, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { teacherAvatar } from '../messages/message-rows';
 import { RowAvatar } from '../messages/row-avatar';
 import { ChannelFeed } from '../messages/channel-feed';
 import { channelResource } from '../messages/channel-resource';
 import { refreshable } from '../core/screen-refresh';
+import { goBack } from '../core/back-button';
 
 type Tab = 'work' | 'grades' | 'attendance' | 'channel';
 
@@ -62,7 +63,9 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
         <header class="head" [style.background-color]="heroColor()" [style.color]="heroInk()">
           <ui-icon [name]="iconName()" class="head-art" aria-hidden="true" />
           <div class="head-bar">
-            <a routerLink="/courses" class="head-btn" aria-label="Volver a cursos"><ui-icon name="chevron-left" /></a>
+            <button type="button" class="head-btn" aria-label="Volver" data-testid="course-back" (click)="back()">
+              <ui-icon name="chevron-left" />
+            </button>
             <span class="head-caption">{{ d.student.name }}{{ d.student.classGroup ? ' · ' + d.student.classGroup.name : '' }}</span>
             <span class="head-spacer"></span>
           </div>
@@ -272,7 +275,7 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
         }
       } @else {
         <header class="plain-bar">
-          <a routerLink="/courses" class="back" aria-label="Volver a cursos"><ui-icon name="chevron-left" /></a>
+          <button type="button" class="back" aria-label="Volver" (click)="back()"><ui-icon name="chevron-left" /></button>
         </header>
         @if (detail.error()) {
           <div uiAlert tone="danger" class="mx">
@@ -332,6 +335,7 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
     .head-btn {
       display: grid;
       place-items: center;
+      border: 0;
       border-radius: 9999px;
       background: color-mix(in oklab, currentColor 16%, transparent);
       color: inherit;
@@ -598,7 +602,9 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
       height: 2.75rem;
       display: grid;
       place-items: center;
+      border: 0;
       border-radius: 9999px;
+      background: transparent;
       color: inherit;
       font-size: 1.5rem;
     }
@@ -611,6 +617,7 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
 })
 export class CourseDetail {
   readonly #http = inject(HttpClient);
+  readonly #router = inject(Router);
 
   constructor() {
     // MOB-001-S06: reloads on return to the app and on pull to refresh (FR-MOB-001.12, .13).
@@ -633,6 +640,11 @@ export class CourseDetail {
     const asked = this.tab();
     return TABS.some((t) => t.id === asked) ? (asked as Tab) : 'work';
   });
+
+  /** Back where the course was opened from (Cursos, Inicio, Horario, Notificaciones…), or to Cursos. */
+  protected back(): void {
+    goBack(this.#router, '/courses');
+  }
 
   protected readonly detail = rxResource({
     params: () => ({ studentId: this.studentId(), courseId: this.courseId(), periodId: this.periodId() }),

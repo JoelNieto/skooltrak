@@ -140,9 +140,9 @@ Prerequisite (platform work, not a slice): build the `staging` and `dev` environ
 | [MOB-001-S04](../slices/MOB-001-S04-delete-my-account.md) | Delete my account (30 days, then automatic; keep it by signing in) | .11 · BR .7–.10 | In progress |
 | MOB-001-S05 | Store-ready build (TestFlight and Play internal testing, privacy labels, demo accounts) | .1 | Proposed |
 | [MOB-001-S06](../slices/MOB-001-S06-feels-like-a-phone-app.md) | Feels like a phone app (fresh data on return, pull to refresh, Android back, scroll position, 44-point taps) | .12 .13 .14 .15 · §8 touch targets | In progress |
-| [MOB-001-S07](../slices/MOB-001-S07-swipe-back-on-ios.md) | Swipe back on iOS | .16 · BR .11 | Proposed |
+| [MOB-001-S07](../slices/MOB-001-S07-swipe-back-on-ios.md) | Swipe back on iOS | .16 · BR .11 | Done |
 | [MOB-001-S08](../slices/MOB-001-S08-screen-transitions.md) | Screens move like a phone app (slide in and out, tabs fade) | .17 · BR .12 | Proposed |
-| [MOB-001-S09](../slices/MOB-001-S09-taps-answer.md) | Taps answer at once (pressed states) | .18 | Proposed |
+| [MOB-001-S09](../slices/MOB-001-S09-taps-answer.md) | Taps answer at once (pressed states) | .18 | In progress |
 | [MOB-001-S10](../slices/MOB-001-S10-screens-settle.md) | What changes on a screen settles in (lists, reloads, choices, badges) | .19 | Proposed |
 | [MOB-001-S11](../slices/MOB-001-S11-conversations-move.md) | Conversations move smoothly (tab bar, sent messages) | .20 | Proposed |
 | [MOB-001-S12](../slices/MOB-001-S12-haptics.md) | A light touch back (haptics; needs a store build) | .21 · BR .13 | Proposed |

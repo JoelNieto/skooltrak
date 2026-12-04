@@ -23,3 +23,17 @@ export async function navigateInApp(page: Page, path: string): Promise<void> {
     dispatchEvent(new PopStateEvent('popstate', { state: {} }));
   }, path);
 }
+
+/**
+ * Waits until no screen transition is running (MOB-001-S08): during one, the page is covered by
+ * its snapshots, so presses and hit tests don't reach the screen's controls.
+ */
+export async function transitionsDone(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    try {
+      return !document.documentElement.matches(':active-view-transition');
+    } catch {
+      return true;
+    }
+  });
+}

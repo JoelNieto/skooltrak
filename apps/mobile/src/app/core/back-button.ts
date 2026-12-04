@@ -5,6 +5,16 @@ import { Capacitor } from '@capacitor/core';
 
 export type BackAction = 'back' | 'home' | 'background';
 
+/**
+ * An in-app back arrow: back one screen when the app opened this one, else to `fallback` (a screen
+ * opened from a notification or a link has nothing to go back to).
+ */
+export function goBack(router: Router, fallback = '/home'): void {
+  const id = (history.state as { navigationId?: number } | null)?.navigationId ?? 1;
+  if (id > 1) history.back();
+  else void router.navigateByUrl(fallback);
+}
+
 /** Screens where back leaves the app for the background (FR-MOB-001.14, decided 2026-12-04). */
 const BACKGROUND_ON = new Set(['/home', '/sign-in', '/schools', '/web-only']);
 /** The main screens of the other tabs: back goes to Inicio. */

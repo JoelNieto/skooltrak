@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 import { data, personas } from '../support/fixtures';
-import { navigateInApp, signIn } from './mobile-helpers';
+import { navigateInApp, signIn, transitionsDone } from './mobile-helpers';
 
 /**
  * MOB-001-S06: the family app feels like a phone app. Read-only: nothing is sent.
@@ -15,6 +15,7 @@ const course = data.courses.teacherOwn.name;
  * teacher's instructions are text, not controls, and are left out.
  */
 async function smallTapTargets(page: Page): Promise<string[]> {
+  await transitionsDone(page);
   return page.evaluate(async () => {
     const half = 21.5;
     const found: string[] = [];
@@ -163,6 +164,7 @@ test('going back returns to where Paula had scrolled; a new screen starts at the
 
 /** Holds the mouse down in the middle of an element and returns its pressed look, then lets go elsewhere. */
 async function pressedLook(page: Page, target: import('@playwright/test').Locator) {
+  await transitionsDone(page);
   const box = await target.boundingBox();
   if (!box) throw new Error('not on screen');
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);

@@ -10,13 +10,14 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, input, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { MySchools } from '../core/my-schools';
 import { Session } from '../core/session';
 import { CourseAvatar } from '../courses/course-avatar';
 import { ChildSwitcher } from '../home/child-switcher';
 import { addDays, byDay, dayHeading, localDay, mondayOf, weekDays, weekRangeText } from './week-format';
 import { DayStrip, StripDay } from '../family/day-strip';
+import { goBack } from '../core/back-button';
 import { refreshable } from '../core/screen-refresh';
 
 /** Cursos' remembered child: Tareas shares it (FR-MOB-003.16, as Inicio's FR .3). */
@@ -37,7 +38,9 @@ type Filter = 'all' | 'pending' | 'overdue';
   template: `
     <div class="page" data-testid="tareas">
       <div class="appbar">
-        <a routerLink="/courses" class="back" aria-label="Volver a cursos"><ui-icon name="chevron-left" /></a>
+        <button type="button" class="back" aria-label="Volver" data-testid="tareas-back" (click)="back()">
+          <ui-icon name="chevron-left" />
+        </button>
         <h1 class="title">Tareas</h1>
       </div>
 
@@ -313,6 +316,7 @@ type Filter = 'all' | 'pending' | 'overdue';
 })
 export class TareasPage {
   readonly #http = inject(HttpClient);
+  readonly #router = inject(Router);
   readonly #session = inject(Session);
   readonly #schools = inject(MySchools);
 
@@ -410,6 +414,10 @@ export class TareasPage {
   protected select(studentId: string): void {
     this.student.set(studentId);
     this.#write(CHILD_KEY, studentId);
+  }
+  /** Back where Tareas was opened from (Cursos, a course, Más), or to Cursos. */
+  protected back(): void {
+    goBack(this.#router, '/courses');
   }
   protected move(view: ParentWeekWorkResponse, days: number): void {
     this.shownWeek.set(addDays(view.week, days));

@@ -5,7 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { MySchools } from '../core/my-schools';
 import { NotificationCount } from '../core/notification-count';
-import { NotificationCenter } from './notification-center';
+import { NotificationCenter, notificationDays, notificationTone } from './notification-center';
 
 const at = new Date().toISOString();
 
@@ -135,6 +135,44 @@ describe('NotificationCenter (MOB-003-S05)', () => {
     expect(rows(el).some((r) => r.classList.contains('unread'))).toBe(false);
     expect(markAll()).toBeUndefined();
     expect(TestBed.inject(NotificationCount).unread()).toBe(0);
+  });
+
+  it('@FR-MOB-003.19 groups them under Hoy, Ayer and the date, newest first', () => {
+    const now = new Date('2026-12-04T15:00:00');
+    const days = notificationDays(
+      [
+        { createdAt: new Date('2026-12-04T09:00:00').toISOString() },
+        { createdAt: new Date('2026-12-04T08:00:00').toISOString() },
+        { createdAt: new Date('2026-12-03T18:00:00').toISOString() },
+        { createdAt: new Date('2026-11-30T10:00:00').toISOString() },
+      ],
+      now,
+    );
+    expect(days.map((d) => [d.label, d.items.length])).toEqual([
+      ['Hoy', 2],
+      ['Ayer', 1],
+      [expect.stringMatching(/^Lunes,? 30 de noviembre$/), 1],
+    ]);
+  });
+
+  it('@FR-MOB-003.19 gives each kind its tone, and a day heading on screen', async () => {
+    expect(['DIRECT_MESSAGE', 'CHANNEL_CONFIRMATION', 'ATTENDANCE_RECORDED', 'GRADE_PUBLISHED', 'OTHER'].map(notificationTone)).toEqual([
+      'message',
+      'confirm',
+      'attendance',
+      'grade',
+      'other',
+    ]);
+    const el = await render();
+    expect([...el.querySelectorAll('[data-testid="notification-day"]')].map((h) => h.textContent?.trim())).toEqual(['Hoy']);
+    expect(rows(el).map((r) => r.querySelector('.icon')?.getAttribute('data-tone'))).toEqual(['grade', 'message', 'other']);
+  });
+
+  it('@FR-MOB-003.19 its back button goes to Inicio when there is nothing behind it', async () => {
+    const el = await render();
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    el.querySelector<HTMLButtonElement>('[data-testid="notifications-back"]')?.click();
+    expect(navigateByUrl).toHaveBeenCalledWith('/home');
   });
 
   it('says when there is nothing', async () => {

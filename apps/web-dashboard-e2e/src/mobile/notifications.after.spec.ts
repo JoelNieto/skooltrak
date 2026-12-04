@@ -62,7 +62,6 @@ async function openCenter(page: Page): Promise<void> {
   await expect(page.getByTestId('notification-center')).toBeVisible();
 }
 
-/** The bell is on Inicio only: go there, then ring it. */
 /** Back to Inicio and its bell. A conversation or channel hides the tabs (FR-MOB-003.18), so go there directly. */
 async function ringBell(page: Page): Promise<void> {
   await navigateInApp(page, '/home');
@@ -166,7 +165,7 @@ test.afterAll(async ({ request }) => {
   if (sessionId) await request.delete(`${API}/v1/attendance/sessions/${sessionId}`, { headers: teacher });
 });
 
-test('the bell counts the four, and Notificaciones lists them with child and school @FR-MOB-003.10 @BR-MOB-003.6', async ({ page }) => {
+test('the bell counts the four, and Notificaciones lists them by day with child and school @FR-MOB-003.10 @FR-MOB-003.19 @BR-MOB-003.6 @BR-MOB-003.13', async ({ page }) => {
   await signIn(page, personas.parent.email);
   await expect(page).toHaveURL(/\/home$/);
   await expect(page.getByTestId('notifications-unread')).toHaveText('4');
@@ -181,6 +180,18 @@ test('the bell counts the four, and Notificaciones lists them with child and sch
     await expect(row(page, text).locator('.meta')).toContainText(`${ana} · `);
     await expect(row(page, text)).toHaveClass(/unread/);
   }
+
+  // FR-MOB-003.19: all four arrived today; each kind has its tone.
+  await expect(page.getByTestId('notification-day')).toHaveText(['Hoy']);
+  await expect(row(page, COLUMN).locator('.icon')).toHaveAttribute('data-tone', 'grade');
+  await expect(row(page, ABSENCE).locator('.icon')).toHaveAttribute('data-tone', 'attendance');
+  // BR-MOB-003.13: the post isn't about one child; it names the organization's only school.
+  await expect(row(page, POST).locator('.meta')).toContainText(data.school);
+  await expect(row(page, POST).locator('.meta')).not.toContainText('Organización');
+
+  // FR-MOB-003.19: a way back.
+  await page.getByTestId('notifications-back').click();
+  await expect(page).toHaveURL(/\/home$/);
 });
 
 test('each one opens its screen and is then read @FR-MOB-003.10', async ({ page }) => {

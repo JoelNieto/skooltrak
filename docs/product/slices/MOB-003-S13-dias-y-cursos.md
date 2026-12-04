@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [MOB-003](../frd/MOB-003-family-mobile-experience.md) |
 | **Implements** | FR-MOB-003.20 · FR-MOB-003.8, .9 (amended) |
-| **Status** | In progress |
+| **Status** | Done |
 | **Branch** | `feat/MOB-003-S13-dias-cursos` |
 | **Estimate** | 1–2 days |
 | **Source** | UI audit of the family app, 2026-12-04 (items 11, 12) |

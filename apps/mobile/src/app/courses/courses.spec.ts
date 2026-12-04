@@ -177,6 +177,17 @@ describe('Courses (MOB-003-S04)', () => {
     expect(button(el, 'Elegir hijo', 'Nico P')?.getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('@FR-MOB-003.20 has no period chooser with a single period, and the summary doesn’t repeat the rows’ badges', async () => {
+    const el = await render();
+    const one = coursesOf('ana');
+    coursesRequest('ana').flush({ ...one, periods: one.periods.slice(0, 1), period: one.periods[0] });
+    await settle();
+    expect(el.querySelector('[aria-label="Elegir periodo"]')).toBeNull();
+    expect(el.querySelector('[aria-label="Resumen del periodo"] [uiBadge]')).toBeNull();
+    // The bar says what it is.
+    expect(el.querySelector('progress')?.getAttribute('aria-label')).toMatch(/^Promedio 4\.5 de /);
+  });
+
   it('says so when the school has no periods', async () => {
     const el = await render();
     coursesRequest('ana').flush({ ...coursesOf('ana'), periods: [], period: null, average: null });

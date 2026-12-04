@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [MOB-003](../frd/MOB-003-family-mobile-experience.md) |
 | **Implements** | FR-MOB-003.20 · FR-MOB-003.8, .9 (amended) |
-| **Status** | Proposed |
+| **Status** | In progress |
 | **Branch** | `feat/MOB-003-S13-dias-cursos` |
 | **Estimate** | 1–2 days |
 | **Source** | UI audit of the family app, 2026-12-04 (items 11, 12) |
@@ -29,6 +29,7 @@ Scenario: one period, no chooser
 Scenario: the bar says what it is
   Then each course's bar has a label a screen reader reads, such as "Promedio 4.0 de 5.0"
   And the average's value appears next to the bar
+  # Already true before S13 (ui-meter's aria-label, the value on the right); the e2e now checks it.
 
 Scenario: the summary doesn't repeat the rows
   Then the period summary shows the period's average and its counts

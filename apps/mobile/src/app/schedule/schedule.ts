@@ -1,7 +1,6 @@
 import { Alert } from '#/ui/alert';
 import { Badge } from '#/ui/badge';
 import { Button } from '#/ui/button';
-import { Chip } from '#/ui/chip';
 import { EmptyState } from '#/ui/empty-state';
 import { Icon } from '#/ui/icon';
 import { Skeleton } from '#/ui/skeleton';
@@ -27,6 +26,7 @@ import { Session } from '../core/session';
 import { CourseAvatar } from '../courses/course-avatar';
 import { ChildSwitcher } from '../home/child-switcher';
 import { refreshable } from '../core/screen-refresh';
+import { DayStrip, StripDay } from '../family/day-strip';
 
 /** Where Horario remembers the child, per user (FR-MOB-003.8, as Inicio's FR .3). */
 const CHILD_KEY = 'skooltrak.schedule.child';
@@ -42,7 +42,7 @@ const FALLBACK_KEYS = ['skooltrak.courses.child', 'skooltrak.home.selection'];
  */
 @Component({
   selector: 'mob-schedule',
-  imports: [Alert, Badge, Button, Chip, ChildSwitcher, CourseAvatar, EmptyState, Icon, RouterLink, Skeleton],
+  imports: [Alert, Badge, Button, ChildSwitcher, CourseAvatar, DayStrip, EmptyState, Icon, RouterLink, Skeleton],
   template: `
     <div class="page" data-testid="schedule">
       <h1 class="title">Horario</h1>
@@ -95,19 +95,7 @@ const FALLBACK_KEYS = ['skooltrak.courses.child', 'skooltrak.home.selection'];
                 />
               </div>
             } @else {
-              <div role="group" aria-label="Elegir día" class="days">
-                @for (d of days(); track d) {
-                  <button
-                    uiChip
-                    [pressed]="day() === d"
-                    [attr.aria-label]="dayLabel(d, view)"
-                    [class.today]="d === view.now.weekday"
-                    (click)="day.set(d)"
-                  >
-                    {{ short[d] }}
-                  </button>
-                }
-              </div>
+              <mob-day-strip label="Elegir día" [pickable]="true" [days]="strip()" [selected]="day()" (choose)="pick($event)" />
 
               <section class="mx section" [attr.aria-label]="long[day()]">
                 <h2 class="h" data-testid="schedule-day">
@@ -182,19 +170,6 @@ const FALLBACK_KEYS = ['skooltrak.courses.child', 'skooltrak.home.selection'];
     }
     .mx {
       margin: 0 1rem;
-    }
-    .days {
-      display: flex;
-      gap: 0.5rem;
-      overflow-x: auto;
-      padding: 0 1rem;
-      scrollbar-width: none;
-    }
-    .days button {
-      flex: none;
-    }
-    .days .today {
-      font-weight: 700;
     }
     .section {
       display: flex;
@@ -285,7 +260,6 @@ export class Schedule {
   /** `?child=` from Inicio: that child first, when linked. */
   readonly child = input<string | undefined>();
 
-  protected readonly short = WEEKDAY_SHORT;
   protected readonly long = WEEKDAY_LONG;
 
   protected readonly children = rxResource({
@@ -364,8 +338,14 @@ export class Schedule {
     return [slot.teacherName, place].filter(Boolean).join(' · ') || 'Sin docente asignado';
   }
 
-  protected dayLabel(day: ParentWeekday, view: ParentScheduleResponse): string {
-    return day === view.now.weekday ? `${WEEKDAY_LONG[day]} (hoy)` : WEEKDAY_LONG[day];
+  /** FR-MOB-003.20: this week's days with their dates, as Tareas shows them. */
+  protected readonly strip = computed(() => {
+    const view = this.schedule.value();
+    return view ? scheduleStrip(this.days(), view.now.weekday, new Date()) : [];
+  });
+
+  protected pick(key: string): void {
+    this.day.set(key as ParentWeekday);
   }
 
   #key(base: string): string | null {
@@ -392,4 +372,30 @@ export class Schedule {
       // Storage unavailable: Horario starts from Cursos' or Inicio's child next time.
     }
   }
+}
+
+const WEEK_ORDER: readonly ParentWeekday[] = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
+
+/**
+ * FR-MOB-003.20: Horario's days as the shared strip shows them, with this week's dates. The
+ * timetable repeats every week, so there are no week arrows. Today is the school's weekday; the
+ * phone's date is moved to it (at most a day apart across time zones) to find this week's Monday.
+ */
+export function scheduleStrip(days: ParentWeekday[], schoolToday: ParentWeekday, phoneNow: Date): StripDay[] {
+  const phoneIndex = (phoneNow.getDay() + 6) % 7;
+  const schoolIndex = WEEK_ORDER.indexOf(schoolToday);
+  let shift = schoolIndex - phoneIndex;
+  if (shift > 3) shift -= 7;
+  if (shift < -3) shift += 7;
+  const monday = new Date(phoneNow.getFullYear(), phoneNow.getMonth(), phoneNow.getDate() + shift - schoolIndex);
+  return days.map((day) => {
+    const date = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + WEEK_ORDER.indexOf(day));
+    return {
+      key: day,
+      short: WEEKDAY_SHORT[day],
+      date: date.getDate(),
+      label: day === schoolToday ? `${WEEKDAY_LONG[day]} (hoy)` : WEEKDAY_LONG[day],
+      today: day === schoolToday,
+    };
+  });
 }

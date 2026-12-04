@@ -35,7 +35,7 @@ test('Inicio opens on Todos with every child’s alerts, each labelled with chil
   await expect(alerts.getByRole('listitem')).toHaveCount(4);
 });
 
-test('focusing one child shows what the web parent home shows, and the choice is remembered @FR-MOB-003.2 @FR-MOB-003.3', async ({
+test('focusing one child shows what the web parent home shows, each thing once, and the choice is remembered @FR-MOB-003.2 @FR-MOB-003.3 @FR-MOB-003.17', async ({
   page,
 }) => {
   await signIn(page, personas.parent.email);
@@ -45,14 +45,13 @@ test('focusing one child shows what the web parent home shows, and the choice is
   await expect(alerts.getByText('Pago próximo a vencer')).toBeVisible();
   await expect(alerts.getByText('Tarea vencida')).toBeVisible();
 
-  await expect(page.locator('lib-stat-card', { hasText: 'Promedio del periodo' })).toContainText('4.0 / 5.0');
-  const pending = page.locator('lib-stat-card', { hasText: 'Entregas pendientes' });
+  const tiles = page.getByTestId('kpi');
+  await expect(tiles.filter({ hasText: 'Promedio del periodo' })).toContainText(/4\.0\s*\/ 5\.0/);
+  const pending = tiles.filter({ hasText: 'Entregas pendientes' });
   await expect(pending).toContainText('2');
   await expect(pending).toContainText('1 vencida');
-  await expect(page.locator('lib-stat-card', { hasText: 'Saldo' })).toContainText('285');
 
   const work = page.getByRole('region', { name: 'Próximas tareas y evaluaciones' });
-  await expect(work.getByRole('listitem').filter({ hasText: data.studentWork.overdue.title })).toContainText('Vencida');
   await expect(work.getByRole('listitem').filter({ hasText: data.studentWork.pending.title })).toContainText('Pendiente');
 
   const grades = page.getByRole('region', { name: 'Calificaciones recientes' });
@@ -62,6 +61,12 @@ test('focusing one child shows what the web parent home shows, and the choice is
   const account = page.getByRole('region', { name: 'Estado de cuenta' });
   await expect(account.getByText('Pendiente', { exact: true })).toBeVisible();
   await expect(account).toContainText(data.charge.description);
+
+  // FR-MOB-003.17: each thing once. The overdue essay is in the alerts, not again in the list; the
+  // charge is in Estado de cuenta, with no Saldo tile.
+  await expect(work.getByRole('listitem').filter({ hasText: data.studentWork.overdue.title })).toHaveCount(0);
+  await expect(tiles).toHaveCount(3);
+  await expect(tiles.filter({ hasText: 'Saldo' })).toHaveCount(0);
 
   await expect(page.getByRole('region', { name: 'Mensajes de docentes' }).getByText(teacherName).first()).toBeVisible();
 

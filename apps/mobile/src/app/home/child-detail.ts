@@ -2,13 +2,11 @@ import { Alert } from '#/ui/alert';
 import { Badge, BadgeTone } from '#/ui/badge';
 import { Button } from '#/ui/button';
 import { EmptyState } from '#/ui/empty-state';
-import { StatCard } from '#/ui/stat-card';
 import {
   ACCOUNT_STATUS_LABELS,
   assignmentTypeOf,
   attendanceKpi,
   averageKpi,
-  balanceKpi,
   formatMoney,
   GRADE_BAND_TONES,
   gradeText,
@@ -30,6 +28,54 @@ import { refreshable } from '../core/screen-refresh';
 const shortDate = new Intl.DateTimeFormat('es', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 const dayMonth = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' });
 
+export interface SummaryTile {
+  label: string;
+  value: string;
+  helper: string;
+  /** Out of what, in smaller type after the value: "/ 5.0". */
+  suffix: string;
+  /** A number reads large; words ("Sin registros") read smaller. */
+  numeric: boolean;
+}
+
+/**
+ * FR-MOB-003.17: average, attendance and pending work, each leading with its value. There is no
+ * balance tile: *Estado de cuenta* shows the charge (each fact once). Attendance with no records in
+ * the period reads "Sin registros" instead of a dash.
+ */
+export function summaryTiles(home: ParentChildHomeResponse): SummaryTile[] {
+  const average = averageKpi(home.kpis);
+  const attendance = attendanceKpi(home.kpis);
+  const pending = pendingKpi(home.kpis);
+  const attendanceValue = home.kpis.attendance && home.kpis.attendance.rate === null ? 'Sin registros' : attendance.value;
+  const tile = (label: string, value: string, helper: string, suffix = ''): SummaryTile => ({
+    label,
+    value,
+    helper,
+    suffix,
+    numeric: /^\d/.test(value),
+  });
+  const avg = home.kpis.average;
+  // "Este periodo" only repeats the label; a comparison with the last period stays.
+  const averageHelper = average.helper === 'Este periodo' ? '' : average.helper;
+  return [
+    avg.value !== null && avg.max !== null
+      ? tile('Promedio del periodo', gradeText(avg.value), averageHelper, `/ ${gradeText(avg.max)}`)
+      : tile('Promedio del periodo', average.value, averageHelper),
+    tile('Asistencia', attendanceValue, attendance.helper),
+    tile('Entregas pendientes', pending.value, pending.helper),
+  ];
+}
+
+/**
+ * FR-MOB-003.17: the upcoming list leaves out overdue work when *Requiere tu atención* already has
+ * an overdue-work alert; without that alert it lists everything.
+ */
+export function upcomingWork(home: ParentChildHomeResponse): HomeWorkItem[] {
+  const overdueAlert = home.alerts.some((a) => a.kind === 'OVERDUE_WORK');
+  return overdueAlert ? home.work.filter((w) => w.status !== 'VENCIDA') : home.work;
+}
+
 /**
  * FR-MOB-003.2: one child's Inicio, the same data as the web parent home (FR-HOM-001.19–.23):
  * alerts, KPIs, upcoming work, recent published grades, the account summary and teacher messages.
@@ -37,7 +83,7 @@ const dayMonth = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' 
 @Component({
   selector: 'mob-child-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Alert, AttentionList, Badge, Button, EmptyState, StatCard],
+  imports: [Alert, AttentionList, Badge, Button, EmptyState],
   template: `
     @let child = home();
     <section class="section" [attr.aria-label]="'Requiere tu atención · ' + child.student.firstName">
@@ -55,19 +101,24 @@ const dayMonth = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' 
     </section>
 
     <section class="kpis" aria-label="Resumen">
-      <lib-stat-card label="Promedio del periodo" [value]="average().value" [helper]="average().helper" icon="star" color="primary" />
-      <lib-stat-card label="Asistencia" [value]="attendance().value" [helper]="attendance().helper" icon="user-check" color="success" />
-      <lib-stat-card label="Entregas pendientes" [value]="pending().value" [helper]="pending().helper" icon="clipboard-list" color="warning" />
-      @if (balance(); as b) {
-        <lib-stat-card label="Saldo" [value]="b.value" [helper]="b.helper" icon="wallet" color="info" />
+      @for (t of tiles(); track t.label) {
+        <div class="tile" data-testid="kpi">
+          <span class="tile-value" [class.tile-words]="!t.numeric"
+            >{{ t.value }}@if (t.suffix) {<span class="tile-suffix"> {{ t.suffix }}</span>}</span
+          >
+          <span class="tile-label">{{ t.label }}</span>
+          @if (t.helper) {
+            <span class="tile-helper">{{ t.helper }}</span>
+          }
+        </div>
       }
     </section>
 
     <section class="section" aria-label="Próximas tareas y evaluaciones">
       <h2 class="h">Próximas tareas y evaluaciones</h2>
-      @if (child.work.length) {
+      @if (upcoming().length) {
         <ul class="rows" role="list">
-          @for (item of child.work; track item.assignmentId) {
+          @for (item of upcoming(); track item.assignmentId) {
             <li class="row">
               <div class="row-main">
                 <span class="row-title">
@@ -203,8 +254,42 @@ const dayMonth = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' 
     }
     .kpis {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.625rem;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.5rem;
+    }
+    .tile {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      min-width: 0;
+      padding: 0.75rem;
+      border: 1px solid var(--ui-line);
+      border-radius: 1rem;
+      background: var(--ui-surface-1);
+    }
+    .tile-value {
+      font-family: var(--font-display);
+      font-size: 1.375rem;
+      font-weight: 700;
+      line-height: 1.15;
+      color: var(--ui-ink-strong);
+    }
+    .tile-suffix {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--ui-ink-muted);
+    }
+    .tile-value.tile-words {
+      font-size: 1rem;
+    }
+    .tile-label {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--ui-ink-strong);
+    }
+    .tile-helper {
+      font-size: 0.75rem;
+      color: var(--ui-ink-muted);
     }
     .rows {
       list-style: none;
@@ -313,10 +398,10 @@ export class ChildDetail {
   protected readonly attention = computed<AttentionItem[]>(() =>
     this.home().alerts.map((alert) => ({ alert: inAppAlert(alert, this.home().student.id) })),
   );
-  protected readonly average = computed(() => averageKpi(this.home().kpis));
-  protected readonly attendance = computed(() => attendanceKpi(this.home().kpis));
-  protected readonly pending = computed(() => pendingKpi(this.home().kpis));
-  protected readonly balance = computed(() => balanceKpi(this.home().kpis, this.home().currencyCode));
+  /** FR-MOB-003.17: the summary, value first; the balance lives in *Estado de cuenta*. */
+  protected readonly tiles = computed(() => summaryTiles(this.home()));
+  /** FR-MOB-003.17: overdue work already in an alert isn't listed again. */
+  protected readonly upcoming = computed(() => upcomingWork(this.home()));
 
   /** FR-HOM-001.22: only for guardians who may see finances (the child home then has a balance). */
   protected readonly account = rxResource({

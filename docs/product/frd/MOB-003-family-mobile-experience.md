@@ -75,6 +75,12 @@ The mobile app never shows more than the web shows to the same person. Other rol
 ### Finances
 - **FR-MOB-003.12**: The family account pages of FIN-001 (Estado de cuenta, paying with the mock card, receipts) are reachable from the app's *Más* tab. This arrives with the finances phase and is tracked in FIN-001.
 
+- **FR-MOB-003.17**: On Inicio's one-child view, each fact appears once (*added 2026-12-04, UI audit; decided "alerts win"*): when *"Requiere tu atención"* has an overdue-work alert, *Próximas tareas y evaluaciones* leaves out the overdue items; the *Saldo* tile is dropped because *Estado de cuenta* shows the charge. The summary tiles lead with their value, labels in sentence case, and attendance without records reads *"Sin registros"*. The web parent home is unchanged.
+- **FR-MOB-003.18**: Teachers are shown with their initials wherever they appear (course and assignment cards, as in Mensajes). The course's teacher card offers *Escribir* only when the teacher accepts guardians' messages (`acceptsParentMessages`, on by default; a conversation that already exists about that child can always be reopened, COM-004 BR .1–.3; *decided 2026-12-04*), opening *Nuevo mensaje* on the child and the teacher. A conversation or channel opened from Mensajes fills the screen, without the bottom tabs. A channel's row in Mensajes reads what it is about (the course or the group), then the children only when the guardian has more than one, and the school only when they have children at more than one school (*decided 2026-12-04*). (*Added 2026-12-04, UI audit.*)
+- **FR-MOB-003.19**: Notificaciones has a back button, groups notifications under *Hoy*, *Ayer* and the date, and gives each kind its own icon tone. (*Added 2026-12-04, UI audit.*)
+- **FR-MOB-003.20**: Horario picks a day with the same seven-column strip as Tareas, showing this week's dates and no week arrows (*decided 2026-12-04*). Cursos hides the period chooser when the year has one period, labels each course's average bar, and its period summary doesn't repeat the course rows' badges. (*Added 2026-12-04, UI audit.*)
+- **FR-MOB-003.21**: *Más* is the family's menu (*decided 2026-12-04*): rows for Tareas, Horario de clases and Notificaciones (with its unread count) — Tareas and Horario open on the remembered child — then the account details, *Cerrar sesión* and *Eliminar mi cuenta*. *Pagos* joins when FIN-001 ships (FR .12).
+
 ## 4. Business rules
 - **BR-MOB-003.1**: Every list and screen applies the same visibility rules as the web: only linked children, only published grades, only channels whose audience includes the guardian, and finances only with `VIEW_FINANCIALS`.
 - **BR-MOB-003.2**: Combined lists aggregate only organizations where the signed-in user has a linked child, and each item carries its organization, so nothing from another tenant can appear. The existing `GET channels` and `GET direct` already return the guardian's items across organizations (COM-003 §5).
@@ -97,6 +103,8 @@ The mobile app never shows more than the web shows to the same person. Other rol
   - a published grade has their child's score, once per grade and child (scores saved while the grade is a draft notify when it is published).
 
   Nobody is notified of their own action. Each notification records its school, its child (when there is one) and where it leads. These are made on the server, so the web's notifications page lists them too. Push for them, and per-type settings, are MOB-002.
+
+- **BR-MOB-003.13**: A notification that isn't about one child names its organization's school when the organization has only one, as one about a child does. When the organization runs several schools, it keeps the organization's name. (*Added and decided 2026-12-04, S12.*)
 
 ## 5. Data
 - No new tables. Reads: `Parent`, `Student`, `Channel*`, `DirectConversation` and `DirectMessage`, `Notification`, grade and schedule models, and the finance models for FR .12.
@@ -165,4 +173,9 @@ Responses are untyped in the generated OpenAPI client (see `docs/api-clients.md`
 | [MOB-003-S07](../slices/MOB-003-S07-horario.md) | Horario per child | .8 | Done |
 | [MOB-003-S08](../slices/MOB-003-S08-tarea.md) | An assignment's page, with the child's submission | .15 · BR .11 | Shipped |
 | [MOB-003-S09](../slices/MOB-003-S09-calendario-tareas.md) | Tareas: one child's assignments week by week | .16 · BR .12 | Shipped |
+| [MOB-003-S10](../slices/MOB-003-S10-inicio-una-vez.md) | Inicio says each thing once | .17 | In progress |
+| [MOB-003-S11](../slices/MOB-003-S11-personas-y-conversaciones.md) | People have faces, conversations get the whole screen | .18 | Proposed |
+| [MOB-003-S12](../slices/MOB-003-S12-notificaciones-por-dia.md) | Notificaciones: a way back, grouped by day | .19 · BR .13 | Proposed |
+| [MOB-003-S13](../slices/MOB-003-S13-dias-y-cursos.md) | One day strip, and a calmer Cursos | .20 | Proposed |
+| [MOB-003-S14](../slices/MOB-003-S14-mas-menu-familiar.md) | Más is the family's menu | .21 | Proposed |
 | FIN-001 (new slice) | Parent finance pages inside the app | .12 | Proposed |

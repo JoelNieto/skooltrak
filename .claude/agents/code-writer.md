@@ -1,6 +1,6 @@
 ---
 name: code-writer
-description: Implements code changes in the Skooltrak monorepo — new features, bug fixes, refactors, and tests across the Angular frontend, NestJS backend, and Prisma schema. Use after the scope is clear (ideally after project-reader has mapped the relevant files). Writes code, runs lint/test/build via Nx, and reports what changed.
+description: MUST BE USED for every code change in the Skooltrak monorepo, without waiting for the user to ask: it owns all code writing — new features, bug fixes, refactors, tests, config and schema edits across the Angular frontend, NestJS backend, mobile app, and Prisma schema. The main agent never edits source files itself; it delegates any write or edit to this agent as soon as the scope is clear (ideally after project-reader has mapped the relevant files). Writes code, runs lint/test/build via Nx, and reports what changed.
 tools: Read, Write, Edit, Grep, Glob, Bash
 model: sonnet
 ---

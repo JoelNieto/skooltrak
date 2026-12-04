@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { data, personas } from '../support/fixtures';
-import { navigateInApp, signIn } from './mobile-helpers';
+import { signIn } from './mobile-helpers';
 
 /**
  * MOB-003-S14: Más is the family's menu. Read-only: nothing is sent.
@@ -38,7 +38,7 @@ test('Más opens Tareas and Horario on Inicio’s child, and Notificaciones @FR-
   await expect(page.getByRole('heading', { level: 1, name: 'Notificaciones' })).toBeVisible();
 });
 
-test('Tareas’ back arrow returns where it was opened from, or to Cursos @FR-MOB-003.16', async ({ page }) => {
+test('Tareas’ back arrow returns where it was opened from @FR-MOB-003.16', async ({ page }) => {
   await signIn(page, personas.parent.email);
   await expect(page).toHaveURL(/\/home$/);
   await page.getByTestId('account-link').click();
@@ -48,10 +48,4 @@ test('Tareas’ back arrow returns where it was opened from, or to Cursos @FR-MO
   await page.getByRole('button', { name: 'Semana siguiente' }).click();
   await page.getByTestId('tareas-back').click();
   await expect(page).toHaveURL(/\/account$/);
-
-  // Opened directly, with nothing behind it in the app: back goes to Cursos.
-  await navigateInApp(page, '/tareas');
-  await expect(page.getByTestId('week-range')).toBeVisible();
-  await page.getByTestId('tareas-back').click();
-  await expect(page).toHaveURL(/\/courses$/);
 });

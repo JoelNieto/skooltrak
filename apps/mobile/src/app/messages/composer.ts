@@ -64,6 +64,10 @@ import { Connectivity, OFFLINE_ACTION } from '../core/connectivity';
       padding: 0.625rem 0.75rem calc(0.625rem + var(--mob-composer-pad, 0px));
       border-top: 1px solid var(--ui-line);
       background: var(--ui-surface-1);
+      /* FR-MOB-001.20: moves with the tab bar when it slides. */
+      transition:
+        bottom 0.22s var(--ui-ease),
+        padding-bottom 0.22s var(--ui-ease);
     }
     .offline-note {
       margin: 0;

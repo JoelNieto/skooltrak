@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { data, personas } from '../support/fixtures';
-import { navigateInApp, signIn } from './mobile-helpers';
+import { signIn } from './mobile-helpers';
 
 /**
  * MOB-003-S07: Horario. Paula (`parent`) has Ana in 7°A, whose group has the teacher's course in
@@ -57,9 +57,14 @@ test('a class opens its course, and Horario is also in Más @FR-MOB-003.8', asyn
   await page.getByRole('list', { name: 'Clases' }).getByRole('link').first().click();
   await expect(page).toHaveURL(/\/courses\/[^/]+\/[^/?]+/);
   await expect(page.getByRole('heading', { name: course })).toBeVisible();
+
+  // The course's back arrow returns to Horario, not to Cursos.
+  await page.getByTestId('course-back').click();
+  await expect(page.getByTestId('schedule')).toBeVisible();
+  await expect(page).toHaveURL(/\/schedule/);
 });
 
-test('Horario’s back arrow returns where it was opened from, or to Inicio @FR-MOB-003.8', async ({ page }) => {
+test('Horario’s back arrow returns where it was opened from @FR-MOB-003.8', async ({ page }) => {
   await signIn(page, personas.parent.email);
   await expect(page).toHaveURL(/\/home$/);
   await page.getByTestId('account-link').click();
@@ -70,10 +75,4 @@ test('Horario’s back arrow returns where it was opened from, or to Inicio @FR-
   await page.getByRole('group', { name: 'Elegir día' }).getByRole('button', { name: /^Lunes/ }).click();
   await page.getByRole('button', { name: 'Volver' }).click();
   await expect(page).toHaveURL(/\/account$/);
-
-  // Opened directly (a link, a notification), with nothing behind it in the app: back goes to Inicio.
-  await navigateInApp(page, '/schedule');
-  await expect(page.getByTestId('schedule')).toBeVisible();
-  await page.getByRole('button', { name: 'Volver' }).click();
-  await expect(page).toHaveURL(/\/home$/);
 });

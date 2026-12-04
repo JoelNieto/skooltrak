@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [MOB-001](../frd/MOB-001-mobile-app-foundation.md) |
 | **Implements** | FR-MOB-001.19 |
-| **Status** | In progress |
+| **Status** | Done |
 | **Branch** | `feat/MOB-001-S10-settle` |
 | **Estimate** | 1 day |
 | **Source** | Motion audit of the family app, 2026-12-04 (items 4, 5 and 7) |

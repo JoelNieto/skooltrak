@@ -25,15 +25,20 @@ test('a course’s teacher has initials and Escribir opens Nuevo mensaje on the 
   await expect(page.locator('[aria-pressed="true"], [aria-checked="true"]').filter({ hasText: teacherName })).toHaveCount(1);
 });
 
-test('a conversation fills the screen, and the tabs come back on the list @FR-MOB-003.18', async ({ page }) => {
+test('a conversation fills the screen, and the tabs come back on the list @FR-MOB-003.18 @FR-MOB-001.20', async ({ page }) => {
   await signIn(page, personas.parent.email);
   await page.getByTestId('messages-tab').click();
   const list = page.getByRole('list', { name: 'Conversaciones' });
   await list.locator('a[data-kind="direct"]').first().click();
   await expect(page).toHaveURL(/\/messages\/direct\//);
   await expect(page.getByRole('navigation', { name: 'Secciones' })).toHaveCount(0);
+  // FR-MOB-001.20: it slid down out of view and can't be reached.
+  const tabs = page.locator('nav.tabs');
+  await expect(tabs).toHaveAttribute('inert');
+  expect(await tabs.evaluate((el) => getComputedStyle(el).transform)).toMatch(/^matrix\(1, 0, 0, 1, 0, \d/);
 
   await page.goBack();
   await expect(page).toHaveURL(/\/messages$/);
   await expect(page.getByRole('navigation', { name: 'Secciones' })).toBeVisible();
+  await expect(page.locator('nav.tabs')).not.toHaveAttribute('inert', /.*/);
 });

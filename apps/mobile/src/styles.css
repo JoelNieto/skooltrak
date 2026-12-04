@@ -167,3 +167,16 @@ body {
 .badge-pop {
   animation: badge-pop 320ms var(--ui-ease);
 }
+
+/* MOB-001-S11, FR-MOB-001.20: a message or reply rises into place as it is added (CSS animations
+ * run when an element is added; reloads keep the ones already shown). Reduce motion: instant. */
+@keyframes message-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+[data-message],
+[data-reply] {
+  animation: message-in 220ms var(--ui-ease);
+}

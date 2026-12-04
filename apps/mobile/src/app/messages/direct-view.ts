@@ -5,7 +5,7 @@ import { Icon } from '#/ui/icon';
 import { Skeleton } from '#/ui/skeleton';
 import { DirectConversationDetail, PARENT_INBOX_STATUS_LABELS } from '@/shared';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, input, signal, viewChild } from '@angular/core';
+import { afterNextRender, Component, computed, inject, Injector, input, signal, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { firstValueFrom, tap } from 'rxjs';
 import { MySchools } from '../core/my-schools';
@@ -210,6 +210,7 @@ export class DirectView {
     refreshable(this.conversation);
   }
 
+  readonly #injector = inject(Injector);
   readonly #http = inject(HttpClient);
   readonly #unread = inject(Unread);
   readonly #schools = inject(MySchools);
@@ -260,6 +261,7 @@ export class DirectView {
   protected async send(c: DirectConversationDetail, body: string): Promise<void> {
     this.sending.set(true);
     this.failed.set(null);
+    const wasAtBottom = nearBottom();
     try {
       const sent = await firstValueFrom(
         this.#http.post<{ id: string; createdAt: string }>(`/api/v1/communication/direct/${c.id}/messages`, { body }),
@@ -277,6 +279,8 @@ export class DirectView {
       );
       this.draft.set('');
       this.composer()?.reset();
+      // FR-MOB-001.20: follow the sent message, only when Paula was already reading the end.
+      if (wasAtBottom) afterNextRender(() => scrollToEnd(), { injector: this.#injector });
     } catch (error) {
       this.failed.set(sendErrorText(error));
       if (error instanceof HttpErrorResponse && error.status === 403) this.conversation.reload();
@@ -292,4 +296,18 @@ export class DirectView {
   protected time(iso: string): string {
     return clockTime(iso);
   }
+}
+
+/** How close to the end (px) still counts as reading the end of a conversation. */
+const NEAR_BOTTOM_PX = 80;
+
+/** Whether the page is scrolled to (or near) its end. */
+export function nearBottom(win: Window = window, doc: Document = document): boolean {
+  return win.innerHeight + win.scrollY >= doc.documentElement.scrollHeight - NEAR_BOTTOM_PX;
+}
+
+/** Scrolls to the end of the page, smoothly unless the phone asks to reduce motion. */
+export function scrollToEnd(win: Window = window, doc: Document = document): void {
+  const reduce = typeof win.matchMedia === 'function' && win.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  win.scrollTo({ top: doc.documentElement.scrollHeight, behavior: reduce ? 'auto' : 'smooth' });
 }

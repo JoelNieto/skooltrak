@@ -1,7 +1,7 @@
 import { DestroyRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { PULL_THRESHOLD, PullToRefresh } from '../family/pull-to-refresh';
-import { backAction } from './back-button';
+import { backAction, goBack } from './back-button';
 import { RETURN_REFRESH_AFTER_MS, ReturnRefresh } from './return-refresh';
 import { reloadAll, ScreenRefresh } from './screen-refresh';
 
@@ -22,6 +22,32 @@ describe('backAction (FR-MOB-001.14)', () => {
     expect(backAction('/courses/ana/c-math/assignments/a-1', true)).toBe('back');
     expect(backAction('/tareas?child=ana', true)).toBe('back');
     expect(backAction('/messages/direct/d-1', false)).toBe('home');
+  });
+});
+
+describe('goBack (the in-app back arrows)', () => {
+  afterEach(() => history.replaceState(null, ''));
+
+  it('goes back one screen when the app opened this one', () => {
+    history.replaceState({ navigationId: 3 }, '');
+    const back = vi.spyOn(history, 'back').mockImplementation(() => undefined);
+    const navigateByUrl = vi.fn();
+    goBack({ navigateByUrl } as never, '/courses');
+    expect(back).toHaveBeenCalledOnce();
+    expect(navigateByUrl).not.toHaveBeenCalled();
+    back.mockRestore();
+  });
+
+  it('goes to the screen’s home when nothing in the app opened it', () => {
+    for (const state of [null, {}, { navigationId: 1 }]) {
+      history.replaceState(state, '');
+      const navigateByUrl = vi.fn();
+      goBack({ navigateByUrl } as never, '/courses');
+      expect(navigateByUrl).toHaveBeenCalledWith('/courses');
+    }
+    const navigateByUrl = vi.fn();
+    goBack({ navigateByUrl } as never);
+    expect(navigateByUrl).toHaveBeenCalledWith('/home');
   });
 });
 

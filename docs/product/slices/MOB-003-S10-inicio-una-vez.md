@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [MOB-003](../frd/MOB-003-family-mobile-experience.md) |
 | **Implements** | FR-MOB-003.17 · FR-MOB-003.2 (amended) |
-| **Status** | In progress |
+| **Status** | Done |
 | **Branch** | `feat/MOB-003-S10-inicio-una-vez` |
 | **Estimate** | 1 day |
 | **Source** | UI audit of the family app, 2026-12-04 (items 7) |

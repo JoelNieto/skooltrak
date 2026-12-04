@@ -173,9 +173,9 @@ Responses are untyped in the generated OpenAPI client (see `docs/api-clients.md`
 | [MOB-003-S07](../slices/MOB-003-S07-horario.md) | Horario per child | .8 | Done |
 | [MOB-003-S08](../slices/MOB-003-S08-tarea.md) | An assignment's page, with the child's submission | .15 · BR .11 | Shipped |
 | [MOB-003-S09](../slices/MOB-003-S09-calendario-tareas.md) | Tareas: one child's assignments week by week | .16 · BR .12 | Shipped |
-| [MOB-003-S10](../slices/MOB-003-S10-inicio-una-vez.md) | Inicio says each thing once | .17 | In progress |
-| [MOB-003-S11](../slices/MOB-003-S11-personas-y-conversaciones.md) | People have faces, conversations get the whole screen | .18 | In progress |
-| [MOB-003-S12](../slices/MOB-003-S12-notificaciones-por-dia.md) | Notificaciones: a way back, grouped by day | .19 · BR .13 | In progress |
-| [MOB-003-S13](../slices/MOB-003-S13-dias-y-cursos.md) | One day strip, and a calmer Cursos | .20 | In progress |
-| [MOB-003-S14](../slices/MOB-003-S14-mas-menu-familiar.md) | Más is the family's menu | .21 | In progress |
+| [MOB-003-S10](../slices/MOB-003-S10-inicio-una-vez.md) | Inicio says each thing once | .17 | Done |
+| [MOB-003-S11](../slices/MOB-003-S11-personas-y-conversaciones.md) | People have faces, conversations get the whole screen | .18 | Done |
+| [MOB-003-S12](../slices/MOB-003-S12-notificaciones-por-dia.md) | Notificaciones: a way back, grouped by day | .19 · BR .13 | Done |
+| [MOB-003-S13](../slices/MOB-003-S13-dias-y-cursos.md) | One day strip, and a calmer Cursos | .20 | Done |
+| [MOB-003-S14](../slices/MOB-003-S14-mas-menu-familiar.md) | Más is the family's menu | .21 | Done |
 | FIN-001 (new slice) | Parent finance pages inside the app | .12 | Proposed |

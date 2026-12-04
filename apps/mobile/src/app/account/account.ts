@@ -13,6 +13,7 @@ import { NotificationCount } from '../core/notification-count';
 import { ALL_CHILDREN } from '../home/child-switcher';
 import { Push } from '../core/push';
 import { Session } from '../core/session';
+import { BadgePop } from '../family/badge-pop';
 
 /**
  * Account screen (FRD §7): name, email, version (with the live update it runs) and sign-out (FR-MOB-001.4),
@@ -22,7 +23,7 @@ import { Session } from '../core/session';
 @Component({
   selector: 'mob-account',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Button, Icon, RouterLink],
+  imports: [BadgePop, Button, Icon, RouterLink],
   template: `
     <section class="screen" data-testid="account">
       <h1 class="title">Más</h1>
@@ -47,7 +48,7 @@ import { Session } from '../core/session';
           <ui-icon name="bell" />
           <span>Notificaciones</span>
           @if (notifications.unread()) {
-            <span class="count" aria-hidden="true" data-testid="menu-unread">{{ notifications.unread() > 99 ? '99+' : notifications.unread() }}</span>
+            <span class="count" aria-hidden="true" data-testid="menu-unread" [mobBadgePop]="'notifications'">{{ notifications.unread() > 99 ? '99+' : notifications.unread() }}</span>
           }
           <ui-icon name="chevron-right" class="chev" />
         </a>

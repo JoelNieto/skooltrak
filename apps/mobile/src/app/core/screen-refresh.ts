@@ -1,4 +1,4 @@
-import { DestroyRef, inject, Injectable, Signal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, Signal, signal } from '@angular/core';
 
 /** Something a screen can reload: an `rxResource` or `httpResource`. */
 export interface Reloadable {
@@ -21,6 +21,9 @@ const SETTLE_POLL_MS = 50;
 @Injectable({ providedIn: 'root' })
 export class ScreenRefresh {
   readonly #tasks = new Set<Task>();
+  readonly #running = signal(0);
+  /** FR-MOB-001.19: a refresh is running; the frame dims the screen meanwhile. */
+  readonly refreshing = computed(() => this.#running() > 0);
 
   /** Adds a reload task; it is removed when `destroyRef` is destroyed (the screen closes). */
   register(task: Task, destroyRef?: DestroyRef): void {
@@ -30,7 +33,12 @@ export class ScreenRefresh {
 
   /** Reloads everything registered, resolving once all of it settled (or after 15 s). */
   async refresh(): Promise<void> {
-    await Promise.allSettled([...this.#tasks].map((task) => task()));
+    this.#running.update((n) => n + 1);
+    try {
+      await Promise.allSettled([...this.#tasks].map((task) => task()));
+    } finally {
+      this.#running.update((n) => n - 1);
+    }
   }
 }
 

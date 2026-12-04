@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [MOB-001](../frd/MOB-001-mobile-app-foundation.md) |
 | **Implements** | FR-MOB-001.17 · BR-MOB-001.12 |
-| **Status** | In progress |
+| **Status** | Done |
 | **Branch** | `feat/MOB-001-S08-screen-transitions` |
 | **Estimate** | 2 days |
 | **Source** | Motion audit of the family app, 2026-12-04 (item 1) |

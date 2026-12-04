@@ -19,6 +19,9 @@ export class Unread {
   readonly #http = inject(HttpClient);
   readonly #counts = signal<CommunicationUnread | null>(null);
 
+  /** The counts have been loaded at least once. */
+  readonly known = computed(() => this.#counts() !== null);
+
   readonly total = computed(() => {
     const c = this.#counts();
     return c ? c.channels + c.direct : 0;

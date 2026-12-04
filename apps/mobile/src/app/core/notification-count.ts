@@ -14,13 +14,20 @@ export class NotificationCount {
   readonly #http = inject(HttpClient);
   readonly #unread = signal(0);
   readonly unread = this.#unread.asReadonly();
+  readonly #known = signal(false);
+  /** The count has been loaded at least once (before that, 0 means "not known yet"). */
+  readonly known = this.#known.asReadonly();
 
   constructor() {
-    inject(Session).signedOut.subscribe(() => this.#unread.set(0));
+    inject(Session).signedOut.subscribe(() => {
+      this.#unread.set(0);
+      this.#known.set(false);
+    });
   }
 
   set(unread: number): void {
     this.#unread.set(Math.max(0, unread));
+    this.#known.set(true);
   }
 
   async refresh(): Promise<void> {
@@ -29,6 +36,7 @@ export class NotificationCount {
         this.#http.get<AppNotificationList>('/api/v1/notifications', { params: { take: 1 } }),
       );
       this.#unread.set(list.unread);
+      this.#known.set(true);
     } catch {
       // Keep the last known count; the next refresh tries again.
     }

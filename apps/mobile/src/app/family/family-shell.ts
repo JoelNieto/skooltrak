@@ -1,13 +1,15 @@
 import { Icon } from '#/ui/icon';
 import { agoText } from '@/shared';
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { interval } from 'rxjs';
 import { Connectivity } from '../core/connectivity';
 import { NotificationCount } from '../core/notification-count';
 import { Push } from '../core/push';
+import { ScreenRefresh } from '../core/screen-refresh';
 import { Unread } from '../core/unread';
+import { PullToRefresh } from './pull-to-refresh';
 
 /**
  * The guardian's app frame (MOB-003 §7): the bottom tabs, as in the design: Inicio (MOB-003-S01),
@@ -19,7 +21,7 @@ import { Unread } from '../core/unread';
 @Component({
   selector: 'mob-family-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [Icon, PullToRefresh, RouterLink, RouterLinkActive, RouterOutlet],
   template: `
     @if (connectivity.offline()) {
       <div class="offline" role="status" data-testid="offline-banner">
@@ -27,6 +29,8 @@ import { Unread } from '../core/unread';
         <span>{{ offlineText() }}</span>
       </div>
     }
+
+    <mob-pull-to-refresh />
 
     <main class="content">
       <router-outlet />
@@ -152,6 +156,8 @@ export class FamilyShell {
   constructor() {
     void this.unread.refresh();
     void this.#notifications.refresh();
+    // MOB-001-S06: the tab's unread total and the bell refresh with the screen (FR .12, .13).
+    inject(ScreenRefresh).register(() => Promise.all([this.unread.refresh(), this.#notifications.refresh()]), inject(DestroyRef));
     // MOB-002-S01: register this phone for push, or explain why the first time (FR .1, .2).
     void inject(Push).start();
   }

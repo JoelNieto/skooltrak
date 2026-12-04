@@ -4,7 +4,10 @@ import { Icon } from '#/ui/icon';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { landingPath } from './core/guards';
+import { BackButton } from './core/back-button';
 import { Push } from './core/push';
+import { ReturnRefresh } from './core/return-refresh';
+import { ScrollMemory } from './core/scroll-memory';
 import { Session } from './core/session';
 
 /**
@@ -68,6 +71,10 @@ export class App {
     void this.session.ready();
     // Listen before anything else, so a tap that launched the app still opens its item (FR-MOB-002.6).
     void inject(Push).listen();
+    // MOB-001-S06: fresh data on return (FR .12), Android back (FR .14), scroll position (FR .15).
+    inject(ReturnRefresh).start();
+    inject(BackButton).start();
+    inject(ScrollMemory).start();
   }
 
   protected async retry(): Promise<void> {

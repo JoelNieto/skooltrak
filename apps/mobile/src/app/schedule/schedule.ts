@@ -26,6 +26,7 @@ import { MySchools } from '../core/my-schools';
 import { Session } from '../core/session';
 import { CourseAvatar } from '../courses/course-avatar';
 import { ChildSwitcher } from '../home/child-switcher';
+import { refreshable } from '../core/screen-refresh';
 
 /** Where Horario remembers the child, per user (FR-MOB-003.8, as Inicio's FR .3). */
 const CHILD_KEY = 'skooltrak.schedule.child';
@@ -329,6 +330,8 @@ export class Schedule {
   );
 
   constructor() {
+    // MOB-001-S06: reloads on return to the app and on pull to refresh (FR-MOB-001.12, .13).
+    refreshable(this.children, this.schedule);
     // FR-MOB-001.7: a child's screen belongs to that child's school.
     effect(() => {
       const selected = this.selected();

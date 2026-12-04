@@ -27,6 +27,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { ChannelFeed } from '../messages/channel-feed';
 import { channelResource } from '../messages/channel-resource';
+import { refreshable } from '../core/screen-refresh';
 
 type Tab = 'work' | 'grades' | 'attendance' | 'channel';
 
@@ -104,7 +105,7 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
             <button
               type="button"
               role="tab"
-              class="seg-btn"
+              class="seg-btn tap"
               [class.seg-on]="activeTab() === t.id"
               [attr.aria-selected]="activeTab() === t.id"
               [attr.data-testid]="t.id === 'channel' ? 'course-channel-tab' : null"
@@ -125,7 +126,7 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
               <span class="caption">{{ c.name }}</span>
             }
           } @else if (activeTab() === 'work') {
-            <a class="sect-link" routerLink="/tareas" [queryParams]="{ child: studentId() }" data-testid="course-calendar">
+            <a class="sect-link tap" routerLink="/tareas" [queryParams]="{ child: studentId() }" data-testid="course-calendar">
               <ui-icon name="calendar-days" />Calendario
             </a>
           } @else if (d.period) {
@@ -606,6 +607,8 @@ export class CourseDetail {
   readonly #http = inject(HttpClient);
 
   constructor() {
+    // MOB-001-S06: reloads on return to the app and on pull to refresh (FR-MOB-001.12, .13).
+    refreshable(this.detail, this.channels, this.feed);
     effect(() => {
       const opened = this.feed.error() ? undefined : this.feed.value();
       if (opened) untracked(() => this.read.update((ids) => new Set([...ids, opened.id])));

@@ -35,3 +35,25 @@ body {
     --color-primary-content: var(--app-school-primary-dark-content);
   }
 }
+
+/* MOB-001-S06 (MOB-001 §8): every control has a tap area of at least 44 × 44 points. Buttons and
+ * controls marked `.tap` that look smaller keep their look and get an invisible tap layer centred
+ * on them. Chips sit in rows that scroll sideways, which would clip that layer, so they are simply
+ * 44 points tall. The web app is unaffected: this file is the phone app's. */
+.ui-chip {
+  min-height: 2.75rem;
+}
+.btn,
+.tap {
+  position: relative;
+}
+.btn::after,
+.tap::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 2.75rem);
+  height: max(100%, 2.75rem);
+  transform: translate(-50%, -50%);
+}

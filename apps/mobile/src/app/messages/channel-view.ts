@@ -10,6 +10,7 @@ import { channelResource } from './channel-resource';
 import { rowSchool } from './message-rows';
 import { RowAvatar } from './row-avatar';
 import { ThreadBar } from './thread-bar';
+import { refreshable } from '../core/screen-refresh';
 
 /**
  * FR-MOB-003.5 and .7: a channel on its own screen, under the bar with its name, who it is for and
@@ -68,6 +69,11 @@ import { ThreadBar } from './thread-bar';
   `,
 })
 export class ChannelView {
+  constructor() {
+    // MOB-001-S06: reloads on return to the app and on pull to refresh (FR-MOB-001.12, .13).
+    refreshable(this.channel);
+  }
+
   readonly #schools = inject(MySchools);
 
   /** Route parameter. */

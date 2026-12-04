@@ -13,6 +13,7 @@ import { MySchools } from '../core/my-schools';
 import { Unread } from '../core/unread';
 import { byLatest, channelRow, directRow, MessageRow, shortWhen } from './message-rows';
 import { RowAvatar } from './row-avatar';
+import { refreshable } from '../core/screen-refresh';
 
 type KindFilter = 'all' | 'channel' | 'direct';
 
@@ -32,23 +33,23 @@ type KindFilter = 'all' | 'channel' | 'direct';
       <header class="bar">
         <h1 class="title">Mensajes</h1>
         <!-- FR-MOB-003.14: write to a teacher or the school (COM-004). -->
-        <a routerLink="/messages/new" class="write" data-testid="write"><ui-icon name="square-pen" /> Escribir</a>
+        <a routerLink="/messages/new" class="write tap" data-testid="write"><ui-icon name="square-pen" /> Escribir</a>
       </header>
 
       <div role="group" aria-label="Tipo" class="seg">
         @for (k of kinds; track k.value) {
-          <button type="button" class="seg-btn" [attr.aria-pressed]="kind() === k.value" (click)="kind.set(k.value)">
+          <button type="button" class="seg-btn tap" [attr.aria-pressed]="kind() === k.value" (click)="kind.set(k.value)">
             {{ k.label }}
           </button>
         }
       </div>
       @if (schoolOptions().length > 1) {
         <div role="group" aria-label="Colegio" class="chips">
-          <button type="button" class="chip" [attr.aria-pressed]="school() === null" (click)="school.set(null)">
+          <button type="button" class="chip tap" [attr.aria-pressed]="school() === null" (click)="school.set(null)">
             Todos los colegios
           </button>
           @for (s of schoolOptions(); track s.key) {
-            <button type="button" class="chip" [attr.aria-pressed]="school() === s.key" (click)="school.set(s.key)">
+            <button type="button" class="chip tap" [attr.aria-pressed]="school() === s.key" (click)="school.set(s.key)">
               {{ s.name }}
             </button>
           }
@@ -350,6 +351,8 @@ export class Messages {
   }
 
   constructor() {
+    // MOB-001-S06: reloads on return to the app and on pull to refresh (FR-MOB-001.12, .13).
+    refreshable(this.lists);
     void inject(Unread).refresh();
   }
 }

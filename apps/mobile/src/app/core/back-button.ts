@@ -1,0 +1,50 @@
+import { inject, Injectable } from '@angular/core';
+import { Router } from '@angular/router';
+import { App } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
+
+export type BackAction = 'back' | 'home' | 'background';
+
+/** Screens where back leaves the app for the background (FR-MOB-001.14, decided 2026-12-04). */
+const BACKGROUND_ON = new Set(['/home', '/sign-in', '/schools', '/web-only']);
+/** The main screens of the other tabs: back goes to Inicio. */
+const TAB_ROOTS = new Set(['/courses', '/messages', '/account']);
+
+/**
+ * What Android's back does on a screen (FR-MOB-001.14): Inicio, sign-in, the school picker and the
+ * web-only screen send the app to the background; another tab's main screen goes to Inicio;
+ * anything else goes back one screen, or to Inicio when there is nothing to go back to (a screen
+ * opened from a notification).
+ */
+export function backAction(url: string, canGoBack: boolean): BackAction {
+  const path = url.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
+  if (BACKGROUND_ON.has(path) || path === '/') return 'background';
+  if (TAB_ROOTS.has(path)) return 'home';
+  return canGoBack ? 'back' : 'home';
+}
+
+/** MOB-001-S06: Android's back button and back gesture. iOS keeps its edge swipe. */
+@Injectable({ providedIn: 'root' })
+export class BackButton {
+  readonly #router = inject(Router);
+  #started = false;
+
+  start(): void {
+    if (this.#started || Capacitor.getPlatform() !== 'android') return;
+    this.#started = true;
+    void App.addListener('backButton', ({ canGoBack }) => void this.handle(canGoBack));
+  }
+
+  async handle(canGoBack: boolean): Promise<void> {
+    switch (backAction(this.#router.url, canGoBack)) {
+      case 'background':
+        await App.minimizeApp();
+        return;
+      case 'home':
+        await this.#router.navigateByUrl('/home');
+        return;
+      case 'back':
+        history.back();
+    }
+  }
+}

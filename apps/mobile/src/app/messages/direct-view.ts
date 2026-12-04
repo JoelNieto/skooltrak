@@ -15,6 +15,7 @@ import { byDay, clockTime, personInitials, RowAvatar as Avatar, rowSchool } from
 import { RowAvatar } from './row-avatar';
 import { sendErrorText } from './send-error';
 import { ThreadBar } from './thread-bar';
+import { refreshable } from '../core/screen-refresh';
 
 /**
  * A direct conversation (FR-MOB-003.6; opening it marks it read on the server, FR .7). The guardian
@@ -204,6 +205,11 @@ import { ThreadBar } from './thread-bar';
   `,
 })
 export class DirectView {
+  constructor() {
+    // MOB-001-S06: reloads on return to the app and on pull to refresh (FR-MOB-001.12, .13).
+    refreshable(this.conversation);
+  }
+
   readonly #http = inject(HttpClient);
   readonly #unread = inject(Unread);
   readonly #schools = inject(MySchools);

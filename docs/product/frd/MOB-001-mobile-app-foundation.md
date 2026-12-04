@@ -5,7 +5,7 @@
 | **Status** | In build |
 | **Context** | MOB — Mobile app (see [capabilities](../capabilities.md#mob-mobile-app)) |
 | **Owner** | Joel |
-| **Last updated** | 2026-12-02 (S02) |
+| **Last updated** | 2026-12-04 (S06 proposed) |
 | **Related** | Technical plan: [`.kilo/plans/mobile-architecture.md`](../../../.kilo/plans/mobile-architecture.md) · [IAM](../capabilities.md#iam-identity--access) · [HOM-001](HOM-001-persona-home-dashboards.md) · [COM-003](COM-003-channels-and-direct.md) · [FIN-001](FIN-001-financing-module.md) · [MOB-002](MOB-002-notifications-and-live-updates.md) · [MOB-003](MOB-003-family-mobile-experience.md) · [MOB-004](MOB-004-deep-links.md) · `apps/mobile` |
 
 ## 1. Problem & outcome
@@ -45,6 +45,12 @@ Role and permissions are the ones already seeded (see [personas](../personas.md)
 
 ### Account
 - **FR-MOB-001.11**: A guardian can request **deletion of their account** from the app's account screen, after a confirmation. They are signed out at once, see that the request was received and when the account will be deleted, and get an email confirming it. Signing in again before then offers to keep the account, which cancels the request.
+
+### Feeling like a phone app (*added 2026-12-04, from the mobile design audit*)
+- **FR-MOB-001.12**: When the guardian brings the app back from the background after **at least 1 minute** away, the open screen reloads its data. What was on screen stays visible while it loads, without a loading placeholder, and is replaced when the new data arrives. A shorter switch reloads nothing. Offline, the screen keeps what it shows (MOB-003 FR .11). *Decided 2026-12-04.*
+- **FR-MOB-001.13**: Every screen that shows loaded data can be refreshed by **pulling down** from its top: Inicio, Cursos and a course, an assignment, Tareas, Horario, Mensajes, a conversation or channel, and Notificaciones. A spinner shows while it reloads. Offline, the pull ends at once and the offline banner stays. *Decided 2026-12-04.*
+- **FR-MOB-001.14**: On Android, the system back button (or back gesture) goes back one screen within the app. On the main screen of Cursos, Mensajes or Más it goes to Inicio, and on Inicio it **sends the app to the background** (it doesn't close it, so coming back is instant). The sign-in screen and the school picker before a school is chosen also send the app to the background. *Decided 2026-12-04.*
+- **FR-MOB-001.15**: Going back to a screen returns to where the guardian had scrolled (e.g. from an assignment back to Tareas or a course). Opening a new screen starts at its top.
 
 ## 4. Business rules
 - **BR-MOB-001.1**: The session credential is stored only in the operating system's secure storage (Keychain on iOS, Keystore on Android). It is never written to web storage, logs or crash reports.
@@ -90,6 +96,7 @@ Events / side effects: confirmation email through the existing Resend sender; an
 - **Store requirements:** privacy labels (App Store) and Data safety form (Play), in-app account deletion, and demo accounts for reviewers (a guardian with children in two organizations).
 - **Environments:** production `app.skooltrak.com`, staging `staging.skooltrak.com` and dev `dev.skooltrak.com`. Staging and dev don't exist yet (see prerequisites).
 - **Performance (proposal):** the sign-in screen is usable within 3 seconds of launch on a mid-range Android phone.
+- **Touch targets** (*added 2026-12-04*): every control the guardian taps (buttons, links, chips, tabs, alert actions) has a tap area of at least **44 × 44 points**, with at least 8 points between neighbouring targets. A control may look smaller as long as its tap area meets this.
 - **Bundle size:** the app is a client-rendered Angular build with lazy-loaded routes, so updates stay small. *As built (S01):* 523 kB initial (111 kB transferred). The app imports `libs/ui` components one by one (`#/ui/<component>`) because the `#/ui` barrel pulls in the rich-text editor and doubles the bundle.
 
 ## 9. Out of scope
@@ -121,3 +128,4 @@ Prerequisite (platform work, not a slice): build the `staging` and `dev` environ
 | [MOB-001-S03](../slices/MOB-001-S03-updates-without-the-store.md) | Updates without the store (Capgo channels, automatic rollback) | .9 .10 | In progress (live updates verified on iPhone; environments, CI and rollback drill to do) |
 | [MOB-001-S04](../slices/MOB-001-S04-delete-my-account.md) | Delete my account (30 days, then automatic; keep it by signing in) | .11 · BR .7–.10 | In progress |
 | MOB-001-S05 | Store-ready build (TestFlight and Play internal testing, privacy labels, demo accounts) | .1 | Proposed |
+| [MOB-001-S06](../slices/MOB-001-S06-feels-like-a-phone-app.md) | Feels like a phone app (fresh data on return, pull to refresh, Android back, scroll position, 44-point taps) | .12 .13 .14 .15 · §8 touch targets | In progress |

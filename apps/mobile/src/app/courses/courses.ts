@@ -16,6 +16,7 @@ import { Session } from '../core/session';
 import { ChildSwitcher } from '../home/child-switcher';
 import { CourseAvatar } from './course-avatar';
 import { bandMeterTone } from './course-format';
+import { refreshable } from '../core/screen-refresh';
 
 /** Where Cursos remembers the child, per user (FR-MOB-003.9, as Inicio's FR .3). */
 const CHILD_KEY = 'skooltrak.courses.child';
@@ -201,7 +202,7 @@ const HOME_KEY = 'skooltrak.home.selection';
       display: inline-flex;
       align-items: center;
       gap: 0.375rem;
-      height: 2.5rem;
+      height: 2.75rem;
       padding: 0 0.875rem;
       border-radius: 9999px;
       border: 1px solid var(--ui-line);
@@ -388,6 +389,8 @@ export class Courses {
   });
 
   constructor() {
+    // MOB-001-S06: reloads on return to the app and on pull to refresh (FR-MOB-001.12, .13).
+    refreshable(this.children, this.courses);
     // FR-MOB-001.7: a child's screen belongs to that child's school.
     effect(() => {
       const selected = this.child();

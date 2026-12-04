@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [MOB-003](../frd/MOB-003-family-mobile-experience.md) |
 | **Implements** | FR-MOB-003.16 · BR-MOB-003.12, .1, .6 |
-| **Status** | In progress |
+| **Status** | Shipped |
 | **Branch** | `feat/MOB-003-S09-tareas` |
 | **Estimate** | 2 days |
 | **Design** | [11 · Calendario de tareas](https://claude.ai/artifact/KkYEPjQKBSjG2tAmTef6kP#artboard-Assignments-schedule) |

@@ -25,6 +25,8 @@ import { HttpClient } from '@angular/common/http';
 import { Component, computed, effect, inject, input, linkedSignal, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { teacherAvatar } from '../messages/message-rows';
+import { RowAvatar } from '../messages/row-avatar';
 import { ChannelFeed } from '../messages/channel-feed';
 import { channelResource } from '../messages/channel-resource';
 import { refreshable } from '../core/screen-refresh';
@@ -53,7 +55,7 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
  */
 @Component({
   selector: 'mob-course-detail',
-  imports: [Alert, Badge, Button, ChannelFeed, EmptyState, Icon, RouterLink, Skeleton],
+  imports: [Alert, Badge, Button, ChannelFeed, EmptyState, Icon, RouterLink, RowAvatar, Skeleton],
   template: `
     <div class="page" data-testid="course-detail">
       @if (detail.value(); as d) {
@@ -77,11 +79,24 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
 
         <div class="mx lift">
           <div class="box teacher">
-            <span class="teacher-icon"><ui-icon name="school" /></span>
+            <mob-row-avatar [avatar]="avatarOf(d.course.teacherName)" data-testid="teacher-avatar" />
             <span class="teacher-text">
               <span class="strong">{{ d.course.teacherName ?? 'Sin docente asignado' }}</span>
               <span class="sub">Docente de la materia</span>
             </span>
+            @if (d.canWrite && d.teacherUserId) {
+              <a
+                uiButton
+                variant="secondary"
+                size="sm"
+                routerLink="/messages/new"
+                [queryParams]="{ forChild: d.student.id, toTeacher: d.teacherUserId }"
+                data-testid="course-write"
+              >
+                <ui-icon name="message-circle" />
+                Escribir
+              </a>
+            }
           </div>
         </div>
 
@@ -380,17 +395,8 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
       padding: 0.75rem 0.75rem 0.75rem 0.875rem;
       box-shadow: 0 6px 16px color-mix(in oklab, var(--ui-ink-strong) 8%, transparent);
     }
-    .teacher-icon {
-      flex: none;
-      width: 2.5rem;
-      height: 2.5rem;
-      display: grid;
-      place-items: center;
-      border-radius: 9999px;
-      background: var(--ui-surface-2);
-      font-size: 1.125rem;
-    }
     .teacher-text {
+      flex: 1;
       display: flex;
       flex-direction: column;
       min-width: 0;
@@ -684,6 +690,7 @@ export class CourseDetail {
 
   protected readonly tabLabel = computed(() => TABS.find((t) => t.id === this.activeTab())?.label ?? '');
 
+  protected readonly avatarOf = teacherAvatar;
   protected readonly schedule = computed(() => scheduleText(this.detail.value()?.schedule ?? []));
 
   protected readonly attendanceRows = computed(() => {

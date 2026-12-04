@@ -65,8 +65,10 @@ test('one list with channels and direct conversations, each with its school, and
 
   const list = page.getByRole('list', { name: 'Conversaciones' });
   const channel = list.getByRole('listitem').filter({ hasText: CHANNEL });
-  // BR-MOB-003.6: who it is for, then the school; "Canal" is read out to screen readers.
-  await expect(channel).toContainText(`· ${data.school}`);
+  // BR-MOB-003.6, FR-MOB-003.18: the group, then Paula's two children; her children are all at one
+  // school, so its name is left to the crest. "Canal" is read out to screen readers.
+  await expect(channel).toContainText(`${data.classGroups.related} · ${data.relatedStudents[0]} E2E y ${data.relatedStudents[1]} E2E`); // name order
+  await expect(channel).not.toContainText(`· ${data.school}`);
   await expect(channel).toContainText('Canal.');
   await expect(channel).toContainText(POST.slice(0, 20));
   await expect(channel.getByLabel('1 sin leer')).toBeVisible();
@@ -76,7 +78,9 @@ test('one list with channels and direct conversations, each with its school, and
     .filter({ hasText: `Sobre ${ana}` })
     .filter({ hasText: teacherName });
   await expect(direct).toContainText(teacherName);
-  await expect(direct).toContainText(`Sobre ${ana} · ${data.school}`);
+  // FR-MOB-003.18: one school, so no school name (the crest shows it).
+  await expect(direct).toContainText(`Sobre ${ana}`);
+  await expect(direct).not.toContainText(`· ${data.school}`);
   await expect(direct).toContainText('Directo.');
 
   // Filters.

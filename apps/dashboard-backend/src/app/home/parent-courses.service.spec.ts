@@ -90,6 +90,7 @@ describe('ParentCoursesService (MOB-003-S04)', () => {
       classGroupWeeklySchedule: { findMany: jest.fn().mockResolvedValue([]) },
       grade: { findMany: jest.fn().mockResolvedValue([]) },
       attendanceRecord: { groupBy: jest.fn().mockResolvedValue([]) },
+      directConversation: { count: jest.fn().mockResolvedValue(0) },
     };
     const studentHome = { contextForStudent: jest.fn().mockResolvedValue(ctx) };
     const clock = { now: () => now };
@@ -225,6 +226,43 @@ describe('ParentCoursesService (MOB-003-S04)', () => {
           date: { gte: new Date('2026-06-01T00:00:00.000Z'), lte: new Date('2026-11-16T00:00:00.000Z') },
         },
       });
+    });
+
+    it('@FR-MOB-003.18 offers Escribir when the teacher accepts guardians’ messages', async () => {
+      const { service, prisma } = build({ course: { ...math, teacher: { ...math.teacher, userId: 'user-luis', acceptsParentMessages: true } } });
+
+      const res = await service.course(parent, 'st-ana', 'c-math');
+
+      expect(res).toMatchObject({ teacherUserId: 'user-luis', canWrite: true });
+      expect(prisma.directConversation.count).not.toHaveBeenCalled();
+    });
+
+    it('@FR-MOB-003.18 hides Escribir when the teacher opted out and there is no conversation yet (COM-004 BR .12)', async () => {
+      const { service, prisma } = build({ course: { ...math, teacher: { ...math.teacher, userId: 'user-luis', acceptsParentMessages: false } } });
+
+      const res = await service.course(parent, 'st-ana', 'c-math');
+
+      expect(res).toMatchObject({ teacherUserId: 'user-luis', canWrite: false });
+      expect(prisma.directConversation.count.mock.calls[0][0].where).toEqual({
+        organizationId: 'org-1',
+        staffUserId: 'user-luis',
+        parentUserId: parent.userId,
+        studentId: 'st-ana',
+        messages: { some: {} },
+      });
+    });
+
+    it('@FR-MOB-003.18 keeps Escribir for a conversation that already has messages', async () => {
+      const { service, prisma } = build({ course: { ...math, teacher: { ...math.teacher, userId: 'user-luis', acceptsParentMessages: false } } });
+      prisma.directConversation.count.mockResolvedValue(1);
+
+      expect((await service.course(parent, 'st-ana', 'c-math')).canWrite).toBe(true);
+    });
+
+    it('@FR-MOB-003.18 has nobody to write to without a teacher account', async () => {
+      const { service } = build({ course: { ...math, teacher: null } });
+
+      expect(await service.course(parent, 'st-ana', 'c-math')).toMatchObject({ teacherUserId: null, canWrite: false });
     });
 
     it('refuses a course the child is not enrolled in with 404 (BR-MOB-003.7)', async () => {

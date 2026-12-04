@@ -80,6 +80,10 @@ export type ParentAttendanceStatus = 'PRESENT' | 'LATE' | 'ABSENT' | 'EXCUSED' |
 export interface ParentCourseDetailResponse {
   student: { id: string; name: string; classGroup: HomeRef | null; school: HomeRef };
   course: { id: string; name: string; code: string; color: CourseColorKey; icon: string; teacherName: string | null };
+  /** The course teacher's account, for *Escribir*; null without a teacher or account (FR-MOB-003.18). */
+  teacherUserId: string | null;
+  /** The teacher accepts guardians' messages, or a conversation about this child already has messages (COM-004 BR .12). */
+  canWrite: boolean;
   /** The course's weekly times for the child's group, by day and hour. */
   schedule: ParentCourseSlot[];
   periods: ParentCoursePeriod[];

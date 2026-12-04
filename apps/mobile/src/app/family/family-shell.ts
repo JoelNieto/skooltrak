@@ -2,14 +2,19 @@ import { Icon } from '#/ui/icon';
 import { agoText } from '@/shared';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { interval } from 'rxjs';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter, interval, map } from 'rxjs';
 import { Connectivity } from '../core/connectivity';
 import { NotificationCount } from '../core/notification-count';
 import { Push } from '../core/push';
 import { ScreenRefresh } from '../core/screen-refresh';
 import { Unread } from '../core/unread';
 import { PullToRefresh } from './pull-to-refresh';
+
+/** A direct conversation or a channel opened from Mensajes (not Nuevo mensaje, not a course's Canal). */
+export function isFullScreen(url: string): boolean {
+  return /^\/messages\/(direct|channels)\/[^/?#]+/.test(url);
+}
 
 /**
  * The guardian's app frame (MOB-003 §7): the bottom tabs, as in the design: Inicio (MOB-003-S01),
@@ -22,6 +27,7 @@ import { PullToRefresh } from './pull-to-refresh';
   selector: 'mob-family-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Icon, PullToRefresh, RouterLink, RouterLinkActive, RouterOutlet],
+  host: { '[class.tabs-hidden]': 'fullScreen()' },
   template: `
     @if (connectivity.offline()) {
       <div class="offline" role="status" data-testid="offline-banner">
@@ -36,6 +42,7 @@ import { PullToRefresh } from './pull-to-refresh';
       <router-outlet />
     </main>
 
+    @if (!fullScreen()) {
     <nav class="tabs" aria-label="Secciones">
       <a routerLink="/home" routerLinkActive="tab-active" ariaCurrentWhenActive="page" class="tab">
         <ui-icon name="house" />
@@ -65,9 +72,13 @@ import { PullToRefresh } from './pull-to-refresh';
         <span>Más</span>
       </a>
     </nav>
+    }
   `,
   styles: `
     :host {
+      /* Where a pinned message box sits (the Composer): above the tabs, or on the edge without them. */
+      --mob-composer-bottom: calc(env(safe-area-inset-bottom) + 3.8125rem);
+      --mob-composer-pad: 0px;
       display: flex;
       flex-direction: column;
       min-height: 100dvh;
@@ -92,6 +103,13 @@ import { PullToRefresh } from './pull-to-refresh';
       flex: 1;
       padding-top: env(safe-area-inset-top);
       padding-bottom: calc(env(safe-area-inset-bottom) + 4.5rem);
+    }
+    :host(.tabs-hidden) {
+      --mob-composer-bottom: 0px;
+      --mob-composer-pad: env(safe-area-inset-bottom);
+    }
+    :host(.tabs-hidden) .content {
+      padding-bottom: env(safe-area-inset-bottom);
     }
     .tabs {
       position: fixed;
@@ -142,6 +160,16 @@ import { PullToRefresh } from './pull-to-refresh';
 })
 export class FamilyShell {
   protected readonly unread = inject(Unread);
+  readonly #router = inject(Router);
+  readonly #url = toSignal(
+    this.#router.events.pipe(
+      filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+      map((e) => e.urlAfterRedirects),
+    ),
+    { initialValue: this.#router.url },
+  );
+  /** FR-MOB-003.18: a conversation or channel opened from Mensajes fills the screen, without the tabs. */
+  protected readonly fullScreen = computed(() => isFullScreen(this.#url()));
   readonly #notifications = inject(NotificationCount);
   protected readonly connectivity = inject(Connectivity);
   /** Ticks every minute so "actualizado hace…" stays true while offline. */

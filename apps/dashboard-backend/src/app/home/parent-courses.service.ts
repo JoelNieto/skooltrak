@@ -42,7 +42,7 @@ const COURSE_SELECT = {
   color: true,
   icon: true,
   subject: { select: { code: true, icon: true } },
-  teacher: { select: { firstName: true, fatherName: true, userId: true } },
+  teacher: { select: { firstName: true, fatherName: true, userId: true, acceptsParentMessages: true } },
 } as const;
 
 type CourseRow = {
@@ -52,7 +52,7 @@ type CourseRow = {
   color: string | null;
   icon: string | null;
   subject: { code: string; icon: string | null };
-  teacher: { firstName: string; fatherName: string; userId: string | null } | null;
+  teacher: { firstName: string; fatherName: string; userId: string | null; acceptsParentMessages: boolean } | null;
 };
 
 /** Where one request reads from: the linked child, their school year and the selected period. */
@@ -177,7 +177,8 @@ export class ParentCoursesService {
     if (!course) throw new NotFoundException(COURSE_NOT_FOUND);
 
     const group = ctx.student.classGroup;
-    const [averages, work, schedule, grades, attendanceRows] = await Promise.all([
+    const teacherUserId = course.teacher?.userId ?? null;
+    const [averages, work, schedule, grades, attendanceRows, canWrite] = await Promise.all([
       this.averages(ctx, period, [course.id]),
       this.work(ctx, period, [course.id]),
       group
@@ -213,6 +214,7 @@ export class ParentCoursesService {
             _count: { _all: true },
           })
         : Promise.resolve([]),
+      this.canWriteTeacher(user?.userId, ctx.student.id, ctx.organizationId, course.teacher),
     ]);
 
     const counts: AttendanceStatusCounts = {};
@@ -223,6 +225,8 @@ export class ParentCoursesService {
     return {
       student: scope.student,
       course: courseHeader(course),
+      teacherUserId,
+      canWrite,
       schedule: schedule.sort((a, b) => WEEKDAYS.indexOf(a.weekday) - WEEKDAYS.indexOf(b.weekday) || a.startTime.localeCompare(b.startTime)),
       periods: scope.periods.map(toPeriod),
       period: period ? toPeriod(period) : null,
@@ -349,6 +353,25 @@ export class ParentCoursesService {
   }
 
   /** The linked child (403 otherwise), their school year's periods, the selected one (BR-MOB-003.8) and the scale. */
+  /**
+   * FR-MOB-003.18: whether the course card offers *Escribir*. The teacher must have an account and
+   * accept guardians' messages (COM-004 BR .12); a conversation that already has messages about this
+   * child can always go on, as `DirectService.start` allows.
+   */
+  private async canWriteTeacher(
+    parentUserId: string | undefined,
+    studentId: string,
+    organizationId: string,
+    teacher: CourseRow['teacher'],
+  ): Promise<boolean> {
+    if (!parentUserId || !teacher?.userId) return false;
+    if (teacher.acceptsParentMessages) return true;
+    const existing = await this.prisma.directConversation.count({
+      where: { organizationId, staffUserId: teacher.userId, parentUserId, studentId, messages: { some: {} } },
+    });
+    return existing > 0;
+  }
+
   private async scope(user: AuthUserContext | undefined, studentId: string, periodId?: string): Promise<Scope> {
     if (!user?.userId) throw new ForbiddenException('Not authenticated');
     const linked = await linkedChildOrThrow(this.prisma, user.userId, studentId);

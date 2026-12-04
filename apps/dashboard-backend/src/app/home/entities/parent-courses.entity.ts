@@ -88,6 +88,10 @@ export class ParentCourseHeader {
 export class ParentCourseDetail {
   student: ParentCourseStudent;
   course: ParentCourseHeader;
+  /** The course teacher's account; null without a teacher or account (FR-MOB-003.18). */
+  teacherUserId: string | null;
+  /** The guardian may write to the teacher: they accept guardians' messages, or a conversation about this child already has messages. */
+  canWrite: boolean;
   schedule: ParentCourseSlot[];
   periods: ParentCoursePeriod[];
   period: ParentCoursePeriod | null;

@@ -58,9 +58,10 @@ import { Connectivity, OFFLINE_ACTION } from '../core/connectivity';
     }
     :host(.pinned) {
       position: fixed;
-      inset: auto 0 calc(env(safe-area-inset-bottom) + 3.8125rem) 0;
+      /* Above the tabs, or on the screen's edge when a conversation hides them (FR-MOB-003.18). */
+      inset: auto 0 var(--mob-composer-bottom, calc(env(safe-area-inset-bottom) + 3.8125rem)) 0;
       z-index: 9;
-      padding: 0.625rem 0.75rem;
+      padding: 0.625rem 0.75rem calc(0.625rem + var(--mob-composer-pad, 0px));
       border-top: 1px solid var(--ui-line);
       background: var(--ui-surface-1);
     }

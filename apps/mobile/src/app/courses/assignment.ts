@@ -18,6 +18,8 @@ import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { teacherAvatar } from '../messages/message-rows';
+import { RowAvatar } from '../messages/row-avatar';
 import { firstValueFrom } from 'rxjs';
 import { Connectivity, OFFLINE_ACTION } from '../core/connectivity';
 import { openExternal } from '../core/external-link';
@@ -34,7 +36,7 @@ import { refreshable } from '../core/screen-refresh';
   selector: 'mob-assignment',
   // Links in the teacher's instructions open outside the app (they are the only links that leave it).
   host: { '(click)': 'openLink($event)' },
-  imports: [Alert, Badge, Button, Icon, RouterLink, Skeleton],
+  imports: [Alert, Badge, Button, Icon, RouterLink, RowAvatar, Skeleton],
   template: `
     <div class="page" data-testid="assignment">
       @if (detail.error()) {
@@ -126,7 +128,7 @@ import { refreshable } from '../core/screen-refresh';
 
         <div class="mx teacher-wrap">
           <div class="box teacher">
-            <span class="teacher-icon"><ui-icon name="school" /></span>
+            <mob-row-avatar [avatar]="avatarOf(a.course.teacherName)" data-testid="teacher-avatar" />
             <span class="row-main">
               <span class="strong">{{ a.course.teacherName ?? 'Sin docente asignado' }}</span>
               <span class="sub">¿Dudas sobre la tarea?</span>
@@ -333,8 +335,7 @@ import { refreshable } from '../core/screen-refresh';
       font: inherit;
       text-align: left;
     }
-    .file-icon,
-    .teacher-icon {
+    .file-icon {
       flex: none;
       width: 2.5rem;
       height: 2.5rem;
@@ -465,6 +466,7 @@ export class AssignmentPage {
     return score === null || score === undefined ? '—' : gradeText(score);
   });
   /** *Escribir* opens Nuevo mensaje on this child and teacher, about this assignment (FR-MOB-003.14). */
+  protected readonly avatarOf = teacherAvatar;
   protected readonly writeParams = computed(() => {
     const a = this.#value();
     return a ? { forChild: a.student.id, toTeacher: a.teacherUserId, about: a.title } : {};

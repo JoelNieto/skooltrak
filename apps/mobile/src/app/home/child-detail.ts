@@ -165,9 +165,8 @@ const dayMonth = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' 
               <button type="button" class="row row-button" (click)="open.emit('/communication/direct/' + m.id)">
                 <span class="dot" [class.dot-on]="m.unread" [attr.aria-label]="m.unread ? 'Sin leer' : null"></span>
                 <span class="row-main">
-                  <span class="row-title">{{ m.senderName }}</span>
-                  <span class="row-sub">{{ m.title }}</span>
-                  <span class="preview">{{ m.preview }}</span>
+                  <span class="row-title">{{ m.title }}</span>
+                  <span class="preview">{{ threadPreview(m) }}</span>
                 </span>
               </button>
             </li>
@@ -349,6 +348,14 @@ export class ChildDetail {
   protected accountStatus(acc: ParentAccountResponse) {
     return ACCOUNT_STATUS_LABELS[acc.status];
   }
+  /**
+   * The conversation is named after the teacher or *Personal de la escuela* (\`title\`). A conversation
+   * has two sides, so a last message by anyone else is the guardian's own: "Tú: …".
+   */
+  protected threadPreview(m: { title: string; senderName: string; preview: string }): string {
+    return m.senderName === m.title ? m.preview : `Tú: ${m.preview}`;
+  }
+
   protected money(amount: number, currency: string): string {
     return formatMoney(amount, currency);
   }

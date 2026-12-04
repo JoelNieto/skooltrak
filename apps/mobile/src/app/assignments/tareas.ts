@@ -263,7 +263,7 @@ type Filter = 'all' | 'pending' | 'overdue';
       align-items: center;
       justify-content: center;
       gap: 0.125rem;
-      color: var(--ui-ink-2);
+      color: var(--ui-ink-muted);
     }
     .day small {
       font-size: 0.6875rem;
@@ -272,10 +272,10 @@ type Filter = 'all' | 'pending' | 'overdue';
     .day b {
       font-family: var(--font-display);
       font-size: 1.125rem;
-      color: var(--ui-ink-1);
+      color: var(--ui-ink-strong);
     }
     .day.today {
-      background: var(--ui-ink-1);
+      background: var(--ui-ink-strong);
       color: var(--ui-surface-1);
     }
     .day.today b {
@@ -325,7 +325,7 @@ type Filter = 'all' | 'pending' | 'overdue';
     }
     .caption {
       font-size: 0.75rem;
-      color: var(--ui-ink-2);
+      color: var(--ui-ink-muted);
     }
     .rows {
       list-style: none;
@@ -364,7 +364,7 @@ type Filter = 'all' | 'pending' | 'overdue';
     }
     .row-sub {
       font-size: 0.8125rem;
-      color: var(--ui-ink-2);
+      color: var(--ui-ink-muted);
     }
     .skeletons {
       display: flex;

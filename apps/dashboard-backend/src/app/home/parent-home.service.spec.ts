@@ -274,6 +274,9 @@ describe('ParentHomeService (HOM-001-S06)', () => {
       ]);
       expect(home.alerts[0].detail).toBe('Viernes, 13 nov · Ciencias');
       expect(home.alerts[1].detail).toBe('Promedio 2.8 · mínimo para aprobar 3.0');
+      // The low grade opens that course's grades, not the message list.
+      expect(home.alerts[1].action.label).toBe('Ver notas');
+      expect(home.alerts[1].action.link).toMatch(/^\/parent\/progress\?student=st-sofia&course=[^&]+&tab=grades&/);
       expect(home.alerts[2].action).toEqual({ label: 'Ver estado de cuenta', link: '/parent/finances' });
       expect(home.kpis).toEqual({
         average: { value: 3.6, max: 5, delta: -0.3, previousPeriodName: 'I Trimestre' },

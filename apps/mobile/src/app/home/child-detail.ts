@@ -24,7 +24,7 @@ import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { of } from 'rxjs';
-import { AttentionItem, AttentionList } from './attention-list';
+import { AttentionItem, AttentionList, inAppAlert } from './attention-list';
 
 const shortDate = new Intl.DateTimeFormat('es', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 const dayMonth = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' });
@@ -305,7 +305,9 @@ export class ChildDetail {
   readonly open = output<string>();
 
   protected readonly bands = GRADE_BAND_TONES;
-  protected readonly attention = computed<AttentionItem[]>(() => this.home().alerts.map((alert) => ({ alert })));
+  protected readonly attention = computed<AttentionItem[]>(() =>
+    this.home().alerts.map((alert) => ({ alert: inAppAlert(alert, this.home().student.id) })),
+  );
   protected readonly average = computed(() => averageKpi(this.home().kpis));
   protected readonly attendance = computed(() => attendanceKpi(this.home().kpis));
   protected readonly pending = computed(() => pendingKpi(this.home().kpis));

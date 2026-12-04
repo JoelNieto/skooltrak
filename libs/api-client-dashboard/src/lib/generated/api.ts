@@ -137,6 +137,7 @@ import type {
   OrganizationsControllerListMembersParams,
   ParentHomeControllerCourseParams,
   ParentHomeControllerCoursesParams,
+  ParentHomeControllerWeekParams,
   ParentsControllerFindAllParams,
   ParentsControllerGetCountParams,
   PeriodsControllerFindAllParams,
@@ -13974,6 +13975,46 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
 
     return this.http.get<TData>(
       `/api/v1/home/parent/child/${studentId}/courses/${courseId}`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
+    );
+  }
+
+/**
+ * @summary Guardian's Tareas: one week of a linked child's assignments (FR-MOB-003.16)
+ */
+ parentHomeControllerWeek<TData = void>(studentId: string,
+    params?: ParentHomeControllerWeekParams, options?: HttpClientBodyOptions): Observable<TData>;
+ parentHomeControllerWeek<TData = void>(studentId: string,
+    params?: ParentHomeControllerWeekParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ parentHomeControllerWeek<TData = void>(studentId: string,
+    params?: ParentHomeControllerWeekParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  parentHomeControllerWeek<TData = void>(
+    studentId: string,
+    params?: ParentHomeControllerWeekParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/home/parent/child/${studentId}/work`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/home/parent/child/${studentId}/work`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/home/parent/child/${studentId}/work`,{
     ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
         params: filteredParams,}

@@ -124,6 +124,10 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
             @if (openChannel(); as c) {
               <span class="caption">{{ c.name }}</span>
             }
+          } @else if (activeTab() === 'work') {
+            <a class="sect-link" routerLink="/tareas" [queryParams]="{ child: studentId() }" data-testid="course-calendar">
+              <ui-icon name="calendar-days" />Calendario
+            </a>
           } @else if (d.period) {
             <span class="caption">{{ d.period.name }}</span>
           }
@@ -520,6 +524,15 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
       gap: 0.75rem;
       min-height: 3.5rem;
       padding: 0.75rem 1rem;
+    }
+    .sect-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--color-primary);
+      text-decoration: none;
     }
     .link-row {
       color: inherit;

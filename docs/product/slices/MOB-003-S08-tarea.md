@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [MOB-003](../frd/MOB-003-family-mobile-experience.md) |
 | **Implements** | FR-MOB-003.15 · BR-MOB-003.11, .1, .6 |
-| **Status** | In progress |
+| **Status** | Shipped |
 | **Branch** | `feat/MOB-003-S08-assignments` |
 | **Estimate** | 2 days |
 | **Design** | [10 · Detalle de la tarea](https://claude.ai/artifact/KkYEPjQKBSjG2tAmTef6kP#artboard-Assignment-detail), without what the product doesn't have (materials, *En grupo*, a late window: FRD §9). |

@@ -18,6 +18,16 @@ const ALERT_ICONS: Record<ParentAlertKind, UiIconName> = {
   LATE: 'clock',
 };
 
+/**
+ * An alert as the app opens it: overdue work opens Tareas on the child (FR-MOB-003.16) instead of
+ * the web's progress page. Others keep their link.
+ */
+export function inAppAlert(alert: ParentAlertItem, studentId: string): ParentAlertItem {
+  return alert.kind === 'OVERDUE_WORK'
+    ? { ...alert, action: { label: 'Ver tareas', link: `/tareas?child=${encodeURIComponent(studentId)}` } }
+    : alert;
+}
+
 /** "Requiere tu atención" (FR-HOM-001.19): danger first, then warning. */
 @Component({
   selector: 'mob-attention-list',

@@ -34,7 +34,14 @@ const HOME_KEY = 'skooltrak.home.selection';
   imports: [Alert, Badge, Button, Chip, ChildSwitcher, CourseAvatar, EmptyState, Icon, Meter, RouterLink, Skeleton],
   template: `
     <div class="page" data-testid="courses">
-      <h1 class="title">Cursos</h1>
+      <div class="titlebar">
+        <h1 class="title">Cursos</h1>
+        @if (child(); as studentId) {
+          <a class="tareas-link" routerLink="/tareas" [queryParams]="{ child: studentId }" data-testid="tareas-link">
+            <ui-icon name="calendar-days" />Tareas
+          </a>
+        }
+      </div>
 
       @if (children.error()) {
         <div uiAlert tone="danger" class="mx">
@@ -183,8 +190,29 @@ const HOME_KEY = 'skooltrak.home.selection';
       gap: 0.75rem;
       padding-top: 1.25rem;
     }
-    .title {
+    .titlebar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
       margin: 0 1rem;
+    }
+    .tareas-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      height: 2.5rem;
+      padding: 0 0.875rem;
+      border-radius: 9999px;
+      border: 1px solid var(--ui-line);
+      background: var(--ui-surface-1);
+      color: inherit;
+      font-size: 0.875rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .title {
+      margin: 0;
       font-family: var(--font-display);
       font-size: 1.5rem;
     }

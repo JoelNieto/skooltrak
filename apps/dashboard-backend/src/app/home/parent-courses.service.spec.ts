@@ -1,7 +1,15 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { resolveCourseColor } from '@/shared';
 import { loadSchoolPeriods } from '../periods/school-periods';
-import { ASSIGNMENT_NOT_FOUND, COURSE_NOT_FOUND, ParentCoursesService, PERIOD_NOT_FOUND, SUBMISSION_NOT_FOUND } from './parent-courses.service';
+import {
+  ASSIGNMENT_NOT_FOUND,
+  COURSE_NOT_FOUND,
+  mondayOf,
+  ParentCoursesService,
+  PERIOD_NOT_FOUND,
+  SUBMISSION_NOT_FOUND,
+  WEEK_OUT_OF_YEAR,
+} from './parent-courses.service';
 
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 jest.mock('../periods/school-periods', () => ({ loadSchoolPeriods: jest.fn() }));
@@ -320,6 +328,66 @@ describe('ParentCoursesService (MOB-003-S04)', () => {
       const none = build({ due: due() });
       await expect(none.service.submissionFile(parent, 'st-ana', 'a-1')).rejects.toEqual(new NotFoundException(SUBMISSION_NOT_FOUND));
       expect(none.files.downloadUrl).not.toHaveBeenCalled();
+    });
+  });
+  describe('week (FR-MOB-003.16, BR-MOB-003.12)', () => {
+    it('finds the Monday of any day', () => {
+      expect(mondayOf('2026-11-16')).toBe('2026-11-16');
+      expect(mondayOf('2026-11-22')).toBe('2026-11-16');
+      expect(mondayOf('2026-11-19')).toBe('2026-11-16');
+      expect(mondayOf('2026-11-01')).toBe('2026-10-26');
+    });
+
+    it('@FR-MOB-003.16 opens on the current week: its items with the course avatar, the last 7 days’ overdue first', async () => {
+      const { service, prisma } = build({
+        work: [
+          assignment('late', 'c-sci', '2026-11-12T12:00:00Z'),
+          assignment('handed', 'c-math', '2026-11-13T12:00:00Z', { submitted: true }),
+          assignment('today', 'c-math', '2026-11-16T20:00:00Z'),
+          assignment('friday', 'c-sci', '2026-11-20T12:00:00Z'),
+        ],
+      });
+
+      const res = await service.week(parent, 'st-ana');
+
+      expect(res).toMatchObject({ today: '2026-11-16', week: '2026-11-16', firstWeek: '2026-01-26', lastWeek: '2026-12-14' });
+      expect(res.overdue.map((w) => w.assignmentId)).toEqual(['late']);
+      expect(res.items.map((w) => [w.assignmentId, w.status])).toEqual([
+        ['today', 'PENDIENTE'],
+        ['friday', 'PENDIENTE'],
+      ]);
+      expect(res.items[0].course).toEqual({ id: 'c-math', name: 'Matemáticas', code: 'MAT', color: 'TEAL', icon: 'sigma', teacherName: 'Luis Herrera' });
+      const where = prisma.assignmentDate.findMany.mock.calls[0][0].where;
+      expect(where.classGroupId).toBe('cg');
+      expect(where.date).toEqual({ gte: new Date('2026-11-09T00:00:00.000Z'), lt: new Date('2026-11-23T00:00:00.000Z') });
+      expect(where.assignment.courseId).toEqual({ in: ['c-math', 'c-sci'] });
+    });
+
+    it('@FR-MOB-003.16 another week has only its own items, without Vencidas', async () => {
+      const { service, prisma } = build({ work: [assignment('next', 'c-math', '2026-11-25T12:00:00Z')] });
+
+      const res = await service.week(parent, 'st-ana', '2026-11-26');
+
+      expect(res.week).toBe('2026-11-23');
+      expect(res.overdue).toEqual([]);
+      expect(res.items.map((w) => w.assignmentId)).toEqual(['next']);
+      expect(prisma.assignmentDate.findMany.mock.calls[0][0].where.date).toEqual({
+        gte: new Date('2026-11-23T00:00:00.000Z'),
+        lt: new Date('2026-11-30T00:00:00.000Z'),
+      });
+    });
+
+    it('@BR-MOB-003.12 refuses a week outside the school year with 404, a malformed one with 400', async () => {
+      const { service } = build();
+      await expect(service.week(parent, 'st-ana', '2026-12-21')).rejects.toThrow(new NotFoundException(WEEK_OUT_OF_YEAR));
+      await expect(service.week(parent, 'st-ana', '2026-01-25')).rejects.toThrow(new NotFoundException(WEEK_OUT_OF_YEAR));
+      await expect(service.week(parent, 'st-ana', '2026-01-26')).resolves.toMatchObject({ week: '2026-01-26' });
+      await expect(service.week(parent, 'st-ana', '2026-02-30')).rejects.toThrow(BadRequestException);
+    });
+
+    it('refuses a child who is not linked to the caller with 403', async () => {
+      const { service } = build({ linked: null });
+      await expect(service.week(parent, 'st-ana')).rejects.toThrow(ForbiddenException);
     });
   });
 });

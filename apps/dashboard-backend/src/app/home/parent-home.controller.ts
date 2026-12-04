@@ -1,7 +1,13 @@
 import { AuthenticatedRequest, BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
 import { Controller, Get, Param, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { ParentAssignmentDetail, ParentCourseDetail, ParentCourses, ParentSubmissionFile } from './entities/parent-courses.entity';
+import {
+  ParentAssignmentDetail,
+  ParentCourseDetail,
+  ParentCourses,
+  ParentSubmissionFile,
+  ParentWeekWork,
+} from './entities/parent-courses.entity';
 import { ParentAccount, ParentChildHome, ParentChildren } from './entities/parent-home.entity';
 import { ParentCoursesService } from './parent-courses.service';
 import { ParentHomeService } from './parent-home.service';
@@ -58,6 +64,17 @@ export class ParentHomeController {
     @Query('periodId') periodId?: string,
   ): Promise<ParentCourseDetail> {
     return this.parentCourses.course(req.user, studentId, courseId, periodId || undefined);
+  }
+
+  @Get('child/:studentId/work')
+  @ApiOperation({ summary: "Guardian's Tareas: one week of a linked child's assignments (FR-MOB-003.16)" })
+  @ApiQuery({ name: 'week', required: false, description: 'A day of the week (YYYY-MM-DD), within the school year; default the current week' })
+  week(
+    @Req() req: AuthenticatedRequest,
+    @Param('studentId') studentId: string,
+    @Query('week') week?: string,
+  ): Promise<ParentWeekWork> {
+    return this.parentCourses.week(req.user, studentId, week || undefined);
   }
 
   @Get('child/:studentId/assignments/:assignmentId')

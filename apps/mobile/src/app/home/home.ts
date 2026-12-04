@@ -14,7 +14,7 @@ import { openExternal, webAppLink } from '../core/external-link';
 import { MySchools } from '../core/my-schools';
 import { HomeBar } from '../family/home-bar';
 import { Session } from '../core/session';
-import { AttentionItem, AttentionList } from './attention-list';
+import { AttentionItem, AttentionList, inAppAlert } from './attention-list';
 import { ChildDetail } from './child-detail';
 import { ALL_CHILDREN, ChildSwitcher, HomeSelection } from './child-switcher';
 
@@ -221,7 +221,7 @@ export class Home {
     (this.combined.value() ?? [])
       .flatMap((r) =>
         (r.home?.alerts ?? []).map((alert) => ({
-          alert,
+          alert: inAppAlert(alert, r.studentId),
           child: { name: r.home?.student.name ?? r.name, school: r.home?.student.school.name ?? '' },
         })),
       )
@@ -258,7 +258,7 @@ export class Home {
   protected openWeb(link: string): void {
     const inApp = resolveAppLink(link);
     if (inApp) {
-      void this.#router.navigate(inApp.route);
+      void this.#router.navigate(inApp.route, inApp.queryParams ? { queryParams: inApp.queryParams } : {});
       return;
     }
     void openExternal(webAppLink(link));

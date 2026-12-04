@@ -30,7 +30,8 @@ export class NotificationsService {
           relatedId: true,
           createdAt: true,
           link: true,
-          organization: { select: { id: true, name: true } },
+          // BR-MOB-003.13: two are enough to know whether the organization has only one school.
+          organization: { select: { id: true, name: true, schools: { select: { name: true }, take: 2 } } },
           student: { select: { id: true, firstName: true, fatherName: true, school: { select: { name: true } } } },
         },
       }),
@@ -40,8 +41,8 @@ export class NotificationsService {
       notifications: rows.map(({ organization, student, ...n }) => ({
         ...n,
         createdAt: n.createdAt.toISOString(),
-        // BR-MOB-003.6: the school and child always show.
-        school: organization ? { organizationId: organization.id, name: student?.school?.name ?? organization.name } : null,
+        // BR-MOB-003.6, .13: the child's school; else the organization's only school; else the organization.
+        school: organization ? { organizationId: organization.id, name: schoolName(organization, student) } : null,
         student: student ? { id: student.id, name: `${student.firstName} ${student.fatherName}`.trim() } : null,
       })),
       unread,
@@ -65,4 +66,14 @@ export class NotificationsService {
 function requireUser(user: AuthUserContext | undefined): string {
   if (!user?.userId) throw new ForbiddenException('Not authenticated');
   return user.userId;
+}
+
+/** BR-MOB-003.13: never the organization's internal name when it runs a single school. */
+function schoolName(
+  organization: { name: string; schools?: { name: string }[] },
+  student: { school: { name: string } | null } | null,
+): string {
+  if (student?.school?.name) return student.school.name;
+  const schools = organization.schools ?? [];
+  return schools.length === 1 ? schools[0].name : organization.name;
 }

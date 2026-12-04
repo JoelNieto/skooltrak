@@ -15,6 +15,24 @@ import { Connectivity, OFFLINE_ACTION } from '../core/connectivity';
 import { MySchools } from '../core/my-schools';
 import { NotificationCount } from '../core/notification-count';
 import { refreshable } from '../core/screen-refresh';
+import { byDay } from '../messages/message-rows';
+
+/** FR-MOB-003.19: each kind in its own tone, from the theme. */
+export type NotificationTone = 'message' | 'confirm' | 'attendance' | 'grade' | 'other';
+const TONES: Record<string, NotificationTone> = {
+  DIRECT_MESSAGE: 'message',
+  CHANNEL_CONFIRMATION: 'confirm',
+  ATTENDANCE_RECORDED: 'attendance',
+  GRADE_PUBLISHED: 'grade',
+};
+export function notificationTone(type: string): NotificationTone {
+  return TONES[type] ?? 'other';
+}
+
+/** FR-MOB-003.19: newest first, under *Hoy*, *Ayer* or the date. */
+export function notificationDays<T extends { createdAt: string }>(items: T[], now: Date) {
+  return byDay(items, now);
+}
 
 const ICONS: Record<string, UiIconName> = {
   DIRECT_MESSAGE: 'message-circle',
@@ -36,6 +54,9 @@ const ICONS: Record<string, UiIconName> = {
   template: `
     <div class="page" data-testid="notification-center">
       <div class="head">
+        <button type="button" class="back" aria-label="Volver" data-testid="notifications-back" (click)="back()">
+          <ui-icon name="chevron-left" />
+        </button>
         <h1 class="title">Notificaciones</h1>
         @if (unread() > 0) {
           <button
@@ -70,9 +91,12 @@ const ICONS: Record<string, UiIconName> = {
         </div>
       } @else if (list.value()) {
         @if (items().length) {
-          <ul class="rows" role="list" aria-label="Notificaciones">
-            @for (n of items(); track n.id) {
-              <li>
+          <div role="list" aria-label="Notificaciones" class="days">
+          @for (day of days(); track day.key) {
+            <h2 class="day" data-testid="notification-day">{{ day.label }}</h2>
+          <ul class="rows" role="presentation">
+            @for (n of day.items; track n.id) {
+              <li role="listitem">
                 <button
                   type="button"
                   class="row"
@@ -81,7 +105,7 @@ const ICONS: Record<string, UiIconName> = {
                   [attr.aria-label]="label(n)"
                   (click)="open(n)"
                 >
-                  <span class="icon" aria-hidden="true"><ui-icon [name]="icon(n)" /></span>
+                  <span class="icon" aria-hidden="true" [attr.data-tone]="tone(n.type)"><ui-icon [name]="icon(n)" /></span>
                   <span class="main">
                     <span class="row-title">{{ n.title }}</span>
                     <span class="row-message">{{ n.message }}</span>
@@ -94,6 +118,8 @@ const ICONS: Record<string, UiIconName> = {
               </li>
             }
           </ul>
+          }
+          </div>
         } @else {
           <div class="mx">
             <lib-empty-state
@@ -122,11 +148,23 @@ const ICONS: Record<string, UiIconName> = {
     .head {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-      margin: 0 1rem;
+      gap: 0.25rem;
+      margin: 0 1rem 0 0.25rem;
+    }
+    .back {
+      flex: none;
+      width: 2.75rem;
+      height: 2.75rem;
+      display: grid;
+      place-items: center;
+      border: 0;
+      border-radius: 9999px;
+      background: transparent;
+      color: inherit;
+      font-size: 1.375rem;
     }
     .title {
+      flex: 1;
       margin: 0;
       font-family: var(--font-display);
       font-size: 1.5rem;
@@ -139,8 +177,19 @@ const ICONS: Record<string, UiIconName> = {
       font-size: 0.8125rem;
       color: var(--ui-ink-muted);
     }
+    .days {
+      display: flex;
+      flex-direction: column;
+    }
+    .day {
+      margin: 0.75rem 1rem 0.375rem;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--ui-ink-muted);
+    }
     .rows {
       list-style: none;
+      margin: 0;
       padding: 0;
       border-block: 1px solid var(--ui-line);
       background: var(--ui-surface-1);
@@ -176,8 +225,21 @@ const ICONS: Record<string, UiIconName> = {
       color: var(--ui-ink-muted);
       font-size: 1.125rem;
     }
-    .row.unread .icon {
+    .icon[data-tone='message'] {
       color: var(--ui-action);
+      background: var(--ui-action-subtle);
+    }
+    .icon[data-tone='confirm'] {
+      color: var(--color-info);
+      background: color-mix(in oklab, var(--color-info) 14%, transparent);
+    }
+    .icon[data-tone='attendance'] {
+      color: var(--color-warning);
+      background: color-mix(in oklab, var(--color-warning) 16%, transparent);
+    }
+    .icon[data-tone='grade'] {
+      color: var(--color-success);
+      background: color-mix(in oklab, var(--color-success) 14%, transparent);
     }
     .main {
       flex: 1;
@@ -242,6 +304,19 @@ export class NotificationCenter {
     refreshable(this.list);
     // The bell follows what this screen knows.
     effect(() => this.#count.set(this.unread()));
+  }
+
+  protected readonly days = computed(() => notificationDays(this.items(), this.#now()));
+
+  protected tone(type: string): NotificationTone {
+    return notificationTone(type);
+  }
+
+  /** Back one screen; opened from a push with nothing behind it, to Inicio (as Android's back, FR-MOB-001.14). */
+  protected back(): void {
+    const id = (history.state as { navigationId?: number } | null)?.navigationId ?? 1;
+    if (id > 1) history.back();
+    else void this.#router.navigateByUrl('/home');
   }
 
   protected icon(n: AppNotification): UiIconName {

@@ -63,6 +63,22 @@ describe('NotificationsService', () => {
     expect(prisma.notification.count).toHaveBeenCalledWith({ where: { recipientId: 'u-1', read: false } });
   });
 
+  it('@BR-MOB-003.13 names the organization’s only school when the notification has no child', async () => {
+    const { prisma, service } = build();
+    const base = { type: 'DIRECT_MESSAGE', title: 'Mensaje', message: 'm', read: false, relatedId: null, createdAt: at, link: null, student: null };
+    prisma.notification.findMany.mockResolvedValue([
+      { ...base, id: 'one', organization: { id: 'org-1', name: 'Organización E2E', schools: [{ name: 'Colegio E2E' }] } },
+      { ...base, id: 'two', organization: { id: 'org-2', name: 'Fundación Norte', schools: [{ name: 'Norte' }, { name: 'Norte Anexo' }] } },
+    ]);
+
+    const list = await service.list(user, {});
+
+    expect(list.notifications.map((n) => n.school?.name)).toEqual(['Colegio E2E', 'Fundación Norte']);
+    expect(prisma.notification.findMany.mock.calls[0][0].select.organization).toEqual({
+      select: { id: true, name: true, schools: { select: { name: true }, take: 2 } },
+    });
+  });
+
   it('marks only the caller’s own notifications read', async () => {
     const { prisma, service } = build();
     await service.markRead(user, 'n9');

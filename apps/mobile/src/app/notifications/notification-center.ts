@@ -16,6 +16,7 @@ import { MySchools } from '../core/my-schools';
 import { NotificationCount } from '../core/notification-count';
 import { refreshable } from '../core/screen-refresh';
 import { byDay } from '../messages/message-rows';
+import { goBack } from '../core/back-button';
 
 /** FR-MOB-003.19: each kind in its own tone, from the theme. */
 export type NotificationTone = 'message' | 'confirm' | 'attendance' | 'grade' | 'other';
@@ -314,9 +315,7 @@ export class NotificationCenter {
 
   /** Back one screen; opened from a push with nothing behind it, to Inicio (as Android's back, FR-MOB-001.14). */
   protected back(): void {
-    const id = (history.state as { navigationId?: number } | null)?.navigationId ?? 1;
-    if (id > 1) history.back();
-    else void this.#router.navigateByUrl('/home');
+    goBack(this.#router);
   }
 
   protected icon(n: AppNotification): UiIconName {

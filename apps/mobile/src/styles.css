@@ -74,3 +74,65 @@ body {
     transform: scale(0.97);
   }
 }
+
+/* MOB-001-S08, FR-MOB-001.17: screens move like a phone app. core/screen-transitions.ts sets
+ * <html data-nav> to forward, back, tab or none (none and reduce motion skip the transition).
+ * Forward: the new screen slides in from the right over the old one, which moves a little left.
+ * Back: the reverse. Tab: a quick cross-fade. The tab bar has its own name, so it stays still. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+}
+:root[data-nav='forward']::view-transition-old(root) {
+  animation: 280ms var(--ui-ease) both screen-out-left;
+}
+:root[data-nav='forward']::view-transition-new(root) {
+  animation: 280ms var(--ui-ease) both screen-in-right;
+}
+:root[data-nav='back']::view-transition-old(root) {
+  z-index: 1;
+  animation: 280ms var(--ui-ease) both screen-out-right;
+}
+:root[data-nav='back']::view-transition-new(root) {
+  animation: 280ms var(--ui-ease) both screen-in-left;
+}
+:root[data-nav='tab']::view-transition-old(root),
+:root[data-nav='tab']::view-transition-new(root) {
+  animation-duration: 150ms;
+}
+@keyframes screen-in-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes screen-out-left {
+  to {
+    transform: translateX(-25%);
+    opacity: 0.6;
+  }
+}
+@keyframes screen-out-right {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes screen-in-left {
+  from {
+    transform: translateX(-25%);
+    opacity: 0.6;
+  }
+}
+/* None (the same screen, sign-in, the first screen) ends at once. Reduce motion: no movement at
+ * all; the theme's reduce-motion rule doesn't reach these pseudo-elements. */
+:root[data-nav='none']::view-transition-group(*),
+:root[data-nav='none']::view-transition-old(*),
+:root[data-nav='none']::view-transition-new(*) {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

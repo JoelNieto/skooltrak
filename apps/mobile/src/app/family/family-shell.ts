@@ -115,6 +115,8 @@ export function isFullScreen(url: string): boolean {
       position: fixed;
       inset: auto 0 0 0;
       z-index: 10;
+      /* FR-MOB-001.17: stays still while screens slide (styles.css). */
+      view-transition-name: tab-bar;
       display: flex;
       justify-content: space-around;
       padding: 0.375rem 0.5rem calc(env(safe-area-inset-bottom) + 0.375rem);

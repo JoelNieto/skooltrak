@@ -20,11 +20,12 @@ import {
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, effect, inject, input, linkedSignal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { MySchools } from '../core/my-schools';
 import { Session } from '../core/session';
 import { CourseAvatar } from '../courses/course-avatar';
 import { ChildSwitcher } from '../home/child-switcher';
+import { goBack } from '../core/back-button';
 import { refreshable } from '../core/screen-refresh';
 import { DayStrip, StripDay } from '../family/day-strip';
 
@@ -45,7 +46,12 @@ const FALLBACK_KEYS = ['skooltrak.courses.child', 'skooltrak.home.selection'];
   imports: [Alert, Badge, Button, ChildSwitcher, CourseAvatar, DayStrip, EmptyState, Icon, RouterLink, Skeleton],
   template: `
     <div class="page" data-testid="schedule">
-      <h1 class="title">Horario</h1>
+      <div class="head">
+        <button type="button" class="back" aria-label="Volver" data-testid="schedule-back" (click)="back()">
+          <ui-icon name="chevron-left" />
+        </button>
+        <h1 class="title">Horario</h1>
+      </div>
 
       @if (children.error()) {
         <div uiAlert tone="danger" class="mx">
@@ -163,8 +169,27 @@ const FALLBACK_KEYS = ['skooltrak.courses.child', 'skooltrak.home.selection'];
       gap: 0.75rem;
       padding-top: 1.25rem;
     }
+    .head {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      margin: 0 1rem 0 0.25rem;
+    }
+    .back {
+      flex: none;
+      width: 2.75rem;
+      height: 2.75rem;
+      display: grid;
+      place-items: center;
+      border: 0;
+      border-radius: 9999px;
+      background: transparent;
+      color: inherit;
+      font-size: 1.375rem;
+    }
     .title {
-      margin: 0 1rem;
+      flex: 1;
+      margin: 0;
       font-family: var(--font-display);
       font-size: 1.5rem;
     }
@@ -254,6 +279,7 @@ const FALLBACK_KEYS = ['skooltrak.courses.child', 'skooltrak.home.selection'];
 })
 export class Schedule {
   readonly #http = inject(HttpClient);
+  readonly #router = inject(Router);
   readonly #session = inject(Session);
   readonly #schools = inject(MySchools);
 
@@ -343,6 +369,11 @@ export class Schedule {
     const view = this.schedule.value();
     return view ? scheduleStrip(this.days(), view.now.weekday, new Date()) : [];
   });
+
+  /** Back where Horario was opened from (Inicio, Más), or to Inicio. */
+  protected back(): void {
+    goBack(this.#router);
+  }
 
   protected pick(key: string): void {
     this.day.set(key as ParentWeekday);

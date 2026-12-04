@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [MOB-001](../frd/MOB-001-mobile-app-foundation.md) |
 | **Implements** | FR-MOB-001.16 · BR-MOB-001.11 |
-| **Status** | Proposed |
+| **Status** | Done |
 | **Branch** | `feat/MOB-001-S07-swipe-back` |
 | **Estimate** | 1 day |
 | **Source** | Motion audit of the family app, 2026-12-04 (item 3). Confirmed on an iPhone: there is no swipe back today. |

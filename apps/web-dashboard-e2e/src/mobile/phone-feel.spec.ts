@@ -160,3 +160,46 @@ test('going back returns to where Paula had scrolled; a new screen starts at the
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThanOrEqual(scrolled - 2);
   expect(await page.evaluate(() => window.scrollY)).toBeLessThanOrEqual(scrolled + 2);
 });
+
+/** Holds the mouse down in the middle of an element and returns its pressed look, then lets go elsewhere. */
+async function pressedLook(page: Page, target: import('@playwright/test').Locator) {
+  const box = await target.boundingBox();
+  if (!box) throw new Error('not on screen');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  const look = await target.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { shadow: s.boxShadow, transform: s.transform, filter: s.filter };
+  });
+  // Let go away from it, so nothing opens.
+  await page.mouse.move(2, 2);
+  await page.mouse.up();
+  return look;
+}
+
+test('a row and a button show they are pressed while the finger is on them @FR-MOB-001.18', async ({ page }) => {
+  await signIn(page, personas.parent.email);
+  await expect(page).toHaveURL(/\/home$/);
+  await page.getByTestId('account-link').click();
+  const row = page.getByTestId('tareas-link');
+  await expect(row).toBeVisible();
+
+  expect((await row.evaluate((el) => getComputedStyle(el).boxShadow)) === 'none').toBe(true);
+  expect((await pressedLook(page, row)).shadow).toContain('inset');
+  // Released: back to normal.
+  expect(await row.evaluate((el) => getComputedStyle(el).boxShadow)).toBe('none');
+
+  const signOut = page.getByRole('button', { name: 'Cerrar sesión' });
+  const pressed = await pressedLook(page, signOut);
+  expect(pressed.transform).toMatch(/^matrix\(0\.97/);
+  expect(pressed.filter).toContain('brightness');
+});
+
+test('with reduce motion on, a pressed button darkens but doesn’t shrink @FR-MOB-001.18', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await signIn(page, personas.parent.email);
+  await page.getByTestId('account-link').click();
+  const pressed = await pressedLook(page, page.getByRole('button', { name: 'Cerrar sesión' }));
+  expect(pressed.transform).toBe('none');
+  expect(pressed.filter).toContain('brightness');
+});

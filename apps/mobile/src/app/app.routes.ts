@@ -49,6 +49,11 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./courses/course-detail').then((m) => m.CourseDetail),
       },
       {
+        path: 'courses/:studentId/:courseId/assignments/:assignmentId',
+        title: 'Tarea · Skooltrak',
+        loadComponent: () => import('./courses/assignment').then((m) => m.AssignmentPage),
+      },
+      {
         path: 'schedule',
         title: 'Horario · Skooltrak',
         loadComponent: () => import('./schedule/schedule').then((m) => m.Schedule),

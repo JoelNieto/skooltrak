@@ -13268,6 +13268,80 @@
         ]
       }
     },
+    "/api/v1/home/parent/child/{studentId}/assignments/{assignmentId}": {
+      "get": {
+        "operationId": "ParentHomeController_assignment",
+        "parameters": [
+          {
+            "name": "studentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "assignmentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Guardian's assignment page: one assignment of a linked child (FR-MOB-003.15)",
+        "tags": [
+          "home"
+        ]
+      }
+    },
+    "/api/v1/home/parent/child/{studentId}/assignments/{assignmentId}/submission-file": {
+      "get": {
+        "operationId": "ParentHomeController_submissionFile",
+        "parameters": [
+          {
+            "name": "studentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "assignmentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A short-lived link to a linked child's own submitted file (BR-MOB-003.11)",
+        "tags": [
+          "home"
+        ]
+      }
+    },
     "/api/v1/home/admin/attention": {
       "get": {
         "operationId": "AdminHomeController_attention",

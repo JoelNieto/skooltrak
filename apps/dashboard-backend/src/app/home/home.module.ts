@@ -8,6 +8,7 @@ import { ParentHomeController } from './parent-home.controller';
 import { ParentHomeService } from './parent-home.service';
 import { StudentHomeController } from './student-home.controller';
 import { StudentHomeService } from './student-home.service';
+import { SubmissionFileStorage } from './submission-file-storage';
 import { TeacherHomeController } from './teacher-home.controller';
 import { TeacherHomeService } from './teacher-home.service';
 
@@ -20,6 +21,7 @@ import { TeacherHomeService } from './teacher-home.service';
     StudentHomeService,
     ParentHomeService,
     ParentCoursesService,
+    SubmissionFileStorage,
     AdminHomeService,
     { provide: CLOCK, useValue: systemClock },
   ],

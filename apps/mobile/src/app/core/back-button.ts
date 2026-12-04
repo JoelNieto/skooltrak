@@ -23,7 +23,7 @@ export function backAction(url: string, canGoBack: boolean): BackAction {
   return canGoBack ? 'back' : 'home';
 }
 
-/** MOB-001-S06: Android's back button and back gesture. iOS keeps its edge swipe. */
+/** MOB-001-S06: Android's back button and back gesture. iOS's swipe back is `SwipeBack` (MOB-001-S07). */
 @Injectable({ providedIn: 'root' })
 export class BackButton {
   readonly #router = inject(Router);

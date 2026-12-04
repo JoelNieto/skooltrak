@@ -5,6 +5,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { landingPath } from './core/guards';
 import { BackButton } from './core/back-button';
+import { SwipeBack } from './core/swipe-back';
 import { Push } from './core/push';
 import { ReturnRefresh } from './core/return-refresh';
 import { ScrollMemory } from './core/scroll-memory';
@@ -74,6 +75,7 @@ export class App {
     // MOB-001-S06: fresh data on return (FR .12), Android back (FR .14), scroll position (FR .15).
     inject(ReturnRefresh).start();
     inject(BackButton).start();
+    inject(SwipeBack).start();
     inject(ScrollMemory).start();
   }
 

@@ -7,6 +7,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      allow_native_change:
+        description: 'Upload the mobile bundle even if it adds a native plugin the channel''s apps lack (only before a store release, or once the store app has the plugin)'
+        type: boolean
+        default: false
 
 # One deploy at a time; a newer push waits instead of cancelling a deploy halfway.
 concurrency:
@@ -162,10 +167,14 @@ jobs:
         working-directory: apps/mobile
         env:
           CAPGO_TOKEN: ${{ secrets.CAPGO_TOKEN }}
+          ALLOW_NATIVE_CHANGE: ${{ inputs.allow_native_change }}
         # Bundle version = the native app's MAJOR.MINOR (apps/mobile/package.json "version"; bump it
         # with each store build) + this workflow's run number, so every upload is unique and a re-run
         # reuses its version (--version-exists-ok). --fail-on-incompatible stops a bundle that needs
-        # native plugins the installed apps don't have: that change needs a store build first.
+        # native plugins the installed apps don't have: that change needs a store build first. Run the
+        # workflow by hand with allow_native_change to skip that check; once a bundle with the new
+        # plugin is on the channel, later uploads pass the check again, so the override is needed once
+        # per native change.
         run: |
           NATIVE=$(node -p "require('./package.json').version.split('.').slice(0, 2).join('.')")
           # The store app reports capacitor.config.ts's CapacitorUpdater.version to Capgo; if its
@@ -176,6 +185,12 @@ jobs:
             exit 1
           fi
           BUNDLE="$NATIVE.${{ github.run_number }}"
+          GUARD=--fail-on-incompatible
+          if [ "$ALLOW_NATIVE_CHANGE" = "true" ]; then
+            GUARD=
+            echo "::warning::Native compatibility check skipped (allow_native_change)."
+            echo "Native compatibility check skipped (allow_native_change)." >> "$GITHUB_STEP_SUMMARY"
+          fi
           bunx @capgo/cli@8.120.0 bundle upload io.quadratics.skooltrak \
             --apikey "$CAPGO_TOKEN" \
             --path ../../dist/apps/mobile/browser \
@@ -184,7 +199,7 @@ jobs:
             --comment "${{ github.sha }}" \
             --package-json ./package.json,../../package.json \
             --node-modules ../../node_modules \
-            --fail-on-incompatible \
+            $GUARD \
             --version-exists-ok
           echo "Uploaded bundle \`$BUNDLE\` (${{ github.sha }}) to the Capgo \`production\` channel." >> "$GITHUB_STEP_SUMMARY"
 

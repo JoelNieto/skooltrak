@@ -76,13 +76,13 @@ When this ships, guardians, teachers and staff see the same product with a palet
 - [x] May the brand's own colours move? **Yes** (2026-12-05): tune Track Blue and Runner Orange off the Tailwind values, keep their hue families, and update the brand-system page.
 - [x] May course colours be retuned in place? **Yes** (2026-12-05): the keys stay, and every course takes the tuned shade.
 - [ ] S09: one search endpoint or the existing list endpoints per type? Decide when S09 is cut.
-- [ ] S05: should the web dashboard's course and school headers use the ramp too, or the family app first? Proposed: both, since the helper is shared.
+- [x] Does the ramp reach the web too? **Yes**: the helper is shared, so S02 applies it in both apps. (Course headers already use the tuned course colours from S01.)
 
 ## 11. Slices
 | Slice | Title | FRs | Status |
 |---|---|---|---|
-| [DSG-001-S01](../slices/DSG-001-S01-tuned-palette.md) | A palette of our own, numbers that line up | .1 .2 .3 .4 · BR .1 .2 .4 | In progress |
-| DSG-001-S02 | School colours as a ramp | .5 · BR .3 | Proposed |
+| [DSG-001-S01](../slices/DSG-001-S01-tuned-palette.md) | A palette of our own, numbers that line up | .1 .2 .3 .4 · BR .1 .2 .4 | Done |
+| [DSG-001-S02](../slices/DSG-001-S02-school-ramp.md) | School colours as a ramp | .5 · BR .3 | In progress |
 | DSG-001-S03 | Inicio: quiet alerts with child avatars | .6 | Proposed |
 | DSG-001-S04 | Choose a child by avatar | .7 | Proposed |
 | DSG-001-S05 | A course page that summarises (header, teacher photo, unboxed numbers) | .8 .9 | Proposed |

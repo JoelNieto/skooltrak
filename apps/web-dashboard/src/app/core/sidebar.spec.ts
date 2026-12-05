@@ -4,7 +4,7 @@ import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import Auth from '../auth/auth';
-import { Sidebar } from './sidebar';
+import { SchoolCrest, Sidebar } from './sidebar';
 
 describe('Sidebar', () => {
   let component: Sidebar;
@@ -44,5 +44,18 @@ describe('Sidebar', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+});
+
+describe('SchoolCrest (BR-DSG-001.3)', () => {
+  it('paints a logo-less monogram with the deep step, never the raw colour', async () => {
+    await TestBed.configureTestingModule({ imports: [SchoolCrest] }).compileComponents();
+    const fixture = TestBed.createComponent(SchoolCrest);
+    fixture.componentRef.setInput('school', { id: '1', name: 'Colegio Norte', primaryColor: '#fde047' });
+    fixture.detectChanges();
+    const tile = (fixture.nativeElement as HTMLElement).querySelector('span') as HTMLElement;
+    expect(tile.style.backgroundColor).not.toBe('rgb(253, 224, 71)');
+    expect(tile.style.backgroundColor).toBe('rgb(84, 71, 0)');
+    expect(tile.style.color).toBe('rgb(255, 255, 255)');
   });
 });

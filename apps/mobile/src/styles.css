@@ -17,7 +17,8 @@ body {
 }
 
 /* FR-MOB-001.7: school branding, as on the web (web-dashboard styles.css). core/school-branding.ts
- * sets the school colour and a readable dark-theme variant; the action colour follows the theme. */
+ * sets the school's ramp (DSG-001-S02): an action colour per theme and a deep step for large fills
+ * (--app-school-deep). --app-school is the current theme's action colour. */
 :root {
   --app-school: var(--color-primary);
 }

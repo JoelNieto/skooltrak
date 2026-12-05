@@ -10,9 +10,10 @@
 @source '../../../libs/shared/src/**/*.ts';
 @source '../../../libs/client-auth/src/**/*.ts';
 
-/* School branding (core/school-theme.service.ts). The service sets the school's primary colour and a
- * dark-theme variant lightened to stay readable; the action colour follows whichever fits the theme.
- * --app-school is the raw school colour, for tints such as the sidebar's school band. */
+/* School branding (core/school-theme.service.ts, DSG-001-S02). The service sets the school's ramp from
+ * schoolRamp(): an action colour for the light theme, one for the dark theme, and a deep step for large
+ * fills (--app-school-deep, used by the sidebar crest). --app-school is the action colour of the
+ * current theme, for tints such as the sidebar's school band; the raw colour is never used. */
 :root {
   --app-school: var(--color-primary);
 }

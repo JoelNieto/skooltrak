@@ -1,12 +1,13 @@
-import { darkVariant, getContentColor, isValidHex, MySchool } from '@/shared';
+import { contentColorFor, isValidHex, MySchool, schoolRamp } from '@/shared';
 import { DOCUMENT, inject, Injectable } from '@angular/core';
 
 const PRIMARY_VARS = [
-  '--app-school',
   '--app-school-primary',
   '--app-school-primary-content',
   '--app-school-primary-dark',
   '--app-school-primary-dark-content',
+  '--app-school-deep',
+  '--app-school-deep-content',
 ] as const;
 const BRAND_ATTR = 'data-school-brand';
 
@@ -24,12 +25,13 @@ export class SchoolBranding {
     const root = this.#document.documentElement;
     const primary = isValidHex(school?.primaryColor) ? school.primaryColor : null;
     if (primary) {
-      const dark = darkVariant(primary);
-      root.style.setProperty('--app-school', primary);
-      root.style.setProperty('--app-school-primary', primary);
-      root.style.setProperty('--app-school-primary-content', getContentColor(primary));
-      root.style.setProperty('--app-school-primary-dark', dark);
-      root.style.setProperty('--app-school-primary-dark-content', getContentColor(dark));
+      const ramp = schoolRamp(primary);
+      root.style.setProperty('--app-school-primary', ramp.action);
+      root.style.setProperty('--app-school-primary-content', ramp.actionContent);
+      root.style.setProperty('--app-school-primary-dark', ramp.actionDark);
+      root.style.setProperty('--app-school-primary-dark-content', ramp.actionDarkContent);
+      root.style.setProperty('--app-school-deep', ramp.deep);
+      root.style.setProperty('--app-school-deep-content', ramp.deepContent);
       root.setAttribute(BRAND_ATTR, '');
     } else {
       for (const name of PRIMARY_VARS) root.style.removeProperty(name);
@@ -46,7 +48,7 @@ export class SchoolBranding {
   #pair(root: HTMLElement, name: string, color: string | null): void {
     if (color) {
       root.style.setProperty(name, color);
-      root.style.setProperty(`${name}-content`, getContentColor(color));
+      root.style.setProperty(`${name}-content`, contentColorFor(color));
     } else {
       root.style.removeProperty(name);
       root.style.removeProperty(`${name}-content`);

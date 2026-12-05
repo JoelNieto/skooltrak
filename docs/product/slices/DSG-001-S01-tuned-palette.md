@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [DSG-001](../frd/DSG-001-premium-visual-pass.md) |
 | **Implements** | FR-DSG-001.1, .2, .3, .4 · BR-DSG-001.1, .2, .4 |
-| **Status** | In progress |
+| **Status** | Done |
 | **Branch** | `feat/DSG-001-S01-tuned-palette` |
 | **Estimate** | 2–3 days |
 | **Source** | Design review, 2026-12-05 (*decided: brand colours may move within their hue families; course colours retuned in place*) |
@@ -85,7 +85,7 @@ Scenario: Courses keep their colour names @BR-DSG-001.2
 - Neutrals (Night, Mist, Paper), already tuned.
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Contrast spec green in both themes; screenshots of Inicio, a course, the web home and a table in light and dark checked by the owner
-- [ ] Brand-system page updated with the new values
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Contrast spec green in both themes; screenshots of Inicio, a course, the web home and a table in light and dark checked by the owner
+- [ ] Brand-system page updated with the new values (owner, outside the repo)
+- [x] FRD slice table + `capabilities.md` updated

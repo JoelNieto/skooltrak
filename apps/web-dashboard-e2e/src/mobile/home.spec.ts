@@ -35,7 +35,7 @@ test('Inicio opens on Todos with every child’s alerts, each labelled with chil
   await expect(alerts.getByRole('listitem')).toHaveCount(4);
 });
 
-test('focusing one child shows what the web parent home shows, each thing once, and the choice is remembered @FR-MOB-003.2 @FR-MOB-003.3 @FR-MOB-003.17', async ({
+test('focusing one child shows what the web parent home shows, each thing once, and the choice is remembered @FR-MOB-003.2 @FR-MOB-003.3 @FR-MOB-003.17 @FR-MOB-003.22', async ({
   page,
 }) => {
   await signIn(page, personas.parent.email);
@@ -51,8 +51,11 @@ test('focusing one child shows what the web parent home shows, each thing once, 
   await expect(pending).toContainText('2');
   await expect(pending).toContainText('1 vencida');
 
-  const work = page.getByRole('region', { name: 'Próximas tareas y evaluaciones' });
-  await expect(work.getByRole('listitem').filter({ hasText: data.studentWork.pending.title })).toContainText('Pendiente');
+  // FR-MOB-003.22: this child's Tareas, without the child's name on each row.
+  const work = page.getByRole('region', { name: 'Tareas' });
+  const overdueRow = work.getByRole('group', { name: 'Vencidas' }).getByRole('listitem').filter({ hasText: data.studentWork.overdue.title });
+  await expect(overdueRow).toHaveCount(1);
+  await expect(overdueRow).not.toContainText(data.relatedStudents[0]);
 
   const grades = page.getByRole('region', { name: 'Calificaciones recientes' });
   await expect(grades.getByText(data.publishedGrade.title, { exact: false })).toBeVisible();
@@ -62,9 +65,8 @@ test('focusing one child shows what the web parent home shows, each thing once, 
   await expect(account.getByText('Pendiente', { exact: true })).toBeVisible();
   await expect(account).toContainText(data.charge.description);
 
-  // FR-MOB-003.17: each thing once. The overdue essay is in the alerts, not again in the list; the
-  // charge is in Estado de cuenta, with no Saldo tile.
-  await expect(work.getByRole('listitem').filter({ hasText: data.studentWork.overdue.title })).toHaveCount(0);
+  // FR-MOB-003.17: the charge is in Estado de cuenta, with no Saldo tile. (Overdue work shows in
+  // the alerts and, item by item, in Tareas: FR-MOB-003.22.)
   await expect(tiles).toHaveCount(3);
   await expect(tiles.filter({ hasText: 'Saldo' })).toHaveCount(0);
 
@@ -113,3 +115,32 @@ test('a guardian with children in two organizations sees both in Todos @FR-MOB-0
     await expect(switcher.getByRole('button', { name: new RegExp(`${s.child} ${marta.lastName}`) })).toContainText(s.school);
   }
 });
+
+test('Inicio lists every child’s work for the week under the alerts, and a row opens it @FR-MOB-003.22', async ({ page }) => {
+  await signIn(page, personas.parent.email);
+  await expect(page).toHaveURL(/\/home$/);
+  await expect(page.getByTestId('attention-count')).toHaveText('4');
+
+  const work = page.getByRole('region', { name: 'Tareas' });
+  // Both children have the overdue essay; each row says whose it is.
+  const overdue = work.getByRole('group', { name: 'Vencidas' }).getByRole('listitem').filter({ hasText: data.studentWork.overdue.title });
+  await expect(overdue).toHaveCount(2);
+  await expect(overdue.filter({ hasText: data.relatedStudents[0] })).toHaveCount(1);
+  await expect(overdue.filter({ hasText: data.relatedStudents[1] })).toHaveCount(1);
+  // Tomorrow's in-class exam.
+  await expect(work.getByRole('group', { name: 'Mañana' }).getByRole('listitem').filter({ hasText: data.studentWork.inClass.title }).first()).toBeVisible();
+  // The attention list comes first.
+  const alertsBox = await page.getByRole('region', { name: 'Requiere tu atención · Todos' }).boundingBox();
+  const workBox = await work.boundingBox();
+  expect(alertsBox && workBox && alertsBox.y < workBox.y).toBe(true);
+
+  await overdue.filter({ hasText: data.relatedStudents[0] }).getByRole('link').click();
+  await expect(page).toHaveURL(/\/courses\/[^/]+\/[^/]+\/assignments\//);
+  await expect(page.getByTestId('assignment-status')).toBeVisible();
+
+  await page.goBack();
+  await page.getByTestId('home-work-all').click();
+  await expect(page).toHaveURL(/\/tareas/);
+  await expect(page.getByTestId('tareas')).toBeVisible();
+});
+

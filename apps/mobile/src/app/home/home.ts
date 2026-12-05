@@ -18,6 +18,7 @@ import { AttentionItem, AttentionList, inAppAlert } from './attention-list';
 import { ChildDetail } from './child-detail';
 import { ALL_CHILDREN, ChildSwitcher, HomeSelection } from './child-switcher';
 import { refreshable } from '../core/screen-refresh';
+import { AgendaItem, WorkAgenda } from './work-agenda';
 
 const SELECTION_KEY = 'skooltrak.home.selection';
 const DANGER_FIRST = { danger: 0, warning: 1 } as const;
@@ -36,7 +37,7 @@ type ChildResult = { studentId: string; name: string; home: ParentChildHomeRespo
 @Component({
   selector: 'mob-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Alert, AttentionList, Button, ChildDetail, ChildSwitcher, EmptyState, HomeBar, Icon, RouterLink, Skeleton],
+  imports: [Alert, AttentionList, Button, ChildDetail, ChildSwitcher, EmptyState, HomeBar, Icon, RouterLink, Skeleton, WorkAgenda],
   template: `
     <mob-home-bar />
     <div class="page" data-testid="family-home">
@@ -63,7 +64,12 @@ type ChildResult = { studentId: string; name: string; home: ParentChildHomeRespo
           <div class="mx body">
             @if (selection() === all) {
               <section class="section" aria-label="Requiere tu atención · Todos">
-                <h2 class="h">Requiere tu atención</h2>
+                <h2 class="h">
+                  Requiere tu atención
+                  @if (allAlerts().length) {
+                    <span class="count" data-testid="attention-count">{{ allAlerts().length }}</span>
+                  }
+                </h2>
                 @if (combined.status() === 'loading') {
                   <div class="skeletons" aria-busy="true" aria-label="Cargando alertas">
                     <div uiSkeleton class="block h-20 w-full"></div>
@@ -89,6 +95,9 @@ type ChildResult = { studentId: string; name: string; home: ParentChildHomeRespo
                   }
                 }
               </section>
+              @if (combined.value()) {
+                <mob-work-agenda [items]="allWork()" />
+              }
             } @else {
               @if (child.error()) {
                 <div uiAlert tone="danger">
@@ -165,9 +174,24 @@ type ChildResult = { studentId: string; name: string; home: ParentChildHomeRespo
       gap: 0.5rem;
     }
     .h {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
       margin: 0;
       font-size: 1rem;
       font-weight: 600;
+    }
+    .count {
+      display: inline-grid;
+      place-items: center;
+      min-width: 1.375rem;
+      height: 1.375rem;
+      padding: 0 0.375rem;
+      border-radius: 9999px;
+      background: var(--color-error);
+      color: var(--color-error-content, #fff);
+      font-size: 0.75rem;
+      font-weight: 700;
     }
     .skeletons {
       display: flex;
@@ -228,6 +252,19 @@ export class Home {
       )
       .sort((a, b) => DANGER_FIRST[a.alert.tone] - DANGER_FIRST[b.alert.tone]),
   );
+
+  /** FR-MOB-003.22: every child's work, each row naming its child when there are several. */
+  protected readonly allWork = computed<AgendaItem[]>(() => {
+    const results = this.combined.value() ?? [];
+    const several = results.length > 1;
+    return results.flatMap((r) =>
+      (r.home?.work ?? []).map((item) => ({
+        item,
+        studentId: r.studentId,
+        child: several ? (r.home?.student.firstName ?? r.name) : null,
+      })),
+    );
+  });
 
   protected readonly child = rxResource({
     params: () => (this.selection() === ALL_CHILDREN ? undefined : this.selection()),

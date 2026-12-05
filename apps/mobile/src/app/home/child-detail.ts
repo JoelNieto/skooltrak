@@ -4,19 +4,15 @@ import { Button } from '#/ui/button';
 import { EmptyState } from '#/ui/empty-state';
 import {
   ACCOUNT_STATUS_LABELS,
-  assignmentTypeOf,
   attendanceKpi,
   averageKpi,
   formatMoney,
   GRADE_BAND_TONES,
   gradeText,
   HomeRecentGrade,
-  HomeWorkItem,
   ParentAccountResponse,
   ParentChildHomeResponse,
   pendingKpi,
-  workDueLabel,
-  workStatusOf,
 } from '@/shared';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
@@ -24,6 +20,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { of } from 'rxjs';
 import { AttentionItem, AttentionList, inAppAlert } from './attention-list';
 import { refreshable } from '../core/screen-refresh';
+import { AgendaItem, WorkAgenda } from './work-agenda';
 
 const shortDate = new Intl.DateTimeFormat('es', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 const dayMonth = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' });
@@ -68,26 +65,22 @@ export function summaryTiles(home: ParentChildHomeResponse): SummaryTile[] {
 }
 
 /**
- * FR-MOB-003.17: the upcoming list leaves out overdue work when *Requiere tu atención* already has
- * an overdue-work alert; without that alert it lists everything.
- */
-export function upcomingWork(home: ParentChildHomeResponse): HomeWorkItem[] {
-  const overdueAlert = home.alerts.some((a) => a.kind === 'OVERDUE_WORK');
-  return overdueAlert ? home.work.filter((w) => w.status !== 'VENCIDA') : home.work;
-}
-
-/**
  * FR-MOB-003.2: one child's Inicio, the same data as the web parent home (FR-HOM-001.19–.23):
  * alerts, KPIs, upcoming work, recent published grades, the account summary and teacher messages.
  */
 @Component({
   selector: 'mob-child-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Alert, AttentionList, Badge, Button, EmptyState],
+  imports: [Alert, AttentionList, Badge, Button, EmptyState, WorkAgenda],
   template: `
     @let child = home();
     <section class="section" [attr.aria-label]="'Requiere tu atención · ' + child.student.firstName">
-      <h2 class="h">Requiere tu atención</h2>
+      <h2 class="h">
+        Requiere tu atención
+        @if (attention().length) {
+          <span class="count" data-testid="attention-count">{{ attention().length }}</span>
+        }
+      </h2>
       @if (attention().length) {
         <mob-attention-list [items]="attention()" (open)="open.emit($event)" />
       } @else {
@@ -99,6 +92,8 @@ export function upcomingWork(home: ParentChildHomeResponse): HomeWorkItem[] {
         />
       }
     </section>
+
+    <mob-work-agenda [items]="work()" [studentId]="child.student.id" />
 
     <section class="kpis" aria-label="Resumen">
       @for (t of tiles(); track t.label) {
@@ -114,31 +109,6 @@ export function upcomingWork(home: ParentChildHomeResponse): HomeWorkItem[] {
       }
     </section>
 
-    <section class="section" aria-label="Próximas tareas y evaluaciones">
-      <h2 class="h">Próximas tareas y evaluaciones</h2>
-      @if (upcoming().length) {
-        <ul class="rows" role="list">
-          @for (item of upcoming(); track item.assignmentId) {
-            <li class="row">
-              <div class="row-main">
-                <span class="row-title">
-                  <span uiBadge [tone]="tone(typeOf(item).tone)" size="sm">{{ typeOf(item).label }}</span>
-                  {{ item.title }}
-                </span>
-                <span class="row-sub">{{ item.course.name }} · {{ due(item) }}</span>
-              </div>
-              <span uiBadge [tone]="tone(statusOf(item).tone)">{{ statusOf(item).label }}</span>
-            </li>
-          }
-        </ul>
-      } @else {
-        <lib-empty-state
-          title="Sin entregas próximas"
-          description="Las tareas y evaluaciones de las próximas dos semanas aparecerán aquí."
-          icon="clipboard-list"
-        />
-      }
-    </section>
 
     <section class="section" aria-label="Calificaciones recientes">
       <h2 class="h">Calificaciones recientes</h2>
@@ -251,6 +221,21 @@ export function upcomingWork(home: ParentChildHomeResponse): HomeWorkItem[] {
       margin: 0;
       font-size: 1rem;
       font-weight: 600;
+    }
+    .h:has(.count) {
+      justify-content: flex-start;
+    }
+    .count {
+      display: inline-grid;
+      place-items: center;
+      min-width: 1.375rem;
+      height: 1.375rem;
+      padding: 0 0.375rem;
+      border-radius: 9999px;
+      background: var(--color-error);
+      color: var(--color-error-content, #fff);
+      font-size: 0.75rem;
+      font-weight: 700;
     }
     .kpis {
       display: grid;
@@ -400,8 +385,10 @@ export class ChildDetail {
   );
   /** FR-MOB-003.17: the summary, value first; the balance lives in *Estado de cuenta*. */
   protected readonly tiles = computed(() => summaryTiles(this.home()));
-  /** FR-MOB-003.17: overdue work already in an alert isn't listed again. */
-  protected readonly upcoming = computed(() => upcomingWork(this.home()));
+  /** FR-MOB-003.22: this child's pending work through the end of the week. */
+  protected readonly work = computed<AgendaItem[]>(() =>
+    this.home().work.map((item) => ({ item, studentId: this.home().student.id, child: null })),
+  );
 
   /** FR-HOM-001.22: only for guardians who may see finances (the child home then has a balance). */
   protected readonly account = rxResource({
@@ -414,15 +401,6 @@ export class ChildDetail {
 
   protected tone(t: string): BadgeTone {
     return t as BadgeTone;
-  }
-  protected typeOf(item: HomeWorkItem) {
-    return assignmentTypeOf(item);
-  }
-  protected statusOf(item: HomeWorkItem) {
-    return workStatusOf(item);
-  }
-  protected due(item: HomeWorkItem): string {
-    return workDueLabel(item);
   }
   protected score(n: number): string {
     return gradeText(n);

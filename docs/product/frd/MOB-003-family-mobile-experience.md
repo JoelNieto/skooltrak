@@ -80,6 +80,7 @@ The mobile app never shows more than the web shows to the same person. Other rol
 - **FR-MOB-003.19**: Notificaciones has a back button, groups notifications under *Hoy*, *Ayer* and the date, and gives each kind its own icon tone. (*Added 2026-12-04, UI audit.*)
 - **FR-MOB-003.20**: Horario picks a day with the same seven-column strip as Tareas, showing this week's dates and no week arrows (*decided 2026-12-04*). Cursos hides the period chooser when the year has one period, labels each course's average bar, and its period summary doesn't repeat the course rows' badges. (*Added 2026-12-04, UI audit.*)
 - **FR-MOB-003.21**: *Más* is the family's menu (*decided 2026-12-04*): rows for Tareas, Horario de clases and Notificaciones (with its unread count) — Tareas and Horario open on the remembered child — then the account details, *Cerrar sesión* and *Eliminar mi cuenta*. *Pagos* joins when FIN-001 ships (FR .12).
+- **FR-MOB-003.22**: Inicio leads with *"Requiere tu atención"* (with its count, each alert marked by its tone), then a *Tareas* section: the pending work of every child (or the focused one) under *Vencidas*, *Hoy*, *Mañana* and *Esta semana*, each row with the child when there are several, the course, the kind and when it is due, opening the assignment; *Ver todas* opens Tareas. Handed-in, graded and exempt work, and work after this week, stay in Tareas. Overdue work shows both as the alert and item by item, which replaces FR .17's overdue rule (*decided 2026-12-04*). On the one-child view the section comes before the summary tiles and replaces *Próximas tareas y evaluaciones*.
 
 ## 4. Business rules
 - **BR-MOB-003.1**: Every list and screen applies the same visibility rules as the web: only linked children, only published grades, only channels whose audience includes the guardian, and finances only with `VIEW_FINANCIALS`.
@@ -178,4 +179,5 @@ Responses are untyped in the generated OpenAPI client (see `docs/api-clients.md`
 | [MOB-003-S12](../slices/MOB-003-S12-notificaciones-por-dia.md) | Notificaciones: a way back, grouped by day | .19 · BR .13 | Done |
 | [MOB-003-S13](../slices/MOB-003-S13-dias-y-cursos.md) | One day strip, and a calmer Cursos | .20 | Done |
 | [MOB-003-S14](../slices/MOB-003-S14-mas-menu-familiar.md) | Más is the family's menu | .21 | Done |
+| [MOB-003-S15](../slices/MOB-003-S15-inicio-tareas.md) | Inicio puts the week's work up front | .22 | In progress |
 | FIN-001 (new slice) | Parent finance pages inside the app | .12 | Proposed |

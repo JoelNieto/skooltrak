@@ -179,5 +179,5 @@ Responses are untyped in the generated OpenAPI client (see `docs/api-clients.md`
 | [MOB-003-S12](../slices/MOB-003-S12-notificaciones-por-dia.md) | Notificaciones: a way back, grouped by day | .19 · BR .13 | Done |
 | [MOB-003-S13](../slices/MOB-003-S13-dias-y-cursos.md) | One day strip, and a calmer Cursos | .20 | Done |
 | [MOB-003-S14](../slices/MOB-003-S14-mas-menu-familiar.md) | Más is the family's menu | .21 | Done |
-| [MOB-003-S15](../slices/MOB-003-S15-inicio-tareas.md) | Inicio puts the week's work up front | .22 | In progress |
+| [MOB-003-S15](../slices/MOB-003-S15-inicio-tareas.md) | Inicio puts the week's work up front | .22 | Done |
 | FIN-001 (new slice) | Parent finance pages inside the app | .12 | Proposed |

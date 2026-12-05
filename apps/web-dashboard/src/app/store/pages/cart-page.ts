@@ -49,7 +49,7 @@ import { StoreApiService } from '../store-api.service';
                       −
                     </button>
                     <span
-                      class="join-item inline-flex h-8 min-w-10 items-center justify-center border-y border-line bg-surface-1 px-3 text-sm font-medium tabular-nums"
+                      class="join-item inline-flex h-8 min-w-10 items-center justify-center border-y border-line bg-surface-1 px-3 text-sm font-medium type-num"
                       aria-live="polite"
                       >{{ line.quantity }}</span
                     >

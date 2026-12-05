@@ -28,7 +28,7 @@ export type MeterTone = 'action' | 'success' | 'warning' | 'danger';
       [attr.aria-label]="label()"
     ></progress>
     @if (showLabel()) {
-      <span class="whitespace-nowrap text-xs text-ink-muted" aria-hidden="true">{{ label() }}</span>
+      <span class="type-num whitespace-nowrap text-xs text-ink-muted" aria-hidden="true">{{ label() }}</span>
     }
   `,
 })

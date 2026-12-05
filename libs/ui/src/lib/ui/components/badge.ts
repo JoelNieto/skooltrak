@@ -25,7 +25,7 @@ export type BadgeSize = 'sm' | 'md';
 @Directive({
   selector: '[uiBadge]',
   host: {
-    class: 'badge badge-soft ui-badge',
+    class: 'badge badge-soft ui-badge type-num',
     '[class.badge-primary]': "tone() === 'action'",
     '[class.badge-info]': "tone() === 'info'",
     '[class.badge-success]': "tone() === 'success'",

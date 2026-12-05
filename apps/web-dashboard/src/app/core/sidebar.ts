@@ -167,7 +167,7 @@ export class SchoolCrest {
                 aria-label="Cambiar colegio"
                 #switcherPanel
               >
-                <p class="px-2 pt-1.5 pb-2 text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">
+                <p class="px-2 pt-1.5 pb-2 text-xs font-semibold text-ink-subtle">
                   Tus colegios
                 </p>
                 @if (schoolsList().length > searchThreshold) {
@@ -262,7 +262,7 @@ export class SchoolCrest {
               @if (compact()) {
                 <div class="mx-1.5 mb-2 h-px bg-line" aria-hidden="true"></div>
               } @else {
-                <p class="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">
+                <p class="px-3 py-1.5 text-xs font-semibold text-ink-subtle">
                   {{ section.title }}
                 </p>
               }

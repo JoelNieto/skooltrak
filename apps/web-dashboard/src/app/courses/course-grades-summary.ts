@@ -58,7 +58,7 @@ const BAND: Record<'AL_DIA' | 'EN_RIESGO', { label: string; tone: BadgeTone }> =
             <p class="text-xs text-ink-muted">Sin notas</p>
           } @else {
             <p class="mt-1 flex items-center gap-2">
-              <span class="text-2xl font-semibold tabular-nums text-ink-strong">{{ s.average | number: '1.1-1' }}</span>
+              <span class="text-2xl font-semibold type-num text-ink-strong">{{ s.average | number: '1.1-1' }}</span>
               <span class="text-sm text-ink-muted">/ {{ s.scale.maximum }}</span>
               @if (s.band) {
                 <span uiBadge size="sm" [tone]="band[s.band].tone">{{ band[s.band].label }}</span>
@@ -77,7 +77,7 @@ const BAND: Record<'AL_DIA' | 'EN_RIESGO', { label: string; tone: BadgeTone }> =
                     >{{ bucket.name }}
                     <span class="text-ink-muted">· {{ bucket.weight | number: '1.0-1' }} %</span></span
                   >
-                  <span class="tabular-nums" [class.text-ink-muted]="bucket.average === null">
+                  <span class="type-num" [class.text-ink-muted]="bucket.average === null">
                     {{ bucket.average === null ? 'Sin notas' : (bucket.average | number: '1.1-1') }}
                   </span>
                 </p>
@@ -116,7 +116,7 @@ const BAND: Record<'AL_DIA' | 'EN_RIESGO', { label: string; tone: BadgeTone }> =
                   <td>{{ grade.bucket }}</td>
                   <td>{{ grade.date | date: 'dd/MM/yyyy' : 'UTC' }}</td>
                   <td class="text-sm text-ink-muted">{{ grade.comment }}</td>
-                  <td class="text-end tabular-nums" [class.text-error]="isBelow(grade.score, s)">
+                  <td class="text-end type-num" [class.text-error]="isBelow(grade.score, s)">
                     {{ grade.excused ? 'Exenta' : grade.score === null ? '—' : (grade.score | number: '1.1-1') }}
                   </td>
                 </tr>

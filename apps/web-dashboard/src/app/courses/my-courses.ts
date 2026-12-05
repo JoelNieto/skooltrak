@@ -283,7 +283,7 @@ const BAND: Record<'AL_DIA' | 'EN_RIESGO', { label: string; tone: BadgeTone }> =
                       <span class="text-sm text-ink-muted">Sin notas</span>
                     } @else {
                       <span class="flex items-center gap-2">
-                        <span class="font-semibold tabular-nums text-ink-strong">
+                        <span class="font-semibold type-num text-ink-strong">
                           {{ course.average | number: '1.1-1' }}
                           <span class="text-xs font-normal text-ink-muted">/ {{ course.scale.maximum }}</span>
                         </span>

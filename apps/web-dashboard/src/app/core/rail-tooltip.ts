@@ -32,7 +32,7 @@ import {
     ></span>
     <span>{{ label() }}</span>
     @if (count(); as c) {
-      <span class="text-xs font-semibold opacity-70 tabular-nums">{{ c > 99 ? '99+' : c }} sin leer</span>
+      <span class="text-xs font-semibold opacity-70 type-num">{{ c > 99 ? '99+' : c }} sin leer</span>
     }`,
 })
 export class RailTooltipBubble {

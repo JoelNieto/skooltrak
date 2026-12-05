@@ -16,7 +16,7 @@ import { firstValueFrom } from 'rxjs';
     <form (submit)="onSubmit($event)" class="flex flex-col gap-6">
       <fieldset class="flex flex-col gap-4">
         @if (!isEdit()) {
-          <legend class="type-caption uppercase tracking-wider text-ink-muted mb-2">Organización</legend>
+          <legend class="type-caption text-ink-muted mb-2">Organización</legend>
         }
         <ui-field label="Nombre" [field]="form.name">
           <input uiInput type="text" id="name" [formField]="form.name" />
@@ -28,7 +28,7 @@ import { firstValueFrom } from 'rxjs';
 
       @if (!isEdit()) {
         <fieldset class="flex flex-col gap-4">
-          <legend class="type-caption uppercase tracking-wider text-ink-muted mb-2">Administrador de la organización</legend>
+          <legend class="type-caption text-ink-muted mb-2">Administrador de la organización</legend>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <ui-field label="Nombre" [field]="form.adminFirstName">
               <input uiInput type="text" id="adminFirstName" autocomplete="off" [formField]="form.adminFirstName" />

@@ -47,7 +47,7 @@ import { CourseChannel, groupChannels, newCount } from './course-channels';
           <!-- FR-ACA-001.29 -->
           <h3
             id="assignment-channels"
-            class="mt-4 mb-1 px-2 text-xs font-semibold tracking-wide text-ink-muted uppercase"
+            class="mt-4 mb-1 px-2 text-xs font-semibold text-ink-muted"
           >
             Preguntas por asignación
           </h3>

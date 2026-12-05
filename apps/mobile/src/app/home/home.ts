@@ -67,7 +67,7 @@ type ChildResult = { studentId: string; name: string; home: ParentChildHomeRespo
                 <h2 class="h">
                   Requiere tu atención
                   @if (allAlerts().length) {
-                    <span class="count" data-testid="attention-count">{{ allAlerts().length }}</span>
+                    <span class="count type-num" data-testid="attention-count">{{ allAlerts().length }}</span>
                   }
                 </h2>
                 @if (combined.status() === 'loading') {

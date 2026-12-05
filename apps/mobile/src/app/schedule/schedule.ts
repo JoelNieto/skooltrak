@@ -115,7 +115,7 @@ const FALLBACK_KEYS = ['skooltrak.courses.child', 'skooltrak.home.selection'];
                         @if (slot.recess) {
                           <div class="recess">
                             <ui-icon name="clock" />
-                            <span>Recreo · {{ clock(slot.startTime) }} – {{ clock(slot.endTime) }}</span>
+                            <span class="type-num">Recreo · {{ clock(slot.startTime) }} – {{ clock(slot.endTime) }}</span>
                           </div>
                         } @else {
                           <a
@@ -125,8 +125,8 @@ const FALLBACK_KEYS = ['skooltrak.courses.child', 'skooltrak.home.selection'];
                             [routerLink]="['/courses', selected(), slot.course.id]"
                           >
                             <span class="time">
-                              <span class="start">{{ clock(slot.startTime) }}</span>
-                              <span class="caption">{{ clock(slot.endTime) }}</span>
+                              <span class="start type-num">{{ clock(slot.startTime) }}</span>
+                              <span class="caption type-num">{{ clock(slot.endTime) }}</span>
                             </span>
                             <mob-course-avatar [color]="color(slot)" [icon]="slot.course.icon" />
                             <span class="row-main">

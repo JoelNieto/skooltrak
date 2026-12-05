@@ -78,7 +78,7 @@ export function summaryTiles(home: ParentChildHomeResponse): SummaryTile[] {
       <h2 class="h">
         Requiere tu atención
         @if (attention().length) {
-          <span class="count" data-testid="attention-count">{{ attention().length }}</span>
+          <span class="count type-num" data-testid="attention-count">{{ attention().length }}</span>
         }
       </h2>
       @if (attention().length) {
@@ -98,7 +98,7 @@ export function summaryTiles(home: ParentChildHomeResponse): SummaryTile[] {
     <section class="kpis" aria-label="Resumen">
       @for (t of tiles(); track t.label) {
         <div class="tile" data-testid="kpi">
-          <span class="tile-value" [class.tile-words]="!t.numeric"
+          <span class="tile-value type-num" [class.tile-words]="!t.numeric"
             >{{ t.value }}@if (t.suffix) {<span class="tile-suffix"> {{ t.suffix }}</span>}</span
           >
           <span class="tile-label">{{ t.label }}</span>
@@ -118,7 +118,7 @@ export function summaryTiles(home: ParentChildHomeResponse): SummaryTile[] {
             <li class="row">
               <div class="row-main">
                 <span class="row-title">{{ g.course.name }}</span>
-                <span class="row-sub">{{ g.title }} · {{ gradeDate(g) }}</span>
+                <span class="row-sub type-num">{{ g.title }} · {{ gradeDate(g) }}</span>
               </div>
               <span uiBadge [tone]="g.band ? tone(bands[g.band]) : 'neutral'">{{ score(g.score) }}</span>
             </li>
@@ -152,7 +152,7 @@ export function summaryTiles(home: ParentChildHomeResponse): SummaryTile[] {
               <dt>Próximo cargo</dt>
               <dd>
                 @if (acc.nextCharge) {
-                  <strong>{{ money(acc.nextCharge.outstanding, acc.currencyCode) }}</strong>
+                  <strong class="type-num">{{ money(acc.nextCharge.outstanding, acc.currencyCode) }}</strong>
                   <span class="row-sub">{{ acc.nextCharge.description || 'Cargo' }} · vence {{ chargeDate(acc.nextCharge.dueDate) }}</span>
                 } @else {
                   <span class="row-sub">Sin cargos pendientes</span>
@@ -163,7 +163,7 @@ export function summaryTiles(home: ParentChildHomeResponse): SummaryTile[] {
               <dt>Último pago</dt>
               <dd>
                 @if (acc.lastPayment) {
-                  <strong>{{ money(acc.lastPayment.amount, acc.currencyCode) }}</strong>
+                  <strong class="type-num">{{ money(acc.lastPayment.amount, acc.currencyCode) }}</strong>
                   <span class="row-sub">{{ chargeDate(acc.lastPayment.paidAt) }}</span>
                 } @else {
                   <span class="row-sub">Sin pagos registrados</span>

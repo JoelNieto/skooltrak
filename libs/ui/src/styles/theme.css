@@ -17,6 +17,9 @@
  * headings, Geist text, Geist Mono codes): https://claude.ai/artifact/RQXcMiWa88ZKmxoC8dSJaS. Tokens marked
  * "derived" fill levels the brand doesn't name (body ink, subtle ink, sunken surface, strong line,
  * control border), chosen for contrast: every ink ≥4.5:1 and control borders ≥3:1 on every surface.
+ * Brand, status and course colours are tuned in OKLCH (DSG-001-S01): deeper and less neon than Tailwind's
+ * defaults, one lightness per family, and the dark theme's statuses at lower chroma than the light theme's.
+ * libs/ui's theme-tokens spec checks the contrast floors in both themes.
  * Surfaces keep this app's model (grey page, white cards); the brand's own pages use the inverse.
  */
 
@@ -71,13 +74,13 @@
   --ui-p-control: #838ca5; /* derived: 3.1:1 on paper */
 
   /* Track Blue: the default action colour when a school has no brand colour */
-  --ui-p-track-blue: #1d4ed8;
-  --ui-p-track-blue-dark: #93c5fd;
+  --ui-p-track-blue: oklch(47% 0.19 263);
+  --ui-p-track-blue-dark: oklch(80% 0.1 258);
 
   /* Runner Orange: "something new is waiting". A fill (ink on it, never white) or accent-text. */
-  --ui-p-runner-orange: #f97316;
-  --ui-p-runner-text: #c2410c;
-  --ui-p-runner-text-dark: #fdba74;
+  --ui-p-runner-orange: oklch(72% 0.17 52);
+  --ui-p-runner-text: oklch(54% 0.16 45);
+  --ui-p-runner-text-dark: oklch(81% 0.1 58);
 }
 
 /* ── 2. Semantic (light) ───────────────────────────────────────────────── */
@@ -161,21 +164,21 @@
  * light and dark surfaces, so one set serves both themes; libs/ui checks the contrast in a spec.
  * Use through ui-course-cover / courseColorVar(), never as raw hex. */
 :root {
-  --color-course-indigo: #4338ca;
+  --color-course-indigo: oklch(48% 0.14 278);
   --color-course-indigo-content: #ffffff;
-  --color-course-teal: #0f766e;
+  --color-course-teal: oklch(48% 0.14 190);
   --color-course-teal-content: #ffffff;
-  --color-course-rose: #be185d;
+  --color-course-rose: oklch(48% 0.14 358);
   --color-course-rose-content: #ffffff;
-  --color-course-violet: #6d28d9;
+  --color-course-violet: oklch(48% 0.14 300);
   --color-course-violet-content: #ffffff;
-  --color-course-amber: #b45309;
+  --color-course-amber: oklch(48% 0.14 62);
   --color-course-amber-content: #ffffff;
-  --color-course-slate: #334155;
+  --color-course-slate: oklch(48% 0.03 255);
   --color-course-slate-content: #ffffff;
-  --color-course-fuchsia: #a21caf;
+  --color-course-fuchsia: oklch(48% 0.14 328);
   --color-course-fuchsia-content: #ffffff;
-  --color-course-green: #15803d;
+  --color-course-green: oklch(48% 0.14 150);
   --color-course-green-content: #ffffff;
 }
 
@@ -198,14 +201,14 @@
   --color-accent-content: oklch(96% 0.018 272.314);
   --color-neutral: var(--ui-inverse);
   --color-neutral-content: var(--ui-inverse-content);
-  --color-info: #1d4ed8;
+  --color-info: oklch(47% 0.19 263);
   --color-info-content: #ffffff;
-  --color-success: #15803d;
+  --color-success: oklch(50% 0.14 152);
   --color-success-content: #ffffff;
   /* Yellow, so warnings never read as Runner Orange ("new"). */
-  --color-warning: #a16207;
+  --color-warning: oklch(50% 0.13 80);
   --color-warning-content: #ffffff;
-  --color-error: #b91c1c;
+  --color-error: oklch(50% 0.15 27);
   --color-error-content: #ffffff;
   /* selector: checkbox/toggle/badge · field: button/input/select · box: card/modal/alert/menu */
   --radius-selector: 0.5rem;
@@ -235,13 +238,13 @@
   --color-accent-content: oklch(15% 0.02 195);
   --color-neutral: var(--ui-inverse);
   --color-neutral-content: var(--ui-inverse-content);
-  --color-info: #93c5fd;
+  --color-info: oklch(80% 0.1 258);
   --color-info-content: #0b1530;
-  --color-success: #4ade80;
+  --color-success: oklch(79% 0.095 152);
   --color-success-content: #0b1530;
-  --color-warning: #facc15;
+  --color-warning: oklch(79% 0.09 80);
   --color-warning-content: #0b1530;
-  --color-error: #f87171;
+  --color-error: oklch(79% 0.1 27);
   --color-error-content: #0b1530;
   --radius-selector: 0.5rem;
   --radius-field: 0.5rem;
@@ -364,6 +367,12 @@
   font-size: 0.8125rem;
   line-height: 1.25rem;
   font-weight: 400;
+}
+
+/* Tabular figures (FR-DSG-001.3): digits of equal width so numbers line up in columns and don't jitter.
+ * Put it on the element that holds the number (stat values, averages, money, times, counts). */
+@utility type-num {
+  font-variant-numeric: tabular-nums;
 }
 
 /* ── Base element styles shared by both apps ───────────────────────────── */
@@ -701,7 +710,7 @@ h3 {
 .ui-table-count {
   font-size: 0.8125rem;
   color: var(--ui-ink-subtle);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums; /* same as type-num; plain CSS here */
   white-space: nowrap;
 }
 

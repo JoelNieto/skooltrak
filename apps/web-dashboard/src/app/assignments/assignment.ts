@@ -77,7 +77,7 @@ type AssignmentDetail = {
               </span>
               <div class="flex min-w-0 flex-col gap-2">
                 <div class="flex flex-wrap items-center gap-2 text-sm">
-                  <span class="font-semibold uppercase tracking-wide text-ink-muted">{{ vm.type.label }}</span>
+                  <span class="font-semibold text-ink-muted">{{ vm.type.label }}</span>
                   <span class="text-ink-subtle" aria-hidden="true">·</span>
                   <a class="font-medium text-ink hover:text-action hover:underline" [routerLink]="['/courses', assignment.course.id]">
                     {{ assignment.course.name }}
@@ -105,7 +105,7 @@ type AssignmentDetail = {
 
             @if (vm.next; as next) {
               <div class="flex shrink-0 flex-col gap-1 rounded-xl bg-surface-0 px-4 py-3 md:min-w-56 md:text-right">
-                <span class="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                <span class="text-xs font-semibold text-ink-muted">
                   {{ vm.dueRows.length > 1 ? 'Próxima entrega' : 'Fecha de entrega' }}
                 </span>
                 <span class="font-semibold text-ink-strong first-letter:uppercase">{{ next.day }}</span>

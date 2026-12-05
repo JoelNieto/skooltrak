@@ -12,12 +12,12 @@ type StatCardColor = 'primary' | 'secondary' | 'accent' | 'info' | 'success' | '
     <div uiCard>
       <div uiCardBody class="p-4">
         <div class="flex items-center justify-between">
-          <p class="type-caption uppercase tracking-wider text-ink-muted">{{ label() }}</p>
+          <p class="type-caption text-ink-muted">{{ label() }}</p>
           @if (icon(); as iconName) {
             <ui-icon [name]="iconName" class="text-lg" [class]="iconColorClass()" />
           }
         </div>
-        <div class="font-display text-2xl font-bold text-ink-strong mt-1">{{ value() }}</div>
+        <div class="type-num font-display text-2xl font-bold text-ink-strong mt-1">{{ value() }}</div>
         @if (helper()) {
           <p class="type-caption text-ink-muted mt-1">{{ helper() }}</p>
         }

@@ -211,7 +211,7 @@ const longDate = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric'
                 [attr.aria-current]="slot.state === 'NOW' ? 'time' : null"
               >
                 <span
-                  class="text-xs tabular-nums"
+                  class="text-xs type-num"
                   [class]="slot.state === 'NOW' ? 'font-semibold text-primary' : 'text-ink-muted'"
                   >{{ slot.startTime }}</span
                 >
@@ -375,7 +375,7 @@ const longDate = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric'
                   } @else {
                     <span class="flex-1"></span>
                   }
-                  <strong class="w-10 text-right tabular-nums text-ink-strong">{{
+                  <strong class="w-10 text-right type-num text-ink-strong">{{
                     course.average === null ? '—' : gradeText(course.average)
                   }}</strong>
                 </li>

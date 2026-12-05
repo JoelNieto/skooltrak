@@ -15,7 +15,7 @@ import { AdminNavGroup } from '../admin-nav';
     <nav aria-label="Secciones de administración" class="flex flex-col gap-5">
       @for (group of groups(); track group.title) {
         <div class="flex flex-col gap-0.5">
-          <p class="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">{{ group.title }}</p>
+          <p class="mb-1.5 px-3 text-xs font-semibold text-ink-subtle">{{ group.title }}</p>
           @for (item of group.items; track item.path) {
             <a
               [routerLink]="item.path ? ['/admin', item.path] : ['/admin']"

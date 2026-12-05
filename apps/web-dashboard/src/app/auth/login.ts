@@ -242,9 +242,7 @@ import { LoginHero } from './login-hero';
       align-items: center;
       gap: 0.625rem;
       margin: 0;
-      font: 500 0.75rem/1 var(--lg-mono);
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
+      font: 500 0.8125rem/1 var(--font-sans);
       color: var(--ui-ink);
     }
     .eyebrow-dot {
@@ -358,9 +356,7 @@ import { LoginHero } from './login-hero';
       display: flex;
       align-items: center;
       gap: 0.875rem;
-      font: 500 0.6875rem/1 var(--lg-mono);
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
+      font: 500 0.8125rem/1 var(--font-sans);
       color: var(--ui-ink-muted);
     }
     .or-divider::before,

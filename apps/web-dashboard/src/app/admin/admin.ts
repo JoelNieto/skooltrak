@@ -98,7 +98,7 @@ import { AdminSettingsRail } from './components/admin-settings-rail';
           @if (current(); as section) {
             @if (section.item.path) {
               <div class="flex max-w-140 flex-col gap-1">
-                <span class="text-xs font-semibold uppercase tracking-[0.06em] text-ink-subtle">{{ section.group.title }}</span>
+                <span class="text-xs font-semibold text-ink-subtle">{{ section.group.title }}</span>
                 <h2 id="admin-section-title" class="type-heading-md text-ink-strong">{{ section.item.label }}</h2>
                 <p class="text-ink-muted">{{ section.item.description }}</p>
               </div>

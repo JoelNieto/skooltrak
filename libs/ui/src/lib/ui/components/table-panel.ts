@@ -54,7 +54,7 @@ let nextId = 0;
       </select>
     </label>
     <p class="ui-paginator-range" [id]="rangeId" aria-live="polite">
-      <span class="tabular-nums">{{ first() }}–{{ last() }}</span> de <span class="tabular-nums">{{ total() }}</span>
+      <span class="type-num">{{ first() }}–{{ last() }}</span> de <span class="type-num">{{ total() }}</span>
     </p>
     <nav class="ui-paginator-pages" [attr.aria-label]="label()">
       <button
@@ -78,7 +78,7 @@ let nextId = 0;
             size="sm"
             iconOnly
             type="button"
-            class="tabular-nums"
+            class="type-num"
             [variant]="item === page() ? 'primary' : 'ghost'"
             [attr.aria-current]="item === page() ? 'page' : null"
             [attr.aria-label]="'Página ' + item"

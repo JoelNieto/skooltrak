@@ -74,7 +74,7 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
             <div>
               <h1 class="title">{{ d.course.name }}</h1>
               @if (schedule()) {
-                <p class="head-sub">{{ schedule() }}</p>
+                <p class="head-sub type-num">{{ schedule() }}</p>
               }
             </div>
           </div>
@@ -106,15 +106,15 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
         <section class="mx figures" aria-label="Resumen del curso">
           <div class="box figure">
             <span class="caption">Promedio</span>
-            <span class="value" [attr.data-band]="d.band">{{ score(d.average) }}</span>
+            <span class="value type-num" [attr.data-band]="d.band">{{ score(d.average) }}</span>
           </div>
           <div class="box figure">
             <span class="caption">Asistencia</span>
-            <span class="value">{{ d.attendance.rate === null ? '—' : pct(d.attendance.rate) }}</span>
+            <span class="value type-num">{{ d.attendance.rate === null ? '—' : pct(d.attendance.rate) }}</span>
           </div>
           <div class="box figure">
             <span class="caption">Entregas</span>
-            <span class="value">{{ d.submissions.total ? d.submissions.handedIn + '/' + d.submissions.total : '—' }}</span>
+            <span class="value type-num">{{ d.submissions.total ? d.submissions.handedIn + '/' + d.submissions.total : '—' }}</span>
           </div>
         </section>
 
@@ -163,7 +163,7 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
                         <span class="row-icon" [attr.data-tone]="statusOf(item).tone"><ui-icon [name]="workIcon(item)" /></span>
                         <span class="row-main">
                           <span class="strong">{{ item.title }}</span>
-                          <span class="sub">{{ due(item) }}</span>
+                          <span class="sub type-num">{{ due(item) }}</span>
                         </span>
                         <span uiBadge [tone]="tone(statusOf(item).tone)">{{ statusOf(item).label }}</span>
                       </a>
@@ -185,12 +185,12 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
                     <li class="row">
                       <span class="row-main">
                         <span class="strong">{{ g.title }}</span>
-                        <span class="sub">{{ gradeSub(g) }}</span>
+                        <span class="sub type-num">{{ gradeSub(g) }}</span>
                       </span>
                       @if (g.excused) {
                         <span uiBadge tone="neutral">Exenta</span>
                       } @else {
-                        <span class="grade" [attr.data-band]="g.band">{{ score(g.score) }}</span>
+                        <span class="grade type-num" [attr.data-band]="g.band">{{ score(g.score) }}</span>
                       }
                     </li>
                   }
@@ -213,7 +213,7 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
                   @for (row of attendanceRows(); track row.status) {
                     <li class="row">
                       <span class="row-main strong">{{ row.label }}</span>
-                      <span class="grade">{{ row.count }}</span>
+                      <span class="grade type-num">{{ row.count }}</span>
                     </li>
                   }
                 </ul>

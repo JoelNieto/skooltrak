@@ -43,7 +43,7 @@ export function inAppAlert(alert: ParentAlertItem, studentId: string): ParentAle
               <span class="who" data-testid="alert-child">{{ item.child.name }} · {{ item.child.school }}</span>
             }
             <strong class="title">{{ item.alert.title }}</strong>
-            <span class="detail">{{ item.alert.detail }}</span>
+            <span class="detail type-num">{{ item.alert.detail }}</span>
             <button type="button" class="action tap" (click)="open.emit(item.alert.action.link)">
               {{ item.alert.action.label }}
             </button>
@@ -81,11 +81,11 @@ export function inAppAlert(alert: ParentAlertItem, studentId: string): ParentAle
       width: 2.25rem;
       height: 2.25rem;
       border-radius: var(--radius-field);
-      background: color-mix(in oklab, var(--color-warning) 15%, transparent);
+      background: color-mix(in oklab, var(--color-warning) var(--ui-action-subtle-amount), var(--ui-surface-1));
       color: var(--color-warning);
     }
     .ico-danger {
-      background: color-mix(in oklab, var(--color-error) 15%, transparent);
+      background: color-mix(in oklab, var(--color-error) var(--ui-action-subtle-amount), var(--ui-surface-1));
       color: var(--color-error);
     }
     .text {

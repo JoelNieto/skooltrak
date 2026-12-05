@@ -40,6 +40,6 @@ export class Chip {
 /** The count after a chip's label: lighter, in tabular figures. */
 @Directive({
   selector: '[uiChipCount]',
-  host: { class: 'ui-chip__count text-xs font-medium tabular-nums opacity-75' },
+  host: { class: 'ui-chip__count text-xs font-medium type-num opacity-75' },
 })
 export class ChipCount {}

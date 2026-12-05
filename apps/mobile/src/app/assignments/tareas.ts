@@ -83,7 +83,7 @@ type Filter = 'all' | 'pending' | 'overdue';
             </div>
           } @else if (work.value(); as view) {
             <div class="weekbar">
-              <span class="range" data-testid="week-range">{{ range(view) }}</span>
+              <span class="range type-num" data-testid="week-range">{{ range(view) }}</span>
               <span class="nav">
                 @if (view.week !== currentWeek(view)) {
                   <button uiChip type="button" (click)="shownWeek.set(null)">Esta semana</button>
@@ -165,7 +165,7 @@ type Filter = 'all' | 'pending' | 'overdue';
                   <mob-course-avatar [color]="item.course.color" [icon]="item.course.icon" />
                   <span class="row-main">
                     <span class="row-title">{{ item.title }}</span>
-                    <span class="row-sub">{{ subtitle(item, late) }}</span>
+                    <span class="row-sub type-num">{{ subtitle(item, late) }}</span>
                   </span>
                   <span uiBadge size="sm" [tone]="statusOf(item).tone">{{ statusOf(item).label }}</span>
                 </a>

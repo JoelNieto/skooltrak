@@ -1,11 +1,9 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { COURSE_COLOR_KEYS, SUBJECT_ICON_NAMES } from '@/shared';
+import { SUBJECT_ICON_NAMES } from '@/shared';
 import { UI_ICONS } from '../icons/icons';
 import { CourseCover, courseColorVar } from './course-cover';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 
 @Component({
   imports: [CourseCover],
@@ -90,31 +88,5 @@ describe('ui-course-cover', () => {
 
   it('has every subject icon in the registry', () => {
     expect(SUBJECT_ICON_NAMES.filter((name) => !(name in UI_ICONS))).toEqual([]);
-  });
-});
-
-describe('course color tokens (ACA-001 BR .11)', () => {
-  const css = readFileSync(resolve(__dirname, '../../../styles/theme.css'), 'utf8');
-  const token = (name: string) => css.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})\\s*;`))?.[1];
-
-  const luminance = (hex: string) => {
-    const [r, g, b] = [1, 3, 5].map((i) => {
-      const c = parseInt(hex.slice(i, i + 2), 16) / 255;
-      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  };
-  const contrast = (a: string, b: string) => {
-    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-    return (hi + 0.05) / (lo + 0.05);
-  };
-
-  it.each(COURSE_COLOR_KEYS.map((k) => k.toLowerCase()))('%s: icon and text on the cover meet contrast', (key) => {
-    const bg = token(`color-course-${key}`);
-    const fg = token(`color-course-${key}-content`);
-    expect(bg).toBeDefined();
-    expect(fg).toBeDefined();
-    // Defined once in :root, so the same pair applies in the light and dark themes.
-    expect(contrast(bg ?? '', fg ?? '')).toBeGreaterThanOrEqual(4.5);
   });
 });

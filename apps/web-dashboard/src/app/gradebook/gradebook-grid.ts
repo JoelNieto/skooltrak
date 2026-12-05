@@ -386,12 +386,12 @@ let nextId = 0;
                       }
                     </td>
                   } @else {
-                    <td class="text-center tabular-nums" [class.text-error]="isBelowPass(cell.score, book)">
+                    <td class="text-center type-num" [class.text-error]="isBelowPass(cell.score, book)">
                       {{ cell.excused ? 'EX' : cell.score === null ? '—' : (cell.score | number: '1.1-1') }}
                     </td>
                   }
                 }
-                <td class="border-s border-line text-center font-semibold tabular-nums">
+                <td class="border-s border-line text-center font-semibold type-num">
                   @if (row.average === null) {
                     <span class="text-xs font-normal text-ink-muted">Sin notas</span>
                   } @else {
@@ -422,9 +422,9 @@ let nextId = 0;
               <tr>
                 <th scope="row" class="sticky left-0 z-10 bg-surface-1">Promedio del grupo</th>
                 @for (average of v.footer.columns; track $index) {
-                  <td class="text-center tabular-nums">{{ average === null ? '—' : (average | number: '1.1-1') }}</td>
+                  <td class="text-center type-num">{{ average === null ? '—' : (average | number: '1.1-1') }}</td>
                 }
-                <td class="border-s border-line text-center font-semibold tabular-nums">
+                <td class="border-s border-line text-center font-semibold type-num">
                   {{ v.footer.average === null ? '—' : (v.footer.average | number: '1.1-1') }}
                 </td>
                 <td></td>
@@ -447,7 +447,7 @@ let nextId = 0;
           </button>
         </div>
         <p class="mt-3 flex flex-wrap items-center gap-2">
-          <span class="text-2xl font-semibold tabular-nums text-ink-strong">
+          <span class="text-2xl font-semibold type-num text-ink-strong">
             {{ p.cell.excused ? 'EX' : p.cell.score === null ? '—' : (p.cell.score | number: '1.1-1') }}
           </span>
           @if (p.cell.excused) {
@@ -485,7 +485,7 @@ let nextId = 0;
           <ol class="mt-2 flex flex-col gap-3" aria-label="Historial de cambios">
             @for (revision of history.value()?.revisions ?? []; track revision.id) {
               <li class="text-sm">
-                <p class="font-medium tabular-nums text-ink-strong">
+                <p class="font-medium type-num text-ink-strong">
                   {{ scoreText(revision.previousScore) }} → {{ revision.excused ? 'Exenta' : scoreText(revision.score) }}
                 </p>
                 <p class="text-ink">{{ revision.reason }}</p>

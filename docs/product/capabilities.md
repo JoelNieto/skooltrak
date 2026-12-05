@@ -138,6 +138,15 @@ Code: `apps/mobile` (Angular + Capacitor 8; native projects in `apps/mobile/andr
 | Student experience (scoped channels, assignments, schedule) | Planned (no FRD yet) | — |
 | Parent finance pages inside the app | Planned (slice to add to FIN-001) | [FIN-001](frd/FIN-001-financing-module.md) |
 
+## DSG: Design system
+The look shared by every app: tokens, type, colour, school branding and the shared components. Owns no data.
+Code: `libs/ui` (`styles/theme.css`, components), `libs/shared/src/lib/school-colors.ts`; consumers `apps/web-dashboard`, `apps/web-admin`, `apps/mobile`
+
+| Capability | Status | FRD |
+|---|---|---|
+| Tokens (surfaces, ink, lines, action, status, course colours), type scale, dark theme, contrast floors | Live | — |
+| A more premium look: own palette, tabular numbers, sentence-case labels, school colour ramps, quieter family-app rows, avatar switcher, summary course header, inset grouped lists, web tables, page headers, ⌘K | Partial (in progress: S01 tuned palette and numbers that line up; S02–S09 proposed, from the 2026-12-05 design review) | [DSG-001](frd/DSG-001-premium-visual-pass.md) |
+
 ## PLT: Platform Administration
 Code: `apps/web-admin`, `apps/admin-backend`
 

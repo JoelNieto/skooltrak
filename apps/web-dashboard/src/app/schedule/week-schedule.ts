@@ -262,7 +262,7 @@ const PX_PER_MINUTE = 1.6;
             aria-label="Siguiente clase"
             class="flex flex-col gap-1 rounded-2xl border border-line bg-surface-1 px-6 py-5"
           >
-            <span class="text-xs font-semibold tracking-wide text-ink-muted uppercase">{{ n.label }}</span>
+            <span class="text-xs font-semibold text-ink-muted">{{ n.label }}</span>
             <span class="font-display text-lg font-medium text-ink-strong">{{ n.name }}</span>
             <span class="text-sm text-ink-muted">{{ n.detail }}</span>
           </section>

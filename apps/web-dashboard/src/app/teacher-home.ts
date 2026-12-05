@@ -244,7 +244,7 @@ const longDate = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric'
                   [attr.aria-current]="slot.state === 'NOW' ? 'time' : null"
                 >
                   <span
-                    class="w-28 shrink-0 text-sm tabular-nums"
+                    class="w-28 shrink-0 text-sm type-num"
                     [class]="slot.state === 'NOW' ? 'font-semibold text-primary' : 'text-ink-muted'"
                   >
                     {{ slot.startTime }} – {{ slot.endTime }}

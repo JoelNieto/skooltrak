@@ -59,7 +59,7 @@ interface EventView {
   ariaLabel: string;
 }
 
-const CELL_NUMBER = 'grid size-7 place-items-center rounded-full text-sm tabular-nums transition-colors';
+const CELL_NUMBER = 'grid size-7 place-items-center rounded-full text-sm type-num transition-colors';
 const DAY_KEY = 'yyyy-MM-dd';
 
 /**
@@ -121,9 +121,8 @@ const DAY_KEY = 'yyyy-MM-dd';
       <div class="overflow-hidden rounded-2xl border border-line bg-surface-1">
         <div class="grid grid-cols-7 border-b border-line" aria-hidden="true">
           @for (name of weekdays(); track $index) {
-            <div class="py-2 text-center text-xs font-semibold uppercase tracking-wide text-ink-muted">
-              <span class="@2xl:hidden">{{ name.narrow }}</span>
-              <span class="hidden @2xl:inline">{{ name.short }}</span>
+            <div class="py-2 text-center text-xs font-semibold text-ink-muted">
+              {{ name }}
             </div>
           }
         </div>
@@ -232,7 +231,7 @@ const DAY_KEY = 'yyyy-MM-dd';
       <span class="h-3.5 w-1 shrink-0 rounded-full" [style.background-color]="event.color"></span>
       <span class="min-w-0 flex-1 truncate font-medium text-ink-strong">{{ event.title }}</span>
       @if (!event.allDay) {
-        <time class="hidden shrink-0 tabular-nums text-ink-muted @4xl:inline" [attr.datetime]="event.iso">
+        <time class="hidden shrink-0 type-num text-ink-muted @4xl:inline" [attr.datetime]="event.iso">
           {{ event.time }}
         </time>
       }
@@ -250,7 +249,7 @@ const DAY_KEY = 'yyyy-MM-dd';
         }
       </span>
       @if (!event.allDay) {
-        <time class="shrink-0 text-xs tabular-nums text-ink-muted" [attr.datetime]="event.iso">{{ event.time }}</time>
+        <time class="shrink-0 text-xs type-num text-ink-muted" [attr.datetime]="event.iso">{{ event.time }}</time>
       }
     </ng-template>
   `,
@@ -305,10 +304,8 @@ export class MonthCalendar {
     const first = startOfWeek(this.today, { weekStartsOn: this.weekStartsOn() });
     return Array.from({ length: 7 }, (_, i) => {
       const day = addDays(first, i);
-      return {
-        short: format(day, 'EEE', { locale: es }).replace('.', ''),
-        narrow: format(day, 'EEEEE', { locale: es }),
-      };
+      // Short sentence-case names ("lun", "mar"), at every width.
+      return format(day, 'EEE', { locale: es }).replace('.', '').toLowerCase();
     });
   });
 

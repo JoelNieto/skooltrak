@@ -74,9 +74,7 @@ const MODULES = ['Asistencia', 'Calificaciones', 'Mensajes', 'Horarios', 'Tareas
       align-items: center;
       gap: 0.625rem;
       margin: 0;
-      font: 500 0.75rem/1 var(--lg-mono);
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
+      font: 500 0.8125rem/1 var(--font-sans);
       color: var(--ui-ink);
     }
     .hero-dot {

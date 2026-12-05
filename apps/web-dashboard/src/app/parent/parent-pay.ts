@@ -90,7 +90,7 @@ interface CheckoutResult {
         <form uiCard class="p-4 md:p-5 flex flex-col gap-4" (submit)="submit($event)" aria-labelledby="card-title">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 id="card-title" class="font-semibold text-ink-strong">Tarjeta</h2>
-            <span class="text-xs font-semibold uppercase tracking-wide text-warning">Modo de prueba</span>
+            <span class="text-xs font-semibold text-warning">Modo de prueba</span>
           </div>
           <details class="text-sm text-ink-muted">
             <summary class="cursor-pointer">Tarjetas de prueba</summary>

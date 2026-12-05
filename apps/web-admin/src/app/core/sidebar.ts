@@ -9,7 +9,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
   template: `<div class="flex items-center justify-between px-4 pt-4 pb-2">
       <h1 class="flex items-center gap-2">
         <ui-brand-logo class="h-7" />
-        <span class="font-mono text-xs font-medium uppercase tracking-widest text-ink-muted">Admin</span>
+        <span class="font-mono text-xs font-medium text-ink-muted">Admin</span>
       </h1>
     </div>
     <nav class="p-2 flex flex-col gap-8 flex-1 min-h-0 overflow-y-auto">
@@ -104,7 +104,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
             <span class="ml-3">Usuarios</span>
           </a>
         </li>
-        <li class="px-2 text-xs uppercase text-ink-muted">Administración</li>
+        <li class="px-2 text-xs text-ink-muted">Administración</li>
         <li>
           <a
             routerLink="parent-management"
@@ -145,7 +145,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
             <span class="ml-3">Eventos</span>
           </a>
         </li>
-        <li class="px-2 text-xs uppercase text-ink-muted">Estudiante</li>
+        <li class="px-2 text-xs text-ink-muted">Estudiante</li>
         <li>
           <a
             routerLink="student/schedule"
@@ -186,7 +186,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
             <span class="ml-3">Asistencia</span>
           </a>
         </li>
-        <li class="px-2 text-xs uppercase text-ink-muted">Docente</li>
+        <li class="px-2 text-xs text-ink-muted">Docente</li>
         <li>
           <a
             routerLink="teacher/attendance"
@@ -217,7 +217,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
             <span class="ml-3">Reportes</span>
           </a>
         </li>
-        <li class="px-2 text-xs uppercase text-ink-muted">Padres</li>
+        <li class="px-2 text-xs text-ink-muted">Padres</li>
         <li>
           <a
             routerLink="parent/portal"

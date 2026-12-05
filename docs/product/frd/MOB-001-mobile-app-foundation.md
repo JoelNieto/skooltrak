@@ -145,4 +145,4 @@ Prerequisite (platform work, not a slice): build the `staging` and `dev` environ
 | [MOB-001-S09](../slices/MOB-001-S09-taps-answer.md) | Taps answer at once (pressed states) | .18 | Done |
 | [MOB-001-S10](../slices/MOB-001-S10-screens-settle.md) | What changes on a screen settles in (lists, reloads, choices, badges) | .19 | Done |
 | [MOB-001-S11](../slices/MOB-001-S11-conversations-move.md) | Conversations move smoothly (tab bar, sent messages) | .20 | Done |
-| [MOB-001-S12](../slices/MOB-001-S12-haptics.md) | A light touch back (haptics; needs a store build) | .21 · BR .13 | In progress |
+| [MOB-001-S12](../slices/MOB-001-S12-haptics.md) | A light touch back (haptics; needs a store build) | .21 · BR .13 | Done |

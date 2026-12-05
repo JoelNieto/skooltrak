@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [MOB-001](../frd/MOB-001-mobile-app-foundation.md) |
 | **Implements** | FR-MOB-001.21 · BR-MOB-001.13 |
-| **Status** | In progress |
+| **Status** | Done |
 | **Branch** | `feat/MOB-001-S12-haptics` |
 | **Estimate** | 1 day (plus a store build) |
 | **Source** | Motion audit of the family app, 2026-12-04 (item 8) |

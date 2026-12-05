@@ -137,9 +137,9 @@ Prerequisite (platform work, not a slice): build the `staging` and `dev` environ
 | [MOB-001-S01](../slices/MOB-001-S01-sign-in-and-out.md) | Sign in and out on the phone (app shell, bearer sign-in, secure storage, web-only screen) | .1 .2 .3 .4 .5 .8 | In review |
 | [MOB-001-S02](../slices/MOB-001-S02-choose-my-school.md) | Choose my school (organizations list, active organization, school branding) | .6 .7 | In review |
 | [MOB-001-S03](../slices/MOB-001-S03-updates-without-the-store.md) | Updates without the store (Capgo channels, automatic rollback) | .9 .10 | In progress (live updates verified on iPhone; environments, CI and rollback drill to do) |
-| [MOB-001-S04](../slices/MOB-001-S04-delete-my-account.md) | Delete my account (30 days, then automatic; keep it by signing in) | .11 · BR .7–.10 | In progress |
+| [MOB-001-S04](../slices/MOB-001-S04-delete-my-account.md) | Delete my account (30 days, then automatic; keep it by signing in) | .11 · BR .7–.10 | Done |
 | MOB-001-S05 | Store-ready build (TestFlight and Play internal testing, privacy labels, demo accounts) | .1 | Proposed |
-| [MOB-001-S06](../slices/MOB-001-S06-feels-like-a-phone-app.md) | Feels like a phone app (fresh data on return, pull to refresh, Android back, scroll position, 44-point taps) | .12 .13 .14 .15 · §8 touch targets | In progress |
+| [MOB-001-S06](../slices/MOB-001-S06-feels-like-a-phone-app.md) | Feels like a phone app (fresh data on return, pull to refresh, Android back, scroll position, 44-point taps) | .12 .13 .14 .15 · §8 touch targets | Done |
 | [MOB-001-S07](../slices/MOB-001-S07-swipe-back-on-ios.md) | Swipe back on iOS | .16 · BR .11 | Done |
 | [MOB-001-S08](../slices/MOB-001-S08-screen-transitions.md) | Screens move like a phone app (slide in and out, tabs fade) | .17 · BR .12 | Done |
 | [MOB-001-S09](../slices/MOB-001-S09-taps-answer.md) | Taps answer at once (pressed states) | .18 | Done |

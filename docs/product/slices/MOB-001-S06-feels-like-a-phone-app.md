@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [MOB-001](../frd/MOB-001-mobile-app-foundation.md) |
 | **Implements** | FR-MOB-001.12, .13, .14, .15 · §8 touch targets |
-| **Status** | In progress |
+| **Status** | Done |
 | **Branch** | `feat/MOB-001-S06-phone-feel` |
 | **Estimate** | 3 days |
 | **Source** | Mobile design audit, 2026-12-04 (items 1–4) |
@@ -67,7 +67,7 @@ Then every button, link, chip, tab and alert action has a tap area of at least 4
   - `uiButton size="sm"` (32 px, 24 uses including every *Reintentar* and the assignment's *Escribir*).
   - Mensajes' segment buttons and chips (36 px), `uiChip` (40 px), the Cursos header's *Tareas* link (40 px).
   - Fix by tap area (padding or an invisible hit layer), not by changing the look. A `libs/ui` change must not change the web app's look.
-- [x] Tests (Android phone and iPhone check still to do): mobile unit (away-time threshold, back-button decisions per route, the pull directive); Playwright e2e for pull to refresh, scroll restoration and minimum tap sizes (a check that measures every interactive element on the main screens). Back button and app resume are checked on a device (Android phone and iPhone) and recorded in the PR.
+- [x] Tests (checked on an Android phone and an iPhone, 2026-12-05): mobile unit (away-time threshold, back-button decisions per route, the pull directive); Playwright e2e for pull to refresh, scroll restoration and minimum tap sizes (a check that measures every interactive element on the main screens). Back button and app resume are checked on a device (Android phone and iPhone) and recorded in the PR.
 
 ## Out of scope for this slice
 - Haptics (would need a new native plugin, `@capacitor/haptics`).
@@ -76,7 +76,7 @@ Then every button, link, chip, tab and alert action has a tap area of at least 4
 - Live updates while the screen is open (push or sockets): MOB-002.
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Checked on an Android phone and an iPhone (back button, return from background, pull to refresh)
+- [x] Acceptance criteria pass
+- [x] Checked on an Android phone and an iPhone (back button, return from background, pull to refresh)
 - [x] The web app's look is unchanged by any `libs/ui` change (none made)
 - [x] FRD slice table + `capabilities.md` updated

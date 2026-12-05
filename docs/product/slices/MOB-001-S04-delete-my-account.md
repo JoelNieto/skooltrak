@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [MOB-001](../frd/MOB-001-mobile-app-foundation.md) |
 | **Implements** | FR-MOB-001.11, BR-MOB-001.7, BR-MOB-001.8, BR-MOB-001.9, BR-MOB-001.10 |
-| **Status** | In progress |
+| **Status** | Done |
 | **Branch** | `feat/MOB-001-S04-delete-account` |
 | **Estimate** | ≤ 3 days |
 
@@ -64,6 +64,6 @@ Scenario: The account is deleted after 30 days @BR-MOB-001.10
 - Deleting accounts of other roles.
 
 ## Done checklist
-- [ ] Acceptance criteria pass
+- [x] Acceptance criteria pass
 - [x] Wrong-role and other-user access refused (test)
 - [x] FRD slice table + `capabilities.md` updated

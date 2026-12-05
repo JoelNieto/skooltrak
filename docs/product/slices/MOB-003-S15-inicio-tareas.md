@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [MOB-003](../frd/MOB-003-family-mobile-experience.md) |
 | **Implements** | FR-MOB-003.22 (revises FR-MOB-003.17's overdue rule) |
-| **Status** | In progress |
+| **Status** | Done |
 | **Branch** | `feat/MOB-003-S15-inicio-tareas` |
 | **Estimate** | 1–2 days |
 | **Source** | Inicio redesign, 2026-12-04 (*decided: attention first, then Tareas; overdue plus this week*) |

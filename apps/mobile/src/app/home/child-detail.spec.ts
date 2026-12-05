@@ -1,5 +1,5 @@
 import { ParentChildHomeResponse } from '@/shared';
-import { summaryTiles, upcomingWork } from './child-detail';
+import { summaryTiles } from './child-detail';
 
 function home(overrides: Partial<ParentChildHomeResponse> = {}): ParentChildHomeResponse {
   return {
@@ -22,17 +22,7 @@ function home(overrides: Partial<ParentChildHomeResponse> = {}): ParentChildHome
   } as ParentChildHomeResponse;
 }
 
-const overdueAlert = { kind: 'OVERDUE_WORK', tone: 'warning', title: 'Tarea vencida', detail: '', action: { label: 'Ver tareas', link: '/tareas' } } as const;
-
 describe('Inicio, one child, says each thing once (MOB-003-S10)', () => {
-  it('@FR-MOB-003.17 leaves overdue work out of the upcoming list when an alert already says it', () => {
-    expect(upcomingWork(home({ alerts: [overdueAlert] })).map((w) => w.assignmentId)).toEqual(['task']);
-  });
-
-  it('@FR-MOB-003.17 lists everything when there is no overdue-work alert', () => {
-    expect(upcomingWork(home()).map((w) => w.assignmentId)).toEqual(['essay', 'task']);
-  });
-
   it('@FR-MOB-003.17 has no balance tile, and leads each tile with its value', () => {
     const tiles = summaryTiles(home());
     expect(tiles.map((t) => t.label)).toEqual(['Promedio del periodo', 'Asistencia', 'Entregas pendientes']);

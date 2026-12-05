@@ -36,7 +36,7 @@ export function inAppAlert(alert: ParentAlertItem, studentId: string): ParentAle
   template: `
     <ul class="list" role="list">
       @for (item of items(); track $index) {
-        <li class="item">
+        <li class="item" [class.item-danger]="item.alert.tone === 'danger'">
           <ui-icon [name]="icon(item.alert.kind)" class="ico" [class.ico-danger]="item.alert.tone === 'danger'" />
           <div class="text">
             @if (item.child) {
@@ -60,10 +60,16 @@ export function inAppAlert(alert: ParentAlertItem, studentId: string): ParentAle
       border-block: 1px solid var(--ui-line);
       background: var(--ui-surface-1);
     }
+    /* FR-MOB-003.22: each alert marked by its tone, danger with a tinted row too. */
     .item {
       display: flex;
       gap: 0.75rem;
       padding: 0.875rem 1rem;
+      box-shadow: inset 3px 0 0 var(--color-warning);
+    }
+    .item-danger {
+      box-shadow: inset 3px 0 0 var(--color-error);
+      background: color-mix(in oklab, var(--color-error) 5%, transparent);
     }
     .item + .item {
       border-top: 1px solid var(--ui-line);

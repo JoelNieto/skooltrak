@@ -25,7 +25,7 @@ import Auth from '../auth/auth';
 import { CommunicationApi } from '../communication/communication-api';
 import { NotificationsBadge } from '../notifications/notifications-badge';
 import { RailTooltip } from './rail-tooltip';
-import { getContentColor, isValidHex, schoolInitials } from '@/shared';
+import { isValidHex, schoolInitials, schoolRamp } from '@/shared';
 import { SidebarLayout } from './sidebar-layout';
 import Store, { CurrentSchool } from './store';
 import { ThemePreference, ThemeService } from './theme.service';
@@ -61,7 +61,7 @@ const THEMES: { value: ThemePreference; label: string; icon: UiIconName }[] = [
 
 /**
  * A school's crest on a white tile, so any logo (wide, round, dark or light) reads on both themes.
- * Schools without a logo get a monogram in their own colour.
+ * Schools without a logo get a monogram on their colour's deep step.
  */
 @Component({
   selector: 'app-school-crest',
@@ -98,14 +98,13 @@ export class SchoolCrest {
     }
   });
   protected readonly initials = computed(() => schoolInitials(this.school().name));
-  protected readonly monogramBg = computed(() => {
+  /** BR-DSG-001.3: a school's colour is never a raw large fill; the monogram uses its deep step. */
+  private readonly ramp = computed(() => {
     const c = this.school().primaryColor;
-    return isValidHex(c) ? c : 'var(--app-school)';
+    return isValidHex(c) ? schoolRamp(c) : null;
   });
-  protected readonly monogramFg = computed(() => {
-    const c = this.school().primaryColor;
-    return isValidHex(c) ? getContentColor(c) : '#fafafa';
-  });
+  protected readonly monogramBg = computed(() => this.ramp()?.deep ?? 'var(--app-school-deep, var(--app-school))');
+  protected readonly monogramFg = computed(() => this.ramp()?.deepContent ?? '#fafafa');
 }
 
 @Component({
@@ -167,9 +166,7 @@ export class SchoolCrest {
                 aria-label="Cambiar colegio"
                 #switcherPanel
               >
-                <p class="px-2 pt-1.5 pb-2 text-xs font-semibold text-ink-subtle">
-                  Tus colegios
-                </p>
+                <p class="px-2 pt-1.5 pb-2 text-xs font-semibold text-ink-subtle">Tus colegios</p>
                 @if (schoolsList().length > searchThreshold) {
                   <label
                     class="mx-1 mb-2 flex h-9 items-center gap-2 rounded-lg border border-line-control px-2.5 text-ink-subtle focus-within:border-primary"

@@ -1,6 +1,6 @@
 import { isPlatformBrowser } from '@angular/common';
 import { effect, inject, PLATFORM_ID, Service } from '@angular/core';
-import { darkVariant, getContentColor, isValidHex } from '@/shared';
+import { contentColorFor, isValidHex, schoolRamp } from '@/shared';
 import Store from './store';
 
 /**
@@ -9,11 +9,12 @@ import Store from './store';
  * the dark theme. Secondary and accent are set as-is.
  */
 const PRIMARY_VARS = [
-  '--app-school',
   '--app-school-primary',
   '--app-school-primary-content',
   '--app-school-primary-dark',
   '--app-school-primary-dark-content',
+  '--app-school-deep',
+  '--app-school-deep-content',
 ] as const;
 const OTHER_VARS = [
   '--color-secondary',
@@ -46,12 +47,13 @@ export class SchoolThemeService {
     const tertiary = isValidHex(school?.tertiaryColor) ? school.tertiaryColor : null;
 
     if (primary) {
-      const dark = darkVariant(primary);
-      root.style.setProperty('--app-school', primary);
-      root.style.setProperty('--app-school-primary', primary);
-      root.style.setProperty('--app-school-primary-content', getContentColor(primary));
-      root.style.setProperty('--app-school-primary-dark', dark);
-      root.style.setProperty('--app-school-primary-dark-content', getContentColor(dark));
+      const ramp = schoolRamp(primary);
+      root.style.setProperty('--app-school-primary', ramp.action);
+      root.style.setProperty('--app-school-primary-content', ramp.actionContent);
+      root.style.setProperty('--app-school-primary-dark', ramp.actionDark);
+      root.style.setProperty('--app-school-primary-dark-content', ramp.actionDarkContent);
+      root.style.setProperty('--app-school-deep', ramp.deep);
+      root.style.setProperty('--app-school-deep-content', ramp.deepContent);
       root.setAttribute(BRAND_ATTR, '');
     } else {
       for (const v of PRIMARY_VARS) root.style.removeProperty(v);
@@ -65,7 +67,7 @@ export class SchoolThemeService {
   private setPair(root: HTMLElement, name: (typeof OTHER_VARS)[number], color: string | null): void {
     if (color) {
       root.style.setProperty(name, color);
-      root.style.setProperty(`${name}-content`, getContentColor(color));
+      root.style.setProperty(`${name}-content`, contentColorFor(color));
     } else {
       root.style.removeProperty(name);
       root.style.removeProperty(`${name}-content`);

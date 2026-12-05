@@ -1,14 +1,14 @@
-import { schoolInitials } from '@/shared';
+import { isValidHex, schoolInitials, schoolRamp } from '@/shared';
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 
 /**
- * A school's logo, or its initials on the school colour when there is no logo or it fails to load
+ * A school's logo, or its initials on the school colour's deep step (never the raw colour, DSG-001-S02) when there is no logo or it fails to load
  * (FR-MOB-001.7). Decorative: the school's name is always written next to it.
  */
 @Component({
   selector: 'mob-school-crest',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { 'aria-hidden': 'true', '[style.--crest]': 'color()' },
+  host: { 'aria-hidden': 'true', '[style.--crest-bg]': 'deep()', '[style.--crest-fg]': 'deepContent()' },
   template: `
     @if (logoUrl() && !failed()) {
       <img [src]="logoUrl()" alt="" (error)="failed.set(true)" />
@@ -18,7 +18,6 @@ import { ChangeDetectionStrategy, Component, computed, input, signal } from '@an
   `,
   styles: `
     :host {
-      --crest: var(--ui-action);
       flex: none;
       display: grid;
       place-items: center;
@@ -27,8 +26,8 @@ import { ChangeDetectionStrategy, Component, computed, input, signal } from '@an
       border-radius: 0.75rem;
       overflow: hidden;
       border: 1px solid var(--ui-line);
-      background: color-mix(in oklab, var(--crest) 12%, var(--ui-surface-1));
-      color: color-mix(in oklab, var(--crest) 70%, var(--ui-ink-strong));
+      background: var(--crest-bg, color-mix(in oklab, var(--ui-action) 12%, var(--ui-surface-1)));
+      color: var(--crest-fg, color-mix(in oklab, var(--ui-action) 70%, var(--ui-ink-strong)));
       font-weight: 600;
       font-size: 0.875rem;
     }
@@ -47,5 +46,10 @@ export class SchoolCrest {
 
   protected readonly failed = signal(false);
   protected readonly initials = computed(() => schoolInitials(this.name()));
-  protected readonly color = computed(() => this.primaryColor() ?? null);
+  private readonly ramp = computed(() => {
+    const c = this.primaryColor();
+    return isValidHex(c) ? schoolRamp(c) : null;
+  });
+  protected readonly deep = computed(() => this.ramp()?.deep ?? null);
+  protected readonly deepContent = computed(() => this.ramp()?.deepContent ?? null);
 }

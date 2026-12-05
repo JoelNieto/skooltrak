@@ -1,4 +1,4 @@
-import { MyOrganization } from '@/shared';
+import { MyOrganization, schoolRamp } from '@/shared';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
@@ -145,14 +145,30 @@ describe('SchoolBranding (FR-MOB-001.7)', () => {
   it('applies the school colour and its dark variant, and clears them', () => {
     const branding = TestBed.inject(SchoolBranding);
     const root = document.documentElement;
+    const ramp = schoolRamp('#0a7d4f');
     branding.apply({ primaryColor: '#0a7d4f', secondaryColor: null, tertiaryColor: 'not-a-colour' });
     expect(root.hasAttribute('data-school-brand')).toBe(true);
     expect(root.style.getPropertyValue('--app-school-primary')).toBe('#0a7d4f');
-    expect(root.style.getPropertyValue('--app-school-primary-dark')).not.toBe('');
+    expect(root.style.getPropertyValue('--app-school-primary-dark')).toBe(ramp.actionDark);
+    expect(root.style.getPropertyValue('--app-school-primary-dark-content')).toBe(ramp.actionDarkContent);
+    expect(root.style.getPropertyValue('--app-school-deep')).toBe(ramp.deep);
+    expect(root.style.getPropertyValue('--app-school-deep-content')).toBe('#ffffff');
     expect(root.style.getPropertyValue('--color-accent')).toBe('');
 
     branding.clear();
     expect(root.hasAttribute('data-school-brand')).toBe(false);
     expect(root.style.getPropertyValue('--app-school-primary')).toBe('');
+    expect(root.style.getPropertyValue('--app-school-deep')).toBe('');
+  });
+
+  it('moves a pale colour to a readable action step and keeps the stored colour out of the variables', () => {
+    const branding = TestBed.inject(SchoolBranding);
+    const root = document.documentElement;
+    branding.apply({ primaryColor: '#fde047', secondaryColor: '#fde047', tertiaryColor: null });
+    expect(root.style.getPropertyValue('--app-school-primary')).toBe(schoolRamp('#fde047').action);
+    expect(root.style.getPropertyValue('--app-school-primary')).not.toBe('#fde047');
+    expect(root.style.getPropertyValue('--color-secondary')).toBe('#fde047');
+    expect(root.style.getPropertyValue('--color-secondary-content')).toBe('#0b1530');
+    branding.clear();
   });
 });

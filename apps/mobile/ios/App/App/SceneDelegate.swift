@@ -34,6 +34,10 @@ class AppViewController: CAPBridgeViewController {
 /// FR-MOB-001.16: WebKit's own back swipe (the previous screen follows the finger), over the
 /// app's history. The web app turns it on for deeper screens only (BR-MOB-001.11, `core/swipe-back.ts`).
 /// Off until the web app asks.
+///
+/// `allowsBackForwardNavigationGestures` stays on for good: WebKit only records the snapshots the
+/// swipe shows while it is on, and without one the swipe shows a white page, also in dark mode.
+/// So the swipe is switched off and on through WebKit's edge-pan recognizers instead.
 @objc(SwipeBackPlugin)
 public class SwipeBackPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "SwipeBackPlugin"
@@ -42,11 +46,30 @@ public class SwipeBackPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setEnabled", returnType: CAPPluginReturnPromise)
     ]
 
+    override public func load() {
+        DispatchQueue.main.async {
+            self.webView?.allowsBackForwardNavigationGestures = true
+            self.setSwipe(enabled: false)
+        }
+    }
+
     @objc func setEnabled(_ call: CAPPluginCall) {
         let enabled = call.getBool("enabled") ?? false
         DispatchQueue.main.async {
-            self.webView?.allowsBackForwardNavigationGestures = enabled
+            self.setSwipe(enabled: enabled)
             call.resolve()
+        }
+    }
+
+    /// Turns WebKit's swipe recognizers (screen-edge pans) on or off. If WebKit keeps them
+    /// somewhere else, falls back to the property, which also stops the snapshots.
+    private func setSwipe(enabled: Bool) {
+        guard let webView = webView else { return }
+        let swipes = (webView.gestureRecognizers ?? []).filter { $0 is UIScreenEdgePanGestureRecognizer }
+        if swipes.isEmpty {
+            webView.allowsBackForwardNavigationGestures = enabled
+        } else {
+            swipes.forEach { $0.isEnabled = enabled }
         }
     }
 }

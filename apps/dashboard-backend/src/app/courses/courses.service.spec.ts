@@ -335,6 +335,87 @@ describe('CoursesService organization scope', () => {
   });
 });
 
+describe('Course list scope by role', () => {
+  const query = { page: 1, pageSize: 10 } as never;
+  const listWhere = (prisma: ReturnType<typeof setup>['prisma']) => prisma.course.findMany.mock.calls[0][0].where;
+  const countWhere = (prisma: ReturnType<typeof setup>['prisma']) => prisma.course.count.mock.calls[0][0].where;
+
+  it("lists and counts only the courses of the parent's linked children", async () => {
+    const { service, prisma } = setup({ userId: 'u-parent', organizationId: 'org-1', role: 'PARENT' });
+    await service.findAll(query);
+    await service.count({} as never);
+    const scope = { enrollments: { some: { excluded: false, student: { parents: { some: { userId: 'u-parent' } } } } } };
+    expect(listWhere(prisma)).toMatchObject({ organizationId: 'org-1', ...scope });
+    expect(countWhere(prisma)).toMatchObject({ organizationId: 'org-1', ...scope });
+  });
+
+  it('keeps the parent scope when filtering by study plan', async () => {
+    const { service, prisma } = setup({ userId: 'u-parent', organizationId: 'org-1', role: 'PARENT' });
+    await service.findAll({ ...(query as object), studyPlanId: 'P1' } as never);
+    expect(listWhere(prisma)).toMatchObject({ studyPlanId: 'P1', enrollments: expect.anything() });
+  });
+
+  it('returns an empty list for a parent without linked children', async () => {
+    const { service, prisma } = setup({ userId: 'u-parent', organizationId: 'org-1', role: 'PARENT' });
+    // The stub ignores relation filters, so emulate the database: nothing matches the parent's scope.
+    prisma.course.findMany.mockResolvedValueOnce([]);
+    prisma.course.count.mockResolvedValueOnce(0);
+    const res = await service.findAll(query);
+    expect(res.data).toEqual([]);
+    expect(res.meta.total).toBe(0);
+    expect(listWhere(prisma).enrollments.some.student).toEqual({ parents: { some: { userId: 'u-parent' } } });
+  });
+
+  it('keeps the student, teacher and admin scopes', async () => {
+    const student = setup({ userId: 'u-s', organizationId: 'org-1', role: 'STUDENT' });
+    await student.service.findAll(query);
+    expect(listWhere(student.prisma).enrollments.some.student).toEqual({ userId: 'u-s' });
+
+    const teacher = setup({ userId: 'u-t', organizationId: 'org-1', role: 'TEACHER' });
+    await teacher.service.findAll(query);
+    expect(listWhere(teacher.prisma).teacher).toEqual({ user: { id: 'u-t' } });
+    expect(listWhere(teacher.prisma)).not.toHaveProperty('enrollments');
+
+    const admin = setup();
+    await admin.service.findAll(query);
+    expect(listWhere(admin.prisma)).not.toHaveProperty('enrollments');
+    expect(listWhere(admin.prisma)).not.toHaveProperty('teacher');
+  });
+});
+
+describe('Course lookups by school, subject, plan and group scope by role', () => {
+  type Service = ReturnType<typeof setup>['service'];
+  const lookups: [string, (s: Service) => Promise<unknown>][] = [
+    ['school', (s) => s.findManyBySchoolId('SC1')],
+    ['subject', (s) => s.findManyBySubjectId('SB1')],
+    ['study plan', (s) => s.findManyByStudyPlanId('P1')],
+    ['group', (s) => s.findManyByGroupId('G1')],
+  ];
+  const whereOf = (prisma: ReturnType<typeof setup>['prisma']) => prisma.course.findMany.mock.calls[0][0].where;
+
+  it.each(lookups)("a parent's %s lookup returns only their children's courses", async (_name, run) => {
+    const { service, prisma } = setup({ userId: 'u-parent', organizationId: 'org-1', role: 'PARENT' });
+    await run(service);
+    expect(whereOf(prisma).enrollments.some.student).toEqual({ parents: { some: { userId: 'u-parent' } } });
+    expect(whereOf(prisma).organizationId).toBe('org-1');
+  });
+
+  it.each(lookups)('a student %s lookup returns only their enrolled courses', async (_name, run) => {
+    const { service, prisma } = setup({ userId: 'u-s', organizationId: 'org-1', role: 'STUDENT' });
+    await run(service);
+    expect(whereOf(prisma).enrollments.some.student).toEqual({ userId: 'u-s' });
+  });
+
+  it.each(lookups)('teacher and admin %s lookups are not narrowed by enrollment', async (_name, run) => {
+    for (const user of [{ userId: 'u-t', organizationId: 'org-1', role: 'TEACHER' }, ADMIN_1]) {
+      const { service, prisma } = setup(user);
+      await run(service);
+      expect(whereOf(prisma)).not.toHaveProperty('enrollments');
+      expect(whereOf(prisma)).not.toHaveProperty('teacher');
+    }
+  });
+});
+
 describe('Course color (ACA-001 BR .11)', () => {
   it('returns the chosen color, or a derived one flagged as default', async () => {
     const { service } = setup();

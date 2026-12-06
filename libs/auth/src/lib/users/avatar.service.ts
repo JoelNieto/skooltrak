@@ -1,8 +1,17 @@
 import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { AuthUserContext } from '../auth.guard';
 import { PrismaService } from '../prisma.service';
+
+export const AVATAR_PREFIX = 'avatars/';
+export const AVATAR_IMAGE_INVALID = 'La imagen no es válida';
+export const AVATAR_DENIED = 'No tienes acceso a este usuario';
+
+function isSysadmin(caller: AuthUserContext | undefined): boolean {
+  return caller?.role?.toUpperCase() === 'SYSADMIN';
+}
 
 @Injectable()
 export class AvatarService {
@@ -28,6 +37,43 @@ export class AvatarService {
     } else {
       this.s3Client = null;
     }
+  }
+
+  /** Only the user themselves, or a SYSADMIN, may change a user's photo. */
+  assertCanWrite(caller: AuthUserContext | undefined, userId: string): void {
+    if (!caller?.userId) throw new ForbiddenException(AVATAR_DENIED);
+    if (caller.userId !== userId && !isSysadmin(caller)) throw new ForbiddenException(AVATAR_DENIED);
+  }
+
+  /** The user themselves, users of the caller's organization, or any user for a SYSADMIN may be read. */
+  async assertCanRead(caller: AuthUserContext | undefined, userId: string): Promise<void> {
+    if (!caller?.userId) throw new ForbiddenException(AVATAR_DENIED);
+    if (caller.userId === userId || isSysadmin(caller)) return;
+    if (!caller.organizationId) throw new ForbiddenException(AVATAR_DENIED);
+    const target = await this.prisma.user.findUnique({ where: { id: userId }, select: { organizationId: true } });
+    if (!target || target.organizationId !== caller.organizationId) throw new ForbiddenException(AVATAR_DENIED);
+  }
+
+  /**
+   * A stored `image` may be empty (cleared), an http(s) URL, the user's current value, or a key under
+   * the prefix that `createAvatarUploadUrl` issues for that same user.
+   */
+  async assertValidImage(userId: string, image: string | null | undefined): Promise<void> {
+    if (image === undefined || image === null || image === '') return;
+    if (typeof image !== 'string') throw new BadRequestException(AVATAR_IMAGE_INVALID);
+    if (/^https?:\/\//i.test(image)) {
+      try {
+        new URL(image);
+        return;
+      } catch {
+        throw new BadRequestException(AVATAR_IMAGE_INVALID);
+      }
+    }
+    const ownPrefix = `${AVATAR_PREFIX}${userId}/`;
+    if (image.startsWith(ownPrefix) && !image.slice(ownPrefix.length).includes('/') && !image.includes('..')) return;
+    const current = await this.prisma.user.findUnique({ where: { id: userId }, select: { image: true } });
+    if (current?.image === image) return;
+    throw new BadRequestException(AVATAR_IMAGE_INVALID);
   }
 
   async createAvatarUploadUrl(userId: string, mimeType: string) {
@@ -76,7 +122,7 @@ export class AvatarService {
   }
 
   async getAvatarUrl(storageKey: string): Promise<string | null> {
-    if (!storageKey || !this.s3Client) {
+    if (!storageKey || !this.s3Client || !storageKey.startsWith(AVATAR_PREFIX) || storageKey.includes('..')) {
       return null;
     }
 
@@ -95,21 +141,34 @@ export class AvatarService {
     }
   }
 
-  updateAvatar(userId: string, image: string) {
+  async updateAvatar(userId: string, image: string) {
+    await this.assertValidImage(userId, image);
     return this.prisma.user.update({
       where: { id: userId },
       data: { image },
+      select: { id: true, image: true },
     });
   }
 
-  async getAvatarUrls(userIds: string[]): Promise<Record<string, string | null>> {
+  /** Resolves avatar URLs, silently skipping users the caller may not read. */
+  async getAvatarUrls(caller: AuthUserContext | undefined, userIds: string[]): Promise<Record<string, string | null>> {
     const ids = Array.from(new Set(userIds.filter(Boolean)));
-    if (!ids.length) {
+    if (!ids.length || !caller?.userId) {
       return {};
     }
 
     const users = await this.prisma.user.findMany({
-      where: { id: { in: ids } },
+      where: {
+        id: { in: ids },
+        ...(isSysadmin(caller)
+          ? {}
+          : {
+              OR: [
+                { id: caller.userId },
+                ...(caller.organizationId ? [{ organizationId: caller.organizationId }] : []),
+              ],
+            }),
+      },
       select: { id: true, image: true },
     });
 

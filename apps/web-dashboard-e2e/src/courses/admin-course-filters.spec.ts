@@ -3,7 +3,8 @@ import { data, personas, storageStatePath } from '../support/fixtures';
 
 /**
  * ACA-002-S01: the admin course list filters by grade, plan, subject and teacher.
- * docs/product/slices/ACA-002-S01-filter-menu.md. Read-only.
+ * ACA-002-S02: area and "Necesitan atención" chips with counts, and the Estudiantes column.
+ * docs/product/slices/ACA-002-S01-filter-menu.md, ACA-002-S02-chips-with-counts.md. Read-only.
  */
 const MATH = data.courses.teacherOwn.name; // 7° plan, grade "finance.degree", teacher `teacher`
 const SCIENCE = data.courses.otherTeachers.name; // 8° plan, same grade, teacher `otherTeacher`
@@ -101,5 +102,85 @@ test.describe('Admin course filters', () => {
 
     await page.getByRole('button', { name: 'Limpiar filtros' }).click();
     for (const name of [MATH, SCIENCE, HISTORY]) await expect(row(page, name)).toBeVisible();
+  });
+
+  const chip = (page: Page, name: RegExp | string) => page.getByRole('button', { name });
+
+  test('area chips with counts narrow the list @FR-ACA-002.5', async ({ page }) => {
+    const { math, science } = data.courseFilters.areas;
+    await expect(chip(page, 'Todas')).toHaveAttribute('aria-pressed', 'true');
+    await expect(chip(page, new RegExp(`^${math} 1$`))).toBeVisible();
+    await expect(chip(page, new RegExp(`^${science} 1$`))).toBeVisible();
+    await expect(chip(page, /^Otras 1$/)).toBeVisible();
+
+    await chip(page, new RegExp(`^${math} 1$`)).click();
+    await expect(chip(page, new RegExp(`^${math} 1$`))).toHaveAttribute('aria-pressed', 'true');
+    await expect(row(page, MATH)).toBeVisible();
+    await expect(row(page, SCIENCE)).toHaveCount(0);
+    await expect(row(page, HISTORY)).toHaveCount(0);
+    await expect(page.getByText(`Área: ${math}`, { exact: true })).toBeVisible();
+
+    await chip(page, /^Otras 1$/).click();
+    await expect(row(page, HISTORY)).toBeVisible();
+    await expect(row(page, MATH)).toHaveCount(0);
+
+    await chip(page, 'Todas').click();
+    for (const name of [MATH, SCIENCE, HISTORY]) await expect(row(page, name)).toBeVisible();
+  });
+
+  test('setup gaps list the courses that need attention and toggle @FR-ACA-002.6', async ({ page }) => {
+    const noTeacher = chip(page, /^Sin docente, 1 curso$/);
+    const noStudents = chip(page, /^Sin estudiantes, 2 cursos$/);
+    const noSchedule = chip(page, /^Sin horario, 1 curso$/);
+    await expect(noTeacher).toBeVisible();
+    await expect(noStudents).toBeVisible();
+    await expect(noSchedule).toBeVisible();
+
+    await noSchedule.click();
+    await expect(noSchedule).toHaveAttribute('aria-pressed', 'true');
+    await expect(row(page, HISTORY)).toBeVisible();
+    await expect(row(page, MATH)).toHaveCount(0);
+    await expect(row(page, SCIENCE)).toHaveCount(0);
+    await expect(page.getByText('Sin horario', { exact: true })).toBeVisible();
+
+    await noSchedule.click();
+    await expect(noSchedule).toHaveAttribute('aria-pressed', 'false');
+    for (const name of [MATH, SCIENCE, HISTORY]) await expect(row(page, name)).toBeVisible();
+
+    await noStudents.click();
+    await expect(row(page, SCIENCE)).toBeVisible();
+    await expect(row(page, HISTORY)).toBeVisible();
+    await expect(row(page, MATH)).toHaveCount(0);
+
+    // "Sin docente" is the teacher filter set to "none" (BR .5).
+    await noTeacher.click();
+    await expect(noTeacher).toHaveAttribute('aria-pressed', 'true');
+    await expect(row(page, HISTORY)).toBeVisible();
+    await expect(row(page, SCIENCE)).toHaveCount(0);
+  });
+
+  test('counts follow the other filters @FR-ACA-002.7', async ({ page }) => {
+    await openMenu(page);
+    await menu(page).getByLabel('Grado').selectOption({ label: OTHER_GRADE });
+    await closeMenu(page);
+
+    // Only Historia (10°) is left: no area, no teacher, no students, no timetable.
+    await expect(row(page, HISTORY)).toBeVisible();
+    await expect(chip(page, /^Otras 1$/)).toBeVisible();
+    await expect(chip(page, new RegExp(`^${data.courseFilters.areas.math} `))).toHaveCount(0);
+    await expect(chip(page, /^Sin estudiantes, 1 curso$/)).toBeVisible();
+    await expect(chip(page, /^Sin horario, 1 curso$/)).toBeVisible();
+  });
+
+  test('the Estudiantes column counts and sorts @FR-ACA-002.8', async ({ page }) => {
+    const students = (name: string) => row(page, name).getByRole('cell').nth(6);
+    await expect(students(MATH)).toHaveText(String(data.relatedStudents.length));
+    await expect(students(SCIENCE)).toHaveText('0');
+
+    await page.getByRole('button', { name: 'Estudiantes' }).click();
+    await expect(page.getByRole('columnheader', { name: 'Estudiantes' })).toHaveAttribute('aria-sort', 'ascending');
+    await expect(page.getByRole('row').nth(3)).toContainText(MATH);
+    await page.getByRole('button', { name: 'Estudiantes' }).click();
+    await expect(page.getByRole('row').nth(1)).toContainText(MATH);
   });
 });

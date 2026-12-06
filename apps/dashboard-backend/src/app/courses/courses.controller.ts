@@ -26,6 +26,7 @@ import { CourseAccessService } from './course-access.service';
 import { CoursePageService } from './course-page.service';
 import { CoursesMineService } from './courses-mine.service';
 import { CourseGradesSummary, CourseParticipants, CourseWork } from './entities/course-page.entity';
+import { CourseFacets } from './entities/course-facets.entity';
 import { MyCourses } from './entities/my-courses.entity';
 import { CoursesService } from './courses.service';
 import { CreateCourseInput } from './dto/create-course.input';
@@ -100,6 +101,12 @@ export class CoursesController {
   @ApiOperation({ summary: 'Courses count' })
   count(@Query() query: CourseListQueryDto) {
     return this.coursesService.count(query);
+  }
+
+  @Get('facets')
+  @ApiOperation({ summary: 'Area and "Necesitan atención" chip counts for the course filters (FR-ACA-002.5–.7)' })
+  facets(@Query() query: CourseListQueryDto): Promise<CourseFacets> {
+    return this.coursesService.facets(query);
   }
 
   @Get('by-school/:schoolId')

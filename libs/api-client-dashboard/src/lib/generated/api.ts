@@ -56,6 +56,7 @@ import type {
   CopyCoursesInput,
   CourseAppearanceInput,
   CoursesControllerCountParams,
+  CoursesControllerFacetsParams,
   CoursesControllerFindAllParams,
   CoursesControllerFindOneParams,
   CoursesControllerGetRosterCandidatesParams,
@@ -3835,6 +3836,42 @@ export class SkooltrakDashboardAPIService {
 
     return this.http.get<TData>(
       `/api/v1/courses/count`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
+    );
+  }
+
+/**
+ * @summary Area and "Necesitan atención" chip counts for the course filters (FR-ACA-002.5–.7)
+ */
+ coursesControllerFacets<TData = void>(params?: CoursesControllerFacetsParams, options?: HttpClientBodyOptions): Observable<TData>;
+ coursesControllerFacets<TData = void>(params?: CoursesControllerFacetsParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ coursesControllerFacets<TData = void>(params?: CoursesControllerFacetsParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  coursesControllerFacets<TData = void>(
+    params?: CoursesControllerFacetsParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/courses/facets`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/courses/facets`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/courses/facets`,{
     ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
         params: filteredParams,}

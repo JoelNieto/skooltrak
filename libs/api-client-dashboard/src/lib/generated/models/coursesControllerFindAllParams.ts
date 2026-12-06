@@ -5,6 +5,7 @@
  * REST API for dashboard, shell, and store clients
  * OpenAPI spec version: 1.0
  */
+import type { CoursesControllerFindAllNeeds } from './coursesControllerFindAllNeeds';
 import type { CoursesControllerFindAllOrderDirection } from './coursesControllerFindAllOrderDirection';
 
 export type CoursesControllerFindAllParams = {
@@ -56,4 +57,12 @@ teacherId?: string;
  * Only courses of this subject
  */
 subjectId?: string;
+/**
+ * Only courses whose subject is in this area (trimmed, case-insensitive); '__other__' lists those without an area
+ */
+area?: string;
+/**
+ * Only courses with this setup gap
+ */
+needs?: CoursesControllerFindAllNeeds;
 };

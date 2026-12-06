@@ -44,6 +44,12 @@ export const data = {
     studyPlan: '10° E2E',
     subject: 'Historia',
     course: { name: 'Historia 10° E2E', code: 'HIS2E10' },
+    /**
+     * ACA-002-S02: subject areas of Matemáticas and Ciencias; Historia has none ("Otras"). Besides,
+     * only the 7° course has students, and only the 7° and 8° courses have a timetable, so Historia
+     * has neither, and Ciencias has no students.
+     */
+    areas: { math: 'Exactas', science: 'Naturales' },
   },
   classGroups: {
     /** Related to `teacher` (same study plan as their course). */

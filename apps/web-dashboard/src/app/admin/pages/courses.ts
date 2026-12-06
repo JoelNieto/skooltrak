@@ -1,5 +1,7 @@
 import {
   Button,
+  Chip,
+  ChipCount,
   Confirmation,
   Icon,
   Modal,
@@ -7,6 +9,7 @@ import {
   UiField,
   UiFilterChip,
   UiFilterMenu,
+  UiNum,
   UiPaginator,
   UiRowAction,
   UiRowActions,
@@ -46,12 +49,24 @@ type CourseType = Prisma.CourseGetPayload<{
   include: { subject: true; studyPlan: true };
 }> & {
   teacher: Teacher;
+  /** Active enrollments (ACA-002 BR .8). */
+  studentCount: number;
 };
+
+/** The chip counts of `GET /api/v1/courses/facets` (ACA-002 FR .5–.7). */
+interface CourseFacets {
+  areas: { key: string; label: string; count: number }[];
+  needs: { noTeacher: number; noStudents: number; noSchedule: number };
+}
+
+type CourseNeed = 'no-teacher' | 'no-students' | 'no-schedule';
 
 @Component({
   selector: 'app-courses',
   imports: [
     Button,
+    Chip,
+    ChipCount,
     FormsModule,
     Icon,
     RouterLink,
@@ -60,6 +75,7 @@ type CourseType = Prisma.CourseGetPayload<{
     UiField,
     UiFilterChip,
     UiFilterMenu,
+    UiNum,
     UiPaginator,
     UiRowActions,
     UiSelect,
@@ -128,10 +144,43 @@ type CourseType = Prisma.CourseGetPayload<{
             @if (query.filters.teacherId()) {
               <ui-filter-chip [label]="teacherChipLabel()" (remove)="query.filters.teacherId.set('')" />
             }
+            @if (query.filters.area()) {
+              <ui-filter-chip [label]="'Área: ' + selectedAreaLabel()" (remove)="query.filters.area.set('')" />
+            }
+            @if (query.filters.needs()) {
+              <ui-filter-chip [label]="needsChipLabel()" (remove)="query.filters.needs.set('')" />
+            }
             <button uiButton variant="ghost" size="sm" type="button" (click)="query.clear()">Limpiar filtros</button>
           </ng-container>
         }
       </ui-table-toolbar>
+      @if (areas().length) {
+        <div class="flex flex-wrap gap-2 px-4 pb-3" role="group" aria-label="Filtrar por área">
+          <button uiChip [pressed]="!query.filters.area()" (click)="query.filters.area.set('')">Todas</button>
+          @for (area of areas(); track area.key) {
+            <button uiChip [pressed]="query.filters.area() === area.key" (click)="query.filters.area.set(area.key)">
+              {{ area.label }}
+              <span uiChipCount>{{ area.count }}</span>
+            </button>
+          }
+        </div>
+      }
+      @if (attention().length) {
+        <div class="flex flex-wrap items-center gap-2 px-4 pb-3" role="group" aria-label="Necesitan atención">
+          <span class="text-sm font-semibold text-ink-muted">Necesitan atención</span>
+          @for (need of attention(); track need.key) {
+            <button
+              uiChip
+              [pressed]="need.pressed"
+              [attr.aria-label]="need.label + ', ' + need.count + (need.count === 1 ? ' curso' : ' cursos')"
+              (click)="toggleNeed(need.key)"
+            >
+              {{ need.label }}
+              <span uiChipCount aria-hidden="true">{{ need.count }}</span>
+            </button>
+          }
+        </div>
+      }
       <table uiTable [(sort)]="query.sort" [attr.aria-busy]="courses.isLoading()">
         <thead>
           <tr>
@@ -141,16 +190,17 @@ type CourseType = Prisma.CourseGetPayload<{
             <th uiSortHeader="subject">Asignatura</th>
             <th uiSortHeader="studyPlan">Plan de estudio</th>
             <th uiSortHeader="teacher">Docente</th>
+            <th uiSortHeader="students" uiNum>Estudiantes</th>
             <th class="w-12"><span class="sr-only">Acciones</span></th>
           </tr>
         </thead>
         @switch (coursesList.phase()) {
           @case ('skeleton') {
-            <tbody uiTableSkeleton [rows]="query.pageSize()" [columns]="7"></tbody>
+            <tbody uiTableSkeleton [rows]="query.pageSize()" [columns]="8"></tbody>
           }
           @case ('error') {
             <tbody>
-              <tr uiTableError [columns]="7" (retry)="courses.reload()"></tr>
+              <tr uiTableError [columns]="8" (retry)="courses.reload()"></tr>
             </tbody>
           }
           @case ('ready') {
@@ -173,6 +223,7 @@ type CourseType = Prisma.CourseGetPayload<{
                       --
                     }
                   </td>
+                  <td uiNum>{{ course.studentCount }}</td>
                   <td>
                     <ui-row-actions
                       [actions]="rowActions(course)"
@@ -183,9 +234,9 @@ type CourseType = Prisma.CourseGetPayload<{
                 </tr>
               } @empty {
                 @if (query.filtered()) {
-                  <tr uiTableNoResults [columns]="7" (clear)="query.clear()"></tr>
+                  <tr uiTableNoResults [columns]="8" (clear)="query.clear()"></tr>
                 } @else {
-                  <tr uiTableEmpty [columns]="7" icon="book-open" title="Aún no hay cursos"></tr>
+                  <tr uiTableEmpty [columns]="8" icon="book-open" title="Aún no hay cursos"></tr>
                 }
               }
             </tbody>
@@ -212,6 +263,29 @@ export default class Courses {
     if (id === NO_TEACHER) return 'Sin docente';
     return `Docente: ${(this.teachers.value()?.data ?? []).find((x) => x.id === id)?.name ?? ''}`;
   });
+  protected readonly areas = computed(() => this.facetsList.rows()?.areas ?? []);
+  protected readonly selectedAreaLabel = computed(() => {
+    const key = this.query.filters.area();
+    return this.areas().find((a) => a.key === key)?.label ?? (key === '__other__' ? 'Otras' : key);
+  });
+  protected readonly needsChipLabel = computed(() =>
+    this.query.filters.needs() === 'no-schedule' ? 'Sin horario' : 'Sin estudiantes',
+  );
+  /**
+   * The "Necesitan atención" chips with something to show (FR-ACA-002.6). "Sin docente" is the
+   * teacher filter's "none" (BR .5), the other two the `needs` filter.
+   */
+  protected readonly attention = computed(() => {
+    const needs = this.facetsList.rows()?.needs;
+    if (!needs) return [];
+    const { teacherId, needs: chosen } = this.query.filters;
+    const chips: { key: CourseNeed; label: string; count: number; pressed: boolean }[] = [
+      { key: 'no-teacher', label: 'Sin docente', count: needs.noTeacher, pressed: teacherId() === NO_TEACHER },
+      { key: 'no-students', label: 'Sin estudiantes', count: needs.noStudents, pressed: chosen() === 'no-students' },
+      { key: 'no-schedule', label: 'Sin horario', count: needs.noSchedule, pressed: chosen() === 'no-schedule' },
+    ];
+    return chips.filter((chip) => chip.count > 0 || chip.pressed);
+  });
   /** The plans the "Plan de estudios" filter offers: those of the chosen grade (BR-ACA-002.4). */
   protected readonly planOptions = computed(() => {
     const degreeId = this.query.filters.degreeId();
@@ -226,7 +300,7 @@ export default class Courses {
 
   protected readonly query = tableQuery({
     sort: { active: 'name', direction: 'asc' },
-    filters: { degreeId: '', studyPlanId: '', subjectId: '', teacherId: '' },
+    filters: { degreeId: '', studyPlanId: '', subjectId: '', teacherId: '', area: '', needs: '' },
   });
 
   public total = computed(() => this.coursesList.rows()?.meta.total ?? 0);
@@ -280,6 +354,22 @@ export default class Courses {
       }),
     };
   });
+
+  /** Counts for the chips: same search and filters as the list, so they follow it (FR-ACA-002.7). */
+  private readonly facets = httpResource<CourseFacets>(() => {
+    const schoolId = this.#store.currentSchoolId();
+    if (!schoolId) {
+      return undefined;
+    }
+    const { search } = this.query.params();
+    return {
+      url: '/api/v1/courses/facets',
+      params: toFetchQueryRecord({ search, schoolId, ...this.query.filterValues() }),
+    };
+  });
+  /** The previous counts stay while the next ones load, so the chips don't blink. */
+  private readonly facetsList = listState(this.facets);
+
   constructor() {
     // BR-ACA-002.4: changing the grade clears a plan that is not one of its plans.
     effect(() => {
@@ -289,6 +379,16 @@ export default class Courses {
         this.query.filters.studyPlanId.set('');
       }
     });
+  }
+
+  /** Sets or clears a "Necesitan atención" chip; "Sin docente" is the teacher filter's "none" (BR .5). */
+  protected toggleNeed(need: CourseNeed): void {
+    const { teacherId, needs } = this.query.filters;
+    if (need === 'no-teacher') {
+      teacherId.set(teacherId() === NO_TEACHER ? '' : NO_TEACHER);
+    } else {
+      needs.set(needs() === need ? '' : need);
+    }
   }
 
   /** courses with smooth loading: previous rows stay while the next page / sort / search loads. */
@@ -308,6 +408,7 @@ export default class Courses {
       })
       .closed.subscribe(() => {
         this.courses.reload();
+        this.facets.reload();
       });
   }
 
@@ -324,6 +425,7 @@ export default class Courses {
       .subscribe({
         next: () => {
           this.courses.reload();
+          this.facets.reload();
           this.#toast.showSuccess('Curso eliminado correctamente');
         },
         error: (error) => {

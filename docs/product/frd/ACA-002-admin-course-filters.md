@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In build (S01 in review) |
+| **Status** | In build (S01–S02 in review) |
 | **Context** | ACA — Academics (see [capabilities](../capabilities.md#aca-academics)) |
 | **Owner** | — |
 | **Last updated** | 2026-12-06 |
@@ -102,5 +102,5 @@ The parameters live in a new `CourseListQueryDto` that extends `FetchDataQueryDt
 | Slice | Title | FRs | Status |
 |---|---|---|---|
 | [ACA-002-S01](../slices/ACA-002-S01-filter-menu.md) | Filter by grade, plan, subject and teacher (incl. *Sin docente*) | .1–.4 | In review |
-| [ACA-002-S02](../slices/ACA-002-S02-chips-with-counts.md) | Area and *Necesitan atención* chips with counts; Estudiantes column | .5–.8 | Proposed |
+| [ACA-002-S02](../slices/ACA-002-S02-chips-with-counts.md) | Area and *Necesitan atención* chips with counts; Estudiantes column | .5–.8 | In review |
 | [ACA-002-S03](../slices/ACA-002-S03-url-state.md) | Filters, sort and page kept in the URL | .9 | Proposed |

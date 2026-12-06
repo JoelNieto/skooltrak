@@ -8,7 +8,7 @@ import { signIn, transitionsDone } from './mobile-helpers';
  * Read-only. docs/product/slices/DSG-001-S05-course-summary.md
  */
 const ana = `${data.relatedStudents[0]} E2E`;
-const course = data.courses.teacherOwn.name;
+const subject = data.subjects.teacherOwn;
 const DETAIL = /\/api\/v1\/home\/parent\/child\/[^/]+\/courses\/[^/?]+(\?.*)?$/;
 /** A 1x1 transparent PNG: loads without the network. */
 const PIXEL =
@@ -70,7 +70,7 @@ async function openCourse(page: Page, patch: (body: Detail) => void = () => unde
     .getByRole('group', { name: 'Elegir hijo' })
     .getByRole('button', { name: new RegExp(ana) })
     .click();
-  await page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: course }).click();
+  await page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: subject }).click();
   await expect(page.getByTestId('course-detail')).toBeVisible();
   await transitionsDone(page);
   if (!seen) throw new Error('the course detail was not requested');
@@ -85,7 +85,7 @@ test('the header sits on the deep shade, readable, and its schedule opens Horari
       body.schedule = [{ weekday: 'MONDAY', startTime: '07:30', endTime: '08:15', location: '' }];
   });
   const header = page.getByTestId('course-detail').locator('header.head');
-  await expect(header.getByRole('heading', { level: 1, name: course })).toBeVisible();
+  await expect(header.getByRole('heading', { level: 1, name: subject, exact: true })).toBeVisible();
 
   const deep = await resolved(page, `var(--color-course-${detail.course.color.toLowerCase()}-deep)`);
   const background = await header.evaluate((el) => getComputedStyle(el).backgroundColor);

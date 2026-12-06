@@ -203,7 +203,7 @@ export async function notifyAttendance(db: Db, recordIds: string[], actorUserId?
       status: true,
       studentId: true,
       student: { select: { firstName: true, fatherName: true, parents: { select: { userId: true } } } },
-      attendanceSession: { select: { date: true, organizationId: true, courseId: true, course: { select: { name: true } } } },
+      attendanceSession: { select: { date: true, organizationId: true, courseId: true, course: { select: { subject: { select: { name: true } } } } } },
     },
   });
   const keys = records.map((r) => attendanceKey(r.id, r.status));
@@ -218,7 +218,7 @@ export async function notifyAttendance(db: Db, recordIds: string[], actorUserId?
         recipientId,
         type: PARENT_NOTIFICATION.ATTENDANCE_RECORDED,
         title: text.title,
-        message: `${childName(r.student)} ${text.status} en ${r.attendanceSession.course.name} el ${day}.`,
+        message: `${childName(r.student)} ${text.status} en ${r.attendanceSession.course.subject.name} el ${day}.`,
         relatedId: key,
         organizationId: r.attendanceSession.organizationId,
         studentId: r.studentId,
@@ -251,7 +251,7 @@ export async function notifyGradePublished(
       id: true,
       title: true,
       published: true,
-      course: { select: { id: true, name: true, organizationId: true } },
+      course: { select: { id: true, organizationId: true, subject: { select: { name: true } } } },
       studentGrades: {
         where: {
           excused: false,
@@ -277,7 +277,7 @@ export async function notifyGradePublished(
         recipientId,
         type: PARENT_NOTIFICATION.GRADE_PUBLISHED,
         title: 'Nueva calificación',
-        message: `${childName(sg.student)} obtuvo ${gradeText(num(sg.score as Decimalish))} en «${grade.title}» de ${grade.course.name}.`,
+        message: `${childName(sg.student)} obtuvo ${gradeText(num(sg.score as Decimalish))} en «${grade.title}» de ${grade.course.subject.name}.`,
         relatedId: key,
         organizationId: grade.course.organizationId,
         studentId: sg.studentId,

@@ -438,9 +438,9 @@ export class TareasPage {
   protected subtitle(item: ParentWeekWorkItem, late: boolean): string {
     if (late) {
       const [, month, date] = localDay(item.dueAt).split('-');
-      return `${item.course.name} · venció el ${Number(date)}/${Number(month)}`;
+      return `${item.course.subjectName} · venció el ${Number(date)}/${Number(month)}`;
     }
-    return [item.course.name, item.course.teacherName].filter(Boolean).join(' · ');
+    return [item.course.subjectName, item.course.teacherName].filter(Boolean).join(' · ');
   }
   protected statusOf(item: ParentWeekWorkItem) {
     return workStatusOf(item);

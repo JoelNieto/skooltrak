@@ -117,7 +117,7 @@ export function summaryTiles(home: ParentChildHomeResponse): SummaryTile[] {
           @for (g of child.recentGrades; track g.id) {
             <li class="row">
               <div class="row-main">
-                <span class="row-title">{{ g.course.name }}</span>
+                <span class="row-title">{{ g.course.subjectName }}</span>
                 <span class="row-sub type-num">{{ g.title }} · {{ gradeDate(g) }}</span>
               </div>
               <span uiBadge [tone]="g.band ? tone(bands[g.band]) : 'neutral'">{{ score(g.score) }}</span>

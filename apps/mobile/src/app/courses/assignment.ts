@@ -53,8 +53,8 @@ import { refreshable } from '../core/screen-refresh';
         <header class="head" [style.background-color]="heroColor()" [style.color]="heroInk()">
           <ui-icon [name]="iconName()" class="head-art" aria-hidden="true" />
           <div class="head-bar">
-            <a [routerLink]="backLink()" class="head-btn" [attr.aria-label]="'Volver a ' + a.course.name"><ui-icon name="chevron-left" /></a>
-            <span class="head-caption">{{ a.course.name }} · {{ firstName() }}</span>
+            <a [routerLink]="backLink()" class="head-btn" [attr.aria-label]="'Volver a ' + a.course.subjectName"><ui-icon name="chevron-left" /></a>
+            <span class="head-caption">{{ a.course.subjectName }} · {{ firstName() }}</span>
             <span class="head-spacer"></span>
           </div>
           <div class="head-body">

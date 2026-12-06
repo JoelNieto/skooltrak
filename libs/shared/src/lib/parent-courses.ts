@@ -23,6 +23,8 @@ export interface ParentCourseScale {
 export interface ParentCourseRow {
   id: string;
   name: string;
+  /** The course's subject name ("Matemáticas"): the family app's course title. */
+  subjectName: string;
   /** The course's short name, else its subject's code. */
   code: string;
   /** The course's color tag, resolved (ACA-001 BR .11): the avatar's background. */
@@ -79,7 +81,7 @@ export type ParentAttendanceStatus = 'PRESENT' | 'LATE' | 'ABSENT' | 'EXCUSED' |
 /** `GET /api/v1/home/parent/child/:studentId/courses/:courseId` (FR-MOB-003.13). */
 export interface ParentCourseDetailResponse {
   student: { id: string; name: string; classGroup: HomeRef | null; school: HomeRef };
-  course: { id: string; name: string; code: string; color: CourseColorKey; icon: string; teacherName: string | null };
+  course: { id: string; name: string; subjectName: string; code: string; color: CourseColorKey; icon: string; teacherName: string | null };
   /** The course teacher's account, for *Escribir*; null without a teacher or account (FR-MOB-003.18). */
   teacherUserId: string | null;
   /** The teacher's profile photo, ready to show (signed link or external URL); null without one. */

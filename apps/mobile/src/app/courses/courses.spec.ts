@@ -30,8 +30,8 @@ function coursesOf(studentId: string, periodId = 'p2'): ParentCoursesResponse {
     scale: { maximum: 5, minimumApproval: 3, minimumExcellence: 4.5 },
     average: 3.3,
     courses: [
-      { id: 'c-math', name: 'Matemáticas', code: 'MAT', color: 'TEAL', icon: 'sigma', teacherName: 'Luis Herrera', average: 4.5, band: 'EXCELLENT', overdue: 0, pending: 0 },
-      { id: 'c-sci', name: 'Ciencias', code: 'CN', color: 'ROSE', icon: 'not-an-icon', teacherName: null, average: 2, band: 'BELOW', overdue: 1, pending: 2 },
+      { id: 'c-math', name: 'Matemáticas 7° E2E', subjectName: 'Matemáticas', code: 'MAT', color: 'TEAL', icon: 'sigma', teacherName: 'Luis Herrera', average: 4.5, band: 'EXCELLENT', overdue: 0, pending: 0 },
+      { id: 'c-sci', name: 'Ciencias 7° E2E', subjectName: 'Ciencias', code: 'CN', color: 'ROSE', icon: 'not-an-icon', teacherName: null, average: 2, band: 'BELOW', overdue: 1, pending: 2 },
     ],
   };
 }
@@ -133,6 +133,23 @@ describe('Courses (MOB-003-S04)', () => {
     expect(rows[0].textContent).not.toContain('MAT');
     expect(rows[1].getAttribute('href')).toBe('/courses/ana/c-sci?periodId=p2');
     expect(rows[1].querySelector('progress')?.getAttribute('aria-label')).toBe('Promedio 2.0 de 5.0');
+  });
+
+  it('shows the subject name, and the full course name when two courses share a subject', async () => {
+    const el = await render();
+    const base = coursesOf('ana');
+    coursesRequest('ana').flush({
+      ...base,
+      courses: [
+        { ...base.courses[0], id: 'a', name: 'Matemáticas A', subjectName: 'Matemáticas' },
+        { ...base.courses[0], id: 'b', name: 'Matemáticas B', subjectName: 'Matemáticas' },
+        { ...base.courses[1], id: 'c', name: 'Ciencias 7° E2E', subjectName: 'Ciencias' },
+      ],
+    });
+    await settle();
+
+    const titles = [...el.querySelectorAll('[aria-label="Materias"] .row-title')].map((n) => n.textContent?.trim());
+    expect(titles).toEqual(['Matemáticas A', 'Matemáticas B', 'Ciencias']);
   });
 
   it('@FR-DSG-001.10 shows one chip per row: overdue, else pending, and pending joins the teacher line when both', async () => {

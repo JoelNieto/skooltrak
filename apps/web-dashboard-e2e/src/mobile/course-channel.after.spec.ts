@@ -14,6 +14,7 @@ test.describe.configure({ mode: 'serial' });
 const COMM = `http://localhost:${E2E_API_PORT}/api/v1/communication`;
 const ana = `${data.relatedStudents[0]} E2E`;
 const course = data.courses.teacherOwn.name;
+const subject = data.subjects.teacherOwn;
 const CHANNEL = 'Familias de Matemáticas E2E';
 const POST = 'Traigan el compás el lunes. (MOB-003 Canal del curso)';
 
@@ -65,7 +66,7 @@ test('a course channel opens inside the child’s course, on its Canal tab @FR-M
   await row.click();
 
   await expect(page).toHaveURL(new RegExp(`/courses/[^/]+/[^/?]+\\?tab=channel&channel=${channelId}`));
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(course);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(subject);
   await expect(page.getByRole('tab', { name: /Canal/ })).toHaveAttribute('aria-selected', 'true');
   const post = page.getByTestId('course-channel').getByRole('listitem').filter({ hasText: POST });
   await post.getByRole('button', { name: 'Confirmar lectura' }).click();

@@ -40,11 +40,16 @@ export type HomeAssignmentType = 'HOMEWORK' | 'EXAM' | 'QUIZ' | 'PROJECT' | 'PAP
 export type HomeWorkStatus = 'CALIFICADA' | 'EXENTA' | 'PENDIENTE' | 'ENTREGADO' | 'VENCIDA' | 'PRESENCIAL';
 export type HomeGradeBand = 'EXCELLENT' | 'PASSING' | 'BELOW';
 
+/** A course reference with its subject's name: the family app's course title. */
+export interface HomeCourseRef extends HomeRef {
+  subjectName: string;
+}
+
 export interface HomeWorkItem {
   assignmentId: string;
   title: string;
   type: HomeAssignmentType;
-  course: HomeRef;
+  course: HomeCourseRef;
   dueAt: string;
   status: HomeWorkStatus;
   /** The published score when CALIFICADA (FR-ACA-001.17). */
@@ -54,7 +59,7 @@ export interface HomeWorkItem {
 export interface HomeRecentGrade {
   id: string;
   title: string;
-  course: HomeRef;
+  course: HomeCourseRef;
   score: number;
   band: HomeGradeBand | null;
   date: string;

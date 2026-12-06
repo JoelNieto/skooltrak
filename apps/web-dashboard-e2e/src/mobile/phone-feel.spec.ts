@@ -7,7 +7,7 @@ import { navigateInApp, signIn, transitionsDone } from './mobile-helpers';
  * docs/product/slices/MOB-001-S06-feels-like-a-phone-app.md
  */
 const ana = `${data.relatedStudents[0]} E2E`;
-const course = data.courses.teacherOwn.name;
+const subject = data.subjects.teacherOwn;
 
 /**
  * Controls on the screen whose tap area is under 44 × 44 points: a point 22 px from the centre in
@@ -64,7 +64,7 @@ test('every control on the main screens has a 44-point tap area @NFR-touch-targe
   await expect(page.getByRole('region', { name: 'Materias' }).getByRole('link').first()).toBeVisible();
   await check(); // Cursos
 
-  await page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: course }).click();
+  await page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: subject }).click();
   await expect(page.getByTestId('course-detail')).toBeVisible();
   await expect(page.getByRole('tabpanel', { name: 'Tareas' }).getByRole('link').first()).toBeVisible();
   await check(); // a course
@@ -144,7 +144,7 @@ test('going back returns to where Paula had scrolled; a new screen starts at the
   await expect(page).toHaveURL(/\/home$/);
   await page.getByTestId('courses-tab').click();
   await page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(ana) }).click();
-  await page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: course }).click();
+  await page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: subject }).click();
 
   const rows = page.getByRole('tabpanel', { name: 'Tareas' }).getByRole('link');
   const last = rows.last();

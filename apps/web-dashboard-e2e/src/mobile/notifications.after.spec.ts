@@ -17,6 +17,7 @@ const API = `http://localhost:${E2E_API_PORT}/api`;
 const COMM = `${API}/v1/communication`;
 const ana = `${data.relatedStudents[0]} E2E`;
 const course = data.courses.teacherOwn.name;
+const subject = data.subjects.teacherOwn;
 const teacherName = `${personas.teacher.firstName} ${personas.teacher.lastName}`;
 const CHANNEL = 'Permisos móvil E2E';
 const POST = 'Firmen el permiso de la gira al museo. (MOB-003-S05)';
@@ -24,7 +25,7 @@ const MESSAGE = 'Ana entregó el proyecto, ¡muy bien! (MOB-003-S05)';
 const COLUMN = 'Exposición móvil E2E';
 // A school day no other spec takes attendance on.
 const ABSENCE_DATE = '2026-02-03';
-const ABSENCE = `${ana} ausente en ${course} el 3 de febrero.`;
+const ABSENCE = `${ana} ausente en ${subject} el 3 de febrero.`;
 
 type Bearer = { Authorization: string };
 type Notification = { id: string; type: string; title: string; message: string; read: boolean; link: string | null };
@@ -175,7 +176,7 @@ test('the bell counts the four, and Notificaciones lists them by day with child 
   await expect(row(page, POST)).toContainText(`Confirma la lectura en «${CHANNEL}»`);
   await expect(row(page, ABSENCE)).toContainText('Ausencia registrada');
   await expect(row(page, COLUMN)).toContainText('Nueva calificación');
-  await expect(row(page, COLUMN)).toContainText(`${ana} obtuvo 4.5 en «${COLUMN}» de ${course}.`);
+  await expect(row(page, COLUMN)).toContainText(`${ana} obtuvo 4.5 en «${COLUMN}» de ${subject}.`);
   for (const text of [MESSAGE, ABSENCE, COLUMN]) {
     await expect(row(page, text).locator('.meta')).toContainText(`${ana} · `);
     await expect(row(page, text)).toHaveClass(/unread/);

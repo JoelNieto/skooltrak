@@ -29,6 +29,8 @@ export const data = {
   organization: 'Organización E2E',
   school: 'Colegio E2E',
   studyPlans: { seventh: '7° E2E', eighth: '8° E2E' },
+  /** The subject of each course: the family app titles a course by it. */
+  subjects: { teacherOwn: 'Matemáticas', otherTeachers: 'Ciencias' },
   courses: {
     teacherOwn: { name: 'Matemáticas 7° E2E', code: 'MATE2E7' },
     otherTeachers: { name: 'Ciencias 8° E2E', code: 'CIEE2E8' },

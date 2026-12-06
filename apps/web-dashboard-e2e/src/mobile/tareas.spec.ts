@@ -12,7 +12,7 @@ import { signIn } from './mobile-helpers';
  */
 const API = `http://localhost:${E2E_API_PORT}/api`;
 const ana = `${data.relatedStudents[0]} E2E`;
-const course = data.courses.teacherOwn.name;
+const subject = data.subjects.teacherOwn;
 const essay = data.studentWork.overdue.title;
 
 async function openTareas(page: Page) {
@@ -36,7 +36,7 @@ test('Tareas opens on the child and the current week, filters, moves by week and
 
   const row = (title: string) => page.getByTestId('tareas').getByRole('link').filter({ hasText: title });
   await expect(row(essay)).toContainText('Vencida');
-  await expect(row(essay)).toContainText(course);
+  await expect(row(essay)).toContainText(subject);
 
   const filters = page.getByRole('group', { name: 'Filtrar tareas' });
   await expect(filters.getByRole('button', { name: /^Vencidas [1-9]/ })).toBeVisible();
@@ -83,7 +83,7 @@ test('a course’s Calendario and Inicio’s overdue alert open Tareas on that c
   );
 
   await page.getByTestId('courses-tab').click();
-  await page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: course }).click();
+  await page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: subject }).click();
   await page.getByTestId('course-calendar').click();
   await expect(page.getByTestId('tareas')).toBeVisible();
   await expect(page.getByTestId('tareas').getByRole('link').filter({ hasText: essay })).toBeVisible();

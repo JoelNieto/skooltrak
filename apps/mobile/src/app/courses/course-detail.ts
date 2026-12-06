@@ -72,7 +72,7 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
           <div class="head-body">
             <span class="head-tile" [style.color]="heroColor()"><ui-icon [name]="iconName()" /></span>
             <div>
-              <h1 class="title">{{ d.course.name }}</h1>
+              <h1 class="title">{{ d.course.subjectName }}</h1>
               @if (schedule(); as when) {
                 <a
                   class="head-sub head-link type-num"

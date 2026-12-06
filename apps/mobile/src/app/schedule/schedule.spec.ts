@@ -42,7 +42,9 @@ const week: ParentScheduleResponse = {
   slots: [
     slot('mon', 'MONDAY', '07:00', '07:45'),
     slot('tue-2', 'TUESDAY', '08:00', '08:45', { remote: true, location: '', teacherName: null }),
-    slot('tue-1', 'TUESDAY', '07:00', '07:45'),
+    slot('tue-1', 'TUESDAY', '07:00', '07:45', {
+      course: { id: 'c-tue-1', name: 'Curso tue-1', shortName: 'tue-1', code: 'tue-1', color: 'TEAL', icon: 'sigma', subject: { name: 'Matemáticas', code: 'MAT' } },
+    }),
     slot('tue-r', 'TUESDAY', '07:45', '08:00', { recess: true }),
   ],
 };
@@ -123,7 +125,7 @@ describe('Schedule (MOB-003-S07)', () => {
 
     const rows = [...el.querySelectorAll('[aria-label="Clases"] > li')];
     expect(rows.map((r) => r.querySelector('.row-title')?.textContent?.trim() ?? r.textContent?.trim())).toEqual([
-      'Curso tue-1',
+      'Matemáticas',
       'Recreo · 7:45\u00a0a.\u00a0m. – 8:00\u00a0a.\u00a0m.',
       'Curso tue-2',
     ]);
@@ -135,7 +137,7 @@ describe('Schedule (MOB-003-S07)', () => {
     await settle();
 
     const now = el.querySelector<HTMLAnchorElement>('a.row.now');
-    expect(now?.textContent).toContain('Curso tue-1');
+    expect(now?.querySelector('.row-title')?.textContent?.trim()).toBe('Matemáticas');
     expect(now?.textContent).toContain('Ahora');
     expect(now?.getAttribute('aria-current')).toBe('time');
     expect(now?.textContent).toContain('Tomás Docente · Aula 7');

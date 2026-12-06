@@ -139,7 +139,7 @@ describe('StudentHomeService (HOM-001-S04)', () => {
         title: id,
         type: requireSubmission ? AssignmentType.HOMEWORK : AssignmentType.EXAM,
         requireSubmission,
-        course: { id: 'c-1', name: 'Matemáticas' },
+        course: { id: 'c-1', name: 'Matemáticas', subject: { name: 'Matemáticas II' } },
         submissions: submittedAt ? [{ submittedAt: new Date(submittedAt) }] : [],
       },
     });
@@ -198,9 +198,9 @@ describe('StudentHomeService (HOM-001-S04)', () => {
       grade: { courseId, periodId, bucketId: `b-${weight}`, bucket: { weight } },
     });
     const COURSES = [
-      { id: 'c-math', name: 'Matemáticas' },
-      { id: 'c-sci', name: 'Ciencias' },
-      { id: 'c-art', name: 'Arte' },
+      { id: 'c-math', name: 'Matemáticas', subject: { name: 'Matemáticas II' } },
+      { id: 'c-sci', name: 'Ciencias', subject: { name: 'Ciencias Naturales' } },
+      { id: 'c-art', name: 'Arte', subject: { name: 'Artes' } },
     ];
 
     it('averages each course on the study plan scale, with the period average and its change', async () => {
@@ -229,9 +229,9 @@ describe('StudentHomeService (HOM-001-S04)', () => {
         }),
       );
       expect(progress.courses).toEqual([
-        { id: 'c-math', name: 'Matemáticas', average: 4.6, band: 'EXCELLENT' },
-        { id: 'c-sci', name: 'Ciencias', average: 3.2, band: 'PASSING' },
-        { id: 'c-art', name: 'Arte', average: null, band: null },
+        { id: 'c-math', name: 'Matemáticas', subjectName: 'Matemáticas II', average: 4.6, band: 'EXCELLENT' },
+        { id: 'c-sci', name: 'Ciencias', subjectName: 'Ciencias Naturales', average: 3.2, band: 'PASSING' },
+        { id: 'c-art', name: 'Arte', subjectName: 'Artes', average: null, band: null },
       ]);
       expect(progress.average).toEqual({ value: 3.9, previous: 3.5, delta: 0.4 });
       expect(progress.scale).toEqual(METRIC);
@@ -244,7 +244,7 @@ describe('StudentHomeService (HOM-001-S04)', () => {
       const progress = await service.progress(user);
 
       expect(progress.scale).toBeNull();
-      expect(progress.courses[0]).toEqual({ id: 'c-math', name: 'Matemáticas', average: 1, band: null });
+      expect(progress.courses[0]).toEqual({ id: 'c-math', name: 'Matemáticas', subjectName: 'Matemáticas II', average: 1, band: null });
     });
 
     it('returns the latest published grades with their band', async () => {
@@ -252,7 +252,7 @@ describe('StudentHomeService (HOM-001-S04)', () => {
         periods: PERIODS,
         metric: METRIC,
         recent: [
-          { id: 'sg-1', score: { toNumber: () => 2.8 }, grade: { title: 'Prueba', date: new Date('2026-11-12T15:00:00Z'), course: { id: 'c-sci', name: 'Ciencias' } } },
+          { id: 'sg-1', score: { toNumber: () => 2.8 }, grade: { title: 'Prueba', date: new Date('2026-11-12T15:00:00Z'), course: { id: 'c-sci', name: 'Ciencias', subject: { name: 'Ciencias Naturales' } } } },
         ],
       });
 
@@ -262,7 +262,7 @@ describe('StudentHomeService (HOM-001-S04)', () => {
         expect.objectContaining({ orderBy: { grade: { date: 'desc' } }, take: 3 }),
       );
       expect(recentGrades).toEqual([
-        { id: 'sg-1', title: 'Prueba', course: { id: 'c-sci', name: 'Ciencias' }, score: 2.8, band: 'BELOW', date: '2026-11-12T15:00:00.000Z' },
+        { id: 'sg-1', title: 'Prueba', course: { id: 'c-sci', name: 'Ciencias', subjectName: 'Ciencias Naturales' }, score: 2.8, band: 'BELOW', date: '2026-11-12T15:00:00.000Z' },
       ]);
     });
 

@@ -29,7 +29,7 @@ test('Inicio opens on Todos with every child’s alerts, each naming its child @
   await expect(anaOverdue).toContainText(data.studentWork.overdue.title);
   await expect(alerts.getByRole('listitem').filter({ hasText: `${beto}: ` }).filter({ hasText: '2 tareas vencidas' })).toHaveCount(1);
   await expect(alerts.getByRole('listitem').filter({ hasText: 'Pago próximo a vencer' })).toContainText(ana);
-  await expect(alerts.getByRole('listitem').filter({ hasText: `Nota baja en ${data.courses.teacherOwn.name}` })).toContainText(
+  await expect(alerts.getByRole('listitem').filter({ hasText: `Nota baja en ${data.subjects.teacherOwn}` })).toContainText(
     `${beto}: `,
   );
   await expect(alerts.getByRole('listitem')).toHaveCount(4);

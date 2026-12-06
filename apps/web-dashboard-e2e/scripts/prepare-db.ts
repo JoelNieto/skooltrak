@@ -108,8 +108,8 @@ async function seedFixtures(databaseUrl: string) {
 
     const subject = (name: string, code: string) =>
       prisma.subject.create({ data: { organizationId: org.id, name, code } });
-    const math = await subject('Matemáticas', 'MAT');
-    const science = await subject('Ciencias', 'CIE');
+    const math = await subject(data.subjects.teacherOwn, 'MAT');
+    const science = await subject(data.subjects.otherTeachers, 'CIE');
 
     const teacherCourse = await prisma.course.create({
       data: {

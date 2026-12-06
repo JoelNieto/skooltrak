@@ -12,7 +12,7 @@ import { navigateInApp, signIn } from './mobile-helpers';
 const API = `http://localhost:${E2E_API_PORT}/api`;
 const ana = `${data.relatedStudents[0]} E2E`;
 const beto = `${data.relatedStudents[1]} E2E`;
-const course = data.courses.teacherOwn.name;
+const subject = data.subjects.teacherOwn;
 const teacherName = `${personas.teacher.firstName} ${personas.teacher.lastName}`;
 
 async function openCursos(page: import('@playwright/test').Page, child: string) {
@@ -36,7 +36,9 @@ test('Cursos lists a child’s courses for the current period, with average and 
   // The summary doesn't repeat the rows' vencidas / pendientes.
   await expect(summary).not.toContainText('vencida');
 
-  const row = page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: course });
+  const row = page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: subject });
+  // The title is the subject, not the course's long name.
+  await expect(row.locator('.row-title')).toHaveText(subject);
   await expect(row).toContainText(teacherName);
   await expect(row).toContainText('4.0');
   // DSG-001-S06: one chip, the most urgent; the pending count is in the teacher's line.
@@ -49,7 +51,7 @@ test('Cursos lists a child’s courses for the current period, with average and 
 test('another child shows their own averages, and the choice is remembered @FR-MOB-003.9', async ({ page }) => {
   await openCursos(page, beto);
 
-  const row = page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: course });
+  const row = page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: subject });
   await expect(row).toContainText('2.0');
   await expect(row.locator('.grade-value')).toHaveAttribute('data-band', 'BELOW');
 
@@ -64,10 +66,10 @@ test('another child shows their own averages, and the choice is remembered @FR-M
 
 test('a course’s detail shows its figures, work, published grades and attendance @FR-MOB-003.13', async ({ page }) => {
   await openCursos(page, ana);
-  await page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: course }).click();
+  await page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: subject }).click();
 
   const detail = page.getByTestId('course-detail');
-  await expect(detail.getByRole('heading', { name: course })).toBeVisible();
+  await expect(detail.getByRole('heading', { name: subject, exact: true })).toBeVisible();
   await expect(detail).toContainText(teacherName);
 
   const figures = page.getByRole('region', { name: 'Resumen del curso' });

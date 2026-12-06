@@ -118,7 +118,7 @@ export function agendaWhen(key: AgendaGroupKey, dueAt: string): string {
                       @if (e.child) {
                         <span class="who">{{ e.child }}</span> ·
                       }
-                      {{ e.item.course.name }}
+                      {{ e.item.course.subjectName }}
                     </span>
                     <span class="row-title">{{ e.item.title }}</span>
                     <span class="row-sub type-num" [class.late]="g.key === 'overdue'">{{ typeLabel(e.item) }} · {{ when(g.key, e.item.dueAt) }}</span>

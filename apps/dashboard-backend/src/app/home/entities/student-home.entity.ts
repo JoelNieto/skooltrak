@@ -7,6 +7,11 @@ import type { TimeState } from '../home-schedule';
  * Dates are school-local `YYYY-MM-DD`; times are `HH:mm` in the school's timezone.
  */
 
+/** A course reference with its subject's name: the family app's course title. */
+export class HomeCourseRef extends HomeRef {
+  subjectName: string;
+}
+
 export class StudentSlot {
   id: string;
   startTime: string;
@@ -48,7 +53,7 @@ export class StudentWorkItem {
   title: string;
   type: AssignmentType;
   requireSubmission: boolean;
-  course: HomeRef;
+  course: HomeCourseRef;
   /** ISO instant the work is due for the student's group (`AssignmentDate.date`). */
   dueAt: string;
   status: StudentWorkStatus;
@@ -79,6 +84,7 @@ export class StudentScale {
 export class StudentCourseAverage {
   id: string;
   name: string;
+  subjectName: string;
   /** Weighted average of published scores this period, one decimal; null without scored grades. */
   average: number | null;
   /** Null without an average or without a scale. */
@@ -88,7 +94,7 @@ export class StudentCourseAverage {
 export class StudentRecentGrade {
   id: string;
   title: string;
-  course: HomeRef;
+  course: HomeCourseRef;
   score: number;
   band: GradeBandValue | null;
   /** ISO instant of the grade. */

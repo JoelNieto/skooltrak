@@ -10,7 +10,9 @@ import {
   Toast,
   UiField,
   UiInput,
+  UiNum,
   UiSelect,
+  UiStatus,
   UiTable,
   UiTableEmpty,
 } from '#/ui';
@@ -25,6 +27,8 @@ import Store from '../../core/store';
   standalone: true,
   imports: [
     Alert,
+    UiNum,
+    UiStatus,
     UiTable,
     UiTableEmpty,
     Badge,
@@ -111,7 +115,7 @@ import Store from '../../core/store';
                 <table uiTable density="compact" zebra>
                   <thead>
                     <tr>
-                      <th>#</th>
+                      <th uiNum>#</th>
                       <th>Estado</th>
                       <th>Errores</th>
                     </tr>
@@ -119,12 +123,12 @@ import Store from '../../core/store';
                   <tbody>
                     @for (row of dryRunResult()?.results; track row.rowNumber) {
                       <tr>
-                        <td>{{ row.rowNumber }}</td>
+                        <td uiNum>{{ row.rowNumber }}</td>
                         <td>
                           @if (row.errors.length === 0) {
-                            <span uiBadge tone="success" size="sm">{{ row.action }}</span>
+                            <span uiStatus tone="success">{{ row.action }}</span>
                           } @else {
-                            <span uiBadge tone="danger" size="sm">SKIP</span>
+                            <span uiStatus tone="danger">SKIP</span>
                           }
                         </td>
                         <td class="text-error text-xs">{{ row.errors.join('; ') }}</td>

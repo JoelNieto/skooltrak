@@ -6,6 +6,7 @@ import {
   UiField,
   UiFilterChip,
   UiFilterMenu,
+  UiNum,
   UiPaginator,
   UiSelect,
   UiSortHeader,
@@ -39,6 +40,7 @@ import { StoreApiService } from '../store-api.service';
     UiField,
     UiFilterChip,
     UiFilterMenu,
+    UiNum,
     UiPaginator,
     UiSelect,
     UiSortHeader,
@@ -84,7 +86,7 @@ import { StoreApiService } from '../store-api.service';
               <th>ID</th>
               <th uiSortHeader="createdAt">Fecha</th>
               <th>Usuario</th>
-              <th uiSortHeader="total">Total</th>
+              <th uiSortHeader="total" uiNum>Total</th>
               <th uiSortHeader="status">Estado</th>
               <th uiSortHeader="paymentStatus">Pago</th>
               <th><span class="sr-only">Cambiar estado</span></th>
@@ -106,7 +108,7 @@ import { StoreApiService } from '../store-api.service';
                     <td class="font-mono text-xs">{{ o.id!.slice(0, 8) }}…</td>
                     <td>{{ o.createdAt | date: 'short' }}</td>
                     <td>{{ o.userId!.slice(0, 8) }}…</td>
-                    <td>{{ formatPrice(o.total) }}</td>
+                    <td uiNum>{{ formatPrice(o.total) }}</td>
                     <td>{{ o.status }}</td>
                     <td>{{ o.paymentStatus }}</td>
                     <td>

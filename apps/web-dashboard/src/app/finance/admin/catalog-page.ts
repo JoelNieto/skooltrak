@@ -1,14 +1,15 @@
 import {
-  Badge,
   Button,
   Confirmation,
   Icon,
   Modal,
   Toast,
+  UiNum,
   UiPaginator,
   UiRowActions,
   UiSelect,
   UiSortHeader,
+  UiStatus,
   UiTable,
   UiTableCount,
   UiTableEmpty,
@@ -40,15 +41,16 @@ import { FinanceRefresh } from './finance-shell';
 @Component({
   selector: 'app-finance-catalog',
   imports: [
-    Badge,
     Button,
     FormsModule,
     Icon,
     RouterLink,
+    UiNum,
     UiPaginator,
     UiRowActions,
     UiSelect,
     UiSortHeader,
+    UiStatus,
     UiTable,
     UiTableCount,
     UiTableEmpty,
@@ -77,7 +79,7 @@ import { FinanceRefresh } from './finance-shell';
               <th uiSortHeader="name">Concepto</th>
               <th uiSortHeader="kind">Tipo</th>
               <th>Calendario</th>
-              <th uiSortHeader="amount" class="text-right">Monto</th>
+              <th uiSortHeader="amount" uiNum>Monto</th>
               <th><span class="sr-only">Acciones</span></th>
             </tr>
           </thead>
@@ -95,12 +97,12 @@ import { FinanceRefresh } from './finance-shell';
                     <td class="font-semibold text-ink-strong">
                       {{ i.name }}
                       @if (!i.active) {
-                        <span uiBadge size="sm" tone="neutral" class="ml-2">Inactivo</span>
+                        <span uiStatus class="ml-2">Inactivo</span>
                       }
                     </td>
                     <td>{{ kindLabel[i.kind] }}</td>
                     <td>{{ i.scheduleLabel }}</td>
-                    <td class="text-right font-semibold">{{ fmt(i.amount) }}</td>
+                    <td uiNum class="font-semibold">{{ fmt(i.amount) }}</td>
                     <td class="text-right">
                       <ui-row-actions [actions]="itemActions" [label]="'Acciones para ' + i.name" (action)="editItem(i)" />
                     </td>
@@ -157,7 +159,7 @@ import { FinanceRefresh } from './finance-shell';
             <tr>
               <th uiSortHeader="feeItem">Concepto</th>
               <th uiSortHeader="target">Aplica a</th>
-              <th uiSortHeader="amount" class="text-right">Monto</th>
+              <th uiSortHeader="amount" uiNum>Monto</th>
               <th><span class="sr-only">Acciones</span></th>
             </tr>
           </thead>
@@ -174,7 +176,7 @@ import { FinanceRefresh } from './finance-shell';
                   <tr data-testid="fee-assignment-row">
                     <td class="font-semibold text-ink-strong">{{ a.feeItem.name }}</td>
                     <td>{{ targetLabel(a) }}</td>
-                    <td class="text-right">
+                    <td uiNum>
                       <span class="font-semibold">{{ fmt(a.amount) }}</span>
                       @if (a.amountOverride !== null) {
                         <div class="text-xs text-ink-subtle">monto propio</div>

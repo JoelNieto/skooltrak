@@ -9,11 +9,13 @@ import {
   UiField,
   UiFilterChip,
   UiFilterMenu,
+  UiNum,
   UiPaginator,
   UiRowAction,
   UiRowActions,
   UiSelect,
   UiSortHeader,
+  UiStatus,
   UiTable,
   UiTableCount,
   UiTableEmpty,
@@ -48,10 +50,12 @@ import { storeBaseSegments } from '../store-nav';
     UiField,
     UiFilterChip,
     UiFilterMenu,
+    UiNum,
     UiPaginator,
     UiRowActions,
     UiSelect,
     UiSortHeader,
+    UiStatus,
     UiTable,
     UiTableCount,
     UiTableEmpty,
@@ -105,9 +109,9 @@ import { storeBaseSegments } from '../store-nav';
           <thead>
             <tr>
               <th uiSortHeader="name">Nombre</th>
-              <th uiSortHeader="totalStock">Stock total</th>
+              <th uiSortHeader="totalStock" uiNum>Stock total</th>
               <th>Alerta</th>
-              <th uiSortHeader="price">Precio</th>
+              <th uiSortHeader="price" uiNum>Precio</th>
               <th uiSortHeader="active">Activo</th>
               <th class="w-12"><span class="sr-only">Acciones</span></th>
             </tr>
@@ -126,15 +130,15 @@ import { storeBaseSegments } from '../store-nav';
                 @for (p of view.rows(); track p.id) {
                   <tr>
                     <td>{{ p.name }}</td>
-                    <td>{{ p.totalStock }}</td>
+                    <td uiNum>{{ p.totalStock }}</td>
                     <td>
                       @if (p.hasOutOfStockVariant) {
-                        <span uiBadge tone="warning" size="sm">Alguna talla agotada</span>
+                        <span uiStatus tone="warning">Alguna talla agotada</span>
                       } @else {
                         —
                       }
                     </td>
-                    <td>{{ formatPrice(p.price) }}</td>
+                    <td uiNum>{{ formatPrice(p.price) }}</td>
                     <td>{{ p.active ? 'Sí' : 'No' }}</td>
                     <td>
                       <ui-row-actions

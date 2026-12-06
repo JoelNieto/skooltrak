@@ -1,9 +1,9 @@
-import { Badge, Card, CardBody, EmptyState, PageHeader, UiTable } from '#/ui';
+import { Card, CardBody, EmptyState, PageHeader, UiStatus, UiTable } from '#/ui';
 import { Component } from '@angular/core';
 
 @Component({
   selector: 'app-student-assignment-submission',
-  imports: [UiTable, Badge, Card, CardBody, EmptyState, PageHeader],
+  imports: [Card, CardBody, EmptyState, PageHeader, UiStatus, UiTable],
   template: `
     <lib-page-header
       title="Entrega de asignaciones"
@@ -32,7 +32,7 @@ import { Component } from '@angular/core';
                   <td>{{ item.course }}</td>
                   <td>{{ item.dueDate }}</td>
                   <td>
-                    <span uiBadge tone="warning">Pendiente</span>
+                    <span uiStatus tone="warning">Pendiente</span>
                   </td>
                 </tr>
               }

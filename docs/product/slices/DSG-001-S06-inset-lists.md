@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [DSG-001](../frd/DSG-001-premium-visual-pass.md) |
 | **Implements** | FR-DSG-001.10 |
-| **Status** | In progress |
+| **Status** | Done |
 | **Branch** | `feat/DSG-001-S06-inset-lists` |
 | **Estimate** | 2–3 days |
 | **Source** | Design review, 2026-12-05 (references: iOS Settings and Mail's inset grouped lists, Things' task rows) |
@@ -71,6 +71,6 @@ Scenario: Loading looks like the list @FR-DSG-001.10
 - Web lists and tables (S07).
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Screenshots of Inicio, Cursos, Tareas, Mensajes and Más, light and dark, checked by the owner
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Screenshots of Inicio, Cursos, Tareas, Mensajes and Más, light and dark, checked by the owner
+- [x] FRD slice table + `capabilities.md` updated

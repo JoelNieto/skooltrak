@@ -1,6 +1,6 @@
 import {
   Badge,
-  BadgeTone,
+  StatusTone,
   Breadcrumbs,
   Button,
   Confirmation,
@@ -10,6 +10,7 @@ import {
   UiRowAction,
   UiRowActions,
   UiSortHeader,
+  UiStatus,
   UiTable,
   UiTableCount,
   UiTableEmpty,
@@ -38,7 +39,7 @@ const ENROLLMENT_STATUS_LABELS: Record<$Enums.EnrollmentStatus, string> = {
   RETIRED: 'Retirado',
 };
 
-const ENROLLMENT_STATUS_TONES: Record<$Enums.EnrollmentStatus, BadgeTone> = {
+const ENROLLMENT_STATUS_TONES: Record<$Enums.EnrollmentStatus, StatusTone> = {
   ACTIVE: 'success',
   CANDIDATE: 'warning',
   RETIRED: 'neutral',
@@ -67,6 +68,7 @@ type StudentRow = {
     UiPaginator,
     UiRowActions,
     UiSortHeader,
+    UiStatus,
     UiTable,
     UiTableCount,
     UiTableEmpty,
@@ -122,19 +124,15 @@ type StudentRow = {
                     <div class="flex items-center gap-2">
                       {{ student.email }}
                       @if (student.user?.emailVerified) {
-                        <span uiBadge tone="success" size="sm" title="Verificado">
-                          <ui-icon name="circle-check" class="text-xs!" />
-                        </span>
+                        <span uiStatus tone="success" title="Verificado">Verificado</span>
                       } @else {
-                        <span uiBadge tone="warning" size="sm" title="Pendiente de verificación">
-                          <ui-icon name="clock" class="text-xs!" />
-                        </span>
+                        <span uiStatus tone="warning" title="Pendiente de verificación">Sin verificar</span>
                       }
                     </div>
                   </td>
                   <td>{{ student.documentId }}</td>
                   <td>
-                    <span uiBadge size="sm" [tone]="enrollmentTone(student.enrollmentStatus ?? 'ACTIVE')">
+                    <span uiStatus [tone]="enrollmentTone(student.enrollmentStatus ?? 'ACTIVE')">
                       {{ getStatusLabel(student.enrollmentStatus ?? 'ACTIVE') }}
                     </span>
                   </td>
@@ -196,7 +194,7 @@ export default class Students {
     return ENROLLMENT_STATUS_LABELS[status] || status;
   }
 
-  enrollmentTone(status: $Enums.EnrollmentStatus): BadgeTone {
+  enrollmentTone(status: $Enums.EnrollmentStatus): StatusTone {
     return ENROLLMENT_STATUS_TONES[status] || 'neutral';
   }
 

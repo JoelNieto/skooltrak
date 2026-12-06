@@ -1,4 +1,4 @@
-import { BadgeTone } from '#/ui';
+import { StatusTone } from '#/ui';
 
 /** Responses of `/api/v1/finance/*` (dashboard-backend finance/entities/finance.entity.ts). */
 
@@ -83,7 +83,7 @@ const STATUS_LABEL: Record<ChargeStatus, string> = {
   CANCELLED: 'Cancelado',
 };
 
-const STATUS_TONE: Record<ChargeStatus, BadgeTone> = {
+const STATUS_TONE: Record<ChargeStatus, StatusTone> = {
   PENDING: 'neutral',
   PARTIAL: 'neutral',
   OVERDUE: 'warning',
@@ -95,7 +95,7 @@ export function statusLabel(status: ChargeStatus): string {
   return STATUS_LABEL[status];
 }
 
-export function statusTone(status: ChargeStatus): BadgeTone {
+export function statusTone(status: ChargeStatus): StatusTone {
   return STATUS_TONE[status];
 }
 

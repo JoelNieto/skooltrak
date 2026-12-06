@@ -1,15 +1,16 @@
 import {
   Alert,
-  Badge,
   Button,
   Confirmation,
   Icon,
   Modal,
   Toast,
+  UiNum,
   UiPaginator,
   UiRowAction,
   UiRowActions,
   UiSortHeader,
+  UiStatus,
   UiTable,
   UiTableEmpty,
   UiTableError,
@@ -32,12 +33,13 @@ import SchoolHabitMetricForm, { SchoolHabitMetricRow, SchoolHabitMetricsResponse
   selector: 'app-school-habit-metrics',
   imports: [
     Alert,
-    Badge,
     Button,
     Icon,
+    UiNum,
     UiPaginator,
     UiRowActions,
     UiSortHeader,
+    UiStatus,
     UiTable,
     UiTableEmpty,
     UiTableError,
@@ -87,11 +89,11 @@ import SchoolHabitMetricForm, { SchoolHabitMetricRow, SchoolHabitMetricsResponse
         <table uiTable [(sort)]="query.sort" [attr.aria-busy]="resource.isLoading()">
           <thead>
             <tr>
-              <th uiSortHeader="order">Orden</th>
+              <th uiSortHeader="order" uiNum>Orden</th>
               <th uiSortHeader="name">Nombre</th>
               <th>Descripción</th>
               <th uiSortHeader="active">Estado</th>
-              <th>Evaluaciones</th>
+              <th uiNum>Evaluaciones</th>
               @if (editable()) {
                 <th><span class="sr-only">Acciones</span></th>
               }
@@ -110,19 +112,19 @@ import SchoolHabitMetricForm, { SchoolHabitMetricRow, SchoolHabitMetricsResponse
               <tbody>
                 @for (metric of view.rows(); track metric.id) {
                   <tr>
-                    <td>{{ metric.order }}</td>
+                    <td uiNum>{{ metric.order }}</td>
                     <td>{{ metric.name }}</td>
                     <td class="text-ink-muted">{{ metric.description || '—' }}</td>
                     <td>
                       @if (metric.active) {
-                        <span uiBadge tone="success" size="sm">Activo</span>
+                        <span uiStatus tone="success">Activo</span>
                       } @else {
-                        <span uiBadge size="sm">Inactivo</span>
+                        <span uiStatus>Inactivo</span>
                       }
                     </td>
-                    <td>
+                    <td uiNum>
                       @if (metric.usage) {
-                        <span uiBadge size="sm">{{ metric.usage }}</span>
+                        {{ metric.usage }}
                       } @else {
                         <span class="text-ink-subtle">—</span>
                       }

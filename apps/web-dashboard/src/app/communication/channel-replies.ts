@@ -1,4 +1,4 @@
-import { Button, MessageBubble, Spinner, ThreadComposer, Toast } from '#/ui';
+import { Button, MessageBubble, Spinner, ThreadComposer, Toast, UiTable } from '#/ui';
 import { ChannelReceipt, ChannelReplyThread, ChannelReplyVisibilityKey } from '@/shared';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, resource, signal } from '@angular/core';
@@ -101,7 +101,7 @@ export class ChannelReplies {
 @Component({
   selector: 'app-channel-receipts',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Spinner, DatePipe, Button],
+  imports: [Spinner, DatePipe, Button, UiTable],
   template: `
     @if (receipts.isLoading() && !receipts.hasValue()) {
       <div class="flex justify-center py-4"><span uiSpinner size="sm"></span></div>
@@ -117,33 +117,33 @@ export class ChannelReplies {
         </button>
       </div>
       <div class="overflow-x-auto">
-        <table class="w-full text-sm">
+        <table uiTable>
           <caption class="sr-only">Lecturas de la publicación</caption>
           <thead>
-            <tr class="text-left text-ink-muted">
-              <th scope="col" class="py-1 pr-3 font-medium">Nombre</th>
-              <th scope="col" class="py-1 pr-3 font-medium">Leído</th>
+            <tr>
+              <th scope="col">Nombre</th>
+              <th scope="col">Leído</th>
               @if (requiresConfirmation()) {
-                <th scope="col" class="py-1 font-medium">Confirmado</th>
+                <th scope="col">Confirmado</th>
               }
             </tr>
           </thead>
           <tbody>
             @for (r of rows(); track r.user.id) {
-              <tr class="border-t border-line">
-                <td class="py-1.5 pr-3">
+              <tr>
+                <td>
                   <span class="text-ink-strong">{{ r.user.name }}</span>
                   <span class="block text-xs text-ink-muted">
                     {{ r.kind === 'STUDENT' ? 'Estudiante' : 'Acudiente' + (r.students.length ? ' de ' + r.students.join(', ') : '') }}
                   </span>
                 </td>
-                <td class="py-1.5 pr-3">{{ r.readAt ? (r.readAt | date: 'short') : '—' }}</td>
+                <td>{{ r.readAt ? (r.readAt | date: 'short') : '—' }}</td>
                 @if (requiresConfirmation()) {
-                  <td class="py-1.5">{{ r.confirmedAt ? (r.confirmedAt | date: 'short') : '—' }}</td>
+                  <td>{{ r.confirmedAt ? (r.confirmedAt | date: 'short') : '—' }}</td>
                 }
               </tr>
             } @empty {
-              <tr><td class="py-2 text-ink-muted" colspan="3">Nadie en esta lista.</td></tr>
+              <tr><td class="text-ink-muted" colspan="3">Nadie en esta lista.</td></tr>
             }
           </tbody>
         </table>

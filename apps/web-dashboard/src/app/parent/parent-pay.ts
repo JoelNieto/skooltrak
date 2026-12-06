@@ -1,4 +1,4 @@
-import { Alert, Button, Card, Loader, PageHeader, UiField, UiInput, UiTable } from '#/ui';
+import { Alert, Button, Card, Loader, PageHeader, UiField, UiInput, UiNum, UiTable } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
@@ -20,7 +20,7 @@ interface CheckoutResult {
  */
 @Component({
   selector: 'app-parent-pay',
-  imports: [Alert, Button, Card, Loader, PageHeader, RouterLink, UiField, UiInput, UiTable],
+  imports: [Alert, Button, Card, Loader, PageHeader, RouterLink, UiField, UiInput, UiNum, UiTable],
   template: `
     <lib-page-header
       [breadcrumbs]="[{ label: 'Estado de cuenta', link: '/parent/finances' }, { label: 'Pagar' }]"
@@ -45,8 +45,8 @@ interface CheckoutResult {
             <thead>
               <tr>
                 <th>Cargo</th>
-                <th class="text-right">Debe</th>
-                <th class="text-right w-36">A pagar</th>
+                <th uiNum>Debe</th>
+                <th uiNum class="w-36">A pagar</th>
               </tr>
             </thead>
             <tbody>
@@ -56,8 +56,8 @@ interface CheckoutResult {
                     <div class="font-medium text-ink-strong">{{ r.description }}</div>
                     <div class="text-xs text-ink-muted">{{ r.student }} · vence {{ date(r.dueDate) }}</div>
                   </td>
-                  <td class="text-right whitespace-nowrap">{{ fmt(r.outstandingCents / 100) }}</td>
-                  <td class="text-right">
+                  <td uiNum class="whitespace-nowrap">{{ fmt(r.outstandingCents / 100) }}</td>
+                  <td uiNum>
                     <input
                       uiInput
                       size="sm"
@@ -76,7 +76,7 @@ interface CheckoutResult {
             <tfoot>
               <tr>
                 <th colspan="2">Total</th>
-                <th class="text-right" data-testid="pay-total">{{ fmt(totalCents() / 100) }}</th>
+                <th uiNum data-testid="pay-total">{{ fmt(totalCents() / 100) }}</th>
               </tr>
             </tfoot>
           </table>

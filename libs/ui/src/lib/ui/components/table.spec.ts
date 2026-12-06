@@ -1,11 +1,11 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { TableDensity, UiTable } from './table';
+import { TableDensity, UiNum, UiTable } from './table';
 
 @Component({
-  imports: [UiTable],
+  imports: [UiTable, UiNum],
   template: `
-    <table uiTable class="plain w-full"></table>
+    <table uiTable class="plain w-full"><thead><tr><th uiNum class="num-th">Total</th></tr></thead><tbody><tr><td uiNum class="num-td">1</td><td class="other">x</td></tr></tbody></table>
     <table uiTable [density]="density()" zebra rowHover stickyHeader class="dense"></table>
   `,
 })
@@ -39,5 +39,12 @@ describe('uiTable', () => {
     host.density.set('comfortable');
     fixture.detectChanges();
     expect(t.classList).not.toContain('table-sm');
+  });
+
+  it('uiNum marks a header or cell as a numeric column (right-aligned tabular figures)', () => {
+    const { q } = setup();
+    expect(q('.num-th').classList).toContain('ui-num');
+    expect(q('.num-td').classList).toContain('ui-num');
+    expect(q('.other').classList).not.toContain('ui-num');
   });
 });

@@ -57,7 +57,7 @@ test.describe('Teacher home — Pendientes and week', () => {
     const assignmentUrl = page.url();
     await page.getByRole('button', { name: 'Marcar revisada' }).click();
     await expect(page.getByRole('button', { name: 'Quitar revisión' })).toBeVisible();
-    await expect(page.locator('[uiBadge]', { hasText: 'Revisada' })).toBeVisible();
+    await expect(page.locator('.ui-status', { hasText: 'Revisada' })).toBeVisible();
 
     await page.goto('/home');
     await expect(pending(page).getByText(/Revisar \d+ entrega/)).toHaveCount(0);

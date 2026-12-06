@@ -1,4 +1,4 @@
-import { Badge, Button, Card, Icon, Loader, Modal, UiRowActions, UiTable, UiTableError } from '#/ui';
+import { Badge, Button, Card, Icon, Loader, Modal, UiNum, UiRowActions, UiStatus, UiTable, UiTableError } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -24,7 +24,7 @@ import { FinanceRefresh } from './finance-shell';
 /** Finanzas › Cuenta (FR-FIN-001.3, read): who is on the account and every charge, by student. */
 @Component({
   selector: 'app-finance-account',
-  imports: [Badge, Button, Card, Icon, Loader, RouterLink, UiRowActions, UiTable, UiTableError],
+  imports: [Badge, Button, Card, Icon, Loader, RouterLink, UiNum, UiRowActions, UiStatus, UiTable, UiTableError],
   template: `
     <nav class="flex gap-1.5 text-sm text-ink-muted mb-4" aria-label="Ruta">
       <a class="link link-primary" routerLink="/financial-module/accounts">Cuentas</a>
@@ -104,9 +104,9 @@ import { FinanceRefresh } from './finance-shell';
                 <th>Concepto</th>
                 <th>Vence</th>
                 <th>Estado</th>
-                <th class="text-right">Monto</th>
-                <th class="text-right">Descuento</th>
-                <th class="text-right">Pendiente</th>
+                <th uiNum>Monto</th>
+                <th uiNum>Descuento</th>
+                <th uiNum>Pendiente</th>
                 @if (canManage()) {
                   <th><span class="sr-only">Acciones</span></th>
                 }
@@ -127,11 +127,11 @@ import { FinanceRefresh } from './finance-shell';
                     </td>
                     <td class="whitespace-nowrap">{{ date(c.dueDate) }}</td>
                     <td>
-                      <span uiBadge size="sm" [tone]="tone(c)">{{ label(c) }}</span>
+                      <span uiStatus [tone]="tone(c)">{{ label(c) }}</span>
                     </td>
-                    <td class="text-right" [class.line-through]="c.status === 'CANCELLED'">{{ fmt(c.grossAmount) }}</td>
-                    <td class="text-right text-ink-muted">{{ c.discountAmount > 0 ? '−' + fmt(c.discountAmount) : '—' }}</td>
-                    <td class="text-right font-semibold text-ink-strong">
+                    <td uiNum [class.line-through]="c.status === 'CANCELLED'">{{ fmt(c.grossAmount) }}</td>
+                    <td uiNum class="text-ink-muted">{{ c.discountAmount > 0 ? '−' + fmt(c.discountAmount) : '—' }}</td>
+                    <td uiNum class="font-semibold text-ink-strong">
                       {{ c.status === 'CANCELLED' ? '—' : fmt(c.outstanding) }}
                     </td>
                     @if (canManage()) {
@@ -165,8 +165,8 @@ import { FinanceRefresh } from './finance-shell';
                 <th>Fecha</th>
                 <th>Método</th>
                 <th>Referencia</th>
-                <th class="text-right">Saldo a favor</th>
-                <th class="text-right">Monto</th>
+                <th uiNum>Saldo a favor</th>
+                <th uiNum>Monto</th>
               </tr>
             </thead>
             <tbody>
@@ -175,14 +175,14 @@ import { FinanceRefresh } from './finance-shell';
                   <td>
                     <a class="link link-primary font-mono" [routerLink]="['/financial-module/payments', p.id]">{{ p.receiptNumber }}</a>
                     @if (p.status === 'VOIDED') {
-                      <span uiBadge size="sm" tone="danger" class="ml-2">Anulado</span>
+                      <span uiStatus tone="danger" class="ml-2">Anulado</span>
                     }
                   </td>
                   <td class="whitespace-nowrap">{{ date(p.receivedAt) }}</td>
                   <td>{{ methodLabel[p.method] }}</td>
                   <td class="font-mono text-sm">{{ p.reference ?? '—' }}</td>
-                  <td class="text-right">{{ p.creditAmount > 0 ? fmt(p.creditAmount) : '—' }}</td>
-                  <td class="text-right font-semibold" [class.line-through]="p.status === 'VOIDED'">{{ fmt(p.amount) }}</td>
+                  <td uiNum>{{ p.creditAmount > 0 ? fmt(p.creditAmount) : '—' }}</td>
+                  <td uiNum class="font-semibold" [class.line-through]="p.status === 'VOIDED'">{{ fmt(p.amount) }}</td>
                 </tr>
               } @empty {
                 <tr>

@@ -86,7 +86,7 @@ When this ships, guardians, teachers and staff see the same product with a palet
 | [DSG-001-S03](../slices/DSG-001-S03-quiet-alerts.md) | Inicio: quiet alerts with child avatars | .6 | Done |
 | [DSG-001-S04](../slices/DSG-001-S04-avatar-switcher.md) | Choose a child by avatar | .7 | Done |
 | [DSG-001-S05](../slices/DSG-001-S05-course-summary.md) | A course page that summarises (header, teacher photo, unboxed numbers) | .8 .9 | Done |
-| [DSG-001-S06](../slices/DSG-001-S06-inset-lists.md) | Inset grouped lists, one chip per row (family app) | .10 | In progress |
-| DSG-001-S07 | Web tables that read like Stripe's | .11 | Proposed |
+| [DSG-001-S06](../slices/DSG-001-S06-inset-lists.md) | Inset grouped lists, one chip per row (family app) | .10 | Done |
+| [DSG-001-S07](../slices/DSG-001-S07-web-tables.md) | Web tables that read like Stripe's | .11 | In progress |
 | DSG-001-S08 | One title, one action (web page headers) | .12 | Proposed |
 | DSG-001-S09 | ⌘K command palette | .13 · BR .5 | Proposed |

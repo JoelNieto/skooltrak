@@ -7,7 +7,9 @@ import { BadRequestException, ConflictException, ForbiddenException, Inject, Inj
 import { REQUEST } from '@nestjs/core';
 import { Request } from 'express';
 import { PrismaService } from '../prisma.service';
-import { enrolledCourses, enrollPlanStudents, resyncCoursePlan } from './course-roster';
+import { ACTIVE_ENROLLMENT, enrolledCourses, enrollPlanStudents, resyncCoursePlan } from './course-roster';
+import { areaFacets, OTHER_AREA_KEY } from './course-facets';
+import { CourseFacets } from './entities/course-facets.entity';
 import { DEFAULT_BUCKETS } from './default-buckets.constants';
 
 export const SCHOOL_DENIED = 'La escuela no pertenece a tu organización';
@@ -44,7 +46,27 @@ const COURSE_SORTS = {
   subject: (d) => ({ subject: { name: d } }),
   studyPlan: (d) => ({ studyPlan: { name: d } }),
   teacher: (d) => [{ teacher: { firstName: d } }, { teacher: { fatherName: d } }],
+  // Prisma's relation-count order can't filter, so this counts every enrollment row, excluded ones
+  // included, while the shown `studentCount` skips them (ACA-002 BR .8). Exclusions are rare exemptions.
+  students: (d) => ({ enrollments: { _count: d } }),
 } satisfies ListSorts<Prisma.CourseOrderByWithRelationInput>;
+
+/**
+ * ACA-002 BR .7 (mirrors BR-ACA-001.14): a real area matches the subject's area case-insensitively.
+ * Prisma can't trim a column, so only the given value is trimmed; areas are saved trimmed (BR-ACA-001.14).
+ * The "other" chip is a subject with no area, or an empty one (whitespace-only can't be matched either).
+ */
+function areaClause(area: string): Prisma.CourseWhereInput {
+  if (area === OTHER_AREA_KEY) return { subject: { OR: [{ area: null }, { area: '' }] } };
+  return { subject: { area: { equals: area.trim(), mode: 'insensitive' } } };
+}
+
+/** ACA-002 BR .5, .8, .9: the setup gaps of the "Necesitan atención" chips. */
+const NEEDS_CLAUSES = {
+  'no-teacher': { teacherId: null },
+  'no-students': { enrollments: { none: ACTIVE_ENROLLMENT } },
+  'no-schedule': { weeklySchedules: { none: {} } },
+} satisfies Record<NonNullable<CourseListQueryDto['needs']>, Prisma.CourseWhereInput>;
 
 @Injectable({ scope: Scope.REQUEST })
 export class CoursesService {
@@ -198,15 +220,23 @@ export class CoursesService {
    * The where shared by the list and its count (ACA-002): organization, school, search, then the
    * filters ANDed, and the caller's role scope last so a filter can't widen it (BR .2). An id of
    * another organization matches nothing because the organization is always in the where (BR .3).
+   * `except` leaves one filter group out, for the facets that count without their own group (BR .10).
+   * The filters live inside `AND`, so they can never overwrite a key of the role scope.
    */
-  private listWhere(query: CourseListQueryDto, organizationId: string): Prisma.CourseWhereInput {
+  private listWhere(
+    query: CourseListQueryDto,
+    organizationId: string,
+    except?: 'area' | 'needs',
+  ): Prisma.CourseWhereInput {
     const { role, userId } = this.request.user as AuthUserContext;
-    const { schoolId, search, studyPlanId, degreeId, subjectId, teacherId } = query;
+    const { schoolId, search, studyPlanId, degreeId, subjectId, teacherId, area, needs } = query;
     const filters: Prisma.CourseWhereInput[] = [];
     if (studyPlanId) filters.push({ studyPlanId });
     if (degreeId) filters.push({ studyPlan: { degreeId } });
     if (subjectId) filters.push({ subjectId });
     if (teacherId) filters.push({ teacherId: teacherId === NO_TEACHER ? null : teacherId });
+    if (area && except !== 'area') filters.push(areaClause(area));
+    if (needs && except !== 'needs') filters.push(NEEDS_CLAUSES[needs]);
     return {
       organizationId,
       schoolId,
@@ -238,6 +268,8 @@ export class CoursesService {
           // FR-ACA-001.9: staff cards show the subject's area chip (BR .14).
           subject: { select: { id: true, name: true, icon: true, area: true } },
           studyPlan: { select: { id: true, name: true, shortName: true } },
+          // FR-ACA-002.8: the active enrollments (BR .8).
+          _count: { select: { enrollments: { where: ACTIVE_ENROLLMENT } } },
           teacher: {
             select: {
               id: true,
@@ -256,7 +288,30 @@ export class CoursesService {
       }),
       this.prisma.course.count({ where }),
     ]);
-    return new PaginatedResponseDto(data.map(withResolvedColor), total, page, pageSize);
+    const rows = data.map(({ _count, ...course }) => ({ ...course, studentCount: _count.enrollments }));
+    return new PaginatedResponseDto(rows.map(withResolvedColor), total, page, pageSize);
+  }
+
+  /**
+   * FR-ACA-002.5–.7: the area chips and the "Necesitan atención" counts. Each group is counted with
+   * every other filter and the search, but without its own group (BR .10), inside the role scope.
+   */
+  async facets(query: CourseListQueryDto): Promise<CourseFacets> {
+    const organizationId = this.organizationId();
+    await this.assertSchoolInOrganization(query.schoolId, organizationId);
+    const withNeed = (need: keyof typeof NEEDS_CLAUSES): Prisma.CourseWhereInput => ({
+      AND: [this.listWhere(query, organizationId, 'needs'), NEEDS_CLAUSES[need]],
+    });
+    const [subjects, noTeacher, noStudents, noSchedule] = await this.prisma.$transaction([
+      this.prisma.course.findMany({
+        where: this.listWhere(query, organizationId, 'area'),
+        select: { subject: { select: { area: true } } },
+      }),
+      this.prisma.course.count({ where: withNeed('no-teacher') }),
+      this.prisma.course.count({ where: withNeed('no-students') }),
+      this.prisma.course.count({ where: withNeed('no-schedule') }),
+    ]);
+    return { areas: areaFacets(subjects.map((c) => c.subject.area)), needs: { noTeacher, noStudents, noSchedule } };
   }
 
   async count(fetchDataInput: CourseListQueryDto) {

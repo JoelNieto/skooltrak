@@ -106,8 +106,10 @@ function prismaStub(db: ReturnType<typeof fixture>) {
         return include?.['school'] ? { ...row, school: db.school.find((s) => s.id === row['schoolId']) } : { ...row };
       }),
       findUnique: jest.fn(async ({ where }: { where: Row }) => rows().find((r) => r['id'] === where['id']) ?? null),
-      findMany: jest.fn(async ({ where }: { where?: Row; include?: Row } = {}) =>
-        rows().filter((r) => matches(db, r, where)),
+      findMany: jest.fn(async ({ where, include }: { where?: Row; include?: Row } = {}) =>
+        rows()
+          .filter((r) => matches(db, r, where))
+          .map((r) => (include?.['_count'] ? { ...r, _count: { enrollments: 0 } } : r)),
       ),
       count: jest.fn(async ({ where }: { where?: Row } = {}) => rows().filter((r) => matches(db, r, where)).length),
       create: jest.fn(async ({ data }: { data: Row }) => {
@@ -439,6 +441,100 @@ describe('Course list filters (ACA-002 S01)', () => {
     expect(listWhere(prisma)).toMatchObject({ organizationId: 'org-1', AND: [{ subjectId: 'SB2' }] });
     // Emulates the database: C2 is the only SB2 course and it is in org 2.
     expect(res.data.map((c: Row) => c['organizationId'])).not.toContain('org-2');
+  });
+});
+
+describe('Course chips with counts (ACA-002 S02)', () => {
+  const base = { page: 1, pageSize: 10 };
+  const listWhere = (prisma: ReturnType<typeof setup>['prisma']) => prisma.course.findMany.mock.calls[0][0].where;
+  const noEnrollments = { enrollments: { none: { excluded: false } } };
+
+  it('filters by area, trimmed and case-insensitive (BR .7)', async () => {
+    const { service, prisma } = setup();
+    await service.findAll({ ...base, area: '  ciencias ' } as never);
+    expect(listWhere(prisma).AND).toEqual([{ subject: { area: { equals: 'ciencias', mode: 'insensitive' } } }]);
+  });
+
+  it("lists subjects without an area for '__other__' (BR .7)", async () => {
+    const { service, prisma } = setup();
+    await service.findAll({ ...base, area: '__other__' } as never);
+    expect(listWhere(prisma).AND).toEqual([{ subject: { OR: [{ area: null }, { area: '' }] } }]);
+  });
+
+  it.each([
+    ['no-teacher', { teacherId: null }],
+    ['no-students', noEnrollments],
+    ['no-schedule', { weeklySchedules: { none: {} } }],
+  ])('filters by needs=%s (BR .5, .8, .9)', async (needs, clause) => {
+    const { service, prisma } = setup();
+    await service.findAll({ ...base, needs } as never);
+    expect(listWhere(prisma).AND).toEqual([clause]);
+  });
+
+  it('counts only active enrollments as studentCount and sorts by the students column (BR .8)', async () => {
+    const { service, prisma } = setup();
+    prisma.course.findMany.mockResolvedValueOnce([{ id: 'C1', _count: { enrollments: 3 } }]);
+    const res = await service.findAll({ ...base, orderBy: 'students', orderDirection: 'desc' } as never);
+    const args = prisma.course.findMany.mock.calls[0][0];
+    expect(args.include._count).toEqual({ select: { enrollments: { where: { excluded: false } } } });
+    expect(args.orderBy[0]).toEqual({ enrollments: { _count: 'desc' } });
+    expect(res.data[0]).toMatchObject({ id: 'C1', studentCount: 3 });
+    expect(res.data[0]).not.toHaveProperty('_count');
+  });
+
+  describe('facets', () => {
+    const areaWhere = (prisma: ReturnType<typeof setup>['prisma']) => prisma.course.findMany.mock.calls[0][0].where;
+    const needWhere = (prisma: ReturnType<typeof setup>['prisma'], i: number) =>
+      prisma.course.count.mock.calls[i][0].where;
+
+    it('groups the areas trimmed and case-insensitive, Otras last, and counts the needs', async () => {
+      const { service, prisma } = setup();
+      prisma.course.findMany.mockResolvedValueOnce(
+        [' Lenguas', 'Ciencias', null, 'ciencias ', '  ', 'Lenguas'].map((area) => ({ subject: { area } })),
+      );
+      prisma.course.count.mockResolvedValueOnce(2).mockResolvedValueOnce(1).mockResolvedValueOnce(4);
+      expect(await service.facets(base as never)).toEqual({
+        areas: [
+          { key: 'ciencias', label: 'Ciencias', count: 2 },
+          { key: 'lenguas', label: 'Lenguas', count: 2 },
+          { key: '__other__', label: 'Otras', count: 2 },
+        ],
+        needs: { noTeacher: 2, noStudents: 1, noSchedule: 4 },
+      });
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    });
+
+    it('ignores its own group but honours the other filters and the search (BR .10)', async () => {
+      const { service, prisma } = setup();
+      prisma.course.findMany.mockResolvedValueOnce([]);
+      const query = { ...base, search: 'mate', degreeId: 'D1', area: 'Ciencias', needs: 'no-students' } as never;
+      await service.facets(query);
+      expect(areaWhere(prisma).AND).toEqual([{ studyPlan: { degreeId: 'D1' } }, noEnrollments]);
+      expect(areaWhere(prisma).OR[0]).toEqual({ name: { contains: 'mate', mode: 'insensitive' } });
+      const noTeacher = needWhere(prisma, 0).AND;
+      expect(noTeacher[0].AND).toEqual([
+        { studyPlan: { degreeId: 'D1' } },
+        { subject: { area: { equals: 'Ciencias', mode: 'insensitive' } } },
+      ]);
+      expect(noTeacher[1]).toEqual({ teacherId: null });
+      expect(needWhere(prisma, 1).AND[1]).toEqual(noEnrollments);
+      expect(needWhere(prisma, 2).AND[1]).toEqual({ weeklySchedules: { none: {} } });
+    });
+
+    it("counts only a teacher's own courses (BR .10)", async () => {
+      const { service, prisma } = setup({ userId: 'u-t', organizationId: 'org-1', role: 'TEACHER' });
+      prisma.course.findMany.mockResolvedValueOnce([]);
+      await service.facets(base as never);
+      expect(areaWhere(prisma)).toMatchObject({ organizationId: 'org-1', teacher: { user: { id: 'u-t' } } });
+      for (const i of [0, 1, 2]) {
+        expect(needWhere(prisma, i).AND[0]).toMatchObject({ teacher: { user: { id: 'u-t' } } });
+      }
+    });
+
+    it("refuses a school of another organization (403)", async () => {
+      const { service } = setup();
+      await expect(service.facets({ ...base, schoolId: 'SC2' } as never)).rejects.toThrow(ForbiddenException);
+    });
   });
 });
 

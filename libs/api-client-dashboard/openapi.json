@@ -3054,6 +3054,29 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "area",
+            "required": false,
+            "in": "query",
+            "description": "Only courses whose subject is in this area (trimmed, case-insensitive); '__other__' lists those without an area",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "needs",
+            "required": false,
+            "in": "query",
+            "description": "Only courses with this setup gap",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "no-teacher",
+                "no-students",
+                "no-schedule"
+              ]
+            }
           }
         ],
         "responses": {
@@ -3278,6 +3301,29 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "area",
+            "required": false,
+            "in": "query",
+            "description": "Only courses whose subject is in this area (trimmed, case-insensitive); '__other__' lists those without an area",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "needs",
+            "required": false,
+            "in": "query",
+            "description": "Only courses with this setup gap",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "no-teacher",
+                "no-students",
+                "no-schedule"
+              ]
+            }
           }
         ],
         "responses": {
@@ -3291,6 +3337,166 @@
           }
         ],
         "summary": "Courses count",
+        "tags": [
+          "courses"
+        ]
+      }
+    },
+    "/api/v1/courses/facets": {
+      "get": {
+        "operationId": "CoursesController_facets",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page",
+            "schema": {
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Take / page size",
+            "schema": {
+              "default": 10,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "orderBy",
+            "required": false,
+            "in": "query",
+            "description": "Order by field",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderDirection",
+            "required": false,
+            "in": "query",
+            "description": "Order direction",
+            "schema": {
+              "default": "asc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "schoolId",
+            "required": false,
+            "in": "query",
+            "description": "School ID filter",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "organizationId",
+            "required": false,
+            "in": "query",
+            "description": "Organization ID filter (admin)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Search query",
+            "schema": {
+              "default": "",
+              "type": "string"
+            }
+          },
+          {
+            "name": "studyPlanId",
+            "required": false,
+            "in": "query",
+            "description": "Study plan ID filter",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "courseId",
+            "required": false,
+            "in": "query",
+            "description": "Course ID filter (e.g. files for course)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "degreeId",
+            "required": false,
+            "in": "query",
+            "description": "Only courses whose study plan belongs to this degree (grade)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "teacherId",
+            "required": false,
+            "in": "query",
+            "description": "Only courses taught by this teacher; the literal 'none' lists courses without a teacher",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subjectId",
+            "required": false,
+            "in": "query",
+            "description": "Only courses of this subject",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "area",
+            "required": false,
+            "in": "query",
+            "description": "Only courses whose subject is in this area (trimmed, case-insensitive); '__other__' lists those without an area",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "needs",
+            "required": false,
+            "in": "query",
+            "description": "Only courses with this setup gap",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "no-teacher",
+                "no-students",
+                "no-schedule"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Area and \"Necesitan atención\" chip counts for the course filters (FR-ACA-002.5–.7)",
         "tags": [
           "courses"
         ]

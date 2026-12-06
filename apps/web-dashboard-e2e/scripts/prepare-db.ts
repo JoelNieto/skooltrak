@@ -106,10 +106,11 @@ async function seedFixtures(databaseUrl: string) {
     const seventh = await plan(data.studyPlans.seventh, 7);
     const eighth = await plan(data.studyPlans.eighth, 8);
 
-    const subject = (name: string, code: string) =>
-      prisma.subject.create({ data: { organizationId: org.id, name, code } });
-    const math = await subject(data.subjects.teacherOwn, 'MAT');
-    const science = await subject(data.subjects.otherTeachers, 'CIE');
+    const subject = (name: string, code: string, area?: string) =>
+      prisma.subject.create({ data: { organizationId: org.id, name, code, area } });
+    // ACA-002-S02: two areas; Historia (below) has none, so it is "Otras".
+    const math = await subject(data.subjects.teacherOwn, 'MAT', data.courseFilters.areas.math);
+    const science = await subject(data.subjects.otherTeachers, 'CIE', data.courseFilters.areas.science);
 
     const teacherCourse = await prisma.course.create({
       data: {

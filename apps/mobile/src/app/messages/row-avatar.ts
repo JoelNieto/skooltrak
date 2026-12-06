@@ -1,5 +1,5 @@
 import { Icon } from '#/ui/icon';
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, input, linkedSignal } from '@angular/core';
 import { SchoolCrest } from '../schools/school-crest';
 import { RowAvatar as Avatar, RowSchool } from './message-rows';
 
@@ -17,7 +17,11 @@ import { RowAvatar as Avatar, RowSchool } from './message-rows';
       @if (icon(); as name) {
         <ui-icon [name]="name" />
       } @else {
-        {{ initials() }}
+        <!-- The initials stay in the DOM under the photo (visually hidden) and show when it fails. -->
+        <span [class.hidden]="shown()">{{ initials() }}</span>
+      }
+      @if (shown(); as src) {
+        <img class="photo" [src]="src" alt="" (error)="failed.set(true)" />
       }
     </span>
     @if (school(); as s) {
@@ -32,6 +36,8 @@ import { RowAvatar as Avatar, RowSchool } from './message-rows';
       height: var(--avatar-size, 2.5rem);
     }
     .face {
+      position: relative;
+      overflow: hidden;
       width: 100%;
       height: 100%;
       display: grid;
@@ -49,6 +55,22 @@ import { RowAvatar as Avatar, RowSchool } from './message-rows';
     .face ui-icon {
       font-size: calc(var(--avatar-size, 2.5rem) * 0.48);
     }
+    .photo {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border-radius: 9999px;
+      object-fit: cover;
+    }
+    .hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
     .crest {
       --crest-size: 1rem;
       position: absolute;
@@ -64,6 +86,15 @@ export class RowAvatar {
   readonly avatar = input.required<Avatar>();
   /** Shown on the corner; leave it out where the school is already obvious. */
   readonly school = input<RowSchool | null>(null);
+  /** A person's photo, over their initials; the initials show again when it doesn't load. */
+  readonly imageUrl = input<string | null | undefined>(null);
+
+  /** Set when the photo doesn't load; a new photo gets another try. */
+  protected readonly failed = linkedSignal<boolean>(() => {
+    this.imageUrl();
+    return false;
+  });
+  protected readonly shown = computed(() => (this.icon() || this.failed() ? null : this.imageUrl() || null));
 
   protected readonly icon = computed(() => {
     const a = this.avatar();

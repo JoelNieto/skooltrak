@@ -29,7 +29,7 @@ When this ships, guardians, teachers and staff see the same product with a palet
 - **FR-DSG-001.5** — A school's colour is used as a ramp of shades derived from it, not as one raw value. Large fills (course and school headers) use a deep shade, highlights use a light tint, and text and actions use the shade that reads on the surface.
 - **FR-DSG-001.6** — On Inicio, a guardian's alert row is the link (no separate "Ver …" line). Each alert is at most three lines, and the child appears as a small avatar instead of a "Child · School" line. The school's name appears only when the guardian has children in more than one school.
 - **FR-DSG-001.7** — A guardian switches children with a row of avatars: photo when there is one, initials otherwise. The chosen child has a ring, and a child with alerts has a dot. The row never cuts a child off mid-card.
-- **FR-DSG-001.8** — A course page opens with a summary header: the course name, a schedule summary (days and first time, e.g. "Lun–Vie · 7:30") and a link to Horario, on a deep shade of the course colour. The teacher card shows the teacher's photo when there is one.
+- **FR-DSG-001.8** — A course page opens with a summary header: the course name, a schedule summary (days and times, e.g. "Lun a Vie · 7:30 a. m.", as on Cursos) and a link to Horario, on a deep shade of the course colour. The teacher card shows the teacher's photo when there is one.
 - **FR-DSG-001.9** — A course's summary numbers (Promedio, Asistencia, Entregas) sit in one row without boxes. An empty value says why, e.g. "sin registros".
 - **FR-DSG-001.10** — Lists in the family app are inset grouped sections (rounded, on the page background), as in iOS. In a row, the status is the chip and the kind of work is the icon or the small text, never a second chip.
 - **FR-DSG-001.11** — In web tables, number columns are right-aligned, rows are dense (14 px) and a status shows as a dot plus text.
@@ -84,8 +84,8 @@ When this ships, guardians, teachers and staff see the same product with a palet
 | [DSG-001-S01](../slices/DSG-001-S01-tuned-palette.md) | A palette of our own, numbers that line up | .1 .2 .3 .4 · BR .1 .2 .4 | Done |
 | [DSG-001-S02](../slices/DSG-001-S02-school-ramp.md) | School colours as a ramp | .5 · BR .3 | Done |
 | [DSG-001-S03](../slices/DSG-001-S03-quiet-alerts.md) | Inicio: quiet alerts with child avatars | .6 | Done |
-| [DSG-001-S04](../slices/DSG-001-S04-avatar-switcher.md) | Choose a child by avatar | .7 | In progress |
-| DSG-001-S05 | A course page that summarises (header, teacher photo, unboxed numbers) | .8 .9 | Proposed |
+| [DSG-001-S04](../slices/DSG-001-S04-avatar-switcher.md) | Choose a child by avatar | .7 | Done |
+| [DSG-001-S05](../slices/DSG-001-S05-course-summary.md) | A course page that summarises (header, teacher photo, unboxed numbers) | .8 .9 | In progress |
 | DSG-001-S06 | Inset grouped lists, one chip per row (family app) | .10 | Proposed |
 | DSG-001-S07 | Web tables that read like Stripe's | .11 | Proposed |
 | DSG-001-S08 | One title, one action (web page headers) | .12 | Proposed |

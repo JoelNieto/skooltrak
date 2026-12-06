@@ -170,6 +170,15 @@ describe('theme tokens: contrast floors (BR-DSG-001.1)', () => {
       expect(contrast(rgbOf(`color-course-${key}`), WHITE)).toBeGreaterThanOrEqual(4.5);
     },
   );
+
+  it.each(COURSE_COLOR_KEYS.map((k) => k.toLowerCase()))(
+    '@BR-DSG-001.1 course %s deep shade: white text is at least 7:1, and it is darker than the base shade',
+    (key) => {
+      expect(contrast(rgbOf(`color-course-${key}-deep`), WHITE)).toBeGreaterThanOrEqual(7);
+      expect(lch(`color-course-${key}-deep`).l).toBeLessThan(lch(`color-course-${key}`).l);
+      expect(lch(`color-course-${key}-deep`).h).toBeCloseTo(lch(`color-course-${key}`).h, 0);
+    },
+  );
 });
 
 describe('theme tokens: a palette of our own (FR-DSG-001.1)', () => {

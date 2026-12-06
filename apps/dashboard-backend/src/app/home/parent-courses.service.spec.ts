@@ -95,7 +95,13 @@ describe('ParentCoursesService (MOB-003-S04)', () => {
     const studentHome = { contextForStudent: jest.fn().mockResolvedValue(ctx) };
     const clock = { now: () => now };
     const files = { downloadUrl: jest.fn(async (key: string) => `https://r2/${key}?signed`) };
-    return { service: new ParentCoursesService(prisma as never, studentHome as never, clock, files as never), prisma, files };
+    const avatars = { getAvatarUrl: jest.fn(async (key: string) => `https://r2/${key}?avatar`) };
+    return {
+      service: new ParentCoursesService(prisma as never, studentHome as never, clock, files as never, avatars as never),
+      prisma,
+      files,
+      avatars,
+    };
   }
 
   describe('courses (FR-MOB-003.9)', () => {
@@ -263,6 +269,29 @@ describe('ParentCoursesService (MOB-003-S04)', () => {
       const { service } = build({ course: { ...math, teacher: null } });
 
       expect(await service.course(parent, 'st-ana', 'c-math')).toMatchObject({ teacherUserId: null, canWrite: false });
+    });
+
+    describe('teacher photo (@FR-DSG-001.8)', () => {
+      const withImage = (image: string | null) => ({ course: { ...math, teacher: { ...math.teacher, userId: 'user-luis', user: { image } } } });
+
+      it('signs a stored photo key', async () => {
+        const { service, avatars } = build(withImage('avatars/user-luis/1.png'));
+
+        expect((await service.course(parent, 'st-ana', 'c-math')).teacherImageUrl).toBe('https://r2/avatars/user-luis/1.png?avatar');
+        expect(avatars.getAvatarUrl).toHaveBeenCalledWith('avatars/user-luis/1.png');
+      });
+
+      it('passes an external URL through as it is', async () => {
+        const { service, avatars } = build(withImage('https://lh3.example.com/me.jpg'));
+
+        expect((await service.course(parent, 'st-ana', 'c-math')).teacherImageUrl).toBe('https://lh3.example.com/me.jpg');
+        expect(avatars.getAvatarUrl).not.toHaveBeenCalled();
+      });
+
+      it('is null without a photo or without a teacher', async () => {
+        expect((await build(withImage(null)).service.course(parent, 'st-ana', 'c-math')).teacherImageUrl).toBeNull();
+        expect((await build({ course: { ...math, teacher: null } }).service.course(parent, 'st-ana', 'c-math')).teacherImageUrl).toBeNull();
+      });
     });
 
     it('refuses a course the child is not enrolled in with 404 (BR-MOB-003.7)', async () => {

@@ -1,4 +1,4 @@
-import type { AuthUserContext } from '@/auth';
+import { AuthUserContext, AvatarService } from '@/auth';
 import { CourseColorKey, DEFAULT_SUBJECT_ICON, resolveCourseColor } from '@/shared';
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { enrolledCourses } from '../courses/course-roster';
@@ -42,7 +42,9 @@ const COURSE_SELECT = {
   color: true,
   icon: true,
   subject: { select: { code: true, icon: true } },
-  teacher: { select: { firstName: true, fatherName: true, userId: true, acceptsParentMessages: true } },
+  teacher: {
+    select: { firstName: true, fatherName: true, userId: true, acceptsParentMessages: true, user: { select: { image: true } } },
+  },
 } as const;
 
 type CourseRow = {
@@ -52,7 +54,13 @@ type CourseRow = {
   color: string | null;
   icon: string | null;
   subject: { code: string; icon: string | null };
-  teacher: { firstName: string; fatherName: string; userId: string | null; acceptsParentMessages: boolean } | null;
+  teacher: {
+    firstName: string;
+    fatherName: string;
+    userId: string | null;
+    acceptsParentMessages: boolean;
+    user?: { image: string | null } | null;
+  } | null;
 };
 
 /** Where one request reads from: the linked child, their school year and the selected period. */
@@ -76,6 +84,7 @@ export class ParentCoursesService {
     private readonly studentHome: StudentHomeService,
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly files: SubmissionFileStorage,
+    private readonly avatars: AvatarService,
   ) {}
 
   /** FR-MOB-003.9 */
@@ -160,6 +169,13 @@ export class ParentCoursesService {
     };
   }
 
+  /** The teacher's photo as the other profile photos resolve: a stored key is signed, an external URL passes through. */
+  private async teacherImage(image: string | null | undefined): Promise<string | null> {
+    if (!image) return null;
+    if (image.startsWith('http')) return image;
+    return this.avatars.getAvatarUrl(image);
+  }
+
   /** FR-MOB-003.13 */
   async course(
     user: AuthUserContext | undefined,
@@ -178,7 +194,7 @@ export class ParentCoursesService {
 
     const group = ctx.student.classGroup;
     const teacherUserId = course.teacher?.userId ?? null;
-    const [averages, work, schedule, grades, attendanceRows, canWrite] = await Promise.all([
+    const [averages, work, schedule, grades, attendanceRows, canWrite, teacherImageUrl] = await Promise.all([
       this.averages(ctx, period, [course.id]),
       this.work(ctx, period, [course.id]),
       group
@@ -215,6 +231,7 @@ export class ParentCoursesService {
           })
         : Promise.resolve([]),
       this.canWriteTeacher(user?.userId, ctx.student.id, ctx.organizationId, course.teacher),
+      this.teacherImage(course.teacher?.user?.image),
     ]);
 
     const counts: AttendanceStatusCounts = {};
@@ -226,6 +243,7 @@ export class ParentCoursesService {
       student: scope.student,
       course: courseHeader(course),
       teacherUserId,
+      teacherImageUrl,
       canWrite,
       schedule: schedule.sort((a, b) => WEEKDAYS.indexOf(a.weekday) - WEEKDAYS.indexOf(b.weekday) || a.startTime.localeCompare(b.startTime)),
       periods: scope.periods.map(toPeriod),

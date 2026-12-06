@@ -86,7 +86,7 @@ describe('Courses (MOB-003-S04)', () => {
     http.expectOne((req) => req.url === `/api/v1/home/parent/child/${studentId}/courses`);
 
   const button = (el: HTMLElement, group: string, text: string) =>
-    [...el.querySelectorAll<HTMLButtonElement>(`[aria-label="${group}"] button`)].find((b) => b.textContent?.includes(text));
+    [...el.querySelectorAll<HTMLButtonElement>(`[aria-label="${group}"] button`)].find((b) => (b.getAttribute('aria-label') ?? b.textContent)?.includes(text));
 
   beforeEach(() => {
     localStorage.clear();

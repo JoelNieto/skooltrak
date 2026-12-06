@@ -20,8 +20,8 @@ test('Inicio opens on Todos with every child’s alerts, each naming its child @
 
   const switcher = page.getByRole('group', { name: 'Elegir hijo' });
   await expect(switcher.getByRole('button', { name: /Todos/ })).toHaveAttribute('aria-pressed', 'true');
-  await expect(switcher.getByRole('button', { name: new RegExp(ana) })).toContainText('2 alertas');
-  await expect(switcher.getByRole('button', { name: new RegExp(beto) })).toContainText(`${data.school}`);
+  await expect(switcher.getByRole('button', { name: new RegExp(`${ana}, 2 alertas`) })).toBeVisible();
+  await expect(switcher.getByRole('button', { name: new RegExp(beto) })).toBeVisible();
 
   const alerts = page.getByRole('region', { name: 'Requiere tu atención · Todos' });
   // Both children have the overdue essay: Ana's one alert, Beto's "2 tareas vencidas".
@@ -112,7 +112,9 @@ test('a guardian with children in two organizations sees both in Todos @FR-MOB-0
   await expect(page).toHaveURL(/\/home$/);
   const switcher = page.getByRole('group', { name: 'Elegir hijo' });
   for (const s of marta.schools) {
-    await expect(switcher.getByRole('button', { name: new RegExp(`${s.child} ${marta.lastName}`) })).toContainText(s.school);
+    // The school shows in the detail line under the row, since the children are in more than one.
+    await switcher.getByRole('button', { name: new RegExp(`${s.child} ${marta.lastName}`) }).click();
+    await expect(page.getByTestId('child-detail')).toContainText(s.school);
   }
 });
 

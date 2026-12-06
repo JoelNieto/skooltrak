@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [DSG-001](../frd/DSG-001-premium-visual-pass.md) |
 | **Implements** | FR-DSG-001.6 |
-| **Status** | In progress |
+| **Status** | Done |
 | **Branch** | `feat/DSG-001-S03-quiet-alerts` |
 | **Estimate** | 1–2 days |
 | **Source** | Design review, 2026-12-05 (references: Monzo and Revolut, where the row is the action) |
@@ -75,6 +75,6 @@ Scenario: One child keeps the kind icon @FR-DSG-001.6
 - The child switcher (S04).
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Screenshots of Todos and one child, light and dark, checked by the owner
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Screenshots of Todos and one child, light and dark, checked by the owner
+- [x] FRD slice table + `capabilities.md` updated

@@ -25,10 +25,10 @@ import {
   listState,
   tableQuery,
 } from '#/ui';
-import { DatePipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import { Component, input } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { attendanceDateText } from '../attendance/attendance-date';
 import { isValidId } from '../core/validators';
 
 type AttendanceRecordType = {
@@ -81,7 +81,6 @@ const STATUS_TONES: Record<string, StatusTone> = {
     Button,
     Card,
     CardBody,
-    DatePipe,
     FormsModule,
     Loader,
     StatCard,
@@ -179,7 +178,7 @@ const STATUS_TONES: Record<string, StatusTone> = {
                     <tr>
                       <td>
                         @if (record.attendanceSession) {
-                          {{ record.attendanceSession.date | date: 'fullDate' }}
+                          {{ fullDate(record.attendanceSession.date) }}
                         } @else {
                           -
                         }
@@ -212,6 +211,7 @@ const STATUS_TONES: Record<string, StatusTone> = {
   `,
 })
 export default class StudentAttendanceReport {
+  protected readonly fullDate = attendanceDateText;
   public studentId = input.required<string>();
 
   public statsResource = httpResource<AttendanceStatsType | null>(() =>

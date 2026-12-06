@@ -26,7 +26,6 @@ import {
   listState,
   tableQuery,
 } from '#/ui';
-import { DatePipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -35,6 +34,7 @@ import { Prisma } from '@generated/prisma';
 import { forkJoin, map, of } from 'rxjs';
 import { toFetchQueryRecord } from '../core/fetch-query-params';
 import AttendanceForm from './attendance-form';
+import { attendanceDateText } from './attendance-date';
 type StudentType = Prisma.StudentGetPayload<{ include: { classGroup: true } }>;
 
 type AttendanceRecordType = {
@@ -78,7 +78,6 @@ const STATUS_TONES: Record<string, StatusTone> = {
   imports: [
     Badge,
     Button,
-    DatePipe,
     FormsModule,
     Icon,
     UiField,
@@ -155,7 +154,7 @@ const STATUS_TONES: Record<string, StatusTone> = {
                 <tr>
                   <td>
                     <span class="font-medium">
-                      {{ session.date | date: 'fullDate' }}
+                      {{ fullDate(session.date) }}
                     </span>
                   </td>
                   <td>
@@ -199,7 +198,7 @@ const STATUS_TONES: Record<string, StatusTone> = {
     @if (selectedSession()) {
       <dialog class="modal modal-open">
         <div class="modal-box max-w-3xl">
-          <h3 class="font-bold text-lg mb-4">Asistencia - {{ selectedSession()!.date | date: 'fullDate' }}</h3>
+          <h3 class="font-bold text-lg mb-4">Asistencia - {{ fullDate(selectedSession()!.date) }}</h3>
           <div uiBadge class="mb-4">
             {{ selectedSession()!.classGroup.name }}
           </div>
@@ -282,6 +281,8 @@ export default class CourseAttendance {
   protected readonly selectedGroupName = computed(
     () => this.groupsResource.value()?.find((g) => g.id === this.query.filters.classGroupId())?.name ?? '',
   );
+
+  protected readonly fullDate = attendanceDateText;
 
   getStats(session: AttendanceSessionType) {
     const records = session.records;

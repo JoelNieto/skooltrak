@@ -14,6 +14,7 @@ import { RouterLink } from '@angular/router';
 import { MySchools } from '../core/my-schools';
 import { Session } from '../core/session';
 import { ChildSwitcher } from '../home/child-switcher';
+import { ListSkeleton } from '../core/list-skeleton';
 import { CourseAvatar } from './course-avatar';
 import { bandMeterTone } from './course-format';
 import { refreshable } from '../core/screen-refresh';
@@ -33,7 +34,7 @@ const HOME_KEY = 'skooltrak.home.selection';
 @Component({
   selector: 'mob-courses',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Alert, Badge, Button, Chip, ChildSwitcher, CourseAvatar, EmptyState, Icon, Meter, RouterLink, Skeleton],
+  imports: [Alert, Badge, Button, Chip, ChildSwitcher, CourseAvatar, EmptyState, Icon, ListSkeleton, Meter, RouterLink, Skeleton],
   template: `
     <div class="page" data-testid="courses">
       <div class="titlebar">
@@ -108,9 +109,9 @@ const HOME_KEY = 'skooltrak.home.selection';
               }
 
               <section class="section" aria-label="Materias">
-                <h2 class="h">Materias</h2>
+                <h2 class="h inset-head">Materias</h2>
                 @if (view.courses.length) {
-                  <ul class="rows" role="list">
+                  <ul class="inset-list rows" role="list">
                     @for (course of view.courses; track course.id) {
                       <li>
                         <a
@@ -121,7 +122,7 @@ const HOME_KEY = 'skooltrak.home.selection';
                           <mob-course-avatar [color]="course.color" [icon]="course.icon" />
                           <span class="row-main">
                             <span class="row-title">{{ course.name }}</span>
-                            <span class="row-sub">{{ course.teacherName ?? 'Sin docente asignado' }}</span>
+                            <span class="row-sub">{{ teacherLine(course) }}</span>
                             @if (view.scale && course.average !== null) {
                               <ui-meter
                                 [value]="course.average"
@@ -131,14 +132,9 @@ const HOME_KEY = 'skooltrak.home.selection';
                                 [showLabel]="false"
                               />
                             }
-                            @if (course.overdue || course.pending) {
+                            @if (chip(course); as c) {
                               <span class="row-badges">
-                                @if (course.overdue) {
-                                  <span uiBadge tone="danger" size="sm">{{ plural(course.overdue, 'vencida', 'vencidas') }}</span>
-                                }
-                                @if (course.pending) {
-                                  <span uiBadge tone="warning" size="sm">{{ plural(course.pending, 'pendiente', 'pendientes') }}</span>
-                                }
+                                <span uiBadge [tone]="c.tone" size="sm">{{ c.text }}</span>
                               </span>
                             }
                           </span>
@@ -160,11 +156,7 @@ const HOME_KEY = 'skooltrak.home.selection';
               </section>
             </div>
           } @else {
-            <div class="mx skeletons" aria-busy="true" aria-label="Cargando cursos">
-              <div uiSkeleton class="block h-24 w-full"></div>
-              <div uiSkeleton class="block h-16 w-full"></div>
-              <div uiSkeleton class="block h-16 w-full"></div>
-            </div>
+            <mob-list-skeleton class="mx" label="Cargando cursos" />
           }
         }
       } @else {
@@ -267,15 +259,8 @@ const HOME_KEY = 'skooltrak.home.selection';
       font-weight: 600;
     }
     .rows {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      margin-inline: -1rem;
-      border-block: 1px solid var(--ui-line);
-      background: var(--ui-surface-1);
-    }
-    .rows > li + li {
-      border-top: 1px solid var(--ui-line);
+      /* The avatar (2.75rem) after the row's padding and gap. */
+      --inset-divider-start: 4.5rem;
     }
     .row {
       display: flex;
@@ -395,8 +380,19 @@ export class Courses {
     return n === null ? '—' : gradeText(n);
   }
 
-  protected plural(n: number, one: string, many: string): string {
-    return pluralEs(n, one, many);
+  /** One chip per row, the most urgent count: overdue work, else pending work. */
+  protected chip(course: ParentCourseRow): { tone: 'danger' | 'warning'; text: string } | null {
+    if (course.overdue) return { tone: 'danger', text: pluralEs(course.overdue, 'vencida', 'vencidas') };
+    if (course.pending) return { tone: 'warning', text: pluralEs(course.pending, 'pendiente', 'pendientes') };
+    return null;
+  }
+
+  /** The teacher; with a chip for overdue work, the pending count moves here ("Tomás Docente · 1 pendiente"). */
+  protected teacherLine(course: ParentCourseRow): string {
+    const teacher = course.teacherName ?? 'Sin docente asignado';
+    return course.overdue && course.pending
+      ? `${teacher} · ${pluralEs(course.pending, 'pendiente', 'pendientes')}`
+      : teacher;
   }
 
   protected coursesText(view: ParentCoursesResponse): string {

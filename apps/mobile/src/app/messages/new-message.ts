@@ -17,6 +17,7 @@ import { ChildSwitcher } from '../home/child-switcher';
 import { sendErrorText } from './send-error';
 import { ThreadBar } from './thread-bar';
 import { Haptics } from '../core/haptics';
+import { ListSkeleton } from '../core/list-skeleton';
 
 /** Inicio's remembered child: *Escribir* starts on it (FR-MOB-003.3). */
 const HOME_KEY = 'skooltrak.home.selection';
@@ -32,7 +33,7 @@ type Recipient = { kind: 'teacher'; userId: string } | { kind: 'school'; schoolI
  */
 @Component({
   selector: 'mob-new-message',
-  imports: [Alert, Button, Chip, ChildSwitcher, EmptyState, Icon, Skeleton, ThreadBar, UiField, UiInput],
+  imports: [Alert, Button, Chip, ChildSwitcher, EmptyState, Icon, ListSkeleton, Skeleton, ThreadBar, UiField, UiInput],
   template: `
     <div class="page" data-testid="new-message">
       <mob-thread-bar heading="Nuevo mensaje" />
@@ -67,7 +68,7 @@ type Recipient = { kind: 'teacher'; userId: string } | { kind: 'school'; schoolI
           }
 
           <section class="step mx" aria-labelledby="to">
-            <h2 class="h" id="to">¿A quién?</h2>
+            <h2 class="h inset-head" id="to">¿A quién?</h2>
             @if (teachers.error()) {
               <div uiAlert tone="danger">
                 <ui-icon name="circle-alert" />
@@ -75,7 +76,7 @@ type Recipient = { kind: 'teacher'; userId: string } | { kind: 'school'; schoolI
                 <button uiButton variant="ghost" size="sm" type="button" (click)="teachers.reload()">Reintentar</button>
               </div>
             } @else if (teachers.value() && schools.value()) {
-              <ul class="options" role="list" aria-label="Destinatarios">
+              <ul class="inset-list options" role="list" aria-label="Destinatarios">
                 <!-- COM-004 FR .7, BR .4: offered only once the school has a handler. -->
                 @for (sch of schools.value(); track sch.id) {
                   <li>
@@ -127,10 +128,7 @@ type Recipient = { kind: 'teacher'; userId: string } | { kind: 'school'; schoolI
                 }
               </ul>
             } @else {
-              <div class="skeletons" aria-busy="true" aria-label="Cargando destinatarios">
-                <div uiSkeleton class="block h-16 w-full"></div>
-                <div uiSkeleton class="block h-16 w-full"></div>
-              </div>
+              <mob-list-skeleton label="Cargando destinatarios" />
             }
           </section>
 
@@ -224,14 +222,8 @@ type Recipient = { kind: 'teacher'; userId: string } | { kind: 'school'; schoolI
       color: var(--ui-ink-muted);
     }
     .options {
-      list-style: none;
-      margin: 0 -1rem;
-      padding: 0;
-      border-block: 1px solid var(--ui-line);
-      background: var(--ui-surface-1);
-    }
-    .options > li + li {
-      border-top: 1px solid var(--ui-line);
+      /* The icon (2.5rem) after the row's padding and gap. */
+      --inset-divider-start: 4.25rem;
     }
     .option {
       width: 100%;

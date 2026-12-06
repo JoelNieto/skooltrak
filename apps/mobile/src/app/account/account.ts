@@ -28,19 +28,19 @@ import { BadgePop } from '../family/badge-pop';
     <section class="screen" data-testid="account">
       <h1 class="title">Más</h1>
       <!-- FR-MOB-003.21: the family's screens that aren't tabs, on Inicio's remembered child. -->
-      <nav class="screens" aria-label="Pantallas">
-        <a class="shortcut" routerLink="/tareas" [queryParams]="childParams()" data-testid="tareas-link">
+      <nav class="inset-list screens" aria-label="Pantallas">
+        <a class="inset-item shortcut" routerLink="/tareas" [queryParams]="childParams()" data-testid="tareas-link">
           <ui-icon name="calendar-check" />
           <span>Tareas</span>
           <ui-icon name="chevron-right" class="chev" />
         </a>
-        <a class="shortcut" routerLink="/schedule" [queryParams]="childParams()" data-testid="schedule-link">
+        <a class="inset-item shortcut" routerLink="/schedule" [queryParams]="childParams()" data-testid="schedule-link">
           <ui-icon name="calendar-clock" />
           <span>Horario de clases</span>
           <ui-icon name="chevron-right" class="chev" />
         </a>
         <a
-          class="shortcut"
+          class="inset-item shortcut"
           routerLink="/notifications"
           data-testid="notifications-link"
           [attr.aria-label]="notifications.unread() ? 'Notificaciones, ' + notifications.unread() + ' sin leer' : null"
@@ -54,18 +54,18 @@ import { BadgePop } from '../family/badge-pop';
         </a>
       </nav>
 
-      <h2 class="h">Mi cuenta</h2>
-      <dl class="facts">
-        <div>
+      <h2 class="h inset-head">Mi cuenta</h2>
+      <dl class="inset-list facts">
+        <div class="inset-item">
           <dt>Nombre</dt>
           <dd>{{ name() }}</dd>
         </div>
-        <div>
+        <div class="inset-item">
           <dt>Correo</dt>
           <dd>{{ email() }}</dd>
         </div>
         @if (schools.active(); as school) {
-          <div>
+          <div class="inset-item">
             <dt>Colegio</dt>
             <dd>
               {{ school.name }}
@@ -76,7 +76,7 @@ import { BadgePop } from '../family/badge-pop';
           </div>
         }
         @if (push.status() !== 'unsupported') {
-          <div data-testid="push-status">
+          <div class="inset-item" data-testid="push-status">
             <dt>Notificaciones</dt>
             <dd>
               @switch (push.status()) {
@@ -94,7 +94,7 @@ import { BadgePop } from '../family/badge-pop';
             </dd>
           </div>
         }
-        <div>
+        <div class="inset-item">
           <dt>Versión</dt>
           <dd data-testid="app-version">{{ version() }}</dd>
         </div>
@@ -131,9 +131,6 @@ import { BadgePop } from '../family/badge-pop';
       gap: 0.75rem;
       min-height: 3.25rem;
       padding: 0.75rem 1rem;
-      margin-inline: -1rem;
-      border-block: 1px solid var(--ui-line);
-      background: var(--ui-surface-1);
       color: inherit;
       font-weight: 600;
       text-decoration: none;
@@ -144,15 +141,8 @@ import { BadgePop } from '../family/badge-pop';
     .screens {
       display: flex;
       flex-direction: column;
-      margin-inline: -1rem;
-      border-block: 1px solid var(--ui-line);
-    }
-    .screens .shortcut {
-      margin-inline: 0;
-      border-block: 0;
-    }
-    .screens .shortcut + .shortcut {
-      border-top: 1px solid var(--ui-line);
+      /* The icon (1rem) after the row's padding and gap. */
+      --inset-divider-start: 2.75rem;
     }
     .count {
       min-width: 1.5rem;
@@ -179,20 +169,11 @@ import { BadgePop } from '../family/badge-pop';
       gap: 1.5rem;
       padding: 1.25rem 1rem 1.5rem;
     }
-    .facts {
-      margin: 0;
-      margin-inline: -1rem;
-      border-block: 1px solid var(--ui-line);
-      background: var(--ui-surface-1);
-    }
     .facts div {
       display: flex;
       justify-content: space-between;
       gap: 1rem;
       padding: 0.875rem 1rem;
-    }
-    .facts div + div {
-      border-top: 1px solid var(--ui-line);
     }
     dt {
       color: var(--ui-ink-muted);

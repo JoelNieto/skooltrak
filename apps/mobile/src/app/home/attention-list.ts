@@ -38,7 +38,7 @@ export function inAppAlert(alert: ParentAlertItem, studentId: string): ParentAle
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Icon, ChildAvatar],
   template: `
-    <ul class="list" role="list">
+    <ul class="inset-list list" role="list">
       @for (item of items(); track $index) {
         <li class="item" [class.item-danger]="item.alert.tone === 'danger'">
           <button type="button" class="row" (click)="open.emit(item.alert.action.link)">
@@ -72,11 +72,8 @@ export function inAppAlert(alert: ParentAlertItem, studentId: string): ParentAle
   `,
   styles: `
     .list {
-      list-style: none;
-      margin: 0 -1rem;
-      padding: 0;
-      border-block: 1px solid var(--ui-line);
-      background: var(--ui-surface-1);
+      /* The icon or avatar (2.25rem) after the row's padding and gap. */
+      --inset-divider-start: 4rem;
     }
     /* FR-MOB-003.22: each alert marked by its tone, danger with a tinted row too. */
     .item {
@@ -85,9 +82,6 @@ export function inAppAlert(alert: ParentAlertItem, studentId: string): ParentAle
     .item-danger {
       box-shadow: inset 3px 0 0 var(--color-error);
       background: color-mix(in oklab, var(--color-error) 5%, transparent);
-    }
-    .item + .item {
-      border-top: 1px solid var(--ui-line);
     }
     /* FR-DSG-001.6: the row is the action; the pressed tint comes from styles.css (MOB-001-S09). */
     .row {

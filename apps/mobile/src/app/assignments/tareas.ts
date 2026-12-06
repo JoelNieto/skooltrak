@@ -18,6 +18,7 @@ import { ChildSwitcher } from '../home/child-switcher';
 import { addDays, byDay, dayHeading, localDay, mondayOf, weekDays, weekRangeText } from './week-format';
 import { DayStrip, StripDay } from '../family/day-strip';
 import { goBack } from '../core/back-button';
+import { ListSkeleton } from '../core/list-skeleton';
 import { refreshable } from '../core/screen-refresh';
 
 /** Cursos' remembered child: Tareas shares it (FR-MOB-003.16, as Inicio's FR .3). */
@@ -34,7 +35,7 @@ type Filter = 'all' | 'pending' | 'overdue';
  */
 @Component({
   selector: 'mob-tareas',
-  imports: [Alert, Badge, Button, Chip, ChildSwitcher, CourseAvatar, DayStrip, EmptyState, Icon, NgTemplateOutlet, RouterLink, Skeleton],
+  imports: [Alert, Badge, Button, Chip, ChildSwitcher, CourseAvatar, DayStrip, EmptyState, Icon, ListSkeleton, NgTemplateOutlet, RouterLink, Skeleton],
   template: `
     <div class="page" data-testid="tareas">
       <div class="appbar">
@@ -127,7 +128,7 @@ type Filter = 'all' | 'pending' | 'overdue';
                   <h2 id="vencidas" class="late-head">Vencidas</h2>
                   <span class="caption">{{ plural(overdue().length, 'tarea', 'tareas') }}</span>
                 </div>
-                <ul class="rows" role="list">
+                <ul class="inset-list rows" role="list">
                   @for (item of overdue(); track item.assignmentId) {
                     <ng-container *ngTemplateOutlet="row; context: { $implicit: item, late: true }" />
                   }
@@ -141,7 +142,7 @@ type Filter = 'all' | 'pending' | 'overdue';
                   <h2>{{ heading(g.day, view) }}</h2>
                   <span class="caption">{{ plural(g.items.length, 'tarea', 'tareas') }}</span>
                 </div>
-                <ul class="rows" role="list">
+                <ul class="inset-list rows" role="list">
                   @for (item of g.items; track item.assignmentId) {
                     <ng-container *ngTemplateOutlet="row; context: { $implicit: item, late: false }" />
                   }
@@ -172,11 +173,7 @@ type Filter = 'all' | 'pending' | 'overdue';
               </li>
             </ng-template>
           } @else {
-            <div class="mx skeletons" aria-busy="true" aria-label="Cargando tareas">
-              <div uiSkeleton class="block h-16 w-full"></div>
-              <div uiSkeleton class="block h-16 w-full"></div>
-              <div uiSkeleton class="block h-16 w-full"></div>
-            </div>
+            <mob-list-skeleton class="mx" label="Cargando tareas" />
           }
         }
       } @else {
@@ -253,7 +250,7 @@ type Filter = 'all' | 'pending' | 'overdue';
       display: flex;
       align-items: baseline;
       justify-content: space-between;
-      padding: 0.75rem 1rem 0.5rem;
+      padding: 0.75rem 2rem 0.5rem;
     }
     .dayhead h2 {
       margin: 0;
@@ -269,14 +266,9 @@ type Filter = 'all' | 'pending' | 'overdue';
       color: var(--ui-ink-muted);
     }
     .rows {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      border-block: 1px solid var(--ui-line);
-      background: var(--ui-surface-1);
-    }
-    .rows li + li {
-      border-top: 1px solid var(--ui-line);
+      margin: 0 1rem;
+      /* The avatar (2.75rem) after the row's padding and gap. */
+      --inset-divider-start: 4.5rem;
     }
     .row {
       display: flex;

@@ -2,13 +2,13 @@ import { Alert } from '#/ui/alert';
 import { Button } from '#/ui/button';
 import { EmptyState } from '#/ui/empty-state';
 import { Icon } from '#/ui/icon';
-import { Skeleton } from '#/ui/skeleton';
 import { ChannelSummary, DirectConversationSummary } from '@/shared';
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
+import { ListSkeleton } from '../core/list-skeleton';
 import { MySchools } from '../core/my-schools';
 import { Unread } from '../core/unread';
 import { byLatest, channelRow, directRow, MessageRow, rowCaption, shortWhen } from './message-rows';
@@ -27,7 +27,7 @@ type KindFilter = 'all' | 'channel' | 'direct';
  */
 @Component({
   selector: 'mob-messages',
-  imports: [Alert, Button, EmptyState, Icon, RouterLink, RowAvatar, Skeleton],
+  imports: [Alert, Button, EmptyState, Icon, ListSkeleton, RouterLink, RowAvatar],
   template: `
     <div class="page" data-testid="messages">
       <header class="bar">
@@ -64,7 +64,7 @@ type KindFilter = 'all' | 'channel' | 'direct';
         </div>
       } @else if (lists.value()) {
         @if (visible().length) {
-          <ul class="rows" role="list" aria-label="Conversaciones">
+          <ul class="inset-list rows" role="list" aria-label="Conversaciones">
             @for (row of visible(); track row.kind + row.id) {
               <li>
                 <a class="row" [class.unread]="row.unread > 0" [routerLink]="row.link" [queryParams]="row.query" [attr.data-kind]="row.kind">
@@ -105,11 +105,7 @@ type KindFilter = 'all' | 'channel' | 'direct';
           </div>
         }
       } @else {
-        <div class="mx skeletons" aria-busy="true" aria-label="Cargando mensajes">
-          <div uiSkeleton class="block h-14 w-full"></div>
-          <div uiSkeleton class="block h-14 w-full"></div>
-          <div uiSkeleton class="block h-14 w-full"></div>
-        </div>
+        <mob-list-skeleton class="mx" label="Cargando mensajes" />
       }
     </div>
   `,
@@ -200,14 +196,9 @@ type KindFilter = 'all' | 'channel' | 'direct';
       color: var(--ui-surface-1);
     }
     .rows {
-      list-style: none;
-      margin: 0.25rem 0 0;
-      padding: 0;
-      border-block: 1px solid var(--ui-line);
-      background: var(--ui-surface-1);
-    }
-    .rows > li + li {
-      border-top: 1px solid var(--ui-line);
+      margin: 0.25rem 1rem 0;
+      /* The avatar (2.5rem) after the row's padding and gap. */
+      --inset-divider-start: 4.25rem;
     }
     .row {
       display: flex;

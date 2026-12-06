@@ -138,6 +138,45 @@ body {
   }
 }
 
+/* DSG-001-S06, FR-DSG-001.10: lists are inset grouped lists, as on the iPhone. The group sits inside
+ * the page gutter on the card surface, with rounded corners and a hairline border; overflow hidden
+ * clips the pressed tint (above) to the corners. Rows are split by a hairline that starts where the
+ * text starts: a list with a leading icon or avatar sets --inset-divider-start to that width plus
+ * its gap (1rem when there is none). The last row has no hairline. A heading above a group takes
+ * .inset-head so it lines up with the group's text. Rows keep their own content styles. */
+.inset-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--radius-box);
+  background: var(--ui-surface-1);
+}
+.inset-list > li,
+.inset-list > .inset-item {
+  position: relative;
+}
+.inset-list > li + li::before,
+.inset-list > .inset-item + .inset-item::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: var(--inset-divider-start, 1rem);
+  height: 1px;
+  background: var(--ui-line);
+  pointer-events: none;
+}
+.inset-head {
+  margin: 0;
+  padding-inline: 1rem;
+}
+/* While a list loads: one group of row-shaped placeholders (mob-list-skeleton). */
+.inset-skeleton {
+  --inset-divider-start: 4rem;
+}
+
 /* MOB-001-S10, FR-MOB-001.19: what changes on a screen settles in.
  * - Loaded content fades in over its placeholder: CSS animations run when an element is added, so
  *   the blocks of a screen and the rows of a list fade in as they appear (a reload keeps them, so

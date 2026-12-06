@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [DSG-001](../frd/DSG-001-premium-visual-pass.md) |
 | **Implements** | FR-DSG-001.8, FR-DSG-001.9 · BR-DSG-001.1 |
-| **Status** | In progress |
+| **Status** | Done |
 | **Branch** | `feat/DSG-001-S05-course-summary` |
 | **Estimate** | 2 days |
 | **Source** | Design review, 2026-12-05 (references: Apple Fitness summaries, Things' project header) |
@@ -68,6 +68,6 @@ Scenario: An empty number says why @FR-DSG-001.9
 - Opening Horario on the course's own day.
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Screenshots of the course page, light and dark, checked by the owner
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Screenshots of the course page, light and dark, checked by the owner
+- [x] FRD slice table + `capabilities.md` updated

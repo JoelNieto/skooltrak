@@ -17,6 +17,7 @@ import { Session } from '../core/session';
 import { AttentionItem, AttentionList, inAppAlert } from './attention-list';
 import { ChildDetail } from './child-detail';
 import { ALL_CHILDREN, ChildSwitcher, HomeSelection } from './child-switcher';
+import { ListSkeleton } from '../core/list-skeleton';
 import { refreshable } from '../core/screen-refresh';
 import { AgendaItem, WorkAgenda } from './work-agenda';
 
@@ -44,6 +45,7 @@ type ChildResult = { studentId: string; name: string; home: ParentChildHomeRespo
     ChildDetail,
     ChildSwitcher,
     EmptyState,
+    ListSkeleton,
     HomeBar,
     Icon,
     RouterLink,
@@ -76,17 +78,14 @@ type ChildResult = { studentId: string; name: string; home: ParentChildHomeRespo
           <div class="mx body">
             @if (selection() === all) {
               <section class="section" aria-label="Requiere tu atención · Todos">
-                <h2 class="h">
+                <h2 class="h inset-head">
                   Requiere tu atención
                   @if (allAlerts().length) {
                     <span class="count type-num" data-testid="attention-count">{{ allAlerts().length }}</span>
                   }
                 </h2>
                 @if (combined.status() === 'loading') {
-                  <div class="skeletons" aria-busy="true" aria-label="Cargando alertas">
-                    <div uiSkeleton class="block h-20 w-full"></div>
-                    <div uiSkeleton class="block h-20 w-full"></div>
-                  </div>
+                  <mob-list-skeleton label="Cargando alertas" />
                 } @else {
                   @for (failed of failedChildren(); track failed.studentId) {
                     <div uiAlert tone="danger" data-testid="child-error">

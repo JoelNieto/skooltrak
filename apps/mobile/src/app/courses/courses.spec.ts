@@ -121,7 +121,8 @@ describe('Courses (MOB-003-S04)', () => {
     const parts = (row: HTMLElement) =>
       [...row.querySelectorAll('.row-title, .row-sub, [uiBadge], .grade-value')].map((n) => n.textContent?.trim());
     expect(parts(rows[0])).toEqual(['Matemáticas', 'Luis Herrera', '4.5']);
-    expect(parts(rows[1])).toEqual(['Ciencias', 'Sin docente asignado', '1 vencida', '2 pendientes', '2.0']);
+    // DSG-001-S06: one chip, the most urgent; the pending count moves under the teacher.
+    expect(parts(rows[1])).toEqual(['Ciencias', 'Sin docente asignado · 2 pendientes', '1 vencida', '2.0']);
     expect(rows[1].querySelector('.grade-value')?.getAttribute('data-band')).toBe('BELOW');
     // The avatar is the course's color and icon, not its code; an unknown icon shows "book-open".
     const avatar = (row: HTMLElement) => row.querySelector('mob-course-avatar');
@@ -132,6 +133,49 @@ describe('Courses (MOB-003-S04)', () => {
     expect(rows[0].textContent).not.toContain('MAT');
     expect(rows[1].getAttribute('href')).toBe('/courses/ana/c-sci?periodId=p2');
     expect(rows[1].querySelector('progress')?.getAttribute('aria-label')).toBe('Promedio 2.0 de 5.0');
+  });
+
+  it('@FR-DSG-001.10 shows one chip per row: overdue, else pending, and pending joins the teacher line when both', async () => {
+    const el = await render();
+    const base = coursesOf('ana');
+    const course = (id: string, name: string, overdue: number, pending: number) => ({
+      ...base.courses[0],
+      id,
+      name,
+      teacherName: 'Tomás Docente',
+      overdue,
+      pending,
+    });
+    coursesRequest('ana').flush({
+      ...base,
+      courses: [course('c1', 'Solo vencida', 2, 0), course('c2', 'Solo pendiente', 0, 1), course('c3', 'Ambas', 1, 1), course('c4', 'Nada', 0, 0)],
+    });
+    await settle();
+
+    const rows = [...el.querySelectorAll<HTMLElement>('[aria-label="Materias"] a')];
+    const chips = (row: HTMLElement) => [...row.querySelectorAll('[uiBadge]')].map((n) => n.textContent?.trim());
+    const teacher = (row: HTMLElement) => row.querySelector('.row-sub')?.textContent?.trim();
+    expect(chips(rows[0])).toEqual(['2 vencidas']);
+    expect(teacher(rows[0])).toBe('Tomás Docente');
+    expect(chips(rows[1])).toEqual(['1 pendiente']);
+    expect(teacher(rows[1])).toBe('Tomás Docente');
+    expect(chips(rows[2])).toEqual(['1 vencida']);
+    expect(teacher(rows[2])).toBe('Tomás Docente · 1 pendiente');
+    expect(chips(rows[3])).toEqual([]);
+    expect(el.querySelector('[aria-label="Materias"] ul')?.classList.contains('inset-list')).toBe(true);
+  });
+
+  it('@FR-DSG-001.10 loads as one busy group of row-shaped placeholders', async () => {
+    const el = await render();
+
+    const busy = el.querySelector('[aria-busy="true"][aria-label="Cargando cursos"]');
+    expect(busy?.classList.contains('inset-list')).toBe(true);
+    expect(busy?.querySelectorAll('.sk-row').length).toBe(3);
+    for (const row of busy?.querySelectorAll('.sk-row') ?? []) {
+      expect(row.querySelectorAll('.sk-circle').length).toBe(1);
+      expect(row.querySelectorAll('.sk-bar').length).toBe(2);
+    }
+    coursesRequest('ana').flush(coursesOf('ana'));
   });
 
   it('@FR-MOB-003.9 reads another period when one is picked', async () => {

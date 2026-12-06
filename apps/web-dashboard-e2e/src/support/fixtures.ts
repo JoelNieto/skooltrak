@@ -35,6 +35,16 @@ export const data = {
     teacherOwn: { name: 'Matemáticas 7° E2E', code: 'MATE2E7' },
     otherTeachers: { name: 'Ciencias 8° E2E', code: 'CIEE2E8' },
   },
+  /**
+   * ACA-002 course filters: a second grade (`degree`, beside `finance.degree`) holding one study plan
+   * and one course with no teacher. The 7° and 8° courses belong to `finance.degree` and have teachers.
+   */
+  courseFilters: {
+    degree: 'Secundaria E2E',
+    studyPlan: '10° E2E',
+    subject: 'Historia',
+    course: { name: 'Historia 10° E2E', code: 'HIS2E10' },
+  },
   classGroups: {
     /** Related to `teacher` (same study plan as their course). */
     related: '7°A E2E',

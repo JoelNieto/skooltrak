@@ -45,11 +45,15 @@ studyPlanId?: string;
  */
 courseId?: string;
 /**
- * Degree ID filter (e.g. files for course)
+ * Only courses whose study plan belongs to this degree (grade)
  */
 degreeId?: string;
 /**
- * Teacher ID filter (e.g. files for teacher)
+ * Only courses taught by this teacher; the literal 'none' lists courses without a teacher
  */
 teacherId?: string;
+/**
+ * Only courses of this subject
+ */
+subjectId?: string;
 };

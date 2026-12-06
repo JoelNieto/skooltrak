@@ -1,4 +1,4 @@
-import { FetchDataQueryDto } from '@/api-contracts';
+import { CourseListQueryDto } from '@/api-contracts';
 import { AuthenticatedRequest, BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
 import {
   Body,
@@ -57,7 +57,7 @@ export class CoursesController {
 
   @Get()
   @ApiOperation({ summary: 'List courses' })
-  async findAll(@Query() query: FetchDataQueryDto) {
+  async findAll(@Query() query: CourseListQueryDto) {
     const resp = await this.coursesService.findAll(query);
     const data = await Promise.all(
       resp.data.map(async ({ coverKey, ...i }) => ({
@@ -98,7 +98,7 @@ export class CoursesController {
 
   @Get('count')
   @ApiOperation({ summary: 'Courses count' })
-  count(@Query() query: FetchDataQueryDto) {
+  count(@Query() query: CourseListQueryDto) {
     return this.coursesService.count(query);
   }
 

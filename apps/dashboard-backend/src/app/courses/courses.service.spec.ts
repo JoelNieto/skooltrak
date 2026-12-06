@@ -352,7 +352,7 @@ describe('Course list scope by role', () => {
   it('keeps the parent scope when filtering by study plan', async () => {
     const { service, prisma } = setup({ userId: 'u-parent', organizationId: 'org-1', role: 'PARENT' });
     await service.findAll({ ...(query as object), studyPlanId: 'P1' } as never);
-    expect(listWhere(prisma)).toMatchObject({ studyPlanId: 'P1', enrollments: expect.anything() });
+    expect(listWhere(prisma)).toMatchObject({ AND: [{ studyPlanId: 'P1' }], enrollments: expect.anything() });
   });
 
   it('returns an empty list for a parent without linked children', async () => {
@@ -380,6 +380,65 @@ describe('Course list scope by role', () => {
     await admin.service.findAll(query);
     expect(listWhere(admin.prisma)).not.toHaveProperty('enrollments');
     expect(listWhere(admin.prisma)).not.toHaveProperty('teacher');
+  });
+});
+
+describe('Course list filters (ACA-002 S01)', () => {
+  const base = { page: 1, pageSize: 10 };
+  const listWhere = (prisma: ReturnType<typeof setup>['prisma']) => prisma.course.findMany.mock.calls[0][0].where;
+  const countWhere = (prisma: ReturnType<typeof setup>['prisma']) => prisma.course.count.mock.calls[0][0].where;
+
+  it.each([
+    ['studyPlanId', { studyPlanId: 'P1' }, { studyPlanId: 'P1' }],
+    ['degreeId', { degreeId: 'D1' }, { studyPlan: { degreeId: 'D1' } }],
+    ['subjectId', { subjectId: 'SB1' }, { subjectId: 'SB1' }],
+    ['teacherId', { teacherId: 'T1' }, { teacherId: 'T1' }],
+  ])('filters by %s in the list and the count', async (_name, query, clause) => {
+    const { service, prisma } = setup();
+    await service.findAll({ ...base, ...query } as never);
+    await service.count(query as never);
+    expect(listWhere(prisma)).toMatchObject({ organizationId: 'org-1', AND: [clause] });
+    expect(countWhere(prisma)).toMatchObject({ organizationId: 'org-1', AND: [clause] });
+  });
+
+  it('combines the filters with AND', async () => {
+    const { service, prisma } = setup();
+    await service.findAll({ ...base, degreeId: 'D1', subjectId: 'SB1', teacherId: 'T1' } as never);
+    expect(listWhere(prisma).AND).toEqual([
+      { studyPlan: { degreeId: 'D1' } },
+      { subjectId: 'SB1' },
+      { teacherId: 'T1' },
+    ]);
+  });
+
+  it("lists the courses without a teacher for teacherId 'none' (BR .5)", async () => {
+    const { service, prisma } = setup();
+    await service.findAll({ ...base, teacherId: 'none' } as never);
+    expect(listWhere(prisma).AND).toEqual([{ teacherId: null }]);
+  });
+
+  it('adds no filters when none is given', async () => {
+    const { service, prisma } = setup();
+    await service.findAll(base as never);
+    expect(listWhere(prisma)).not.toHaveProperty('AND');
+  });
+
+  it("does not let a teacher widen their scope with a colleague's id (BR .2)", async () => {
+    const { service, prisma } = setup({ userId: 'u-t', organizationId: 'org-1', role: 'TEACHER' });
+    await service.findAll({ ...base, teacherId: 'T-colleague' } as never);
+    // Both apply: the colleague's courses AND the caller's own, which no course satisfies.
+    expect(listWhere(prisma)).toMatchObject({
+      teacher: { user: { id: 'u-t' } },
+      AND: [{ teacherId: 'T-colleague' }],
+    });
+  });
+
+  it("keeps the organization in the where, so another organization's subject matches nothing (BR .3)", async () => {
+    const { service, prisma } = setup();
+    const res = await service.findAll({ ...base, subjectId: 'SB2' } as never);
+    expect(listWhere(prisma)).toMatchObject({ organizationId: 'org-1', AND: [{ subjectId: 'SB2' }] });
+    // Emulates the database: C2 is the only SB2 course and it is in org 2.
+    expect(res.data.map((c: Row) => c['organizationId'])).not.toContain('org-2');
   });
 });
 

@@ -25,14 +25,16 @@ import {
   tableQuery,
 } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, effect, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Prisma, StudyPlan } from '@generated/prisma';
+import { Degree, Prisma, StudyPlan } from '@generated/prisma';
 import { filter, switchMap } from 'rxjs';
-import { toFetchQueryRecord } from '../../core/fetch-query-params';
+import { toFetchQueryParams, toFetchQueryRecord } from '../../core/fetch-query-params';
 import { PaginatedResponse } from '../../core/pagination-meta';
 import Store from '../../core/store';
+import { SubjectCombobox } from '../../shared/subject-combobox';
+import { NO_TEACHER, TeacherCombobox } from '../../shared/teacher-combobox';
 import CoursesForm from '../forms/courses-form';
 
 type Teacher = Prisma.TeacherGetPayload<{ include: { user: true } }> & {
@@ -53,6 +55,8 @@ type CourseType = Prisma.CourseGetPayload<{
     FormsModule,
     Icon,
     RouterLink,
+    SubjectCombobox,
+    TeacherCombobox,
     UiField,
     UiFilterChip,
     UiFilterMenu,
@@ -80,19 +84,50 @@ type CourseType = Prisma.CourseGetPayload<{
       <ui-table-toolbar label="Filtrar cursos">
         <ui-table-search [query]="query" placeholder="Buscar por nombre o código" />
         <ui-filter-menu [activeCount]="query.activeFilters()" (clear)="query.clearFilters()">
+          <ui-field label="Grado">
+            <select uiSelect [(ngModel)]="query.filters.degreeId">
+              <option value="">Todos los grados</option>
+              @for (degree of degrees.value(); track degree.id) {
+                <option [value]="degree.id">{{ degree.name }}</option>
+              }
+            </select>
+          </ui-field>
           <ui-field label="Plan de estudios">
             <select uiSelect [(ngModel)]="query.filters.studyPlanId">
               <option value="">Todos los planes</option>
-              @for (studyPlan of studyPlans.value(); track studyPlan.id) {
+              @for (studyPlan of planOptions(); track studyPlan.id) {
                 <option [value]="studyPlan.id">{{ studyPlan.name }}</option>
               }
             </select>
+          </ui-field>
+          <ui-field label="Asignatura">
+            <app-subject-combobox [(value)]="query.filters.subjectId" [creatable]="false" />
+          </ui-field>
+          <ui-field label="Docente">
+            <app-teacher-combobox [(value)]="query.filters.teacherId" withNone />
           </ui-field>
         </ui-filter-menu>
         <ui-table-count [total]="total()" one="curso" other="cursos" />
         @if (query.activeFilters()) {
           <ng-container uiToolbarChips>
-            <ui-filter-chip [label]="'Plan: ' + selectedStudyPlanName()" (remove)="query.filters.studyPlanId.set('')" />
+            @if (query.filters.degreeId()) {
+              <ui-filter-chip [label]="'Grado: ' + selectedDegreeName()" (remove)="query.filters.degreeId.set('')" />
+            }
+            @if (query.filters.studyPlanId()) {
+              <ui-filter-chip
+                [label]="'Plan: ' + selectedStudyPlanName()"
+                (remove)="query.filters.studyPlanId.set('')"
+              />
+            }
+            @if (query.filters.subjectId()) {
+              <ui-filter-chip
+                [label]="'Asignatura: ' + selectedSubjectName()"
+                (remove)="query.filters.subjectId.set('')"
+              />
+            }
+            @if (query.filters.teacherId()) {
+              <ui-filter-chip [label]="teacherChipLabel()" (remove)="query.filters.teacherId.set('')" />
+            }
             <button uiButton variant="ghost" size="sm" type="button" (click)="query.clear()">Limpiar filtros</button>
           </ng-container>
         }
@@ -162,10 +197,27 @@ type CourseType = Prisma.CourseGetPayload<{
   `,
 })
 export default class Courses {
-  /** Name of the selected filter, for its chip. */
+  /** Names of the selected filters, for their chips. */
   protected readonly selectedStudyPlanName = computed(
     () => (this.studyPlans.value() ?? []).find((x) => x.id === this.query.filters.studyPlanId())?.name ?? '',
   );
+  protected readonly selectedDegreeName = computed(
+    () => (this.degrees.value() ?? []).find((x) => x.id === this.query.filters.degreeId())?.name ?? '',
+  );
+  protected readonly selectedSubjectName = computed(
+    () => (this.subjects.value()?.data ?? []).find((x) => x.id === this.query.filters.subjectId())?.name ?? '',
+  );
+  protected readonly teacherChipLabel = computed(() => {
+    const id = this.query.filters.teacherId();
+    if (id === NO_TEACHER) return 'Sin docente';
+    return `Docente: ${(this.teachers.value()?.data ?? []).find((x) => x.id === id)?.name ?? ''}`;
+  });
+  /** The plans the "Plan de estudios" filter offers: those of the chosen grade (BR-ACA-002.4). */
+  protected readonly planOptions = computed(() => {
+    const degreeId = this.query.filters.degreeId();
+    const plans = this.studyPlans.value() ?? [];
+    return degreeId ? plans.filter((plan) => plan.degreeId === degreeId) : plans;
+  });
   #modal = inject(Modal);
   #http = inject(HttpClient);
   #confirmation = inject(Confirmation);
@@ -174,7 +226,7 @@ export default class Courses {
 
   protected readonly query = tableQuery({
     sort: { active: 'name', direction: 'asc' },
-    filters: { studyPlanId: '' },
+    filters: { degreeId: '', studyPlanId: '', subjectId: '', teacherId: '' },
   });
 
   public total = computed(() => this.coursesList.rows()?.meta.total ?? 0);
@@ -193,6 +245,27 @@ export default class Courses {
     { defaultValue: [] },
   );
 
+  public degrees = httpResource<Degree[]>(
+    () => {
+      const schoolId = this.#store.currentSchoolId();
+      if (!schoolId) {
+        return undefined;
+      }
+      return { url: '/api/v1/degrees/by-school', params: { schoolId } };
+    },
+    { defaultValue: [] },
+  );
+
+  /** Subjects and teachers by name, for the chips (the filter menu's comboboxes load their own options). */
+  private readonly subjects = httpResource<PaginatedResponse<{ id: string; name: string }>>(() => ({
+    url: '/api/v1/subjects',
+    params: toFetchQueryParams({ pageSize: 100, orderBy: 'name' }),
+  }));
+  private readonly teachers = httpResource<PaginatedResponse<{ id: string; name: string }>>(() => ({
+    url: '/api/v1/teachers',
+    params: toFetchQueryParams({ pageSize: 100, orderBy: 'name', orderDirection: 'asc' }),
+  }));
+
   public courses = httpResource<PaginatedResponse<CourseType>>(() => {
     const schoolId = this.#store.currentSchoolId();
     if (!schoolId) {
@@ -203,10 +276,21 @@ export default class Courses {
       params: toFetchQueryRecord({
         ...this.query.params(),
         schoolId,
-        studyPlanId: this.query.filters.studyPlanId(),
+        ...this.query.filterValues(),
       }),
     };
   });
+  constructor() {
+    // BR-ACA-002.4: changing the grade clears a plan that is not one of its plans.
+    effect(() => {
+      const plans = this.studyPlans.value() ?? [];
+      const planId = this.query.filters.studyPlanId();
+      if (this.query.filters.degreeId() && planId && plans.length && !this.planOptions().some((p) => p.id === planId)) {
+        this.query.filters.studyPlanId.set('');
+      }
+    });
+  }
+
   /** courses with smooth loading: previous rows stay while the next page / sort / search loads. */
   protected readonly coursesList = listState(this.courses);
 

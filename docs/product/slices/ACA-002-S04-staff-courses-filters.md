@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [ACA-002](../frd/ACA-002-admin-course-filters.md) |
 | **Implements** | FR-ACA-002.10, .11, .9 (for `/courses`); BR-ACA-002.1–.12 |
-| **Status** | In review |
+| **Status** | Done |
 | **Branch** | `feat/ACA-002-S04-staff-courses-filters` |
 | **Estimate** | ≤ 2 days |
 

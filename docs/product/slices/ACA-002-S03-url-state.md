@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [ACA-002](../frd/ACA-002-admin-course-filters.md) |
 | **Implements** | FR-ACA-002.9, BR-ACA-002.11 |
-| **Status** | In review |
+| **Status** | Done |
 | **Branch** | `feat/ACA-002-S03-url-state` |
 | **Estimate** | ≤ 2 days |
 

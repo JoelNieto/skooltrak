@@ -20,6 +20,8 @@ describe('AdminHomeService (HOM-001-S08)', () => {
   };
 
   function build(o: Record<string, unknown> = {}) {
+    const absent = (o['absent'] as string[] | undefined) ?? [];
+    const exists = (step: string) => jest.fn().mockResolvedValue(absent.includes(step) ? null : { id: `${step}-1` });
     const prisma = {
       school: {
         findFirst: jest.fn().mockResolvedValue(
@@ -39,16 +41,21 @@ describe('AdminHomeService (HOM-001-S08)', () => {
         ),
       },
       importJob: { count: jest.fn().mockResolvedValue(o['imports'] ?? 0) },
-      studyPlan: { count: jest.fn().mockResolvedValue(o['plans'] ?? 0) },
+      studyPlan: { count: jest.fn().mockResolvedValue(o['plans'] ?? 0), findFirst: exists('studyPlan') },
+      // BR-HOM-001.22 setup steps: present unless the case lists them in `absent`.
+      degree: { findFirst: exists('degree') },
+      classGroup: { findFirst: exists('classGroup') },
+      teacher: { findFirst: exists('teacher') },
       // COM-004 FR .13: the school inbox's open conversations.
       directConversation: { findMany: jest.fn().mockResolvedValue(o['inbox'] ?? []) },
       course: {
         findMany: jest.fn().mockImplementation(({ select }) =>
           Promise.resolve(select._count ? (o['courseCounts'] ?? []) : (o['courseScales'] ?? [])),
         ),
+        findFirst: exists('course'),
       },
       grade: { findMany: jest.fn().mockResolvedValue(o['grades'] ?? []) },
-      student: { groupBy: jest.fn().mockResolvedValue(o['statuses'] ?? []) },
+      student: { groupBy: jest.fn().mockResolvedValue(o['statuses'] ?? []), findFirst: exists('student') },
       attendanceRecord: {
         groupBy: jest.fn().mockImplementation(({ where }) => {
           const from = where.attendanceSession.date.gte.toISOString().slice(0, 10);
@@ -69,10 +76,10 @@ describe('AdminHomeService (HOM-001-S08)', () => {
           { requestedRole: 'PARENT', createdAt: new Date('2026-11-14T10:00:00Z') },
         ],
         slots: [
-          { courseId: 'c1', classGroupId: 'g1' },
-          { courseId: 'c1', classGroupId: 'g1' }, // same class twice today
-          { courseId: 'c2', classGroupId: 'g1' },
-          { courseId: 'c3', classGroupId: 'g2' },
+          { courseId: 'c1', classGroupId: 'g1', startTime: '08:00' },
+          { courseId: 'c1', classGroupId: 'g1', startTime: '08:50' }, // same class twice today
+          { courseId: 'c2', classGroupId: 'g1', startTime: '08:50' },
+          { courseId: 'c3', classGroupId: 'g2', startTime: '07:40' },
         ],
         sessions: [{ courseId: 'c2', classGroupId: 'g1' }],
         overdueCharges: [
@@ -102,6 +109,7 @@ describe('AdminHomeService (HOM-001-S08)', () => {
       expect(tiles).toEqual({
         joinRequests: { total: 3, teachers: 2, parents: 1, others: 0, oldestAt: '2026-11-13T10:00:00.000Z' },
         missedAttendance: 2,
+        missedAttendanceSince: '07:40',
         overdueCharges: { count: 3, amount: 350, families: 2 },
         failedImports: 1,
         plansWithoutScale: 3,
@@ -131,6 +139,46 @@ describe('AdminHomeService (HOM-001-S08)', () => {
       expect(prisma.joinRequest.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ where: { schoolId: SCHOOL, status: 'PENDING', school: { organizationId: ORG } } }),
       );
+    });
+
+    it('has no missed-attendance start when every started class has a session', async () => {
+      const { service } = build();
+
+      expect((await service.attention(admin, SCHOOL)).tiles).toMatchObject({ missedAttendance: 0, missedAttendanceSince: null });
+    });
+
+    it('reports the setup steps still missing (BR-HOM-001.22)', async () => {
+      const { service, prisma } = build({ absent: ['teacher', 'student'] });
+
+      const { setup } = await service.attention(admin, SCHOOL);
+
+      expect(setup).toEqual({ done: 4, total: 6, missing: ['teacher', 'student'] });
+      // Scoped to the school and organization; the admin's own teacher record does not count.
+      expect(prisma.student.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { organizationId: ORG, schoolId: SCHOOL, enrollmentStatus: 'ACTIVE' } }),
+      );
+      expect(prisma.teacher.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { organizationId: ORG, OR: [{ userId: null }, { userId: { not: admin.userId } }] } }),
+      );
+      expect(prisma.degree.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { schoolId: SCHOOL } }));
+    });
+
+    it('has a complete setup when every step exists', async () => {
+      const { service } = build();
+
+      expect((await service.attention(admin, SCHOOL)).setup).toEqual({ done: 6, total: 6, missing: [] });
+    });
+
+    it('names the running period close even when it is far away (FR-HOM-001.32)', async () => {
+      const { service } = build({ periods: [{ ...PERIOD, endDate: new Date('2026-12-20T05:00:00Z') }] });
+
+      expect((await service.attention(admin, SCHOOL)).nextPeriodClose).toEqual({ name: 'II Trimestre', endDate: '2026-12-20' });
+    });
+
+    it('has no next close once the period has ended', async () => {
+      const { service } = build({ periods: [{ ...PERIOD, endDate: new Date('2026-11-10T05:00:00Z') }] });
+
+      expect((await service.attention(admin, SCHOOL)).nextPeriodClose).toBeNull();
     });
 
     it('omits overdue charges without VIEW_FINANCIALS', async () => {
@@ -177,6 +225,8 @@ describe('AdminHomeService (HOM-001-S08)', () => {
       expect(prisma.school.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'school-x', organizationId: ORG } }));
       await expect(service.attention(admin, undefined)).rejects.toThrow(BadRequestException);
       await expect(service.attention({ ...admin, organizationId: null }, SCHOOL)).rejects.toThrow(ForbiddenException);
+      // Nothing about the setup of a foreign school is read.
+      expect(prisma.student.findFirst).not.toHaveBeenCalled();
     });
   });
 

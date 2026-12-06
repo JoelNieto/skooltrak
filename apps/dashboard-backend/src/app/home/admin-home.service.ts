@@ -4,7 +4,7 @@ import { BadRequestException, ForbiddenException, Inject, Injectable } from '@ne
 import { ACTIVE_ENROLLMENT } from '../courses/course-roster';
 import { PrismaService } from '../prisma.service';
 import { cents, fromCents, outstandingCents } from '../finance/charge-status';
-import { AdminAttention, AdminKpis } from './entities/admin-home.entity';
+import { AdminAttention, AdminKpis, AdminSetup, SETUP_STEPS } from './entities/admin-home.entity';
 import { inboxAttention } from '../communication/inbox-attention';
 import { addCount, attendanceRate, AttendanceStatusCounts } from './home-attendance';
 import { toThresholds } from './home-grades';
@@ -18,6 +18,8 @@ const VIEW_FINANCIALS = 'VIEW_FINANCIALS';
 const ADMIN_ROLES = ['ORG_ADMIN', 'ADMIN', 'SYSADMIN'];
 /** FR-HOM-001.24: import jobs looked at. */
 export const FAILED_IMPORTS_DAYS = 30;
+
+const toIsoDate = (date: Date) => date.toISOString().slice(0, 10);
 
 interface AdminContext {
   organizationId: string;
@@ -48,7 +50,7 @@ export class AdminHomeService {
     const { organizationId, school, local } = ctx;
     const today = utcDate(local.date);
 
-    const [me, { current }, joinRows, missedAttendance, overdueCharges, failedImports, plansWithoutScale, inbox] =
+    const [me, { current }, joinRows, missed, overdueCharges, failedImports, plansWithoutScale, inbox, setup] =
       await Promise.all([
         this.prisma.user.findUnique({ where: { id: ctx.userId }, select: { firstName: true, name: true } }),
         resolvePeriodPair(this.prisma, school, local.date),
@@ -69,6 +71,7 @@ export class AdminHomeService {
         this.prisma.studyPlan.count({ where: { schoolId: school.id, ...PLAN_WITHOUT_METRIC } }),
         // COM-004 FR .13
         inboxAttention(this.prisma, organizationId, school.id),
+        this.setupProgress(ctx),
       ]);
 
     const close = periodClose(current, local.date);
@@ -83,6 +86,8 @@ export class AdminHomeService {
       time: local.time,
       period: current ? { id: current.id, name: current.name } : null,
       periodClose: close && current ? { ...close, ...(await this.gradeCompleteness(ctx, current)) } : null,
+      nextPeriodClose: current && current.endDate >= today ? { name: current.name, endDate: toIsoDate(current.endDate) } : null,
+      setup,
       currencyCode: school.currencyCode,
       tiles: {
         joinRequests: {
@@ -92,7 +97,8 @@ export class AdminHomeService {
           others: joinRows.length - role('TEACHER') - role('PARENT'),
           oldestAt: oldest ? oldest.toISOString() : null,
         },
-        missedAttendance,
+        missedAttendance: missed.count,
+        missedAttendanceSince: missed.since,
         overdueCharges,
         failedImports,
         plansWithoutScale,
@@ -134,8 +140,11 @@ export class AdminHomeService {
     };
   }
 
-  /** BR-HOM-001.15 for the whole school: started, non-recess slots of today without a session. */
-  private async missedAttendance({ organizationId, school, local }: AdminContext): Promise<number> {
+  /**
+   * BR-HOM-001.15 for the whole school: started, non-recess slots of today without a session, and
+   * the earliest start (`HH:mm`, school timezone) among them (BR-HOM-001.19).
+   */
+  private async missedAttendance({ organizationId, school, local }: AdminContext): Promise<{ count: number; since: string | null }> {
     const slots = await this.prisma.classGroupWeeklySchedule.findMany({
       where: {
         weekday: local.weekday,
@@ -143,16 +152,47 @@ export class AdminHomeService {
         startTime: { lte: local.time },
         classGroup: { organizationId, schoolId: school.id, active: true },
       },
-      select: { courseId: true, classGroupId: true },
+      select: { courseId: true, classGroupId: true, startTime: true },
     });
-    if (!slots.length) return 0;
+    if (!slots.length) return { count: 0, since: null };
     const sessions = await this.prisma.attendanceSession.findMany({
       where: { organizationId, date: utcDate(local.date), classGroup: { schoolId: school.id } },
       select: { courseId: true, classGroupId: true },
     });
     const taken = new Set(sessions.map((s) => `${s.courseId}|${s.classGroupId}`));
-    const missing = new Set(slots.map((s) => `${s.courseId}|${s.classGroupId}`).filter((k) => !taken.has(k)));
-    return missing.size;
+    const missed = slots.filter((s) => !taken.has(`${s.courseId}|${s.classGroupId}`));
+    const since = missed.map((s) => s.startTime).sort()[0] ?? null;
+    return { count: new Set(missed.map((s) => `${s.courseId}|${s.classGroupId}`)).size, since };
+  }
+
+  /**
+   * BR-HOM-001.22: six setup steps. Existence checks only (`findFirst`), so the cost does not grow
+   * with the school. Teachers belong to the organization, not to a school; the admin's own
+   * teacher record, if any, does not count.
+   */
+  private async setupProgress({ organizationId, school, userId }: AdminContext): Promise<AdminSetup> {
+    const inSchool = { schoolId: school.id };
+    const exists = async (query: Promise<{ id: string } | null>) => (await query) !== null;
+    const results = await Promise.all([
+      exists(this.prisma.degree.findFirst({ where: inSchool, select: { id: true } })),
+      exists(this.prisma.studyPlan.findFirst({ where: inSchool, select: { id: true } })),
+      exists(this.prisma.classGroup.findFirst({ where: { organizationId, ...inSchool }, select: { id: true } })),
+      exists(this.prisma.course.findFirst({ where: { organizationId, ...inSchool }, select: { id: true } })),
+      exists(
+        this.prisma.teacher.findFirst({
+          where: { organizationId, OR: [{ userId: null }, { userId: { not: userId } }] },
+          select: { id: true },
+        }),
+      ),
+      exists(
+        this.prisma.student.findFirst({
+          where: { organizationId, ...inSchool, enrollmentStatus: EnrollmentStatus.ACTIVE },
+          select: { id: true },
+        }),
+      ),
+    ]);
+    const missing = SETUP_STEPS.filter((_, i) => !results[i]);
+    return { done: SETUP_STEPS.length - missing.length, total: SETUP_STEPS.length, missing };
   }
 
   /** BR-HOM-001.14: the school's charges past due with an outstanding amount. */

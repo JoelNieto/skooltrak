@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { storageStatePath } from '../support/fixtures';
 
 /**
- * DSG-001-S01: the web home's stat card values use tabular figures, and neither the sidebar nor the
+ * DSG-001-S01: the web home's figures use tabular figures, and neither the sidebar nor the
  * home set labels in uppercase. docs/product/slices/DSG-001-S01-tuned-palette.md
  */
 test.describe('Look: web home', () => {
@@ -10,10 +10,11 @@ test.describe('Look: web home', () => {
 
   test('stat card values are tabular and no label is uppercase @FR-DSG-001.3 @FR-DSG-001.4', async ({ page }) => {
     await page.goto('/home');
-    const cards = page.locator('lib-stat-card');
-    await expect(cards.first()).toBeVisible();
+    // HOM-001-S11: the admin's figures are plain numbers in "La escuela en números", not stat cards.
+    const figures = page.getByRole('region', { name: 'La escuela en números' }).locator('dd.type-num');
+    await expect(figures.first()).toBeVisible();
 
-    for (const value of await cards.locator('.type-num').all()) {
+    for (const value of await figures.all()) {
       expect(await value.evaluate((el) => getComputedStyle(el).fontVariantNumeric)).toContain('tabular-nums');
     }
 

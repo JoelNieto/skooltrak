@@ -5,8 +5,8 @@
 | **Status** | Draft |
 | **Context** | HOM — Home dashboards (see [capabilities](../capabilities.md#hom-home-dashboards)) |
 | **Owner** | — |
-| **Last updated** | 2026-11-14 |
-| **Related** | Approved designs: [Persona Home Dashboards canvas](https://claude.ai/artifact/1i9feViJJ3sijUXSczA3h3) (approved 2026-11-14) · current homes `apps/web-dashboard/src/app/home.ts`, `teacher-home.ts`, `student-home.ts`, `parent-home.ts` · [COM-002](COM-002-broadcasts.md) FR .6 (recent broadcasts widget) · `.kilo/plans/1783889752522-parent-home-page.md` |
+| **Last updated** | 2026-12-06 |
+| **Related** | Approved designs: [Persona Home Dashboards canvas](https://claude.ai/artifact/1i9feViJJ3sijUXSczA3h3) (approved 2026-11-14) · current homes `apps/web-dashboard/src/app/home.ts`, `teacher-home.ts`, `student-home.ts`, `parent-home.ts` · Admin redesign *La jornada*: [Home dashboards audit — Admin canvas](https://claude.ai/artifact/8kHSCk1iyGNMkeihPZmT7L) (2026-12-06; FR .31–.36) · [COM-002](COM-002-broadcasts.md) FR .6 (recent broadcasts widget) · `.kilo/plans/1783889752522-parent-home-page.md` |
 
 ## 1. Problem & outcome
 Every role lands on `/home`, but today's four homes show mostly counts and lists that don't lead to action. For example, the admin home lists the latest students and teachers created, and the teacher home shows **school-wide** course and student counts (`teacher-home.ts:583-604`) instead of the teacher's own. The student home lists **every** assignment in the school, because `GET /v1/assignments/by-school` has no group filter (`assignments.service.ts:43`).
@@ -99,6 +99,15 @@ Every number is scoped to what that person is responsible for. Pass and excellen
 - **FR-HOM-001.29**: An admin sees the latest 3 broadcasts with urgency and read rate (`READ` deliveries ÷ all deliveries), plus the count of `FAILED` and `BOUNCED` deliveries.
 - **FR-HOM-001.30**: An admin with `VIEW_STORE` sees store orders waiting to be prepared (`PENDING`, `CONFIRMED`, `PROCESSING`), with count and total.
 
+#### Admin redesign: *La jornada* (2026-12-06)
+The audit found the admin's first screen led with a setup card and showed the day's work as equal-weight tiles below it. These FRs replace the layout of FR .5 (for admins), .24 and .25; the data behind them is unchanged.
+- **FR-HOM-001.31**: An admin sees **"Para hoy"**, one list of what needs them, ranked by urgency (BR .18). Each row says what and how many in one sentence (*"4 clases sin asistencia"*), a detail line with amounts and how long it has waited (BR .19), a short tag (*"Desde 9:40"*, *"Hace 4 días"*) and one action named by its verb (*"Revisar"*, *"Ver cuentas"*) that opens the page that resolves it. The period close (FR .5) is its first row while ≤ 14 days away, with a meter of courses with complete grades. Rows that can wait (failed imports, plans without a grade scale) sit under *"Cuando tengas un momento"*. Zero-count rows are hidden.
+- **FR-HOM-001.32**: When "Para hoy" has no rows, it shows *"Todo al día"* with what comes next (the next period close and its date).
+- **FR-HOM-001.33**: Until the school's setup is complete (BR .22), the first row of "Para hoy" is *"Termina de configurar {school}"* with *"N de 6 pasos"*, the missing steps named and a *"Continuar"* action. It replaces the welcome banner, which no longer shows.
+- **FR-HOM-001.34**: An admin sees **"La escuela en números"**: the FR .25 figures as plain numbers, each with one comparison line (BR .20), without icons. The section has its own skeleton and an inline error with *"Reintentar"* (FR .3).
+- **FR-HOM-001.35**: An admin sees **"La jornada de hoy"**: a track of today's timetable blocks for the school, from the first start to the last end, with breaks shown as gaps and a marker at the current time (BR .21). Each block that has started shows *"N sin tomar"* when classes in it have no attendance (BR .15). Under the track: classes with attendance *"X de Y"*, absences and lateness today, and the block in progress with its end time. With no classes today it says *"Hoy no hay clases"*.
+- **FR-HOM-001.36**: The admin home's header has the greeting, date and period (FR .1) and a *"Buscar o ir a…"* entry that opens ⌘K. *"Nuevo canal"*, *"Acciones rápidas"*, the welcome banner and the legacy *"Últimos estudiantes"* / *"Docentes recientes"* cards are removed. *"Lo último en canales"* stays, beside the numbers.
+
 ## 4. Business rules
 - **BR-HOM-001.1**: **Grade thresholds.** Use the grade metric of `Student.classGroup.studyPlan`, or for course figures of `Course.studyPlan`: the plan's own `gradeMetric`, else its degree's (study plans inherit it from their degree; `study-plans/plan-settings.ts`). A grade is below the pass mark when `score < minimumApproval`. It is excellent when `score ≥ minimumExcellence`. If neither the plan nor its degree has a grade metric, the API returns `null` for every threshold-dependent value. The UI then shows "—" with the hint *"Escala de notas no configurada"*, and the admin attention tile counts the plan (FR .24). No threshold is ever hard-coded.
 - **BR-HOM-001.2**: **Published only.** Student, parent and admin figures use only `Grade.published = true`, the same as `grades.service.ts:82`. Teachers also see their own unpublished grades, but only as a pending item (FR .8).
@@ -136,6 +145,11 @@ Every number is scoped to what that person is responsible for. Pass and excellen
   - Amounts are formatted with `school.currencyCode`.
 - **BR-HOM-001.15**: **Missed attendance.** A schedule slot for today that is not recess, whose start time has passed, and has no `AttendanceSession` for (`courseId`, `classGroupId`, `date = today`).
 - **BR-HOM-001.16**: **Permission-gated sections are omitted.** If a section needs a permission the caller lacks, the API doesn't return it and the UI doesn't draw it. It is not shown as empty.
+- **BR-HOM-001.18**: **"Para hoy" order.** Period close (≤ 14 days) → classes without attendance → overdue charges → join requests → unassigned or unanswered inbox questions → broadcasts pending approval. *"Cuando tengas un momento"*: import jobs with errors (30 days), study plans with no grade metric. Rows keep this order whatever their counts.
+- **BR-HOM-001.19**: **Waiting since.** Join requests: the oldest request's `createdAt`, as *"Hace N días"* (or *"Hoy"*). Classes without attendance: the earliest start time among them, *"Desde HH:MM"* (school timezone). Overdue charges: amount in `currencyCode` and number of families.
+- **BR-HOM-001.20**: **Number comparisons.** Active students: candidates waiting to enrol. Attendance today: last week's rate. Collection: collected of billed, in `currencyCode`. Passing every course: students below the pass mark in at least one. A figure with no data shows *"—"* and says why (*"Aún sin registros hoy"*, *"Sin cargos este mes"*).
+- **BR-HOM-001.21**: **Today's blocks.** Today's non-recess and recess `ClassGroupWeeklySchedule` rows of the school's active class groups, on today's weekday in the school timezone, grouped by identical start time into blocks (a block spans its earliest start to its latest end); recess rows form breaks. A block has *started* once its start time has passed; it is *in progress* until its end.
+- **BR-HOM-001.22**: **Setup complete.** Six steps: at least one degree, study plan, class group and course in the school, at least one teacher besides the admin, and at least one active student. The setup row shows while any is missing.
 - **BR-HOM-001.17**: **Submission review state.** "To review" means `AssignmentSubmission.reviewedAt IS NULL`. Only the teacher of the assignment's course, or an org admin, can mark a submission reviewed or unmark it (`MANAGE_ASSIGNMENTS`; otherwise `403`). A re-submission creates a new row, so it is "to review" again. See [S02](../slices/HOM-001-S02-teacher-pending-week.md).
 
 ## 5. Data
@@ -206,6 +220,7 @@ Events / side effects: none. Sections are fetched on page load, with no sockets 
 - [x] **Q12 — Gap: quizzes can't be scheduled.** `QuizSchedule` exists in the schema, but no API or UI creates one. **Decided 2026-11-14:** the student home ships without the quizzes section (FR .15 deferred), and quiz scheduling is to be planned as an ACA feature. FR .8's quiz row waits for it too.
 - [ ] **Q13 — Gap: the students directory hides students without a login.** `students.service.ts:findAll` always applies `OR` on `user.firstName / lastName / email`, even with no search term, so students without a linked `User` never appear in `GET /v1/students` (found in S06 e2e). → candidate slice in a future PPL as-is FRD.
 - [ ] **Q14 — Gap: parents get 403 on the school list.** The app shell (`core/sidebar.ts`) calls `GET /v1/schools`, which needs `VIEW_SCHOOLS`, and PARENT doesn't have it. The call fails on every parent page, so parents may have no current school (affects the legacy newsletters card until S07). Should parents get the children's schools from `/v1/parents/me` instead, or a read-only list? → candidate IAM/SET slice.
+- [ ] **Q15 — Gap: admin home guard vs API permission.** The route uses `adminGuard` (role ADMIN or ORG_ADMIN, `auth.guard.ts:38`), but the API asks for `VIEW_SCHOOL_DASHBOARD`, which Q1 meant to grant to coordinators too. A coordinator with the permission can't open the page. Proposed: guard on the permission. → small fix slice.
 - [ ] **Q10 — Slice order.** Ship teacher first (proposed, because it fixes the school-wide numbers and is used daily), or parent first (largest audience)?
 
 ## 11. Slices
@@ -221,5 +236,7 @@ Each slice replaces its part of the existing home in place. Old widgets that are
 | [HOM-001-S06](../slices/HOM-001-S06-parent-children.md) | Parent: child switcher with alert counts, alerts and KPIs for the selected child | .18 .19 .20, BR .9 .14 .16 | In review |
 | [HOM-001-S07](../slices/HOM-001-S07-parent-detail.md) | Parent: upcoming work, recent grades, teacher messages, account summary, attendance and trend placeholders | .4 .21 .22 .23, BR .14 .16 | In review |
 | [HOM-001-S08](../slices/HOM-001-S08-admin-attention.md) | Admin: attention tiles, period banner, KPI row (adds `VIEW_SCHOOL_DASHBOARD`) | .5 .24 .25, BR .10 .14 .15 .16 | In review |
-| HOM-001-S09 | Admin: lowest-attendance groups, follow-up students, attendance and academics placeholders | .26 .27 .4, BR .11 | Proposed |
-| HOM-001-S10 | Admin: month finance, broadcast read rates, store orders; remove the old "Últimos estudiantes / Docentes recientes" | .28 .29 .30, BR .14 .16 | Proposed |
+| HOM-001-S09 | Admin: lowest-attendance groups, follow-up students, attendance and academics placeholders (*groups without attendance today* now in S12) | .26 .27 .4, BR .11 | Proposed |
+| HOM-001-S10 | Admin: month finance, broadcast read rates, store orders (removing the legacy cards moved to S11) | .28 .29 .30, BR .14 .16 | Proposed |
+| [HOM-001-S11](../slices/HOM-001-S11-admin-para-hoy.md) | Admin redesign: "Para hoy" ranked list, setup row, "La escuela en números", header cleanup | .31 .32 .33 .34 .36, BR .18 .19 .20 .22 | In review |
+| [HOM-001-S12](../slices/HOM-001-S12-admin-jornada.md) | Admin redesign: "La jornada de hoy" timetable track | .35, BR .15 .21 | Ready |

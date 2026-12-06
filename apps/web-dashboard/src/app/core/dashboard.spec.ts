@@ -26,6 +26,7 @@ describe('Dashboard', () => {
             userInitials: computed(() => ''),
             userColor: computed(() => undefined),
             themePreference: computed(() => undefined),
+            role: computed(() => undefined),
             isAdmin: computed(() => false),
             isTeacher: computed(() => false),
             isStudent: computed(() => false),

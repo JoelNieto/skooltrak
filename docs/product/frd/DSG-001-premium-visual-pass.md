@@ -75,7 +75,7 @@ When this ships, guardians, teachers and staff see the same product with a palet
 ## 10. Open questions
 - [x] May the brand's own colours move? **Yes** (2026-12-05): tune Track Blue and Runner Orange off the Tailwind values, keep their hue families, and update the brand-system page.
 - [x] May course colours be retuned in place? **Yes** (2026-12-05): the keys stay, and every course takes the tuned shade.
-- [ ] S09: one search endpoint or the existing list endpoints per type? Decide when S09 is cut.
+- [x] S09: one search endpoint or the existing list endpoints per type? *Decided 2026-12-06: reuse the existing list endpoints (their organization and role scoping), no new endpoint. Admins, teachers and office staff get the palette.*
 - [x] Does the ramp reach the web too? **Yes**: the helper is shared, so S02 applies it in both apps. (Course headers already use the tuned course colours from S01.)
 
 ## 11. Slices
@@ -88,5 +88,5 @@ When this ships, guardians, teachers and staff see the same product with a palet
 | [DSG-001-S05](../slices/DSG-001-S05-course-summary.md) | A course page that summarises (header, teacher photo, unboxed numbers) | .8 .9 | Done |
 | [DSG-001-S06](../slices/DSG-001-S06-inset-lists.md) | Inset grouped lists, one chip per row (family app) | .10 | Done |
 | [DSG-001-S07](../slices/DSG-001-S07-web-tables.md) | Web tables that read like Stripe's | .11 | Done |
-| [DSG-001-S08](../slices/DSG-001-S08-page-headers.md) | One title, one action (web page headers) | .12 | In progress |
-| DSG-001-S09 | ⌘K command palette | .13 · BR .5 | Proposed |
+| [DSG-001-S08](../slices/DSG-001-S08-page-headers.md) | One title, one action (web page headers) | .12 | Done |
+| [DSG-001-S09](../slices/DSG-001-S09-command-palette.md) | ⌘K command palette | .13 · BR .5 | In progress |

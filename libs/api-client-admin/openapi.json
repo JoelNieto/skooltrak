@@ -1389,6 +1389,30 @@
         ]
       }
     },
+    "/api/v1/users/avatar-download-url": {
+      "get": {
+        "operationId": "UsersController_getAvatarDownloadUrl",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Presigned URL for avatar download",
+        "tags": [
+          "users"
+        ]
+      }
+    },
     "/api/v1/users/{id}": {
       "get": {
         "operationId": "UsersController_findOne",
@@ -1470,30 +1494,6 @@
           }
         },
         "summary": "Resolve avatar URLs for multiple users",
-        "tags": [
-          "users"
-        ]
-      }
-    },
-    "/api/v1/users/avatar-download-url": {
-      "get": {
-        "operationId": "UsersController_getAvatarDownloadUrl",
-        "parameters": [
-          {
-            "name": "userId",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "summary": "Presigned URL for avatar download",
         "tags": [
           "users"
         ]

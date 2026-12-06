@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In build (S01–S02 shipped; S03–S04 in review) |
+| **Status** | Shipped |
 | **Context** | ACA — Academics (see [capabilities](../capabilities.md#aca-academics)) |
 | **Owner** | — |
 | **Last updated** | 2026-12-06 |
@@ -110,5 +110,5 @@ The parameters live in a new `CourseListQueryDto` that extends `FetchDataQueryDt
 |---|---|---|---|
 | [ACA-002-S01](../slices/ACA-002-S01-filter-menu.md) | Filter by grade, plan, subject and teacher (incl. *Sin docente*) | .1–.4 | Done |
 | [ACA-002-S02](../slices/ACA-002-S02-chips-with-counts.md) | Area and *Necesitan atención* chips with counts; Estudiantes column | .5–.8 | Done |
-| [ACA-002-S03](../slices/ACA-002-S03-url-state.md) | Filters, sort and page kept in the URL | .9 | In review |
-| [ACA-002-S04](../slices/ACA-002-S04-staff-courses-filters.md) | The same filters on *Cursos* (`/courses`): full set for admins, subset for teachers | .10–.11, .9 | In review |
+| [ACA-002-S03](../slices/ACA-002-S03-url-state.md) | Filters, sort and page kept in the URL | .9 | Done |
+| [ACA-002-S04](../slices/ACA-002-S04-staff-courses-filters.md) | The same filters on *Cursos* (`/courses`): full set for admins, subset for teachers | .10–.11, .9 | Done |

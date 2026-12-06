@@ -39,8 +39,9 @@ test('Cursos lists a child’s courses for the current period, with average and 
   const row = page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: course });
   await expect(row).toContainText(teacherName);
   await expect(row).toContainText('4.0');
-  await expect(row).toContainText('1 vencida');
-  await expect(row).toContainText('1 pendiente');
+  // DSG-001-S06: one chip, the most urgent; the pending count is in the teacher's line.
+  await expect(row.locator('.badge')).toHaveText(['1 vencida']);
+  await expect(row.locator('.row-sub')).toHaveText(`${teacherName} · 1 pendiente`);
   // The bar says what it is.
   await expect(row.getByRole('progressbar')).toHaveAccessibleName(/^Promedio 4\.0 de 5\.0$/);
 });

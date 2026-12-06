@@ -25,6 +25,7 @@ import { MySchools } from '../core/my-schools';
 import { Session } from '../core/session';
 import { CourseAvatar } from '../courses/course-avatar';
 import { ChildSwitcher } from '../home/child-switcher';
+import { ListSkeleton } from '../core/list-skeleton';
 import { goBack } from '../core/back-button';
 import { refreshable } from '../core/screen-refresh';
 import { DayStrip, StripDay } from '../family/day-strip';
@@ -43,7 +44,7 @@ const FALLBACK_KEYS = ['skooltrak.courses.child', 'skooltrak.home.selection'];
  */
 @Component({
   selector: 'mob-schedule',
-  imports: [Alert, Badge, Button, ChildSwitcher, CourseAvatar, DayStrip, EmptyState, Icon, RouterLink, Skeleton],
+  imports: [Alert, Badge, Button, ChildSwitcher, CourseAvatar, DayStrip, EmptyState, Icon, ListSkeleton, RouterLink, Skeleton],
   template: `
     <div class="page" data-testid="schedule">
       <div class="head">
@@ -104,12 +105,12 @@ const FALLBACK_KEYS = ['skooltrak.courses.child', 'skooltrak.home.selection'];
               <mob-day-strip label="Elegir día" [pickable]="true" [days]="strip()" [selected]="day()" (choose)="pick($event)" />
 
               <section class="mx section" [attr.aria-label]="long[day()]">
-                <h2 class="h" data-testid="schedule-day">
+                <h2 class="h inset-head" data-testid="schedule-day">
                   {{ long[day()] }}
                   <span class="caption">· {{ day() === view.now.weekday ? 'hoy · ' : '' }}{{ view.group.name }}</span>
                 </h2>
                 @if (daySlots().length) {
-                  <ul class="rows" role="list" aria-label="Clases">
+                  <ul class="inset-list" role="list" aria-label="Clases">
                     @for (slot of daySlots(); track slot.id) {
                       <li>
                         @if (slot.recess) {
@@ -147,11 +148,7 @@ const FALLBACK_KEYS = ['skooltrak.courses.child', 'skooltrak.home.selection'];
               </section>
             }
           } @else {
-            <div class="mx skeletons" aria-busy="true" aria-label="Cargando horario">
-              <div uiSkeleton class="block h-10 w-full"></div>
-              <div uiSkeleton class="block h-16 w-full"></div>
-              <div uiSkeleton class="block h-16 w-full"></div>
-            </div>
+            <mob-list-skeleton class="mx" label="Cargando horario" />
           }
         }
       } @else {
@@ -210,18 +207,6 @@ const FALLBACK_KEYS = ['skooltrak.courses.child', 'skooltrak.home.selection'];
       font-size: 0.75rem;
       font-weight: 500;
       color: var(--ui-ink-muted);
-    }
-    .rows {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      margin-inline: -1rem;
-      border-block: 1px solid var(--ui-line);
-      background: var(--ui-surface-1);
-      overflow: hidden;
-    }
-    .rows > li + li {
-      border-top: 1px solid var(--ui-line);
     }
     .row {
       display: flex;

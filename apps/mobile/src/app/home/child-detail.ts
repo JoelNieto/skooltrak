@@ -75,7 +75,7 @@ export function summaryTiles(home: ParentChildHomeResponse): SummaryTile[] {
   template: `
     @let child = home();
     <section class="section" [attr.aria-label]="'Requiere tu atención · ' + child.student.firstName">
-      <h2 class="h">
+      <h2 class="h inset-head">
         Requiere tu atención
         @if (attention().length) {
           <span class="count type-num" data-testid="attention-count">{{ attention().length }}</span>
@@ -111,9 +111,9 @@ export function summaryTiles(home: ParentChildHomeResponse): SummaryTile[] {
 
 
     <section class="section" aria-label="Calificaciones recientes">
-      <h2 class="h">Calificaciones recientes</h2>
+      <h2 class="h inset-head">Calificaciones recientes</h2>
       @if (child.recentGrades.length) {
-        <ul class="rows" role="list">
+        <ul class="inset-list rows" role="list">
           @for (g of child.recentGrades; track g.id) {
             <li class="row">
               <div class="row-main">
@@ -135,7 +135,7 @@ export function summaryTiles(home: ParentChildHomeResponse): SummaryTile[] {
 
     @if (child.kpis.balance !== null) {
       <section class="section" aria-label="Estado de cuenta">
-        <h2 class="h">
+        <h2 class="h inset-head">
           Estado de cuenta
           @if (account.value(); as acc) {
             <span uiBadge [tone]="tone(accountStatus(acc).tone)">{{ accountStatus(acc).label }}</span>
@@ -147,8 +147,8 @@ export function summaryTiles(home: ParentChildHomeResponse): SummaryTile[] {
             <button uiButton variant="ghost" size="sm" type="button" (click)="account.reload()">Reintentar</button>
           </div>
         } @else if (account.value(); as acc) {
-          <dl class="facts">
-            <div>
+          <dl class="inset-list facts">
+            <div class="inset-item">
               <dt>Próximo cargo</dt>
               <dd>
                 @if (acc.nextCharge) {
@@ -159,7 +159,7 @@ export function summaryTiles(home: ParentChildHomeResponse): SummaryTile[] {
                 }
               </dd>
             </div>
-            <div>
+            <div class="inset-item">
               <dt>Último pago</dt>
               <dd>
                 @if (acc.lastPayment) {
@@ -178,9 +178,9 @@ export function summaryTiles(home: ParentChildHomeResponse): SummaryTile[] {
     }
 
     <section class="section" aria-label="Mensajes de docentes">
-      <h2 class="h">Mensajes de docentes</h2>
+      <h2 class="h inset-head">Mensajes de docentes</h2>
       @if (child.messages.length) {
-        <ul class="rows" role="list">
+        <ul class="inset-list rows messages" role="list">
           @for (m of child.messages; track m.id) {
             <li>
               <button type="button" class="row row-button" (click)="open.emit('/communication/direct/' + m.id)">
@@ -276,16 +276,9 @@ export function summaryTiles(home: ParentChildHomeResponse): SummaryTile[] {
       font-size: 0.75rem;
       color: var(--ui-ink-muted);
     }
-    .rows {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      margin-inline: -1rem;
-      border-block: 1px solid var(--ui-line);
-      background: var(--ui-surface-1);
-    }
-    .rows > li + li {
-      border-top: 1px solid var(--ui-line);
+    .messages {
+      /* The unread dot (0.5rem) after the row's padding and gap. */
+      --inset-divider-start: 2.25rem;
     }
     .row {
       display: flex;
@@ -339,20 +332,11 @@ export function summaryTiles(home: ParentChildHomeResponse): SummaryTile[] {
     .dot-on {
       background: var(--ui-action);
     }
-    .facts {
-      margin: 0;
-      margin-inline: -1rem;
-      border-block: 1px solid var(--ui-line);
-      background: var(--ui-surface-1);
-    }
     .facts div {
       display: flex;
       justify-content: space-between;
       gap: 1rem;
       padding: 0.75rem 1rem;
-    }
-    .facts div + div {
-      border-top: 1px solid var(--ui-line);
     }
     dt {
       color: var(--ui-ink-muted);

@@ -91,6 +91,16 @@ describe('WorkAgenda (FR-MOB-003.22)', () => {
     expect(el.querySelector('[data-testid="home-work-all"]')?.getAttribute('href')).toBe('/tareas');
   });
 
+  it('@FR-DSG-001.10 reads the kind as text before when it is due, with no chip', () => {
+    const e = entry(at(3));
+    e.item.type = 'EXAM';
+    const el = render([e]);
+    const row = el.querySelector<HTMLAnchorElement>('li a');
+    expect(row?.querySelector('.row-sub')?.textContent?.trim()).toBe(`Examen · ${agendaWhen('today', e.item.dueAt)}`);
+    expect(row?.querySelector('[uiBadge], .badge')).toBeNull();
+    expect(el.querySelector('ul')?.classList.contains('inset-list')).toBe(true);
+  });
+
   it('@FR-MOB-003.22 says when nothing is pending, and Ver todas opens the focused child’s Tareas', () => {
     const el = render([entry(at(4), 'ENTREGADO')], 'ana');
     expect(el.textContent).toContain('Nada pendiente esta semana');

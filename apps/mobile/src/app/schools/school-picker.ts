@@ -2,9 +2,9 @@ import { Alert } from '#/ui/alert';
 import { BrandLogo } from '#/ui/brand-logo';
 import { Button } from '#/ui/button';
 import { Icon } from '#/ui/icon';
-import { Skeleton } from '#/ui/skeleton';
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { ListSkeleton } from '../core/list-skeleton';
 import { openExternal, webAppLink } from '../core/external-link';
 import { MySchools, SchoolChoice } from '../core/my-schools';
 import { Session } from '../core/session';
@@ -17,7 +17,7 @@ import { SchoolCrest } from './school-crest';
 @Component({
   selector: 'mob-school-picker',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Alert, BrandLogo, Button, Icon, SchoolCrest, Skeleton],
+  imports: [Alert, BrandLogo, Button, Icon, ListSkeleton, SchoolCrest],
   template: `
     <main class="screen" data-testid="school-picker">
       <ui-brand-logo class="brand" />
@@ -34,7 +34,7 @@ import { SchoolCrest } from './school-crest';
         }
         @case ('ready') {
           @if (schools.schools().length) {
-            <ul class="list" role="list">
+            <ul class="inset-list list" role="list">
               @for (school of schools.schools(); track school.id) {
                 <li>
                   <button
@@ -80,10 +80,7 @@ import { SchoolCrest } from './school-crest';
           }
         }
         @default {
-          <div class="skeleton-list" aria-busy="true" aria-label="Cargando colegios">
-            <div uiSkeleton class="block h-16 w-full"></div>
-            <div uiSkeleton class="block h-16 w-full"></div>
-          </div>
+          <mob-list-skeleton label="Cargando colegios" />
         }
       }
     </main>
@@ -118,12 +115,8 @@ import { SchoolCrest } from './school-crest';
       color: var(--ui-ink-muted);
     }
     .list {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 0.625rem;
+      /* The crest (2.75rem) after the row's padding and gap. */
+      --inset-divider-start: 4.625rem;
     }
     .row {
       width: 100%;
@@ -132,15 +125,15 @@ import { SchoolCrest } from './school-crest';
       align-items: center;
       gap: 0.875rem;
       padding: 0.75rem 1rem;
-      border-radius: var(--radius-box);
-      border: 1px solid var(--ui-line);
-      background: var(--ui-surface-1);
+      border: 0;
+      background: transparent;
       color: inherit;
       text-align: left;
       font: inherit;
     }
+    /* The chosen school keeps its marker: a tint on its row. */
     .row-active {
-      border-color: var(--ui-action);
+      background: var(--ui-action-subtle);
     }
     .row:disabled {
       opacity: 0.7;
@@ -164,11 +157,6 @@ import { SchoolCrest } from './school-crest';
       flex-direction: column;
       gap: 0.75rem;
       color: var(--ui-ink-muted);
-    }
-    .skeleton-list {
-      display: flex;
-      flex-direction: column;
-      gap: 0.625rem;
     }
   `,
 })

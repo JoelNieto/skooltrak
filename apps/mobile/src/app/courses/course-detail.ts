@@ -179,7 +179,7 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
           @case ('work') {
             <section role="tabpanel" aria-label="Tareas">
               @if (d.work.length) {
-                <ul class="rows" role="list">
+                <ul class="inset-list rows with-icon" role="list">
                   @for (item of d.work; track item.assignmentId) {
                     <li>
                       <a class="row link-row" [routerLink]="['/courses', studentId(), courseId(), 'assignments', item.assignmentId]">
@@ -203,7 +203,7 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
           @case ('grades') {
             <section role="tabpanel" aria-label="Notas">
               @if (d.grades.length) {
-                <ul class="rows" role="list">
+                <ul class="inset-list rows" role="list">
                   @for (g of d.grades; track g.id) {
                     <li class="row">
                       <span class="row-main">
@@ -232,7 +232,7 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
           @case ('attendance') {
             <section role="tabpanel" aria-label="Asistencia">
               @if (attendanceRows().length) {
-                <ul class="rows" role="list">
+                <ul class="inset-list rows" role="list">
                   @for (row of attendanceRows(); track row.status) {
                     <li class="row">
                       <span class="row-main strong">{{ row.label }}</span>
@@ -559,7 +559,7 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
       display: flex;
       align-items: baseline;
       justify-content: space-between;
-      padding: 0 1rem 0.5rem;
+      padding: 0 2rem 0.5rem;
     }
     .h {
       margin: 0;
@@ -569,14 +569,11 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
       font-weight: 500;
     }
     .rows {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      border-block: 1px solid var(--ui-line);
-      background: var(--ui-surface-1);
+      margin: 0 1rem;
     }
-    .rows > li + li {
-      border-top: 1px solid var(--ui-line);
+    .with-icon {
+      /* The icon (2.5rem) after the row's padding and gap. */
+      --inset-divider-start: 4.25rem;
     }
     .row {
       display: flex;

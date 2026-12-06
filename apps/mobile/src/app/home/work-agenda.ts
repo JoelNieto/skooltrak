@@ -1,4 +1,3 @@
-import { Badge, BadgeTone } from '#/ui/badge';
 import { EmptyState } from '#/ui/empty-state';
 import { Icon } from '#/ui/icon';
 import { assignmentTypeOf, HomeWorkItem, HomeWorkStatus } from '@/shared';
@@ -97,7 +96,7 @@ export function agendaWhen(key: AgendaGroupKey, dueAt: string): string {
  */
 @Component({
   selector: 'mob-work-agenda',
-  imports: [Badge, EmptyState, Icon, RouterLink],
+  imports: [EmptyState, Icon, RouterLink],
   template: `
     <section class="section" aria-labelledby="agenda-h" data-testid="home-work">
       <div class="head">
@@ -109,8 +108,8 @@ export function agendaWhen(key: AgendaGroupKey, dueAt: string): string {
 
       @for (g of groups(); track g.key) {
         <div class="group" role="group" [attr.aria-label]="g.label">
-          <h3 class="gh" [class.late]="g.key === 'overdue'">{{ g.label }}</h3>
-          <ul class="rows" role="list">
+          <h3 class="gh inset-head" [class.late]="g.key === 'overdue'">{{ g.label }}</h3>
+          <ul class="inset-list" role="list">
             @for (e of g.items; track e.studentId + e.item.assignmentId) {
               <li>
                 <a class="row" [routerLink]="['/courses', e.studentId, e.item.course.id, 'assignments', e.item.assignmentId]">
@@ -122,9 +121,8 @@ export function agendaWhen(key: AgendaGroupKey, dueAt: string): string {
                       {{ e.item.course.name }}
                     </span>
                     <span class="row-title">{{ e.item.title }}</span>
-                    <span class="row-sub type-num" [class.late]="g.key === 'overdue'">{{ when(g.key, e.item.dueAt) }}</span>
+                    <span class="row-sub type-num" [class.late]="g.key === 'overdue'">{{ typeLabel(e.item) }} · {{ when(g.key, e.item.dueAt) }}</span>
                   </span>
-                  <span uiBadge size="sm" [tone]="typeTone(e.item)">{{ typeLabel(e.item) }}</span>
                   <ui-icon name="chevron-right" class="chev" />
                 </a>
               </li>
@@ -148,6 +146,7 @@ export function agendaWhen(key: AgendaGroupKey, dueAt: string): string {
       gap: 0.5rem;
     }
     .head {
+      padding-inline: 1rem;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -181,16 +180,6 @@ export function agendaWhen(key: AgendaGroupKey, dueAt: string): string {
     }
     .gh.late {
       color: var(--color-error);
-    }
-    .rows {
-      list-style: none;
-      margin: 0 -1rem;
-      padding: 0;
-      border-block: 1px solid var(--ui-line);
-      background: var(--ui-surface-1);
-    }
-    .rows li + li {
-      border-top: 1px solid var(--ui-line);
     }
     .row {
       display: flex;
@@ -254,8 +243,5 @@ export class WorkAgenda {
   }
   protected typeLabel(item: HomeWorkItem): string {
     return assignmentTypeOf(item).label;
-  }
-  protected typeTone(item: HomeWorkItem): BadgeTone {
-    return assignmentTypeOf(item).tone as BadgeTone;
   }
 }

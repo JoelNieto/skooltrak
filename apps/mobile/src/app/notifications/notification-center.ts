@@ -3,7 +3,6 @@ import { Button } from '#/ui/button';
 import { EmptyState } from '#/ui/empty-state';
 import { Icon } from '#/ui/icon';
 import { UiIconName } from '#/ui/icons';
-import { Skeleton } from '#/ui/skeleton';
 import { AppNotification, AppNotificationList, whenText } from '@/shared';
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, effect, inject, linkedSignal, signal } from '@angular/core';
@@ -12,6 +11,7 @@ import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { resolveAppLink } from '../core/app-links';
 import { Connectivity, OFFLINE_ACTION } from '../core/connectivity';
+import { ListSkeleton } from '../core/list-skeleton';
 import { MySchools } from '../core/my-schools';
 import { NotificationCount } from '../core/notification-count';
 import { refreshable } from '../core/screen-refresh';
@@ -51,7 +51,7 @@ const ICONS: Record<string, UiIconName> = {
  */
 @Component({
   selector: 'mob-notification-center',
-  imports: [Alert, Button, EmptyState, Icon, Skeleton],
+  imports: [Alert, Button, EmptyState, Icon, ListSkeleton],
   template: `
     <div class="page" data-testid="notification-center">
       <div class="head">
@@ -95,7 +95,7 @@ const ICONS: Record<string, UiIconName> = {
           <div role="list" aria-label="Notificaciones" class="days">
           @for (day of days(); track day.key) {
             <h2 class="day" data-testid="notification-day">{{ day.label }}</h2>
-          <ul class="rows" role="presentation">
+          <ul class="inset-list rows" role="presentation">
             @for (n of day.items; track n.id) {
               <li role="listitem">
                 <button
@@ -131,11 +131,7 @@ const ICONS: Record<string, UiIconName> = {
           </div>
         }
       } @else {
-        <div class="mx skeletons" aria-busy="true" aria-label="Cargando notificaciones">
-          <div uiSkeleton class="block h-16 w-full"></div>
-          <div uiSkeleton class="block h-16 w-full"></div>
-          <div uiSkeleton class="block h-16 w-full"></div>
-        </div>
+        <mob-list-skeleton class="mx" label="Cargando notificaciones" />
       }
     </div>
   `,
@@ -183,21 +179,15 @@ const ICONS: Record<string, UiIconName> = {
       flex-direction: column;
     }
     .day {
-      margin: 0.75rem 1rem 0.375rem;
+      margin: 0.75rem 2rem 0.375rem;
       font-size: 0.8125rem;
       font-weight: 600;
       color: var(--ui-ink-muted);
     }
     .rows {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      border-block: 1px solid var(--ui-line);
-      background: var(--ui-surface-1);
-      overflow: hidden;
-    }
-    .rows > li + li {
-      border-top: 1px solid var(--ui-line);
+      margin: 0 1rem;
+      /* The icon (2.5rem) after the row's padding and gap. */
+      --inset-divider-start: 4.25rem;
     }
     .row {
       width: 100%;

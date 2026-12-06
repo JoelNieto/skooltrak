@@ -1521,6 +1521,42 @@ export class SkooltrakDashboardAPIService {
   }
 
 /**
+ * @summary Presigned URL for avatar download
+ */
+ usersControllerGetAvatarDownloadUrl<TData = void>(params: UsersControllerGetAvatarDownloadUrlParams, options?: HttpClientBodyOptions): Observable<TData>;
+ usersControllerGetAvatarDownloadUrl<TData = void>(params: UsersControllerGetAvatarDownloadUrlParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ usersControllerGetAvatarDownloadUrl<TData = void>(params: UsersControllerGetAvatarDownloadUrlParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  usersControllerGetAvatarDownloadUrl<TData = void>(
+    params: UsersControllerGetAvatarDownloadUrlParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/users/avatar-download-url`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/users/avatar-download-url`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/users/avatar-download-url`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
+    );
+  }
+
+/**
  * @summary Get user by id
  */
  usersControllerFindOne<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
@@ -1656,42 +1692,6 @@ export class SkooltrakDashboardAPIService {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
-    );
-  }
-
-/**
- * @summary Presigned URL for avatar download
- */
- usersControllerGetAvatarDownloadUrl<TData = void>(params: UsersControllerGetAvatarDownloadUrlParams, options?: HttpClientBodyOptions): Observable<TData>;
- usersControllerGetAvatarDownloadUrl<TData = void>(params: UsersControllerGetAvatarDownloadUrlParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- usersControllerGetAvatarDownloadUrl<TData = void>(params: UsersControllerGetAvatarDownloadUrlParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  usersControllerGetAvatarDownloadUrl<TData = void>(
-    params: UsersControllerGetAvatarDownloadUrlParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
-
-    if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/v1/users/avatar-download-url`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-        params: filteredParams,}
-    );
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/v1/users/avatar-download-url`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-        params: filteredParams,}
-    );
-    }
-
-    return this.http.get<TData>(
-      `/api/v1/users/avatar-download-url`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-        params: filteredParams,}
     );
   }
 

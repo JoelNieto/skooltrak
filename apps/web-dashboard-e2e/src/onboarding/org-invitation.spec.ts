@@ -45,7 +45,10 @@ test.describe('Console: create organization with admin invitation', () => {
 
     const list = await (await ctx.get('/api/v1/organizations')).json();
     const row = list.find((o: { id: string }) => o.id === created.organizationId);
-    expect(row).toMatchObject({ onboardingCompleted: false, adminInvitation: { email: 'consola.e2e@skooltrak.test', state: 'VALID' } });
+    expect(row).toMatchObject({
+      onboardingCompleted: false,
+      adminInvitation: { email: 'consola.e2e@skooltrak.test', state: 'VALID' },
+    });
 
     await ctx.dispose();
   });
@@ -77,12 +80,14 @@ test.describe('Invitee accepts and sets up the first school', () => {
     await ctx.dispose();
   });
 
-  test('creates the account from the link and lands in the wizard @FR-IAM-001.11 @FR-IAM-001.12 @FR-IAM-001.15', async ({ page }) => {
+  test('creates the account from the link and lands in the wizard @FR-IAM-001.11 @FR-IAM-001.12 @FR-IAM-001.15', async ({
+    page,
+  }) => {
     await page.goto(`/invitacion/${fx.validToken}`);
     await expect(page.getByRole('heading', { name: `Te damos la bienvenida a ${fx.organization}` })).toBeVisible();
     await expect(page.getByLabel('Correo electrónico')).toHaveValue(fx.invitee.email);
     await expect(page.getByLabel('Correo electrónico')).toHaveAttribute('readonly', '');
-    await expect(page.getByLabel('Nombre', { exact: true })).toHaveValue(fx.invitee.firstName);
+    await expect(page.getByRole('textbox', { name: 'Nombre', exact: true })).toHaveValue(fx.invitee.firstName);
     await expect(page.getByLabel('Apellido')).toHaveValue(fx.invitee.lastName);
 
     await page.getByLabel('Contraseña').fill('Invitada-2026!');

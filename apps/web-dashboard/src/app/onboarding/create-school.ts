@@ -1,3 +1,4 @@
+import { writeAccessTokenToStorage } from '#/client-auth';
 import { BrandLogo, Button, Icon, Toast, UiCheckbox, UiChoice, UiField, UiInput } from '#/ui';
 import { HttpClient } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
@@ -198,6 +199,7 @@ export default class CreateSchool {
         // the guards on the next navigation. Just calling token.set() is not
         // enough: isAuthenticated stays true, so the reload effect won't re-fire.
         this.auth.token.set(result.accessToken);
+        writeAccessTokenToStorage(result.accessToken);
         await this.auth.reloadUser();
 
         this.store.currentSchool.set({

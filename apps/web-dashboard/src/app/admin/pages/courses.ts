@@ -150,7 +150,7 @@ type CourseNeed = 'no-teacher' | 'no-students' | 'no-schedule';
         }
       </ui-table-toolbar>
       @if (areas().length || attention().length) {
-        <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 pb-3">
+        <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 pt-3 pb-3">
           @if (areas().length) {
             <div class="flex flex-wrap gap-2" role="group" aria-label="Filtrar por área">
               <button

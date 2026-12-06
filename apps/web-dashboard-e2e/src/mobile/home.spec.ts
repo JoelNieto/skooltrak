@@ -13,7 +13,7 @@ const ana = `${data.relatedStudents[0]} E2E`;
 const beto = `${data.relatedStudents[1]} E2E`;
 const teacherName = `${personas.teacher.firstName} ${personas.teacher.lastName}`;
 
-test('Inicio opens on Todos with every child’s alerts, each labelled with child and school @FR-MOB-003.1', async ({ page }) => {
+test('Inicio opens on Todos with every child’s alerts, each naming its child @FR-MOB-003.1', async ({ page }) => {
   await signIn(page, personas.parent.email);
   await expect(page).toHaveURL(/\/home$/);
   await expect(page.getByRole('heading', { name: `Hola, ${personas.parent.firstName}` })).toBeVisible();
@@ -25,12 +25,12 @@ test('Inicio opens on Todos with every child’s alerts, each labelled with chil
 
   const alerts = page.getByRole('region', { name: 'Requiere tu atención · Todos' });
   // Both children have the overdue essay: Ana's one alert, Beto's "2 tareas vencidas".
-  const anaOverdue = alerts.getByRole('listitem').filter({ hasText: `${ana} · ${data.school}` }).filter({ hasText: 'Tarea vencida' });
+  const anaOverdue = alerts.getByRole('listitem').filter({ hasText: `${ana}: ` }).filter({ hasText: 'Tarea vencida' });
   await expect(anaOverdue).toContainText(data.studentWork.overdue.title);
-  await expect(alerts.getByRole('listitem').filter({ hasText: `${beto} · ${data.school}` }).filter({ hasText: '2 tareas vencidas' })).toHaveCount(1);
+  await expect(alerts.getByRole('listitem').filter({ hasText: `${beto}: ` }).filter({ hasText: '2 tareas vencidas' })).toHaveCount(1);
   await expect(alerts.getByRole('listitem').filter({ hasText: 'Pago próximo a vencer' })).toContainText(ana);
   await expect(alerts.getByRole('listitem').filter({ hasText: `Nota baja en ${data.courses.teacherOwn.name}` })).toContainText(
-    `${beto} · ${data.school}`,
+    `${beto}: `,
   );
   await expect(alerts.getByRole('listitem')).toHaveCount(4);
 });

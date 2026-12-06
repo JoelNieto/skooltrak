@@ -13,16 +13,44 @@ const children: ParentChildrenResponse = {
   firstName: 'Paula',
   defaultStudentId: 'ana',
   children: [
-    { studentId: 'ana', name: 'Ana E2E', organizationId: 'org-1', classGroup: { id: 'g', name: '7°A' }, school: { id: 'sch-1', name: 'Colegio E2E' }, alertCount: 1 },
-    { studentId: 'nico', name: 'Nico P', organizationId: 'org-2', classGroup: null, school: { id: 'sch-2', name: 'Colegio Norte' }, alertCount: 1 },
+    {
+      studentId: 'ana',
+      name: 'Ana E2E',
+      organizationId: 'org-1',
+      classGroup: { id: 'g', name: '7°A' },
+      school: { id: 'sch-1', name: 'Colegio E2E' },
+      alertCount: 1,
+    },
+    {
+      studentId: 'nico',
+      name: 'Nico P',
+      organizationId: 'org-2',
+      classGroup: null,
+      school: { id: 'sch-2', name: 'Colegio Norte' },
+      alertCount: 1,
+    },
   ],
 };
 
-function childHome(id: string, name: string, school: string, tone: 'danger' | 'warning', title: string): ParentChildHomeResponse {
+function childHome(
+  id: string,
+  name: string,
+  school: string,
+  tone: 'danger' | 'warning',
+  title: string,
+): ParentChildHomeResponse {
   return {
     student: { id, name, firstName: name.split(' ')[0], classGroup: null, school: { id: `s-${id}`, name: school } },
     currencyCode: 'USD',
-    alerts: [{ kind: 'OVERDUE_WORK', tone, title, detail: 'detalle', action: { label: 'Ver progreso', link: '/parent/progress' } }],
+    alerts: [
+      {
+        kind: 'OVERDUE_WORK',
+        tone,
+        title,
+        detail: 'detalle',
+        action: { label: 'Ver progreso', link: '/parent/progress' },
+      },
+    ],
     kpis: {
       average: { value: 4, max: 5, delta: null, previousPeriodName: null },
       attendance: { rate: 0.95, absences: 1, late: 0 },
@@ -93,19 +121,48 @@ describe('Home (MOB-003-S01)', () => {
     const el = await render();
     expect(el.querySelector('[aria-pressed="true"]')?.textContent).toContain('Todos');
 
-    http.expectOne('/api/v1/home/parent/child/ana').flush(childHome('ana', 'Ana E2E', 'Colegio E2E', 'warning', 'Tarea vencida'));
-    http.expectOne('/api/v1/home/parent/child/nico').flush(childHome('nico', 'Nico P', 'Colegio Norte', 'danger', 'Nota baja'));
+    http
+      .expectOne('/api/v1/home/parent/child/ana')
+      .flush(childHome('ana', 'Ana E2E', 'Colegio E2E', 'warning', 'Tarea vencida'));
+    http
+      .expectOne('/api/v1/home/parent/child/nico')
+      .flush(childHome('nico', 'Nico P', 'Colegio Norte', 'danger', 'Nota baja'));
     await settle();
 
     const labels = [...el.querySelectorAll('[data-testid="alert-child"]')].map((n) => n.textContent?.trim());
-    expect(labels).toEqual(['Nico P · Colegio Norte', 'Ana E2E · Colegio E2E']);
+    expect(labels).toEqual(['Nico P:', 'Ana E2E:']);
+    // @FR-DSG-001.6 the avatars follow the family order; the children are in two schools, so the rows name theirs.
+    expect([...el.querySelectorAll('[data-testid="child-avatar"]')].map((n) => n.textContent?.trim())).toEqual([
+      'NP',
+      'AE',
+    ]);
+    const rows = [...el.querySelectorAll('mob-attention-list .row')].map((n) => n.textContent);
+    expect(rows[0]).toContain('Colegio Norte');
+    expect(rows[1]).toContain('Colegio E2E');
     expect(el.textContent).toContain('Nota baja');
     expect(el.textContent).toContain('Tarea vencida');
   });
 
+  it('@FR-DSG-001.6 leaves the school off the rows when every child is in one school', async () => {
+    const el = await render();
+    http
+      .expectOne('/api/v1/home/parent/child/ana')
+      .flush(childHome('ana', 'Ana E2E', 'Colegio E2E', 'warning', 'Tarea vencida'));
+    const nico = childHome('nico', 'Beto E2E', 'Colegio E2E', 'danger', 'Nota baja');
+    nico.student.school.id = 's-ana';
+    http.expectOne('/api/v1/home/parent/child/nico').flush(nico);
+    await settle();
+
+    const rows = [...el.querySelectorAll('mob-attention-list .row')];
+    expect(rows).toHaveLength(2);
+    for (const row of rows) expect(row.textContent).not.toContain('Colegio E2E');
+  });
+
   it('@FR-MOB-003.1 still shows the other children when one fails to load', async () => {
     const el = await render();
-    http.expectOne('/api/v1/home/parent/child/ana').flush(childHome('ana', 'Ana E2E', 'Colegio E2E', 'warning', 'Tarea vencida'));
+    http
+      .expectOne('/api/v1/home/parent/child/ana')
+      .flush(childHome('ana', 'Ana E2E', 'Colegio E2E', 'warning', 'Tarea vencida'));
     http.expectOne('/api/v1/home/parent/child/nico').flush({}, { status: 500, statusText: 'Error' });
     await settle();
 
@@ -116,14 +173,20 @@ describe('Home (MOB-003-S01)', () => {
   it('@FR-MOB-003.2 @FR-MOB-003.3 focuses one child, remembers it, and makes that child’s school active', async () => {
     const el = await render();
     http.expectOne('/api/v1/home/parent/child/ana').flush(childHome('ana', 'Ana E2E', 'Colegio E2E', 'warning', 'x'));
-    http.expectOne('/api/v1/home/parent/child/nico').flush(childHome('nico', 'Nico P', 'Colegio Norte', 'warning', 'y'));
+    http
+      .expectOne('/api/v1/home/parent/child/nico')
+      .flush(childHome('nico', 'Nico P', 'Colegio Norte', 'warning', 'y'));
     await settle();
 
-    const nico = [...el.querySelectorAll<HTMLButtonElement>('[role="group"] button')].find((b) => b.textContent?.includes('Nico P'));
+    const nico = [...el.querySelectorAll<HTMLButtonElement>('[role="group"] button')].find((b) =>
+      b.textContent?.includes('Nico P'),
+    );
     nico?.click();
     await settle();
 
-    http.expectOne('/api/v1/home/parent/child/nico').flush(childHome('nico', 'Nico P', 'Colegio Norte', 'danger', 'Nota baja'));
+    http
+      .expectOne('/api/v1/home/parent/child/nico')
+      .flush(childHome('nico', 'Nico P', 'Colegio Norte', 'danger', 'Nota baja'));
     await settle();
 
     expect(localStorage.getItem('skooltrak.home.selection.parent-1')).toBe('nico');
@@ -138,7 +201,9 @@ describe('Home (MOB-003-S01)', () => {
   it('@FR-MOB-003.3 opens on the remembered child', async () => {
     localStorage.setItem('skooltrak.home.selection.parent-1', 'ana');
     const el = await render();
-    http.expectOne('/api/v1/home/parent/child/ana').flush(childHome('ana', 'Ana E2E', 'Colegio E2E', 'warning', 'Tarea vencida'));
+    http
+      .expectOne('/api/v1/home/parent/child/ana')
+      .flush(childHome('ana', 'Ana E2E', 'Colegio E2E', 'warning', 'Tarea vencida'));
     await settle();
     const pressed = el.querySelector('[aria-pressed="true"]');
     expect(pressed?.textContent).toContain('Ana E2E');
@@ -150,7 +215,9 @@ describe('Home (MOB-003-S01)', () => {
     const el = await render();
     expect(el.querySelector('[aria-pressed="true"]')?.textContent).toContain('Todos');
     http.expectOne('/api/v1/home/parent/child/ana').flush(childHome('ana', 'Ana E2E', 'Colegio E2E', 'warning', 'x'));
-    http.expectOne('/api/v1/home/parent/child/nico').flush(childHome('nico', 'Nico P', 'Colegio Norte', 'warning', 'y'));
+    http
+      .expectOne('/api/v1/home/parent/child/nico')
+      .flush(childHome('nico', 'Nico P', 'Colegio Norte', 'warning', 'y'));
     await settle();
   });
 });

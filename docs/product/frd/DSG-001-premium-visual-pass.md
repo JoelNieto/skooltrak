@@ -82,8 +82,8 @@ When this ships, guardians, teachers and staff see the same product with a palet
 | Slice | Title | FRs | Status |
 |---|---|---|---|
 | [DSG-001-S01](../slices/DSG-001-S01-tuned-palette.md) | A palette of our own, numbers that line up | .1 .2 .3 .4 · BR .1 .2 .4 | Done |
-| [DSG-001-S02](../slices/DSG-001-S02-school-ramp.md) | School colours as a ramp | .5 · BR .3 | In progress |
-| DSG-001-S03 | Inicio: quiet alerts with child avatars | .6 | Proposed |
+| [DSG-001-S02](../slices/DSG-001-S02-school-ramp.md) | School colours as a ramp | .5 · BR .3 | Done |
+| [DSG-001-S03](../slices/DSG-001-S03-quiet-alerts.md) | Inicio: quiet alerts with child avatars | .6 | In progress |
 | DSG-001-S04 | Choose a child by avatar | .7 | Proposed |
 | DSG-001-S05 | A course page that summarises (header, teacher photo, unboxed numbers) | .8 .9 | Proposed |
 | DSG-001-S06 | Inset grouped lists, one chip per row (family app) | .10 | Proposed |

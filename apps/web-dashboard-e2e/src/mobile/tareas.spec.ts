@@ -61,12 +61,7 @@ test('a course’s Calendario and Inicio’s overdue alert open Tareas on that c
   await signIn(page, personas.parent.email);
   await expect(page).toHaveURL(/\/home$/);
   const alerts = page.getByRole('region', { name: 'Requiere tu atención · Todos' });
-  await alerts
-    .getByRole('listitem')
-    .filter({ hasText: `${ana} · ${data.school}` })
-    .filter({ hasText: 'Tarea vencida' })
-    .getByRole('button', { name: 'Ver tareas' })
-    .click();
+  await alerts.getByRole('button', { name: `${ana}: Tarea vencida` }).click();
   await expect(page).toHaveURL(/\/tareas\?child=/);
   await expect(page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(ana) })).toHaveAttribute(
     'aria-pressed',

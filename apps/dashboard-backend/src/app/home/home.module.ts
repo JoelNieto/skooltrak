@@ -1,3 +1,4 @@
+import { AuthModule } from '@/auth';
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../prisma.module';
 import { AdminHomeController } from './admin-home.controller';
@@ -14,7 +15,7 @@ import { TeacherHomeService } from './teacher-home.service';
 
 /** Persona home dashboards: read models over other contexts (HOM-001). */
 @Module({
-  imports: [PrismaModule],
+  imports: [PrismaModule, AuthModule],
   controllers: [TeacherHomeController, StudentHomeController, ParentHomeController, AdminHomeController],
   providers: [
     TeacherHomeService,

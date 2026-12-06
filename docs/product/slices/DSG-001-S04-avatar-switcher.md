@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [DSG-001](../frd/DSG-001-premium-visual-pass.md) |
 | **Implements** | FR-DSG-001.7 |
-| **Status** | In progress |
+| **Status** | Done |
 | **Branch** | `feat/DSG-001-S04-avatar-switcher` |
 | **Estimate** | 1–2 days |
 | **Source** | Design review, 2026-12-05 (references: Apple Family Sharing, Instagram's story row). *Decided 2026-12-05: initials only for now; student photos later.* |
@@ -58,6 +58,6 @@ Scenario: The colours match Inicio's alerts @FR-DSG-001.7
 - Student photos (later; the family API has none).
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Screenshots of Inicio and Cursos, light and dark, checked by the owner
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Screenshots of Inicio and Cursos, light and dark, checked by the owner
+- [x] FRD slice table + `capabilities.md` updated

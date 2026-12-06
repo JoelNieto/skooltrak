@@ -60,7 +60,7 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
   template: `
     <div class="page" data-testid="course-detail">
       @if (detail.value(); as d) {
-        <header class="head" [style.background-color]="heroColor()" [style.color]="heroInk()">
+        <header class="head" [style.background-color]="heroDeep()" [style.color]="heroInk()">
           <ui-icon [name]="iconName()" class="head-art" aria-hidden="true" />
           <div class="head-bar">
             <button type="button" class="head-btn" aria-label="Volver" data-testid="course-back" (click)="back()">
@@ -73,8 +73,19 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
             <span class="head-tile" [style.color]="heroColor()"><ui-icon [name]="iconName()" /></span>
             <div>
               <h1 class="title">{{ d.course.name }}</h1>
-              @if (schedule()) {
-                <p class="head-sub type-num">{{ schedule() }}</p>
+              @if (schedule(); as when) {
+                <a
+                  class="head-sub head-link type-num"
+                  routerLink="/schedule"
+                  [queryParams]="{ child: studentId() }"
+                  [attr.aria-label]="when + ', ver horario'"
+                  data-testid="course-schedule-link"
+                >
+                  {{ when }}
+                  <ui-icon name="chevron-right" aria-hidden="true" />
+                </a>
+              } @else {
+                <p class="head-sub">Sin horario</p>
               }
             </div>
           </div>
@@ -82,7 +93,7 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
 
         <div class="mx lift">
           <div class="box teacher">
-            <mob-row-avatar [avatar]="avatarOf(d.course.teacherName)" data-testid="teacher-avatar" />
+            <mob-row-avatar [avatar]="avatarOf(d.course.teacherName)" [imageUrl]="d.teacherImageUrl" data-testid="teacher-avatar" />
             <span class="teacher-text">
               <span class="strong">{{ d.course.teacherName ?? 'Sin docente asignado' }}</span>
               <span class="sub">Docente de la materia</span>
@@ -104,17 +115,29 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
         </div>
 
         <section class="mx figures" aria-label="Resumen del curso">
-          <div class="box figure">
+          <div class="figure">
+            @if (d.average === null) {
+              <span class="empty">sin notas</span>
+            } @else {
+              <span class="value type-num" [attr.data-band]="d.band">{{ score(d.average) }}</span>
+            }
             <span class="caption">Promedio</span>
-            <span class="value type-num" [attr.data-band]="d.band">{{ score(d.average) }}</span>
           </div>
-          <div class="box figure">
+          <div class="figure">
+            @if (d.attendance.rate === null) {
+              <span class="empty">sin registros</span>
+            } @else {
+              <span class="value type-num">{{ pct(d.attendance.rate) }}</span>
+            }
             <span class="caption">Asistencia</span>
-            <span class="value type-num">{{ d.attendance.rate === null ? '—' : pct(d.attendance.rate) }}</span>
           </div>
-          <div class="box figure">
+          <div class="figure">
+            @if (d.submissions.total) {
+              <span class="value type-num">{{ d.submissions.handedIn }}/{{ d.submissions.total }}</span>
+            } @else {
+              <span class="empty">sin entregas</span>
+            }
             <span class="caption">Entregas</span>
-            <span class="value type-num">{{ d.submissions.total ? d.submissions.handedIn + '/' + d.submissions.total : '—' }}</span>
           </div>
         </section>
 
@@ -382,6 +405,15 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
       line-height: 1.25rem;
       opacity: 0.9;
     }
+    .head-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.125rem;
+      min-height: 2.75rem;
+      margin: -0.5rem 0 -0.5rem;
+      color: inherit;
+      text-decoration: none;
+    }
     .lift {
       position: relative;
       margin-top: -1.875rem;
@@ -408,19 +440,36 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
     .figures {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 0.625rem;
       margin-bottom: 1.25rem;
     }
     .figure {
       display: flex;
       flex-direction: column;
+      justify-content: flex-end;
       gap: 0.125rem;
-      padding: 0.75rem;
+      padding: 0.25rem 0.75rem;
+    }
+    .figure {
+      position: relative;
+    }
+    /* Hairline between the figures; drawn, not a border, so the items themselves have none. */
+    .figure + .figure::before {
+      content: '';
+      position: absolute;
+      inset-block: 0.25rem;
+      inset-inline-start: 0;
+      width: 1px;
+      background: var(--ui-line);
+    }
+    .empty {
+      font-size: 0.8125rem;
+      line-height: 2rem;
+      color: var(--ui-ink-muted);
     }
     .value {
       font-family: var(--font-display);
-      font-size: 1.375rem;
-      line-height: 1.75rem;
+      font-size: 1.75rem;
+      line-height: 2rem;
       font-weight: 700;
     }
     .value[data-band='BELOW'],
@@ -661,6 +710,8 @@ export class CourseDetail {
     return isCourseColor(color) ? color : 'SLATE';
   });
   protected readonly heroColor = computed(() => courseColorVar(this.#colorKey()));
+  /** The header band is the course's deep shade, so white text keeps 7:1 on it (DSG-001-S05). */
+  protected readonly heroDeep = computed(() => `var(--color-course-${this.#colorKey().toLowerCase()}-deep)`);
   protected readonly heroInk = computed(() => `var(--color-course-${this.#colorKey().toLowerCase()}-content)`);
   protected readonly iconName = computed<UiIconName>(() => {
     const icon = this.detail.value()?.course.icon;

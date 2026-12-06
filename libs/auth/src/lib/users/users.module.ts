@@ -11,5 +11,6 @@ import { AvatarService } from './avatar.service';
     AvatarService,
   ],
   imports: [PrismaModule],
+  exports: [AvatarService],
 })
 export class UsersModule {}

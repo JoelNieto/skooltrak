@@ -171,6 +171,27 @@ export class CoursesService {
     return created && { ...created, studyPlan: withEffectiveMetric(created.studyPlan) };
   }
 
+  /** Students see their enrolled courses and parents their children's; other roles are not narrowed (undefined). */
+  private familyScope(role: string | undefined, userId: string): Prisma.CourseWhereInput | undefined {
+    if (role === 'STUDENT') return enrolledCourses({ userId });
+    if (role === 'PARENT') return enrolledCourses({ parents: { some: { userId } } });
+    return undefined;
+  }
+
+  /** The family scope of the caller for the by-* lists. */
+  private callerFamilyScope(): Prisma.CourseWhereInput {
+    const { role, userId } = this.request.user as AuthUserContext;
+    return this.familyScope(role, userId) ?? {};
+  }
+
+  /** Narrows the course lists by role: students and parents see their (children's) enrolled courses, teachers their own. */
+  private roleScope(role: string | undefined, userId: string): Prisma.CourseWhereInput {
+    const family = this.familyScope(role, userId);
+    if (family) return family;
+    if (role === 'TEACHER') return { teacher: { user: { id: userId } } };
+    return {};
+  }
+
   async findAll(fetchDataInput: FetchDataQueryDto) {
     const organizationId = this.organizationId();
     await this.assertSchoolInOrganization(fetchDataInput.schoolId, organizationId);
@@ -187,16 +208,7 @@ export class CoursesService {
       ],
     };
 
-    if (role === 'STUDENT') {
-      where = {
-        ...where,
-        ...enrolledCourses({ userId }),
-      };
-    }
-
-    if (role === 'TEACHER') {
-      where = { ...where, teacher: { user: { id: userId } } };
-    }
+    where = { ...where, ...this.roleScope(role, userId) };
 
     if (studyPlanId) {
       where = { ...where, studyPlanId };
@@ -251,16 +263,7 @@ export class CoursesService {
       ],
     };
 
-    if (role === 'STUDENT') {
-      where = {
-        ...where,
-        ...enrolledCourses({ userId }),
-      };
-    }
-
-    if (role === 'TEACHER') {
-      where = { ...where, teacher: { user: { id: userId } } };
-    }
+    where = { ...where, ...this.roleScope(role, userId) };
 
     if (studyPlanId) {
       where = { ...where, studyPlanId };
@@ -272,7 +275,7 @@ export class CoursesService {
 
   findManyBySchoolId(schoolId: string) {
     return this.prisma.course.findMany({
-      where: { schoolId, organizationId: this.organizationId() },
+      where: { schoolId, organizationId: this.organizationId(), ...this.callerFamilyScope() },
       include: {
         school: true,
         subject: true,
@@ -283,7 +286,7 @@ export class CoursesService {
 
   findManyBySubjectId(subjectId: string) {
     return this.prisma.course.findMany({
-      where: { subjectId, organizationId: this.organizationId() },
+      where: { subjectId, organizationId: this.organizationId(), ...this.callerFamilyScope() },
       include: {
         school: true,
         subject: true,
@@ -294,7 +297,7 @@ export class CoursesService {
 
   findManyByStudyPlanId(studyPlanId: string) {
     return this.prisma.course.findMany({
-      where: { studyPlanId, organizationId: this.organizationId() },
+      where: { studyPlanId, organizationId: this.organizationId(), ...this.callerFamilyScope() },
       include: {
         school: true,
         subject: true,
@@ -327,7 +330,7 @@ export class CoursesService {
     });
     if (!group) return [];
     const courses = await this.prisma.course.findMany({
-      where: { studyPlanId: group.studyPlanId, organizationId },
+      where: { studyPlanId: group.studyPlanId, organizationId, ...this.callerFamilyScope() },
       orderBy: { name: 'asc' },
       include: {
         school: true,

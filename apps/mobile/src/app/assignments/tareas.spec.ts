@@ -130,6 +130,11 @@ describe('TareasPage (MOB-003-S09)', () => {
     expect(chip(el, 'Todas')?.textContent).toContain('4');
     expect(chip(el, 'Pendientes')?.textContent).toContain('2');
     expect(chip(el, 'Vencidas')?.textContent).toContain('1');
+    // The count is its own tabular span, not "label · n" text.
+    const count = chip(el, 'Todas')?.querySelector('.ui-chip__count');
+    expect(count?.textContent?.trim()).toBe('4');
+    expect(count?.classList.contains('type-num')).toBe(true);
+    expect(chip(el, 'Todas')?.textContent).not.toContain('·');
     const days = [...el.querySelectorAll('[aria-label="Días de la semana"] li')];
     expect(days[0].classList.contains('today')).toBe(true);
     expect(days[2].getAttribute('aria-label')).toBe('miércoles 18 de noviembre, 2 tareas');

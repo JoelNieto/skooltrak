@@ -39,7 +39,7 @@ test('Tareas opens on the child and the current week, filters, moves by week and
   await expect(row(essay)).toContainText(course);
 
   const filters = page.getByRole('group', { name: 'Filtrar tareas' });
-  await expect(filters.getByRole('button', { name: /Vencidas · [1-9]/ })).toBeVisible();
+  await expect(filters.getByRole('button', { name: /^Vencidas [1-9]/ })).toBeVisible();
   await filters.getByRole('button', { name: /Pendientes/ }).click();
   await expect(row(essay)).toHaveCount(0);
   await filters.getByRole('button', { name: /Todas/ }).click();
@@ -55,6 +55,20 @@ test('Tareas opens on the child and the current week, filters, moves by week and
 
   await row(essay).click();
   await expect(page.getByTestId('assignment').getByRole('heading', { level: 1 })).toHaveText(essay);
+});
+
+test('the filter chips stay on one line and fit the 375 pt screen @FR-MOB-003.16', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await openTareas(page);
+  const chips = page.getByRole('group', { name: 'Filtrar tareas' }).getByRole('button');
+  await expect(chips).toHaveCount(3);
+  for (const chip of await chips.all()) {
+    const box = await chip.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box?.height ?? 99).toBeLessThanOrEqual(44);
+    expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(375);
+  }
 });
 
 test('a course’s Calendario and Inicio’s overdue alert open Tareas on that child @FR-MOB-003.16', async ({ page }) => {

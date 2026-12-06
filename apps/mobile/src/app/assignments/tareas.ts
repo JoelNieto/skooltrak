@@ -1,7 +1,7 @@
 import { Alert } from '#/ui/alert';
 import { Badge } from '#/ui/badge';
 import { Button } from '#/ui/button';
-import { Chip } from '#/ui/chip';
+import { Chip, ChipCount } from '#/ui/chip';
 import { EmptyState } from '#/ui/empty-state';
 import { Icon } from '#/ui/icon';
 import { Skeleton } from '#/ui/skeleton';
@@ -35,7 +35,7 @@ type Filter = 'all' | 'pending' | 'overdue';
  */
 @Component({
   selector: 'mob-tareas',
-  imports: [Alert, Badge, Button, Chip, ChildSwitcher, CourseAvatar, DayStrip, EmptyState, Icon, ListSkeleton, NgTemplateOutlet, RouterLink, Skeleton],
+  imports: [Alert, Badge, Button, Chip, ChipCount, ChildSwitcher, CourseAvatar, DayStrip, EmptyState, Icon, ListSkeleton, NgTemplateOutlet, RouterLink, Skeleton],
   template: `
     <div class="page" data-testid="tareas">
       <div class="appbar">
@@ -113,12 +113,14 @@ type Filter = 'all' | 'pending' | 'overdue';
             <mob-day-strip label="Días de la semana" [days]="days()" />
 
             <div role="group" aria-label="Filtrar tareas" class="chips">
-              <button uiChip type="button" [pressed]="filter() === 'all'" (click)="filter.set('all')">Todas · {{ counts().all }}</button>
+              <button uiChip type="button" [pressed]="filter() === 'all'" (click)="filter.set('all')">
+                Todas <span uiChipCount>{{ counts().all }}</span>
+              </button>
               <button uiChip type="button" [pressed]="filter() === 'pending'" (click)="filter.set('pending')">
-                Pendientes · {{ counts().pending }}
+                Pendientes <span uiChipCount>{{ counts().pending }}</span>
               </button>
               <button uiChip type="button" [pressed]="filter() === 'overdue'" (click)="filter.set('overdue')">
-                Vencidas · {{ counts().overdue }}
+                Vencidas <span uiChipCount>{{ counts().overdue }}</span>
               </button>
             </div>
 
@@ -238,9 +240,16 @@ type Filter = 'all' | 'pending' | 'overdue';
     }
     .chips {
       display: flex;
-      gap: 0.5rem;
+      gap: 0.375rem;
       overflow-x: auto;
       padding: 0.25rem 1rem 0;
+    }
+    /* One line each; the three fit in 375 pt at default text size, and the row scrolls (never wraps) beyond that. */
+    .chips .ui-chip {
+      flex: none;
+      gap: 0.25rem;
+      padding-inline: 0.625rem;
+      white-space: nowrap;
     }
     .group {
       display: flex;

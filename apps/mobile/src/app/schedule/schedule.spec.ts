@@ -124,7 +124,7 @@ describe('Schedule (MOB-003-S07)', () => {
     const rows = [...el.querySelectorAll('[aria-label="Clases"] > li')];
     expect(rows.map((r) => r.querySelector('.row-title')?.textContent?.trim() ?? r.textContent?.trim())).toEqual([
       'Curso tue-1',
-      'Recreo · 7:45 a. m. – 8:00 a. m.',
+      'Recreo · 7:45\u00a0a.\u00a0m. – 8:00\u00a0a.\u00a0m.',
       'Curso tue-2',
     ]);
   });

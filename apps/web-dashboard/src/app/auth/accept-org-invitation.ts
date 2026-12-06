@@ -1,3 +1,4 @@
+import { writeAccessTokenToStorage } from '#/client-auth';
 import { Alert, Badge, BrandLogo, Button, Card, CardBody, Icon, Spinner, Toast, UiCheckbox, UiChoice, UiField, UiInput } from '#/ui';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
@@ -185,6 +186,8 @@ export default class AcceptOrgInvitation {
         ),
       );
       this.auth.token.set(accessToken);
+      // The token effect persists asynchronously, but /me (bearer read from storage) is sent now.
+      writeAccessTokenToStorage(accessToken);
       await this.auth.reloadUser();
       await this.router.navigate(['/onboarding/setup']);
     } catch (error) {

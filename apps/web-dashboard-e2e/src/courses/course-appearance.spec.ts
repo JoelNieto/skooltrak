@@ -45,20 +45,21 @@ async function pageAs(browser: Browser, persona: 'admin' | 'student') {
 
 /** The cover of the course card titled `courseName`. */
 const coverOf = (page: import('@playwright/test').Page, courseName: string): Locator =>
-  page.getByRole('link').filter({ has: page.getByRole('heading', { name: courseName, exact: true }) }).locator('ui-course-cover');
+  page
+    .getByRole('link')
+    .filter({ has: page.getByRole('heading', { name: courseName, exact: true }) })
+    .locator('ui-course-cover');
 
 /** Clicks Guardar in the open dialog and returns the status of the PATCH it sends. */
 async function save(page: import('@playwright/test').Page, path: string) {
-  const response = page.waitForResponse(
-    (r) => r.url().endsWith(path) && r.request().method() === 'PATCH',
-    { timeout: 15_000 },
-  );
+  const response = page.waitForResponse((r) => r.url().endsWith(path) && r.request().method() === 'PATCH', {
+    timeout: 15_000,
+  });
   await page.locator('dialog[open]').getByRole('button', { name: 'Guardar' }).click();
   return (await response).status();
 }
 
-const coverIconPath = (cover: Locator) =>
-  cover.locator('.ui-course-cover__icon path').first().getAttribute('d');
+const coverIconPath = (cover: Locator) => cover.locator('.ui-course-cover__icon path').first().getAttribute('d');
 
 test.describe('Course color and subject icon @FR-ACA-001.1 @FR-ACA-001.2', () => {
   test.describe.configure({ mode: 'serial' });
@@ -127,7 +128,16 @@ test.describe('Course color and subject icon @FR-ACA-001.1 @FR-ACA-001.2', () =>
       .click();
     const header = page.locator('ui-course-cover[data-color="ROSE"]');
     await expect(header).toBeVisible();
-    await expect(page.locator('.course-color-dot')).toHaveCSS('background-color', 'rgb(190, 24, 93)');
+    // Compare with the token resolved in the page, so palette retunes do not break this.
+    const rose = await page.evaluate(() => {
+      const probe = document.createElement('i');
+      probe.style.backgroundColor = 'var(--color-course-rose)';
+      document.body.appendChild(probe);
+      const colour = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return colour;
+    });
+    await expect(page.locator('.course-color-dot')).toHaveCSS('background-color', rose);
   });
 
   test('the API refuses other color and icon values', async ({ request }) => {

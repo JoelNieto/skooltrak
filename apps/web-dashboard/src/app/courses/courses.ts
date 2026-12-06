@@ -5,22 +5,23 @@ import {
   CardBody,
   CardTitle,
   CourseCover,
-  debounceSignal,
   EmptyState,
   Icon,
   Loader,
-  Pagination,
-  PaginatorV2,
-  UiInputGroup,
+  UiPaginator,
+  UiTableCount,
+  UiTablePanel,
+  UiTableSearch,
+  UiTableToolbar,
 } from '#/ui';
 import { httpResource } from '@angular/common/http';
-import { Component, computed, inject, Signal, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { toFetchQueryRecord } from '../core/fetch-query-params';
 import { PaginatedResponse } from '../core/pagination-meta';
 import Auth from '../auth/auth';
 import Store from '../core/store';
+import { CourseFilterChips, CourseFilterMenu, CourseFilterState, CourseQuickChips } from './course-filters';
 import MyCoursesPage from './my-courses';
 
 type CourseRow = {
@@ -70,15 +71,18 @@ type HomeroomSection = {
     CourseCover,
     RouterLink,
     Loader,
-    PaginatorV2,
-    FormsModule,
+    CourseFilterChips,
+    CourseFilterMenu,
+    CourseQuickChips,
     EmptyState,
-    MyCoursesPage,
-    UiInputGroup,
     Icon,
+    MyCoursesPage,
+    UiPaginator,
+    UiTableCount,
+    UiTablePanel,
+    UiTableSearch,
+    UiTableToolbar,
   ],
-  providers: [Pagination],
-
   template: `
     @if (auth.isStudent() || auth.isParent()) {
       <!-- ACA-001-S02, S05: students and parents get Mis cursos; staff get this list (FR .9, S14). -->
@@ -86,10 +90,18 @@ type HomeroomSection = {
     } @else {
       <ui-breadcrumbs [items]="[{ label: 'Inicio', link: '/' }, { label: 'Cursos' }]" />
       <h1 class="text-2xl font-semibold mb-2">Cursos</h1>
-      <label uiInputGroup size="lg">
-        <ui-icon name="search" />
-        <input class="pl-0" type="search" placeholder="Buscar..." [(ngModel)]="searchText" />
-      </label>
+      <!-- ACA-002 FR .10, .11: the same filters as /admin/courses; teachers get the subset (BR .12). -->
+      <ui-table-panel>
+        <ui-table-toolbar label="Filtrar cursos">
+          <ui-table-search [query]="query" placeholder="Buscar por nombre o código" />
+          <app-course-filter-menu [state]="filters" />
+          <ui-table-count [total]="total()" one="curso" other="cursos" />
+          @if (query.activeFilters()) {
+            <app-course-filter-chips uiToolbarChips [state]="filters" />
+          }
+        </ui-table-toolbar>
+        <app-course-quick-chips [state]="filters" />
+      </ui-table-panel>
       @if (coursesListResource.isLoading()) {
         <lib-loader />
       }
@@ -150,24 +162,26 @@ type HomeroomSection = {
             </a>
           } @empty {
             <div class="col-span-full">
-              <lib-empty-state
-                [title]="'No se encontraron cursos'"
-                [description]="'No se encontraron cursos para la búsqueda'"
-                [icon]="'search'"
-              />
+              @if (query.filtered()) {
+                <lib-empty-state
+                  title="Sin resultados"
+                  description="Nada coincide con la búsqueda o los filtros."
+                  icon="search-x"
+                  actionLabel="Limpiar filtros"
+                  (action)="query.clear()"
+                />
+              } @else {
+                <lib-empty-state
+                  title="No se encontraron cursos"
+                  description="Aún no hay cursos para mostrar."
+                  icon="search"
+                />
+              }
             </div>
           }
         </div>
       }
-      <div class="flex justify-end mt-4">
-        <lib-paginator
-          [total]="total()"
-          [page]="page()"
-          [pageSize]="pageSize()"
-          (pageChange)="page.set($event)"
-          (pageSizeChange)="pageSize.set($event)"
-        />
-      </div>
+      <ui-paginator class="mt-4" [query]="query" [total]="total()" />
       @for (section of homeroomCourses.value() ?? []; track section.group.id) {
         <!-- FR-ACA-001.18: a homeroom teacher's colleagues' courses, read-only (BR .16). -->
         <section class="mt-8" [attr.aria-labelledby]="'homeroom-' + section.group.id">
@@ -208,12 +222,19 @@ type HomeroomSection = {
 export default class Courses {
   #store = inject(Store);
   protected readonly auth = inject(Auth);
-  public searchText = signal<string>('');
-  #debouncedSearch: Signal<string>;
   total = computed(() => this.coursesListResource.value()?.meta.total ?? 0);
 
-  public page = signal<number>(1);
-  public pageSize = signal<number>(12);
+  /**
+   * Admins get the full set of filters, teachers the subset (BR-ACA-002.12): `full` also drops the
+   * admin-only keys from the URL, so a hand-edited `?teacherId=` or `?needs=` is ignored for them.
+   */
+  protected readonly filters = new CourseFilterState({
+    full: this.auth.hasPermission('MANAGE_COURSES') === true,
+    sortKeys: ['name'],
+    pageSizes: [12, 24, 48],
+    enabled: () => !this.auth.isStudent() && !this.auth.isParent(),
+  });
+  protected readonly query = this.filters.query;
 
   /** FR-ACA-001.18: "Cursos de {grupo}" for a homeroom teacher (empty for everyone else). */
   protected homeroomCourses = httpResource<HomeroomSection[]>(() =>
@@ -228,10 +249,9 @@ export default class Courses {
     return {
       url: '/api/v1/courses',
       params: toFetchQueryRecord({
+        ...this.query.params(),
         schoolId,
-        page: this.page(),
-        pageSize: this.pageSize(),
-        search: this.#debouncedSearch(),
+        ...this.query.filterValues(),
       }),
     };
   });
@@ -260,8 +280,4 @@ export default class Courses {
       };
     }),
   );
-
-  constructor() {
-    this.#debouncedSearch = debounceSignal(this.searchText, 400);
-  }
 }

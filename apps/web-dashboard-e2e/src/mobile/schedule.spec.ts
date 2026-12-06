@@ -8,7 +8,7 @@ import { signIn } from './mobile-helpers';
  * docs/product/slices/MOB-003-S07-horario.md
  */
 const ana = `${data.relatedStudents[0]} E2E`;
-const course = data.courses.teacherOwn.name;
+const subject = data.subjects.teacherOwn;
 const teacherName = `${personas.teacher.firstName} ${personas.teacher.lastName}`;
 
 test('Horario opens from Inicio on the chosen child and today, with the day’s classes @FR-MOB-003.8', async ({ page }) => {
@@ -38,7 +38,7 @@ test('Horario opens from Inicio on the chosen child and today, with the day’s 
   const classes = page.getByRole('list', { name: 'Clases' }).getByRole('link');
   await expect(classes).toHaveCount(2);
   await expect(classes.first()).toContainText('12:00 a. m.');
-  await expect(classes.first()).toContainText(course);
+  await expect(classes.first()).toContainText(subject);
   await expect(classes.first()).toContainText(`${teacherName} · Aula 7`);
   await expect(classes.last()).toContainText('11:30 p. m.');
 });
@@ -56,7 +56,7 @@ test('a class opens its course, and Horario is also in Más @FR-MOB-003.8', asyn
 
   await page.getByRole('list', { name: 'Clases' }).getByRole('link').first().click();
   await expect(page).toHaveURL(/\/courses\/[^/]+\/[^/?]+/);
-  await expect(page.getByRole('heading', { name: course })).toBeVisible();
+  await expect(page.getByRole('heading', { name: subject, exact: true })).toBeVisible();
 
   // The course's back arrow returns to Horario, not to Cursos.
   await page.getByTestId('course-back').click();

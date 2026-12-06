@@ -15,7 +15,7 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 function assignment(patch: Partial<ParentAssignmentDetail> = {}): ParentAssignmentDetail {
   return {
     student: { id: 'ana', name: 'Ana E2E', classGroup: { id: 'g', name: '7°A' }, school: { id: 'sch-1', name: 'Colegio E2E' } },
-    course: { id: 'c-math', name: 'Matemáticas', code: 'MAT', color: 'TEAL', icon: 'sigma', teacherName: 'Luis Herrera' },
+    course: { id: 'c-math', name: 'Matemáticas 7° E2E', subjectName: 'Matemáticas', code: 'MAT', color: 'TEAL', icon: 'sigma', teacherName: 'Luis Herrera' },
     teacherUserId: 'user-luis',
     id: 'a-1',
     title: 'Taller de fracciones',

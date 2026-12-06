@@ -159,7 +159,7 @@ describe('parent notifications', () => {
         date: new Date('2026-12-03T00:00:00Z'),
         organizationId: 'org-1',
         courseId: 'C1',
-        course: { name: 'Matemática 7' },
+        course: { subject: { name: 'Matemáticas' } },
       },
     });
 
@@ -176,7 +176,7 @@ describe('parent notifications', () => {
           recipientId: 'u-paula',
           type: 'ATTENDANCE_RECORDED',
           title: 'Ausencia registrada',
-          message: 'Ana Méndez ausente en Matemática 7 el 3 de diciembre.',
+          message: 'Ana Méndez ausente en Matemáticas el 3 de diciembre.',
           relatedId: 'r1:ABSENT',
           studentId: 'S1',
           link: '/parent/progress?student=S1&course=C1&tab=attendance&org=org-1',
@@ -190,7 +190,7 @@ describe('parent notifications', () => {
       id: 'G1',
       title: 'Ensayo',
       published: true,
-      course: { id: 'C1', name: 'Matemática 7', organizationId: 'org-1' },
+      course: { id: 'C1', organizationId: 'org-1', subject: { name: 'Matemáticas' } },
       studentGrades: [{ studentId: 'S1', score: 4, student: { ...ana, parents: [{ userId: 'u-paula' }] } }],
       ...over,
     });
@@ -204,7 +204,7 @@ describe('parent notifications', () => {
           recipientId: 'u-paula',
           type: 'GRADE_PUBLISHED',
           title: 'Nueva calificación',
-          message: 'Ana Méndez obtuvo 4.0 en «Ensayo» de Matemática 7.',
+          message: 'Ana Méndez obtuvo 4.0 en «Ensayo» de Matemáticas.',
           relatedId: 'G1:S1',
           link: '/parent/progress?student=S1&course=C1&tab=grades&org=org-1',
         }),

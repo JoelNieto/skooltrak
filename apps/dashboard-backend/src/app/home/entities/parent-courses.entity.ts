@@ -29,6 +29,8 @@ export class ParentCourseStudent {
 export class ParentCourseRow {
   id: string;
   name: string;
+  /** The course's subject name ("Matemáticas"): the family app's course title. */
+  subjectName: string;
   /** The course's short name, else its subject's code. */
   code: string;
   /** The course's color tag, resolved (ACA-001 BR .11). */
@@ -78,6 +80,8 @@ export class ParentCourseGrade {
 export class ParentCourseHeader {
   id: string;
   name: string;
+  /** The course's subject name ("Matemáticas"). */
+  subjectName: string;
   code: string;
   color: string;
   icon: string;

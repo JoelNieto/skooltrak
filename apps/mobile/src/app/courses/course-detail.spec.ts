@@ -18,7 +18,8 @@ function course(patch: Partial<ParentCourseDetailResponse> = {}): ParentCourseDe
     },
     course: {
       id: 'c-math',
-      name: 'Matemáticas',
+      name: 'Matemáticas 7° E2E',
+      subjectName: 'Matemáticas',
       code: 'MAT',
       color: 'TEAL',
       icon: 'sigma',
@@ -84,7 +85,7 @@ describe('CourseDetail (DSG-001-S05)', () => {
     expect(link?.textContent).toContain('7:30');
     expect(link?.getAttribute('aria-label')).toMatch(/, ver horario$/);
     expect(link?.querySelector('ui-icon')?.getAttribute('aria-hidden')).toBe('true');
-    expect(q(el, 'h1')?.textContent).toContain('Matemáticas');
+    expect(q(el, 'h1')?.textContent?.trim()).toBe('Matemáticas');
   });
 
   it('@FR-DSG-001.8 without a schedule the line reads Sin horario and is not a link', async () => {

@@ -13,8 +13,8 @@ function home(overrides: Partial<ParentChildHomeResponse> = {}): ParentChildHome
       balance: { amount: 285, overdue: 0 },
     },
     work: [
-      { assignmentId: 'essay', title: 'Ensayo', type: 'HOMEWORK', course: { id: 'm', name: 'Matemáticas' }, dueAt: '2026-12-02T12:00:00Z', status: 'VENCIDA', score: null },
-      { assignmentId: 'task', title: 'Tarea', type: 'HOMEWORK', course: { id: 'm', name: 'Matemáticas' }, dueAt: '2026-12-07T12:00:00Z', status: 'PENDIENTE', score: null },
+      { assignmentId: 'essay', title: 'Ensayo', type: 'HOMEWORK', course: { id: 'm', name: 'Matemáticas 7° E2E', subjectName: 'Matemáticas' }, dueAt: '2026-12-02T12:00:00Z', status: 'VENCIDA', score: null },
+      { assignmentId: 'task', title: 'Tarea', type: 'HOMEWORK', course: { id: 'm', name: 'Matemáticas 7° E2E', subjectName: 'Matemáticas' }, dueAt: '2026-12-07T12:00:00Z', status: 'PENDIENTE', score: null },
     ],
     recentGrades: [],
     messages: [],

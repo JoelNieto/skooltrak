@@ -264,7 +264,7 @@ export class ParentHomeService {
             date: { gte: utcDate(addDays(local.date, -(PARENT_ALERTS.absenceDays - 1))), lte: today },
           },
         },
-        select: { attendanceSession: { select: { date: true, course: { select: { name: true } } } } },
+        select: { attendanceSession: { select: { date: true, course: { select: { subject: { select: { name: true } } } } } } },
         orderBy: { attendanceSession: { date: 'desc' } },
       }),
       this.prisma.attendanceRecord.count({
@@ -285,7 +285,7 @@ export class ParentHomeService {
       ctx,
       work,
       progress,
-      absences: absenceRows.map((r) => ({ date: r.attendanceSession.date, course: r.attendanceSession.course.name })),
+      absences: absenceRows.map((r) => ({ date: r.attendanceSession.date, course: r.attendanceSession.course.subject.name })),
       lateThisWeek,
       finance,
       currencyCode: school?.currencyCode ?? 'USD',
@@ -326,7 +326,7 @@ export function buildAlerts(facts: ChildFacts): ParentAlert[] {
       alerts.push({
         kind: 'BELOW_PASS',
         tone: 'danger',
-        title: `Nota baja en ${course.name}`,
+        title: `Nota baja en ${course.subjectName}`,
         detail: `Promedio ${course.average?.toFixed(1)} · mínimo para aprobar ${scale.minimumApproval.toFixed(1)}`,
         // The course's published grades (as a grade notification opens them), not the message list.
         action: { label: 'Ver notas', link: courseGradesLink(facts.ctx, course.id) },
@@ -353,7 +353,7 @@ export function buildAlerts(facts: ChildFacts): ParentAlert[] {
       kind: 'OVERDUE_WORK',
       tone: 'warning',
       title: overdueWork.length === 1 ? 'Tarea vencida' : `${overdueWork.length} tareas vencidas`,
-      detail: `${oldest.title} · ${oldest.course.name}`,
+      detail: `${oldest.title} · ${oldest.course.subjectName}`,
       action: progressLink,
     });
   }

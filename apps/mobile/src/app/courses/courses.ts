@@ -121,7 +121,7 @@ const HOME_KEY = 'skooltrak.home.selection';
                         >
                           <mob-course-avatar [color]="course.color" [icon]="course.icon" />
                           <span class="row-main">
-                            <span class="row-title">{{ course.name }}</span>
+                            <span class="row-title">{{ title(view, course) }}</span>
                             <span class="row-sub">{{ teacherLine(course) }}</span>
                             @if (view.scale && course.average !== null) {
                               <ui-meter
@@ -388,6 +388,11 @@ export class Courses {
   }
 
   /** The teacher; with a chip for overdue work, the pending count moves here ("Tomás Docente · 1 pendiente"). */
+  /** The subject name; the full course name when another course of the child shares that subject. */
+  protected title(view: ParentCoursesResponse, course: ParentCourseRow): string {
+    return view.courses.some((c) => c.id !== course.id && c.subjectName === course.subjectName) ? course.name : course.subjectName;
+  }
+
   protected teacherLine(course: ParentCourseRow): string {
     const teacher = course.teacherName ?? 'Sin docente asignado';
     return course.overdue && course.pending

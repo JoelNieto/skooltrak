@@ -132,7 +132,7 @@ export class StudentHomeService {
             title: true,
             type: true,
             requireSubmission: true,
-            course: { select: { id: true, name: true } },
+            course: { select: { id: true, name: true, subject: { select: { name: true } } } },
             submissions: { where: { studentId: student.id }, select: { submittedAt: true } },
             // FR-ACA-001.17: the linked grade, if any, and the student's cell in it.
             grade: {
@@ -161,7 +161,7 @@ export class StudentHomeService {
           title: assignment.title,
           type: assignment.type,
           requireSubmission: assignment.requireSubmission,
-          course: assignment.course,
+          course: { id: assignment.course.id, name: assignment.course.name, subjectName: assignment.course.subject.name },
           dueAt: date.toISOString(),
           status,
           score: status === 'CALIFICADA' ? (graded?.score ?? null) : null,
@@ -196,7 +196,7 @@ export class StudentHomeService {
       resolvePeriodPair(this.prisma, student.school, local.date),
       this.prisma.course.findMany({
         where: { organizationId, ...enrolledCourses({ id: student.id }) },
-        select: { id: true, name: true },
+        select: { id: true, name: true, subject: { select: { name: true } } },
         orderBy: { name: 'asc' },
       }),
       group
@@ -236,7 +236,7 @@ export class StudentHomeService {
         select: {
           id: true,
           score: true,
-          grade: { select: { title: true, date: true, course: { select: { id: true, name: true } } } },
+          grade: { select: { title: true, date: true, course: { select: { id: true, name: true, subject: { select: { name: true } } } } } },
         },
       }),
       current && attendanceTo
@@ -272,6 +272,7 @@ export class StudentHomeService {
       return {
         id: c.id,
         name: c.name,
+        subjectName: c.subject.name,
         average: avg === undefined ? null : round1(avg),
         band: gradeBand(avg, scale),
       };
@@ -310,7 +311,7 @@ export class StudentHomeService {
         return {
           id: g.id,
           title: g.grade.title,
-          course: g.grade.course,
+          course: { id: g.grade.course.id, name: g.grade.course.name, subjectName: g.grade.course.subject.name },
           score,
           band: gradeBand(score, scale),
           date: g.grade.date.toISOString(),

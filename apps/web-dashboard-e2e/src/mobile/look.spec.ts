@@ -7,7 +7,7 @@ import { signIn } from './mobile-helpers';
  * Más, with Ana in focus. docs/product/slices/DSG-001-S01-tuned-palette.md
  */
 const ana = `${data.relatedStudents[0]} E2E`;
-const course = data.courses.teacherOwn.name;
+const subject = data.subjects.teacherOwn;
 
 /** Every element on the page that is rendered and has a computed `text-transform: uppercase`. */
 async function uppercaseElements(page: Page): Promise<string[]> {
@@ -47,7 +47,7 @@ test('Inicio, a course and Más use tabular figures for numbers and no uppercase
   // A course: average, attendance and entregas, and the due times of its work.
   await page.getByTestId('courses-tab').click();
   await expect(page.getByTestId('courses')).toBeVisible();
-  await page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: course }).click();
+  await page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: subject }).click();
   await expect(page.getByTestId('course-detail')).toBeVisible();
   await expectTabular(page.getByRole('region', { name: 'Resumen del curso' }).locator('.value'));
   expect(await uppercaseElements(page)).toEqual([]);

@@ -15,7 +15,7 @@ function entry(dueAt: string, status: HomeWorkStatus = 'PENDIENTE', child: strin
     assignmentId: `a${seq}`,
     title: `Tarea ${seq}`,
     type: 'HOMEWORK',
-    course: { id: 'm', name: 'Matemáticas' },
+    course: { id: 'm', name: 'Matemáticas 7° E2E', subjectName: 'Matemáticas' },
     dueAt,
     status,
     score: null,
@@ -87,6 +87,7 @@ describe('WorkAgenda (FR-MOB-003.22)', () => {
     const row = el.querySelector<HTMLAnchorElement>('li a');
     expect(row?.textContent).toContain('Beto');
     expect(row?.textContent).toContain('Matemáticas');
+    expect(row?.textContent).not.toContain('7° E2E');
     expect(row?.getAttribute('href')).toBe(`/courses/ana/m/assignments/${e.item.assignmentId}`);
     expect(el.querySelector('[data-testid="home-work-all"]')?.getAttribute('href')).toBe('/tareas');
   });

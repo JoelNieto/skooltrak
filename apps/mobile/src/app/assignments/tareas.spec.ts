@@ -22,8 +22,8 @@ const children: ParentChildrenResponse = {
 
 /** Noon on a day of November 2026, on the phone's clock. */
 const nov = (date: number) => new Date(2026, 10, date, 12).toISOString();
-const math = { id: 'c-math', name: 'Matemáticas', code: 'MAT', color: 'TEAL' as const, icon: 'sigma', teacherName: 'Luis Herrera' };
-const sci = { id: 'c-sci', name: 'Ciencias', code: 'CN', color: 'ROSE' as const, icon: 'flask', teacherName: null };
+const math = { id: 'c-math', name: 'Matemáticas 7° E2E', subjectName: 'Matemáticas', code: 'MAT', color: 'TEAL' as const, icon: 'sigma', teacherName: 'Luis Herrera' };
+const sci = { id: 'c-sci', name: 'Ciencias 7° E2E', subjectName: 'Ciencias', code: 'CN', color: 'ROSE' as const, icon: 'flask', teacherName: null };
 
 function item(id: string, due: string, status: ParentWeekWorkItem['status'], course = math): ParentWeekWorkItem {
   return { assignmentId: id, title: id, type: 'HOMEWORK', course, dueAt: due, status, score: null, requireSubmission: true, submittedAt: null };

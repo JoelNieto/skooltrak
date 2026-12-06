@@ -11,7 +11,7 @@ import { navigateInApp, signIn } from './mobile-helpers';
 test.use({ viewport: { width: 375, height: 800 } });
 
 const ana = `${data.relatedStudents[0]} E2E`;
-const course = data.courses.teacherOwn.name;
+const subject = data.subjects.teacherOwn;
 const teacherName = `${personas.teacher.firstName} ${personas.teacher.lastName}`;
 const GUTTER = 16;
 const WIDTH = 375;
@@ -49,7 +49,7 @@ test('a Cursos row shows one chip, and the pending count is in the teacher’s l
   await page.getByTestId('courses-tab').click();
   await page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(ana) }).click();
 
-  const row = page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: course });
+  const row = page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: subject });
   await expect(row.locator('.badge')).toHaveCount(1);
   await expect(row.locator('.badge')).toHaveText('1 vencida');
   await expect(row.getByText('1 pendiente')).toHaveText(`${teacherName} · 1 pendiente`);

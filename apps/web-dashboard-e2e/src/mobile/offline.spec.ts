@@ -11,7 +11,7 @@ import { navigateInApp, signIn } from './mobile-helpers';
  */
 const ana = `${data.relatedStudents[0]} E2E`;
 const teacherName = `${personas.teacher.firstName} ${personas.teacher.lastName}`;
-const course = data.courses.teacherOwn.name;
+const subject = data.subjects.teacherOwn;
 
 test('what Paula loaded stays readable offline, read-only, with a banner @FR-MOB-003.11', async ({ page, context }) => {
   await signIn(page, personas.parent.email);
@@ -31,7 +31,7 @@ test('what Paula loaded stays readable offline, read-only, with a banner @FR-MOB
   await navigateInApp(page, '/home');
   await page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(ana) }).click();
   await page.getByTestId('schedule-link').click();
-  await expect(page.getByRole('list', { name: 'Clases' }).getByRole('link').first()).toContainText(course);
+  await expect(page.getByRole('list', { name: 'Clases' }).getByRole('link').first()).toContainText(subject);
   await expect(page.getByTestId('offline-banner')).toHaveCount(0);
 
   await context.setOffline(true);
@@ -48,7 +48,7 @@ test('what Paula loaded stays readable offline, read-only, with a banner @FR-MOB
   await expect(page.getByTestId('offline-note')).toContainText('Sin conexión');
 
   await navigateInApp(page, '/schedule');
-  await expect(page.getByRole('list', { name: 'Clases' }).getByRole('link').first()).toContainText(course);
+  await expect(page.getByRole('list', { name: 'Clases' }).getByRole('link').first()).toContainText(subject);
 
   await context.setOffline(false);
   await expect(page.getByTestId('offline-banner')).toHaveCount(0);

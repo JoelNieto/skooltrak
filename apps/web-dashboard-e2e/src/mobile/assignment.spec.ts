@@ -12,6 +12,7 @@ import { signIn } from './mobile-helpers';
 const API = `http://localhost:${E2E_API_PORT}/api`;
 const ana = `${data.relatedStudents[0]} E2E`;
 const course = data.courses.teacherOwn.name;
+const subject = data.subjects.teacherOwn;
 const teacherName = `${personas.teacher.firstName} ${personas.teacher.lastName}`;
 
 async function openWork(page: Page, title: string) {
@@ -19,7 +20,7 @@ async function openWork(page: Page, title: string) {
   await expect(page).toHaveURL(/\/home$/);
   await page.getByTestId('courses-tab').click();
   await page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(ana) }).click();
-  await page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: course }).click();
+  await page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: subject }).click();
   await page.getByRole('tabpanel', { name: 'Tareas' }).getByRole('link').filter({ hasText: title }).click();
   await expect(page).toHaveURL(/\/courses\/[^/]+\/[^/]+\/assignments\/[^/]+$/);
 }
@@ -38,7 +39,7 @@ test('a handed-in assignment shows its course, due date, instructions and Ana’
 
   const page$ = page.getByTestId('assignment');
   await expect(page$.getByRole('heading', { level: 1 })).toHaveText(data.assignment.title);
-  await expect(page$).toContainText(`${course} · ${data.relatedStudents[0]}`);
+  await expect(page$).toContainText(`${subject} · ${data.relatedStudents[0]}`);
   await expect(page.getByTestId('assignment-status')).toHaveText('Entregado');
   await expect(page.getByTestId('assignment-due')).toBeVisible();
   await expect(page.getByTestId('assignment-details')).toContainText('Entrega de prueba');
@@ -61,7 +62,7 @@ test('an overdue assignment says how late it is; an in-class one has no submissi
   await expect(page.getByTestId('assignment')).toContainText(/Venció (ayer|hace \d+ días)/);
   await expect(page.getByTestId('assignment-submission')).toContainText('Sin entregar: la fecha ya pasó.');
 
-  await page.getByRole('link', { name: `Volver a ${course}` }).click();
+  await page.getByRole('link', { name: `Volver a ${subject}` }).click();
   await page.getByRole('tabpanel', { name: 'Tareas' }).getByRole('link').filter({ hasText: data.studentWork.inClass.title }).click();
   await expect(page.getByTestId('assignment-status')).toHaveText('Presencial');
   await expect(page.getByTestId('assignment-submission')).toHaveCount(0);

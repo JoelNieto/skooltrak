@@ -7,7 +7,7 @@ import { signIn } from './mobile-helpers';
  * docs/product/slices/MOB-001-S08-screen-transitions.md
  */
 const ana = `${data.relatedStudents[0]} E2E`;
-const course = data.courses.teacherOwn.name;
+const subject = data.subjects.teacherOwn;
 
 /** Records every kind of move the app marks on <html data-nav>. */
 async function recordMoves(page: Page): Promise<() => Promise<string[]>> {
@@ -24,7 +24,7 @@ async function recordMoves(page: Page): Promise<() => Promise<string[]>> {
 
 async function openCourse(page: Page) {
   await page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(ana) }).click();
-  await page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: course }).click();
+  await page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: subject }).click();
   await expect(page.getByTestId('course-detail')).toBeVisible();
 }
 

@@ -131,7 +131,7 @@ const FALLBACK_KEYS = ['skooltrak.courses.child', 'skooltrak.home.selection'];
                             </span>
                             <mob-course-avatar [color]="color(slot)" [icon]="slot.course.icon" />
                             <span class="row-main">
-                              <span class="row-title">{{ slot.course.name }}</span>
+                              <span class="row-title">{{ slot.course.subject?.name ?? slot.course.name }}</span>
                               <span class="row-sub">{{ details(slot) }}</span>
                             </span>
                             @if (isNow(slot, view)) {

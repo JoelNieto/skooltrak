@@ -8,7 +8,7 @@ import { signIn } from './mobile-helpers';
  * docs/product/slices/MOB-003-S11-personas-y-conversaciones.md
  */
 const ana = `${data.relatedStudents[0]} E2E`;
-const course = data.courses.teacherOwn.name;
+const subject = data.subjects.teacherOwn;
 const teacherName = `${personas.teacher.firstName} ${personas.teacher.lastName}`;
 const initials = `${personas.teacher.firstName[0]}${personas.teacher.lastName[0]}`.toUpperCase();
 
@@ -16,7 +16,7 @@ test('a course’s teacher has initials and Escribir opens Nuevo mensaje on the 
   await signIn(page, personas.parent.email);
   await page.getByTestId('courses-tab').click();
   await page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(ana) }).click();
-  await page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: course }).click();
+  await page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: subject }).click();
   await expect(page.getByTestId('course-detail')).toBeVisible();
 
   await expect(page.getByTestId('teacher-avatar')).toHaveText(initials);

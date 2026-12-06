@@ -22,7 +22,7 @@ describe('ParentHomeService (HOM-001-S06)', () => {
     previousPeriod: { id: 'p1', name: 'I Trimestre' },
     scale: { maximum: 5, minimumApproval: 3, minimumExcellence: 4.5 },
     average: { value: 3.6, previous: 3.9, delta: -0.3 },
-    courses: [{ id: 'c-math', name: 'Matemáticas', average: opts.below ? 2.8 : 4, band: opts.below ? 'BELOW' : 'PASSING' }],
+    courses: [{ id: 'c-math', name: 'Matemáticas 7° E2E', subjectName: 'Matemáticas', average: opts.below ? 2.8 : 4, band: opts.below ? 'BELOW' : 'PASSING' }],
     recentGrades: [],
     attendance: { rate: 0.92, absences: 1, late: 3 },
     messages: { unread: 0 },
@@ -36,11 +36,11 @@ describe('ParentHomeService (HOM-001-S06)', () => {
       ...Array.from({ length: overdue }, (_, i) => ({
         assignmentId: `o${i}`,
         title: `Vencida ${i}`,
-        course: { id: 'c-sci', name: 'Ciencias' },
+        course: { id: 'c-sci', name: 'Ciencias 7° E2E', subjectName: 'Ciencias' },
         status: 'VENCIDA',
       })),
-      { assignmentId: 'p', title: 'Pendiente', course: { id: 'c-sci', name: 'Ciencias' }, status: 'PENDIENTE' },
-      { assignmentId: 'e', title: 'Entregada', course: { id: 'c-sci', name: 'Ciencias' }, status: 'ENTREGADO' },
+      { assignmentId: 'p', title: 'Pendiente', course: { id: 'c-sci', name: 'Ciencias 7° E2E', subjectName: 'Ciencias' }, status: 'PENDIENTE' },
+      { assignmentId: 'e', title: 'Entregada', course: { id: 'c-sci', name: 'Ciencias 7° E2E', subjectName: 'Ciencias' }, status: 'ENTREGADO' },
     ],
   });
 
@@ -251,7 +251,7 @@ describe('ParentHomeService (HOM-001-S06)', () => {
             below: true,
             overdue: 2,
             late: 3,
-            absences: [{ attendanceSession: { date: new Date('2026-11-13T00:00:00Z'), course: { name: 'Ciencias' } } }],
+            absences: [{ attendanceSession: { date: new Date('2026-11-13T00:00:00Z'), course: { subject: { name: 'Ciencias' } } } }],
             charges: [
               { netAmount: decimal(285), paidAmount: decimal(85), cancelledAt: null, dueDate: new Date('2026-11-01T00:00:00Z'), description: 'Mensualidad noviembre' },
               { netAmount: decimal(285), paidAmount: decimal(0), cancelledAt: null, dueDate: new Date('2026-11-19T00:00:00Z'), description: 'Mensualidad diciembre' },

@@ -49,7 +49,7 @@ test.describe('Parent home', () => {
 
     await page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(beto) }).click();
     alerts = page.getByRole('region', { name: `Requiere tu atención · ${data.relatedStudents[1]}` });
-    await expect(alerts.getByText(`Nota baja en ${data.courses.teacherOwn.name}`)).toBeVisible();
+    await expect(alerts.getByText(`Nota baja en ${data.subjects.teacherOwn}`)).toBeVisible();
     await expect(alerts.getByText(`mínimo para aprobar ${data.metric.minimumApproval.toFixed(1)}`, { exact: false })).toBeVisible();
     await expect(alerts.getByText('2 tareas vencidas')).toBeVisible();
     await expect(alerts.getByText('Pago próximo a vencer')).toHaveCount(0);

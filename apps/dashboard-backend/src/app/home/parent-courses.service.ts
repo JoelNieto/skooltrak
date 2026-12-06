@@ -41,7 +41,7 @@ const COURSE_SELECT = {
   shortName: true,
   color: true,
   icon: true,
-  subject: { select: { code: true, icon: true } },
+  subject: { select: { code: true, name: true, icon: true } },
   teacher: {
     select: { firstName: true, fatherName: true, userId: true, acceptsParentMessages: true, user: { select: { image: true } } },
   },
@@ -53,7 +53,7 @@ type CourseRow = {
   shortName: string;
   color: string | null;
   icon: string | null;
-  subject: { code: string; icon: string | null };
+  subject: { code: string; name: string; icon: string | null };
   teacher: {
     firstName: string;
     fatherName: string;
@@ -480,7 +480,7 @@ export class ParentCoursesService {
             title: true,
             type: true,
             requireSubmission: true,
-            course: { select: { id: true, name: true } },
+            course: { select: { id: true, name: true, subject: { select: { name: true } } } },
             submissions: { where: { studentId: ctx.student.id }, select: { submittedAt: true } },
             grade: {
               select: {
@@ -507,7 +507,7 @@ export class ParentCoursesService {
         title: assignment.title,
         type: assignment.type,
         requireSubmission: assignment.requireSubmission,
-        course: assignment.course,
+        course: { id: assignment.course.id, name: assignment.course.name, subjectName: assignment.course.subject.name },
         dueAt: date.toISOString(),
         status,
         score: status === 'CALIFICADA' ? (graded?.score ?? null) : null,
@@ -524,6 +524,7 @@ function courseHeader(course: CourseRow) {
   return {
     id: course.id,
     name: course.name,
+    subjectName: course.subject.name,
     code: course.shortName || course.subject.code,
     color,
     // FR-ACA-001.3: the teacher's icon for the course, else the subject's.
@@ -532,7 +533,7 @@ function courseHeader(course: CourseRow) {
   };
 }
 
-function courseHeaderOf(course: { id: string; name: string }) {
+function courseHeaderOf(course: { id: string; name: string; subjectName: string }) {
   return { ...course, code: '', color: resolveCourseColor(course.id, null), icon: DEFAULT_SUBJECT_ICON, teacherName: null };
 }
 

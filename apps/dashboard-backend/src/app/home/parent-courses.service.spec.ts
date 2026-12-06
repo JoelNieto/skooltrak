@@ -41,8 +41,8 @@ describe('ParentCoursesService (MOB-003-S04)', () => {
     classGroup: { id: 'cg', name: '7°A' },
     school: { id: 'school-1', name: 'Colegio' },
   };
-  const math = { id: 'c-math', name: 'Matemáticas', shortName: 'MAT', color: 'TEAL', icon: null, subject: { code: 'M1', icon: 'sigma' }, teacher: { firstName: 'Luis', fatherName: 'Herrera' } };
-  const science = { id: 'c-sci', name: 'Ciencias', shortName: '', color: null, icon: null, subject: { code: 'CN', icon: null }, teacher: null };
+  const math = { id: 'c-math', name: 'Matemáticas', shortName: 'MAT', color: 'TEAL', icon: null, subject: { code: 'M1', name: 'Matemáticas II', icon: 'sigma' }, teacher: { firstName: 'Luis', fatherName: 'Herrera' } };
+  const science = { id: 'c-sci', name: 'Ciencias', shortName: '', color: null, icon: null, subject: { code: 'CN', name: 'Ciencias Naturales', icon: null }, teacher: null };
 
   const score = (courseId: string, value: number, bucketId = 'b1', weight = 1) => ({
     studentId: 'st-ana',
@@ -61,7 +61,7 @@ describe('ParentCoursesService (MOB-003-S04)', () => {
       title: id,
       type: 'HOMEWORK',
       requireSubmission: opts.requireSubmission ?? true,
-      course: { id: courseId, name: courseId },
+      course: { id: courseId, name: courseId, subject: { name: `Materia ${courseId}` } },
       submissions: opts.submitted ? [{ submittedAt: new Date('2026-11-10T10:00:00Z') }] : [],
       grade: opts.graded === undefined ? null : { published: true, studentGrades: [{ score: decimal(opts.graded), excused: false }] },
     },
@@ -122,8 +122,8 @@ describe('ParentCoursesService (MOB-003-S04)', () => {
       expect(res.scale).toEqual({ maximum: 5, minimumApproval: 3, minimumExcellence: 4.5 });
       expect(res.student).toEqual({ id: 'st-ana', name: 'Ana Pérez', classGroup: { id: 'cg', name: '7°A' }, school: { id: 'school-1', name: 'Colegio' } });
       expect(res.courses).toEqual([
-        { id: 'c-math', name: 'Matemáticas', code: 'MAT', color: 'TEAL', icon: 'sigma', teacherName: 'Luis Herrera', average: 4.5, band: 'EXCELLENT', overdue: 0, pending: 0 },
-        { id: 'c-sci', name: 'Ciencias', code: 'CN', color: resolveCourseColor('c-sci', null), icon: 'book-open', teacherName: null, average: 2, band: 'BELOW', overdue: 1, pending: 1 },
+        { id: 'c-math', name: 'Matemáticas', subjectName: 'Matemáticas II', code: 'MAT', color: 'TEAL', icon: 'sigma', teacherName: 'Luis Herrera', average: 4.5, band: 'EXCELLENT', overdue: 0, pending: 0 },
+        { id: 'c-sci', name: 'Ciencias', subjectName: 'Ciencias Naturales', code: 'CN', color: resolveCourseColor('c-sci', null), icon: 'book-open', teacherName: null, average: 2, band: 'BELOW', overdue: 1, pending: 1 },
       ]);
       expect(res.average).toBe(3.3); // (4.5 + 2) / 2, one decimal
 
@@ -205,7 +205,7 @@ describe('ParentCoursesService (MOB-003-S04)', () => {
 
       const res = await service.course(parent, 'st-ana', 'c-math');
 
-      expect(res.course).toEqual({ id: 'c-math', name: 'Matemáticas', code: 'MAT', color: 'TEAL', icon: 'sigma', teacherName: 'Luis Herrera' });
+      expect(res.course).toEqual({ id: 'c-math', name: 'Matemáticas', subjectName: 'Matemáticas II', code: 'MAT', color: 'TEAL', icon: 'sigma', teacherName: 'Luis Herrera' });
       expect(res.schedule.map((s) => s.weekday)).toEqual(['MONDAY', 'WEDNESDAY']);
       expect(res.average).toBe(4);
       expect(res.band).toBe('PASSING');
@@ -423,7 +423,7 @@ describe('ParentCoursesService (MOB-003-S04)', () => {
         ['today', 'PENDIENTE'],
         ['friday', 'PENDIENTE'],
       ]);
-      expect(res.items[0].course).toEqual({ id: 'c-math', name: 'Matemáticas', code: 'MAT', color: 'TEAL', icon: 'sigma', teacherName: 'Luis Herrera' });
+      expect(res.items[0].course).toEqual({ id: 'c-math', name: 'Matemáticas', subjectName: 'Matemáticas II', code: 'MAT', color: 'TEAL', icon: 'sigma', teacherName: 'Luis Herrera' });
       const where = prisma.assignmentDate.findMany.mock.calls[0][0].where;
       expect(where.classGroupId).toBe('cg');
       expect(where.date).toEqual({ gte: new Date('2026-11-09T00:00:00.000Z'), lt: new Date('2026-11-23T00:00:00.000Z') });

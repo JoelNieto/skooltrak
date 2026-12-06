@@ -1,6 +1,6 @@
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@angular/aria/menu';
-import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
-import { Component, computed, input, output, viewChild } from '@angular/core';
+import { CdkConnectedOverlay, ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
+import { afterNextRender, Component, computed, inject, Injector, input, output, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { UiIconName } from '../icons/icons';
 import { Button } from './button';
@@ -61,6 +61,8 @@ export interface UiRowAction {
         [cdkConnectedOverlayOpen]="trigger.expanded()"
         [cdkConnectedOverlay]="{ origin, usePopover: 'inline' }"
         [cdkConnectedOverlayPositions]="positions"
+        #overlay="cdkConnectedOverlay"
+        (attach)="reposition(overlay)"
         cdkAttachPopoverAsChild
       >
         <div ngMenu class="ui-menu" #menuRef="ngMenu" (itemSelected)="onSelected($event)">
@@ -120,6 +122,19 @@ export class UiRowActions {
     { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 4 },
     { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -4 },
   ];
+
+  readonly #injector = inject(Injector);
+
+  /**
+   * The menu's items render lazily, after the overlay was first positioned with an empty panel: measure
+   * again once they are there, so a row near the bottom of the viewport opens upward instead of off-screen.
+   */
+  protected reposition(overlay: CdkConnectedOverlay): void {
+    afterNextRender(
+      () => afterNextRender(() => overlay.overlayRef?.updatePosition(), { injector: this.#injector }),
+      { injector: this.#injector },
+    );
+  }
 
   /** Links navigate on their own; the rest are emitted for the page to handle. */
   protected onSelected(id: string | undefined): void {

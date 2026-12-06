@@ -20,19 +20,19 @@ export type ChipTone = 'neutral' | 'warning';
  *
  * `size="sm"` is a compact chip (h-8) for secondary rows; `md` (default) is h-10. `tone="warning"`
  * outlines the chip, and tints its count, with the status warning token, for choices that flag
- * something to fix; once pressed it is the same ink-strong fill as any other chip.
+ * something to fix; once pressed it is the same action fill (the school's primary, with its readable `action-content` text) as any other chip. The count stays at 90% on that fill, so it remains legible; the focus outline is offset by 2px, so it shows around the filled chip.
  */
 @Directive({
   selector: 'button[uiChip]',
   host: {
     type: 'button',
     class:
-      'ui-chip inline-flex cursor-pointer items-center gap-1.5 rounded-full border text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50 [&.ui-chip--warning:not(.ui-chip--pressed)_.ui-chip__count]:text-warning [&.ui-chip--warning:not(.ui-chip--pressed)_.ui-chip__count]:opacity-100',
+      'ui-chip inline-flex cursor-pointer items-center gap-1.5 rounded-full border text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50 [&.ui-chip--warning:not(.ui-chip--pressed)_.ui-chip__count]:text-warning [&.ui-chip--warning:not(.ui-chip--pressed)_.ui-chip__count]:opacity-100 [&.ui-chip--pressed_.ui-chip__count]:opacity-90',
     '[attr.aria-pressed]': 'pressed()',
     '[class.ui-chip--pressed]': 'pressed()',
-    '[class.border-ink-strong]': 'pressed()',
-    '[class.bg-ink-strong]': 'pressed()',
-    '[class.text-surface-1]': 'pressed()',
+    '[class.border-action]': 'pressed()',
+    '[class.bg-action]': 'pressed()',
+    '[class.text-action-content]': 'pressed()',
     '[class.h-10]': "size() === 'md'",
     '[class.px-4]': "size() === 'md'",
     '[class.h-8]': "size() === 'sm'",

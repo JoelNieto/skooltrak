@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [ACA-002](../frd/ACA-002-admin-course-filters.md) |
 | **Implements** | FR-ACA-002.5–.8, BR-ACA-002.5, .7–.10 |
-| **Status** | In review |
+| **Status** | Done |
 | **Branch** | `feat/ACA-002-S02-chips-with-counts` |
 | **Estimate** | ≤ 3 days |
 

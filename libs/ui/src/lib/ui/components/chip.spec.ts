@@ -83,8 +83,9 @@ describe('uiChip', () => {
 
       fixture.componentInstance.pressed.set(true);
       fixture.detectChanges();
-      expect(button.classList).toContain('bg-ink-strong');
-      expect(button.classList).toContain('border-ink-strong');
+      expect(button.classList).toContain('bg-action');
+      expect(button.classList).toContain('border-action');
+      expect(button.classList).toContain('text-action-content');
       expect(button.classList).not.toContain('border-warning');
     });
   });

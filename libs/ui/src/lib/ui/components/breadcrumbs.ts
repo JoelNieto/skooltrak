@@ -13,7 +13,8 @@ export interface BreadcrumbItem {
  *   <ui-breadcrumbs [items]="[{ label: 'Inicio', link: '/' }, { label: 'Cursos', link: '/courses' }, { label: course.name }]" />
  *
  * Usually passed to the page header instead: `<lib-page-header title="…" [breadcrumbs]="[…]" />`.
- * The last item is marked as the current page.
+ * The last item is marked as the current page unless it has a link (a parent when the title already
+ * names the current page); then it renders as a link.
  */
 @Component({
   selector: 'ui-breadcrumbs',
@@ -24,7 +25,7 @@ export interface BreadcrumbItem {
       <ol>
         @for (item of items(); track $index; let last = $last) {
           <li>
-            @if (item.link && !last) {
+            @if (item.link) {
               <a [routerLink]="item.link">{{ item.label }}</a>
             } @else {
               <span [attr.aria-current]="last ? 'page' : null">{{ item.label }}</span>

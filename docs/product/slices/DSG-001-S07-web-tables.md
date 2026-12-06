@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [DSG-001](../frd/DSG-001-premium-visual-pass.md) |
 | **Implements** | FR-DSG-001.11 · BR-DSG-001.1 |
-| **Status** | In progress |
+| **Status** | Done |
 | **Branch** | `feat/DSG-001-S07-web-tables` |
 | **Estimate** | 2–3 days |
 | **Source** | Design review, 2026-12-05 (references: Stripe Dashboard, Linear) |
@@ -67,6 +67,6 @@ Scenario: The dot is visible in both themes @BR-DSG-001.1
 - Column resizing, saved views, bulk selection.
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Screenshots of Estudiantes, an assignment's submissions, finance accounts and course attendance, light and dark, checked by the owner
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Screenshots of Estudiantes, an assignment's submissions, finance accounts and course attendance, light and dark, checked by the owner
+- [x] FRD slice table + `capabilities.md` updated

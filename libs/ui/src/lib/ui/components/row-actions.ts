@@ -31,76 +31,83 @@ export interface UiRowAction {
  *
  * Keyboard and screen readers come from @angular/aria (menu button pattern: Enter / Space / arrows
  * open it, arrows move, Escape closes). Each row gets its own menu. `label` names the button, so
- * say which row it acts on. Emits the chosen action's id.
+ * say which row it acts on. Emits the chosen action's id. Renders nothing when no action is visible.
  */
 @Component({
   selector: 'ui-row-actions',
   imports: [Button, Icon, Menu, MenuContent, MenuItem, MenuTrigger, OverlayModule, RouterLink],
   host: { class: 'ui-row-actions' },
   template: `
-    <button
-      uiButton
-      variant="ghost"
-      size="sm"
-      iconOnly
-      type="button"
-      ngMenuTrigger
-      cdkOverlayOrigin
-      #origin="cdkOverlayOrigin"
-      #trigger="ngMenuTrigger"
-      [menu]="menu()"
-      [attr.aria-label]="label()"
-    >
-      <ui-icon name="ellipsis" class="text-xl" />
-    </button>
-    <ng-template
-      [cdkConnectedOverlayOpen]="trigger.expanded()"
-      [cdkConnectedOverlay]="{ origin, usePopover: 'inline' }"
-      [cdkConnectedOverlayPositions]="positions"
-      cdkAttachPopoverAsChild
-    >
-      <div ngMenu class="ui-menu" #menuRef="ngMenu" (itemSelected)="onSelected($event)">
-        <ng-template ngMenuContent>
-          @for (a of ordered(); track a.id) {
-            @if (a.link) {
-              <a
-                ngMenuItem
-                class="ui-menu-item"
-                [class.ui-menu-item-danger]="a.tone === 'danger'"
-                [value]="a.id"
-                [disabled]="!!a.disabled"
-                [routerLink]="a.link"
-              >
-                @if (a.icon) {
-                  <ui-icon [name]="a.icon" class="text-base" />
-                }
-                <span>{{ a.label }}</span>
-              </a>
-            } @else {
-              <button
-                ngMenuItem
-                type="button"
-                class="ui-menu-item"
-                [class.ui-menu-item-danger]="a.tone === 'danger'"
-                [value]="a.id"
-                [disabled]="!!a.disabled"
-              >
-                @if (a.icon) {
-                  <ui-icon [name]="a.icon" class="text-base" />
-                }
-                <span>{{ a.label }}</span>
-              </button>
+    @if (ordered().length) {
+      <button
+        uiButton
+        [variant]="triggerText() ? 'secondary' : 'ghost'"
+        [size]="triggerText() ? 'md' : 'sm'"
+        [iconOnly]="!triggerText()"
+        type="button"
+        ngMenuTrigger
+        cdkOverlayOrigin
+        #origin="cdkOverlayOrigin"
+        #trigger="ngMenuTrigger"
+        [menu]="menu()"
+        [attr.aria-label]="triggerText() ? null : label()"
+      >
+        <ui-icon name="ellipsis" [class]="triggerText() ? 'text-base' : 'text-xl'" />
+        @if (triggerText()) {
+          {{ triggerText() }}
+        }
+      </button>
+      <ng-template
+        [cdkConnectedOverlayOpen]="trigger.expanded()"
+        [cdkConnectedOverlay]="{ origin, usePopover: 'inline' }"
+        [cdkConnectedOverlayPositions]="positions"
+        cdkAttachPopoverAsChild
+      >
+        <div ngMenu class="ui-menu" #menuRef="ngMenu" (itemSelected)="onSelected($event)">
+          <ng-template ngMenuContent>
+            @for (a of ordered(); track a.id) {
+              @if (a.link) {
+                <a
+                  ngMenuItem
+                  class="ui-menu-item"
+                  [class.ui-menu-item-danger]="a.tone === 'danger'"
+                  [value]="a.id"
+                  [disabled]="!!a.disabled"
+                  [routerLink]="a.link"
+                >
+                  @if (a.icon) {
+                    <ui-icon [name]="a.icon" class="text-base" />
+                  }
+                  <span>{{ a.label }}</span>
+                </a>
+              } @else {
+                <button
+                  ngMenuItem
+                  type="button"
+                  class="ui-menu-item"
+                  [class.ui-menu-item-danger]="a.tone === 'danger'"
+                  [value]="a.id"
+                  [disabled]="!!a.disabled"
+                >
+                  @if (a.icon) {
+                    <ui-icon [name]="a.icon" class="text-base" />
+                  }
+                  <span>{{ a.label }}</span>
+                </button>
+              }
             }
-          }
-        </ng-template>
-      </div>
-    </ng-template>
+          </ng-template>
+        </div>
+      </ng-template>
+    }
   `,
 })
 export class UiRowActions {
   readonly actions = input.required<readonly UiRowAction[]>();
   /** Accessible name of the button: say which row it acts on ("Acciones para Matemáticas"). */
   readonly label = input('Acciones');
+  /** Visible text for the button (page headers: "Más acciones"). Without it the button is an icon-only ghost. */
+  readonly triggerText = input<string>();
   readonly action = output<string>();
 
   /** Visible actions, destructive ones last. */

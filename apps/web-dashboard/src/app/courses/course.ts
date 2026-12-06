@@ -16,6 +16,8 @@ import {
   UiTabs,
   Alert,
   UiSelect,
+  UiRowAction,
+  UiRowActions,
 } from '#/ui';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
@@ -111,6 +113,7 @@ type CourseVm = {
     Channel,
     Icon,
     RouterLink,
+    UiRowActions,
   ],
   template: ` @if (courseResource.isLoading()) {
       <lib-loader />
@@ -131,9 +134,7 @@ type CourseVm = {
     @if (courseResource.hasValue() && courseResource.value()?.id) {
       @let course = transformedCourse()!;
       <div>
-        <ui-breadcrumbs
-          [items]="[{ label: 'Inicio', link: '/' }, { label: 'Cursos', link: '/courses' }, { label: course.name }]"
-        />
+        <ui-breadcrumbs [items]="[{ label: 'Inicio', link: '/' }, { label: 'Cursos', link: '/courses' }]" />
         <div uiTabs class="mt-4 flex flex-col gap-4">
           <!-- FR-ACA-001.10: the cover as a banner, then name, area, group, teacher, schedule and room. -->
           <section uiCard class="overflow-hidden" aria-labelledby="course-title">
@@ -205,44 +206,26 @@ type CourseVm = {
                 </div>
               </div>
 
-              <div class="flex flex-wrap gap-2">
-                @if (family()) {
-                  <button uiButton variant="secondary" type="button" (click)="openCalendar()">
-                    <ui-icon name="calendar-days" />
-                    Ver calendario
-                  </button>
+              <!-- DSG-001.12: one primary, chosen by who is looking; the rest sit under "Más acciones". -->
+              <div class="flex flex-wrap items-center gap-2" data-testid="course-header">
+                @if (hasSecondaryActions()) {
+                  <ui-row-actions
+                    [actions]="secondaryActions()"
+                    triggerText="Más acciones"
+                    (action)="onMenuAction($event)"
+                  />
                 }
-                @if (ask(); as channel) {
+                @if (canAddAssignment()) {
+                  <button uiButton variant="primary" type="button" (click)="addAssignment()">
+                    <ui-icon name="clipboard-plus" />
+                    Nueva asignación
+                  </button>
+                } @else if (ask(); as channel) {
                   <!-- FR-ACA-001.25: the course conversation, where the student replies under the latest post. -->
                   <button uiButton variant="primary" type="button" (click)="openInTab(channel.id)">
                     <ui-icon name="message-circle" />
                     Preguntar en el curso
                   </button>
-                }
-                @if (canOpenChannel() && !showChannels()) {
-                  <!-- Without COMMUNICATION_VIEW managers keep the Canal button (BR-ACA-001.19). -->
-                  <button
-                    uiButton
-                    variant="ghost"
-                    type="button"
-                    [loading]="openingChannel()"
-                    [disabled]="openingChannel()"
-                    (click)="openChannel()"
-                  >
-                    @if (!openingChannel()) {
-                      <ui-icon name="megaphone" />
-                    }
-                    Canal
-                  </button>
-                }
-                @if (staff() && auth.hasPermission('MANAGE_ASSIGNMENTS')) {
-                  <button uiButton variant="primary" (click)="addAssignment()">
-                    <ui-icon name="clipboard-plus" />
-                    Nueva asignacion
-                  </button>
-                }
-                @if (auth.hasPermission('MANAGE_COURSES')) {
-                  <button uiButton><ui-icon name="pencil" /> Editar</button>
                 }
               </div>
             </div>
@@ -636,6 +619,25 @@ export default class Course {
     const list = this.channelsRes.hasValue() ? this.channelsRes.value() : [];
     return viewer ? courseChannels(list, this.id(), viewer) : [];
   });
+  /** DSG-001.12: staff who manage assignments get "Nueva asignación" as the header's primary action. */
+  protected readonly canAddAssignment = computed(() => this.staff() && this.auth.hasPermission('MANAGE_ASSIGNMENTS'));
+  /** Everything but the primary action, under "Más acciones"; each keeps its own visibility rule. */
+  protected readonly secondaryActions = computed<UiRowAction[]>(() => [
+    { id: 'calendar', label: 'Ver calendario', icon: 'calendar-days', hidden: !this.family() },
+    {
+      id: 'channel',
+      label: 'Canal',
+      icon: 'megaphone',
+      // Without COMMUNICATION_VIEW managers keep the Canal action (BR-ACA-001.19).
+      hidden: !(this.canOpenChannel() && !this.showChannels()),
+      disabled: this.openingChannel(),
+    },
+  ]);
+  protected readonly hasSecondaryActions = computed(() => this.secondaryActions().some((a) => !a.hidden));
+  protected onMenuAction(id: string) {
+    if (id === 'calendar') this.openCalendar();
+    else if (id === 'channel') void this.openChannel();
+  }
   /** FR-ACA-001.25: students only; hidden without an open course conversation. */
   protected readonly ask = computed(() => (this.viewerKind() === 'STUDENT' ? askChannel(this.channels()) : null));
   protected readonly hasOpenChannels = computed(() => this.channels().some((c) => !c.archived));

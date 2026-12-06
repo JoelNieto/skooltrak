@@ -14,7 +14,7 @@ export const PageHeaderStory: StoryObj<PageHeader> = {
   name: 'Page header',
   render: (args) => ({
     props: args,
-    template: `<lib-page-header [title]="title" [subtitle]="subtitle" [breadcrumbs]="breadcrumbs" [actionLabel]="actionLabel" [actionIcon]="actionIcon" (action)="action()" />`,
+    template: `<lib-page-header [title]="title" [subtitle]="subtitle" [breadcrumbs]="breadcrumbs" [actionLabel]="actionLabel" [actionIcon]="actionIcon" [secondaryActions]="secondaryActions" (action)="action()" (menuAction)="menuAction($event)" />`,
     moduleMetadata: { imports: [PageHeader] },
   }),
   args: {
@@ -23,7 +23,12 @@ export const PageHeaderStory: StoryObj<PageHeader> = {
     breadcrumbs: [{ label: 'Inicio', link: '/' }, { label: 'Administración', link: '/admin' }, { label: 'Cursos' }],
     actionLabel: 'Nuevo curso',
     actionIcon: 'plus',
+    secondaryActions: [
+      { id: 'export', label: 'Exportar', icon: 'download' },
+      { id: 'delete', label: 'Eliminar', icon: 'trash-2', tone: 'danger' },
+    ],
     action: fn() as never,
+    menuAction: fn() as never,
   },
 };
 

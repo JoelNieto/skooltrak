@@ -13,6 +13,7 @@ import { PageHeader } from './page-header';
     />
     <lib-page-header title="Cursos" [breadcrumbs]="[{ label: 'Inicio', link: '/' }, { label: 'Cursos' }]" />
     <lib-page-header title="Sin ruta" class="no-trail" />
+    <ui-breadcrumbs class="current" [items]="[{ label: 'Inicio', link: '/' }, { label: 'Actual' }]" />
   `,
 })
 class Host {}
@@ -33,15 +34,23 @@ describe('ui-breadcrumbs', () => {
     expect(items.length).toBe(3);
     expect(items[0].querySelector('a')?.getAttribute('href')).toBe('/');
     expect(items[1].querySelector('a')).toBeNull(); // no link → text
-    // the last item is the current page even when it has a link
-    expect(items[2].querySelector('a')).toBeNull();
-    expect(items[2].querySelector('[aria-current="page"]')?.textContent).toContain('Cursos');
+    // a last item with a link is a link (a parent, when the title names the page)
+    expect(items[2].querySelector('a')?.getAttribute('href')).toBe('/courses');
+    expect(items[2].querySelector('[aria-current]')).toBeNull();
+  });
+
+  it('marks a last item without a link as the current page', () => {
+    const root = setup();
+    const last = root.querySelectorAll('.current li')[1];
+    expect(last.querySelector('a')).toBeNull();
+    expect(last.querySelector('[aria-current="page"]')?.textContent).toContain('Actual');
   });
 
   it('is rendered by the page header only when breadcrumbs are given', () => {
     const root = setup();
     const [withTrail, withoutTrail] = Array.from(root.querySelectorAll('lib-page-header'));
-    expect(withTrail.querySelectorAll('ui-breadcrumbs li').length).toBe(2);
+    // The last crumb repeats the title ("Cursos"), so the header drops it.
+    expect(withTrail.querySelectorAll('ui-breadcrumbs li').length).toBe(1);
     expect(withTrail.querySelector('h1')?.textContent).toContain('Cursos');
     expect(withoutTrail.querySelector('ui-breadcrumbs')).toBeNull();
   });

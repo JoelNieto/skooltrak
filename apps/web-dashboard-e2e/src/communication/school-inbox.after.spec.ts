@@ -185,9 +185,10 @@ test.describe('as the admin, at home', () => {
     );
 
     await page.goto('/home');
-    const tile = page.getByRole('link', { name: /Pregunta en la bandeja/ });
-    await expect(tile).toContainText('1 sin asignar · 1 por responder');
-    await tile.click();
+    // HOM-001-S11: a "Para hoy" row with its own action.
+    const tile = page.getByRole('region', { name: 'Para hoy' }).getByRole('listitem').filter({ hasText: /pregunta en la bandeja/ });
+    await expect(tile).toContainText('1 sin asignar y 1 por responder');
+    await tile.getByRole('link', { name: 'Asignar' }).click();
     await expect(page).toHaveURL(/\/communication\/inbox/);
     // The admin opened the inbox list, not the conversation: Sofía's unread is untouched.
     expect(

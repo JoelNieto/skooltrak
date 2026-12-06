@@ -1,17 +1,18 @@
-import { Alert, Button, Card, CardBody, EmptyState, Icon, PageHeader, Spinner, StatCard, UiIconName } from '#/ui';
-import { DatePipe } from '@angular/common';
+import { Alert, AttentionRow, AttentionTone, Button, Card, Icon, Meter, Skeleton, UiIconName } from '#/ui';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, inject } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
-import { toFetchQueryParams } from './core/fetch-query-params';
+import { RouterLink } from '@angular/router';
+import { CommandPalette } from './core/command-palette';
 import Store from './core/store';
-import WelcomeBanner from './shared/welcome-banner';
 import { RecentChannelPosts } from './communication/recent-channel-posts';
 
 type Ref = { id: string; name: string };
 
-/** `GET /api/v1/home/admin/attention` (HOM-001 FR .5 .24). */
-type AdminAttention = {
+/** BR-HOM-001.22 steps, in the order the admin should do them. */
+type SetupStep = 'degree' | 'studyPlan' | 'classGroup' | 'course' | 'teacher' | 'student';
+
+/** `GET /api/v1/home/admin/attention` (HOM-001 FR .5 .24 .31 .33). */
+export type AdminAttention = {
   firstName: string;
   school: Ref;
   timezone: string;
@@ -25,10 +26,13 @@ type AdminAttention = {
     coursesWithMissingGrades: number;
     totalCourses: number;
   } | null;
+  nextPeriodClose: { name: string; endDate: string } | null;
+  setup: { done: number; total: 6; missing: SetupStep[] };
   currencyCode: string;
   tiles: {
     joinRequests: { total: number; teachers: number; parents: number; others: number; oldestAt: string | null };
     missedAttendance: number;
+    missedAttendanceSince: string | null;
     overdueCharges: { count: number; amount: number; families: number } | null;
     failedImports: number;
     plansWithoutScale: number;
@@ -38,7 +42,7 @@ type AdminAttention = {
 };
 
 /** `GET /api/v1/home/admin/kpis` (HOM-001 FR .25). */
-type AdminKpis = {
+export type AdminKpis = {
   students: { active: number; candidates: number };
   attendanceToday: { rate: number | null; absent: number; late: number; lastWeekRate: number | null };
   collection: { rate: number | null; collected: number; billed: number } | null;
@@ -46,314 +50,186 @@ type AdminKpis = {
   currencyCode: string;
 };
 
-type AttentionTile = {
+/** A row of "Para hoy" (FR-HOM-001.31). */
+export type TodayRow = {
+  key: string;
+  tone: AttentionTone;
   icon: UiIconName;
-  iconClass: string;
-  count: number;
-  label: string;
+  title: string;
   detail: string;
+  tag: string;
+  action: string;
   link: string;
   queryParams?: Record<string, string>;
+  /** Progress under the detail line (period close, setup). */
+  meter?: { value: number; max: number; tone: 'action' | 'warning' };
 };
 
-const percent = new Intl.NumberFormat('es', { style: 'percent', maximumFractionDigits: 1 });
+/** A quiet row under "Cuando tengas un momento". */
+export type LaterRow = { key: string; title: string; action: string; link: string };
+
+type Figure = { label: string; value: string; note: string };
+
+const percent = new Intl.NumberFormat('es-MX', { style: 'percent', maximumFractionDigits: 1 });
 const integer = new Intl.NumberFormat('es-MX');
 const longDate = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+const dayMonth = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+const shortDayMonth = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const monthName = new Intl.DateTimeFormat('es', { month: 'long', timeZone: 'UTC' });
 
-type RecentStudent = {
-  id: string;
-  fullName: string;
-  createdAt: string;
-  classGroup?: { name: string } | null;
-};
-
-type RecentTeacher = {
-  id: string;
-  fullName: string;
-  createdAt: string;
-  user?: { email?: string | null } | null;
+/** BR-HOM-001.22: what each missing step asks the admin to do, and where. */
+const SETUP_TODO: Record<SetupStep, { phrase: string; link: string }> = {
+  degree: { phrase: 'crear un grado', link: '/admin/degrees' },
+  studyPlan: { phrase: 'crear un plan de estudios', link: '/admin/study-plans' },
+  classGroup: { phrase: 'crear un grupo', link: '/admin/class-groups' },
+  course: { phrase: 'crear un curso', link: '/admin/courses' },
+  teacher: { phrase: 'invitar docentes', link: '/teachers' },
+  student: { phrase: 'registrar estudiantes', link: '/students' },
 };
 
 @Component({
   selector: 'app-home',
-  imports: [
-    Alert,
-    Spinner,
-    Card,
-    CardBody,
-    Button,
-    RouterLink,
-    DatePipe,
-    PageHeader,
-    StatCard,
-    EmptyState,
-    WelcomeBanner,
-    RecentChannelPosts,
-    Icon,
-  ],
+  imports: [Alert, AttentionRow, Button, Card, Icon, Meter, RecentChannelPosts, RouterLink, Skeleton],
   template: `
-    <!-- Welcome Banner for recently completed onboarding -->
-    @if (showWelcomeBanner()) {
-      <app-welcome-banner [summary]="onboardingSummary()" [firstVisit]="isFirstVisit()" />
-    }
-
-    <lib-page-header
-      [title]="greeting()"
-      [subtitle]="headerSubtitle()"
-      actionLabel="Nuevo canal"
-      actionIcon="megaphone"
-      (action)="newChannel()"
-    />
-
-    @if (attention.value()?.periodClose; as close) {
-      <div uiAlert tone="info" class="mb-4">
-        <ui-icon name="calendar-clock" />
-        <span class="flex-1">
-          <strong>{{
-            close.daysLeft === 0
-              ? 'Hoy cierra el ' + close.name
-              : 'Cierre del ' + close.name + ' en ' + close.daysLeft + (close.daysLeft === 1 ? ' día' : ' días')
-          }}</strong>
-          · {{ close.coursesWithMissingGrades }} de {{ close.totalCourses }} cursos tienen calificaciones incompletas.
-        </span>
-        <a routerLink="/admin/courses" class="link font-medium">Ver cursos</a>
+    <header class="mb-7 flex flex-wrap items-end justify-between gap-4">
+      <div>
+        @if (dateLine(); as line) {
+          <p class="mb-1.5 text-sm text-ink-muted">{{ line }}</p>
+        }
+        <h1 class="type-heading-lg text-ink-strong">{{ greeting() }}</h1>
       </div>
-    }
+      @if (palette.available()) {
+        <button
+          type="button"
+          class="flex h-11 min-w-0 items-center gap-2.5 rounded-full border border-line-control bg-surface-1 pr-2 pl-4 text-sm text-ink-muted transition-colors duration-150 hover:bg-surface-2 sm:min-w-70"
+          (click)="palette.show()"
+        >
+          <ui-icon name="search" class="text-base" />
+          <span class="flex-1 text-left">Buscar o ir a…</span>
+          <kbd class="type-caption rounded-full bg-surface-2 px-2 text-ink" aria-hidden="true">{{ palette.shortcutLabel }}</kbd>
+        </button>
+      }
+    </header>
 
-    <section uiCard bleed aria-labelledby="admin-attention-title">
-      <div uiCardBody>
-        <h2 id="admin-attention-title" class="text-base font-semibold text-ink-strong">Requiere tu atención</h2>
-        @if (attention.isLoading()) {
-          <div class="flex justify-center py-6"><span uiSpinner></span></div>
-        } @else if (attention.error()) {
-          <div uiAlert tone="danger" role="alert" class="mt-2">
+    <div class="flex flex-wrap items-start gap-7">
+      <section
+        uiCard
+        bleed
+        class="min-w-0 flex-[999_1_560px] overflow-hidden"
+        aria-labelledby="today-title"
+        [attr.aria-busy]="attention.isLoading()"
+      >
+        <div class="flex items-baseline gap-2.5 px-4 pt-6 pb-3 sm:px-7">
+          <h2 id="today-title" class="type-heading-md text-ink-strong">Para hoy</h2>
+          @if (rows().length) {
+            <span class="text-sm text-ink-muted">{{ waiting() }}</span>
+          }
+        </div>
+
+        @if (attention.error()) {
+          <div uiAlert tone="danger" role="alert" class="mx-4 mb-6 sm:mx-7">
             <span>No se pudo cargar el resumen de la escuela.</span>
             <button uiButton variant="ghost" size="sm" type="button" (click)="attention.reload()">Reintentar</button>
           </div>
-        } @else if (tiles().length === 0) {
-          <lib-empty-state
-            title="Todo al día"
-            description="No hay solicitudes, aprobaciones ni pendientes de la escuela."
-            icon="circle-check-big"
-            color="success"
-          />
-        } @else {
-          <ul class="mt-2 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            @for (tile of tiles(); track tile.label) {
-              <li>
-                <a
-                  [routerLink]="tile.link"
-                  [queryParams]="tile.queryParams"
-                  class="flex h-full flex-col gap-1.5 rounded-field border border-line p-3.5 text-ink hover:border-line-strong hover:no-underline"
-                >
-                  <span class="flex items-center gap-2">
-                    <ui-icon
-                      [name]="tile.icon"
-                      class="flex size-9 items-center justify-center rounded-field"
-                      [class]="tile.iconClass"
+        } @else if (attention.value()) {
+          @if (rows().length) {
+            <ul>
+              @for (row of rows(); track row.key) {
+                <li uiAttentionRow [tone]="row.tone" [icon]="row.icon" [title]="row.title" [detail]="row.detail" [tag]="row.tag">
+                  @if (row.meter; as meter) {
+                    <ui-meter
+                      class="mt-1.5 max-w-80"
+                      [value]="meter.value"
+                      [max]="meter.max"
+                      [tone]="meter.tone"
+                      [label]="meterLabel(row)"
+                      [showLabel]="false"
                     />
-                    <strong class="text-2xl text-ink-strong">{{ tile.count }}</strong>
-                  </span>
-                  <span class="font-medium text-ink-strong">{{ tile.label }}</span>
-                  <span class="text-xs text-ink-muted">{{ tile.detail }}</span>
-                </a>
+                  }
+                  <a slot="action" uiButton variant="secondary" size="sm" [routerLink]="row.link" [queryParams]="row.queryParams">{{
+                    row.action
+                  }}</a>
+                </li>
+              }
+            </ul>
+          } @else {
+            <div class="flex flex-col items-start gap-2 px-4 pt-8 pb-10 sm:px-7">
+              <ui-icon name="circle-check-big" class="text-4xl text-success" />
+              <p class="type-heading-md text-ink-strong">Todo al día</p>
+              <p class="type-body max-w-prose text-ink-muted">{{ calmText() }}</p>
+            </div>
+          }
+
+          @if (later().length) {
+            <p class="border-t border-line px-4 pt-4 pb-1.5 text-sm font-medium text-ink-muted sm:px-7">Cuando tengas un momento</p>
+            <ul class="pb-2.5">
+              @for (item of later(); track item.key) {
+                <li class="flex items-center gap-4 px-4 py-2.5 sm:px-7">
+                  <span class="min-w-0 flex-1 text-ink">{{ item.title }}</span>
+                  <a class="link link-primary text-sm font-medium whitespace-nowrap" [routerLink]="item.link">{{ item.action }}</a>
+                </li>
+              }
+            </ul>
+          }
+        } @else {
+          <ul aria-label="Cargando">
+            @for (n of [1, 2, 3]; track n) {
+              <li class="flex items-center gap-4 border-t border-line px-4 py-4 sm:px-7">
+                <span uiSkeleton class="size-9 shrink-0 rounded-full"></span>
+                <span class="flex min-w-0 flex-1 flex-col gap-2">
+                  <span uiSkeleton class="h-4 w-2/3"></span>
+                  <span uiSkeleton class="h-3.5 w-1/2"></span>
+                </span>
+                <span uiSkeleton class="h-9 w-24 rounded-full"></span>
               </li>
             }
           </ul>
         }
-      </div>
-    </section>
+      </section>
 
-    <div class="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-      <lib-stat-card
-        label="Estudiantes activos"
-        [value]="studentsValue()"
-        [helper]="studentsHelper()"
-        icon="school"
-        color="primary"
-      />
-      <lib-stat-card
-        label="Asistencia hoy"
-        [value]="attendanceValue()"
-        [helper]="attendanceHelper()"
-        icon="user-check"
-        color="success"
-      />
-      @if (kpis.value()?.collection !== null) {
-        <lib-stat-card
-          label="Cobranza del mes"
-          [value]="collectionValue()"
-          [helper]="collectionHelper()"
-          icon="banknote"
-          color="info"
-        />
-      }
-      <lib-stat-card
-        label="Aprobando todas las materias"
-        [value]="passingValue()"
-        [helper]="passingHelper()"
-        icon="star"
-        color="warning"
-      />
-    </div>
-
-    <div class="mt-6 grid gap-5 lg:grid-cols-3">
-      <app-recent-channel-posts class="lg:col-span-2" />
-
-      <div uiCard>
-        <div uiCardBody>
-          <h2 class="text-base font-semibold text-ink-strong">Acciones rápidas</h2>
-          <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 mt-2">
-            <a
-              routerLink="/students"
-              class="rounded-lg border border-line p-3 transition-colors duration-150 hover:bg-surface-2 flex items-center gap-3"
-            >
-              <ui-icon name="school" class="text-xl text-primary" />
-              <div>
-                <p class="font-medium text-sm text-ink-strong">Gestionar alumnos</p>
-                <p class="text-xs text-ink-muted">Altas y seguimiento</p>
+      <aside class="flex min-w-0 flex-[1_1_340px] flex-col gap-7">
+        <section uiCard aria-labelledby="numbers-title" [attr.aria-busy]="kpis.isLoading()">
+          <div class="px-6 pt-6 pb-2">
+            <h2 id="numbers-title" class="type-heading-md mb-2 text-lg text-ink-strong">La escuela en números</h2>
+            @if (kpis.error()) {
+              <div uiAlert tone="danger" role="alert" class="mb-4">
+                <span>No se pudieron cargar las cifras.</span>
+                <button uiButton variant="ghost" size="sm" type="button" (click)="kpis.reload()">Reintentar</button>
               </div>
-            </a>
-            <a
-              routerLink="/teachers"
-              class="rounded-lg border border-line p-3 transition-colors duration-150 hover:bg-surface-2 flex items-center gap-3"
-            >
-              <ui-icon name="users" class="text-xl text-accent" />
-              <div>
-                <p class="font-medium text-sm text-ink-strong">Gestionar docentes</p>
-                <p class="text-xs text-ink-muted">Equipo académico</p>
+            } @else if (kpis.value()) {
+              <dl>
+                @for (f of figures(); track f.label) {
+                  <div class="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-0.5 border-t border-line py-3.5">
+                    <dt class="text-sm text-ink-muted">{{ f.label }}</dt>
+                    <dd class="type-num font-display row-span-2 text-right text-3xl font-bold text-ink-strong">{{ f.value }}</dd>
+                    <dd class="text-[13px] leading-[18px] text-ink-muted">{{ f.note }}</dd>
+                  </div>
+                }
+              </dl>
+            } @else {
+              <div aria-label="Cargando">
+                @for (n of [1, 2, 3, 4]; track n) {
+                  <div class="flex items-center justify-between gap-4 border-t border-line py-3.5">
+                    <span class="flex flex-1 flex-col gap-2">
+                      <span uiSkeleton class="h-3.5 w-1/2"></span>
+                      <span uiSkeleton class="h-3 w-3/4"></span>
+                    </span>
+                    <span uiSkeleton class="h-8 w-14"></span>
+                  </div>
+                }
               </div>
-            </a>
-            <a
-              routerLink="/admin/subjects"
-              class="rounded-lg border border-line p-3 transition-colors duration-150 hover:bg-surface-2 flex items-center gap-3"
-            >
-              <ui-icon name="library" class="text-xl text-info" />
-              <div>
-                <p class="font-medium text-sm text-ink-strong">Asignaturas</p>
-                <p class="text-xs text-ink-muted">Plan curricular</p>
-              </div>
-            </a>
-            <a
-              routerLink="/communication/direct"
-              class="rounded-lg border border-line p-3 transition-colors duration-150 hover:bg-surface-2 flex items-center gap-3"
-            >
-              <ui-icon name="messages-square" class="text-xl text-success" />
-              <div>
-                <p class="font-medium text-sm text-ink-strong">Mensajes directos</p>
-                <p class="text-xs text-ink-muted">Conversaciones con acudientes</p>
-              </div>
-            </a>
+            }
           </div>
-        </div>
-      </div>
-    </div>
+        </section>
 
-    <div class="mt-5 grid gap-5 lg:grid-cols-2">
-      <div uiCard>
-        <div uiCardBody>
-          <h2 class="text-base font-semibold text-ink-strong">Últimos estudiantes</h2>
-          @if ((recentStudents.value() ?? []).length === 0) {
-            <lib-empty-state
-              title="Sin estudiantes recientes"
-              description="Las nuevas matrículas aparecerán aquí."
-              icon="school"
-              color="info"
-            />
-          } @else {
-            <div class="space-y-2 mt-2">
-              @for (student of recentStudents.value() ?? []; track student.id) {
-                <div class="rounded-lg border border-line p-3 transition-colors duration-150 hover:bg-surface-2">
-                  <p class="font-medium text-sm text-ink-strong">
-                    {{ student.fullName }}
-                  </p>
-                  <div class="text-xs text-ink-muted mt-1">
-                    {{ student.classGroup?.name ?? 'Sin grupo' }} ·
-                    {{ student.createdAt | date: 'short' }}
-                  </div>
-                </div>
-              }
-            </div>
-          }
-        </div>
-      </div>
-
-      <div uiCard>
-        <div uiCardBody>
-          <h2 class="text-base font-semibold text-ink-strong">Docentes recientes</h2>
-          @if ((recentTeachers.value() ?? []).length === 0) {
-            <lib-empty-state
-              title="Sin docentes recientes"
-              description="Nuevas contrataciones aparecerán aquí."
-              icon="users"
-              color="accent"
-            />
-          } @else {
-            <div class="space-y-2 mt-2">
-              @for (teacher of recentTeachers.value() ?? []; track teacher.id) {
-                <div class="rounded-lg border border-line p-3 transition-colors duration-150 hover:bg-surface-2">
-                  <p class="font-medium text-sm text-ink-strong">
-                    {{ teacher.fullName }}
-                  </p>
-                  <div class="text-xs text-ink-muted mt-1">
-                    {{ teacher.user ? teacher.user.email : 'Sin correo' }} ·
-                    {{ teacher.createdAt | date: 'short' }}
-                  </div>
-                </div>
-              }
-            </div>
-          }
-        </div>
-      </div>
+        <app-recent-channel-posts heading="Lo último en canales" [showIcon]="false" />
+      </aside>
     </div>
   `,
 })
 export default class Home {
   private store = inject(Store);
-  private FIRST_VISIT_KEY = 'skooltrak_first_visit_shown';
-
-  // Onboarding status query
-  public onboardingStatus = httpResource<{
-    onboardingCompleted: boolean;
-    schoolName?: string | null;
-    degreesCount: number;
-    studyPlansCount: number;
-    coursesCount: number;
-    groupsCount: number;
-  }>(() => '/api/v1/auth/onboarding-status');
-
-  // Check if we should show the welcome banner
-  public showWelcomeBanner = computed(() => {
-    const status = this.onboardingStatus.value();
-    if (!status?.onboardingCompleted) return false;
-    // Show if onboarding was just completed or user hasn't dismissed
-    return true;
-  });
-
-  public onboardingSummary = computed(() => {
-    const status = this.onboardingStatus.value();
-    return {
-      schoolName: status?.schoolName ?? undefined,
-      degreesCount: status?.degreesCount ?? 0,
-      studyPlansCount: status?.studyPlansCount ?? 0,
-      coursesCount: status?.coursesCount ?? 0,
-      groupsCount: status?.groupsCount ?? 0,
-    };
-  });
-
-  public isFirstVisit = computed(() => {
-    if (typeof localStorage === 'undefined') return false;
-    const shown = localStorage.getItem(this.FIRST_VISIT_KEY);
-    if (!shown) {
-      // Mark as shown for next time
-      localStorage.setItem(this.FIRST_VISIT_KEY, 'true');
-      return true;
-    }
-    return false;
-  });
-
-  // ── HOM-001-S08: attention tiles, period banner, KPI row ─────────────────
-  #router = inject(Router);
+  protected palette = inject(CommandPalette);
 
   public attention = httpResource<AdminAttention>(() => {
     const schoolId = this.store.currentSchoolId();
@@ -365,6 +241,7 @@ export default class Home {
     return schoolId ? { url: '/api/v1/home/admin/kpis', params: { schoolId } } : undefined;
   });
 
+  /** FR-HOM-001.36 */
   public greeting = computed(() => {
     const a = this.attention.value();
     if (!a) return 'Panel administrativo';
@@ -373,199 +250,238 @@ export default class Home {
     return a.firstName ? `${salutation}, ${a.firstName}` : salutation;
   });
 
-  public headerSubtitle = computed(() => {
+  /** "Lunes 7 de diciembre, Periodo 2" */
+  public dateLine = computed(() => {
     const a = this.attention.value();
-    if (!a) return 'Resumen general de la institución.';
-    const date = capitalize(longDate.format(new Date(`${a.date}T00:00:00Z`)));
-    return [date, a.period?.name, a.school.name].filter(Boolean).join(' · ');
+    if (!a) return '';
+    const date = capitalize(longDate.format(new Date(`${a.date}T00:00:00Z`)).replace(',', ''));
+    return a.period ? `${date}, ${a.period.name}` : date;
   });
 
-  /** FR-HOM-001.24 tiles with a non-zero count. */
-  public tiles = computed<AttentionTile[]>(() => {
+  /** FR-HOM-001.31 / BR-HOM-001.18: ranked rows of "Para hoy"; zero-count rows are left out. */
+  public rows = computed<TodayRow[]>(() => {
     const a = this.attention.value();
     if (!a) return [];
     const t = a.tiles;
-    const tiles: AttentionTile[] = [];
-    if (t.joinRequests.total) {
-      const parts = [
-        t.joinRequests.teachers ? plural(t.joinRequests.teachers, 'docente', 'docentes') : '',
-        t.joinRequests.parents ? plural(t.joinRequests.parents, 'acudiente', 'acudientes') : '',
-        t.joinRequests.others ? plural(t.joinRequests.others, 'otro', 'otros') : '',
-      ].filter(Boolean);
-      const days = t.joinRequests.oldestAt
-        ? Math.floor((Date.now() - new Date(t.joinRequests.oldestAt).getTime()) / 86_400_000)
-        : null;
-      if (days !== null && days > 0) parts.push(`la más antigua hace ${plural(days, 'día', 'días')}`);
-      tiles.push({
-        icon: 'user-check',
-        iconClass: 'bg-warning/15 text-warning',
-        count: t.joinRequests.total,
-        label: 'Solicitudes de ingreso',
-        detail: parts.join(' · '),
-        link: '/admin/join-requests',
+    const rows: TodayRow[] = [];
+
+    // FR-HOM-001.33: until the school is set up, this is the first row.
+    if (a.setup.done < a.setup.total) {
+      const todo = a.setup.missing.map((step) => SETUP_TODO[step]);
+      rows.push({
+        key: 'setup',
+        tone: 'neutral',
+        icon: 'settings',
+        title: `Termina de configurar ${a.school.name}`,
+        detail: `Te ${todo.length === 1 ? 'falta' : 'faltan'}: ${joinList(todo.map((s) => s.phrase))}.`,
+        tag: `${a.setup.done} de ${a.setup.total} pasos`,
+        action: 'Continuar',
+        link: todo[0]?.link ?? '/admin',
+        meter: { value: a.setup.done, max: a.setup.total, tone: 'action' },
       });
     }
+
+    const close = a.periodClose;
+    if (close) {
+      const complete = close.totalCourses - close.coursesWithMissingGrades;
+      rows.push({
+        key: 'period-close',
+        tone: 'warning',
+        icon: 'flag',
+        title: close.daysLeft === 0 ? `Hoy cierra el ${close.name}` : `El ${close.name} cierra en ${plural(close.daysLeft, 'día', 'días')}`,
+        detail: close.totalCourses
+          ? `${complete} de ${close.totalCourses} cursos tienen sus notas completas.${close.coursesWithMissingGrades ? ` Faltan ${close.coursesWithMissingGrades}.` : ''}`
+          : '',
+        tag: `Cierra ${shortDayMonth.format(utc(close.endDate)).replace('.', '')}`,
+        action: close.coursesWithMissingGrades > 1 ? `Ver los ${close.coursesWithMissingGrades} cursos` : 'Ver cursos',
+        link: '/admin/courses',
+        meter: close.totalCourses ? { value: complete, max: close.totalCourses, tone: 'warning' } : undefined,
+      });
+    }
+
     if (t.missedAttendance) {
-      tiles.push({
+      rows.push({
+        key: 'missed-attendance',
+        tone: 'warning',
         icon: 'clipboard-check',
-        iconClass: 'bg-info/15 text-info',
-        count: t.missedAttendance,
-        label: 'Clases sin asistencia hoy',
-        detail: 'Ya pasó su hora de inicio',
+        title: plural(t.missedAttendance, 'clase sin asistencia', 'clases sin asistencia'),
+        detail: 'Ya empezaron y nadie tomó asistencia.',
+        tag: t.missedAttendanceSince ? `Desde ${clock(t.missedAttendanceSince)}` : '',
+        action: 'Revisar',
         link: '/admin/attendance-reporting',
       });
     }
+
     if (t.overdueCharges?.count) {
-      const amount = new Intl.NumberFormat('es-MX', { style: 'currency', currency: a.currencyCode }).format(
-        t.overdueCharges.amount,
-      );
-      tiles.push({
+      const amount = new Intl.NumberFormat('es-MX', { style: 'currency', currency: a.currencyCode }).format(t.overdueCharges.amount);
+      rows.push({
+        key: 'overdue-charges',
+        tone: 'danger',
         icon: 'receipt',
-        iconClass: 'bg-error/15 text-error',
-        count: t.overdueCharges.count,
-        label: 'Cargos vencidos',
-        detail: `${amount} sin cobrar · ${plural(t.overdueCharges.families, 'familia', 'familias')}`,
+        title: plural(t.overdueCharges.count, 'cargo vencido', 'cargos vencidos'),
+        detail: `${amount} sin cobrar, de ${plural(t.overdueCharges.families, 'familia', 'familias')}.`,
+        tag: 'Vencidos',
+        action: 'Ver cuentas',
         link: '/financial-module/accounts',
         queryParams: { overdue: 'true' },
       });
     }
-    if (t.failedImports) {
-      tiles.push({
-        icon: 'file-up',
-        iconClass: 'bg-surface-2 text-ink',
-        count: t.failedImports,
-        label: t.failedImports === 1 ? 'Importación con errores' : 'Importaciones con errores',
-        detail: 'Últimos 30 días',
-        link: '/admin/imports',
+
+    if (t.joinRequests.total) {
+      const jr = t.joinRequests;
+      const days = jr.oldestAt ? Math.max(0, Math.floor((Date.now() - new Date(jr.oldestAt).getTime()) / 86_400_000)) : null;
+      rows.push({
+        key: 'join-requests',
+        tone: 'neutral',
+        icon: 'user-check',
+        title: plural(jr.total, 'solicitud de ingreso', 'solicitudes de ingreso'),
+        detail: `${capitalize(
+          joinList(
+            [
+              jr.teachers ? plural(jr.teachers, 'docente', 'docentes') : '',
+              jr.parents ? plural(jr.parents, 'acudiente', 'acudientes') : '',
+              jr.others ? plural(jr.others, 'otro', 'otros') : '',
+            ].filter(Boolean),
+          ),
+        )}.`,
+        tag: days === null ? '' : days === 0 ? 'Hoy' : `Hace ${plural(days, 'día', 'días')}`,
+        action: 'Revisar',
+        link: '/admin/join-requests',
       });
     }
+
     // COM-004 FR .13: parents' questions waiting in the school inbox.
-    const inboxCount = t.inbox?.total ?? 0;
-    if (inboxCount) {
-      const parts = [
-        t.inbox.unassigned ? `${t.inbox.unassigned} sin asignar` : '',
-        t.inbox.awaitingAnswer ? `${t.inbox.awaitingAnswer} por responder` : '',
-      ].filter(Boolean);
-      tiles.push({
+    const inbox = t.inbox;
+    if (inbox?.total) {
+      rows.push({
+        key: 'inbox',
+        tone: 'neutral',
         icon: 'inbox',
-        iconClass: 'bg-action-subtle text-action',
-        count: inboxCount,
-        label: inboxCount === 1 ? 'Pregunta en la bandeja' : 'Preguntas en la bandeja',
-        detail: parts.join(' · '),
+        title: `${plural(inbox.total, 'pregunta', 'preguntas')} en la bandeja`,
+        detail: `${capitalize(
+          joinList(
+            [inbox.unassigned ? `${inbox.unassigned} sin asignar` : '', inbox.awaitingAnswer ? `${inbox.awaitingAnswer} por responder` : ''].filter(
+              Boolean,
+            ),
+          ),
+        )}.`,
+        tag: '',
+        action: inbox.unassigned ? 'Asignar' : 'Responder',
         link: '/communication/inbox',
       });
     }
+    return rows;
+  });
+
+  /** "Cuando tengas un momento": what can wait (BR-HOM-001.18). */
+  public later = computed<LaterRow[]>(() => {
+    const t = this.attention.value()?.tiles;
+    if (!t) return [];
+    const later: LaterRow[] = [];
+    if (t.failedImports) {
+      later.push({
+        key: 'imports',
+        title: `${plural(t.failedImports, 'importación con errores', 'importaciones con errores')} en los últimos 30 días`,
+        action: 'Ver errores',
+        link: '/admin/imports',
+      });
+    }
     if (t.plansWithoutScale) {
-      tiles.push({
-        icon: 'list-checks',
-        iconClass: 'bg-warning/15 text-warning',
-        count: t.plansWithoutScale,
-        label: 'Planes sin escala de notas',
-        detail: 'Sin ella no se calcula la nota mínima',
+      later.push({
+        key: 'plans',
+        title: `${plural(t.plansWithoutScale, 'plan de estudios sin escala de notas', 'planes de estudios sin escala de notas')}, así que no se calcula la nota mínima`,
+        action: 'Configurar',
         link: '/admin/study-plans',
       });
     }
-    return tiles;
+    return later;
   });
 
-  public studentsValue = computed(() =>
-    this.kpis.isLoading() ? '…' : integer.format(this.kpis.value()?.students.active ?? 0),
-  );
-  public studentsHelper = computed(() => {
-    const c = this.kpis.value()?.students.candidates ?? 0;
-    return c ? `+${plural(c, 'candidato', 'candidatos')} por matricular` : 'Matriculados';
+  public waiting = computed(() => {
+    const n = this.rows().length;
+    return n === 1 ? '1 cosa te espera' : `${n} cosas te esperan`;
   });
 
-  public attendanceValue = computed(() => {
-    if (this.kpis.isLoading()) return '…';
-    const rate = this.kpis.value()?.attendanceToday.rate;
-    return rate === null || rate === undefined ? '—' : percent.format(rate);
-  });
-  public attendanceHelper = computed(() => {
-    const a = this.kpis.value()?.attendanceToday;
-    if (!a || a.rate === null) return 'Aún sin registros hoy';
-    const parts = [plural(a.absent, 'ausente', 'ausentes'), plural(a.late, 'tardanza', 'tardanzas')];
-    if (a.lastWeekRate !== null) parts.push(`semana pasada ${percent.format(a.lastWeekRate)}`);
-    return parts.join(' · ');
+  /** FR-HOM-001.32 */
+  public calmText = computed(() => {
+    const next = this.attention.value()?.nextPeriodClose;
+    const base = 'Todas las clases que ya empezaron tomaron asistencia y nada espera tu respuesta.';
+    return next ? `${base} Lo próximo es el cierre del ${next.name}, el ${dayMonth.format(utc(next.endDate))}.` : base;
   });
 
-  public collectionValue = computed(() => {
-    if (this.kpis.isLoading()) return '…';
-    const rate = this.kpis.value()?.collection?.rate;
-    return rate === null || rate === undefined ? '—' : percent.format(rate);
-  });
-  public collectionHelper = computed(() => {
+  /** FR-HOM-001.34 / BR-HOM-001.20 */
+  public figures = computed<Figure[]>(() => {
     const k = this.kpis.value();
-    const c = k?.collection;
-    if (!k || !c) return '';
-    if (!c.billed) return 'Sin cargos este mes';
+    if (!k) return [];
     const money = new Intl.NumberFormat('es-MX', { style: 'currency', currency: k.currencyCode });
-    return `${money.format(c.collected)} de ${money.format(c.billed)} facturado`;
+    const figures: Figure[] = [];
+
+    figures.push({
+      label: 'Estudiantes activos',
+      value: integer.format(k.students.active),
+      note: k.students.candidates
+        ? `${plural(k.students.candidates, 'candidato', 'candidatos')} por matricular`
+        : 'Sin candidatos por matricular',
+    });
+
+    const att = k.attendanceToday;
+    figures.push({
+      label: 'Asistencia de hoy',
+      value: att.rate === null ? '—' : percent.format(att.rate),
+      note:
+        att.rate === null
+          ? 'Aún sin registros hoy'
+          : att.lastWeekRate === null
+            ? 'Sin registros de la semana pasada'
+            : `La semana pasada, ${percent.format(att.lastWeekRate)}`,
+    });
+
+    if (k.collection !== null) {
+      const c = k.collection;
+      const date = this.attention.value()?.date;
+      figures.push({
+        label: date ? `Cobranza de ${monthName.format(utc(date))}` : 'Cobranza del mes',
+        value: c.rate === null ? '—' : percent.format(c.rate),
+        note: c.billed ? `${money.format(c.collected)} de ${money.format(c.billed)} facturados` : 'Sin cargos este mes',
+      });
+    }
+
+    const p = k.passing;
+    figures.push({
+      label: 'Aprueban todas las materias',
+      value: p?.rate === null || p?.rate === undefined ? '—' : percent.format(p.rate),
+      note: !p
+        ? 'Sin periodo activo'
+        : !p.evaluated
+          ? 'Sin calificaciones publicadas'
+          : `${plural(p.belowPass, 'estudiante', 'estudiantes')} bajo la nota mínima en alguna`,
+    });
+    return figures;
   });
 
-  public passingValue = computed(() => {
-    if (this.kpis.isLoading()) return '…';
-    const rate = this.kpis.value()?.passing?.rate;
-    return rate === null || rate === undefined ? '—' : percent.format(rate);
-  });
-  public passingHelper = computed(() => {
-    const p = this.kpis.value()?.passing;
-    if (!p) return 'Sin periodo activo';
-    if (!p.evaluated) return 'Sin calificaciones publicadas';
-    return `${integer.format(p.belowPass)} bajo la nota mínima en al menos una materia · ${integer.format(p.allExcellent)} en excelencia`;
-  });
-
-  newChannel() {
-    this.#router.navigate(['/communication/channels/new']);
+  protected meterLabel(row: TodayRow): string {
+    return row.key === 'setup'
+      ? `${row.meter?.value} de ${row.meter?.max} pasos`
+      : `${row.meter?.value} de ${row.meter?.max} cursos completos`;
   }
-
-  /** The list endpoint is paginated (`{ data, ... }`); the card only needs the rows. */
-  public recentStudents = httpResource<RecentStudent[]>(
-    () => {
-      const schoolId = this.store.currentSchoolId();
-      if (!schoolId) return undefined;
-      return {
-        url: `/api/v1/students`,
-        params: toFetchQueryParams({
-          take: 4,
-          orderBy: 'createdAt',
-          orderDirection: 'desc',
-          schoolId,
-        }),
-      };
-    },
-    { parse: (raw) => pageRows<RecentStudent>(raw) },
-  );
-
-  /** The list endpoint is paginated (`{ data, ... }`); the card only needs the rows. */
-  public recentTeachers = httpResource<RecentTeacher[]>(
-    () => {
-      const schoolId = this.store.currentSchoolId();
-      if (!schoolId) return undefined;
-      return {
-        url: `/api/v1/teachers`,
-        params: toFetchQueryParams({
-          take: 4,
-          orderBy: 'createdAt',
-          orderDirection: 'desc',
-          schoolId,
-        }),
-      };
-    },
-    { parse: (raw) => pageRows<RecentTeacher>(raw) },
-  );
-}
-
-/** Rows of a paginated list response (`{ data: [...] }`); tolerates a plain array. */
-function pageRows<T>(raw: unknown): T[] {
-  if (Array.isArray(raw)) return raw as T[];
-  const data = (raw as { data?: unknown } | null)?.data;
-  return Array.isArray(data) ? (data as T[]) : [];
 }
 
 function plural(n: number, one: string, many: string) {
   return `${n} ${n === 1 ? one : many}`;
 }
+
+/** "a", "a y b", "a, b y c". */
+function joinList(items: string[]) {
+  return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}`;
+}
+
+/** `09:40` → `9:40`. */
+function clock(time: string) {
+  const [h, m] = time.split(':');
+  return `${Number(h)}:${m}`;
+}
+
+const utc = (date: string) => new Date(`${date}T00:00:00Z`);
 
 function capitalize(text: string) {
   return text.charAt(0).toUpperCase() + text.slice(1);

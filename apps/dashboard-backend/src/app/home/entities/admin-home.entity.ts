@@ -11,11 +11,31 @@ export class AdminPeriodClose {
   totalCourses: number;
 }
 
+/** BR-HOM-001.22 setup steps, in the order the admin should do them. */
+export const SETUP_STEPS = ['degree', 'studyPlan', 'classGroup', 'course', 'teacher', 'student'] as const;
+export type SetupStep = (typeof SETUP_STEPS)[number];
+
+/** FR-HOM-001.33 / BR-HOM-001.22. */
+export class AdminSetup {
+  done: number;
+  total: 6;
+  /** Steps still to do, from `SETUP_STEPS`. */
+  missing: SetupStep[];
+}
+
+/** FR-HOM-001.32: what comes next when nothing needs the admin. */
+export class AdminNextPeriodClose {
+  name: string;
+  endDate: string;
+}
+
 /** FR-HOM-001.24. Counts are 0 when there is nothing to do; the UI hides those tiles. */
 export class AdminAttentionTiles {
   joinRequests: { total: number; teachers: number; parents: number; others: number; oldestAt: string | null };
   /** Today's classes already started without attendance (BR-HOM-001.15). */
   missedAttendance: number;
+  /** Earliest start (`HH:mm`, school timezone) among those classes; null when none (BR-HOM-001.19). */
+  missedAttendanceSince: string | null;
   /** Null without VIEW_FINANCIALS (BR-HOM-001.16). */
   overdueCharges: { count: number; amount: number; families: number } | null;
   /** FAILED or with errors, last 30 days. */
@@ -33,6 +53,9 @@ export class AdminAttention {
   time: string;
   period: HomeRef | null;
   periodClose: AdminPeriodClose | null;
+  /** The running period's close, however far; null when none is running. */
+  nextPeriodClose: AdminNextPeriodClose | null;
+  setup: AdminSetup;
   currencyCode: string;
   tiles: AdminAttentionTiles;
 }

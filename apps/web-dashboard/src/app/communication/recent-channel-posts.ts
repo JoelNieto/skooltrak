@@ -2,7 +2,7 @@ import { Badge, Card, CardBody, EmptyState, Icon, Spinner } from '#/ui';
 import { RecentChannelPost } from '@/shared';
 import { DatePipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 /** COM-003 FR .16: the latest posts of the caller's channels, on every home page. */
@@ -15,8 +15,10 @@ import { RouterLink } from '@angular/router';
       <div uiCardBody>
         <div class="flex items-center justify-between gap-3">
           <h2 id="recent-posts-title" class="text-lg font-semibold text-ink-strong flex items-center gap-2">
-            <ui-icon name="megaphone" class="text-primary" />
-            Canales
+            @if (showIcon()) {
+              <ui-icon name="megaphone" class="text-primary" />
+            }
+            {{ heading() }}
           </h2>
           <a routerLink="/communication/channels" class="link link-primary text-sm">Ver todos</a>
         </div>
@@ -53,6 +55,9 @@ import { RouterLink } from '@angular/router';
   `,
 })
 export class RecentChannelPosts {
+  /** Section title; the admin home reads "Lo último en canales" without the icon. */
+  readonly heading = input('Canales');
+  readonly showIcon = input(true);
   readonly posts = httpResource<RecentChannelPost[]>(() => '/api/v1/communication/channels/recent?take=5', {
     defaultValue: [],
   });

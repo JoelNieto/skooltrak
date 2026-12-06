@@ -37,7 +37,19 @@ type ChildResult = { studentId: string; name: string; home: ParentChildHomeRespo
 @Component({
   selector: 'mob-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Alert, AttentionList, Button, ChildDetail, ChildSwitcher, EmptyState, HomeBar, Icon, RouterLink, Skeleton, WorkAgenda],
+  imports: [
+    Alert,
+    AttentionList,
+    Button,
+    ChildDetail,
+    ChildSwitcher,
+    EmptyState,
+    HomeBar,
+    Icon,
+    RouterLink,
+    Skeleton,
+    WorkAgenda,
+  ],
   template: `
     <mob-home-bar />
     <div class="page" data-testid="family-home">
@@ -80,7 +92,9 @@ type ChildResult = { studentId: string; name: string; home: ParentChildHomeRespo
                     <div uiAlert tone="danger" data-testid="child-error">
                       <ui-icon name="circle-alert" />
                       <span>No se pudo cargar la información de {{ failed.name }}.</span>
-                      <button uiButton variant="ghost" size="sm" type="button" (click)="combined.reload()">Reintentar</button>
+                      <button uiButton variant="ghost" size="sm" type="button" (click)="combined.reload()">
+                        Reintentar
+                      </button>
                     </div>
                   }
                   @if (allAlerts().length) {
@@ -106,7 +120,12 @@ type ChildResult = { studentId: string; name: string; home: ParentChildHomeRespo
                   <button uiButton variant="ghost" size="sm" type="button" (click)="child.reload()">Reintentar</button>
                 </div>
               } @else if (child.value(); as home) {
-                <a class="shortcut" routerLink="/schedule" [queryParams]="{ child: selection() }" data-testid="schedule-link">
+                <a
+                  class="shortcut"
+                  routerLink="/schedule"
+                  [queryParams]="{ child: selection() }"
+                  data-testid="schedule-link"
+                >
                   <ui-icon name="calendar-clock" />
                   <span>Horario de clases</span>
                   <ui-icon name="chevron-right" class="chev" />
@@ -242,16 +261,23 @@ export class Home {
 
   protected readonly failedChildren = computed(() => (this.combined.value() ?? []).filter((r) => !r.home));
 
-  protected readonly allAlerts = computed<AttentionItem[]>(() =>
-    (this.combined.value() ?? [])
-      .flatMap((r) =>
+  protected readonly allAlerts = computed<AttentionItem[]>(() => {
+    const results = this.combined.value() ?? [];
+    // DSG-001-S03: the school only helps when the children are not all in one.
+    const several = new Set(results.flatMap((r) => (r.home ? [r.home.student.school.id] : []))).size > 1;
+    return results
+      .flatMap((r, colorIndex) =>
         (r.home?.alerts ?? []).map((alert) => ({
           alert: inAppAlert(alert, r.studentId),
-          child: { name: r.home?.student.name ?? r.name, school: r.home?.student.school.name ?? '' },
+          child: {
+            name: r.home?.student.name ?? r.name,
+            colorIndex,
+            ...(several && r.home ? { school: r.home.student.school.name } : {}),
+          },
         })),
       )
-      .sort((a, b) => DANGER_FIRST[a.alert.tone] - DANGER_FIRST[b.alert.tone]),
-  );
+      .sort((a, b) => DANGER_FIRST[a.alert.tone] - DANGER_FIRST[b.alert.tone]);
+  });
 
   /** FR-MOB-003.22: every child's work, each row naming its child when there are several. */
   protected readonly allWork = computed<AgendaItem[]>(() => {

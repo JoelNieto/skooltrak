@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [DSG-001](../frd/DSG-001-premium-visual-pass.md) |
 | **Implements** | FR-DSG-001.5 · BR-DSG-001.1, .2, .3 |
-| **Status** | In progress |
+| **Status** | Done |
 | **Branch** | `feat/DSG-001-S02-school-ramp` |
 | **Estimate** | 2 days |
 | **Source** | Design review, 2026-12-05 |
@@ -74,6 +74,6 @@ Scenario: The family app follows the same ramp @FR-DSG-001.5
 - Course colours (S01 tuned them).
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Screenshots, light and dark, of a school with a pale colour and one with a strong colour, checked by the owner
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Screenshots, light and dark, of a school with a pale colour and one with a strong colour, checked by the owner
+- [x] FRD slice table + `capabilities.md` updated

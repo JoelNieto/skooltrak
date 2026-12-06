@@ -5,10 +5,12 @@ import {
   Modal,
   PageHeader,
   Toast,
+  UiNum,
   UiPaginator,
   UiRowAction,
   UiRowActions,
   UiSortHeader,
+  UiStatus,
   UiTab,
   UiTabContent,
   UiTable,
@@ -62,9 +64,11 @@ type FileItem = {
     DatePipe,
     Icon,
     PageHeader,
+    UiNum,
     UiPaginator,
     UiRowActions,
     UiSortHeader,
+    UiStatus,
     UiTab,
     UiTabContent,
     UiTable,
@@ -106,7 +110,7 @@ type FileItem = {
                   <th>Propietario</th>
                   <th>Curso</th>
                   <th uiSortHeader="mimeType">Tipo</th>
-                  <th uiSortHeader="size">Tamaño</th>
+                  <th uiSortHeader="size" uiNum>Tamaño</th>
                   <th>Acceso</th>
                   <th uiSortHeader="updatedAt">Actualizado</th>
                   <th class="w-12"><span class="sr-only">Acciones</span></th>
@@ -138,10 +142,10 @@ type FileItem = {
                         </td>
                         <td class="text-ink-muted">{{ courseLabel(file) }}</td>
                         <td class="text-ink-muted">{{ file.mimeType }}</td>
-                        <td class="text-ink-muted">{{ formatBytes(file.size) }}</td>
+                        <td uiNum class="text-ink-muted">{{ formatBytes(file.size) }}</td>
                         <td>
                           @if (file.access) {
-                            <span uiBadge [tone]="file.access === 'EDIT' ? 'success' : 'info'">
+                            <span uiStatus [tone]="file.access === 'EDIT' ? 'success' : 'info'">
                               {{ file.access === 'EDIT' ? 'Editar' : 'Ver' }}
                             </span>
                           } @else {
@@ -193,7 +197,7 @@ type FileItem = {
                   <th uiSortHeader="name">Nombre</th>
                   <th>Curso</th>
                   <th uiSortHeader="mimeType">Tipo</th>
-                  <th uiSortHeader="size">Tamaño</th>
+                  <th uiSortHeader="size" uiNum>Tamaño</th>
                   <th uiSortHeader="updatedAt">Actualizado</th>
                   <th class="w-12"><span class="sr-only">Acciones</span></th>
                 </tr>
@@ -214,7 +218,7 @@ type FileItem = {
                         <td class="font-medium">{{ file.name }}</td>
                         <td class="text-ink-muted">{{ courseLabel(file) }}</td>
                         <td class="text-ink-muted">{{ file.mimeType }}</td>
-                        <td class="text-ink-muted">{{ formatBytes(file.size) }}</td>
+                        <td uiNum class="text-ink-muted">{{ formatBytes(file.size) }}</td>
                         <td class="text-ink-muted">
                           {{ file.updatedAt | date: 'short' }}
                         </td>

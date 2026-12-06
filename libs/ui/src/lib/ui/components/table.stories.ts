@@ -1,13 +1,13 @@
 import { computed, signal } from '@angular/core';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
-import { Badge } from './badge';
 import { Card } from './card';
 import { UiCheckbox } from './field';
 import { Button } from './button';
 import { Icon } from './icon';
 import { UiRowAction, UiRowActions } from './row-actions';
-import { UiSortHeader, UiTable, UiTableSort } from './table';
+import { UiStatus } from './status';
+import { UiNum, UiSortHeader, UiTable, UiTableSort } from './table';
 import { UiTableEmpty, UiTableError, UiTableSkeleton } from './table-states';
 
 type TableArgs = UiTable & { inCard: boolean };
@@ -32,7 +32,8 @@ const meta: Meta<TableArgs> = {
         UiTableError,
         UiRowActions,
         Card,
-        Badge,
+        UiStatus,
+        UiNum,
         Button,
         Icon,
         UiCheckbox,
@@ -51,14 +52,14 @@ const meta: Meta<TableArgs> = {
     template: `
       <div uiCard class="max-w-2xl overflow-x-auto">
         <table uiTable [density]="density" [zebra]="zebra" [rowHover]="rowHover" [stickyHeader]="stickyHeader">
-          <thead><tr><th>Estudiante</th><th>Grupo</th><th class="text-right">Promedio</th><th>Estado</th></tr></thead>
+          <thead><tr><th>Estudiante</th><th>Grupo</th><th uiNum>Promedio</th><th>Estado</th></tr></thead>
           <tbody>
             @for (r of rows; track r.name) {
               <tr>
                 <td>{{ r.name }}</td>
                 <td>{{ r.group }}</td>
-                <td class="text-right tabular-nums">{{ r.average }}</td>
-                <td><span uiBadge size="sm" [tone]="r.tone">{{ r.status }}</span></td>
+                <td uiNum>{{ r.average }}</td>
+                <td><span uiStatus [tone]="r.tone">{{ r.status }}</span></td>
               </tr>
             }
           </tbody>
@@ -97,7 +98,7 @@ export const Plain: Story = {
   }),
 };
 
-const head = `<thead><tr><th>Estudiante</th><th>Grupo</th><th class="text-right">Promedio</th><th>Estado</th></tr></thead>`;
+const head = `<thead><tr><th>Estudiante</th><th>Grupo</th><th uiNum>Promedio</th><th>Estado</th></tr></thead>`;
 
 /** While rows load: the header stays, skeleton rows hold the space (`tbody uiTableSkeleton`). */
 export const Loading: Story = {
@@ -178,12 +179,12 @@ export const Sortable: Story = {
           <table uiTable [(sort)]="sort">
             <thead><tr>
               <th uiSortHeader="name">Estudiante</th><th uiSortHeader="group">Grupo</th>
-              <th uiSortHeader="average" class="text-right">Promedio</th><th>Estado</th>
+              <th uiSortHeader="average" uiNum>Promedio</th><th>Estado</th>
             </tr></thead>
             <tbody>
               @for (r of sorted(); track r.name) {
-                <tr><td>{{ r.name }}</td><td>{{ r.group }}</td><td class="text-right tabular-nums">{{ r.average }}</td>
-                <td><span uiBadge size="sm" [tone]="r.tone">{{ r.status }}</span></td></tr>
+                <tr><td>{{ r.name }}</td><td>{{ r.group }}</td><td uiNum>{{ r.average }}</td>
+                <td><span uiStatus [tone]="r.tone">{{ r.status }}</span></td></tr>
               }
             </tbody>
           </table>

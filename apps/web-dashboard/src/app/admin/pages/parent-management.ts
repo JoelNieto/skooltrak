@@ -2,6 +2,7 @@ import {
   Badge,
   Breadcrumbs,
   UiSortHeader,
+  UiStatus,
   UiTable,
   UiTableCount,
   UiTableEmpty,
@@ -45,6 +46,7 @@ export type ParentRow = {
     RouterLink,
     UiPaginator,
     UiSortHeader,
+    UiStatus,
     UiTable,
     UiTableCount,
     UiTableEmpty,
@@ -125,11 +127,9 @@ export type ParentRow = {
                     </td>
                     <td>
                       @if (parent.hasAccount) {
-                        <span uiBadge tone="success" size="sm">Activo</span>
+                        <span uiStatus tone="success">Activo</span>
                       } @else {
-                        <span uiBadge tone="neutral" size="sm" title="Aún no ha ingresado a Skooltrak">
-                          Sin cuenta
-                        </span>
+                        <span uiStatus tone="neutral" title="Aún no ha ingresado a Skooltrak">Sin cuenta</span>
                       }
                     </td>
                   </tr>

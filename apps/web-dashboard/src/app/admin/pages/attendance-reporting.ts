@@ -1,9 +1,9 @@
-import { Button, Card, CardBody, Icon, StatCard, UiTable } from '#/ui';
+import { Button, Card, CardBody, Icon, StatCard, UiNum, UiTable } from '#/ui';
 import { Component } from '@angular/core';
 
 @Component({
   selector: 'app-attendance-reporting',
-  imports: [UiTable, Card, CardBody, StatCard, Button, Icon],
+  imports: [UiNum, UiTable, Card, CardBody, StatCard, Button, Icon],
   template: `
     <div class="mb-4 flex justify-end">
       <button uiButton variant="primary" type="button"><ui-icon name="download" /> Exportar</button>
@@ -23,8 +23,8 @@ import { Component } from '@angular/core';
             <thead>
               <tr>
                 <th>Curso</th>
-                <th>Asistencia</th>
-                <th>Faltas</th>
+                <th uiNum>Asistencia</th>
+                <th uiNum>Faltas</th>
                 <th>Observación</th>
               </tr>
             </thead>
@@ -32,8 +32,8 @@ import { Component } from '@angular/core';
               @for (row of courseAttendance; track row.id) {
                 <tr>
                   <td>{{ row.course }}</td>
-                  <td>{{ row.attendance }}</td>
-                  <td>{{ row.absences }}</td>
+                  <td uiNum>{{ row.attendance }}</td>
+                  <td uiNum>{{ row.absences }}</td>
                   <td class="text-sm text-ink-muted">{{ row.note }}</td>
                 </tr>
               }

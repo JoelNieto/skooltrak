@@ -1,18 +1,20 @@
 import {
   Badge,
-  BadgeTone,
   Button,
   Confirmation,
   Icon,
   Modal,
+  StatusTone,
   UiField,
   UiFilterChip,
   UiFilterMenu,
+  UiNum,
   UiPaginator,
   UiRowAction,
   UiRowActions,
   UiSelect,
   UiSortHeader,
+  UiStatus,
   UiTable,
   UiTableCount,
   UiTableEmpty,
@@ -63,7 +65,7 @@ const STATUS_LABELS: Record<string, string> = {
   EXCUSED: 'Excusado',
 };
 
-const STATUS_TONES: Record<string, BadgeTone> = {
+const STATUS_TONES: Record<string, StatusTone> = {
   PRESENT: 'success',
   ABSENT: 'danger',
   LATE: 'warning',
@@ -82,10 +84,12 @@ const STATUS_TONES: Record<string, BadgeTone> = {
     UiField,
     UiFilterChip,
     UiFilterMenu,
+    UiNum,
     UiPaginator,
     UiRowActions,
     UiSelect,
     UiSortHeader,
+    UiStatus,
     UiTable,
     UiTableCount,
     UiTableEmpty,
@@ -128,10 +132,10 @@ const STATUS_TONES: Record<string, BadgeTone> = {
           <tr>
             <th uiSortHeader="date">Fecha</th>
             <th uiSortHeader="classGroup">Grupo</th>
-            <th>Presentes</th>
-            <th>Ausentes</th>
-            <th>Tardanzas</th>
-            <th>Otros</th>
+            <th uiNum>Presentes</th>
+            <th uiNum>Ausentes</th>
+            <th uiNum>Tardanzas</th>
+            <th uiNum>Otros</th>
             <th class="w-12"><span class="sr-only">Acciones</span></th>
           </tr>
         </thead>
@@ -159,29 +163,10 @@ const STATUS_TONES: Record<string, BadgeTone> = {
                       {{ session.classGroup.name }}
                     </span>
                   </td>
-                  <td>
-                    <span uiBadge tone="success" class="gap-1">
-                      <ui-icon name="check" class="text-sm!" />
-                      {{ stats.present }}
-                    </span>
-                  </td>
-                  <td>
-                    <span uiBadge tone="danger" class="gap-1">
-                      <ui-icon name="x" class="text-sm!" />
-                      {{ stats.absent }}
-                    </span>
-                  </td>
-                  <td>
-                    <span uiBadge tone="warning" class="gap-1">
-                      <ui-icon name="clock" class="text-sm!" />
-                      {{ stats.late }}
-                    </span>
-                  </td>
-                  <td>
-                    <span uiBadge tone="info" class="gap-1">
-                      {{ stats.other }}
-                    </span>
-                  </td>
+                  <td uiNum>{{ stats.present }}</td>
+                  <td uiNum>{{ stats.absent }}</td>
+                  <td uiNum>{{ stats.late }}</td>
+                  <td uiNum>{{ stats.other }}</td>
                   <td class="text-right">
                     <ui-row-actions
                       [actions]="rowActions"
@@ -235,7 +220,7 @@ const STATUS_TONES: Record<string, BadgeTone> = {
                       {{ record.student.fatherName }}
                     </td>
                     <td>
-                      <span uiBadge [tone]="statusTone(record.status)">
+                      <span uiStatus [tone]="statusTone(record.status)">
                         {{ getStatusLabel(record.status) }}
                       </span>
                     </td>
@@ -312,7 +297,7 @@ export default class CourseAttendance {
     return STATUS_LABELS[status] || status;
   }
 
-  statusTone(status: string): BadgeTone {
+  statusTone(status: string): StatusTone {
     return STATUS_TONES[status] || 'neutral';
   }
 

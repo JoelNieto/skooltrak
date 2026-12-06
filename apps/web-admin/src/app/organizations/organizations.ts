@@ -1,15 +1,15 @@
 import {
-  Badge,
-  BadgeTone,
   Breadcrumbs,
   Button,
   Confirmation,
   Icon,
   Modal,
+  StatusTone,
   Toast,
   UiIconName,
   UiRowAction,
   UiRowActions,
+  UiStatus,
   UiTable,
   UiTableEmpty,
   UiTableError,
@@ -35,7 +35,7 @@ export interface AdminInvitationSummary {
 export type OrganizationRow = Prisma.OrganizationCreateInput & { adminInvitation: AdminInvitationSummary | null };
 
 /** S01 shows the first two console states; the full set (expired, failed, setup n/5, active) is IAM-001-S04/S06. */
-export function invitationBadge(invitation: AdminInvitationSummary | null): { label: string; tone: BadgeTone; icon: UiIconName } | null {
+export function invitationBadge(invitation: AdminInvitationSummary | null): { label: string; tone: StatusTone; icon: UiIconName } | null {
   if (!invitation) return null;
   switch (invitation.state) {
     case 'ACCEPTED':
@@ -48,8 +48,18 @@ export function invitationBadge(invitation: AdminInvitationSummary | null): { la
 }
 @Component({
   selector: 'app-organizations',
-  imports: [Badge, Breadcrumbs, UiTable, Button, DatePipe, Icon, UiRowActions, UiTableEmpty, UiTableError, UiTableSkeleton],
-
+  imports: [
+    Breadcrumbs,
+    UiStatus,
+    UiTable,
+    Button,
+    DatePipe,
+    Icon,
+    UiRowActions,
+    UiTableEmpty,
+    UiTableError,
+    UiTableSkeleton,
+  ],
   template: `<ui-breadcrumbs [items]="[{ label: 'Inicio', link: '/' }, { label: 'Organizaciones' }]" />
     <div class="flex justify-between items-center mb-4">
       <div>
@@ -101,7 +111,7 @@ export function invitationBadge(invitation: AdminInvitationSummary | null): { la
                   </td>
                   <td>
                     @if (badge(organization); as b) {
-                      <span uiBadge size="sm" [tone]="b.tone"><ui-icon [name]="b.icon" /> {{ b.label }}</span>
+                      <span uiStatus [tone]="b.tone">{{ b.label }}</span>
                     }
                   </td>
                   <td>{{ organization.createdAt | date: 'medium' }}</td>

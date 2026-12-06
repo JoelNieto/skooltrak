@@ -4,8 +4,10 @@ import {
   Icon,
   Modal,
   Toast,
+  UiNum,
   UiPaginator,
   UiSortHeader,
+  UiStatus,
   UiTable,
   UiTableCount,
   UiTableEmpty,
@@ -41,8 +43,10 @@ type CourseFile = {
     Button,
     DatePipe,
     Icon,
+    UiNum,
     UiPaginator,
     UiSortHeader,
+    UiStatus,
     UiTable,
     UiTableCount,
     UiTableEmpty,
@@ -70,7 +74,7 @@ type CourseFile = {
           <tr>
             <th uiSortHeader="name">Nombre</th>
             <th uiSortHeader="mimeType">Tipo</th>
-            <th uiSortHeader="size">Tamaño</th>
+            <th uiSortHeader="size" uiNum>Tamaño</th>
             <th>Acceso</th>
             <th uiSortHeader="updatedAt">Actualizado</th>
             <th class="w-12"><span class="sr-only">Abrir</span></th>
@@ -91,10 +95,10 @@ type CourseFile = {
                 <tr>
                   <td class="font-medium">{{ file.name }}</td>
                   <td class="text-ink-muted">{{ file.mimeType }}</td>
-                  <td class="text-ink-muted">{{ formatBytes(file.size ?? 0) }}</td>
+                  <td uiNum class="text-ink-muted">{{ formatBytes(file.size ?? 0) }}</td>
                   <td>
                     @if (file.access) {
-                      <span uiBadge [tone]="file.access === 'EDIT' ? 'success' : 'info'">
+                      <span uiStatus [tone]="file.access === 'EDIT' ? 'success' : 'info'">
                         {{ file.access === 'EDIT' ? 'Editar' : 'Ver' }}
                       </span>
                     } @else {

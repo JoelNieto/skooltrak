@@ -1,4 +1,4 @@
-import { Button, Card, Icon, Toast, UiField, UiSelect, UiTable } from '#/ui';
+import { Button, Card, Icon, Toast, UiField, UiNum, UiSelect, UiTable } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -18,7 +18,7 @@ type Scope = 'plan' | 'group' | 'student';
  */
 @Component({
   selector: 'app-finance-generate',
-  imports: [Button, Card, FormsModule, Icon, RouterLink, StudentSearch, UiField, UiSelect, UiTable],
+  imports: [Button, Card, FormsModule, Icon, RouterLink, StudentSearch, UiField, UiNum, UiSelect, UiTable],
   template: `
     <nav class="flex gap-1.5 text-sm text-ink-muted mb-4" aria-label="Ruta">
       <a class="link link-primary" routerLink="/financial-module/catalog">Catálogo</a>
@@ -126,28 +126,28 @@ type Scope = 'plan' | 'group' | 'student';
               <thead>
                 <tr>
                   <th>Concepto</th>
-                  <th class="text-right">Cuotas</th>
-                  <th class="text-right">Estudiantes</th>
-                  <th class="text-right">Cargos nuevos</th>
-                  <th class="text-right">Total nuevo</th>
+                  <th uiNum>Cuotas</th>
+                  <th uiNum>Estudiantes</th>
+                  <th uiNum>Cargos nuevos</th>
+                  <th uiNum>Total nuevo</th>
                 </tr>
               </thead>
               <tbody>
                 @for (i of p.items; track i.feeItemId) {
                   <tr data-testid="preview-item">
                     <td class="font-semibold text-ink-strong">{{ i.name }}</td>
-                    <td class="text-right">{{ i.installments }}</td>
-                    <td class="text-right">{{ i.students }}</td>
-                    <td class="text-right">{{ i.newCount }}</td>
-                    <td class="text-right font-semibold">{{ fmt(i.newTotal, p.currencyCode) }}</td>
+                    <td uiNum>{{ i.installments }}</td>
+                    <td uiNum>{{ i.students }}</td>
+                    <td uiNum>{{ i.newCount }}</td>
+                    <td uiNum class="font-semibold">{{ fmt(i.newTotal, p.currencyCode) }}</td>
                   </tr>
                 }
               </tbody>
               <tfoot>
                 <tr>
                   <th colspan="3">Total</th>
-                  <th class="text-right">{{ p.newCount }}</th>
-                  <th class="text-right" data-testid="preview-total">{{ fmt(p.newTotal, p.currencyCode) }}</th>
+                  <th uiNum>{{ p.newCount }}</th>
+                  <th uiNum data-testid="preview-total">{{ fmt(p.newTotal, p.currencyCode) }}</th>
                 </tr>
               </tfoot>
             </table>
@@ -161,9 +161,9 @@ type Scope = 'plan' | 'group' | 'student';
                   <tr>
                     <th>Estudiante</th>
                     <th>Grupo</th>
-                    <th class="text-right">Nuevos</th>
-                    <th class="text-right">Ya generados</th>
-                    <th class="text-right">Total nuevo</th>
+                    <th uiNum>Nuevos</th>
+                    <th uiNum>Ya generados</th>
+                    <th uiNum>Total nuevo</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -171,9 +171,9 @@ type Scope = 'plan' | 'group' | 'student';
                     <tr data-testid="preview-student">
                       <td>{{ s.name }}</td>
                       <td>{{ s.classGroup ?? '—' }}</td>
-                      <td class="text-right">{{ s.newCount }}</td>
-                      <td class="text-right">{{ s.existingCount }}</td>
-                      <td class="text-right">{{ fmt(s.newTotal, p.currencyCode) }}</td>
+                      <td uiNum>{{ s.newCount }}</td>
+                      <td uiNum>{{ s.existingCount }}</td>
+                      <td uiNum>{{ fmt(s.newTotal, p.currencyCode) }}</td>
                     </tr>
                   }
                 </tbody>

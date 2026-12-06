@@ -1,5 +1,4 @@
 import {
-  Badge,
   Button,
   Icon,
   Toast,
@@ -10,6 +9,7 @@ import {
   UiPaginator,
   UiSelect,
   UiSortHeader,
+  UiStatus,
   UiTable,
   UiTableCount,
   UiTableEmpty,
@@ -33,7 +33,6 @@ type SubmissionFilter = '' | 'submitted' | 'pending' | 'unreviewed';
 @Component({
   selector: 'app-assignment-submissions-list',
   imports: [
-    Badge,
     Button,
     FormsModule,
     Icon,
@@ -43,6 +42,7 @@ type SubmissionFilter = '' | 'submitted' | 'pending' | 'unreviewed';
     UiPaginator,
     UiSelect,
     UiSortHeader,
+    UiStatus,
     UiTable,
     UiTableCount,
     UiTableEmpty,
@@ -140,23 +140,14 @@ type SubmissionFilter = '' | 'submitted' | 'pending' | 'unreviewed';
                     </td>
                     <td>
                       @if (submission) {
-                        <div class="flex flex-wrap gap-1">
-                          <span uiBadge tone="success" size="sm" class="gap-1">
-                            <ui-icon name="check" class="text-sm!" />
-                            Entregado
-                          </span>
+                        <div class="flex flex-wrap gap-x-4 gap-y-1">
+                          <span uiStatus tone="success">Entregado</span>
                           @if (submission.reviewedAt) {
-                            <span uiBadge tone="info" size="sm" class="gap-1">
-                              <ui-icon name="check-check" class="text-sm!" />
-                              Revisada
-                            </span>
+                            <span uiStatus tone="info">Revisada</span>
                           }
                         </div>
                       } @else {
-                        <span uiBadge tone="warning" size="sm" class="gap-1">
-                          <ui-icon name="clock" class="text-sm!" />
-                          Pendiente
-                        </span>
+                        <span uiStatus tone="warning">Pendiente</span>
                       }
                     </td>
                     <td class="text-ink-muted text-sm">

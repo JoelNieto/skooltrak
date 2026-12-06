@@ -6,8 +6,10 @@ import {
   Icon,
   Modal,
   Toast,
+  UiNum,
   UiRowAction,
   UiRowActions,
+  UiStatus,
   UiTable,
   UiTableEmpty,
   UiTableError,
@@ -24,6 +26,8 @@ import HabitMetricsForm from './habit-metrics-form';
   selector: 'app-habit-metrics',
   imports: [
     Breadcrumbs,
+    UiNum,
+    UiStatus,
     UiTable,
     Badge,
     Button,
@@ -66,7 +70,7 @@ import HabitMetricsForm from './habit-metrics-form';
             <th>Nombre</th>
             <th class="w-96">Descripción</th>
             <th>Estado</th>
-            <th>Orden</th>
+            <th uiNum>Orden</th>
             <th>Fecha de creación</th>
             <th>Acciones</th>
           </tr>
@@ -87,11 +91,11 @@ import HabitMetricsForm from './habit-metrics-form';
                   <td>{{ metric.name }}</td>
                   <td class="max-w-64 truncate">{{ metric.description || '-' }}</td>
                   <td>
-                    <span uiBadge [tone]="metric.active ? 'success' : 'danger'">
+                    <span uiStatus [tone]="metric.active ? 'success' : 'danger'">
                       {{ metric.active ? 'Activo' : 'Inactivo' }}
                     </span>
                   </td>
-                  <td>{{ metric.order }}</td>
+                  <td uiNum>{{ metric.order }}</td>
                   <td>{{ metric.createdAt | date: 'short' }}</td>
                   <td>
                     <ui-row-actions

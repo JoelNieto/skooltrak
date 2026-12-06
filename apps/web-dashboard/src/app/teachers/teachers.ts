@@ -1,5 +1,4 @@
 import {
-  Badge,
   Breadcrumbs,
   Button,
   Confirmation,
@@ -9,6 +8,7 @@ import {
   UiRowAction,
   UiRowActions,
   UiSortHeader,
+  UiStatus,
   UiTable,
   UiTableCount,
   UiTableEmpty,
@@ -41,7 +41,6 @@ type Teacher = Prisma.TeacherGetPayload<{ include: { user: true } }> & {
 @Component({
   selector: 'app-teachers',
   imports: [
-    Badge,
     Breadcrumbs,
     Button,
     DatePipe,
@@ -50,6 +49,7 @@ type Teacher = Prisma.TeacherGetPayload<{ include: { user: true } }> & {
     UiPaginator,
     UiRowActions,
     UiSortHeader,
+    UiStatus,
     UiTable,
     UiTableCount,
     UiTableEmpty,
@@ -118,15 +118,9 @@ type Teacher = Prisma.TeacherGetPayload<{ include: { user: true } }> & {
                         <div class="flex items-center gap-2">
                           {{ teacher.name }}
                           @if (teacher.user?.emailVerified) {
-                            <span uiBadge tone="success" size="sm" class="gap-1">
-                              <ui-icon name="circle-check" class="text-sm!" />
-                              Verificado
-                            </span>
+                            <span uiStatus tone="success">Verificado</span>
                           } @else {
-                            <span uiBadge tone="warning" size="sm" class="gap-1">
-                              <ui-icon name="clock" class="text-sm!" />
-                              Pendiente
-                            </span>
+                            <span uiStatus tone="warning">Pendiente</span>
                           }
                         </div>
                         <span class="text-sm text-ink-subtle">{{ teacher.user?.email }}</span>

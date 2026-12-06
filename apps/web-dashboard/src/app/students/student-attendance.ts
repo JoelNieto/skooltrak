@@ -1,18 +1,19 @@
 import {
   Badge,
-  BadgeTone,
   Button,
   Card,
   CardBody,
   Loader,
   PageHeader,
   StatCard,
+  StatusTone,
   UiField,
   UiFilterChip,
   UiFilterMenu,
   UiPaginator,
   UiSelect,
   UiSortHeader,
+  UiStatus,
   UiTable,
   UiTableCount,
   UiTableEmpty,
@@ -67,7 +68,7 @@ const STATUS_LABELS: Record<string, string> = {
   EXCUSED: 'Excusado',
 };
 
-const STATUS_TONES: Record<string, BadgeTone> = {
+const STATUS_TONES: Record<string, StatusTone> = {
   PRESENT: 'success',
   ABSENT: 'danger',
   LATE: 'warning',
@@ -93,6 +94,7 @@ const STATUS_TONES: Record<string, BadgeTone> = {
     UiPaginator,
     UiSelect,
     UiSortHeader,
+    UiStatus,
     UiTable,
     UiTableCount,
     UiTableEmpty,
@@ -189,7 +191,7 @@ const STATUS_TONES: Record<string, BadgeTone> = {
                       </td>
                       <td>{{ record.attendanceSession?.course?.subject?.name ?? '-' }}</td>
                       <td>
-                        <span uiBadge [tone]="statusTone(record.status)">
+                        <span uiStatus [tone]="statusTone(record.status)">
                           {{ getStatusLabel(record.status) }}
                         </span>
                       </td>
@@ -251,7 +253,7 @@ export default class StudentAttendance {
     return STATUS_LABELS[status] || status;
   }
 
-  statusTone(status: string): BadgeTone {
+  statusTone(status: string): StatusTone {
     return STATUS_TONES[status] || 'neutral';
   }
 }

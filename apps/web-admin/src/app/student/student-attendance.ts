@@ -1,9 +1,9 @@
-import { Badge, BadgeTone, Card, CardBody, EmptyState, PageHeader, StatCard, UiTable } from '#/ui';
+import { Card, CardBody, EmptyState, PageHeader, StatCard, StatusTone, UiStatus, UiTable } from '#/ui';
 import { Component } from '@angular/core';
 
 @Component({
   selector: 'app-student-attendance',
-  imports: [UiTable, Badge, Card, CardBody, EmptyState, PageHeader, StatCard],
+  imports: [UiStatus, UiTable, Card, CardBody, EmptyState, PageHeader, StatCard],
   template: `
     <lib-page-header
       title="Asistencia del estudiante"
@@ -35,7 +35,7 @@ import { Component } from '@angular/core';
                   <td>{{ entry.date }}</td>
                   <td>{{ entry.course }}</td>
                   <td>
-                    <span uiBadge [tone]="entry.tone">
+                    <span uiStatus [tone]="entry.tone">
                       {{ entry.status }}
                     </span>
                   </td>
@@ -69,7 +69,7 @@ import { Component } from '@angular/core';
   `,
 })
 export default class StudentAttendance {
-  attendance: { id: string; date: string; course: string; status: string; tone: BadgeTone; note: string }[] = [
+  attendance: { id: string; date: string; course: string; status: string; tone: StatusTone; note: string }[] = [
     {
       id: 'att-1',
       date: 'Mar 12',

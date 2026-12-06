@@ -1,9 +1,9 @@
-import { Badge, Card, CardBody, EmptyState, PageHeader, UiTable } from '#/ui';
+import { Card, CardBody, EmptyState, PageHeader, UiStatus, UiTable } from '#/ui';
 import { Component } from '@angular/core';
 
 @Component({
   selector: 'app-parent-management',
-  imports: [UiTable, Badge, Card, CardBody, EmptyState, PageHeader],
+  imports: [UiStatus, UiTable, Card, CardBody, EmptyState, PageHeader],
   template: `
     <lib-page-header
       [breadcrumbs]="[{ label: 'Inicio', link: '/' }, { label: 'Administración' }, { label: 'Padres' }]"
@@ -31,7 +31,7 @@ import { Component } from '@angular/core';
                   <td>{{ parent.name }}</td>
                   <td>{{ parent.children }}</td>
                   <td>
-                    <span uiBadge tone="success">Activo</span>
+                    <span uiStatus tone="success">Activo</span>
                   </td>
                 </tr>
               }

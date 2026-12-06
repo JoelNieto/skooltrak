@@ -1,13 +1,14 @@
 import {
-  Badge,
   Button,
   UiField,
   UiFilterChip,
   UiFilterMenu,
   UiInput,
+  UiNum,
   UiPaginator,
   UiSelect,
   UiSortHeader,
+  UiStatus,
   UiTable,
   UiTableCount,
   UiTableEmpty,
@@ -32,7 +33,6 @@ import { FinanceRefresh } from './finance-shell';
 @Component({
   selector: 'app-finance-payments',
   imports: [
-    Badge,
     Button,
     FormsModule,
     RouterLink,
@@ -40,9 +40,11 @@ import { FinanceRefresh } from './finance-shell';
     UiFilterChip,
     UiFilterMenu,
     UiInput,
+    UiNum,
     UiPaginator,
     UiSelect,
     UiSortHeader,
+    UiStatus,
     UiTable,
     UiTableCount,
     UiTableEmpty,
@@ -95,7 +97,7 @@ import { FinanceRefresh } from './finance-shell';
             <th>Cuenta</th>
             <th uiSortHeader="method">Método</th>
             <th>Referencia</th>
-            <th uiSortHeader="amount" class="text-right">Monto</th>
+            <th uiSortHeader="amount" uiNum>Monto</th>
           </tr>
         </thead>
         @switch (list.phase()) {
@@ -112,7 +114,7 @@ import { FinanceRefresh } from './finance-shell';
                   <td>
                     <a class="link link-primary font-mono" [routerLink]="['/financial-module/payments', p.id]">{{ p.receiptNumber }}</a>
                     @if (p.status === 'VOIDED') {
-                      <span uiBadge size="sm" tone="danger" class="ml-2">Anulado</span>
+                      <span uiStatus tone="danger" class="ml-2">Anulado</span>
                     }
                   </td>
                   <td class="whitespace-nowrap">{{ date(p.receivedAt) }}</td>
@@ -122,7 +124,7 @@ import { FinanceRefresh } from './finance-shell';
                   </td>
                   <td>{{ methodLabel[p.method] }}</td>
                   <td class="font-mono text-sm">{{ p.reference ?? '—' }}</td>
-                  <td class="text-right font-semibold" [class.line-through]="p.status === 'VOIDED'">{{ fmt(p.amount) }}</td>
+                  <td uiNum class="font-semibold" [class.line-through]="p.status === 'VOIDED'">{{ fmt(p.amount) }}</td>
                 </tr>
               } @empty {
                 @if (query.filtered()) {

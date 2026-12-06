@@ -1,12 +1,14 @@
 import {
-  Badge,
   Icon,
+  StatusTone,
   UiCheckbox,
   UiChoice,
   UiFilterChip,
   UiFilterMenu,
+  UiNum,
   UiPaginator,
   UiSortHeader,
+  UiStatus,
   UiTable,
   UiTableCount,
   UiTableEmpty,
@@ -32,7 +34,6 @@ import { FinanceRefresh } from './finance-shell';
 @Component({
   selector: 'app-finance-accounts',
   imports: [
-    Badge,
     FormsModule,
     Icon,
     RouterLink,
@@ -40,8 +41,10 @@ import { FinanceRefresh } from './finance-shell';
     UiChoice,
     UiFilterChip,
     UiFilterMenu,
+    UiNum,
     UiPaginator,
     UiSortHeader,
+    UiStatus,
     UiTable,
     UiTableCount,
     UiTableEmpty,
@@ -75,9 +78,9 @@ import { FinanceRefresh } from './finance-shell';
             <th uiSortHeader="name">Cuenta</th>
             <th>Acudientes</th>
             <th>Estudiantes</th>
-            <th uiSortHeader="dueAmount" class="text-right">Por pagar</th>
-            <th uiSortHeader="overdueAmount" class="text-right">Vencido</th>
-            <th uiSortHeader="creditAmount" class="text-right">Saldo a favor</th>
+            <th uiSortHeader="dueAmount" uiNum>Por pagar</th>
+            <th uiSortHeader="overdueAmount" uiNum>Vencido</th>
+            <th uiSortHeader="creditAmount" uiNum>Saldo a favor</th>
           </tr>
         </thead>
         @switch (list.phase()) {
@@ -111,15 +114,15 @@ import { FinanceRefresh } from './finance-shell';
                       </div>
                     }
                   </td>
-                  <td class="text-right font-semibold text-ink-strong">{{ fmt(a.dueAmount) }}</td>
-                  <td class="text-right">
+                  <td uiNum class="font-semibold text-ink-strong">{{ fmt(a.dueAmount) }}</td>
+                  <td uiNum>
                     @if (a.overdueAmount > 0) {
-                      <span uiBadge size="sm" [tone]="overdueTone(a)">{{ fmt(a.overdueAmount) }} · {{ days(a.overdueDays) }}</span>
+                      <span uiStatus [tone]="overdueTone(a)">{{ fmt(a.overdueAmount) }} · {{ days(a.overdueDays) }}</span>
                     } @else {
                       <span class="text-ink-subtle">—</span>
                     }
                   </td>
-                  <td class="text-right">
+                  <td uiNum>
                     @if (a.creditAmount > 0) {
                       <span class="font-semibold text-success">{{ fmt(a.creditAmount) }}</span>
                     } @else {
@@ -195,7 +198,7 @@ export default class AccountsPage {
   }
 
   /** Past 60 days the overdue badge turns red. */
-  protected overdueTone(a: FinanceAccountSummary) {
+  protected overdueTone(a: FinanceAccountSummary): StatusTone {
     return (a.overdueDays ?? 0) > 60 ? 'danger' : 'warning';
   }
 }

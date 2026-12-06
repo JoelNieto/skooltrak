@@ -502,6 +502,71 @@ h3 {
   }
 }
 
+/* Dense rows (DSG-001-S07): 14px text, 8px / 12px cell padding (a row is about 36px; the first and
+ * last cells keep the 1rem inset above). Headers are 13px. density="compact" (table-sm) keeps its
+ * 12px grid text and header size, so the gradebook and other compact grids don't move. Unlayered so
+ * it beats DaisyUI's layered cell padding; :where() keeps the first/last-cell rules stronger. */
+.table.ui-table :where(th, td) {
+  padding-block: 0.5rem;
+  padding-inline: 0.75rem;
+}
+.table.ui-table:not(.table-sm) > thead > tr > th {
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+/* The row-actions trigger shrinks to 1.5rem (the WCAG 2.2 minimum target) and overlaps the cell
+ * padding, so a row with a menu is as tall as one without. */
+.table.ui-table .ui-row-actions {
+  margin-block: -0.25rem;
+  vertical-align: middle;
+  > .btn {
+    --size: 1.5rem;
+  }
+}
+
+/* Numeric cell (uiNum on th / td): right-aligned tabular figures. A sortable header on a number
+ * column sits flush right (the button's hover pad hangs into the cell padding on the right edge). */
+.ui-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums; /* same as type-num; plain CSS here */
+}
+th.ui-num .ui-sort-button {
+  margin-inline: 0 -0.375rem;
+}
+
+/* Status (uiStatus): an 8px dot in the tone's colour, then the label in normal ink. No fill. */
+.ui-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--ui-ink);
+  white-space: nowrap;
+  --ui-status-color: var(--ui-ink-muted);
+  &.ui-status-action {
+    --ui-status-color: var(--ui-action-default);
+  }
+  &.ui-status-info {
+    --ui-status-color: var(--color-info);
+  }
+  &.ui-status-success {
+    --ui-status-color: var(--color-success);
+  }
+  &.ui-status-warning {
+    --ui-status-color: var(--color-warning);
+  }
+  &.ui-status-danger {
+    --ui-status-color: var(--color-error);
+  }
+}
+.ui-status-dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background-color: var(--ui-status-color);
+}
+
 /* Skeleton (uiSkeleton): a flat pulse on the sunken surface. Unlayered to replace DaisyUI's
  * gradient shimmer (the brand uses flat fills). */
 .skeleton.ui-skeleton {
@@ -519,9 +584,9 @@ h3 {
 }
 .ui-table-skeleton-bar {
   height: 0.875rem;
-  /* Same height as a list row with its row-actions button (2rem), so swapping skeleton for rows
-   * doesn't shift the page. */
-  margin-block: 0.5625rem;
+  /* Same height as a dense row (one 1.25rem text line), so swapping skeleton for rows doesn't shift
+   * the page. */
+  margin-block: 0.1875rem;
 }
 
 /* Rows fade in when they replace the skeleton, and dim while a new page / sort / search loads

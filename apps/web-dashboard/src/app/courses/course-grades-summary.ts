@@ -1,4 +1,4 @@
-import { Badge, BadgeTone, Meter, UiField, UiSelect, UiTable } from '#/ui';
+import { Badge, BadgeTone, Meter, UiField, UiNum, UiSelect, UiTable } from '#/ui';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import { Component, input, linkedSignal } from '@angular/core';
@@ -35,7 +35,7 @@ const BAND: Record<'AL_DIA' | 'EN_RIESGO', { label: string; tone: BadgeTone }> =
  */
 @Component({
   selector: 'app-course-grades-summary',
-  imports: [Badge, DatePipe, DecimalPipe, FormsModule, Meter, UiField, UiSelect, UiTable],
+  imports: [Badge, DatePipe, DecimalPipe, FormsModule, Meter, UiField, UiNum, UiSelect, UiTable],
   template: `
     @if (summary.value(); as s) {
       @if (!compact() && s.periods.length) {
@@ -106,7 +106,7 @@ const BAND: Record<'AL_DIA' | 'EN_RIESGO', { label: string; tone: BadgeTone }> =
                 <th>Categoría</th>
                 <th>Fecha</th>
                 <th>Comentario</th>
-                <th class="text-end">Nota</th>
+                <th uiNum>Nota</th>
               </tr>
             </thead>
             <tbody>
@@ -116,7 +116,7 @@ const BAND: Record<'AL_DIA' | 'EN_RIESGO', { label: string; tone: BadgeTone }> =
                   <td>{{ grade.bucket }}</td>
                   <td>{{ grade.date | date: 'dd/MM/yyyy' : 'UTC' }}</td>
                   <td class="text-sm text-ink-muted">{{ grade.comment }}</td>
-                  <td class="text-end type-num" [class.text-error]="isBelow(grade.score, s)">
+                  <td uiNum [class.text-error]="isBelow(grade.score, s)">
                     {{ grade.excused ? 'Exenta' : grade.score === null ? '—' : (grade.score | number: '1.1-1') }}
                   </td>
                 </tr>

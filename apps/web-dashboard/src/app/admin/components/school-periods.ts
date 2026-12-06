@@ -1,12 +1,12 @@
 import {
   Alert,
-  Badge,
   Button,
   Confirmation,
   Icon,
   Modal,
   Toast,
   UiField,
+  UiNum,
   UiPaginator,
   UiRowAction,
   UiRowActions,
@@ -43,12 +43,12 @@ const nextDay = (iso: string) => {
   selector: 'app-school-periods',
   imports: [
     Alert,
-    Badge,
     Button,
     DatePipe,
     FormsModule,
     Icon,
     UiField,
+    UiNum,
     UiPaginator,
     UiRowActions,
     UiSelect,
@@ -117,7 +117,7 @@ const nextDay = (iso: string) => {
               <th uiSortHeader="shortName">Nombre corto</th>
               <th uiSortHeader="startDate">Inicio</th>
               <th uiSortHeader="endDate">Fin</th>
-              <th>Calificaciones y hábitos</th>
+              <th uiNum>Calificaciones y hábitos</th>
               @if (editable()) {
                 <th><span class="sr-only">Acciones</span></th>
               }
@@ -140,9 +140,9 @@ const nextDay = (iso: string) => {
                     <td>{{ period.shortName || '—' }}</td>
                     <td>{{ period.startDate | date: 'dd/MM/yyyy' : 'UTC' }}</td>
                     <td>{{ period.endDate | date: 'dd/MM/yyyy' : 'UTC' }}</td>
-                    <td>
+                    <td uiNum>
                       @if (period.usage) {
-                        <span uiBadge size="sm">{{ period.usage }}</span>
+                        {{ period.usage }}
                       } @else {
                         <span class="text-ink-subtle">—</span>
                       }

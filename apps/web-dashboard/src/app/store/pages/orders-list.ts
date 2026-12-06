@@ -12,6 +12,7 @@ import {
   UiField,
   UiFilterChip,
   UiFilterMenu,
+  UiNum,
   UiPaginator,
   UiSelect,
   UiSortHeader,
@@ -39,6 +40,7 @@ import {
     UiField,
     UiFilterChip,
     UiFilterMenu,
+    UiNum,
     UiPaginator,
     UiSelect,
     UiSortHeader,
@@ -82,7 +84,7 @@ import {
               <th uiSortHeader="createdAt">Fecha</th>
               <th uiSortHeader="status">Estado</th>
               <th uiSortHeader="paymentStatus">Pago</th>
-              <th uiSortHeader="total">Total</th>
+              <th uiSortHeader="total" uiNum>Total</th>
               <th><span class="sr-only">Detalle</span></th>
             </tr>
           </thead>
@@ -102,7 +104,7 @@ import {
                     <td>{{ o.createdAt | date: 'short' }}</td>
                     <td>{{ o.status }}</td>
                     <td>{{ o.paymentStatus }}</td>
-                    <td>{{ formatPrice(o.total) }}</td>
+                    <td uiNum>{{ formatPrice(o.total) }}</td>
                     <td>
                       <a [routerLink]="[o.id]" class="link link-primary">Detalle</a>
                     </td>

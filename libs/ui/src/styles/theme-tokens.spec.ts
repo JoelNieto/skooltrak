@@ -152,6 +152,20 @@ describe('theme tokens: contrast floors (BR-DSG-001.1)', () => {
       for (const surface of surfaces) expect(contrast(text, surface)).toBeGreaterThanOrEqual(4.5);
     });
 
+    it('@BR-DSG-001.1 status dots (uiStatus) are at least 3:1 on surface-1', () => {
+      const dots: Record<string, Rgb> = {
+        neutral: rgbOf(theme === 'light' ? 'ui-p-ink-muted' : 'ui-p-mist-muted'),
+        action: rgbOf(theme === 'light' ? 'ui-p-track-blue' : 'ui-p-track-blue-dark'),
+        info: themeRgb(theme, 'color-info'),
+        success: themeRgb(theme, 'color-success'),
+        warning: themeRgb(theme, 'color-warning'),
+        danger: themeRgb(theme, 'color-error'),
+      };
+      for (const [tone, dot] of Object.entries(dots)) {
+        expect({ tone, ratio: contrast(dot, surfaces[1]) >= 3 }).toEqual({ tone, ratio: true });
+      }
+    });
+
     it('@BR-DSG-001.1 control borders are at least 3:1 on surface-1', () => {
       expect(
         contrast(rgbOf(theme === 'light' ? 'ui-p-control' : 'ui-p-night-control'), surfaces[1]),

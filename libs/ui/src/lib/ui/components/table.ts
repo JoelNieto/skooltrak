@@ -66,6 +66,17 @@ export class UiTable {
 }
 
 /**
+ * Numeric cell: `<th uiNum>` / `<td uiNum>` right-aligns the column with tabular figures (amounts,
+ * counts, sizes). Put it on the header and on every cell of the column; a sortable header
+ * (`<th uiSortHeader="total" uiNum>`) sits flush right too. Same as the `.ui-num` class.
+ */
+@Directive({
+  selector: 'th[uiNum], td[uiNum]',
+  host: { class: 'ui-num' },
+})
+export class UiNum {}
+
+/**
  * A sortable column header: `<th uiSortHeader="name">Nombre</th>` inside a `table[uiTable]`.
  * Renders the label as a button (keyboard and screen readers) and sets aria-sort on the header.
  */

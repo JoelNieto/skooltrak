@@ -10,6 +10,8 @@ import {
   untracked,
   WritableSignal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import type { UiTableSort } from '../components/table';
 
 /** Filter values a table starts with: `{ status: '', groups: [] as string[], overdue: false }`. */
@@ -26,6 +28,15 @@ export interface TableQueryOptions<F extends TableFilters> {
   filters?: F;
   /** Search waits this long after the last keystroke (ms). Clearing the box applies at once. */
   debounce?: number;
+  /**
+   * Keep the state in the page URL (opt-in; without it nothing touches the router). `true` syncs
+   * search, sort, page, page size and every string filter as query params `search`, `orderBy`,
+   * `orderDirection`, `page`, `pageSize` and `<filterKey>`. Values equal to the defaults stay out of the URL;
+   * invalid ones (unknown sort key, page size not in `pageSizes`, page < 1) fall back to the default.
+   * Filters whose "off" value is not a string (booleans, arrays) are not synced.
+   * `{ sortKeys }` also restricts `orderBy` to those keys (the table's `uiSortHeader` values).
+   */
+  url?: true | { sortKeys?: readonly string[] };
 }
 
 /** What a list endpoint receives: the shared `FetchDataQueryDto` names (page, pageSize, search, orderBy, orderDirection). */
@@ -96,6 +107,16 @@ export const DEFAULT_PAGE_SIZES: readonly number[] = [10, 25, 50];
  *   </ui-table-panel>
  *
  * Lists the browser already holds in full go through clientRows() with the same query.
+ *
+ * To keep the view in the URL (reload, shared link, Back button), opt in with `url`:
+ *
+ *   readonly query = tableQuery({
+ *     sort: { active: 'name', direction: 'asc' },
+ *     filters: { status: '' },
+ *     url: { sortKeys: ['name', 'code'] },
+ *   });
+ *
+ * Changes push a history entry (Back undoes the last one); typing in the search replaces the entry.
  */
 export function tableQuery<F extends TableFilters = Record<never, never>>(
   options: TableQueryOptions<F>,
@@ -105,8 +126,49 @@ export function tableQuery<F extends TableFilters = Record<never, never>>(
   const delay = options.debounce ?? 300;
   const server = isPlatformServer(inject(PLATFORM_ID));
 
-  const search = signal('');
-  const term = signal('');
+  const urlOption = options.url;
+  const route = urlOption ? inject(ActivatedRoute, { optional: true }) : null;
+  const router = urlOption ? inject(Router, { optional: true }) : null;
+  const sync = route && router ? { route, router } : null;
+  const sortKeys = typeof urlOption === 'object' ? urlOption.sortKeys : undefined;
+  const defaultSize = options.pageSize ?? pageSizes[0];
+  const syncedFilters = Object.keys(defaults).filter((key) => typeof defaults[key] === 'string');
+
+  const readUrl = (map: ParamMap): UrlState => {
+    const orderBy = map.get('orderBy');
+    const direction = map.get('orderDirection');
+    const page = map.get('page');
+    const size = Number(map.get('pageSize'));
+    return {
+      search: (map.get('search') ?? '').trim(),
+      sort: {
+        active: orderBy && (!sortKeys || sortKeys.includes(orderBy)) ? orderBy : options.sort.active,
+        direction: direction === 'asc' || direction === 'desc' ? direction : options.sort.direction,
+      },
+      page: page && /^\d+$/.test(page) && Number(page) >= 1 ? Number(page) : 1,
+      pageSize: pageSizes.includes(size) ? size : defaultSize,
+      filters: Object.fromEntries(syncedFilters.map((key) => [key, map.get(key) ?? (defaults[key] as string)])),
+    };
+  };
+  /** The query params for a state; `null` for a default, so `merge` removes it from the URL. */
+  const toParams = (state: UrlState): Record<string, string | null> => {
+    const { sort: base } = options;
+    const sorted = state.sort.active !== base.active || state.sort.direction !== base.direction;
+    return {
+      search: state.search || null,
+      orderBy: sorted ? state.sort.active : null,
+      orderDirection: sorted ? state.sort.direction : null,
+      page: state.page > 1 ? String(state.page) : null,
+      pageSize: state.pageSize !== defaultSize ? String(state.pageSize) : null,
+      ...Object.fromEntries(
+        syncedFilters.map((key) => [key, state.filters[key] !== defaults[key] ? state.filters[key] : null]),
+      ),
+    };
+  };
+  const initial = sync ? readUrl(sync.route.snapshot.queryParamMap) : null;
+
+  const search = signal(initial?.search ?? '');
+  const term = signal(initial?.search ?? '');
   effect((onCleanup) => {
     const next = search().trim();
     if (next === untracked(term)) return;
@@ -119,19 +181,20 @@ export function tableQuery<F extends TableFilters = Record<never, never>>(
     onCleanup(() => clearTimeout(timer));
   });
 
-  const sort = signal<UiTableSort | null>(options.sort);
+  const sort = signal<UiTableSort | null>(initial?.sort ?? options.sort);
   const activeSort = computed(() => sort() ?? options.sort);
-  const pageSize = signal(options.pageSize ?? pageSizes[0]);
+  const pageSize = signal(initial?.pageSize ?? defaultSize);
   const filters = Object.fromEntries(
-    Object.entries(defaults).map(([key, value]) => [key, signal(value)]),
+    Object.entries(defaults).map(([key, value]) => [key, signal(initial?.filters[key] ?? value)]),
   ) as unknown as { [K in keyof F]: WritableSignal<F[K]> };
   const filterValues = computed(
     () => Object.fromEntries(Object.entries(filters).map(([key, s]) => [key, (s as Signal<unknown>)()])) as F,
   );
 
-  const page = linkedSignal({
+  const page = linkedSignal<readonly [string, UiTableSort, number, F], number>({
     source: () => [term(), activeSort(), pageSize(), filterValues()] as const,
-    computation: () => 1,
+    // The first value is the URL's page; after that, any change to the source goes back to 1.
+    computation: (_, previous) => (previous ? 1 : (initial?.page ?? 1)),
   });
 
   const activeFilters = computed(() => {
@@ -142,6 +205,56 @@ export function tableQuery<F extends TableFilters = Record<never, never>>(
   const clearFilters = () => {
     for (const [key, s] of Object.entries(filters)) (s as WritableSignal<unknown>).set(defaults[key]);
   };
+
+  if (sync) {
+    const current = (): UrlState => ({
+      search: term(),
+      sort: activeSort(),
+      page: page(),
+      pageSize: pageSize(),
+      filters: filterValues() as Record<string, string>,
+    });
+    const sameParams = (a: Record<string, string | null>, b: Record<string, string | null>) =>
+      Object.keys(a).every((key) => (a[key] ?? null) === (b[key] ?? null));
+
+    // Back / forward (and links): apply the URL when it differs from the state.
+    sync.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((map) => {
+      const next = readUrl(map);
+      const now = current();
+      if (sameParams(toParams(next), toParams(now))) return;
+      search.set(next.search);
+      term.set(next.search);
+      if (next.sort.active !== now.sort.active || next.sort.direction !== now.sort.direction) sort.set(next.sort);
+      pageSize.set(next.pageSize);
+      for (const key of syncedFilters) (filters[key as keyof F] as WritableSignal<unknown>).set(next.filters[key]);
+      // Last: the other changes send the page back to 1, and the URL's page wins.
+      page.set(next.page);
+    });
+
+    // State to URL. Not on the server: there is no URL to rewrite.
+    if (!server) {
+      let previous: { term: string; rest: string } | null = null;
+      effect(() => {
+        const state = current();
+        const rest = JSON.stringify([state.sort, state.pageSize, state.filters]);
+        untracked(() => {
+          const params = toParams(state);
+          const before = previous;
+          previous = { term: state.search, rest };
+          const url = sync.route.snapshot.queryParamMap;
+          if (Object.keys(params).every((key) => (params[key] ?? null) === (url.get(key) ?? null))) return;
+          // The first write only tidies an invalid URL; typing in the search must not add an entry per keystroke.
+          const replaceUrl = !before || (before.term !== state.search && before.rest === rest);
+          void sync.router.navigate([], {
+            relativeTo: sync.route,
+            queryParams: params,
+            queryParamsHandling: 'merge',
+            replaceUrl,
+          });
+        });
+      });
+    }
+  }
 
   return {
     search,
@@ -168,6 +281,14 @@ export function tableQuery<F extends TableFilters = Record<never, never>>(
       clearFilters();
     },
   };
+}
+
+interface UrlState {
+  search: string;
+  sort: UiTableSort;
+  page: number;
+  pageSize: number;
+  filters: Record<string, string>;
 }
 
 function sameValue(a: unknown, b: unknown): boolean {

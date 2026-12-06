@@ -50,4 +50,42 @@ describe('uiChip', () => {
     const { buttons } = setup();
     expect(buttons[0].querySelector('.ui-chip__count')?.textContent).toBe('2');
   });
+
+  it('is medium and neutral by default', () => {
+    const { buttons } = setup();
+    expect(buttons[1].classList).toContain('h-10');
+    expect(buttons[1].classList).toContain('px-4');
+    expect(buttons[1].classList).toContain('border-line-control');
+    expect(buttons[1].classList).not.toContain('ui-chip--warning');
+  });
+
+  describe('size and tone', () => {
+    @Component({
+      imports: [Chip],
+      template: `
+        <button uiChip size="sm" tone="warning" [pressed]="pressed()">Sin docente</button>
+      `,
+    })
+    class Small {
+      pressed = signal(false);
+    }
+
+    it('is compact with the warning outline, and fills like any chip once pressed', () => {
+      TestBed.configureTestingModule({ imports: [Small] });
+      const fixture = TestBed.createComponent(Small);
+      fixture.detectChanges();
+      const button = (fixture.nativeElement as HTMLElement).querySelector('button') as HTMLButtonElement;
+      expect(button.classList).toContain('h-8');
+      expect(button.classList).toContain('px-3');
+      expect(button.classList).not.toContain('h-10');
+      expect(button.classList).toContain('border-warning');
+      expect(button.classList).not.toContain('border-line-control');
+
+      fixture.componentInstance.pressed.set(true);
+      fixture.detectChanges();
+      expect(button.classList).toContain('bg-ink-strong');
+      expect(button.classList).toContain('border-ink-strong');
+      expect(button.classList).not.toContain('border-warning');
+    });
+  });
 });

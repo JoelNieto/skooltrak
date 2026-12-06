@@ -141,43 +141,59 @@ type CourseNeed = 'no-teacher' | 'no-students' | 'no-schedule';
                 (remove)="query.filters.subjectId.set('')"
               />
             }
-            @if (query.filters.teacherId()) {
+            <!-- "Sin docente", the area and the needs show as the pressed quick chips below. -->
+            @if (namedTeacherId()) {
               <ui-filter-chip [label]="teacherChipLabel()" (remove)="query.filters.teacherId.set('')" />
-            }
-            @if (query.filters.area()) {
-              <ui-filter-chip [label]="'Área: ' + selectedAreaLabel()" (remove)="query.filters.area.set('')" />
-            }
-            @if (query.filters.needs()) {
-              <ui-filter-chip [label]="needsChipLabel()" (remove)="query.filters.needs.set('')" />
             }
             <button uiButton variant="ghost" size="sm" type="button" (click)="query.clear()">Limpiar filtros</button>
           </ng-container>
         }
       </ui-table-toolbar>
-      @if (areas().length) {
-        <div class="flex flex-wrap gap-2 px-4 pb-3" role="group" aria-label="Filtrar por área">
-          <button uiChip [pressed]="!query.filters.area()" (click)="query.filters.area.set('')">Todas</button>
-          @for (area of areas(); track area.key) {
-            <button uiChip [pressed]="query.filters.area() === area.key" (click)="query.filters.area.set(area.key)">
-              {{ area.label }}
-              <span uiChipCount>{{ area.count }}</span>
-            </button>
+      @if (areas().length || attention().length) {
+        <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 pb-3">
+          @if (areas().length) {
+            <div class="flex flex-wrap gap-2" role="group" aria-label="Filtrar por área">
+              <button
+                uiChip
+                size="sm"
+                [pressed]="!query.filters.area()"
+                [attr.aria-label]="countLabel('Todas', totalAreaCount())"
+                (click)="query.filters.area.set('')"
+              >
+                Todas
+                <span uiChipCount aria-hidden="true">{{ totalAreaCount() }}</span>
+              </button>
+              @for (area of areas(); track area.key) {
+                <button
+                  uiChip
+                  size="sm"
+                  [pressed]="query.filters.area() === area.key"
+                  [attr.aria-label]="countLabel(area.label, area.count)"
+                  (click)="query.filters.area.set(area.key)"
+                >
+                  {{ area.label }}
+                  <span uiChipCount aria-hidden="true">{{ area.count }}</span>
+                </button>
+              }
+            </div>
           }
-        </div>
-      }
-      @if (attention().length) {
-        <div class="flex flex-wrap items-center gap-2 px-4 pb-3" role="group" aria-label="Necesitan atención">
-          <span class="text-sm font-semibold text-ink-muted">Necesitan atención</span>
-          @for (need of attention(); track need.key) {
-            <button
-              uiChip
-              [pressed]="need.pressed"
-              [attr.aria-label]="need.label + ', ' + need.count + (need.count === 1 ? ' curso' : ' cursos')"
-              (click)="toggleNeed(need.key)"
-            >
-              {{ need.label }}
-              <span uiChipCount aria-hidden="true">{{ need.count }}</span>
-            </button>
+          @if (attention().length) {
+            <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Necesitan atención">
+              <span class="text-sm font-semibold text-ink-muted">Necesitan atención</span>
+              @for (need of attention(); track need.key) {
+                <button
+                  uiChip
+                  size="sm"
+                  tone="warning"
+                  [pressed]="need.pressed"
+                  [attr.aria-label]="countLabel(need.label, need.count)"
+                  (click)="toggleNeed(need.key)"
+                >
+                  {{ need.label }}
+                  <span uiChipCount aria-hidden="true">{{ need.count }}</span>
+                </button>
+              }
+            </div>
           }
         </div>
       }
@@ -258,19 +274,16 @@ export default class Courses {
   protected readonly selectedSubjectName = computed(
     () => (this.subjects.value()?.data ?? []).find((x) => x.id === this.query.filters.subjectId())?.name ?? '',
   );
-  protected readonly teacherChipLabel = computed(() => {
+  /** The chosen teacher, unless it is "none" (that one shows as the "Sin docente" quick chip). */
+  protected readonly namedTeacherId = computed(() => {
     const id = this.query.filters.teacherId();
-    if (id === NO_TEACHER) return 'Sin docente';
-    return `Docente: ${(this.teachers.value()?.data ?? []).find((x) => x.id === id)?.name ?? ''}`;
+    return id === NO_TEACHER ? '' : id;
   });
-  protected readonly areas = computed(() => this.facetsList.rows()?.areas ?? []);
-  protected readonly selectedAreaLabel = computed(() => {
-    const key = this.query.filters.area();
-    return this.areas().find((a) => a.key === key)?.label ?? (key === '__other__' ? 'Otras' : key);
-  });
-  protected readonly needsChipLabel = computed(() =>
-    this.query.filters.needs() === 'no-schedule' ? 'Sin horario' : 'Sin estudiantes',
+  protected readonly teacherChipLabel = computed(
+    () => `Docente: ${(this.teachers.value()?.data ?? []).find((x) => x.id === this.namedTeacherId())?.name ?? ''}`,
   );
+  protected readonly areas = computed(() => this.facetsList.rows()?.areas ?? []);
+  protected readonly totalAreaCount = computed(() => this.areas().reduce((sum, area) => sum + area.count, 0));
   /**
    * The "Necesitan atención" chips with something to show (FR-ACA-002.6). "Sin docente" is the
    * teacher filter's "none" (BR .5), the other two the `needs` filter.
@@ -301,6 +314,8 @@ export default class Courses {
   protected readonly query = tableQuery({
     sort: { active: 'name', direction: 'asc' },
     filters: { degreeId: '', studyPlanId: '', subjectId: '', teacherId: '', area: '', needs: '' },
+    // FR-ACA-002.9: the view lives in the URL; sort keys are the table's uiSortHeader values.
+    url: { sortKeys: ['name', 'shortName', 'code', 'subject', 'studyPlan', 'teacher', 'students'] },
   });
 
   public total = computed(() => this.coursesList.rows()?.meta.total ?? 0);
@@ -379,6 +394,11 @@ export default class Courses {
         this.query.filters.studyPlanId.set('');
       }
     });
+  }
+
+  /** "Exactas, 3 cursos": the chip's name for assistive tech, whose count is aria-hidden. */
+  protected countLabel(label: string, count: number): string {
+    return `${label}, ${count} ${count === 1 ? 'curso' : 'cursos'}`;
   }
 
   /** Sets or clears a "Necesitan atención" chip; "Sin docente" is the teacher filter's "none" (BR .5). */

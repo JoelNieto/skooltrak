@@ -1,5 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { Location } from '@angular/common';
 import { clientRows, normalizeSearch, tableQuery } from './table-query';
 
 interface Row {
@@ -91,6 +93,143 @@ describe('tableQuery', () => {
     const { query } = setup();
     query.sort.set(null);
     expect(query.order()).toEqual({ active: 'name', direction: 'asc' });
+  });
+});
+
+describe('tableQuery with url', () => {
+  const SORT_KEYS = ['name', 'code'];
+  const wait = (ms = 30) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  async function urlSetup(start = '/') {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const router = TestBed.inject(Router);
+    const location = TestBed.inject(Location);
+    router.initialNavigation(); // listens to the browser's Back / Forward
+    await router.navigateByUrl(start);
+    const navigate = vi.spyOn(router, 'navigate');
+    const query = TestBed.runInInjectionContext(() =>
+      tableQuery({
+        sort: { active: 'name', direction: 'asc' },
+        filters: { group: '', teacher: '', tags: [] as string[] },
+        url: { sortKeys: SORT_KEYS },
+      }),
+    );
+    const settle = async () => {
+      TestBed.tick();
+      await wait();
+      TestBed.tick();
+    };
+    await settle();
+    navigate.mockClear();
+    return { query, router, location, navigate, settle };
+  }
+
+  it('reads the initial state from the URL', async () => {
+    const { query } = await urlSetup(
+      '/?search=mat&orderBy=code&orderDirection=desc&page=3&pageSize=25&group=A&teacher=t1',
+    );
+    expect(query.search()).toBe('mat');
+    expect(query.term()).toBe('mat');
+    expect(query.params()).toEqual({ page: 3, pageSize: 25, search: 'mat', orderBy: 'code', orderDirection: 'desc' });
+    expect(query.filters.group()).toBe('A');
+    expect(query.filters.teacher()).toBe('t1');
+    expect(query.filters.tags()).toEqual([]);
+  });
+
+  it('falls back to the defaults for invalid values and cleans the URL', async () => {
+    const { query, router } = await urlSetup('/?orderBy=nope&orderDirection=up&pageSize=7&page=0');
+    expect(query.params()).toEqual({ page: 1, pageSize: 10, orderBy: 'name', orderDirection: 'asc' });
+    expect(router.url).toBe('/');
+  });
+
+  it('ignores a page that is not a number', async () => {
+    const { query } = await urlSetup('/?page=abc');
+    expect(query.page()).toBe(1);
+  });
+
+  it('keeps the page from the URL through the initial values', async () => {
+    const { query, settle } = await urlSetup('/?page=4&group=A&search=x');
+    await settle();
+    expect(query.page()).toBe(4);
+    query.filters.group.set('B');
+    await settle();
+    expect(query.page()).toBe(1);
+  });
+
+  it('writes changes and leaves defaults out of the URL', async () => {
+    const { query, router, settle } = await urlSetup();
+    query.filters.group.set('A');
+    query.sort.set({ active: 'code', direction: 'desc' });
+    query.pageSize.set(25);
+    await settle();
+    expect(router.url).toBe('/?orderBy=code&orderDirection=desc&pageSize=25&group=A');
+    query.page.set(2);
+    await settle();
+    expect(router.url).toContain('page=2');
+    query.clearFilters();
+    query.sort.set({ active: 'name', direction: 'asc' });
+    query.pageSize.set(10);
+    await settle();
+    expect(router.url).toBe('/');
+  });
+
+  it('replaces the history entry for the search and pushes one for a filter', async () => {
+    const { query, navigate, router, settle } = await urlSetup();
+    query.search.set('mat');
+    TestBed.tick();
+    await wait(350);
+    TestBed.tick();
+    await wait();
+    expect(router.url).toBe('/?search=mat');
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate.mock.calls[0][1]).toMatchObject({ replaceUrl: true, queryParamsHandling: 'merge' });
+
+    query.filters.group.set('A');
+    await settle();
+    expect(navigate).toHaveBeenCalledTimes(2);
+    expect(navigate.mock.calls[1][1]).toMatchObject({ replaceUrl: false });
+  });
+
+  it('applies the URL on back and forward', async () => {
+    const { query, router, location, settle } = await urlSetup();
+    query.filters.group.set('A');
+    await settle();
+    query.filters.teacher.set('t1');
+    await settle();
+    expect(router.url).toBe('/?group=A&teacher=t1');
+    location.back();
+    await settle();
+    expect(query.filters.group()).toBe('A');
+    expect(query.filters.teacher()).toBe('');
+    expect(router.url).toBe('/?group=A');
+    location.forward();
+    await settle();
+    expect(query.filters.teacher()).toBe('t1');
+  });
+
+  it('applies a page from the URL on navigation without resetting it', async () => {
+    const { query, router, settle } = await urlSetup('/?group=A');
+    await router.navigateByUrl('/?group=B&page=3');
+    await settle();
+    expect(query.filters.group()).toBe('B');
+    expect(query.page()).toBe(3);
+  });
+
+  it('does nothing to the router without the url option', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/?page=3&group=A');
+    const navigate = vi.spyOn(router, 'navigate');
+    const query = TestBed.runInInjectionContext(() =>
+      tableQuery({ sort: { active: 'name', direction: 'asc' }, filters: { group: '' } }),
+    );
+    query.filters.group.set('B');
+    TestBed.tick();
+    await wait();
+    expect(query.page()).toBe(1);
+    expect(query.filters.group()).toBe('B');
+    expect(navigate).not.toHaveBeenCalled();
+    expect(router.url).toBe('/?page=3&group=A');
   });
 });
 

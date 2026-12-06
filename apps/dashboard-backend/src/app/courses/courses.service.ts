@@ -1,6 +1,6 @@
 import { Prisma } from '@generated/prisma';
 
-import { FetchDataQueryDto, PaginatedResponseDto } from '@/api-contracts';
+import { CourseListQueryDto, PaginatedResponseDto } from '@/api-contracts';
 import type { AuthUserContext } from '@/auth';
 import { resolveCourseColor } from '@/shared';
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Scope } from '@nestjs/common';
@@ -17,6 +17,8 @@ import { PLAN_METRIC_INCLUDE, withEffectiveMetric } from '../study-plans/plan-se
 import { uniqueCourseCode } from './course-code';
 import { listOrderBy, ListSorts } from '../list-order';
 
+/** `teacherId` value of the course filters that means "courses without a teacher" (ACA-002 BR .5). */
+export const NO_TEACHER = 'none';
 export const COURSE_DENIED = 'No tienes acceso a este curso';
 export const STUDY_PLAN_NOT_FOUND = 'El plan de estudio seleccionado no existe';
 export const SUBJECT_NOT_FOUND = 'La asignatura seleccionada no existe';
@@ -192,13 +194,20 @@ export class CoursesService {
     return {};
   }
 
-  async findAll(fetchDataInput: FetchDataQueryDto) {
-    const organizationId = this.organizationId();
-    await this.assertSchoolInOrganization(fetchDataInput.schoolId, organizationId);
-    const req = this.request;
-    const { role, userId } = req.user as any;
-    const { skip, pageSize, page, schoolId, search, studyPlanId, orderBy, orderDirection } = fetchDataInput;
-    let where: Prisma.CourseWhereInput = {
+  /**
+   * The where shared by the list and its count (ACA-002): organization, school, search, then the
+   * filters ANDed, and the caller's role scope last so a filter can't widen it (BR .2). An id of
+   * another organization matches nothing because the organization is always in the where (BR .3).
+   */
+  private listWhere(query: CourseListQueryDto, organizationId: string): Prisma.CourseWhereInput {
+    const { role, userId } = this.request.user as AuthUserContext;
+    const { schoolId, search, studyPlanId, degreeId, subjectId, teacherId } = query;
+    const filters: Prisma.CourseWhereInput[] = [];
+    if (studyPlanId) filters.push({ studyPlanId });
+    if (degreeId) filters.push({ studyPlan: { degreeId } });
+    if (subjectId) filters.push({ subjectId });
+    if (teacherId) filters.push({ teacherId: teacherId === NO_TEACHER ? null : teacherId });
+    return {
       organizationId,
       schoolId,
       OR: [
@@ -206,13 +215,16 @@ export class CoursesService {
         { code: { contains: search, mode: 'insensitive' } },
         { shortName: { contains: search, mode: 'insensitive' } },
       ],
+      ...(filters.length ? { AND: filters } : {}),
+      ...this.roleScope(role, userId),
     };
+  }
 
-    where = { ...where, ...this.roleScope(role, userId) };
-
-    if (studyPlanId) {
-      where = { ...where, studyPlanId };
-    }
+  async findAll(fetchDataInput: CourseListQueryDto) {
+    const organizationId = this.organizationId();
+    await this.assertSchoolInOrganization(fetchDataInput.schoolId, organizationId);
+    const { skip, pageSize, page, orderBy, orderDirection } = fetchDataInput;
+    const where = this.listWhere(fetchDataInput, organizationId);
 
     const [data, total] = await this.prisma.$transaction([
       this.prisma.course.findMany({
@@ -247,30 +259,10 @@ export class CoursesService {
     return new PaginatedResponseDto(data.map(withResolvedColor), total, page, pageSize);
   }
 
-  async count(fetchDataInput: FetchDataQueryDto) {
+  async count(fetchDataInput: CourseListQueryDto) {
     const organizationId = this.organizationId();
     await this.assertSchoolInOrganization(fetchDataInput.schoolId, organizationId);
-    const req = this.request;
-    const { role, userId } = req.user as any;
-    const { schoolId, search, studyPlanId } = fetchDataInput;
-    let where: Prisma.CourseWhereInput = {
-      organizationId,
-      schoolId,
-      OR: [
-        { name: { contains: search, mode: 'insensitive' } },
-        { code: { contains: search, mode: 'insensitive' } },
-        { shortName: { contains: search, mode: 'insensitive' } },
-      ],
-    };
-
-    where = { ...where, ...this.roleScope(role, userId) };
-
-    if (studyPlanId) {
-      where = { ...where, studyPlanId };
-    }
-    return this.prisma.course.count({
-      where,
-    });
+    return this.prisma.course.count({ where: this.listWhere(fetchDataInput, organizationId) });
   }
 
   findManyBySchoolId(schoolId: string) {

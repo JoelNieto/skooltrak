@@ -134,6 +134,32 @@ async function seedFixtures(databaseUrl: string) {
       },
     });
 
+    // ACA-002: a second grade with one plan and one course that has no teacher.
+    const secondaryDegree = await prisma.degree.create({
+      data: { name: data.courseFilters.degree, shortName: 'SEC', schoolId: school.id },
+    });
+    const tenth = await prisma.studyPlan.create({
+      data: {
+        name: data.courseFilters.studyPlan,
+        shortName: data.courseFilters.studyPlan,
+        level: 10,
+        description: data.courseFilters.studyPlan,
+        degreeId: secondaryDegree.id,
+        schoolId: school.id,
+      },
+    });
+    const history = await subject(data.courseFilters.subject, 'HIS');
+    await prisma.course.create({
+      data: {
+        ...data.courseFilters.course,
+        shortName: 'HIS10',
+        organizationId: org.id,
+        schoolId: school.id,
+        subjectId: history.id,
+        studyPlanId: tenth.id,
+      },
+    });
+
     const relatedGroup = await prisma.classGroup.create({
       data: {
         name: data.classGroups.related,

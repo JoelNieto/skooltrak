@@ -3032,7 +3032,7 @@
             "name": "degreeId",
             "required": false,
             "in": "query",
-            "description": "Degree ID filter (e.g. files for course)",
+            "description": "Only courses whose study plan belongs to this degree (grade)",
             "schema": {
               "type": "string"
             }
@@ -3041,7 +3041,16 @@
             "name": "teacherId",
             "required": false,
             "in": "query",
-            "description": "Teacher ID filter (e.g. files for teacher)",
+            "description": "Only courses taught by this teacher; the literal 'none' lists courses without a teacher",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subjectId",
+            "required": false,
+            "in": "query",
+            "description": "Only courses of this subject",
             "schema": {
               "type": "string"
             }
@@ -3247,7 +3256,7 @@
             "name": "degreeId",
             "required": false,
             "in": "query",
-            "description": "Degree ID filter (e.g. files for course)",
+            "description": "Only courses whose study plan belongs to this degree (grade)",
             "schema": {
               "type": "string"
             }
@@ -3256,7 +3265,16 @@
             "name": "teacherId",
             "required": false,
             "in": "query",
-            "description": "Teacher ID filter (e.g. files for teacher)",
+            "description": "Only courses taught by this teacher; the literal 'none' lists courses without a teacher",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subjectId",
+            "required": false,
+            "in": "query",
+            "description": "Only courses of this subject",
             "schema": {
               "type": "string"
             }

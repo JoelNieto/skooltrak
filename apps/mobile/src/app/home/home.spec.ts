@@ -132,7 +132,7 @@ describe('Home (MOB-003-S01)', () => {
     const labels = [...el.querySelectorAll('[data-testid="alert-child"]')].map((n) => n.textContent?.trim());
     expect(labels).toEqual(['Nico P:', 'Ana E2E:']);
     // @FR-DSG-001.6 the avatars follow the family order; the children are in two schools, so the rows name theirs.
-    expect([...el.querySelectorAll('[data-testid="child-avatar"]')].map((n) => n.textContent?.trim())).toEqual([
+    expect([...el.querySelectorAll('mob-attention-list [data-testid="child-avatar"]')].map((n) => n.textContent?.trim())).toEqual([
       'NP',
       'AE',
     ]);
@@ -179,7 +179,7 @@ describe('Home (MOB-003-S01)', () => {
     await settle();
 
     const nico = [...el.querySelectorAll<HTMLButtonElement>('[role="group"] button')].find((b) =>
-      b.textContent?.includes('Nico P'),
+      b.getAttribute('aria-label')?.includes('Nico P'),
     );
     nico?.click();
     await settle();
@@ -206,7 +206,7 @@ describe('Home (MOB-003-S01)', () => {
       .flush(childHome('ana', 'Ana E2E', 'Colegio E2E', 'warning', 'Tarea vencida'));
     await settle();
     const pressed = el.querySelector('[aria-pressed="true"]');
-    expect(pressed?.textContent).toContain('Ana E2E');
+    expect(pressed?.getAttribute('aria-label')).toContain('Ana E2E');
     expect(choose).not.toHaveBeenCalled(); // Ana's school is already active
   });
 

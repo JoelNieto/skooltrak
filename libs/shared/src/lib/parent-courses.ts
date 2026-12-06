@@ -121,12 +121,12 @@ export const ATTENDANCE_STATUS_LABELS: Record<ParentAttendanceStatus, string> = 
   SICK_LEAVE: 'Incapacidad',
 };
 
-/** "8:40 a. m." from "08:40". */
+/** "8:40 a. m." from "08:40", joined with non-breaking spaces (U+00A0) so a time never wraps inside itself. */
 export function clockText(time: string): string {
   const [h, m] = time.split(':').map(Number);
-  const suffix = h < 12 ? 'a. m.' : 'p. m.';
+  const suffix = h < 12 ? 'a.\u00a0m.' : 'p.\u00a0m.';
   const hour = h % 12 === 0 ? 12 : h % 12;
-  return `${hour}:${String(m).padStart(2, '0')} ${suffix}`;
+  return `${hour}:${String(m).padStart(2, '0')}\u00a0${suffix}`;
 }
 
 const WEEK_ORDER: ParentWeekday[] = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];

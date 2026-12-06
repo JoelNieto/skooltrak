@@ -27,6 +27,6 @@ describe('parent schedule helpers (FR-MOB-003.8)', () => {
   });
 
   it('writes the time range', () => {
-    expect(timeRangeText({ startTime: '07:00', endTime: '13:15' })).toBe('7:00 a. m. – 1:15 p. m.');
+    expect(timeRangeText({ startTime: '07:00', endTime: '13:15' })).toBe('7:00\u00a0a.\u00a0m. – 1:15\u00a0p.\u00a0m.');
   });
 });

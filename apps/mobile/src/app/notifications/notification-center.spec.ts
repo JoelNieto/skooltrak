@@ -84,7 +84,7 @@ describe('NotificationCenter (MOB-003-S05)', () => {
     const el = await render();
     const [grade, message, old] = rows(el);
     expect(grade.classList).toContain('unread');
-    expect(grade.querySelector('.meta')?.textContent).toMatch(/^Ana Méndez · Colegio E2E · \d+:\d\d [ap]\. m\.$/);
+    expect(grade.querySelector('.meta')?.textContent).toMatch(/^Ana Méndez · Colegio E2E · \d+:\d\d\u00a0[ap]\.\u00a0m\.$/);
     expect(grade.getAttribute('aria-label')).toMatch(/^Sin leer\. Nueva calificación\./);
     expect(message.querySelector('.meta')?.textContent).toContain('Colegio Norte');
     expect(old.classList).not.toContain('unread');

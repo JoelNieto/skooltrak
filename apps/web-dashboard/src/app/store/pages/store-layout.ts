@@ -1,17 +1,17 @@
 import { SchoolContext } from '#/shared';
 import { Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink, RouterOutlet } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { catchError, distinctUntilChanged, filter, map, of, switchMap } from 'rxjs';
 import { CartService } from '../cart.service';
 import { StoreApiService } from '../store-api.service';
 import StoreThemeToggle from '../store-theme-toggle';
 import { StoreThemeService } from '../store-theme.service';
-import { Badge, BreadcrumbItem, Breadcrumbs, Button, Icon } from '#/ui';
+import { Badge, BreadcrumbItem, Breadcrumbs, Button, Icon, UiRowAction, UiRowActions } from '#/ui';
 
 @Component({
   selector: 'app-store-layout',
-  imports: [Breadcrumbs, Badge, Button, RouterOutlet, RouterLink, StoreThemeToggle, Icon],
+  imports: [Breadcrumbs, Badge, Button, RouterOutlet, RouterLink, StoreThemeToggle, Icon, UiRowActions],
   template: `
     <div class="layout-padding pb-10">
       <ui-breadcrumbs class="mb-4" [items]="breadcrumbs()" />
@@ -35,12 +35,12 @@ import { Badge, BreadcrumbItem, Breadcrumbs, Button, Icon } from '#/ui';
             <p class="text-sm text-ink-muted">Tienda escolar</p>
           </div>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2" data-testid="store-header">
           <app-store-theme-toggle />
           @if (canManage()) {
-            <a uiButton size="sm" routerLink="admin">Administrar tienda</a>
+            <ui-row-actions [actions]="manageActions" triggerText="Más acciones" (action)="onMenuAction($event)" />
           }
-          <a uiButton variant="primary" size="sm" routerLink="cart" class="gap-1">
+          <a uiButton variant="primary" routerLink="cart" class="gap-1">
             <ui-icon name="shopping-cart" class="text-lg" />
             Carrito
             @if (cartCount() > 0) {
@@ -63,7 +63,13 @@ export default class StoreLayout {
     ];
   });
 
+  protected readonly manageActions: UiRowAction[] = [{ id: 'admin', label: 'Administrar tienda', icon: 'settings' }];
+  protected onMenuAction(id: string) {
+    if (id === 'admin') void this.router.navigate(['admin'], { relativeTo: this.route });
+  }
+
   private readonly api = inject(StoreApiService);
+  private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly schoolContext = inject(SchoolContext);
   private readonly destroyRef = inject(DestroyRef);

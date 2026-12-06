@@ -11,6 +11,7 @@ import {
   Icon,
   Loader,
   Toast,
+  UiRowActions,
 } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, inject, input } from '@angular/core';
@@ -44,6 +45,7 @@ type QuizDetail = {
 @Component({
   selector: 'app-quiz',
   imports: [
+    UiRowActions,
     Breadcrumbs,
     Badge,
     Card,
@@ -60,9 +62,7 @@ type QuizDetail = {
     @defer {
       @if (quizResource.hasValue()) {
         @let quiz = quizResource.value()!;
-        <ui-breadcrumbs
-          [items]="[{ label: 'Inicio', link: '/' }, { label: 'Quizes', link: '/quizzes' }, { label: quiz.title }]"
-        />
+        <ui-breadcrumbs [items]="[{ label: 'Inicio', link: '/' }, { label: 'Quizes', link: '/quizzes' }]" />
         <div uiCard class="mt-4">
           <div uiCardBody>
             <div class="flex justify-between items-start">
@@ -79,15 +79,16 @@ type QuizDetail = {
                 }
               </div>
               @if (auth.hasPermission('MANAGE_QUIZZES')) {
-                <div class="flex gap-2">
-                  <a uiButton variant="primary" size="sm" [routerLink]="['/quizzes', quiz.id, 'edit']">
+                <div class="flex items-center gap-2" data-testid="quiz-header">
+                  <ui-row-actions
+                    [actions]="[{ id: 'delete', label: 'Eliminar', icon: 'trash-2', tone: 'danger' }]"
+                    triggerText="Más acciones"
+                    (action)="deleteQuiz(quiz)"
+                  />
+                  <a uiButton variant="primary" [routerLink]="['/quizzes', quiz.id, 'edit']">
                     <ui-icon name="pencil" />
                     Editar
                   </a>
-                  <button uiButton variant="danger" size="sm" (click)="deleteQuiz(quiz)">
-                    <ui-icon name="trash-2" />
-                    Eliminar
-                  </button>
                 </div>
               }
             </div>

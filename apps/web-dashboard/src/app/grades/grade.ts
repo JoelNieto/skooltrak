@@ -13,6 +13,7 @@ import {
   Modal,
   Toast,
   UiTable,
+  UiRowActions,
 } from '#/ui';
 import { DatePipe, DecimalPipe, NgClass } from '@angular/common';
 import { Component, computed, inject, input } from '@angular/core';
@@ -50,6 +51,7 @@ type GradeDetail = {
 @Component({
   selector: 'app-grade',
   imports: [
+    UiRowActions,
     Breadcrumbs,
     UiTable,
     Badge,
@@ -70,28 +72,28 @@ type GradeDetail = {
     @defer {
       @if (gradeResource.hasValue()) {
         @let grade = gradeResource.value()!;
-        <ui-breadcrumbs
-          [items]="[{ label: 'Inicio', link: '/' }, { label: 'Calificaciones' }, { label: grade.title }]"
-        />
+        <ui-breadcrumbs [items]="[{ label: 'Inicio', link: '/' }, { label: 'Calificaciones' }]" />
         <div uiCard class="mt-4">
           <div uiCardBody>
             <div class="flex justify-between items-center">
               <h1 class="text-xl font-semibold">{{ grade.title }}</h1>
-              <div class="flex items-center gap-2">
+              <div class="flex items-center gap-2" data-testid="grade-header">
+                <ui-row-actions
+                  [actions]="[{ id: 'delete', label: 'Eliminar', icon: 'trash-2', tone: 'danger' }]"
+                  triggerText="Más acciones"
+                  (action)="deleteGrade()"
+                />
                 @if (grade.published) {
                   <span uiBadge tone="success">
                     <ui-icon name="circle-check" />
                     Publicada</span
                   >
                 } @else {
-                  <button uiButton variant="primary" size="sm" (click)="publishGrade()">
+                  <button uiButton variant="primary" (click)="publishGrade()">
                     <ui-icon name="send" />
                     Publicar
                   </button>
                 }
-                <button uiButton variant="danger" size="sm" (click)="deleteGrade()">
-                  <ui-icon name="trash-2" /> Eliminar
-                </button>
               </div>
             </div>
             <div class="flex items-center gap-2">

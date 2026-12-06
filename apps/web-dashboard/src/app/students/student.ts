@@ -15,6 +15,7 @@ import {
   UiTabList,
   UiTabPanel,
   UiTabs,
+  UiRowActions,
 } from '#/ui';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
@@ -57,6 +58,7 @@ const ENROLLMENT_STATUS_TONES: Record<$Enums.EnrollmentStatus, BadgeTone> = {
 @Component({
   selector: 'app-student',
   imports: [
+    UiRowActions,
     Breadcrumbs,
     UiTable,
     Badge,
@@ -122,13 +124,20 @@ const ENROLLMENT_STATUS_TONES: Record<$Enums.EnrollmentStatus, BadgeTone> = {
                 </div>
               </div>
               <div class="flex flex-col items-end gap-3">
-                <div class="flex gap-2">
-                  <a uiButton variant="ghost" size="sm" [routerLink]="['/students', student.id, 'grade-report']">
-                    <ui-icon name="file-text" class="text-lg" />
-                    Boletín
-                  </a>
+                <div class="flex items-center gap-2" data-testid="student-header">
+                  <ui-row-actions
+                    [actions]="[
+                      {
+                        id: 'grade-report',
+                        label: 'Boletín',
+                        icon: 'file-text',
+                        link: ['/students', student.id, 'grade-report'],
+                      },
+                    ]"
+                    triggerText="Más acciones"
+                  />
                   @if (auth.hasPermission('MANAGE_STUDENTS')) {
-                    <a uiButton variant="primary" size="sm" [routerLink]="['/students', student.id, 'edit']">
+                    <a uiButton variant="primary" [routerLink]="['/students', student.id, 'edit']">
                       <ui-icon name="pencil" class="text-lg" />
                       Editar
                     </a>

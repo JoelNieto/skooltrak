@@ -55,13 +55,7 @@ type AssignmentDetail = {
     @defer {
       @if (vm(); as vm) {
         @let assignment = vm.assignment;
-        <ui-breadcrumbs
-          [items]="[
-            { label: 'Inicio', link: '/' },
-            { label: 'Asignaciones', link: '/assignments' },
-            { label: assignment.title },
-          ]"
-        />
+        <ui-breadcrumbs [items]="[{ label: 'Inicio', link: '/' }, { label: 'Asignaciones', link: '/assignments' }]" />
 
         <!-- Header: course colour, type, title, teacher and the next due date at a glance. -->
         <section uiCard class="mt-4 overflow-hidden" aria-labelledby="assignment-title">

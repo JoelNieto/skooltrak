@@ -155,4 +155,21 @@ describe('row actions', () => {
     fixture.detectChanges();
     expect(host.chosen).toBe('edit');
   });
+
+  it('renders nothing when every action is hidden', () => {
+    @Component({
+      imports: [UiRowActions],
+      template: `<ui-row-actions [actions]="actions()" />`,
+    })
+    class Hidden {
+      actions = signal<UiRowAction[]>([{ id: 'edit', label: 'Editar' }]);
+    }
+    const fixture = TestBed.createComponent(Hidden);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('ui-row-actions button')).not.toBeNull();
+    fixture.componentInstance.actions.set([{ id: 'edit', label: 'Editar', hidden: true }]);
+    fixture.detectChanges();
+    expect(el.querySelector('ui-row-actions button')).toBeNull();
+  });
 });

@@ -45,9 +45,7 @@ import { CommunicationApi } from '../communication/communication-api';
       <lib-loader />
     } @else {
       @if (group && group.id) {
-        <ui-breadcrumbs
-          [items]="[{ label: 'Inicio', link: '/' }, { label: 'Grupos', link: '/groups' }, { label: group.name }]"
-        />
+        <ui-breadcrumbs [items]="[{ label: 'Inicio', link: '/' }, { label: 'Grupos', link: '/groups' }]" />
         <header class="mt-2 flex flex-wrap items-end justify-between gap-4">
           <div class="flex flex-col gap-2">
             <div class="flex flex-wrap items-center gap-3">
@@ -72,8 +70,7 @@ import { CommunicationApi } from '../communication/communication-api';
               </span>
             </div>
           </div>
-          <div class="flex flex-wrap gap-2">
-            <button uiButton type="button" (click)="tab.set('estudiantes')">Estudiantes</button>
+          <div class="flex flex-wrap gap-2" data-testid="group-header">
             @if (canOpenChannel()) {
               <button
                 uiButton

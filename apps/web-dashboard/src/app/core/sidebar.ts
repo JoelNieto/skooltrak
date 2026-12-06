@@ -1,4 +1,4 @@
-import { Badge, BadgeTone, BrandLogo, Confirmation, Icon, UiIconName } from '#/ui';
+import { Badge, BrandLogo, Confirmation, Icon, UiIconName } from '#/ui';
 import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
 import { CdkScrollable } from '@angular/cdk/scrolling';
 import { NgTemplateOutlet } from '@angular/common';
@@ -20,10 +20,10 @@ import {
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink, RouterLinkActive } from '@angular/router';
-import { forkJoin, map, of, switchMap, timer } from 'rxjs';
+import { forkJoin, map, of, switchMap } from 'rxjs';
 import Auth from '../auth/auth';
-import { CommunicationApi } from '../communication/communication-api';
-import { NotificationsBadge } from '../notifications/notifications-badge';
+import { CommandPalette } from './command-palette';
+import { NavPages } from './nav-pages';
 import { RailTooltip } from './rail-tooltip';
 import { isValidHex, schoolInitials, schoolRamp } from '@/shared';
 import { SidebarLayout } from './sidebar-layout';
@@ -39,16 +39,6 @@ type SidebarSchool = {
   logoUrl?: string | null;
   primaryColor?: string | null;
 };
-
-type NavItem = {
-  label: string;
-  icon: UiIconName;
-  link: string | string[];
-  count?: number | null;
-  tone?: BadgeTone;
-};
-
-type NavSection = { title?: string; items: NavItem[] };
 
 /** Show the switcher's search box once a person belongs to more schools than this. */
 const SEARCH_THRESHOLD = 5;
@@ -247,6 +237,36 @@ export class SchoolCrest {
         <ui-icon [name]="compact() ? 'chevron-right' : 'chevron-left'" class="text-[15px]" />
       </button>
 
+      @if (palette.available()) {
+        <div class="shrink-0 pt-3" [class]="compact() ? 'px-3.5' : 'px-3'">
+          <button
+            type="button"
+            data-testid="command-palette-trigger"
+            (click)="palette.show()"
+            aria-keyshortcuts="Control+K Meta+K"
+            [attr.aria-label]="compact() ? 'Buscar' : null"
+            [appRailTooltip]="'Buscar'"
+            [appRailTooltipEnabled]="compact()"
+            class="flex h-10 cursor-pointer items-center gap-3 rounded-lg border border-line-control text-ink-muted transition-colors duration-150 hover:bg-surface-2 hover:text-ink-strong"
+            [class.mx-auto]="compact()"
+            [class.w-11]="compact()"
+            [class.justify-center]="compact()"
+            [class.w-full]="!compact()"
+            [class.px-3]="!compact()"
+          >
+            <ui-icon name="search" class="text-xl" />
+            @if (!compact()) {
+              <span class="flex-1 text-left">Buscar…</span>
+              <kbd
+                class="rounded-md border border-line px-1.5 py-0.5 font-mono text-[11px] text-ink-subtle"
+                aria-hidden="true"
+                >{{ palette.shortcutLabel }}</kbd
+              >
+            }
+          </button>
+        </div>
+      }
+
       <nav
         cdkScrollable
         class="flex min-h-0 flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto py-3"
@@ -440,24 +460,8 @@ export class Sidebar {
   protected readonly themes = THEMES;
   protected readonly searchThreshold = SEARCH_THRESHOLD;
 
-  /** Finance staff: admins, or staff holding VIEW_FINANCIALS (parents see their own account instead). */
-  protected readonly isFinanceStaff = computed(
-    () =>
-      this.auth.isAdmin() ||
-      (this.auth.hasPermission('VIEW_FINANCIALS') && !this.auth.isParent() && !this.auth.isStudent()),
-  );
-
-  /** Shell hosts the store at `/store` (directory) and `/store/:slug` (catalog). */
-  protected readonly storeLink = computed((): string[] => {
-    const slug = this.store.currentSchool()?.slug;
-    return slug ? ['/store', slug] : ['/store'];
-  });
-
-  /** Store back-office (products, categories, orders) — same remote as catalog, `/store/:slug/admin`. */
-  protected readonly storeAdminLink = computed((): string[] => {
-    const slug = this.store.currentSchool()?.slug;
-    return slug ? ['/store', slug, 'admin'] : ['/store'];
-  });
+  protected readonly navPages = inject(NavPages);
+  protected readonly palette = inject(CommandPalette);
   #http = inject(HttpClient);
   #confirmation = inject(Confirmation);
   #injector = inject(EnvironmentInjector);
@@ -480,31 +484,6 @@ export class Sidebar {
           );
         }),
       ),
-  });
-
-  /** ASM-001-S08: unread notifications, for the sidebar badge. */
-  protected readonly notifications = inject(NotificationsBadge);
-
-  /** COM-003 FR .15: unread channel posts and direct messages. */
-  protected readonly unread = inject(CommunicationApi).unread;
-
-  protected storeCartCount = rxResource({
-    injector: this.#injector,
-    params: () => ({ schoolId: this.store.currentSchool()?.id ?? '' }),
-    stream: ({ params }) => {
-      if (!params.schoolId) {
-        return of(0);
-      }
-      const schoolId = params.schoolId;
-      return timer(0, 120000).pipe(
-        switchMap(() =>
-          this.#http.get<Array<{ quantity?: number }>>(`/api/v1/store/cart`, {
-            params: { schoolId },
-          }),
-        ),
-        map((items) => (items ?? []).reduce((sum, item) => sum + (item.quantity ?? 0), 0)),
-      );
-    },
   });
 
   protected avatarUrl = rxResource({
@@ -561,126 +540,8 @@ export class Sidebar {
 
   protected readonly currentTheme = computed(() => THEMES.find((t) => t.value === this.theme.theme()) ?? THEMES[2]);
 
-  protected readonly sections = computed((): NavSection[] => {
-    const can = (p: string) => this.auth.hasPermission(p);
-    const unread = this.unread.hasValue() ? this.unread.value() : undefined;
-    const cart = this.storeCartCount.hasValue() ? this.storeCartCount.value() : 0;
-
-    const general: NavItem[] = [
-      { label: 'Inicio', icon: 'house', link: 'home' },
-      ...(can('VIEW_COURSES') ? [{ label: 'Cursos', icon: 'book-open', link: 'courses' } as NavItem] : []),
-      ...(can('VIEW_FILES') ? [{ label: 'Archivos', icon: 'folder-heart', link: 'files' } as NavItem] : []),
-      ...(can('VIEW_STUDENTS') ? [{ label: 'Alumnos', icon: 'users', link: 'students' } as NavItem] : []),
-      ...(can('VIEW_PARENTS')
-        ? [{ label: 'Padres y acudientes', icon: 'users-round', link: 'parents' } as NavItem]
-        : []),
-      ...(can('VIEW_TEACHERS') ? [{ label: 'Docentes', icon: 'school', link: 'teachers' } as NavItem] : []),
-      ...(can('VIEW_ASSIGNMENTS') ? [{ label: 'Asignaciones', icon: 'bookmark', link: 'assignments' } as NavItem] : []),
-      ...(can('VIEW_CLASS_GROUPS') ? [{ label: 'Grupos', icon: 'users', link: 'groups' } as NavItem] : []),
-      { label: 'Tienda', icon: 'store', link: this.storeLink(), count: cart, tone: 'action' },
-      ...(can('MANAGE_STORE') && this.store.currentSchool()?.slug
-        ? [{ label: 'Administrar tienda', icon: 'archive', link: this.storeAdminLink() } as NavItem]
-        : []),
-      ...(can('COMMUNICATION_VIEW')
-        ? [
-            {
-              label: 'Canales',
-              icon: 'megaphone',
-              link: 'communication/channels',
-              count: unread?.channels,
-              tone: 'new',
-            } as NavItem,
-          ]
-        : []),
-      ...(can('COMMUNICATION_DIRECT') && !this.auth.isStudent()
-        ? [
-            {
-              label: 'Mensajes directos',
-              icon: 'message-circle',
-              link: 'communication/direct',
-              count: unread?.direct,
-              tone: 'new',
-            } as NavItem,
-          ]
-        : []),
-      // COM-004 FR .9, .13: the school inbox, for its handlers (and admins), with what needs them.
-      ...(can('COMMUNICATION_INBOX')
-        ? [
-            {
-              label: 'Bandeja de la escuela',
-              icon: 'inbox',
-              link: 'communication/inbox',
-              count: unread?.inbox,
-              tone: 'new',
-            } as NavItem,
-          ]
-        : []),
-      // COM-003 FR .20
-      ...(this.auth.isAdmin()
-        ? [{ label: 'Conversaciones reportadas', icon: 'flag', link: 'communication/direct-reports' } as NavItem]
-        : []),
-    ];
-
-    const sections: NavSection[] = [{ items: general }];
-    if (this.auth.isStudent()) {
-      sections.push({
-        title: 'Estudiante',
-        items: [
-          { label: 'Horario', icon: 'calendar-days', link: 'student/schedule' },
-          { label: 'Entregas', icon: 'file-up', link: 'student/assignments' },
-          { label: 'Asistencia', icon: 'clipboard-check', link: 'student/attendance' },
-        ],
-      });
-    }
-    if (this.auth.isParent()) {
-      sections.push({
-        title: 'Padres',
-        items: [
-          { label: 'Portal', icon: 'users-round', link: 'parent/portal' },
-          ...(can('VIEW_SCHEDULES')
-            ? [{ label: 'Horario', icon: 'calendar-days', link: 'parent/schedule' } as NavItem]
-            : []),
-          { label: 'Progreso', icon: 'chart-column', link: 'parent/progress' },
-          ...(can('VIEW_FINANCIALS')
-            ? [{ label: 'Estado de cuenta', icon: 'wallet', link: 'parent/finances' } as NavItem]
-            : []),
-        ],
-      });
-    }
-    if (this.auth.isTeacher()) {
-      sections.push({
-        title: 'Docentes',
-        items: [
-          ...(can('VIEW_SCHEDULES')
-            ? [{ label: 'Mi horario', icon: 'calendar-days', link: 'teacher/schedule' } as NavItem]
-            : []),
-          { label: 'Asistencia', icon: 'clipboard-check', link: 'teacher/attendance' },
-          { label: 'Libro de calificaciones', icon: 'star', link: 'teacher/gradebook' },
-          { label: 'Reportes', icon: 'chart-line', link: 'teacher/reports' },
-        ],
-      });
-    }
-    if (this.auth.isAdmin()) {
-      sections.push({ title: 'Administración', items: [{ label: 'Administración', icon: 'settings', link: 'admin' }] });
-    }
-    if (this.isFinanceStaff()) {
-      sections.push({
-        title: 'Finanzas',
-        items: [{ label: 'Cuentas y cobros', icon: 'landmark', link: 'financial-module' }],
-      });
-    }
-    return sections;
-  });
-
-  protected readonly notificationsItem = computed(
-    (): NavItem => ({
-      label: 'Notificaciones',
-      icon: 'bell',
-      link: 'notifications',
-      count: this.notifications.unread.hasValue() ? this.notifications.unread.value() : 0,
-      tone: 'new',
-    }),
-  );
+  protected readonly sections = this.navPages.sections;
+  protected readonly notificationsItem = this.navPages.notificationsItem;
 
   constructor() {
     afterRenderEffect(() => {

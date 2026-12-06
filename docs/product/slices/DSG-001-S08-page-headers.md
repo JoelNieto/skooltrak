@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [DSG-001](../frd/DSG-001-premium-visual-pass.md) |
 | **Implements** | FR-DSG-001.12 |
-| **Status** | In progress |
+| **Status** | Done |
 | **Branch** | `feat/DSG-001-S08-page-headers` |
 | **Estimate** | 2 days |
 | **Source** | Design review, 2026-12-05 (references: Stripe Dashboard, Linear) |
@@ -77,6 +77,6 @@ Scenario: Destructive actions are in the menu, last @FR-DSG-001.12
 - Web-admin, whose headers already have at most one action.
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Screenshots of the course page (teacher and student), a student, a quiz and Archivos, light and dark, checked by the owner
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Screenshots of the course page (teacher and student), a student, a quiz and Archivos, light and dark, checked by the owner
+- [x] FRD slice table + `capabilities.md` updated

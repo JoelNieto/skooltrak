@@ -29,7 +29,6 @@ import { AdminSettingsRail } from './components/admin-settings-rail';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'block',
-    '(document:keydown)': 'onKeydown($event)',
     '[style.--admin-header-h.px]': 'headerHeight()',
   },
   template: `
@@ -50,22 +49,15 @@ import { AdminSettingsRail } from './components/admin-settings-rail';
         <label uiInputGroup class="w-full sm:w-75">
           <ui-icon name="search" class="text-base text-ink-subtle" />
           <input
-            #search
             type="search"
             class="pl-0"
             aria-label="Buscar en administración"
-            aria-keyshortcuts="Control+K"
             placeholder="Buscar sección o ajuste…"
             [value]="query()"
             (input)="query.set($any($event.target).value)"
             (keydown.enter)="openFirstMatch()"
             (keydown.escape)="query.set('')"
           />
-          <kbd
-            class="hidden rounded-md border border-line px-1.5 py-0.5 font-mono text-[11px] text-ink-subtle sm:inline"
-            aria-hidden="true"
-            >Ctrl K</kbd
-          >
         </label>
       </div>
     </header>
@@ -115,7 +107,6 @@ export default class Admin {
   #auth = inject(Auth);
   #counts = inject(AdminCounts);
 
-  private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('search');
   private readonly header = viewChild.required<ElementRef<HTMLElement>>('header');
 
   /** The sticky header's height, so the rail can stick just below it. */
@@ -171,14 +162,6 @@ export default class Admin {
     if (!first || !this.query().trim()) return;
     this.query.set('');
     void this.#router.navigate(first.path ? ['/admin', first.path] : ['/admin']);
-  }
-
-  /** Ctrl+K / ⌘K focuses the section search. */
-  protected onKeydown(event: KeyboardEvent): void {
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-      event.preventDefault();
-      this.searchInput()?.nativeElement.focus();
-    }
   }
 }
 

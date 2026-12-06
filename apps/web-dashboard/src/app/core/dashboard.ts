@@ -3,13 +3,15 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import Auth from '../auth/auth';
+import { CommandPalette, CommandPaletteDialog } from './command-palette';
 import { SchoolThemeService } from './school-theme.service';
 import { Sidebar } from './sidebar';
 import { ThemeService } from './theme.service';
 import { Button, Icon } from '#/ui';
 @Component({
   selector: 'app-dashboard',
-  imports: [Button, RouterOutlet, Sidebar, Icon],
+  imports: [Button, CommandPaletteDialog, RouterOutlet, Sidebar, Icon],
+  host: { '(document:keydown)': 'palette.onKeydown($event)' },
   viewProviders: [],
   template: `<div class="flex h-screen overflow-hidden">
     <!-- Mobile sidebar overlay -->
@@ -53,7 +55,10 @@ import { Button, Icon } from '#/ui';
         </div>
       </main>
     </div>
-  </div> `,
+  </div>
+  @if (palette.available()) {
+    <app-command-palette />
+  } `,
 })
 export default class Dashboard {
   public sidebarOverlay = viewChild.required<ElementRef<HTMLDivElement>>('sidebarOverlay');
@@ -64,6 +69,7 @@ export default class Dashboard {
 
   public sidebarToggle = viewChild.required('sidebarToggle', { read: ElementRef<HTMLElement> });
 
+  protected readonly palette = inject(CommandPalette);
   #router = inject(Router);
   #theme = inject(ThemeService);
   #auth = inject(Auth);

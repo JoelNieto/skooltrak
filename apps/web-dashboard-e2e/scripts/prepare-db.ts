@@ -275,6 +275,8 @@ async function seedFixtures(databaseUrl: string) {
     // HOM-001-S03: a grade metric on the 7° plan, a published low grade, and a parent waiting for an answer.
     const metric = await prisma.gradeMetric.create({ data: data.metric });
     await prisma.studyPlan.update({ where: { id: seventh.id }, data: { gradeMetricId: metric.id } });
+    // The 10° plan (ACA-002) has the scale too, so only the 8° plan stays "sin escala" (HOM-001.24).
+    await prisma.studyPlan.update({ where: { id: tenth.id }, data: { gradeMetricId: metric.id } });
     const publishedGrade = await prisma.grade.create({
       data: {
         title: data.publishedGrade.title,

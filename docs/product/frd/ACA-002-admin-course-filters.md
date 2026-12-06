@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In build (S01–S02 in review) |
+| **Status** | In build (S01–S03 in review) |
 | **Context** | ACA — Academics (see [capabilities](../capabilities.md#aca-academics)) |
 | **Owner** | — |
 | **Last updated** | 2026-12-06 |
@@ -22,7 +22,9 @@ When this ships, the admin narrows the list by grade, study plan, subject, area 
 | Persona | Can | Permission | Scope |
 |---|---|---|---|
 | School admin (`ORG_ADMIN`) | Filter, sort and count the admin course list; see setup-gap counts | `VIEW_COURSES` (API); the `/admin` area is behind `MANAGE_SCHOOLS` (route guard) | Organization; the school chosen in the school switcher (BR .1) |
-| Teacher, student, parent | Nothing new. They don't reach `/admin/courses`. If they call the API with the new parameters, their role scope still applies (BR .2) | `VIEW_COURSES` | Own courses / enrolled courses / children's courses |
+| School admin on *Cursos* (`/courses`) | The same filters and chips on the staff card grid (S04) | `VIEW_COURSES` + `MANAGE_COURSES` | Organization; the school chosen in the school switcher |
+| Teacher | On *Cursos* (`/courses`): Grado, Plan de estudios, Asignatura and the area chips over their own courses (S04, BR .12). No *Docente* filter, no *Necesitan atención* | `VIEW_COURSES` | Own courses (BR .2) |
+| Student, parent | Nothing new: they get *Mis cursos*. If they call the API with the new parameters, their role scope still applies (BR .2) | `VIEW_COURSES` | Enrolled courses / children's courses |
 
 No new permission.
 
@@ -32,18 +34,22 @@ No new permission.
 - **FR-ACA-002.1**: The admin can filter the course list by **Grado** (the study plan's `Degree`). The *Plan de estudios* dropdown then lists only that grade's plans (BR .4).
 - **FR-ACA-002.2**: The admin can filter by **Asignatura**, picking it from a searchable combobox of the organization's subjects.
 - **FR-ACA-002.3**: The admin can filter by **Docente**, picking from a searchable combobox of the organization's teachers. Its first option is *"Sin docente"*, which shows the courses with no teacher (BR .5).
-- **FR-ACA-002.4**: Each active filter shows as a removable chip under the toolbar (*"Grado: 7.°"*, *"Plan: …"*, *"Asignatura: …"*, *"Docente: …"*, *"Sin docente"*), followed by *"Limpiar filtros"*. Filters combine: a course is listed when it matches all of them and the search (BR .3).
+- **FR-ACA-002.4**: Each active filter of the menu shows as a removable chip under the toolbar (*"Grado: 7.°"*, *"Plan: …"*, *"Asignatura: …"*, *"Docente: …"*), followed by *"Limpiar filtros"*, which also shows when only a quick chip (area, *Necesitan atención*) is on. A filter is shown once: quick chips show their own state by being pressed, so they get no removable chip. Filters combine: a course is listed when it matches all of them and the search (BR .3).
 
 ### Quick chips with counts
-- **FR-ACA-002.5**: Above the table, **area chips** show *"Todas"* plus one chip per subject area among the school's courses, each with its count (BR .7). Choosing one filters the list to that area; choosing *"Todas"* removes the area filter.
-- **FR-ACA-002.6**: A **"Necesitan atención"** row shows a chip for each setup gap that has at least one course, with its count: *"Sin docente · n"*, *"Sin estudiantes · n"*, *"Sin horario · n"* (BR .5, .8, .9). Choosing one filters the list to those courses; a second click turns it off. When no course has a gap, the row is not shown.
+- **FR-ACA-002.5**: Above the table, compact **area chips** show *"Todas · n"* plus one chip per subject area among the school's courses, each with its count (BR .7). Choosing one filters the list to that area; choosing *"Todas"* removes the area filter.
+- **FR-ACA-002.6**: A **"Necesitan atención"** group, in the warning tone and on the same row as the area chips on wide screens, shows a chip for each setup gap that has at least one course, with its count: *"Sin docente · n"*, *"Sin estudiantes · n"*, *"Sin horario · n"* (BR .5, .8, .9). Choosing one filters the list to those courses; a second click turns it off. When no course has a gap, the row is not shown.
 - **FR-ACA-002.7**: The counts on the area and *"Necesitan atención"* chips follow the other filters and the search: they count what the list would show if that chip were chosen (BR .10).
 
 ### Table
 - **FR-ACA-002.8**: The table has an **Estudiantes** column with each course's student count (BR .8). It can be sorted.
 
+### *Cursos* (`/courses`), the staff card grid
+- **FR-ACA-002.10**: A school admin on *Cursos* gets the same search, filter menu, area chips and *Necesitan atención* chips as FR .1–.7 above the course cards, with the same counts and chips (BR .1–.11). Cards stay ordered by name.
+- **FR-ACA-002.11**: A teacher on *Cursos* gets the search, *Grado*, *Plan de estudios*, *Asignatura* and the area chips, over their own courses only (BR .12). The homeroom section *Cursos de {grupo}* (FR-ACA-001.18) is not filtered.
+
 ### Shareable view
-- **FR-ACA-002.9**: The search, filters, sort, page and page size are kept in the page URL. Reloading the page or opening the link shows the same view; the browser's back button goes back to the previous view (BR .11).
+- **FR-ACA-002.9**: On `/admin/courses` and `/courses`, the search, filters, sort, page and page size are kept in the page URL. Reloading the page or opening the link shows the same view; the browser's back button goes back to the previous view (BR .11).
 
 ## 4. Business rules
 - **BR-ACA-002.1**: The list, its counts and every filter are limited to the caller's organization and to the `schoolId` of the school switcher. A `schoolId` of another organization is refused with **403** *"La escuela no pertenece a tu organización"* (existing BR-ACA-001.4).
@@ -56,6 +62,7 @@ No new permission.
 - **BR-ACA-002.8**: A course's students are its enrollments that are not excluded (`ACTIVE_ENROLLMENT`, BR-ACA-001.15). *"Sin estudiantes"* is a course with none of them.
 - **BR-ACA-002.9**: *"Sin horario"* is a course with no `ClassGroupWeeklySchedule` row.
 - **BR-ACA-002.10**: A chip's count applies every other active filter and the search, but not the chip's own group: area counts ignore the area filter; each *"Necesitan atención"* count ignores the *needs* filter. Counts never include courses outside BR .1 and .2.
+- **BR-ACA-002.12**: On `/courses`, the full filter set is shown to callers with `MANAGE_COURSES`; everyone else on the staff view gets the teacher subset (FR .11). Hiding is only the UI: the API applies the role scope whatever is sent (BR .2), so a teacher's counts and lists never include other teachers' courses.
 - **BR-ACA-002.11**: The URL holds only values that differ from the defaults (default sort *Nombre ↑*, page 1, page size 10, no filters). Invalid values in the URL (an unknown sort key, a page size that isn't offered, a page below 1) fall back to the default; an id that matches nothing gives an empty list (BR .3). Typing in the search replaces the current history entry instead of adding one per keystroke.
 
 ## 5. Data
@@ -91,7 +98,7 @@ The parameters live in a new `CourseListQueryDto` that extends `FetchDataQueryDt
 - A class-group (section) filter: courses only reach groups through the study plan, so it would repeat *Plan de estudios*.
 - Choosing several values in one filter (multi-select).
 - Bulk actions on the filtered rows (for example, assigning a teacher to every *"Sin docente"* course).
-- The staff `/courses` card grid and the families' *Mis cursos*.
+- The families' *Mis cursos* (it keeps its own area chips, FR-ACA-001.7).
 
 ## 10. Open questions
 - [x] Is "Sin docente" a menu option, a chip or both? *Both, one filter (BR .5).*
@@ -103,4 +110,5 @@ The parameters live in a new `CourseListQueryDto` that extends `FetchDataQueryDt
 |---|---|---|---|
 | [ACA-002-S01](../slices/ACA-002-S01-filter-menu.md) | Filter by grade, plan, subject and teacher (incl. *Sin docente*) | .1–.4 | In review |
 | [ACA-002-S02](../slices/ACA-002-S02-chips-with-counts.md) | Area and *Necesitan atención* chips with counts; Estudiantes column | .5–.8 | In review |
-| [ACA-002-S03](../slices/ACA-002-S03-url-state.md) | Filters, sort and page kept in the URL | .9 | Proposed |
+| [ACA-002-S03](../slices/ACA-002-S03-url-state.md) | Filters, sort and page kept in the URL | .9 | In review |
+| [ACA-002-S04](../slices/ACA-002-S04-staff-courses-filters.md) | The same filters on *Cursos* (`/courses`): full set for admins, subset for teachers | .10–.11, .9 | Ready |

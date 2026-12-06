@@ -4,6 +4,7 @@ import { data, personas, storageStatePath } from '../support/fixtures';
 /**
  * ACA-002-S01: the admin course list filters by grade, plan, subject and teacher.
  * ACA-002-S02: area and "Necesitan atención" chips with counts, and the Estudiantes column.
+ * ACA-002-S03: the view (filters, search, sort, page) lives in the URL.
  * docs/product/slices/ACA-002-S01-filter-menu.md, ACA-002-S02-chips-with-counts.md. Read-only.
  */
 const MATH = data.courses.teacherOwn.name; // 7° plan, grade "finance.degree", teacher `teacher`
@@ -18,7 +19,7 @@ test.describe('Admin course filters', () => {
   const row = (page: Page, name: string) => page.getByRole('row', { name: new RegExp(name) });
   const menu = (page: Page) => page.getByRole('dialog', { name: 'Filtros' });
   const openMenu = async (page: Page) => {
-    await page.getByRole('button', { name: 'Filtros' }).click();
+    await page.getByRole('button', { name: /^Filtros/ }).click();
     await expect(menu(page)).toBeVisible();
   };
   const closeMenu = async (page: Page) => {
@@ -85,7 +86,8 @@ test.describe('Admin course filters', () => {
     await expect(row(page, HISTORY)).toBeVisible();
     await expect(row(page, MATH)).toHaveCount(0);
     await expect(row(page, SCIENCE)).toHaveCount(0);
-    await expect(page.getByText('Sin docente', { exact: true })).toBeVisible();
+    await expect(chip(page, /^Sin docente, 1 curso$/)).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'Limpiar filtros' })).toBeVisible();
   });
 
   test('filters combine and clear @FR-ACA-002.4', async ({ page }) => {
@@ -108,23 +110,25 @@ test.describe('Admin course filters', () => {
 
   test('area chips with counts narrow the list @FR-ACA-002.5', async ({ page }) => {
     const { math, science } = data.courseFilters.areas;
-    await expect(chip(page, 'Todas')).toHaveAttribute('aria-pressed', 'true');
-    await expect(chip(page, new RegExp(`^${math} 1$`))).toBeVisible();
-    await expect(chip(page, new RegExp(`^${science} 1$`))).toBeVisible();
-    await expect(chip(page, /^Otras 1$/)).toBeVisible();
+    await expect(chip(page, /^Todas, 3 cursos$/)).toHaveAttribute('aria-pressed', 'true');
+    await expect(chip(page, new RegExp(`^${math}, 1 curso$`))).toBeVisible();
+    await expect(chip(page, new RegExp(`^${science}, 1 curso$`))).toBeVisible();
+    await expect(chip(page, /^Otras, 1 curso$/)).toBeVisible();
 
-    await chip(page, new RegExp(`^${math} 1$`)).click();
-    await expect(chip(page, new RegExp(`^${math} 1$`))).toHaveAttribute('aria-pressed', 'true');
+    await chip(page, new RegExp(`^${math}, 1 curso$`)).click();
+    await expect(chip(page, new RegExp(`^${math}, 1 curso$`))).toHaveAttribute('aria-pressed', 'true');
     await expect(row(page, MATH)).toBeVisible();
     await expect(row(page, SCIENCE)).toHaveCount(0);
     await expect(row(page, HISTORY)).toHaveCount(0);
-    await expect(page.getByText(`Área: ${math}`, { exact: true })).toBeVisible();
+    // The pressed chip is the only sign of the area; "Limpiar filtros" is there to undo it.
+    await expect(page.getByRole('button', { name: 'Limpiar filtros' })).toBeVisible();
 
-    await chip(page, /^Otras 1$/).click();
+    await chip(page, /^Otras, 1 curso$/).click();
     await expect(row(page, HISTORY)).toBeVisible();
     await expect(row(page, MATH)).toHaveCount(0);
 
-    await chip(page, 'Todas').click();
+    await chip(page, /^Todas, 3 cursos$/).click();
+    await expect(page.getByRole('button', { name: 'Limpiar filtros' })).toHaveCount(0);
     for (const name of [MATH, SCIENCE, HISTORY]) await expect(row(page, name)).toBeVisible();
   });
 
@@ -141,7 +145,9 @@ test.describe('Admin course filters', () => {
     await expect(row(page, HISTORY)).toBeVisible();
     await expect(row(page, MATH)).toHaveCount(0);
     await expect(row(page, SCIENCE)).toHaveCount(0);
-    await expect(page.getByText('Sin horario', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Limpiar filtros' })).toBeVisible();
+    // The quick chip is the only sign of the filter: no duplicate chip in the toolbar.
+    await expect(page.getByRole('button', { name: /^Quitar filtro/ })).toHaveCount(0);
 
     await noSchedule.click();
     await expect(noSchedule).toHaveAttribute('aria-pressed', 'false');
@@ -166,8 +172,8 @@ test.describe('Admin course filters', () => {
 
     // Only Historia (10°) is left: no area, no teacher, no students, no timetable.
     await expect(row(page, HISTORY)).toBeVisible();
-    await expect(chip(page, /^Otras 1$/)).toBeVisible();
-    await expect(chip(page, new RegExp(`^${data.courseFilters.areas.math} `))).toHaveCount(0);
+    await expect(chip(page, /^Otras, 1 curso$/)).toBeVisible();
+    await expect(chip(page, new RegExp(`^${data.courseFilters.areas.math}, `))).toHaveCount(0);
     await expect(chip(page, /^Sin estudiantes, 1 curso$/)).toBeVisible();
     await expect(chip(page, /^Sin horario, 1 curso$/)).toBeVisible();
   });
@@ -177,10 +183,71 @@ test.describe('Admin course filters', () => {
     await expect(students(MATH)).toHaveText(String(data.relatedStudents.length));
     await expect(students(SCIENCE)).toHaveText('0');
 
-    await page.getByRole('button', { name: 'Estudiantes' }).click();
+    await page.getByRole('button', { name: 'Estudiantes', exact: true }).click();
     await expect(page.getByRole('columnheader', { name: 'Estudiantes' })).toHaveAttribute('aria-sort', 'ascending');
     await expect(page.getByRole('row').nth(3)).toContainText(MATH);
-    await page.getByRole('button', { name: 'Estudiantes' }).click();
+    await page.getByRole('button', { name: 'Estudiantes', exact: true }).click();
     await expect(page.getByRole('row').nth(1)).toContainText(MATH);
+  });
+  test('reload keeps the view @FR-ACA-002.9', async ({ page }) => {
+    await openMenu(page);
+    await menu(page).getByLabel('Grado').selectOption({ label: GRADE });
+    await closeMenu(page);
+    await page.getByRole('searchbox', { name: 'Buscar por nombre o código' }).fill('a');
+    await page.getByRole('button', { name: 'Docente', exact: true }).click();
+    await page.getByRole('button', { name: 'Docente', exact: true }).click();
+    await expect(page.getByRole('columnheader', { name: 'Docente' })).toHaveAttribute('aria-sort', 'descending');
+    await expect(page).toHaveURL(/search=a/);
+    await expect(page).toHaveURL(/orderBy=teacher/);
+    await expect(page).toHaveURL(/orderDirection=desc/);
+    await expect(page).toHaveURL(/degreeId=/);
+
+    const url = page.url();
+    await page.reload();
+    await expect(page).toHaveURL(url);
+    await expect(page.getByRole('searchbox', { name: 'Buscar por nombre o código' })).toHaveValue('a');
+    await expect(page.getByRole('columnheader', { name: 'Docente' })).toHaveAttribute('aria-sort', 'descending');
+    await expect(page.getByText(`Grado: ${GRADE}`, { exact: true })).toBeVisible();
+    await expect(row(page, HISTORY)).toHaveCount(0);
+  });
+
+  test('default values stay out of the URL @FR-ACA-002.9', async ({ page }) => {
+    await openMenu(page);
+    await menu(page).getByLabel('Grado').selectOption({ label: GRADE });
+    await closeMenu(page);
+    await expect(page).toHaveURL(/degreeId=/);
+
+    await page.getByRole('button', { name: 'Limpiar filtros' }).click();
+    await expect(row(page, HISTORY)).toBeVisible();
+    await expect(page).toHaveURL(/\/admin\/courses$/);
+  });
+
+  test('Back undoes the last filter change @FR-ACA-002.9', async ({ page }) => {
+    await openMenu(page);
+    await menu(page).getByLabel('Grado').selectOption({ label: GRADE });
+    await closeMenu(page);
+    await expect(page).toHaveURL(/degreeId=/);
+    await openMenu(page);
+    await pick(page, 'Docente', personas.teacher.firstName, new RegExp(personas.teacher.firstName));
+    await closeMenu(page);
+    await expect(page).toHaveURL(/teacherId=/);
+    await expect(row(page, SCIENCE)).toHaveCount(0);
+
+    await page.goBack();
+    await expect(page).not.toHaveURL(/teacherId=/);
+    await expect(page).toHaveURL(/degreeId=/);
+    await expect(page.getByText(`Grado: ${GRADE}`, { exact: true })).toBeVisible();
+    await expect(page.getByText(/^Docente: /)).toHaveCount(0);
+    await expect(row(page, SCIENCE)).toBeVisible();
+  });
+
+  test('invalid values in the URL fall back @FR-ACA-002.9', async ({ page }) => {
+    await page.goto('/admin/courses?orderBy=nope&pageSize=7&page=0');
+    await expect(row(page, MATH)).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'Nombre', exact: true })).toHaveAttribute(
+      'aria-sort',
+      'ascending',
+    );
+    await expect(page).toHaveURL(/\/admin\/courses$/);
   });
 });

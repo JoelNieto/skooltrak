@@ -39,3 +39,26 @@ export const FilterRow: Story = {
     };
   },
 };
+
+/** Compact chips, with a warning tone for the ones that flag something to fix. */
+export const SmallWithWarning: Story = {
+  render: () => {
+    const chosen = signal('');
+    return {
+      props: { chosen },
+      template: `
+        <div class="flex flex-wrap justify-between gap-2" style="max-width: 40rem">
+          <div role="group" aria-label="Filtrar por área" class="flex flex-wrap gap-2">
+            <button uiChip size="sm" [pressed]="!chosen()" (click)="chosen.set('')">Todas <span uiChipCount>8</span></button>
+            <button uiChip size="sm" [pressed]="chosen() === 'c'" (click)="chosen.set('c')">Ciencias <span uiChipCount>2</span></button>
+          </div>
+          <div role="group" aria-label="Necesitan atención" class="flex flex-wrap gap-2">
+            <button uiChip size="sm" tone="warning" [pressed]="chosen() === 'w'" (click)="chosen.set(chosen() === 'w' ? '' : 'w')">
+              Sin docente <span uiChipCount>3</span>
+            </button>
+          </div>
+        </div>
+      `,
+    };
+  },
+};

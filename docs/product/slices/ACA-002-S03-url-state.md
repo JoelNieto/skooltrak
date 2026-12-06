@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [ACA-002](../frd/ACA-002-admin-course-filters.md) |
 | **Implements** | FR-ACA-002.9, BR-ACA-002.11 |
-| **Status** | Proposed |
+| **Status** | In review |
 | **Branch** | `feat/ACA-002-S03-url-state` |
 | **Estimate** | ≤ 2 days |
 
@@ -33,7 +33,7 @@ Scenario: Invalid values fall back  (BR-ACA-002.11)
 ```
 
 ## Layers touched
-- [ ] `libs/ui` `tableQuery`: opt-in `syncToUrl: true` (or a key prefix) that reads the initial state from `ActivatedRoute` query params and writes changes with `Router.navigate([], { queryParams, queryParamsHandling: 'merge' })`; search typing uses `replaceUrl`; defaults are omitted; values are validated against `pageSizes` and the known filter keys. Unit tests in `libs/ui`.
+- [ ] `libs/ui` `tableQuery`: opt-in `url: true | { sortKeys }` option that reads the initial state from `ActivatedRoute` query params and writes changes with `Router.navigate([], { queryParams, queryParamsHandling: 'merge' })`; search typing uses `replaceUrl`; defaults are omitted; values are validated against `pageSizes` and the known filter keys. Unit tests in `libs/ui`.
 - [ ] Angular: `admin/pages/courses.ts` turns it on; sort keys validated against the table's `uiSortHeader` keys
 - [ ] Tests: `libs/ui` unit tests for read/write/defaults/invalid values; Playwright e2e tagged `@FR-ACA-002.9`
 

@@ -25,7 +25,7 @@ A user has one role (`User.role`), so a teacher who is also a guardian keeps one
 ## 3. Functional requirements
 
 ### Access
-- **FR-MOB-006.1**: A user with the `TEACHER` role who finished onboarding gets the teacher app after signing in, instead of the web-only screen (amends FR-MOB-001.8). The tabs are **Hoy · Horario · Mensajes · Más**. A teacher at several organizations picks one as guardians do (MOB-001-S02); every screen is about the active organization.
+- **FR-MOB-006.1**: A user with the `TEACHER` role who finished onboarding gets the teacher app after signing in, instead of the web-only screen (amends FR-MOB-001.8). The tabs are **Hoy · Horario · Mensajes · Más**. Every screen is about the session's active organization and, within it, one school: the teacher's only school, or the one they pick on Hoy when they teach at several (remembered; `home/teacher/*` take `schoolId`). A teacher at several organizations picks the organization from a list of their own schools; MOB-001-S02's picker builds its list from a guardian's children, so the teacher variant is its own slice (S11), and until it ships the app opens on the session's active organization.
 
 ### Hoy
 - **FR-MOB-006.2**: **Hoy** shows the teacher's classes today in time order, by the school's clock, as *Mi día* on the web (FR-HOM-001.6): course (colour and icon), class group, time, room or *Virtual*, and its state: *Ahora*, *Más tarde*, *Lista tomada* with the counts of absences and lateness, or *Sin lista* once the class has started without attendance. Breaks appear as *Recreo*. A class opens its attendance (FR .4).
@@ -44,7 +44,7 @@ A user has one role (`User.role`), so a teacher who is also a guardian keeps one
 - **FR-MOB-006.9**: Opening a family conversation shows its messages, who it is about (the child and the group) and *Leído* marks; the teacher replies (COM-003 FR .13). Opening marks it read.
 - **FR-MOB-006.10**: Opening a channel shows its posts, each with *leído N/M* and, when it asks for confirmation, *confirmado N/M*; the teacher can open who has and hasn't (COM-003 FR .9). Replies show as the channel's visibility allows; in a `PRIVATE` channel the teacher sees one conversation per member and answers inside it (FR-COM-003.10). Q&A channels of assignments appear with their *por responder* count (FR-COM-003.17, .19).
 - **FR-MOB-006.11**: In a channel they manage, the teacher writes a post and may tick *Requiere confirmación de lectura* (FR-COM-003.6). The post is sent only on *Publicar*.
-- **FR-MOB-006.12**: *Escribir a una familia* opens the recipient sheet of MOB-005 (`ui-recipient-sheet`): the teacher searches a student by name (`GET direct/recipients?q=`, which returns only the parents they may message, BR-COM-003.8) or browses one of their groups, then picks one of that student's guardians with an account; confirming opens the conversation, reopening the existing one for the same guardian and child (FR-COM-003.12).
+- **FR-MOB-006.12**: *Escribir a una familia* opens a sheet built from MOB-005's `libs/ui` parts (`ui-sheet`, `ui-option-row`, `ui-avatar`), as its own pattern (`ui-family-recipient-sheet`), because the parent's `ui-recipient-sheet` is shaped around children and teachers: the teacher searches a student by name (`GET direct/recipients?q=`, which returns only the parents they may message, BR-COM-003.8) or browses one of their groups, then picks one of that student's guardians with an account; confirming opens the conversation, reopening the existing one for the same guardian and child (FR-COM-003.12).
 - **FR-MOB-006.13**: In **Más**, *Mensajes de familias* sets whether guardians may start conversations with them and their *horario de atención*, as on the web (COM-004-S07: `acceptsParentMessages`, `officeHours`).
 
 ### Grading
@@ -74,7 +74,7 @@ Reused as is: `GET home/teacher/today|summary|week|attention`, `attendance/sessi
 
 | Method & path | Purpose | Permission | FRs |
 |---|---|---|---|
-| `GET /api/v1/gradebook/:courseId?classGroupId=&gradeId=` *(new parameter, only if needed)* | One column for one group, instead of the whole grid, if the grid is too heavy on a phone | `MANAGE_GRADES` | .14 |
+| `GET /api/v1/gradebook/:courseId?classGroupId=&periodId=&gradeId=` *(`classGroupId` and `periodId` exist; only `gradeId` is new, and only if needed)* | One column for one group, instead of the whole grid, if the grid is too heavy on a phone | `MANAGE_GRADES` | .14 |
 
 Each slice that touches a controller adds response types to the OpenAPI client and a cross-tenant and other-teacher refusal test.
 
@@ -114,8 +114,9 @@ Each slice that touches a controller adds response types to the OpenAPI client a
 | MOB-006-S03 | Horario and a class's course page | .6 .7 | Proposed |
 | MOB-006-S04 | Mensajes: family conversations and channels, read and reply | .8 .9 .10 | Proposed |
 | MOB-006-S05 | Post in a channel, with read and confirmation counts | .10 .11 | Proposed |
-| MOB-006-S06 | Write to a family (recipient sheet) | .12 · BR .6 | Proposed |
+| MOB-006-S06 | Write to a family (its own recipient sheet; needs MOB-005-S01) | .12 · BR .6 | Proposed |
 | MOB-006-S07 | Calificar one column for one group, draft and publish | .14 · BR .5 | Proposed |
 | MOB-006-S08 | Entregas: review submissions | .15 | Proposed |
 | MOB-006-S09 | Pendientes on Hoy, notifications and message preferences | .3 .13 .16 | Proposed |
 | MOB-006-S10 | Offline reading for teachers | .17 · BR .4 | Proposed |
+| MOB-006-S11 | Teachers at several organizations or schools pick one | .1 | Proposed |

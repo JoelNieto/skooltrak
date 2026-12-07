@@ -16,7 +16,7 @@ Two choices in the family app are cramped today:
 
 When this ships, both choices open in a **bottom sheet**: the switcher becomes one compact pill in the header that opens a sheet listing every child with their school, group and alerts; *Escribir* opens a sheet to pick the child and the recipient, and only then goes to a full-screen composer. The sheet and the rows it holds are `libs/ui` components with Storybook stories, so the teacher and student apps (MOB-006, MOB-007) reuse them.
 
-**Success metric (proposal):** in a usability check with five guardians of three or more children, each finds "which of my children has something pending, and at which school" from Inicio in under 5 seconds, and no conversation is sent to the wrong teacher (measured as conversations closed or reported within 10 minutes of being started, against the current page).
+**Success metric (proposal):** in a usability check with five guardians of three or more children, each finds "which of my children has something pending, and at which school" from Inicio in under 5 seconds, and no conversation is sent to the wrong teacher (asked in the same check: each guardian writes to a named teacher about a named child, and we count wrong picks, against the current page).
 
 ## 2. Personas & access
 | Persona | Can | Permission | Scope |
@@ -88,7 +88,7 @@ The generic parts live in `libs/ui` (Storybook runs from `libs/ui/.storybook`, w
 | Component | Where | Purpose | Stories (minimum) |
 |---|---|---|---|
 | `ui-sheet` | `libs/ui/.../components/sheet.ts` | The sheet of FR .1–.5, on the native `<dialog>` as `lib-modal` is; `size` *fit* / *expandable*; header, scrolling body, `uiSheetFooter` slot | Fit · Expandable with a long list · With footer · Dialog at 768 px · Reduced motion |
-| `ui-option-row` | `components/option-row.ts` | A selectable row: leading slot (avatar, crest, icon), title, subtitle lines, trailing slot; `mode` *check* or *radio*; selected, disabled | Default · Check selected · Radio selected · With count badge · With *Al día* · Disabled · Two-line name |
+| `ui-option-row` | `components/option-row.ts` | A selectable row: leading slot (avatar, crest, icon), title, subtitle lines, trailing slot; `mode` *check* or *radio* (both single-choice: `role="radio"` in a `radiogroup`); selected, disabled | Default · Check selected · Radio selected · With count badge · With *Al día* · Disabled · Two-line name |
 | `ui-avatar` | `components/avatar.ts` | Initials or photo on a colour, circle or rounded square, sizes 32 / 40 / 44 / 48; moves `mob-child-avatar`'s colour rule (`CHILD_COLORS`) into `libs/ui` | Initials in each colour · Photo · Icon · Square crest |
 | `ui-selector-pill` | `components/selector-pill.ts` | The header pill of FR .6: avatar, label, chevron, optional dot | Child · *Todos los hijos* · With dot · Long name |
 | `ui-child-switcher-sheet` | `libs/ui/.../patterns/child-switcher-sheet.ts` | FR .6–.8 from a list of children (name, group, level, school, alert count) and the current choice | One school, three children · Two schools · Without *Todos* (Horario) · One child (renders nothing) · Loading · Error |
@@ -114,7 +114,7 @@ For every story above:
 - Writing to several people at once, to a group, to students or to other guardians.
 - Attachments in the first message.
 - Changing the web's switcher (HOM-001 FR .18); the web may adopt `ui-sheet` later.
-- Pickers for teachers and students: MOB-006 and MOB-007 reuse these components in their own slices.
+- Pickers for teachers and students: MOB-006 and MOB-007 reuse the `libs/ui` components in their own slices. `ui-recipient-sheet` is the guardian's; the teacher's family picker is its own pattern (MOB-006 FR .12).
 
 ## 10. Open questions
 - [ ] The pill replaces DSG-001 FR .7's avatar row on the phone. Keep the row on screens with two children (where it fits), or always use the pill? *Proposal: always the pill, so the header is the same everywhere.*

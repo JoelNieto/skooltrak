@@ -39,7 +39,7 @@ Students never get `COMMUNICATION_DIRECT` behaviour: every direct endpoint answe
 
 ### Grades, attendance and schedule
 - **FR-MOB-007.8**: **Notas** (in Más) shows their average per course for a period, coloured by band against their study plan, with the legend, and the latest published grades (FR-HOM-001.16); a course opens its published grades, newest first, with *Exenta* where it applies. Only published grades appear.
-- **FR-MOB-007.9**: **Horario** (in Más) shows their weekly schedule one day at a time, with the day strip of FR-MOB-003.20; **Asistencia** (in Más) shows their attendance records by course and status, as the web's `student/attendance`.
+- **FR-MOB-007.9**: **Horario** (in Más) shows their weekly schedule one day at a time, with the day strip of FR-MOB-003.20; **Asistencia** (in Más) shows their attendance records by course and status, as the web's `student/attendance`. Its rate uses HOM-001's formula (Q3: (`PRESENT` + `LATE`) ÷ (all − `EXCUSED` − `SICK_LEAVE`)), the same number as the student home, not the present ÷ total that `stats/by-student` returns today; S05 aligns that endpoint or computes the rate from the records.
 
 ### Channels
 - **FR-MOB-007.10**: **Canales** lists the channels the student belongs to (course, class group, school, organization and assignment Q&A channels whose audience includes students, BR-COM-003.4, .10), ordered by latest activity, with unread counts. Opening one shows its posts and marks them read; the student confirms reading where asked (FR-COM-003.8) and replies only where the channel lets students reply and isn't closed or archived (BR-COM-003.5). Replies show as the channel's visibility allows.
@@ -48,7 +48,7 @@ Students never get `COMMUNICATION_DIRECT` behaviour: every direct endpoint answe
 - **FR-MOB-007.11**: What the student loaded last (Hoy, Tareas and an assignment, Notas, Horario, the channels list and recent posts) stays readable without a connection, with the banner of FR-MOB-003.11. Handing in, replying and confirming need a connection and say so.
 
 ## 4. Business rules
-- **BR-MOB-007.1**: Self only. The student sees only their own enrolment, class group, courses, assignments, grades, attendance and submissions. Asking for anything else answers as the web does (`403` / `404`); the app shows *"No tienes acceso a este contenido"*. *Known gap (HOM-001 Q9): `GET attendance/stats/by-student/:studentId` checks neither organization nor ownership. S05 must not ship until that endpoint refuses another student's id (or the app uses a self-only endpoint).*
+- **BR-MOB-007.1**: Self only. The student sees only their own enrolment, class group, courses, assignments, grades, attendance and submissions. Asking for anything else answers as the web does (`403` / `404`); the app shows *"No tienes acceso a este contenido"*. Attendance already enforces this: `GET attendance/records/by-student/:studentId` and `GET attendance/stats/by-student/:studentId` refuse any id other than the caller's own (or a linked child's, or staff of the same organization) with `403` (`assertCanReadStudent` in `attendance.service.ts`; HOM-001 Q9, checked 2026-12-07).
 - **BR-MOB-007.2**: No direct messages. The app has no direct inbox, no *Escribir*, and never calls `communication/direct*` for a student (BR-COM-003.7).
 - **BR-MOB-007.3**: In a channel, a student sees other members' replies only when the channel's replies are `PUBLIC`; in a `PRIVATE` channel they see only their own conversation with the managers (BR-COM-003.5). Other students' submissions and grades are never shown.
 - **BR-MOB-007.4**: A hand-in is sent only when the student presses *Enviar*; if it fails, the chosen files stay with *"No se pudo enviar. Intenta de nuevo."* Nothing is uploaded in the background or queued offline (BR-MOB-003.5).
@@ -104,6 +104,6 @@ Each slice that touches a controller adds response types and a test that another
 | [MOB-007-S01](../slices/MOB-007-S01-student-hoy.md) | Students get the app: Hoy with the class now and next and work due | .1 .2 | Proposed |
 | MOB-007-S02 | Tareas week by week and an assignment's page | .4 .5 | Proposed |
 | MOB-007-S03 | Canales: read, confirm and reply where allowed | .7 .10 · BR .2 .3 | Proposed |
-| MOB-007-S04 | Entregar with camera, gallery or file | .6 · BR .4 .5 | Proposed |
-| MOB-007-S05 | Notas, Horario and Asistencia in Más (blocked by HOM-001 Q9 for Asistencia) | .8 .9 · BR .1 | Proposed |
+| MOB-007-S04 | Entregar with camera, gallery or file (needs MOB-005-S01's sheet) | .6 · BR .4 .5 | Proposed |
+| MOB-007-S05 | Notas, Horario and Asistencia in Más | .8 .9 · BR .1 | Proposed |
 | MOB-007-S06 | Notifications and offline reading for students | .3 .11 | Proposed |

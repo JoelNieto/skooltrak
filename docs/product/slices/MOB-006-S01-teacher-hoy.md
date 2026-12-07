@@ -45,13 +45,15 @@ Scenario: another organization's data
 ```
 
 ## Layers touched
-- [ ] Nest: none expected (`GET home/teacher/today` exists); confirm its slot states match FR-HOM-001.6 and that it answers in the active organization.
+- [ ] Nest: none expected (`GET home/teacher/today?schoolId=` exists); confirm its slot states match FR-HOM-001.6 and that it answers in the active organization.
+- [ ] `schoolId`: the teacher's only school in the active organization; a teacher at several schools gets the first (A–Z) until S11 adds the picker.
 - [ ] `apps/mobile`: role gate (`TEACHER` → teacher shell), teacher tab routes, `teacher/hoy` screen from `home/teacher/today`, the bell placeholder hidden until S09.
 - [ ] `libs/ui`: reuse the day-track and course cover components; no new component.
 - [ ] Tests: mobile unit for the role gate and slot states; Playwright e2e `@FR-MOB-006.1 @FR-MOB-006.2` with the `teacher` and `staff` personas in the mobile viewport.
 
 ## Out of scope for this slice
 - Opening attendance from a class (S02); Pendientes (S09); Horario (S03); Mensajes (S04).
+- Choosing between several organizations or schools (S11).
 
 ## Done checklist
 - [ ] Acceptance criteria pass

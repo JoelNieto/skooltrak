@@ -52,7 +52,7 @@ Scenario: accessible in every theme
 
 ## Layers touched
 - [ ] `libs/ui/src/lib/ui/components/sheet.ts` (+ `sheet.spec.ts`, `sheet.stories.ts`): native `<dialog>` like `lib-modal`; `size` input (`fit` | `expandable`); `uiSheetFooter` directive; drag on the handle with pointer events; `@media (min-width: 640px)` dialog layout; `prefers-reduced-motion`.
-- [ ] `components/option-row.ts` (+ spec, stories): `mode` (`check` | `radio`), `selected`, `disabled`; content slots `[uiOptionLead]`, `[uiOptionTrail]`; `role="radio"` / `aria-pressed`.
+- [ ] `components/option-row.ts` (+ spec, stories): `mode` (`check` | `radio`), `selected`, `disabled`; content slots `[uiOptionLead]`, `[uiOptionTrail]`; both modes are single-choice, so each row is `role="radio"` with `aria-checked` inside a `role="radiogroup"` (never `aria-pressed`), with arrow keys moving between rows.
 - [ ] `components/avatar.ts` (+ spec, stories): initials, photo, icon; circle or square; sizes. Move `CHILD_COLORS`, `childInitials` and `childColor` from `apps/mobile/src/app/family/child-avatar.ts` into it and make `mob-child-avatar` a thin wrapper (no visual change).
 - [ ] `components/selector-pill.ts` (+ spec, stories).
 - [ ] Export from `libs/ui/src/index.ts`; tokens only (BR-DSG-001.4), any new value in `theme.css`.

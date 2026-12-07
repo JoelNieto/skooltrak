@@ -37,7 +37,7 @@ Role and permissions are the ones already seeded (see [personas](../personas.md)
 - **FR-MOB-001.6**: A guardian with linked children in more than one organization sees them in a school picker and chooses the **active** organization. The app remembers the last choice. A guardian with only one organization skips the picker.
   - *Decided (2026-12-02):* the picker lists **schools** (the schools the guardian's children attend, each with those children); choosing one makes its organization the active one. A guardian whose children all attend one school skips the picker.
 - **FR-MOB-001.7**: Every screen that belongs to a school shows that school's name and logo, and uses its theme colors where the school has set them. Items from several schools in one list each show their own school.
-- **FR-MOB-001.8**: A user whose role has no mobile experience yet (any role other than `PARENT`) or who hasn't finished onboarding sees a screen that says the feature is available on the web, with a link to the web app and a sign-out button. They never see data in the app.
+- **FR-MOB-001.8**: A user whose role has no mobile experience yet (any role other than `PARENT`) or who hasn't finished onboarding sees a screen that says the feature is available on the web, with a link to the web app and a sign-out button. They never see data in the app. (*Teachers get the app with [MOB-006](MOB-006-teacher-mobile-experience.md)-S01 and students with [MOB-007](MOB-007-student-mobile-experience.md)-S01; until those ship, this holds for them.*)
 
 ### Updates
 - **FR-MOB-001.9**: Changes to the web layer of the app reach users without a store release: the app downloads an update in the background and applies it the next time it opens.

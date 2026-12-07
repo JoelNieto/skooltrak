@@ -4839,6 +4839,138 @@
         ]
       }
     },
+    "/api/v1/teachers/{id}/photo/upload-url": {
+      "post": {
+        "operationId": "TeacherPhotosController_uploadUrl",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoUploadUrlInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Presigned upload URL for a teacher's photo (JPG, PNG or WebP, ≤ 5 MB)",
+        "tags": [
+          "teachers"
+        ]
+      }
+    },
+    "/api/v1/teachers/{id}/photo": {
+      "put": {
+        "operationId": "TeacherPhotosController_setPhoto",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPhotoInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set a teacher's official photo from an uploaded key",
+        "tags": [
+          "teachers"
+        ]
+      },
+      "delete": {
+        "operationId": "TeacherPhotosController_removePhoto",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a teacher's official photo",
+        "tags": [
+          "teachers"
+        ]
+      },
+      "get": {
+        "operationId": "TeacherPhotosController_getPhoto",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Presigned download URL of a teacher's photo (official photo, else the account image)",
+        "tags": [
+          "teachers"
+        ]
+      }
+    },
     "/api/v1/students/count": {
       "get": {
         "operationId": "StudentsController_findManyStudentsCount",
@@ -5623,6 +5755,168 @@
           }
         ],
         "summary": "Delete student",
+        "tags": [
+          "students"
+        ]
+      }
+    },
+    "/api/v1/students/photo-urls": {
+      "post": {
+        "operationId": "StudentPhotosController_photoUrls",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudentPhotoUrlsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Official photo URLs for many students (lists); only those the caller may see are returned",
+        "tags": [
+          "students"
+        ]
+      }
+    },
+    "/api/v1/students/{id}/photo/upload-url": {
+      "post": {
+        "operationId": "StudentPhotosController_uploadUrl",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoUploadUrlInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Presigned upload URL for a student's official photo (JPG, PNG or WebP, ≤ 5 MB)",
+        "tags": [
+          "students"
+        ]
+      }
+    },
+    "/api/v1/students/{id}/photo": {
+      "put": {
+        "operationId": "StudentPhotosController_setPhoto",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPhotoInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set a student's official photo from an uploaded key",
+        "tags": [
+          "students"
+        ]
+      },
+      "delete": {
+        "operationId": "StudentPhotosController_removePhoto",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a student's official photo",
+        "tags": [
+          "students"
+        ]
+      },
+      "get": {
+        "operationId": "StudentPhotosController_getPhoto",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Presigned download URL of a student's official photo (empty when none)",
         "tags": [
           "students"
         ]
@@ -14111,11 +14405,23 @@
         "type": "object",
         "properties": {}
       },
+      "PhotoUploadUrlInput": {
+        "type": "object",
+        "properties": {}
+      },
+      "SetPhotoInput": {
+        "type": "object",
+        "properties": {}
+      },
       "CreateStudentInput": {
         "type": "object",
         "properties": {}
       },
       "UpdateStudentInput": {
+        "type": "object",
+        "properties": {}
+      },
+      "StudentPhotoUrlsInput": {
         "type": "object",
         "properties": {}
       },

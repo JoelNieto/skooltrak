@@ -206,12 +206,12 @@ describe('student profile — which row the caller gets', () => {
 
 describe('student profile — sections map (FR .5)', () => {
   it.each([
-    ['admin', callers.admin, { documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'full', emergencyContacts: 'full', health: 'full', grades: 'all', enrollmentCode: true, activity: true }],
-    ['staff', callers.staff, { documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'none', enrollmentCode: false, activity: false }],
-    ['teacher', callers.teacher, { documentId: 'none', birthDate: 'dayMonth', contact: 'none', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'own', enrollmentCode: false, activity: false }],
-    ['homeroom teacher', homeroom, { documentId: 'none', birthDate: 'dayMonth', contact: 'none', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'all', enrollmentCode: false, activity: false }],
-    ['guardian', callers.guardian, { documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'full', emergencyContacts: 'full', health: 'full', grades: 'all', enrollmentCode: false, activity: false }],
-    ['self', callers.self, { documentId: 'masked', birthDate: 'full', contact: 'full', guardianContact: 'names', emergencyContacts: 'none', health: 'alerts', grades: 'all', enrollmentCode: false, activity: false }],
+    ['admin', callers.admin, { photo: 'edit', documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'full', emergencyContacts: 'full', health: 'full', grades: 'all', enrollmentCode: true, activity: true }],
+    ['staff', callers.staff, { photo: 'view', documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'none', enrollmentCode: false, activity: false }],
+    ['teacher', callers.teacher, { photo: 'view', documentId: 'none', birthDate: 'dayMonth', contact: 'none', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'own', enrollmentCode: false, activity: false }],
+    ['homeroom teacher', homeroom, { photo: 'view', documentId: 'none', birthDate: 'dayMonth', contact: 'none', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'all', enrollmentCode: false, activity: false }],
+    ['guardian', callers.guardian, { photo: 'view', documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'full', emergencyContacts: 'full', health: 'full', grades: 'all', enrollmentCode: false, activity: false }],
+    ['self', callers.self, { photo: 'view', documentId: 'masked', birthDate: 'full', contact: 'full', guardianContact: 'names', emergencyContacts: 'none', health: 'alerts', grades: 'all', enrollmentCode: false, activity: false }],
   ])('%s', async (_row, user, sections) => {
     expect((await profile(user)).sections).toEqual(sections);
   });

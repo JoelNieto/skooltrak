@@ -1,5 +1,7 @@
 import { Badge, EmptyState, Icon, UiInputGroup } from '#/ui';
 import { Component, computed, input, signal } from '@angular/core';
+import { PersonPhoto } from '../core/person-photo';
+import { studentPhotoUrls } from '../core/student-photo-urls';
 
 /** `GET /api/v1/courses/:id/participants` (ACA-001-S08, FR .15). */
 export interface CourseParticipants {
@@ -16,7 +18,7 @@ const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toL
  */
 @Component({
   selector: 'app-course-participants',
-  imports: [Badge, EmptyState, Icon, UiInputGroup],
+  imports: [Badge, EmptyState, Icon, PersonPhoto, UiInputGroup],
   template: `
     <label uiInputGroup class="mb-4 w-72!">
       <ui-icon name="search" />
@@ -60,11 +62,7 @@ const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toL
         <ul class="grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
           @for (student of students(); track student.id) {
             <li class="flex items-center gap-3 border-t border-line py-2">
-              <div class="avatar avatar-placeholder" aria-hidden="true">
-                <div class="w-8 rounded-full bg-surface-2 text-ink">
-                  <span class="text-xs">{{ student.initials }}</span>
-                </div>
-              </div>
+              <app-person-photo size="sm" [url]="photoUrls()[student.id]" [name]="student.name" [initials]="student.initials" />
               <span class="text-sm text-ink">{{ student.name }}</span>
             </li>
           } @empty {
@@ -80,6 +78,8 @@ const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toL
 export class CourseParticipantsList {
   readonly data = input.required<CourseParticipants>();
   protected readonly query = signal('');
+  /** Official photos the caller may see (PPL-001 BR .7); a classmate or parent gets none, so initials show. */
+  protected readonly photoUrls = studentPhotoUrls(() => this.data().students.map((s) => s.id));
 
   protected readonly teachers = computed(() =>
     this.data().teachers.filter((t) => fold(t.name).includes(fold(this.query().trim()))),

@@ -18,6 +18,8 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import Auth from '../auth/auth';
 import { hiddenSectionsMessage } from '../core/hidden-sections';
+import { PersonPhoto } from '../core/person-photo';
+import { ProfilePhotoEditor } from '../core/profile-photo-editor';
 import { isValidId } from '../core/validators';
 import { hiddenTeacherSectionCount, TeacherSections } from './teacher-sections';
 
@@ -26,7 +28,7 @@ import { hiddenTeacherSectionCount, TeacherSections } from './teacher-sections';
 type TeacherView = any;
 
 /** Fallback while the profile loads: nothing is shown that the server did not allow. */
-const NO_SECTIONS: TeacherSections = { private: 'none', workEmail: false, courses: 'family' };
+const NO_SECTIONS: TeacherSections = { photo: 'view', private: 'none', workEmail: false, courses: 'family' };
 
 @Component({
   imports: [
@@ -38,6 +40,8 @@ const NO_SECTIONS: TeacherSections = { private: 'none', workEmail: false, course
     Loader,
     RouterLink,
     DatePipe,
+    PersonPhoto,
+    ProfilePhotoEditor,
     UiTab,
     UiTabContent,
     UiTabList,
@@ -55,17 +59,12 @@ const NO_SECTIONS: TeacherSections = { private: 'none', workEmail: false, course
         <div uiCard class="mt-4">
           <div uiCardBody class="flex flex-row justify-between items-center">
             <div class="flex gap-2 items-center ">
-              <div class="avatar avatar-placeholder">
-                @if (avatarUrl()) {
-                  <div class="w-12 rounded-full overflow-hidden">
-                    <img [src]="avatarUrl()!" [alt]="teacher.name" class="w-full h-full object-cover" />
-                  </div>
-                } @else {
-                  <div class="text-white w-12 rounded-full" [style.background]="teacher.user?.color">
-                    <span class="text-lg">{{ teacher.initials }}</span>
-                  </div>
-                }
-              </div>
+              <app-person-photo
+                [url]="avatarUrl()"
+                [name]="teacher.name"
+                [initials]="teacher.initials"
+                [color]="teacher.user?.color"
+              />
               <div class="flex flex-col">
                 <div class="flex items-center gap-2">
                   {{ teacher.name }}
@@ -89,12 +88,36 @@ const NO_SECTIONS: TeacherSections = { private: 'none', workEmail: false, course
               </div>
             </div>
             <div class="flex gap-2 items-center">
+              @if (sections.photo === 'edit') {
+                <button
+                  uiButton
+                  size="sm"
+                  type="button"
+                  aria-label="Cambiar foto"
+                  [attr.aria-expanded]="editingPhoto()"
+                  (click)="editingPhoto.set(!editingPhoto())"
+                >
+                  <ui-icon name="image" />
+                </button>
+              }
               @if (auth.hasPermission('MANAGE_TEACHERS')) {
                 <a uiButton size="sm" routerLink="edit"> <ui-icon name="pencil" /></a>
               }
               <button uiButton variant="primary" size="sm"><ui-icon name="message-circle" /></button>
             </div>
           </div>
+          @if (sections.photo === 'edit' && editingPhoto()) {
+            <div class="px-6 pb-4">
+              <app-profile-photo-editor
+                kind="teachers"
+                [personId]="teacher.id"
+                [name]="teacher.name"
+                [initials]="teacher.initials"
+                [color]="teacher.user?.color"
+                (changed)="photoResource.reload()"
+              />
+            </div>
+          }
           @if (hiddenMessage(); as message) {
             <p class="px-6 pb-4 text-xs text-ink-subtle" data-testid="hidden-sections">{{ message }}</p>
           }
@@ -262,15 +285,13 @@ export default class Teacher {
     return { url: `/api/v1/teachers/${this.id()}` };
   });
 
-  public avatarResource = httpResource<{ url: string | null }>(() => {
-    const user = this.teacherResource.value()?.user;
-    if (!user?.id) {
-      return undefined;
-    }
-    return { url: `/api/v1/users/${user.id}/presigned-avatar-url` };
-  });
+  /** The teacher's picture: the official photo, else the account image, else initials (PPL-001 FR .9). */
+  public photoResource = httpResource<{ url: string }>(() =>
+    this.teacherResource.value()?.id ? `/api/v1/teachers/${this.id()}/photo` : undefined,
+  );
 
-  public avatarUrl = computed(() => this.avatarResource.value()?.url ?? null);
+  public avatarUrl = computed(() => (this.photoResource.hasValue() ? this.photoResource.value().url || null : null));
+  public editingPhoto = signal(false);
 
   /** What the server lets this caller see (PPL-001 FR .5); nothing until the profile has loaded. */
   sectionsOf(teacher: TeacherView): TeacherSections {

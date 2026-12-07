@@ -167,12 +167,12 @@ describe('teacher profile — which row the caller gets', () => {
 
 describe('teacher profile — sections map (FR .5)', () => {
   it.each([
-    ['admin', callers.admin, { private: 'full', workEmail: true, courses: 'all' }],
-    ['self', callers.self, { private: 'full', workEmail: true, courses: 'all' }],
-    ['colleague', callers.colleague, { private: 'none', workEmail: true, courses: 'all' }],
-    ['colleague with VIEW_STAFF_PRIVATE', callers.colleagueWithPrivate, { private: 'full', workEmail: true, courses: 'all' }],
-    ['guardian', callers.guardian, { private: 'none', workEmail: false, courses: 'family' }],
-    ['student', callers.student, { private: 'none', workEmail: false, courses: 'family' }],
+    ['admin', callers.admin, { photo: 'edit', private: 'full', workEmail: true, courses: 'all' }],
+    ['self', callers.self, { photo: 'edit', private: 'full', workEmail: true, courses: 'all' }],
+    ['colleague', callers.colleague, { photo: 'view', private: 'none', workEmail: true, courses: 'all' }],
+    ['colleague with VIEW_STAFF_PRIVATE', callers.colleagueWithPrivate, { photo: 'view', private: 'full', workEmail: true, courses: 'all' }],
+    ['guardian', callers.guardian, { photo: 'view', private: 'none', workEmail: false, courses: 'family' }],
+    ['student', callers.student, { photo: 'view', private: 'none', workEmail: false, courses: 'family' }],
   ])('%s', async (_row, caller, sections) => {
     expect((await profile(caller)).sections).toEqual(sections);
   });

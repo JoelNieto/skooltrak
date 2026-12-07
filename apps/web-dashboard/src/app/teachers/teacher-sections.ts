@@ -4,6 +4,8 @@
  * response as `void`.
  */
 export interface TeacherSections {
+  /** `edit` = may upload, replace and remove the photo (the teacher, admins and photo managers). */
+  photo: 'edit' | 'view';
   /** Document, birth date, address, phone and personal email. */
   private: 'full' | 'none';
   /** The institutional email. */

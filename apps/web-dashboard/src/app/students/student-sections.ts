@@ -4,6 +4,8 @@
  * response as `void`.
  */
 export interface StudentSections {
+  /** `edit` = may upload, replace and remove the official photo. */
+  photo: 'edit' | 'view';
   documentId: 'full' | 'masked' | 'none';
   birthDate: 'full' | 'dayMonth' | 'none';
   contact: 'full' | 'none';

@@ -147,6 +147,7 @@ import type {
   PeriodsControllerSchoolYearParams,
   PermissionsControllerCountParams,
   PermissionsControllerFindAllParams,
+  PhotoUploadUrlInput,
   ProcessStorePaymentInput,
   PublishGradesInput,
   QuizzesControllerFindAllParams,
@@ -169,6 +170,7 @@ import type {
   SchoolPeriodsYearInput,
   SchoolsControllerGetSchoolLogoDownloadUrlParams,
   SendDirectMessageInput,
+  SetPhotoInput,
   ShareFileInput,
   SignUpInput,
   StartDirectInput,
@@ -185,6 +187,7 @@ import type {
   StorePublicControllerPublicStoreProductsParams,
   StudentGradesControllerAverageCourseScoreForStudentParams,
   StudentGradesControllerFindByCourseIdParams,
+  StudentPhotoUrlsInput,
   StudentsControllerActivityParams,
   StudentsControllerFindAllParams,
   StudentsControllerFindManyStudentsCountParams,
@@ -5065,6 +5068,156 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
   }
 
 /**
+ * @summary Presigned upload URL for a teacher's photo (JPG, PNG or WebP, ≤ 5 MB)
+ */
+ teacherPhotosControllerUploadUrl<TData = void>(id: string,
+    photoUploadUrlInput: PhotoUploadUrlInput, options?: HttpClientBodyOptions): Observable<TData>;
+ teacherPhotosControllerUploadUrl<TData = void>(id: string,
+    photoUploadUrlInput: PhotoUploadUrlInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ teacherPhotosControllerUploadUrl<TData = void>(id: string,
+    photoUploadUrlInput: PhotoUploadUrlInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  teacherPhotosControllerUploadUrl<TData = void>(
+    id: string,
+    photoUploadUrlInput: PhotoUploadUrlInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/teachers/${id}/photo/upload-url`,
+      photoUploadUrlInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/teachers/${id}/photo/upload-url`,
+      photoUploadUrlInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/teachers/${id}/photo/upload-url`,
+      photoUploadUrlInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Set a teacher's official photo from an uploaded key
+ */
+ teacherPhotosControllerSetPhoto<TData = void>(id: string,
+    setPhotoInput: SetPhotoInput, options?: HttpClientBodyOptions): Observable<TData>;
+ teacherPhotosControllerSetPhoto<TData = void>(id: string,
+    setPhotoInput: SetPhotoInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ teacherPhotosControllerSetPhoto<TData = void>(id: string,
+    setPhotoInput: SetPhotoInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  teacherPhotosControllerSetPhoto<TData = void>(
+    id: string,
+    setPhotoInput: SetPhotoInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(
+      `/api/v1/teachers/${id}/photo`,
+      setPhotoInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(
+      `/api/v1/teachers/${id}/photo`,
+      setPhotoInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.put<TData>(
+      `/api/v1/teachers/${id}/photo`,
+      setPhotoInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Remove a teacher's official photo
+ */
+ teacherPhotosControllerRemovePhoto<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ teacherPhotosControllerRemovePhoto<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ teacherPhotosControllerRemovePhoto<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  teacherPhotosControllerRemovePhoto<TData = void>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(
+      `/api/v1/teachers/${id}/photo`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(
+      `/api/v1/teachers/${id}/photo`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.delete<TData>(
+      `/api/v1/teachers/${id}/photo`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Presigned download URL of a teacher's photo (official photo, else the account image)
+ */
+ teacherPhotosControllerGetPhoto<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ teacherPhotosControllerGetPhoto<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ teacherPhotosControllerGetPhoto<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  teacherPhotosControllerGetPhoto<TData = void>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/teachers/${id}/photo`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/teachers/${id}/photo`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/teachers/${id}/photo`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
  * @summary Students count
  */
  studentsControllerFindManyStudentsCount<TData = void>(params?: StudentsControllerFindManyStudentsCountParams, options?: HttpClientBodyOptions): Observable<TData>;
@@ -5630,6 +5783,193 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
 
     return this.http.delete<TData>(
       `/api/v1/students/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Official photo URLs for many students (lists); only those the caller may see are returned
+ */
+ studentPhotosControllerPhotoUrls<TData = void>(studentPhotoUrlsInput: StudentPhotoUrlsInput, options?: HttpClientBodyOptions): Observable<TData>;
+ studentPhotosControllerPhotoUrls<TData = void>(studentPhotoUrlsInput: StudentPhotoUrlsInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ studentPhotosControllerPhotoUrls<TData = void>(studentPhotoUrlsInput: StudentPhotoUrlsInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  studentPhotosControllerPhotoUrls<TData = void>(
+    studentPhotoUrlsInput: StudentPhotoUrlsInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/students/photo-urls`,
+      studentPhotoUrlsInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/students/photo-urls`,
+      studentPhotoUrlsInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/students/photo-urls`,
+      studentPhotoUrlsInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Presigned upload URL for a student's official photo (JPG, PNG or WebP, ≤ 5 MB)
+ */
+ studentPhotosControllerUploadUrl<TData = void>(id: string,
+    photoUploadUrlInput: PhotoUploadUrlInput, options?: HttpClientBodyOptions): Observable<TData>;
+ studentPhotosControllerUploadUrl<TData = void>(id: string,
+    photoUploadUrlInput: PhotoUploadUrlInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ studentPhotosControllerUploadUrl<TData = void>(id: string,
+    photoUploadUrlInput: PhotoUploadUrlInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  studentPhotosControllerUploadUrl<TData = void>(
+    id: string,
+    photoUploadUrlInput: PhotoUploadUrlInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/students/${id}/photo/upload-url`,
+      photoUploadUrlInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/students/${id}/photo/upload-url`,
+      photoUploadUrlInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/students/${id}/photo/upload-url`,
+      photoUploadUrlInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Set a student's official photo from an uploaded key
+ */
+ studentPhotosControllerSetPhoto<TData = void>(id: string,
+    setPhotoInput: SetPhotoInput, options?: HttpClientBodyOptions): Observable<TData>;
+ studentPhotosControllerSetPhoto<TData = void>(id: string,
+    setPhotoInput: SetPhotoInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ studentPhotosControllerSetPhoto<TData = void>(id: string,
+    setPhotoInput: SetPhotoInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  studentPhotosControllerSetPhoto<TData = void>(
+    id: string,
+    setPhotoInput: SetPhotoInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(
+      `/api/v1/students/${id}/photo`,
+      setPhotoInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(
+      `/api/v1/students/${id}/photo`,
+      setPhotoInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.put<TData>(
+      `/api/v1/students/${id}/photo`,
+      setPhotoInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Remove a student's official photo
+ */
+ studentPhotosControllerRemovePhoto<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ studentPhotosControllerRemovePhoto<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ studentPhotosControllerRemovePhoto<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  studentPhotosControllerRemovePhoto<TData = void>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(
+      `/api/v1/students/${id}/photo`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(
+      `/api/v1/students/${id}/photo`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.delete<TData>(
+      `/api/v1/students/${id}/photo`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Presigned download URL of a student's official photo (empty when none)
+ */
+ studentPhotosControllerGetPhoto<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ studentPhotosControllerGetPhoto<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ studentPhotosControllerGetPhoto<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  studentPhotosControllerGetPhoto<TData = void>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/students/${id}/photo`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/students/${id}/photo`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/students/${id}/photo`,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

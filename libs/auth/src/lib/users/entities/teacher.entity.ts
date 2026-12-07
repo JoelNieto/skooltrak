@@ -11,6 +11,8 @@ export class UserTeacher
   /** COM-004-S07 */
   acceptsParentMessages: boolean;
   officeHours: string | null;
+  photoKey: string | null;
+  photoUpdatedAt: Date | null;
     id: string;
     firstName: string;
     middleName: string;

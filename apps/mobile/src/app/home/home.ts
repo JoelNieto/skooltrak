@@ -16,7 +16,7 @@ import { HomeBar } from '../family/home-bar';
 import { Session } from '../core/session';
 import { AttentionItem, AttentionList, inAppAlert } from './attention-list';
 import { ChildDetail } from './child-detail';
-import { ALL_CHILDREN, HomeSelection } from './child-switcher';
+import { ALL_CHILDREN, HomeSelection } from './home-selection';
 import { ChildSwitcherPill } from './child-switcher-sheet';
 import { ListSkeleton } from '../core/list-skeleton';
 import { refreshable } from '../core/screen-refresh';

@@ -57,3 +57,16 @@ export async function chooseChild(page: Page, name: RegExp | string): Promise<vo
   await sheet.getByRole('radio', { name }).click();
   await expect(sheet).toBeHidden();
 }
+
+/** MOB-005-S03: *Escribir* in Mensajes opens the recipient sheet ("Nuevo mensaje") and returns it. */
+export async function openRecipientSheet(page: Page): Promise<Locator> {
+  await page.getByTestId('write').click();
+  const sheet = page.getByRole('dialog', { name: 'Nuevo mensaje' });
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
+/** The **Sobre** pill of a child (by first name) in the recipient sheet. */
+export function aboutPill(sheet: Locator, firstName: string): Locator {
+  return sheet.getByRole('group', { name: 'Sobre' }).getByRole('button', { name: firstName, exact: true });
+}

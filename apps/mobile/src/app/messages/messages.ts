@@ -4,14 +4,15 @@ import { EmptyState } from '#/ui/empty-state';
 import { Icon } from '#/ui/icon';
 import { ChannelSummary, DirectConversationSummary } from '@/shared';
 import { HttpClient } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, effect, computed, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { ListSkeleton } from '../core/list-skeleton';
 import { MySchools } from '../core/my-schools';
 import { Unread } from '../core/unread';
 import { byLatest, channelRow, directRow, MessageRow, rowCaption, shortWhen } from './message-rows';
+import { NewMessageSheet } from './new-message-sheet';
 import { RowAvatar } from './row-avatar';
 import { refreshable } from '../core/screen-refresh';
 
@@ -27,14 +28,18 @@ type KindFilter = 'all' | 'channel' | 'direct';
  */
 @Component({
   selector: 'mob-messages',
-  imports: [Alert, Button, EmptyState, Icon, ListSkeleton, RouterLink, RowAvatar],
+  imports: [Alert, Button, EmptyState, Icon, ListSkeleton, NewMessageSheet, RouterLink, RowAvatar],
   template: `
     <div class="page" data-testid="messages">
       <header class="bar">
         <h1 class="title">Mensajes</h1>
         <!-- FR-MOB-003.14: write to a teacher or the school (COM-004). -->
-        <a routerLink="/messages/new" class="write tap" data-testid="write"><ui-icon name="square-pen" /> Escribir</a>
+        <button type="button" class="write tap" data-testid="write" (click)="writing.set(true)">
+          <ui-icon name="square-pen" /> Escribir
+        </button>
       </header>
+      <!-- FR-MOB-005.10: the child and the recipient are chosen in a sheet, then the composer opens. -->
+      <mob-new-message-sheet [(open)]="writing" />
 
       <div role="group" aria-label="Tipo" class="seg">
         @for (k of kinds; track k.value) {
@@ -142,6 +147,8 @@ type KindFilter = 'all' | 'channel' | 'direct';
       font-size: 0.875rem;
       font-weight: 600;
       text-decoration: none;
+      border: 0;
+      font-family: inherit;
     }
     .mx {
       margin: 0 1rem;
@@ -289,6 +296,12 @@ type KindFilter = 'all' | 'channel' | 'direct';
 export class Messages {
   readonly #http = inject(HttpClient);
   readonly #schools = inject(MySchools);
+  readonly #router = inject(Router);
+
+  /** FR-MOB-005.10: *Escribir* is open. */
+  protected readonly writing = signal(false);
+  /** `?escribir=1` (the old /messages/new address): open the sheet, once. */
+  readonly escribir = input<string | undefined>();
 
   protected readonly kinds: { value: KindFilter; label: string }[] = [
     { value: 'all', label: 'Todos' },
@@ -345,6 +358,12 @@ export class Messages {
     // MOB-001-S06: reloads on return to the app and on pull to refresh (FR-MOB-001.12, .13).
     refreshable(this.lists);
     void inject(Unread).refresh();
+    // The old /messages/new address (`?escribir=1`) opens the sheet, once.
+    effect(() => {
+      if (!this.escribir()) return;
+      this.writing.set(true);
+      void this.#router.navigate([], { queryParams: { escribir: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    });
   }
 }
 

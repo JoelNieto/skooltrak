@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [MOB-005](../frd/MOB-005-bottom-sheets.md) |
 | **Implements** | FR-MOB-005.6, .7, .8, .9 · BR-MOB-005.2, .3, .4 (the pattern's colours) |
-| **Status** | In review |
+| **Status** | Done |
 | **Branch** | `feat/MOB-005-S02-child-switcher-sheet` |
 | **Estimate** | 2 days |
 | **Depends on** | [MOB-005-S01](MOB-005-S01-sheet-primitives.md) (`ui-sheet`, `ui-option-row`, `ui-avatar`, `ui-selector-pill`) |
@@ -89,7 +89,7 @@ Scenario: Storybook
 Note: the first cut removed the avatar row's muted line under the children, which broke BR-MOB-005.3 (school and child visible without opening anything). `ui-child-switcher-sheet` now renders it again (`data-testid="child-detail"`) under the pill, only across several schools.
 
 ## Out of scope for this slice
-- *Nuevo mensaje*'s *Sobre* pills and the recipient sheet (S03); `mob-child-switcher` and `new-message.ts` keep working as they are.
+- *Nuevo mensaje*'s *Sobre* pills and the recipient sheet ([S03](MOB-005-S03-recipient-sheet.md)); `mob-child-switcher` and `new-message.ts` keep working as they are until then (S03 removes `mob-child-switcher`).
 - The level (*Primaria*) next to the group: `GET home/parent/children` does not return it yet, so the app shows the group only. The pattern already takes it.
 - Any new endpoint or schema change.
 

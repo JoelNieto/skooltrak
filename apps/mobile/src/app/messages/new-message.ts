@@ -1,140 +1,84 @@
 import { Alert } from '#/ui/alert';
 import { Button } from '#/ui/button';
 import { Chip } from '#/ui/chip';
-import { EmptyState } from '#/ui/empty-state';
 import { UiField, UiInput } from '#/ui/field';
 import { Icon } from '#/ui/icon';
 import { Skeleton } from '#/ui/skeleton';
-import { DirectConversationDetail, DirectInboxSchool, DirectTeacher, ParentChildrenResponse } from '@/shared';
+import {
+  DirectConversationDetail,
+  DirectConversationSummary,
+  DirectInboxSchool,
+  DirectTeacher,
+  ParentChildrenResponse,
+} from '@/shared';
 import { HttpClient } from '@angular/common/http';
-import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { catchError, firstValueFrom, forkJoin, map, of } from 'rxjs';
 import { Connectivity, OFFLINE_ACTION } from '../core/connectivity';
-import { catchError, firstValueFrom, of } from 'rxjs';
-import { Session } from '../core/session';
-import { ChildSwitcher } from '../home/child-switcher';
+import { Haptics } from '../core/haptics';
+import { personInitials, RowAvatar as Avatar } from './message-rows';
+import { RowAvatar } from './row-avatar';
 import { sendErrorText } from './send-error';
 import { ThreadBar } from './thread-bar';
-import { Haptics } from '../core/haptics';
-import { ListSkeleton } from '../core/list-skeleton';
 
-/** Inicio's remembered child: *Escribir* starts on it (FR-MOB-003.3). */
-const HOME_KEY = 'skooltrak.home.selection';
-
-type Recipient = { kind: 'teacher'; userId: string } | { kind: 'school'; schoolId: string };
+/** What the address names, once loaded. */
+interface Context {
+  /** The child's name, for the bar. */
+  child: string | null;
+  teacher: DirectTeacher | null;
+  school: DirectInboxSchool | null;
+  /** A conversation with this teacher about this child already exists: open it instead (COM-004 BR .1-.3). */
+  existing: string | null;
+}
 
 /**
- * MOB-003-S03, FR-MOB-003.14: *Escribir*, as on the web (COM-004). The guardian picks the child, then
- * one of the child's teachers who accept parent messages (COM-004 FR .1, BR .12) or *Personal de la
- * escuela* when the child's school has a handler (FR .7, BR .4), and writes; the school also needs a
- * category and a subject. Sending opens the conversation (COM-004 FR .2: an existing one with the
- * same teacher and child is reopened). A failure keeps everything typed and says why (BR-MOB-003.9).
+ * MOB-005-S03, FR-MOB-005.15: the composer *Escribir* opens, full screen, once the guardian chose the
+ * child and the recipient in the sheet (`NewMessageSheet`; FR-MOB-003.14, COM-004). The address says
+ * who and about whom: `?forChild=<student>&toTeacher=<user>` or `?forChild=<student>&toSchool=<school>`,
+ * and optionally `&about=<assignment title>`, which starts the text with it (MOB-003-S08's *Escribir*
+ * on an assignment still lands here). The recipient is in the bar; back returns to Mensajes.
+ *
+ * - A teacher the guardian already has a conversation with about that child: that conversation opens
+ *   instead, ready to write (COM-004 FR .2, BR .1-.3), unless an assignment note was asked for.
+ * - A new teacher conversation: an empty box; the conversation is created on the first send.
+ * - The school's inbox: the box also asks for a category and a subject (COM-004 FR .7, .16).
+ * - A failure keeps everything typed and says why in the server's words (BR-MOB-003.9, BR-MOB-005.1).
+ * - Without a recipient in the address it goes back to Mensajes and opens the sheet.
  */
 @Component({
   selector: 'mob-new-message',
-  imports: [Alert, Button, Chip, ChildSwitcher, EmptyState, Icon, ListSkeleton, Skeleton, ThreadBar, UiField, UiInput],
+  imports: [Alert, Button, Chip, Icon, RouterLink, RowAvatar, Skeleton, ThreadBar, UiField, UiInput],
   template: `
     <div class="page" data-testid="new-message">
-      <mob-thread-bar heading="Nuevo mensaje" />
+      <mob-thread-bar [heading]="heading()" [sub]="sub()">
+        <mob-row-avatar lead [avatar]="avatar()" />
+      </mob-thread-bar>
 
-      @if (children.error()) {
+      @if (context.error()) {
         <div uiAlert tone="danger" class="mx">
           <ui-icon name="circle-alert" />
-          <span>No se pudieron cargar tus hijos.</span>
-          <button uiButton variant="ghost" size="sm" type="button" (click)="children.reload()">Reintentar</button>
+          <span>No se pudo abrir el mensaje.</span>
+          <button uiButton variant="ghost" size="sm" type="button" (click)="context.reload()">Reintentar</button>
         </div>
-      } @else if (children.value(); as data) {
-        @if (!data.children.length) {
-          <div class="mx">
-            <lib-empty-state
-              title="Sin hijos vinculados"
-              description="Vincula a tus hijos desde la web para escribir a sus docentes."
-              icon="users"
-            />
+      } @else if (context.value(); as ctx) {
+        @if (ctx.existing) {
+          <div class="mx skeletons" aria-busy="true" aria-label="Abriendo la conversación">
+            <div uiSkeleton class="block h-12 w-2/3"></div>
+          </div>
+        } @else if (!to()) {
+          <!-- The teacher no longer accepts parent messages, or the school lost its handler (BR-MOB-005.1). -->
+          <div uiAlert tone="warning" class="mx" data-testid="recipient-gone">
+            <ui-icon name="info" />
+            <span>
+              {{ toSchool() ? 'La escuela no recibe mensajes por ahora.' : 'Este docente no recibe mensajes nuevos de acudientes.' }}
+              <a routerLink="/messages" class="underline">Volver a Mensajes</a>
+            </span>
           </div>
         } @else {
-          @if (data.children.length > 1) {
-            <section class="step" aria-labelledby="about">
-              <h2 class="h mx" id="about">¿Sobre quién?</h2>
-              <mob-child-switcher
-                [children]="data.children"
-                [selected]="child() ?? ''"
-                [showAll]="false"
-                [showAlerts]="false"
-                (choose)="child.set($event)"
-              />
-            </section>
-          }
-
-          <section class="step mx" aria-labelledby="to">
-            <h2 class="h inset-head" id="to">¿A quién?</h2>
-            @if (teachers.error()) {
-              <div uiAlert tone="danger">
-                <ui-icon name="circle-alert" />
-                <span>No se pudieron cargar los docentes.</span>
-                <button uiButton variant="ghost" size="sm" type="button" (click)="teachers.reload()">Reintentar</button>
-              </div>
-            } @else if (teachers.value() && schools.value()) {
-              <ul class="inset-list options" role="list" aria-label="Destinatarios">
-                <!-- COM-004 FR .7, BR .4: offered only once the school has a handler. -->
-                @for (sch of schools.value(); track sch.id) {
-                  <li>
-                    <button
-                      type="button"
-                      class="option"
-                      data-testid="to-school"
-                      [attr.aria-pressed]="isSchool(sch)"
-                      (click)="recipient.set({ kind: 'school', schoolId: sch.id })"
-                    >
-                      <span class="option-icon" aria-hidden="true"><ui-icon name="school" /></span>
-                      <span class="option-main">
-                        <span class="option-title">Personal de la escuela · {{ sch.name }}</span>
-                        <span class="option-sub">Pagos, documentos, horarios, transporte…</span>
-                      </span>
-                      @if (isSchool(sch)) {
-                        <ui-icon name="circle-check" class="picked" />
-                      }
-                    </button>
-                  </li>
-                }
-                @for (t of teachers.value(); track t.userId) {
-                  <li>
-                    <button
-                      type="button"
-                      class="option"
-                      [attr.aria-pressed]="isTeacher(t)"
-                      (click)="recipient.set({ kind: 'teacher', userId: t.userId })"
-                    >
-                      <span class="option-icon initials" aria-hidden="true">{{ initials(t.name) }}</span>
-                      <span class="option-main">
-                        <span class="option-title">{{ t.name }}</span>
-                        @if (teaches(t); as what) {
-                          <span class="option-sub">{{ what }}</span>
-                        }
-                        @if (t.officeHours) {
-                          <span class="option-sub hours"><ui-icon name="clock" /> {{ t.officeHours }}</span>
-                        }
-                      </span>
-                      @if (isTeacher(t)) {
-                        <ui-icon name="circle-check" class="picked" />
-                      }
-                    </button>
-                  </li>
-                } @empty {
-                  @if (!schools.value()?.length) {
-                    <li class="none">Por ahora no hay docentes ni personal de la escuela a quien escribir sobre este hijo.</li>
-                  }
-                }
-              </ul>
-            } @else {
-              <mob-list-skeleton label="Cargando destinatarios" />
-            }
-          </section>
-
-          @if (recipient(); as to) {
-            <form class="step mx" aria-labelledby="write" (submit)="submit($event)">
-              <h2 class="h" id="write">Tu mensaje</h2>
+          <form class="step mx" aria-label="Tu mensaje" (submit)="submit($event)">
+            @if (to(); as to) {
               @if (to.kind === 'school') {
                 <!-- COM-004 FR .7, .16: the category is required. -->
                 <div role="group" aria-label="Categoría" class="categories">
@@ -167,30 +111,30 @@ type Recipient = { kind: 'teacher'; userId: string } | { kind: 'school'; schoolI
               @if (to.kind === 'teacher') {
                 <!-- COM-004 FR .6: what to expect; informational only. -->
                 <p class="hint">
-                  {{ teacher()?.officeHours ? 'Horario de atención: ' + teacher()?.officeHours : 'Los docentes responden en horario escolar.' }}
+                  {{ to.teacher.officeHours ? 'Horario de atención: ' + to.teacher.officeHours : 'Los docentes responden en horario escolar.' }}
                 </p>
               }
-              @if (failed()) {
-                <div uiAlert tone="danger" role="alert">
-                  <ui-icon name="circle-alert" />
-                  <span>{{ failed() }}</span>
-                </div>
-              }
-              @if (connectivity.offline()) {
-                <p class="offline-note" data-testid="offline-note">{{ offlineAction }}</p>
-              }
-              <button
-                uiButton
-                variant="primary"
-                type="submit"
-                class="send"
-                [loading]="sending()"
-                [disabled]="!canSend() || sending() || connectivity.offline()"
-              >
-                <ui-icon name="send" /> Enviar
-              </button>
-            </form>
-          }
+            }
+            @if (failed()) {
+              <div uiAlert tone="danger" role="alert">
+                <ui-icon name="circle-alert" />
+                <span>{{ failed() }}</span>
+              </div>
+            }
+            @if (connectivity.offline()) {
+              <p class="offline-note" data-testid="offline-note">{{ offlineAction }}</p>
+            }
+            <button
+              uiButton
+              variant="primary"
+              type="submit"
+              class="send"
+              [loading]="sending()"
+              [disabled]="!canSend() || sending() || connectivity.offline()"
+            >
+              <ui-icon name="send" /> Enviar
+            </button>
+          </form>
         }
       } @else {
         <div class="mx skeletons" aria-busy="true" aria-label="Cargando">
@@ -214,88 +158,11 @@ type Recipient = { kind: 'teacher'; userId: string } | { kind: 'school'; schoolI
       flex-direction: column;
       gap: 0.5rem;
     }
-    .h {
-      margin-top: 0;
-      margin-bottom: 0;
-      font-size: 0.8125rem;
-      font-weight: 600;
-      color: var(--ui-ink-muted);
-    }
-    .options {
-      /* The icon (2.5rem) after the row's padding and gap. */
-      --inset-divider-start: 4.25rem;
-    }
-    .option {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      padding: 0.625rem 1rem;
-      border: 0;
-      background: transparent;
-      color: inherit;
-      font: inherit;
-      text-align: left;
-    }
-    .option[aria-pressed='true'] {
-      background: var(--ui-action-subtle);
-    }
-    .option:focus-visible {
-      outline: 2px solid var(--ui-action);
-      outline-offset: -2px;
-    }
-    .option-icon {
-      flex: none;
-      width: 2.5rem;
-      height: 2.5rem;
-      display: grid;
-      place-items: center;
-      border-radius: 9999px;
-      background: var(--ui-action-subtle);
-      color: var(--ui-action);
-      font-size: 1.25rem;
-    }
-    .initials {
-      background: var(--ui-surface-2);
-      color: var(--ui-ink-strong);
-      font-size: 0.875rem;
-      font-weight: 600;
-    }
-    .option-main {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-    }
-    .option-title {
-      font-size: 0.9375rem;
-      line-height: 1.25rem;
-      font-weight: 600;
-    }
-    .option-sub {
-      font-size: 0.75rem;
-      line-height: 1.125rem;
-      color: var(--ui-ink-muted);
-    }
-    .hours {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.25rem;
-    }
-    .picked {
-      flex: none;
-      font-size: 1.25rem;
-      color: var(--ui-action);
-    }
     .categories {
       display: flex;
       flex-wrap: wrap;
       gap: 0.375rem;
     }
-    .none {
-      padding: 0.75rem 1rem;
-    }
-    .none,
     .offline-note,
     .hint {
       margin: 0;
@@ -316,57 +183,83 @@ export class NewMessage {
   readonly #http = inject(HttpClient);
   readonly #haptics = inject(Haptics);
   readonly #router = inject(Router);
-  readonly #session = inject(Session);
   protected readonly connectivity = inject(Connectivity);
   protected readonly offlineAction = OFFLINE_ACTION;
 
   /**
-   * Presets from the address (`?forChild=&toTeacher=&about=`), e.g. *Escribir* on an assignment
-   * (MOB-003-S08): the child, the teacher (their user id) and what the message is about.
+   * From the address (`?forChild=&toTeacher=|toSchool=&about=`): the child, the teacher (their user id)
+   * or the school, and what the message is about (an assignment's title, MOB-003-S08).
    */
   readonly forChild = input<string | undefined>();
   readonly toTeacher = input<string | undefined>();
+  readonly toSchool = input<string | undefined>();
   readonly about = input<string | undefined>();
 
-  protected readonly children = rxResource({
-    stream: () => this.#http.get<ParentChildrenResponse>('/api/v1/home/parent/children'),
-  });
-
-  /** Inicio's child while still linked; else the home's default; else the first. */
-  protected readonly child = linkedSignal<string | null>(() => {
-    const data = this.children.value();
-    const list = data?.children ?? [];
-    if (!list.length) return null;
-    const linked = (id: string | null | undefined) => (id && list.some((c) => c.studentId === id) ? id : null);
-    return linked(this.forChild()) ?? linked(this.#remembered()) ?? linked(data?.defaultStudentId) ?? list[0].studentId;
-  });
-
-  protected readonly teachers = rxResource({
-    params: () => this.child() ?? undefined,
-    stream: ({ params: studentId }) =>
-      this.#http.get<DirectTeacher[]>('/api/v1/communication/direct/teachers', { params: { studentId } }),
-  });
-
-  /** The school isn't offered when it can't be reached; the teachers still are. */
-  protected readonly schools = rxResource({
-    params: () => this.child() ?? undefined,
-    stream: ({ params: studentId }) =>
-      this.#http
-        .get<DirectInboxSchool[]>('/api/v1/communication/direct/schools', { params: { studentId } })
-        .pipe(catchError(() => of([] as DirectInboxSchool[]))),
-  });
-
-  /** Another child starts the choice over (their teachers and school differ). */
-  protected readonly recipient = linkedSignal<string | null, Recipient | null>({
-    source: this.child,
-    computation: (child) => {
-      // The preset teacher, while on the preset child and among that child's teachers.
-      const userId = this.toTeacher();
-      if (!userId || !child || child !== this.forChild()) return null;
-      return (this.teachers.value() ?? []).some((t) => t.userId === userId) ? { kind: 'teacher', userId } : null;
+  protected readonly context = rxResource({
+    params: () => {
+      const child = this.forChild();
+      const teacher = this.toTeacher();
+      const school = this.toSchool();
+      if (!child || (!teacher && !school)) return undefined;
+      return { child, teacher, school, about: !!this.about()?.trim() };
+    },
+    stream: ({ params }) => {
+      const studentId = params.child;
+      return forkJoin({
+        children: this.#http.get<ParentChildrenResponse>('/api/v1/home/parent/children'),
+        teachers: params.teacher
+          ? this.#http.get<DirectTeacher[]>('/api/v1/communication/direct/teachers', { params: { studentId } })
+          : of(null),
+        schools: params.school
+          ? this.#http
+              .get<DirectInboxSchool[]>('/api/v1/communication/direct/schools', { params: { studentId } })
+              .pipe(catchError(() => of([] as DirectInboxSchool[])))
+          : of(null),
+        // COM-004 FR .2: a conversation with this teacher about this child is reopened, not duplicated.
+        conversations:
+          params.teacher && !params.about
+            ? this.#http
+                .get<DirectConversationSummary[]>('/api/v1/communication/direct')
+                .pipe(catchError(() => of([] as DirectConversationSummary[])))
+            : of([] as DirectConversationSummary[]),
+      }).pipe(
+        map(
+          ({ children, teachers, schools, conversations }): Context => ({
+            child: children.children.find((c) => c.studentId === studentId)?.name ?? null,
+            teacher: teachers?.find((t) => t.userId === params.teacher) ?? null,
+            school: schools?.find((s) => s.id === params.school) ?? null,
+            existing:
+              conversations.find((c) => c.kind === 'TEACHER' && c.counterpart.id === params.teacher && c.student?.id === studentId)?.id ??
+              null,
+          }),
+        ),
+      );
     },
   });
-  protected readonly categoryId = linkedSignal<Recipient | null, string>({ source: this.recipient, computation: () => '' });
+
+  protected readonly to = computed(() => {
+    const ctx = this.context.value();
+    if (ctx?.teacher) return { kind: 'teacher' as const, teacher: ctx.teacher };
+    if (ctx?.school) return { kind: 'school' as const, school: ctx.school };
+    return null;
+  });
+
+  protected readonly heading = computed(() => {
+    const to = this.to();
+    if (to?.kind === 'teacher') return to.teacher.name;
+    if (to?.kind === 'school') return `Personal de la escuela · ${to.school.name}`;
+    return 'Nuevo mensaje';
+  });
+  protected readonly sub = computed(() => {
+    const child = this.context.value()?.child;
+    return child ? `Sobre ${child}` : null;
+  });
+  protected readonly avatar = computed<Avatar>(() => {
+    const to = this.to();
+    return to?.kind === 'teacher' ? { initials: personInitials(to.teacher.name) } : { icon: 'school' };
+  });
+
+  protected readonly categoryId = signal('');
   protected readonly subject = signal('');
   protected readonly body = linkedSignal(() => {
     const about = this.about()?.trim();
@@ -375,52 +268,37 @@ export class NewMessage {
   protected readonly sending = signal(false);
   protected readonly failed = signal<string | null>(null);
 
-  protected readonly teacher = computed(() => {
-    const to = this.recipient();
-    return to?.kind === 'teacher' ? ((this.teachers.value() ?? []).find((t) => t.userId === to.userId) ?? null) : null;
-  });
-
   protected readonly categories = computed(() => {
-    const to = this.recipient();
-    return to?.kind === 'school' ? ((this.schools.value() ?? []).find((s) => s.id === to.schoolId)?.categories ?? []) : [];
+    const to = this.to();
+    return to?.kind === 'school' ? to.school.categories : [];
   });
 
   protected readonly canSend = computed(() => {
-    const to = this.recipient();
-    if (!to || !this.child() || !this.body().trim()) return false;
+    const to = this.to();
+    if (!to || !this.body().trim()) return false;
     if (to.kind === 'teacher') return true;
     const subject = this.subject().trim();
     return !!this.categoryId() && subject.length >= 3 && subject.length <= 120;
   });
 
-  protected isTeacher(t: DirectTeacher): boolean {
-    const to = this.recipient();
-    return to?.kind === 'teacher' && to.userId === t.userId;
-  }
-
-  protected isSchool(s: DirectInboxSchool): boolean {
-    const to = this.recipient();
-    return to?.kind === 'school' && to.schoolId === s.id;
-  }
-
-  /** COM-004 FR .1: what the teacher is to the child, on one line. */
-  protected teaches(t: DirectTeacher): string {
-    return [t.homeroomOf ? `Consejero/a de ${t.homeroomOf}` : null, ...t.courses].filter(Boolean).join(' · ');
-  }
-
-  protected initials(name: string): string {
-    return name
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((w) => w[0]?.toUpperCase() ?? '')
-      .join('');
+  constructor() {
+    // Without a recipient there is nothing to write: back to Mensajes, with the sheet open (a bare /messages/new).
+    effect(() => {
+      if (!this.forChild() || (!this.toTeacher() && !this.toSchool())) {
+        void this.#router.navigate(['/messages'], { queryParams: { escribir: 1 }, replaceUrl: true });
+      }
+    });
+    // An existing conversation with the teacher about the child opens, ready to write.
+    effect(() => {
+      const id = this.context.value()?.existing;
+      if (id) void this.#router.navigate(['/messages/direct', id], { replaceUrl: true });
+    });
   }
 
   protected async submit(event: Event): Promise<void> {
     event.preventDefault();
-    const to = this.recipient();
-    const studentId = this.child();
+    const to = this.to();
+    const studentId = this.forChild();
     if (!to || !studentId || !this.canSend() || this.sending()) return;
     this.sending.set(true);
     this.failed.set(null);
@@ -429,7 +307,7 @@ export class NewMessage {
       const conversation = await firstValueFrom(
         to.kind === 'teacher'
           ? this.#http.post<DirectConversationDetail>('/api/v1/communication/direct/teachers', {
-              teacherUserId: to.userId,
+              teacherUserId: to.teacher.userId,
               studentId,
               body,
             })
@@ -447,16 +325,6 @@ export class NewMessage {
       this.#haptics.error();
     } finally {
       this.sending.set(false);
-    }
-  }
-
-  #remembered(): string | null {
-    const userId = this.#session.user()?.id;
-    if (!userId) return null;
-    try {
-      return localStorage.getItem(`${HOME_KEY}.${userId}`);
-    } catch {
-      return null;
     }
   }
 }

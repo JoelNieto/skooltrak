@@ -49,11 +49,12 @@ test('a handed-in assignment shows its course, due date, instructions and Ana’
   await expect(page.getByTestId('assignment-grade')).toContainText('Aparecerá cuando el docente la publique.');
   await expect(page$).toContainText(teacherName);
 
-  // Escribir: Nuevo mensaje on Ana and Tomás, about the assignment (nothing is sent).
+  // Escribir: the composer on Ana and Tomás, about the assignment (nothing is sent). MOB-005-S03: the
+  // address still works; the recipient is in the bar instead of a list.
   await page.getByTestId('assignment-write').click();
   await expect(page).toHaveURL(/\/messages\/new\?/);
   await expect(page.getByRole('textbox', { name: /Mensaje/ })).toHaveValue(`Sobre la tarea «${data.assignment.title}»: `);
-  await expect(page.locator('[aria-pressed="true"], [aria-checked="true"]').filter({ hasText: teacherName })).toHaveCount(1);
+  await expect(page.getByTestId('new-message').getByRole('heading', { level: 1 })).toHaveText(teacherName);
 });
 
 test('an overdue assignment says how late it is; an in-class one has no submission @FR-MOB-003.15', async ({ page }) => {

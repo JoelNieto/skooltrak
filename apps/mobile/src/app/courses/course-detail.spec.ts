@@ -5,6 +5,17 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { CourseDetail } from './course-detail';
 
+// jsdom has no modal <dialog>: a small stand-in with the same open / close contract.
+beforeAll(() => {
+  const proto = HTMLDialogElement.prototype;
+  proto.showModal = function (this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  };
+  proto.close = function (this: HTMLDialogElement) {
+    this.removeAttribute('open');
+  };
+});
+
 const URL = '/api/v1/home/parent/child/ana/courses/c-math';
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -53,7 +64,11 @@ describe('CourseDetail (DSG-001-S05)', () => {
   async function render(body: ParentCourseDetailResponse): Promise<HTMLElement> {
     TestBed.configureTestingModule({
       imports: [CourseDetail],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+      ],
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(CourseDetail);
@@ -140,5 +155,41 @@ describe('CourseDetail (DSG-001-S05)', () => {
     expect(figure(el, 'Entregas')?.querySelector('.empty')?.textContent?.trim()).toBe('sin entregas');
     expect(el.querySelector('[aria-label="Resumen del curso"] .value')).toBeNull();
     expect(el.querySelector('[aria-label="Resumen del curso"]')?.textContent).not.toContain('—');
+  });
+
+  it('@FR-MOB-005.10 the teacher card’s Escribir opens the recipient sheet on this child, with the teacher chosen', async () => {
+    const el = await render(course());
+    const write = q(el, '[data-testid="course-write"]') as HTMLButtonElement;
+    expect(write.tagName).toBe('BUTTON');
+    http.expectNone('/api/v1/home/parent/children');
+    write.click();
+    fixture.detectChanges();
+    await flush();
+    http.expectOne('/api/v1/home/parent/children').flush({
+      firstName: 'Paula',
+      defaultStudentId: 'beto',
+      children: [
+        { studentId: 'beto', name: 'Beto E2E', organizationId: 'o', classGroup: null, school: { id: 's', name: 'Colegio E2E' }, alertCount: 0 },
+        { studentId: 'ana', name: 'Ana E2E', organizationId: 'o', classGroup: { id: 'g', name: '7°A' }, school: { id: 's', name: 'Colegio E2E' }, alertCount: 0 },
+      ],
+    });
+    for (let i = 0; i < 3; i++) {
+      fixture.detectChanges();
+      TestBed.tick();
+      await flush();
+    }
+    http
+      .expectOne((r) => r.url === '/api/v1/communication/direct/teachers' && r.params.get('studentId') === 'ana')
+      .flush([{ userId: 'user-luis', name: 'Luis Herrera', courses: ['Matemáticas 7°'], homeroomOf: null, officeHours: null }]);
+    http.expectOne((r) => r.url === '/api/v1/communication/direct/schools' && r.params.get('studentId') === 'ana').flush([]);
+    for (let i = 0; i < 3; i++) {
+      fixture.detectChanges();
+      TestBed.tick();
+      await flush();
+    }
+    const pressed = [...el.querySelectorAll('mob-new-message-sheet button[aria-pressed="true"]')].map((b) => b.textContent);
+    expect(pressed).toEqual([expect.stringContaining('Ana')]);
+    expect(el.querySelector('mob-new-message-sheet button[role="radio"][aria-checked="true"]')?.textContent).toContain('Luis Herrera');
+    expect(el.querySelector('mob-new-message-sheet [data-testid="recipient-confirm"]')?.textContent?.trim()).toBe('Escribir a Luis Herrera');
   });
 });

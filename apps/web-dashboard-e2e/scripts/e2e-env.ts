@@ -8,6 +8,8 @@ export const E2E_WEB_PORT = 4300;
 export const E2E_MOBILE_PORT = 4400;
 /** MOB-002: the e2e API writes each push to this file instead of sending it (PUSH_SENDER=file). */
 export const E2E_PUSH_FILE = resolve(__dirname, '../../../dist/.playwright/e2e-pushes.jsonl');
+/** The e2e API writes each email to this file instead of sending it (EMAIL_SENDER=file). */
+export const E2E_EMAIL_FILE = resolve(__dirname, '../../../dist/.playwright/e2e-emails.jsonl');
 
 const E2E_DB_MARKER = 'e2e';
 

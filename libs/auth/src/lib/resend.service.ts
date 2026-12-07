@@ -1,16 +1,29 @@
 import { buildAppLink } from '@/shared';
 import { PrismaClient } from '@generated/prisma';
 import { randomUUID } from 'crypto';
+import { appendFileSync, mkdirSync } from 'fs';
+import { dirname } from 'path';
 import { Resend } from 'resend';
 
-const apiKey = process.env['RESEND_API_KEY'];
+let resendClient: Resend | undefined;
 
-if (!apiKey) {
-  console.warn('[Email Service] RESEND_API_KEY is not set');
+/** Created on the first real send, so a missing key at module load (or a file-mode run) never matters. */
+function getResend(): Resend {
+  if (!resendClient) {
+    const apiKey = process.env['RESEND_API_KEY'];
+    if (!apiKey) console.warn('[Email Service] RESEND_API_KEY is not set');
+    resendClient = new Resend(apiKey);
+  }
+  return resendClient;
 }
 
-const resend = new Resend(apiKey);
-
+/**
+ * `EMAIL_SENDER=file` + `EMAIL_FILE_PATH` (e2e): each message is appended to the file as one JSON line
+ * and never reaches Resend. Anything else sends through Resend.
+ */
+function emailFilePath(): string | undefined {
+  return process.env['EMAIL_SENDER'] === 'file' ? process.env['EMAIL_FILE_PATH'] || undefined : undefined;
+}
 
 /** Accounts created by the school and set up by the invitee (COM-004-S08 adds office staff). */
 export type InvitedRole = 'teacher' | 'student' | 'staff';
@@ -25,9 +38,17 @@ export const INVITED_ROLE_NAMES: Record<string, InvitedRole> = { TEACHER: 'teach
 export async function sendEmail({ to, subject, html }: { to: string; subject: string; html: string }) {
   const from = process.env['EMAIL_FROM'] || 'noreply@skooltrak.com';
 
+  const filePath = emailFilePath();
+  if (process.env['EMAIL_SENDER'] === 'file') {
+    if (!filePath) throw new Error('EMAIL_SENDER=file requires EMAIL_FILE_PATH');
+    mkdirSync(dirname(filePath), { recursive: true });
+    appendFileSync(filePath, `${JSON.stringify({ to, from, subject, html, sentAt: new Date().toISOString() })}\n`);
+    return { data: { id: `file-${randomUUID()}` }, error: null };
+  }
+
   // §8: never log recipients, subjects or bodies: they carry names and addresses of minors and families.
   try {
-    const result = await resend.emails.send({
+    const result = await getResend().emails.send({
       from,
       to,
       subject,

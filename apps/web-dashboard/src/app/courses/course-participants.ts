@@ -1,5 +1,7 @@
 import { Badge, EmptyState, Icon, UiInputGroup } from '#/ui';
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import Auth from '../auth/auth';
 import { PersonPhoto } from '../core/person-photo';
 import { studentPhotoUrls } from '../core/student-photo-urls';
 
@@ -18,7 +20,7 @@ const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toL
  */
 @Component({
   selector: 'app-course-participants',
-  imports: [Badge, EmptyState, Icon, PersonPhoto, UiInputGroup],
+  imports: [Badge, EmptyState, Icon, PersonPhoto, RouterLink, UiInputGroup],
   template: `
     <label uiInputGroup class="mb-4 w-72!">
       <ui-icon name="search" />
@@ -41,7 +43,11 @@ const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toL
                 <span class="text-xs">{{ teacher.initials }}</span>
               </div>
             </div>
-            <span class="flex-1 text-sm text-ink-strong">{{ teacher.name }}</span>
+            @if (auth.hasPermission('VIEW_TEACHERS')) {
+              <a class="link link-hover flex min-h-11 flex-1 items-center text-sm text-ink-strong" [routerLink]="['/teachers', teacher.id]">{{ teacher.name }}</a>
+            } @else {
+              <span class="flex-1 text-sm text-ink-strong">{{ teacher.name }}</span>
+            }
             @for (role of teacher.roles; track role) {
               <span uiBadge size="sm" [tone]="role === 'Docente consejero' ? 'info' : 'neutral'">{{ role }}</span>
             }
@@ -77,6 +83,8 @@ const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toL
 })
 export class CourseParticipantsList {
   readonly data = input.required<CourseParticipants>();
+  /** Teachers' names open their profile for whoever may read it (PPL-003-S02: families reach it from the course). */
+  protected readonly auth = inject(Auth);
   protected readonly query = signal('');
   /** Official photos the caller may see (PPL-001 BR .7); a classmate or parent gets none, so initials show. */
   protected readonly photoUrls = studentPhotoUrls(() => this.data().students.map((s) => s.id));

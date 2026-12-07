@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [PPL-003](../frd/PPL-003-teacher-profile-and-form.md) |
 | **Implements** | FR-PPL-003.1, .2, .4, .7 |
-| **Status** | In progress |
+| **Status** | Built (2026-12-07) |
 | **Branch** | `claude/PPL-003-S02-teacher-profile-layout` |
 | **Estimate** | ≤ 3 days |
 
@@ -66,9 +66,9 @@ Scenario: office hours
 ```
 
 ## Layers touched
-- [ ] Nest (`teachers`): actions in the profile response, course counts and days, family course scoping kept, role summary for admins
-- [ ] Angular UI (`teachers/teacher.ts`): header, office-hours strip, Sobre mí, Cursos y grupos, Contacto, Datos personales, Datos laborales
-- [ ] Tests: actions per row, family course scoping, parent-messages-off, role for admins only
+- [x] Nest (`teachers`): actions in the profile response, course counts and days, family course scoping kept, role summary for admins
+- [x] Angular UI (`teachers/teacher.ts`): header, office-hours strip, Sobre mí, Cursos y grupos, Contacto, Datos personales, Datos laborales
+- [x] Tests: actions per row, family course scoping, parent-messages-off, role for admins only
 
 ## Out of scope for this slice
 - Title, education and employee code (S03); the self form and *Ver como familia* (S04); load stats (S05).
@@ -77,3 +77,23 @@ Scenario: office hours
 - [ ] Acceptance criteria pass
 - [ ] Cross-tenant / wrong-role access refused (test)
 - [ ] FRD slice table + `capabilities.md` updated
+
+## Built (2026-12-07)
+
+**Backend** (`apps/dashboard-backend/src/app/teachers/`): `GET /teachers/:id` now also returns `viewer` (the row), `actions`, `courseRows`, `classGroups[].studentCount` and, for the admin row only, `roleSummary`. The decisions live in `teacher-profile-layout.ts` (pure); `findProfile` only reads.
+
+- **Actions, only where the target exists today:**
+  - Sent: *Editar perfil* (admin and `MANAGE_TEACHERS` holders) and *Editar mi perfil* (the teacher), both to `/teachers/:id/edit`; *Enviar mensaje* for family, to `/communication/direct` (the guardian picks the child and the teacher there, COM-004). Family gets it only with `COMMUNICATION_DIRECT` and when `acceptsParentMessages` is on, so a student never sees it.
+  - Omitted *Ver horario* (admin, colleague): the app's schedules are the caller's own (`/teacher/schedule`, `/student/schedule`); there is no view of another teacher's schedule.
+  - Omitted *Asignar cursos* (admin): the teacher is set per course in Administración, with no per-teacher assignment screen to link.
+  - Omitted *Enviar mensaje* for colleagues: direct messages are staff to guardians, so there is no colleague-to-colleague conversation to open. A plain colleague therefore gets no actions.
+  - Omitted *Ver como familia*: S04.
+- **Course rows:** one row per course and group, with the student count and class days. They come from the teacher query itself (`courses` with its active roster and non-recess `weeklySchedules`), so there is no N+1. The group is the students' own group, because courses have no group link; a course nobody takes yet is one row without a group. Days are weekday codes, formatted by the page (*lun, mié, vie*).
+- **Family scoping:** rows come from the guardian's own children's enrollments (already read for BR-PPL-001.3), one row per course and group with the child's first name; family receive no class sizes or roster, and the homeroom group's count is `null` for them.
+- **Role summary (admin row only):** the role is selected only for the admin row, and moved out of `user` into `roleSummary { name, custom, extraPermissions }`. Extras are the role's permissions that `DEFAULT_ROLE_PERMISSIONS.TEACHER` does not have; a seeded `TEACHER` role has none (*sin permisos extra*). They are shown as permission ids.
+- `courses` keeps its old shape (`id`, `name`, plus `shortName`) for other readers.
+
+**Web** (`apps/web-dashboard/src/app/teachers/`): `teacher.ts` is rewritten (header card, office-hours strip, two columns that wrap below 640px, 44px targets); the text rules are pure functions in `teacher-layout.ts`. The S01 *Privado* behaviour is kept: a colleague sees *Cumpleaños* only when shared, family see no *Datos personales* or *Datos laborales*. The old tabs are gone. The *Contacto* toggle for the teacher is not inline (S04 owns editing).
+
+- **Entry points:** *Docentes* list and the course page header already linked to the profile. The course *Participantes* list did not; its teacher names now link when the caller has `VIEW_TEACHERS`. There is no *Docentes de {hijo}* list in the app, so nothing to link from.
+- The header title is the full name; the title ("Mtra.") comes in S03.

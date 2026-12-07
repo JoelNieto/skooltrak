@@ -52,14 +52,39 @@ const T1 = {
     personalEmail: 'tomas@personal.test',
     shareBirthday: false,
   },
-  user: { id: 'u-teach', name: 'Tomás Rojas', image: null, color: 'blue', email: 'tomas@school.test', emailVerified: true, password: 'hash' },
+  user: {
+    id: 'u-teach',
+    name: 'Tomás Rojas',
+    image: null,
+    color: 'blue',
+    email: 'tomas@school.test',
+    emailVerified: true,
+    password: 'hash',
+    role: { name: 'TEACHER', organizationId: null, permissions: [{ descriptiveId: 'VIEW_TEACHERS', description: 'x' }] },
+  },
   classGroups: [
-    { id: 'G1', name: '5A' },
-    { id: 'G2', name: '5B' },
+    { id: 'G1', name: '5A', _count: { students: 24 } },
+    { id: 'G2', name: '5B', _count: { students: 22 } },
   ],
+  // K1 is taken by 5A (2 students) and 5B (1); K2 by nobody yet. Slots are Mon/Wed for 5A and Fri for 5B.
   courses: [
-    { id: 'K1', name: 'Matemáticas 5A' },
-    { id: 'K2', name: 'Matemáticas 5B' },
+    {
+      id: 'K1',
+      name: 'Matemáticas 5',
+      shortName: 'MAT5',
+      subject: { name: 'Matemáticas' },
+      weeklySchedules: [
+        { classGroupId: 'G1', weekday: 'WEDNESDAY' },
+        { classGroupId: 'G1', weekday: 'MONDAY' },
+        { classGroupId: 'G2', weekday: 'FRIDAY' },
+      ],
+      enrollments: [
+        { student: { classGroupId: 'G1', classGroup: { name: '5A' } } },
+        { student: { classGroupId: 'G1', classGroup: { name: '5A' } } },
+        { student: { classGroupId: 'G2', classGroup: { name: '5B' } } },
+      ],
+    },
+    { id: 'K2', name: 'Geometría 5', shortName: 'GEO5', subject: { name: 'Geometría' }, weeklySchedules: [], enrollments: [] },
   ],
   subjects: [
     { id: 'S1', name: 'Matemáticas' },
@@ -68,9 +93,9 @@ const T1 = {
 };
 
 const STUDENTS = [
-  { userId: 'u-ana', parentUserIds: ['u-parent'], classGroupId: 'G1', classGroup: { teacherId: 'T1' }, enrolled: [{ id: 'K1', subjectId: 'S1', teacherId: 'T1' }] },
-  { userId: 'u-bob', parentUserIds: ['u-parent2'], classGroupId: 'G3', classGroup: { teacherId: 'T9' }, enrolled: [{ id: 'K2', subjectId: 'S2', teacherId: 'T1' }] },
-  { userId: 'u-cris', parentUserIds: ['u-parent3'], classGroupId: 'G4', classGroup: { teacherId: 'T9' }, enrolled: [{ id: 'K7', subjectId: 'S7', teacherId: 'T9' }] },
+  { firstName: 'Ana', userId: 'u-ana', parentUserIds: ['u-parent'], classGroupId: 'G1', classGroup: { name: '5A', teacherId: 'T1' }, enrolled: [{ id: 'K1', subjectId: 'S1', teacherId: 'T1' }] },
+  { firstName: 'Bob', userId: 'u-bob', parentUserIds: ['u-parent2'], classGroupId: 'G3', classGroup: { name: '5C', teacherId: 'T9' }, enrolled: [{ id: 'K2', subjectId: 'S2', teacherId: 'T1' }] },
+  { firstName: 'Cris', userId: 'u-cris', parentUserIds: ['u-parent3'], classGroupId: 'G4', classGroup: { teacherId: 'T9' }, enrolled: [{ id: 'K7', subjectId: 'S7', teacherId: 'T9' }] },
 ];
 
 type Select = Record<string, unknown>;
@@ -83,9 +108,10 @@ function project(record: Record<string, any>, select: Select): Record<string, un
     if (spec === true) out[key] = value;
     else if (spec && typeof spec === 'object') {
       const opts = spec as { select?: Select; where?: { id?: { in: string[] } } };
-      if (opts.select) out[key] = project(value, opts.select);
-      else if (opts.where?.id?.in) out[key] = value.filter((v: { id: string }) => opts.where!.id!.in.includes(v.id));
-      else out[key] = value;
+      const rows = Array.isArray(value) && opts.where?.id?.in ? value.filter((v: { id: string }) => opts.where!.id!.in.includes(v.id)) : value;
+      if (opts.select && Array.isArray(rows)) out[key] = rows.map((row) => project(row, opts.select!));
+      else if (opts.select) out[key] = rows ? project(rows, opts.select) : rows;
+      else out[key] = rows;
     }
   }
   return out;
@@ -109,6 +135,7 @@ function fakePrisma() {
       findMany: jest.fn(async ({ where }: { where: { OR: { userId?: string; parents?: { some: { userId: string } } }[] } }) => {
         const userId = where.OR[0].userId;
         return STUDENTS.filter((s) => s.userId === userId || s.parentUserIds.includes(userId as string)).map((s) => ({
+          firstName: s.firstName,
           classGroupId: s.classGroupId,
           classGroup: s.classGroup,
           courseEnrollments: s.enrolled.filter((c) => c.teacherId === 'T1').map((course) => ({ course })),
@@ -688,5 +715,176 @@ describe('teacher lists for family callers', () => {
     const [args] = findMany.mock.calls[0] as unknown as [{ where: any; include: any }];
     expect(args.where.AND).toBeUndefined();
     expect(args.include).toEqual({ user: true });
+  });
+});
+
+describe('teacher profile — course rows with counts and days (PPL-003-S02 FR .4)', () => {
+  it.each([
+    ['admin', callers.admin],
+    ['self', callers.self],
+    ['colleague', callers.colleague],
+  ])('%s gets a row per course and group with the student count and the class days', async (_n, caller) => {
+    const result = await profile(caller);
+    expect(result.courseRows).toEqual([
+      { courseId: 'K2', subject: 'Geometría', groupId: null, groupName: null, studentCount: 0, days: [], childNames: [] },
+      { courseId: 'K1', subject: 'Matemáticas', groupId: 'G1', groupName: '5A', studentCount: 2, days: ['MONDAY', 'WEDNESDAY'], childNames: [] },
+      { courseId: 'K1', subject: 'Matemáticas', groupId: 'G2', groupName: '5B', studentCount: 1, days: ['FRIDAY'], childNames: [] },
+    ]);
+  });
+
+  it('keeps the plain course list and gives each homeroom group its size', async () => {
+    const result = await profile(callers.admin);
+    expect(result.courses).toEqual([
+      { id: 'K1', name: 'Matemáticas 5', shortName: 'MAT5' },
+      { id: 'K2', name: 'Geometría 5', shortName: 'GEO5' },
+    ]);
+    expect(result.classGroups).toEqual([
+      { id: 'G1', name: '5A', studentCount: 24 },
+      { id: 'G2', name: '5B', studentCount: 22 },
+    ]);
+  });
+
+  it('reads the courses, roster and schedule in the one teacher query (no N+1)', async () => {
+    const { service, prisma, user } = build(callers.admin);
+    await service.findProfile(user as never, 'T1');
+    expect(prisma.teacher.findUnique).toHaveBeenCalledTimes(2); // access check + profile
+    expect(prisma.student.findMany).not.toHaveBeenCalled();
+  });
+
+  it("a guardian gets only their child's course, with the child's first name, the group's days and no counts", async () => {
+    const result = await profile(callers.guardian);
+    expect(result.courseRows).toEqual([
+      { courseId: 'K1', subject: 'Matemáticas', groupId: 'G1', groupName: '5A', studentCount: null, days: ['MONDAY', 'WEDNESDAY'], childNames: ['Ana'] },
+    ]);
+    expect(result.classGroups).toEqual([{ id: 'G1', name: '5A', studentCount: null }]);
+  });
+
+  it('a student gets their own course as their first name; another course of the teacher stays hidden', async () => {
+    const result = await profile(callers.student);
+    expect(result.courseRows.map((r: { courseId: string; childNames: string[] }) => [r.courseId, r.childNames])).toEqual([['K1', ['Ana']]]);
+  });
+
+  it('the guardian of a child in a group with no slots gets the course with no days', async () => {
+    const result = await profile({ ...callers.guardian, userId: 'u-parent2' });
+    expect(result.courseRows).toEqual([
+      { courseId: 'K2', subject: 'Geometría', groupId: 'G3', groupName: '5C', studentCount: null, days: [], childNames: ['Bob'] },
+    ]);
+  });
+
+  it('never sends the roster of a course to a family member', async () => {
+    const { service, prisma, user } = build(callers.guardian);
+    await service.findProfile(user as never, 'T1');
+    const select = prisma.teacher.findUnique.mock.calls[1][0].select as { courses: { select: Record<string, unknown> } };
+    expect(select.courses.select).not.toHaveProperty('enrollments');
+  });
+});
+
+describe('teacher profile — header actions per row (PPL-003-S02 FR .1)', () => {
+  const act = async (caller: Caller) => ((await profile(caller)).actions as { id: string; label: string; link: string }[]).map((a) => [a.label, a.link]);
+
+  it('gives the admin Editar perfil only: the schedule and course assignment have no target', async () => {
+    expect(await act(callers.admin)).toEqual([['Editar perfil', '/teachers/T1/edit']]);
+  });
+
+  it('gives the teacher Editar mi perfil (Ver como familia comes in S04)', async () => {
+    expect(await act(callers.self)).toEqual([['Editar mi perfil', '/teachers/T1/edit']]);
+  });
+
+  it('gives a plain colleague no actions: direct messages are not between colleagues and schedules are own-only', async () => {
+    expect(await act(callers.colleague)).toEqual([]);
+  });
+
+  it('gives a colleague who manages teachers Editar perfil', async () => {
+    expect(await act({ ...callers.colleague, permissions: [Perm.VIEW_TEACHERS, Perm.MANAGE_TEACHERS] })).toEqual([['Editar perfil', '/teachers/T1/edit']]);
+  });
+
+  it('gives a guardian Enviar mensaje to direct messages', async () => {
+    const guardian = { ...callers.guardian, permissions: [Perm.VIEW_TEACHERS, Perm.COMMUNICATION_DIRECT] };
+    expect(await act(guardian)).toEqual([['Enviar mensaje', '/communication/direct']]);
+  });
+
+  it('omits Enviar mensaje for a guardian when the teacher turned parent messages off', async () => {
+    const guardian = { ...callers.guardian, permissions: [Perm.VIEW_TEACHERS, Perm.COMMUNICATION_DIRECT] };
+    T1.acceptsParentMessages = false;
+    try {
+      expect(await act(guardian)).toEqual([]);
+      // The staff actions do not depend on it.
+      expect(await act(callers.admin)).toEqual([['Editar perfil', '/teachers/T1/edit']]);
+    } finally {
+      T1.acceptsParentMessages = true;
+    }
+  });
+
+  it('omits Enviar mensaje when the guardian cannot open direct messages, and for a student', async () => {
+    expect(await act(callers.guardian)).toEqual([]);
+    expect(await act(callers.student)).toEqual([]);
+  });
+});
+
+describe('teacher profile — viewer', () => {
+  it.each([
+    ['admin', callers.admin],
+    ['self', callers.self],
+    ['colleague', callers.colleague],
+    ['family', callers.guardian],
+    ['family', callers.student],
+  ])('tells the page the caller is %s', async (viewer, caller) => {
+    expect((await profile(caller)).viewer).toBe(viewer);
+  });
+});
+
+describe('teacher profile — role summary for admins only (PPL-003-S02 FR .7)', () => {
+  const seededTeacher = T1.user.role;
+  afterEach(() => {
+    T1.user.role = seededTeacher;
+  });
+
+  it('gives the admin the seeded role with nothing extra', async () => {
+    const result = await profile(callers.admin);
+    expect(result.roleSummary).toEqual({ name: 'Docente', custom: false, extraPermissions: [] });
+    // The role rides in `roleSummary`, not inside the account.
+    expect(result.user).not.toHaveProperty('role');
+  });
+
+  it('lists what a custom role adds over TEACHER', async () => {
+    T1.user.role = {
+      name: 'Coordinadora',
+      organizationId: 'org-1',
+      permissions: [
+        { descriptiveId: 'VIEW_TEACHERS', description: '' },
+        { descriptiveId: 'MANAGE_GRADES', description: '' },
+        { descriptiveId: 'MANAGE_TEACHERS', description: '' },
+      ],
+    };
+    const result = await profile(callers.admin);
+    const extra = (DEFAULT_ROLE_PERMISSIONS.TEACHER as string[]).includes('MANAGE_GRADES') ? ['MANAGE_TEACHERS'] : ['MANAGE_GRADES', 'MANAGE_TEACHERS'];
+    expect(result.roleSummary).toEqual({ name: 'Coordinadora', custom: true, extraPermissions: extra });
+  });
+
+  it.each([
+    ['the teacher', callers.self],
+    ['a colleague', callers.colleague],
+    ['a guardian', callers.guardian],
+    ['a student', callers.student],
+  ])('sends no role to %s, not even the query for it', async (_who, caller) => {
+    const { service, prisma, user } = build(caller);
+    const result = (await service.findProfile(user as never, 'T1')) as Record<string, any>;
+    expect(result).not.toHaveProperty('roleSummary');
+    expect(result.user).not.toHaveProperty('role');
+    const select = prisma.teacher.findUnique.mock.calls[1][0].select as { user: { select: Record<string, unknown> } };
+    expect(select.user.select).not.toHaveProperty('role');
+  });
+});
+
+describe('teacher profile — another organization is refused (PPL-003-S02)', () => {
+  it.each([
+    ['admin', callers.admin],
+    ['teacher', callers.self],
+    ['colleague', callers.colleague],
+    ['guardian', callers.guardian],
+    ['student', callers.student],
+  ])('refuses %s of org-2 with no actions, rows or role', async (_who, caller) => {
+    const { service, user } = build({ ...caller, organizationId: 'org-2' });
+    await expect(service.findProfile(user as never, 'T1')).rejects.toEqual(expect.objectContaining({ message: TEACHER_ORG_DENIED }));
   });
 });

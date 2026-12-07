@@ -29,6 +29,7 @@ import {
   teacherSectionsFor,
   writableTeacherData,
 } from './teacher-profile';
+import { buildCourseRows, FamilyCourseLink, roleSummary, teacherActions } from './teacher-profile-layout';
 import { CreateTeacherInput } from './dto/create-teacher.input';
 import { UpdateTeacherInput } from './dto/update-teacher.input';
 import { UpdateTeacherPrivateInput } from './dto/update-teacher-private.input';
@@ -44,6 +45,8 @@ interface FamilyLinks {
   courseIds: string[];
   subjectIds: string[];
   groupIds: string[];
+  /** Each child of the caller in one of the teacher's courses: the rows of *Con tu familia*. */
+  childCourses: FamilyCourseLink[];
 }
 
 /** The caller's row for a teacher and the sections it allows. */
@@ -359,8 +362,9 @@ export class TeachersService {
     const students = await this.prisma.student.findMany({
       where: { organizationId, OR: [{ userId }, { parents: { some: { userId } } }] },
       select: {
+        firstName: true,
         classGroupId: true,
-        classGroup: { select: { teacherId: true } },
+        classGroup: { select: { name: true, teacherId: true } },
         courseEnrollments: {
           where: { ...ACTIVE_ENROLLMENT, course: { teacherId } },
           select: { course: { select: { id: true, subjectId: true } } },
@@ -368,7 +372,16 @@ export class TeachersService {
       },
     });
     const courses = students.flatMap((student) => student.courseEnrollments.map((e) => e.course));
+    const childCourses = students.flatMap((student) =>
+      student.courseEnrollments.map((e) => ({
+        courseId: e.course.id,
+        childName: student.firstName,
+        groupId: student.classGroupId,
+        groupName: student.classGroup?.name ?? null,
+      })),
+    );
     return {
+      childCourses,
       courseIds: [...new Set(courses.map((c) => c.id))],
       subjectIds: [...new Set(courses.map((c) => c.subjectId))],
       groupIds: students.filter((s) => s.classGroupId && s.classGroup?.teacherId === teacherId).map((s) => s.classGroupId as string),
@@ -425,10 +438,39 @@ export class TeachersService {
       ...(sections.private === 'full' ? { private: { select: PRIVATE_SELECT } } : {}),
       // Display fields only; the institutional email rides along with the workEmail section.
       user: {
-        select: { id: true, name: true, image: true, color: true, ...(sections.workEmail ? { email: true, emailVerified: true } : {}) },
+        select: {
+          id: true,
+          name: true,
+          image: true,
+          color: true,
+          ...(sections.workEmail ? { email: true, emailVerified: true } : {}),
+          // The role summary is the admin row's alone (FR .7).
+          ...(row === 'admin' ? { role: { select: { name: true, organizationId: true, permissions: { select: { descriptiveId: true } } } } } : {}),
+        },
       },
-      classGroups: family ? { where: { id: { in: family.groupIds } } } : true,
-      courses: family ? { where: { id: { in: family.courseIds } } } : true,
+      classGroups: {
+        ...(family ? { where: { id: { in: family.groupIds } } } : {}),
+        select: { id: true, name: true, _count: { select: { students: true } } },
+      },
+      // One query for the course rows: the roster (staff only) and the class days ride along.
+      courses: {
+        ...(family ? { where: { id: { in: family.courseIds } } } : {}),
+        select: {
+          id: true,
+          name: true,
+          shortName: true,
+          subject: { select: { name: true } },
+          weeklySchedules: { where: { recess: false }, select: { classGroupId: true, weekday: true } },
+          ...(family
+            ? {}
+            : {
+                enrollments: {
+                  where: ACTIVE_ENROLLMENT,
+                  select: { student: { select: { classGroupId: true, classGroup: { select: { name: true } } } } },
+                },
+              }),
+        },
+      },
       subjects: family ? { where: { id: { in: family.subjectIds } } } : true,
     } satisfies Prisma.TeacherSelect;
 
@@ -443,7 +485,28 @@ export class TeachersService {
       actorId: user!.userId,
       sections: sections.private === 'full' && row !== 'self' ? ['private'] : [],
     });
-    return { ...teacher, ...(sections.birthday === 'dayMonth' && shared ? { birthday: birthdayOf(shared.birthDate) } : {}), sections };
+    const { courses, classGroups, user: account, ...rest } = teacher;
+    const { role, ...userFields } = (account ?? {}) as NonNullable<typeof account> & { role?: Parameters<typeof roleSummary>[0] };
+    return {
+      ...rest,
+      user: account ? userFields : account,
+      courses: courses.map(({ id: courseId, name, shortName }) => ({ id: courseId, name, shortName })),
+      courseRows: buildCourseRows(courses as never, family?.childCourses ?? null),
+      // A family caller sees no class sizes (BR .3).
+      classGroups: classGroups.map(({ _count, ...group }) => ({ ...group, studentCount: family ? null : _count.students })),
+      /** Who the caller is to this teacher (the page's breadcrumb and photo caption); it derives no role itself. */
+      viewer: row,
+      actions: teacherActions({
+        teacherId: id,
+        row,
+        sections,
+        user,
+        acceptsParentMessages: teacher.acceptsParentMessages,
+      }),
+      ...(row === 'admin' ? { roleSummary: roleSummary(role) } : {}),
+      ...(sections.birthday === 'dayMonth' && shared ? { birthday: birthdayOf(shared.birthDate) } : {}),
+      sections,
+    };
   }
 
   /** `GET /teachers/:id/private`: the whole private record, for admins, the teacher and `VIEW_STAFF_PRIVATE` holders. */

@@ -10,6 +10,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   Req,
   UseGuards,
@@ -19,6 +20,7 @@ import { PrismaService } from '../prisma.service';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CreateTeacherInput } from './dto/create-teacher.input';
 import { UpdateTeacherInput } from './dto/update-teacher.input';
+import { UpdateTeacherPrivateInput } from './dto/update-teacher-private.input';
 import { TEACHER_ORG_DENIED, TeachersService } from './teachers.service';
 
 function enrichTeacher(t: {
@@ -106,6 +108,23 @@ export class TeachersController {
   async findOne(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     // The service filters by the caller's row of the matrix (PPL-001 BR .1); this only shapes the result.
     return enrichTeacher(await this.teachersService.findProfile(req.user, id));
+  }
+
+  @Get(':id/private')
+  @ApiOperation({
+    summary: "A teacher's private details (cédula, birth date, contact, birthday switch): admins, the teacher and VIEW_STAFF_PRIVATE holders; logged",
+  })
+  findPrivate(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    return this.teachersService.findPrivate(req.user, id);
+  }
+
+  @Put(':id/private')
+  @ApiOperation({
+    summary:
+      "Update a teacher's private details: admins and MANAGE_TEACHERS any field; the teacher only phone, personal email, address and shareBirthday (403 otherwise)",
+  })
+  updatePrivate(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() input: UpdateTeacherPrivateInput) {
+    return this.teachersService.updatePrivate(req.user, id, input);
   }
 
   @Patch()

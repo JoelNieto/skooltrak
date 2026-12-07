@@ -4859,6 +4859,72 @@
         ]
       }
     },
+    "/api/v1/teachers/{id}/private": {
+      "get": {
+        "operationId": "TeachersController_findPrivate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A teacher's private details (cédula, birth date, contact, birthday switch): admins, the teacher and VIEW_STAFF_PRIVATE holders; logged",
+        "tags": [
+          "teachers"
+        ]
+      },
+      "put": {
+        "operationId": "TeachersController_updatePrivate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTeacherPrivateInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update a teacher's private details: admins and MANAGE_TEACHERS any field; the teacher only phone, personal email, address and shareBirthday (403 otherwise)",
+        "tags": [
+          "teachers"
+        ]
+      }
+    },
     "/api/v1/teachers/{id}/photo/upload-url": {
       "post": {
         "operationId": "TeacherPhotosController_uploadUrl",
@@ -15675,6 +15741,10 @@
         "properties": {}
       },
       "CreateTeacherInput": {
+        "type": "object",
+        "properties": {}
+      },
+      "UpdateTeacherPrivateInput": {
         "type": "object",
         "properties": {}
       },

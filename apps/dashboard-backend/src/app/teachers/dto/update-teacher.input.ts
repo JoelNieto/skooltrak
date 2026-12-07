@@ -7,4 +7,6 @@ export class UpdateTeacherInput extends PartialType(CreateTeacherInput) {
     officeHours?: string | null;
     /** Whether parents may start a conversation (COM-004). */
     acceptsParentMessages?: boolean;
+    /** *Mostrar mi cumpleaños a mis colegas* (PPL-003 BR .6); stored in the private record. */
+    shareBirthday?: boolean;
 }

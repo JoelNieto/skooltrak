@@ -20,6 +20,7 @@ export const TABLES = [
   'studyPlan',
   'subject',
   'teacher',
+  'teacherPrivate',
   'course',
   'gradeBucket',
   'classGroup',

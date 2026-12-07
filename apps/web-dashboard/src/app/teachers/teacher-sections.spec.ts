@@ -1,6 +1,14 @@
-import { canEditTeacher, hiddenTeacherSectionCount, isTeacherFieldEditable, TEACHER_SELF_FIELDS, TeacherSections } from './teacher-sections';
+import {
+  canEditTeacher,
+  formatBirthday,
+  hiddenTeacherSectionCount,
+  isTeacherFieldEditable,
+  TEACHER_SELF_FIELDS,
+  TEACHER_SELF_PRIVATE_FIELDS,
+  TeacherSections,
+} from './teacher-sections';
 
-const full: TeacherSections = { photo: 'edit', private: 'full', workEmail: true, courses: 'all', edit: 'full' };
+const full: TeacherSections = { photo: 'edit', private: 'full', birthday: 'full', workEmail: true, courses: 'all', edit: 'full' };
 
 describe('hiddenTeacherSectionCount', () => {
   it('is zero for a caller who sees everything', () => {
@@ -15,8 +23,8 @@ describe('hiddenTeacherSectionCount', () => {
   });
 
   it('counts a colleague without VIEW_STAFF_PRIVATE as one and a family member as three', () => {
-    expect(hiddenTeacherSectionCount({ photo: 'view', private: 'none', workEmail: true, courses: 'all', edit: 'none' })).toBe(1);
-    expect(hiddenTeacherSectionCount({ photo: 'view', private: 'none', workEmail: false, courses: 'family', edit: 'none' })).toBe(3);
+    expect(hiddenTeacherSectionCount({ photo: 'view', private: 'none', birthday: 'dayMonth', workEmail: true, courses: 'all', edit: 'none' })).toBe(1);
+    expect(hiddenTeacherSectionCount({ photo: 'view', private: 'none', birthday: 'none', workEmail: false, courses: 'family', edit: 'none' })).toBe(3);
   });
 });
 
@@ -45,5 +53,26 @@ describe('canEditTeacher', () => {
     expect(canEditTeacher(full)).toBe(true);
     expect(canEditTeacher({ ...full, edit: 'none' })).toBe(false);
     expect(canEditTeacher(undefined)).toBe(false);
+  });
+});
+
+describe("the teacher's own private fields", () => {
+  it('are the four BR-PPL-003.2 allows, all inside the self fields', () => {
+    expect([...TEACHER_SELF_PRIVATE_FIELDS].sort()).toEqual(['address', 'personalEmail', 'phoneNumber', 'shareBirthday']);
+    for (const field of TEACHER_SELF_PRIVATE_FIELDS) expect(TEACHER_SELF_FIELDS).toContain(field);
+    expect(isTeacherFieldEditable('shareBirthday', 'self')).toBe(true);
+    expect(isTeacherFieldEditable('shareBirthday', 'none')).toBe(false);
+  });
+});
+
+describe('formatBirthday', () => {
+  it('writes the day and month in Spanish, never a year', () => {
+    expect(formatBirthday({ day: 14, month: 3 })).toBe('14 de marzo');
+    expect(formatBirthday({ day: 1, month: 12 })).toBe('1 de diciembre');
+  });
+
+  it('is empty when nothing is shared', () => {
+    expect(formatBirthday(undefined)).toBe('');
+    expect(formatBirthday(null)).toBe('');
   });
 });

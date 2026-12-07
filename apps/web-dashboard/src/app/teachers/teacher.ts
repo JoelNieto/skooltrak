@@ -20,14 +20,14 @@ import { hiddenSectionsMessage } from '../core/hidden-sections';
 import { PersonPhoto } from '../core/person-photo';
 import { ProfilePhotoEditor } from '../core/profile-photo-editor';
 import { isValidId } from '../core/validators';
-import { canEditTeacher, hiddenTeacherSectionCount, TeacherSections } from './teacher-sections';
+import { canEditTeacher, formatBirthday, hiddenTeacherSectionCount, TeacherSections } from './teacher-sections';
 
 /** REST `GET /api/v1/teachers/:id` payload: only the sections the caller's role allows. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type TeacherView = any;
 
 /** Fallback while the profile loads: nothing is shown that the server did not allow. */
-const NO_SECTIONS: TeacherSections = { photo: 'view', private: 'none', workEmail: false, courses: 'family', edit: 'none' };
+const NO_SECTIONS: TeacherSections = { photo: 'view', private: 'none', birthday: 'none', workEmail: false, courses: 'family', edit: 'none' };
 
 @Component({
   imports: [
@@ -147,13 +147,13 @@ const NO_SECTIONS: TeacherSections = { photo: 'view', private: 'none', workEmail
                       <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
                         <dt class="text-sm/6 font-medium text-ink-strong">Documento de identidad</dt>
                         <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                          {{ teacher.documentId }}
+                          {{ teacher.private?.documentId }}
                         </dd>
                       </div>
                       <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
                         <dt class="text-sm/6 font-medium text-ink-strong">Fecha de nacimiento</dt>
                         <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                          {{ teacher.birthDate | date: 'dd/MM/yyyy' }}
+                          {{ teacher.private?.birthDate | date: 'dd/MM/yyyy' }}
                         </dd>
                       </div>
                     }
@@ -167,19 +167,27 @@ const NO_SECTIONS: TeacherSections = { photo: 'view', private: 'none', workEmail
                       <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
                         <dt class="text-sm/6 font-medium text-ink-strong">Dirección</dt>
                         <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                          {{ teacher.address || 'No especificada' }}
+                          {{ teacher.private?.address || 'No especificada' }}
                         </dd>
                       </div>
                       <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
                         <dt class="text-sm/6 font-medium text-ink-strong">Teléfono</dt>
                         <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                          {{ teacher.phoneNumber || 'No especificado' }}
+                          {{ teacher.private?.phoneNumber || 'No especificado' }}
                         </dd>
                       </div>
                       <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
                         <dt class="text-sm/6 font-medium text-ink-strong">Correo personal</dt>
                         <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                          {{ teacher.personalEmail || 'No especificado' }}
+                          {{ teacher.private?.personalEmail || 'No especificado' }}
+                        </dd>
+                      </div>
+                    }
+                    @if (sections.private !== 'full' && teacher.birthday) {
+                      <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
+                        <dt class="text-sm/6 font-medium text-ink-strong">Cumpleaños</dt>
+                        <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0" data-testid="birthday">
+                          {{ birthdayText(teacher.birthday) }}
                         </dd>
                       </div>
                     }
@@ -302,6 +310,11 @@ export default class Teacher {
   /** What the server lets this caller see (PPL-001 FR .5); nothing until the profile has loaded. */
   sectionsOf(teacher: TeacherView): TeacherSections {
     return teacher?.sections ?? NO_SECTIONS;
+  }
+
+  /** *"14 de marzo"*: the day and month a colleague's teacher chose to share. */
+  birthdayText(birthday: { day: number; month: number }): string {
+    return formatBirthday(birthday);
   }
 
   canEdit(sections: TeacherSections): boolean {

@@ -1288,11 +1288,11 @@ export class AuthService {
               middleName: '',
               fatherName: joinRequest.user.lastName,
               motherName: '',
-              documentId: joinRequest.documentId ?? '',
-              birthDate: new Date(),
               gender: 'FEMALE',
               organizationId: orgId,
               userId: joinRequest.userId,
+              // Personal details live in the teacher's private record (PPL-003 BR .5).
+              private: { create: { documentId: joinRequest.documentId ?? '', birthDate: new Date() } },
             },
           });
         }

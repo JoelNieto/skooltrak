@@ -4,6 +4,10 @@ type CreateTeacherInputType = Omit<Prisma.TeacherUncheckedCreateInput, 'userId'>
   email: string;
 };
 
+/**
+ * The admin form's fields. `documentId`, `birthDate`, `address`, `phoneNumber` and `personalEmail` are
+ * stored in the teacher's `TeacherPrivate` record (PPL-003 BR .5); the service splits them.
+ */
 export class CreateTeacherInput implements CreateTeacherInputType {
     firstName: string;
     middleName: string;

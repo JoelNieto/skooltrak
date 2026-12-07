@@ -11,14 +11,30 @@ import { normalizeOfficeHours } from '../communication/office-hours';
 import { ACTIVE_ENROLLMENT, enrolledCourses } from '../courses/course-roster';
 import { PrismaService } from '../prisma.service';
 import { recordProfileReads } from '../profile-access/profile-access-log';
-import { isFamilyRole, matchTeacherRow, TeacherRow, TeacherSections, teacherSectionsFor, writableTeacherData } from './teacher-profile';
+import {
+  birthdayOf,
+  isFamilyRole,
+  matchTeacherRow,
+  parseTeacherPrivate,
+  splitTeacherData,
+  TEACHER_LOCKED_FIELD,
+  TEACHER_PRIVATE_FIELDS,
+  TEACHER_SELF_PRIVATE_FIELDS,
+  TeacherPrivateValueError,
+  TeacherRow,
+  TeacherSections,
+  teacherSectionsFor,
+  writableTeacherData,
+} from './teacher-profile';
 import { CreateTeacherInput } from './dto/create-teacher.input';
 import { UpdateTeacherInput } from './dto/update-teacher.input';
+import { UpdateTeacherPrivateInput } from './dto/update-teacher-private.input';
 import { listOrderBy, ListSorts } from '../list-order';
 
 export const EMAIL_IN_OTHER_ORGANIZATION = 'Ese correo ya pertenece a una cuenta de otra organización';
 export const TEACHER_ORG_DENIED = 'El docente no pertenece a tu organización';
 export const TEACHER_NO_ACCESS = 'No tienes acceso a este docente.';
+export const TEACHER_PRIVATE_MISSING = 'Datos privados no encontrados';
 
 /** The ids of a teacher's courses, subjects and groups that a family member is linked to (BR .3). */
 interface FamilyLinks {
@@ -33,6 +49,17 @@ export interface TeacherAccess {
   sections: TeacherSections;
   organizationId: string;
 }
+
+/** The private record as the profile and the private endpoints return it. */
+const PRIVATE_SELECT = {
+  documentId: true,
+  birthDate: true,
+  address: true,
+  phoneNumber: true,
+  personalEmail: true,
+  shareBirthday: true,
+} satisfies Prisma.TeacherPrivateSelect;
+const PRIVATE_SELECT_WITH_ID = { teacherId: true, ...PRIVATE_SELECT } satisfies Prisma.TeacherPrivateSelect;
 
 /** The columns the list sorts by (the table's uiSortHeader keys). */
 const TEACHER_SORTS = {
@@ -146,10 +173,13 @@ export class TeachersService {
       });
     }
 
+    // The personal details go to the teacher's private record, created in the same write (PPL-003 BR .5).
+    const { documentId, birthDate, address, phoneNumber, personalEmail, ...teacherData } = rest;
     const teacher = await this.prisma.teacher.create({
       data: {
-        ...rest,
+        ...teacherData,
         userId,
+        private: { create: { documentId, birthDate, address, phoneNumber, personalEmail } },
       },
     });
 
@@ -358,7 +388,14 @@ export class TeachersService {
    */
   async findProfile(user: AuthUserContext | undefined, id: string) {
     const { access, family } = await this.assertCanOpen(user, id);
-    const { row, sections, organizationId } = access;
+    const { row, organizationId } = access;
+    // A colleague without private access gets the birthday's day and month only if the teacher shares it:
+    // the one read of the private record a profile makes outside `sections.private === 'full'` (FR .6).
+    const shared =
+      row === 'colleague' && access.sections.private === 'none'
+        ? await this.prisma.teacherPrivate.findFirst({ where: { teacherId: id, shareBirthday: true }, select: { birthDate: true } })
+        : null;
+    const sections = shared ? teacherSectionsFor(row, user?.permissions, true) : access.sections;
     const select = {
       id: true,
       firstName: true,
@@ -377,9 +414,7 @@ export class TeachersService {
       photoUpdatedAt: true,
       createdAt: true,
       updatedAt: true,
-      ...(sections.private === 'full'
-        ? { documentId: true, birthDate: true, address: true, phoneNumber: true, personalEmail: true }
-        : {}),
+      ...(sections.private === 'full' ? { private: { select: PRIVATE_SELECT } } : {}),
       // Display fields only; the institutional email rides along with the workEmail section.
       user: {
         select: { id: true, name: true, image: true, color: true, ...(sections.workEmail ? { email: true, emailVerified: true } : {}) },
@@ -400,7 +435,52 @@ export class TeachersService {
       actorId: user!.userId,
       sections: sections.private === 'full' && row !== 'self' ? ['private'] : [],
     });
-    return { ...teacher, sections };
+    return { ...teacher, ...(sections.birthday === 'dayMonth' && shared ? { birthday: birthdayOf(shared.birthDate) } : {}), sections };
+  }
+
+  /** `GET /teachers/:id/private`: the whole private record, for admins, the teacher and `VIEW_STAFF_PRIVATE` holders. */
+  async findPrivate(user: AuthUserContext | undefined, id: string) {
+    const { row, sections, organizationId } = await this.resolveAccess(user, id);
+    if (sections.private !== 'full') throw new ForbiddenException(TEACHER_NO_ACCESS);
+    const record = await this.prisma.teacherPrivate.findUnique({ where: { teacherId: id }, select: PRIVATE_SELECT_WITH_ID });
+    if (!record) throw new NotFoundException(TEACHER_PRIVATE_MISSING);
+    await recordProfileReads(this.prisma, this.logger, {
+      organizationId,
+      subjectType: 'TEACHER',
+      subjectId: id,
+      actorId: user!.userId,
+      sections: row !== 'self' ? ['private'] : [],
+    });
+    return record;
+  }
+
+  /**
+   * `PUT /teachers/:id/private`: only the fields sent change. Admins and `MANAGE_TEACHERS` holders who can read
+   * the record change any; the teacher only `TEACHER_SELF_PRIVATE_FIELDS`, and any other field in the body is
+   * refused with 403 (BR .2). A reader without write access (`VIEW_STAFF_PRIVATE` alone) gets 403.
+   */
+  async updatePrivate(user: AuthUserContext | undefined, id: string, body: UpdateTeacherPrivateInput) {
+    const { sections } = await this.resolveAccess(user, id);
+    if (sections.private !== 'full' || sections.edit === 'none') throw new ForbiddenException(TEACHER_NO_ACCESS);
+    const sent = Object.fromEntries(Object.entries(body ?? {}).filter(([, value]) => value !== undefined));
+    if (sections.edit === 'self') {
+      const locked = Object.keys(sent).some((key) => !(TEACHER_SELF_PRIVATE_FIELDS as readonly string[]).includes(key));
+      if (locked) throw new ForbiddenException(TEACHER_LOCKED_FIELD);
+    }
+    const known = Object.fromEntries(Object.entries(sent).filter(([key]) => (TEACHER_PRIVATE_FIELDS as readonly string[]).includes(key)));
+    let data: Record<string, unknown>;
+    try {
+      data = parseTeacherPrivate(known);
+    } catch (error) {
+      if (error instanceof TeacherPrivateValueError) throw new BadRequestException(error.message);
+      throw error;
+    }
+    try {
+      return await this.prisma.teacherPrivate.update({ where: { teacherId: id }, data, select: PRIVATE_SELECT_WITH_ID });
+    } catch (error) {
+      if ((error as { code?: string }).code === 'P2025') throw new NotFoundException(TEACHER_PRIVATE_MISSING);
+      throw error;
+    }
   }
 
   findCount(fetchDataInput: FetchDataQueryDto) {
@@ -433,16 +513,20 @@ export class TeachersService {
     if (!row) throw new ForbiddenException(TEACHER_ORG_DENIED);
     const sections = teacherSectionsFor(row, user?.permissions);
     if (sections.edit === 'none') throw new ForbiddenException(TEACHER_NO_ACCESS);
-    const data = writableTeacherData(teacherData, sections);
+    const { teacher: data, private: privateData } = splitTeacherData(writableTeacherData(teacherData, sections));
+    if ('shareBirthday' in privateData && typeof privateData['shareBirthday'] !== 'boolean') {
+      throw new BadRequestException('shareBirthday debe ser verdadero o falso');
+    }
     if ('acceptsParentMessages' in data && typeof data['acceptsParentMessages'] !== 'boolean') {
       throw new BadRequestException('acceptsParentMessages debe ser verdadero o falso');
     }
     if ('officeHours' in data) data['officeHours'] = normalizeOfficeHours(data['officeHours'] as string | null);
 
     // Update teacher data (excluding email which belongs to User)
+    // Phone, personal email and address are written to the private record (PPL-003 BR .5).
     const teacher = await this.prisma.teacher.update({
       where: { id },
-      data,
+      data: { ...data, ...(Object.keys(privateData).length ? { private: { update: privateData } } : {}) },
       include: { user: { select: { id: true, email: true } } },
     });
 

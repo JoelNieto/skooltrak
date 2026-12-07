@@ -142,3 +142,65 @@ describe('student import — households', () => {
     expect(data).not.toHaveProperty('address');
   });
 });
+
+/** PPL-003-S01 (BR .5): an imported teacher's document, birth date, phone and personal email go to the private record. */
+describe('teacher import — private record', () => {
+  function importer() {
+    const prisma = {
+      teacher: {
+        findFirst: jest.fn(async () => null),
+        findMany: jest.fn(async () => [{ private: { documentId: '8-111-2222' } }, { private: null }]),
+        create: jest.fn(async () => ({ id: 'T1' })),
+        update: jest.fn(async () => ({})),
+      },
+      student: { findMany: jest.fn(async () => []) },
+      school: { findFirst: jest.fn(async () => ({ id: 'SC1' })) },
+      user: { findUnique: jest.fn(async () => null), create: jest.fn(async () => ({ id: 'U1' })), update: jest.fn() },
+      account: { create: jest.fn() },
+      role: { findFirst: jest.fn(async () => ({ id: 'R1' })) },
+      invitationStatus: { upsert: jest.fn() },
+      importJob: { create: jest.fn(async () => ({ id: 'J1' })), update: jest.fn() },
+    };
+    const service = new ImportService(prisma as never) as unknown as {
+      commitTeacherRow(row: unknown, job: unknown, userId: string): Promise<string>;
+    };
+    return { service, prisma, dry: new ImportService(prisma as never) };
+  }
+  const job = { organizationId: 'org-1', schoolId: 'SC1' };
+  const row = (data: Record<string, unknown> = {}) => ({
+    rowNumber: 2,
+    action: 'CREATE',
+    errors: [],
+    data: { firstName: 'Tomás', fatherName: 'Rojas', documentId: '8-111-2222', birthDate: '1980-05-20', gender: 'M', phoneNumber: '555-0001', personalEmail: '', ...data },
+  });
+
+  it('creates the teacher and the private record in one write; none of the five is a Teacher column', async () => {
+    const { service, prisma } = importer();
+    await service.commitTeacherRow(row(), job, 'u-admin');
+    const [{ data }] = prisma.teacher.create.mock.calls[0] as unknown as [{ data: Record<string, any> }];
+    for (const column of ['documentId', 'birthDate', 'address', 'phoneNumber', 'personalEmail']) expect(data).not.toHaveProperty(column);
+    expect(data['organizationId']).toBe('org-1');
+    expect(data['private']).toEqual({
+      create: { documentId: '8-111-2222', birthDate: new Date('1980-05-20'), phoneNumber: '555-0001', personalEmail: '', address: '' },
+    });
+  });
+
+  it('finds an existing teacher by the document in the private record, in the job organization, and updates phone and email there', async () => {
+    const { service, prisma } = importer();
+    prisma.teacher.findFirst.mockResolvedValueOnce({ id: 'T0', userId: 'U0' } as never);
+    await expect(service.commitTeacherRow(row({ personalEmail: 'a@p.test' }), job, 'u-admin')).resolves.toBe('UPDATE');
+    expect(prisma.teacher.findFirst).toHaveBeenCalledWith({ where: { private: { documentId: '8-111-2222' }, organizationId: 'org-1' } });
+    const [{ data }] = prisma.teacher.update.mock.calls[0] as unknown as [{ data: Record<string, any> }];
+    expect(data).not.toHaveProperty('phoneNumber');
+    expect(data).not.toHaveProperty('personalEmail');
+    expect(data['private'].upsert.update).toEqual({ phoneNumber: '555-0001', personalEmail: 'a@p.test' });
+    expect(prisma.teacher.create).not.toHaveBeenCalled();
+  });
+
+  it('checks duplicates in the dry-run against the documents of the private records only', async () => {
+    const { prisma, dry } = importer();
+    const csv = 'firstName,fatherName,documentId,birthDate,gender\nTomás,Rojas,8-111-2222,1980-05-20,M\n';
+    await dry.dryRun('org-1', 'SC1', 'TEACHER' as never, csv, 'u-admin').catch(() => undefined);
+    expect(prisma.teacher.findMany).toHaveBeenCalledWith({ where: { organizationId: 'org-1' }, select: { private: { select: { documentId: true } } } });
+  });
+});

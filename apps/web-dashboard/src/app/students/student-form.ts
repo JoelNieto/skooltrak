@@ -10,6 +10,7 @@ import Store from '../core/store';
 import { isValidId } from '../core/validators';
 import { PhotoConsent, PhotoConsentEditor } from './photo-consent';
 import {
+  blockingRequired,
   changedFields,
   EMPTY_STUDENT_FORM,
   FIELD_SECTIONS,
@@ -20,6 +21,7 @@ import {
   isPkPlan,
   mapSaveError,
   missingRequired,
+  REQUIRED_MESSAGES,
   PK_NO_ACCESS,
   PlanNames,
   PROFILE_SECTION_FIELDS,
@@ -478,15 +480,16 @@ export default class StudentForm implements LeaveGuarded {
   #serverErrors = signal<RefusedFields>({});
 
   public studentForm = form(this.#model, (path) => {
-    const group = () => !this.isCandidate();
-    required(path.firstName, { message: 'Primer nombre es requerido' });
-    required(path.fatherName, { message: 'Apellido paterno es requerido' });
-    required(path.documentId, { message: 'La cédula es requerida', when: () => this.canEdit('documentId') });
-    required(path.birthDate, { message: 'Fecha de nacimiento es requerida', when: () => this.canEdit('birthDate') });
-    required(path.gender, { message: 'Género es requerido' });
-    required(path.studyPlanId, { message: 'Elige un plan de estudios', when: group });
-    required(path.classGroupId, { message: 'Elige un grupo, o marca al estudiante como candidato', when: group });
-    required(path.accessEmail, { message: 'Escribe el correo del estudiante', when: () => this.accessChecked() });
+    // BR .2: a new record needs every required field; an edit blocks only on what was changed or cleared.
+    const blocks = (field: StudentField) => () => this.blocking().has(field);
+    required(path.firstName, { message: 'Primer nombre es requerido', when: blocks('firstName') });
+    required(path.fatherName, { message: 'Apellido paterno es requerido', when: blocks('fatherName') });
+    required(path.documentId, { message: 'La cédula es requerida', when: blocks('documentId') });
+    required(path.birthDate, { message: 'Fecha de nacimiento es requerida', when: blocks('birthDate') });
+    required(path.gender, { message: 'Género es requerido', when: blocks('gender') });
+    required(path.studyPlanId, { message: 'Elige un plan de estudios', when: blocks('studyPlanId') });
+    required(path.classGroupId, { message: 'Elige un grupo, o marca al estudiante como candidato', when: blocks('classGroupId') });
+    required(path.accessEmail, { message: 'Escribe el correo del estudiante', when: blocks('accessEmail') });
     email(path.accessEmail, { message: 'Ingrese un correo válido' });
     disabled(path.createAccess, { when: () => this.isPk() || this.hasAccess() });
   });
@@ -544,8 +547,6 @@ export default class StudentForm implements LeaveGuarded {
   protected accountEmail = computed(() => this.studentResource.value()?.email ?? '');
   protected article = computed(() => studentArticle(this.model().gender));
 
-  protected isCandidate = computed(() => this.model().enrollmentStatus === 'CANDIDATE');
-
   /** The groups, with their plans for the plan select. */
   private allGroups = computed(() => this.groups.value() ?? []);
   protected planOptions = computed(() => {
@@ -568,10 +569,25 @@ export default class StudentForm implements LeaveGuarded {
     this.isPk() ? 'No disponible en PK.' : 'Le enviamos un enlace de ingreso al correo que indiques. No disponible en PK.',
   );
 
+  /** Every required field still empty: what the sections show as *Falta*, saved or not. */
+  private localMissing = computed(() =>
+    missingRequired(this.model(), { absent: this.absentFields(), accessChecked: this.accessChecked() }),
+  );
+
+  /** What stops the save: all of it on create; on edit only the fields changed or cleared (a legacy gap is a warning). */
+  protected blocking = computed(
+    () =>
+      new Set(
+        blockingRequired(this.model(), this.isEditMode() ? this.#saved() : null, {
+          absent: this.absentFields(),
+          accessChecked: this.accessChecked(),
+        }),
+      ),
+  );
+
   /** Required fields still empty, plus whatever the server refused and the user hasn't changed. */
   protected missing = computed(() => {
-    const model = this.model();
-    const local = missingRequired(model, { absent: this.absentFields(), accessChecked: this.accessChecked() });
+    const local = this.localMissing();
     const server = (Object.keys(this.#serverErrors()) as StudentField[]).filter((field) => this.fieldError(field));
     return [...new Set([...local, ...server])];
   });
@@ -639,7 +655,9 @@ export default class StudentForm implements LeaveGuarded {
   /** The error to show on a field: a server refusal while the field still holds the refused value. */
   protected fieldError(field: StudentField): string | null {
     const refused = this.#serverErrors()[field];
-    return refused && refused.value === this.model()[field] ? refused.message : null;
+    if (refused && refused.value === this.model()[field]) return refused.message;
+    // A gap the record already had is flagged, but it doesn't block saving other changes.
+    return this.isEditMode() && this.localMissing().includes(field) && !this.blocking().has(field) ? (REQUIRED_MESSAGES[field] ?? null) : null;
   }
 
   /** Changing the plan clears a group that belongs to another plan. */
@@ -703,7 +721,12 @@ export default class StudentForm implements LeaveGuarded {
     this.isSaving.set(true);
     try {
       const model = this.model();
-      const request = studentRequest(model, { absent: this.absentFields(), canEditHealth: this.canEditHealth() });
+      const request = studentRequest(model, {
+        absent: this.absentFields(),
+        canEditHealth: this.canEditHealth(),
+        // On update only the changed fields travel, so the server checks just those.
+        only: this.isEditMode() ? new Set<string>(changedFields(this.#saved(), model)) : undefined,
+      });
       let studentId = this.id();
       if (studentId) {
         await firstValueFrom(this.http.patch('/api/v1/students', { ...request, id: studentId }));

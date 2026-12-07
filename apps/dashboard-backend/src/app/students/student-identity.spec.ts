@@ -143,6 +143,16 @@ describe('create student', () => {
     expect(created[0]['organizationId']).toBe('org-1');
   });
 
+  it('logs only the student and organization ids, never the payload', async () => {
+    const log = jest.spyOn(Logger.prototype, 'log');
+    log.mockClear();
+    const { prisma } = fakePrisma();
+    await build(prisma).create({ ...COMPLETE, allergies: 'penicilina', emergencyContactPhone: '6999-9999' } as never);
+    expect(log).toHaveBeenCalledWith('Student s1 created in organization org-1');
+    const logged = log.mock.calls.map((call) => JSON.stringify(call)).join('\n');
+    for (const secret of ['8-123-4567', 'Pérez', 'penicilina', '6999-9999', 'Ana']) expect(logged).not.toContain(secret);
+  });
+
   it('ignores a code sent by the client', async () => {
     const { prisma, created } = fakePrisma();
     await build(prisma).create({ ...COMPLETE, studentCode: 'ALU-1999-9999' } as never);
@@ -212,10 +222,11 @@ describe('update student', () => {
     const prisma = {
       student: {
         findUnique: jest.fn(async () => ({ organizationId: 'org-1', userId: null, parents: [], classGroup: null })),
-        findUniqueOrThrow: jest.fn(async () => row),
+        findUniqueOrThrow: jest.fn(async () => ({ schoolId: 'SC1', ...row })),
         update,
       },
-      classGroup: { findUnique: jest.fn(async () => null) },
+      school: { findFirst: jest.fn(async () => ({ id: 'SC1' })) },
+      classGroup: { findUnique: jest.fn(async () => null), findFirst: jest.fn(async () => ({ id: 'G1' })) },
       studentClassGroupHistory: { updateMany: jest.fn(), create: jest.fn() },
       $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn(prisma)),
     };
@@ -243,6 +254,42 @@ describe('update student', () => {
       response: expect.objectContaining({ missingFields: ['documentId'] }),
     });
     expect(update).not.toHaveBeenCalled();
+  });
+
+  it('saves an incomplete legacy record when other fields change', async () => {
+    const { prisma, update } = updatable({ documentId: '', birthDate: null, gender: null, classGroupId: null, enrollmentStatus: 'ACTIVE' });
+    await build(prisma).update('ana', { id: 'ana', firstName: 'Ana M', phone: '6000-0000' } as never);
+    expect(update).toHaveBeenCalledTimes(1);
+    // Nothing about the group or status in the request: the pair is not looked up either.
+    expect(prisma.student.findUniqueOrThrow).not.toHaveBeenCalled();
+  });
+
+  it('answers 400 when the request clears a required field, even if it was already empty', async () => {
+    const { prisma, update } = updatable({ documentId: '' });
+    await expect(build(prisma).update('ana', { id: 'ana', documentId: '  ' } as never)).rejects.toMatchObject({
+      status: 400,
+      response: expect.objectContaining({ missingFields: ['documentId'] }),
+    });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('answers 400 when the status changes to active and the group is empty', async () => {
+    const { prisma, update } = updatable({ classGroupId: null, enrollmentStatus: 'CANDIDATE' });
+    await expect(build(prisma).update('ana', { id: 'ana', enrollmentStatus: 'ACTIVE' } as never)).rejects.toMatchObject({
+      status: 400,
+      response: expect.objectContaining({ missingFields: ['classGroupId'] }),
+    });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('accepts the status change to active when the request also sets a group, or the stored one exists', async () => {
+    const withGroup = updatable({ classGroupId: null, enrollmentStatus: 'CANDIDATE' });
+    await build(withGroup.prisma).update('ana', { id: 'ana', enrollmentStatus: 'ACTIVE', classGroupId: 'G1' } as never);
+    expect(withGroup.update).toHaveBeenCalled();
+
+    const stored = updatable({ classGroupId: 'G1', enrollmentStatus: 'RETIRED' });
+    await build(stored.prisma).update('ana', { id: 'ana', enrollmentStatus: 'ACTIVE' } as never);
+    expect(stored.update).toHaveBeenCalled();
   });
 
   it('lets a candidate keep no group, and rejects removing the group of an active student', async () => {
@@ -301,10 +348,19 @@ describe('PK detection', () => {
     [{ name: 'Nivel 1', shortName: 'Pre-K' }],
     [{ name: '1° Preescolar', degree: { name: 'Pre Kínder' } }],
     [{ name: 'x', degree: { name: 'x', shortName: 'PK' } }],
+    [{ name: 'Kínder' }],
+    [{ name: 'KINDER' }],
+    [{ name: 'Kinder' }],
+    [{ name: 'Kinder 2' }],
+    [{ name: 'Nivel 1', degree: { name: 'Kínder' } }],
+    // K + i + a combining accent + nder (decomposed form).
+    [{ name: 'K\u0069\u0301nder' }],
   ])('treats %j as PK', (plan) => expect(isPkPlan(plan)).toBe(true));
 
   it.each([
-    [{ name: 'Kínder' }],
+    // A longer word that only starts with it is not the level.
+    [{ name: 'Kinderland Academy' }],
+    [{ name: 'Kindergarten' }],
     [{ name: '3° Primaria', shortName: '3P', degree: { name: 'Primaria', shortName: 'PRI' } }],
     [{ name: 'Park' }],
     [null],

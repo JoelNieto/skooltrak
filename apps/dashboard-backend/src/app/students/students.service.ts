@@ -30,7 +30,7 @@ import { PLAN_METRIC_INCLUDE, withEffectiveMetric } from '../study-plans/plan-se
 import { listOrderBy, ListSorts } from '../list-order';
 import { nextStudentCode } from './student-code';
 import { isPkPlan } from './student-level';
-import { assertStudentComplete } from './student-required';
+import { assertStudentComplete, missingOnUpdate, throwIfMissing } from './student-required';
 
 export const STUDENT_DENIED = 'No tienes acceso a este estudiante';
 export const PK_NO_ACCESS = 'Los estudiantes de PK no tienen acceso propio.';
@@ -258,8 +258,6 @@ export class StudentsService {
       parents: parentIds?.length ? { connect: parentIds.map((id) => ({ id })) } : undefined,
     };
 
-    this.logger.log(`Creating student with data: ${JSON.stringify(studentData, null, 2)}`);
-
     try {
       // Enroll the student in their plan's courses in the same transaction (ACA-001 BR .15).
       // The student code comes from the organization's sequence in the same transaction (PPL-002 BR .1).
@@ -272,6 +270,9 @@ export class StudentsService {
         await syncStudentPlan(tx, created.id, created.classGroupId);
         return created;
       });
+
+      // Ids only: the payload holds a minor's identity and health data.
+      this.logger.log(`Student ${student.id} created in organization ${organizationId}`);
 
       if (classGroupId) {
         await this.recordClassGroupChange(student.id, classGroupId, 'create');
@@ -837,13 +838,22 @@ export class StudentsService {
     if (rest.emergencyContactName !== undefined) updateData.emergencyContactName = rest.emergencyContactName;
     if (rest.emergencyContactPhone !== undefined) updateData.emergencyContactPhone = rest.emergencyContactPhone;
 
-    // BR .2: what the record would hold after this save must be complete. The stored values stand in for
-    // fields the caller didn't send (or could not read), so a partial body still passes on a complete record.
-    const current = await this.prisma.student.findUniqueOrThrow({
-      where: { id },
-      select: { firstName: true, fatherName: true, documentId: true, birthDate: true, gender: true, classGroupId: true, enrollmentStatus: true },
-    });
-    assertStudentComplete({ ...current, ...(updateData as Partial<typeof current>) });
+    // BR .2: only what the request carries is checked, so an incomplete legacy record can still be saved
+    // when other fields change; clearing a required field, or leaving a non-candidate without a group, is refused.
+    throwIfMissing(
+      await missingOnUpdate(
+        {
+          firstName: rest.firstName,
+          fatherName: rest.fatherName,
+          documentId: rest.documentId,
+          birthDate,
+          gender: rest.gender,
+          classGroupId: rest.classGroupId,
+          enrollmentStatus: rest.enrollmentStatus,
+        },
+        () => this.prisma.student.findUniqueOrThrow({ where: { id }, select: { classGroupId: true, enrollmentStatus: true } }),
+      ),
+    );
 
     // If parentIds is provided, update the relationship
     if (parentIds !== undefined) {

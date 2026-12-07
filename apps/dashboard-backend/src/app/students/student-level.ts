@@ -5,8 +5,11 @@ export interface PlanNames {
   degree?: { name?: string | null; shortName?: string | null } | null;
 }
 
-/** `pk`, `pk4`, `pre-k`, `prek`, `pre kinder`, `Pre-Kínder`; not `Kínder` alone. */
-const PK_PATTERN = /\b(pk\d*|pre[\s-]?k(inder)?)\b/;
+/**
+ * `pk`, `pk4`, `pre-k`, `prek`, `pre kinder`, `Pre-Kínder`, and `Kínder` / `Kinder` as a word. A longer word
+ * that merely starts with it (`Kinderland Academy`) is not PK.
+ */
+const PK_PATTERN = /\b(pk\d*|pre[\s-]?k(inder)?|kinder)\b/;
 
 function normalized(value: string): string {
   return value

@@ -1,4 +1,5 @@
 import {
+  blockingRequired,
   changedFields,
   EMPTY_STUDENT_FORM,
   firstInvalidField,
@@ -51,6 +52,36 @@ describe('missing required fields (BR .2)', () => {
     expect(missingRequired({ ...COMPLETE, createAccess: true })).toEqual(['accessEmail']);
     expect(missingRequired({ ...COMPLETE, createAccess: true }, { accessChecked: false })).toEqual([]);
     expect(missingRequired({ ...COMPLETE, createAccess: true, accessEmail: 'a@x.com' })).toEqual([]);
+  });
+});
+
+describe('what blocks a save (BR .2)', () => {
+  const legacy: StudentFormModel = { ...COMPLETE, documentId: '', birthDate: '', classGroupId: '', studyPlanId: '' };
+
+  it('asks a new record for every required field', () => {
+    expect(blockingRequired(EMPTY_STUDENT_FORM, null)).toEqual(missingRequired(EMPTY_STUDENT_FORM));
+  });
+
+  it('lets an incomplete legacy record save when other fields change, while still listing what it lacks', () => {
+    const edited = { ...legacy, phone: '6000-0000', firstName: 'Ana M' };
+    expect(missingRequired(edited)).toEqual(['documentId', 'birthDate', 'studyPlanId', 'classGroupId']);
+    expect(blockingRequired(edited, legacy)).toEqual([]);
+  });
+
+  it('blocks a required field the user cleared, and not one that was already empty', () => {
+    expect(blockingRequired({ ...COMPLETE, documentId: '' }, COMPLETE)).toEqual(['documentId']);
+    expect(blockingRequired({ ...COMPLETE, firstName: ' ' }, COMPLETE)).toEqual(['firstName']);
+    expect(blockingRequired(legacy, legacy)).toEqual([]);
+  });
+
+  it('asks for the group when the status or the group changes, unless the student is a candidate', () => {
+    expect(blockingRequired({ ...legacy, enrollmentStatus: 'RETIRED' }, { ...legacy, enrollmentStatus: 'CANDIDATE' })).toEqual(['studyPlanId', 'classGroupId']);
+    expect(blockingRequired({ ...legacy, enrollmentStatus: 'CANDIDATE' }, { ...legacy, enrollmentStatus: 'ACTIVE' })).toEqual([]);
+    expect(blockingRequired({ ...COMPLETE, classGroupId: '' }, COMPLETE)).toEqual(['classGroupId']);
+  });
+
+  it('keeps asking for the access email once the checkbox is on', () => {
+    expect(blockingRequired({ ...legacy, createAccess: true }, legacy)).toEqual(['accessEmail']);
   });
 });
 
@@ -164,6 +195,13 @@ describe('student request', () => {
     expect(studentRequest({ ...COMPLETE, birthDate: '' }, options)['birthDate']).toBeUndefined();
   });
 
+  it('on update sends only the changed fields', () => {
+    const request = studentRequest({ ...COMPLETE, phone: '6000-0000' }, { ...options, only: new Set(['phone']) });
+    expect(request).toEqual({ phone: '6000-0000' });
+    const cleared = studentRequest({ ...COMPLETE, classGroupId: '' }, { ...options, only: new Set(['classGroupId']) });
+    expect(cleared).toEqual({ classGroupId: null });
+  });
+
   it('never sends fields the caller could not read, or health without permission', () => {
     const request = studentRequest(COMPLETE, { absent: new Set(['documentId', 'phone']), canEditHealth: false });
     for (const field of ['documentId', 'phone', 'bloodType', 'allergies', 'medicalNotes']) expect(request).not.toHaveProperty(field);
@@ -175,7 +213,14 @@ describe('PK and wording', () => {
   it('recognises PK plans by plan and degree names', () => {
     expect(isPkPlan({ name: 'Pre-Kínder' })).toBe(true);
     expect(isPkPlan({ name: 'Nivel 1', degree: { shortName: 'PK' } })).toBe(true);
-    expect(isPkPlan({ name: 'Kínder' })).toBe(false);
+    expect(isPkPlan({ name: 'Kínder' })).toBe(true);
+    expect(isPkPlan({ name: 'Kinder' })).toBe(true);
+    expect(isPkPlan({ name: 'KINDER 2' })).toBe(true);
+    expect(isPkPlan({ name: 'Nivel 1', degree: { name: 'Kínder' } })).toBe(true);
+    // K + i + a combining accent + nder (decomposed form).
+    expect(isPkPlan({ name: 'K\u0069\u0301nder' })).toBe(true);
+    // A longer word that only starts with it is not the level.
+    expect(isPkPlan({ name: 'Kinderland Academy' })).toBe(false);
     expect(isPkPlan({ name: '3° Primaria', degree: { name: 'Primaria' } })).toBe(false);
     expect(isPkPlan(null)).toBe(false);
   });

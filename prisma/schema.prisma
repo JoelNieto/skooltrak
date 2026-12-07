@@ -98,6 +98,7 @@ model User {
   authTokens             AuthToken[]
   devices                DeviceRegistration[]
   profileReads           ProfileAccessLog[]
+  photoConsentsRecorded  StudentPhotoConsent[]
   channelsCreated        Channel[]                  @relation("ChannelCreatedBy")
   channelPosts           ChannelPost[]
   channelReplies         ChannelReply[]             @relation("ChannelReplyAuthor")
@@ -553,30 +554,32 @@ model Student {
   classGroupHistory         StudentClassGroupHistory[]
   authTokens                AuthToken[]
   directConversations       DirectConversation[]
+  photoConsent              StudentPhotoConsent?
 
   @@map("students")
 }
 
 model Parent {
-  id             String       @id @default(cuid())
+  id             String                @id @default(cuid())
   firstName      String
-  middleName     String       @default("")
+  middleName     String                @default("")
   fatherName     String
-  motherName     String       @default("")
+  motherName     String                @default("")
   documentId     String
   phone          String
   email          String
   relationship   String
-  occupation     String       @default("")
-  workPhone      String       @default("")
-  address        String       @default("")
+  occupation     String                @default("")
+  workPhone      String                @default("")
+  address        String                @default("")
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  organization   Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   students       Student[]
-  user           User?        @relation(fields: [userId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  user           User?                 @relation(fields: [userId], references: [id], onDelete: SetNull, onUpdate: Cascade)
   userId         String?
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  photoConsents  StudentPhotoConsent[]
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
 
   /// A parent (User) may hold one profile per Organization (federated cross-org identity)
   @@unique([userId, organizationId])
@@ -1825,6 +1828,13 @@ enum AttendanceStatus {
   EXCUSED
 }
 
+/// PPL-001 FR .10: a guardian's consent to show a student's official photo. No row = PENDING.
+enum PhotoConsentStatus {
+  GRANTED
+  DENIED
+  PENDING
+}
+
 enum EnrollmentStatus {
   ACTIVE
   CANDIDATE
@@ -2106,4 +2116,23 @@ model ProfileAccessLog {
 enum ProfileSubjectType {
   STUDENT
   TEACHER
+}
+
+/// PPL-001 FR .10 / BR .8: image consent of a student, recorded by staff. A student without a row is PENDING.
+model StudentPhotoConsent {
+  id                String             @id @default(cuid())
+  studentId         String             @unique
+  student           Student            @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  status            PhotoConsentStatus
+  /// The guardian who gave the answer (GRANTED / DENIED); cleared for PENDING.
+  grantedByParentId String?
+  grantedByParent   Parent?            @relation(fields: [grantedByParentId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  grantedAt         DateTime?
+  /// Who recorded it; null once that user is deleted (the consent record outlives the account).
+  recordedById      String?
+  recordedBy        User?              @relation(fields: [recordedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  @@map("student_photo_consents")
 }

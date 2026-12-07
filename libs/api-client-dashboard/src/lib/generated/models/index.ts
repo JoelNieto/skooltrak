@@ -153,6 +153,7 @@ export * from './permissionsControllerCountOrderDirection';
 export * from './permissionsControllerCountParams';
 export * from './permissionsControllerFindAllOrderDirection';
 export * from './permissionsControllerFindAllParams';
+export * from './photoConsentInput';
 export * from './photoUploadUrlInput';
 export * from './processStorePaymentInput';
 export * from './publishGradesInput';

@@ -25,6 +25,7 @@ import { Perm } from '@/auth';
 import { AvatarService, PHOTO_INVALID } from '../../../../../libs/auth/src/lib/users/avatar.service';
 import { STUDENT_DENIED, StudentsService } from '../students/students.service';
 import { StudentPhotoAccessService } from './student-photo-access.service';
+import { CONSENT_DATE_FUTURE, CONSENT_GUARDIAN_REQUIRED, StudentPhotoConsentService } from './student-photo-consent.service';
 import { StudentPhotosService } from './student-photos.service';
 import { TEACHER_PHOTO_DENIED, TeacherPhotosService } from './teacher-photos.service';
 
@@ -37,9 +38,9 @@ import { TEACHER_PHOTO_DENIED, TeacherPhotosService } from './teacher-photos.ser
 // u-teacher. Her parent is u-parent. Bob (user u-bob) is a classmate. Org 2 has its own admin.
 const PHOTO = 'profile-photos/students/ana/100.jpg';
 const STUDENTS = [
-  { id: 'ana', organizationId: 'org-1', userId: 'u-ana', photoKey: PHOTO as string | null, parentUserIds: ['u-parent'], homeroom: 'u-homeroom', courseTeachers: ['u-teacher'] },
-  { id: 'bob', organizationId: 'org-1', userId: 'u-bob', photoKey: 'profile-photos/students/bob/1.png' as string | null, parentUserIds: ['u-parent-bob'], homeroom: 'u-homeroom2', courseTeachers: [] as string[] },
-  { id: 'cris', organizationId: 'org-1', userId: null, photoKey: null as string | null, parentUserIds: [], homeroom: null, courseTeachers: [] as string[] },
+  { id: 'ana', organizationId: 'org-1', userId: 'u-ana', photoKey: PHOTO as string | null, parentUserIds: ['u-parent'], consent: 'GRANTED' as string | null, homeroom: 'u-homeroom', courseTeachers: ['u-teacher'] },
+  { id: 'bob', organizationId: 'org-1', userId: 'u-bob', photoKey: 'profile-photos/students/bob/1.png' as string | null, parentUserIds: ['u-parent-bob'], consent: 'GRANTED' as string | null, homeroom: 'u-homeroom2', courseTeachers: [] as string[] },
+  { id: 'cris', organizationId: 'org-1', userId: null, photoKey: null as string | null, parentUserIds: [], consent: null as string | null, homeroom: null, courseTeachers: [] as string[] },
 ];
 const TEACHERS = [
   { id: 'T1', organizationId: 'org-1', userId: 'u-teacher', photoKey: 'profile-photos/teachers/T1/1.png' as string | null, photoUpdatedAt: null, user: { image: 'avatars/u-teacher/1.png' } },
@@ -53,6 +54,14 @@ const USERS = [
   { id: 'u-adult', organizationId: 'org-1', image: 'avatars/u-adult/1.png' },
   { id: 'u-far', organizationId: 'org-2', image: 'avatars/u-far/1.png' },
 ];
+
+/** The parent rows a `parents: { where }` select returns: a guardian is `par-<userId>`, linked to the student by user id. */
+function parentRows(s: { parentUserIds: string[] }, parents?: { where: { userId?: string; id?: string } }) {
+  if (!parents) return undefined;
+  const { userId, id } = parents.where;
+  return s.parentUserIds.filter((u) => (userId ? u === userId : `par-${u}` === id)).map((u) => ({ id: `par-${u}` }));
+}
+const consentOf = (s: { consent: string | null }) => (s.consent ? { status: s.consent } : null);
 
 type Where = { id?: { in: string[] }; userId?: { in: string[] } | string; photoKey?: unknown };
 
@@ -69,8 +78,9 @@ function fakePrisma() {
         organizationId: s.organizationId,
         userId: s.userId,
         photoKey: s.photoKey,
-        parents: select.parents ? s.parentUserIds.filter((u) => u === select.parents.where.userId).map(() => ({ id: 'p' })) : undefined,
+        parents: parentRows(s, select.parents),
         classGroup: select.classGroup ? { teacher: s.homeroom ? { userId: s.homeroom } : null } : undefined,
+        photoConsent: consentOf(s),
       })),
     ),
     findUnique: jest.fn(async ({ where, select }: { where: { id: string }; select: any }) => {
@@ -80,8 +90,9 @@ function fakePrisma() {
         organizationId: s.organizationId,
         userId: s.userId,
         photoKey: s.photoKey,
-        parents: select.parents ? s.parentUserIds.filter((u) => u === select.parents.where.userId).map(() => ({ id: 'p' })) : undefined,
+        parents: parentRows(s, select.parents),
         classGroup: select.classGroup ? { teacher: s.homeroom ? { userId: s.homeroom } : null } : undefined,
+        photoConsent: consentOf(s),
       };
     }),
     update: jest.fn(async ({ where, data }: { where: { id: string }; data: { photoKey: string | null } }) => {
@@ -90,7 +101,20 @@ function fakePrisma() {
       return s;
     }),
   };
+  const consents = {
+    upsert: jest.fn(async ({ where, create, update }: { where: { studentId: string }; create: any; update: any }) => {
+      const s = STUDENTS.find((x) => x.id === where.studentId)!;
+      const data = s.consent ? update : create;
+      s.consent = data.status;
+      return {
+        status: data.status,
+        grantedAt: data.grantedAt,
+        grantedByParent: data.grantedByParentId ? { id: data.grantedByParentId, firstName: 'Mara', fatherName: 'Pérez' } : null,
+      };
+    }),
+  };
   return {
+    studentPhotoConsent: consents,
     student: students,
     teacher: {
       findMany: jest.fn(async ({ where }: { where: { userId: { in: string[] } } }) => TEACHERS.filter((t) => where.userId.in.includes(t.userId))),
@@ -149,7 +173,9 @@ const config = {
     })[key],
 };
 
-function build(user: Caller) {
+function build(user: Caller, consent: string | null = 'GRANTED') {
+  STUDENTS[0].consent = consent;
+  STUDENTS[1].consent = consent;
   STUDENTS[0].photoKey = PHOTO;
   STUDENTS[1].photoKey = 'profile-photos/students/bob/1.png';
   TEACHERS[0].photoKey = 'profile-photos/teachers/T1/1.png';
@@ -161,11 +187,12 @@ function build(user: Caller) {
   jest.spyOn(avatars, 'getAvatarUrl').mockImplementation(async (key) => `avatar:${key}`);
   const deletePhoto = jest.spyOn(avatars, 'deletePhoto').mockResolvedValue();
   const request = { user: { permissions: [], ...user } };
+  const consentService = new StudentPhotoConsentService(prisma as never, request as never);
   const students = new StudentsService(prisma as never, {} as never, request as never);
   const studentPhotos = new StudentPhotosService(prisma as never, students, avatars, access, request as never);
   const assertCanOpen = jest.fn(async () => undefined);
   const teacherPhotos = new TeacherPhotosService(prisma as never, { assertCanOpen } as never, avatars);
-  return { prisma, avatars, studentPhotos, teacherPhotos, assertCanOpen, deletePhoto, user: { permissions: [], ...user } };
+  return { prisma, avatars, studentPhotos, consentService, teacherPhotos, assertCanOpen, deletePhoto, user: { permissions: [], ...user } };
 }
 
 const JPG = { mimeType: 'image/jpeg', size: 200_000 };
@@ -434,5 +461,135 @@ describe('avatar resolution (FR .9, BR .7)', () => {
     const avatars = new AvatarService(prisma as never, config as never);
     jest.spyOn(avatars, 'getPhotoUrl').mockImplementation(async (key) => `photo:${key}`);
     expect((await avatars.getAvatarUrls(callers.teacherOfStudent as never, ['u-ana']))['u-ana']).toBeNull();
+  });
+});
+
+// PPL-001-S04: image consent.
+describe('photo consent — recording (FR .10)', () => {
+  const grant = { status: 'GRANTED' as const, grantedByParentId: 'par-u-parent' };
+
+  it.each([
+    ['an admin', callers.admin],
+    ['staff with MANAGE_STUDENTS', callers.staff],
+  ])('lets %s record it, with the guardian and the caller as recorder', async (_who, caller) => {
+    const { consentService, prisma } = build(caller, null);
+    const result = await consentService.record('ana', { ...grant, grantedAt: '2026-12-01' });
+    expect(result).toEqual({ status: 'GRANTED', grantedBy: { id: 'par-u-parent', name: 'Mara Pérez' }, grantedAt: new Date('2026-12-01') });
+    expect(prisma.studentPhotoConsent.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { studentId: 'ana' },
+        create: { studentId: 'ana', status: 'GRANTED', grantedByParentId: 'par-u-parent', grantedAt: new Date('2026-12-01'), recordedById: caller.userId },
+        update: expect.objectContaining({ recordedById: caller.userId }),
+      }),
+    );
+  });
+
+  it('defaults the date to now', async () => {
+    const { consentService } = build(callers.admin);
+    const result = await consentService.record('ana', { status: 'DENIED', grantedByParentId: 'par-u-parent' });
+    expect(result.status).toBe('DENIED');
+    expect(Date.now() - (result.grantedAt as Date).getTime()).toBeLessThan(5000);
+  });
+
+  it.each([
+    ['another organization', callers.otherOrgAdmin],
+    ['staff without MANAGE_STUDENTS', callers.adult],
+    ['a guardian', callers.guardian],
+    ['a guardian holding MANAGE_STUDENTS', { ...callers.guardian, permissions: [Perm.MANAGE_STUDENTS] }],
+    ['the student', callers.self],
+    ['a student holding MANAGE_STUDENTS', { ...callers.self, permissions: [Perm.MANAGE_STUDENTS] }],
+  ])('is refused to %s', async (_who, caller) => {
+    const { consentService, prisma } = build(caller);
+    await expect(consentService.record('ana', grant)).rejects.toEqual(expect.objectContaining({ status: 403, message: STUDENT_DENIED }));
+    expect(prisma.studentPhotoConsent.upsert).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['no guardian', { status: 'GRANTED' as const }],
+    ['a guardian of another student', { status: 'DENIED' as const, grantedByParentId: 'par-u-parent-bob' }],
+    ['an unknown guardian', { status: 'GRANTED' as const, grantedByParentId: 'nobody' }],
+  ])('refuses GRANTED / DENIED with %s', async (_what, input) => {
+    const { consentService, prisma } = build(callers.admin);
+    await expect(consentService.record('ana', input)).rejects.toMatchObject({ status: 400, message: CONSENT_GUARDIAN_REQUIRED });
+    expect(prisma.studentPhotoConsent.upsert).not.toHaveBeenCalled();
+  });
+
+  it('refuses a future date and an invalid date or status', async () => {
+    const { consentService } = build(callers.admin);
+    const tomorrow = new Date(Date.now() + 86_400_000).toISOString();
+    await expect(consentService.record('ana', { ...grant, grantedAt: tomorrow })).rejects.toMatchObject({ status: 400, message: CONSENT_DATE_FUTURE });
+    await expect(consentService.record('ana', { ...grant, grantedAt: 'soon' })).rejects.toMatchObject({ status: 400 });
+    await expect(consentService.record('ana', { status: 'MAYBE' as never })).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('clears the guardian and the date for PENDING', async () => {
+    const { consentService, prisma } = build(callers.admin);
+    await expect(consentService.record('ana', { status: 'PENDING', grantedByParentId: 'par-u-parent', grantedAt: '2026-12-01' })).resolves.toEqual({
+      status: 'PENDING',
+      grantedBy: null,
+      grantedAt: null,
+    });
+    expect(prisma.studentPhotoConsent.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ update: { status: 'PENDING', grantedByParentId: null, grantedAt: null, recordedById: 'u-admin' } }),
+    );
+  });
+});
+
+describe('photo consent — visibility (BR .7, .8)', () => {
+  const MATRIX: [string, Caller, boolean][] = [
+    ['admin', callers.admin, true],
+    ['holder of MANAGE_PROFILE_PHOTOS', callers.staffWithPhotos, true],
+    ['guardian', callers.guardian, true],
+    ['teacher of the student', callers.teacherOfStudent, false],
+    ['homeroom teacher', callers.homeroom, false],
+    ['staff without the permission', callers.staff, false],
+    ['the student themself', callers.self, false],
+    ['a classmate', callers.classmate, false],
+  ];
+  const photoManagerTeacher = { userId: 'u-teacher', role: 'TEACHER', organizationId: 'org-1', permissions: [Perm.VIEW_STUDENTS, Perm.MANAGE_PROFILE_PHOTOS] };
+
+  describe.each([['PENDING'], ['DENIED'], [null]])('with consent %s', (consent) => {
+    it.each(MATRIX)('single GET for %s', async (_who, caller, sees) => {
+      const result = await build(caller, consent).studentPhotos.getPhotoUrl('ana').catch(() => ({ url: '' }));
+      expect(result).toEqual({ url: sees ? `photo:${PHOTO}` : '' });
+    });
+
+    it.each(MATRIX)('batch for %s', async (_who, caller, sees) => {
+      expect(await build(caller, consent).studentPhotos.getPhotoUrls(['ana'])).toEqual(sees ? { ana: `photo:${PHOTO}` } : {});
+    });
+
+    it.each(MATRIX)('avatar for %s', async (_who, caller, sees) => {
+      const { avatars } = build(caller, consent);
+      const url = (await avatars.getAvatarUrls(caller as never, ['u-ana']))['u-ana'];
+      // The student themself falls back to their own image, never to the official photo.
+      expect(url).toBe(sees ? `photo:${PHOTO}` : caller.userId === 'u-ana' ? 'avatar:avatars/u-ana/1.png' : null);
+    });
+
+    it('serves a teacher who also holds MANAGE_PROFILE_PHOTOS', async () => {
+      expect(await build(photoManagerTeacher, consent).studentPhotos.getPhotoUrls(['ana'])).toEqual({ ana: `photo:${PHOTO}` });
+    });
+  });
+
+  it('serves a granted photo as before, and a change takes effect on the next read', async () => {
+    const { studentPhotos } = build(callers.teacherOfStudent, 'GRANTED');
+    expect(await studentPhotos.getPhotoUrl('ana')).toEqual({ url: `photo:${PHOTO}` });
+    STUDENTS[0].consent = 'DENIED';
+    expect(await studentPhotos.getPhotoUrl('ana')).toEqual({ url: '' });
+    expect(await studentPhotos.getPhotoUrls(['ana'])).toEqual({});
+  });
+
+  it('still refuses other organizations and unrelated callers outright', async () => {
+    expect(await build(callers.otherOrgAdmin, 'PENDING').studentPhotos.getPhotoUrls(['ana'])).toEqual({});
+    expect(await build({ ...callers.unrelatedTeacher, permissions: [Perm.MANAGE_PROFILE_PHOTOS] }, 'PENDING').studentPhotos.getPhotoUrls(['ana'])).toEqual({});
+  });
+
+  it('keeps the batch at a constant number of queries', async () => {
+    for (const consent of ['GRANTED', 'PENDING']) {
+      const { studentPhotos, prisma } = build(callers.teacherOfStudent, consent);
+      await studentPhotos.getPhotoUrls(['ana', 'bob', 'cris']);
+      // The consent rides with the student rows: two student reads, at most one enrollment read.
+      expect(prisma.student.findMany).toHaveBeenCalledTimes(2);
+      expect(prisma.courseEnrollment.findMany.mock.calls.length).toBeLessThanOrEqual(1);
+    }
   });
 });

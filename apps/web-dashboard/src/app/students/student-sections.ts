@@ -6,6 +6,8 @@
 export interface StudentSections {
   /** `edit` = may upload, replace and remove the official photo. */
   photo: 'edit' | 'view';
+  /** Image consent (FR .10): `edit` = may record it, `view` = may read the status, `none` = hidden. */
+  photoConsent: 'edit' | 'view' | 'none';
   documentId: 'full' | 'masked' | 'none';
   birthDate: 'full' | 'dayMonth' | 'none';
   contact: 'full' | 'none';

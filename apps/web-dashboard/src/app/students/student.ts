@@ -31,6 +31,7 @@ import StudentAttendanceReport from './student-attendance-report';
 import { hiddenSectionsMessage } from '../core/hidden-sections';
 import StudentActivity from './student-activity';
 import { PersonPhoto } from '../core/person-photo';
+import { consentBadge } from './photo-consent';
 import { hiddenSectionCount, StudentSections } from './student-sections';
 
 /** REST `GET /api/v1/students/:id` payload (includes nested relations used by this page). */
@@ -40,6 +41,7 @@ type StudentView = any;
 /** Fallback while the profile loads: nothing is shown that the server did not allow. */
 const NO_SECTIONS: StudentSections = {
   photo: 'view',
+  photoConsent: 'none',
   documentId: 'none',
   birthDate: 'none',
   contact: 'none',
@@ -121,6 +123,9 @@ const ENROLLMENT_STATUS_TONES: Record<$Enums.EnrollmentStatus, BadgeTone> = {
                     <span uiBadge size="sm" [tone]="enrollmentTone(student.enrollmentStatus ?? 'ACTIVE')">
                       {{ getStatusLabel(student.enrollmentStatus ?? 'ACTIVE') }}
                     </span>
+                    @if (photoBadge(); as badge) {
+                      <span uiBadge size="sm" [tone]="badge.tone" data-testid="photo-consent-badge">{{ badge.label }}</span>
+                    }
                     @if (sections.contact === 'full') {
                       @if (student.user?.emailVerified) {
                         <span uiBadge tone="success" size="sm" class="gap-1">
@@ -625,6 +630,8 @@ export default class Student {
   private photoResource = httpResource<{ url: string }>(() =>
     isValidId(this.id()) && this.studentResource.value()?.hasPhoto ? `/api/v1/students/${this.id()}/photo` : undefined,
   );
+  /** Only callers the server lets see an unauthorised photo get a URL and a consent section, so others see no hint. */
+  public photoBadge = computed(() => consentBadge(!!this.photoUrl(), this.studentResource.value()?.photoConsent));
   public photoUrl = computed(() => (this.photoResource.hasValue() ? this.photoResource.value().url || null : null));
 
   /** "N datos no se muestran a tu rol." under the header card; empty when nothing is hidden. */

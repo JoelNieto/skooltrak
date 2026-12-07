@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [PPL-001](../frd/PPL-001-profile-access-and-photos.md) |
 | **Implements** | FR-PPL-001.10 · BR-PPL-001.7, .8 |
-| **Status** | In progress |
+| **Status** | Ready for review |
 | **Branch** | `claude/PPL-001-S04-image-consent` (stacked on S03, #187) |
 | **Estimate** | ≤ 2 days |
 

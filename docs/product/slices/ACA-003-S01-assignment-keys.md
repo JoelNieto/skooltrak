@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [ACA-003](../frd/ACA-003-assignment-keys-and-mentions.md) |
 | **Implements** | FR-ACA-003.1, .2, .3; BR-ACA-003.1–.7 |
-| **Status** | Proposed (blocked by Q1: key format) |
+| **Status** | Ready (key format decided 2026-12-07: course code + number) |
 | **Branch** | `feat/ACA-003-S01-assignment-keys` |
 | **Estimate** | 2–3 days |
 

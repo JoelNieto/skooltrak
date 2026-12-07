@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft |
+| **Status** | Ready (Q1, Q2 decided 2026-12-07; Q3–Q5 deferred) |
 | **Context** | ACA — Academics (see [capabilities](../capabilities.md#aca-academics)); mentions render inside COM surfaces |
 | **Owner** | — |
 | **Last updated** | 2026-12-07 |
@@ -25,7 +25,7 @@ No new permission keys. A mention never shows anyone more than they can already 
 |---|---|---|---|
 | Teacher | See keys on assignments; mention assignments in channel posts, replies and direct messages; open mentioned assignments | `VIEW_ASSIGNMENTS` (+ `COMMUNICATION_CHANNELS` / `COMMUNICATION_DIRECT` to write) | Assignments they can see today (`AssignmentAccessService`): all groups of courses in their organization |
 | School admin | Same, for every assignment in the organization | All | Organization |
-| School office staff | Mention assignments in inbox answers; open them | `VIEW_ASSIGNMENTS` *if their role has it* (Q4) + `COMMUNICATION_INBOX` | Organization |
+| School office staff | Mention assignments in inbox answers. They see mentions as plain keys: the seeded `STAFF` role has no `VIEW_ASSIGNMENTS` (Q4) | `COMMUNICATION_INBOX` | Organization |
 | Student | See keys; mention in channel replies; open mentioned assignments of their own groups | `VIEW_ASSIGNMENTS` + `COMMUNICATION_VIEW` | Own class groups |
 | Parent | See keys; mention in direct messages and inbox messages; open mentioned assignments of their children | `VIEW_ASSIGNMENTS` + `COMMUNICATION_DIRECT` / `COMMUNICATION_INBOX` | Linked children's class groups (may span organizations, BR-HOM-001.9) |
 
@@ -45,7 +45,7 @@ No new permission keys. A mention never shows anyone more than they can already 
 - **FR-ACA-003.10**: *Proposal (Q3):* staff see on the assignment page a **Mencionada en** section: the channels and conversations they can open where the assignment was mentioned, newest first, with the author and date. Students and parents don't see it.
 
 ## 4. Business rules
-- **BR-ACA-003.1**: **Prefix** *(Q1, proposal)*. The prefix is the course's `code` at the moment the assignment is created, upper case, letters and digits only. A course whose code has anything else (spaces, accents, dashes) has those characters dropped; if nothing is left, the prefix is `T`.
+- **BR-ACA-003.1**: **Prefix** *(decided 2026-12-07, Q1)*. The prefix is the course's `code` at the moment the assignment is created, upper case, letters and digits only. A course whose code has anything else (spaces, accents, dashes) has those characters dropped; if nothing is left, the prefix is `T`.
 - **BR-ACA-003.2**: **Number.** `n` counts up from 1 per **school and prefix**, not per course. Two assignments never share a key in a school, even after a course's code changes and the old code goes to another course. Numbers are given in creation order, inside the same transaction as the assignment (row-locked counter, the receipt-number pattern). A failed create may leave a gap; numbers are never reused.
 - **BR-ACA-003.3**: **Stable.** A key never changes. Editing the assignment (title, dates, course code) keeps it. Moving an assignment to another course is not possible today; if it becomes possible, the key stays.
 - **BR-ACA-003.4**: **Existing assignments** are numbered per school and prefix in `createdAt` order, by the migration that adds keys.
@@ -56,7 +56,7 @@ No new permission keys. A mention never shows anyone more than they can already 
 
   No match, or more than one, is *"Asignación no encontrada"* (404 from `GET /assignments/by-key/:key`; plain text in a message).
 - **BR-ACA-003.7**: **Same visibility as today.** Opening by key applies `AssignmentAccessService` exactly as `GET /assignments/:id` does. An assignment the caller may not see answers like one that doesn't exist (`404 Asignación no encontrada`), so a key can't be used to probe other groups or schools.
-- **BR-ACA-003.8**: **What counts as a key in text.** Case-insensitive `PREFIX-n` with an optional leading `#`, bounded by a non-letter/non-digit on both sides (`mat7-12`, `#MAT7-12`, `(MAT7-12).` match; `XMAT7-12`, `MAT7-12a` don't). Text inside a URL is not matched. At most 20 mentions are kept per message; the rest stay plain text.
+- **BR-ACA-003.8**: **What counts as a key in text** *(decided 2026-12-07, Q2: with or without `#`)*. Case-insensitive `PREFIX-n` with an optional leading `#`, bounded by a non-letter/non-digit on both sides (`mat7-12`, `#MAT7-12`, `(MAT7-12).` match; `XMAT7-12`, `MAT7-12a` don't). Text inside a URL is not matched. At most 20 mentions are kept per message; the rest stay plain text.
 - **BR-ACA-003.9**: **Resolved by the author, once.** Mentions are resolved when the message is sent, as the author, and stored with the message (assignment and the key as written). Later changes to who may see the assignment don't add or drop mentions; they only change how each reader sees them (BR .10). A key the author may not see stays plain text for everyone, so a mention never reveals that an assignment exists.
 - **BR-ACA-003.10**: **Rendered per reader.** For each message the API returns its mentions **only** with the details the reader may see: key, assignment id, title and course name when the reader may see the assignment, and nothing beyond the key otherwise. A deleted assignment is returned as key only. The client never infers titles from anywhere else.
 - **BR-ACA-003.11**: **Suggestions are scoped.** `#` suggestions list only assignments the author may see. In a course channel, an assignment Q&A channel or a conversation about a child, that course's (or that child's courses') assignments come first. Suggestions never cross organizations, except a parent's children's organizations.
@@ -104,24 +104,24 @@ Events / side effects: none. A mention sends no notification of its own (it isn'
 - Renaming or re-numbering keys by hand.
 
 ## 10. Open questions
-- [ ] **Q1: Key format.** Course codes are generated from the subject's name per school (`course-code.ts`): the math courses of 7°, 8° and 9° get `MAT`, `MATE`, `MATEM`, unless an admin set a code. Options:
+- [x] **Q1: Key format.** **Decided 2026-12-07: (a) course code + number** (BR .1). Course codes are generated from the subject's name per school (`course-code.ts`): the math courses of 7°, 8° and 9° get `MAT`, `MATE`, `MATEM`, unless an admin set a code. Options:
   - **(a) Course code + number** (`MAT7-12`; BR .1 as written). Meaningful, but only as good as the course codes. S01 could add a one-time cleanup prompt for admins.
   - **(b) Subject code + group/grade + number** (`MAT-7A-12`). Readable without admin work, but longer, and a course spans several groups.
   - **(c) One school-wide sequence** (`T-482`). Shortest and simplest, but says nothing about the course.
   
-  *Recommendation: (a).* Blocks S01.
-- [ ] **Q2: Bare keys.** Should a key typed without `#` (BR .8) become a mention, or only `#MAT7-12` and picks from the list? Recognising bare keys is friendlier for parents; false matches are unlikely because only real, visible keys resolve. *Recommendation: recognise both.* Blocks S02.
-- [ ] **Q3: "Mencionada en".** Keep FR .10 (backlinks for staff), or drop it? Deferred to S06; doesn't block Ready.
-- [ ] **Q4: Office staff.** Does the `STAFF` role have `VIEW_ASSIGNMENTS`? If not, staff answering the inbox see plain keys. Check the seed in S02; adding the permission is a product decision.
-- [ ] **Q5: Other entities.** Quizzes are the obvious next candidate (`Q-…`). Deferred.
+  *Recommendation: (a).*
+- [x] **Q2: Bare keys.** **Decided 2026-12-07: recognise both** (BR .8). Should a key typed without `#` (BR .8) become a mention, or only `#MAT7-12` and picks from the list? Recognising bare keys is friendlier for parents; false matches are unlikely because only real, visible keys resolve.
+- [ ] **Q3: "Mencionada en".** Keep FR .10 (backlinks for staff), or drop it? **Deferred** to S06.
+- [ ] **Q4: Office staff.** The seeded `STAFF` role has no `VIEW_ASSIGNMENTS` (`prisma/scripts/seed-roles-permissions.ts:172`), so staff answering the inbox see mentions as plain keys (BR .10). Granting it would also open every assignment page to them. **Deferred:** S02 ships with plain keys for staff.
+- [ ] **Q5: Other entities.** Quizzes are the obvious next candidate (`Q-…`). **Deferred.**
 
 ## 11. Slices
 Listed in build order.
 
 | Slice | Title | FRs | Status |
 |---|---|---|---|
-| [ACA-003-S01](../slices/ACA-003-S01-assignment-keys.md) | Every assignment has a key, shown in lists and on its page, and opens at `/assignments/{key}` | .1, .2, .3, BR .1–.7 | Proposed (blocked by Q1) |
-| ACA-003-S02 | Keys typed in web messages (channels, replies, direct, inbox) become mention chips, per reader | .6, .7, BR .8–.10, .12 | Proposed (blocked by Q2) |
+| [ACA-003-S01](../slices/ACA-003-S01-assignment-keys.md) | Every assignment has a key, shown in lists and on its page, and opens at `/assignments/{key}` | .1, .2, .3, BR .1–.7 | Ready |
+| ACA-003-S02 | Keys typed in web messages (channels, replies, direct, inbox) become mention chips, per reader | .6, .7, BR .8–.10, .12 | Proposed |
 | ACA-003-S03 | `#` suggestion list in web composers | .8, BR .11 | Proposed |
 | ACA-003-S04 | Mention chips in the mobile app open the assignment page | .7 (mobile) | Proposed |
 | ACA-003-S05 | Find by key: *Asignaciones* search and ⌘K | .4, .5 | Proposed |

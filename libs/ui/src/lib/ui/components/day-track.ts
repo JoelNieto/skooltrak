@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input } from '@angular/core';
 
 /**
  * How a block stands: `done` has started and nothing is missing, `missed` has started with classes
- * still without attendance, `future` has not started.
+ * still without attendance, `future` has not started (the school-wide fill). For a viewer who only
+ * owns some blocks: `now` is one of theirs in progress (filled like `done`), `upcoming` is one of theirs that has not started (outlined, not filled) and
+ * `free` is not theirs at all, so it is left as bare rail with no label.
  */
-export type DayTrackStatus = 'done' | 'missed' | 'future';
+export type DayTrackStatus = 'done' | 'missed' | 'future' | 'upcoming' | 'now' | 'free';
 
 export interface DayTrackBlock {
   /** `HH:mm`, 24 h. */
@@ -16,6 +18,10 @@ export interface DayTrackBlock {
   label?: string;
   /** Classes of the block without attendance; shown as "N sin tomar" when above 0. */
   missedCount?: number;
+  /** Replaces "N sin tomar" when `missedCount` is above 0 (a single class: "Sin tomar"). */
+  missedText?: string;
+  /** What shows under the block instead of `label` (e.g. the group's name); `label` stays the accessible name. */
+  caption?: string;
 }
 
 interface Piece {
@@ -27,17 +33,42 @@ interface Piece {
   title: string;
   /** What a narrow label shows: the block number, or nothing for a break. */
   short: string;
+  /** What a wide label shows. */
+  text: string;
 }
 
 const FILL: Record<DayTrackBlock['kind'], Record<DayTrackStatus, string>> = {
-  class: { done: 'bg-ink', missed: 'bg-warning', future: 'border border-line-strong bg-surface-2' },
-  break: { done: 'bg-line-strong', missed: 'bg-line-strong', future: 'border border-line bg-surface-1' },
+  class: {
+    done: 'bg-ink',
+    missed: 'bg-warning',
+    future: 'border border-line-strong bg-surface-2',
+    upcoming: 'bg-surface-1 ring-2 ring-inset ring-ink',
+    now: 'bg-ink',
+    free: '',
+  },
+  break: {
+    done: 'bg-line-strong',
+    missed: 'bg-line-strong',
+    future: 'border border-line bg-surface-1',
+    upcoming: 'border border-line bg-surface-1',
+    now: 'bg-line-strong',
+    free: '',
+  },
 };
 
 const minutesOf = (time: string) => {
   const [h, m] = time.split(':').map(Number);
   return h * 60 + (m || 0);
 };
+/** A free block shows no label; otherwise the caption, or the block's name (just its number when narrow). */
+function labelOf(block: DayTrackBlock): Pick<Piece, 'short' | 'text'> {
+  if (block.caption !== undefined) return { short: block.caption, text: block.caption };
+  if (block.status === 'free') return { short: '', text: '' };
+  return {
+    short: block.kind === 'break' ? '' : (block.label?.match(/\d+/)?.[0] ?? block.label ?? ''),
+    text: block.label ?? '',
+  };
+}
 /** `09:40` → `9:40`. */
 const clock = (time: string) => `${Number(time.slice(0, 2))}:${time.slice(3, 5)}`;
 
@@ -95,13 +126,21 @@ const clock = (time: string) => `${Number(time.slice(0, 2))}:${time.slice(3, 5)}
               data-label
             >
               @if (piece.block; as block) {
-                <span class="type-caption max-w-full truncate text-ink-muted">
-                  <span class="@[5rem]:hidden" data-short>{{ piece.short }}</span>
-                  <span class="hidden @[5rem]:inline" data-full>{{ block.label }}</span>
+                <span
+                  class="type-caption max-w-full overflow-hidden whitespace-nowrap text-ink-muted"
+                  [class.text-ellipsis]="block.caption === undefined"
+                >
+                  @if (block.caption !== undefined) {
+                    <!-- A caption is shown whole or not at all: hidden when it would be cut ("7°…"). -->
+                    <span data-caption data-full>{{ piece.text }}</span>
+                  } @else {
+                    <span class="@[5rem]:hidden" data-short>{{ piece.short }}</span>
+                    <span class="hidden @[5rem]:inline" data-full>{{ piece.text }}</span>
+                  }
                 </span>
                 @if (block.missedCount) {
                   <span class="type-caption rounded-full bg-warning/20 px-2 font-semibold whitespace-nowrap text-ink-strong">
-                    {{ block.missedCount }} sin tomar
+                    {{ block.missedText ?? block.missedCount + ' sin tomar' }}
                   </span>
                 }
               }
@@ -125,6 +164,34 @@ const clock = (time: string) => `${Number(time.slice(0, 2))}:${time.slice(3, 5)}
   `,
 })
 export class DayTrack {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  constructor() {
+    afterRenderEffect({
+      read: () => {
+        this.pieces();
+        this.compact();
+        this.hideCutCaptions();
+      },
+    });
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(() => this.hideCutCaptions());
+      observer.observe(this.host.nativeElement);
+      // Web fonts change text widths without resizing anything.
+      document.fonts?.ready.then(() => this.hideCutCaptions());
+      inject(DestroyRef).onDestroy(() => observer.disconnect());
+    }
+  }
+
+  /** The name stays in the tooltip and the list; the drawing shows it only when it fits. */
+  private hideCutCaptions() {
+    for (const caption of this.host.nativeElement.querySelectorAll<HTMLElement>('[data-caption]')) {
+      const cell = caption.parentElement as HTMLElement;
+      caption.style.visibility = '';
+      caption.style.visibility = cell.scrollWidth > cell.clientWidth ? 'hidden' : '';
+    }
+  }
+
   readonly blocks = input.required<DayTrackBlock[]>();
   /** The current time: `HH:mm`, or minutes since midnight. */
   readonly now = input<string | number | null>(null);
@@ -153,13 +220,13 @@ export class DayTrack {
       const start = Math.max(minutesOf(block.start), cursor);
       const end = minutesOf(block.end);
       if (end <= start) continue;
-      if (start > cursor) pieces.push({ grow: start - cursor, block: null, fill: '', title: '', short: '' });
+      if (start > cursor) pieces.push({ grow: start - cursor, block: null, fill: '', title: '', short: '', text: '' });
       pieces.push({
         grow: end - start,
         block,
         fill: FILL[block.kind][block.status],
-        title: `${block.label ?? ''}${block.label ? ', ' : ''}${clock(block.start)} a ${clock(block.end)}`,
-        short: block.kind === 'break' ? '' : (block.label?.match(/\d+/)?.[0] ?? block.label ?? ''),
+        title: `${block.label ?? ''}${block.label ? ', ' : ''}${clock(block.start)} a ${clock(block.end)}${block.status === 'free' && block.kind === 'class' ? ', libre' : ''}`,
+        ...labelOf(block),
       });
       cursor = end;
     }
@@ -187,11 +254,14 @@ export class DayTrack {
     const now = this.now();
     const minutes = now === null || now === undefined ? null : typeof now === 'number' ? now : minutesOf(now);
     return this.sorted().map((b) => {
-      const head = `${b.label ?? (b.kind === 'break' ? 'Descanso' : 'Bloque')}, ${clock(b.start)} a ${clock(b.end)}`;
+      const name = b.label ?? (b.kind === 'break' ? 'Descanso' : 'Bloque');
+      const head = `${name}, ${b.caption && b.status !== 'free' ? `${b.caption}, ` : ''}${clock(b.start)} a ${clock(b.end)}`;
       if (b.kind === 'break') return head;
+      if (b.status === 'free') return `${head}, libre`;
       const live = minutes !== null && minutes >= minutesOf(b.start) && minutes < minutesOf(b.end);
+      if (b.status === 'now') return `${head}, en curso`;
       const state =
-        b.status === 'future'
+        b.status === 'future' || b.status === 'upcoming'
           ? 'por empezar'
           : b.missedCount
             ? `${b.missedCount} ${b.missedCount === 1 ? 'clase sin asistencia' : 'clases sin asistencia'}`

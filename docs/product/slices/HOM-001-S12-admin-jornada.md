@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [HOM-001](../frd/HOM-001-persona-home-dashboards.md) |
 | **Implements** | FR-HOM-001.35; BR-HOM-001.15, .21 |
-| **Status** | In review |
+| **Status** | Done |
 | **Branch** | `feat/HOM-001-S12-admin-jornada` |
 | **Estimate** | ≤ 3 days |
 | **Design** | [Home dashboards audit — Admin](https://claude.ai/artifact/8kHSCk1iyGNMkeihPZmT7L), the track at the top of *Proposal — La jornada* |

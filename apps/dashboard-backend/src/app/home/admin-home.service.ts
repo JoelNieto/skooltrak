@@ -9,6 +9,7 @@ import { inboxAttention } from '../communication/inbox-attention';
 import { addCount, attendanceRate, AttendanceStatusCounts } from './home-attendance';
 import { toThresholds } from './home-grades';
 import { PeriodRef, resolvePeriodPair } from './home-period';
+import { scheduleBlocks } from './home-schedule';
 import { addDays, CLOCK, Clock, SchoolLocalTime, schoolLocalTime, utcDate } from './home-time';
 import { periodClose } from './teacher-home.service';
 import { effectiveGradeMetric, PLAN_WITHOUT_METRIC, planMetricSelect } from '../study-plans/plan-settings';
@@ -200,32 +201,20 @@ export class AdminHomeService {
       this.attendanceCounts(ctx, local.date, local.date),
     ]);
 
-    // Same start time and same kind form one block; it spans the earliest start to the latest end.
-    const groups = new Map<string, DaySlot[]>();
-    for (const row of rows) {
-      const key = `${row.recess ? 'break' : 'class'}|${row.startTime}`;
-      groups.set(key, [...(groups.get(key) ?? []), row]);
-    }
-    let number = 0;
-    const blocks: AdminDayBlock[] = [...groups.values()]
-      .sort((a, b) => a[0].startTime.localeCompare(b[0].startTime) || Number(a[0].recess) - Number(b[0].recess))
-      .map((group) => {
-        const recess = group[0].recess;
-        const start = group[0].startTime;
-        const end = group.map((s) => s.endTime).sort()[group.length - 1];
-        const classes = recess ? [] : [...new Set(group.map(slotKey))];
-        const started = start <= local.time;
-        return {
-          start,
-          end,
-          kind: recess ? ('break' as const) : ('class' as const),
-          label: recess ? 'Recreo' : `Bloque ${++number}`,
-          slots: classes.length,
-          started,
-          inProgress: started && local.time < end,
-          missed: new Set(group.filter((s) => isMissedSlot(s, local.time, taken)).map(slotKey)).size,
-        };
-      });
+    const blocks: AdminDayBlock[] = scheduleBlocks(rows).map((block) => {
+      const classes = block.recess ? [] : [...new Set(block.rows.map(slotKey))];
+      const started = block.start <= local.time;
+      return {
+        start: block.start,
+        end: block.end,
+        kind: block.recess ? ('break' as const) : ('class' as const),
+        label: block.label,
+        slots: classes.length,
+        started,
+        inProgress: started && local.time < block.end,
+        missed: new Set(block.rows.filter((s) => isMissedSlot(s, local.time, taken)).map(slotKey)).size,
+      };
+    });
 
     const classKeys = new Set(rows.filter((r) => !r.recess).map(slotKey));
     return {

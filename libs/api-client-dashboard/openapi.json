@@ -4783,6 +4783,26 @@
         ]
       }
     },
+    "/api/v1/teachers/me": {
+      "get": {
+        "operationId": "TeachersController_findMine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The caller's own teacher id in their organization (404 when they have no teacher profile)",
+        "tags": [
+          "teachers"
+        ]
+      }
+    },
     "/api/v1/teachers/{id}": {
       "get": {
         "operationId": "TeachersController_findOne",

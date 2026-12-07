@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Draft |
+| **Status** | Shipped |
 | **Context** | PPL — People (see [capabilities](../capabilities.md#ppl-people)) |
 | **Owner** | — |
-| **Last updated** | 2026-12-07 (product decisions recorded) |
+| **Last updated** | 2026-12-07 (S01–S07 shipped) |
 | **Related** | **Prototype:** [profile as Admin](https://claude.ai/artifact/HJyohFGs2MMApKGQouFUtE#artboard-StudentProfile) · [as Teacher](https://claude.ai/artifact/HJyohFGs2MMApKGQouFUtE#artboard-StudentAsTeacher) · [as Guardian](https://claude.ai/artifact/HJyohFGs2MMApKGQouFUtE#artboard-StudentAsParent) · [as Student](https://claude.ai/artifact/HJyohFGs2MMApKGQouFUtE#artboard-StudentAsStudent) · [form as Admin](https://claude.ai/artifact/HJyohFGs2MMApKGQouFUtE#artboard-StudentForm) · [form without health permission](https://claude.ai/artifact/HJyohFGs2MMApKGQouFUtE#artboard-StudentFormStaff) · Depends on [PPL-001](PPL-001-profile-access-and-photos.md) (access matrix, photos) · [FIN-001](FIN-001-financing-module.md) (family account) · `apps/web-dashboard/src/app/students/student.ts`, `student-form.ts` · `Student` in `prisma/schema.prisma` |
 
 ## 1. Problem & outcome
@@ -51,7 +51,7 @@ Section visibility follows the [PPL-001 student matrix](PPL-001-profile-access-a
 - **BR-PPL-002.3** — Login access can't be created for a student in a PK level. Violation: checkbox disabled; API `400` *"Los estudiantes de PK no tienen acceso propio."*
 - **BR-PPL-002.4** — The address and home phone live on an organization-level `Household`. Every student of the household shows the same address; changing it changes it for all of them. A student belongs to exactly one household. Violation (saving a student without a household): `400` *"Asigna un hogar al estudiante."*
 - **BR-PPL-002.5** — Emergency contacts: 1–5, unique priority 1..n, phone required. Violation: `400` *"Agrega al menos un contacto de emergencia."*
-- **BR-PPL-002.6** — Guardians never write student records directly; each request stores its proposed values and is applied by a reviewer. Applying a request whose fields changed since it was sent shows both values and asks the reviewer to confirm. One open request per student and section; a new one replaces it.
+- **BR-PPL-002.6** — Guardians never write student records directly; each request stores its proposed values and is applied by a reviewer. Applying a request whose fields changed since it was sent shows both values and asks the reviewer to confirm. One open request per student, section and guardian; a new one replaces that guardian's open request (per guardian so one guardian never replaces another's; see S07).
 - **BR-PPL-002.7** — Health items with *Mostrar en el aula* are the only health data teachers receive (PPL-001 matrix).
 
 ## 5. Data
@@ -101,10 +101,10 @@ Section visibility follows the [PPL-001 student matrix](PPL-001-profile-access-a
 ## 11. Slices
 | Slice | Title | FRs | Status |
 |---|---|---|---|
-| PPL-002-S01 | New profile layout (header, stats, role tabs, Resumen) on current data | .1, .3, .4, .5 | In review (#196) |
-| PPL-002-S02 | Identity and enrollment fields (optional names/phone, preferred name, code, enrollment date) + sectioned form shell | .6, .7, .8 | In review (#197) |
-| PPL-002-S03 | Emergency contacts list (migration from single fields) | .10 | In review (#198) |
-| PPL-002-S04 | Structured health record + classroom alerts strip | .2, .11 | In review (#199) |
-| PPL-002-S05 | Learning supports | .12 | In review (#201) |
-| PPL-002-S06 | Household model, migration and *Familia* section | .9 | In review (#203) |
-| PPL-002-S07 | Guardian change requests and review queue | .13 | In review (#204) |
+| PPL-002-S01 | New profile layout (header, stats, role tabs, Resumen) on current data | .1, .3, .4, .5 | Done |
+| PPL-002-S02 | Identity and enrollment fields (optional names/phone, preferred name, code, enrollment date) + sectioned form shell | .6, .7, .8 | Done |
+| PPL-002-S03 | Emergency contacts list (migration from single fields) | .10 | Done |
+| PPL-002-S04 | Structured health record + classroom alerts strip | .2, .11 | Done |
+| PPL-002-S05 | Learning supports | .12 | Done |
+| PPL-002-S06 | Household model, migration and *Familia* section | .9 | Done |
+| PPL-002-S07 | Guardian change requests and review queue | .13 | Done |

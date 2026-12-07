@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [PPL-002](../frd/PPL-002-student-profile-and-form.md) |
 | **Implements** | FR-PPL-002.6, .7, .8 · BR-PPL-002.1, .2, .3 |
-| **Status** | Ready for review |
+| **Status** | Done |
 | **Branch** | `claude/PPL-002-S02-identity-enrollment-form` (stacked on S01, #196) |
 | **Estimate** | ≤ 3 days |
 

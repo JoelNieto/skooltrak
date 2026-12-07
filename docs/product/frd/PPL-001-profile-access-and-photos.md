@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft |
+| **Status** | Shipped |
 | **Context** | PPL — People (see [capabilities](../capabilities.md#ppl-people)) |
 | **Owner** | — |
 | **Last updated** | 2026-12-07 (product decisions recorded) |
@@ -156,9 +156,9 @@ Side effects: notification to the guardian when a proposal is approved or reject
 ## 11. Slices
 | Slice | Title | FRs | Status |
 |---|---|---|---|
-| PPL-001-S01 | Teachers open only their own students; profile returns sections by role (no schema change) | .1, .2, .4, .5 | In review (#184) |
-| PPL-001-S02 | Seed `VIEW_STUDENT_HEALTH`, `VIEW_STUDENT_CONTACT`, `VIEW_STAFF_PRIVATE`; teacher profile scoped; sensitive-read log | .3, .6 | In review (#186) |
-| PPL-001-S03 | Official student and teacher photos (upload, remove, avatar resolution) + `MANAGE_PROFILE_PHOTOS` | .7, .8, .9 | In review (#187) |
-| PPL-001-S04 | Image consent on the student form; photo hidden without it | .10 | In review (#189) |
-| PPL-001-S05 | Guardian photo proposals and admin review | .11 | In review (#191) |
-| PPL-001-S06 | Initials for students in channels for non-staff | .12 | In review (#192) |
+| PPL-001-S01 | Teachers open only their own students; profile returns sections by role (no schema change) | .1, .2, .4, .5 | Done (#184) |
+| PPL-001-S02 | Seed `VIEW_STUDENT_HEALTH`, `VIEW_STUDENT_CONTACT`, `VIEW_STAFF_PRIVATE`; teacher profile scoped; sensitive-read log | .3, .6 | Done (#186, #194) |
+| PPL-001-S03 | Official student and teacher photos (upload, remove, avatar resolution) + `MANAGE_PROFILE_PHOTOS` | .7, .8, .9 | Done (#187, #194) |
+| PPL-001-S04 | Image consent on the student form; photo hidden without it | .10 | Done (#189, #194) |
+| PPL-001-S05 | Guardian photo proposals and admin review | .11 | Done (#191, #194) |
+| PPL-001-S06 | Initials for students in channels for non-staff | .12 | Done (#192, #194) |

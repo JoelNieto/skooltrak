@@ -43,7 +43,7 @@ Code: `students`, `teachers`, `parents`, `imports`; routes `/students`, `/teache
 |---|---|---|
 | Student records, enrolment code | Live | — |
 | Teacher records | Live | — |
-| Profile access by role: each profile section returned per role, permission and relationship (teachers only open their own students); sensitive-read log; official student and teacher photos with guardian image consent and photo proposals | Planned | [PPL-001](frd/PPL-001-profile-access-and-photos.md) |
+| Profile access by role: each profile section returned per role, permission and relationship (teachers only open their own students); sensitive-read log; official student and teacher photos with guardian image consent and photo proposals | Shipped (S01 profile sections by role, teachers only open their own students; S02 health, guardian-contact and staff-private permissions, scoped teacher profile, sensitive-read log, guardians open their children's teachers, teacher self-edit; S03 official photos; S04 image consent; S05 guardian photo proposals; S06 student initials in channels) | [PPL-001](frd/PPL-001-profile-access-and-photos.md) |
 | Student profile and form redesign: role-aware header, stats and tabs; sectioned form; preferred name, student code, optional phone and names; emergency-contact list; structured health with classroom alerts; learning supports; guardian change requests | Planned | [PPL-002](frd/PPL-002-student-profile-and-form.md) |
 | Teacher profile and form redesign: public card for families, staff and HR views; title, bio, education; private details split out; teacher self-edit | Planned | [PPL-003](frd/PPL-003-teacher-profile-and-form.md) |
 | Parent ↔ student linking (multi-school) | Live | — |

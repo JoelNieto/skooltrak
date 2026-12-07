@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [PPL-001](../frd/PPL-001-profile-access-and-photos.md) |
 | **Implements** | FR-PPL-001.1, .2, .4, .5 · BR-PPL-001.1, .2 |
-| **Status** | Ready for review |
+| **Status** | Done |
 | **Branch** | `claude/friendly-dirac-mfotnh` |
 | **Estimate** | ≤ 3 days |
 

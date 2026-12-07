@@ -4,7 +4,7 @@ import { BadRequestException, ForbiddenException, Inject, Injectable } from '@ne
 import { ACTIVE_ENROLLMENT } from '../courses/course-roster';
 import { PrismaService } from '../prisma.service';
 import { cents, fromCents, outstandingCents } from '../finance/charge-status';
-import { AdminAttention, AdminKpis, AdminSetup, SETUP_STEPS } from './entities/admin-home.entity';
+import { AdminAttention, AdminDay, AdminDayBlock, AdminKpis, AdminSetup, SETUP_STEPS } from './entities/admin-home.entity';
 import { inboxAttention } from '../communication/inbox-attention';
 import { addCount, attendanceRate, AttendanceStatusCounts } from './home-attendance';
 import { toThresholds } from './home-grades';
@@ -18,6 +18,21 @@ const VIEW_FINANCIALS = 'VIEW_FINANCIALS';
 const ADMIN_ROLES = ['ORG_ADMIN', 'ADMIN', 'SYSADMIN'];
 /** FR-HOM-001.24: import jobs looked at. */
 export const FAILED_IMPORTS_DAYS = 30;
+
+/** A schedule row as the day track reads it. */
+interface DaySlot {
+  courseId: string;
+  classGroupId: string;
+  startTime: string;
+  endTime: string;
+  recess: boolean;
+}
+
+const slotKey = (s: { courseId: string; classGroupId: string }) => `${s.courseId}|${s.classGroupId}`;
+
+/** BR-HOM-001.15: a non-recess slot whose start has passed and that has no session today. */
+const isMissedSlot = (s: Omit<DaySlot, 'endTime'>, time: string, taken: Set<string>) =>
+  !s.recess && s.startTime <= time && !taken.has(slotKey(s));
 
 const toIsoDate = (date: Date) => date.toISOString().slice(0, 10);
 
@@ -144,7 +159,8 @@ export class AdminHomeService {
    * BR-HOM-001.15 for the whole school: started, non-recess slots of today without a session, and
    * the earliest start (`HH:mm`, school timezone) among them (BR-HOM-001.19).
    */
-  private async missedAttendance({ organizationId, school, local }: AdminContext): Promise<{ count: number; since: string | null }> {
+  private async missedAttendance(ctx: AdminContext): Promise<{ count: number; since: string | null }> {
+    const { organizationId, school, local } = ctx;
     const slots = await this.prisma.classGroupWeeklySchedule.findMany({
       where: {
         weekday: local.weekday,
@@ -152,17 +168,77 @@ export class AdminHomeService {
         startTime: { lte: local.time },
         classGroup: { organizationId, schoolId: school.id, active: true },
       },
-      select: { courseId: true, classGroupId: true, startTime: true },
+      select: { courseId: true, classGroupId: true, startTime: true, recess: true },
     });
     if (!slots.length) return { count: 0, since: null };
+    const taken = await this.takenToday(ctx);
+    const missed = slots.filter((s) => isMissedSlot(s, local.time, taken));
+    const since = missed.map((s) => s.startTime).sort()[0] ?? null;
+    return { count: new Set(missed.map(slotKey)).size, since };
+  }
+
+  /** Classes (`courseId|classGroupId`) of the school with an attendance session today. */
+  private async takenToday({ organizationId, school, local }: AdminContext): Promise<Set<string>> {
     const sessions = await this.prisma.attendanceSession.findMany({
       where: { organizationId, date: utcDate(local.date), classGroup: { schoolId: school.id } },
       select: { courseId: true, classGroupId: true },
     });
-    const taken = new Set(sessions.map((s) => `${s.courseId}|${s.classGroupId}`));
-    const missed = slots.filter((s) => !taken.has(`${s.courseId}|${s.classGroupId}`));
-    const since = missed.map((s) => s.startTime).sort()[0] ?? null;
-    return { count: new Set(missed.map((s) => `${s.courseId}|${s.classGroupId}`)).size, since };
+    return new Set(sessions.map(slotKey));
+  }
+
+  /** FR-HOM-001.35 / BR-HOM-001.21: today's timetable as blocks, with how attendance is going. */
+  async today(user: AuthUserContext | undefined, schoolId: string | undefined): Promise<AdminDay> {
+    const ctx = await this.context(user, schoolId);
+    const { organizationId, school, local } = ctx;
+
+    const [rows, taken, counts] = await Promise.all([
+      this.prisma.classGroupWeeklySchedule.findMany({
+        where: { weekday: local.weekday, classGroup: { organizationId, schoolId: school.id, active: true } },
+        select: { courseId: true, classGroupId: true, startTime: true, endTime: true, recess: true },
+      }),
+      this.takenToday(ctx),
+      this.attendanceCounts(ctx, local.date, local.date),
+    ]);
+
+    // Same start time and same kind form one block; it spans the earliest start to the latest end.
+    const groups = new Map<string, DaySlot[]>();
+    for (const row of rows) {
+      const key = `${row.recess ? 'break' : 'class'}|${row.startTime}`;
+      groups.set(key, [...(groups.get(key) ?? []), row]);
+    }
+    let number = 0;
+    const blocks: AdminDayBlock[] = [...groups.values()]
+      .sort((a, b) => a[0].startTime.localeCompare(b[0].startTime) || Number(a[0].recess) - Number(b[0].recess))
+      .map((group) => {
+        const recess = group[0].recess;
+        const start = group[0].startTime;
+        const end = group.map((s) => s.endTime).sort()[group.length - 1];
+        const classes = recess ? [] : [...new Set(group.map(slotKey))];
+        const started = start <= local.time;
+        return {
+          start,
+          end,
+          kind: recess ? ('break' as const) : ('class' as const),
+          label: recess ? 'Recreo' : `Bloque ${++number}`,
+          slots: classes.length,
+          started,
+          inProgress: started && local.time < end,
+          missed: new Set(group.filter((s) => isMissedSlot(s, local.time, taken)).map(slotKey)).size,
+        };
+      });
+
+    const classKeys = new Set(rows.filter((r) => !r.recess).map(slotKey));
+    return {
+      date: local.date,
+      now: local.time,
+      blocks,
+      totals: {
+        slots: classKeys.size,
+        taken: [...classKeys].filter((k) => taken.has(k)).length,
+        absent: counts.ABSENT ?? 0,
+        late: counts.LATE ?? 0,
+      },
+    };
   }
 
   /**

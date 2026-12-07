@@ -11,6 +11,7 @@ export * from './addInboxHandlerInput';
 export * from './addToCartInput';
 export * from './adminHomeControllerAttentionParams';
 export * from './adminHomeControllerKpisParams';
+export * from './adminHomeControllerTodayParams';
 export * from './assignInboxInput';
 export * from './assignmentsControllerFindAssignmentByCourseIdParams';
 export * from './assignmentsControllerFindAssignmentBySchoolIdParams';

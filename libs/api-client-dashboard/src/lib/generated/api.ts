@@ -31,6 +31,7 @@ import type {
   AddToCartInput,
   AdminHomeControllerAttentionParams,
   AdminHomeControllerKpisParams,
+  AdminHomeControllerTodayParams,
   AssignInboxInput,
   AssignmentSubmissionsControllerMyAssignmentSubmissionParams,
   AssignmentsControllerFindAssignmentByCourseIdParams,
@@ -14200,6 +14201,42 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
 
     return this.http.get<TData>(
       `/api/v1/home/admin/kpis`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
+    );
+  }
+
+/**
+ * @summary Admin home: the school day as timetable blocks (FR-HOM-001.35)
+ */
+ adminHomeControllerToday<TData = void>(params: AdminHomeControllerTodayParams, options?: HttpClientBodyOptions): Observable<TData>;
+ adminHomeControllerToday<TData = void>(params: AdminHomeControllerTodayParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ adminHomeControllerToday<TData = void>(params: AdminHomeControllerTodayParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  adminHomeControllerToday<TData = void>(
+    params: AdminHomeControllerTodayParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/home/admin/today`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/home/admin/today`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/home/admin/today`,{
     ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
         params: filteredParams,}

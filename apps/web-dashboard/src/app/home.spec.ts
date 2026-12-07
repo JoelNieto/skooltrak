@@ -6,7 +6,7 @@ import { provideRouter } from '@angular/router';
 import Auth from './auth/auth';
 import { CommandPalette } from './core/command-palette';
 import Store from './core/store';
-import Home, { AdminAttention } from './home';
+import Home, { AdminAttention, AdminDay } from './home';
 
 const attention = (over: Partial<AdminAttention['tiles']> = {}, rest: Partial<AdminAttention> = {}): AdminAttention => ({
   firstName: 'Ada',
@@ -30,6 +30,20 @@ const attention = (over: Partial<AdminAttention['tiles']> = {}, rest: Partial<Ad
     ...over,
   },
   ...rest,
+});
+
+const day = (over: Partial<AdminDay> = {}): AdminDay => ({
+  date: '2026-12-07',
+  now: '10:50',
+  blocks: [
+    { start: '08:00', end: '08:45', kind: 'class', label: 'Bloque 1', slots: 4, started: true, inProgress: false, missed: 0 },
+    { start: '08:45', end: '09:10', kind: 'break', label: 'Recreo', slots: 0, started: true, inProgress: false, missed: 0 },
+    { start: '09:10', end: '10:00', kind: 'class', label: 'Bloque 2', slots: 4, started: true, inProgress: false, missed: 2 },
+    { start: '10:30', end: '11:10', kind: 'class', label: 'Bloque 3', slots: 4, started: true, inProgress: true, missed: 1 },
+    { start: '11:10', end: '12:00', kind: 'class', label: 'Bloque 4', slots: 4, started: false, inProgress: false, missed: 0 },
+  ],
+  totals: { slots: 16, taken: 13, absent: 12, late: 1 },
+  ...over,
 });
 
 describe('Home (admin)', () => {
@@ -175,5 +189,72 @@ describe('Home (admin)', () => {
     retry.click();
     fixture.detectChanges();
     http.expectOne((r) => r.url === '/api/v1/home/admin/kpis');
+  });
+
+  async function loadDay(d: AdminDay) {
+    http.expectOne((r) => r.url === '/api/v1/home/admin/today').flush(d);
+    await settle();
+  }
+
+  describe('La jornada de hoy @FR-HOM-001.35', () => {
+    it('shows its own skeleton while loading', () => {
+      const section = el().querySelector('#day-title')?.closest('section') as HTMLElement;
+
+      expect(section.textContent).toContain('La jornada de hoy');
+      expect(section.getAttribute('aria-busy')).toBe('true');
+      expect(section.querySelector('ui-day-track')).toBeNull();
+      expect(section.querySelectorAll('[uiSkeleton], .ui-skeleton').length).toBeGreaterThan(0);
+    });
+
+    it('draws the track with the summary, the totals and the block in progress', async () => {
+      await loadDay(day());
+      const section = el().querySelector('#day-title')?.closest('section') as HTMLElement;
+      const content = section.textContent?.replace(/\s+/g, ' ') ?? '';
+
+      expect(section.querySelector('ui-day-track')).not.toBeNull();
+      expect(content).toContain('3 clases ya empezaron sin tomar asistencia.');
+      expect(content).toContain('2 sin tomar');
+      expect(content).toContain('1 sin tomar');
+      expect(content).toContain('13 de 16 clases con asistencia');
+      expect(content).toContain('12 ausentes');
+      expect(content).toContain('1 tardanza');
+      expect(content).toContain('Bloque 3 en curso, termina 11:10');
+    });
+
+    it('says everything started has attendance, and omits the block in progress between blocks', async () => {
+      await loadDay(
+        day({
+          now: '10:10',
+          blocks: day().blocks.map((b) => ({ ...b, missed: 0, inProgress: false })),
+        }),
+      );
+      const content = text();
+
+      expect(content).toContain('Todas las clases que ya empezaron tomaron asistencia.');
+      expect(content).not.toContain('en curso');
+      expect(content).not.toContain('sin tomar');
+    });
+
+    it('says "Hoy no hay clases" without a track when the day has no blocks', async () => {
+      await loadDay(day({ blocks: [], totals: { slots: 0, taken: 0, absent: 0, late: 0 } }));
+      const section = el().querySelector('#day-title')?.closest('section') as HTMLElement;
+
+      expect(section.textContent).toContain('Hoy no hay clases');
+      expect(section.querySelector('ui-day-track')).toBeNull();
+    });
+
+    it('fails alone: Reintentar, and Para hoy still renders', async () => {
+      await load(attention({ missedAttendance: 1, missedAttendanceSince: '08:00' }));
+      http.expectOne((r) => r.url === '/api/v1/home/admin/today').flush('boom', { status: 500, statusText: 'Server Error' });
+      await settle();
+      const section = el().querySelector('#day-title')?.closest('section') as HTMLElement;
+
+      expect(section.textContent).toContain('No se pudo cargar la jornada de hoy.');
+      expect(text()).toContain('1 clase sin asistencia');
+      const retry = [...section.querySelectorAll('button')].find((b) => b.textContent?.includes('Reintentar')) as HTMLButtonElement;
+      retry.click();
+      fixture.detectChanges();
+      http.expectOne((r) => r.url === '/api/v1/home/admin/today');
+    });
   });
 });

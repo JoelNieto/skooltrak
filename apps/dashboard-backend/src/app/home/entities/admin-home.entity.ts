@@ -78,3 +78,30 @@ export class AdminKpis {
   } | null;
   currencyCode: string;
 }
+
+/** FR-HOM-001.35 / BR-HOM-001.21: one block of today's timetable. Times are `HH:mm` in the school timezone. */
+export class AdminDayBlock {
+  start: string;
+  end: string;
+  kind: 'class' | 'break';
+  /** "Bloque N" for classes (numbered in time order), "Recreo" for breaks. */
+  label: string;
+  /** Distinct classes (course and group) in the block; 0 for breaks. */
+  slots: number;
+  /** The block's start time has passed. */
+  started: boolean;
+  /** Started and not yet ended. */
+  inProgress: boolean;
+  /** Classes of the block that started without attendance (BR-HOM-001.15). */
+  missed: number;
+}
+
+/** FR-HOM-001.35: "La jornada de hoy". */
+export class AdminDay {
+  date: string;
+  /** `HH:mm`, school timezone. */
+  now: string;
+  blocks: AdminDayBlock[];
+  /** `slots`: today's classes; `taken`: those with an attendance session; `absent`/`late`: today's records. */
+  totals: { slots: number; taken: number; absent: number; late: number };
+}

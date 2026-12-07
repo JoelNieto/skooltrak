@@ -13717,6 +13717,35 @@
           "home"
         ]
       }
+    },
+    "/api/v1/home/admin/today": {
+      "get": {
+        "operationId": "AdminHomeController_today",
+        "parameters": [
+          {
+            "name": "schoolId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Admin home: the school day as timetable blocks (FR-HOM-001.35)",
+        "tags": [
+          "home"
+        ]
+      }
     }
   },
   "info": {

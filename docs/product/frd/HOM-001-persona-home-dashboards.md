@@ -238,5 +238,5 @@ Each slice replaces its part of the existing home in place. Old widgets that are
 | [HOM-001-S08](../slices/HOM-001-S08-admin-attention.md) | Admin: attention tiles, period banner, KPI row (adds `VIEW_SCHOOL_DASHBOARD`) | .5 .24 .25, BR .10 .14 .15 .16 | In review |
 | HOM-001-S09 | Admin: lowest-attendance groups, follow-up students, attendance and academics placeholders (*groups without attendance today* now in S12) | .26 .27 .4, BR .11 | Proposed |
 | HOM-001-S10 | Admin: month finance, broadcast read rates, store orders (removing the legacy cards moved to S11) | .28 .29 .30, BR .14 .16 | Proposed |
-| [HOM-001-S11](../slices/HOM-001-S11-admin-para-hoy.md) | Admin redesign: "Para hoy" ranked list, setup row, "La escuela en números", header cleanup | .31 .32 .33 .34 .36, BR .18 .19 .20 .22 | In review |
-| [HOM-001-S12](../slices/HOM-001-S12-admin-jornada.md) | Admin redesign: "La jornada de hoy" timetable track | .35, BR .15 .21 | Ready |
+| [HOM-001-S11](../slices/HOM-001-S11-admin-para-hoy.md) | Admin redesign: "Para hoy" ranked list, setup row, "La escuela en números", header cleanup | .31 .32 .33 .34 .36, BR .18 .19 .20 .22 | Done |
+| [HOM-001-S12](../slices/HOM-001-S12-admin-jornada.md) | Admin redesign: "La jornada de hoy" timetable track | .35, BR .15 .21 | In review |

@@ -5,7 +5,7 @@
 | **FRD** | [PPL-002](../frd/PPL-002-student-profile-and-form.md) |
 | **Implements** | FR-PPL-002.2, .11 · BR-PPL-002.7 |
 | **Status** | Built, pending review |
-| **Branch** | `claude/PPL-002-S04-structured-health` (stacked on S03, #198) |
+| **Branch** | `claude/PPL-002-S04-structured-health` (stacked on S03, #198) · PR #199 |
 | **Estimate** | ≤ 3 days |
 
 ## User-visible outcome

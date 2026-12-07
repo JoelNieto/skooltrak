@@ -27,6 +27,7 @@ export class UserStudent
     gender: $Enums.Gender;
     address: string;
     phone: string | null;
+    householdId: string;
     enrollmentStatus: $Enums.EnrollmentStatus;
     accommodations: string;
     bloodType: string;

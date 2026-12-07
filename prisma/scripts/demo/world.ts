@@ -24,6 +24,7 @@ export const TABLES = [
   'gradeBucket',
   'classGroup',
   'classGroupWeeklySchedule',
+  'household',
   'student',
   'parent',
   'emergencyContact',
@@ -161,6 +162,8 @@ export interface DemoFamily {
   guardians: DemoGuardian[];
   children: DemoStudent[];
   story?: string;
+  /** The family's household (PPL-002 BR .4): its children share its address. */
+  householdId: string;
 }
 
 export class World {

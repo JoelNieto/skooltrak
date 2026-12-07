@@ -17,7 +17,10 @@ type FindManyArgs = {
  */
 function setup(user: { organizationId?: string } | undefined = { organizationId: 'org-1' }) {
   const prisma = {
+    student: { findFirst: jest.fn(async () => ({ householdId: 'H1' })) },
     parent: {
+      create: jest.fn(async ({ data }: { data: unknown }) => ({ id: 'p-new', ...(data as object) })),
+      update: jest.fn(async ({ data }: { data: unknown }) => ({ id: 'p1', ...(data as object) })),
       findMany: jest.fn<Promise<{ id: string }[]>, [FindManyArgs]>(async () => [{ id: 'p1' }]),
       count: jest.fn(async () => 1),
       findFirstOrThrow: jest.fn(async () => ({ id: 'p1' })),
@@ -100,5 +103,22 @@ describe('ParentsService directory', () => {
     expect(prisma.parent.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { organizationId: 'org-1', students: { some: { id: 'st1' } } } }),
     );
+  });
+});
+
+describe('ParentsService households (PPL-002-S06)', () => {
+  it("puts a new guardian in the household of the first student they are linked to, in the caller's organization", async () => {
+    const { service, prisma } = setup();
+    await service.create({ firstName: 'Paco', organizationId: 'org-1', studentIds: ['s1', 's2'] } as never);
+    expect(prisma.student.findFirst).toHaveBeenCalledWith({ where: { id: 's1', organizationId: 'org-1' }, select: { householdId: true } });
+    expect(prisma.parent.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ householdId: 'H1', students: { connect: [{ id: 's1' }, { id: 's2' }] } }) }));
+  });
+
+  it('never takes the household from a body', async () => {
+    const { service, prisma } = setup();
+    await service.create({ firstName: 'Paco', organizationId: 'org-1', householdId: 'H-other-org' } as never);
+    expect(prisma.parent.create.mock.calls[0][0].data).not.toHaveProperty('householdId', 'H-other-org');
+    await service.update('p1', { id: 'p1', firstName: 'Paco', householdId: 'H-other-org' } as never);
+    expect(prisma.parent.update.mock.calls[0][0].data).not.toHaveProperty('householdId');
   });
 });

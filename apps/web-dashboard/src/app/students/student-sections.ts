@@ -13,6 +13,8 @@ export interface StudentSections {
   documentId: 'full' | 'masked' | 'none';
   birthDate: 'full' | 'dayMonth' | 'none';
   contact: 'full' | 'none';
+  /** The household (FR .9): `edit` = admins change its address and phone, `view` = follows `contact`, `none` = absent. */
+  household: 'edit' | 'view' | 'none';
   guardianContact: 'full' | 'names';
   emergencyContacts: 'full' | 'none';
   health: 'full' | 'alerts' | 'none';

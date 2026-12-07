@@ -38,8 +38,8 @@ jest.mock('qrcode', () => ({}));
 jest.mock('../grades/grades.service', () => ({ GradesService: class {} }));
 jest.mock('./student-summary.service', () => ({ StudentSummaryService: class {} }));
 
-import { Perm } from '@/auth';
-import { BadRequestException, ForbiddenException, Logger, ValidationPipe } from '@nestjs/common';
+import { Perm, PERMISSIONS_KEY } from '@/auth';
+import { BadRequestException, ForbiddenException, Logger, NotFoundException, ValidationPipe } from '@nestjs/common';
 import { CreateStudentInput } from './dto/create-student.input';
 import { maskDocumentId, sectionsFor, StudentRow, unreadableFields } from './student-profile';
 import type { StudentSummaryService } from './student-summary.service';
@@ -77,7 +77,9 @@ const ana = {
   updatedAt: 'then',
   documentId: '8-123-4545',
   birthDate: new Date('2012-03-15T12:00:00.000Z'),
-  address: 'Calle 1',
+  householdId: 'H1',
+  // The family address and home phone are the household's (PPL-002 BR .4).
+  household: { id: 'H1', name: 'Familia Pérez Ruiz', address: 'Calle 1', phone: '555-0100', addressNeedsReview: true },
   phone: '555-0101',
   accommodations: 'Sentarla cerca de la pizarra',
   emergencyContacts: [
@@ -141,6 +143,13 @@ function project(record: Record<string, any>, select: Select): Record<string, un
   return out;
 }
 
+/** The guardians of the fake database: their organization and household. */
+const GUARDIANS: Record<string, { organizationId: string; householdId: string | null }> = {
+  p1: { organizationId: 'org-1', householdId: 'H1' },
+  p3: { organizationId: 'org-1', householdId: null },
+  p9: { organizationId: 'org-9', householdId: null },
+};
+
 /** How many pending photo proposals the fake database holds for the student. */
 const pendingProposals = { value: 0 };
 
@@ -159,11 +168,28 @@ function fakePrisma() {
       ),
       findUniqueOrThrow: jest.fn(async ({ select }: { select: Select }) => project(ana, select)),
       update: jest.fn(async ({ data }: { data: unknown }) => ({ id: 'ana', accommodations: ana.accommodations, ...(data as object) })),
+      // No siblings here; `student-household.spec.ts` covers the Familia section.
+      findMany: jest.fn(async (_args: unknown) => [] as unknown[]),
     },
     courseEnrollment: {
       findMany: jest.fn(async ({ where }: { where: any }) =>
         COURSES.filter((c) => c.teacherUserId === where.course.teacher.userId).map((c) => ({ courseId: c.id })),
       ),
+    },
+    // The organization's households: H1 and H2 are in org-1, nothing else is.
+    household: {
+      findFirst: jest.fn(async ({ where }: { where: { id: string; organizationId: string } }) =>
+        ['H1', 'H2'].includes(where.id) && where.organizationId === 'org-1' ? { id: where.id } : null,
+      ),
+    },
+    // Guardians of org-1: p1 and p3 (no household yet) are linked to Ana; p9 belongs to org-9.
+    parent: {
+      findFirst: jest.fn(async ({ where }: { where: { id: string; organizationId: string } }) => {
+        const parent = GUARDIANS[where.id];
+        return parent && parent.organizationId === where.organizationId ? { id: where.id, householdId: parent.householdId } : null;
+      }),
+      update: jest.fn(async (_args: unknown) => ({ id: 'p1' })),
+      findMany: jest.fn(async (_args: unknown) => [{ id: 'p1', firstName: 'Paco', fatherName: 'Pérez', relationship: 'Padre', userId: 'u-parent' }]),
     },
     studentPhotoProposal: { count: jest.fn(async (_args: unknown) => pendingProposals.value) },
     profileAccessLog: {
@@ -229,12 +255,12 @@ describe('student profile — which row the caller gets', () => {
 
 describe('student profile — sections map (FR .5)', () => {
   it.each([
-    ['admin', callers.admin, { photo: 'edit', photoConsent: 'edit', photoProposal: 'none', documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'full', emergencyContacts: 'full', health: 'full', grades: 'all', supports: 'edit', enrollmentCode: true, activity: true }],
-    ['staff', callers.staff, { photo: 'view', photoConsent: 'edit', photoProposal: 'none', documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'none', supports: 'none', enrollmentCode: false, activity: false }],
-    ['teacher', callers.teacher, { photo: 'view', photoConsent: 'none', photoProposal: 'none', documentId: 'none', birthDate: 'dayMonth', contact: 'none', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'own', supports: 'view', enrollmentCode: false, activity: false }],
-    ['homeroom teacher', homeroom, { photo: 'view', photoConsent: 'none', photoProposal: 'none', documentId: 'none', birthDate: 'dayMonth', contact: 'none', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'all', supports: 'view', enrollmentCode: false, activity: false }],
-    ['guardian', callers.guardian, { photo: 'view', photoConsent: 'view', photoProposal: 'propose', documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'full', emergencyContacts: 'full', health: 'full', grades: 'all', supports: 'view', enrollmentCode: false, activity: false }],
-    ['self', callers.self, { photo: 'view', photoConsent: 'none', photoProposal: 'none', documentId: 'masked', birthDate: 'full', contact: 'full', guardianContact: 'names', emergencyContacts: 'none', health: 'alerts', grades: 'all', supports: 'none', enrollmentCode: false, activity: false }],
+    ['admin', callers.admin, { photo: 'edit', photoConsent: 'edit', photoProposal: 'none', documentId: 'full', birthDate: 'full', contact: 'full', household: 'edit', guardianContact: 'full', emergencyContacts: 'full', health: 'full', grades: 'all', supports: 'edit', enrollmentCode: true, activity: true }],
+    ['staff', callers.staff, { photo: 'view', photoConsent: 'edit', photoProposal: 'none', documentId: 'full', birthDate: 'full', contact: 'full', household: 'view', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'none', supports: 'none', enrollmentCode: false, activity: false }],
+    ['teacher', callers.teacher, { photo: 'view', photoConsent: 'none', photoProposal: 'none', documentId: 'none', birthDate: 'dayMonth', contact: 'none', household: 'none', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'own', supports: 'view', enrollmentCode: false, activity: false }],
+    ['homeroom teacher', homeroom, { photo: 'view', photoConsent: 'none', photoProposal: 'none', documentId: 'none', birthDate: 'dayMonth', contact: 'none', household: 'none', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'all', supports: 'view', enrollmentCode: false, activity: false }],
+    ['guardian', callers.guardian, { photo: 'view', photoConsent: 'view', photoProposal: 'propose', documentId: 'full', birthDate: 'full', contact: 'full', household: 'view', guardianContact: 'full', emergencyContacts: 'full', health: 'full', grades: 'all', supports: 'view', enrollmentCode: false, activity: false }],
+    ['self', callers.self, { photo: 'view', photoConsent: 'none', photoProposal: 'none', documentId: 'masked', birthDate: 'full', contact: 'full', household: 'view', guardianContact: 'names', emergencyContacts: 'none', health: 'alerts', grades: 'all', supports: 'none', enrollmentCode: false, activity: false }],
   ])('%s', async (_row, user, sections) => {
     expect((await profile(user)).sections).toEqual(sections);
   });
@@ -328,7 +354,7 @@ describe('student profile — hidden sections are absent, not empty (BR .1)', ()
 
   describe.each([
     ['documentId', ['admin', 'staff', 'guardian'], ['teacher', 'homeroom']],
-    ['address', ['admin', 'staff', 'guardian', 'self'], ['teacher', 'homeroom']],
+    ['household', ['admin', 'staff', 'guardian', 'self'], ['teacher', 'homeroom']],
     ['phone', ['admin', 'staff', 'guardian', 'self'], ['teacher', 'homeroom']],
     ['emergencyContacts', ['admin', 'staff', 'teacher', 'homeroom', 'guardian'], ['self']],
     ['enrollmentCode', ['admin'], ['staff', 'teacher', 'homeroom', 'guardian', 'self']],
@@ -406,7 +432,7 @@ describe('student profile — hidden sections are absent, not empty (BR .1)', ()
     const { service, prisma } = build(callers.teacher);
     await service.findOne('ana');
     const [{ select }] = prisma.student.findUniqueOrThrow.mock.calls[0] as unknown as [{ select: Select }];
-    for (const column of ['documentId', 'address', 'phone', 'bloodType', 'allergies', 'medicalNotes', 'enrollmentCode', 'emergencyContactName', 'emergencyContactPhone']) {
+    for (const column of ['documentId', 'address', 'household', 'phone', 'bloodType', 'allergies', 'medicalNotes', 'enrollmentCode', 'emergencyContactName', 'emergencyContactPhone']) {
       expect(select).not.toHaveProperty(column);
     }
     expect(select).toMatchObject({ emergencyContacts: expect.anything(), birthDate: true });
@@ -484,6 +510,7 @@ describe('student update — never writes what the caller could not read', () =>
   const body = {
     id: 'ana',
     firstName: 'Ana',
+    // The address is the household's: a body that still sends it writes nothing (PPL-002 BR .4).
     address: 'Calle 2',
     // The old health columns are never written, whoever the caller is (PPL-002-S04).
     allergies: 'Ninguna',
@@ -497,14 +524,14 @@ describe('student update — never writes what the caller could not read', () =>
     await service.update('ana', body as never);
     const [{ data }] = prisma.student.update.mock.calls[0] as unknown as [{ data: Record<string, unknown> }];
     // The legacy single-contact field in the body is ignored: the list has its own endpoint.
-    expect(data).toEqual({ firstName: 'Ana', address: 'Calle 2' });
+    expect(data).toEqual({ firstName: 'Ana' });
   });
 
   it('writes no health column for an admin either', async () => {
     const { service, prisma } = build(callers.admin);
     await service.update('ana', body as never);
     const [{ data }] = prisma.student.update.mock.calls[0] as unknown as [{ data: Record<string, unknown> }];
-    expect(data).toEqual({ firstName: 'Ana', address: 'Calle 2' });
+    expect(data).toEqual({ firstName: 'Ana' });
   });
 
   it('does not answer a staff update with guardians phones and emails', async () => {
@@ -523,7 +550,7 @@ describe('student update — never writes what the caller could not read', () =>
   it('lists the writable columns each row cannot read in full', () => {
     expect(unreadableFields(sectionsFor('admin'))).toEqual([]);
     expect(unreadableFields(sectionsFor('staff'))).toEqual([]);
-    expect(unreadableFields(sectionsFor('teacher'))).toEqual(['documentId', 'birthDate', 'address', 'phone']);
+    expect(unreadableFields(sectionsFor('teacher'))).toEqual(['documentId', 'birthDate', 'phone']);
   });
 });
 
@@ -746,8 +773,8 @@ describe('student profile — header actions, homeroom teacher and tabs per row 
   });
 
   it.each([
-    ['admin', callers.admin, ['summary', 'grades', 'attendance', 'health', 'activity']],
-    ['staff', callers.staff, ['summary', 'health']],
+    ['admin', callers.admin, ['summary', 'grades', 'attendance', 'family', 'health', 'activity']],
+    ['staff', callers.staff, ['summary', 'family', 'health']],
     ['teacher', callers.teacher, ['summary', 'grades', 'attendance']],
     ['guardian', callers.guardian, ['summary', 'grades', 'attendance', 'health']],
     ['self', callers.self, ['summary', 'grades', 'attendance', 'schedule']],
@@ -999,6 +1026,168 @@ describe('student profile — learning supports (PPL-002-S05)', () => {
 
     it('refuses 2,001 characters with 400', async () => {
       await expect(check('a'.repeat(2001))).rejects.toBeInstanceOf(BadRequestException);
+    });
+  });
+});
+
+/**
+ * PPL-002-S06: the household is where the family address and home phone live (FR .9, BR .4). The profile carries it
+ * for the rows whose `contact` section is full; admins edit, nobody else does (PPL-001 matrix, "Family address and phones").
+ */
+describe('student profile — household (PPL-002-S06)', () => {
+  const rowsTable = Object.entries({ ...callers, homeroom }) as [string, Caller][];
+
+  it.each([
+    ['admin', 'edit'],
+    ['staff', 'view'],
+    ['guardian', 'view'],
+    ['self', 'view'],
+    ['teacher', 'none'],
+    ['homeroom', 'none'],
+  ])('gives the %s row household: %s', async (name, access) => {
+    const user = rowsTable.find(([n]) => n === name)![1];
+    expect((await profile(user)).sections.household).toBe(access);
+  });
+
+  it('follows the contact section: the household is hidden exactly where contact is', () => {
+    for (const row of ['admin', 'staff', 'teacher', 'guardian', 'self'] as const) {
+      const sections = sectionsFor(row);
+      expect(sections.household === 'none').toBe(sections.contact === 'none');
+    }
+    // A permission upgrade never opens the household to the teacher row.
+    expect(sectionsFor('teacher', true, [Perm.MANAGE_STUDENTS, Perm.VIEW_STUDENT_CONTACT]).household).toBe('none');
+    // Only the admin row edits.
+    expect((['admin', 'staff', 'teacher', 'guardian', 'self'] as const).filter((row) => sectionsFor(row).household === 'edit')).toEqual(['admin']);
+  });
+
+  it.each(['admin', 'staff', 'guardian', 'self'])('returns the household with its address and phone to %s, and no address on the student', async (name) => {
+    const result = await profile(rowsTable.find(([n]) => n === name)![1]);
+    expect(result.household).toMatchObject({ id: 'H1', name: 'Familia Pérez Ruiz', address: 'Calle 1', phone: '555-0100', siblings: [] });
+    expect(result).not.toHaveProperty('address');
+  });
+
+  it.each(['teacher', 'homeroom'])('omits the household for %s, and never selects it from the database', async (name) => {
+    const user = rowsTable.find(([n]) => n === name)![1];
+    expect(await profile(user)).not.toHaveProperty('household');
+    const { service, prisma } = build(user);
+    await service.findOne('ana');
+    const [{ select }] = prisma.student.findUniqueOrThrow.mock.calls[0] as unknown as [{ select: Select }];
+    expect(select).not.toHaveProperty('household');
+    expect(prisma.student.findMany).not.toHaveBeenCalled();
+  });
+
+  it('shows Revisar dirección to the admin only', async () => {
+    expect((await profile(callers.admin)).household.addressNeedsReview).toBe(true);
+    for (const user of [callers.staff, callers.guardian, callers.self]) {
+      expect((await profile(user)).household).not.toHaveProperty('addressNeedsReview');
+    }
+  });
+
+  it("lists the household's other students the caller could open, from the viewed student's organization", async () => {
+    const { service, prisma } = build(callers.admin);
+    prisma.student.findMany.mockResolvedValueOnce([
+      { id: 'luis', firstName: 'Luis', fatherName: 'Pérez', organizationId: 'org-1', userId: null, school: { id: 'SB', name: 'Colegio B' }, classGroup: { id: 'G9', name: '2B', teacher: null }, parents: [] },
+    ]);
+    const result = (await service.findOne('ana')) as Record<string, any>;
+    expect(result.household.siblings).toEqual([{ id: 'luis', name: 'Luis Pérez', school: { id: 'SB', name: 'Colegio B' }, group: { id: 'G9', name: '2B' } }]);
+    expect(prisma.student.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.student.findMany.mock.calls[0][0]).toMatchObject({ where: { householdId: 'H1', organizationId: 'org-1', id: { not: 'ana' } } });
+  });
+
+  describe('update — the household is checked only when the request changes it (BR .4)', () => {
+    const data = (prisma: ReturnType<typeof build>['prisma']) => (prisma.student.update.mock.calls[0] as unknown as [{ data: Record<string, unknown> }])[0].data;
+
+    it('lets an admin move the student to another household of the organization', async () => {
+      const { service, prisma } = build(callers.admin);
+      await service.update('ana', { id: 'ana', householdId: 'H2' } as never);
+      expect(data(prisma)).toEqual({ householdId: 'H2' });
+      expect(prisma.household.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'H2', organizationId: 'org-1' } }));
+    });
+
+    it('refuses a household of another organization with 404, before writing', async () => {
+      const { service, prisma } = build(callers.admin);
+      await expect(service.update('ana', { id: 'ana', householdId: 'H-other' } as never)).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.student.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses to clear the household: 400 "Asigna un hogar al estudiante."', async () => {
+      for (const blank of ['', '  ', null]) {
+        const { service, prisma } = build(callers.admin);
+        await expect(service.update('ana', { id: 'ana', householdId: blank } as never)).rejects.toMatchObject({
+          message: 'Asigna un hogar al estudiante.',
+          response: expect.objectContaining({ missingFields: ['householdId'] }),
+        });
+        expect(prisma.student.update).not.toHaveBeenCalled();
+      }
+    });
+
+    it('does not check the household when the request leaves it out, and resending the current one is a no-op', async () => {
+      const first = build(callers.admin);
+      await first.service.update('ana', { id: 'ana', firstName: 'Ana' } as never);
+      expect(data(first.prisma)).toEqual({ firstName: 'Ana' });
+      expect(first.prisma.household.findFirst).not.toHaveBeenCalled();
+
+      const second = build(callers.staff);
+      await second.service.update('ana', { id: 'ana', firstName: 'Ana', householdId: 'H1' } as never);
+      expect(data(second.prisma)).toEqual({ firstName: 'Ana' });
+      expect(second.prisma.household.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('refuses staff moving a student to another household: only admins edit households', async () => {
+      const { service, prisma } = build(callers.staff);
+      await expect(service.update('ana', { id: 'ana', householdId: 'H2' } as never)).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.student.update).not.toHaveBeenCalled();
+    });
+
+    it('never writes the student address, whatever the body sends', async () => {
+      const { service, prisma } = build(callers.admin);
+      await service.update('ana', { id: 'ana', firstName: 'Ana', address: 'Calle 99' } as never);
+      expect(data(prisma)).not.toHaveProperty('address');
+    });
+  });
+
+  describe('guardian link and unlink (Vincular acudiente existente, Desvincular)', () => {
+    it.each([
+      ['admin', callers.admin],
+      ['staff', callers.staff],
+    ])('lets %s link and unlink a guardian of the organization', async (_row, user) => {
+      const { service, prisma } = build(user);
+      const linked = await service.linkGuardian('ana', 'p1');
+      expect(prisma.parent.update).toHaveBeenLastCalledWith(expect.objectContaining({ where: { id: 'p1' }, data: { students: { connect: { id: 'ana' } } } }));
+      expect(linked).toEqual([expect.objectContaining({ id: 'p1' })]);
+      await service.unlinkGuardian('ana', 'p1');
+      expect(prisma.parent.update).toHaveBeenLastCalledWith(expect.objectContaining({ where: { id: 'p1' }, data: { students: { disconnect: { id: 'ana' } } } }));
+    });
+
+    it("gives a guardian without a household the student's", async () => {
+      const { service, prisma } = build(callers.admin);
+      await service.linkGuardian('ana', 'p3');
+      expect(prisma.parent.update).toHaveBeenCalledWith(expect.objectContaining({ data: { students: { connect: { id: 'ana' } }, householdId: 'H1' } }));
+    });
+
+    it("answers 404 for a guardian of another organization, and links nothing", async () => {
+      const { service, prisma } = build(callers.admin);
+      await expect(service.linkGuardian('ana', 'p9')).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.unlinkGuardian('ana', 'p9')).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.parent.update).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['a teacher', callers.teacher],
+      ['the student', callers.self],
+      ['a guardian', callers.guardian],
+      ['an admin of another organization', { ...callers.admin, organizationId: 'org-2' }],
+    ])('refuses %s with 403', async (_who, user) => {
+      const { service, prisma } = build(user);
+      await expect(service.linkGuardian('ana', 'p1')).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(service.unlinkGuardian('ana', 'p1')).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.parent.update).not.toHaveBeenCalled();
+    });
+
+    it('guards the routes with MANAGE_STUDENTS', () => {
+      for (const method of ['linkGuardian', 'unlinkGuardian'] as const) {
+        expect(Reflect.getMetadata(PERMISSIONS_KEY, StudentsController.prototype[method] as object)).toEqual([Perm.MANAGE_STUDENTS]);
+      }
     });
   });
 });

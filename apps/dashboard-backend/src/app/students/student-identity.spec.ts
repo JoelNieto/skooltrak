@@ -30,7 +30,7 @@ jest.mock('../courses/course-roster', () => ({
   syncStudentPlan: jest.fn(async () => undefined),
 }));
 
-import { BadRequestException, Logger } from '@nestjs/common';
+import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import { formatStudentCode, nextStudentCode } from './student-code';
 import { isPkPlan } from './student-level';
 import { missingStudentFields } from './student-required';
@@ -54,6 +54,7 @@ const COMPLETE = {
   documentId: '8-123-4567',
   birthDate: new Date('2015-05-01T12:00:00Z'),
   gender: 'FEMALE',
+  householdId: 'H1',
   emergencyContacts: [{ name: ' Tía Rosa ', relationship: 'Tía', phone: '6000-0102' }],
 };
 
@@ -69,6 +70,7 @@ function fakePrisma(options: { pk?: boolean; counters?: Record<string, number> }
   const plan = options.pk ? { name: 'Pre-Kínder', shortName: 'PK', degree: { name: 'Preescolar', shortName: 'PRE' } } : { name: '3° Primaria', shortName: '3P', degree: { name: 'Primaria', shortName: 'PRI' } };
   const tx = {
     $queryRaw: queryRaw,
+    household: { create: jest.fn(async () => ({ id: 'H-new' })) },
     student: {
       create: jest.fn(async ({ data }: { data: Record<string, any> }) => {
         const row = { id: `s${created.length + 1}`, classGroup: null, user: null, parents: [], ...data };
@@ -80,6 +82,8 @@ function fakePrisma(options: { pk?: boolean; counters?: Record<string, number> }
   const prisma = {
     ...tx,
     school: { findFirst: jest.fn(async () => ({ id: 'SC1' })) },
+    // The organization's households: `H1` is there, any other id is not.
+    household: { findFirst: jest.fn(async ({ where }: { where: { id: string } }) => (where.id === 'H1' ? { id: 'H1' } : null)), create: tx.household.create },
     classGroup: {
       findFirst: jest.fn(async () => ({ id: 'G1' })),
       findUnique: jest.fn(async () => ({ schoolId: 'SC1', organizationId: 'org-1', studyPlan: plan })),
@@ -177,7 +181,9 @@ describe('create student', () => {
       preferredName: 'Anita',
       enrolledAt: '2026-03-02',
     } as never);
-    expect(created[0]).toMatchObject({ middleName: null, motherName: null, phone: null, preferredName: 'Anita', address: '' });
+    expect(created[0]).toMatchObject({ middleName: null, motherName: null, phone: null, preferredName: 'Anita', householdId: 'H1' });
+    // The address is the household's: the student's own column is never written (BR .4).
+    expect(created[0]).not.toHaveProperty('address');
     expect(created[0]['enrolledAt']).toEqual(new Date('2026-03-02'));
   });
 
@@ -191,6 +197,7 @@ describe('create student', () => {
       statusCode: 400,
       missingFields: ['documentId', 'birthDate'],
     });
+    expect((error as BadRequestException).message).toBe('Faltan campos obligatorios del estudiante');
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
@@ -368,9 +375,96 @@ describe('PK detection', () => {
   ])('does not treat %j as PK', (plan) => expect(isPkPlan(plan)).toBe(false));
 });
 
+describe('create student — household (PPL-002 BR .4)', () => {
+  const { householdId: _chosen, ...WITHOUT_HOUSEHOLD } = COMPLETE;
+  const HOUSEHOLD_MISSING = 'Asigna un hogar al estudiante.';
+
+  it('answers 400 "Asigna un hogar al estudiante." without a household, and writes nothing', async () => {
+    const { prisma } = fakePrisma();
+    const error = await build(prisma).create(WITHOUT_HOUSEHOLD as never).catch((e: BadRequestException) => e);
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect((error as BadRequestException).message).toBe(HOUSEHOLD_MISSING);
+    expect((error as BadRequestException).getResponse()).toMatchObject({ statusCode: 400, missingFields: ['householdId'] });
+    expect(prisma.user.create).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it.each([[''], ['  ']])('treats a blank householdId (%j) as missing', async (blank) => {
+    const { prisma } = fakePrisma();
+    await expect(build(prisma).create({ ...COMPLETE, householdId: blank } as never)).rejects.toMatchObject({ message: HOUSEHOLD_MISSING });
+  });
+
+  it('still lists the other missing fields next to the household', async () => {
+    const { prisma } = fakePrisma();
+    await expect(build(prisma).create({ ...WITHOUT_HOUSEHOLD, documentId: '' } as never)).rejects.toMatchObject({
+      message: HOUSEHOLD_MISSING,
+      response: expect.objectContaining({ missingFields: ['documentId', 'householdId'] }),
+    });
+  });
+
+  it("assigns an existing household of the caller's organization", async () => {
+    const { prisma, tx, created } = fakePrisma();
+    await build(prisma).create(COMPLETE as never);
+    expect(prisma.household.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'H1', organizationId: 'org-1' } }));
+    expect(created[0]).toMatchObject({ householdId: 'H1' });
+    expect(tx.household.create).not.toHaveBeenCalled();
+  });
+
+  it("answers 404 for a household of another organization, before anything is written", async () => {
+    const { prisma } = fakePrisma();
+    await expect(build(prisma).create({ ...COMPLETE, householdId: 'H-other-org', email: 'a@x.com' } as never)).rejects.toBeInstanceOf(NotFoundException);
+    expect(prisma.user.create).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('creates a new household with the student in the same transaction, in the caller organization', async () => {
+    const { prisma, tx, created } = fakePrisma();
+    await build(prisma).create({
+      ...WITHOUT_HOUSEHOLD,
+      organizationId: 'org-evil',
+      household: { name: ' Familia Castillo Pérez ', address: ' Calle 1 ', phone: ' 6000-0000 ' },
+    } as never);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(tx.household.create).toHaveBeenCalledWith({
+      data: { organizationId: 'org-1', name: 'Familia Castillo Pérez', address: 'Calle 1', phone: '6000-0000' },
+      select: { id: true },
+    });
+    expect(created[0]).toMatchObject({ householdId: 'H-new', organizationId: 'org-1' });
+    expect(created[0]).not.toHaveProperty('address');
+  });
+
+  it.each([
+    [{ name: '', address: 'Calle 1' }],
+    [{ name: 'Familia Castillo', address: '  ' }],
+    [{ address: 'Calle 1' }],
+  ])('refuses a new household without a name and an address (%j)', async (household) => {
+    const { prisma } = fakePrisma();
+    await expect(build(prisma).create({ ...WITHOUT_HOUSEHOLD, household } as never)).rejects.toMatchObject({
+      status: 400,
+      message: 'El hogar necesita un nombre y una dirección.',
+    });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('prefers the chosen household over an inline one', async () => {
+    const { prisma, tx, created } = fakePrisma();
+    await build(prisma).create({ ...COMPLETE, household: { name: 'Otra', address: 'Calle 2' } } as never);
+    expect(created[0]).toMatchObject({ householdId: 'H1' });
+    expect(tx.household.create).not.toHaveBeenCalled();
+  });
+
+  it('lets office staff with MANAGE_STUDENTS create a student with a new household', async () => {
+    const { prisma, created } = fakePrisma();
+    const staff = { userId: 'u-sec', role: 'Secretaría', organizationId: 'org-1', permissions: ['MANAGE_STUDENTS'] };
+    const service = new StudentsService(prisma as never, { requestMagicLink: jest.fn() } as never, { user: staff } as never);
+    await service.create({ ...WITHOUT_HOUSEHOLD, household: { name: 'Familia X', address: 'Calle 3' } } as never);
+    expect(created[0]).toMatchObject({ householdId: 'H-new' });
+  });
+});
+
 describe('required fields', () => {
   it('lists the empty ones in form order', () => {
-    expect(missingStudentFields({ firstName: ' ', gender: 'MALE' })).toEqual(['firstName', 'fatherName', 'documentId', 'birthDate', 'classGroupId']);
+    expect(missingStudentFields({ firstName: ' ', gender: 'MALE' })).toEqual(['firstName', 'fatherName', 'documentId', 'birthDate', 'classGroupId', 'householdId']);
   });
 
   it('skips the group for a candidate only', () => {

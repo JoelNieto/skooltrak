@@ -1,4 +1,5 @@
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
+jest.mock('../courses/course-roster', () => ({ ...jest.requireActual('../courses/course-roster'), syncStudentPlan: jest.fn(async () => undefined) }));
 
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { ImportsController } from './imports.controller';
@@ -66,5 +67,78 @@ describe('imports are scoped to the caller organization', () => {
   it('returns a job of the own organization', async () => {
     const { service } = setup();
     await expect(service.getJob('J1', 'org-1')).resolves.toMatchObject({ id: 'J1' });
+  });
+});
+
+/** PPL-002-S06 (BR .4): an imported student gets a household of their own from the address column. */
+describe('student import — households', () => {
+  function importer() {
+    const created: Record<string, any>[] = [];
+    const households: Record<string, any>[] = [];
+    const tx = {
+      $queryRaw: jest.fn(async () => [{ lastValue: 1 }]),
+      household: {
+        create: jest.fn(async ({ data }: { data: Record<string, any> }) => {
+          households.push(data);
+          return { id: `H${households.length}` };
+        }),
+      },
+      student: {
+        create: jest.fn(async ({ data }: { data: Record<string, any> }) => {
+          created.push(data);
+          return { id: `S${created.length}`, classGroupId: null, ...data };
+        }),
+      },
+    };
+    const prisma = {
+      student: { findFirst: jest.fn(async () => null), findUnique: jest.fn(async () => null), update: jest.fn() },
+      user: { findUnique: jest.fn(async () => null), create: jest.fn(async () => ({ id: 'U1' })) },
+      account: { create: jest.fn() },
+      role: { findFirst: jest.fn(async () => ({ id: 'R1' })) },
+      classGroup: { findFirst: jest.fn(async () => null) },
+      invitationStatus: { upsert: jest.fn() },
+      $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn(tx)),
+    };
+    const service = new ImportService(prisma as never) as unknown as {
+      commitStudentRow(row: unknown, job: unknown, userId: string): Promise<string>;
+    };
+    return { service, prisma, created, households };
+  }
+  const job = { organizationId: 'org-1', schoolId: 'SC1' };
+  const row = (data: Record<string, unknown>) => ({
+    rowNumber: 2,
+    action: 'CREATE',
+    errors: [],
+    data: { firstName: 'Ana', fatherName: 'Castillo', motherName: 'Pérez', documentId: '8-1-1', birthDate: '2015-05-01', gender: 'F', ...data },
+  });
+
+  it('creates a household named after the surnames, with the address and phone of the row, in the job organization', async () => {
+    const { service, created, households } = importer();
+    await service.commitStudentRow(row({ address: ' Calle 1 ', phone: '6000-1111' }), job, 'u-admin');
+    expect(households).toEqual([{ organizationId: 'org-1', name: 'Familia Castillo Pérez', address: 'Calle 1', phone: '6000-1111' }]);
+    expect(created[0]).toMatchObject({ householdId: 'H1', phone: '6000-1111' });
+    expect(created[0]).not.toHaveProperty('address');
+  });
+
+  it('gives a student with no address a household with an empty address', async () => {
+    const { service, households } = importer();
+    await service.commitStudentRow(row({ motherName: '' }), job, 'u-admin');
+    expect(households).toEqual([{ organizationId: 'org-1', name: 'Familia Castillo', address: '', phone: '' }]);
+  });
+
+  it('gives each imported student a household of their own', async () => {
+    const { service, created, households } = importer();
+    await service.commitStudentRow(row({ address: 'Calle 1' }), job, 'u-admin');
+    await service.commitStudentRow(row({ address: 'Calle 1', documentId: '8-2-2', firstName: 'Luis' }), job, 'u-admin');
+    expect(households).toHaveLength(2);
+    expect(created.map((s) => s['householdId'])).toEqual(['H1', 'H2']);
+  });
+
+  it('does not write the address of a row for a student who already exists', async () => {
+    const { service, prisma } = importer();
+    prisma.student.findFirst.mockResolvedValueOnce({ id: 'S0', userId: 'U0' } as never);
+    await service.commitStudentRow(row({ address: 'Calle 9' }), job, 'u-admin');
+    const [{ data }] = prisma.student.update.mock.calls[0] as unknown as [{ data: Record<string, unknown> }];
+    expect(data).not.toHaveProperty('address');
   });
 });

@@ -23,6 +23,7 @@ import { consentBadge } from './photo-consent';
 import { StudentPhotoProposal } from './photo-proposal';
 import StudentActivity from './student-activity';
 import StudentAttendanceReport from './student-attendance-report';
+import { StudentFamily } from './student-family';
 import { StudentGrades } from './student-grades';
 import { StudentHealth } from './student-health';
 import { StudentHealthStrip } from './student-health-strip';
@@ -62,6 +63,7 @@ import { StudentStats } from './student-stats';
     RouterLink,
     StudentActivity,
     StudentAttendanceReport,
+    StudentFamily,
     StudentGrades,
     StudentHealth,
     StudentHealthStrip,
@@ -215,6 +217,9 @@ import { StudentStats } from './student-stats';
                     }
                     @case ('schedule') {
                       <app-student-schedule />
+                    }
+                    @case ('family') {
+                      <app-student-family [student]="student" />
                     }
                     @case ('health') {
                       <app-student-health [student]="student" />

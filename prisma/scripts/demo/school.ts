@@ -458,7 +458,17 @@ export function buildFamilies(ctx: Ctx): void {
   }
 
   for (const plan of plans) {
-    const family: DemoFamily = { key: plan.key, surname: plan.fatherName, payer: plan.payer, siblingDiscount: plan.siblingDiscount, guardians: [], children: [], story: plan.story };
+    // One household per family: the children share its address and home phone (PPL-002 BR .4).
+    const householdAt = at(addDays(plan.children.reduce((min, c) => ((c.joins ?? YEAR_START) < min ? (c.joins ?? YEAR_START) : min), YEAR_START), -14), '09:00');
+    const household = ctx.world.add('household', {
+      organizationId: ctx.orgId,
+      name: `Familia ${plan.fatherName}${plan.motherName ? ` ${plan.motherName}` : ''}`,
+      address: `${faker.location.street()}, ${ctx.rng.pick(['San Francisco', 'Betania', 'Bella Vista', 'El Dorado', 'Costa del Este', 'Condado del Rey', 'Pueblo Nuevo', 'Clayton'])}`,
+      phone: phone(ctx),
+      createdAt: householdAt,
+      updatedAt: householdAt,
+    });
+    const family: DemoFamily = { key: plan.key, surname: plan.fatherName, payer: plan.payer, siblingDiscount: plan.siblingDiscount, guardians: [], children: [], story: plan.story, householdId: household.id as string };
     ctx.families.push(family);
     const isStory = !!plan.story;
 
@@ -489,8 +499,8 @@ export function buildFamilies(ctx: Ctx): void {
         classGroupId: group.id,
         birthDate: at(`${2026 - 6 - c.level}-${String(ctx.rng.int(1, 12)).padStart(2, '0')}-${String(ctx.rng.int(1, 28)).padStart(2, '0')}`, '12:00'),
         gender: c.gender,
-        address: `${faker.location.street()}, ${ctx.rng.pick(['San Francisco', 'Betania', 'Bella Vista', 'El Dorado', 'Costa del Este', 'Condado del Rey', 'Pueblo Nuevo', 'Clayton'])}`,
-        phone: phone(ctx),
+        householdId: household.id,
+        phone: null,
         enrollmentStatus: 'ACTIVE',
         userId: user?.id ?? null,
         createdAt: enrolledAt,
@@ -578,6 +588,7 @@ export function buildFamilies(ctx: Ctx): void {
         relationship: g.relationship,
         occupation: ctx.rng.pick(['Contador(a)', 'Ingeniero(a)', 'Comerciante', 'Docente', 'Abogado(a)', 'Enfermero(a)', 'Administrador(a)', 'Independiente']),
         organizationId: ctx.orgId,
+        householdId: household.id,
         userId: user?.id ?? null,
         createdAt: firstEnrolled,
         updatedAt: firstEnrolled,

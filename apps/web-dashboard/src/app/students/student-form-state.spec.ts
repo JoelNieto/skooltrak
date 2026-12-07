@@ -3,12 +3,14 @@ import {
   changedFields,
   EMPTY_STUDENT_FORM,
   firstInvalidField,
+  FIELD_SECTIONS,
   FORM_SECTIONS,
   isPkPlan,
   mapSaveError,
   missingRequired,
   PK_NO_ACCESS,
   PROFILE_SECTION_FIELDS,
+  REQUIRED_MESSAGES,
   sectionStates,
   studentArticle,
   studentRequest,
@@ -25,11 +27,12 @@ const COMPLETE: StudentFormModel = {
   gender: 'FEMALE',
   studyPlanId: 'P1',
   classGroupId: 'G1',
+  householdId: 'H1',
 };
 
 describe('missing required fields (BR .2)', () => {
   it('lists every empty required field in form order', () => {
-    expect(missingRequired(EMPTY_STUDENT_FORM)).toEqual(['firstName', 'fatherName', 'documentId', 'birthDate', 'gender', 'studyPlanId', 'classGroupId']);
+    expect(missingRequired(EMPTY_STUDENT_FORM)).toEqual(['firstName', 'fatherName', 'documentId', 'birthDate', 'gender', 'studyPlanId', 'classGroupId', 'householdId']);
   });
 
   it('is empty for a complete record', () => {
@@ -95,7 +98,7 @@ describe('section states (FR .6)', () => {
       photo: 'optional',
       identity: 'complete',
       enrollment: 'complete',
-      family: 'optional',
+      family: 'complete',
       emergency: 'complete',
       health: 'optional',
       supports: 'optional',
@@ -111,7 +114,11 @@ describe('section states (FR .6)', () => {
     const states = sectionStates({ missing: ['documentId', 'classGroupId'], restricted: none });
     expect(states.identity).toBe('missing');
     expect(states.enrollment).toBe('missing');
-    expect(states.family).toBe('optional');
+    expect(states.family).toBe('complete');
+  });
+
+  it('marks Familia Falta while the student has no household (BR .4)', () => {
+    expect(sectionStates({ missing: ['householdId'], restricted: none }).family).toBe('missing');
   });
 
   it('puts the access email under Matrícula', () => {
@@ -269,5 +276,48 @@ describe('PK and wording', () => {
     expect(studentArticle('FEMALE')).toBe('la');
     expect(studentArticle('MALE')).toBe('el');
     expect(studentArticle('')).toBe('el/la');
+  });
+});
+
+describe('household field (PPL-002 BR .4)', () => {
+  it('asks a new record for a household, until one is chosen or a new one is drafted', () => {
+    expect(missingRequired({ ...COMPLETE, householdId: '' })).toEqual(['householdId']);
+    expect(missingRequired({ ...COMPLETE, householdId: '' }, { householdPending: true })).toEqual([]);
+    expect(blockingRequired({ ...COMPLETE, householdId: '' }, null)).toEqual(['householdId']);
+  });
+
+  it('is part of the Familia section and is not a field of the profile', () => {
+    expect(FIELD_SECTIONS.householdId).toBe('family');
+    expect(PROFILE_SECTION_FIELDS).not.toContain('address');
+    expect(REQUIRED_MESSAGES.householdId).toBe('Asigna un hogar al estudiante.');
+  });
+
+  it('blocks an edit only when the household was changed to nothing, like the other fields', () => {
+    expect(blockingRequired({ ...COMPLETE, householdId: '' }, COMPLETE)).toEqual(['householdId']);
+    expect(blockingRequired({ ...COMPLETE, firstName: 'Ana M' }, COMPLETE)).toEqual([]);
+    // An incomplete legacy record without a household still saves other changes.
+    const legacy = { ...COMPLETE, householdId: '' };
+    expect(blockingRequired({ ...legacy, firstName: 'Ana M' }, legacy)).toEqual([]);
+  });
+
+  it('counts a move to another household as one change, and sends only the id', () => {
+    expect(changedFields(COMPLETE, { ...COMPLETE, householdId: 'H2' })).toEqual(['householdId']);
+    const request = studentRequest({ ...COMPLETE, householdId: 'H2' }, { absent: new Set(), only: new Set(['householdId']) });
+    expect(request).toEqual({ householdId: 'H2' });
+  });
+
+  it('leaves the id out of a create that carries a new household inline, and never sends the address', () => {
+    const request = studentRequest({ ...COMPLETE, householdId: '' }, { absent: new Set() });
+    expect(request).not.toHaveProperty('householdId');
+    expect(request).not.toHaveProperty('address');
+  });
+
+  it('never sends a household the caller cannot change', () => {
+    expect(studentRequest(COMPLETE, { absent: new Set(['householdId']) })).not.toHaveProperty('householdId');
+  });
+
+  it('puts the API refusal "Asigna un hogar al estudiante." on the household', () => {
+    const error = { status: 400, error: { message: 'Asigna un hogar al estudiante.', missingFields: ['householdId'] } };
+    expect(mapSaveError(error)).toEqual({ fields: { householdId: 'Asigna un hogar al estudiante.' }, contacts: null, message: null });
   });
 });

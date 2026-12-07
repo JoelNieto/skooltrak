@@ -170,10 +170,21 @@ async function main() {
           },
         });
 
+        // Every student belongs to a household, which holds the family address and home phone (PPL-002 BR .4).
+        const household = await tx.household.create({
+          data: {
+            organizationId: school.organizationId,
+            name: `Familia ${data.fatherName} ${data.motherName}`.trim(),
+            address: data.address,
+            phone: data.phone ?? '',
+          },
+        });
+
         // Create Student
         await tx.student.create({
           data: {
             studentCode: await nextStudentCode(tx, school.organizationId),
+            householdId: household.id,
             firstName: data.firstName,
             middleName: data.middleName,
             fatherName: data.fatherName,
@@ -184,7 +195,6 @@ async function main() {
             classGroupId: group.id,
             birthDate: data.birthDate,
             gender: data.gender,
-            address: data.address,
             phone: data.phone,
             userId: user.id,
             // BR-PPL-002.2: a student has at least one emergency contact.

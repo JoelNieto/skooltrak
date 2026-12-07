@@ -17,8 +17,13 @@ export interface StudentSections {
   photoProposal: 'propose' | 'none';
   documentId: 'full' | 'masked' | 'none';
   birthDate: 'full' | 'dayMonth' | 'none';
-  /** Address and phone. */
+  /** The student's own phone and login email. */
   contact: 'full' | 'none';
+  /**
+   * The household: family address, home phone and the siblings the caller may open (PPL-002 FR .9). `edit` = admins
+   * write the household; `view` follows `contact === 'full'` (PPL-001 matrix, "Family address and phones").
+   */
+  household: 'edit' | 'view' | 'none';
   guardianContact: 'full' | 'names';
   emergencyContacts: 'full' | 'none';
   /** `alerts` = only the classroom alerts (health items with *Mostrar en el aula*) and whether a plan exists (PPL-002 BR .7). */
@@ -48,6 +53,7 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
     documentId: 'full',
     birthDate: 'full',
     contact: 'full',
+    household: 'edit',
     guardianContact: 'full',
     emergencyContacts: 'full',
     health: 'full',
@@ -63,6 +69,7 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
     documentId: 'full',
     birthDate: 'full',
     contact: 'full',
+    household: 'view',
     guardianContact: 'names',
     emergencyContacts: 'full',
     health: 'alerts',
@@ -78,6 +85,7 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
     documentId: 'none',
     birthDate: 'dayMonth',
     contact: 'none',
+    household: 'none',
     guardianContact: 'names',
     emergencyContacts: 'full',
     health: 'alerts',
@@ -93,6 +101,7 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
     documentId: 'full',
     birthDate: 'full',
     contact: 'full',
+    household: 'view',
     guardianContact: 'full',
     emergencyContacts: 'full',
     health: 'full',
@@ -108,6 +117,7 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
     documentId: 'masked',
     birthDate: 'full',
     contact: 'full',
+    household: 'view',
     guardianContact: 'names',
     emergencyContacts: 'none',
     health: 'alerts',
@@ -198,6 +208,6 @@ export function unreadableFields(sections: StudentSections): string[] {
   const fields: string[] = [];
   if (sections.documentId !== 'full') fields.push('documentId');
   if (sections.birthDate !== 'full') fields.push('birthDate');
-  if (sections.contact !== 'full') fields.push('address', 'phone');
+  if (sections.contact !== 'full') fields.push('phone');
   return fields;
 }

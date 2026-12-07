@@ -1,5 +1,6 @@
 import { BadgeTone } from '#/ui';
 import { HealthAlert } from './student-health-alerts';
+import { ProfileHousehold } from './student-household';
 import { SavedHealth } from './student-health-editor';
 import { StudentSections } from './student-sections';
 
@@ -57,7 +58,8 @@ export interface StudentProfile {
   color?: string | null;
   email?: string;
   phone?: string | null;
-  address?: string;
+  /** The household with its siblings (PPL-002 FR .9); present when `sections.household` is not `none`. */
+  household?: ProfileHousehold;
   /** Learning supports (PPL-002 FR .12); present when the caller's `sections.supports` is `view` or `edit`. */
   accommodations?: string;
   documentId?: string;

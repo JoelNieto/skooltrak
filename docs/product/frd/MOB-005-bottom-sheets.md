@@ -60,7 +60,7 @@ No new `Perm.*` key and no new endpoint: the sheets show the data the switcher a
 ## 4. Business rules
 - **BR-MOB-005.1**: The sheets list only the guardian's linked children and the recipients the server returns for them. The server keeps enforcing COM-004: a teacher who doesn't teach the child, or who turned messages off after the list loaded, answers as today (*"Este docente no recibe mensajes nuevos de acudientes"*, BR-MOB-003.9), and the composer shows that text. Students are never offered.
 - **BR-MOB-005.2**: Alert counts in the switcher are the numbers Inicio already shows per child (FR-HOM-001.19); *Todos* is their sum. Counts are only shown on Inicio (as the dots today).
-- **BR-MOB-005.3**: School and child stay visible without opening anything (BR-MOB-003.6): the pill names the child; the sheet names the school for every child when the family spans several schools.
+- **BR-MOB-005.3**: School and child stay visible without opening anything (BR-MOB-003.6): the pill names the child and, when the family spans several schools, a muted line by the pill names that child's group and school (nothing on *Todos los hijos* or with one school); the sheet names the school for every child.
 - **BR-MOB-005.4**: Colours are tokens (BR-DSG-001.4): the action colour (the school's when it has one) for the chosen row and the button; the *new* badge tone only for alert counts; *Al día* in the success tone with its word. Nothing new goes in a component.
 - **BR-MOB-005.5**: Motion follows MOB-001: the sheet slides up in about 250 ms and follows the finger when dragged; with reduce motion on it fades instead (BR-DSG-001.6).
 

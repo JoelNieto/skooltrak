@@ -68,6 +68,7 @@ describe('ChildSwitcherPill (FR-MOB-005.6 to .8)', () => {
     ]);
     expect(el.querySelector('[data-testid="switcher-count"]')).toBeNull();
     expect(el.querySelector('[data-testid="switcher-school"]')).toBeNull();
+    expect(el.querySelector('[data-testid="child-detail"]')).toBeNull();
   });
 
   it('@FR-MOB-005.7 on Inicio adds Todos, the counts, "Al día" and the dot, and groups by school with the crest', async () => {
@@ -78,6 +79,7 @@ describe('ChildSwitcherPill (FR-MOB-005.6 to .8)', () => {
       showAlerts: true,
     });
     expect(el.querySelector('ui-selector-pill .sr-only')?.textContent).toContain('hay alertas en otros hijos');
+    expect(el.querySelector('[data-testid="child-detail"]')?.textContent?.trim()).toBe('7°A · Colegio E2E');
     await open();
     expect(switcherRows(el)[0].getAttribute('aria-label')).toBe('Todos los hijos, 3 hijos, 2 escuelas, 2 alertas');
     expect(switcherRow(el, 'Ana E2E')?.textContent).toContain('2');

@@ -110,6 +110,7 @@ export const OneSchoolThreeChildren: Story = {
     const rows = within(dialog).getAllByRole('radio');
     await expect(rows).toHaveLength(4);
     await expect(within(dialog).queryByTestId('switcher-school')).toBeNull();
+    await expect(within(canvasElement).queryByTestId('child-detail')).toBeNull();
     await expect(rows[0]).toHaveAccessibleName('Todos los hijos, 3 hijos, 4 alertas');
     await expect(rows[1]).toHaveAccessibleName('Sofía Herrera, 4.° B, Colegio San Agustín, 3 alertas');
     await expect(rows[1]).toHaveAttribute('aria-checked', 'true');
@@ -142,15 +143,25 @@ export const PillDot: Story = {
   },
 };
 
-/** Two schools: the children are grouped under the crest and name of their school; Todos says "2 escuelas". */
+/** Two schools: a line by the pill names the chosen child's group and school (none on Todos); the sheet groups the children under the crest and name of their school; Todos says "2 escuelas". */
 export const TwoSchools: Story = {
   args: { children: TWO_SCHOOLS },
   play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByTestId('child-detail')).toHaveTextContent('4.° B · Colegio San Agustín');
     const { dialog } = await openSwitcher(canvasElement);
-    const headings = within(dialog).getAllByTestId('switcher-school');
+    await userEvent.click(within(dialog).getByRole('radio', { name: /^Diego Herrera/ }));
+    await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull());
+    await expect(canvas.getByTestId('child-detail')).toHaveTextContent('7.° A · Escuela Santa Rosa de Lima');
+    const second = await openSwitcher(canvasElement);
+    await userEvent.click(within(second.dialog).getByRole('radio', { name: /^Todos los hijos/ }));
+    await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull());
+    await expect(canvas.queryByTestId('child-detail')).toBeNull();
+    const { dialog: sheet } = await openSwitcher(canvasElement);
+    const headings = within(sheet).getAllByTestId('switcher-school');
     await expect(headings.map((h) => h.textContent?.trim())).toEqual(['Colegio San Agustín', 'Escuela Santa Rosa de Lima']);
-    await expect(within(dialog).getAllByRole('radio')[0]).toHaveAccessibleName('Todos los hijos, 3 hijos, 2 escuelas, 5 alertas');
-    await expect(within(dialog).getByRole('radio', { name: /^Diego Herrera, 7\.° A, Escuela Santa Rosa de Lima, 2 alertas/ })).toBeVisible();
+    await expect(within(sheet).getAllByRole('radio')[0]).toHaveAccessibleName('Todos los hijos, 3 hijos, 2 escuelas, 5 alertas');
+    await expect(within(sheet).getByRole('radio', { name: /^Diego Herrera, 7\.° A, Escuela Santa Rosa de Lima, 2 alertas/ })).toBeVisible();
   },
 };
 

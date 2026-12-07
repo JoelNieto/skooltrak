@@ -113,8 +113,10 @@ test('a guardian with children in two organizations sees both in Todos @FR-MOB-0
   await page.getByTestId('school-picker').getByRole('button', { name: new RegExp(marta.schools[0].school) }).click();
   await expect(page).toHaveURL(/\/home$/);
   for (const s of marta.schools) {
-    // The sheet names each child's school, and groups by school since the children are in more than one.
+    // BR-MOB-005.3: a line by the pill names the chosen child's school, since the children are in more than one.
     await chooseChild(page, new RegExp(`${s.child} ${marta.lastName}`));
+    await expect(page.getByTestId('child-detail')).toContainText(s.school);
+    // The sheet groups by school too.
     const sheet = await openChildSwitcher(page);
     await expect(sheet.getByTestId('switcher-school')).toHaveCount(marta.schools.length);
     const row = sheet.getByRole('radio', { name: new RegExp(`${s.child} ${marta.lastName}`) });

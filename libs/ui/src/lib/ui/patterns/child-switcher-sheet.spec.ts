@@ -129,6 +129,23 @@ describe('ChildSwitcherSheet', () => {
     expect(two.rows()[0].getAttribute('aria-label')).toBe('Todos los hijos, 3 hijos, 2 escuelas, 5 alertas');
   });
 
+  it('names the chosen child\'s group and school by the pill only across several schools (BR-MOB-005.3)', () => {
+    const detail = (el: HTMLElement) => el.querySelector('[data-testid="child-detail"]');
+    expect(detail(setup().el)).toBeNull();
+    TestBed.resetTestingModule();
+    const two = setup((h) => h.children.set([SOFIA, MATEO, DIEGO]));
+    expect(detail(two.el)?.textContent?.trim()).toBe('4.° B · Colegio San Agustín');
+    two.host.selected.set('s2');
+    two.fixture.detectChanges();
+    expect(detail(two.el)?.textContent?.trim()).toBe('Sin grupo · Colegio San Agustín');
+    two.host.selected.set('s3');
+    two.fixture.detectChanges();
+    expect(detail(two.el)?.textContent?.trim()).toBe('7.° A · Escuela Santa Rosa');
+    two.host.selected.set('all');
+    two.fixture.detectChanges();
+    expect(detail(two.el)).toBeNull();
+  });
+
   it('drops Todos, the counts and the dot on screens without them', async () => {
     const { open, rows, el } = setup((h) => {
       h.showAll.set(false);

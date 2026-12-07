@@ -41,6 +41,13 @@ Scenario: a family at several schools
   And "Todos los hijos" says "3 hijos · 2 escuelas"
   And with one school there are no headings and no "escuelas"
 
+Scenario: the school stays visible by the pill (BR-MOB-005.3)
+  Given the children are at two schools
+  When a child is chosen
+  Then one muted line by the pill names their group and school, for example "4.° B · Colegio San Agustín", and a long name wraps
+  And on "Todos los hijos" there is no line
+  And with one school there is no line (the header already names the school)
+
 Scenario: Cursos, Tareas and Horario
   Then the sheet has no "Todos los hijos" row and no counts or "Al día"
 
@@ -78,6 +85,8 @@ Scenario: Storybook
 - [x] `apps/mobile/src/app/home/child-switcher-sheet.ts`: `mob-child-switcher-sheet`, maps `ParentChildSummary` and the school logos from `MySchools`, plays the selection haptic only when the choice changed, and emits `choose`. The screens keep their own selection, remembered choice and *school becomes active* effect (FR .9), unchanged.
 - [x] Inicio (`showAll`, `showAlerts`), Cursos, Tareas, Horario use it where the row was. `mob-child-switcher` stays for *Nuevo mensaje* until MOB-005-S03.
 - [x] Tests: vitest for the pattern, the wrapper and the four screens; Storybook `play` tests (open by the pill, choose by tap and keyboard, close by backdrop, Cerrar and Escape keeps the choice, focus returns to the pill); Playwright `child-switcher-sheet.spec.ts` (`@FR-MOB-005.6 @FR-MOB-005.7 @FR-MOB-005.8`) replaces `avatar-switcher.spec.ts`, and the mobile specs that picked a child use the pill and sheet.
+
+Note: the first cut removed the avatar row's muted line under the children, which broke BR-MOB-005.3 (school and child visible without opening anything). `ui-child-switcher-sheet` now renders it again (`data-testid="child-detail"`) under the pill, only across several schools.
 
 ## Out of scope for this slice
 - *Nuevo mensaje*'s *Sobre* pills and the recipient sheet (S03); `mob-child-switcher` and `new-message.ts` keep working as they are.

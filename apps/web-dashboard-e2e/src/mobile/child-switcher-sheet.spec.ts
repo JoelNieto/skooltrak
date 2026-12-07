@@ -20,6 +20,8 @@ test('the header has one pill with the choice; it opens a sheet with Todos and e
 
   await expect(childPill(page)).toHaveCount(1);
   await expect(childPill(page)).toContainText('Todos los hijos');
+  // One school: the header already names it, so there is no school line by the pill.
+  await expect(page.getByTestId('child-detail')).toHaveCount(0);
   // The 44-point target of MOB-001-S06.
   expect((await childPill(page).boundingBox())?.height).toBeGreaterThanOrEqual(44);
 
@@ -118,6 +120,12 @@ test('a guardian with several schools sees the children grouped by school @FR-MO
   await expect(page).toHaveURL(/\/schools$/);
   await page.getByTestId('school-picker').getByRole('button', { name: new RegExp(marta.schools[0].school) }).click();
   await expect(page).toHaveURL(/\/home$/);
+
+  // BR-MOB-005.3: nothing on Todos; once a child is chosen, a visible line by the pill names their school.
+  await expect(page.getByTestId('child-detail')).toHaveCount(0);
+  await chooseChild(page, new RegExp(`${marta.schools[0].child} ${marta.lastName}`));
+  await expect(page.getByTestId('child-detail')).toBeVisible();
+  await expect(page.getByTestId('child-detail')).toContainText(marta.schools[0].school);
 
   const sheet = await openChildSwitcher(page);
   await expect(sheet.getByTestId('switcher-school')).toHaveText(marta.schools.map((s) => new RegExp(s.school)));

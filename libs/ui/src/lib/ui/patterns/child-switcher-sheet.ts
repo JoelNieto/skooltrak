@@ -57,6 +57,8 @@ const alertsText = (n: number) => (n === 1 ? '1 alerta' : `${n} alertas`);
  * - The sheet ("Ver información de") lists `Todos los hijos` first when `showAll`, then each child
  *   with their group and level, and with `showAlerts` their alert count or "Al día". Children are
  *   grouped under their school (crest and name) only when they span more than one school.
+ * - When the children span several schools, one muted line under the pill names the chosen child's
+ *   group and school (BR-MOB-005.3); with one school, or on `Todos los hijos`, there is no line.
  * - Tapping a row closes the sheet and emits `choose`; closing any other way changes nothing.
  * - With one child (or none) it renders nothing: there is nothing to choose.
  */
@@ -73,6 +75,9 @@ const alertsText = (n: number) => (n === 1 ? '1 alerta' : `${n} alertas`);
           <ui-avatar uiPillAvatar icon="users" [size]="32" />
         }
       </ui-selector-pill>
+      @if (detail(); as text) {
+        <p class="mt-1 ps-1 text-xs text-ink-muted wrap-anywhere" data-testid="child-detail">{{ text }}</p>
+      }
 
       <ui-sheet title="Ver información de" size="fit" [(open)]="open">
         @switch (state()) {
@@ -201,6 +206,13 @@ export class ChildSwitcherSheet {
       else groups.push({ school: child.school, children: [child] });
     }
     return groups;
+  });
+
+  /** BR-MOB-005.3: the chosen child's group and school, only when the family spans several schools. */
+  protected readonly detail = computed(() => {
+    const child = this.current();
+    if (!child || !this.several()) return '';
+    return `${child.group?.trim() || 'Sin grupo'} · ${child.school.name}`;
   });
 
   protected readonly allSubtitle = computed(() => {

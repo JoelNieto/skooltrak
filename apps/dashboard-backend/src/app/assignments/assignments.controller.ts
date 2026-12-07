@@ -6,6 +6,7 @@ import {
   Delete,
   ForbiddenException,
   Get,
+  NotFoundException,
   Param,
   Patch,
   Post,
@@ -13,11 +14,13 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { AssignmentAccessService, groupFilter, MOVE_DENIED } from './assignment-access.service';
+import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { AssignmentAccessService, groupFilter, MOVE_DENIED, NOT_FOUND } from './assignment-access.service';
+import { AssignmentMentionsService } from './assignment-mentions';
 import { AssignmentsService } from './assignments.service';
 import { CreateAssignmentInput } from './dto/create-assignment.input';
 import { UpdateAssignmentInput } from './dto/update-assignment.input';
+import { MentionableAssignment } from './entities/mentionable-assignment.entity';
 
 /**
  * Assignments. Reads need VIEW_ASSIGNMENTS and are limited to the caller's organization (students
@@ -33,6 +36,7 @@ export class AssignmentsController {
   constructor(
     private readonly assignmentsService: AssignmentsService,
     private readonly access: AssignmentAccessService,
+    private readonly mentions: AssignmentMentionsService,
   ) {}
 
   @Post()
@@ -121,6 +125,43 @@ export class AssignmentsController {
       new Date(endDate),
       groupFilter(scope, classGroupId || undefined),
     );
+  }
+
+  /** ACA-003 FR .3. Declared before `:id`. Any refusal answers like a missing key (BR .7). */
+  @Get('by-key/:key')
+  @ApiOperation({ summary: 'Get assignment by key (e.g. MAT7-12)' })
+  @ApiQuery({ name: 'schoolId', required: false })
+  async findByKey(@Req() req: AuthenticatedRequest, @Param('key') key: string, @Query('schoolId') schoolId?: string) {
+    const { ref, scope } = await this.access.resolveKey(req.user, key, schoolId || undefined);
+    const assignment = await this.assignmentsService.findOne(ref.id, groupFilter(scope));
+    if (!assignment) throw new NotFoundException(NOT_FOUND);
+    return assignment;
+  }
+
+  /**
+   * ACA-003 FR .8: the `#` list of the web composers. Declared before `:id`. The context params only
+   * re-rank, never widen what the caller may see.
+   */
+  @Get('mentionable')
+  @ApiOperation({ summary: 'Assignments to suggest after "#" in a composer (up to 8)' })
+  @ApiQuery({ name: 'search', required: false })
+  @ApiQuery({ name: 'courseId', required: false })
+  @ApiQuery({ name: 'studentId', required: false })
+  @ApiQuery({ name: 'schoolId', required: false })
+  @ApiOkResponse({ type: [MentionableAssignment] })
+  mentionable(
+    @Req() req: AuthenticatedRequest,
+    @Query('search') search?: string,
+    @Query('courseId') courseId?: string,
+    @Query('studentId') studentId?: string,
+    @Query('schoolId') schoolId?: string,
+  ): Promise<MentionableAssignment[]> {
+    return this.mentions.mentionable(req.user, {
+      search,
+      courseId: courseId || undefined,
+      studentId: studentId || undefined,
+      schoolId: schoolId || undefined,
+    });
   }
 
   @Get(':id')

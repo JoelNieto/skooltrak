@@ -1,11 +1,13 @@
 import { Component, input, output, signal } from '@angular/core';
 import { Button } from './button';
+import { MentionSource } from './mention-option';
+import { MentionTrigger } from './mention-trigger';
 import { UiInput } from './field';
 import { Icon } from './icon';
 
 @Component({
   selector: 'lib-thread-composer',
-  imports: [UiInput, Button, Icon],
+  imports: [UiInput, Button, Icon, MentionTrigger],
   template: `
     <form class="flex items-end gap-2 border-t border-line p-2 bg-surface-1" (submit)="onSubmit($event)">
       <textarea
@@ -15,6 +17,7 @@ import { Icon } from './icon';
         [placeholder]="placeholder()"
         [attr.aria-label]="placeholder()"
         [disabled]="disabled()"
+        [uiMentionTrigger]="mentions()"
         [value]="draft()"
         (input)="onInput($event)"
         (keydown.enter)="onEnter($event)"
@@ -23,11 +26,16 @@ import { Icon } from './icon';
         <ui-icon name="send" />
       </button>
     </form>
+    @if (mentions()?.hint; as hint) {
+      <p class="bg-surface-1 px-3 pb-2 text-xs text-ink-muted">{{ hint }}</p>
+    }
   `,
 })
 export class ThreadComposer {
   placeholder = input<string>('Escribe un mensaje…');
   disabled = input<boolean>(false);
+  /** Suggestions after `#` (see `uiMentionTrigger`); its `hint` shows under the text box. */
+  mentions = input<MentionSource | null | undefined>();
 
   draft = signal('');
   send = output<string>();
@@ -39,7 +47,8 @@ export class ThreadComposer {
 
   /** Enter sends; Shift+Enter starts a new line. */
   onEnter(event: Event) {
-    if ((event as KeyboardEvent).shiftKey) return;
+    // Enter picked a suggestion (uiMentionTrigger) instead.
+    if ((event as KeyboardEvent).shiftKey || event.defaultPrevented) return;
     this.onSubmit(event);
   }
 

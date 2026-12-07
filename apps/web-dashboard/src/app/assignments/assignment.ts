@@ -10,6 +10,7 @@ import {
   Error as ErrorComponent,
   Icon,
   Loader,
+  Toast,
 } from '#/ui';
 import { resolveCourseColor } from '@/shared';
 import { httpResource } from '@angular/common/http';
@@ -22,8 +23,13 @@ import { assignmentTypeInfo, dueParts, dueState } from './assignment-meta';
 import AssignmentSubmissionForm from './assignment-submission-form';
 import AssignmentSubmissionsList from './assignment-submissions-list';
 
+/** What a route parameter must look like to be a key, not an id (ACA-003). */
+const KEY_PATTERN = /^[A-Za-z0-9]+-\d+$/;
+
 type AssignmentDetail = {
   id: string;
+  /** ACA-003: short stable key such as `MAT7-12`. */
+  key: string;
   title: string;
   details: string;
   type: string;
@@ -76,6 +82,14 @@ type AssignmentDetail = {
                   <a class="font-medium text-ink hover:text-action hover:underline" [routerLink]="['/courses', assignment.course.id]">
                     {{ assignment.course.name }}
                   </a>
+                </div>
+                <!-- ACA-003 FR .2: the key above the title, with a button to copy it. -->
+                <div class="flex items-center gap-1">
+                  <span uiBadge class="font-mono" aria-label="Clave de la asignación">{{ assignment.key }}</span>
+                  <button uiButton variant="ghost" size="sm" type="button" (click)="copyKey(assignment.key)">
+                    <ui-icon name="copy" />
+                    Copiar clave
+                  </button>
                 </div>
                 <h1 id="assignment-title" class="text-2xl font-bold text-ink-strong md:text-3xl">{{ assignment.title }}</h1>
                 <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-ink">
@@ -208,6 +222,14 @@ type AssignmentDetail = {
             }
           </aside>
         </div>
+      } @else if (notFound()) {
+        <!-- BR-ACA-003.7: a key the caller may not see answers like a missing one. -->
+        <lib-empty-state
+          class="mt-4"
+          icon="search-x"
+          title="Asignación no encontrada"
+          description="Puede que se haya eliminado o que no tengas acceso."
+        />
       } @else if (assignmentResource.error()) {
         <lib-error (retry)="assignmentResource.reload()" [description]="assignmentResource.error()?.message" />
       } @else if (!assignmentResource.isLoading()) {
@@ -229,9 +251,20 @@ export default class Assignment {
   public id = input.required<string>();
   public auth = inject(Auth);
   private store = inject(Store);
+  private toast = inject(Toast);
+
+  /** The route parameter is an assignment key (`MAT7-12`, any case) rather than an id (ACA-003 FR .3). */
+  private readonly isKey = computed(() => KEY_PATTERN.test(this.id() ?? ''));
 
   public assignmentResource = httpResource<AssignmentDetail>(() => {
     if (!isValidId(this.id())) return undefined;
+    if (this.isKey()) {
+      const schoolId = this.store.currentSchoolId();
+      return {
+        url: `/api/v1/assignments/by-key/${encodeURIComponent(this.id())}`,
+        params: schoolId ? { schoolId } : undefined,
+      };
+    }
     return {
       url: `/api/v1/assignments/${this.id()}`,
       error: (err: Error) => {
@@ -240,6 +273,20 @@ export default class Assignment {
       },
     };
   });
+
+  protected readonly notFound = computed(() => {
+    const error = this.assignmentResource.error();
+    return !!error && (error as { status?: number }).status === 404 && this.isKey();
+  });
+
+  protected async copyKey(key: string) {
+    try {
+      await navigator.clipboard.writeText(key);
+      this.toast.showSuccess('Clave copiada');
+    } catch {
+      this.toast.showError('No se pudo copiar la clave');
+    }
+  }
 
   private timezone = computed(() => this.store.currentSchool()?.timezone ?? 'America/Panama');
 

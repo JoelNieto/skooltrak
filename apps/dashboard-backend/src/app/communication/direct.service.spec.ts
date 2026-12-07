@@ -1,3 +1,4 @@
+import { noMentions } from './test-mentions';
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
@@ -71,7 +72,7 @@ function setup(opts: { existing?: boolean } = {}) {
     directConversationReport: { count: jest.fn(async () => 0) },
     $transaction: jest.fn(async (ops: unknown[]) => [{ id: 'M1', createdAt: new Date() }, ops[1]]),
   };
-  return { service: new DirectService(prisma as never), prisma, created };
+  return { service: new DirectService(prisma as never, noMentions), prisma, created };
 }
 
 describe('DirectService (COM-003)', () => {
@@ -135,6 +136,69 @@ describe('DirectService (COM-003)', () => {
     expect(prisma.directConversation.update).toHaveBeenCalledWith({
       where: { id: 'D1' },
       data: expect.objectContaining({ parentLastReadAt: expect.any(Date), lastMessageAt: expect.any(Date) }),
+    });
+  });
+
+  describe('mentions (ACA-003-S02)', () => {
+    const mentioned = [{ key: 'MAT7-12', assignmentId: 'A1' }];
+    const stub = () => ({
+      resolveForAuthor: jest.fn(async () => mentioned),
+      forReader: jest.fn(async (_user: unknown, messages: { id: string }[]) =>
+        new Map(messages.map((m) => [m.id, [{ key: 'MAT7-12', assignmentId: 'A1', title: 'Guía 4: fracciones', courseName: 'Matemáticas 7°' }]])),
+      ),
+    });
+    const withMentions = (mentions: ReturnType<typeof stub>) => {
+      const base = setup();
+      return { ...base, service: new DirectService(base.prisma as never, mentions as never), mentions };
+    };
+
+    it("stores the author's mentions in the message's own write, with the child's school as context @FR-ACA-003.6", async () => {
+      const { service, prisma, mentions } = withMentions(stub());
+      prisma.directConversation.findFirst.mockResolvedValueOnce({
+        ...conversation,
+        student: { ...conversation.student, schoolId: 'S1' },
+      } as never);
+      await service.send(parent, 'D1', { body: ' Tengo una duda sobre mat7-12, gracias ' });
+      expect(mentions.resolveForAuthor).toHaveBeenCalledWith(parent, 'Tengo una duda sobre mat7-12, gracias', 'S1');
+      // The message and its mentions are one create inside the transaction with the conversation update.
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(prisma.directMessage.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          body: 'Tengo una duda sobre mat7-12, gracias',
+          mentions: { create: [{ key: 'MAT7-12', assignmentId: 'A1' }] },
+        }),
+      });
+    });
+
+    it("uses an inbox conversation's school, and none for a conversation without child or school @BR-ACA-003.6", async () => {
+      const { service, prisma, mentions } = withMentions(stub());
+      prisma.directConversation.findFirst.mockResolvedValueOnce({ ...conversation, schoolId: 'S2' } as never);
+      await service.send(parent, 'D1', { body: 'MAT7-12' });
+      expect(mentions.resolveForAuthor).toHaveBeenLastCalledWith(parent, 'MAT7-12', 'S2');
+      prisma.directConversation.findFirst.mockResolvedValueOnce({ ...conversation, student: null } as never);
+      await service.send(parent, 'D1', { body: 'MAT7-12' });
+      expect(mentions.resolveForAuthor).toHaveBeenLastCalledWith(parent, 'MAT7-12', undefined);
+    });
+
+    it('writes no mention rows when none resolves @FR-ACA-003.6', async () => {
+      const none = { ...stub(), resolveForAuthor: jest.fn(async () => []) };
+      const { service, prisma } = withMentions(none as never);
+      await service.send(parent, 'D1', { body: 'Hola' });
+      expect(prisma.directMessage.create).toHaveBeenCalledWith({
+        data: { conversationId: 'D1', senderId: 'u-parent', body: 'Hola', createdAt: expect.any(Date) },
+      });
+    });
+
+    it('draws each message with the mentions the reader may see @FR-ACA-003.7', async () => {
+      const { service, prisma, mentions } = withMentions(stub());
+      prisma.directMessage.findMany.mockResolvedValueOnce([
+        { id: 'M1', body: 'Sobre MAT7-12', senderId: 'u-parent', sender: person('u-parent'), createdAt: new Date(), mentions: mentioned },
+      ] as never);
+      const detail = await service.get(teacher, 'D1');
+      expect(mentions.forReader).toHaveBeenCalledTimes(1);
+      // ACA-003-S04: the conversation's child goes along, for a parent's chips to open first.
+      expect(mentions.forReader).toHaveBeenCalledWith(teacher, [expect.objectContaining({ id: 'M1' })], { studentId: 'st-1' });
+      expect(detail.messages[0].mentions).toEqual([expect.objectContaining({ key: 'MAT7-12', title: 'Guía 4: fracciones' })]);
     });
   });
 });

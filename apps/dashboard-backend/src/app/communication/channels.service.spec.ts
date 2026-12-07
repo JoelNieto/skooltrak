@@ -1,3 +1,4 @@
+import { noMentions } from './test-mentions';
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -104,7 +105,7 @@ function setup(opts: { channel?: ReturnType<typeof channel> | null; manages?: bo
     },
     user: { findMany: jest.fn(async () => []) },
   };
-  return { service: new ChannelsService(prisma as never), prisma, created, replies, reads };
+  return { service: new ChannelsService(prisma as never, noMentions), prisma, created, replies, reads };
 }
 
 const input = (over: Record<string, unknown> = {}) =>
@@ -258,6 +259,75 @@ describe('ChannelsService (COM-003)', () => {
     it('does not post to an archived channel @FR-COM-003.5', async () => {
       const { service } = setup({ manages: true, channel: channel({ archivedAt: new Date() }) });
       await expect(service.createPost(admin, 'CH1', { body: 'Hola' })).rejects.toThrow(new ForbiddenException(ARCHIVED));
+    });
+  });
+
+  describe('mentions (ACA-003-S02)', () => {
+    const mentioned = [{ key: 'MAT7-12', assignmentId: 'A1' }];
+    const stub = () => ({
+      resolveForAuthor: jest.fn(async () => mentioned),
+      forReader: jest.fn(async (_user: unknown, messages: { id: string }[]) =>
+        new Map(messages.map((m) => [m.id, [{ key: 'MAT7-12', assignmentId: 'A1', title: 'Guía 4', courseName: 'Matemáticas' }]])),
+      ),
+    });
+    const withMentions = (mentions: ReturnType<typeof stub>, opts: Parameters<typeof setup>[0] = {}) => {
+      const base = setup(opts);
+      return { ...base, service: new ChannelsService(base.prisma as never, mentions as never), mentions };
+    };
+
+    it("resolves a post's keys as its author in the channel's school, stored in the post's own write @FR-ACA-003.6", async () => {
+      const { service, prisma, mentions } = withMentions(stub(), { manages: true });
+      const posts = prisma as unknown as { channelPost: { create: jest.Mock } };
+      posts.channelPost.create = jest.fn(async ({ data }) => ({
+        id: 'P9',
+        body: data.body,
+        createdAt: new Date(),
+        requiresConfirmation: false,
+        pinned: false,
+        author: null,
+        mentions: [{ key: 'MAT7-12', assignmentId: 'A1' }],
+      }));
+      const post = await service.createPost(teacher, 'CH1', { body: ' Se extiende #mat7-12 ' });
+      expect(mentions.resolveForAuthor).toHaveBeenCalledWith(teacher, 'Se extiende #mat7-12', 'S1');
+      // One create call: Prisma writes the nested mentions in the same transaction as the post.
+      expect(posts.channelPost.create).toHaveBeenCalledTimes(1);
+      expect(posts.channelPost.create.mock.calls[0][0].data).toEqual(
+        expect.objectContaining({
+          body: 'Se extiende #mat7-12',
+          mentions: { create: [{ key: 'MAT7-12', assignmentId: 'A1' }] },
+        }),
+      );
+      expect(post.mentions).toEqual([expect.objectContaining({ key: 'MAT7-12', title: 'Guía 4' })]);
+    });
+
+    it('stores no mention rows when nothing resolves, and leaves the body as written @FR-ACA-003.6', async () => {
+      const none = { ...stub(), resolveForAuthor: jest.fn(async () => []) };
+      const { service, replies } = withMentions(none as never);
+      await service.reply(parent, 'CH1', 'POST1', { body: ' ¿Alguien hizo MAT7-12? ' });
+      expect(none.resolveForAuthor).toHaveBeenCalledWith(parent, '¿Alguien hizo MAT7-12?', 'S1');
+      expect(replies).toEqual([{ postId: 'POST1', authorId: 'u-parent', threadUserId: 'u-parent', body: '¿Alguien hizo MAT7-12?' }]);
+    });
+
+    it('stores a reply with its mentions in one write, in the same school context @FR-ACA-003.6', async () => {
+      const { service, replies } = withMentions(stub());
+      await service.reply(parent, 'CH1', 'POST1', { body: 'Duda sobre MAT7-12' });
+      expect(replies).toEqual([expect.objectContaining({ body: 'Duda sobre MAT7-12', mentions: { create: mentioned } })]);
+    });
+
+    it('gives an ORGANIZATION channel no school context @BR-ACA-003.6', async () => {
+      const { service, mentions } = withMentions(stub(), { channel: channel({ scope: 'ORGANIZATION', schoolId: null }) });
+      await service.reply(parent, 'CH1', 'POST1', { body: 'MAT7-12' });
+      expect(mentions.resolveForAuthor).toHaveBeenCalledWith(parent, 'MAT7-12', null);
+    });
+
+    it("draws the replies' mentions for the reader @FR-ACA-003.7", async () => {
+      const { service, prisma, mentions } = withMentions(stub());
+      prisma.channelReply.findMany.mockResolvedValueOnce([
+        { id: 'R1', body: 'MAT7-12', authorId: 'u-parent', threadUserId: 'u-parent', createdAt: new Date(), author: null, threadUser: null, mentions: mentioned },
+      ] as never);
+      const threads = await service.replies(parent, 'CH1', 'POST1');
+      expect(mentions.forReader).toHaveBeenCalledTimes(1);
+      expect(threads[0].replies[0].mentions).toEqual([expect.objectContaining({ key: 'MAT7-12', title: 'Guía 4' })]);
     });
   });
 

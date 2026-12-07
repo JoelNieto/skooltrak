@@ -35,6 +35,7 @@ export const TABLES = [
   'attendanceRecord',
   'file',
   'assignment',
+  'assignmentKeySequence',
   'assignmentDate',
   'assignmentSubmission',
   'grade',
@@ -110,6 +111,8 @@ export interface DemoCourse {
   id: string;
   subject: SubjectKey;
   name: string;
+  /** The course's code (its assignment keys start with it, ACA-003). */
+  code: string;
   level: number;
   group: DemoGroup;
   teacher: DemoTeacher;

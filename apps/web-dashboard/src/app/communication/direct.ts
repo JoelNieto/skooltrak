@@ -5,6 +5,7 @@ import {
   Button,
   EmptyState,
   Icon,
+  MentionTrigger,
   MessageBubble,
   PageHeader,
   Spinner,
@@ -31,6 +32,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import Auth from '../auth/auth';
 import { errorMessage } from './channel-form';
+import { injectAssignmentMentions } from './assignment-mention-source';
 import { CommunicationApi } from './communication-api';
 import { ParentContext } from '../parent/parent-context.service';
 
@@ -58,6 +60,7 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
     Spinner,
     EmptyState,
     MessageBubble,
+    MentionTrigger,
     ThreadComposer,
     ThreadScrollPane,
     UiCheckbox,
@@ -297,9 +300,13 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
                     name="body"
                     aria-label="Mensaje"
                     placeholder="Escribe tu mensaje…"
+                    [uiMentionTrigger]="mentions()"
                     [ngModel]="draft()"
                     (ngModelChange)="draft.set($event)"
                   ></textarea>
+                  @if (mentions(); as source) {
+                    <p class="text-xs text-ink-muted">{{ source.hint }}</p>
+                  }
                   @if (!toSchool()) {
                     <!-- COM-004 FR .6 / Q7: what to expect; informational only. -->
                     <p class="text-xs text-ink-muted">
@@ -418,6 +425,7 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
               @for (m of c.messages; track m.id) {
                 <lib-message-bubble
                   [body]="m.body"
+                  [mentions]="m.mentions"
                   [senderName]="m.sender?.name ?? ''"
                   [sentAt]="(m.createdAt | date: 'short') + (m.mine && m.readByCounterpart ? ' · Leído' : '')"
                   [mine]="m.mine"
@@ -434,7 +442,7 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
                   <ui-icon name="clock" /> Horario de atención: {{ c.officeHours }}
                 </p>
               }
-              <lib-thread-composer [disabled]="sending()" (send)="send($event)" />
+              <lib-thread-composer [disabled]="sending()" [mentions]="mentions()" (send)="send($event)" />
             } @else {
               <!-- COM-004 FR .4, BR .11: closed when the teacher no longer teaches the child. -->
               <div class="p-3 border-t border-line">
@@ -536,6 +544,12 @@ export default class Direct {
   readonly teacherUserId = signal<string | null>(null);
   readonly selectedTeacher = computed(() => (this.teachers.value() ?? []).find((t) => t.userId === this.teacherUserId()) ?? null);
   readonly draft = signal('');
+  /** ACA-003 FR .8, BR .11: `#` suggestions, ranked by the child the conversation is about. */
+  protected readonly mentions = injectAssignmentMentions(() => {
+    if (this.picking()) return { studentId: this.childId(), schoolId: this.inboxSchools.value()?.[0]?.id };
+    const c = this.conversation.value();
+    return { studentId: c?.student?.id, schoolId: c?.school?.id };
+  });
   // ── COM-004-S02: parent → school inbox ──
   readonly inboxSchools = resource({
     params: () => {

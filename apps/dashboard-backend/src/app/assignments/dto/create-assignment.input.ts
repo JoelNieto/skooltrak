@@ -1,5 +1,5 @@
 import { $Enums, Prisma } from '@generated/prisma';
-export class CreateAssignmentInput implements Prisma.AssignmentUncheckedCreateInput {
+export class CreateAssignmentInput implements Omit<Prisma.AssignmentUncheckedCreateInput, 'key' | 'keyNumber'> {
     title: string;
     details: string;
     type: $Enums.AssignmentType;

@@ -18,6 +18,7 @@ function assignment(patch: Partial<ParentAssignmentDetail> = {}): ParentAssignme
     course: { id: 'c-math', name: 'Matemáticas 7° E2E', subjectName: 'Matemáticas', code: 'MAT', color: 'TEAL', icon: 'sigma', teacherName: 'Luis Herrera' },
     teacherUserId: 'user-luis',
     id: 'a-1',
+    key: 'MAT-12',
     title: 'Taller de fracciones',
     type: 'HOMEWORK',
     details: '<p>Resolver la guía. <a href="https://example.test/guia">Guía</a></p>',
@@ -74,6 +75,7 @@ describe('AssignmentPage (MOB-003-S08)', () => {
   it('@FR-MOB-003.15 shows the course, the title, the status, the due date and the instructions', async () => {
     const el = await render(assignment());
     expect(el.querySelector('h1')?.textContent).toContain('Taller de fracciones');
+    expect(el.querySelector('[data-testid="assignment-key"]')?.textContent?.trim()).toBe('MAT-12'); // ACA-003 FR .2
     expect(el.textContent).toContain('Matemáticas · Ana');
     expect(el.querySelector('[data-testid="assignment-status"]')?.textContent).toContain('Pendiente');
     expect(el.querySelector('[data-testid="assignment-due"]')?.textContent?.trim()).toMatch(/^[A-ZÁÉÍÓÚ][a-záéíóú]+ \d{1,2} de noviembre$/);

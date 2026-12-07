@@ -85,6 +85,24 @@ describe('offlineInterceptor', () => {
     expect(kept?.body.messages.map((m) => m.id)).toEqual(messages.slice(10).map((m) => m.id));
   });
 
+  it('@FR-ACA-003.7 keeps a conversation’s and a channel’s mentions as the server returned them, and serves them offline', async () => {
+    const mention = { key: 'MAT7-12', assignmentId: 'A1', title: 'Guía 4', courseName: 'Mate', courseId: 'C1', studentId: 'S1' };
+    const direct = { id: 'd1', messages: [{ id: 'm1', body: 'MAT7-12', createdAt: '2026-12-01T10:00:00Z', mentions: [mention] }] };
+    const channel = { id: 'c1', posts: [{ id: 'p1', body: 'MAT7-12', createdAt: '2026-12-01T10:00:00Z', mentions: [mention] }] };
+    for (const [url, body] of [
+      ['/api/v1/communication/direct/d1', direct],
+      ['/api/v1/communication/channels/c1', channel],
+    ] as const) {
+      const loaded = firstValueFrom(http.get(url));
+      ctl.expectOne(url).flush(body);
+      await loaded;
+      expect(cache.read(url)?.body).toEqual(body);
+      const offline = firstValueFrom(http.get(url));
+      noConnection(url);
+      expect(await offline).toEqual(body);
+    }
+  });
+
   it('never keeps a write, and a failed write still fails (nothing is queued)', async () => {
     const send = firstValueFrom(http.post('/api/v1/communication/direct/d1/messages', { body: 'hola' }));
     noConnection('/api/v1/communication/direct/d1/messages');

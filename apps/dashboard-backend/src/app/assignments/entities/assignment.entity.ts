@@ -6,6 +6,10 @@ import { AssignmentDate } from './assignment-date.entity';
 export class Assignment
 {
     id: string;
+    /** Short stable key such as `MAT7-12` (ACA-003). */
+    key: string;
+    /** The number in `key`, counted per school and prefix. */
+    keyNumber: number;
     title: string;
     details: string;
     type: $Enums.AssignmentType;

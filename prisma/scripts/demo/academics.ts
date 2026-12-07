@@ -191,7 +191,29 @@ export function buildCoursework(ctx: Ctx, attendance: AttendanceLog): DemoAssign
   }
 
   writeGrades(ctx, columns, attendance);
+  numberAssignments(ctx);
   return assignments;
+}
+
+/**
+ * ACA-003: keys `{PREFIX}-{n}` per school and course code, in creation order (as the migration
+ * backfill does), and the sequence rows that continue from there.
+ */
+function numberAssignments(ctx: Ctx): void {
+  const w = ctx.world;
+  const codes = new Map(ctx.courses.map((c) => [c.id, c.code]));
+  const rows = [...w.rows.get('assignment')!].sort(
+    (a, b) => (a.createdAt as Date).getTime() - (b.createdAt as Date).getTime() || String(a.id).localeCompare(String(b.id)),
+  );
+  const last = new Map<string, number>();
+  for (const row of rows) {
+    const prefix = (codes.get(row.courseId as string) ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'T';
+    const n = (last.get(prefix) ?? 0) + 1;
+    last.set(prefix, n);
+    row.key = `${prefix}-${n}`;
+    row.keyNumber = n;
+  }
+  for (const [prefix, n] of last) w.addRaw('assignmentKeySequence', { schoolId: ctx.schoolId, prefix, last: n });
 }
 
 function isCore(subject: SubjectKey): boolean {

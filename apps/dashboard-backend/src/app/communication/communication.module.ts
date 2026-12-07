@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { AssignmentAccessService } from '../assignments/assignment-access.service';
+import { AssignmentMentionsService } from '../assignments/assignment-mentions';
 import { PrismaModule } from '../prisma.module';
 import { AssignmentChannelsService } from './assignment-channels.service';
 import { ChannelsService } from './channels.service';
@@ -14,7 +16,9 @@ import { InboxService } from './inbox.service';
   controllers: [CommunicationController, InboxController],
   imports: [PrismaModule],
   // COM-003-S05: the hourly confirmation reminders (FR .21).
-  providers: [ChannelsService, DirectService, InboxService, InboxCategoriesService, AssignmentChannelsService, ConfirmationRemindersService],
+  // ACA-003-S02: mentions need the assignment visibility rule; both are stateless, so the module carries its own copy
+  // (AssignmentsModule imports this one, so it can't import that one back).
+  providers: [AssignmentAccessService, AssignmentMentionsService, ChannelsService, DirectService, InboxService, InboxCategoriesService, AssignmentChannelsService, ConfirmationRemindersService],
   exports: [ChannelsService, DirectService, AssignmentChannelsService],
 })
 export class CommunicationModule {}

@@ -3,7 +3,8 @@ import { Badge } from '#/ui/badge';
 import { Button } from '#/ui/button';
 import { Icon } from '#/ui/icon';
 import { Skeleton } from '#/ui/skeleton';
-import { DirectConversationDetail, PARENT_INBOX_STATUS_LABELS } from '@/shared';
+import { DirectConversationDetail, extractKeys, PARENT_INBOX_STATUS_LABELS } from '@/shared';
+import { MessageText } from '@/ui';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { afterNextRender, Component, computed, inject, Injector, input, signal, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -11,6 +12,7 @@ import { firstValueFrom, tap } from 'rxjs';
 import { MySchools } from '../core/my-schools';
 import { Unread } from '../core/unread';
 import { Composer } from './composer';
+import { mentionLink } from './mention-link';
 import { byDay, clockTime, personInitials, RowAvatar as Avatar, rowSchool } from './message-rows';
 import { RowAvatar } from './row-avatar';
 import { sendErrorText } from './send-error';
@@ -28,7 +30,7 @@ import { Haptics } from '../core/haptics';
  */
 @Component({
   selector: 'mob-direct-view',
-  imports: [Alert, Badge, Button, Composer, Icon, RowAvatar, Skeleton, ThreadBar],
+  imports: [Alert, Badge, Button, Composer, Icon, MessageText, RowAvatar, Skeleton, ThreadBar],
   template: `
     <div class="page" data-testid="direct" [class.with-composer]="open()">
       @if (conversation.error()) {
@@ -57,7 +59,7 @@ import { Haptics } from '../core/haptics';
                 @if (!m.mine && m.sender && m.sender.name !== c.counterpart.name) {
                   <span class="sender">{{ m.sender.name }}</span>
                 }
-                <p class="bubble">{{ m.body }}</p>
+                <lib-message-text class="bubble" [body]="m.body" [mentions]="m.mentions" [link]="mentionLink" chipClass="tap" />
                 <span class="stamp">
                   {{ time(m.createdAt) }}
                   @if (m.mine && m.readByCounterpart) {
@@ -217,6 +219,8 @@ export class DirectView {
   readonly #unread = inject(Unread);
   readonly #schools = inject(MySchools);
 
+  protected readonly mentionLink = mentionLink;
+
   /** Route parameter. */
   readonly id = input.required<string>();
 
@@ -282,6 +286,9 @@ export class DirectView {
       this.draft.set('');
       this.composer()?.reset();
       this.#haptics.success();
+      // ACA-003-S04: the answer to a send has no mentions; a message with a key shows as plain text until
+      // the conversation is read again, which brings the chip. Others have nothing to wait for.
+      if (extractKeys(body).length) this.conversation.reload();
       // FR-MOB-001.20: follow the sent message, only when Paula was already reading the end.
       if (wasAtBottom) afterNextRender(() => scrollToEnd(), { injector: this.#injector });
     } catch (error) {

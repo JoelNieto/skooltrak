@@ -54,6 +54,8 @@ export interface ChannelSummary extends ChannelSettings {
   courseId: string | null;
   /** ASSIGNMENT channels: their assignment (FR-COM-003.17). */
   assignmentId: string | null;
+  /** ASSIGNMENT channels: the assignment's key, e.g. `MAT7-12` (ACA-003 FR .2). */
+  assignmentKey: string | null;
   /** ASSIGNMENT channels: when they close, 3 days after the latest due date (BR-COM-003.11). */
   closesAt: string | null;
   /** Archived, or closed (BR-COM-003.11): readable, no new posts or replies. */
@@ -79,6 +81,23 @@ export interface ChannelPostStats {
   confirmed: number;
 }
 
+/**
+ * ACA-003 FR .6, .7: an assignment key found in a message, as the reader may see it (BR .10). Only
+ * the key when the reader may not see the assignment or it was deleted; never a title or course then.
+ * Always sent by the API since ACA-003-S02; optional so older clients and fixtures still compile.
+ */
+export interface MessageMention {
+  /** Upper case, e.g. `MAT7-12`. */
+  key: string;
+  assignmentId?: string;
+  title?: string;
+  courseName?: string;
+  /** ACA-003-S04: the assignment's course, for readers who may see it. */
+  courseId?: string;
+  /** ACA-003-S04: for a parent, the child whose assignment page it opens (the conversation's child when they see it). */
+  studentId?: string;
+}
+
 export interface ChannelPost {
   id: string;
   body: string;
@@ -93,6 +112,7 @@ export interface ChannelPost {
   /** Replies the caller can see. */
   replyCount: number;
   stats: ChannelPostStats | null;
+  mentions?: MessageMention[];
 }
 
 export interface ChannelDetail extends ChannelSummary {
@@ -108,6 +128,7 @@ export interface ChannelReply {
   /** True when the author manages the channel. */
   fromManager: boolean;
   createdAt: string;
+  mentions?: MessageMention[];
 }
 
 /** One member's conversation under a post in a PRIVATE channel, or the whole list in a PUBLIC one. */
@@ -188,6 +209,7 @@ export interface DirectMessage {
   createdAt: string;
   /** The other side has read it (only for the caller's own messages). */
   readByCounterpart: boolean;
+  mentions?: MessageMention[];
 }
 
 export interface DirectConversationDetail extends DirectConversationSummary {
@@ -246,7 +268,7 @@ export interface DirectReview {
   staff: CommPerson;
   parent: CommPerson;
   student: { id: string; name: string } | null;
-  messages: { id: string; body: string; sender: CommPerson | null; createdAt: string }[];
+  messages: { id: string; body: string; sender: CommPerson | null; createdAt: string; mentions?: MessageMention[] }[];
   reports: DirectReport[];
   accesses: { admin: CommPerson; accessedAt: string }[];
 }
@@ -339,6 +361,7 @@ export interface InboxMessage {
   fromParent: boolean;
   mine: boolean;
   createdAt: string;
+  mentions?: MessageMention[];
 }
 
 export interface InboxConversationDetail extends InboxConversationSummary {

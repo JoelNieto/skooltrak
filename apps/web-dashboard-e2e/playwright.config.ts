@@ -84,7 +84,7 @@ export default defineConfig({
       name: 'mobile',
       use: { ...devices['Pixel 7'], baseURL: process.env['MOBILE_BASE_URL'] || `http://localhost:${E2E_MOBILE_PORT}` },
       testMatch: /\/mobile\/.*\.spec\.ts$/,
-      testIgnore: /\.after\.spec\.ts$/,
+      testIgnore: [/\.after\.spec\.ts$/, /\.after-mentions\.spec\.ts$/],
     },
     // MOB-002-S01 writes to Paula, so it runs last, after every spec that counts her messages.
     // One file at a time: these specs all write to Paula, and `notifications.after` counts her
@@ -104,15 +104,16 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['chromium'],
       testMatch: /\.after\.spec\.ts$/,
-      testIgnore: [/\/mobile\//, /assignment-channels\.after\.spec\.ts$/, /finance-(payments|checkout|void)\.after\.spec\.ts$/],
+      testIgnore: [/\/mobile\//, /assignment-(channels|keys|mentions|suggestions)\.after\.spec\.ts$/, /finance-(payments|checkout|void)\.after\.spec\.ts$/],
     },
     // COM-003-S02 creates assignment Q&A channels on the teacher's course, which the course page's
     // Canales tab counts (ACA-001 FR .29); it runs once `after` is done so those counts stay stable.
+    // ACA-003-S01's assignment-keys.after creates assignments too (and so their channels).
     {
       name: 'after-assignments',
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['after'],
-      testMatch: /assignment-channels\.after\.spec\.ts$/,
+      testMatch: /assignment-(channels|keys)\.after\.spec\.ts$/,
     },
     // FIN-001-S03 pays charges whose balances the FIN-001-S01/S02 specs assert, so it runs once
     // `after` is done.
@@ -135,6 +136,25 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['after-checkout'],
       testMatch: /finance-void\.after\.spec\.ts$/,
+    },
+    // ACA-003-S02 writes messages and channels (and a direct message from Paula, whom the mobile
+    // specs count), so it runs once everything else, mobile-after included, is done. ACA-003-S03's
+    // suggestions spec creates channels only (no direct messages), and lives here with it.
+    {
+      name: 'after-mentions',
+      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['after-assignments', 'mobile-after'],
+      testMatch: /assignment-(mentions|suggestions)\.after\.spec\.ts$/,
+    },
+    // ACA-003-S04: Paula's app shows the chips of a direct message the teacher writes to her. Paula's
+    // messages are counted by the other mobile specs, so it runs after `mobile-after` and the
+    // ACA-003-S02 spec (which writes to her too).
+    {
+      name: 'after-mentions-mobile',
+      workers: 1,
+      use: { ...devices['Pixel 7'], baseURL: process.env['MOBILE_BASE_URL'] || `http://localhost:${E2E_MOBILE_PORT}` },
+      dependencies: ['after-mentions'],
+      testMatch: /\/mobile\/.*\.after-mentions\.spec\.ts$/,
     },
   ],
 });

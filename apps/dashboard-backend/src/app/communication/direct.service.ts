@@ -16,6 +16,7 @@ import {
 } from '@/shared';
 import { Prisma } from '@generated/prisma';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { AssignmentMentionsService, MENTION_SELECT, mentionsCreate } from '../assignments/assignment-mentions';
 import { PrismaService } from '../prisma.service';
 import { notifyDirectMessage, notifyInBackground } from '../notifications/parent-notifications';
 import { PushService } from '../push/push.service';
@@ -68,7 +69,8 @@ const CONVERSATION_INCLUDE = {
   parentUser: PERSON,
   school: { select: { id: true, name: true } },
   category: { select: { name: true } },
-  student: { select: { id: true, firstName: true, fatherName: true } },
+  // `schoolId`: the school context of a mention in a conversation about a child (ACA-003 BR .6).
+  student: { select: { id: true, firstName: true, fatherName: true, schoolId: true } },
   messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { body: true, senderId: true, createdAt: true } },
 } satisfies Prisma.DirectConversationInclude;
 
@@ -111,6 +113,7 @@ const staffSide = (c: { staffUser: Parameters<typeof who>[0]; school?: { name: s
 export class DirectService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly mentions: AssignmentMentionsService,
     // MOB-002: optional so unit tests can build the service with Prisma alone.
     @Optional() private readonly push?: PushService,
   ) {}
@@ -428,8 +431,10 @@ export class DirectService {
       where: { conversationId },
       orderBy: { createdAt: 'desc' },
       take: MAX_MESSAGES,
-      include: { sender: PERSON },
+      include: { sender: PERSON, mentions: MENTION_SELECT },
     });
+    // ACA-003-S04: a parent's chips open the conversation's child first.
+    const mentioned = await this.mentions.forReader(me, messages, { studentId: conversation.studentId });
     const [openReports, open, officeHours] = await Promise.all([
       this.prisma.directConversationReport.count({ where: { conversationId, resolvedAt: null } }),
       this.isOpen(conversation),
@@ -456,6 +461,7 @@ export class DirectService {
         sender: anonymise && m.senderId !== me.userId ? SCHOOL_STAFF : m.sender ? { id: m.sender.id, name: personName(m.sender) } : null,
         createdAt: m.createdAt.toISOString(),
         readByCounterpart: m.senderId === me.userId && !!otherReadAt && otherReadAt >= m.createdAt,
+        mentions: mentioned.get(m.id) ?? [],
       })),
     };
   }
@@ -472,8 +478,13 @@ export class DirectService {
     if (!body) throw new BadRequestException(EMPTY_MESSAGE);
     if (!(await this.isOpen(conversation))) throw new ForbiddenException(CONVERSATION_CLOSED);
     const now = new Date();
+    // ACA-003 BR .6, .9: resolved as the author, stored in the same transaction as the message. The
+    // school context is the inbox's school, or the school of the child the conversation is about.
+    const mentioned = await this.mentions.resolveForAuthor(me, body, conversation.schoolId ?? conversation.student?.schoolId);
     const [message] = await this.prisma.$transaction([
-      this.prisma.directMessage.create({ data: { conversationId, senderId: me.userId, body, createdAt: now } }),
+      this.prisma.directMessage.create({
+        data: { conversationId, senderId: me.userId, body, createdAt: now, ...mentionsCreate(mentioned) },
+      }),
       this.prisma.directConversation.update({
         where: { id: conversationId },
         data: {
@@ -542,7 +553,7 @@ export class DirectService {
         where: { conversationId },
         orderBy: { createdAt: 'asc' },
         take: MAX_MESSAGES,
-        include: { sender: PERSON },
+        include: { sender: PERSON, mentions: MENTION_SELECT },
       }),
       this.prisma.directConversationReport.findMany({
         where: { conversationId },
@@ -556,12 +567,19 @@ export class DirectService {
         include: { adminUser: PERSON },
       }),
     ]);
+    const mentioned = await this.mentions.forReader(user, messages);
     return {
       conversationId,
       staff: staffSide(conversation),
       parent: who(conversation.parentUser) as { id: string; name: string },
       student: studentOf(conversation.student),
-      messages: messages.map((m) => ({ id: m.id, body: m.body, sender: who(m.sender), createdAt: m.createdAt.toISOString() })),
+      messages: messages.map((m) => ({
+        id: m.id,
+        body: m.body,
+        sender: who(m.sender),
+        createdAt: m.createdAt.toISOString(),
+        mentions: mentioned.get(m.id) ?? [],
+      })),
       reports: reports.map((r) => this.toReport(r)),
       accesses: accesses.map((a) => ({ admin: who(a.adminUser) as { id: string; name: string }, accessedAt: a.accessedAt.toISOString() })),
     };

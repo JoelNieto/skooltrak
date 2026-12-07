@@ -82,9 +82,17 @@ const ana = {
     { id: 'ec1', name: 'Tía Rosa', relationship: 'Tía', phone: '555-0102', priority: 1 },
     { id: 'ec2', name: 'Abuelo Luis', relationship: 'Abuelo', phone: '555-0104', priority: 2 },
   ],
-  bloodType: 'O+',
-  allergies: 'Maní',
-  medicalNotes: 'Asma leve',
+  health: {
+    bloodType: 'O+',
+    medications: 'Ibuprofeno',
+    emergencyPlanKey: 'student-health/org-1/ana/plan.pdf',
+    emergencyPlanName: 'plan.pdf',
+    emergencyPlanMime: 'application/pdf',
+    items: [
+      { id: 'h1', kind: 'ALLERGY', name: 'Maní', severity: 'SEVERA', showInClassroom: true },
+      { id: 'h2', kind: 'CONDITION', name: 'Asma', severity: 'LEVE', showInClassroom: false },
+    ],
+  },
   enrollmentCode: 'ABCD1234',
   enrollmentCodeGeneratedAt: 'then',
   classGroup: { id: 'G1', name: '5A', teacher: { userId: 'u-homeroom' }, studyPlan: { id: 'sp', gradeMetric: null, degree: null } },
@@ -123,7 +131,8 @@ function project(record: Record<string, any>, select: Select): Record<string, un
       } else if (key === 'studentGrades' && opts.where?.grade?.courseId?.in) {
         out[key] = value.filter((g: { grade: { courseId: string } }) => opts.where.grade.courseId.in.includes(g.grade.courseId));
       } else if (opts.select) {
-        out[key] = Array.isArray(value) ? value.map((v) => project(v, opts.select!)) : value && project(value, opts.select);
+        const rows = Array.isArray(value) && opts.where?.showInClassroom === true ? value.filter((v) => v.showInClassroom) : value;
+        out[key] = Array.isArray(rows) ? rows.map((v) => project(v, opts.select!)) : rows && project(rows, opts.select);
       } else out[key] = value;
     }
   }
@@ -320,8 +329,6 @@ describe('student profile — hidden sections are absent, not empty (BR .1)', ()
     ['address', ['admin', 'staff', 'guardian', 'self'], ['teacher', 'homeroom']],
     ['phone', ['admin', 'staff', 'guardian', 'self'], ['teacher', 'homeroom']],
     ['emergencyContacts', ['admin', 'staff', 'teacher', 'homeroom', 'guardian'], ['self']],
-    ['bloodType', ['admin', 'guardian'], ['staff', 'teacher', 'homeroom', 'self']],
-    ['medicalNotes', ['admin', 'guardian'], ['staff', 'teacher', 'homeroom', 'self']],
     ['enrollmentCode', ['admin'], ['staff', 'teacher', 'homeroom', 'guardian', 'self']],
     ['enrollmentCodeGeneratedAt', ['admin'], ['staff', 'teacher', 'homeroom', 'guardian', 'self']],
     ['birthDate', ['admin', 'staff', 'guardian', 'self'], ['teacher', 'homeroom']],
@@ -338,9 +345,9 @@ describe('student profile — hidden sections are absent, not empty (BR .1)', ()
     });
   });
 
-  it('gives allergies to every row that gets health alerts or the full record', async () => {
+  it('gives the classroom alerts to every row that gets health alerts or the full record', async () => {
     for (const user of [callers.admin, callers.staff, callers.teacher, callers.guardian, callers.self]) {
-      expect(await profile(user)).toHaveProperty('allergies', 'Maní');
+      expect((await profile(user)).health.alerts).toEqual([{ kind: 'ALLERGY', name: 'Maní', severity: 'SEVERA' }]);
     }
   });
 
@@ -396,10 +403,17 @@ describe('student profile — hidden sections are absent, not empty (BR .1)', ()
     const { service, prisma } = build(callers.teacher);
     await service.findOne('ana');
     const [{ select }] = prisma.student.findUniqueOrThrow.mock.calls[0] as unknown as [{ select: Select }];
-    for (const column of ['documentId', 'address', 'phone', 'bloodType', 'medicalNotes', 'enrollmentCode', 'emergencyContactName', 'emergencyContactPhone']) {
+    for (const column of ['documentId', 'address', 'phone', 'bloodType', 'allergies', 'medicalNotes', 'enrollmentCode', 'emergencyContactName', 'emergencyContactPhone']) {
       expect(select).not.toHaveProperty(column);
     }
-    expect(select).toMatchObject({ allergies: true, emergencyContacts: expect.anything(), birthDate: true });
+    expect(select).toMatchObject({ emergencyContacts: expect.anything(), birthDate: true });
+    // The alerts row reads only the shown items and the plan key from the database (BR .7).
+    expect(select['health']).toEqual({
+      select: {
+        emergencyPlanKey: true,
+        items: { where: { showInClassroom: true }, select: { kind: true, name: true, severity: true }, orderBy: { position: 'asc' } },
+      },
+    });
   });
 });
 
@@ -468,25 +482,26 @@ describe('student update — never writes what the caller could not read', () =>
     id: 'ana',
     firstName: 'Ana',
     address: 'Calle 2',
+    // The old health columns are never written, whoever the caller is (PPL-002-S04).
     allergies: 'Ninguna',
-    bloodType: '',
-    medicalNotes: '',
+    bloodType: 'A+',
+    medicalNotes: 'Nada',
     emergencyContactName: 'X',
   };
 
-  it('drops blood type and medical notes for staff, keeps what they can read', async () => {
+  it('ignores the old health columns and the legacy contact, keeps what staff can read', async () => {
     const { service, prisma } = build(callers.staff);
     await service.update('ana', body as never);
     const [{ data }] = prisma.student.update.mock.calls[0] as unknown as [{ data: Record<string, unknown> }];
     // The legacy single-contact field in the body is ignored: the list has its own endpoint.
-    expect(data).toEqual({ firstName: 'Ana', address: 'Calle 2', allergies: 'Ninguna' });
+    expect(data).toEqual({ firstName: 'Ana', address: 'Calle 2' });
   });
 
-  it('writes everything for an admin', async () => {
+  it('writes no health column for an admin either', async () => {
     const { service, prisma } = build(callers.admin);
     await service.update('ana', body as never);
     const [{ data }] = prisma.student.update.mock.calls[0] as unknown as [{ data: Record<string, unknown> }];
-    expect(data).toMatchObject({ bloodType: '', medicalNotes: '' });
+    expect(data).toEqual({ firstName: 'Ana', address: 'Calle 2' });
   });
 
   it('does not answer a staff update with guardians phones and emails', async () => {
@@ -504,10 +519,8 @@ describe('student update — never writes what the caller could not read', () =>
 
   it('lists the writable columns each row cannot read in full', () => {
     expect(unreadableFields(sectionsFor('admin'))).toEqual([]);
-    expect(unreadableFields(sectionsFor('staff'))).toEqual(['bloodType', 'medicalNotes']);
-    expect(unreadableFields(sectionsFor('teacher'))).toEqual(
-      expect.arrayContaining(['documentId', 'address', 'phone', 'bloodType', 'medicalNotes']),
-    );
+    expect(unreadableFields(sectionsFor('staff'))).toEqual([]);
+    expect(unreadableFields(sectionsFor('teacher'))).toEqual(['documentId', 'birthDate', 'address', 'phone']);
   });
 });
 
@@ -527,7 +540,8 @@ describe('student profile — permission upgrades (S02)', () => {
   ])('%s with VIEW_STUDENT_HEALTH reads the full health record', async (_n, base) => {
     const result = await profile(withPerms(base, Perm.VIEW_STUDENT_HEALTH));
     expect(result.sections.health).toBe('full');
-    expect(result).toMatchObject({ bloodType: 'O+', allergies: 'Maní', medicalNotes: 'Asma leve' });
+    expect(result.health).toMatchObject({ bloodType: 'O+', medications: 'Ibuprofeno' });
+    expect(result.health.items.map((i: { name: string }) => i.name)).toEqual(['Maní', 'Asma']);
     // The other upgrade is not implied.
     expect(result.sections.guardianContact).toBe('names');
     expect('phone' in result.parents[0]).toBe(false);
@@ -541,7 +555,7 @@ describe('student profile — permission upgrades (S02)', () => {
     expect(result.sections.guardianContact).toBe('full');
     expect(result.parents[0]).toMatchObject({ phone: '555-0103', email: 'paco@x.test' });
     expect(result.sections.health).toBe('alerts');
-    expect(Object.keys(result)).not.toContain('medicalNotes');
+    expect(result.health).not.toHaveProperty('medications');
   });
 
   it('upgrades nothing else for staff and teachers', async () => {
@@ -573,7 +587,7 @@ describe('student profile — permission upgrades (S02)', () => {
       expect(await service.resolveAccess('ana')).toMatchObject({ row: 'teacher', courseIds: ['C1'] });
       const result = await profile(nurseTeacher);
       expect(result.sections).toMatchObject({ documentId: 'none', health: 'full', grades: 'own' });
-      expect(result.medicalNotes).toBe('Asma leve');
+      expect(result.health.medications).toBe('Ibuprofeno');
       expect(ids(result.studentGrades)).toEqual(['sg1']);
     });
 
@@ -596,7 +610,7 @@ describe('student profile — permission upgrades (S02)', () => {
   });
 });
 
-describe('student update — health fields follow VIEW_STUDENT_HEALTH (S02)', () => {
+describe('student update — contact and health reads (S02, S04)', () => {
   const body = { id: 'ana', firstName: 'Ana', allergies: 'Ninguna', bloodType: 'A+', medicalNotes: 'Nada' };
   const written = async (user: Caller) => {
     const { service, prisma } = build(user);
@@ -607,16 +621,10 @@ describe('student update — health fields follow VIEW_STUDENT_HEALTH (S02)', ()
   it.each([
     ['staff', callers.staff],
     ['a TEACHER with MANAGE_STUDENTS', { ...callers.teacher, permissions: [Perm.MANAGE_STUDENTS] }],
-  ])('drops blood type and medical notes for %s without it', async (_n, user) => {
-    expect((await written(user)).data).toEqual({ firstName: 'Ana', allergies: 'Ninguna' });
-  });
-
-  it.each([
-    ['staff', callers.staff],
-    ['a TEACHER with MANAGE_STUDENTS', { ...callers.teacher, permissions: [Perm.MANAGE_STUDENTS] }],
-  ])('writes them for %s with it', async (_n, user) => {
+  ])('never writes the old health columns, with or without VIEW_STUDENT_HEALTH (%s)', async (_n, user) => {
+    expect((await written(user)).data).toEqual({ firstName: 'Ana' });
     const { data } = await written({ ...user, permissions: [...(user.permissions ?? []), Perm.VIEW_STUDENT_HEALTH] });
-    expect(data).toMatchObject({ bloodType: 'A+', medicalNotes: 'Nada' });
+    expect(data).toEqual({ firstName: 'Ana' });
   });
 
   it("answers with guardians' phones and emails only for VIEW_STUDENT_CONTACT", async () => {
@@ -630,7 +638,7 @@ describe('student update — health fields follow VIEW_STUDENT_HEALTH (S02)', ()
 
   it('lists the unreadable columns by permission', () => {
     expect(unreadableFields(sectionsFor('staff', false, [Perm.VIEW_STUDENT_HEALTH]))).toEqual([]);
-    expect(unreadableFields(sectionsFor('staff', false, [Perm.VIEW_STUDENT_CONTACT]))).toEqual(['bloodType', 'medicalNotes']);
+    expect(unreadableFields(sectionsFor('staff', false, [Perm.VIEW_STUDENT_CONTACT]))).toEqual([]);
   });
 });
 
@@ -684,7 +692,7 @@ describe('student profile — sensitive-read log (FR .6, BR .4)', () => {
     const { service, prisma } = build(callers.admin);
     prisma.profileAccessLog.createMany.mockRejectedValueOnce(new Error('db down'));
     const result = (await service.findOne('ana')) as Record<string, any>;
-    expect(result.medicalNotes).toBe('Asma leve');
+    expect(result.health.medications).toBe('Ibuprofeno');
   });
 
   it('never updates or deletes log rows', async () => {
@@ -828,5 +836,68 @@ describe('GET /students/:id/summary — same access as the profile (PPL-002-S01,
     const { call, summary } = endpoint(user);
     await expect(call()).rejects.toEqual(expect.objectContaining({ message: STUDENT_DENIED, status: 403 }));
     expect(summary).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * PPL-002-S04: the profile's `health` section. Full access gets the record; every other row gets the
+ * classroom alerts only (BR .7), and only the student never learns of the emergency plan.
+ */
+describe('student profile — structured health (PPL-002-S04)', () => {
+  const LEAKS = ['Asma', 'O+', 'Ibuprofeno', 'student-health/', 'plan.pdf', 'h1', 'h2', 'showInClassroom', 'bloodType', 'medications'];
+
+  it.each([
+    ['staff', callers.staff, true],
+    ['a course teacher', callers.teacher, true],
+    ['the homeroom teacher', homeroom, true],
+    ['the student', callers.self, false],
+  ])('%s gets only the alerts: no hidden item, blood type, medications or plan key', async (_n, user, planFlag) => {
+    const { health } = await profile(user);
+    expect(health).toEqual({
+      alerts: [{ kind: 'ALLERGY', name: 'Maní', severity: 'SEVERA' }],
+      ...(planFlag ? { hasEmergencyPlan: true } : {}),
+    });
+    expect(JSON.stringify(health)).not.toMatch(new RegExp(LEAKS.map((l) => l.replace(/[+/.]/g, '\\$&')).join('|')));
+    expect(JSON.stringify(await profile(user))).not.toMatch(/Asma|Ibuprofeno|student-health\//);
+  });
+
+  it.each([
+    ['admin', callers.admin],
+    ['guardian', callers.guardian],
+  ])('%s gets the full record with the alerts and no storage key', async (_n, user) => {
+    const { health } = await profile(user);
+    expect(health).toEqual({
+      alerts: [{ kind: 'ALLERGY', name: 'Maní', severity: 'SEVERA' }],
+      hasEmergencyPlan: true,
+      bloodType: 'O+',
+      medications: 'Ibuprofeno',
+      items: [
+        { id: 'h1', kind: 'ALLERGY', name: 'Maní', severity: 'SEVERA', showInClassroom: true },
+        { id: 'h2', kind: 'CONDITION', name: 'Asma', severity: 'LEVE', showInClassroom: false },
+      ],
+      emergencyPlan: { name: 'plan.pdf', mimeType: 'application/pdf' },
+    });
+    expect(JSON.stringify(health)).not.toContain('student-health/');
+  });
+
+  it('reports no plan and no alerts for a student without a record', async () => {
+    const original = ana.health;
+    (ana as Record<string, unknown>)['health'] = null;
+    try {
+      expect((await profile(callers.teacher)).health).toEqual({ alerts: [], hasEmergencyPlan: false });
+      expect((await profile(callers.admin)).health).toMatchObject({ alerts: [], hasEmergencyPlan: false, items: [], emergencyPlan: null, bloodType: '' });
+    } finally {
+      (ana as Record<string, unknown>)['health'] = original;
+    }
+  });
+
+  it('hides a plan-less alerts row from the plan link', async () => {
+    const original = ana.health.emergencyPlanKey;
+    (ana.health as Record<string, unknown>)['emergencyPlanKey'] = null;
+    try {
+      expect((await profile(callers.teacher)).health.hasEmergencyPlan).toBe(false);
+    } finally {
+      ana.health.emergencyPlanKey = original;
+    }
   });
 });

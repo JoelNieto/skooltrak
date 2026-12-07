@@ -36,6 +36,7 @@ import {
   throwIfMissing,
 } from './student-required';
 import { normalizeEmergencyContacts } from './emergency-contacts';
+import { profileHealth, RawProfileHealth } from './student-health';
 
 export const STUDENT_DENIED = 'No tienes acceso a este estudiante';
 export const PK_NO_ACCESS = 'Los estudiantes de PK no tienen acceso propio.';
@@ -81,6 +82,29 @@ const EMERGENCY_CONTACTS_SELECT = {
   select: { id: true, name: true, relationship: true, phone: true, priority: true },
   orderBy: { priority: 'asc' },
 } satisfies Prisma.Student$emergencyContactsArgs;
+
+/** The health record as the profile reads it with full access (PPL-002 FR .11). */
+const HEALTH_PROFILE_SELECT = {
+  bloodType: true,
+  medications: true,
+  emergencyPlanKey: true,
+  emergencyPlanName: true,
+  emergencyPlanMime: true,
+  items: {
+    select: { id: true, kind: true, name: true, severity: true, showInClassroom: true },
+    orderBy: { position: 'asc' },
+  },
+} satisfies Prisma.Student$healthArgs['select'];
+
+/** What a classroom-alerts row reads: whether a plan exists and the shown items by kind, name and severity (BR .7). */
+const ALERTS_PROFILE_SELECT = {
+  emergencyPlanKey: true,
+  items: {
+    where: { showInClassroom: true },
+    select: { kind: true, name: true, severity: true },
+    orderBy: { position: 'asc' },
+  },
+} satisfies Prisma.Student$healthArgs['select'];
 
 /** The columns the list sorts by (the table's uiSortHeader keys). */
 const STUDENT_SORTS = {
@@ -135,9 +159,6 @@ export class StudentsService {
       address,
       phone,
       enrollmentStatus,
-      bloodType,
-      allergies,
-      medicalNotes,
       emergencyContacts,
     } = createStudentInput;
     // The caller's organization, never the body's; the school and group must belong to it.
@@ -258,9 +279,6 @@ export class StudentsService {
       address: address ?? '',
       phone: blankToNull(phone),
       enrollmentStatus: enrollmentStatus || 'ACTIVE',
-      bloodType: bloodType || '',
-      allergies: allergies || '',
-      medicalNotes: medicalNotes || '',
       emergencyContacts: { create: contactRows },
       userId: user?.id ?? null,
       organizationId,
@@ -671,8 +689,9 @@ export class StudentsService {
       ...(sections.birthDate !== 'none' ? { birthDate: true } : {}),
       ...(sections.contact === 'full' ? { address: true, phone: true } : {}),
       ...(sections.emergencyContacts === 'full' ? { emergencyContacts: EMERGENCY_CONTACTS_SELECT } : {}),
-      ...(sections.health === 'full' ? { bloodType: true, allergies: true, medicalNotes: true } : {}),
-      ...(sections.health === 'alerts' ? { allergies: true } : {}),
+      // Full access reads the record; `alerts` rows get only the shown items, so nothing else leaves the database (BR .7).
+      ...(sections.health === 'full' ? { health: { select: HEALTH_PROFILE_SELECT } } : {}),
+      ...(sections.health === 'alerts' ? { health: { select: ALERTS_PROFILE_SELECT } } : {}),
       ...(isAdmin ? { enrollmentCode: true, enrollmentCodeGeneratedAt: true } : {}),
       classGroup: {
         include: {
@@ -748,6 +767,10 @@ export class StudentsService {
           : null,
         grantedAt: consent?.grantedAt ?? null,
       };
+    }
+    // The storage key never leaves the server; the plan is opened through `GET :id/health/plan-url`.
+    if (sections.health !== 'none') {
+      student['health'] = profileHealth(sections.health, row !== 'self', (student['health'] ?? null) as RawProfileHealth | null);
     }
     if (sections.documentId === 'masked') student['documentId'] = maskDocumentId(String(student['documentId']));
     if (sections.birthDate === 'dayMonth') {
@@ -864,9 +887,6 @@ export class StudentsService {
     if (rest.phone !== undefined) updateData.phone = blankToNull(rest.phone);
     if (rest.classGroupId !== undefined) updateData.classGroupId = rest.classGroupId || null;
     if (rest.enrollmentStatus !== undefined) updateData.enrollmentStatus = rest.enrollmentStatus;
-    if (rest.bloodType !== undefined) updateData.bloodType = rest.bloodType;
-    if (rest.allergies !== undefined) updateData.allergies = rest.allergies;
-    if (rest.medicalNotes !== undefined) updateData.medicalNotes = rest.medicalNotes;
 
     // BR .2: only what the request carries is checked, so an incomplete legacy record can still be saved
     // when other fields change; clearing a required field, or leaving a non-candidate without a group, is refused.

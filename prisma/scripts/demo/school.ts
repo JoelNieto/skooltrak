@@ -491,11 +491,34 @@ export function buildFamilies(ctx: Ctx): void {
         address: `${faker.location.street()}, ${ctx.rng.pick(['San Francisco', 'Betania', 'Bella Vista', 'El Dorado', 'Costa del Este', 'Condado del Rey', 'Pueblo Nuevo', 'Clayton'])}`,
         phone: phone(ctx),
         enrollmentStatus: 'ACTIVE',
-        bloodType: ctx.rng.pick(['O+', 'O+', 'A+', 'B+', 'O-', 'AB+']),
         userId: user?.id ?? null,
         createdAt: enrolledAt,
         updatedAt: enrolledAt,
       });
+      // The structured health record (PPL-002 FR .11): a blood type for all, and a classroom alert for about one in six.
+      const health = ctx.world.add('studentHealth', {
+        studentId: s.id,
+        bloodType: ctx.rng.pick(['O+', 'O+', 'A+', 'B+', 'O-', 'AB+']),
+        createdAt: enrolledAt,
+        updatedAt: enrolledAt,
+      });
+      if (ctx.rng.chance(1 / 6)) {
+        const [kind, name, severity] = ctx.rng.pick([
+          ['ALLERGY', 'Maní', 'SEVERA'],
+          ['ALLERGY', 'Penicilina', 'MODERADA'],
+          ['CONDITION', 'Asma', 'LEVE'],
+        ] as const);
+        ctx.world.add('studentHealthItem', {
+          healthId: health.id,
+          kind,
+          name,
+          severity,
+          showInClassroom: true,
+          position: 0,
+          createdAt: enrolledAt,
+          updatedAt: enrolledAt,
+        });
+      }
       const student: DemoStudent = {
         id: s.id,
         firstName: c.firstName,

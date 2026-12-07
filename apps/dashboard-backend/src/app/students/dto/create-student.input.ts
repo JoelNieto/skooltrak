@@ -48,12 +48,6 @@ export class CreateStudentInput implements CreateStudentInputType {
 
     enrollmentStatus?: $Enums.EnrollmentStatus;
 
-    bloodType?: string;
-
-    allergies?: string;
-
-    medicalNotes?: string;
-
     /** Ordered by call priority; 1 to 5 contacts, at least one (PPL-002 BR .2, .5). */
     emergencyContacts?: EmergencyContactInput[];
 

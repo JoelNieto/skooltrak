@@ -1,4 +1,6 @@
 import { BadgeTone } from '#/ui';
+import { HealthAlert } from './student-health-alerts';
+import { SavedHealth } from './student-health-editor';
 import { StudentSections } from './student-sections';
 
 /**
@@ -64,9 +66,11 @@ export interface StudentProfile {
   enrollmentCodeGeneratedAt?: string | null;
   /** Ordered by call priority; present when the caller's row reads emergency contacts. */
   emergencyContacts?: { id?: string; name: string; relationship: string; phone: string; priority: number }[];
-  bloodType?: string;
-  allergies?: string;
-  medicalNotes?: string;
+  /**
+   * The Salud section (PPL-002 FR .11, BR .7): the classroom `alerts` for every row that reads health, plus the
+   * record for full access. `hasEmergencyPlan` is absent for the student, who doesn't open the plan.
+   */
+  health?: SavedHealth & { alerts: HealthAlert[]; hasEmergencyPlan?: boolean };
   hasPhoto?: boolean;
   photoConsent?: { status: 'GRANTED' | 'DENIED' | 'PENDING' } | null;
   photoProposalPending?: boolean;

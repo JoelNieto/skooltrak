@@ -189,7 +189,7 @@ describe('mapping a failed save onto the form', () => {
 });
 
 describe('student request', () => {
-  const options = { absent: new Set<string>(), canEditHealth: true };
+  const options = { absent: new Set<string>() };
 
   it('leaves the form-only fields out and sends the group as null when empty', () => {
     const request = studentRequest({ ...COMPLETE, classGroupId: '', createAccess: true, accessEmail: 'a@x.com' }, options);
@@ -214,8 +214,8 @@ describe('student request', () => {
     expect(cleared).toEqual({ classGroupId: null });
   });
 
-  it('never sends fields the caller could not read, or health without permission', () => {
-    const request = studentRequest(COMPLETE, { absent: new Set(['documentId', 'phone']), canEditHealth: false });
+  it('never sends fields the caller could not read, nor the old health columns (health has its own endpoint)', () => {
+    const request = studentRequest(COMPLETE, { absent: new Set(['documentId', 'phone']) });
     for (const field of ['documentId', 'phone', 'bloodType', 'allergies', 'medicalNotes']) expect(request).not.toHaveProperty(field);
     expect(request).toHaveProperty('firstName');
   });

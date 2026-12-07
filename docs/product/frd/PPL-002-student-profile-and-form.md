@@ -104,7 +104,7 @@ Section visibility follows the [PPL-001 student matrix](PPL-001-profile-access-a
 | PPL-002-S01 | New profile layout (header, stats, role tabs, Resumen) on current data | .1, .3, .4, .5 | In review (#196) |
 | PPL-002-S02 | Identity and enrollment fields (optional names/phone, preferred name, code, enrollment date) + sectioned form shell | .6, .7, .8 | In review (#197) |
 | PPL-002-S03 | Emergency contacts list (migration from single fields) | .10 | In review (#198) |
-| PPL-002-S04 | Structured health record + classroom alerts strip | .2, .11 | Proposed |
+| PPL-002-S04 | Structured health record + classroom alerts strip | .2, .11 | In review (#199) |
 | PPL-002-S05 | Learning supports | .12 | Proposed |
 | PPL-002-S06 | Household model, migration and *Familia* section | .9 | Proposed |
 | PPL-002-S07 | Guardian change requests and review queue | .13 | Proposed |

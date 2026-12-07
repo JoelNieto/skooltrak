@@ -27,6 +27,8 @@ export const TABLES = [
   'student',
   'parent',
   'emergencyContact',
+  'studentHealth',
+  'studentHealthItem',
   'courseEnrollment',
   'studentClassGroupHistory',
   'habitMetric',

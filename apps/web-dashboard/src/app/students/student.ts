@@ -25,6 +25,7 @@ import StudentActivity from './student-activity';
 import StudentAttendanceReport from './student-attendance-report';
 import { StudentGrades } from './student-grades';
 import { StudentHealth } from './student-health';
+import { StudentHealthStrip } from './student-health-strip';
 import {
   ENROLLMENT_LABELS,
   ENROLLMENT_TONES,
@@ -63,6 +64,7 @@ import { StudentStats } from './student-stats';
     StudentAttendanceReport,
     StudentGrades,
     StudentHealth,
+    StudentHealthStrip,
     StudentPhotoProposal,
     StudentResumen,
     StudentSchedule,
@@ -178,6 +180,8 @@ import { StudentStats } from './student-stats';
             </div>
           }
         </section>
+
+        <app-student-health-strip [student]="student" />
 
         <app-student-stats [summary]="summaryResource.hasValue() ? summaryResource.value() : undefined" />
         @if (summaryResource.error()) {

@@ -541,14 +541,18 @@ model Student {
   address                   String
   phone                     String?
   enrollmentStatus          EnrollmentStatus           @default(ACTIVE)
+  /// Deprecated (PPL-002-S04): replaced by `health` (`StudentHealth` and its items); no longer read or written.
   bloodType                 String                     @default("")
+  /// Deprecated (PPL-002-S04): see `bloodType`.
   allergies                 String                     @default("")
+  /// Deprecated (PPL-002-S04): see `bloodType`.
   medicalNotes              String                     @default("")
   /// Deprecated (PPL-002 §5): replaced by `emergencyContacts`; no longer read or written. Remove in a later migration.
   emergencyContactName      String                     @default("")
   /// Deprecated (PPL-002 §5): see `emergencyContactName`.
   emergencyContactPhone     String                     @default("")
   emergencyContacts         EmergencyContact[]
+  health                    StudentHealth?
   courseEnrollments         CourseEnrollment[]
   userId                    String?                    @unique
   user                      User?                      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
@@ -587,6 +591,55 @@ model EmergencyContact {
 
   @@unique([studentId, priority])
   @@map("emergency_contacts")
+}
+
+/// PPL-002 FR .11: whether a health item is an allergy or a condition.
+enum HealthItemKind {
+  ALLERGY
+  CONDITION
+}
+
+/// PPL-002 FR .11: how serious a health item is (Leve, Moderada, Severa).
+enum HealthSeverity {
+  LEVE
+  MODERADA
+  SEVERA
+}
+
+/// PPL-002 FR .11 / BR .7: a student's health record (1-1). The emergency plan is a private object under
+/// `student-health/{organizationId}/{studentId}/`, served by presigned URL; it is not a generic `File`.
+model StudentHealth {
+  id                String              @id @default(cuid())
+  studentId         String              @unique
+  student           Student             @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  bloodType         String              @default("")
+  medications       String              @default("")
+  emergencyPlanKey  String?
+  emergencyPlanName String?
+  emergencyPlanMime String?
+  items             StudentHealthItem[]
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  @@map("student_health")
+}
+
+/// PPL-002 FR .11: an allergy or condition. Items with `showInClassroom` are the only health data teachers receive (BR .7).
+model StudentHealthItem {
+  id              String         @id @default(cuid())
+  healthId        String
+  health          StudentHealth  @relation(fields: [healthId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  kind            HealthItemKind
+  name            String
+  severity        HealthSeverity
+  showInClassroom Boolean        @default(false)
+  /// Position in the list as the school entered it (0-based).
+  position        Int
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@index([healthId, position])
+  @@map("student_health_items")
 }
 
 /// PPL-002 BR .1: the last student number issued in an organization. Only ever incremented, so numbers are never reused.

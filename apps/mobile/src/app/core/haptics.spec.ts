@@ -2,7 +2,6 @@ import { TestBed } from '@angular/core/testing';
 import { ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { DayStrip } from '../family/day-strip';
 import { PULL_THRESHOLD, PullToRefresh } from '../family/pull-to-refresh';
-import { ChildSwitcher } from '../home/child-switcher';
 import { HAPTICS_PLUGIN, Haptics, hapticsPluginFor, HapticsPlugin } from './haptics';
 import { ScreenRefresh } from './screen-refresh';
 
@@ -100,22 +99,6 @@ describe('the moments that tap (FR-MOB-001.21)', () => {
     mon.click();
     expect(haptics.selection).not.toHaveBeenCalled();
     tue.click();
-    expect(haptics.selection).toHaveBeenCalledTimes(1);
-  });
-
-  it('@FR-MOB-001.21 choosing another child ticks; tapping the chosen one does not', () => {
-    TestBed.configureTestingModule({ providers: [{ provide: Haptics, useValue: haptics }] });
-    const fixture = TestBed.createComponent(ChildSwitcher);
-    fixture.componentRef.setInput('selected', 'ana');
-    fixture.componentRef.setInput('children', [
-      { studentId: 'ana', name: 'Ana', alertCount: 0, classGroup: null, school: { name: 'Colegio' } },
-      { studentId: 'luis', name: 'Luis', alertCount: 0, classGroup: null, school: { name: 'Colegio' } },
-    ]);
-    fixture.detectChanges();
-    const buttons = [...(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)];
-    buttons.find((b) => b.textContent?.includes('Ana'))?.click();
-    expect(haptics.selection).not.toHaveBeenCalled();
-    buttons.find((b) => b.textContent?.includes('Luis'))?.click();
     expect(haptics.selection).toHaveBeenCalledTimes(1);
   });
 });

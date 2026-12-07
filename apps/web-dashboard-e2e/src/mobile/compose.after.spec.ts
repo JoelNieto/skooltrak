@@ -1,7 +1,7 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 import { E2E_API_PORT, E2E_MOBILE_PORT } from '../../scripts/e2e-env';
 import { data, E2E_PASSWORD, personas } from '../support/fixtures';
-import { navigateInApp, signIn } from './mobile-helpers';
+import { aboutPill, navigateInApp, openRecipientSheet, signIn } from './mobile-helpers';
 
 /**
  * MOB-003-S03: Paula answers Tomás in their conversation about Ana, replies under a post of a 7°A
@@ -173,41 +173,41 @@ test('Paula replies under a channel post where parents may reply, and nowhere el
   await expect(quiet.getByRole('button', { name: /Responder/ })).toHaveCount(0);
 });
 
-test('Escribir: Paula picks Ana and one of her teachers, and the conversation opens with her message @FR-MOB-003.14', async ({
+test('Escribir: Paula picks Ana and one of her teachers in the sheet, and the conversation opens ready to write @FR-MOB-003.14 @FR-MOB-005.15', async ({
   page,
 }) => {
   const message = '¿Podemos hablar del taller de Ana? (MOB-003-S03)';
   await mensajes(page);
-  await page.getByTestId('write').click();
-  await expect(page.getByTestId('new-message')).toBeVisible();
+  const sheet = await openRecipientSheet(page);
 
-  await page
-    .getByRole('group', { name: 'Elegir hijo' })
-    .getByRole('button', { name: new RegExp(ana) })
-    .click();
-  const tomas = page
-    .getByRole('list', { name: 'Destinatarios' })
-    .getByRole('button', { name: new RegExp(teacherName) });
+  await aboutPill(sheet, data.relatedStudents[0]).click();
+  const tomas = sheet.getByRole('radio', { name: new RegExp(`^${teacherName}`) });
   await expect(tomas).toContainText(data.courses.teacherOwn.name);
   await tomas.click();
-  await page.getByRole('textbox', { name: 'Mensaje' }).fill(message);
-  await page.getByRole('button', { name: 'Enviar' }).click();
+  await sheet.getByRole('button', { name: `Escribir a ${teacherName}` }).click();
+  await expect(sheet).toBeHidden();
 
+  // Paula and Tomás already talk about Ana (the first test): that conversation opens, the box ready.
   await expect(page).toHaveURL(/\/messages\/direct\/[^/]+$/);
   await expect(page.getByTestId('direct')).toContainText(teacherName);
+  await page.getByRole('textbox', { name: 'Mensaje' }).fill(message);
+  await page.getByRole('button', { name: 'Enviar' }).click();
   await expect(page.getByRole('log', { name: 'Mensajes' }).locator('[data-message]').last()).toContainText(message);
 });
 
-test('Escribir: Paula writes to the school’s office with a category and a subject @FR-MOB-003.14', async ({ page }) => {
+test('Escribir: Paula writes to the school’s office with a category and a subject @FR-MOB-003.14 @FR-MOB-005.15', async ({
+  page,
+}) => {
   const subject = 'Constancia de estudios';
   await mensajes(page);
-  await page.getByTestId('write').click();
-  await page
-    .getByRole('group', { name: 'Elegir hijo' })
-    .getByRole('button', { name: new RegExp(ana) })
-    .click();
+  const sheet = await openRecipientSheet(page);
+  await aboutPill(sheet, data.relatedStudents[0]).click();
+  await sheet.getByRole('radio', { name: /^Personal de la escuela/ }).click();
+  await sheet.getByRole('button', { name: 'Escribir a la escuela' }).click();
+  await expect(sheet).toBeHidden();
 
-  await page.getByTestId('to-school').click();
+  // The composer, full screen, with the school in its bar: category and subject as before.
+  await expect(page.getByTestId('new-message')).toBeVisible();
   await page.getByRole('group', { name: 'Categoría' }).getByRole('button').first().click();
   await page.getByRole('textbox', { name: 'Asunto' }).fill(subject);
   await page

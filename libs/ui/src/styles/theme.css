@@ -157,6 +157,8 @@
   --ui-new: var(--ui-p-runner-orange);
   --ui-new-content: var(--ui-p-night);
   --ui-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Scrim behind sheets and dialogs: the night ink at about 48 %, in both themes. */
+  --ui-backdrop: color-mix(in oklab, var(--ui-p-night) 48%, transparent);
 }
 
 /* Course color tags (ACA-001 BR .11): course covers and the course color dot.

@@ -1,4 +1,6 @@
+import { Avatar } from '@/ui';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ChildAvatar, childColor, childInitials } from './child-avatar';
 
 describe('ChildAvatar (FR-DSG-001.6)', () => {
@@ -25,8 +27,9 @@ describe('ChildAvatar (FR-DSG-001.6)', () => {
     expect(el.textContent?.trim()).toBe('BE');
     expect(el.getAttribute('aria-hidden')).toBe('true');
     expect(el.style.getPropertyValue('--avatar-size')).toBe('1.75');
-    const avatar = fixture.componentInstance;
-    expect(avatar['background']()).toBe('var(--color-course-teal)');
-    expect(avatar['foreground']()).toBe('var(--color-course-teal-content)');
+    const inner = fixture.debugElement.query(By.directive(Avatar)).componentInstance as Avatar;
+    expect(inner.color()).toBe('teal');
+    expect(inner['background']()).toBe('var(--color-course-teal)');
+    expect(inner['foreground']()).toBe('var(--color-course-teal-content)');
   });
 });

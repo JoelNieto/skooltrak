@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 import { data, personas } from '../support/fixtures';
-import { signIn } from './mobile-helpers';
+import { signIn, chooseChild } from './mobile-helpers';
 
 /**
  * MOB-001-S08: screens move like a phone app. Read-only: nothing is sent.
@@ -23,7 +23,7 @@ async function recordMoves(page: Page): Promise<() => Promise<string[]>> {
 }
 
 async function openCourse(page: Page) {
-  await page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(ana) }).click();
+  await chooseChild(page, new RegExp(ana));
   await page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: subject }).click();
   await expect(page.getByTestId('course-detail')).toBeVisible();
 }

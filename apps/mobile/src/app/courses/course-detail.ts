@@ -26,6 +26,7 @@ import { Component, computed, effect, inject, input, linkedSignal, signal, untra
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { teacherAvatar } from '../messages/message-rows';
+import { NewMessageSheet } from '../messages/new-message-sheet';
 import { RowAvatar } from '../messages/row-avatar';
 import { ChannelFeed } from '../messages/channel-feed';
 import { channelResource } from '../messages/channel-resource';
@@ -56,7 +57,7 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
  */
 @Component({
   selector: 'mob-course-detail',
-  imports: [Alert, Badge, Button, ChannelFeed, EmptyState, Icon, RouterLink, RowAvatar, Skeleton],
+  imports: [Alert, Badge, Button, ChannelFeed, EmptyState, Icon, NewMessageSheet, RouterLink, RowAvatar, Skeleton],
   template: `
     <div class="page" data-testid="course-detail">
       @if (detail.value(); as d) {
@@ -99,17 +100,12 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
               <span class="sub">Docente de la materia</span>
             </span>
             @if (d.canWrite && d.teacherUserId) {
-              <a
-                uiButton
-                variant="secondary"
-                size="sm"
-                routerLink="/messages/new"
-                [queryParams]="{ forChild: d.student.id, toTeacher: d.teacherUserId }"
-                data-testid="course-write"
-              >
+              <!-- FR-MOB-005.10: the sheet opens with this child and this teacher already chosen. -->
+              <button uiButton variant="secondary" size="sm" type="button" data-testid="course-write" (click)="writing.set(true)">
                 <ui-icon name="message-circle" />
                 Escribir
-              </a>
+              </button>
+              <mob-new-message-sheet [(open)]="writing" [forChild]="d.student.id" [toTeacher]="d.teacherUserId" />
             }
           </div>
         </div>
@@ -664,6 +660,9 @@ const gradeDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short',
 export class CourseDetail {
   readonly #http = inject(HttpClient);
   readonly #router = inject(Router);
+
+  /** FR-MOB-005.10: the teacher card's *Escribir* sheet is open. */
+  protected readonly writing = signal(false);
 
   constructor() {
     // MOB-001-S06: reloads on return to the app and on pull to refresh (FR-MOB-001.12, .13).

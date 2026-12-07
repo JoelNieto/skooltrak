@@ -10,7 +10,7 @@ import { versionText } from '../core/app-version';
 import { displayNameOf } from '../core/mobile-access';
 import { MySchools } from '../core/my-schools';
 import { NotificationCount } from '../core/notification-count';
-import { ALL_CHILDREN } from '../home/child-switcher';
+import { ALL_CHILDREN } from '../home/home-selection';
 import { Push } from '../core/push';
 import { Session } from '../core/session';
 import { BadgePop } from '../family/badge-pop';

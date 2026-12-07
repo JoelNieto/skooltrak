@@ -14,7 +14,7 @@ import { Router, RouterLink } from '@angular/router';
 import { MySchools } from '../core/my-schools';
 import { Session } from '../core/session';
 import { CourseAvatar } from '../courses/course-avatar';
-import { ChildSwitcher } from '../home/child-switcher';
+import { ChildSwitcherPill } from '../home/child-switcher-sheet';
 import { addDays, byDay, dayHeading, localDay, mondayOf, weekDays, weekRangeText } from './week-format';
 import { DayStrip, StripDay } from '../family/day-strip';
 import { goBack } from '../core/back-button';
@@ -35,7 +35,7 @@ type Filter = 'all' | 'pending' | 'overdue';
  */
 @Component({
   selector: 'mob-tareas',
-  imports: [Alert, Badge, Button, Chip, ChipCount, ChildSwitcher, CourseAvatar, DayStrip, EmptyState, Icon, ListSkeleton, NgTemplateOutlet, RouterLink, Skeleton],
+  imports: [Alert, Badge, Button, Chip, ChipCount, ChildSwitcherPill, CourseAvatar, DayStrip, EmptyState, Icon, ListSkeleton, NgTemplateOutlet, RouterLink, Skeleton],
   template: `
     <div class="page" data-testid="tareas">
       <div class="appbar">
@@ -61,13 +61,7 @@ type Filter = 'all' | 'pending' | 'overdue';
             />
           </div>
         } @else {
-          <mob-child-switcher
-            [children]="data.children"
-            [selected]="student() ?? ''"
-            [showAll]="false"
-            [showAlerts]="false"
-            (choose)="select($event)"
-          />
+          <mob-child-switcher-sheet [children]="data.children" [selected]="student() ?? ''" (choose)="select($event)" />
 
           @if (work.error(); as err) {
             <div uiAlert tone="danger" class="mx" role="alert">

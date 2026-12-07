@@ -1,7 +1,7 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 import { E2E_API_PORT, E2E_MOBILE_PORT } from '../../scripts/e2e-env';
 import { data, E2E_PASSWORD, personas } from '../support/fixtures';
-import { signIn } from './mobile-helpers';
+import { signIn, chooseChild } from './mobile-helpers';
 
 /**
  * MOB-003-S08: an assignment's page. Paula (`parent`) opens Ana's work in the teacher's course: the
@@ -19,7 +19,7 @@ async function openWork(page: Page, title: string) {
   await signIn(page, personas.parent.email);
   await expect(page).toHaveURL(/\/home$/);
   await page.getByTestId('courses-tab').click();
-  await page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(ana) }).click();
+  await chooseChild(page, new RegExp(ana));
   await page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: subject }).click();
   await page.getByRole('tabpanel', { name: 'Tareas' }).getByRole('link').filter({ hasText: title }).click();
   await expect(page).toHaveURL(/\/courses\/[^/]+\/[^/]+\/assignments\/[^/]+$/);
@@ -49,11 +49,12 @@ test('a handed-in assignment shows its course, due date, instructions and Ana’
   await expect(page.getByTestId('assignment-grade')).toContainText('Aparecerá cuando el docente la publique.');
   await expect(page$).toContainText(teacherName);
 
-  // Escribir: Nuevo mensaje on Ana and Tomás, about the assignment (nothing is sent).
+  // Escribir: the composer on Ana and Tomás, about the assignment (nothing is sent). MOB-005-S03: the
+  // address still works; the recipient is in the bar instead of a list.
   await page.getByTestId('assignment-write').click();
   await expect(page).toHaveURL(/\/messages\/new\?/);
   await expect(page.getByRole('textbox', { name: /Mensaje/ })).toHaveValue(`Sobre la tarea «${data.assignment.title}»: `);
-  await expect(page.locator('[aria-pressed="true"], [aria-checked="true"]').filter({ hasText: teacherName })).toHaveCount(1);
+  await expect(page.getByTestId('new-message').getByRole('heading', { level: 1 })).toHaveText(teacherName);
 });
 
 test('an overdue assignment says how late it is; an in-class one has no submission @FR-MOB-003.15', async ({ page }) => {

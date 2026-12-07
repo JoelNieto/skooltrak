@@ -1,10 +1,9 @@
-import { DirectInboxSchool, DirectTeacher, ParentChildrenResponse } from '@/shared';
+import { DirectConversationSummary, DirectInboxSchool, DirectTeacher, ParentChildrenResponse } from '@/shared';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { Session } from '../core/session';
+import { Connectivity } from '../core/connectivity';
 import { NewMessage } from './new-message';
 
 const children: ParentChildrenResponse = {
@@ -25,10 +24,27 @@ const schools: DirectInboxSchool[] = [
   { id: 'sch-1', name: 'Colegio E2E', categories: [{ id: 'k-docs', name: 'Documentos' }, { id: 'k-pay', name: 'Pagos' }] },
 ];
 
+const conversation = (patch: Partial<DirectConversationSummary>): DirectConversationSummary => ({
+  id: 'd1',
+  kind: 'TEACHER',
+  organizationId: 'org-1',
+  counterpart: { id: 'tomas', name: 'Tomás Docente' },
+  subject: null,
+  inboxStatus: null,
+  category: null,
+  school: null,
+  student: { id: 'ana', name: 'Ana E2E' },
+  lastMessageAt: '2026-12-01T10:00:00Z',
+  lastMessagePreview: null,
+  lastFromCounterpart: false,
+  unread: 0,
+  ...patch,
+});
+
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-/** MOB-003-S03: *Escribir*, to a teacher or the school (FR-MOB-003.14, COM-004 FR .1, .2, .7). */
-describe('NewMessage (MOB-003-S03)', () => {
+/** MOB-005-S03, FR-MOB-005.15: the composer *Escribir* opens once the recipient is chosen (COM-004 FR .1, .2, .7). */
+describe('NewMessage (MOB-005-S03)', () => {
   let http: HttpTestingController;
   let fixture: ComponentFixture<NewMessage>;
   let navigate: ReturnType<typeof vi.spyOn>;
@@ -40,35 +56,32 @@ describe('NewMessage (MOB-003-S03)', () => {
     }
   }
 
-  const teachersFor = (studentId: string) =>
-    http.expectOne((r) => r.url === '/api/v1/communication/direct/teachers' && r.method === 'GET' && r.params.get('studentId') === studentId);
-  const schoolsFor = (studentId: string) =>
-    http.expectOne((r) => r.url === '/api/v1/communication/direct/schools' && r.params.get('studentId') === studentId);
-
-  async function open(inbox: DirectInboxSchool[] = schools): Promise<HTMLElement> {
+  /** Opens the composer on the address and answers what it asks. */
+  async function open(
+    inputs: Record<string, string>,
+    answers: { teachers?: DirectTeacher[]; schools?: DirectInboxSchool[]; direct?: DirectConversationSummary[] } = {},
+  ): Promise<HTMLElement> {
     TestBed.configureTestingModule({
       imports: [NewMessage],
-      providers: [
-        provideRouter([]),
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: Session, useValue: { user: signal({ id: 'paula' }) } },
-      ],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     });
     http = TestBed.inject(HttpTestingController);
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture = TestBed.createComponent(NewMessage);
+    for (const [name, value] of Object.entries(inputs)) fixture.componentRef.setInput(name, value);
     await settle();
+    if (!inputs['forChild'] || (!inputs['toTeacher'] && !inputs['toSchool'])) return fixture.nativeElement as HTMLElement;
     http.expectOne('/api/v1/home/parent/children').flush(children);
-    await settle();
-    teachersFor('ana').flush(teachers);
-    schoolsFor('ana').flush(inbox);
+    if (inputs['toTeacher']) {
+      http.expectOne((r) => r.url === '/api/v1/communication/direct/teachers' && r.params.get('studentId') === inputs['forChild']).flush(answers.teachers ?? teachers);
+      if (!inputs['about']) http.expectOne('/api/v1/communication/direct').flush(answers.direct ?? []);
+    }
+    if (inputs['toSchool']) {
+      http.expectOne((r) => r.url === '/api/v1/communication/direct/schools' && r.params.get('studentId') === inputs['forChild']).flush(answers.schools ?? schools);
+    }
     await settle();
     return fixture.nativeElement as HTMLElement;
   }
-
-  const option = (el: HTMLElement, text: string) =>
-    [...el.querySelectorAll<HTMLButtonElement>('[aria-label="Destinatarios"] button')].find((b) => b.textContent?.includes(text));
 
   function fill(el: HTMLElement, name: string, value: string): void {
     const field = el.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name="${name}"]`);
@@ -78,17 +91,17 @@ describe('NewMessage (MOB-003-S03)', () => {
   }
 
   const send = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('form button[type="submit"]');
+  const teacher = { forChild: 'ana', toTeacher: 'tomas' };
 
-  beforeEach(() => localStorage.clear());
   afterEach(() => http.verify());
 
-  it('@FR-MOB-003.14 writes to one of the child’s teachers and opens the conversation', async () => {
-    const el = await open();
-    expect(option(el, 'Tomás Docente')?.textContent).toContain('Consejero/a de 7°A');
-    expect(option(el, 'Tomás Docente')?.textContent).toContain('Matemáticas 7°');
-
-    option(el, 'Tomás Docente')?.click();
-    await settle();
+  it('@FR-MOB-005.15 a new teacher conversation: an empty composer with the teacher and the child in the bar, created on the first send', async () => {
+    const el = await open(teacher);
+    expect(el.querySelector('h1')?.textContent?.trim()).toBe('Tomás Docente');
+    expect(el.querySelector('mob-thread-bar')?.textContent).toContain('Sobre Ana E2E');
+    expect(el.querySelector('mob-row-avatar')?.textContent?.trim()).toBe('TD');
+    expect(el.querySelector('[aria-label="Destinatarios"]')).toBeNull();
+    expect(el.querySelector<HTMLTextAreaElement>('[name="body"]')?.value).toBe('');
     expect(el.textContent).toContain('Horario de atención: Martes 2:00 p. m.');
     expect(send(el)?.disabled).toBe(true);
 
@@ -104,11 +117,28 @@ describe('NewMessage (MOB-003-S03)', () => {
     expect(navigate).toHaveBeenCalledWith(['/messages/direct', 'd9'], { replaceUrl: true });
   });
 
-  it('@FR-MOB-003.14 writes to the school with a category and a subject', async () => {
-    const el = await open();
-    option(el, 'Personal de la escuela')?.click();
-    await settle();
+  it('@FR-MOB-005.15 a conversation with that teacher about that child already exists: it opens instead', async () => {
+    const el = await open(teacher, {
+      direct: [
+        conversation({ id: 'about-beto', student: { id: 'beto', name: 'Beto E2E' } }),
+        conversation({ id: 'with-olga', counterpart: { id: 'olga', name: 'Olga Docente' } }),
+        conversation({ id: 'inbox', kind: 'SCHOOL_INBOX', counterpart: { id: 'tomas', name: 'x' } }),
+        conversation({ id: 'd7' }),
+      ],
+    });
+    expect(navigate).toHaveBeenCalledWith(['/messages/direct', 'd7'], { replaceUrl: true });
+    expect(el.querySelector('form')).toBeNull();
+  });
 
+  it('@FR-MOB-005.15 a note about an assignment keeps the composer, with the note started (MOB-003-S08)', async () => {
+    const el = await open({ ...teacher, about: 'Maqueta del sistema solar' });
+    expect(el.querySelector<HTMLTextAreaElement>('[name="body"]')?.value).toBe('Sobre la tarea «Maqueta del sistema solar»: ');
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('@FR-MOB-005.15 the school inbox: the composer asks for a category and a subject', async () => {
+    const el = await open({ forChild: 'ana', toSchool: 'sch-1' });
+    expect(el.querySelector('h1')?.textContent?.trim()).toBe('Personal de la escuela · Colegio E2E');
     fill(el, 'body', '¿Me envían una constancia?');
     await settle();
     expect(send(el)?.disabled).toBe(true); // category and subject still missing
@@ -126,10 +156,8 @@ describe('NewMessage (MOB-003-S03)', () => {
     expect(navigate).toHaveBeenCalledWith(['/messages/direct', 'd10'], { replaceUrl: true });
   });
 
-  it('@BR-MOB-003.9 a refusal shows the server’s words and keeps the message', async () => {
-    const el = await open();
-    option(el, 'Olga Docente')?.click();
-    await settle();
+  it('@BR-MOB-005.1 a refusal on send shows the server’s words and keeps the message', async () => {
+    const el = await open(teacher);
     fill(el, 'body', 'Hola');
     await settle();
     send(el)?.click();
@@ -144,24 +172,25 @@ describe('NewMessage (MOB-003-S03)', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it('@FR-MOB-003.14 another child reloads the teachers and starts the choice over', async () => {
-    const el = await open();
-    option(el, 'Tomás Docente')?.click();
-    await settle();
-
-    [...el.querySelectorAll<HTMLButtonElement>('[aria-label="Elegir hijo"] button')].find((b) => b.textContent?.includes('Beto'))?.click();
-    await settle();
-    teachersFor('beto').flush([teachers[1]]);
-    schoolsFor('beto').flush(schools);
-    await settle();
-
-    expect(option(el, 'Tomás Docente')).toBeUndefined();
+  it('@BR-MOB-005.1 a teacher who no longer accepts messages (and has no conversation) says so, with no box', async () => {
+    const el = await open({ forChild: 'ana', toTeacher: 'olga' }, { teachers: [teachers[0]] });
+    expect(el.querySelector('[data-testid="recipient-gone"]')?.textContent).toContain('Este docente no recibe mensajes nuevos de acudientes.');
     expect(el.querySelector('form')).toBeNull();
+    expect(el.querySelector('a[href="/messages"]')).not.toBeNull();
   });
 
-  it('does not offer the school until it has someone to answer', async () => {
-    const el = await open([]);
-    expect(option(el, 'Personal de la escuela')).toBeUndefined();
-    expect(option(el, 'Tomás Docente')).toBeDefined();
+  it('@FR-MOB-005.16 offline the composer says so and does not send', async () => {
+    const el = await open(teacher);
+    TestBed.inject(Connectivity).markOffline();
+    fill(el, 'body', 'Hola');
+    await settle();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="offline-note"]')?.textContent).toContain('Sin conexión');
+    expect(send(el)?.disabled).toBe(true);
+  });
+
+  it('@FR-MOB-005.10 without a recipient in the address it goes back to Mensajes and opens the sheet', async () => {
+    await open({});
+    expect(navigate).toHaveBeenCalledWith(['/messages'], { queryParams: { escribir: 1 }, replaceUrl: true });
   });
 });

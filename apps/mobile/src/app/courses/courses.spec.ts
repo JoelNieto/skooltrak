@@ -6,6 +6,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { MySchools } from '../core/my-schools';
 import { Session } from '../core/session';
+import { switcherPill, switcherRow, switcherRows } from '../family/switcher-testing';
 import { Courses } from './courses';
 
 const children: ParentChildrenResponse = {
@@ -102,8 +103,14 @@ describe('Courses (MOB-003-S04)', () => {
     req.flush(coursesOf('ana'));
     await settle();
 
-    expect(button(el, 'Elegir hijo', 'Todos')).toBeUndefined();
-    expect(button(el, 'Elegir hijo', 'Ana E2E')?.getAttribute('aria-pressed')).toBe('true');
+    // FR-MOB-005.6: the pill names the child; the sheet has no Todos and no counts here (BR-MOB-005.2).
+    expect(switcherPill(el)?.textContent).toContain('Ana');
+    switcherPill(el)?.click();
+    await settle();
+    expect(switcherRows(el)).toHaveLength(2);
+    expect(switcherRow(el, 'Todos')).toBeUndefined();
+    expect(switcherRow(el, 'Ana E2E')?.getAttribute('aria-checked')).toBe('true');
+    expect(el.querySelector('[data-testid="switcher-count"]')).toBeNull();
     expect(button(el, 'Elegir periodo', 'II Trimestre')?.getAttribute('aria-pressed')).toBe('true');
     expect(el.querySelector('[data-testid="period-average"]')?.textContent?.trim()).toBe('3.3');
     expect(el.textContent).toContain('2 materias');
@@ -219,7 +226,9 @@ describe('Courses (MOB-003-S04)', () => {
     coursesRequest('ana').flush(coursesOf('ana', 'p1'));
     await settle();
 
-    button(el, 'Elegir hijo', 'Nico P')?.click();
+    switcherPill(el)?.click();
+    await settle();
+    switcherRow(el, 'Nico P')?.click();
     await settle();
 
     const req = coursesRequest('nico');
@@ -235,7 +244,7 @@ describe('Courses (MOB-003-S04)', () => {
     const el = await render();
     coursesRequest('nico').flush(coursesOf('nico'));
     await settle();
-    expect(button(el, 'Elegir hijo', 'Nico P')?.getAttribute('aria-pressed')).toBe('true');
+    expect(switcherPill(el)?.textContent).toContain('Nico');
   });
 
   it('@FR-MOB-003.20 has no period chooser with a single period, and the summary doesn’t repeat the rows’ badges', async () => {

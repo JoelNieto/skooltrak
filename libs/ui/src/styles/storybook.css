@@ -17,3 +17,14 @@ body {
   color: var(--ui-ink);
   font-family: 'Geist', ui-sans-serif, system-ui, sans-serif;
 }
+
+/* School branding in stories, as the apps do it (apps/mobile styles.css, core/school-branding.ts):
+ * the `branding` story arg sets --app-school-primary* and data-school-brand on <html>. */
+:root[data-school-brand] {
+  --color-primary: var(--app-school-primary);
+  --color-primary-content: var(--app-school-primary-content);
+}
+:root[data-school-brand][data-theme='dark'] {
+  --color-primary: var(--app-school-primary-dark);
+  --color-primary-content: var(--app-school-primary-dark-content);
+}

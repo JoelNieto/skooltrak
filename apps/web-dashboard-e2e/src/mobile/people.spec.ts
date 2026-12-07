@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { data, personas } from '../support/fixtures';
-import { signIn } from './mobile-helpers';
+import { aboutPill, signIn, chooseChild } from './mobile-helpers';
 
 /**
  * MOB-003-S11: teachers have initials, the course's teacher card offers Escribir, and a conversation
@@ -12,17 +12,21 @@ const subject = data.subjects.teacherOwn;
 const teacherName = `${personas.teacher.firstName} ${personas.teacher.lastName}`;
 const initials = `${personas.teacher.firstName[0]}${personas.teacher.lastName[0]}`.toUpperCase();
 
-test('a course’s teacher has initials and Escribir opens Nuevo mensaje on the child and the teacher @FR-MOB-003.18', async ({ page }) => {
+test('a course’s teacher has initials and Escribir opens the recipient sheet on the child and the teacher @FR-MOB-003.18 @FR-MOB-005.10', async ({ page }) => {
   await signIn(page, personas.parent.email);
   await page.getByTestId('courses-tab').click();
-  await page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(ana) }).click();
+  await chooseChild(page, new RegExp(ana));
   await page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: subject }).click();
   await expect(page.getByTestId('course-detail')).toBeVisible();
 
   await expect(page.getByTestId('teacher-avatar')).toHaveText(initials);
   await page.getByTestId('course-write').click();
-  await expect(page).toHaveURL(/\/messages\/new\?/);
-  await expect(page.locator('[aria-pressed="true"], [aria-checked="true"]').filter({ hasText: teacherName })).toHaveCount(1);
+  // FR-MOB-005.10: the sheet opens with Ana and the teacher already chosen (nothing is sent).
+  const sheet = page.getByRole('dialog', { name: 'Nuevo mensaje' });
+  await expect(sheet).toBeVisible();
+  await expect(aboutPill(sheet, data.relatedStudents[0])).toHaveAttribute('aria-pressed', 'true');
+  await expect(sheet.getByRole('radio', { name: new RegExp(`^${teacherName}`) })).toHaveAttribute('aria-checked', 'true');
+  await expect(sheet.getByRole('button', { name: `Escribir a ${teacherName}` })).toBeEnabled();
 });
 
 test('a conversation fills the screen, and the tabs come back on the list @FR-MOB-003.18 @FR-MOB-001.20', async ({ page }) => {

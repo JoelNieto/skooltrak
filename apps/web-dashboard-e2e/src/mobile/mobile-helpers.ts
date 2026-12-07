@@ -1,4 +1,4 @@
-import { expect, Page } from '@playwright/test';
+import { expect, Locator, Page } from '@playwright/test';
 import { E2E_PASSWORD } from '../support/fixtures';
 
 /** Signs in through the app's sign-in screen and returns the session token the API issued. */
@@ -36,4 +36,37 @@ export async function transitionsDone(page: Page): Promise<void> {
       return true;
     }
   });
+}
+
+/** MOB-005: the header pill of Inicio, Cursos, Tareas and Horario (the screen's child switcher). */
+export function childPill(page: Page): Locator {
+  return page.locator('mob-child-switcher-sheet ui-selector-pill button');
+}
+
+/** Opens the child switcher sheet from the pill and returns it. */
+export async function openChildSwitcher(page: Page): Promise<Locator> {
+  await childPill(page).click();
+  const sheet = page.getByRole('dialog', { name: 'Ver información de' });
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
+/** Picks a child (or "Todos los hijos" on Inicio) in the switcher sheet; the sheet closes and the screen reloads. */
+export async function chooseChild(page: Page, name: RegExp | string): Promise<void> {
+  const sheet = await openChildSwitcher(page);
+  await sheet.getByRole('radio', { name }).click();
+  await expect(sheet).toBeHidden();
+}
+
+/** MOB-005-S03: *Escribir* in Mensajes opens the recipient sheet ("Nuevo mensaje") and returns it. */
+export async function openRecipientSheet(page: Page): Promise<Locator> {
+  await page.getByTestId('write').click();
+  const sheet = page.getByRole('dialog', { name: 'Nuevo mensaje' });
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
+/** The **Sobre** pill of a child (by first name) in the recipient sheet. */
+export function aboutPill(sheet: Locator, firstName: string): Locator {
+  return sheet.getByRole('group', { name: 'Sobre' }).getByRole('button', { name: firstName, exact: true });
 }

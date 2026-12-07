@@ -113,7 +113,7 @@ describe('TareasPage (MOB-003-S09)', () => {
   const workRequest = (studentId: string) => http.expectOne((req) => req.url === `/api/v1/home/parent/child/${studentId}/work`);
   const chip = (el: HTMLElement, text: string) =>
     [...el.querySelectorAll<HTMLButtonElement>('[aria-label="Filtrar tareas"] button')].find((b) => b.textContent?.includes(text));
-  const headings = (el: HTMLElement) => [...el.querySelectorAll('h2')].map((h) => h.textContent?.trim());
+  const headings = (el: HTMLElement) => [...el.querySelectorAll('h2')].filter((h) => !h.closest('ui-sheet')).map((h) => h.textContent?.trim());
 
   beforeEach(() => localStorage.clear());
   afterEach(() => http.verify());

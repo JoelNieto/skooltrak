@@ -91,6 +91,6 @@ Section visibility follows the [PPL-001 teacher matrix](PPL-001-profile-access-a
 |---|---|---|---|
 | PPL-003-S01 | Move personal details to `TeacherPrivate`; colleague and family reads scoped | .5, .6 | Done |
 | PPL-003-S02 | New profile layout (header, office hours, Sobre mí, courses scoped for family) | .1, .2, .4, .7 | Done |
-| PPL-003-S03 | Title, education, employee code, hire date + sectioned admin form | .9 | In progress |
+| PPL-003-S03 | Title, education, employee code, hire date + sectioned admin form | .9 | In review (#209) |
 | PPL-003-S04 | Teacher self-edit form and *Ver como familia* | .8, .10, .11 | Proposed |
 | PPL-003-S05 | Load stats for admin and self | .3 | Proposed |

@@ -121,7 +121,7 @@ export class TeachersController {
   @Put(':id/private')
   @ApiOperation({
     summary:
-      "Update a teacher's private details: admins and MANAGE_TEACHERS any field; the teacher only phone, personal email, address and shareBirthday (403 otherwise)",
+      "Update a teacher's private details: admins and MANAGE_TEACHERS any field except shareBirthday; the teacher only phone, personal email, address and shareBirthday (403 otherwise); shareBirthday is the teacher's alone (403 Solo la docente puede cambiar esta opción.)",
   })
   updatePrivate(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() input: UpdateTeacherPrivateInput) {
     return this.teachersService.updatePrivate(req.user, id, input);

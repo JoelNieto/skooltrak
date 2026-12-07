@@ -1,5 +1,7 @@
 import { TransformDateToNoon } from '@/shared';
 import { $Enums, Prisma } from '@generated/prisma';
+import { ApiHideProperty } from '@nestjs/swagger';
+import { Equals } from 'class-validator';
 type CreateTeacherInputType = Omit<Prisma.TeacherUncheckedCreateInput, 'userId'> & {
   email: string;
 };
@@ -29,4 +31,9 @@ export class CreateTeacherInput implements CreateTeacherInputType {
     email: string;
     teacherSince?: number;
     memberSince?: Date;
+
+  /** Not accepted: a new teacher always starts with it off, and only the teacher changes it (PPL-003 BR .6). */
+  @ApiHideProperty()
+  @Equals(undefined, { message: 'shareBirthday no se acepta al crear un docente' })
+    shareBirthday?: never;
 }

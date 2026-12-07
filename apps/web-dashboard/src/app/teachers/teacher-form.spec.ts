@@ -90,6 +90,8 @@ describe('TeacherForm — private details (PPL-003-S01)', () => {
   it('an admin editing sends the same flat fields as before, without the birthday switch, and no private call', async () => {
     const { form, http, el } = await open({ ...teacher({}), sections: sections({}) });
     expect(el.querySelector('#shareBirthday')).toBeNull();
+    expect(el.querySelector('#shareBirthdayReadOnly')?.textContent).toContain('Cumpleaños visible para colegas: No');
+    form.teacherForm.shareBirthday().value.set(true); // even if the model changed, the admin form never sends it
     await save(form);
     const patch = http.expectOne('/api/v1/teachers');
     expect(patch.request.method).toBe('PATCH');

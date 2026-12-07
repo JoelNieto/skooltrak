@@ -95,6 +95,22 @@ export const TEACHER_SELF_PRIVATE_FIELDS = ['address', 'phoneNumber', 'personalE
 /** Refusal of a self-update that touches a field only Administración changes (BR .2). */
 export const TEACHER_LOCKED_FIELD = 'Este dato lo cambia Administración.';
 
+/** The private fields only the teacher changes (BR-PPL-003.6): nobody else writes them, whatever their role or permissions. */
+export const TEACHER_ONLY_FIELDS = ['shareBirthday'] as const;
+
+/** Refusal of a write to `TEACHER_ONLY_FIELDS` by a caller who is not the teacher (BR .6). */
+export const TEACHER_ONLY_FIELD_DENIED = 'Solo la docente puede cambiar esta opción.';
+
+/** Whether the caller *is* the teacher: their user is the teacher's user, whatever row they match (an admin-teacher matches `admin`). */
+export function isTheTeacher(user: AuthUserContext | undefined, teacher: { userId: string | null }): boolean {
+  return !!user?.userId && !!teacher.userId && teacher.userId === user.userId;
+}
+
+/** Whether a body sets a `TEACHER_ONLY_FIELDS` key (a key sent as `undefined` is not sent). */
+export function sendsTeacherOnlyField(body: Record<string, unknown> | null | undefined): boolean {
+  return TEACHER_ONLY_FIELDS.some((field) => body?.[field] !== undefined);
+}
+
 export function unreadableTeacherFields(sections: TeacherSections): string[] {
   return sections.private === 'full' ? [] : [...TEACHER_PRIVATE_FIELDS];
 }

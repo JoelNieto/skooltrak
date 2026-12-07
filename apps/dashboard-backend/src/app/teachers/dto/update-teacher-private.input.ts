@@ -1,7 +1,7 @@
 import { TransformDateToNoon } from '@/shared';
 
 /**
- * `PUT /teachers/:id/private` (PPL-003-S01): only what is sent changes. Admins and `MANAGE_TEACHERS` may send every
+ * `PUT /teachers/:id/private` (PPL-003-S01): only what is sent changes. Admins and `MANAGE_TEACHERS` may send every (but `shareBirthday`)
  * field; the teacher only `address`, `phoneNumber`, `personalEmail` and `shareBirthday` (BR .2).
  */
 export class UpdateTeacherPrivateInput {
@@ -13,6 +13,6 @@ export class UpdateTeacherPrivateInput {
   address?: string;
   phoneNumber?: string;
   personalEmail?: string;
-  /** *Mostrar mi cumpleaños a mis colegas* (BR .6). */
+  /** *Mostrar mi cumpleaños a mis colegas* (BR .6). Only the teacher sends it; anyone else gets 403. */
   shareBirthday?: boolean;
 }

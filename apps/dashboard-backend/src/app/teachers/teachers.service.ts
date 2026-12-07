@@ -14,10 +14,13 @@ import { recordProfileReads } from '../profile-access/profile-access-log';
 import {
   birthdayOf,
   isFamilyRole,
+  isTheTeacher,
   matchTeacherRow,
   parseTeacherPrivate,
+  sendsTeacherOnlyField,
   splitTeacherData,
   TEACHER_LOCKED_FIELD,
+  TEACHER_ONLY_FIELD_DENIED,
   TEACHER_PRIVATE_FIELDS,
   TEACHER_SELF_PRIVATE_FIELDS,
   TeacherPrivateValueError,
@@ -48,6 +51,8 @@ export interface TeacherAccess {
   row: TeacherRow;
   sections: TeacherSections;
   organizationId: string;
+  /** The caller's user is the teacher's user (an admin who is the teacher matches row `admin` but is still the teacher). */
+  isTeacher: boolean;
 }
 
 /** The private record as the profile and the private endpoints return it. */
@@ -79,6 +84,8 @@ export class TeachersService {
     //this.initColors();
   }
   async create(createTeacherInput: CreateTeacherInput) {
+    // A new teacher always starts with `shareBirthday` off; only the teacher turns it on (BR .6).
+    if ('shareBirthday' in createTeacherInput) throw new BadRequestException('shareBirthday no se acepta al crear un docente');
     const { email, ...rest } = createTeacherInput;
     const role = await this.prisma.role.findFirstOrThrow({
       where: {
@@ -339,6 +346,7 @@ export class TeachersService {
       row,
       sections: teacherSectionsFor(row, user.permissions),
       organizationId: teacher.organizationId,
+      isTeacher: isTheTeacher(user, teacher),
     };
     return access;
   }
@@ -457,12 +465,15 @@ export class TeachersService {
   /**
    * `PUT /teachers/:id/private`: only the fields sent change. Admins and `MANAGE_TEACHERS` holders who can read
    * the record change any; the teacher only `TEACHER_SELF_PRIVATE_FIELDS`, and any other field in the body is
-   * refused with 403 (BR .2). A reader without write access (`VIEW_STAFF_PRIVATE` alone) gets 403.
+   * refused with 403 (BR .2). A reader without write access (`VIEW_STAFF_PRIVATE` alone) gets 403. `shareBirthday` is
+   * the teacher's alone (BR .6): anyone else who sends it gets 403 and nothing is written.
    */
   async updatePrivate(user: AuthUserContext | undefined, id: string, body: UpdateTeacherPrivateInput) {
-    const { sections } = await this.resolveAccess(user, id);
-    if (sections.private !== 'full' || sections.edit === 'none') throw new ForbiddenException(TEACHER_NO_ACCESS);
+    const { sections, isTeacher } = await this.resolveAccess(user, id);
     const sent = Object.fromEntries(Object.entries(body ?? {}).filter(([, value]) => value !== undefined));
+    // The birthday switch is the teacher's choice alone (BR .6), whatever the caller's row or permissions.
+    if (!isTeacher && sendsTeacherOnlyField(sent)) throw new ForbiddenException(TEACHER_ONLY_FIELD_DENIED);
+    if (sections.private !== 'full' || sections.edit === 'none') throw new ForbiddenException(TEACHER_NO_ACCESS);
     if (sections.edit === 'self') {
       const locked = Object.keys(sent).some((key) => !(TEACHER_SELF_PRIVATE_FIELDS as readonly string[]).includes(key));
       if (locked) throw new ForbiddenException(TEACHER_LOCKED_FIELD);
@@ -511,6 +522,8 @@ export class TeachersService {
     const teacherFacts = await this.prisma.teacher.findUnique({ where: { id }, select: { organizationId: true, userId: true } });
     const row = user && teacherFacts ? matchTeacherRow(user, teacherFacts) : null;
     if (!row) throw new ForbiddenException(TEACHER_ORG_DENIED);
+    // The birthday switch is the teacher's choice alone (BR .6), whatever the caller's row or permissions.
+    if (!isTheTeacher(user, teacherFacts!) && sendsTeacherOnlyField(teacherData)) throw new ForbiddenException(TEACHER_ONLY_FIELD_DENIED);
     const sections = teacherSectionsFor(row, user?.permissions);
     if (sections.edit === 'none') throw new ForbiddenException(TEACHER_NO_ACCESS);
     const { teacher: data, private: privateData } = splitTeacherData(writableTeacherData(teacherData, sections));

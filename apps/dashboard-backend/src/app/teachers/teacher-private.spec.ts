@@ -15,7 +15,7 @@ jest.mock('bcrypt', () => ({ hashSync: () => 'hash' }));
 
 import { PERMISSIONS_KEY, Perm } from '@/auth';
 import { Reflector } from '@nestjs/core';
-import { TEACHER_LOCKED_FIELD, TEACHER_SELF_FIELDS, TEACHER_SELF_PRIVATE_FIELDS } from './teacher-profile';
+import { TEACHER_LOCKED_FIELD, TEACHER_ONLY_FIELD_DENIED, TEACHER_SELF_FIELDS, TEACHER_SELF_PRIVATE_FIELDS } from './teacher-profile';
 import { TeachersController } from './teachers.controller';
 import { TEACHER_NO_ACCESS, TEACHER_ORG_DENIED, TEACHER_PRIVATE_MISSING, TeachersService } from './teachers.service';
 
@@ -155,7 +155,6 @@ describe('PUT /teachers/:id/private — who writes what', () => {
     address: ' Calle 2 ',
     phoneNumber: '555-0002',
     personalEmail: 'nuevo@personal.test',
-    shareBirthday: true,
   };
   const stored = {
     documentId: '9-999-9999',
@@ -163,7 +162,6 @@ describe('PUT /teachers/:id/private — who writes what', () => {
     address: 'Calle 2',
     phoneNumber: '555-0002',
     personalEmail: 'nuevo@personal.test',
-    shareBirthday: true,
   };
 
   it.each([
@@ -171,7 +169,7 @@ describe('PUT /teachers/:id/private — who writes what', () => {
     ['a manager (MANAGE_TEACHERS and VIEW_STAFF_PRIVATE)', callers.manager],
   ])('lets %s change every field, trimmed, with the birth date at noon UTC', async (_who, caller) => {
     const { run, prisma } = write(caller, everything);
-    await expect(run()).resolves.toEqual({ teacherId: 'T1', ...stored });
+    await expect(run()).resolves.toEqual({ teacherId: 'T1', ...stored, shareBirthday: false });
     expect(prisma.teacherPrivate.update).toHaveBeenCalledWith(expect.objectContaining({ where: { teacherId: 'T1' }, data: stored }));
   });
 
@@ -185,6 +183,43 @@ describe('PUT /teachers/:id/private — who writes what', () => {
     const { run, prisma } = write(callers.admin, { birthDate: new Date('1990-07-08T03:00:00.000Z'), teacherId: 'T9', nonsense: 1, address: undefined });
     await run();
     expect(prisma.teacherPrivate.update).toHaveBeenCalledWith(expect.objectContaining({ where: { teacherId: 'T1' }, data: { birthDate: new Date('1990-07-08T12:00:00.000Z') } }));
+  });
+
+  describe('the birthday switch is the teacher\'s alone (BR .6)', () => {
+    it.each([
+      ['an admin', callers.admin],
+      ['a manager (MANAGE_TEACHERS and VIEW_STAFF_PRIVATE)', callers.manager],
+      ['a manager without VIEW_STAFF_PRIVATE', callers.managerWithoutPrivate],
+      ['a VIEW_STAFF_PRIVATE holder', callers.reader],
+      ['a colleague', callers.colleague],
+    ])('refuses %s with 403 "Solo la docente puede cambiar esta opción.", and nothing is written', async (_who, caller) => {
+      for (const body of [{ shareBirthday: true }, { shareBirthday: false }, { phoneNumber: '1', shareBirthday: true }]) {
+        const { run, prisma } = write(caller, body);
+        await expect(run()).rejects.toMatchObject({ status: 403, message: TEACHER_ONLY_FIELD_DENIED });
+        expect(prisma.teacherPrivate.update).not.toHaveBeenCalled();
+      }
+      expect(TEACHER_ONLY_FIELD_DENIED).toBe('Solo la docente puede cambiar esta opción.');
+    });
+
+    it('lets them change the other fields, and ignores the switch sent as undefined', async () => {
+      const { run } = write(callers.admin, { phoneNumber: '1', shareBirthday: undefined });
+      await expect(run()).resolves.toMatchObject({ phoneNumber: '1', shareBirthday: false });
+    });
+
+    it('lets the teacher change it', async () => {
+      const { run, prisma } = write(callers.self, { shareBirthday: true });
+      await expect(run()).resolves.toMatchObject({ shareBirthday: true });
+      expect(prisma.teacherPrivate.update).toHaveBeenCalledWith(expect.objectContaining({ data: { shareBirthday: true } }));
+    });
+
+    it.each([
+      ['an ORG_ADMIN', { userId: 'u-teach', role: 'ORG_ADMIN', organizationId: 'org-1' }],
+      ['a MANAGE_TEACHERS holder', { userId: 'u-teach', role: 'STAFF', organizationId: 'org-1', permissions: [Perm.VIEW_TEACHERS, Perm.MANAGE_TEACHERS, Perm.VIEW_STAFF_PRIVATE] }],
+    ])('lets %s who is the teacher change it on their own record', async (_who, caller) => {
+      const { run, prisma } = write(caller, { shareBirthday: true, phoneNumber: '9' });
+      await expect(run()).resolves.toMatchObject({ shareBirthday: true, phoneNumber: '9' });
+      expect(prisma.teacherPrivate.update).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('the teacher themself (BR .2)', () => {
@@ -247,7 +282,6 @@ describe('PUT /teachers/:id/private — who writes what', () => {
   );
 
   it.each([
-    ['a switch that is not true or false', { shareBirthday: 'sí' }],
     ['an invalid personal email', { personalEmail: 'no-es-correo' }],
     ['an invalid birth date', { birthDate: 'ayer' }],
     ['a text that is not text', { phoneNumber: 5 }],
@@ -330,6 +364,24 @@ describe('creating a teacher makes the private record in the same write', () => 
     expect(data['private']).toEqual({
       create: { documentId: '8-222-3333', birthDate: BIRTH, address: 'Calle 5', phoneNumber: '555-0003', personalEmail: 'nora@personal.test' },
     });
+  });
+
+  it('rejects a create input that sends shareBirthday (400), before writing anything', async () => {
+    for (const shareBirthday of [true, false]) {
+      const { db, service } = creator();
+      await expect(service.create({ ...input, shareBirthday } as never)).rejects.toMatchObject({ status: 400 });
+      expect(db.user.create).not.toHaveBeenCalled();
+      expect(db.teacher.create).not.toHaveBeenCalled();
+    }
+  });
+
+  it('rejects shareBirthday in the DTO validation of the create input, and leaves the rest valid', async () => {
+    const { plainToInstance } = await import('class-transformer');
+    const { validate } = await import('class-validator');
+    const { CreateTeacherInput } = await import('./dto/create-teacher.input');
+    const bad = await validate(plainToInstance(CreateTeacherInput, { ...input, shareBirthday: true }));
+    expect(bad.map((e) => e.property)).toEqual(['shareBirthday']);
+    expect(await validate(plainToInstance(CreateTeacherInput, input))).toEqual([]);
   });
 
   it('does not turn the birthday sharing on', async () => {

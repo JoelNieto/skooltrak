@@ -190,6 +190,12 @@ interface TeacherFormData {
                         <p class="col-span-6 -mt-2 text-xs text-ink-subtle">
                           Tus colegas verán solo el día y el mes, nunca el año.
                         </p>
+                      } @else if (isEditMode()) {
+                        <!-- Read-only: only the teacher changes it (BR-PPL-003.6); this form never sends it. -->
+                        <p id="shareBirthdayReadOnly" class="col-span-6 text-sm text-ink-muted">
+                          Cumpleaños visible para colegas: {{ teacherForm.shareBirthday().value() ? 'Sí' : 'No' }}
+                          <span class="text-xs text-ink-subtle">(solo la docente puede cambiarlo)</span>
+                        </p>
                       }
                     }
                   </div>

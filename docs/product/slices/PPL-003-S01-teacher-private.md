@@ -19,8 +19,9 @@
   - the private endpoints.
 - **Private endpoints:** `GET` and `PUT /teachers/:id/private`.
   - Readers: admins, the teacher, and holders of `VIEW_STAFF_PRIVATE` in the organization.
-  - Writers: admins and `MANAGE_TEACHERS` may change every field.
+  - Writers: admins and `MANAGE_TEACHERS` may change every field except `shareBirthday`.
   - The teacher may change only `phoneNumber`, `personalEmail`, `address` and `shareBirthday`. Any other field gets `403 Este dato lo cambia Administración.` (BR .2).
+  - **`shareBirthday` is the teacher's choice alone** (BR .6): a caller whose user is not the teacher's user (admin, `MANAGE_TEACHERS`, `VIEW_STAFF_PRIVATE`) who sends it, on `PUT /teachers/:id/private` or `PATCH /teachers`, gets `403 Solo la docente puede cambiar esta opción.` and nothing is written. The test is the user, not the row: an admin who is the teacher changes it on their own record. A teacher's CSV import never touches it.
   - Every read writes to the PPL-001 profile access log, as today.
 - **Colleague birthday** (FR .6): when `shareBirthday` is on, colleagues get `birthday: { day, month }` and nothing else from the private record. When it's off, the field is absent.
 - **Family** (FR .5): guardians and students never get private fields or the work email. The profile carries *"Escríbele por Skooltrak. Los datos personales del personal docente no se comparten."* as today.
@@ -34,7 +35,7 @@
 - **Migration:**
   - Copy the five columns into one `TeacherPrivate` per teacher, with `shareBirthday = false`, then drop them from `Teacher`.
   - Teachers whose columns are empty still get a row.
-- **Create:** creating a teacher creates the private record in the same transaction. The create input keeps the same fields, so the admin form is unchanged until S03.
+- **Create:** creating a teacher creates the private record in the same transaction. The create input keeps the same fields, so the admin form is unchanged until S03. `shareBirthday` is not accepted on create (it always starts `false`): the DTO and the service answer 400.
 
 ## Acceptance criteria
 ```gherkin
@@ -94,4 +95,11 @@ Scenario: family
 - **Readers not changed:** grade report, gradebook, class groups, `prisma.service.ts` and the other teacher queries never read the five columns (they select names or ids only), so they don't join the record. Mobile does not read them.
 - **Exposure found:** `libs/auth` has its own Prisma client without `omit`, and `getUser`, `updateThemePreference` and the session endpoints include `teacher: true`. Until now they returned the five columns to the signed-in teacher themself (only to themself, not to others). They no longer return them; the profile and the private endpoint are the only sources.
 - **Web:** the profile and the form read the nested `private`. Admin create and edit keep the same fields. The teacher's own form (`/teachers/:id/edit` in self mode, reached from *Editar mi perfil*) shows the switch *Mostrar mi cumpleaños a mis colegas* (off by default) and saves the four private fields with `PUT /teachers/:id/private` and the rest with `PATCH`. Colleagues see *Cumpleaños: {día} de {mes}* when it is shared.
-- **Left for later:** the switch shows only in self mode, so a teacher who also holds `MANAGE_TEACHERS` edits it through the private endpoint (an admin's form doesn't show it). The dedicated self route `/profile/teacher` is S04.
+- **Birthday switch is the teacher's alone (BR .6):**
+  - `PUT /teachers/:id/private` and `PATCH /teachers` answer `403 Solo la docente puede cambiar esta opción.` when the caller's user is not the teacher's user and the body sets `shareBirthday` (a key sent as `undefined` is ignored). The check runs before any other refusal and before any write, so admin, `MANAGE_TEACHERS` and `VIEW_STAFF_PRIVATE` all get it.
+  - The rule compares users (`isTheTeacher`), not the matrix row, so an `ORG_ADMIN` or `MANAGE_TEACHERS` holder who is the teacher still changes it on their own record, although `matchTeacherRow` gives them `admin` first.
+  - `POST /teachers` rejects it: `CreateTeacherInput` validates it as absent (`@Equals(undefined)`, hidden from Swagger) and `create` throws 400 as a second guard. `UpdateTeacherInput` declares it on its own.
+  - Teacher CSV import writes only phone and personal email on update and never `shareBirthday` (the new record takes the default `false`).
+  - Web: the admin form never sends it and shows the current value read-only (*Cumpleaños visible para colegas: Sí/No*) when editing.
+  - Tests: admin, `MANAGE_TEACHERS` (with and without `VIEW_STAFF_PRIVATE`), `VIEW_STAFF_PRIVATE` and a colleague get 403 with no write on both routes; the teacher and an admin-teacher succeed; create rejects it.
+- **Left for later:** the switch shows only in self mode, so a teacher who also holds `MANAGE_TEACHERS`, or an admin who is the teacher, changes it through the private endpoint (the admin form shows it read-only). The dedicated self route `/profile/teacher` is S04.

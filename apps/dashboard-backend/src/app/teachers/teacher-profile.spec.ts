@@ -433,9 +433,11 @@ describe('teacher update — never writes what the caller could not read', () =>
     shareBirthday: true,
     email: 'tomas@school.test',
   };
+  // The birthday switch is the teacher's alone (BR .6): only the teacher's own request carries it.
+  const bodyFor = (caller: Caller) => (caller.userId === 'u-teach' ? body : (({ shareBirthday: _s, ...rest }) => rest)(body));
   const written = async (caller: Caller) => {
     const { service, prisma, user } = build(caller);
-    await service.update('T1', body as never, user as never);
+    await service.update('T1', bodyFor(caller) as never, user as never);
     return (prisma.teacher.update.mock.calls[0] as unknown as [{ data: Record<string, unknown> }])[0].data;
   };
 
@@ -457,9 +459,36 @@ describe('teacher update — never writes what the caller could not read', () =>
     // The personal details go to the private record, not to the teacher row.
     expect(data).toMatchObject({ id: 'T1', firstName: 'Tomás', about: 'Nuevo' });
     for (const field of PRIVATE_ALL) expect(data).not.toHaveProperty(field);
-    expect(data['private']).toEqual({
-      update: { documentId: '9-999-9999', birthDate: new Date('1981-02-03T12:00:00.000Z'), address: 'x', phoneNumber: 'y', personalEmail: 'z', shareBirthday: true },
-    });
+    const everything = { documentId: '9-999-9999', birthDate: new Date('1981-02-03T12:00:00.000Z'), address: 'x', phoneNumber: 'y', personalEmail: 'z' };
+    expect(data['private']).toEqual({ update: caller.userId === 'u-teach' ? { ...everything, shareBirthday: true } : everything });
+  });
+
+  it.each([
+    ['an admin', callers.admin],
+    ['a MANAGE_TEACHERS holder', { ...callers.colleague, permissions: [Perm.VIEW_TEACHERS, Perm.MANAGE_TEACHERS, Perm.VIEW_STAFF_PRIVATE] }],
+    ['a MANAGE_TEACHERS holder without VIEW_STAFF_PRIVATE', { ...callers.colleague, permissions: [Perm.VIEW_TEACHERS, Perm.MANAGE_TEACHERS] }],
+    ['a VIEW_STAFF_PRIVATE holder', { ...callers.colleague, permissions: [Perm.VIEW_TEACHERS, Perm.VIEW_STAFF_PRIVATE] }],
+  ])('refuses shareBirthday from %s with 403, and writes nothing (BR .6)', async (_n, caller) => {
+    for (const shareBirthday of [true, false]) {
+      const { service, prisma, user } = build(caller);
+      await expect(service.update('T1', { id: 'T1', about: 'x', shareBirthday } as never, user as never)).rejects.toMatchObject({
+        status: 403,
+        message: 'Solo la docente puede cambiar esta opción.',
+      });
+      expect(prisma.teacher.update).not.toHaveBeenCalled();
+    }
+  });
+
+  it('lets an ORG_ADMIN who is the teacher change shareBirthday on their own record', async () => {
+    const { service, prisma, user } = build({ ...callers.admin, userId: 'u-teach' });
+    await service.update('T1', { id: 'T1', shareBirthday: true } as never, user as never);
+    expect((prisma.teacher.update.mock.calls[0] as unknown as [{ data: unknown }])[0].data).toEqual({ id: 'T1', private: { update: { shareBirthday: true } } });
+  });
+
+  it('lets the teacher change it', async () => {
+    const { service, prisma, user } = build(callers.self);
+    await service.update('T1', { id: 'T1', shareBirthday: false } as never, user as never);
+    expect((prisma.teacher.update.mock.calls[0] as unknown as [{ data: unknown }])[0].data).toEqual({ private: { update: { shareBirthday: false } } });
   });
 
   it('refuses a teacher of another organization without writing', async () => {

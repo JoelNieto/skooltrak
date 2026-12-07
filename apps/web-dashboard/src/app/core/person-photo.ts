@@ -27,11 +27,11 @@ export class PersonPhoto {
   readonly name = input.required<string>();
   readonly initials = input.required<string>();
   readonly color = input<string | null | undefined>(null);
-  readonly size = input<'sm' | 'md' | 'lg'>('md');
+  readonly size = input<'sm' | 'md' | 'lg' | 'xl'>('md');
 
   /** A photo that fails to load falls back to the initials until the URL changes. */
   protected readonly failed = linkedSignal({ source: this.url, computation: () => false });
   protected readonly showImage = computed(() => !!this.url() && !this.failed());
-  protected readonly sizeClass = computed(() => ({ sm: 'w-8', md: 'w-12', lg: 'w-24' })[this.size()]);
-  protected readonly textClass = computed(() => ({ sm: 'text-xs', md: 'text-lg', lg: 'text-3xl' })[this.size()]);
+  protected readonly sizeClass = computed(() => ({ sm: 'w-8', md: 'w-12', lg: 'w-24', xl: 'w-30' })[this.size()]);
+  protected readonly textClass = computed(() => ({ sm: 'text-xs', md: 'text-lg', lg: 'text-3xl', xl: 'text-4xl' })[this.size()]);
 }

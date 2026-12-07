@@ -21,6 +21,7 @@ import { ImageCroppedEvent, ImageCropperComponent } from 'ngx-image-cropper';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import Auth from './auth/auth';
+import { OwnStudent } from './core/own-student';
 import { OwnTeacher } from './core/own-teacher';
 import { ThemePreference, ThemeService } from './core/theme.service';
 
@@ -91,6 +92,9 @@ interface ProfileFormData {
                 }
                 @if (ownTeacher.link(); as teacherLink) {
                   <a [routerLink]="teacherLink" class="link link-primary text-sm">Mi perfil docente</a>
+                }
+                @if (ownStudent.link(); as studentLink) {
+                  <a [routerLink]="studentLink" class="link link-primary inline-flex min-h-11 items-center text-sm" data-testid="own-student-link">Mi perfil de estudiante</a>
                 }
                 @if (auth.user()?.emailVerified) {
                   <span uiBadge tone="success" size="sm" class="gap-1">
@@ -279,6 +283,7 @@ interface ProfileFormData {
 export default class Profile {
   public auth = inject(Auth);
   protected readonly ownTeacher = inject(OwnTeacher);
+  protected readonly ownStudent = inject(OwnStudent);
   private http = inject(HttpClient);
   private toasts = inject(Toast);
   private themeService = inject(ThemeService);

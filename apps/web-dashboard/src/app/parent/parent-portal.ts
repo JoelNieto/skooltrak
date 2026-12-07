@@ -2,7 +2,7 @@ import { Button, Card, CardBody, Icon, PageHeader, Spinner, Toast, UiInput } fro
 import { HttpClient } from '@angular/common/http';
 import { afterRenderEffect, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { LinkedChild, ParentContext } from './parent-context.service';
 
 interface ParentMeResponse {
@@ -19,7 +19,7 @@ interface ParentMeResponse {
 
 @Component({
   selector: 'app-parent-portal',
-  imports: [Spinner, Card, CardBody, UiInput, Button, FormsModule, PageHeader, Icon],
+  imports: [Spinner, Card, CardBody, UiInput, Button, FormsModule, PageHeader, Icon, RouterLink],
   template: `
     <lib-page-header title="Portal de padres" subtitle="Resumen rápido del progreso de tus hijos." />
 
@@ -44,16 +44,23 @@ interface ParentMeResponse {
         } @else {
           <div class="grid gap-4 md:grid-cols-2 mt-2">
             @for (child of children(); track child.studentId) {
-              <button
-                class="text-left border border-line rounded-lg p-4 hover:border-primary transition-colors"
-                (click)="openChild(child)"
-              >
-                <p class="font-semibold text-ink-strong">{{ child.name }}</p>
-                <p class="text-sm text-ink-muted">{{ child.schoolName }}</p>
-                @if (child.classGroupName) {
-                  <p class="text-sm text-ink-muted">Grupo: {{ child.classGroupName }}</p>
-                }
-              </button>
+              <div class="flex flex-col gap-1 border border-line rounded-lg p-4 hover:border-primary transition-colors">
+                <button type="button" class="text-left" (click)="openChild(child)">
+                  <p class="font-semibold text-ink-strong">{{ child.name }}</p>
+                  <p class="text-sm text-ink-muted">{{ child.schoolName }}</p>
+                  @if (child.classGroupName) {
+                    <p class="text-sm text-ink-muted">Grupo: {{ child.classGroupName }}</p>
+                  }
+                </button>
+                <!-- PPL-002 §7: guardians open their child's profile from here. -->
+                <a
+                  class="link link-primary inline-flex min-h-11 items-center self-start text-sm"
+                  [routerLink]="['/students', child.studentId]"
+                  [attr.aria-label]="'Ver perfil de ' + child.name"
+                >
+                  Ver perfil
+                </a>
+              </div>
             }
           </div>
         }

@@ -5724,6 +5724,55 @@
         ]
       }
     },
+    "/api/v1/students/me": {
+      "get": {
+        "operationId": "StudentsController_findMine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The caller's own student id in their organization (404 when they have no student profile)",
+        "tags": [
+          "students"
+        ]
+      }
+    },
+    "/api/v1/students/{id}/summary": {
+      "get": {
+        "operationId": "StudentsController_summary",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The profile's four stats: average, attendance, pending work and habits (a teacher's cover only their courses)",
+        "tags": [
+          "students"
+        ]
+      }
+    },
     "/api/v1/students/{id}": {
       "get": {
         "operationId": "StudentsController_findOne",
@@ -5747,7 +5796,7 @@
             "bearer": []
           }
         ],
-        "summary": "Get student by id: only the sections the caller's role allows, with a `sections` map",
+        "summary": "Get student by id: only the sections the caller's role allows, with a `sections` map, the `tabs` and header `actions` of their row",
         "tags": [
           "students"
         ]

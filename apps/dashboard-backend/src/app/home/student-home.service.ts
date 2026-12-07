@@ -188,14 +188,16 @@ export class StudentHomeService {
 
   async progressFor(
     { organizationId, userId, student, local }: StudentContext,
-    opts: { recentGrades?: number } = {},
+    opts: { recentGrades?: number; courseIds?: string[] } = {},
   ): Promise<StudentProgress> {
     const group = student.classGroup;
+    // PPL-002 FR .3: a teacher's figures cover only the courses they teach the student.
+    const inScope = opts.courseIds ? { in: opts.courseIds } : undefined;
 
     const [{ current, previous }, enrolled, planRow] = await Promise.all([
       resolvePeriodPair(this.prisma, student.school, local.date),
       this.prisma.course.findMany({
-        where: { organizationId, ...enrolledCourses({ id: student.id }) },
+        where: { organizationId, ...enrolledCourses({ id: student.id }), ...(inScope ? { id: inScope } : {}) },
         select: { id: true, name: true, subject: { select: { name: true } } },
         orderBy: { name: 'asc' },
       }),
@@ -220,7 +222,7 @@ export class StudentHomeService {
             where: {
               studentId: student.id,
               score: { not: null },
-              grade: { published: true, periodId: { in: periodIds }, course: { organizationId } },
+              grade: { published: true, periodId: { in: periodIds }, course: { organizationId }, ...(inScope ? { courseId: inScope } : {}) },
             },
             select: {
               studentId: true,
@@ -230,7 +232,11 @@ export class StudentHomeService {
           })
         : Promise.resolve([]),
       this.prisma.studentGrade.findMany({
-        where: { studentId: student.id, score: { not: null }, grade: { published: true, course: { organizationId } } },
+        where: {
+          studentId: student.id,
+          score: { not: null },
+          grade: { published: true, course: { organizationId }, ...(inScope ? { courseId: inScope } : {}) },
+        },
         orderBy: { grade: { date: 'desc' } },
         take: opts.recentGrades ?? RECENT_GRADES,
         select: {
@@ -247,6 +253,7 @@ export class StudentHomeService {
               attendanceSession: {
                 organizationId,
                 date: { gte: utcDate(current.startDate.toISOString().slice(0, 10)), lte: utcDate(attendanceTo) },
+                ...(inScope ? { courseId: inScope } : {}),
               },
             },
             _count: { _all: true },

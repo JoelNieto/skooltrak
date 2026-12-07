@@ -1,7 +1,7 @@
 import { Card, CardBody, EmptyState, Loader, UiPaginator, listState, tableQuery } from '#/ui';
 import { DatePipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
 import { toFetchQueryRecord } from '../core/fetch-query-params';
 import { PaginatedResponse } from '../core/pagination-meta';
 import { isValidId } from '../core/validators';
@@ -52,7 +52,15 @@ interface ActivityEntry {
                   </li>
                 }
               </ul>
-              <ui-paginator [query]="query" [total]="total()" label="Paginación de la actividad" />
+              @if (limit(); as max) {
+                @if (total() > max) {
+                  <button type="button" class="link link-primary mt-2 min-h-11 self-start text-sm" (click)="seeAll.emit()">
+                    Ver toda la actividad
+                  </button>
+                }
+              } @else {
+                <ui-paginator [query]="query" [total]="total()" label="Paginación de la actividad" />
+              }
             } @else {
               <lib-empty-state
                 title="Sin actividad todavía"
@@ -68,6 +76,9 @@ interface ActivityEntry {
 })
 export default class StudentActivity {
   readonly studentId = input.required<string>();
+  /** The preview in Resumen: only the latest entries and a link to the whole log (PPL-002 FR .5). */
+  readonly limit = input<number | null>(null);
+  readonly seeAll = output<void>();
 
   protected readonly query = tableQuery({ sort: { active: 'createdAt', direction: 'desc' } });
   protected readonly activity = httpResource<PaginatedResponse<ActivityEntry>>(() =>
@@ -77,7 +88,7 @@ export default class StudentActivity {
   );
   /** Previous rows stay while the next page loads. */
   protected readonly list = listState(this.activity);
-  protected readonly entries = computed(() => this.list.rows()?.data ?? []);
+  protected readonly entries = computed(() => (this.list.rows()?.data ?? []).slice(0, this.limit() ?? Infinity));
   protected readonly total = computed(() => this.list.rows()?.meta.total ?? 0);
   protected readonly label = activitySectionLabel;
 }

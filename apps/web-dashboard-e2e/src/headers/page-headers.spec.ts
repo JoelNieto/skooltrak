@@ -47,8 +47,8 @@ test.describe('Page headers @FR-DSG-001.12', () => {
       await expect(header.getByRole('button', { name: 'Más acciones' })).toHaveCount(0);
     });
 
-    test('"Más acciones" works from the keyboard @FR-DSG-001.12', async ({ page, request }) => {
-      // A student page has "Boletín" in the menu and "Editar" as the one primary.
+    test('the student page has one primary action and the rest as secondary buttons @FR-DSG-001.12', async ({ page, request }) => {
+      // PPL-002-S01: "Editar perfil" is the one primary; "Boletín" is a secondary button of the header.
       const login = await request.post('/api/v1/auth/login', {
         data: { email: personas.admin.email, password: E2E_PASSWORD },
       });
@@ -58,15 +58,10 @@ test.describe('Page headers @FR-DSG-001.12', () => {
       };
       await page.goto(`/students/${students.data[0].id}`);
       const header = page.getByTestId('student-header');
+      await expect(header.getByRole('heading', { level: 1 })).toHaveCount(1);
       await expect(header.locator('.ui-btn-primary')).toHaveCount(1);
-      const trigger = header.getByRole('button', { name: 'Más acciones' });
-      await trigger.focus();
-      await page.keyboard.press('Enter');
-      await expect(page.getByRole('menu')).toBeVisible();
-      await expect(page.getByRole('menuitem', { name: 'Boletín' })).toBeVisible();
-      await page.keyboard.press('Escape');
-      await expect(page.getByRole('menu')).toHaveCount(0);
-      await expect(trigger).toBeFocused();
+      await expect(header.getByRole('link', { name: 'Editar perfil' })).toBeVisible();
+      await expect(header.getByRole('link', { name: 'Boletín' })).toBeVisible();
     });
 
     test('Archivos does not repeat its title in the breadcrumb @FR-DSG-001.12', async ({ page }) => {

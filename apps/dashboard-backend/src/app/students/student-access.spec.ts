@@ -26,6 +26,7 @@ jest.mock('@generated/prisma', () => ({
 jest.mock('bcrypt', () => ({}));
 jest.mock('qrcode', () => ({}));
 jest.mock('../grades/grades.service', () => ({ GradesService: class {} }));
+jest.mock('./student-summary.service', () => ({ StudentSummaryService: class {} }));
 
 import { Perm, PERMISSIONS_KEY } from '@/auth';
 import { GradeAccessService, READ_DENIED } from '../grades/grade-access.service';
@@ -91,7 +92,7 @@ function buildController() {
     ]),
   };
   const access = new GradeAccessService(fakePrisma() as never);
-  const controller = new StudentsController(studentsService as never, {} as never, access);
+  const controller = new StudentsController(studentsService as never, {} as never, access, {} as never);
   return { controller, studentsService };
 }
 

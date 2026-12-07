@@ -36,10 +36,13 @@ jest.mock('@generated/prisma', () => ({
 jest.mock('bcrypt', () => ({}));
 jest.mock('qrcode', () => ({}));
 jest.mock('../grades/grades.service', () => ({ GradesService: class {} }));
+jest.mock('./student-summary.service', () => ({ StudentSummaryService: class {} }));
 
 import { Perm } from '@/auth';
 import { Logger } from '@nestjs/common';
 import { maskDocumentId, sectionsFor, StudentRow, unreadableFields } from './student-profile';
+import type { StudentSummaryService } from './student-summary.service';
+import { StudentsController } from './students.controller';
 import { STUDENT_DENIED, StudentsService } from './students.service';
 
 /**
@@ -697,5 +700,111 @@ describe('student activity log endpoint (FR .6)', () => {
     const { service, prisma } = build(user);
     await expect(service.activity('ana', query)).rejects.toEqual(expect.objectContaining({ message: STUDENT_DENIED }));
     expect(prisma.profileAccessLog.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('student profile — header actions, homeroom teacher and tabs per row (PPL-002-S01, FR .1, .4)', () => {
+  const withPerms = (user: Caller, ...permissions: string[]): Caller => ({ ...user, permissions });
+  const actionIds = async (user: Caller) => ((await profile(user)).actions as { id: string }[]).map((a) => a.id);
+  const tabIds = async (user: Caller) => ((await profile(user)).tabs as { id: string }[]).map((t) => t.id);
+
+  it.each(Object.entries(callers))('tells the %s which row they are', async (row, user) => {
+    expect((await profile(user)).viewer).toBe(row);
+  });
+
+  it.each([
+    ['admin', callers.admin, ['summary', 'grades', 'attendance', 'health', 'activity']],
+    ['staff', callers.staff, ['summary', 'health']],
+    ['teacher', callers.teacher, ['summary', 'grades', 'attendance']],
+    ['guardian', callers.guardian, ['summary', 'grades', 'attendance', 'health']],
+    ['self', callers.self, ['summary', 'grades', 'attendance', 'schedule']],
+  ])('sends the %s their tabs', async (_row, user, tabs) => {
+    expect(await tabIds(user)).toEqual(tabs);
+  });
+
+  it('sends the actions of each row, only those the caller may use at their target', async () => {
+    expect(await actionIds(callers.admin)).toEqual(['edit', 'message-guardians', 'report-card']);
+    expect(await actionIds(withPerms(callers.teacher, Perm.VIEW_STUDENTS, Perm.COMMUNICATION_DIRECT, Perm.MANAGE_GRADES))).toEqual([
+      'message-guardians',
+      'open-gradebook',
+    ]);
+    expect(await actionIds(withPerms(callers.guardian, Perm.COMMUNICATION_DIRECT, Perm.VIEW_FINANCIALS))).toEqual([
+      'write-homeroom',
+      'account-statement',
+    ]);
+    expect(await actionIds(callers.self)).toEqual(['my-grades']);
+    // Without the permission the target would refuse them.
+    expect(await actionIds(callers.teacher)).toEqual([]);
+  });
+
+  it('opens the gradebook on the teacher\'s own course', async () => {
+    const teacher = withPerms(callers.teacher, Perm.MANAGE_GRADES);
+    expect((await profile(teacher)).actions).toEqual([
+      { id: 'open-gradebook', label: 'Abrir en libreta', link: '/teacher/gradebook', queryParams: { course: 'C1' } },
+    ]);
+  });
+
+  it('offers no message when no guardian has an account', async () => {
+    const [guardian] = ana.parents;
+    ana.parents = [{ ...guardian, userId: null as unknown as string }];
+    try {
+      expect(await actionIds(callers.admin)).toEqual(['edit', 'report-card']);
+    } finally {
+      ana.parents = [guardian];
+    }
+  });
+
+  it('names the homeroom teacher without leaking their account', async () => {
+    const group = ana.classGroup;
+    ana.classGroup = { ...group, teacher: { id: 't-home', firstName: 'Lucía', fatherName: 'Mora', userId: 'u-homeroom' } } as never;
+    try {
+      const result = await profile(callers.guardian);
+      expect(result['homeroomTeacher']).toEqual({ id: 't-home', name: 'Lucía Mora' });
+      expect(result['classGroup']).not.toHaveProperty('teacher');
+    } finally {
+      ana.classGroup = group;
+    }
+  });
+});
+
+describe('GET /students/:id/summary — same access as the profile (PPL-002-S01, FR .3)', () => {
+  const stats = { scope: 'all' } as never;
+
+  function endpoint(user: Caller) {
+    const { service } = build(user);
+    const summary = { summary: jest.fn().mockResolvedValue(stats) } as unknown as StudentSummaryService;
+    const controller = new StudentsController(service, {} as never, {} as never, summary);
+    const call = () => controller.summary({ user } as never, 'ana');
+    return { call, summary: summary.summary as jest.Mock };
+  }
+
+  it.each([
+    ['admin', callers.admin, 'all', []],
+    ['teacher', callers.teacher, 'own', ['C1']],
+    ['homeroom teacher', homeroom, 'all', []],
+    ['guardian', callers.guardian, 'all', []],
+    ['self', callers.self, 'all', []],
+  ])('serves the %s, scoped like their profile', async (_row, user, grades, courseIds) => {
+    const { call, summary } = endpoint(user);
+    await expect(call()).resolves.toBe(stats);
+    expect(summary).toHaveBeenCalledWith('ana', expect.objectContaining({ sections: expect.objectContaining({ grades }), courseIds }), user.userId);
+  });
+
+  it('serves office staff, who read no figures', async () => {
+    const { call, summary } = endpoint(callers.staff);
+    await call();
+    expect(summary.mock.calls[0][1].sections.grades).toBe('none');
+  });
+
+  it.each([
+    ['a teacher with no course or group of the student', { userId: 'u-nobody', role: 'TEACHER', organizationId: 'org-1' }],
+    ['a teacher of another organization', { ...homeroom, organizationId: 'org-2' }],
+    ['an admin of another organization', { ...callers.admin, organizationId: 'org-2' }],
+    ['a classmate', { userId: 'u-bob', role: 'STUDENT', organizationId: 'org-1' }],
+    ['an unlinked parent', { userId: 'u-other', role: 'PARENT', organizationId: 'org-1' }],
+  ])('refuses %s with 403 and computes nothing', async (_who, user) => {
+    const { call, summary } = endpoint(user);
+    await expect(call()).rejects.toEqual(expect.objectContaining({ message: STUDENT_DENIED, status: 403 }));
+    expect(summary).not.toHaveBeenCalled();
   });
 });

@@ -101,7 +101,7 @@ Section visibility follows the [PPL-001 student matrix](PPL-001-profile-access-a
 ## 11. Slices
 | Slice | Title | FRs | Status |
 |---|---|---|---|
-| PPL-002-S01 | New profile layout (header, stats, role tabs, Resumen) on current data | .1, .3, .4, .5 | Proposed |
+| PPL-002-S01 | New profile layout (header, stats, role tabs, Resumen) on current data | .1, .3, .4, .5 | In review (#196) |
 | PPL-002-S02 | Identity and enrollment fields (optional names/phone, preferred name, code, enrollment date) + sectioned form shell | .6, .7, .8 | Proposed |
 | PPL-002-S03 | Emergency contacts list (migration from single fields) | .10 | Proposed |
 | PPL-002-S04 | Structured health record + classroom alerts strip | .2, .11 | Proposed |

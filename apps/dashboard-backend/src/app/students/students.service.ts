@@ -21,6 +21,7 @@ import { ACTIVE_ENROLLMENT, enrolledCourses, enrolledIn, syncStudentPlan } from 
 import { PrismaService } from '../prisma.service';
 import { listProfileReads, recordProfileReads } from '../profile-access/profile-access-log';
 import { canManagePhotos, seesUnconsentedPhoto } from '../profile-photos/photo-permissions';
+import { profileActions, profileTabs } from './student-profile-layout';
 import { birthDayMonth, loggedSections, matchRow, maskDocumentId, sectionsFor, StudentRow, StudentSections, unreadableFields } from './student-profile';
 import { CreateStudentInput } from './dto/create-student.input';
 import { UpdateStudentInput } from './dto/update-student.input';
@@ -29,6 +30,14 @@ import { listOrderBy, ListSorts } from '../list-order';
 
 export const STUDENT_DENIED = 'No tienes acceso a este estudiante';
 export const REFS_DENIED = 'La escuela o el grupo no pertenecen a tu organización';
+
+/** The homeroom teacher as the profile selects them. */
+interface HomeroomRow {
+  id: string;
+  firstName?: string;
+  fatherName?: string;
+  userId: string | null;
+}
 
 /** The caller's row for a student, the sections it allows and, for a teacher, the relationship. */
 export interface StudentAccess {
@@ -387,6 +396,15 @@ export class StudentsService {
     return { row, sections: sectionsFor(row, homeroom, user.permissions), homeroom, courseIds };
   }
 
+  /** The caller's own Student record in their organization (`GET /students/me`); 404 without one. */
+  async findOwnId(user: AuthUserContext | undefined): Promise<{ id: string }> {
+    const student = user?.userId && user.organizationId
+      ? await this.prisma.student.findFirst({ where: { userId: user.userId, organizationId: user.organizationId }, select: { id: true } })
+      : null;
+    if (!student) throw new NotFoundException('No tienes un perfil de estudiante');
+    return student;
+  }
+
   /** Throws 403 unless the caller may open this student's profile. */
   async assertCanRead(id: string): Promise<StudentRow> {
     return (await this.resolveAccess(id)).row;
@@ -566,6 +584,7 @@ export class StudentsService {
   async findOne(id: string) {
     const { row, sections, courseIds } = await this.resolveAccess(id);
     const actorId = this.requestActor().userId;
+    const caller = (this.request as { user?: AuthUserContext }).user;
     const own = sections.grades === 'own';
     const isAdmin = row === 'admin';
     // Display fields only; contact details of the account ride along with the contact section.
@@ -607,7 +626,13 @@ export class StudentsService {
       ...(sections.health === 'full' ? { bloodType: true, allergies: true, medicalNotes: true } : {}),
       ...(sections.health === 'alerts' ? { allergies: true } : {}),
       ...(isAdmin ? { enrollmentCode: true, enrollmentCodeGeneratedAt: true } : {}),
-      classGroup: { include: { studyPlan: { include: PLAN_METRIC_INCLUDE } } },
+      classGroup: {
+        include: {
+          studyPlan: { include: PLAN_METRIC_INCLUDE },
+          // The homeroom teacher's name for the header (PPL-002 FR .1); the account only decides the action.
+          teacher: { select: { id: true, firstName: true, fatherName: true, userId: true } },
+        },
+      },
       courseEnrollments: {
         where: { ...ACTIVE_ENROLLMENT, ...(own ? { courseId: { in: courseIds } } : {}) },
         include: {
@@ -681,10 +706,14 @@ export class StudentsService {
       student['birthDayMonth'] = birthDayMonth(student['birthDate']);
       delete student['birthDate'];
     }
+    const { teacher: homeroomRow, ...groupRest } = (student['classGroup'] ?? {}) as { teacher?: HomeroomRow | null };
     const classGroup = student['classGroup'] && {
-      ...student['classGroup'],
+      ...groupRest,
       studyPlan: withEffectiveMetric(student['classGroup'].studyPlan),
     };
+    const homeroomTeacher = homeroomRow
+      ? { id: homeroomRow.id, name: [homeroomRow.firstName, homeroomRow.fatherName].filter(Boolean).join(' ') }
+      : null;
     // Full health or guardian contact read by anyone but the family: one log row per section (FR .6).
     await recordProfileReads(this.prisma, this.logger, {
       organizationId: String(student['organizationId']),
@@ -694,18 +723,31 @@ export class StudentsService {
       sections: loggedSections(row, sections),
     });
     // A pending guardian proposal is shown to reviewers only (PPL-001 FR .11, §7).
-    const caller = (this.request as { user?: AuthUserContext }).user;
     const reviewer = row !== 'guardian' && row !== 'self' && canManagePhotos(caller);
     const photoProposalPending = reviewer
       ? (await this.prisma.studentPhotoProposal.count({
           where: { studentId: id, organizationId: String(student['organizationId']), status: 'PENDING' },
         })) > 0
       : undefined;
+    const parents = (student['parents'] ?? []) as { userId: string | null }[];
     return {
       ...student,
       classGroup,
+      homeroomTeacher,
       courses: courseEnrollments.map((e) => e.course),
       sections,
+      // The page renders these; it derives no role (PPL-002 FR .1, .4). `viewer` is the caller's row.
+      viewer: row,
+      tabs: profileTabs(row, sections),
+      actions: profileActions({
+        studentId: id,
+        row,
+        sections,
+        user: caller,
+        courseIds,
+        guardianWithAccount: parents.some((p) => !!p.userId),
+        homeroomReachable: !!homeroomRow?.userId,
+      }),
       ...(photoProposalPending === undefined ? {} : { photoProposalPending }),
     };
   }

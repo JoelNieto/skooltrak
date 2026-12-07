@@ -6,6 +6,9 @@ import { Teacher } from '../../teachers/entities/teacher.entity';
 export class AssignmentDetails {
     id: string;
 
+    /** Short stable key such as `MAT7-12` (ACA-003). */
+    key: string;
+
     title: string;
 
     details: string;

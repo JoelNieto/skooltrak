@@ -20,6 +20,7 @@ import {
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { randomBytes, randomUUID } from 'crypto';
+import { AssignmentMentionsService, MENTION_SELECT, mentionsCreate } from '../assignments/assignment-mentions';
 import { PrismaService } from '../prisma.service';
 import { PushService } from '../push/push.service';
 import { EMAIL_IN_OTHER_ORGANIZATION } from '../teachers/teachers.service';
@@ -92,6 +93,7 @@ interface InboxCaller {
 export class InboxService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly mentions: AssignmentMentionsService,
     // MOB-002: optional so unit tests can build the service with Prisma alone.
     @Optional() private readonly push?: PushService,
   ) {}
@@ -177,7 +179,7 @@ export class InboxService {
         where: { conversationId },
         orderBy: { createdAt: 'desc' },
         take: MAX_MESSAGES,
-        include: { sender: PERSON },
+        include: { sender: PERSON, mentions: MENTION_SELECT },
       }),
       this.prisma.directInboxEvent.findMany({
         where: { conversationId },
@@ -185,6 +187,7 @@ export class InboxService {
         include: { actor: PERSON, assignee: PERSON, category: { select: { id: true, name: true } } },
       }),
     ]);
+    const mentioned = await this.mentions.forReader(user, messages);
     return {
       ...this.summary(conversation),
       history: events.map(
@@ -209,6 +212,7 @@ export class InboxService {
         fromParent: m.senderId === conversation.parentUserId,
         mine: m.senderId === me.userId,
         createdAt: m.createdAt.toISOString(),
+        mentions: mentioned.get(m.id) ?? [],
       })),
     };
   }
@@ -223,12 +227,16 @@ export class InboxService {
     body: string,
   ): Promise<{ id: string; createdAt: string }> {
     const me = this.requireInboxUser(user);
-    await this.accessible(me, conversationId);
+    const conversation = await this.accessible(me, conversationId);
     const text = body.trim();
     if (!text) throw new BadRequestException(EMPTY_MESSAGE);
     const now = new Date();
+    // ACA-003 BR .6, .9: resolved as the author in the inbox's school, stored with the message.
+    const mentioned = await this.mentions.resolveForAuthor(user, text, conversation.schoolId);
     const [message] = await this.prisma.$transaction([
-      this.prisma.directMessage.create({ data: { conversationId, senderId: me.userId, body: text, createdAt: now } }),
+      this.prisma.directMessage.create({
+        data: { conversationId, senderId: me.userId, body: text, createdAt: now, ...mentionsCreate(mentioned) },
+      }),
       this.prisma.directConversation.update({
         where: { id: conversationId },
         data: { lastMessageAt: now, staffLastReadAt: now },

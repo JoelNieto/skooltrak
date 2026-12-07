@@ -1,3 +1,4 @@
+import { noMentions } from './test-mentions';
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
@@ -278,7 +279,7 @@ function setup() {
       }),
     },
   };
-  return { service: new InboxService(prisma as never), prisma, handlers, sent, created, statuses, rows, events };
+  return { service: new InboxService(prisma as never, noMentions), prisma, handlers, sent, created, statuses, rows, events };
 }
 
 describe('InboxService (COM-004-S02)', () => {
@@ -567,6 +568,34 @@ describe('InboxService (COM-004-S02)', () => {
       expect.objectContaining({ conversationId: 'I1', senderId: 'u-staff', body: 'Se lo enviamos mañana.' }),
     ]);
     await expect(service.send(sofia, 'I1', '   ')).rejects.toThrow(new BadRequestException(EMPTY_MESSAGE));
+  });
+
+  describe('mentions (ACA-003-S02)', () => {
+    const mentioned = [{ key: 'MAT7-12', assignmentId: 'A1' }];
+    const stub = () => ({
+      resolveForAuthor: jest.fn(async () => mentioned),
+      forReader: jest.fn(async (_user: unknown, messages: { id: string }[]) => new Map(messages.map((m) => [m.id, [{ key: 'MAT7-12' }]]))),
+    });
+    const withMentions = (mentions: ReturnType<typeof stub>) => {
+      const base = setup();
+      return { ...base, service: new InboxService(base.prisma as never, mentions as never), mentions };
+    };
+
+    it("resolves an answer's keys as the handler in the inbox's school, written with the message @FR-ACA-003.6", async () => {
+      const { service, sent, mentions } = withMentions(stub());
+      await service.send(admin, 'I1', ' Revisa MAT7-12 ');
+      expect(mentions.resolveForAuthor).toHaveBeenCalledWith(admin, 'Revisa MAT7-12', 'S1');
+      expect(sent).toEqual([
+        expect.objectContaining({ body: 'Revisa MAT7-12', mentions: { create: [{ key: 'MAT7-12', assignmentId: 'A1' }] } }),
+      ]);
+    });
+
+    it('draws the conversation for the reader, so office staff without VIEW_ASSIGNMENTS get what the service returns for them @FR-ACA-003.7', async () => {
+      const { service, mentions } = withMentions(stub());
+      const detail = await service.get(sofia, 'I1');
+      expect(mentions.forReader).toHaveBeenCalledWith(sofia, expect.arrayContaining([expect.objectContaining({ id: 'M1' })]));
+      expect(detail.messages.map((m) => m.mentions)).toEqual([[{ key: 'MAT7-12' }], [{ key: 'MAT7-12' }]]);
+    });
   });
 
   describe('handlers (FR-COM-004.15)', () => {

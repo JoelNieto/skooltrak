@@ -99,7 +99,8 @@ test.describe('Admin home', () => {
     const numbers = page.getByRole('region', { name: 'La escuela en números' });
     const figure = (label: string | RegExp) => numbers.locator('dl > div').filter({ hasText: label });
 
-    await expect(figure('Estudiantes activos')).toContainText(String(data.relatedStudents.length));
+    // The related students plus the ACA-003-S01 `outsider`, who sits in the 8° group.
+    await expect(figure('Estudiantes activos')).toContainText(String(data.relatedStudents.length + 1));
     await expect(figure('Asistencia de hoy')).toBeVisible();
     await expect(figure(/^Cobranza de /)).toBeVisible();
     // Published scores 4.0, 2.0, 4.5 on a 3.0 pass mark: one below the pass mark in some course.

@@ -7,6 +7,8 @@ import {
   Confirmation,
   EmptyState,
   Icon,
+  MentionTrigger,
+  MessageText,
   PageHeader,
   Spinner,
   Toast,
@@ -31,6 +33,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { injectAssignmentMentions } from './assignment-mention-source';
 import { errorMessage } from './channel-form';
 import { ChannelReceipts, ChannelReplies } from './channel-replies';
 import { CommunicationApi } from './communication-api';
@@ -53,6 +56,8 @@ const REFRESH_MS = 30_000;
     Badge,
     Button,
     Icon,
+    MessageText,
+    MentionTrigger,
     Spinner,
     EmptyState,
     Alert,
@@ -113,6 +118,9 @@ const REFRESH_MS = 30_000;
       }
 
       <div class="flex flex-wrap gap-2 mb-4">
+        @if (c.assignmentKey) {
+          <span uiBadge size="sm" class="font-mono" aria-label="Clave de la asignación">{{ c.assignmentKey }}</span>
+        }
         <span uiBadge size="sm">{{ audienceLabel(c) }}</span>
         @if (c.closesAt && !c.archived) {
           <!-- COM-003 FR .18: an assignment's Q&A channel closes 3 days after its latest due date. -->
@@ -148,9 +156,13 @@ const REFRESH_MS = 30_000;
               rows="4"
               aria-label="Mensaje"
               placeholder="Escribe el aviso…"
+              [uiMentionTrigger]="mentions()"
               [ngModel]="draft()"
               (ngModelChange)="draft.set($event)"
             ></textarea>
+            @if (mentions(); as source) {
+              <p class="text-xs text-ink-muted">{{ source.hint }}</p>
+            }
             <div class="flex flex-wrap items-center justify-between gap-3">
               <ui-choice label="Requiere confirmación de lectura">
                 <input
@@ -208,7 +220,7 @@ const REFRESH_MS = 30_000;
                   </button>
                 }
               </header>
-              <p class="whitespace-pre-wrap break-words text-ink-strong">{{ p.body }}</p>
+              <lib-message-text class="text-ink-strong" [body]="p.body" [mentions]="p.mentions" />
 
               @if (p.stats; as s) {
                 <div class="flex flex-wrap items-center gap-3 text-sm">
@@ -280,6 +292,7 @@ const REFRESH_MS = 30_000;
                     [manager]="manager()"
                     [canReply]="c.canReply"
                     [visibility]="c.replyVisibility"
+                    [mentions]="mentions()"
                     (changed)="detail.reload(); changed.emit()"
                   />
                 }
@@ -330,6 +343,12 @@ export default class Channel {
   });
 
   readonly manager = computed(() => this.detail.value()?.role === 'MANAGER');
+
+  /** ACA-003 FR .8, BR .11: `#` suggestions in posts and replies, the channel's course ranked first. */
+  protected readonly mentions = injectAssignmentMentions(() => {
+    const c = this.detail.value();
+    return { courseId: c?.courseId, schoolId: c?.schoolId };
+  });
 
   constructor() {
     // FR .8: opening the channel marks its posts read.

@@ -1,3 +1,4 @@
+import { noMentions } from './test-mentions';
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
@@ -103,7 +104,7 @@ function setup(opts: { openReport?: boolean; report?: Record<string, unknown> | 
       ]),
     },
   };
-  return { service: new DirectService(prisma as never), prisma, accesses, reports };
+  return { service: new DirectService(prisma as never, noMentions), prisma, accesses, reports };
 }
 
 describe('Reported direct conversations (COM-003-S04)', () => {
@@ -129,6 +130,15 @@ describe('Reported direct conversations (COM-003-S04)', () => {
     await expect(service.reports(admin)).resolves.toEqual([
       expect.objectContaining({ id: 'R1', reason: 'Tono inapropiado' }),
     ]);
+  });
+
+  it("draws a reported conversation's mentions for the reviewing admin @FR-ACA-003.7", async () => {
+    const { prisma } = setup({ openReport: true });
+    const forReader = jest.fn(async () => new Map([['M1', [{ key: 'MAT7-12', assignmentId: 'A1', title: 'Guía 4' }]]]));
+    const reviewing = new DirectService(prisma as never, { forReader } as never);
+    const review = await reviewing.review(admin, 'D1');
+    expect(forReader).toHaveBeenCalledWith(admin, [expect.objectContaining({ id: 'M1' })]);
+    expect(review.messages[0].mentions).toEqual([{ key: 'MAT7-12', assignmentId: 'A1', title: 'Guía 4' }]);
   });
 
   it('opens a reported conversation read-only and logs every opening @FR-COM-003.20 @BR-COM-003.14', async () => {

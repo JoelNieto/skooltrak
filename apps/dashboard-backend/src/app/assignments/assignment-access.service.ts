@@ -1,9 +1,11 @@
 import { AuthUserContext } from '@/auth';
 import { Prisma } from '@generated/prisma';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { enrolledIn } from '../courses/course-roster';
+import { enrolledCourses, enrolledIn } from '../courses/course-roster';
 import { PrismaService } from '../prisma.service';
+import { normalizeKey } from './assignment-key';
 
+export const NOT_FOUND = 'Asignación no encontrada';
 export const WRITE_DENIED = 'Solo puedes gestionar las asignaciones de tus propios cursos';
 export const READ_DENIED = 'No tienes acceso a estas asignaciones';
 export const MOVE_DENIED = 'No se puede mover una asignación a otro curso o escuela';
@@ -17,6 +19,20 @@ const ADMIN_ROLES = new Set(['ORG_ADMIN', 'ADMIN', 'SYSADMIN']);
  * and teachers) of the organization. Students and parents get their own or their children's groups.
  */
 export type GroupScope = string[] | null;
+
+/** A student the reader rule counts: the caller's own record, or one of their children. */
+export interface ReadableStudent {
+  id: string;
+  firstName: string;
+  organizationId: string;
+  classGroupId: string;
+}
+
+export interface ReadableAssignments {
+  where: Prisma.AssignmentWhereInput;
+  groupIds: string[] | null;
+  students: ReadableStudent[];
+}
 
 type CourseRef = { id: string; organizationId: string; schoolId: string; teacherId: string | null };
 
@@ -58,13 +74,101 @@ export class AssignmentAccessService {
     return this.scope(user, school.organizationId, { organizationId: school.organizationId, schoolId });
   }
 
+  /**
+   * The one reader rule for assignments as a Prisma filter (ACA-003 BR .10, FR .8): organization, then
+   * the course's scope, then for students and parents a date for one of their groups. It is the same
+   * rule as `courseScope` followed by the dates check, but applied in the database, so chips (S02) and
+   * `#` suggestions (S03) can't drift apart. `null` means the caller sees no assignment at all;
+   * `groupIds` is the groups whose dates they see (`null`: every group, i.e. staff). `students` is
+   * the rule's per-student rows (the caller's own record, or their children), empty for staff, so a
+   * caller can tell which of them an assignment is visible to without asking again (ACA-003-S04).
+   */
+  async readableAssignments(user: AuthUserContext | undefined): Promise<ReadableAssignments | null> {
+    if (!user?.userId) return null;
+    const role = user.role?.toUpperCase();
+    if (role === 'TEACHER' || isAdmin(user)) {
+      return user.organizationId
+        ? { where: { course: { organizationId: user.organizationId } }, groupIds: null, students: [] }
+        : null;
+    }
+    let link: Prisma.StudentWhereInput | null = null;
+    if (role === 'STUDENT' && user.organizationId) link = { userId: user.userId, organizationId: user.organizationId };
+    // Parents may span organizations (BR-HOM-001.9): each child's enrollment decides.
+    if (role === 'PARENT') link = { parents: { some: { userId: user.userId } } };
+    if (!link) return null;
+    const rows = await this.prisma.student.findMany({
+      where: link,
+      select: { id: true, firstName: true, organizationId: true, classGroupId: true },
+    });
+    const own = rows.filter((r): r is typeof r & { classGroupId: string } => !!r.classGroupId);
+    if (!own.length) return null;
+    return {
+      where: {
+        OR: own.map((r) => ({
+          course: { organizationId: r.organizationId, ...enrolledCourses({ id: r.id }) },
+          dates: { some: { classGroupId: r.classGroupId } },
+        })),
+      },
+      groupIds: [...new Set(own.map((r) => r.classGroupId))],
+      students: own,
+    };
+  }
+
   async assignmentRef(id: string) {
     const assignment = await this.prisma.assignment.findUnique({
       where: { id },
       select: { id: true, courseId: true, schoolId: true },
     });
-    if (!assignment) throw new NotFoundException('Asignación no encontrada');
+    if (!assignment) throw new NotFoundException(NOT_FOUND);
     return assignment;
+  }
+
+  /**
+   * ACA-003 BR .6, .7: the assignment a key stands for, with the caller's group scope. Only the
+   * caller's organizations are searched (a parent's: their children's). A given school wins when it
+   * is one of them and has the key; otherwise the caller's only match is used. No match, several,
+   * or any refusal of the usual read check is the same 404 as a missing assignment.
+   */
+  async resolveKey(
+    user: AuthUserContext | undefined,
+    key: string,
+    schoolId?: string,
+  ): Promise<{ ref: { id: string; courseId: string; schoolId: string }; scope: GroupScope }> {
+    if (!user?.userId) throw new ForbiddenException('Not authenticated');
+    const organizationIds = await this.callerOrganizations(user);
+    if (!organizationIds.length) throw new NotFoundException(NOT_FOUND);
+
+    const matches = await this.prisma.assignment.findMany({
+      where: { key: normalizeKey(key), school: { organizationId: { in: organizationIds } } },
+      select: { id: true, courseId: true, schoolId: true },
+    });
+    let ref = schoolId ? matches.find((m) => m.schoolId === schoolId) : undefined;
+    if (!ref && schoolId) {
+      // A school of another organization is refused outright, even if the caller's own school has the key.
+      const school = await this.prisma.school.findUnique({ where: { id: schoolId }, select: { organizationId: true } });
+      if (!school || !organizationIds.includes(school.organizationId)) throw new NotFoundException(NOT_FOUND);
+    }
+    ref ??= matches.length === 1 ? matches[0] : undefined;
+    if (!ref) throw new NotFoundException(NOT_FOUND);
+
+    try {
+      return { ref, scope: await this.courseScope(user, ref.courseId) };
+    } catch (e) {
+      if (e instanceof ForbiddenException || e instanceof NotFoundException) throw new NotFoundException(NOT_FOUND);
+      throw e;
+    }
+  }
+
+  /** The caller's organization, or for a parent the organizations of their children (BR-HOM-001.9). */
+  private async callerOrganizations(user: AuthUserContext): Promise<string[]> {
+    if (user.role?.toUpperCase() === 'PARENT') {
+      const rows = await this.prisma.student.findMany({
+        where: { parents: { some: { userId: user.userId } } },
+        select: { organizationId: true },
+      });
+      return [...new Set(rows.map((r) => r.organizationId))];
+    }
+    return user.organizationId ? [user.organizationId] : [];
   }
 
   /** The teacher, when given, and every dated group must belong to the course's organization and school (400). */

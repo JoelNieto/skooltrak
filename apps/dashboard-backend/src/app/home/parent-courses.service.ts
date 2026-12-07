@@ -291,6 +291,7 @@ export class ParentCoursesService {
       course: courseHeader(assignment.course),
       teacherUserId: assignment.course.teacher?.userId ?? null,
       id: assignment.id,
+      key: assignment.key,
       title: assignment.title,
       type: assignment.type,
       details: assignment.details,
@@ -343,6 +344,7 @@ export class ParentCoursesService {
         assignment: {
           select: {
             id: true,
+            key: true,
             title: true,
             type: true,
             details: true,

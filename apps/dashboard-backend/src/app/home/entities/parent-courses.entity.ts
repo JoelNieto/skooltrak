@@ -128,6 +128,8 @@ export class ParentAssignmentDetail {
   /** The course teacher's account, for *Escribir* (FR-MOB-003.14); null without a teacher or account. */
   teacherUserId: string | null;
   id: string;
+  /** ACA-003: the assignment's key, e.g. `MAT7-12`. */
+  key: string;
   title: string;
   type: AssignmentType;
   /** The teacher's instructions, as the web's editor saved them (HTML). */

@@ -138,6 +138,7 @@ const API = '/api/v1/communication';
               @for (m of c.messages; track m.id) {
                 <lib-message-bubble
                   [body]="m.body"
+                  [mentions]="m.mentions"
                   [senderName]="m.sender?.name ?? '—'"
                   [sentAt]="(m.createdAt | date: 'short') ?? ''"
                   [mine]="m.sender?.id === c.staff.id"

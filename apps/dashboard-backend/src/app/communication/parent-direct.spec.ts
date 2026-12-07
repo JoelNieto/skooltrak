@@ -1,3 +1,4 @@
+import { noMentions } from './test-mentions';
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
@@ -206,7 +207,7 @@ function setup() {
       return [{ id: `M${messages.length}`, createdAt: new Date() }, {}];
     }),
   };
-  return { service: new DirectService(prisma as never), prisma, state, conversations, messages, events };
+  return { service: new DirectService(prisma as never, noMentions), prisma, state, conversations, messages, events };
 }
 
 const start = { teacherUserId: 'u-luis', studentId: 'st-1', body: '¿Puedo hablar sobre la última prueba?' };

@@ -6,6 +6,7 @@ import {
   ChannelReplyThread,
   ChannelSummary,
   ChannelTarget,
+  MessageMention,
   CreatableChannelScopeKey,
   personName,
   preview,
@@ -13,6 +14,7 @@ import {
 } from '@/shared';
 import { Prisma } from '@generated/prisma';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { AssignmentMentionsService, MENTION_SELECT, mentionsCreate } from '../assignments/assignment-mentions';
 import { PrismaService } from '../prisma.service';
 import { notifyConfirmationPost, notifyInBackground } from '../notifications/parent-notifications';
 import { teacherClassGroupWhere } from '../teachers/teacher-scope';
@@ -52,7 +54,7 @@ const CHANNEL_INCLUDE = {
   classGroup: { select: { name: true } },
   course: { select: { name: true } },
   // ASSIGNMENT channels (BR-COM-003.10): the groups that put students in the audience.
-  assignment: { select: { title: true, dates: { select: { classGroupId: true } } } },
+  assignment: { select: { key: true, title: true, dates: { select: { classGroupId: true } } } },
 } satisfies Prisma.ChannelInclude;
 
 type ChannelRow = Prisma.ChannelGetPayload<{ include: typeof CHANNEL_INCLUDE }>;
@@ -87,7 +89,10 @@ const person = (u: { id: string; name: string | null; firstName: string; lastNam
 /** COM-003 channels: one-to-many communication with live membership, read counts and confirmations. */
 @Injectable()
 export class ChannelsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mentions: AssignmentMentionsService,
+  ) {}
 
   // ── Listing ─────────────────────────────────────────────────────────────
 
@@ -289,21 +294,26 @@ export class ChannelsService {
   async createPost(user: AuthUserContext | undefined, channelId: string, input: CreateChannelPostInput): Promise<ChannelPost> {
     const { channel, staff } = await this.manage(user, channelId);
     if (isClosed(channel)) throw new ForbiddenException(ARCHIVED);
+    const body = input.body.trim();
+    // ACA-003 BR .9: the author's mentions, stored in the same write as the post.
+    const mentioned = await this.mentions.resolveForAuthor(user, body, channel.schoolId);
     const post = await this.prisma.channelPost.create({
       data: {
         channelId,
         authorId: staff.userId,
-        body: input.body.trim(),
+        body,
         requiresConfirmation: !!input.requiresConfirmation,
+        ...mentionsCreate(mentioned),
       },
-      include: { author: PERSON },
+      include: { author: PERSON, mentions: MENTION_SELECT },
     });
     const audience = await audienceMembers(this.prisma, channel);
     // MOB-003-S05: guardians in the audience get an in-app notification of a post to confirm.
     if (post.requiresConfirmation) {
       notifyInBackground(`post ${post.id}`, () => notifyConfirmationPost(this.prisma, post.id));
     }
-    return this.toPost(post, null, 0, { audience: audience.size, read: 0, confirmed: 0 });
+    const forReader = await this.mentions.forReader(user, [post]);
+    return this.toPost(post, null, 0, { audience: audience.size, read: 0, confirmed: 0 }, forReader.get(post.id));
   }
 
   async deletePost(user: AuthUserContext | undefined, channelId: string, postId: string): Promise<{ id: string }> {
@@ -354,8 +364,10 @@ export class ChannelsService {
       include: {
         author: PERSON,
         reads: { where: { userId: me.userId }, select: { readAt: true, confirmedAt: true } },
+        mentions: MENTION_SELECT,
       },
     });
+    const mentioned = await this.mentions.forReader(me, posts);
     const postIds = posts.map((p) => p.id);
 
     const replyWhere: Prisma.ChannelReplyWhereInput = {
@@ -403,7 +415,9 @@ export class ChannelsService {
         access.role === 'MEMBER' ? channelChildren(channel, access.ctx) : [],
       ),
       canReply,
-      posts: posts.map((p) => this.toPost(p, p.reads[0] ?? null, repliesBy.get(p.id) ?? 0, stats?.get(p.id) ?? null)),
+      posts: posts.map((p) =>
+        this.toPost(p, p.reads[0] ?? null, repliesBy.get(p.id) ?? 0, stats?.get(p.id) ?? null, mentioned.get(p.id)),
+      ),
     };
   }
 
@@ -467,8 +481,9 @@ export class ChannelsService {
     const rows = await this.prisma.channelReply.findMany({
       where,
       orderBy: { createdAt: 'asc' },
-      include: { author: PERSON, threadUser: PERSON },
+      include: { author: PERSON, threadUser: PERSON, mentions: MENTION_SELECT },
     });
+    const mentioned = await this.mentions.forReader(me, rows);
     const managerIds = await this.managerIdsAmong(channel, [...new Set(rows.map((r) => r.authorId).filter(Boolean) as string[])]);
     const toReply = (r: (typeof rows)[number]) => ({
       id: r.id,
@@ -476,6 +491,7 @@ export class ChannelsService {
       author: person(r.author),
       fromManager: !!r.authorId && managerIds.has(r.authorId),
       createdAt: r.createdAt.toISOString(),
+      mentions: mentioned.get(r.id) ?? [],
     });
 
     if (!isPrivate) return [{ member: null, replies: rows.map(toReply) }];
@@ -520,8 +536,10 @@ export class ChannelsService {
       threadUserId = isPrivate ? me.userId : null;
     }
 
+    const body = input.body.trim();
+    const mentioned = await this.mentions.resolveForAuthor(me, body, channel.schoolId);
     await this.prisma.channelReply.create({
-      data: { postId, authorId: me.userId, threadUserId, body: input.body.trim() },
+      data: { postId, authorId: me.userId, threadUserId, body, ...mentionsCreate(mentioned) },
     });
     const threads = await this.replies(me, channelId, postId, threadUserId ?? undefined);
     return isPrivate
@@ -549,6 +567,7 @@ export class ChannelsService {
       classGroupId: c.classGroupId,
       courseId: c.courseId,
       assignmentId: c.assignmentId,
+      assignmentKey: c.assignment?.key ?? null,
       closesAt: c.closesAt?.toISOString() ?? null,
       name: c.name,
       description: c.description,
@@ -579,6 +598,7 @@ export class ChannelsService {
     read: { readAt: Date; confirmedAt: Date | null } | null,
     replyCount: number,
     stats: { audience: number; read: number; confirmed: number } | null,
+    mentions: MessageMention[] = [],
   ): ChannelPost {
     return {
       id: p.id,
@@ -591,6 +611,7 @@ export class ChannelsService {
       confirmedAt: read?.confirmedAt?.toISOString() ?? null,
       replyCount,
       stats,
+      mentions,
     };
   }
 

@@ -213,4 +213,61 @@ describe('ChannelView (MOB-003-S02)', () => {
       expect(toggle(el)).toBeNull();
     });
   });
+
+  describe('mention chips (ACA-003-S04)', () => {
+    const MENTION = {
+      key: 'MAT7-12',
+      assignmentId: 'A1',
+      title: 'Guía 4: fracciones',
+      courseName: 'Matemáticas 7°',
+      courseId: 'C1',
+      studentId: 'ana',
+    };
+    const repliesUrl = '/api/v1/communication/channels/c1/posts/p1/replies';
+
+    it('@FR-ACA-003.7 a post shows the chip, and its replies too', async () => {
+      const el = await open({
+        canReply: true,
+        replyVisibility: 'PUBLIC',
+        posts: [{ ...detail.posts[0], requiresConfirmation: false, replyCount: 1, body: 'Se extiende #MAT7-12 hasta el viernes', mentions: [MENTION] }],
+      });
+      http.expectOne('/api/v1/communication/channels/c1/read').flush({});
+      await settle();
+
+      const post = el.querySelector('[data-post="p1"] .body');
+      expect(post?.querySelector('a')?.getAttribute('href')).toBe('/courses/ana/C1/assignments/A1');
+      expect(post?.textContent?.trim()).toBe('Se extiende MAT7-12 · Guía 4: fracciones hasta el viernes');
+      expect(post?.querySelectorAll('p')).toHaveLength(1);
+
+      el.querySelector<HTMLButtonElement>('.replies-toggle')?.click();
+      await settle();
+      http
+        .expectOne(repliesUrl)
+        .flush([
+          {
+            member: null,
+            replies: [
+              { id: 'r1', body: 'Gracias por MAT7-12', author: { id: 't', name: 'Tomás Docente' }, fromManager: true, createdAt: '2026-12-02T10:00:00Z', mentions: [MENTION] },
+              { id: 'r2', body: 'Y MAT7-13', author: { id: 'x', name: 'Otra familia' }, fromManager: false, createdAt: '2026-12-02T11:00:00Z', mentions: [{ key: 'MAT7-13' }] },
+            ],
+          },
+        ]);
+      await settle();
+      const first = el.querySelector('[data-reply="r1"] .reply-body');
+      expect(first?.querySelector('a')?.getAttribute('href')).toBe('/courses/ana/C1/assignments/A1');
+      expect(first?.textContent?.trim()).toBe('Gracias por MAT7-12 · Guía 4: fracciones');
+      // No details for this reader: the plain key.
+      const second = el.querySelector('[data-reply="r2"] .reply-body');
+      expect(second?.querySelector('a')).toBeNull();
+      expect(second?.textContent?.trim()).toBe('Y MAT7-13');
+    });
+
+    it('@FR-ACA-003.7 a post without mentions (older response) stays plain text', async () => {
+      const el = await open();
+      http.expectOne('/api/v1/communication/channels/c1/read').flush({});
+      await settle();
+      expect(el.querySelector('[data-post="p1"] a')).toBeNull();
+      expect(el.querySelector('[data-post="p1"] .body')?.textContent?.trim()).toBe('Reunión de padres el jueves');
+    });
+  });
 });

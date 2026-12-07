@@ -5,6 +5,7 @@ import { EmptyState } from '#/ui/empty-state';
 import { Icon } from '#/ui/icon';
 import { Skeleton } from '#/ui/skeleton';
 import { ChannelDetail, ChannelPost, ChannelReply, ChannelReplyThread } from '@/shared';
+import { MessageText } from '@/ui';
 import { HttpClient } from '@angular/common/http';
 import { Component, inject, input, linkedSignal, signal, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -12,6 +13,7 @@ import { firstValueFrom, map } from 'rxjs';
 import { Connectivity, OFFLINE_ACTION } from '../core/connectivity';
 import { Session } from '../core/session';
 import { Composer } from './composer';
+import { mentionLink } from './mention-link';
 import { personInitials, RowAvatar as Avatar } from './message-rows';
 import { RowAvatar } from './row-avatar';
 import { sendErrorText } from './send-error';
@@ -30,7 +32,7 @@ const when = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', hou
  */
 @Component({
   selector: 'mob-channel-feed',
-  imports: [Alert, Badge, Button, Composer, EmptyState, Icon, RowAvatar, Skeleton],
+  imports: [Alert, Badge, Button, Composer, EmptyState, Icon, MessageText, RowAvatar, Skeleton],
   template: `
     @let c = channel();
     @if (c.posts.length) {
@@ -47,7 +49,7 @@ const when = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', hou
                 <span uiBadge tone="info" size="sm">Fijado</span>
               }
             </div>
-            <p class="body">{{ p.body }}</p>
+            <lib-message-text class="body" [body]="p.body" [mentions]="p.mentions" [link]="mentionLink" chipClass="tap" />
             @if (p.requiresConfirmation || replyable(c) || replyCount(p) > 0) {
               <div class="actions">
                 @if (p.requiresConfirmation) {
@@ -112,7 +114,7 @@ const when = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', hou
                             }
                             <span>{{ date(r.createdAt) }}</span>
                           </span>
-                          <span class="reply-body">{{ r.body }}</span>
+                          <lib-message-text class="reply-body" [body]="r.body" [mentions]="r.mentions" [link]="mentionLink" chipClass="tap" />
                         </li>
                       }
                     </ol>
@@ -295,6 +297,8 @@ export class ChannelFeed {
   readonly #session = inject(Session);
   protected readonly connectivity = inject(Connectivity);
   protected readonly offlineAction = OFFLINE_ACTION;
+
+  protected readonly mentionLink = mentionLink;
 
   readonly channel = input.required<ChannelDetail>();
 

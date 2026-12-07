@@ -283,9 +283,10 @@ export function buildGroupsAndCourses(ctx: Ctx): void {
     for (const subject of Object.keys(WEEKLY_LOAD[l.degree]) as SubjectKey[]) {
       const s = SUBJECTS[subject];
       const teacher = teacherFor(ctx, subject, l.level);
+      const code = `${subject}${l.level}`;
       const course = w.add('course', {
         name: `${s.name} ${l.shortName}`,
-        code: `${subject}${l.level}`,
+        code,
         shortName: subject,
         color: s.color,
         organizationId: ctx.orgId,
@@ -300,7 +301,7 @@ export function buildGroupsAndCourses(ctx: Ctx): void {
       for (const b of BUCKETS) {
         buckets[b.key] = w.add('gradeBucket', { name: b.name, weight: b.weight, courseId: course.id, createdAt: created, updatedAt: created }).id;
       }
-      ctx.courses.push({ id: course.id, subject, name: `${s.name} ${l.shortName}`, level: l.level, group, teacher, buckets, meetings: new Map() });
+      ctx.courses.push({ id: course.id, subject, name: `${s.name} ${l.shortName}`, code, level: l.level, group, teacher, buckets, meetings: new Map() });
     }
   }
   buildSchedule(ctx, created);

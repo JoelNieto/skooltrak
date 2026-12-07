@@ -6,6 +6,7 @@ export type AssignmentType = 'HOMEWORK' | 'EXAM' | 'QUIZ' | 'PROJECT' | 'PAPER' 
 
 export interface CourseWorkItem {
   assignmentId: string;
+  key: string;
   title: string;
   type: AssignmentType;
   dueAt: string;

@@ -112,7 +112,7 @@ describe('PullToRefresh (FR-MOB-001.13)', () => {
     const refresh = vi.fn(async () => undefined);
     TestBed.configureTestingModule({ providers: [{ provide: ScreenRefresh, useValue: { refresh } }] });
     const fixture = TestBed.createComponent(PullToRefresh);
-    return { pull: fixture.componentInstance, refresh };
+    return { pull: fixture.componentInstance, refresh, fixture };
   }
 
   it('@FR-MOB-001.13 a long enough pull from the top reloads; a short one does not', async () => {
@@ -141,6 +141,28 @@ describe('PullToRefresh (FR-MOB-001.13)', () => {
     await pull.touchEnd();
     Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
     expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('ignores a pull that starts inside an open dialog (sheet drag)', async () => {
+    const { pull, refresh, fixture } = build();
+    const dialog = document.createElement('dialog');
+    dialog.setAttribute('open', '');
+    const inner = document.createElement('div');
+    dialog.append(inner);
+    document.body.append(dialog);
+    try {
+      for (const target of [inner, dialog]) {
+        const e = { touches: [{ clientX: 100, clientY: 100 }], target } as unknown as TouchEvent;
+        pull.touchStart(e);
+        pull.touchMove(touch(100 + PULL_THRESHOLD * 2 + 20));
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.pull').classList.contains('active')).toBe(false);
+        await pull.touchEnd();
+      }
+      expect(refresh).not.toHaveBeenCalled();
+    } finally {
+      dialog.remove();
+    }
   });
 
   it('@FR-MOB-001.13 offline, the pull ends at once', async () => {

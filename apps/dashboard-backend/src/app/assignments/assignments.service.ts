@@ -2,6 +2,7 @@ import { Prisma } from '@generated/prisma';
 import { Injectable } from '@nestjs/common';
 import { AssignmentChannelsService } from '../communication/assignment-channels.service';
 import { PrismaService } from '../prisma.service';
+import { keyPrefix, nextAssignmentKey } from './assignment-key';
 import { CreateAssignmentInput } from './dto/create-assignment.input';
 import { UpdateAssignmentInput } from './dto/update-assignment.input';
 
@@ -15,17 +16,24 @@ export class AssignmentsService {
   /** `schoolId` comes from the course, never from the caller. */
   async create(createAssignmentInput: CreateAssignmentInput, schoolId: string) {
     const { groupDates, ...assignmentData } = createAssignmentInput;
-    const assignment = await this.prisma.assignment.create({
-      data: {
-        ...assignmentData,
-        schoolId,
-        dates: groupDates?.length
-          ? {
-              create: groupDates,
-            }
-          : undefined,
-      },
-      include: { course: true, teacher: true, dates: { include: { classGroup: true } } },
+    // ACA-003 BR .2: the key is numbered and the assignment inserted in one transaction.
+    const assignment = await this.prisma.$transaction(async (tx) => {
+      const course = await tx.course.findUnique({ where: { id: assignmentData.courseId }, select: { code: true } });
+      const { key, keyNumber } = await nextAssignmentKey(tx, schoolId, keyPrefix(course?.code ?? ''));
+      return tx.assignment.create({
+        data: {
+          ...assignmentData,
+          key,
+          keyNumber,
+          schoolId,
+          dates: groupDates?.length
+            ? {
+                create: groupDates,
+              }
+            : undefined,
+        },
+        include: { course: true, teacher: true, dates: { include: { classGroup: true } } },
+      });
     });
     // COM-003 FR .17: its Q&A channel, with the pinned opening post.
     await this.channels.ensureFor(assignment.id);
@@ -122,8 +130,9 @@ export class AssignmentsService {
     const input = updateAssignmentInput as UpdateAssignmentInput & {
       groupDates?: { date: Date; classGroupId: string }[];
     };
-    // The course and school never change (the caller's access was checked against them).
-    const { id: _id, groupDates, courseId: _courseId, schoolId: _schoolId, ...rest } = input;
+    // The course and school never change (the caller's access was checked against them), nor does the key (ACA-003 BR .3).
+    const { id: _id, groupDates, courseId: _courseId, schoolId: _schoolId, key: _key, keyNumber: _keyNumber, ...rest } =
+      input as typeof input & { key?: string; keyNumber?: number };
     const updateData: Record<string, unknown> = { ...rest };
     if (groupDates?.length) {
       (updateData as { dates?: { create: unknown[] } }).dates = { create: groupDates };

@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [PPL-001](../frd/PPL-001-profile-access-and-photos.md) |
 | **Implements** | FR-PPL-001.3, .5, .6 · BR-PPL-001.1, .3, .4 |
-| **Status** | Ready for review |
+| **Status** | Done |
 | **Branch** | `claude/PPL-001-S02-permissions-teacher-profile-log` (stacked on S01, #184) |
 | **Estimate** | ≤ 3 days |
 

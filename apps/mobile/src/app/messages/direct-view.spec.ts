@@ -164,4 +164,87 @@ describe('DirectView (MOB-003-S03)', () => {
     expect(el.querySelector('[data-testid="inbox-status"]')?.textContent?.trim()).toBe('Recibido');
     expect(el.querySelector('mob-composer textarea')?.getAttribute('placeholder')).toBe('Escribe a la escuela…');
   });
+
+  describe('mention chips (ACA-003-S04)', () => {
+    const FULL = {
+      key: 'MAT7-12',
+      assignmentId: 'A1',
+      title: 'Guía 4: fracciones',
+      courseName: 'Matemáticas 7°',
+      courseId: 'C1',
+      studentId: 'ana',
+    };
+    const withMention = (mention: object) =>
+      conversation({
+        messages: [
+          { id: 'm1', body: 'Revisen MAT7-12 antes del viernes', mine: false, sender: { id: 't', name: 'Tomás Docente' }, createdAt: '2026-12-01T10:00:00Z', readByCounterpart: false, mentions: [mention] } as never,
+        ],
+      });
+    const chips = (el: HTMLElement) => [...el.querySelectorAll<HTMLAnchorElement>('[data-message] a')];
+
+    it('@FR-ACA-003.7 shows the key as a chip that opens the child’s assignment page', async () => {
+      const el = await open(withMention(FULL));
+      const [chip] = chips(el);
+      expect(chips(el)).toHaveLength(1);
+      expect(chip.textContent?.trim()).toBe('MAT7-12 · Guía 4: fracciones');
+      expect(chip.getAttribute('href')).toBe('/courses/ana/C1/assignments/A1');
+      expect(chip.classList.contains('tap')).toBe(true);
+      expect(el.querySelector('[data-message] .bubble')?.textContent?.trim()).toBe('Revisen MAT7-12 · Guía 4: fracciones antes del viernes');
+      // The bubble keeps its paragraph, with the line breaks as written.
+      expect(el.querySelectorAll('[data-message] .bubble p')).toHaveLength(1);
+    });
+
+    it('@FR-ACA-003.7 keeps plain text without details, or without the child to open it for', async () => {
+      for (const mention of [{ key: 'MAT7-12' }, { ...FULL, studentId: undefined }, { ...FULL, courseId: undefined }]) {
+        TestBed.resetTestingModule();
+        const el = await open(withMention(mention));
+        expect(chips(el)).toHaveLength(0);
+        expect(el.querySelector('[data-message] .bubble')?.textContent?.trim()).toBe('Revisen MAT7-12 antes del viernes');
+        http.verify();
+      }
+    });
+
+    it('@FR-ACA-003.7 renders a message from before mentions existed (no field at all) as text', async () => {
+      const el = await open(conversation());
+      expect(chips(el)).toHaveLength(0);
+      expect(bubbles(el)).toEqual(['Buenos días']);
+    });
+
+    it('@FR-ACA-003.7 shows a sent message with a key as text, then swaps in the server’s with the chip', async () => {
+      const el = await open(conversation());
+      await write(el, 'Sobre MAT7-12, gracias');
+      http.expectOne(`${URL}/messages`).flush({ id: 'm2', createdAt: '2026-12-03T09:00:00Z' });
+      await settle();
+      // Right away: plain, in place, as hers.
+      expect(bubbles(el).at(-1)).toBe('Sobre MAT7-12, gracias');
+      expect(chips(el)).toHaveLength(0);
+
+      // The conversation is read again; the server's message carries what this reader may open.
+      const reread = conversation();
+      reread.messages.push({
+        id: 'm2',
+        body: 'Sobre MAT7-12, gracias',
+        mine: true,
+        sender: null,
+        createdAt: '2026-12-03T09:00:00Z',
+        readByCounterpart: false,
+        mentions: [FULL],
+      } as never);
+      http.expectOne(URL).flush(reread);
+      await settle();
+      expect(chips(el)).toHaveLength(1);
+      expect(bubbles(el)).toHaveLength(2);
+      expect(bubbles(el).at(-1)).toBe('Sobre MAT7-12 · Guía 4: fracciones, gracias');
+      expect(chips(el)[0].getAttribute('href')).toBe('/courses/ana/C1/assignments/A1');
+    });
+
+    it('does not read the conversation again after a message without a key', async () => {
+      const el = await open(conversation());
+      await write(el, 'Gracias, lo revisamos hoy.');
+      http.expectOne(`${URL}/messages`).flush({ id: 'm2', createdAt: '2026-12-03T09:00:00Z' });
+      await settle();
+      http.expectNone(URL);
+      expect(bubbles(el)).toHaveLength(2);
+    });
+  });
 });

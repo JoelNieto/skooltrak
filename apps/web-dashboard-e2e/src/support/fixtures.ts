@@ -11,6 +11,11 @@ export const personas = {
   otherTeacher: { email: 'teacher2.e2e@skooltrak.test', firstName: 'Olga', lastName: 'Docente', role: 'TEACHER' },
   /** Logs in as the first related student (HOM-001-S04 student home). */
   student: { email: 'student.e2e@skooltrak.test', firstName: 'Ana', lastName: 'E2E', role: 'STUDENT' },
+  /**
+   * ACA-003-S01: a student of the 8° group only, enrolled in no course of `teacher`'s: they may
+   * not see its assignments, so opening one by key answers "Asignación no encontrada".
+   */
+  outsider: { email: 'outsider.e2e@skooltrak.test', firstName: 'Omar', lastName: 'Fuera', role: 'STUDENT' },
   /** Guardian of the first related student (HOM-001-S03 family thread; parent home later). */
   parent: { email: 'parent.e2e@skooltrak.test', firstName: 'Paula', lastName: 'Acudiente', role: 'PARENT' },
   /** COM-004-S02: school office staff (Personal administrativo); the admin makes her a handler of the school inbox. */
@@ -78,6 +83,17 @@ export const data = {
   period: { name: 'Periodo E2E', closesInDays: 10 },
   grade: { title: 'Prueba corta E2E', bucket: 'Pruebas' },
   assignment: { title: 'Proyecto E2E' },
+  /**
+   * ACA-003-S01: the keys the seed gives the assignments above, in the order prepare-db creates them
+   * (the key is the course code + a number counted per school and prefix). prepare-db checks them.
+   */
+  assignmentKeys: {
+    project: 'MATE2E7-1',
+    overdue: 'MATE2E7-2',
+    inClass: 'MATE2E7-3',
+    pending: 'MATE2E7-4',
+    otherGroup: 'CIEE2E8-1',
+  },
   /**
    * HOM-001-S03. The 7° study plan uses `metric` (pass mark 3.0 of 5.0). `publishedGrade` is
    * published and fully scored with `publishedScores` (one per related student, in order), so the

@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [PPL-001](../frd/PPL-001-profile-access-and-photos.md) |
 | **Implements** | FR-PPL-001.12 · BR-PPL-001.7, .8 |
-| **Status** | Ready for review |
+| **Status** | Done |
 | **Branch** | `claude/PPL-001-S06-channel-initials` (stacked on S05, #191) |
 | **Estimate** | ≤ 1 day |
 

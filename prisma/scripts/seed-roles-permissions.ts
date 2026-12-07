@@ -66,6 +66,7 @@ enum Perm {
   VIEW_STUDENT_HEALTH = 'VIEW_STUDENT_HEALTH',
   VIEW_STUDENT_CONTACT = 'VIEW_STUDENT_CONTACT',
   VIEW_STAFF_PRIVATE = 'VIEW_STAFF_PRIVATE',
+  MANAGE_PROFILE_PHOTOS = 'MANAGE_PROFILE_PHOTOS',
 }
 
 const PERMISSION_DESCRIPTIONS: Record<Perm, string> = {
@@ -114,6 +115,7 @@ const PERMISSION_DESCRIPTIONS: Record<Perm, string> = {
   [Perm.VIEW_STUDENT_HEALTH]: "Read and edit a student's full health record",
   [Perm.VIEW_STUDENT_CONTACT]: "Read guardians' phones and emails on a student profile",
   [Perm.VIEW_STAFF_PRIVATE]: 'Read and edit staff personal details',
+  [Perm.MANAGE_PROFILE_PHOTOS]: 'Upload, approve and remove official photos',
 };
 
 const ALL_PERMISSIONS = Object.values(Perm);

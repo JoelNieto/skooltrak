@@ -42,6 +42,9 @@ export class Student
     documentId: string;
     enrollmentCode: string | null;
     enrollmentCodeGeneratedAt: Date | null;
+    /** Storage key of the official photo; never sent to clients (see `hasPhoto`). */
+    photoKey: string | null;
+    photoUpdatedAt: Date | null;
     organizationId: string;
     schoolId: string;
     classGroupId: string | null;

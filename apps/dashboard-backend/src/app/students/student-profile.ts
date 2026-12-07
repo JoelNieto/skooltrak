@@ -9,6 +9,8 @@ export type StudentRow = 'admin' | 'staff' | 'teacher' | 'guardian' | 'self';
 
 /** The `sections` capability map returned with a student profile. */
 export interface StudentSections {
+  /** `edit` = may upload, replace and remove the official photo (`MANAGE_PROFILE_PHOTOS`). */
+  photo: 'edit' | 'view';
   documentId: 'full' | 'masked' | 'none';
   birthDate: 'full' | 'dayMonth' | 'none';
   /** Address and phone. */
@@ -34,6 +36,7 @@ const FIXED_ROLES = new Set(['TEACHER', 'STUDENT', 'PARENT']);
  */
 const SECTIONS: Record<StudentRow, StudentSections> = {
   admin: {
+    photo: 'edit',
     documentId: 'full',
     birthDate: 'full',
     contact: 'full',
@@ -45,6 +48,7 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
     activity: true,
   },
   staff: {
+    photo: 'view',
     documentId: 'full',
     birthDate: 'full',
     contact: 'full',
@@ -56,6 +60,7 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
     activity: false,
   },
   teacher: {
+    photo: 'view',
     documentId: 'none',
     birthDate: 'dayMonth',
     contact: 'none',
@@ -67,6 +72,7 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
     activity: false,
   },
   guardian: {
+    photo: 'view',
     documentId: 'full',
     birthDate: 'full',
     contact: 'full',
@@ -78,6 +84,7 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
     activity: false,
   },
   self: {
+    photo: 'view',
     documentId: 'masked',
     birthDate: 'full',
     contact: 'full',
@@ -101,6 +108,7 @@ export function sectionsFor(row: StudentRow, homeroom = false, permissions: read
   if (row === 'staff' || row === 'teacher') {
     if (permissions.includes(Perm.VIEW_STUDENT_HEALTH)) sections.health = 'full';
     if (permissions.includes(Perm.VIEW_STUDENT_CONTACT)) sections.guardianContact = 'full';
+    if (permissions.includes(Perm.MANAGE_PROFILE_PHOTOS)) sections.photo = 'edit';
   }
   return sections;
 }

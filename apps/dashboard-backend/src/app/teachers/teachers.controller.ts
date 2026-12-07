@@ -27,13 +27,17 @@ function enrichTeacher(t: {
   fatherName: string;
   motherName: string;
   user?: { color?: string | null } | Record<string, unknown> | null;
+  photoKey?: string | null;
 }) {
+  // The storage key stays server-side; clients learn only that a photo exists.
+  const { photoKey, ...rest } = t;
   const color =
     t.user && typeof t.user === 'object' && 'color' in t.user
       ? ((t.user as { color?: string | null }).color ?? null)
       : null;
   return {
-    ...t,
+    ...rest,
+    hasPhoto: !!photoKey,
     name: `${t.firstName} ${t.fatherName}`,
     fullName: `${t.firstName} ${t.middleName} ${t.fatherName} ${t.motherName}`,
     color,

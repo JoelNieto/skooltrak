@@ -301,17 +301,27 @@ export class TeachersService {
   }
 
   /**
+   * Throws 403 unless the caller may open this teacher's profile (matrix row plus, for a family
+   * member, the relationship of BR .3). Returns the row and, for family, the links.
+   */
+  async assertCanOpen(user: AuthUserContext | undefined, id: string) {
+    const access = await this.resolveAccess(user, id);
+    let family: FamilyLinks | null = null;
+    if (access.row === 'family') {
+      family = await this.familyLinks(user!.userId, id, access.organizationId);
+      if (!family.courseIds.length && !family.groupIds.length) throw new ForbiddenException(TEACHER_NO_ACCESS);
+    }
+    return { access, family };
+  }
+
+  /**
    * The teacher profile: only the sections the caller's row allows (PPL-001 BR .1). Hidden columns
    * are never selected, and hidden sections are absent from the result, not empty. Family members see
    * only the courses, subjects and groups of their own children.
    */
   async findProfile(user: AuthUserContext | undefined, id: string) {
-    const { row, sections, organizationId } = await this.resolveAccess(user, id);
-    let family: FamilyLinks | null = null;
-    if (row === 'family') {
-      family = await this.familyLinks(user!.userId, id, organizationId);
-      if (!family.courseIds.length && !family.groupIds.length) throw new ForbiddenException(TEACHER_NO_ACCESS);
-    }
+    const { access, family } = await this.assertCanOpen(user, id);
+    const { row, sections, organizationId } = access;
     const select = {
       id: true,
       firstName: true,
@@ -326,6 +336,8 @@ export class TeachersService {
       memberSince: true,
       officeHours: true,
       acceptsParentMessages: true,
+      photoKey: true,
+      photoUpdatedAt: true,
       createdAt: true,
       updatedAt: true,
       ...(sections.private === 'full'

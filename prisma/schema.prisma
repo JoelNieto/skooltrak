@@ -517,6 +517,9 @@ model Student {
   /// Per-student enrollment/invite code used by parents to self-link (reusable, regenerable)
   enrollmentCode            String?                    @unique
   enrollmentCodeGeneratedAt DateTime?                  @default(now())
+  /// PPL-001 FR .7: official photo (R2 key under profile-photos/students/{id}/), set by the school.
+  photoKey                  String?
+  photoUpdatedAt            DateTime?
   organizationId            String
   organization              Organization               @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   school                    School                     @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
@@ -612,6 +615,9 @@ model Teacher {
   acceptsParentMessages Boolean             @default(true)
   /// COM-004 FR .6: shown to parents; informational only (≤ 120 characters).
   officeHours           String?
+  /// PPL-001 FR .8: official photo (R2 key under profile-photos/teachers/{id}/), set by the teacher.
+  photoKey              String?
+  photoUpdatedAt        DateTime?
 
   @@map("teachers")
 }

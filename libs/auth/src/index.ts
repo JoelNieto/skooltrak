@@ -1,7 +1,14 @@
 export * from './lib/auth.guard';
 export * from './lib/auth.module';
 export { AuthService } from './lib/auth.service';
-export { AvatarService } from './lib/users/avatar.service';
+export {
+  AvatarService,
+  PHOTO_INVALID,
+  PHOTO_MAX_BYTES,
+  PROFILE_PHOTO_PREFIX,
+  STUDENT_PHOTO_ACCESS,
+} from './lib/users/avatar.service';
+export type { StudentPhotoAccess } from './lib/users/avatar.service';
 export { auth } from './lib/better-auth';
 export type { Session as BetterAuthSession } from './lib/better-auth';
 export * from './lib/organizations/entities/organization.entity';

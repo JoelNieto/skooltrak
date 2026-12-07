@@ -1,0 +1,194 @@
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { DayTrack, DayTrackBlock } from './day-track';
+
+const BLOCKS: DayTrackBlock[] = [
+  { start: '08:00', end: '08:45', kind: 'class', status: 'done', label: 'Bloque 1' },
+  { start: '08:45', end: '09:45', kind: 'class', status: 'missed', label: 'Bloque 2', missedCount: 2 },
+  { start: '09:45', end: '10:00', kind: 'break', status: 'future', label: 'Recreo' },
+  { start: '10:30', end: '11:15', kind: 'class', status: 'future', label: 'Bloque 3' },
+];
+
+@Component({
+  imports: [DayTrack],
+  template: `<ui-day-track [blocks]="blocks()" [now]="now()" [compact]="compact()" />`,
+})
+class Host {
+  blocks = signal<DayTrackBlock[]>(BLOCKS);
+  now = signal<string | number | null>('09:00');
+  compact = signal(false);
+}
+
+function setup() {
+  TestBed.configureTestingModule({ imports: [Host] });
+  const fixture = TestBed.createComponent(Host);
+  fixture.detectChanges();
+  const root = fixture.nativeElement as HTMLElement;
+  return {
+    fixture,
+    host: fixture.componentInstance,
+    all: (s: string) => Array.from(root.querySelectorAll<HTMLElement>(s)),
+    q: (s: string) => root.querySelector<HTMLElement>(s),
+    update: () => fixture.detectChanges(),
+  };
+}
+
+describe('ui-day-track', () => {
+  it('sizes segments by minutes and leaves a gap where no block runs', () => {
+    const { q } = setup();
+    const grows = Array.from(q('[data-rail]')?.children ?? []).map((c) => (c as HTMLElement).style.flex.replace('0px', '0')).filter(Boolean);
+
+    // 45, 60, 15 minutes, a 30 minute gap, 45.
+    expect(grows).toEqual(['45 1 0', '60 1 0', '15 1 0', '30 1 0', '45 1 0']);
+  });
+
+  it('draws one continuous rail under the blocks, and centres the runner on it', () => {
+    const { q, host, update } = setup();
+    const rail = q('[data-rail]') as HTMLElement;
+
+    // The rail is a sunken pill of the same height as the segments; the runner is a child of it.
+    expect(rail.classList).toContain('bg-surface-2');
+    expect(rail.classList).toContain('rounded-full');
+    expect(rail.classList).toContain('h-3.5');
+    const runner = q('[data-runner]') as HTMLElement;
+    expect(runner.parentElement).toBe(rail);
+    expect(runner.classList).toContain('top-1/2');
+    expect(runner.classList).toContain('-translate-y-1/2');
+
+    host.compact.set(true);
+    update();
+    const compactRail = q('[data-rail]') as HTMLElement;
+    expect(compactRail.classList).toContain('h-3');
+    expect((q('[data-runner]') as HTMLElement).parentElement).toBe(compactRail);
+    expect(q('[data-runner]')?.classList).toContain('-translate-y-1/2');
+  });
+
+  it('keeps the rail across a long gap with no block in it', () => {
+    const { q, host, update } = setup();
+    host.blocks.set([
+      { start: '00:00', end: '00:30', kind: 'class', status: 'missed', label: 'Bloque 1', missedCount: 1 },
+      { start: '23:30', end: '23:59', kind: 'class', status: 'future', label: 'Bloque 2' },
+    ]);
+    host.now.set('12:00');
+    update();
+    const children = Array.from(q('[data-rail]')?.children ?? []) as HTMLElement[];
+
+    // Block, gap (the rail itself shows through), block, and the runner.
+    expect(children.map((c) => c.style.flex.replace('0px', '0')).filter(Boolean)).toEqual(['30 1 0', '1380 1 0', '29 1 0']);
+    expect(children[1].className).not.toContain('bg-');
+    expect(q('[data-runner]')).not.toBeNull();
+  });
+
+  it('fills by status and kind', () => {
+    const { q } = setup();
+    const segments = Array.from(q('[data-rail]')?.children ?? []) as HTMLElement[];
+
+    expect(segments[0].classList).toContain('bg-ink');
+    expect(segments[1].classList).toContain('bg-warning');
+    expect(segments[2].classList).toContain('bg-surface-1');
+    expect(segments[4].classList).toContain('bg-surface-2');
+    expect(segments[4].classList).toContain('border-line-strong');
+  });
+
+  it('puts the runner at the current time and hides it outside the day', () => {
+    const { q, host, update } = setup();
+    const runner = () => q('[data-runner]') ?? undefined;
+
+    // 60 of 195 minutes.
+    expect(runner()?.style.left).toMatch(/^30\.769/);
+    expect(q('[aria-hidden=true]')?.textContent).toContain('Ahora 9:00');
+
+    host.now.set(8 * 60);
+    update();
+    expect(runner()?.style.left).toBe('0%');
+
+    host.now.set('07:59');
+    update();
+    expect(runner()).toBeUndefined();
+
+    host.now.set('11:16');
+    update();
+    expect(runner()).toBeUndefined();
+
+    host.now.set(null);
+    update();
+    expect(runner()).toBeUndefined();
+  });
+
+  it('names each block and says "N sin tomar" in words under it', () => {
+    const { q } = setup();
+    const labels = q('[data-labels]');
+
+    expect(labels?.textContent).toContain('Bloque 1');
+    expect(labels?.textContent).toContain('Recreo');
+    expect(labels?.textContent?.match(/sin tomar/g)).toHaveLength(1);
+    expect(labels?.textContent).toContain('2 sin tomar');
+  });
+
+  it('shows the number when the label may not fit, with the full name and times as a tooltip', () => {
+    const { all } = setup();
+    const cells = all('[data-label]');
+
+    expect(cells.map((c) => c.querySelector('[data-short]')?.textContent?.trim() ?? null)).toEqual(['1', '2', '', null, '3']);
+    expect(cells[0].querySelector('[data-full]')?.textContent?.trim()).toBe('Bloque 1');
+    // Container queries pick which one shows; both are in the DOM, the full one only above 5rem.
+    expect(cells[0].querySelector('[data-short]')?.className).toContain('@[5rem]:hidden');
+    expect(cells[0].querySelector('[data-full]')?.className).toContain('@[5rem]:inline');
+    expect(cells.map((c) => c.getAttribute('title'))).toEqual([
+      'Bloque 1, 8:00 a 8:45',
+      'Bloque 2, 8:45 a 9:45',
+      'Recreo, 9:45 a 10:00',
+      null,
+      'Bloque 3, 10:30 a 11:15',
+    ]);
+  });
+
+  it('gives a block with "sin tomar" room so its label never runs into the next', () => {
+    const { all } = setup();
+    const cells = all('[data-label]');
+
+    expect(cells[1].classList).toContain('min-w-24');
+    expect(cells[1].querySelector('span.rounded-full')?.classList).toContain('whitespace-nowrap');
+    expect(cells[0].classList).not.toContain('min-w-24');
+  });
+
+  it('lists every block with its time and status for screen readers', () => {
+    const { all, q, host, update } = setup();
+
+    expect(q('ol')?.getAttribute('aria-label')).toBe('Bloques de la jornada');
+    expect(all('ol li').map((li) => li.textContent?.trim())).toEqual([
+      'Bloque 1, 8:00 a 8:45, con asistencia',
+      'Bloque 2, 8:45 a 9:45, en curso, 2 clases sin asistencia',
+      'Recreo, 9:45 a 10:00',
+      'Bloque 3, 10:30 a 11:15, por empezar',
+    ]);
+    // The drawing is hidden from assistive tech; the list is not.
+    expect(q('ol')?.closest('[aria-hidden=true]')).toBeNull();
+
+    host.blocks.set([{ ...BLOCKS[1], missedCount: 1 }]);
+    update();
+    expect(all('ol li')[0].textContent).toContain('1 clase sin asistencia');
+  });
+
+  it('shows only the first and last time when compact', () => {
+    const { q, host, update } = setup();
+    expect(Array.from(q('[data-edges]')?.children ?? []).map((c) => c.textContent)).toEqual(['8:00', '11:15']);
+    expect(q('[data-labels]')).not.toBeNull();
+
+    host.compact.set(true);
+    update();
+    expect(q('[data-labels]')).toBeNull();
+    expect(q('[data-edges]')?.classList).not.toContain('@2xl:hidden');
+    expect(q('[data-runner]')).not.toBeNull();
+  });
+
+  it('renders nothing for a day without blocks', () => {
+    const { q, host, update } = setup();
+    host.blocks.set([]);
+    update();
+
+    expect(q('[data-edges]')).toBeNull();
+    expect(q('[data-runner]')).toBeNull();
+    expect(q('ol li')).toBeNull();
+  });
+});

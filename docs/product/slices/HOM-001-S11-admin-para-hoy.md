@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [HOM-001](../frd/HOM-001-persona-home-dashboards.md) |
 | **Implements** | FR-HOM-001.31–.34, .36; BR-HOM-001.18–.20, .22 (and FR .1, .3, .5 for admins) |
-| **Status** | In review |
+| **Status** | Done |
 | **Branch** | `feat/HOM-001-S11-para-hoy` |
 | **Estimate** | ≤ 3 days |
 | **Design** | [Home dashboards audit — Admin](https://claude.ai/artifact/8kHSCk1iyGNMkeihPZmT7L), boards *Proposal — La jornada* (desktop, states *Día normal / Todo al día / Configurando la escuela*) and *phone* |

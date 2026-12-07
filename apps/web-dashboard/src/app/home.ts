@@ -1,6 +1,6 @@
-import { Alert, AttentionRow, AttentionTone, Button, Card, Icon, Meter, Skeleton, UiIconName } from '#/ui';
+import { Alert, AttentionRow, AttentionTone, Button, Card, DayTrack, DayTrackBlock, Icon, Meter, Skeleton, UiIconName } from '#/ui';
 import { httpResource } from '@angular/common/http';
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CommandPalette } from './core/command-palette';
 import Store from './core/store';
@@ -50,6 +50,27 @@ export type AdminKpis = {
   currencyCode: string;
 };
 
+/** `GET /api/v1/home/admin/today` (HOM-001 FR .35). Times are `HH:mm` in the school timezone. */
+export type AdminDay = {
+  date: string;
+  now: string;
+  blocks: {
+    start: string;
+    end: string;
+    kind: 'class' | 'break';
+    label: string;
+    slots: number;
+    started: boolean;
+    inProgress: boolean;
+    missed: number;
+  }[];
+  totals: { slots: number; taken: number; absent: number; late: number };
+};
+
+/** How often the clock moves, and how many ticks pass between refetches. */
+const TICK_MS = 60_000;
+const REFETCH_EVERY_TICKS = 5;
+
 /** A row of "Para hoy" (FR-HOM-001.31). */
 export type TodayRow = {
   key: string;
@@ -89,7 +110,7 @@ const SETUP_TODO: Record<SetupStep, { phrase: string; link: string }> = {
 
 @Component({
   selector: 'app-home',
-  imports: [Alert, AttentionRow, Button, Card, Icon, Meter, RecentChannelPosts, RouterLink, Skeleton],
+  imports: [Alert, AttentionRow, Button, Card, DayTrack, Icon, Meter, RecentChannelPosts, RouterLink, Skeleton],
   template: `
     <header class="mb-7 flex flex-wrap items-end justify-between gap-4">
       <div>
@@ -110,6 +131,44 @@ const SETUP_TODO: Record<SetupStep, { phrase: string; link: string }> = {
         </button>
       }
     </header>
+
+    <section uiCard class="mb-7" aria-labelledby="day-title" [attr.aria-busy]="day.isLoading()">
+      <div class="px-4 pt-6 pb-5 sm:px-7">
+        <div class="mb-5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 id="day-title" class="type-heading-md text-ink-strong">La jornada de hoy</h2>
+          @if (daySummary(); as summary) {
+            <p class="text-ink">{{ summary }}</p>
+          }
+        </div>
+
+        @if (day.error()) {
+          <div uiAlert tone="danger" role="alert">
+            <span>No se pudo cargar la jornada de hoy.</span>
+            <button uiButton variant="ghost" size="sm" type="button" (click)="day.reload()">Reintentar</button>
+          </div>
+        } @else if (day.value(); as d) {
+          @if (d.blocks.length) {
+            <ui-day-track [blocks]="trackBlocks()" [now]="nowMinutes()" />
+            <div class="mt-5 flex flex-wrap gap-x-7 gap-y-2 border-t border-line pt-4 text-sm text-ink-muted">
+              <span><strong class="type-num text-base font-semibold text-ink-strong">{{ d.totals.taken }} de {{ d.totals.slots }}</strong> clases con asistencia</span>
+              <span><strong class="type-num text-base font-semibold text-ink-strong">{{ d.totals.absent }}</strong> {{ d.totals.absent === 1 ? 'ausente' : 'ausentes' }}</span>
+              <span><strong class="type-num text-base font-semibold text-ink-strong">{{ d.totals.late }}</strong> {{ d.totals.late === 1 ? 'tardanza' : 'tardanzas' }}</span>
+              @if (inProgress(); as live) {
+                <span class="sm:ml-auto">{{ live }}</span>
+              }
+            </div>
+          } @else {
+            <p class="type-body text-ink-muted">Hoy no hay clases</p>
+          }
+        } @else {
+          <div aria-label="Cargando">
+            <span uiSkeleton class="block h-3.5 w-full rounded-full"></span>
+            <span uiSkeleton class="mt-3 block h-3 w-1/3"></span>
+            <span uiSkeleton class="mt-5 block h-4 w-2/3"></span>
+          </div>
+        }
+      </div>
+    </section>
 
     <div class="flex flex-wrap items-start gap-7">
       <section
@@ -239,6 +298,70 @@ export default class Home {
   public kpis = httpResource<AdminKpis>(() => {
     const schoolId = this.store.currentSchoolId();
     return schoolId ? { url: '/api/v1/home/admin/kpis', params: { schoolId } } : undefined;
+  });
+
+  public day = httpResource<AdminDay>(() => {
+    const schoolId = this.store.currentSchoolId();
+    return schoolId ? { url: '/api/v1/home/admin/today', params: { schoolId } } : undefined;
+  });
+
+  /** When the day was last loaded and the latest clock tick, to move "now" between fetches. */
+  private loadedAt = signal(Date.now());
+  private tick = signal(Date.now());
+
+  constructor() {
+    effect(() => {
+      if (this.day.hasValue()) untracked(() => this.loadedAt.set(Date.now()));
+    });
+    let ticks = 0;
+    const timer = setInterval(() => {
+      this.tick.set(Date.now());
+      if (++ticks % REFETCH_EVERY_TICKS === 0) this.day.reload();
+    }, TICK_MS);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
+
+  /** The day, or nothing while loading or failed (reading `value()` in an error state throws). */
+  private dayData = computed(() => (this.day.hasValue() ? this.day.value() : undefined));
+
+  /** The school clock in minutes: the server's "now" plus the time since it answered (FR-HOM-001.35). */
+  public nowMinutes = computed(() => {
+    const d = this.dayData();
+    if (!d) return null;
+    const elapsed = Math.max(0, Math.floor((this.tick() - this.loadedAt()) / 60_000));
+    return Math.min(24 * 60 - 1, toMinutes(d.now) + elapsed);
+  });
+
+  public trackBlocks = computed<DayTrackBlock[]>(() => {
+    const d = this.dayData();
+    const now = this.nowMinutes();
+    if (!d || now === null) return [];
+    return d.blocks.map((b) => ({
+      start: b.start,
+      end: b.end,
+      kind: b.kind,
+      label: b.label,
+      missedCount: b.missed,
+      status: toMinutes(b.start) > now ? 'future' : b.missed ? 'missed' : 'done',
+    }));
+  });
+
+  /** One sentence on the right of the heading. */
+  public daySummary = computed(() => {
+    const d = this.dayData();
+    if (!d?.blocks.length) return '';
+    const missed = d.blocks.reduce((sum, b) => sum + b.missed, 0);
+    if (!missed) return 'Todas las clases que ya empezaron tomaron asistencia.';
+    return `${missed} ${missed === 1 ? 'clase ya empezó' : 'clases ya empezaron'} sin tomar asistencia.`;
+  });
+
+  /** "Bloque 3 en curso, termina 9:35"; empty between blocks. */
+  public inProgress = computed(() => {
+    const d = this.dayData();
+    const now = this.nowMinutes();
+    if (!d || now === null) return '';
+    const live = d.blocks.find((b) => b.kind === 'class' && toMinutes(b.start) <= now && now < toMinutes(b.end));
+    return live ? `${live.label} en curso, termina ${clock(live.end)}` : '';
   });
 
   /** FR-HOM-001.36 */
@@ -480,6 +603,8 @@ function clock(time: string) {
   const [h, m] = time.split(':');
   return `${Number(h)}:${m}`;
 }
+
+const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
 const utc = (date: string) => new Date(`${date}T00:00:00Z`);
 

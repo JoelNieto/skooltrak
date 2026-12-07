@@ -51,3 +51,4 @@ export * from './lib/ui/components/filter-menu';
 export * from './lib/ui/components/table-panel';
 export * from './lib/ui/services/table-query';
 export * from './lib/ui/components/attention-row';
+export * from './lib/ui/components/day-track';

@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test';
 import { data, personas, storageStatePath } from '../support/fixtures';
 
 /**
- * HOM-001-S08/S11 — school admin home: "Para hoy", "La escuela en números", behind
- * VIEW_SCHOOL_DASHBOARD (BR-HOM-001.10, .14, .15, .16, .18–.20).
+ * HOM-001-S08/S11/S12 — school admin home: "Para hoy", "La escuela en números", "La jornada de hoy", behind
+ * VIEW_SCHOOL_DASHBOARD (BR-HOM-001.10, .14, .15, .16, .18–.21).
  * docs/product/slices/HOM-001-S11-admin-para-hoy.md
  *
  * Fixtures: see `data.admin`, `data.period` (closes in 10 days) and the 8° plan without a metric.
@@ -12,6 +12,36 @@ import { data, personas, storageStatePath } from '../support/fixtures';
  * nothing pending or a half-built one, which the shared fixtures are not: both are covered by
  * `apps/web-dashboard/src/app/home.spec.ts` and `admin-home.service.spec.ts`.
  */
+
+type Page = import('@playwright/test').Page;
+
+/** A crafted "today" answer, so the clock-dependent states do not depend on when the suite runs. */
+const dayAt = (now: string, blocks: unknown[] = DAY_BLOCKS, totals = { slots: 12, taken: 9, absent: 12, late: 5 }) => ({
+  date: '2026-12-07',
+  now,
+  blocks,
+  totals,
+});
+const block = (label: string, start: string, end: string, over: Record<string, unknown> = {}) => ({
+  start,
+  end,
+  kind: 'class',
+  label,
+  slots: 4,
+  started: true,
+  inProgress: false,
+  missed: 0,
+  ...over,
+});
+const DAY_BLOCKS = [
+  block('Bloque 1', '08:00', '08:45'),
+  block('Bloque 2', '08:45', '09:30', { missed: 2 }),
+  block('Recreo', '09:30', '09:50', { kind: 'break', slots: 0 }),
+  block('Bloque 3', '09:50', '10:51', { inProgress: true }),
+  block('Bloque 4', '11:00', '11:45', { started: false }),
+];
+
+const jornada = (page: Page) => page.getByRole('region', { name: 'La jornada de hoy' });
 
 function today(page: import('@playwright/test').Page) {
   return page.getByRole('region', { name: 'Para hoy' });
@@ -112,6 +142,68 @@ test.describe('Admin home', () => {
     await expect(page.getByRole('heading', { name: 'Lo último en canales' })).toBeVisible();
   });
 
+  test('La jornada de hoy draws the school day with attendance totals @FR-HOM-001.35', async ({ page }) => {
+    await page.goto('/home');
+    const section = jornada(page);
+
+    // Fixture slots on every weekday: 00:00–00:30 and 23:30–23:59, so two blocks in time order.
+    await expect(section.locator('ui-day-track')).toBeVisible();
+    const blocks = section.getByRole('list', { name: 'Bloques de la jornada' }).getByRole('listitem');
+    await expect(blocks).toHaveCount(2);
+    await expect(blocks.nth(0)).toHaveText(/^Bloque 1, 0:00 a 0:30, /);
+    await expect(blocks.nth(1)).toHaveText(/^Bloque 2, 23:30 a 23:59, /);
+    await expect(section.getByText(/^\d+ de \d+ clases con asistencia$/)).toBeVisible();
+    await expect(section.getByText(/ausentes?$/)).toBeVisible();
+    await expect(section.getByText(/tardanzas?$/)).toBeVisible();
+    // Same rule as the "Para hoy" row: the 00:00 class has started without attendance.
+    await expect(section.getByText(/ya empezó sin tomar asistencia\.|ya empezaron sin tomar asistencia\.|tomaron asistencia\./)).toBeVisible();
+  });
+
+  test('a block in progress, "N sin tomar" and the clock moving on @FR-HOM-001.35', async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-12-07T15:50:00Z') });
+    await page.route('**/api/v1/home/admin/today*', (route) => route.fulfill({ json: dayAt('10:50') }));
+    await page.goto('/home');
+    const section = jornada(page);
+
+    await expect(section.getByText('2 sin tomar')).toBeVisible();
+    await expect(section.getByText('2 clases ya empezaron sin tomar asistencia.')).toBeVisible();
+    await expect(section.getByText('9 de 12 clases con asistencia')).toBeVisible();
+    await expect(section.getByText('12 ausentes')).toBeVisible();
+    await expect(section.getByText('5 tardanzas')).toBeVisible();
+    await expect(section.getByText('Bloque 3 en curso, termina 10:51')).toBeVisible();
+    await expect(section.locator('[data-runner]')).toBeVisible();
+    await expect(section.getByRole('listitem').filter({ hasText: /^Bloque 2, 8:45 a 9:30/ })).toHaveText(/2 clases sin asistencia/);
+
+    // A minute later block 3 has ended: no block in progress.
+    await page.clock.fastForward(61_000);
+    await expect(section.getByText(/en curso/)).toHaveCount(0);
+  });
+
+  test('says "Hoy no hay clases" on a day without blocks @FR-HOM-001.35', async ({ page }) => {
+    await page.route('**/api/v1/home/admin/today*', (route) =>
+      route.fulfill({ json: dayAt('10:50', [], { slots: 0, taken: 0, absent: 0, late: 0 }) }),
+    );
+    await page.goto('/home');
+
+    await expect(jornada(page).getByText('Hoy no hay clases')).toBeVisible();
+    await expect(jornada(page).locator('ui-day-track')).toHaveCount(0);
+  });
+
+  test('the day fails alone: Reintentar, and Para hoy still renders @FR-HOM-001.35', async ({ page }) => {
+    let failing = true;
+    await page.route('**/api/v1/home/admin/today*', (route) =>
+      failing ? route.fulfill({ status: 500, body: '{}' }) : route.fulfill({ json: dayAt('10:50') }),
+    );
+    await page.goto('/home');
+
+    await expect(jornada(page).getByRole('button', { name: 'Reintentar' })).toBeVisible();
+    await expect(row(page, /cargos? vencidos?/)).toBeVisible();
+
+    failing = false;
+    await jornada(page).getByRole('button', { name: 'Reintentar' }).click();
+    await expect(jornada(page).getByText('Bloque 3 en curso, termina 10:51')).toBeVisible();
+  });
+
   test('admin endpoints need VIEW_SCHOOL_DASHBOARD and a school of the org @FR-HOM-001.31', async ({ page, request, browser }) => {
     await page.goto('/home');
     const token = await page.evaluate(() => localStorage.getItem('access_token'));
@@ -119,6 +211,8 @@ test.describe('Admin home', () => {
     const schools = (await (await request.get('/api/v1/schools', { headers })).json()) as { id: string }[];
     expect((await request.get(`/api/v1/home/admin/kpis?schoolId=${schools[0].id}`, { headers })).status()).toBe(200);
     expect((await request.get('/api/v1/home/admin/attention?schoolId=school-of-another-org', { headers })).status()).toBe(403);
+    expect((await request.get(`/api/v1/home/admin/today?schoolId=${schools[0].id}`, { headers })).status()).toBe(200);
+    expect((await request.get('/api/v1/home/admin/today?schoolId=school-of-another-org', { headers })).status()).toBe(403);
 
     const ctx = await browser.newContext({ storageState: storageStatePath('teacher') });
     const p = await ctx.newPage();
@@ -129,5 +223,9 @@ test.describe('Admin home', () => {
       headers: { Authorization: `Bearer ${teacher}` },
     });
     expect(asTeacher.status()).toBe(403);
+    const asTeacherToday = await request.get(`/api/v1/home/admin/today?schoolId=${schools[0].id}`, {
+      headers: { Authorization: `Bearer ${teacher}` },
+    });
+    expect(asTeacherToday.status()).toBe(403);
   });
 });

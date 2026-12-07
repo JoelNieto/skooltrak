@@ -305,4 +305,111 @@ describe('AdminHomeService (HOM-001-S08)', () => {
       expect(prisma.$queryRaw).not.toHaveBeenCalled();
     });
   });
+
+  describe('today (FR-HOM-001.35, BR-HOM-001.21)', () => {
+    const slot = (courseId: string, classGroupId: string, startTime: string, endTime: string, recess = false) => ({
+      courseId,
+      classGroupId,
+      startTime,
+      endTime,
+      recess,
+    });
+    // Monday, 09:15 in Panama: block 1 and 2 started, block 2 in progress, block 3 ahead.
+    const DAY = [
+      slot('c1', 'g1', '07:40', '08:25'),
+      slot('c2', 'g2', '07:40', '08:30'),
+      slot('r', 'g1', '08:30', '08:50', true),
+      slot('c3', 'g1', '08:50', '09:35'),
+      slot('c4', 'g2', '08:50', '09:35'),
+      slot('c5', 'g1', '10:00', '10:45'),
+    ];
+
+    it('groups the day into numbered blocks, breaks and attendance totals', async () => {
+      const { service, prisma } = build({
+        slots: DAY,
+        sessions: [
+          { courseId: 'c1', classGroupId: 'g1' },
+          { courseId: 'c2', classGroupId: 'g2' },
+          { courseId: 'c3', classGroupId: 'g1' },
+        ],
+        today: [
+          { status: AttendanceStatus.ABSENT, _count: { _all: 4 } },
+          { status: AttendanceStatus.LATE, _count: { _all: 2 } },
+          { status: AttendanceStatus.PRESENT, _count: { _all: 40 } },
+        ],
+      });
+
+      const day = await service.today(admin, SCHOOL);
+
+      expect(day).toEqual({
+        date: '2026-11-16',
+        now: '09:15',
+        blocks: [
+          { start: '07:40', end: '08:30', kind: 'class', label: 'Bloque 1', slots: 2, started: true, inProgress: false, missed: 0 },
+          { start: '08:30', end: '08:50', kind: 'break', label: 'Recreo', slots: 0, started: true, inProgress: false, missed: 0 },
+          { start: '08:50', end: '09:35', kind: 'class', label: 'Bloque 2', slots: 2, started: true, inProgress: true, missed: 1 },
+          { start: '10:00', end: '10:45', kind: 'class', label: 'Bloque 3', slots: 1, started: false, inProgress: false, missed: 0 },
+        ],
+        totals: { slots: 5, taken: 3, absent: 4, late: 2 },
+      });
+      expect(prisma.classGroupWeeklySchedule.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { weekday: WeekDay.MONDAY, classGroup: { organizationId: ORG, schoolId: SCHOOL, active: true } },
+        }),
+      );
+      expect(prisma.attendanceSession.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { organizationId: ORG, date: new Date('2026-11-16T00:00:00Z'), classGroup: { schoolId: SCHOOL } },
+        }),
+      );
+    });
+
+    it('counts missed classes with the same rule as the attention tile (BR-HOM-001.15)', async () => {
+      const { service } = build({ slots: DAY.filter((s) => !s.recess && s.startTime <= '09:15') });
+
+      const day = await service.today(admin, SCHOOL);
+      const attention = await service.attention(admin, SCHOOL);
+
+      expect(day.blocks.reduce((sum, b) => sum + b.missed, 0)).toBe(attention.tiles.missedAttendance);
+    });
+
+    it('reads the school day, not the UTC day, around midnight', async () => {
+      // 01:30 UTC on Tuesday is still Monday 20:30 in Panama.
+      const prisma = build({ slots: [slot('c1', 'g1', '19:00', '21:00')] }).prisma;
+      const service = new AdminHomeService(prisma as never, { now: () => new Date('2026-11-17T01:30:00Z') });
+
+      const day = await service.today(admin, SCHOOL);
+
+      expect(day.date).toBe('2026-11-16');
+      expect(day.now).toBe('20:30');
+      expect(day.blocks).toEqual([
+        { start: '19:00', end: '21:00', kind: 'class', label: 'Bloque 1', slots: 1, started: true, inProgress: true, missed: 1 },
+      ]);
+      expect(prisma.classGroupWeeklySchedule.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: expect.objectContaining({ weekday: WeekDay.MONDAY }) }),
+      );
+    });
+
+    it('has no blocks on a day without schedule rows', async () => {
+      const { service } = build();
+
+      expect(await service.today(admin, SCHOOL)).toEqual({
+        date: '2026-11-16',
+        now: '09:15',
+        blocks: [],
+        totals: { slots: 0, taken: 0, absent: 0, late: 0 },
+      });
+    });
+
+    it('refuses a school of another organization and requires a schoolId', async () => {
+      const { service, prisma } = build({ school: null });
+
+      await expect(service.today(admin, 'school-x')).rejects.toThrow(new ForbiddenException('School not in your organization'));
+      expect(prisma.school.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'school-x', organizationId: ORG } }));
+      await expect(service.today(admin, undefined)).rejects.toThrow(BadRequestException);
+      await expect(service.today({ ...admin, organizationId: null }, SCHOOL)).rejects.toThrow(ForbiddenException);
+      expect(prisma.classGroupWeeklySchedule.findMany).not.toHaveBeenCalled();
+      expect(prisma.attendanceRecord.groupBy).not.toHaveBeenCalled();
+    });
+  });
 });

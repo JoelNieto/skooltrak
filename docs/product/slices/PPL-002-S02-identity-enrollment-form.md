@@ -1,0 +1,67 @@
+# PPL-002-S02 — Identity and enrollment fields + sectioned form
+
+| | |
+|---|---|
+| **FRD** | [PPL-002](../frd/PPL-002-student-profile-and-form.md) |
+| **Implements** | FR-PPL-002.6, .7, .8 · BR-PPL-002.1, .2, .3 |
+| **Status** | In progress |
+| **Branch** | `claude/PPL-002-S02-identity-enrollment-form` (stacked on S01, #196) |
+| **Estimate** | ≤ 3 days |
+
+## User-visible outcome
+"As an admin, I fill in a student record section by section and see what's missing at a glance. Each student gets a school code, and I can record how they like to be called."
+
+## Rules
+- **Optional fields:** middle name, maternal surname and student phone are optional. The phone hint reads *"Déjalo vacío en PK y primaria."*
+- **Preferred name:** optional. The profile shows *"Le dicen “{nombre}”"*.
+- **Student code `ALU-{year}-{sequence}`** (BR .1):
+  - It's generated when the record is created and is read-only afterwards.
+  - There is one sequence per organization, so a transfer between its schools keeps the code. Numbers are never reused.
+  - Existing students are backfilled in creation order, using the year each was created.
+- **Enrollment date** is recorded on the record.
+- **Required on save** (BR .2): first name, paternal surname, cédula, birth date, gender, study plan, and group unless the student is a candidate.
+  - The API returns `400` with the list of missing fields.
+  - The form marks the section *Falta* and the fields.
+  - One emergency contact becomes required with the list in S03.
+- **Login access** is created from the form's checkbox through the existing passwordless flow. PK students can't have it (BR .3): the API responds `400 Los estudiantes de PK no tienen acceso propio.`
+- **Form layout:** numbered sections with a side menu (*Completo*, *Falta*, *Restringido*, *Opcional*) and a bottom bar with the unsaved-change count, *Cancelar* and *Guardar cambios*.
+  - Leaving with unsaved changes asks for confirmation.
+  - Sections in this slice: Foto, Identidad, Matrícula, Familia, Emergencia, Salud. Apoyos comes in S05.
+
+## Acceptance criteria
+```gherkin
+Scenario: create assigns a code
+  Given organization O's last student code is ALU-2026-0141
+  When an admin creates a student in O
+  Then the student's code is ALU-2026-0142 and the field is read-only
+
+Scenario: missing required fields
+  When an admin saves without a cédula or birth date
+  Then the API responds 400 listing documentId and birthDate
+  And Identidad shows "Falta" in the menu with both fields marked
+
+Scenario: PK student access
+  Given a student in a PK level
+  Then "Crear acceso a Skooltrak" is disabled
+  And the API refuses attach-user with "Los estudiantes de PK no tienen acceso propio."
+
+Scenario: unsaved changes
+  Given the admin changed 3 fields
+  Then the bar reads "3 cambios sin guardar"
+  When they try to leave the page
+  Then they're asked to confirm
+```
+
+## Layers touched
+- [ ] Prisma migration: `preferredName`, `studentCode` (+ per-organization sequence, backfill), `enrolledAt`; optional `middleName`, `motherName`, `phone`
+- [ ] Nest (`students`): code generation, required fields, PK rule
+- [ ] Angular UI: sectioned form, profile header and Datos personales
+- [ ] Tests: code format and concurrency, required fields, PK, section states
+
+## Out of scope for this slice
+- Emergency list (S03), structured health (S04), learning supports (S05), household (S06), change requests (S07).
+
+## Done checklist
+- [ ] Acceptance criteria pass
+- [ ] Cross-tenant / wrong-role access refused (test)
+- [ ] FRD slice table + `capabilities.md` updated

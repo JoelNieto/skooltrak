@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [PPL-001](../frd/PPL-001-profile-access-and-photos.md) |
 | **Implements** | FR-PPL-001.12 · BR-PPL-001.7, .8 |
-| **Status** | In progress |
+| **Status** | Ready for review |
 | **Branch** | `claude/PPL-001-S06-channel-initials` (stacked on S05, #191) |
 | **Estimate** | ≤ 1 day |
 
@@ -44,3 +44,17 @@ Scenario: no raw image in payloads
 - [ ] Acceptance criteria pass
 - [ ] Cross-tenant / wrong-role access refused (test)
 - [ ] FRD slice table + `capabilities.md` updated
+
+## Audit result (2026-12-07)
+No change to production code was needed:
+- **Backend:** channel, direct-conversation and inbox payloads select only ids and names (`PERSON`). Notifications and push carry no avatar. Nothing in `communication/` signs URLs or stores images.
+- **Mobile:** conversation rows render initials from the name.
+- **Web:** the web dashboard has no channel or direct-conversation views.
+
+FR .12 therefore holds already. The slice adds regression guards:
+- a source scan that fails if `communication/` starts selecting images, photo keys or presigned URLs;
+- payload tests against a fake database that returns images, which fail if a payload or query includes one;
+- avatar-resolution tests for channel members by viewer and consent;
+- mobile unit tests for the initials fallback.
+
+A future UI that shows photos in channels should request member avatars in one batch from `POST /users/avatar-urls`. Students come back as `null` for viewers who may not see them.

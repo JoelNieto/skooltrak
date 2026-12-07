@@ -541,6 +541,8 @@ model Student {
   address                   String
   phone                     String?
   enrollmentStatus          EnrollmentStatus           @default(ACTIVE)
+  /// PPL-002 FR .12: learning supports (concrete classroom actions); admins write, teachers and guardians read.
+  accommodations            String                     @default("")
   /// Deprecated (PPL-002-S04): replaced by `health` (`StudentHealth` and its items); no longer read or written.
   bloodType                 String                     @default("")
   /// Deprecated (PPL-002-S04): see `bloodType`.

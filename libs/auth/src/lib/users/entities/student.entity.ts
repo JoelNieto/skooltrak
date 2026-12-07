@@ -28,6 +28,7 @@ export class UserStudent
     address: string;
     phone: string | null;
     enrollmentStatus: $Enums.EnrollmentStatus;
+    accommodations: string;
     bloodType: string;
     allergies: string;
     medicalNotes: string;

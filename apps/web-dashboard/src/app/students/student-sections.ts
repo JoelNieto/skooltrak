@@ -16,6 +16,8 @@ export interface StudentSections {
   guardianContact: 'full' | 'names';
   emergencyContacts: 'full' | 'none';
   health: 'full' | 'alerts' | 'none';
+  /** Learning supports (FR .12): `edit` = admins write, `view` = teachers and guardians read, `none` = absent. */
+  supports: 'edit' | 'view' | 'none';
   grades: 'all' | 'own' | 'none';
   enrollmentCode: boolean;
   /** The profile activity card (admins only). */

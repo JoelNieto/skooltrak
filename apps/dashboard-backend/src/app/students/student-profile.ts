@@ -26,6 +26,8 @@ export interface StudentSections {
   /** `own` = only the courses the caller teaches. */
   grades: 'all' | 'own' | 'none';
   enrollmentCode: boolean;
+  /** Learning supports (PPL-002 FR .12): `edit` = admins write them, `view` = teachers and guardians read them, `none` = hidden. */
+  supports: 'edit' | 'view' | 'none';
   /** The profile activity log card (admins only, PPL-001 FR .6). */
   activity: boolean;
 }
@@ -50,6 +52,7 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
     emergencyContacts: 'full',
     health: 'full',
     grades: 'all',
+    supports: 'edit',
     enrollmentCode: true,
     activity: true,
   },
@@ -64,6 +67,7 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
     emergencyContacts: 'full',
     health: 'alerts',
     grades: 'none',
+    supports: 'none',
     enrollmentCode: false,
     activity: false,
   },
@@ -78,6 +82,7 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
     emergencyContacts: 'full',
     health: 'alerts',
     grades: 'own',
+    supports: 'view',
     enrollmentCode: false,
     activity: false,
   },
@@ -92,6 +97,7 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
     emergencyContacts: 'full',
     health: 'full',
     grades: 'all',
+    supports: 'view',
     enrollmentCode: false,
     activity: false,
   },
@@ -106,6 +112,7 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
     emergencyContacts: 'none',
     health: 'alerts',
     grades: 'all',
+    supports: 'none',
     enrollmentCode: false,
     activity: false,
   },

@@ -62,6 +62,9 @@ export class Student
 
     enrollmentStatus: $Enums.EnrollmentStatus;
 
+    /** Learning supports (PPL-002 FR .12); absent from responses for rows without `view` or `edit`. */
+    accommodations: string;
+
     /** @deprecated Replaced by the structured health record (`health`); no longer read or written. The column goes in a later migration (PPL-002-S04). */
     bloodType: string;
 

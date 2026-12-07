@@ -3,10 +3,12 @@ import {
   changedFields,
   EMPTY_STUDENT_FORM,
   firstInvalidField,
+  FORM_SECTIONS,
   isPkPlan,
   mapSaveError,
   missingRequired,
   PK_NO_ACCESS,
+  PROFILE_SECTION_FIELDS,
   sectionStates,
   studentArticle,
   studentRequest,
@@ -96,6 +98,7 @@ describe('section states (FR .6)', () => {
       family: 'optional',
       emergency: 'complete',
       health: 'optional',
+      supports: 'optional',
     });
   });
 
@@ -126,6 +129,24 @@ describe('section states (FR .6)', () => {
     const before = sectionStates({ missing: missingRequired({ ...COMPLETE, documentId: '' }), restricted: none });
     const after = sectionStates({ missing: missingRequired(COMPLETE), restricted: none });
     expect([before.identity, after.identity]).toEqual(['missing', 'complete']);
+  });
+});
+
+describe('learning supports section (FR .12)', () => {
+  it('is section 7, optional, with the helper text', () => {
+    const supports = FORM_SECTIONS.find((s) => s.id === 'supports');
+    expect(supports).toMatchObject({ number: 7, title: 'Apoyos de aprendizaje', description: 'Escribe acciones concretas, no diagnósticos.' });
+    expect(sectionStates({ missing: [], restricted: new Set<never>() }).supports).toBe('optional');
+  });
+
+  it('is Restringido when the caller lacks edit', () => {
+    expect(sectionStates({ missing: [], restricted: new Set(['supports'] as const) }).supports).toBe('restricted');
+  });
+
+  it('counts as a changed field and never blocks a save', () => {
+    expect(changedFields(COMPLETE, { ...COMPLETE, accommodations: 'x' })).toEqual(['accommodations']);
+    expect(missingRequired(COMPLETE)).toEqual([]);
+    expect(PROFILE_SECTION_FIELDS).toContain('accommodations');
   });
 });
 
@@ -218,6 +239,13 @@ describe('student request', () => {
     const request = studentRequest(COMPLETE, { absent: new Set(['documentId', 'phone']) });
     for (const field of ['documentId', 'phone', 'bloodType', 'allergies', 'medicalNotes']) expect(request).not.toHaveProperty(field);
     expect(request).toHaveProperty('firstName');
+  });
+
+  it('sends the learning supports like any field, and leaves them out when restricted (FR .12)', () => {
+    const model = { ...COMPLETE, accommodations: 'Sentarla cerca de la pizarra' };
+    expect(studentRequest(model, options)['accommodations']).toBe('Sentarla cerca de la pizarra');
+    expect(studentRequest(model, { absent: new Set(['accommodations']) })).not.toHaveProperty('accommodations');
+    expect(studentRequest(model, { ...options, only: new Set(['accommodations']) })).toEqual({ accommodations: 'Sentarla cerca de la pizarra' });
   });
 });
 

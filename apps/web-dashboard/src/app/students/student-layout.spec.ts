@@ -179,6 +179,7 @@ describe('Resumen notes', () => {
       emergencyContacts: 'full',
       health: 'full',
       grades: 'all',
+      supports: 'none',
       enrollmentCode: false,
       activity: false,
       ...over,

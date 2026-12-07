@@ -1,0 +1,143 @@
+import { Perm } from '@/auth';
+import type { AuthUserContext } from '@/auth';
+
+/**
+ * Who a caller is to a student, and what that caller's row of the student matrix may read
+ * (PPL-001 §2, FR .1 / .5). The server decides here; the UI renders from `sections`.
+ */
+export type StudentRow = 'admin' | 'staff' | 'teacher' | 'guardian' | 'self';
+
+/** The `sections` capability map returned with a student profile. */
+export interface StudentSections {
+  documentId: 'full' | 'masked' | 'none';
+  birthDate: 'full' | 'dayMonth' | 'none';
+  /** Address and phone. */
+  contact: 'full' | 'none';
+  guardianContact: 'full' | 'names';
+  emergencyContacts: 'full' | 'none';
+  /** `alerts` = allergies only, until PPL-002-S04 structures classroom alerts. */
+  health: 'full' | 'alerts' | 'none';
+  /** `own` = only the courses the caller teaches. */
+  grades: 'all' | 'own' | 'none';
+  enrollmentCode: boolean;
+}
+
+const ADMIN_ROLES = new Set(['ORG_ADMIN', 'ADMIN', 'SYSADMIN']);
+/** Roles with their own row; any other role reaches the `staff` row through MANAGE_STUDENTS. */
+const FIXED_ROLES = new Set(['TEACHER', 'STUDENT', 'PARENT']);
+
+/**
+ * The matrix. `staff` gets the reduced value wherever the full one needs a permission that arrives
+ * in PPL-001-S02 (`VIEW_STUDENT_CONTACT`, `VIEW_STUDENT_HEALTH`).
+ */
+const SECTIONS: Record<StudentRow, StudentSections> = {
+  admin: {
+    documentId: 'full',
+    birthDate: 'full',
+    contact: 'full',
+    guardianContact: 'full',
+    emergencyContacts: 'full',
+    health: 'full',
+    grades: 'all',
+    enrollmentCode: true,
+  },
+  staff: {
+    documentId: 'full',
+    birthDate: 'full',
+    contact: 'full',
+    guardianContact: 'names',
+    emergencyContacts: 'full',
+    health: 'alerts',
+    grades: 'none',
+    enrollmentCode: false,
+  },
+  teacher: {
+    documentId: 'none',
+    birthDate: 'dayMonth',
+    contact: 'none',
+    guardianContact: 'names',
+    emergencyContacts: 'full',
+    health: 'alerts',
+    grades: 'own',
+    enrollmentCode: false,
+  },
+  guardian: {
+    documentId: 'full',
+    birthDate: 'full',
+    contact: 'full',
+    guardianContact: 'full',
+    emergencyContacts: 'full',
+    health: 'full',
+    grades: 'all',
+    enrollmentCode: false,
+  },
+  self: {
+    documentId: 'masked',
+    birthDate: 'full',
+    contact: 'full',
+    guardianContact: 'names',
+    emergencyContacts: 'none',
+    health: 'alerts',
+    grades: 'all',
+    enrollmentCode: false,
+  },
+};
+
+/** The sections of a row; a homeroom teacher sees every course's grades, like `studentCoursesScope`. */
+export function sectionsFor(row: StudentRow, homeroom = false): StudentSections {
+  const sections = { ...SECTIONS[row] };
+  if (row === 'teacher' && homeroom) sections.grades = 'all';
+  return sections;
+}
+
+/** The student facts the row is decided from. */
+export interface StudentAccessFacts {
+  organizationId: string;
+  userId: string | null;
+  /** The caller's parent links to this student (empty when none). */
+  parents: unknown[];
+}
+
+/**
+ * The first row of the matrix that matches, or `null`. A `teacher` result still needs the
+ * relationship check (teaches an active course, or homeroom).
+ */
+export function matchRow(user: AuthUserContext, student: StudentAccessFacts): StudentRow | null {
+  const role = user.role?.toUpperCase() ?? '';
+  const sameOrg = student.organizationId === user.organizationId;
+  if (ADMIN_ROLES.has(role) && sameOrg) return 'admin';
+  if (student.parents.length) return 'guardian';
+  if (student.userId === user.userId) return 'self';
+  if (sameOrg && !FIXED_ROLES.has(role) && !ADMIN_ROLES.has(role) && user.permissions?.includes(Perm.MANAGE_STUDENTS)) {
+    return 'staff';
+  }
+  if (sameOrg && role === 'TEACHER') return 'teacher';
+  return null;
+}
+
+/** `8-123-4545` becomes `8-•••-••45`: the first segment and the last two characters stay. */
+export function maskDocumentId(documentId: string): string {
+  const dash = documentId.indexOf('-');
+  const head = dash >= 0 ? dash : 1;
+  if (documentId.length <= head + 2) return '•'.repeat(documentId.length);
+  const middle = documentId.slice(head, -2).replace(/[^-]/g, '•');
+  return `${documentId.slice(0, head)}${middle}${documentId.slice(-2)}`;
+}
+
+/** Day and month of a birth date stored at noon UTC (`TransformDateToNoon`); never the year. */
+export function birthDayMonth(birthDate: Date | string): { day: number; month: number } {
+  const date = new Date(birthDate);
+  return { day: date.getUTCDate(), month: date.getUTCMonth() + 1 };
+}
+
+/** Writable columns a caller may not read in full; `update` drops them so a form can't blank them. */
+export function unreadableFields(sections: StudentSections): string[] {
+  const fields: string[] = [];
+  if (sections.documentId !== 'full') fields.push('documentId');
+  if (sections.birthDate !== 'full') fields.push('birthDate');
+  if (sections.contact !== 'full') fields.push('address', 'phone');
+  if (sections.emergencyContacts !== 'full') fields.push('emergencyContactName', 'emergencyContactPhone');
+  if (sections.health !== 'full') fields.push('bloodType', 'medicalNotes');
+  if (sections.health === 'none') fields.push('allergies');
+  return fields;
+}

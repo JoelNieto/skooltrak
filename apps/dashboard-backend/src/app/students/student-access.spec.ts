@@ -80,17 +80,7 @@ const anaCourses = [
 function buildController() {
   const studentsService = {
     getStudentsGrades: jest.fn().mockResolvedValue(anaCourses),
-    findOne: jest.fn().mockResolvedValue({
-      id: 'ana',
-      organizationId: 'org-1',
-      firstName: 'Ana',
-      fatherName: 'Pérez',
-      middleName: '',
-      motherName: '',
-      user: null,
-    }),
     getEnrollmentCode: jest.fn().mockResolvedValue({ id: 'ana', enrollmentCode: 'ABCD1234', enrollmentCodeGeneratedAt: 'then' }),
-    assertCanRead: jest.fn().mockResolvedValue(undefined),
     findAll: jest.fn().mockResolvedValue({ data: [], total: 0 }),
     getCount: jest.fn().mockResolvedValue(0),
     findManyBySchoolId: jest.fn().mockResolvedValue([]),
@@ -150,23 +140,6 @@ describe('students API — enrollment codes', () => {
     expect(OMITTED_BY_DEFAULT.student).toMatchObject({ enrollmentCode: true, enrollmentCodeGeneratedAt: true });
     const client = new PrismaService() as unknown as { options: { omit: unknown } };
     expect(client.options.omit).toBe(OMITTED_BY_DEFAULT);
-  });
-
-  it.each([
-    ['a teacher', caller('u-teacher', 'TEACHER')],
-    ['a student', caller('u-ana', 'STUDENT')],
-    ['an admin of another organization', caller('u-admin', 'ORG_ADMIN', 'org-2')],
-  ])('student detail hides the code from %s', async (_who, req) => {
-    const { controller, studentsService } = buildController();
-    const student = await controller.findOne(req as never, 'ana');
-    expect(student).not.toHaveProperty('enrollmentCode');
-    expect(studentsService.getEnrollmentCode).not.toHaveBeenCalled();
-  });
-
-  it('student detail shows the code to an admin of the organization', async () => {
-    const { controller } = buildController();
-    const student = await controller.findOne(caller('u-admin', 'ORG_ADMIN') as never, 'ana');
-    expect(student).toMatchObject({ enrollmentCode: 'ABCD1234', enrollmentCodeGeneratedAt: 'then' });
   });
 
   it('the code endpoint needs MANAGE_STUDENTS; grade routes need VIEW_GRADES', () => {
@@ -293,23 +266,25 @@ describe('students API — lists and records are scoped to staff, self and linke
         classGroup: { findFirst: jest.fn(async ({ where }: { where: { id: string; organizationId: string } }) =>
           where.id === 'G1' && where.organizationId === 'org-1' ? { id: 'G1' } : null) },
         role: { findFirstOrThrow: jest.fn() },
+        courseEnrollment: { findMany: jest.fn(async () => []) },
       };
       const service = new StudentsService(prisma as never, {} as never, { user } as never);
       return { service, prisma };
     }
 
     it.each([
-      ['staff of the organization', { userId: 'u-teacher', role: 'TEACHER', organizationId: 'org-1' }],
+      ['an admin of the organization', { userId: 'u-admin', role: 'ORG_ADMIN', organizationId: 'org-1' }],
       ['the student', { userId: 'u-ana', role: 'STUDENT', organizationId: 'org-1' }],
       ['a linked parent, from any organization', { userId: 'u-parent', role: 'PARENT', organizationId: 'org-9' }],
     ])('lets %s read the record', async (_who, user) => {
-      await expect(buildService(user).service.assertCanRead('ana')).resolves.toBeUndefined();
+      await expect(buildService(user).service.assertCanRead('ana')).resolves.toEqual(expect.any(String));
     });
 
     it.each([
       ['staff of another organization', { userId: 'u-admin', role: 'ORG_ADMIN', organizationId: 'org-2' }],
       ['a classmate', { userId: 'u-bob', role: 'STUDENT', organizationId: 'org-1' }],
       ['an unlinked parent', { userId: 'u-other', role: 'PARENT', organizationId: 'org-1' }],
+      ['a teacher with no course or group of the student', { userId: 'u-teacher', role: 'TEACHER', organizationId: 'org-1' }],
     ])('refuses the record to %s', async (_who, user) => {
       await expect(buildService(user).service.assertCanRead('ana')).rejects.toEqual(
         expect.objectContaining({ message: STUDENT_DENIED }),

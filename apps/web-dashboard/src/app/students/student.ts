@@ -28,10 +28,23 @@ import Auth from '../auth/auth';
 import Store from '../core/store';
 import { isValidId } from '../core/validators';
 import StudentAttendanceReport from './student-attendance-report';
+import { hiddenSectionCount, hiddenSectionsMessage, StudentSections } from './student-sections';
 
 /** REST `GET /api/v1/students/:id` payload (includes nested relations used by this page). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type StudentView = any;
+
+/** Fallback while the profile loads: nothing is shown that the server did not allow. */
+const NO_SECTIONS: StudentSections = {
+  documentId: 'none',
+  birthDate: 'none',
+  contact: 'none',
+  guardianContact: 'names',
+  emergencyContacts: 'none',
+  health: 'none',
+  grades: 'none',
+  enrollmentCode: false,
+};
 
 type StudentParent = {
   id: string;
@@ -85,6 +98,7 @@ const ENROLLMENT_STATUS_TONES: Record<$Enums.EnrollmentStatus, BadgeTone> = {
     } @else {
       @if (studentResource.hasValue() && studentResource.value()?.id) {
         @let student = studentResource.value()!;
+        @let sections = sectionsOf(student);
         @let metric = $safeNavigationMigration(student.classGroup?.studyPlan?.gradeMetric);
         <ui-breadcrumbs
           [items]="[{ label: 'Inicio', link: '/' }, { label: 'Alumnos', link: '/students' }, { label: student.name }]"
@@ -104,16 +118,18 @@ const ENROLLMENT_STATUS_TONES: Record<$Enums.EnrollmentStatus, BadgeTone> = {
                     <span uiBadge size="sm" [tone]="enrollmentTone(student.enrollmentStatus ?? 'ACTIVE')">
                       {{ getStatusLabel(student.enrollmentStatus ?? 'ACTIVE') }}
                     </span>
-                    @if (student.user?.emailVerified) {
-                      <span uiBadge tone="success" size="sm" class="gap-1">
-                        <ui-icon name="circle-check" class="text-xs" />
-                        Verificado
-                      </span>
-                    } @else {
-                      <span uiBadge tone="warning" size="sm" class="gap-1">
-                        <ui-icon name="clock" class="text-xs" />
-                        Pendiente
-                      </span>
+                    @if (sections.contact === 'full') {
+                      @if (student.user?.emailVerified) {
+                        <span uiBadge tone="success" size="sm" class="gap-1">
+                          <ui-icon name="circle-check" class="text-xs" />
+                          Verificado
+                        </span>
+                      } @else {
+                        <span uiBadge tone="warning" size="sm" class="gap-1">
+                          <ui-icon name="clock" class="text-xs" />
+                          Pendiente
+                        </span>
+                      }
                     }
                   </div>
                   @if (student.classGroup) {
@@ -146,13 +162,18 @@ const ENROLLMENT_STATUS_TONES: Record<$Enums.EnrollmentStatus, BadgeTone> = {
               </div>
             </div>
           </div>
+          @if (hiddenMessage(); as message) {
+            <p class="px-6 pb-4 text-xs text-ink-subtle" data-testid="hidden-sections">{{ message }}</p>
+          }
         </div>
 
         <div uiTabs>
           <div class="flex justify-between items-center mt-4">
             <div uiTabList selectedTab="info" aria-label="Secciones del estudiante">
               <button uiTab value="info">Información Personal</button>
-              <button uiTab value="medical">Información Médica</button>
+              @if (sections.health !== 'none') {
+                <button uiTab value="medical">Información Médica</button>
+              }
               <button uiTab value="courses">Cursos</button>
               <button uiTab value="attendance">Asistencia</button>
             </div>
@@ -181,12 +202,17 @@ const ENROLLMENT_STATUS_TONES: Record<$Enums.EnrollmentStatus, BadgeTone> = {
                           {{ student.fullName }}
                         </dd>
                       </div>
-                      <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                        <dt class="text-sm/6 font-medium text-ink-strong">Documento de identidad</dt>
-                        <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                          {{ student.documentId }}
-                        </dd>
-                      </div>
+                      @if (sections.documentId !== 'none') {
+                        <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
+                          <dt class="text-sm/6 font-medium text-ink-strong">Documento de identidad</dt>
+                          <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
+                            @if (sections.documentId === 'masked') {
+                              <ui-icon name="lock" class="mr-1 text-sm text-ink-subtle" label="Oculto parcialmente" />
+                            }
+                            {{ student.documentId }}
+                          </dd>
+                        </div>
+                      }
                       <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
                         <dt class="text-sm/6 font-medium text-ink-strong">Grupo</dt>
                         <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
@@ -204,74 +230,87 @@ const ENROLLMENT_STATUS_TONES: Record<$Enums.EnrollmentStatus, BadgeTone> = {
                           }
                         </dd>
                       </div>
-                      <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                        <dt class="text-sm/6 font-medium text-ink-strong">Fecha de nacimiento</dt>
-                        <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                          {{ student.birthDate | date: 'dd/MM/yyyy' }}
-                        </dd>
-                      </div>
-                      <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                        <dt class="text-sm/6 font-medium text-ink-strong">Correo electrónico</dt>
-                        <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">{{ student.email }}</dd>
-                      </div>
-                      <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                        <dt class="text-sm/6 font-medium text-ink-strong">Teléfono</dt>
-                        <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                          {{ student.phone || '-' }}
-                        </dd>
-                      </div>
-                      <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                        <dt class="text-sm/6 font-medium text-ink-strong">Dirección</dt>
-                        <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                          {{ student.address || '-' }}
-                        </dd>
-                      </div>
-                      <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                        <dt class="text-sm/6 font-medium text-ink-strong">Código de matrícula</dt>
-                        <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                          <div class="flex items-center gap-2">
-                            @if (student.enrollmentCode) {
-                              <span uiBadge tone="action" class="font-mono text-sm">{{ student.enrollmentCode }}</span>
-                              <button
-                                uiButton
-                                variant="ghost"
-                                size="sm"
-                                iconOnly
-                                type="button"
-                                title="Copiar código"
-                                (click)="copyCode()"
-                              >
-                                <ui-icon name="copy" class="text-lg" />
-                              </button>
+                      @if (sections.birthDate !== 'none') {
+                        <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
+                          <dt class="text-sm/6 font-medium text-ink-strong">Fecha de nacimiento</dt>
+                          <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
+                            @if (sections.birthDate === 'dayMonth' && student.birthDayMonth; as dayMonth) {
+                              <ui-icon name="lock" class="mr-1 text-sm text-ink-subtle" label="Solo día y mes" />
+                              {{ dayMonth.day }}/{{ dayMonth.month }}
                             } @else {
-                              <span class="text-sm text-ink-subtle">Sin código</span>
+                              {{ student.birthDate | date: 'dd/MM/yyyy' }}
                             }
-                            @if (auth.hasPermission('MANAGE_STUDENTS')) {
-                              <button
-                                uiButton
-                                [loading]="regenerating()"
-                                variant="ghost"
-                                size="sm"
-                                iconOnly
-                                type="button"
-                                title="Regenerar código"
-                                [disabled]="regenerating()"
-                                (click)="regenerate()"
-                              >
-                                @if (!regenerating()) {
-                                  <ui-icon name="refresh-cw" class="text-lg" />
-                                }
-                              </button>
-                            }
-                            @if (student.enrollmentCode && student.enrollmentCodeGeneratedAt) {
-                              <span class="text-xs text-ink-subtle">
-                                Generado {{ student.enrollmentCodeGeneratedAt | date: 'dd/MM/yyyy HH:mm' }}
-                              </span>
-                            }
-                          </div>
-                        </dd>
-                      </div>
-                      @if (auth.hasPermission('MANAGE_STUDENTS')) {
+                          </dd>
+                        </div>
+                      }
+                      @if (sections.contact === 'full') {
+                        <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
+                          <dt class="text-sm/6 font-medium text-ink-strong">Correo electrónico</dt>
+                          <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">{{ student.email }}</dd>
+                        </div>
+                        <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
+                          <dt class="text-sm/6 font-medium text-ink-strong">Teléfono</dt>
+                          <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
+                            {{ student.phone || '-' }}
+                          </dd>
+                        </div>
+                        <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
+                          <dt class="text-sm/6 font-medium text-ink-strong">Dirección</dt>
+                          <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
+                            {{ student.address || '-' }}
+                          </dd>
+                        </div>
+                      }
+                      @if (sections.enrollmentCode) {
+                        <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
+                          <dt class="text-sm/6 font-medium text-ink-strong">Código de matrícula</dt>
+                          <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
+                            <div class="flex items-center gap-2">
+                              @if (student.enrollmentCode) {
+                                <span uiBadge tone="action" class="font-mono text-sm">{{
+                                  student.enrollmentCode
+                                }}</span>
+                                <button
+                                  uiButton
+                                  variant="ghost"
+                                  size="sm"
+                                  iconOnly
+                                  type="button"
+                                  title="Copiar código"
+                                  (click)="copyCode()"
+                                >
+                                  <ui-icon name="copy" class="text-lg" />
+                                </button>
+                              } @else {
+                                <span class="text-sm text-ink-subtle">Sin código</span>
+                              }
+                              @if (sections.enrollmentCode) {
+                                <button
+                                  uiButton
+                                  [loading]="regenerating()"
+                                  variant="ghost"
+                                  size="sm"
+                                  iconOnly
+                                  type="button"
+                                  title="Regenerar código"
+                                  [disabled]="regenerating()"
+                                  (click)="regenerate()"
+                                >
+                                  @if (!regenerating()) {
+                                    <ui-icon name="refresh-cw" class="text-lg" />
+                                  }
+                                </button>
+                              }
+                              @if (student.enrollmentCode && student.enrollmentCodeGeneratedAt) {
+                                <span class="text-xs text-ink-subtle">
+                                  Generado {{ student.enrollmentCodeGeneratedAt | date: 'dd/MM/yyyy HH:mm' }}
+                                </span>
+                              }
+                            </div>
+                          </dd>
+                        </div>
+                      }
+                      @if (sections.enrollmentCode) {
                         <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
                           <dt class="text-sm/6 font-medium text-ink-strong">Conexión de padres (QR)</dt>
                           <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
@@ -331,25 +370,27 @@ const ENROLLMENT_STATUS_TONES: Record<$Enums.EnrollmentStatus, BadgeTone> = {
                   </div>
 
                   <!-- Emergency Contact Section -->
-                  <div class="mt-8 px-4 sm:px-0">
-                    <h3 class="text-base/7 font-semibold">Contacto de Emergencia</h3>
-                  </div>
-                  <div class="mt-4 border-t border-line">
-                    <dl class="divide-y divide-line">
-                      <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                        <dt class="text-sm/6 font-medium text-ink-strong">Nombre</dt>
-                        <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                          {{ student.emergencyContactName || '-' }}
-                        </dd>
-                      </div>
-                      <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                        <dt class="text-sm/6 font-medium text-ink-strong">Teléfono</dt>
-                        <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                          {{ student.emergencyContactPhone || '-' }}
-                        </dd>
-                      </div>
-                    </dl>
-                  </div>
+                  @if (sections.emergencyContacts === 'full') {
+                    <div class="mt-8 px-4 sm:px-0">
+                      <h3 class="text-base/7 font-semibold">Contacto de Emergencia</h3>
+                    </div>
+                    <div class="mt-4 border-t border-line">
+                      <dl class="divide-y divide-line">
+                        <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
+                          <dt class="text-sm/6 font-medium text-ink-strong">Nombre</dt>
+                          <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
+                            {{ student.emergencyContactName || '-' }}
+                          </dd>
+                        </div>
+                        <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
+                          <dt class="text-sm/6 font-medium text-ink-strong">Teléfono</dt>
+                          <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
+                            {{ student.emergencyContactPhone || '-' }}
+                          </dd>
+                        </div>
+                      </dl>
+                    </div>
+                  }
 
                   <!-- Parents Section -->
                   <div class="mt-8 px-4 sm:px-0">
@@ -359,7 +400,9 @@ const ENROLLMENT_STATUS_TONES: Record<$Enums.EnrollmentStatus, BadgeTone> = {
                     <dl class="divide-y divide-line">
                       @for (parent of studentParents(student); track parent.id) {
                         <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                          <dt class="text-sm/6 font-medium text-ink-strong">{{ parent.relationship || 'Acudiente' }}</dt>
+                          <dt class="text-sm/6 font-medium text-ink-strong">
+                            {{ parent.relationship || 'Acudiente' }}
+                          </dt>
                           <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
                             <div class="flex items-center gap-2">
                               <span>{{ parent.name }}</span>
@@ -384,7 +427,7 @@ const ENROLLMENT_STATUS_TONES: Record<$Enums.EnrollmentStatus, BadgeTone> = {
                       } @empty {
                         <p class="px-4 py-6 text-sm text-ink-subtle sm:px-0">
                           Ningún padre o acudiente vinculado todavía.
-                          @if (auth.hasPermission('MANAGE_STUDENTS')) {
+                          @if (sections.enrollmentCode) {
                             Comparte el código de matrícula o el QR de conexión para que se vinculen.
                           }
                         </p>
@@ -404,24 +447,28 @@ const ENROLLMENT_STATUS_TONES: Record<$Enums.EnrollmentStatus, BadgeTone> = {
                   </div>
                   <div class="mt-6 border-t border-line">
                     <dl class="divide-y divide-line">
-                      <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                        <dt class="text-sm/6 font-medium text-ink-strong">Tipo de sangre</dt>
-                        <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                          {{ student.bloodType || '-' }}
-                        </dd>
-                      </div>
+                      @if (sections.health === 'full') {
+                        <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
+                          <dt class="text-sm/6 font-medium text-ink-strong">Tipo de sangre</dt>
+                          <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
+                            {{ student.bloodType || '-' }}
+                          </dd>
+                        </div>
+                      }
                       <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
                         <dt class="text-sm/6 font-medium text-ink-strong">Alergias</dt>
                         <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
                           {{ student.allergies || 'Ninguna registrada' }}
                         </dd>
                       </div>
-                      <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                        <dt class="text-sm/6 font-medium text-ink-strong">Notas médicas</dt>
-                        <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                          {{ student.medicalNotes || 'Ninguna' }}
-                        </dd>
-                      </div>
+                      @if (sections.health === 'full') {
+                        <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
+                          <dt class="text-sm/6 font-medium text-ink-strong">Notas médicas</dt>
+                          <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
+                            {{ student.medicalNotes || 'Ninguna' }}
+                          </dd>
+                        </div>
+                      }
                     </dl>
                   </div>
                 </div>
@@ -442,40 +489,42 @@ const ENROLLMENT_STATUS_TONES: Record<$Enums.EnrollmentStatus, BadgeTone> = {
                         <h2 class="font-semibold">{{ course.subject?.name }}</h2>
                         <p class="text-sm text-ink-muted">{{ course.teacher?.name ?? 'Sin profesor' }}</p>
                       </div>
-                      <div class="overflow-x-auto">
-                        <table uiTable density="compact" zebra>
-                          <thead>
-                            <tr>
-                              <th class="w-1/5">Nombre</th>
-                              <th class="w-1/5">Tipo</th>
-                              <th class="w-1/5">Fecha</th>
-                              <th class="w-1/5">Comentarios</th>
-                              <th class="w-1/5">Calificación</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            @for (grade of student.studentGrades; track grade.id) {
-                              @if (grade.grade?.course?.id === course.id) {
-                                <tr>
-                                  <td>{{ grade.grade?.title }}</td>
-                                  <td>{{ grade.grade?.bucket?.name }}</td>
-                                  <td>{{ $safeNavigationMigration(grade.grade?.date) | date: 'dd/MM/yyyy' }}</td>
-                                  <td>{{ grade.comments }}</td>
-                                  <td>
-                                    @if (grade.excused) {
-                                      <span uiBadge size="sm">Exenta</span>
-                                    } @else {
-                                      <span uiBadge size="sm" [tone]="gradeTone(grade, metric)">
-                                        {{ grade.score | number: '1.1-1' }}
-                                      </span>
-                                    }
-                                  </td>
-                                </tr>
+                      @if (sections.grades !== 'none') {
+                        <div class="overflow-x-auto">
+                          <table uiTable density="compact" zebra>
+                            <thead>
+                              <tr>
+                                <th class="w-1/5">Nombre</th>
+                                <th class="w-1/5">Tipo</th>
+                                <th class="w-1/5">Fecha</th>
+                                <th class="w-1/5">Comentarios</th>
+                                <th class="w-1/5">Calificación</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              @for (grade of student.studentGrades; track grade.id) {
+                                @if (grade.grade?.course?.id === course.id) {
+                                  <tr>
+                                    <td>{{ grade.grade?.title }}</td>
+                                    <td>{{ grade.grade?.bucket?.name }}</td>
+                                    <td>{{ $safeNavigationMigration(grade.grade?.date) | date: 'dd/MM/yyyy' }}</td>
+                                    <td>{{ grade.comments }}</td>
+                                    <td>
+                                      @if (grade.excused) {
+                                        <span uiBadge size="sm">Exenta</span>
+                                      } @else {
+                                        <span uiBadge size="sm" [tone]="gradeTone(grade, metric)">
+                                          {{ grade.score | number: '1.1-1' }}
+                                        </span>
+                                      }
+                                    </td>
+                                  </tr>
+                                }
                               }
-                            }
-                          </tbody>
-                        </table>
-                      </div>
+                            </tbody>
+                          </table>
+                        </div>
+                      }
                     </div>
                   }
                 </div>
@@ -495,6 +544,11 @@ export default class Student {
   private store = inject(Store);
   public auth = inject(Auth);
   public periodId = signal<string>('');
+
+  /** What the server lets this caller see (PPL-001 FR .5); nothing until the profile has loaded. */
+  sectionsOf(student: StudentView): StudentSections {
+    return student?.sections ?? NO_SECTIONS;
+  }
 
   /** The student's parents as `GET /api/v1/students/:id` returns them (contact details only). */
   studentParents(student: StudentView): StudentParent[] {
@@ -551,6 +605,11 @@ export default class Student {
 
   public studentResource = httpResource<StudentView | null>(() =>
     isValidId(this.id()) ? `/api/v1/students/${this.id()}` : undefined,
+  );
+
+  /** "N datos no se muestran a tu rol." under the header card; empty when nothing is hidden. */
+  public hiddenMessage = computed(() =>
+    hiddenSectionsMessage(hiddenSectionCount(this.studentResource.value()?.sections)),
   );
 
   public regenerating = signal(false);

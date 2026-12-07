@@ -217,7 +217,9 @@ describe('Assignment access', () => {
 
     it("lists only the caller's organization", async () => {
       await controller.findAll(req(admin));
-      expect(service.findAll).toHaveBeenCalledWith('org-1');
+      expect(service.findAll).toHaveBeenCalledWith('org-1', undefined);
+      await controller.findAll(req(admin), 'mat7');
+      expect(service.findAll).toHaveBeenLastCalledWith('org-1', 'mat7');
     });
   });
 

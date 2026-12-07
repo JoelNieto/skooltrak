@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In build (S01 built, awaiting review; Q1, Q2 decided 2026-12-07; Q3–Q5 deferred) |
+| **Status** | In build (S01–S05 built, awaiting review; Q1, Q2 decided 2026-12-07; Q3–Q5 deferred) |
 | **Context** | ACA — Academics (see [capabilities](../capabilities.md#aca-academics)); mentions render inside COM surfaces |
 | **Owner** | — |
 | **Last updated** | 2026-12-07 |
@@ -74,7 +74,7 @@ No new permission keys. A mention never shows anyone more than they can already 
 |---|---|---|---|
 | `GET /v1/assignments/:id` | Unchanged, plus `key` in the response | `VIEW_ASSIGNMENTS` | .2 |
 | `GET /v1/assignments/by-key/:key?schoolId=` | Resolve a key to the assignment (BR .6, .7) | `VIEW_ASSIGNMENTS` | .3 |
-| `GET /v1/assignments`, `by-school`, `by-course` | Add `key`; `search` also matches key | unchanged | .2, .4 |
+| `GET /v1/assignments`, `by-school`, `by-course` | Add `key`; `GET /v1/assignments` gains an optional `search` (key prefix or title) | unchanged | .2, .4 |
 | `GET /v1/assignments/mentionable?search=&courseId=&studentId=&schoolId=` | Up to 8 suggestions (BR .11) | `VIEW_ASSIGNMENTS` | .5, .8, .9 |
 | `POST` channel post / reply, direct and inbox send | Unchanged input; server resolves mentions (BR .8, .9) | unchanged | .6 |
 | `GET` channel posts / replies, direct and inbox messages | Each message adds `mentions: [{ key, assignmentId?, title?, courseName? }]` per reader (BR .10) | unchanged | .7 |
@@ -124,6 +124,6 @@ Listed in build order.
 | [ACA-003-S02](../slices/ACA-003-S02-message-mentions.md) | Keys typed in web messages (channels, replies, direct, inbox) become mention chips, per reader | .6, .7, BR .8–.10, .12 | In progress: built, awaiting review |
 | [ACA-003-S03](../slices/ACA-003-S03-mention-suggestions.md) | `#` suggestion list in web composers | .8, BR .11 | In progress: built, awaiting review |
 | [ACA-003-S04](../slices/ACA-003-S04-mobile-mention-chips.md) | Mention chips in the mobile app open the assignment page | .7 (mobile) | In progress: built, awaiting review |
-| [ACA-003-S05](../slices/ACA-003-S05-find-by-key.md) | Find by key: *Asignaciones* search and ⌘K | .4, .5 | Ready |
+| [ACA-003-S05](../slices/ACA-003-S05-find-by-key.md) | Find by key: *Asignaciones* search and ⌘K | .4, .5 | In progress: built, awaiting review |
 | ACA-003-S06 | *Mencionada en* on the assignment page (staff) | .10 | Proposed (Q3) |
 | ACA-003-S07 | `#` suggestion sheet in the mobile composer | .9 | Proposed |

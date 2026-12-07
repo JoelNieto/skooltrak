@@ -13,6 +13,7 @@ export * from './adminHomeControllerAttentionParams';
 export * from './adminHomeControllerKpisParams';
 export * from './adminHomeControllerTodayParams';
 export * from './assignInboxInput';
+export * from './assignmentsControllerFindAllParams';
 export * from './assignmentsControllerFindAssignmentByCourseIdParams';
 export * from './assignmentsControllerFindAssignmentBySchoolIdParams';
 export * from './assignmentsControllerFindAssignmentDatesByCourseIdParams';

@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [PPL-002](../frd/PPL-002-student-profile-and-form.md) |
 | **Implements** | FR-PPL-002.9 · BR-PPL-002.4 · open question 5 |
-| **Status** | In progress |
+| **Status** | Ready for review (#203) |
 | **Branch** | `claude/PPL-002-S06-household` (stacked on S05, #201) |
 | **Estimate** | ≤ 4 days |
 

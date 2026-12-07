@@ -29,9 +29,23 @@ import {
   teacherSectionsFor,
   writableTeacherData,
 } from './teacher-profile';
-import { buildCourseRows, FamilyCourseLink, roleSummary, teacherActions } from './teacher-profile-layout';
+import { buildCourseRows, FamilyCourseLink, roleSummary, teacherActions, teacherRoleOptions } from './teacher-profile-layout';
+import {
+  assertCanAssignRole,
+  assertNotOwnRoleChange,
+  assertSelectableTeacherRole,
+  EMPLOYEE_CODE_IN_USE,
+  isEmployeeCodeConflict,
+  normalizeBio,
+  normalizeEmployeeCode,
+  normalizeTitle,
+  parseEducation,
+  ROLE_CHANGE_DENIED,
+  TeacherEducationValueError,
+} from './teacher-form-rules';
 import { CreateTeacherInput } from './dto/create-teacher.input';
 import { UpdateTeacherInput } from './dto/update-teacher.input';
+import { UpdateTeacherEducationInput } from './dto/update-teacher-education.input';
 import { UpdateTeacherPrivateInput } from './dto/update-teacher-private.input';
 import { listOrderBy, ListSorts } from '../list-order';
 
@@ -39,6 +53,23 @@ export const EMAIL_IN_OTHER_ORGANIZATION = 'Ese correo ya pertenece a una cuenta
 export const TEACHER_ORG_DENIED = 'El docente no pertenece a tu organización';
 export const TEACHER_NO_ACCESS = 'No tienes acceso a este docente.';
 export const TEACHER_PRIVATE_MISSING = 'Datos privados no encontrados';
+export const TEACHER_NO_ACCOUNT = 'El docente no tiene una cuenta de usuario.';
+
+/** The education rows as the profile and `PUT /teachers/:id/education` return them. */
+const EDUCATION_SELECT = { id: true, degree: true, institution: true, year: true } satisfies Prisma.TeacherEducationSelect;
+
+/**
+ * The admin form's text fields as stored (BR .1, .3): bio at most 280, title from the list, employee code
+ * trimmed (empty clears it), blank middle and mother names as none. Only the keys present change.
+ */
+function normalizeFormFields(data: Record<string, unknown>): void {
+  if ('bio' in data) data['bio'] = normalizeBio(data['bio'] as string | null);
+  if ('title' in data) data['title'] = normalizeTitle(data['title'] as string | null);
+  if ('employeeCode' in data) data['employeeCode'] = normalizeEmployeeCode(data['employeeCode'] as string | null);
+  for (const key of ['middleName', 'motherName']) {
+    if (key in data) data[key] = typeof data[key] === 'string' ? ((data[key] as string).trim() || null) : null;
+  }
+}
 
 /** The ids of a teacher's courses, subjects and groups that a family member is linked to (BR .3). */
 interface FamilyLinks {
@@ -89,13 +120,19 @@ export class TeachersService {
   async create(createTeacherInput: CreateTeacherInput) {
     // A new teacher always starts with `shareBirthday` off; only the teacher turns it on (BR .6).
     if ('shareBirthday' in createTeacherInput) throw new BadRequestException('shareBirthday no se acepta al crear un docente');
-    const { email, ...rest } = createTeacherInput;
-    const role = await this.prisma.role.findFirstOrThrow({
-      where: {
-        organizationId: null,
-        name: 'TEACHER',
-      },
-    });
+    const { email, roleId, ...input } = createTeacherInput;
+    const rest = { ...input };
+    normalizeFormFields(rest);
+    // The seeded TEACHER role unless the admin picked another selectable one (BR .4); nothing is created before it's valid.
+    const role = roleId
+      ? await this.selectableRole(roleId, createTeacherInput.organizationId)
+      : await this.prisma.role.findFirstOrThrow({
+          where: { organizationId: null, name: 'TEACHER' },
+          select: { id: true, name: true, organizationId: true, permissions: { select: { descriptiveId: true } } },
+        });
+    // No escalation: the caller holds every permission of the role, before the account is created.
+    assertCanAssignRole(role, this.request.user);
+    if (rest.employeeCode) await this.assertCodeFree(createTeacherInput.organizationId, rest.employeeCode);
 
     // Get organization name for the welcome email
     const organization = await this.prisma.organization.findUnique({
@@ -185,13 +222,19 @@ export class TeachersService {
 
     // The personal details go to the teacher's private record, created in the same write (PPL-003 BR .5).
     const { documentId, birthDate, address, phoneNumber, personalEmail, ...teacherData } = rest;
-    const teacher = await this.prisma.teacher.create({
-      data: {
-        ...teacherData,
-        userId,
-        private: { create: { documentId, birthDate, address, phoneNumber, personalEmail } },
-      },
-    });
+    let teacher;
+    try {
+      teacher = await this.prisma.teacher.create({
+        data: {
+          ...teacherData,
+          userId,
+          private: { create: { documentId, birthDate, address, phoneNumber, personalEmail } },
+        },
+      });
+    } catch (error) {
+      if (isEmployeeCodeConflict(error, !!rest.employeeCode)) throw new ConflictException(EMPLOYEE_CODE_IN_USE);
+      throw error;
+    }
 
     // Send welcome invitation email
     try {
@@ -254,6 +297,34 @@ export class TeachersService {
     return `hsl(${hue}, 70%, 70%)`;
   }
 
+  /** The role of this id when a teacher of the organization may have it (BR .4); otherwise 400. */
+  private async selectableRole(roleId: string, organizationId: string) {
+    const role = await this.prisma.role.findUnique({ where: { id: roleId }, select: { id: true, name: true, organizationId: true, permissions: { select: { descriptiveId: true } } } });
+    assertSelectableTeacherRole(role, organizationId);
+    return role!;
+  }
+
+  /** Throws 409 when another teacher of the organization has the code (BR .3); the unique index decides races. */
+  private async assertCodeFree(organizationId: string, employeeCode: string, exceptId?: string): Promise<void> {
+    const taken = await this.prisma.teacher.findFirst({
+      where: { organizationId, employeeCode, ...(exceptId ? { id: { not: exceptId } } : {}) },
+      select: { id: true },
+    });
+    if (taken) throw new ConflictException(EMPLOYEE_CODE_IN_USE);
+  }
+
+  /**
+   * `GET /teachers/roles`: what the form's *Rol* select offers: the seeded `TEACHER` role and the caller's
+   * organization's custom roles, each with the permissions it adds over `TEACHER` (BR .4) and whether the caller may assign it.
+   */
+  async findRoleOptions(organizationId: string) {
+    const roles = await this.prisma.role.findMany({
+      where: { OR: [{ organizationId: null, name: 'TEACHER' }, { organizationId }] },
+      select: { id: true, name: true, description: true, organizationId: true, permissions: { select: { descriptiveId: true } } },
+    });
+    return teacherRoleOptions(roles, organizationId, this.request.user);
+  }
+
   /**
    * The list scope of a family caller (parent or student): only the teachers of their children (or of
    * themselves) by the relationship of BR .3. `null` for everyone else, who sees the organization.
@@ -267,7 +338,7 @@ export class TeachersService {
     return { OR: [{ courses: { some: enrolledCourses(student) } }, { classGroups: { some: { students: { some: student } } } }] };
   }
 
-  /** What a family member reads of a teacher in a list: names, about and the display fields of the account; no email. */
+  /** What a family member reads of a teacher in a list: names, title, bio and the display fields of the account; no email. */
   private static readonly FAMILY_LIST_SELECT = {
     id: true,
     firstName: true,
@@ -277,7 +348,8 @@ export class TeachersService {
     gender: true,
     organizationId: true,
     userId: true,
-    about: true,
+    title: true,
+    bio: true,
     teacherSince: true,
     officeHours: true,
     acceptsParentMessages: true,
@@ -426,9 +498,14 @@ export class TeachersService {
       gender: true,
       organizationId: true,
       userId: true,
-      about: true,
+      title: true,
+      bio: true,
       teacherSince: true,
-      memberSince: true,
+      hiredAt: true,
+      // FR .7: the employee code is for admins, the teacher and colleagues; family never gets it.
+      ...(row === 'family' ? {} : { employeeCode: true }),
+      // FR .4: families read the education too.
+      education: { orderBy: { position: 'asc' as const }, select: EDUCATION_SELECT },
       officeHours: true,
       acceptsParentMessages: true,
       photoKey: true,
@@ -444,6 +521,8 @@ export class TeachersService {
           image: true,
           color: true,
           ...(sections.workEmail ? { email: true, emailVerified: true } : {}),
+          // The form preselects the role of whoever may change it (BR .4).
+          ...(sections.edit === 'full' ? { roleId: true } : {}),
           // The role summary is the admin row's alone (FR .7).
           ...(row === 'admin' ? { role: { select: { name: true, organizationId: true, permissions: { select: { descriptiveId: true } } } } } : {}),
         },
@@ -576,20 +655,34 @@ export class TeachersService {
   }
 
   async update(id: string, updateTeacherInput: UpdateTeacherInput, user: AuthUserContext | undefined) {
-    // Extract email and other non-Teacher fields
-    const { email, organizationId, ...teacherData } = updateTeacherInput as any;
+    // Extract email, the role and the other non-Teacher fields. The education list has its own endpoint.
+    const { email, organizationId, roleId, education: _education, ...teacherData } = updateTeacherInput as any;
 
     // What the caller may write follows their row (PPL-001 §2): the teacher alone edits only their own
     // fields, private details are never written by a caller who can't read them (their form didn't
     // receive them), and everything else is dropped rather than refused.
-    const teacherFacts = await this.prisma.teacher.findUnique({ where: { id }, select: { organizationId: true, userId: true } });
+    const teacherFacts = await this.prisma.teacher.findUnique({ where: { id }, select: { organizationId: true, userId: true, user: { select: { roleId: true } } } });
     const row = user && teacherFacts ? matchTeacherRow(user, teacherFacts) : null;
     if (!row) throw new ForbiddenException(TEACHER_ORG_DENIED);
     // The birthday switch is the teacher's choice alone (BR .6), whatever the caller's row or permissions.
     if (!isTheTeacher(user, teacherFacts!) && sendsTeacherOnlyField(teacherData)) throw new ForbiddenException(TEACHER_ONLY_FIELD_DENIED);
     const sections = teacherSectionsFor(row, user?.permissions);
     if (sections.edit === 'none') throw new ForbiddenException(TEACHER_NO_ACCESS);
+    // Only admins and MANAGE_TEACHERS holders change the role; the teacher editing themself is refused, not ignored (BR .4).
+    if (roleId !== undefined) {
+      if (sections.edit !== 'full') throw new ForbiddenException(ROLE_CHANGE_DENIED);
+      if (!teacherFacts!.userId) throw new BadRequestException(TEACHER_NO_ACCOUNT);
+      // Nobody changes their own role; the same role sent again is no change.
+      const currentRoleId = teacherFacts!.user?.roleId;
+      assertNotOwnRoleChange(user?.userId, teacherFacts!.userId, roleId, currentRoleId);
+      if (roleId !== currentRoleId) {
+        const role = await this.selectableRole(roleId, teacherFacts!.organizationId);
+        assertCanAssignRole(role, user);
+      }
+    }
     const { teacher: data, private: privateData } = splitTeacherData(writableTeacherData(teacherData, sections));
+    normalizeFormFields(data);
+    if (typeof data['employeeCode'] === 'string') await this.assertCodeFree(teacherFacts!.organizationId, data['employeeCode'], id);
     if ('shareBirthday' in privateData && typeof privateData['shareBirthday'] !== 'boolean') {
       throw new BadRequestException('shareBirthday debe ser verdadero o falso');
     }
@@ -600,11 +693,18 @@ export class TeachersService {
 
     // Update teacher data (excluding email which belongs to User)
     // Phone, personal email and address are written to the private record (PPL-003 BR .5).
-    const teacher = await this.prisma.teacher.update({
-      where: { id },
-      data: { ...data, ...(Object.keys(privateData).length ? { private: { update: privateData } } : {}) },
-      include: { user: { select: { id: true, email: true } } },
-    });
+    let teacher;
+    try {
+      teacher = await this.prisma.teacher.update({
+        where: { id },
+        data: { ...data, ...(Object.keys(privateData).length ? { private: { update: privateData } } : {}) },
+        include: { user: { select: { id: true, email: true } } },
+      });
+    } catch (error) {
+      if (isEmployeeCodeConflict(error, typeof data['employeeCode'] === 'string')) throw new ConflictException(EMPLOYEE_CODE_IN_USE);
+      throw error;
+    }
+    if (roleId !== undefined && roleId !== teacherFacts!.user?.roleId) await this.prisma.user.update({ where: { id: teacherFacts!.userId! }, data: { roleId } });
 
     // If email was provided and changed, update the user's email
     if (sections.edit === 'full' && email && teacher.user && email !== teacher.user.email) {
@@ -619,6 +719,28 @@ export class TeachersService {
     }
 
     return teacher;
+  }
+
+  /**
+   * `PUT /teachers/:id/education`: replaces the list in one transaction, in the order sent (FR .9). For whoever
+   * edits this teacher: admins, `MANAGE_TEACHERS` holders and the teacher themself; another organization is refused.
+   * The rows are checked before anything is written (`parseEducation`): a bad row is a 400 and the stored list stays.
+   */
+  async updateEducation(user: AuthUserContext | undefined, id: string, body: UpdateTeacherEducationInput) {
+    const { sections } = await this.resolveAccess(user, id);
+    if (sections.edit === 'none') throw new ForbiddenException(TEACHER_NO_ACCESS);
+    let rows;
+    try {
+      rows = parseEducation(body?.education);
+    } catch (error) {
+      if (error instanceof TeacherEducationValueError) throw new BadRequestException(error.message);
+      throw error;
+    }
+    return this.prisma.$transaction(async (tx) => {
+      await tx.teacherEducation.deleteMany({ where: { teacherId: id } });
+      await tx.teacherEducation.createMany({ data: rows.map((row) => ({ ...row, teacherId: id })) });
+      return tx.teacherEducation.findMany({ where: { teacherId: id }, orderBy: { position: 'asc' }, select: EDUCATION_SELECT });
+    });
   }
 
   remove(id: string) {

@@ -24,6 +24,14 @@ export interface TeacherCourseRow {
   childNames: string[];
 }
 
+/** One line of *Formación*. */
+export interface TeacherEducationRow {
+  id: string;
+  degree: string;
+  institution?: string | null;
+  year?: number | null;
+}
+
 /** `GET /api/v1/teachers/:id`, the parts the layout reads. Typed here because the generated client types it as `void`. */
 export interface TeacherProfile {
   id: string;
@@ -31,9 +39,14 @@ export interface TeacherProfile {
   fullName: string;
   initials: string;
   gender?: string;
-  about?: string;
+  /** *Prof.*, *Lic.*, *Mgtr.*, *Dr.* or *Dra.*: shown before the name. */
+  title?: string | null;
+  bio?: string;
+  /** Admins, the teacher and colleagues only; never in a family's payload. */
+  employeeCode?: string | null;
+  education?: TeacherEducationRow[];
   teacherSince?: number | null;
-  memberSince?: string | null;
+  hiredAt?: string | null;
   officeHours?: string | null;
   acceptsParentMessages?: boolean;
   hasPhoto?: boolean;
@@ -76,9 +89,19 @@ export function listText(items: readonly string[]): string {
   return `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}`;
 }
 
-/** The name as the H1 shows it: the full name without the gaps an empty middle name leaves. */
-export function displayName(teacher: Pick<TeacherProfile, 'fullName' | 'name'>): string {
+/** The name without the gaps an empty middle name leaves. */
+export function plainName(teacher: Pick<TeacherProfile, 'fullName' | 'name'>): string {
   return (teacher.fullName || teacher.name || '').replace(/\s+/g, ' ').trim();
+}
+
+/** The name as the H1 shows it (FR .1): *"{title} {full name}"*, without the title when there is none. */
+export function displayName(teacher: Pick<TeacherProfile, 'fullName' | 'name' | 'title'>): string {
+  return [teacher.title?.trim(), plainName(teacher)].filter(Boolean).join(' ');
+}
+
+/** *"Licenciatura en Matemáticas, 2015"*; the year is left out when unknown. */
+export function educationTitle(row: Pick<TeacherEducationRow, 'degree' | 'year'>): string {
+  return row.year ? `${row.degree}, ${row.year}` : row.degree;
 }
 
 /** *"Docente de Matemáticas y Física · Enseña desde 2010"*; each part is left out when empty. */
@@ -150,7 +173,7 @@ export function showsPersonalData(teacher: Pick<TeacherProfile, 'sections' | 'bi
 }
 
 /** *"Desde 7 feb 2021"*, or `—` without a hire date. */
-export function memberSinceText(date: string | null | undefined): string {
+export function hiredAtText(date: string | null | undefined): string {
   if (!date) return '—';
   const parsed = new Date(date);
   if (Number.isNaN(parsed.getTime())) return '—';

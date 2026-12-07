@@ -258,6 +258,7 @@ import type {
   UpdateStudentInput,
   UpdateStudyPlanInput,
   UpdateSubjectInput,
+  UpdateTeacherEducationInput,
   UpdateTeacherInput,
   UpdateTeacherPrivateInput,
   UpdateUserInput,
@@ -5026,6 +5027,40 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
   }
 
 /**
+ * @summary Roles a teacher may be given (BR-PPL-003.4): the seeded TEACHER role and the organization's custom roles, each with the permissions it adds over TEACHER
+ */
+ teachersControllerFindRoleOptions<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
+ teachersControllerFindRoleOptions<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ teachersControllerFindRoleOptions<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  teachersControllerFindRoleOptions<TData = void>(
+     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/teachers/roles`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/teachers/roles`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/teachers/roles`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
  * @summary The caller's own teacher id in their organization (404 when they have no teacher profile)
  */
  teachersControllerFindMine<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
@@ -5196,6 +5231,47 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
     return this.http.put<TData>(
       `/api/v1/teachers/${id}/private`,
       updateTeacherPrivateInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Replace a teacher's education list in one transaction: admins, MANAGE_TEACHERS holders and the teacher themself (403 otherwise); 400 for a row without degree or with a future or non-four-digit year
+ */
+ teachersControllerUpdateEducation<TData = void>(id: string,
+    updateTeacherEducationInput: UpdateTeacherEducationInput, options?: HttpClientBodyOptions): Observable<TData>;
+ teachersControllerUpdateEducation<TData = void>(id: string,
+    updateTeacherEducationInput: UpdateTeacherEducationInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ teachersControllerUpdateEducation<TData = void>(id: string,
+    updateTeacherEducationInput: UpdateTeacherEducationInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  teachersControllerUpdateEducation<TData = void>(
+    id: string,
+    updateTeacherEducationInput: UpdateTeacherEducationInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(
+      `/api/v1/teachers/${id}/education`,
+      updateTeacherEducationInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(
+      `/api/v1/teachers/${id}/education`,
+      updateTeacherEducationInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.put<TData>(
+      `/api/v1/teachers/${id}/education`,
+      updateTeacherEducationInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

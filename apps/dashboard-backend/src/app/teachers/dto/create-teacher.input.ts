@@ -1,7 +1,8 @@
 import { TransformDateToNoon } from '@/shared';
 import { $Enums, Prisma } from '@generated/prisma';
 import { ApiHideProperty } from '@nestjs/swagger';
-import { Equals } from 'class-validator';
+import { Equals, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { BIO_LENGTH, BIO_MAX_LENGTH, EMPLOYEE_CODE_LENGTH, EMPLOYEE_CODE_MAX_LENGTH, TEACHER_TITLES, TITLE_INVALID } from '../teacher-form-rules';
 type CreateTeacherInputType = Omit<Prisma.TeacherUncheckedCreateInput, 'userId'> & {
   email: string;
 };
@@ -12,9 +13,9 @@ type CreateTeacherInputType = Omit<Prisma.TeacherUncheckedCreateInput, 'userId'>
  */
 export class CreateTeacherInput implements CreateTeacherInputType {
     firstName: string;
-    middleName: string;
+    middleName?: string | null;
     fatherName: string;
-    motherName: string;
+    motherName?: string | null;
     documentId: string;
     organizationId: string;
   @TransformDateToNoon()
@@ -22,7 +23,22 @@ export class CreateTeacherInput implements CreateTeacherInputType {
 
     address?: string;
 
-    about?: string;
+  /** *Prof.*, *Lic.*, *Mgtr.*, *Dr.* or *Dra.*; shown before the name (FR .1). */
+  @IsOptional()
+  @IsIn(TEACHER_TITLES, { message: TITLE_INVALID })
+    title?: string | null;
+
+  /** At most 280 characters (BR .1); `400` beyond. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(BIO_MAX_LENGTH, { message: BIO_LENGTH })
+    bio?: string;
+
+  /** Unique per organization (BR .3); `409` *Ese código ya está en uso.* when taken. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(EMPLOYEE_CODE_MAX_LENGTH, { message: EMPLOYEE_CODE_LENGTH })
+    employeeCode?: string | null;
 
     phoneNumber?: string;
 
@@ -30,7 +46,17 @@ export class CreateTeacherInput implements CreateTeacherInputType {
     gender: $Enums.Gender;
     email: string;
     teacherSince?: number;
-    memberSince?: Date;
+  /** The hire date. */
+  @TransformDateToNoon()
+    hiredAt?: Date | null;
+
+  /**
+   * The role of the teacher's account: the seeded `TEACHER` role (the default) or a custom role of the
+   * organization (BR .4). Any other gets `400`; on an update only Administración may send it (`403`).
+   */
+  @IsOptional()
+  @IsString()
+    roleId?: string;
 
   /** Not accepted: a new teacher always starts with it off, and only the teacher changes it (PPL-003 BR .6). */
   @ApiHideProperty()

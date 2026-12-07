@@ -13,6 +13,7 @@ import {
 import { STORE_ROUTES } from './store/store.routes';
 import { unsavedChangesGuard } from './gradebook/unsaved-changes';
 import { studentFormLeaveGuard } from './students/student-form-leave';
+import { teacherFormLeaveGuard } from './teachers/teacher-form-leave';
 
 export const DASHBOARD_ROUTES: Route[] = [
   {
@@ -217,6 +218,7 @@ export const DASHBOARD_ROUTES: Route[] = [
       {
         path: 'teachers/new',
         canActivate: [permissionGuard('MANAGE_TEACHERS')],
+        canDeactivate: [teacherFormLeaveGuard],
         loadComponent: () => import('./teachers/teacher-form'),
       },
       {
@@ -228,6 +230,7 @@ export const DASHBOARD_ROUTES: Route[] = [
         // The teacher edits themself with VIEW_TEACHERS alone; the form and the API decide from `sections.edit`.
         path: 'teachers/:id/edit',
         canActivate: [permissionGuard('VIEW_TEACHERS')],
+        canDeactivate: [teacherFormLeaveGuard],
         loadComponent: () => import('./teachers/teacher-form'),
       },
       {

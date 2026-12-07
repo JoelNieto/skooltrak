@@ -13,11 +13,13 @@ import {
   displayName,
   groupMeta,
   homeroomChip,
-  memberSinceText,
+  hiredAtText,
+  educationTitle,
   personalNote,
   photoCaption,
   showsPersonalData,
   TeacherCourseRow,
+  TeacherEducationRow,
   TeacherProfile,
   teacherSubline,
   viewerCrumb,
@@ -130,16 +132,31 @@ const NO_SECTIONS: TeacherSections = { photo: 'view', private: 'none', birthday:
                 <div uiCardBody>
                   <div class="flex items-center justify-between gap-2">
                     <h2 id="about-title" class="text-base/7 font-semibold">Sobre mí</h2>
-                    @if (teacher.about && teacher.viewer === 'self' && sections.edit !== 'none') {
+                    @if ((teacher.bio || teacher.education?.length) && teacher.viewer === 'self' && sections.edit !== 'none') {
                       <a class="link link-primary inline-flex min-h-11 items-center text-sm" routerLink="edit">Editar</a>
                     }
                   </div>
-                  @if (teacher.about) {
-                    <p class="whitespace-pre-line text-sm/6 text-ink">{{ teacher.about }}</p>
+                  @if (teacher.bio) {
+                    <p class="whitespace-pre-line text-sm/6 text-ink">{{ teacher.bio }}</p>
                   } @else if (teacher.viewer === 'self' && sections.edit !== 'none') {
                     <a uiButton class="min-h-11 self-start" routerLink="edit"><ui-icon name="plus" /> Agregar</a>
-                  } @else {
+                  } @else if (!teacher.education?.length) {
                     <p class="text-sm text-ink-muted">Aún no ha escrito su presentación.</p>
+                  }
+                  @if (teacher.education?.length) {
+                    <div class="flex flex-col gap-2" data-testid="education">
+                      <h3 class="text-sm font-semibold text-ink-strong">Formación</h3>
+                      <ul class="flex flex-col gap-2 text-sm">
+                        @for (row of teacher.education; track row.id) {
+                          <li class="flex flex-col" data-testid="education-row">
+                            <span class="text-ink">{{ educationOf(row) }}</span>
+                            @if (row.institution) {
+                              <span class="text-xs text-ink-muted">{{ row.institution }}</span>
+                            }
+                          </li>
+                        }
+                      </ul>
+                    </div>
                   }
                 </div>
               </section>
@@ -257,7 +274,11 @@ const NO_SECTIONS: TeacherSections = { photo: 'view', private: 'none', birthday:
                     <dl class="divide-y divide-line text-sm">
                       <div class="grid gap-1 py-3">
                         <dt class="text-ink-muted">En la escuela</dt>
-                        <dd class="text-ink" data-testid="member-since">{{ memberSinceOf(teacher) }}</dd>
+                        <dd class="text-ink" data-testid="member-since">{{ hiredAtOf(teacher) }}</dd>
+                      </div>
+                      <div class="grid gap-1 py-3">
+                        <dt class="text-ink-muted">Código</dt>
+                        <dd class="font-mono text-ink" data-testid="employee-code">{{ teacher.employeeCode || '—' }}</dd>
                       </div>
                       @if (teacher.roleSummary; as role) {
                         <div class="grid gap-1 py-3" data-testid="role">
@@ -351,8 +372,12 @@ export default class Teacher {
     return personalNote(teacher.viewer, teacher.sections ?? NO_SECTIONS);
   }
 
-  memberSinceOf(teacher: TeacherProfile) {
-    return memberSinceText(teacher.memberSince);
+  hiredAtOf(teacher: TeacherProfile) {
+    return hiredAtText(teacher.hiredAt);
+  }
+
+  educationOf(row: TeacherEducationRow) {
+    return educationTitle(row);
   }
 
   /** *"14 de marzo"*: the day and month a colleague's teacher chose to share. */

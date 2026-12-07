@@ -36,14 +36,21 @@ describe('isTeacherFieldEditable', () => {
 
   it('lets the teacher edit only their own fields', () => {
     for (const field of TEACHER_SELF_FIELDS) expect(isTeacherFieldEditable(field, 'self')).toBe(true);
-    for (const field of ['firstName', 'middleName', 'fatherName', 'motherName', 'documentId', 'birthDate', 'gender', 'memberSince', 'email']) {
+    for (const field of ['firstName', 'middleName', 'fatherName', 'motherName', 'documentId', 'birthDate', 'gender', 'hiredAt', 'email']) {
       expect(isTeacherFieldEditable(field, 'self')).toBe(false);
     }
   });
 
+  it("keeps the teacher's own fields in line with BR-PPL-003.2", () => {
+    expect([...TEACHER_SELF_FIELDS].sort()).toEqual(
+      ['title', 'bio', 'education', 'teacherSince', 'officeHours', 'acceptsParentMessages', 'address', 'phoneNumber', 'personalEmail', 'shareBirthday'].sort(),
+    );
+    for (const field of ['employeeCode', 'hiredAt', 'roleId', 'gender']) expect(isTeacherFieldEditable(field, 'self')).toBe(false);
+  });
+
   it('edits nothing for a read-only caller or while loading', () => {
-    expect(isTeacherFieldEditable('about', 'none')).toBe(false);
-    expect(isTeacherFieldEditable('about', undefined)).toBe(false);
+    expect(isTeacherFieldEditable('bio', 'none')).toBe(false);
+    expect(isTeacherFieldEditable('bio', undefined)).toBe(false);
   });
 });
 

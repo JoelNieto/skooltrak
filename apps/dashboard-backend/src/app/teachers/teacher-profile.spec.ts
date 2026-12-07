@@ -36,9 +36,15 @@ const T1 = {
   gender: 'MALE',
   organizationId: 'org-1',
   userId: 'u-teach',
-  about: 'Matemáticas',
+  title: 'Dra.',
+  employeeCode: 'EMP-0417',
+  education: [
+    { id: 'E1', degree: 'Licenciatura en Matemáticas', institution: 'Universidad de Panamá', year: 2015, position: 0 },
+    { id: 'E2', degree: 'Maestría en Educación', institution: '', year: null, position: 1 },
+  ],
+  bio: 'Matemáticas',
   teacherSince: 2010,
-  memberSince: new Date('2015-01-01T12:00:00.000Z'),
+  hiredAt: new Date('2015-01-01T12:00:00.000Z'),
   officeHours: 'Lunes 3pm',
   acceptsParentMessages: true,
   createdAt: 'then',
@@ -60,6 +66,7 @@ const T1 = {
     email: 'tomas@school.test',
     emailVerified: true,
     password: 'hash',
+    roleId: 'r-teacher',
     role: { name: 'TEACHER', organizationId: null, permissions: [{ descriptiveId: 'VIEW_TEACHERS', description: 'x' }] },
   },
   classGroups: [
@@ -207,6 +214,50 @@ describe('teacher profile — which row the caller gets', () => {
   });
 });
 
+describe('teacher profile — title, education and employee code (PPL-003-S03)', () => {
+  it.each([
+    ['an admin', callers.admin],
+    ['the teacher', callers.self],
+    ['a colleague', callers.colleague],
+  ])('gives %s the employee code, the title and the education in order', async (_who, caller) => {
+    const p = await profile(caller);
+    expect(p).toMatchObject({ title: 'Dra.', employeeCode: 'EMP-0417', bio: 'Matemáticas' });
+    expect(p['education']).toEqual([
+      { id: 'E1', degree: 'Licenciatura en Matemáticas', institution: 'Universidad de Panamá', year: 2015 },
+      { id: 'E2', degree: 'Maestría en Educación', institution: '', year: null },
+    ]);
+  });
+
+  it.each([
+    ['a guardian', callers.guardian],
+    ['a student', callers.student],
+  ])('never gives %s the employee code, but shows the title and the education (FR .4)', async (_who, caller) => {
+    const p = await profile(caller);
+    expect(p).not.toHaveProperty('employeeCode');
+    expect(p).toMatchObject({ title: 'Dra.' });
+    expect(p['education']).toHaveLength(2);
+    expect(p['education'][0]).toEqual({ id: 'E1', degree: 'Licenciatura en Matemáticas', institution: 'Universidad de Panamá', year: 2015 });
+  });
+
+  it('asks the database for the education ordered by position and for the code only outside family', async () => {
+    const select = async (caller: Caller) => {
+      const { service, prisma, user } = build(caller);
+      await service.findProfile(user as never, 'T1');
+      return (prisma.teacher.findUnique.mock.calls[prisma.teacher.findUnique.mock.calls.length - 1]?.[0] as unknown as { select: Record<string, any> }).select;
+    };
+    expect((await select(callers.admin))['education'].orderBy).toEqual({ position: 'asc' });
+    expect(await select(callers.admin)).toHaveProperty('employeeCode', true);
+    expect(await select(callers.guardian)).not.toHaveProperty('employeeCode');
+  });
+
+  it('gives the roleId (for the form) only to whoever may change the role', async () => {
+    expect((await profile(callers.admin))['user']).toMatchObject({ roleId: 'r-teacher' });
+    expect((await profile({ ...callers.colleague, permissions: [Perm.VIEW_TEACHERS, Perm.MANAGE_TEACHERS] }))['user']).toMatchObject({ roleId: 'r-teacher' });
+    expect((await profile(callers.self))['user']).not.toHaveProperty('roleId');
+    expect((await profile(callers.colleague))['user']).not.toHaveProperty('roleId');
+  });
+});
+
 describe('teacher profile — sections map (FR .5)', () => {
   it.each([
     ['admin', callers.admin, { photo: 'edit', private: 'full', birthday: 'full', workEmail: true, courses: 'all', edit: 'full' }],
@@ -236,9 +287,9 @@ describe('teacher profile — sections map (FR .5)', () => {
 
 describe('teacher profile — hidden sections are absent, not empty (BR .1)', () => {
   describe.each([
-    ['about', ['admin', 'self', 'colleague', 'colleagueWithPrivate', 'guardian', 'student']],
+    ['bio', ['admin', 'self', 'colleague', 'colleagueWithPrivate', 'guardian', 'student']],
     ['teacherSince', ['admin', 'self', 'colleague', 'guardian', 'student']],
-    ['memberSince', ['admin', 'self', 'colleague', 'guardian', 'student']],
+    ['hiredAt', ['admin', 'self', 'colleague', 'guardian', 'student']],
     ['officeHours', ['admin', 'self', 'colleague', 'guardian', 'student']],
     ['acceptsParentMessages', ['admin', 'self', 'colleague', 'guardian', 'student']],
   ])('%s', (field, present) => {
@@ -451,7 +502,7 @@ describe('teacher update — never writes what the caller could not read', () =>
   const body = {
     id: 'T1',
     firstName: 'Tomás',
-    about: 'Nuevo',
+    bio: 'Nuevo',
     documentId: '9-999-9999',
     birthDate: new Date('1981-02-03T12:00:00.000Z'),
     address: 'x',
@@ -473,7 +524,7 @@ describe('teacher update — never writes what the caller could not read', () =>
     ['a parent holding MANAGE_TEACHERS', { ...callers.guardian, permissions: [Perm.MANAGE_TEACHERS, Perm.VIEW_STAFF_PRIVATE] }],
   ])('drops private fields for %s, keeps the rest', async (_n, caller) => {
     const data = await written(caller);
-    expect(data).toEqual({ id: 'T1', firstName: 'Tomás', about: 'Nuevo' });
+    expect(data).toEqual({ id: 'T1', firstName: 'Tomás', bio: 'Nuevo' });
     expect(data).not.toHaveProperty('private');
   });
 
@@ -484,7 +535,7 @@ describe('teacher update — never writes what the caller could not read', () =>
   ])('writes everything for %s', async (_n, caller) => {
     const data = await written(caller);
     // The personal details go to the private record, not to the teacher row.
-    expect(data).toMatchObject({ id: 'T1', firstName: 'Tomás', about: 'Nuevo' });
+    expect(data).toMatchObject({ id: 'T1', firstName: 'Tomás', bio: 'Nuevo' });
     for (const field of PRIVATE_ALL) expect(data).not.toHaveProperty(field);
     const everything = { documentId: '9-999-9999', birthDate: new Date('1981-02-03T12:00:00.000Z'), address: 'x', phoneNumber: 'y', personalEmail: 'z' };
     expect(data['private']).toEqual({ update: caller.userId === 'u-teach' ? { ...everything, shareBirthday: true } : everything });
@@ -498,7 +549,7 @@ describe('teacher update — never writes what the caller could not read', () =>
   ])('refuses shareBirthday from %s with 403, and writes nothing (BR .6)', async (_n, caller) => {
     for (const shareBirthday of [true, false]) {
       const { service, prisma, user } = build(caller);
-      await expect(service.update('T1', { id: 'T1', about: 'x', shareBirthday } as never, user as never)).rejects.toMatchObject({
+      await expect(service.update('T1', { id: 'T1', bio: 'x', shareBirthday } as never, user as never)).rejects.toMatchObject({
         status: 403,
         message: 'Solo la docente puede cambiar esta opción.',
       });
@@ -575,10 +626,13 @@ describe('teacher self-edit (PPL-001 §2, "The teacher")', () => {
     gender: 'FEMALE',
     documentId: '0-000-0000',
     birthDate: '2000-01-01',
-    memberSince: '2020-01-01',
+    hiredAt: '2020-01-01',
     organizationId: 'org-9',
     email: 'other@school.test',
-    about: 'Hola',
+    title: 'Lic.',
+    employeeCode: 'EMP-HACK',
+    education: [{ degree: 'Doctorado' }],
+    bio: 'Hola',
     teacherSince: 2012,
     officeHours: '  Martes 2pm ',
     acceptsParentMessages: false,
@@ -593,10 +647,11 @@ describe('teacher self-edit (PPL-001 §2, "The teacher")', () => {
     return { result, prisma, written: (prisma.teacher.update.mock.calls[0]?.[0] as { data: Record<string, unknown> } | undefined)?.data };
   };
 
-  it('writes only the whitelisted fields; names, document, birth date, member since and email are dropped', async () => {
+  it('writes only the whitelisted fields; names, document, birth date, employee code, hire date, education (own endpoint) and email are dropped', async () => {
     const { written, prisma } = await selfEdit();
     expect(written).toEqual({
-      about: 'Hola',
+      title: 'Lic.',
+      bio: 'Hola',
       teacherSince: 2012,
       officeHours: 'Martes 2pm',
       acceptsParentMessages: false,
@@ -616,8 +671,8 @@ describe('teacher self-edit (PPL-001 §2, "The teacher")', () => {
   });
 
   it('does not touch fields that are not in the body (no data loss)', async () => {
-    const { written } = await selfEdit({ id: 'T1', about: 'Solo esto' });
-    expect(written).toEqual({ about: 'Solo esto' });
+    const { written } = await selfEdit({ id: 'T1', bio: 'Solo esto' });
+    expect(written).toEqual({ bio: 'Solo esto' });
   });
 
   it('clears an empty horario de atención, as the COM-004 preferences do', async () => {
@@ -637,7 +692,7 @@ describe('teacher self-edit (PPL-001 §2, "The teacher")', () => {
     ['a student', callers.student],
   ])('refuses %s editing another teacher, without writing', async (_who, caller) => {
     const { service, prisma, user } = build(caller);
-    await expect(service.update('T1', { id: 'T1', about: 'x' } as never, user as never)).rejects.toEqual(
+    await expect(service.update('T1', { id: 'T1', bio: 'x' } as never, user as never)).rejects.toEqual(
       expect.objectContaining({ message: TEACHER_NO_ACCESS }),
     );
     expect(prisma.teacher.update).not.toHaveBeenCalled();
@@ -645,7 +700,7 @@ describe('teacher self-edit (PPL-001 §2, "The teacher")', () => {
 
   it('refuses a teacher of another organization editing, without writing', async () => {
     const { service, prisma, user } = build({ ...callers.self, organizationId: 'org-2' });
-    await expect(service.update('T1', { id: 'T1', about: 'x' } as never, user as never)).rejects.toEqual(
+    await expect(service.update('T1', { id: 'T1', bio: 'x' } as never, user as never)).rejects.toEqual(
       expect.objectContaining({ message: TEACHER_ORG_DENIED }),
     );
     expect(prisma.teacher.update).not.toHaveBeenCalled();
@@ -653,7 +708,7 @@ describe('teacher self-edit (PPL-001 §2, "The teacher")', () => {
 
   it('the sections of a self caller with MANAGE_TEACHERS say full', () => {
     expect(teacherSectionsFor('self', [Perm.MANAGE_TEACHERS]).edit).toBe('full');
-    expect(writableTeacherData({ firstName: 'A', about: 'b' }, teacherSectionsFor('self'))).toEqual({ about: 'b' });
+    expect(writableTeacherData({ firstName: 'A', bio: 'b' }, teacherSectionsFor('self'))).toEqual({ bio: 'b' });
     expect(writableTeacherData({ documentId: 'x', shareBirthday: true }, teacherSectionsFor('self'))).toEqual({ shareBirthday: true });
   });
 });
@@ -703,7 +758,7 @@ describe('teacher lists for family callers', () => {
       expect(args.where.AND[0].OR).toHaveLength(2);
       expect(args.include).toBeUndefined();
       expect(args.select.user).toEqual({ select: { id: true, name: true, image: true, color: true } });
-      for (const field of [...PRIVATE, 'memberSince']) expect(args.select).not.toHaveProperty(field);
+      for (const field of [...PRIVATE, 'hiredAt']) expect(args.select).not.toHaveProperty(field);
     }
     expect(JSON.stringify(list[0].where.OR)).not.toContain('email');
     expect(count.mock.calls.every(([a]: any[]) => a.where.AND?.length === 1 && !JSON.stringify(a.where.OR).includes('email'))).toBe(true);

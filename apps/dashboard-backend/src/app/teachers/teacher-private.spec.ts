@@ -328,7 +328,7 @@ describe('the private routes', () => {
 describe('creating a teacher makes the private record in the same write', () => {
   function creator() {
     const db = {
-      role: { findFirstOrThrow: jest.fn(async () => ({ id: 'role-teacher' })) },
+      role: { findFirstOrThrow: jest.fn(async () => ({ id: 'role-teacher', permissions: [] })) },
       organization: { findUnique: jest.fn(async () => ({ name: 'Org 1' })) },
       user: { findUnique: jest.fn(async () => null), create: jest.fn(async () => ({ id: 'u-new' })) },
       account: { create: jest.fn() },

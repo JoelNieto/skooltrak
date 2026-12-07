@@ -4783,6 +4783,26 @@
         ]
       }
     },
+    "/api/v1/teachers/roles": {
+      "get": {
+        "operationId": "TeachersController_findRoleOptions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Roles a teacher may be given (BR-PPL-003.4): the seeded TEACHER role and the organization's custom roles, each with the permissions it adds over TEACHER",
+        "tags": [
+          "teachers"
+        ]
+      }
+    },
     "/api/v1/teachers/me": {
       "get": {
         "operationId": "TeachersController_findMine",
@@ -4920,6 +4940,45 @@
           }
         ],
         "summary": "Update a teacher's private details: admins and MANAGE_TEACHERS any field except shareBirthday; the teacher only phone, personal email, address and shareBirthday (403 otherwise); shareBirthday is the teacher's alone (403 Solo la docente puede cambiar esta opción.)",
+        "tags": [
+          "teachers"
+        ]
+      }
+    },
+    "/api/v1/teachers/{id}/education": {
+      "put": {
+        "operationId": "TeachersController_updateEducation",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTeacherEducationInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Replace a teacher's education list in one transaction: admins, MANAGE_TEACHERS holders and the teacher themself (403 otherwise); 400 for a row without degree or with a future or non-four-digit year",
         "tags": [
           "teachers"
         ]
@@ -15745,6 +15804,10 @@
         "properties": {}
       },
       "UpdateTeacherPrivateInput": {
+        "type": "object",
+        "properties": {}
+      },
+      "UpdateTeacherEducationInput": {
         "type": "object",
         "properties": {}
       },

@@ -93,7 +93,7 @@ describe('Teacher access', () => {
 
   it("refuses an email that belongs to another organization's account", async () => {
     const db = {
-      role: { findFirstOrThrow: jest.fn(async () => ({ id: 'role-teacher' })) },
+      role: { findFirstOrThrow: jest.fn(async () => ({ id: 'role-teacher', permissions: [] })) },
       organization: { findUnique: jest.fn(async () => ({ name: 'Org 1' })) },
       user: {
         findUnique: jest.fn(async () => ({ id: 'u9', organizationId: 'org-2', teacher: null })),

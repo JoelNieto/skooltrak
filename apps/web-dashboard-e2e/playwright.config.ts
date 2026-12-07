@@ -3,9 +3,10 @@ import { nxE2EPreset } from '@nx/playwright/preset';
 import { workspaceRoot } from '@nx/devkit';
 import { mkdirSync } from 'fs';
 import { dirname } from 'path';
-import { E2E_API_PORT, E2E_MOBILE_PORT, E2E_PUSH_FILE, E2E_WEB_PORT, e2eDatabaseUrl } from './scripts/e2e-env';
+import { E2E_API_PORT, E2E_MOBILE_PORT, E2E_EMAIL_FILE, E2E_PUSH_FILE, E2E_WEB_PORT, e2eDatabaseUrl } from './scripts/e2e-env';
 
 mkdirSync(dirname(E2E_PUSH_FILE), { recursive: true });
+mkdirSync(dirname(E2E_EMAIL_FILE), { recursive: true });
 
 /**
  * The e2e stack is isolated from the dev stack:
@@ -46,6 +47,10 @@ export default defineConfig({
             // MOB-002: pushes go to a file the mobile specs read, never to Firebase.
             PUSH_SENDER: 'file',
             PUSH_FILE_PATH: E2E_PUSH_FILE,
+            // E2e never sends real email: messages go to a file, and the real key from `.env` is blanked.
+            EMAIL_SENDER: 'file',
+            EMAIL_FILE_PATH: E2E_EMAIL_FILE,
+            RESEND_API_KEY: '',
           },
         },
         {

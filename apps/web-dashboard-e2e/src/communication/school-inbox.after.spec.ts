@@ -111,8 +111,9 @@ test.describe('as the admin, inviting', () => {
       .getByRole('list', { name: 'Personas que atienden la bandeja' })
       .getByRole('listitem')
       .filter({ hasText: `${invitee.firstName} ${invitee.lastName}` });
-    // The e2e stack has no real email provider, so the send may be recorded as failed; either way the
-    // account exists, is a handler, and can be sent the invitation again.
+    // E2e writes emails to a file instead of sending them (EMAIL_SENDER=file), so the send normally
+    // succeeds; the failed state is still tolerated. Either way the account exists, is a handler, and
+    // can be sent the invitation again.
     await expect(row).toContainText(/Invitación enviada|Invitación pendiente|No se pudo enviar la invitación/);
     await expect(
       row.getByRole('button', { name: `Reenviar invitación a ${invitee.firstName} ${invitee.lastName}` }),

@@ -1,4 +1,6 @@
 import { BadgeTone } from '#/ui';
+import { HealthAlert } from './student-health-alerts';
+import { SavedHealth } from './student-health-editor';
 import { StudentSections } from './student-sections';
 
 /**
@@ -36,24 +38,41 @@ export interface StudentSummary {
 /** The fields of `GET /api/v1/students/:id` this page reads. */
 export interface StudentProfile {
   id: string;
+  /** The record's own name columns (the form edits them); `name` and `fullName` are for display. */
+  firstName?: string;
+  middleName?: string | null;
+  fatherName?: string;
+  motherName?: string | null;
+  gender?: string;
+  classGroupId?: string | null;
+  userId?: string | null;
   name: string;
   fullName: string;
+  /** PPL-002 FR .7: what the student is called; visible to every row. */
+  preferredName?: string | null;
+  /** `ALU-{year}-{sequence}` (BR .1). */
+  studentCode?: string;
+  enrolledAt?: string | null;
   initials: string;
   color?: string | null;
   email?: string;
-  phone?: string;
+  phone?: string | null;
   address?: string;
+  /** Learning supports (PPL-002 FR .12); present when the caller's `sections.supports` is `view` or `edit`. */
+  accommodations?: string;
   documentId?: string;
   birthDate?: string;
   birthDayMonth?: { day: number; month: number };
   enrollmentStatus?: EnrollmentStatus;
   enrollmentCode?: string | null;
   enrollmentCodeGeneratedAt?: string | null;
-  emergencyContactName?: string;
-  emergencyContactPhone?: string;
-  bloodType?: string;
-  allergies?: string;
-  medicalNotes?: string;
+  /** Ordered by call priority; present when the caller's row reads emergency contacts. */
+  emergencyContacts?: { id?: string; name: string; relationship: string; phone: string; priority: number }[];
+  /**
+   * The Salud section (PPL-002 FR .11, BR .7): the classroom `alerts` for every row that reads health, plus the
+   * record for full access. `hasEmergencyPlan` is absent for the student, who doesn't open the plan.
+   */
+  health?: SavedHealth & { alerts: HealthAlert[]; hasEmergencyPlan?: boolean };
   hasPhoto?: boolean;
   photoConsent?: { status: 'GRANTED' | 'DENIED' | 'PENDING' } | null;
   photoProposalPending?: boolean;
@@ -61,6 +80,7 @@ export interface StudentProfile {
   classGroup?: {
     id: string;
     name: string;
+    studyPlanId?: string;
     studyPlan?: { degree?: { name: string } | null; gradeMetric?: { minimumExcellence?: number; minimumApproval?: number } | null } | null;
   } | null;
   homeroomTeacher?: { id: string; name: string } | null;
@@ -113,6 +133,16 @@ export function ageInYears(birthDate: string | Date | null | undefined, today: D
 export function ageLabel(age: number | null): string {
   if (age === null) return '';
   return age === 1 ? '1 año' : `${age} años`;
+}
+
+/**
+ * The line under the name (FR .1): *Le dicen “Anita” · 9 años*, with only the parts the viewer has: the
+ * preferred name is for every row, the age for rows that read the full birth date.
+ */
+export function identityLine(student: Pick<StudentProfile, 'preferredName' | 'birthDate' | 'sections'>, today: Date = new Date()): string {
+  const preferred = student.preferredName?.trim();
+  const age = student.sections.birthDate === 'full' ? ageLabel(ageInYears(student.birthDate, today)) : '';
+  return [preferred ? `Le dicen “${preferred}”` : '', age].filter(Boolean).join(' · ');
 }
 
 /** The breadcrumb crumb that leads back to where the viewer came from. */

@@ -39,7 +39,8 @@ jest.mock('../grades/grades.service', () => ({ GradesService: class {} }));
 jest.mock('./student-summary.service', () => ({ StudentSummaryService: class {} }));
 
 import { Perm } from '@/auth';
-import { Logger } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Logger, ValidationPipe } from '@nestjs/common';
+import { CreateStudentInput } from './dto/create-student.input';
 import { maskDocumentId, sectionsFor, StudentRow, unreadableFields } from './student-profile';
 import type { StudentSummaryService } from './student-summary.service';
 import { StudentsController } from './students.controller';
@@ -78,11 +79,22 @@ const ana = {
   birthDate: new Date('2012-03-15T12:00:00.000Z'),
   address: 'Calle 1',
   phone: '555-0101',
-  emergencyContactName: 'Tía Rosa',
-  emergencyContactPhone: '555-0102',
-  bloodType: 'O+',
-  allergies: 'Maní',
-  medicalNotes: 'Asma leve',
+  accommodations: 'Sentarla cerca de la pizarra',
+  emergencyContacts: [
+    { id: 'ec1', name: 'Tía Rosa', relationship: 'Tía', phone: '555-0102', priority: 1 },
+    { id: 'ec2', name: 'Abuelo Luis', relationship: 'Abuelo', phone: '555-0104', priority: 2 },
+  ],
+  health: {
+    bloodType: 'O+',
+    medications: 'Ibuprofeno',
+    emergencyPlanKey: 'student-health/org-1/ana/plan.pdf',
+    emergencyPlanName: 'plan.pdf',
+    emergencyPlanMime: 'application/pdf',
+    items: [
+      { id: 'h1', kind: 'ALLERGY', name: 'Maní', severity: 'SEVERA', showInClassroom: true },
+      { id: 'h2', kind: 'CONDITION', name: 'Asma', severity: 'LEVE', showInClassroom: false },
+    ],
+  },
   enrollmentCode: 'ABCD1234',
   enrollmentCodeGeneratedAt: 'then',
   classGroup: { id: 'G1', name: '5A', teacher: { userId: 'u-homeroom' }, studyPlan: { id: 'sp', gradeMetric: null, degree: null } },
@@ -121,7 +133,8 @@ function project(record: Record<string, any>, select: Select): Record<string, un
       } else if (key === 'studentGrades' && opts.where?.grade?.courseId?.in) {
         out[key] = value.filter((g: { grade: { courseId: string } }) => opts.where.grade.courseId.in.includes(g.grade.courseId));
       } else if (opts.select) {
-        out[key] = Array.isArray(value) ? value.map((v) => project(v, opts.select!)) : value && project(value, opts.select);
+        const rows = Array.isArray(value) && opts.where?.showInClassroom === true ? value.filter((v) => v.showInClassroom) : value;
+        out[key] = Array.isArray(rows) ? rows.map((v) => project(v, opts.select!)) : rows && project(rows, opts.select);
       } else out[key] = value;
     }
   }
@@ -145,7 +158,7 @@ function fakePrisma() {
           : { organizationId: ana.organizationId },
       ),
       findUniqueOrThrow: jest.fn(async ({ select }: { select: Select }) => project(ana, select)),
-      update: jest.fn(async ({ data }: { data: unknown }) => ({ id: 'ana', ...(data as object) })),
+      update: jest.fn(async ({ data }: { data: unknown }) => ({ id: 'ana', accommodations: ana.accommodations, ...(data as object) })),
     },
     courseEnrollment: {
       findMany: jest.fn(async ({ where }: { where: any }) =>
@@ -216,12 +229,12 @@ describe('student profile — which row the caller gets', () => {
 
 describe('student profile — sections map (FR .5)', () => {
   it.each([
-    ['admin', callers.admin, { photo: 'edit', photoConsent: 'edit', photoProposal: 'none', documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'full', emergencyContacts: 'full', health: 'full', grades: 'all', enrollmentCode: true, activity: true }],
-    ['staff', callers.staff, { photo: 'view', photoConsent: 'edit', photoProposal: 'none', documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'none', enrollmentCode: false, activity: false }],
-    ['teacher', callers.teacher, { photo: 'view', photoConsent: 'none', photoProposal: 'none', documentId: 'none', birthDate: 'dayMonth', contact: 'none', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'own', enrollmentCode: false, activity: false }],
-    ['homeroom teacher', homeroom, { photo: 'view', photoConsent: 'none', photoProposal: 'none', documentId: 'none', birthDate: 'dayMonth', contact: 'none', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'all', enrollmentCode: false, activity: false }],
-    ['guardian', callers.guardian, { photo: 'view', photoConsent: 'view', photoProposal: 'propose', documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'full', emergencyContacts: 'full', health: 'full', grades: 'all', enrollmentCode: false, activity: false }],
-    ['self', callers.self, { photo: 'view', photoConsent: 'none', photoProposal: 'none', documentId: 'masked', birthDate: 'full', contact: 'full', guardianContact: 'names', emergencyContacts: 'none', health: 'alerts', grades: 'all', enrollmentCode: false, activity: false }],
+    ['admin', callers.admin, { photo: 'edit', photoConsent: 'edit', photoProposal: 'none', documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'full', emergencyContacts: 'full', health: 'full', grades: 'all', supports: 'edit', enrollmentCode: true, activity: true }],
+    ['staff', callers.staff, { photo: 'view', photoConsent: 'edit', photoProposal: 'none', documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'none', supports: 'none', enrollmentCode: false, activity: false }],
+    ['teacher', callers.teacher, { photo: 'view', photoConsent: 'none', photoProposal: 'none', documentId: 'none', birthDate: 'dayMonth', contact: 'none', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'own', supports: 'view', enrollmentCode: false, activity: false }],
+    ['homeroom teacher', homeroom, { photo: 'view', photoConsent: 'none', photoProposal: 'none', documentId: 'none', birthDate: 'dayMonth', contact: 'none', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'all', supports: 'view', enrollmentCode: false, activity: false }],
+    ['guardian', callers.guardian, { photo: 'view', photoConsent: 'view', photoProposal: 'propose', documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'full', emergencyContacts: 'full', health: 'full', grades: 'all', supports: 'view', enrollmentCode: false, activity: false }],
+    ['self', callers.self, { photo: 'view', photoConsent: 'none', photoProposal: 'none', documentId: 'masked', birthDate: 'full', contact: 'full', guardianContact: 'names', emergencyContacts: 'none', health: 'alerts', grades: 'all', supports: 'none', enrollmentCode: false, activity: false }],
   ])('%s', async (_row, user, sections) => {
     expect((await profile(user)).sections).toEqual(sections);
   });
@@ -317,13 +330,11 @@ describe('student profile — hidden sections are absent, not empty (BR .1)', ()
     ['documentId', ['admin', 'staff', 'guardian'], ['teacher', 'homeroom']],
     ['address', ['admin', 'staff', 'guardian', 'self'], ['teacher', 'homeroom']],
     ['phone', ['admin', 'staff', 'guardian', 'self'], ['teacher', 'homeroom']],
-    ['emergencyContactName', ['admin', 'staff', 'teacher', 'homeroom', 'guardian'], ['self']],
-    ['emergencyContactPhone', ['admin', 'staff', 'teacher', 'homeroom', 'guardian'], ['self']],
-    ['bloodType', ['admin', 'guardian'], ['staff', 'teacher', 'homeroom', 'self']],
-    ['medicalNotes', ['admin', 'guardian'], ['staff', 'teacher', 'homeroom', 'self']],
+    ['emergencyContacts', ['admin', 'staff', 'teacher', 'homeroom', 'guardian'], ['self']],
     ['enrollmentCode', ['admin'], ['staff', 'teacher', 'homeroom', 'guardian', 'self']],
     ['enrollmentCodeGeneratedAt', ['admin'], ['staff', 'teacher', 'homeroom', 'guardian', 'self']],
     ['birthDate', ['admin', 'staff', 'guardian', 'self'], ['teacher', 'homeroom']],
+    ['accommodations', ['admin', 'teacher', 'homeroom', 'guardian'], ['staff', 'self']],
     ['studentGrades', ['admin', 'teacher', 'homeroom', 'guardian', 'self'], ['staff']],
   ])('%s', (field, present, absent) => {
     it.each(present)('is returned to %s', async (name) => {
@@ -337,9 +348,9 @@ describe('student profile — hidden sections are absent, not empty (BR .1)', ()
     });
   });
 
-  it('gives allergies to every row that gets health alerts or the full record', async () => {
+  it('gives the classroom alerts to every row that gets health alerts or the full record', async () => {
     for (const user of [callers.admin, callers.staff, callers.teacher, callers.guardian, callers.self]) {
-      expect(await profile(user)).toHaveProperty('allergies', 'Maní');
+      expect((await profile(user)).health.alerts).toEqual([{ kind: 'ALLERGY', name: 'Maní', severity: 'SEVERA' }]);
     }
   });
 
@@ -395,10 +406,37 @@ describe('student profile — hidden sections are absent, not empty (BR .1)', ()
     const { service, prisma } = build(callers.teacher);
     await service.findOne('ana');
     const [{ select }] = prisma.student.findUniqueOrThrow.mock.calls[0] as unknown as [{ select: Select }];
-    for (const column of ['documentId', 'address', 'phone', 'bloodType', 'medicalNotes', 'enrollmentCode']) {
+    for (const column of ['documentId', 'address', 'phone', 'bloodType', 'allergies', 'medicalNotes', 'enrollmentCode', 'emergencyContactName', 'emergencyContactPhone']) {
       expect(select).not.toHaveProperty(column);
     }
-    expect(select).toMatchObject({ allergies: true, emergencyContactName: true, birthDate: true });
+    expect(select).toMatchObject({ emergencyContacts: expect.anything(), birthDate: true });
+    // The alerts row reads only the shown items and the plan key from the database (BR .7).
+    expect(select['health']).toEqual({
+      select: {
+        emergencyPlanKey: true,
+        items: { where: { showInClassroom: true }, select: { kind: true, name: true, severity: true }, orderBy: { position: 'asc' } },
+      },
+    });
+  });
+});
+
+describe('student profile — emergency contacts (PPL-002 FR .10)', () => {
+  it.each(['admin', 'staff', 'teacher', 'guardian'] as const)('returns the ordered list to %s', async (name) => {
+    const result = await profile(callers[name]);
+    expect(result.emergencyContacts).toEqual([
+      { id: 'ec1', name: 'Tía Rosa', relationship: 'Tía', phone: '555-0102', priority: 1 },
+      { id: 'ec2', name: 'Abuelo Luis', relationship: 'Abuelo', phone: '555-0104', priority: 2 },
+    ]);
+    expect(result).not.toHaveProperty('emergencyContactName');
+    expect(result).not.toHaveProperty('emergencyContactPhone');
+  });
+
+  it('asks the database for the list in call order, and gives the student none', async () => {
+    const { service, prisma } = build(callers.admin);
+    await service.findOne('ana');
+    const [{ select }] = prisma.student.findUniqueOrThrow.mock.calls[0] as unknown as [{ select: Record<string, any> }];
+    expect(select.emergencyContacts).toMatchObject({ orderBy: { priority: 'asc' } });
+    expect(await profile(callers.self)).not.toHaveProperty('emergencyContacts');
   });
 });
 
@@ -447,24 +485,26 @@ describe('student update — never writes what the caller could not read', () =>
     id: 'ana',
     firstName: 'Ana',
     address: 'Calle 2',
+    // The old health columns are never written, whoever the caller is (PPL-002-S04).
     allergies: 'Ninguna',
-    bloodType: '',
-    medicalNotes: '',
+    bloodType: 'A+',
+    medicalNotes: 'Nada',
     emergencyContactName: 'X',
   };
 
-  it('drops blood type and medical notes for staff, keeps what they can read', async () => {
+  it('ignores the old health columns and the legacy contact, keeps what staff can read', async () => {
     const { service, prisma } = build(callers.staff);
     await service.update('ana', body as never);
     const [{ data }] = prisma.student.update.mock.calls[0] as unknown as [{ data: Record<string, unknown> }];
-    expect(data).toEqual({ firstName: 'Ana', address: 'Calle 2', allergies: 'Ninguna', emergencyContactName: 'X' });
+    // The legacy single-contact field in the body is ignored: the list has its own endpoint.
+    expect(data).toEqual({ firstName: 'Ana', address: 'Calle 2' });
   });
 
-  it('writes everything for an admin', async () => {
+  it('writes no health column for an admin either', async () => {
     const { service, prisma } = build(callers.admin);
     await service.update('ana', body as never);
     const [{ data }] = prisma.student.update.mock.calls[0] as unknown as [{ data: Record<string, unknown> }];
-    expect(data).toMatchObject({ bloodType: '', medicalNotes: '' });
+    expect(data).toEqual({ firstName: 'Ana', address: 'Calle 2' });
   });
 
   it('does not answer a staff update with guardians phones and emails', async () => {
@@ -482,10 +522,8 @@ describe('student update — never writes what the caller could not read', () =>
 
   it('lists the writable columns each row cannot read in full', () => {
     expect(unreadableFields(sectionsFor('admin'))).toEqual([]);
-    expect(unreadableFields(sectionsFor('staff'))).toEqual(['bloodType', 'medicalNotes']);
-    expect(unreadableFields(sectionsFor('teacher'))).toEqual(
-      expect.arrayContaining(['documentId', 'address', 'phone', 'bloodType', 'medicalNotes']),
-    );
+    expect(unreadableFields(sectionsFor('staff'))).toEqual([]);
+    expect(unreadableFields(sectionsFor('teacher'))).toEqual(['documentId', 'birthDate', 'address', 'phone']);
   });
 });
 
@@ -505,7 +543,8 @@ describe('student profile — permission upgrades (S02)', () => {
   ])('%s with VIEW_STUDENT_HEALTH reads the full health record', async (_n, base) => {
     const result = await profile(withPerms(base, Perm.VIEW_STUDENT_HEALTH));
     expect(result.sections.health).toBe('full');
-    expect(result).toMatchObject({ bloodType: 'O+', allergies: 'Maní', medicalNotes: 'Asma leve' });
+    expect(result.health).toMatchObject({ bloodType: 'O+', medications: 'Ibuprofeno' });
+    expect(result.health.items.map((i: { name: string }) => i.name)).toEqual(['Maní', 'Asma']);
     // The other upgrade is not implied.
     expect(result.sections.guardianContact).toBe('names');
     expect('phone' in result.parents[0]).toBe(false);
@@ -519,7 +558,7 @@ describe('student profile — permission upgrades (S02)', () => {
     expect(result.sections.guardianContact).toBe('full');
     expect(result.parents[0]).toMatchObject({ phone: '555-0103', email: 'paco@x.test' });
     expect(result.sections.health).toBe('alerts');
-    expect(Object.keys(result)).not.toContain('medicalNotes');
+    expect(result.health).not.toHaveProperty('medications');
   });
 
   it('upgrades nothing else for staff and teachers', async () => {
@@ -551,7 +590,7 @@ describe('student profile — permission upgrades (S02)', () => {
       expect(await service.resolveAccess('ana')).toMatchObject({ row: 'teacher', courseIds: ['C1'] });
       const result = await profile(nurseTeacher);
       expect(result.sections).toMatchObject({ documentId: 'none', health: 'full', grades: 'own' });
-      expect(result.medicalNotes).toBe('Asma leve');
+      expect(result.health.medications).toBe('Ibuprofeno');
       expect(ids(result.studentGrades)).toEqual(['sg1']);
     });
 
@@ -574,7 +613,7 @@ describe('student profile — permission upgrades (S02)', () => {
   });
 });
 
-describe('student update — health fields follow VIEW_STUDENT_HEALTH (S02)', () => {
+describe('student update — contact and health reads (S02, S04)', () => {
   const body = { id: 'ana', firstName: 'Ana', allergies: 'Ninguna', bloodType: 'A+', medicalNotes: 'Nada' };
   const written = async (user: Caller) => {
     const { service, prisma } = build(user);
@@ -585,16 +624,10 @@ describe('student update — health fields follow VIEW_STUDENT_HEALTH (S02)', ()
   it.each([
     ['staff', callers.staff],
     ['a TEACHER with MANAGE_STUDENTS', { ...callers.teacher, permissions: [Perm.MANAGE_STUDENTS] }],
-  ])('drops blood type and medical notes for %s without it', async (_n, user) => {
-    expect((await written(user)).data).toEqual({ firstName: 'Ana', allergies: 'Ninguna' });
-  });
-
-  it.each([
-    ['staff', callers.staff],
-    ['a TEACHER with MANAGE_STUDENTS', { ...callers.teacher, permissions: [Perm.MANAGE_STUDENTS] }],
-  ])('writes them for %s with it', async (_n, user) => {
+  ])('never writes the old health columns, with or without VIEW_STUDENT_HEALTH (%s)', async (_n, user) => {
+    expect((await written(user)).data).toEqual({ firstName: 'Ana' });
     const { data } = await written({ ...user, permissions: [...(user.permissions ?? []), Perm.VIEW_STUDENT_HEALTH] });
-    expect(data).toMatchObject({ bloodType: 'A+', medicalNotes: 'Nada' });
+    expect(data).toEqual({ firstName: 'Ana' });
   });
 
   it("answers with guardians' phones and emails only for VIEW_STUDENT_CONTACT", async () => {
@@ -608,7 +641,7 @@ describe('student update — health fields follow VIEW_STUDENT_HEALTH (S02)', ()
 
   it('lists the unreadable columns by permission', () => {
     expect(unreadableFields(sectionsFor('staff', false, [Perm.VIEW_STUDENT_HEALTH]))).toEqual([]);
-    expect(unreadableFields(sectionsFor('staff', false, [Perm.VIEW_STUDENT_CONTACT]))).toEqual(['bloodType', 'medicalNotes']);
+    expect(unreadableFields(sectionsFor('staff', false, [Perm.VIEW_STUDENT_CONTACT]))).toEqual([]);
   });
 });
 
@@ -662,7 +695,7 @@ describe('student profile — sensitive-read log (FR .6, BR .4)', () => {
     const { service, prisma } = build(callers.admin);
     prisma.profileAccessLog.createMany.mockRejectedValueOnce(new Error('db down'));
     const result = (await service.findOne('ana')) as Record<string, any>;
-    expect(result.medicalNotes).toBe('Asma leve');
+    expect(result.health.medications).toBe('Ibuprofeno');
   });
 
   it('never updates or deletes log rows', async () => {
@@ -806,5 +839,166 @@ describe('GET /students/:id/summary — same access as the profile (PPL-002-S01,
     const { call, summary } = endpoint(user);
     await expect(call()).rejects.toEqual(expect.objectContaining({ message: STUDENT_DENIED, status: 403 }));
     expect(summary).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * PPL-002-S04: the profile's `health` section. Full access gets the record; every other row gets the
+ * classroom alerts only (BR .7), and only the student never learns of the emergency plan.
+ */
+describe('student profile — structured health (PPL-002-S04)', () => {
+  const LEAKS = ['Asma', 'O+', 'Ibuprofeno', 'student-health/', 'plan.pdf', 'h1', 'h2', 'showInClassroom', 'bloodType', 'medications'];
+
+  it.each([
+    ['staff', callers.staff, true],
+    ['a course teacher', callers.teacher, true],
+    ['the homeroom teacher', homeroom, true],
+    ['the student', callers.self, false],
+  ])('%s gets only the alerts: no hidden item, blood type, medications or plan key', async (_n, user, planFlag) => {
+    const { health } = await profile(user);
+    expect(health).toEqual({
+      alerts: [{ kind: 'ALLERGY', name: 'Maní', severity: 'SEVERA' }],
+      ...(planFlag ? { hasEmergencyPlan: true } : {}),
+    });
+    expect(JSON.stringify(health)).not.toMatch(new RegExp(LEAKS.map((l) => l.replace(/[+/.]/g, '\\$&')).join('|')));
+    expect(JSON.stringify(await profile(user))).not.toMatch(/Asma|Ibuprofeno|student-health\//);
+  });
+
+  it.each([
+    ['admin', callers.admin],
+    ['guardian', callers.guardian],
+  ])('%s gets the full record with the alerts and no storage key', async (_n, user) => {
+    const { health } = await profile(user);
+    expect(health).toEqual({
+      alerts: [{ kind: 'ALLERGY', name: 'Maní', severity: 'SEVERA' }],
+      hasEmergencyPlan: true,
+      bloodType: 'O+',
+      medications: 'Ibuprofeno',
+      items: [
+        { id: 'h1', kind: 'ALLERGY', name: 'Maní', severity: 'SEVERA', showInClassroom: true },
+        { id: 'h2', kind: 'CONDITION', name: 'Asma', severity: 'LEVE', showInClassroom: false },
+      ],
+      emergencyPlan: { name: 'plan.pdf', mimeType: 'application/pdf' },
+    });
+    expect(JSON.stringify(health)).not.toContain('student-health/');
+  });
+
+  it('reports no plan and no alerts for a student without a record', async () => {
+    const original = ana.health;
+    (ana as Record<string, unknown>)['health'] = null;
+    try {
+      expect((await profile(callers.teacher)).health).toEqual({ alerts: [], hasEmergencyPlan: false });
+      expect((await profile(callers.admin)).health).toMatchObject({ alerts: [], hasEmergencyPlan: false, items: [], emergencyPlan: null, bloodType: '' });
+    } finally {
+      (ana as Record<string, unknown>)['health'] = original;
+    }
+  });
+
+  it('hides a plan-less alerts row from the plan link', async () => {
+    const original = ana.health.emergencyPlanKey;
+    (ana.health as Record<string, unknown>)['emergencyPlanKey'] = null;
+    try {
+      expect((await profile(callers.teacher)).health.hasEmergencyPlan).toBe(false);
+    } finally {
+      ana.health.emergencyPlanKey = original;
+    }
+  });
+});
+
+/** PPL-002-S05: learning supports (FR .12) are written by admins, read by teachers and guardians, and hidden from the rest. */
+describe('student profile — learning supports (PPL-002-S05)', () => {
+  const rows = Object.entries({ ...callers, homeroom }) as [string, Caller][];
+  const writeRows = Object.entries(callers) as [StudentRow, Caller][];
+
+  it.each([
+    ['admin', 'edit'],
+    ['staff', 'none'],
+    ['teacher', 'view'],
+    ['guardian', 'view'],
+    ['self', 'none'],
+  ] as const)('the %s row gets supports %s', (row, access) => {
+    expect(sectionsFor(row).supports).toBe(access);
+  });
+
+  it('keeps supports view for a homeroom teacher and for upgraded staff or teacher rows', () => {
+    expect(sectionsFor('teacher', true).supports).toBe('view');
+    const all = [Perm.MANAGE_STUDENTS, Perm.MANAGE_PROFILE_PHOTOS, Perm.VIEW_STUDENT_HEALTH, Perm.VIEW_STUDENT_CONTACT];
+    expect(sectionsFor('teacher', true, all).supports).toBe('view');
+    expect(sectionsFor('staff', false, all).supports).toBe('none');
+  });
+
+  it.each(rows)('read: %s', async (name, user) => {
+    const result = await profile(user);
+    if (['admin', 'teacher', 'homeroom', 'guardian'].includes(name)) expect(result['accommodations']).toBe('Sentarla cerca de la pizarra');
+    else expect(result).not.toHaveProperty('accommodations');
+  });
+
+  it('refuses a cross-organization admin and teacher on read', async () => {
+    for (const user of [{ ...callers.admin, organizationId: 'org-2' }, { ...homeroom, organizationId: 'org-2' }]) {
+      await expect(build(user).service.findOne('ana')).rejects.toEqual(expect.objectContaining({ message: STUDENT_DENIED }));
+    }
+  });
+
+  describe('write', () => {
+    it.each(writeRows.filter(([row]) => row !== 'admin'))('refuses %s with 403 and writes nothing', async (_row, user) => {
+      const { service, prisma } = build(user);
+      await expect(service.update('ana', { id: 'ana', accommodations: 'x' } as never)).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.student.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses an upgraded teacher and the homeroom teacher too', async () => {
+      for (const user of [homeroom, { ...callers.teacher, permissions: [Perm.MANAGE_STUDENTS] }]) {
+        const { service, prisma } = build(user);
+        await expect(service.update('ana', { id: 'ana', accommodations: 'x' } as never)).rejects.toBeInstanceOf(ForbiddenException);
+        expect(prisma.student.update).not.toHaveBeenCalled();
+      }
+    });
+
+    it('saves it for an admin, trimmed, and allows clearing it', async () => {
+      const { service, prisma } = build(callers.admin);
+      await service.update('ana', { id: 'ana', accommodations: '  Más tiempo en pruebas  ' } as never);
+      expect(prisma.student.update).toHaveBeenLastCalledWith(expect.objectContaining({ data: { accommodations: 'Más tiempo en pruebas' } }));
+      await service.update('ana', { id: 'ana', accommodations: '' } as never);
+      expect(prisma.student.update).toHaveBeenLastCalledWith(expect.objectContaining({ data: { accommodations: '' } }));
+    });
+
+    it('still lets staff save the rest of the record when the field is not sent', async () => {
+      const { service, prisma } = build(callers.staff);
+      await service.update('ana', { id: 'ana', phone: '555-0199' } as never);
+      expect(prisma.student.update).toHaveBeenCalled();
+    });
+
+    it('does not echo the supports to staff in the update response', async () => {
+      const { service } = build(callers.staff);
+      const updated = (await service.update('ana', { id: 'ana', phone: '555-0199' } as never)) as Record<string, unknown>;
+      expect(updated).not.toHaveProperty('accommodations');
+    });
+
+    it('refuses a cross-organization admin before writing', async () => {
+      const { service, prisma } = build({ ...callers.admin, organizationId: 'org-2' });
+      await expect(service.update('ana', { id: 'ana', accommodations: 'x' } as never)).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.student.update).not.toHaveBeenCalled();
+    });
+
+    it.each(writeRows.filter(([row]) => row !== 'admin'))('create refuses %s with 403 before anything is written', async (_row, user) => {
+      const { service, prisma } = build(user);
+      await expect(service.create({ accommodations: 'x' } as never)).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('length (2,000 characters)', () => {
+    const pipe = new ValidationPipe({ transform: true });
+    const check = (accommodations: unknown) => pipe.transform({ accommodations }, { type: 'body', metatype: CreateStudentInput });
+
+    it('accepts 2,000 characters, trims, and treats the field as optional', async () => {
+      await expect(check('a'.repeat(2000))).resolves.toBeDefined();
+      expect(((await check('  hola  ')) as CreateStudentInput).accommodations).toBe('hola');
+      await expect(pipe.transform({}, { type: 'body', metatype: CreateStudentInput })).resolves.toBeDefined();
+    });
+
+    it('refuses 2,001 characters with 400', async () => {
+      await expect(check('a'.repeat(2001))).rejects.toBeInstanceOf(BadRequestException);
+    });
   });
 });

@@ -3,6 +3,7 @@
  */
 import { faker } from '@faker-js/faker/locale/es';
 import { addDays, at, weekday, type Day } from './calendar';
+import { formatStudentCode } from '../../../apps/dashboard-backend/src/app/students/student-code';
 import { emailFor, type Ctx } from './context';
 import {
   BUCKETS,
@@ -476,6 +477,8 @@ export function buildFamilies(ctx: Ctx): void {
           })
         : undefined;
       const s = ctx.world.add('student', {
+        // The demo writes rows directly, so the code follows the creation order and year as the migration backfill does.
+        studentCode: formatStudentCode(enrolledAt.getFullYear(), ctx.students.length + 1),
         firstName: c.firstName,
         middleName: c.middleName,
         fatherName: plan.fatherName,
@@ -489,13 +492,34 @@ export function buildFamilies(ctx: Ctx): void {
         address: `${faker.location.street()}, ${ctx.rng.pick(['San Francisco', 'Betania', 'Bella Vista', 'El Dorado', 'Costa del Este', 'Condado del Rey', 'Pueblo Nuevo', 'Clayton'])}`,
         phone: phone(ctx),
         enrollmentStatus: 'ACTIVE',
-        bloodType: ctx.rng.pick(['O+', 'O+', 'A+', 'B+', 'O-', 'AB+']),
-        emergencyContactName: '',
-        emergencyContactPhone: phone(ctx),
         userId: user?.id ?? null,
         createdAt: enrolledAt,
         updatedAt: enrolledAt,
       });
+      // The structured health record (PPL-002 FR .11): a blood type for all, and a classroom alert for about one in six.
+      const health = ctx.world.add('studentHealth', {
+        studentId: s.id,
+        bloodType: ctx.rng.pick(['O+', 'O+', 'A+', 'B+', 'O-', 'AB+']),
+        createdAt: enrolledAt,
+        updatedAt: enrolledAt,
+      });
+      if (ctx.rng.chance(1 / 6)) {
+        const [kind, name, severity] = ctx.rng.pick([
+          ['ALLERGY', 'Maní', 'SEVERA'],
+          ['ALLERGY', 'Penicilina', 'MODERADA'],
+          ['CONDITION', 'Asma', 'LEVE'],
+        ] as const);
+        ctx.world.add('studentHealthItem', {
+          healthId: health.id,
+          kind,
+          name,
+          severity,
+          showInClassroom: true,
+          position: 0,
+          createdAt: enrolledAt,
+          updatedAt: enrolledAt,
+        });
+      }
       const student: DemoStudent = {
         id: s.id,
         firstName: c.firstName,
@@ -532,7 +556,7 @@ export function buildFamilies(ctx: Ctx): void {
     }
 
     const firstEnrolled = family.children.reduce((min, c) => (c.createdAt < min ? c.createdAt : min), family.children[0].createdAt);
-    for (const g of plan.guardians) {
+    for (const [guardianIndex, g] of plan.guardians.entries()) {
       const user = g.login
         ? makeUser(ctx, {
             local: g.local ?? `${slug(g.firstName)}.${slug(g.fatherName)}`,
@@ -561,6 +585,20 @@ export function buildFamilies(ctx: Ctx): void {
       const guardian: DemoGuardian = { id: parent.id, name: `${g.firstName} ${g.fatherName}`, firstName: g.firstName, user };
       family.guardians.push(guardian);
       for (const child of family.children) ctx.world.join('_ParentToStudent', parent.id, child.id);
+      // The first guardians are the students' emergency contacts, in this order (PPL-002 FR .10).
+      if (guardianIndex < 2) {
+        for (const child of family.children) {
+          ctx.world.add('emergencyContact', {
+            studentId: child.id,
+            name: guardian.name,
+            relationship: g.relationship,
+            phone: parent.phone,
+            priority: guardianIndex + 1,
+            createdAt: firstEnrolled,
+            updatedAt: firstEnrolled,
+          });
+        }
+      }
       if (g.local && user && isStory) {
         ctx.personas.push({ who: `${guardian.name} (${g.relationship.toLowerCase()})`, email: user.email, role: 'PARENT', story: plan.story ?? '' });
       }

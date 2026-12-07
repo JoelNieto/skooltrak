@@ -185,7 +185,7 @@ describe('Prisma client — personal details ride along only on profile pages', 
   it("omits students' and teachers' contact, birth and medical details by default", () => {
     const student = Object.keys(STUDENT_PERSONAL_DETAILS);
     expect(student.sort()).toEqual(
-      ['address', 'allergies', 'birthDate', 'bloodType', 'emergencyContactName', 'emergencyContactPhone', 'medicalNotes', 'phone'].sort(),
+      ['address', 'allergies', 'birthDate', 'bloodType', 'medicalNotes', 'phone'].sort(),
     );
     for (const field of student) expect(OMITTED_BY_DEFAULT.student).toHaveProperty(field, true);
     for (const field of Object.keys(TEACHER_PERSONAL_DETAILS)) expect(OMITTED_BY_DEFAULT.teacher).toHaveProperty(field, true);

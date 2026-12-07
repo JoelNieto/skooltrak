@@ -14,6 +14,7 @@ import { randomUUID } from 'crypto';
 import 'dotenv/config';
 import { PrismaClient, type Gender } from '../../generated/prisma/client.js';
 import { PrismaPg } from '@prisma/adapter-pg';
+import { nextStudentCode } from '../../apps/dashboard-backend/src/app/students/student-code';
 
 const adapter = new PrismaPg({
   connectionString: process.env['DATABASE_URL']!,
@@ -172,6 +173,7 @@ async function main() {
         // Create Student
         await tx.student.create({
           data: {
+            studentCode: await nextStudentCode(tx, school.organizationId),
             firstName: data.firstName,
             middleName: data.middleName,
             fatherName: data.fatherName,
@@ -185,6 +187,8 @@ async function main() {
             address: data.address,
             phone: data.phone,
             userId: user.id,
+            // BR-PPL-002.2: a student has at least one emergency contact.
+            emergencyContacts: { create: [{ name: 'Contacto de emergencia', phone: data.phone ?? '6000-0000', priority: 1 }] },
             // Course roster (ACA-001 BR .15): one PLAN enrollment per course of the group's plan.
             courseEnrollments: courseIds.length
               ? { create: courseIds.map((courseId) => ({ courseId, source: 'PLAN' as const })) }

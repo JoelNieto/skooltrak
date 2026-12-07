@@ -2,6 +2,7 @@ import {
   ageInYears,
   ageLabel,
   dueDay,
+  identityLine,
   photoActionLabel,
   photoCaption,
   resolveTab,
@@ -178,6 +179,7 @@ describe('Resumen notes', () => {
       emergencyContacts: 'full',
       health: 'full',
       grades: 'all',
+      supports: 'none',
       enrollmentCode: false,
       activity: false,
       ...over,
@@ -200,5 +202,20 @@ describe('Resumen notes', () => {
     expect(healthNote('guardian', 'full')).toBe('Solo tú, enfermería y administración ven este expediente.');
     expect(healthNote('teacher', 'alerts')).toBe('El expediente completo lo ven enfermería y administración.');
     expect(healthNote('self', 'alerts')).toBe('Si algo cambia, avisa a tu acudiente o a enfermería.');
+  });
+});
+
+describe('identityLine (FR .1)', () => {
+  const today = new Date('2026-12-07T12:00:00Z');
+  const full = { birthDate: '2017-05-01T12:00:00Z', sections: { birthDate: 'full' } as StudentSections };
+
+  it('says the preferred name and the age', () => {
+    expect(identityLine({ ...full, preferredName: 'Anita' }, today)).toBe('Le dicen “Anita” · 9 años');
+  });
+
+  it('keeps only the parts the viewer has', () => {
+    expect(identityLine({ ...full, preferredName: null }, today)).toBe('9 años');
+    expect(identityLine({ sections: { birthDate: 'dayMonth' } as StudentSections, preferredName: 'Anita' }, today)).toBe('Le dicen “Anita”');
+    expect(identityLine({ sections: { birthDate: 'dayMonth' } as StudentSections }, today)).toBe('');
   });
 });

@@ -21,11 +21,13 @@ export interface StudentSections {
   contact: 'full' | 'none';
   guardianContact: 'full' | 'names';
   emergencyContacts: 'full' | 'none';
-  /** `alerts` = allergies only, until PPL-002-S04 structures classroom alerts. */
+  /** `alerts` = only the classroom alerts (health items with *Mostrar en el aula*) and whether a plan exists (PPL-002 BR .7). */
   health: 'full' | 'alerts' | 'none';
   /** `own` = only the courses the caller teaches. */
   grades: 'all' | 'own' | 'none';
   enrollmentCode: boolean;
+  /** Learning supports (PPL-002 FR .12): `edit` = admins write them, `view` = teachers and guardians read them, `none` = hidden. */
+  supports: 'edit' | 'view' | 'none';
   /** The profile activity log card (admins only, PPL-001 FR .6). */
   activity: boolean;
 }
@@ -50,6 +52,7 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
     emergencyContacts: 'full',
     health: 'full',
     grades: 'all',
+    supports: 'edit',
     enrollmentCode: true,
     activity: true,
   },
@@ -64,6 +67,7 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
     emergencyContacts: 'full',
     health: 'alerts',
     grades: 'none',
+    supports: 'none',
     enrollmentCode: false,
     activity: false,
   },
@@ -78,6 +82,7 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
     emergencyContacts: 'full',
     health: 'alerts',
     grades: 'own',
+    supports: 'view',
     enrollmentCode: false,
     activity: false,
   },
@@ -92,6 +97,7 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
     emergencyContacts: 'full',
     health: 'full',
     grades: 'all',
+    supports: 'view',
     enrollmentCode: false,
     activity: false,
   },
@@ -106,6 +112,7 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
     emergencyContacts: 'none',
     health: 'alerts',
     grades: 'all',
+    supports: 'none',
     enrollmentCode: false,
     activity: false,
   },
@@ -186,14 +193,11 @@ export function birthDayMonth(birthDate: Date | string): { day: number; month: n
   return { day: date.getUTCDate(), month: date.getUTCMonth() + 1 };
 }
 
-/** Writable columns a caller may not read in full; `update` drops them so a form can't blank them. */
+/** Writable columns a caller may not read in full; `update` drops them so a form can't blank them. Health is its own record (`PUT :id/health`). */
 export function unreadableFields(sections: StudentSections): string[] {
   const fields: string[] = [];
   if (sections.documentId !== 'full') fields.push('documentId');
   if (sections.birthDate !== 'full') fields.push('birthDate');
   if (sections.contact !== 'full') fields.push('address', 'phone');
-  if (sections.emergencyContacts !== 'full') fields.push('emergencyContactName', 'emergencyContactPhone');
-  if (sections.health !== 'full') fields.push('bloodType', 'medicalNotes');
-  if (sections.health === 'none') fields.push('allergies');
   return fields;
 }

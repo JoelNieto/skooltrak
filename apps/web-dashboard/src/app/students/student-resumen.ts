@@ -43,6 +43,20 @@ export function personalDataNote(student: Pick<StudentProfile, 'sections'>): str
                 <dt class="text-ink-muted">Nombre completo</dt>
                 <dd class="text-ink sm:col-span-2">{{ student().fullName }}</dd>
               </div>
+              <div class="grid gap-1 py-3 sm:grid-cols-3 sm:gap-4">
+                <dt class="text-ink-muted">Nombre preferido</dt>
+                <dd class="text-ink sm:col-span-2" data-testid="preferred-name">{{ student().preferredName || '—' }}</dd>
+              </div>
+              <div class="grid gap-1 py-3 sm:grid-cols-3 sm:gap-4">
+                <dt class="text-ink-muted">Fecha de ingreso</dt>
+                <dd class="text-ink sm:col-span-2" data-testid="enrolled-at">
+                  {{ student().enrolledAt ? (student().enrolledAt | date: 'dd/MM/yyyy' : 'UTC') : '—' }}
+                </dd>
+              </div>
+              <div class="grid gap-1 py-3 sm:grid-cols-3 sm:gap-4">
+                <dt class="text-ink-muted">Código</dt>
+                <dd class="font-mono text-ink sm:col-span-2" data-testid="student-code-row">{{ student().studentCode || '—' }}</dd>
+              </div>
               @if (student().sections.documentId !== 'none') {
                 <div class="grid gap-1 py-3 sm:grid-cols-3 sm:gap-4">
                   <dt class="text-ink-muted">Documento de identidad</dt>
@@ -168,20 +182,25 @@ export function personalDataNote(student: Pick<StudentProfile, 'sections'>): str
           <section uiCard aria-labelledby="emergency-title" data-testid="student-emergency">
             <div uiCardBody>
               <h3 id="emergency-title" class="text-base/7 font-semibold">Contactos de emergencia</h3>
-              @if (student().emergencyContactName || student().emergencyContactPhone) {
-                <ol class="flex items-center gap-3 py-1">
-                  <li class="flex w-full items-center gap-3">
-                    <span class="grid size-8 shrink-0 place-items-center rounded-full bg-surface-2 text-sm font-semibold text-ink-muted" aria-hidden="true">1</span>
-                    <div class="min-w-0">
-                      <p class="truncate text-sm font-medium text-ink-strong">{{ student().emergencyContactName || '—' }}</p>
-                      @if (student().emergencyContactPhone; as phone) {
-                        <a class="link link-hover text-sm text-ink-muted" [href]="'tel:' + phone">{{ phone }}</a>
-                      }
-                    </div>
-                  </li>
+              @if (student().emergencyContacts?.length) {
+                <ol class="flex flex-col divide-y divide-line" data-testid="emergency-list">
+                  @for (contact of student().emergencyContacts; track contact.priority) {
+                    <li class="flex items-center gap-3 py-2">
+                      <span class="grid size-8 shrink-0 place-items-center rounded-full bg-surface-2 text-sm font-semibold text-ink-muted" aria-hidden="true">{{ contact.priority }}</span>
+                      <div class="min-w-0">
+                        <p class="truncate text-sm font-medium text-ink-strong">
+                          {{ contact.name }}@if (contact.relationship) {<span class="font-normal text-ink-muted"> · {{ contact.relationship }}</span>}
+                        </p>
+                        <a class="link link-hover text-sm text-ink-muted" [href]="'tel:' + contact.phone">{{ contact.phone }}</a>
+                      </div>
+                    </li>
+                  }
                 </ol>
               } @else {
                 <p class="text-sm text-ink-subtle">Sin contactos de emergencia</p>
+                @if (editLink(); as link) {
+                  <a class="link link-primary inline-flex min-h-11 items-center text-sm" [routerLink]="link" fragment="section-emergency" data-testid="add-emergency">Agregar</a>
+                }
               }
             </div>
           </section>
@@ -198,6 +217,27 @@ export function personalDataNote(student: Pick<StudentProfile, 'sections'>): str
             [generatedAt]="student().enrollmentCodeGeneratedAt"
             (regenerated)="regenerated.emit()"
           />
+        }
+
+        @if (student().accommodations || (student().sections.supports === 'edit' && editLink())) {
+          <section uiCard aria-labelledby="supports-title" data-testid="student-supports">
+            <div uiCardBody>
+              <div class="flex items-center justify-between gap-2">
+                <h3 id="supports-title" class="text-base/7 font-semibold">Apoyos de aprendizaje</h3>
+                @if (student().sections.supports === 'edit' && student().accommodations && editLink(); as link) {
+                  <a class="link link-primary inline-flex min-h-11 items-center text-sm" [routerLink]="link" fragment="section-supports">Editar</a>
+                }
+              </div>
+              @if (student().accommodations) {
+                <p class="whitespace-pre-line text-sm text-ink" data-testid="supports-text">{{ student().accommodations }}</p>
+              } @else {
+                <p class="text-sm text-ink-subtle">Sin apoyos registrados</p>
+                @if (editLink(); as link) {
+                  <a class="link link-primary inline-flex min-h-11 items-center text-sm" [routerLink]="link" fragment="section-supports" data-testid="add-supports">Editar</a>
+                }
+              }
+            </div>
+          </section>
         }
 
         @if (student().sections.activity) {

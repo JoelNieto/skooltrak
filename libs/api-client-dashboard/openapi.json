@@ -5588,6 +5588,58 @@
         ]
       }
     },
+    "/api/v1/students/{id}/emergency-contacts": {
+      "put": {
+        "operationId": "StudentsController_replaceEmergencyContacts",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/EmergencyContactInput"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EmergencyContact"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Replace a student's emergency contacts (1 to 5, in call order) in one transaction; admins and staff only",
+        "tags": [
+          "students"
+        ]
+      }
+    },
     "/api/v1/students/{id}/activity": {
       "get": {
         "operationId": "StudentsController_activity",
@@ -5824,6 +5876,168 @@
           }
         ],
         "summary": "Delete student",
+        "tags": [
+          "students"
+        ]
+      }
+    },
+    "/api/v1/students/{id}/health": {
+      "get": {
+        "operationId": "StudentHealthController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentHealthRecord"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A student's full health record: admins, guardians and roles with VIEW_STUDENT_HEALTH (the read is logged for staff)",
+        "tags": [
+          "students"
+        ]
+      },
+      "put": {
+        "operationId": "StudentHealthController_replace",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudentHealthInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentHealthRecord"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Replace a student's health record and its allergy/condition items in one transaction; admins and roles with VIEW_STUDENT_HEALTH",
+        "tags": [
+          "students"
+        ]
+      }
+    },
+    "/api/v1/students/{id}/health/plan-upload-url": {
+      "post": {
+        "operationId": "StudentHealthController_planUploadUrl",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HealthPlanUploadUrlInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthPlanUploadUrl"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Presigned upload URL for a student's emergency plan (PDF, JPG or PNG, up to 10 MB)",
+        "tags": [
+          "students"
+        ]
+      }
+    },
+    "/api/v1/students/{id}/health/plan-url": {
+      "get": {
+        "operationId": "StudentHealthController_planUrl",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthPlanUrl"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Short-lived URL of the student's emergency plan: rows with full or alerts health access, except the student",
         "tags": [
           "students"
         ]
@@ -14941,7 +15155,35 @@
         "type": "object",
         "properties": {}
       },
+      "EmergencyContactInput": {
+        "type": "object",
+        "properties": {}
+      },
+      "EmergencyContact": {
+        "type": "object",
+        "properties": {}
+      },
       "UpdateStudentInput": {
+        "type": "object",
+        "properties": {}
+      },
+      "StudentHealthRecord": {
+        "type": "object",
+        "properties": {}
+      },
+      "StudentHealthInput": {
+        "type": "object",
+        "properties": {}
+      },
+      "HealthPlanUploadUrlInput": {
+        "type": "object",
+        "properties": {}
+      },
+      "HealthPlanUploadUrl": {
+        "type": "object",
+        "properties": {}
+      },
+      "HealthPlanUrl": {
         "type": "object",
         "properties": {}
       },

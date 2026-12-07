@@ -3,6 +3,7 @@ import type { AuthUserContext } from '@/auth';
 import { AuthService, OnboardingStep, sendUserInvitation } from '@/auth';
 import { Prisma } from '@generated/prisma';
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Inject,
@@ -27,8 +28,18 @@ import { CreateStudentInput } from './dto/create-student.input';
 import { UpdateStudentInput } from './dto/update-student.input';
 import { PLAN_METRIC_INCLUDE, withEffectiveMetric } from '../study-plans/plan-settings';
 import { listOrderBy, ListSorts } from '../list-order';
+import { nextStudentCode } from './student-code';
+import { isPkPlan } from './student-level';
+import {
+  assertNewStudentComplete,
+  missingOnUpdate,
+  throwIfMissing,
+} from './student-required';
+import { normalizeEmergencyContacts } from './emergency-contacts';
+import { profileHealth, RawProfileHealth } from './student-health';
 
 export const STUDENT_DENIED = 'No tienes acceso a este estudiante';
+export const PK_NO_ACCESS = 'Los estudiantes de PK no tienen acceso propio.';
 export const REFS_DENIED = 'La escuela o el grupo no pertenecen a tu organización';
 
 /** The homeroom teacher as the profile selects them. */
@@ -59,6 +70,41 @@ const STAFF_ROLES = new Set(['ORG_ADMIN', 'ADMIN', 'SYSADMIN', 'TEACHER']);
 export function isStudentStaff(user: AuthUserContext | undefined): boolean {
   return STAFF_ROLES.has(user?.role?.toUpperCase() ?? '');
 }
+
+/** Optional text columns store `null`, not an empty string, when left blank. */
+function blankToNull(value: string | null | undefined): string | null {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : null;
+}
+
+/** The contact list as the profile and the replace endpoint return it, in call order. */
+const EMERGENCY_CONTACTS_SELECT = {
+  select: { id: true, name: true, relationship: true, phone: true, priority: true },
+  orderBy: { priority: 'asc' },
+} satisfies Prisma.Student$emergencyContactsArgs;
+
+/** The health record as the profile reads it with full access (PPL-002 FR .11). */
+const HEALTH_PROFILE_SELECT = {
+  bloodType: true,
+  medications: true,
+  emergencyPlanKey: true,
+  emergencyPlanName: true,
+  emergencyPlanMime: true,
+  items: {
+    select: { id: true, kind: true, name: true, severity: true, showInClassroom: true },
+    orderBy: { position: 'asc' },
+  },
+} satisfies Prisma.Student$healthArgs['select'];
+
+/** What a classroom-alerts row reads: whether a plan exists and the shown items by kind, name and severity (BR .7). */
+const ALERTS_PROFILE_SELECT = {
+  emergencyPlanKey: true,
+  items: {
+    where: { showInClassroom: true },
+    select: { kind: true, name: true, severity: true },
+    orderBy: { position: 'asc' },
+  },
+} satisfies Prisma.Student$healthArgs['select'];
 
 /** The columns the list sorts by (the table's uiSortHeader keys). */
 const STUDENT_SORTS = {
@@ -105,20 +151,28 @@ export class StudentsService {
       middleName,
       fatherName,
       motherName,
+      preferredName,
+      enrolledAt,
       documentId,
       birthDate,
       gender,
       address,
       phone,
       enrollmentStatus,
-      bloodType,
-      allergies,
-      medicalNotes,
-      emergencyContactName,
-      emergencyContactPhone,
+      emergencyContacts,
+      accommodations,
     } = createStudentInput;
+    // FR .12: only an admin row writes learning supports; nothing is written otherwise.
+    const callerRole = (this.request as { user?: AuthUserContext } | undefined)?.user?.role?.toUpperCase() ?? '';
+    const callerIsAdmin = ADMIN_ROLES.has(callerRole);
+    if (accommodations !== undefined && !callerIsAdmin) throw new ForbiddenException(STUDENT_DENIED);
     // The caller's organization, never the body's; the school and group must belong to it.
     const organizationId = await this.assertOrganizationRefs(schoolId, classGroupId);
+    // BR .2: refuse an incomplete record before anything is written. `studentCode` is never read from the body.
+    assertNewStudentComplete({ firstName, fatherName, documentId, birthDate, gender, classGroupId, enrollmentStatus, emergencyContacts });
+    // BR .5: 1 to 5 contacts with a name and a phone; a missing or empty list was refused above.
+    const contactRows = normalizeEmergencyContacts(emergencyContacts);
+    if (email) await this.assertNotPk(classGroupId);
 
     const role = await this.prisma.role.findFirstOrThrow({
       where: {
@@ -218,21 +272,20 @@ export class StudentsService {
 
     const studentData = {
       firstName,
-      middleName,
+      middleName: blankToNull(middleName),
       fatherName,
-      motherName,
+      motherName: blankToNull(motherName),
+      preferredName: blankToNull(preferredName),
+      enrolledAt: enrolledAt ? new Date(enrolledAt) : null,
       documentId,
       enrollmentCode: await this.generateEnrollmentCode(),
       birthDate: parsedBirthDate,
       gender,
-      address,
-      phone,
+      address: address ?? '',
+      phone: blankToNull(phone),
       enrollmentStatus: enrollmentStatus || 'ACTIVE',
-      bloodType: bloodType || '',
-      allergies: allergies || '',
-      medicalNotes: medicalNotes || '',
-      emergencyContactName: emergencyContactName || '',
-      emergencyContactPhone: emergencyContactPhone || '',
+      emergencyContacts: { create: contactRows },
+      accommodations: (accommodations ?? '').trim(),
       userId: user?.id ?? null,
       organizationId,
       schoolId,
@@ -240,18 +293,21 @@ export class StudentsService {
       parents: parentIds?.length ? { connect: parentIds.map((id) => ({ id })) } : undefined,
     };
 
-    this.logger.log(`Creating student with data: ${JSON.stringify(studentData, null, 2)}`);
-
     try {
       // Enroll the student in their plan's courses in the same transaction (ACA-001 BR .15).
+      // The student code comes from the organization's sequence in the same transaction (PPL-002 BR .1).
       const student = await this.prisma.$transaction(async (tx) => {
+        const studentCode = await nextStudentCode(tx, organizationId);
         const created = await tx.student.create({
-          data: studentData,
+          data: { ...studentData, studentCode },
           include: { classGroup: true, user: true, parents: true },
         });
         await syncStudentPlan(tx, created.id, created.classGroupId);
         return created;
       });
+
+      // Ids only: the payload holds a minor's identity and health data.
+      this.logger.log(`Student ${student.id} created in organization ${organizationId}`);
 
       if (classGroupId) {
         await this.recordClassGroupChange(student.id, classGroupId, 'create');
@@ -301,11 +357,23 @@ export class StudentsService {
       }
 
 
+      // The default column value is not shown to rows that may not read it.
+      if (!callerIsAdmin) delete (student as { accommodations?: string }).accommodations;
       return student;
     } catch (error) {
       this.logger.error('Prisma error creating student:', error);
       throw error;
     }
+  }
+
+  /** BR .3: a student whose group's plan is a PK level has no login of their own. */
+  private async assertNotPk(classGroupId: string | null | undefined): Promise<void> {
+    if (!classGroupId) return;
+    const group = await this.prisma.classGroup.findUnique({
+      where: { id: classGroupId },
+      select: { studyPlan: { select: { name: true, shortName: true, degree: { select: { name: true, shortName: true } } } } },
+    });
+    if (isPkPlan(group?.studyPlan)) throw new BadRequestException(PK_NO_ACCESS);
   }
 
   getRandomPastelColor() {
@@ -455,6 +523,8 @@ export class StudentsService {
               { firstName: { contains: search, mode: 'insensitive' } },
               { fatherName: { contains: search, mode: 'insensitive' } },
               { motherName: { contains: search, mode: 'insensitive' } },
+              { preferredName: { contains: search, mode: 'insensitive' } },
+              { studentCode: { contains: search, mode: 'insensitive' } },
               { documentId: { contains: search, mode: 'insensitive' } },
               { user: { email: { contains: search, mode: 'insensitive' } } },
             ],
@@ -601,6 +671,10 @@ export class StudentsService {
       middleName: true,
       fatherName: true,
       motherName: true,
+      // Name-level facts, read by every row (PPL-001 matrix: "Name, preferred name, group, status, code").
+      preferredName: true,
+      studentCode: true,
+      enrolledAt: true,
       gender: true,
       enrollmentStatus: true,
       organizationId: true,
@@ -622,9 +696,11 @@ export class StudentsService {
       ...(sections.documentId !== 'none' ? { documentId: true } : {}),
       ...(sections.birthDate !== 'none' ? { birthDate: true } : {}),
       ...(sections.contact === 'full' ? { address: true, phone: true } : {}),
-      ...(sections.emergencyContacts === 'full' ? { emergencyContactName: true, emergencyContactPhone: true } : {}),
-      ...(sections.health === 'full' ? { bloodType: true, allergies: true, medicalNotes: true } : {}),
-      ...(sections.health === 'alerts' ? { allergies: true } : {}),
+      ...(sections.supports !== 'none' ? { accommodations: true } : {}),
+      ...(sections.emergencyContacts === 'full' ? { emergencyContacts: EMERGENCY_CONTACTS_SELECT } : {}),
+      // Full access reads the record; `alerts` rows get only the shown items, so nothing else leaves the database (BR .7).
+      ...(sections.health === 'full' ? { health: { select: HEALTH_PROFILE_SELECT } } : {}),
+      ...(sections.health === 'alerts' ? { health: { select: ALERTS_PROFILE_SELECT } } : {}),
       ...(isAdmin ? { enrollmentCode: true, enrollmentCodeGeneratedAt: true } : {}),
       classGroup: {
         include: {
@@ -701,6 +777,10 @@ export class StudentsService {
         grantedAt: consent?.grantedAt ?? null,
       };
     }
+    // The storage key never leaves the server; the plan is opened through `GET :id/health/plan-url`.
+    if (sections.health !== 'none') {
+      student['health'] = profileHealth(sections.health, row !== 'self', (student['health'] ?? null) as RawProfileHealth | null);
+    }
     if (sections.documentId === 'masked') student['documentId'] = maskDocumentId(String(student['documentId']));
     if (sections.birthDate === 'dayMonth') {
       student['birthDayMonth'] = birthDayMonth(student['birthDate']);
@@ -764,11 +844,34 @@ export class StudentsService {
     return listProfileReads(this.prisma, { organizationId: student.organizationId, subjectType: 'STUDENT', subjectId: id }, query);
   }
 
+  /**
+   * Replaces the student's whole emergency-contact list in one transaction (PPL-002 FR .10, BR .5): the
+   * old rows are deleted and the new ones inserted, so a failure leaves the old list. Admins and staff
+   * with MANAGE_STUDENTS of the student's organization only (PPL-001 matrix, "Emergency contacts: edit").
+   */
+  async replaceEmergencyContacts(id: string, input: unknown) {
+    await this.assertInCallerOrganization(id);
+    const { row } = await this.resolveAccess(id);
+    if (row !== 'admin' && row !== 'staff') throw new ForbiddenException(STUDENT_DENIED);
+    const rows = normalizeEmergencyContacts(input);
+    return this.prisma.$transaction(async (tx) => {
+      await tx.emergencyContact.deleteMany({ where: { studentId: id } });
+      await tx.emergencyContact.createMany({ data: rows.map((contact) => ({ ...contact, studentId: id })) });
+      return tx.emergencyContact.findMany({
+        where: { studentId: id },
+        select: EMERGENCY_CONTACTS_SELECT.select,
+        orderBy: EMERGENCY_CONTACTS_SELECT.orderBy,
+      });
+    });
+  }
+
   async update(id: string, updateStudentInput: UpdateStudentInput) {
     await this.assertInCallerOrganization(id);
     // Fields the caller's row can't read in full are never written: their form didn't receive them.
     const { row: callerRow, sections } = await this.resolveAccess(id);
     const { email, parentIds, birthDate: submittedBirthDate, ...rest } = updateStudentInput;
+    // FR .12: a row without `edit` on supports is refused before anything is written.
+    if (rest.accommodations !== undefined && sections.supports !== 'edit') throw new ForbiddenException(STUDENT_DENIED);
     const unreadable = unreadableFields(sections);
     for (const field of unreadable) delete (rest as Record<string, unknown>)[field];
     const birthDate = unreadable.includes('birthDate') ? undefined : submittedBirthDate;
@@ -782,21 +885,37 @@ export class StudentsService {
 
     // Only add fields that are explicitly provided
     if (rest.firstName !== undefined) updateData.firstName = rest.firstName;
-    if (rest.middleName !== undefined) updateData.middleName = rest.middleName;
+    if (rest.middleName !== undefined) updateData.middleName = blankToNull(rest.middleName);
     if (rest.fatherName !== undefined) updateData.fatherName = rest.fatherName;
-    if (rest.motherName !== undefined) updateData.motherName = rest.motherName;
+    if (rest.motherName !== undefined) updateData.motherName = blankToNull(rest.motherName);
+    if (rest.preferredName !== undefined) updateData.preferredName = blankToNull(rest.preferredName);
+    if (rest.enrolledAt !== undefined) updateData.enrolledAt = rest.enrolledAt ? new Date(rest.enrolledAt) : null;
+    // `studentCode` is read-only (BR .1): never copied from the body.
     if (rest.documentId !== undefined) updateData.documentId = rest.documentId;
     if (birthDate !== undefined) updateData.birthDate = new Date(birthDate);
     if (rest.gender !== undefined) updateData.gender = rest.gender;
     if (rest.address !== undefined) updateData.address = rest.address;
-    if (rest.phone !== undefined) updateData.phone = rest.phone;
+    if (rest.phone !== undefined) updateData.phone = blankToNull(rest.phone);
+    if (rest.accommodations !== undefined) updateData.accommodations = rest.accommodations.trim();
     if (rest.classGroupId !== undefined) updateData.classGroupId = rest.classGroupId || null;
     if (rest.enrollmentStatus !== undefined) updateData.enrollmentStatus = rest.enrollmentStatus;
-    if (rest.bloodType !== undefined) updateData.bloodType = rest.bloodType;
-    if (rest.allergies !== undefined) updateData.allergies = rest.allergies;
-    if (rest.medicalNotes !== undefined) updateData.medicalNotes = rest.medicalNotes;
-    if (rest.emergencyContactName !== undefined) updateData.emergencyContactName = rest.emergencyContactName;
-    if (rest.emergencyContactPhone !== undefined) updateData.emergencyContactPhone = rest.emergencyContactPhone;
+
+    // BR .2: only what the request carries is checked, so an incomplete legacy record can still be saved
+    // when other fields change; clearing a required field, or leaving a non-candidate without a group, is refused.
+    throwIfMissing(
+      await missingOnUpdate(
+        {
+          firstName: rest.firstName,
+          fatherName: rest.fatherName,
+          documentId: rest.documentId,
+          birthDate,
+          gender: rest.gender,
+          classGroupId: rest.classGroupId,
+          enrollmentStatus: rest.enrollmentStatus,
+        },
+        () => this.prisma.student.findUniqueOrThrow({ where: { id }, select: { classGroupId: true, enrollmentStatus: true } }),
+      ),
+    );
 
     // If parentIds is provided, update the relationship
     if (parentIds !== undefined) {
@@ -840,6 +959,7 @@ export class StudentsService {
       await this.recordClassGroupChange(id, rest.classGroupId || null, 'update', actorId);
     }
 
+    if (sections.supports === 'none') delete (updated as { accommodations?: string }).accommodations;
     return updated;
   }
 
@@ -924,8 +1044,12 @@ export class StudentsService {
         firstName: true,
         fatherName: true,
         organizationId: true,
+        classGroupId: true,
       },
     });
+
+    // BR .3: PK students have no login of their own.
+    await this.assertNotPk(student.classGroupId);
 
     if (student.userId) {
       throw new ConflictException('El estudiante ya tiene una cuenta de acceso');

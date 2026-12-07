@@ -13,6 +13,9 @@ import type { ImportEntityType } from '@generated/prisma';
 import * as bcrypt from 'bcrypt';
 import { randomBytes, randomUUID } from 'crypto';
 import Papa from 'papaparse';
+import { importedEmergencyContact } from '../students/emergency-contacts';
+import { importedHealth } from '../students/student-health';
+import { nextStudentCode } from '../students/student-code';
 
 export interface RowValidationResult {
   rowNumber: number;
@@ -452,30 +455,33 @@ export class ImportService {
         })
       : null;
 
-    const createdStudent = await this.prisma.student.create({
+    const contact = importedEmergencyContact(data);
+    const health = importedHealth(data);
+    // The student code comes from the organization's sequence, in the same transaction (PPL-002 BR .1).
+    const createdStudent = await this.prisma.$transaction(async (tx) => tx.student.create({
       data: {
+        studentCode: await nextStudentCode(tx, job.organizationId),
         firstName,
-        middleName: String(data.middleName || ''),
+        middleName: String(data.middleName || '') || null,
         fatherName,
-        motherName: String(data.motherName || ''),
+        motherName: String(data.motherName || '') || null,
         documentId,
         birthDate: new Date(String(data.birthDate)),
         gender: this.requireGender(data.gender),
         address: String(data.address || ''),
-        phone: String(data.phone || ''),
+        phone: String(data.phone || '') || null,
         enrollmentStatus: 'ACTIVE',
-        bloodType: String(data.bloodType || ''),
-        allergies: String(data.allergies || ''),
-        medicalNotes: String(data.medicalNotes || ''),
-        emergencyContactName: String(data.emergencyContactName || ''),
-        emergencyContactPhone: String(data.emergencyContactPhone || ''),
+        // The old health columns of the file become the new record, as in the migration (PPL-002-S04); none when all are blank.
+        health: health ? { create: { bloodType: health.bloodType, items: { create: health.items } } } : undefined,
+        // The single contact columns of the file become the first contact (PPL-002 §5); none when both are blank.
+        emergencyContacts: contact ? { create: [contact] } : undefined,
         userId: userId_,
         organizationId: job.organizationId,
         schoolId: job.schoolId,
         classGroupId: classGroup?.id || null,
         enrollmentCode: await this.generateEnrollmentCode(),
       },
-    });
+    }));
 
     // Put the student on their plan's course rosters, as a hand-created student is (ACA-001 FR .20).
     await syncStudentPlan(this.prisma, createdStudent.id, createdStudent.classGroupId);

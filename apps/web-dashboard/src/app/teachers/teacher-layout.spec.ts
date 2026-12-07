@@ -1,11 +1,13 @@
 import {
   courseMeta,
+  displayName,
+  educationTitle,
   courseTitle,
   daysText,
   groupMeta,
   homeroomChip,
   listText,
-  memberSinceText,
+  hiredAtText,
   personalNote,
   photoCaption,
   showsPersonalData,
@@ -84,7 +86,20 @@ describe('personal data and hire date', () => {
   });
 
   it('writes the hire date short', () => {
-    expect(memberSinceText('2021-02-07T12:00:00.000Z')).toBe('Desde 7 feb 2021');
-    expect(memberSinceText(null)).toBe('—');
+    expect(hiredAtText('2021-02-07T12:00:00.000Z')).toBe('Desde 7 feb 2021');
+    expect(hiredAtText(null)).toBe('—');
+  });
+});
+
+describe('title and Formación (PPL-003-S03)', () => {
+  it('puts the title before the full name, collapsing the gaps of an empty middle name', () => {
+    expect(displayName({ title: 'Dra.', fullName: 'Ana  Pérez', name: 'Ana Pérez' })).toBe('Dra. Ana Pérez');
+    expect(displayName({ title: null, fullName: 'Ana  Pérez', name: 'Ana Pérez' })).toBe('Ana Pérez');
+    expect(displayName({ title: '  ', fullName: '', name: 'Ana Pérez' })).toBe('Ana Pérez');
+  });
+
+  it('writes an education row as "degree, year", and only the degree without a year', () => {
+    expect(educationTitle({ degree: 'Licenciatura en Matemáticas', year: 2015 })).toBe('Licenciatura en Matemáticas, 2015');
+    expect(educationTitle({ degree: 'Maestría', year: null })).toBe('Maestría');
   });
 });

@@ -3,6 +3,7 @@ import { $Enums, Prisma } from '@generated/prisma';
 import { ClassGroup } from '../../class-groups/entities/class-group.entity';
 import { Course } from '../../courses/entities/course.entity';
 import { Subject } from '../../subjects/entities/subject.entity';
+import { TeacherEducation } from './teacher-education.entity';
 import { TeacherPrivate } from './teacher-private.entity';
 
 export class Teacher
@@ -13,9 +14,9 @@ export class Teacher
 {
     id: string;
     firstName: string;
-    middleName: string;
+    middleName: string | null;
     fatherName: string;
-    motherName: string;
+    motherName: string | null;
     organizationId: string;
     gender: $Enums.Gender;
     userId: string | null;
@@ -25,9 +26,13 @@ export class Teacher
 
     subjects: Subject[];
 
-    about: string;
+    title: string | null;
+    /** Admins, the teacher and colleagues only; never family (PPL-003 FR .7). */
+    employeeCode: string | null;
+    bio: string;
     teacherSince: number | null;
-    memberSince: Date | null;
+    hiredAt: Date | null;
+    education?: TeacherEducation[];
     /** COM-004-S07: parents may start conversations; horario de atención. */
     acceptsParentMessages: boolean;
     officeHours: string | null;

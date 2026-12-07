@@ -21,13 +21,14 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CreateTeacherInput } from './dto/create-teacher.input';
 import { UpdateTeacherInput } from './dto/update-teacher.input';
 import { UpdateTeacherPrivateInput } from './dto/update-teacher-private.input';
+import { UpdateTeacherEducationInput } from './dto/update-teacher-education.input';
 import { TEACHER_ORG_DENIED, TeachersService } from './teachers.service';
 
 function enrichTeacher(t: {
   firstName: string;
-  middleName: string;
+  middleName: string | null;
   fatherName: string;
-  motherName: string;
+  motherName: string | null;
   user?: { color?: string | null } | Record<string, unknown> | null;
   photoKey?: string | null;
 }) {
@@ -41,7 +42,8 @@ function enrichTeacher(t: {
     ...rest,
     hasPhoto: !!photoKey,
     name: `${t.firstName} ${t.fatherName}`,
-    fullName: `${t.firstName} ${t.middleName} ${t.fatherName} ${t.motherName}`,
+    // The middle and mother names are optional: no gaps when they are missing.
+    fullName: [t.firstName, t.middleName, t.fatherName, t.motherName].filter(Boolean).join(' '),
     color,
     initials: `${t.firstName.charAt(0).toUpperCase()}${t.fatherName.charAt(0).toUpperCase()}`,
   };
@@ -88,6 +90,16 @@ export class TeachersController {
     return list.map((t) => enrichTeacher(t));
   }
 
+  @Get('roles')
+  @RequirePermissions(Perm.MANAGE_TEACHERS)
+  @ApiOperation({
+    summary:
+      "Roles a teacher may be given (BR-PPL-003.4): the seeded TEACHER role and the organization's custom roles, each with the permissions it adds over TEACHER",
+  })
+  findRoleOptions(@Req() req: AuthenticatedRequest) {
+    return this.teachersService.findRoleOptions(requireOrganization(req.user));
+  }
+
   @Get('me')
   // Any signed-in user may ask: the lookup is by the caller's own userId, so no permission is needed
   // (an empty list on the handler overrides the class-level VIEW_TEACHERS).
@@ -125,6 +137,16 @@ export class TeachersController {
   })
   updatePrivate(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() input: UpdateTeacherPrivateInput) {
     return this.teachersService.updatePrivate(req.user, id, input);
+  }
+
+  @Put(':id/education')
+  // The teacher edits their own list with VIEW_TEACHERS alone; the service decides from the caller's row.
+  @RequirePermissions(Perm.MANAGE_TEACHERS, Perm.VIEW_TEACHERS)
+  @ApiOperation({
+    summary: "Replace a teacher's education list in one transaction: admins, MANAGE_TEACHERS holders and the teacher themself (403 otherwise); 400 for a row without degree or with a future or non-four-digit year",
+  })
+  updateEducation(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() input: UpdateTeacherEducationInput) {
+    return this.teachersService.updateEducation(req.user, id, input);
   }
 
   @Patch()

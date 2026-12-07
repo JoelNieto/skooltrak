@@ -721,30 +721,38 @@ model Parent {
 }
 
 model Teacher {
-  id                    String              @id @default(cuid())
+  id                    String                @id @default(cuid())
   firstName             String
-  middleName            String
+  middleName            String?
   fatherName            String
-  motherName            String
+  motherName            String?
   organizationId        String
-  organization          Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  about                 String              @default("")
+  organization          Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  /// PPL-003-S03: how families see the teacher (Prof., Lic., Mgtr., Dr., Dra.); shown before the name.
+  title                 String?
+  /// PPL-003 BR .3: unique per organization; teachers without one don't collide (NULLs are distinct).
+  employeeCode          String?
+  /// PPL-003 BR .1: the public presentation, at most 280 characters (was `about`).
+  bio                   String                @default("")
   teacherSince          Int?
-  memberSince           DateTime?
+  /// PPL-003-S03: the hire date (was `memberSince`).
+  hiredAt               DateTime?
+  education             TeacherEducation[]
+  bioTruncation         TeacherBioTruncation?
   subjects              Subject[]
   gender                Gender
   classGroups           ClassGroup[]
   courses               Course[]
-  user                  User?               @relation(fields: [userId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  userId                String?             @unique
-  createdAt             DateTime            @default(now())
-  updatedAt             DateTime            @updatedAt
+  user                  User?                 @relation(fields: [userId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  userId                String?               @unique
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
   assignments           Assignment[]
   quizzes               Quiz[]
   attendanceSessions    AttendanceSession[]
   habitEvaluations      HabitEvaluation[]
   /// COM-004 FR .5, BR .12: off, parents can't start new conversations with this teacher.
-  acceptsParentMessages Boolean             @default(true)
+  acceptsParentMessages Boolean               @default(true)
   /// COM-004 FR .6: shown to parents; informational only (≤ 120 characters).
   officeHours           String?
   /// PPL-001 FR .8: official photo (R2 key under profile-photos/teachers/{id}/), set by the teacher.
@@ -753,7 +761,35 @@ model Teacher {
   /// PPL-003 BR .5: personal details live apart; no teacher query joins them unless it asks.
   private               TeacherPrivate?
 
+  @@unique([organizationId, employeeCode])
   @@map("teachers")
+}
+
+/// PPL-003-S03: one line of a teacher's education (FR .4, shown to families). `position` keeps the order of the form.
+model TeacherEducation {
+  id          String   @id @default(cuid())
+  teacherId   String
+  teacher     Teacher  @relation(fields: [teacherId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  degree      String
+  institution String   @default("")
+  year        Int?
+  position    Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  @@index([teacherId, position])
+  @@map("teacher_education")
+}
+
+/// PPL-003-S03: bios the migration cut to 280 characters. The school reviews `original` and deletes the row once handled.
+model TeacherBioTruncation {
+  teacherId      String   @id
+  teacher        Teacher  @relation(fields: [teacherId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  organizationId String
+  original       String
+  truncatedAt    DateTime @default(now())
+
+  @@index([organizationId])
+  @@map("teacher_bio_truncations")
 }
 
 /// PPL-003-S01: a teacher's personal details (cédula, birth date, contact). Only HR, the teacher and

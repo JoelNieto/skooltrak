@@ -71,10 +71,10 @@ Scenario: education on the profile
 ```
 
 ## Layers touched
-- [ ] Prisma migration: title, employeeCode (unique per organization), bio, hiredAt, optional names, `TeacherEducation`, bio truncation report
-- [ ] Nest (`teachers`): fields, education endpoint, role validation, 409, limits
-- [ ] Angular UI: sectioned admin form; profile title, Formación and Código
-- [ ] Tests: unique code per organization, limits, role validation, education access, migration
+- [x] Prisma migration: title, employeeCode (unique per organization), bio, hiredAt, optional names, `TeacherEducation`, bio truncation report
+- [x] Nest (`teachers`): fields, education endpoint, role validation, 409, limits
+- [x] Angular UI: sectioned admin form; profile title, Formación and Código
+- [x] Tests: unique code per organization, limits, role validation, education access, migration
 
 ## Out of scope for this slice
 - The dedicated self form `/profile/teacher` and *Ver como familia* (S04); load stats (S05).
@@ -83,3 +83,36 @@ Scenario: education on the profile
 - [ ] Acceptance criteria pass
 - [ ] Cross-tenant / wrong-role access refused (test)
 - [ ] FRD slice table + `capabilities.md` updated
+
+## Built (2026-12-07)
+
+**Migration** `prisma/migrations/20261219120000_ppl003_teacher_admin_form` (hand-written):
+- `about` and `memberSince` are renamed (`RENAME COLUMN`) to `bio` and `hiredAt`, so the data stays. `middleName` and `motherName` lose `NOT NULL`; existing empty strings stay.
+- `title` and `employeeCode` are added, with a unique index on `(organizationId, employeeCode)`. A teacher without a code has `NULL`, and `NULL`s don't collide.
+- New tables `teacher_education` (`degree`, `institution`, `year`, `position`; deleted with the teacher) and `teacher_bio_truncations`.
+- **Truncation report:** `teacher_bio_truncations (teacherId, organizationId, original, truncatedAt)`, a real table in the schema (`TeacherBioTruncation`). The migration inserts every bio over 280 characters there with its full original text *before* cutting `bio` to 280, so nothing is lost. The school queries it per organization, rewrites the bios and deletes the rows.
+- Checked three ways: `prisma migrate diff --from-schema` (only difference to Prisma's own output: the renames), a replay of all 138 migrations on PGlite with seeded teachers (data kept, 280 untouched, 281 and 500 reported and cut, code unique per organization, `NULL`s allowed, education cascades), and a static spec.
+
+**Backend** (`apps/dashboard-backend/src/app/teachers/`): the rules are pure functions in `teacher-form-rules.ts`.
+- **Limits:** bio 280 and office hours 120 are `class-validator` limits on the DTOs (`400` from the global pipe) and are checked again in the service (`normalizeBio`; office hours reuse COM-004's `normalizeOfficeHours`). The title is one of *Prof., Lic., Mgtr., Dr., Dra.* or none.
+- **Employee code:** the service looks the code up in the organization first (`409 Ese código ya está en uso.`, before any account is created on create), and also maps a `P2002` from the unique index to the same `409` (races). A teacher keeps their own code; the same code in another organization is fine.
+- **Role** (`roleId` on create and update): allowed are the seeded `TEACHER` role and the caller's organization's custom roles. The other seeded roles (`ORG_ADMIN`, `PARENT`, …) and other organizations' roles get `400`; an update that sends `roleId` from anyone without `sections.edit === 'full'` (including the teacher themself) gets `403`. The role is written to the teacher's account (`User.roleId`), never to the teacher row. A new teacher gets `TEACHER` unless a valid role is sent.
+- **`GET /teachers/roles`** (`MANAGE_TEACHERS`): the selectable roles with `extraPermissions` over `TEACHER`, from the S02 `roleSummary`. The profile also returns `user.roleId` for whoever may change the role.
+- **`PUT /teachers/:id/education`:** admin, `MANAGE_TEACHERS` or the teacher (same row logic as `PATCH`: `sections.edit !== 'none'`); another organization `403`. Rows are validated first (degree required, year four digits and not in the future, at most 20 rows, each text at most 120): a bad row is `400` and the stored list stays. The replace is one `$transaction` (delete, insert in order, read back).
+- **Profile:** returns `title`, `bio`, `hiredAt`, `education` (all rows, family included, FR .4) and `employeeCode` for every row but family. `PATCH` ignores `education`; `TEACHER_SELF_FIELDS` is now `title, bio, education, teacherSince, officeHours, acceptsParentMessages` plus the private four.
+- The controller's `fullName` no longer prints `null` for a missing middle or mother name.
+
+**Web** (`apps/web-dashboard/src/app/teachers/`):
+- `teacher-form.ts` is rewritten after the student form: six numbered sections, side menu (*Completo*, *Falta*, *Opcional*, *Restringido*), sticky bar with the unsaved count, *Cancelar* and *Guardar cambios*, a `canDeactivate` guard (`teacher-form-leave.ts`) and `beforeunload`. The rules are in `teacher-form-state.ts`.
+- Saving sends only changed fields: `PATCH /teachers` for the record, `PUT …/education` if the list changed, `PUT …/private` for section 6, only for a caller who can read it. A new teacher is created with `POST` (private details flat, as the API requires) and then office hours and the education list.
+- The bio counter turns `text-error` over 280 and saving is disabled (also for office hours over 120 and a bad education row).
+- *Rol* select: option label *"Coordinación · +2 permisos"*, and below it the chosen role's description and the list of what each role adds.
+- Self mode: no section 5, sections renumbered 1 to 5, the names, gender, cédula and birth date are disabled with *"Pide el cambio a RR. HH."*; title, bio, education, teaching since, office hours and the private four stay editable. S04 will move this to `/profile/teacher`.
+- Profile: the header reads *"{title} {full name}"*, *Sobre mí* lists *Formación* (*"Licenciatura en Matemáticas, 2015"*, institution below), *Datos laborales* shows *Código*.
+
+**Decisions and gaps**
+- *Admin* is not a fifth menu state: section 5 is plainly editable for the admin and absent for the teacher, so the four states of the spec are enough.
+- No link to *Roles y permisos*: the web dashboard has no roles route (the page lives in the platform admin app), so the form names it in text only.
+- Not built (not in the slice's rules): *Grupo consejero* in section 5 (the homeroom group is set from the group) and adding subjects in section 3 (they show read-only).
+- A `MANAGE_TEACHERS` holder can give a role with more permissions than their own; the spec doesn't restrict it.
+- `bio` is cut with `char_length` (characters); the API counts UTF-16 units, so a bio with emoji may count a little differently in the two.

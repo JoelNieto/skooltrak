@@ -1,9 +1,13 @@
 import { OmitType, PartialType } from '@nestjs/swagger';
+import { IsOptional, MaxLength } from 'class-validator';
+import { OFFICE_HOURS_LENGTH } from '../../communication/office-hours';
 import { CreateTeacherInput } from './create-teacher.input';
 
 export class UpdateTeacherInput extends PartialType(OmitType(CreateTeacherInput, ['shareBirthday'] as const)) {
     id: string;
-    /** The horario de atención (COM-004). */
+    /** The horario de atención (COM-004): at most 120 characters (BR .1), `400` beyond. */
+    @IsOptional()
+    @MaxLength(120, { message: OFFICE_HOURS_LENGTH })
     officeHours?: string | null;
     /** Whether parents may start a conversation (COM-004). */
     acceptsParentMessages?: boolean;

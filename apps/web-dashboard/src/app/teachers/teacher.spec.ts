@@ -78,7 +78,7 @@ const staff = {
   ...base,
   fullName: 'Tomás  Rojas',
   teacherSince: 2010,
-  memberSince: '2021-02-07T12:00:00.000Z',
+  hiredAt: '2021-02-07T12:00:00.000Z',
   officeHours: 'martes y jueves, 2:00–3:00 pm',
   acceptsParentMessages: true,
   subjects: [
@@ -164,7 +164,7 @@ describe('Teacher profile — layout', () => {
   it('offers the teacher Agregar when the bio is empty, and the bio when set', async () => {
     const own = { ...staff, viewer: 'self', sections: { ...full, edit: 'self' } };
     expect(await open(own)).toContain('Agregar');
-    const text = await open({ ...own, about: 'Doy clases hace años.' });
+    const text = await open({ ...own, bio: 'Doy clases hace años.' });
     expect(text).toContain('Doy clases hace años.');
     expect(text).not.toContain('Agregar');
   });
@@ -178,5 +178,42 @@ describe('Teacher profile — layout', () => {
     });
     expect(text).toContain('Privado');
     expect(text).toContain('Solo tú y RR. HH. ven estos datos.');
+  });
+
+  describe('PPL-003-S03: title, Formación and Código', () => {
+    const education = [
+      { id: 'E1', degree: 'Licenciatura en Matemáticas', institution: 'Universidad de Panamá', year: 2015 },
+      { id: 'E2', degree: 'Maestría en Educación', institution: '', year: null },
+    ];
+
+    it('reads "{title} {full name}" in the header, and the plain name without a title', async () => {
+      expect((await render({ ...staff, title: 'Dra.' })).querySelector('h1')?.textContent?.trim()).toBe('Dra. Tomás Rojas');
+      expect((await render({ ...staff, title: null })).querySelector('h1')?.textContent?.trim()).toBe('Tomás Rojas');
+    });
+
+    it('lists Formación under Sobre mí for a guardian: "Licenciatura en Matemáticas, 2015"', async () => {
+      const el = await render({ ...family, education });
+      const rowsText = Array.from(el.querySelectorAll('[data-testid="about"] [data-testid="education-row"]')).map((r) =>
+        Array.from(r.querySelectorAll('span')).map((span) => span.textContent?.trim()).join(' | '),
+      );
+      expect(el.querySelector('[data-testid="education"] h3')?.textContent?.trim()).toBe('Formación');
+      expect(rowsText).toEqual(['Licenciatura en Matemáticas, 2015 | Universidad de Panamá', 'Maestría en Educación']);
+      expect(el.textContent).not.toContain('Aún no ha escrito su presentación.');
+    });
+
+    it('shows no Formación block without education', async () => {
+      expect((await render(staff)).querySelector('[data-testid="education"]')).toBeNull();
+    });
+
+    it('shows Código in Datos laborales to staff rows, "—" when there is none', async () => {
+      expect((await render({ ...staff, employeeCode: 'EMP-0417' })).querySelector('[data-testid="employee-code"]')?.textContent?.trim()).toBe('EMP-0417');
+      expect((await render(staff)).querySelector('[data-testid="employee-code"]')?.textContent?.trim()).toBe('—');
+    });
+
+    it('shows no Código to a guardian, even if one were in the payload', async () => {
+      const el = await render({ ...family, employeeCode: 'EMP-0417' });
+      expect(el.querySelector('[data-testid="employee-code"]')).toBeNull();
+      expect(el.textContent).not.toContain('EMP-0417');
+    });
   });
 });

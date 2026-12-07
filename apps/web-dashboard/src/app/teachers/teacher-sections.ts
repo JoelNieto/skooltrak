@@ -18,9 +18,14 @@ export interface TeacherSections {
   edit: 'full' | 'self' | 'none';
 }
 
-/** The fields a teacher edits on their own profile (`self` mode); the server drops anything else. */
+/**
+ * The fields a teacher edits on their own profile (`self` mode, BR-PPL-003.2); the server drops anything else.
+ * `education` has its own endpoint (`PUT /teachers/:id/education`).
+ */
 export const TEACHER_SELF_FIELDS = [
-  'about',
+  'title',
+  'bio',
+  'education',
   'teacherSince',
   'officeHours',
   'acceptsParentMessages',

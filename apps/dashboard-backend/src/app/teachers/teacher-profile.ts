@@ -116,12 +116,12 @@ export function unreadableTeacherFields(sections: TeacherSections): string[] {
 }
 
 /**
- * What a teacher may change on their own profile (BR .2): bio (`about` until S03 renames it),
- * `teacherSince`, office hours, parent messages, and in the private record `TEACHER_SELF_PRIVATE_FIELDS`.
- * Names, document, birth date, subjects, groups, courses and member-since are view-only for them;
- * title, education and the photo arrive with S03.
+ * What a teacher may change on their own profile (BR .2): `title`, `bio`, `education`, `teacherSince`, office
+ * hours, parent messages, and in the private record `TEACHER_SELF_PRIVATE_FIELDS` (the photo has its own
+ * endpoints). Names, gender, document, birth date, employee code, hire date, role, subjects, groups and courses
+ * are Administración's. `education` is saved through `PUT /teachers/:id/education`, so `PATCH` ignores it.
  */
-export const TEACHER_SELF_FIELDS = ['about', 'teacherSince', 'officeHours', 'acceptsParentMessages', ...TEACHER_SELF_PRIVATE_FIELDS] as const;
+export const TEACHER_SELF_FIELDS = ['title', 'bio', 'education', 'teacherSince', 'officeHours', 'acceptsParentMessages', ...TEACHER_SELF_PRIVATE_FIELDS] as const;
 
 /**
  * The part of an update body the caller may write. `self` keeps only `TEACHER_SELF_FIELDS`; `full`

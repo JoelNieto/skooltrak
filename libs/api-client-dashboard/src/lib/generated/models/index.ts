@@ -277,6 +277,7 @@ export * from './updateStudentGradeInput';
 export * from './updateStudentInput';
 export * from './updateStudyPlanInput';
 export * from './updateSubjectInput';
+export * from './updateTeacherEducationInput';
 export * from './updateTeacherInput';
 export * from './updateTeacherPrivateInput';
 export * from './updateUserInput';

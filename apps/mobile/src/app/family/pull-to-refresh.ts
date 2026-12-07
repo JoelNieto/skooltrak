@@ -13,7 +13,7 @@ const RESISTANCE = 0.5;
  * MOB-001-S06, FR-MOB-001.13: pull down from the top of any screen to reload it. Plain touch events
  * on the page (no native plugin, so it ships as a live update). A pull only starts with the page
  * scrolled to the top and a downward, mostly vertical move, so horizontal chip rows and scrolling
- * still work. Offline (the system says so), the pull ends at once and the offline banner stays.
+ * still work. Pulls inside an open sheet or dialog are ignored. Offline (the system says so), the pull ends at once and the offline banner stays.
  */
 @Component({
   selector: 'mob-pull-to-refresh',
@@ -110,7 +110,8 @@ export class PullToRefresh {
   }
 
   touchStart(e: TouchEvent): void {
-    if (this.refreshing() || e.touches.length !== 1 || window.scrollY > 0) {
+    const inDialog = e.target instanceof Element && e.target.closest('dialog[open]') !== null;
+    if (this.refreshing() || e.touches.length !== 1 || window.scrollY > 0 || inDialog) {
       this.#start = null;
       return;
     }

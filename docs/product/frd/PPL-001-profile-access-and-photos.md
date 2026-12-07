@@ -5,7 +5,7 @@
 | **Status** | Draft |
 | **Context** | PPL — People (see [capabilities](../capabilities.md#ppl-people)) |
 | **Owner** | — |
-| **Last updated** | 2026-12-07 |
+| **Last updated** | 2026-12-07 (product decisions recorded) |
 | **Related** | **Prototype:** [Skooltrak – Student & Teacher Profile Redesign](https://claude.ai/artifact/HJyohFGs2MMApKGQouFUtE) ([access matrix and data model](https://claude.ai/artifact/HJyohFGs2MMApKGQouFUtE#artboard-Main)) · [PPL-002](PPL-002-student-profile-and-form.md) student profile and form · [PPL-003](PPL-003-teacher-profile-and-form.md) teacher profile and form · `apps/dashboard-backend/src/app/students/students.service.ts` (`assertCanRead`, `findOne`) · `apps/dashboard-backend/src/app/teachers/teachers.controller.ts` (`findOne`) · `apps/dashboard-backend/src/app/prisma.service.ts` (`STUDENT_PERSONAL_DETAILS`, `TEACHER_PERSONAL_DETAILS`) · `libs/auth/src/lib/users/avatar.service.ts` |
 
 ## 1. Problem & outcome
@@ -22,25 +22,27 @@ The matrix below is normative; the prototype's [access board](https://claude.ai/
 
 **Student profile**
 
-| Section | Admin | Staff with `MANAGE_STUDENTS` | Teacher of the student¹ | Guardian of the student | The student |
+| Section | Admin | Staff role with `MANAGE_STUDENTS`⁶ | Teacher of the student¹ | Guardian of the student | The student |
 |---|---|---|---|---|---|
 | Official photo | Edit | Edit | View | Propose (BR .9) | View |
 | Name, preferred name, group, status, code | Edit | Edit | View | View | View |
 | Cédula | Edit | View | — | View | Masked (`8-•••-••45`) |
 | Birth date | Edit | View | Day and month | View | View |
-| Family address and phones | Edit | View | — | Edit | View |
+| Family address and phones | Edit | View | — | Request⁷ | View |
 | Guardians' phone and email | Edit | View² | — (message in Skooltrak) | View | — (names only) |
-| Emergency contacts | Edit | Edit | View | Edit | — |
-| Classroom health alerts | Edit | View | View | Edit | View |
-| Full health record | View³ | View³ | — | Edit | — |
+| Emergency contacts | Edit | Edit | View | Request⁷ | — |
+| Classroom health alerts | Edit | View | View | Request⁷ | View |
+| Full health record | View³ | View³ | — | View · Request⁷ | — |
 | Learning supports | Edit | — | View | View | — |
 | Grades and attendance | View | — | Own courses | View | View |
 | Enrollment code and QR | Edit | — | — | — | — |
 | Profile activity log | View | — | — | — | — |
 
-¹ A teacher of one of the student's active courses, or the homeroom teacher of the student's group. Any other teacher is refused (BR .2).
+¹ A teacher of one of the student's active courses, or the homeroom teacher of the student's group. Any other teacher is refused (BR .2). Homeroom teachers get the same health access as other teachers: classroom alerts only (decided 2026-12-07).
 ² Requires `VIEW_STUDENT_CONTACT` (new). Without it, staff see names only.
 ³ Requires `VIEW_STUDENT_HEALTH` (new). Admins hold it implicitly.
+⁶ Not the seeded `STAFF` role, which stays view-only. Schools that want office staff to edit students create a custom role (e.g. *Secretaría*) with `MANAGE_STUDENTS` and, if needed, `VIEW_STUDENT_CONTACT` (decided 2026-12-07).
+⁷ Guardians never write these directly: they submit a change request that an admin applies or declines ([PPL-002](PPL-002-student-profile-and-form.md) FR .13, decided 2026-12-07).
 
 **Teacher profile**
 
@@ -52,7 +54,7 @@ The matrix below is normative; the prototype's [access board](https://claude.ai/
 | Office hours, accepts parent messages | Edit | Edit | View | View |
 | Work email | View | View | View | — |
 | Phone, personal email, address | Edit⁵ | Edit | — | — |
-| Cédula, birth date | Edit⁵ | View | Birthday (day and month) | — |
+| Cédula, birth date | Edit⁵ | View | Birthday (day and month), only if the teacher opts in | — |
 | Employee code, hire date | Edit | View | View | — |
 | Teaching load | View | View | — | — |
 
@@ -68,7 +70,7 @@ The matrix below is normative; the prototype's [access board](https://claude.ai/
 | `VIEW_STAFF_PRIVATE` | Read and edit staff personal details | S02 |
 | `MANAGE_PROFILE_PHOTOS` | Upload, approve and remove official photos | S03 |
 
-No new persona. Organizations can grant these permissions to custom roles (e.g. *Enfermería*).
+No new persona. There are no per-user permission grants: organizations give these permissions through custom roles (e.g. *Secretaría*, *Enfermería*, *Docente + Enfermería*), and a user holds exactly one role (decided 2026-12-07).
 
 ## 3. Functional requirements
 
@@ -144,9 +146,10 @@ Side effects: notification to the guardian when a proposal is approved or reject
 - Changing who may open the student **list**; this FRD covers the profile.
 
 ## 10. Open questions
-- [ ] Should the default `STAFF` role get `MANAGE_STUDENTS` and `VIEW_STUDENT_CONTACT`, or should schools create a *Secretaría* role? Today `STAFF` only has view and inbox permissions.
-- [ ] Do guardians edit emergency contacts and health directly, or does each change need school approval?
-- [ ] Should the homeroom teacher see the full health record, or classroom alerts like other teachers?
+- [x] Default `STAFF` permissions → *decided 2026-12-07:* `STAFF` stays view-only; schools create a custom *Secretaría* role (note ⁶).
+- [x] Guardian edits → *decided 2026-12-07:* change requests that an admin applies or declines (note ⁷).
+- [x] Homeroom health access → *decided 2026-12-07:* classroom alerts only, like other teachers (note ¹).
+- [x] Extra permissions per user → *decided 2026-12-07:* custom roles only, no per-user grants (§2).
 - [ ] Retention: when a student is *Retirado*, how long are the photo and log kept?
 - [ ] **Evidence (current gap):** `StudentsService.assertCanRead` admits any `TEACHER` of the organization (`STAFF_ROLES` includes `TEACHER`), and `findOne` returns personal and medical details. S01 closes this without waiting for the redesign.
 

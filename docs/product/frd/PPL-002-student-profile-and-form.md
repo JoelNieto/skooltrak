@@ -5,7 +5,7 @@
 | **Status** | Draft |
 | **Context** | PPL — People (see [capabilities](../capabilities.md#ppl-people)) |
 | **Owner** | — |
-| **Last updated** | 2026-12-07 |
+| **Last updated** | 2026-12-07 (product decisions recorded) |
 | **Related** | **Prototype:** [profile as Admin](https://claude.ai/artifact/HJyohFGs2MMApKGQouFUtE#artboard-StudentProfile) · [as Teacher](https://claude.ai/artifact/HJyohFGs2MMApKGQouFUtE#artboard-StudentAsTeacher) · [as Guardian](https://claude.ai/artifact/HJyohFGs2MMApKGQouFUtE#artboard-StudentAsParent) · [as Student](https://claude.ai/artifact/HJyohFGs2MMApKGQouFUtE#artboard-StudentAsStudent) · [form as Admin](https://claude.ai/artifact/HJyohFGs2MMApKGQouFUtE#artboard-StudentForm) · [form without health permission](https://claude.ai/artifact/HJyohFGs2MMApKGQouFUtE#artboard-StudentFormStaff) · Depends on [PPL-001](PPL-001-profile-access-and-photos.md) (access matrix, photos) · [FIN-001](FIN-001-financing-module.md) (family account) · `apps/web-dashboard/src/app/students/student.ts`, `student-form.ts` · `Student` in `prisma/schema.prisma` |
 
 ## 1. Problem & outcome
@@ -21,9 +21,9 @@ Section visibility follows the [PPL-001 student matrix](PPL-001-profile-access-a
 | Persona | Can | Permission | Scope |
 |---|---|---|---|
 | Admin | View the full profile; create and edit every section | `MANAGE_STUDENTS` (+ implicit health/contact) | Organization |
-| Staff with `MANAGE_STUDENTS` | Edit every section except health unless they hold `VIEW_STUDENT_HEALTH` | `MANAGE_STUDENTS` | Organization |
+| Office staff in a custom role (e.g. *Secretaría*) | Edit every section except health unless the role holds `VIEW_STUDENT_HEALTH` | `MANAGE_STUDENTS` (custom role; the seeded `STAFF` stays view-only) | Organization |
 | Teacher | View the profile of their own students per PPL-001 | `VIEW_STUDENTS` | Own courses / homeroom group |
-| Guardian | View their child's profile; request changes (BR .6) | — (relationship) | Linked children |
+| Guardian | View their child's profile; request changes to personal data, contacts and health (BR .6) | — (relationship) | Linked children |
 | Student | View their own profile | — (self) | Self |
 
 ## 3. Functional requirements
@@ -39,27 +39,28 @@ Section visibility follows the [PPL-001 student matrix](PPL-001-profile-access-a
 - **FR-PPL-002.6** — The create/edit form has seven numbered sections with a side menu showing each section's state (*Completo*, *Falta*, *Restringido*, *Opcional*) and a bottom bar with the unsaved-change count, *Cancelar* and *Guardar cambios*: 1 Foto y consentimiento (PPL-001), 2 Identidad, 3 Matrícula, 4 Familia, 5 Contactos de emergencia, 6 Salud, 7 Apoyos de aprendizaje.
 - **FR-PPL-002.7** — *Identidad*: first name and paternal surname required; middle name and maternal surname optional; **preferred name** optional; cédula (format hint *"8-000-0000"*); birth date; gender.
 - **FR-PPL-002.8** — *Matrícula*: **student code** generated on create and read-only after; **enrollment date**; study plan; group (shows its homeroom teacher); status as a segmented control; **student phone optional** (*"Déjalo vacío en PK y primaria."*); a checkbox *Crear acceso a Skooltrak para la estudiante* that sends the passwordless login link (existing `attach-user` flow), disabled for PK (BR .3).
-- **FR-PPL-002.9** — *Familia*: shows the family account the student belongs to with its address and siblings, linked guardians with *Desvincular* / *Invitar*, and *Vincular acudiente existente* / *Agregar acudiente nuevo*. The address is edited on the family record, not per student (BR .4).
+- **FR-PPL-002.9** — *Familia*: shows the **household** the student belongs to with its address and siblings (across all schools of the organization), linked guardians with *Desvincular* / *Invitar*, and *Vincular acudiente existente* / *Agregar acudiente nuevo*. The address is edited on the household, not per student (BR .4). Creating a student either picks an existing household (search by guardian or sibling) or creates one.
 - **FR-PPL-002.10** — *Contactos de emergencia*: an ordered list (name, relationship, phone), at least one required (BR .5), with *Agregar contacto* and *Copiar de un acudiente*.
 - **FR-PPL-002.11** — *Salud*: blood type, an emergency-plan file, a list of allergies and conditions each with a severity and a **"Mostrar en el aula"** checkbox (checked items become classroom alerts), and free-text medications. A user without `VIEW_STUDENT_HEALTH` sees the section locked with *"No tienes permiso para ver ni editar la salud del estudiante."* and the save never sends health fields.
 - **FR-PPL-002.12** — *Apoyos de aprendizaje*: free text for classroom actions, helper *"Escribe acciones concretas, no diagnósticos."*
-- **FR-PPL-002.13** — A guardian can open **Solicitar cambio** on their child's personal data, contacts or health; the request reaches the school's admins, who apply or decline it (BR .6). *(Pending open question 2 in PPL-001.)*
+- **FR-PPL-002.13** — A guardian can open **Solicitar cambio** on their child's personal data, household address and phones, emergency contacts or health. The form shows the current values; the guardian edits them and adds an optional note. The request reaches the school's admins (and roles with `MANAGE_STUDENTS`; health requests only to holders of `VIEW_STUDENT_HEALTH`), who **Aplicar** or **Rechazar** it with a reason. The guardian sees the status (*Enviada*, *Aplicada*, *Rechazada*) and is notified of the result (BR .6).
 
 ## 4. Business rules
-- **BR-PPL-002.1** — Student code format `ALU-{year}-{sequence}`, unique per organization, never reused. Violation on manual edit: the field is read-only.
+- **BR-PPL-002.1** — Student code format `ALU-{year}-{sequence}`, one sequence per **organization** (a transfer between its schools keeps the code), never reused. Violation on manual edit: the field is read-only.
 - **BR-PPL-002.2** — Required on save: first name, paternal surname, cédula, birth date, gender, study plan, group (unless *Candidato*), one emergency contact. Missing: the section shows *Falta* in the menu and the field shows its error; the API returns `400` with the field list.
 - **BR-PPL-002.3** — Login access can't be created for a student in a PK level. Violation: checkbox disabled; API `400` *"Los estudiantes de PK no tienen acceso propio."*
-- **BR-PPL-002.4** — Siblings share one address. Changing it on one student changes it for all students of the same family. *(Where it lives: open question 1.)*
+- **BR-PPL-002.4** — The address and home phone live on an organization-level `Household`. Every student of the household shows the same address; changing it changes it for all of them. A student belongs to exactly one household. Violation (saving a student without a household): `400` *"Asigna un hogar al estudiante."*
 - **BR-PPL-002.5** — Emergency contacts: 1–5, unique priority 1..n, phone required. Violation: `400` *"Agrega al menos un contacto de emergencia."*
-- **BR-PPL-002.6** — Guardians never write student records directly; each request is stored with its proposed values and applied by an admin. *(If open question 2 in PPL-001 decides direct edits, this rule changes.)*
+- **BR-PPL-002.6** — Guardians never write student records directly; each request stores its proposed values and is applied by a reviewer. Applying a request whose fields changed since it was sent shows both values and asks the reviewer to confirm. One open request per student and section; a new one replaces it.
 - **BR-PPL-002.7** — Health items with *Mostrar en el aula* are the only health data teachers receive (PPL-001 matrix).
 
 ## 5. Data
-- `Student`: add `preferredName String?`, `studentCode String` (`@@unique([organizationId, studentCode])`), `enrolledAt DateTime?`, `accommodations String @default("")`; make `middleName`, `motherName`, `phone` optional; deprecate `address` (BR .4), `bloodType`, `allergies`, `medicalNotes`, `emergencyContactName`, `emergencyContactPhone`.
+- New `Household`: `organizationId`, `name` (*"Familia Castillo Pérez"*), `address`, `phone`; `Parent` and `Student` get `householdId`. FIN-001's `FamilyAccount` (per school) gains an optional `householdId` so finance and people point at the same family.
+- `Student`: add `householdId String`, `preferredName String?`, `studentCode String` (`@@unique([organizationId, studentCode])`), `enrolledAt DateTime?`, `accommodations String @default("")`; make `middleName`, `motherName`, `phone` optional; deprecate `address` (BR .4), `bloodType`, `allergies`, `medicalNotes`, `emergencyContactName`, `emergencyContactPhone`.
 - New `EmergencyContact`: `studentId`, `name`, `relationship`, `phone`, `priority`.
 - New `StudentHealth` (1–1): `bloodType`, `medications`, `emergencyPlanFileId String?`; new `StudentHealthItem`: `kind` (`ALLERGY | CONDITION`), `name`, `severity` (`LEVE | MODERADA | SEVERA`), `showInClassroom Boolean`.
 - New `StudentChangeRequest` (S07): `studentId`, `parentId`, `section`, `payload Json`, `status`, `reviewedById`.
-- Migration: backfill `studentCode` for existing students; copy the single emergency contact into `EmergencyContact` priority 1; copy `bloodType` / `allergies` / `medicalNotes` into `StudentHealth` (allergies as one item with severity *Moderada* and *Mostrar en el aula* on, to be reviewed by the school).
+- Migration: create one household per existing `FamilyAccount` group of students (else per guardian set), copying the address of its first student and listing students whose addresses differed for the school to review; backfill `studentCode` for existing students; copy the single emergency contact into `EmergencyContact` priority 1; copy `bloodType` / `allergies` / `medicalNotes` into `StudentHealth` (allergies as one item with severity *Moderada* and *Mostrar en el aula* on, to be reviewed by the school).
 - Tenancy: every read and write is filtered by `organizationId`.
 
 ## 6. API surface
@@ -70,8 +71,10 @@ Section visibility follows the [PPL-001 student matrix](PPL-001-profile-access-a
 | `POST /api/v1/students` · `PATCH /api/v1/students` | Create / edit identity, enrollment, supports | `MANAGE_STUDENTS` | .6–.8, .12 |
 | `PUT /api/v1/students/:id/emergency-contacts` | Replace the list | `MANAGE_STUDENTS` | .10 |
 | `GET` · `PUT /api/v1/students/:id/health` | Health record | `VIEW_STUDENT_HEALTH` | .11 |
+| `GET` · `PUT /api/v1/households/:id` | Household address and phone | `MANAGE_STUDENTS` | .9 |
 | `POST /api/v1/students/:id/change-requests` | Guardian request | guardian | .13 |
-| `POST /api/v1/change-requests/:id/apply` · `…/decline` | Review | `MANAGE_STUDENTS` | .13 |
+| `GET /api/v1/change-requests?status=open` | Review queue | `MANAGE_STUDENTS` (health: + `VIEW_STUDENT_HEALTH`) | .13 |
+| `POST /api/v1/change-requests/:id/apply` · `…/decline` | Review | as above | .13 |
 
 ## 7. UX
 - Prototype boards linked in the header. Routes unchanged: `/students/:id`, `/students/new`, `/students/:id/edit`; guardians reach the same profile from *Mis hijos*, students from *Mi perfil*.
@@ -89,10 +92,11 @@ Section visibility follows the [PPL-001 student matrix](PPL-001-profile-access-a
 - Authorized pick-up persons for PK (candidate for a later slice).
 
 ## 10. Open questions
-- [ ] **1.** Where does the shared family address live? `FamilyAccount` (FIN-001) is per school and finance-oriented; siblings in two schools of one organization would need two copies. Option: a new organization-level `Household`.
-- [ ] **2.** Guardian edits: direct or via request (see PPL-001 open questions)?
-- [ ] **3.** Student code: one sequence per organization or per school?
-- [ ] **4.** Is *Apoyos de aprendizaje* visible to the student themself?
+- [x] **1.** Shared family address → *decided 2026-12-07:* new organization-level `Household`; `FamilyAccount` links to it (BR .4, §5).
+- [x] **2.** Guardian edits → *decided 2026-12-07:* change requests reviewed by the school (FR .13, BR .6).
+- [x] **3.** Student code → *decided 2026-12-07:* one sequence per organization (BR .1).
+- [x] **4.** Learning supports → *decided 2026-12-07:* not visible to the student (PPL-001 matrix).
+- [ ] **5.** Household migration: when siblings' stored addresses differ, should the migration pick the most recent one, or leave the household address empty until the school reviews?
 
 ## 11. Slices
 | Slice | Title | FRs | Status |
@@ -102,5 +106,5 @@ Section visibility follows the [PPL-001 student matrix](PPL-001-profile-access-a
 | PPL-002-S03 | Emergency contacts list (migration from single fields) | .10 | Proposed |
 | PPL-002-S04 | Structured health record + classroom alerts strip | .2, .11 | Proposed |
 | PPL-002-S05 | Learning supports | .12 | Proposed |
-| PPL-002-S06 | Family section and shared address | .9 | Proposed (blocked by OQ 1) |
-| PPL-002-S07 | Guardian change requests | .13 | Proposed (blocked by OQ 2) |
+| PPL-002-S06 | Household model, migration and *Familia* section | .9 | Proposed |
+| PPL-002-S07 | Guardian change requests and review queue | .13 | Proposed |

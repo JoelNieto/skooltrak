@@ -111,7 +111,7 @@ describe('GroupStudents', () => {
   it('searches by name or document, ignoring accents', async () => {
     await TestBed.configureTestingModule({
       imports: [GroupStudents],
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
     const fixture = TestBed.createComponent(GroupStudents);
     fixture.componentRef.setInput('students', [

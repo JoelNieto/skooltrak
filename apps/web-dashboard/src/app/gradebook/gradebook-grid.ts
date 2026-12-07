@@ -1,3 +1,5 @@
+import { PersonPhoto } from '../core/person-photo';
+import { studentPhotoUrls } from '../core/student-photo-urls';
 import {
   Alert,
   Badge,
@@ -140,6 +142,7 @@ let nextId = 0;
 @Component({
   selector: 'app-gradebook-grid',
   imports: [
+    PersonPhoto,
     Alert,
     Badge,
     Button,
@@ -354,11 +357,14 @@ let nextId = 0;
               <tr>
                 <th scope="row" class="sticky left-0 z-10 bg-surface-1 font-normal">
                   <a [routerLink]="['/students', row.student.id]" class="flex min-w-0 items-center gap-2">
-                    <div class="avatar avatar-placeholder shrink-0" aria-hidden="true">
-                      <div class="w-7 rounded-full text-white" [style.background]="row.student.color ?? 'var(--color-neutral)'">
-                        <span class="text-xs">{{ row.student.initials }}</span>
-                      </div>
-                    </div>
+                    <app-person-photo
+                      class="shrink-0"
+                      size="sm"
+                      [url]="photoUrls()[row.student.id]"
+                      [name]="row.student.name"
+                      [initials]="row.student.initials"
+                      [color]="row.student.color"
+                    />
                     <span class="truncate">{{ row.student.name }}</span>
                   </a>
                 </th>
@@ -560,6 +566,8 @@ export default class GradebookGrid {
     const query = this.query();
     return (view?.rows ?? []).filter((row) => matchesStudent(row.student, query));
   });
+  /** Official photos of the visible group (PPL-001 FR .9): one batch call; absent ids show initials. */
+  protected readonly photoUrls = studentPhotoUrls(() => (this.view()?.rows ?? []).map((row) => row.student.id));
   protected readonly exporting = signal(false);
 
   /** The cell whose side panel is open (FR-ASM-001.8). */

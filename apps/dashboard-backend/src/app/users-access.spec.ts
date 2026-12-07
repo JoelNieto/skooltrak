@@ -86,7 +86,11 @@ describe('UsersController self-service rules', () => {
   const findUnique = jest.fn(
     async ({ where }: { where: { id: string } }) => users.find((u) => u.id === where.id) ?? null,
   );
-  const prisma = { user: { findMany, findUnique, update: jest.fn(async () => ({ id: 'x', image: 'y' })) } };
+  const prisma = {
+    user: { findMany, findUnique, update: jest.fn(async () => ({ id: 'x', image: 'y' })) },
+    student: { findMany: jest.fn(async () => [] as unknown[]) },
+    teacher: { findMany: jest.fn(async () => [] as unknown[]) },
+  };
 
   const avatarService = new AvatarService(prisma as never, { get: () => undefined } as never);
   jest.spyOn(avatarService, 'createAvatarUploadUrl').mockImplementation(createAvatarUploadUrl);

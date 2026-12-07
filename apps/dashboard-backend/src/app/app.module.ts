@@ -27,6 +27,7 @@ import { ImportsModule } from './imports/imports.module';
 import { ParentsModule } from './parents/parents.module';
 import { PeriodsModule } from './periods/periods.module';
 import { PrismaModule } from './prisma.module';
+import { ProfilePhotosModule } from './profile-photos/profile-photos.module';
 import { PushModule } from './push/push.module';
 import { MeModule } from './me/me.module';
 import { QuizzesModule } from './quizzes/quizzes.module';
@@ -49,6 +50,7 @@ const openApiExport = process.env['OPENAPI_EXPORT'] === 'true';
     MeModule,
     ...(openApiExport ? [] : [ScheduleModule.forRoot()]),
     PrismaModule,
+    ProfilePhotosModule,
     SchoolsModule,
     SubjectsModule,
     DegreesModule,

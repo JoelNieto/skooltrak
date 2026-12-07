@@ -30,6 +30,7 @@ import { isValidId } from '../core/validators';
 import StudentAttendanceReport from './student-attendance-report';
 import { hiddenSectionsMessage } from '../core/hidden-sections';
 import StudentActivity from './student-activity';
+import { PersonPhoto } from '../core/person-photo';
 import { hiddenSectionCount, StudentSections } from './student-sections';
 
 /** REST `GET /api/v1/students/:id` payload (includes nested relations used by this page). */
@@ -38,6 +39,7 @@ type StudentView = any;
 
 /** Fallback while the profile loads: nothing is shown that the server did not allow. */
 const NO_SECTIONS: StudentSections = {
+  photo: 'view',
   documentId: 'none',
   birthDate: 'none',
   contact: 'none',
@@ -95,6 +97,7 @@ const ENROLLMENT_STATUS_TONES: Record<$Enums.EnrollmentStatus, BadgeTone> = {
     StudentAttendanceReport,
     StudentActivity,
     Icon,
+    PersonPhoto,
   ],
   template: `
     @if (studentResource.isLoading()) {
@@ -111,11 +114,7 @@ const ENROLLMENT_STATUS_TONES: Record<$Enums.EnrollmentStatus, BadgeTone> = {
           <div uiCardBody>
             <div class="flex items-center justify-between">
               <div class="flex gap-3 items-center">
-                <div class="avatar avatar-placeholder">
-                  <div class="rounded-full h-12 text-white" [style.background]="student.color">
-                    <span class="text-lg">{{ student.initials }}</span>
-                  </div>
-                </div>
+                <app-person-photo [url]="photoUrl()" [name]="student.name" [initials]="student.initials" [color]="student.color" />
                 <div class="flex flex-col">
                   <div class="flex items-center gap-2">
                     <span class="font-semibold">{{ student.name }}</span>
@@ -621,6 +620,12 @@ export default class Student {
   public studentResource = httpResource<StudentView | null>(() =>
     isValidId(this.id()) ? `/api/v1/students/${this.id()}` : undefined,
   );
+
+  /** The official photo (PPL-001 FR .9); only asked for when the student has one, empty means initials. */
+  private photoResource = httpResource<{ url: string }>(() =>
+    isValidId(this.id()) && this.studentResource.value()?.hasPhoto ? `/api/v1/students/${this.id()}/photo` : undefined,
+  );
+  public photoUrl = computed(() => (this.photoResource.hasValue() ? this.photoResource.value().url || null : null));
 
   /** "N datos no se muestran a tu rol." under the header card; empty when nothing is hidden. */
   public hiddenMessage = computed(() =>

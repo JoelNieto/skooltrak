@@ -1,6 +1,6 @@
 import { canEditTeacher, hiddenTeacherSectionCount, isTeacherFieldEditable, TEACHER_SELF_FIELDS, TeacherSections } from './teacher-sections';
 
-const full: TeacherSections = { private: 'full', workEmail: true, courses: 'all', edit: 'full' };
+const full: TeacherSections = { photo: 'edit', private: 'full', workEmail: true, courses: 'all', edit: 'full' };
 
 describe('hiddenTeacherSectionCount', () => {
   it('is zero for a caller who sees everything', () => {
@@ -15,8 +15,8 @@ describe('hiddenTeacherSectionCount', () => {
   });
 
   it('counts a colleague without VIEW_STAFF_PRIVATE as one and a family member as three', () => {
-    expect(hiddenTeacherSectionCount({ private: 'none', workEmail: true, courses: 'all', edit: 'none' })).toBe(1);
-    expect(hiddenTeacherSectionCount({ private: 'none', workEmail: false, courses: 'family', edit: 'none' })).toBe(3);
+    expect(hiddenTeacherSectionCount({ photo: 'view', private: 'none', workEmail: true, courses: 'all', edit: 'none' })).toBe(1);
+    expect(hiddenTeacherSectionCount({ photo: 'view', private: 'none', workEmail: false, courses: 'family', edit: 'none' })).toBe(3);
   });
 });
 

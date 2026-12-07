@@ -167,12 +167,12 @@ describe('teacher profile — which row the caller gets', () => {
 
 describe('teacher profile — sections map (FR .5)', () => {
   it.each([
-    ['admin', callers.admin, { private: 'full', workEmail: true, courses: 'all', edit: 'full' }],
-    ['self', callers.self, { private: 'full', workEmail: true, courses: 'all', edit: 'self' }],
-    ['colleague', callers.colleague, { private: 'none', workEmail: true, courses: 'all', edit: 'none' }],
-    ['colleague with VIEW_STAFF_PRIVATE', callers.colleagueWithPrivate, { private: 'full', workEmail: true, courses: 'all', edit: 'none' }],
-    ['guardian', callers.guardian, { private: 'none', workEmail: false, courses: 'family', edit: 'none' }],
-    ['student', callers.student, { private: 'none', workEmail: false, courses: 'family', edit: 'none' }],
+    ['admin', callers.admin, { photo: 'edit', private: 'full', workEmail: true, courses: 'all', edit: 'full' }],
+    ['self', callers.self, { photo: 'edit', private: 'full', workEmail: true, courses: 'all', edit: 'self' }],
+    ['colleague', callers.colleague, { photo: 'view', private: 'none', workEmail: true, courses: 'all', edit: 'none' }],
+    ['colleague with VIEW_STAFF_PRIVATE', callers.colleagueWithPrivate, { photo: 'view', private: 'full', workEmail: true, courses: 'all', edit: 'none' }],
+    ['guardian', callers.guardian, { photo: 'view', private: 'none', workEmail: false, courses: 'family', edit: 'none' }],
+    ['student', callers.student, { photo: 'view', private: 'none', workEmail: false, courses: 'family', edit: 'none' }],
   ])('%s', async (_row, caller, sections) => {
     expect((await profile(caller)).sections).toEqual(sections);
   });
@@ -501,7 +501,7 @@ describe('guardians open their children\'s teachers (PPL-001 decision 2026-12-07
 
   it("a guardian opens their child's teacher: family fields only", async () => {
     const p = await profile(callers.guardian);
-    expect(p.sections).toEqual({ private: 'none', workEmail: false, courses: 'family', edit: 'none' });
+    expect(p.sections).toEqual({ photo: 'view', private: 'none', workEmail: false, courses: 'family', edit: 'none' });
     for (const field of PRIVATE) expect(p).not.toHaveProperty(field);
     expect(p.user).not.toHaveProperty('email');
     expect(ids(p.courses)).toEqual(['K1']);

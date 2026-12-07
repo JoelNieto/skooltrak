@@ -587,6 +587,8 @@ export class StudentsService {
       schoolId: true,
       classGroupId: true,
       userId: true,
+      photoKey: true,
+      photoUpdatedAt: true,
       createdAt: true,
       updatedAt: true,
       ...(sections.documentId !== 'none' ? { documentId: true } : {}),

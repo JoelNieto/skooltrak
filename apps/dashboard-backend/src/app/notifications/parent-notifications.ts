@@ -14,6 +14,7 @@ import { audienceMembers, channelStudentWhere } from '../communication/channel-a
  * - `ATTENDANCE_RECORDED`: the child was marked absent or late in a class; once per record and
  *   status, so saving the same list again sends nothing new.
  * - `GRADE_PUBLISHED`: a published grade has the child's score; once per (grade, child).
+ * - `PHOTO_PROPOSAL_REVIEWED`: the school approved or rejected the photo they proposed (PPL-001 FR .11); once per proposal.
  *
  * Nobody is notified of what they did themselves. Every function is safe to call after the write
  * committed; `notifyInBackground` keeps the caller from waiting or failing.
@@ -23,11 +24,12 @@ export const PARENT_NOTIFICATION = {
   CHANNEL_CONFIRMATION: 'CHANNEL_CONFIRMATION',
   ATTENDANCE_RECORDED: 'ATTENDANCE_RECORDED',
   GRADE_PUBLISHED: 'GRADE_PUBLISHED',
+  PHOTO_PROPOSAL_REVIEWED: 'PHOTO_PROPOSAL_REVIEWED',
 } as const;
 
 type Db = Pick<
   PrismaService,
-  'notification' | 'directConversation' | 'user' | 'channelPost' | 'student' | 'attendanceRecord' | 'grade' | 'parent'
+  'notification' | 'directConversation' | 'user' | 'channelPost' | 'student' | 'attendanceRecord' | 'grade' | 'parent' | 'studentPhotoProposal'
 >;
 
 const SNIPPET = 140;
@@ -290,4 +292,43 @@ export async function notifyGradePublished(
   });
   if (data.length) await db.notification.createMany({ data });
   return data.length;
+}
+
+// ── Photo proposals ───────────────────────────────────────────────────────
+
+/** Tells the proposing guardian the result of a reviewed photo proposal (PPL-001 FR .11); nothing if it is still pending. */
+export async function notifyPhotoProposalReviewed(db: Db, proposalId: string, actorUserId?: string | null): Promise<number> {
+  const proposal = await db.studentPhotoProposal.findUnique({
+    where: { id: proposalId },
+    select: {
+      id: true,
+      status: true,
+      rejectionReason: true,
+      organizationId: true,
+      studentId: true,
+      student: { select: { firstName: true, fatherName: true } },
+      parent: { select: { userId: true } },
+    },
+  });
+  const recipientId = proposal?.parent.userId;
+  if (!proposal || !recipientId || proposal.status === 'PENDING' || recipientId === actorUserId) return 0;
+  if ((await alreadySent(db, PARENT_NOTIFICATION.PHOTO_PROPOSAL_REVIEWED, [proposal.id])).size) return 0;
+  const name = childName(proposal.student);
+  const approved = proposal.status === 'APPROVED';
+  const reason = proposal.rejectionReason?.trim();
+  await db.notification.create({
+    data: {
+      recipientId,
+      type: PARENT_NOTIFICATION.PHOTO_PROPOSAL_REVIEWED,
+      title: approved ? 'Foto aprobada' : 'Foto no aprobada',
+      message: approved
+        ? `Aprobamos la foto de ${name}.`
+        : `No pudimos usar la foto de ${name}.${reason ? ` Motivo: ${snippet(reason)}` : ''}`,
+      relatedId: proposal.id,
+      organizationId: proposal.organizationId,
+      studentId: proposal.studentId,
+      link: notificationLink(`/students/${proposal.studentId}`, proposal.organizationId),
+    },
+  });
+  return 1;
 }

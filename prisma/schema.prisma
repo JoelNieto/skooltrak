@@ -47,6 +47,7 @@ model Organization {
   studentClassGroupHistory StudentClassGroupHistory[]
   channels                 Channel[]
   notifications            Notification[]
+  photoProposals           StudentPhotoProposal[]
   directConversations      DirectConversation[]
   familyAccounts           FamilyAccount[]
   payments                 Payment[]
@@ -99,6 +100,7 @@ model User {
   devices                DeviceRegistration[]
   profileReads           ProfileAccessLog[]
   photoConsentsRecorded  StudentPhotoConsent[]
+  photoProposalsReviewed StudentPhotoProposal[]
   channelsCreated        Channel[]                  @relation("ChannelCreatedBy")
   channelPosts           ChannelPost[]
   channelReplies         ChannelReply[]             @relation("ChannelReplyAuthor")
@@ -555,31 +557,33 @@ model Student {
   authTokens                AuthToken[]
   directConversations       DirectConversation[]
   photoConsent              StudentPhotoConsent?
+  photoProposals            StudentPhotoProposal[]
 
   @@map("students")
 }
 
 model Parent {
-  id             String                @id @default(cuid())
+  id             String                 @id @default(cuid())
   firstName      String
-  middleName     String                @default("")
+  middleName     String                 @default("")
   fatherName     String
-  motherName     String                @default("")
+  motherName     String                 @default("")
   documentId     String
   phone          String
   email          String
   relationship   String
-  occupation     String                @default("")
-  workPhone      String                @default("")
-  address        String                @default("")
+  occupation     String                 @default("")
+  workPhone      String                 @default("")
+  address        String                 @default("")
   organizationId String
-  organization   Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  organization   Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   students       Student[]
-  user           User?                 @relation(fields: [userId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  user           User?                  @relation(fields: [userId], references: [id], onDelete: SetNull, onUpdate: Cascade)
   userId         String?
   photoConsents  StudentPhotoConsent[]
-  createdAt      DateTime              @default(now())
-  updatedAt      DateTime              @updatedAt
+  photoProposals StudentPhotoProposal[]
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
 
   /// A parent (User) may hold one profile per Organization (federated cross-org identity)
   @@unique([userId, organizationId])
@@ -1835,6 +1839,13 @@ enum PhotoConsentStatus {
   PENDING
 }
 
+/// PPL-001 FR .11: where a guardian's photo proposal stands.
+enum PhotoProposalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum EnrollmentStatus {
   ACTIVE
   CANDIDATE
@@ -2135,4 +2146,30 @@ model StudentPhotoConsent {
   updatedAt         DateTime           @updatedAt
 
   @@map("student_photo_consents")
+}
+
+/// PPL-001 FR .11 / BR .9: a guardian's proposed photo for their child. A guardian has at most one PENDING
+/// proposal per child (a new one replaces it, enforced in code); reviewed ones stay as history.
+model StudentPhotoProposal {
+  id              String              @id @default(cuid())
+  organizationId  String
+  organization    Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  studentId       String
+  student         Student             @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  parentId        String
+  parent          Parent              @relation(fields: [parentId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  /// Under `profile-photos/proposals/{studentId}/{parentId}/`.
+  photoKey        String
+  status          PhotoProposalStatus @default(PENDING)
+  rejectionReason String?
+  /// The approver or rejecter; null once that user is deleted.
+  reviewedById    String?
+  reviewedBy      User?               @relation(fields: [reviewedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  reviewedAt      DateTime?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  @@index([organizationId, status, createdAt])
+  @@index([studentId, parentId, status])
+  @@map("student_photo_proposals")
 }

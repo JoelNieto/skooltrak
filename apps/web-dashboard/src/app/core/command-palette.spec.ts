@@ -15,7 +15,7 @@ const PAGES = [
   { label: 'Calificaciones', icon: 'star', link: ['/', 'grades'] },
 ];
 
-const ALL_PERMISSIONS = ['VIEW_STUDENTS', 'VIEW_COURSES', 'VIEW_CLASS_GROUPS'];
+const ALL_PERMISSIONS = ['VIEW_STUDENTS', 'VIEW_COURSES', 'VIEW_ASSIGNMENTS', 'VIEW_CLASS_GROUPS'];
 
 describe('CommandPalette (DSG-001-S09)', () => {
   const role = signal<string | undefined>('ORG_ADMIN');
@@ -85,10 +85,10 @@ describe('CommandPalette (DSG-001-S09)', () => {
 
   describe('who gets which results', () => {
     it('gives admins and teachers every kind', () => {
-      expect(palette.kinds()).toEqual(['students', 'courses', 'groups']);
+      expect(palette.kinds()).toEqual(['students', 'courses', 'assignments', 'groups']);
       role.set('TEACHER');
       permissions.set(ALL_PERMISSIONS);
-      expect(palette.kinds()).toEqual(['students', 'courses', 'groups']);
+      expect(palette.kinds()).toEqual(['students', 'courses', 'assignments', 'groups']);
     });
 
     it('asks office staff for groups only, never students or courses', () => {
@@ -189,13 +189,15 @@ describe('CommandPalette (DSG-001-S09)', () => {
       await vi.advanceTimersByTimeAsync(1);
       const calls = requested();
       expect(calls.map((c) => c.request.url).sort()).toEqual([
+        '/api/v1/assignments/mentionable',
         '/api/v1/class-groups',
         '/api/v1/courses',
         '/api/v1/students',
       ]);
       for (const c of calls) {
         expect(c.request.params.get('search')).toBe('Ana');
-        expect(c.request.params.get('pageSize')).toBe('5');
+        // `mentionable` answers an array with its own cap; the palette trims it to 5.
+        expect(c.request.params.get('pageSize')).toBe(c.request.url.endsWith('mentionable') ? null : '5');
       }
     });
 
@@ -244,6 +246,7 @@ describe('CommandPalette (DSG-001-S09)', () => {
       http
         .expectOne((r) => r.url === '/api/v1/class-groups')
         .flush({ data: [{ id: 'g1', name: '7°A E2E', studyPlan: { name: '7° E2E' } }] });
+      http.expectOne((r) => r.url === '/api/v1/assignments/mentionable').flush([]);
       fixture.detectChanges();
       expect(groupTitles()).toEqual(['Alumnos', 'Cursos', 'Grupos']);
       expect(optionTexts()).toEqual(['Ana E2E7°A E2E', 'Matemáticas 7° E2E7° E2E · Tomás Docente', '7°A E2E7° E2E']);
@@ -253,7 +256,7 @@ describe('CommandPalette (DSG-001-S09)', () => {
       open();
       await type('zzz');
       await vi.advanceTimersByTimeAsync(200);
-      for (const c of requested()) c.flush({ data: [] });
+      for (const c of requested()) c.flush(c.request.url.endsWith('mentionable') ? [] : { data: [] });
       fixture.detectChanges();
       expect(el().textContent).toContain('Sin resultados para «zzz»');
       expect(el().querySelectorAll('[role="option"]')).toHaveLength(0);
@@ -277,6 +280,102 @@ describe('CommandPalette (DSG-001-S09)', () => {
       expect(el().textContent).toContain('No se pudo buscar en Alumnos');
       expect(groupTitles()).toEqual(['Alumnos', 'Cursos']);
       expect(optionTexts()).toContain('Anatomía');
+    });
+  });
+
+  describe('assignments (ACA-003-S05)', () => {
+    const fracciones = { id: 'a1', key: 'MAT7-12', title: 'Guía 4: fracciones', courseName: 'Matemáticas 7°' };
+    const other = { id: 'a2', key: 'MAT7-120', title: 'Guía 9', courseName: 'Matemáticas 7°' };
+    const mentionable = () => http.expectOne((r) => r.url === '/api/v1/assignments/mentionable');
+
+    /** Types `text`, waits out the pause and answers every endpoint but `mentionable` with nothing. */
+    async function search(text: string) {
+      open();
+      await type(text);
+      await vi.advanceTimersByTimeAsync(200);
+      for (const c of http.match((r) => r.url !== '/api/v1/assignments/mentionable')) c.flush({ data: [] });
+    }
+
+    it('asks for the kind only with VIEW_ASSIGNMENTS; office staff get no request and no group @FR-ACA-003.5', async () => {
+      role.set('TEACHER');
+      permissions.set(['VIEW_STUDENTS', 'VIEW_COURSES']);
+      expect(palette.kinds()).toEqual(['students', 'courses']);
+      role.set('STAFF');
+      permissions.set(['VIEW_STUDENTS', 'VIEW_CLASS_GROUPS']);
+      expect(palette.kinds()).toEqual(['groups']);
+      open();
+      await type('mat7-12');
+      await vi.advanceTimersByTimeAsync(200);
+      expect(requested().map((c) => c.request.url)).toEqual(['/api/v1/class-groups']);
+      expect(groupTitles()).not.toContain('Asignaciones');
+    });
+
+    it('asks mentionable with the query only, no context', async () => {
+      await search('mat7-12');
+      const req = mentionable();
+      expect(req.request.params.keys()).toEqual(['search']);
+      expect(req.request.params.get('search')).toBe('mat7-12');
+      req.flush([]);
+    });
+
+    it('lists the title with "KEY · course" and opens /assignments/{KEY} @FR-ACA-003.5', async () => {
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      await search('mat7-12');
+      mentionable().flush([fracciones]);
+      fixture.detectChanges();
+      expect(groupTitles()).toEqual(['Asignaciones']);
+      expect(optionTexts()).toEqual(['Guía 4: fracciones' + 'MAT7-12 · Matemáticas 7°']);
+      press('Enter');
+      expect(navigate).toHaveBeenCalledWith(['/assignments', 'MAT7-12']);
+      expect(palette.isOpen()).toBe(false);
+    });
+
+    it('puts the exact full key first, whatever the order of the answer', async () => {
+      await search('mat7-12');
+      mentionable().flush([other, fracciones]);
+      fixture.detectChanges();
+      expect(optionTexts()).toEqual([
+        'Guía 4: fraccionesMAT7-12 · Matemáticas 7°',
+        'Guía 9MAT7-120 · Matemáticas 7°',
+      ]);
+      expect(input().getAttribute('aria-activedescendant')).toBe('command-palette-assignments-a1');
+    });
+
+    it('keeps the answer order when the query is not a whole key, and shows at most 5', async () => {
+      await search('guía');
+      mentionable().flush(
+        Array.from({ length: 8 }, (_, i) => ({ id: `a${i}`, key: `MAT7-${i + 1}`, title: `Guía ${i}`, courseName: 'M' })),
+      );
+      fixture.detectChanges();
+      expect(optionTexts().map((t) => t.slice(0, 6))).toEqual(['Guía 0', 'Guía 1', 'Guía 2', 'Guía 3', 'Guía 4']);
+    });
+
+    it('shows a failed Asignaciones group without hiding the others @FR-ACA-003.5', async () => {
+      open();
+      await type('Ana');
+      await vi.advanceTimersByTimeAsync(200);
+      mentionable().flush('boom', { status: 500, statusText: 'Server Error' });
+      http.expectOne((r) => r.url === '/api/v1/students').flush({ data: [{ id: 's1', name: 'Ana E2E' }] });
+      http.expectOne((r) => r.url === '/api/v1/courses').flush({ data: [] });
+      http.expectOne((r) => r.url === '/api/v1/class-groups').flush({ data: [] });
+      fixture.detectChanges();
+      expect(el().textContent).toContain('No se pudo buscar en Asignaciones');
+      expect(groupTitles()).toEqual(['Alumnos', 'Asignaciones']);
+      expect(optionTexts()).toContain('Ana E2E');
+    });
+
+    it('does not fail the group when another kind fails', async () => {
+      open();
+      await type('Ana');
+      await vi.advanceTimersByTimeAsync(200);
+      http.expectOne((r) => r.url === '/api/v1/students').flush('boom', { status: 500, statusText: 'Server Error' });
+      http.expectOne((r) => r.url === '/api/v1/courses').flush({ data: [] });
+      http.expectOne((r) => r.url === '/api/v1/class-groups').flush({ data: [] });
+      mentionable().flush([fracciones]);
+      fixture.detectChanges();
+      expect(groupTitles()).toEqual(['Alumnos', 'Asignaciones']);
+      expect(el().textContent).toContain('No se pudo buscar en Alumnos');
+      expect(el().textContent).not.toContain('No se pudo buscar en Asignaciones');
     });
   });
 

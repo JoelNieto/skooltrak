@@ -35,6 +35,7 @@ import type {
   ApplyChangeRequestInput,
   AssignInboxInput,
   AssignmentSubmissionsControllerMyAssignmentSubmissionParams,
+  AssignmentsControllerFindAllParams,
   AssignmentsControllerFindAssignmentByCourseIdParams,
   AssignmentsControllerFindAssignmentBySchoolIdParams,
   AssignmentsControllerFindAssignmentDatesByCourseIdParams,
@@ -7497,34 +7498,36 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
 /**
  * @summary List the organization's assignments
  */
- assignmentsControllerFindAll<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
- assignmentsControllerFindAll<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- assignmentsControllerFindAll<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+ assignmentsControllerFindAll<TData = void>(params?: AssignmentsControllerFindAllParams, options?: HttpClientBodyOptions): Observable<TData>;
+ assignmentsControllerFindAll<TData = void>(params?: AssignmentsControllerFindAllParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ assignmentsControllerFindAll<TData = void>(params?: AssignmentsControllerFindAllParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   assignmentsControllerFindAll<TData = void>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    params?: AssignmentsControllerFindAllParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
     if (options?.observe === 'events') {
       return this.http.get<TData>(
       `/api/v1/assignments`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
+        params: filteredParams,}
     );
     }
 
     if (options?.observe === 'response') {
       return this.http.get<TData>(
       `/api/v1/assignments`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
+        params: filteredParams,}
     );
     }
 
     return this.http.get<TData>(
       `/api/v1/assignments`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
-      }
+        params: filteredParams,}
     );
   }
 

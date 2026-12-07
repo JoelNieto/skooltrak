@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [PPL-002](../frd/PPL-002-student-profile-and-form.md) |
 | **Implements** | FR-PPL-002.10 · BR-PPL-002.2 (emergency contact), .5 |
-| **Status** | Ready for review |
+| **Status** | Done |
 | **Branch** | `claude/PPL-002-S03-emergency-contacts` (stacked on S02, #197) |
 | **Estimate** | ≤ 2 days |
 

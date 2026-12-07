@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [PPL-002](../frd/PPL-002-student-profile-and-form.md) |
 | **Implements** | FR-PPL-002.12 (and the *Apoyos de aprendizaje* card of .5) |
-| **Status** | Ready for review (#201) |
+| **Status** | Done |
 | **Branch** | `claude/PPL-002-S05-learning-supports` (stacked on S04, #199) |
 | **Estimate** | ≤ 1 day |
 

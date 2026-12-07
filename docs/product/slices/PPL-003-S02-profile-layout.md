@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [PPL-003](../frd/PPL-003-teacher-profile-and-form.md) |
 | **Implements** | FR-PPL-003.1, .2, .4, .7 |
-| **Status** | Built (2026-12-07) |
+| **Status** | Ready for review (#208) |
 | **Branch** | `claude/PPL-003-S02-teacher-profile-layout` |
 | **Estimate** | ≤ 3 days |
 

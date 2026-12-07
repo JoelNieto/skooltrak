@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { E2E_API_PORT, E2E_MOBILE_PORT } from '../../scripts/e2e-env';
 import { data, E2E_PASSWORD, personas } from '../support/fixtures';
-import { navigateInApp, signIn } from './mobile-helpers';
+import { navigateInApp, signIn, chooseChild, childPill, openChildSwitcher } from './mobile-helpers';
 
 /**
  * MOB-003-S01: Inicio for guardians. Paula (`parent`) has Ana (overdue work + charge due soon) and
@@ -18,10 +18,14 @@ test('Inicio opens on Todos with every child’s alerts, each naming its child @
   await expect(page).toHaveURL(/\/home$/);
   await expect(page.getByRole('heading', { name: `Hola, ${personas.parent.firstName}` })).toBeVisible();
 
-  const switcher = page.getByRole('group', { name: 'Elegir hijo' });
-  await expect(switcher.getByRole('button', { name: /Todos/ })).toHaveAttribute('aria-pressed', 'true');
-  await expect(switcher.getByRole('button', { name: new RegExp(`${ana}, 2 alertas`) })).toBeVisible();
-  await expect(switcher.getByRole('button', { name: new RegExp(beto) })).toBeVisible();
+  // MOB-005: the pill says "Todos los hijos"; the sheet lists each child with their alerts.
+  await expect(childPill(page)).toContainText('Todos los hijos');
+  const sheet = await openChildSwitcher(page);
+  await expect(sheet.getByRole('radio', { name: /^Todos los hijos/ })).toHaveAttribute('aria-checked', 'true');
+  await expect(sheet.getByRole('radio', { name: new RegExp(`^${ana}.*2 alertas`) })).toBeVisible();
+  await expect(sheet.getByRole('radio', { name: new RegExp(`^${beto}`) })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
 
   const alerts = page.getByRole('region', { name: 'Requiere tu atención · Todos' });
   // Both children have the overdue essay: Ana's one alert, Beto's "2 tareas vencidas".
@@ -39,7 +43,7 @@ test('focusing one child shows what the web parent home shows, each thing once, 
   page,
 }) => {
   await signIn(page, personas.parent.email);
-  await page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(ana) }).click();
+  await chooseChild(page, new RegExp(ana));
 
   const alerts = page.getByRole('region', { name: `Requiere tu atención · ${data.relatedStudents[0]}` });
   await expect(alerts.getByText('Pago próximo a vencer')).toBeVisible();
@@ -76,9 +80,7 @@ test('focusing one child shows what the web parent home shows, each thing once, 
   await page.getByTestId('account-link').click();
   await expect(page.getByTestId('account')).toBeVisible();
   await navigateInApp(page, '/home');
-  await expect(
-    page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(ana) }),
-  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(childPill(page)).toContainText(ana.split(' ')[0]);
 });
 
 test('a guardian sees only their own children: another family’s child is refused @BR-MOB-003.1', async ({ request }) => {
@@ -110,11 +112,16 @@ test('a guardian with children in two organizations sees both in Todos @FR-MOB-0
   await expect(page).toHaveURL(/\/schools$/);
   await page.getByTestId('school-picker').getByRole('button', { name: new RegExp(marta.schools[0].school) }).click();
   await expect(page).toHaveURL(/\/home$/);
-  const switcher = page.getByRole('group', { name: 'Elegir hijo' });
   for (const s of marta.schools) {
-    // The school shows in the detail line under the row, since the children are in more than one.
-    await switcher.getByRole('button', { name: new RegExp(`${s.child} ${marta.lastName}`) }).click();
-    await expect(page.getByTestId('child-detail')).toContainText(s.school);
+    // The sheet names each child's school, and groups by school since the children are in more than one.
+    await chooseChild(page, new RegExp(`${s.child} ${marta.lastName}`));
+    const sheet = await openChildSwitcher(page);
+    await expect(sheet.getByTestId('switcher-school')).toHaveCount(marta.schools.length);
+    const row = sheet.getByRole('radio', { name: new RegExp(`${s.child} ${marta.lastName}`) });
+    await expect(row).toHaveAttribute('aria-checked', 'true');
+    await expect(row).toHaveAccessibleName(new RegExp(s.school));
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
   }
 });
 

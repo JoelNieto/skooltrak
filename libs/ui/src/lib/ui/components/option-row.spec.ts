@@ -92,4 +92,30 @@ describe('OptionRow', () => {
     radios()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
     expect(host.chosen()).toBe('Dani');
   });
+
+  it('with selectOnArrow off, arrows only move focus', () => {
+    TestBed.resetTestingModule();
+    @Component({
+      imports: [OptionRow, OptionGroup],
+      template: `
+        <div uiOptionGroup [selectOnArrow]="false" aria-label="Hijo">
+          <ui-option-row title="Ana" label="Ana, 4.° B" (click)="clicks = clicks + 1" />
+          <ui-option-row title="Beto" (click)="clicks = clicks + 1" />
+        </div>
+      `,
+    })
+    class NoSelect {
+      clicks = 0;
+    }
+    TestBed.configureTestingModule({ imports: [NoSelect] });
+    const fixture = TestBed.createComponent(NoSelect);
+    fixture.detectChanges();
+    const radios = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button[role="radio"]')];
+    expect(radios[0].getAttribute('aria-label')).toBe('Ana, 4.° B');
+    expect(radios[1].hasAttribute('aria-label')).toBe(false);
+    radios[0].focus();
+    radios[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(radios[1]);
+    expect(fixture.componentInstance.clicks).toBe(0);
+  });
 });

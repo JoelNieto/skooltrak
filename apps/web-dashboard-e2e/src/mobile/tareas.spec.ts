@@ -1,7 +1,7 @@
 import { expect, Page, test } from '@playwright/test';
 import { E2E_API_PORT, E2E_MOBILE_PORT } from '../../scripts/e2e-env';
 import { data, E2E_PASSWORD, personas } from '../support/fixtures';
-import { signIn } from './mobile-helpers';
+import { signIn, chooseChild, childPill } from './mobile-helpers';
 
 /**
  * MOB-003-S09: Tareas, week by week. Paula's Ana has, in the teacher's course, an essay overdue by
@@ -19,7 +19,7 @@ async function openTareas(page: Page) {
   await signIn(page, personas.parent.email);
   await expect(page).toHaveURL(/\/home$/);
   await page.getByTestId('courses-tab').click();
-  await page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(ana) }).click();
+  await chooseChild(page, new RegExp(ana));
   await page.getByTestId('tareas-link').click();
   await expect(page.getByTestId('tareas')).toBeVisible();
 }
@@ -28,10 +28,7 @@ test('Tareas opens on the child and the current week, filters, moves by week and
   page,
 }) => {
   await openTareas(page);
-  await expect(page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(ana) })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(childPill(page)).toContainText(ana.split(' ')[0]);
   await expect(page.getByRole('list', { name: 'Días de la semana' }).locator('li.today')).toHaveCount(1);
 
   const row = (title: string) => page.getByTestId('tareas').getByRole('link').filter({ hasText: title });
@@ -77,10 +74,7 @@ test('a course’s Calendario and Inicio’s overdue alert open Tareas on that c
   const alerts = page.getByRole('region', { name: 'Requiere tu atención · Todos' });
   await alerts.getByRole('button', { name: `${ana}: Tarea vencida` }).click();
   await expect(page).toHaveURL(/\/tareas\?child=/);
-  await expect(page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(ana) })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(childPill(page)).toContainText(ana.split(' ')[0]);
 
   await page.getByTestId('courses-tab').click();
   await page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: subject }).click();

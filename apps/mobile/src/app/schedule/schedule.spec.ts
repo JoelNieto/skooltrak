@@ -6,6 +6,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { MySchools } from '../core/my-schools';
 import { Session } from '../core/session';
+import { switcherPill, switcherRow } from '../family/switcher-testing';
 import { Schedule, scheduleStrip } from './schedule';
 
 const children: ParentChildrenResponse = {
@@ -170,10 +171,10 @@ describe('Schedule (MOB-003-S07)', () => {
     expect(el.textContent).toContain('Sin grupo asignado');
     expect(choose).toHaveBeenCalledWith(expect.objectContaining({ id: 'sch-2' }));
 
-    const ana = [...el.querySelectorAll<HTMLButtonElement>('[aria-label="Elegir hijo"] button')].find((b) =>
-      b.textContent?.includes('Ana'),
-    );
-    ana?.click();
+    expect(switcherPill(el)?.textContent).toContain('Nico');
+    switcherPill(el)?.click();
+    await settle();
+    switcherRow(el, 'Ana')?.click();
     await settle();
     scheduleRequest('ana').flush({ ...week, slots: [] });
     await settle();

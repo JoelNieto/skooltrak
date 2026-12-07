@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [MOB-005](../frd/MOB-005-bottom-sheets.md) |
 | **Implements** | FR-MOB-005.1, .2, .3, .4, .5 · BR-MOB-005.4, .5 |
-| **Status** | Proposed |
+| **Status** | Done |
 | **Branch** | `feat/MOB-005-S01-sheet-primitives` |
 | **Estimate** | 2–3 days |
 

@@ -1,6 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 import { data, personas } from '../support/fixtures';
-import { navigateInApp, signIn } from './mobile-helpers';
+import { navigateInApp, signIn, chooseChild } from './mobile-helpers';
 
 /**
  * DSG-001-S06: lists are inset grouped lists (16 pt from each edge, rounded, on the page), and a
@@ -39,7 +39,7 @@ test('Cursos’ Materias is an inset group @FR-DSG-001.10', async ({ page }) => 
   await expect(page).toHaveURL(/\/home$/);
   await page.getByTestId('courses-tab').click();
   await expect(page.getByTestId('courses')).toBeVisible();
-  await page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(ana) }).click();
+  await chooseChild(page, new RegExp(ana));
   await expectInset(page.getByRole('region', { name: 'Materias' }).getByRole('list'));
 });
 
@@ -47,7 +47,7 @@ test('a Cursos row shows one chip, and the pending count is in the teacher’s l
   await signIn(page, personas.parent.email);
   await expect(page).toHaveURL(/\/home$/);
   await page.getByTestId('courses-tab').click();
-  await page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(ana) }).click();
+  await chooseChild(page, new RegExp(ana));
 
   const row = page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: subject });
   await expect(row.locator('.badge')).toHaveCount(1);

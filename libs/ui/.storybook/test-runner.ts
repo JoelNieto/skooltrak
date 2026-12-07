@@ -5,7 +5,7 @@ import type { TestRunnerConfig } from '@storybook/test-runner';
  * "Dialog at 768 px"); the test runner does not apply it, so size the page the same way before
  * each of those stories renders. Other stories keep Playwright's default.
  */
-const PHONE_TITLES = new Set(['Patterns/Sheet', 'Primitives/Option row', 'Primitives/Avatar', 'Primitives/Selector pill']);
+const PHONE_TITLES = new Set(['Patterns/Sheet', 'Primitives/Option row', 'Primitives/Avatar', 'Primitives/Selector pill', 'Patterns/Child switcher sheet']);
 
 const config: TestRunnerConfig = {
   async preVisit(page, context) {

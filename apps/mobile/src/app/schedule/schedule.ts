@@ -24,7 +24,7 @@ import { Router, RouterLink } from '@angular/router';
 import { MySchools } from '../core/my-schools';
 import { Session } from '../core/session';
 import { CourseAvatar } from '../courses/course-avatar';
-import { ChildSwitcher } from '../home/child-switcher';
+import { ChildSwitcherPill } from '../home/child-switcher-sheet';
 import { ListSkeleton } from '../core/list-skeleton';
 import { goBack } from '../core/back-button';
 import { refreshable } from '../core/screen-refresh';
@@ -44,7 +44,7 @@ const FALLBACK_KEYS = ['skooltrak.courses.child', 'skooltrak.home.selection'];
  */
 @Component({
   selector: 'mob-schedule',
-  imports: [Alert, Badge, Button, ChildSwitcher, CourseAvatar, DayStrip, EmptyState, Icon, ListSkeleton, RouterLink, Skeleton],
+  imports: [Alert, Badge, Button, ChildSwitcherPill, CourseAvatar, DayStrip, EmptyState, Icon, ListSkeleton, RouterLink, Skeleton],
   template: `
     <div class="page" data-testid="schedule">
       <div class="head">
@@ -70,13 +70,7 @@ const FALLBACK_KEYS = ['skooltrak.courses.child', 'skooltrak.home.selection'];
             />
           </div>
         } @else {
-          <mob-child-switcher
-            [children]="data.children"
-            [selected]="selected() ?? ''"
-            [showAll]="false"
-            [showAlerts]="false"
-            (choose)="select($event)"
-          />
+          <mob-child-switcher-sheet [children]="data.children" [selected]="selected() ?? ''" (choose)="select($event)" />
 
           @if (schedule.error()) {
             <div uiAlert tone="danger" class="mx">

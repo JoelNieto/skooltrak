@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { data, personas } from '../support/fixtures';
-import { navigateInApp, signIn } from './mobile-helpers';
+import { navigateInApp, signIn, chooseChild } from './mobile-helpers';
 
 /**
  * MOB-003-S06: offline reading. Paula loads Mensajes, her conversation with Tomás about Ana and
@@ -29,7 +29,7 @@ test('what Paula loaded stays readable offline, read-only, with a banner @FR-MOB
   await expect(bubbles.first()).toBeVisible();
   const conversationUrl = new URL(page.url()).pathname;
   await navigateInApp(page, '/home');
-  await page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(ana) }).click();
+  await chooseChild(page, new RegExp(ana));
   await page.getByTestId('schedule-link').click();
   await expect(page.getByRole('list', { name: 'Clases' }).getByRole('link').first()).toContainText(subject);
   await expect(page.getByTestId('offline-banner')).toHaveCount(0);

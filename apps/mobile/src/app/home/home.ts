@@ -16,7 +16,8 @@ import { HomeBar } from '../family/home-bar';
 import { Session } from '../core/session';
 import { AttentionItem, AttentionList, inAppAlert } from './attention-list';
 import { ChildDetail } from './child-detail';
-import { ALL_CHILDREN, ChildSwitcher, HomeSelection } from './child-switcher';
+import { ALL_CHILDREN, HomeSelection } from './child-switcher';
+import { ChildSwitcherPill } from './child-switcher-sheet';
 import { ListSkeleton } from '../core/list-skeleton';
 import { refreshable } from '../core/screen-refresh';
 import { AgendaItem, WorkAgenda } from './work-agenda';
@@ -43,7 +44,7 @@ type ChildResult = { studentId: string; name: string; home: ParentChildHomeRespo
     AttentionList,
     Button,
     ChildDetail,
-    ChildSwitcher,
+    ChildSwitcherPill,
     EmptyState,
     ListSkeleton,
     HomeBar,
@@ -73,7 +74,13 @@ type ChildResult = { studentId: string; name: string; home: ParentChildHomeRespo
             />
           </div>
         } @else {
-          <mob-child-switcher [children]="data.children" [selected]="selection()" (choose)="select($event)" />
+          <mob-child-switcher-sheet
+            [children]="data.children"
+            [selected]="selection()"
+            [showAll]="true"
+            [showAlerts]="true"
+            (choose)="select($event)"
+          />
 
           <div class="mx body">
             @if (selection() === all) {

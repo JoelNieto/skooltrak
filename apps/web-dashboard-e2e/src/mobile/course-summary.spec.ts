@@ -1,6 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 import { data, personas } from '../support/fixtures';
-import { signIn, transitionsDone } from './mobile-helpers';
+import { signIn, transitionsDone, chooseChild } from './mobile-helpers';
 
 /**
  * DSG-001-S05: the course page summarises. A deep header with the schedule as the link to Horario,
@@ -66,10 +66,7 @@ async function openCourse(page: Page, patch: (body: Detail) => void = () => unde
   await expect(page).toHaveURL(/\/home$/);
   await page.getByTestId('courses-tab').click();
   await expect(page.getByTestId('courses')).toBeVisible();
-  await page
-    .getByRole('group', { name: 'Elegir hijo' })
-    .getByRole('button', { name: new RegExp(ana) })
-    .click();
+  await chooseChild(page, new RegExp(ana));
   await page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: subject }).click();
   await expect(page.getByTestId('course-detail')).toBeVisible();
   await transitionsDone(page);

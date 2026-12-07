@@ -18,6 +18,11 @@ export type OptionMode = 'check' | 'radio';
 })
 export class OptionGroup {
   readonly #host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  /**
+   * Arrow keys also choose the row they land on, as a native radio group does. Turn it off when
+   * choosing closes the list (a sheet): the arrows then only move focus and Enter or Space chooses.
+   */
+  readonly selectOnArrow = input(true);
 
   protected onKeydown(event: KeyboardEvent): void {
     const keys = ['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft', 'Home', 'End'];
@@ -36,7 +41,7 @@ export class OptionGroup {
             ? (current + 1) % radios.length
             : (current - 1 + radios.length) % radios.length;
     radios[next].focus();
-    radios[next].click();
+    if (this.selectOnArrow()) radios[next].click();
   }
 }
 
@@ -66,6 +71,7 @@ export class OptionGroup {
       [class.bg-action-subtle]="selected() && mode() === 'check'"
       [class.hover:bg-action-subtle]="selected() && mode() === 'check'"
       [attr.aria-checked]="selected()"
+      [attr.aria-label]="label() ?? null"
       [disabled]="disabled()"
     >
       <ng-content select="[uiOptionLead]" />
@@ -109,4 +115,6 @@ export class OptionRow {
   readonly mode = input<OptionMode>('check');
   readonly selected = input(false);
   readonly disabled = input(false);
+  /** The accessible name when the visible text alone is not enough ("Sofía Herrera, 4.° B, Colegio San Agustín, 3 alertas"). */
+  readonly label = input<string>();
 }

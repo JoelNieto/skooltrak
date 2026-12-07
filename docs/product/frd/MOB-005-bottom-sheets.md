@@ -117,14 +117,14 @@ For every story above:
 - Pickers for teachers and students: MOB-006 and MOB-007 reuse the `libs/ui` components in their own slices. `ui-recipient-sheet` is the guardian's; the teacher's family picker is its own pattern (MOB-006 FR .12).
 
 ## 10. Open questions
-- [ ] The pill replaces DSG-001 FR .7's avatar row on the phone. Keep the row on screens with two children (where it fits), or always use the pill? *Proposal: always the pill, so the header is the same everywhere.*
-- [ ] Should the switcher on Cursos, Tareas and Horario show the alert counts too, or only on Inicio (as the dots today)? *Proposal: only Inicio.*
+- [x] The pill replaces DSG-001 FR .7's avatar row on the phone. Keep the row on screens with two children (where it fits), or always use the pill? *Proposal: always the pill, so the header is the same everywhere.* Decided 2026-12-07: always the pill, even with two children.
+- [x] Should the switcher on Cursos, Tareas and Horario show the alert counts too, or only on Inicio (as the dots today)? *Proposal: only Inicio.* Decided 2026-12-07: only Inicio.
 - [ ] At eight-plus recipients the search appears (FR .13). Is eight the right threshold?
-- [ ] Group the switcher by school always, or only when the family spans several schools (FR .7)? *Proposal: only when several.*
+- [x] Group the switcher by school always, or only when the family spans several schools (FR .7)? *Proposal: only when several.* Decided 2026-12-07: only when several.
 
 ## 11. Slices
 | Slice | Title | FRs | Status |
 |---|---|---|---|
-| [MOB-005-S01](../slices/MOB-005-S01-sheet-primitives.md) | `libs/ui`: sheet, option row, avatar and selector pill, with stories | .1 .2 .3 .4 .5 | Proposed |
-| MOB-005-S02 | The child switcher in a sheet, on Inicio, Cursos, Tareas and Horario (with its pattern story) | .6 .7 .8 .9 · BR .2 .3 | Proposed |
+| [MOB-005-S01](../slices/MOB-005-S01-sheet-primitives.md) | `libs/ui`: sheet, option row, avatar and selector pill, with stories | .1 .2 .3 .4 .5 | Done |
+| [MOB-005-S02](../slices/MOB-005-S02-child-switcher-sheet.md) | The child switcher in a sheet, on Inicio, Cursos, Tareas and Horario (with its pattern story) | .6 .7 .8 .9 · BR .2 .3 | In review |
 | MOB-005-S03 | *Escribir* picks the child and the recipient in a sheet, then opens the composer (with its pattern story) | .10–.16 · BR .1 | Proposed |

@@ -86,3 +86,13 @@ Scenario: stats access
 **Guardian access:** the seeded `PARENT` role holds `VIEW_GRADES` but not `VIEW_STUDENTS`. So the profile, summary and guardian photo routes accept either permission:
 - the photo, the batch photo URLs and the proposal upload, propose and *mine* routes;
 - the access checks in the services still decide which student a caller may see.
+
+## Decisions (2026-12-07)
+- **Teacher attendance scope:** on a student profile, a course teacher's *Asistencia* tab shows only the attendance of their own classes.
+  - `GET /attendance/records/by-student/:id` and `GET /attendance/stats/by-student/:id` now take the PPL-001 row and `courseIds` from `StudentsService.resolveAccess` and filter the records by `attendanceSession.courseId`.
+  - The homeroom teacher (`grades: 'all'`), admins, the student and linked guardians see everything, as before.
+  - A teacher with no tie to the student (neither homeroom nor an active course) gets 403. Before, any teacher of the organization could read these routes.
+- **Role permissions source of truth:** the seed script (`prisma/scripts/seed-roles-permissions.ts`) decides the default roles' permissions.
+  - `DEFAULT_ROLE_PERMISSIONS` now matches it: `STUDENT` gained `VIEW_SCHOOLS`, `VIEW_TEACHERS` and `VIEW_STUDENTS`.
+  - `VIEW_STORE` stays on `TEACHER`, `STUDENT` and `PARENT`: it is not in the seed's permission list, but the store routes require it and `prisma/scripts/add-store-permissions.ts` grants it.
+  - `permissions.constants.spec.ts` (libs/auth) parses the seed and fails if the two drift; it skips only `VIEW_STORE` and `MANAGE_STORE`.

@@ -158,7 +158,7 @@ Side effects: notification to the guardian when a proposal is approved or reject
 |---|---|---|---|
 | PPL-001-S01 | Teachers open only their own students; profile returns sections by role (no schema change) | .1, .2, .4, .5 | In review (#184) |
 | PPL-001-S02 | Seed `VIEW_STUDENT_HEALTH`, `VIEW_STUDENT_CONTACT`, `VIEW_STAFF_PRIVATE`; teacher profile scoped; sensitive-read log | .3, .6 | In review (#186) |
-| PPL-001-S03 | Official student and teacher photos (upload, remove, avatar resolution) + `MANAGE_PROFILE_PHOTOS` | .7, .8, .9 | Proposed |
+| PPL-001-S03 | Official student and teacher photos (upload, remove, avatar resolution) + `MANAGE_PROFILE_PHOTOS` | .7, .8, .9 | In review (#187) |
 | PPL-001-S04 | Image consent on the student form; photo hidden without it | .10 | Proposed |
 | PPL-001-S05 | Guardian photo proposals and admin review | .11 | Proposed |
 | PPL-001-S06 | Initials for students in channels for non-staff | .12 | Proposed |

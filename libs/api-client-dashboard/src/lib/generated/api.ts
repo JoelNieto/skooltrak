@@ -4893,7 +4893,7 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
   }
 
 /**
- * @summary Update teacher
+ * @summary Update teacher: MANAGE_TEACHERS edits everything the caller can read; the teacher themself edits only their own fields (`sections.edit`)
  */
  teachersControllerUpdate<TData = void>(updateTeacherInput: UpdateTeacherInput, options?: HttpClientBodyOptions): Observable<TData>;
  teachersControllerUpdate<TData = void>(updateTeacherInput: UpdateTeacherInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;

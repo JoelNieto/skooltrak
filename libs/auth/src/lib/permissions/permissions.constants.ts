@@ -233,6 +233,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<DefaultRole, Perm[]> = {
     // FIN-001-S04: family checkout.
     Perm.PAY_FINANCIALS,
     Perm.VIEW_COURSES,
+    // PPL-001 (2026-12-07): a guardian opens their children's teachers' profiles (scoped by BR .3).
+    Perm.VIEW_TEACHERS,
     Perm.VIEW_ASSIGNMENTS,
     Perm.VIEW_ATTENDANCE,
     Perm.VIEW_GRADES,

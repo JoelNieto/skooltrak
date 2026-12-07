@@ -29,6 +29,7 @@ import {
   roleOf,
   taughtByWhere,
 } from './communication-access';
+import { normalizeOfficeHours, OFFICE_HOURS_LENGTH } from './office-hours';
 import { ensureInboxCategories } from './inbox-categories.service';
 import {
   ReportDirectInput,
@@ -55,7 +56,7 @@ export const SUBJECT_LENGTH = 'El asunto debe tener entre 3 y 120 caracteres';
 export const CATEGORY_REQUIRED = 'Elige una categoría';
 export const TEACHER_NOT_ACCEPTING = 'Este docente no recibe mensajes nuevos de acudientes';
 export const TEACHERS_ONLY = 'Solo los docentes tienen estas preferencias';
-export const OFFICE_HOURS_LENGTH = 'El horario de atención debe tener hasta 120 caracteres';
+export { OFFICE_HOURS_LENGTH };
 
 const PERSON = { select: { id: true, name: true, firstName: true, lastName: true } } as const;
 const MAX_CONVERSATIONS = 100;
@@ -268,9 +269,7 @@ export class DirectService {
     const data: { acceptsParentMessages?: boolean; officeHours?: string | null } = {};
     if (input.acceptsParentMessages !== undefined) data.acceptsParentMessages = input.acceptsParentMessages;
     if (input.officeHours !== undefined) {
-      const hours = (input.officeHours ?? '').trim();
-      if (hours.length > 120) throw new BadRequestException(OFFICE_HOURS_LENGTH);
-      data.officeHours = hours || null;
+      data.officeHours = normalizeOfficeHours(input.officeHours);
     }
     const row = await this.prisma.teacher.update({
       where: { id: teacher.id },

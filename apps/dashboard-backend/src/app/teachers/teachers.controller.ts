@@ -94,8 +94,12 @@ export class TeachersController {
   }
 
   @Patch()
-  @RequirePermissions(Perm.MANAGE_TEACHERS)
-  @ApiOperation({ summary: 'Update teacher' })
+  // The teacher edits themself with VIEW_TEACHERS alone; the service decides what each caller may write.
+  @RequirePermissions(Perm.MANAGE_TEACHERS, Perm.VIEW_TEACHERS)
+  @ApiOperation({
+    summary:
+      'Update teacher: MANAGE_TEACHERS edits everything the caller can read; the teacher themself edits only their own fields (`sections.edit`)',
+  })
   async update(@Req() req: AuthenticatedRequest, @Body() updateTeacherInput: UpdateTeacherInput) {
     await this.assertInOrganization(req.user, updateTeacherInput.id);
     const x = await this.teachersService.update(updateTeacherInput.id, updateTeacherInput, req.user);

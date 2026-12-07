@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [PPL-001](../frd/PPL-001-profile-access-and-photos.md) |
 | **Implements** | FR-PPL-001.7, .8, .9 · BR-PPL-001.5, .6, .7 |
-| **Status** | In progress |
+| **Status** | Ready for review |
 | **Branch** | `claude/PPL-001-S03-official-photos` (stacked on S02, #186) |
 | **Estimate** | ≤ 3 days |
 

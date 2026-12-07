@@ -1,4 +1,5 @@
-import { ConflictException, ForbiddenException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 
 // The `@/auth` barrel pulls in better-auth's ESM build, which this Jest setup can't parse. Serve
 // the guards, decorators and Perm enum from source, plus the two helpers the service imports.
@@ -15,6 +16,7 @@ jest.mock('@prisma/adapter-pg', () => ({ PrismaPg: class {} }));
 jest.mock('@generated/prisma', () => ({ PrismaClient: class {}, Prisma: {}, EnrollmentSource: { PLAN: 'PLAN', MANUAL: 'MANUAL' } }));
 
 import { OMITTED_BY_DEFAULT, TEACHER_PERSONAL_DETAILS } from '../prisma.service';
+import { PERMISSIONS_KEY } from '@/auth';
 import { TeachersController } from './teachers.controller';
 import { EMAIL_IN_OTHER_ORGANIZATION, TeachersService } from './teachers.service';
 
@@ -46,6 +48,26 @@ function controller() {
 }
 
 describe('Teacher access', () => {
+  it('GET me returns the caller\'s own teacher id, scoped to their organization', async () => {
+    const findFirst = jest.fn(async ({ where }: { where: { userId: string; organizationId: string } }) =>
+      where.userId === 'u-teach' && where.organizationId === 'org-1' ? { id: 'T1' } : null,
+    );
+    const c = new TeachersController({} as never, { teacher: { findFirst } } as never);
+    const as = (userId: string, role: string, organizationId = 'org-1') => ({ user: { userId, role, organizationId } }) as never;
+    await expect(c.findMine(as('u-teach', 'TEACHER'))).resolves.toEqual({ id: 'T1' });
+    await expect(c.findMine(as('u-parent', 'PARENT'))).rejects.toThrow('No tienes un perfil docente.');
+    // Same user, but their teacher record lives in another organization.
+    await expect(c.findMine(as('u-teach', 'TEACHER', 'org-2'))).rejects.toThrow(NotFoundException);
+    expect(findFirst).toHaveBeenCalledWith({ where: { userId: 'u-teach', organizationId: 'org-2' }, select: { id: true } });
+  });
+
+  it('GET me needs no permission while the rest of the controller requires VIEW_TEACHERS', () => {
+    const reflector = new Reflector();
+    const perms = (fn: object) => reflector.getAllAndOverride<string[]>(PERMISSIONS_KEY, [fn as never, TeachersController]);
+    expect(perms(TeachersController.prototype.findMine)).toEqual([]);
+    expect(perms(TeachersController.prototype.findOne)).toEqual(['VIEW_TEACHERS']);
+  });
+
   it("reads and writes only the caller's organization's teachers", async () => {
     const { service, controller: c } = controller();
     await c.findOne(admin, 'T1');

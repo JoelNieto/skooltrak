@@ -6749,6 +6749,43 @@
         ]
       }
     },
+    "/api/v1/assignments/by-key/{key}": {
+      "get": {
+        "operationId": "AssignmentsController_findByKey",
+        "parameters": [
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "schoolId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get assignment by key (e.g. MAT7-12)",
+        "tags": [
+          "assignments"
+        ]
+      }
+    },
     "/api/v1/assignments/{id}": {
       "get": {
         "operationId": "AssignmentsController_findOne",

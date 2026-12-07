@@ -31,7 +31,10 @@ import { CourseWork, CourseWorkItem, workDate, workPill, WORK_TYPES } from './co
                 >
                   <ui-icon [name]="type(item).icon" class="text-xl text-ink-muted" />
                   <span class="min-w-0 flex-1">
-                    <span class="block truncate font-medium text-ink-strong">{{ item.title }}</span>
+                    <span class="flex items-center gap-2">
+                      <span uiBadge size="sm" class="shrink-0 font-mono">{{ item.key }}</span>
+                      <span class="truncate font-medium text-ink-strong">{{ item.title }}</span>
+                    </span>
                     <span class="block text-xs text-ink-muted">{{ type(item).label }} · {{ date(item) }}</span>
                   </span>
                   <span uiBadge size="sm" [tone]="pill(item).tone">{{ pill(item).label }}</span>

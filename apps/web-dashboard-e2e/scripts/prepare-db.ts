@@ -245,8 +245,21 @@ async function seedFixtures(databaseUrl: string) {
     });
     await prisma.studentGrade.create({ data: { gradeId: grade.id, studentId: relatedStudentIds[0], score: 4.5 } });
 
+    // ACA-003: numbers the key like AssignmentsService.create does (course code, counted per school and prefix).
+    const nextKey = async (course: { code: string }) => {
+      const prefix = course.code.toUpperCase().replace(/[^A-Z0-9]/g, '') || 'T';
+      const { last } = await prisma.assignmentKeySequence.upsert({
+        where: { schoolId_prefix: { schoolId: school.id, prefix } },
+        create: { schoolId: school.id, prefix, last: 1 },
+        update: { last: { increment: 1 } },
+      });
+      return { key: `${prefix}-${last}`, keyNumber: last };
+    };
+    const seededKeys: Record<string, string> = {};
+
     const assignment = await prisma.assignment.create({
       data: {
+        ...(await nextKey(teacherCourse)),
         title: data.assignment.title,
         details: 'Entrega de prueba',
         type: 'PROJECT',
@@ -258,6 +271,7 @@ async function seedFixtures(databaseUrl: string) {
         dates: { create: { classGroupId: relatedGroup.id, date: new Date(now) } },
       },
     });
+    seededKeys['project'] = assignment.key;
     const file = await prisma.file.create({
       data: {
         organizationId: org.id,
@@ -401,8 +415,9 @@ async function seedFixtures(databaseUrl: string) {
     for (const [key, w] of Object.entries(data.studentWork)) {
       const otherGroup = key === 'otherGroup';
       const due = new Date(now + w.inDays * day);
-      await prisma.assignment.create({
+      const created = await prisma.assignment.create({
         data: {
+          ...(await nextKey(otherGroup ? otherTeachersCourse : teacherCourse)),
           title: w.title,
           details: 'Trabajo de prueba',
           type: w.type,
@@ -414,7 +429,31 @@ async function seedFixtures(databaseUrl: string) {
           dates: { create: { classGroupId: otherGroup ? homeroomOnlyGroup.id : relatedGroup.id, date: due } },
         },
       });
+      seededKeys[key] = created.key;
     }
+    // The specs name these keys (fixtures.ts); fail here, not in a spec, if the seed order drifts.
+    if (JSON.stringify(seededKeys) !== JSON.stringify(data.assignmentKeys)) {
+      throw new Error(`Seeded assignment keys ${JSON.stringify(seededKeys)} differ from data.assignmentKeys`);
+    }
+
+    // ACA-003-S01: a student of the 8° group only (no course enrollment) who must not see the 7° assignments.
+    await prisma.student.create({
+      data: {
+        firstName: personas.outsider.firstName,
+        middleName: '',
+        fatherName: personas.outsider.lastName,
+        motherName: '',
+        documentId: 'E2E-STU-OUT',
+        organizationId: org.id,
+        schoolId: school.id,
+        classGroupId: homeroomOnlyGroup.id,
+        userId: users.outsider.userId,
+        birthDate: new Date('2012-05-01'),
+        gender: 'MALE',
+        address: 'Calle 1',
+        phone: '000-0000',
+      },
+    });
 
     await seedOrgInvitation(prisma, passwordHash, roleId);
     await seedGuardian(prisma, passwordHash, roleId, data.multiSchoolGuardian, 'MOB');

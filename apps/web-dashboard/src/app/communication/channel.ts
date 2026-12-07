@@ -113,6 +113,9 @@ const REFRESH_MS = 30_000;
       }
 
       <div class="flex flex-wrap gap-2 mb-4">
+        @if (c.assignmentKey) {
+          <span uiBadge size="sm" class="font-mono" aria-label="Clave de la asignación">{{ c.assignmentKey }}</span>
+        }
         <span uiBadge size="sm">{{ audienceLabel(c) }}</span>
         @if (c.closesAt && !c.archived) {
           <!-- COM-003 FR .18: an assignment's Q&A channel closes 3 days after its latest due date. -->

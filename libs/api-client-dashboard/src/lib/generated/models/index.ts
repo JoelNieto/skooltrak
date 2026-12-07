@@ -17,6 +17,7 @@ export * from './assignmentsControllerFindAssignmentByCourseIdParams';
 export * from './assignmentsControllerFindAssignmentBySchoolIdParams';
 export * from './assignmentsControllerFindAssignmentDatesByCourseIdParams';
 export * from './assignmentsControllerFindAssignmentDatesBySchoolIdParams';
+export * from './assignmentsControllerFindByKeyParams';
 export * from './assignmentSubmissionsControllerMyAssignmentSubmissionParams';
 export * from './attendanceControllerGetAttendanceByStudentIdParams';
 export * from './attendanceControllerGetStudentsForAttendanceParams';

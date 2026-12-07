@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [ACA-003](../frd/ACA-003-assignment-keys-and-mentions.md) |
 | **Implements** | FR-ACA-003.1, .2, .3; BR-ACA-003.1–.7 |
-| **Status** | Ready (key format decided 2026-12-07: course code + number) |
+| **Status** | In progress: built on branch `claude/inspiring-mendel-7zc8eb` (commit `feat(ACA-003-S01): assignment keys`), awaiting review |
 | **Branch** | `feat/ACA-003-S01-assignment-keys` |
 | **Estimate** | 2–3 days |
 
@@ -58,27 +58,33 @@ Scenario: other organizations are refused @FR-ACA-003.3
 ```
 
 ## Layers touched
-- [ ] **Prisma migration:** `Assignment.key String`, `Assignment.keyNumber Int`, `@@unique([schoolId, key])`; new `AssignmentKeySequence(schoolId, prefix, last)` with `@@id([schoolId, prefix])`. SQL backfill per school and prefix in `createdAt` order, then seed each sequence with its max; columns made `NOT NULL` after the backfill.
-- [ ] **Nest (`apps/dashboard-backend/src/app/assignments`):**
+- [x] **Prisma migration:** `Assignment.key String`, `Assignment.keyNumber Int`, `@@unique([schoolId, key])`; new `AssignmentKeySequence(schoolId, prefix, last)` with `@@id([schoolId, prefix])`. SQL backfill per school and prefix in `createdAt` order, then seed each sequence with its max; columns made `NOT NULL` after the backfill.
+- [x] **Nest (`apps/dashboard-backend/src/app/assignments`):**
   - `assignment-key.ts`: `keyPrefix(courseCode)` (BR .1) and `nextAssignmentKey(tx, schoolId, prefix)`: insert-if-missing, `SELECT … FOR UPDATE`, increment, as in `finance/payments.service.ts:124`.
   - `AssignmentsService.create` runs the key and the insert in one `$transaction` (the Q&A channel stays as it is).
   - `GET /v1/assignments/by-key/:key` (`VIEW_ASSIGNMENTS`): resolves per BR .6 within the caller's organizations, then the same `AssignmentAccessService` check as `GET :id`; any refusal is `404 Asignación no encontrada` (BR .7). Declared before `:id`.
   - `key` added to every assignment response (list, by-school, by-course, `:id`).
-- [ ] **OpenAPI:** `bun run openapi`.
-- [ ] **Angular (`apps/web-dashboard`):**
+- [x] **OpenAPI:** `bun run openapi`.
+- [x] **Angular (`apps/web-dashboard`):**
   - `assignments/assignment.ts`: if the route param looks like a key (`/^[A-Za-z0-9]+-\d+$/`) load by key, else by id. Key chip above the title; *Copiar clave* button (clipboard + toast).
   - Key chip before the title in `assignments/assignments.ts`, `courses/course-assignments-list.ts`, `courses/course-overview.ts`, and in the Q&A channel header.
   - Links keep using the id (no change to existing URLs).
-  - Check that students and parents can open `/assignments/:id` today (it is guarded by `VIEW_ASSIGNMENTS`, which both hold).
-- [ ] **Mobile:** key chip on the assignment page (`apps/mobile/src/app/courses/assignment.ts`).
-- [ ] **Tests:**
+  - Check that students and parents can open `/assignments/:id` today (it is guarded by `VIEW_ASSIGNMENTS`, which both hold). *(Checked: both hold it; the e2e opens it as the student.)*
+- [x] **Mobile:** key chip on the assignment page (`apps/mobile/src/app/courses/assignment.ts`).
+- [x] **Tests:**
   - Nest unit: prefix rules (accents, spaces, empty → `T`), sequence per school + prefix, code change, concurrent creates (two transactions), by-key 404 for a student outside the groups and for another organization.
   - Playwright `@FR-ACA-003.1`, `.2`, `.3`: teacher creates → sees key → copies; student opens by key; outsider gets not found. Add the course code to `fixtures.ts` / `prepare-db.ts`.
+
+## Build notes
+- `by-key` with a `schoolId` outside the caller's organizations is refused outright (404), even when the caller's own school has that key; this is what makes the "other organization" scenario answer 404. A `schoolId` of the caller's own organization that lacks the key falls back to the caller's only match (BR .6).
+- The key is also on the course page's work items, the Q&A channel summary (`assignmentKey`, shown in its header) and the parent's assignment page (`key`, mobile chip).
+- Teacher creation in the e2e goes through the API; the form itself is covered by its own specs. The "other organization" scenario is covered by Nest unit tests (the e2e database has one organization).
+- Concurrency: unit test of the locking SQL, plus a real-Postgres check (`assignment-key.db.spec.ts`, runs with `ASSIGNMENT_KEY_TEST_DATABASE_URL`).
 
 ## Out of scope for this slice
 - Mentions in messages (S02), `#` suggestions (S03), search by key and ⌘K (S05).
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Cross-tenant / wrong-role access refused (test)
+- [x] FRD slice table + `capabilities.md` updated

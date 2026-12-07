@@ -13,6 +13,8 @@ export class CoursePageSchedule {
 
 export class CourseWorkItem {
   assignmentId: string;
+  /** ACA-003: the assignment's key, e.g. `MAT7-12`. */
+  key: string;
   title: string;
   type: AssignmentType;
   /** ISO instant the work is due for the student's group. */

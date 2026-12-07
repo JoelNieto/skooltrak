@@ -93,6 +93,7 @@ export class CoursePageService {
         assignment: {
           select: {
             id: true,
+            key: true,
             title: true,
             type: true,
             requireSubmission: true,
@@ -122,6 +123,7 @@ export class CoursePageService {
       );
       return {
         assignmentId: assignment.id,
+        key: assignment.key,
         title: assignment.title,
         type: assignment.type,
         dueAt: date.toISOString(),

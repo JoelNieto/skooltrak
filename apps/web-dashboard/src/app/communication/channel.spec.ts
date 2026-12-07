@@ -16,6 +16,7 @@ const detail: ChannelDetail = {
   classGroupId: null,
   courseId: 'math',
   assignmentId: null,
+  assignmentKey: null,
   closesAt: null,
   name: 'General',
   description: 'Dudas de la clase',

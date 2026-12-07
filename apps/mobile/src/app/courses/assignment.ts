@@ -59,6 +59,7 @@ import { refreshable } from '../core/screen-refresh';
           </div>
           <div class="head-body">
             <div class="head-tags">
+              <span class="tag mono" data-testid="assignment-key" aria-label="Clave de la asignación">{{ a.key }}</span>
               <span class="tag">{{ typeLabel() }}</span>
               <span class="tag strong-tag" data-testid="assignment-status">{{ status().label }}</span>
             </div>
@@ -217,6 +218,10 @@ import { refreshable } from '../core/screen-refresh';
       display: flex;
       flex-wrap: wrap;
       gap: 0.5rem;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
     }
     .tag {
       display: inline-flex;

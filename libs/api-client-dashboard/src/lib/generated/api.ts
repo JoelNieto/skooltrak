@@ -38,6 +38,7 @@ import type {
   AssignmentsControllerFindAssignmentBySchoolIdParams,
   AssignmentsControllerFindAssignmentDatesByCourseIdParams,
   AssignmentsControllerFindAssignmentDatesBySchoolIdParams,
+  AssignmentsControllerFindByKeyParams,
   AttendanceControllerGetAttendanceByStudentIdParams,
   AttendanceControllerGetStudentsForAttendanceParams,
   AuthSessionControllerAvailableSchoolsParams,
@@ -6744,6 +6745,46 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
 
     return this.http.get<TData>(
       `/api/v1/assignments/dates/by-course`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
+    );
+  }
+
+/**
+ * @summary Get assignment by key (e.g. MAT7-12)
+ */
+ assignmentsControllerFindByKey<TData = void>(key: string,
+    params?: AssignmentsControllerFindByKeyParams, options?: HttpClientBodyOptions): Observable<TData>;
+ assignmentsControllerFindByKey<TData = void>(key: string,
+    params?: AssignmentsControllerFindByKeyParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ assignmentsControllerFindByKey<TData = void>(key: string,
+    params?: AssignmentsControllerFindByKeyParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  assignmentsControllerFindByKey<TData = void>(
+    key: string,
+    params?: AssignmentsControllerFindByKeyParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/assignments/by-key/${key}`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/assignments/by-key/${key}`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/assignments/by-key/${key}`,{
     ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
         params: filteredParams,}

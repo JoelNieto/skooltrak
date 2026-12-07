@@ -54,6 +54,8 @@ export interface ChannelSummary extends ChannelSettings {
   courseId: string | null;
   /** ASSIGNMENT channels: their assignment (FR-COM-003.17). */
   assignmentId: string | null;
+  /** ASSIGNMENT channels: the assignment's key, e.g. `MAT7-12` (ACA-003 FR .2). */
+  assignmentKey: string | null;
   /** ASSIGNMENT channels: when they close, 3 days after the latest due date (BR-COM-003.11). */
   closesAt: string | null;
   /** Archived, or closed (BR-COM-003.11): readable, no new posts or replies. */

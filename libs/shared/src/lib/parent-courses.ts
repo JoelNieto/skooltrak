@@ -194,6 +194,8 @@ export interface ParentAssignmentDetail {
   /** The course teacher's account, for *Escribir*; null without a teacher. */
   teacherUserId: string | null;
   id: string;
+  /** ACA-003: the assignment's key, e.g. `MAT7-12`. */
+  key: string;
   title: string;
   type: HomeAssignmentType;
   /** The teacher's instructions, as the web's editor saved them (HTML). */

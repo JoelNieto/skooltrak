@@ -6,6 +6,7 @@ import {
   Delete,
   ForbiddenException,
   Get,
+  NotFoundException,
   Param,
   Patch,
   Post,
@@ -13,8 +14,8 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { AssignmentAccessService, groupFilter, MOVE_DENIED } from './assignment-access.service';
+import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { AssignmentAccessService, groupFilter, MOVE_DENIED, NOT_FOUND } from './assignment-access.service';
 import { AssignmentsService } from './assignments.service';
 import { CreateAssignmentInput } from './dto/create-assignment.input';
 import { UpdateAssignmentInput } from './dto/update-assignment.input';
@@ -121,6 +122,17 @@ export class AssignmentsController {
       new Date(endDate),
       groupFilter(scope, classGroupId || undefined),
     );
+  }
+
+  /** ACA-003 FR .3. Declared before `:id`. Any refusal answers like a missing key (BR .7). */
+  @Get('by-key/:key')
+  @ApiOperation({ summary: 'Get assignment by key (e.g. MAT7-12)' })
+  @ApiQuery({ name: 'schoolId', required: false })
+  async findByKey(@Req() req: AuthenticatedRequest, @Param('key') key: string, @Query('schoolId') schoolId?: string) {
+    const { ref, scope } = await this.access.resolveKey(req.user, key, schoolId || undefined);
+    const assignment = await this.assignmentsService.findOne(ref.id, groupFilter(scope));
+    if (!assignment) throw new NotFoundException(NOT_FOUND);
+    return assignment;
   }
 
   @Get(':id')

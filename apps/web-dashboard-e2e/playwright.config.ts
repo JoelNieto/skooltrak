@@ -104,15 +104,16 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['chromium'],
       testMatch: /\.after\.spec\.ts$/,
-      testIgnore: [/\/mobile\//, /assignment-channels\.after\.spec\.ts$/, /finance-(payments|checkout|void)\.after\.spec\.ts$/],
+      testIgnore: [/\/mobile\//, /assignment-(channels|keys)\.after\.spec\.ts$/, /finance-(payments|checkout|void)\.after\.spec\.ts$/],
     },
     // COM-003-S02 creates assignment Q&A channels on the teacher's course, which the course page's
     // Canales tab counts (ACA-001 FR .29); it runs once `after` is done so those counts stay stable.
+    // ACA-003-S01's assignment-keys.after creates assignments too (and so their channels).
     {
       name: 'after-assignments',
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['after'],
-      testMatch: /assignment-channels\.after\.spec\.ts$/,
+      testMatch: /assignment-(channels|keys)\.after\.spec\.ts$/,
     },
     // FIN-001-S03 pays charges whose balances the FIN-001-S01/S02 specs assert, so it runs once
     // `after` is done.

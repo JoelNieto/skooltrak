@@ -52,7 +52,7 @@ const CHANNEL_INCLUDE = {
   classGroup: { select: { name: true } },
   course: { select: { name: true } },
   // ASSIGNMENT channels (BR-COM-003.10): the groups that put students in the audience.
-  assignment: { select: { title: true, dates: { select: { classGroupId: true } } } },
+  assignment: { select: { key: true, title: true, dates: { select: { classGroupId: true } } } },
 } satisfies Prisma.ChannelInclude;
 
 type ChannelRow = Prisma.ChannelGetPayload<{ include: typeof CHANNEL_INCLUDE }>;
@@ -549,6 +549,7 @@ export class ChannelsService {
       classGroupId: c.classGroupId,
       courseId: c.courseId,
       assignmentId: c.assignmentId,
+      assignmentKey: c.assignment?.key ?? null,
       closesAt: c.closesAt?.toISOString() ?? null,
       name: c.name,
       description: c.description,

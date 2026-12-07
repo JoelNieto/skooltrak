@@ -3,7 +3,9 @@ import { Prisma } from '@generated/prisma';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { enrolledIn } from '../courses/course-roster';
 import { PrismaService } from '../prisma.service';
+import { normalizeKey } from './assignment-key';
 
+export const NOT_FOUND = 'Asignación no encontrada';
 export const WRITE_DENIED = 'Solo puedes gestionar las asignaciones de tus propios cursos';
 export const READ_DENIED = 'No tienes acceso a estas asignaciones';
 export const MOVE_DENIED = 'No se puede mover una asignación a otro curso o escuela';
@@ -63,8 +65,56 @@ export class AssignmentAccessService {
       where: { id },
       select: { id: true, courseId: true, schoolId: true },
     });
-    if (!assignment) throw new NotFoundException('Asignación no encontrada');
+    if (!assignment) throw new NotFoundException(NOT_FOUND);
     return assignment;
+  }
+
+  /**
+   * ACA-003 BR .6, .7: the assignment a key stands for, with the caller's group scope. Only the
+   * caller's organizations are searched (a parent's: their children's). A given school wins when it
+   * is one of them and has the key; otherwise the caller's only match is used. No match, several,
+   * or any refusal of the usual read check is the same 404 as a missing assignment.
+   */
+  async resolveKey(
+    user: AuthUserContext | undefined,
+    key: string,
+    schoolId?: string,
+  ): Promise<{ ref: { id: string; courseId: string; schoolId: string }; scope: GroupScope }> {
+    if (!user?.userId) throw new ForbiddenException('Not authenticated');
+    const organizationIds = await this.callerOrganizations(user);
+    if (!organizationIds.length) throw new NotFoundException(NOT_FOUND);
+
+    const matches = await this.prisma.assignment.findMany({
+      where: { key: normalizeKey(key), school: { organizationId: { in: organizationIds } } },
+      select: { id: true, courseId: true, schoolId: true },
+    });
+    let ref = schoolId ? matches.find((m) => m.schoolId === schoolId) : undefined;
+    if (!ref && schoolId) {
+      // A school of another organization is refused outright, even if the caller's own school has the key.
+      const school = await this.prisma.school.findUnique({ where: { id: schoolId }, select: { organizationId: true } });
+      if (!school || !organizationIds.includes(school.organizationId)) throw new NotFoundException(NOT_FOUND);
+    }
+    ref ??= matches.length === 1 ? matches[0] : undefined;
+    if (!ref) throw new NotFoundException(NOT_FOUND);
+
+    try {
+      return { ref, scope: await this.courseScope(user, ref.courseId) };
+    } catch (e) {
+      if (e instanceof ForbiddenException || e instanceof NotFoundException) throw new NotFoundException(NOT_FOUND);
+      throw e;
+    }
+  }
+
+  /** The caller's organization, or for a parent the organizations of their children (BR-HOM-001.9). */
+  private async callerOrganizations(user: AuthUserContext): Promise<string[]> {
+    if (user.role?.toUpperCase() === 'PARENT') {
+      const rows = await this.prisma.student.findMany({
+        where: { parents: { some: { userId: user.userId } } },
+        select: { organizationId: true },
+      });
+      return [...new Set(rows.map((r) => r.organizationId))];
+    }
+    return user.organizationId ? [user.organizationId] : [];
   }
 
   /** The teacher, when given, and every dated group must belong to the course's organization and school (400). */

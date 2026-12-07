@@ -22,6 +22,7 @@ const channel = (over: Partial<ChannelSummary>): ChannelSummary => ({
   classGroupId: null,
   courseId: 'math',
   assignmentId: null,
+  assignmentKey: null,
   closesAt: null,
   name: 'Canal',
   description: '',

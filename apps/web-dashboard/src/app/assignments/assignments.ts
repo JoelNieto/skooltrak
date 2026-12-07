@@ -127,9 +127,12 @@ export class StripHtmlPipe implements PipeTransform {
               @for (item of view.rows(); track item.id) {
                 <tr>
                   <td>
-                    <a [routerLink]="['/assignments', item.assignment.id]" class="link link-primary">{{
-                      item.assignment.title
-                    }}</a>
+                    <span class="flex items-center gap-2">
+                      <span uiBadge size="sm" class="shrink-0 font-mono">{{ item.assignment.key }}</span>
+                      <a [routerLink]="['/assignments', item.assignment.id]" class="link link-primary">{{
+                        item.assignment.title
+                      }}</a>
+                    </span>
                   </td>
                   <td class="max-w-[24rem] truncate">
                     {{ item.assignment.details | stripHtml }}
@@ -223,6 +226,7 @@ export default class Assignments {
             classGroup: { name: string };
             assignment: {
               id: string;
+              key: string;
               title: string;
               details: string;
               course: { name: string };

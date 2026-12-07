@@ -4,9 +4,6 @@ export class UserTeacher
 {
   teacherSince: number | null;
   memberSince: Date | null;
-  address: string;
-  phoneNumber: string;
-  personalEmail: string;
   about: string;
   /** COM-004-S07 */
   acceptsParentMessages: boolean;
@@ -18,9 +15,7 @@ export class UserTeacher
     middleName: string;
     fatherName: string;
     motherName: string;
-    documentId: string;
     organizationId: string;
-    birthDate: Date;
     gender: $Enums.Gender;
     userId: string;
     createdAt: Date;

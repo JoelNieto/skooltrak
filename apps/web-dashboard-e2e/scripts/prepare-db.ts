@@ -86,9 +86,8 @@ async function seedFixtures(databaseUrl: string) {
             middleName: '',
             fatherName: p.lastName,
             motherName: '',
-            documentId: `E2E-${key}`,
-            birthDate: new Date('1985-01-01'),
             gender: 'FEMALE',
+            private: { create: { documentId: `E2E-${key}`, birthDate: new Date('1985-01-01') } },
           },
         });
         teacherId = teacher.id;

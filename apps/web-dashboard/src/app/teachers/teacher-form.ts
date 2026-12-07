@@ -7,7 +7,7 @@ import { firstValueFrom } from 'rxjs';
 import { ProfilePhotoEditor } from '../core/profile-photo-editor';
 import Store from '../core/store';
 import { isValidId } from '../core/validators';
-import { isTeacherFieldEditable, TEACHER_SELF_FIELDS, TeacherSections } from './teacher-sections';
+import { isTeacherFieldEditable, TEACHER_SELF_FIELDS, TEACHER_SELF_PRIVATE_FIELDS, TeacherPrivate, TeacherSections } from './teacher-sections';
 
 type TeacherDetail = {
   id?: string;
@@ -17,12 +17,9 @@ type TeacherDetail = {
   middleName?: string;
   fatherName?: string;
   motherName?: string;
-  documentId?: string;
-  birthDate?: string;
   gender?: string;
-  address?: string;
-  phoneNumber?: string;
-  personalEmail?: string;
+  /** The personal details; absent from the payload without `sections.private === 'full'` (PPL-003 BR .5). */
+  private?: Partial<TeacherPrivate>;
   about?: string;
   officeHours?: string | null;
   acceptsParentMessages?: boolean;
@@ -45,6 +42,7 @@ interface TeacherFormData {
   address: string;
   phoneNumber: string;
   personalEmail: string;
+  shareBirthday: boolean;
   about: string;
   officeHours: string;
   acceptsParentMessages: boolean;
@@ -184,6 +182,21 @@ interface TeacherFormData {
                       <ui-field label="Dirección" [field]="teacherForm.address" optional class="col-span-3">
                         <input uiInput id="address" type="text" [formField]="teacherForm.address" />
                       </ui-field>
+                      @if (isSelfMode()) {
+                        <label class="col-span-6 flex items-center gap-2 text-sm text-ink">
+                          <input uiCheckbox type="checkbox" id="shareBirthday" [formField]="teacherForm.shareBirthday" />
+                          Mostrar mi cumpleaños a mis colegas
+                        </label>
+                        <p class="col-span-6 -mt-2 text-xs text-ink-subtle">
+                          Tus colegas verán solo el día y el mes, nunca el año.
+                        </p>
+                      } @else if (isEditMode()) {
+                        <!-- Read-only: only the teacher changes it (BR-PPL-003.6); this form never sends it. -->
+                        <p id="shareBirthdayReadOnly" class="col-span-6 text-sm text-ink-muted">
+                          Cumpleaños visible para colegas: {{ teacherForm.shareBirthday().value() ? 'Sí' : 'No' }}
+                          <span class="text-xs text-ink-subtle">(solo la docente puede cambiarlo)</span>
+                        </p>
+                      }
                     }
                   </div>
                 </div>
@@ -283,6 +296,7 @@ export default class TeacherForm {
     address: '',
     phoneNumber: '',
     personalEmail: '',
+    shareBirthday: false,
     about: '',
     officeHours: '',
     acceptsParentMessages: true,
@@ -334,13 +348,14 @@ export default class TeacherForm {
           middleName: teacher.middleName ?? '',
           fatherName: teacher.fatherName ?? '',
           motherName: teacher.motherName ?? '',
-          documentId: teacher.documentId ?? '',
+          documentId: teacher.private?.documentId ?? '',
           email: teacher.user?.email ?? '',
-          birthDate: teacher.birthDate ? new Date(teacher.birthDate).toISOString().split('T')[0] : '',
+          birthDate: teacher.private?.birthDate ? new Date(teacher.private.birthDate).toISOString().split('T')[0] : '',
           gender: teacher.gender ?? '',
-          address: teacher.address ?? '',
-          phoneNumber: teacher.phoneNumber ?? '',
-          personalEmail: teacher.personalEmail ?? '',
+          address: teacher.private?.address ?? '',
+          phoneNumber: teacher.private?.phoneNumber ?? '',
+          personalEmail: teacher.private?.personalEmail ?? '',
+          shareBirthday: teacher.private?.shareBirthday ?? false,
           about: teacher.about ?? '',
           officeHours: teacher.officeHours ?? '',
           acceptsParentMessages: teacher.acceptsParentMessages ?? true,
@@ -367,7 +382,8 @@ export default class TeacherForm {
       const formValue = this.teacherForm().value();
 
       // Private fields only travel when the caller could read them.
-      const { documentId, birthDate, address, phoneNumber, personalEmail, ...shared } = formValue;
+      // The birthday switch is the teacher's own choice: it travels only from their self form.
+      const { documentId, birthDate, address, phoneNumber, personalEmail, shareBirthday, ...shared } = formValue;
       const privateFields = this.canEditPrivate()
         ? { documentId, birthDate: birthDate ? new Date(birthDate) : null, address, phoneNumber, personalEmail }
         : {};
@@ -381,12 +397,19 @@ export default class TeacherForm {
       };
 
       if (this.isSelfMode()) {
-        // The teacher editing themself sends only their own fields (the server drops the rest anyway).
-        const own = request as Record<string, unknown>;
+        // The teacher editing themself sends only their own fields (the server refuses or drops the rest):
+        // the private ones to their dedicated route, the rest to the profile.
+        const own = { ...request, shareBirthday } as Record<string, unknown>;
+        const isPrivate = (f: string) => (TEACHER_SELF_PRIVATE_FIELDS as readonly string[]).includes(f);
+        await firstValueFrom(
+          this.http.put(`/api/v1/teachers/${this.id()!}/private`, {
+            ...Object.fromEntries(TEACHER_SELF_FIELDS.filter(isPrivate).map((f) => [f, own[f]])),
+          }),
+        );
         await firstValueFrom(
           this.http.patch('/api/v1/teachers', {
             id: this.id()!,
-            ...Object.fromEntries(TEACHER_SELF_FIELDS.map((f) => [f, own[f]])),
+            ...Object.fromEntries(TEACHER_SELF_FIELDS.filter((f) => !isPrivate(f)).map((f) => [f, own[f]])),
           }),
         );
         this.isSaving.set(false);

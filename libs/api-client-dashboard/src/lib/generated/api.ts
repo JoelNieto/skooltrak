@@ -259,6 +259,7 @@ import type {
   UpdateStudyPlanInput,
   UpdateSubjectInput,
   UpdateTeacherInput,
+  UpdateTeacherPrivateInput,
   UpdateUserInput,
   UsersControllerCountParams,
   UsersControllerFindAllParams,
@@ -5120,6 +5121,81 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
 
     return this.http.delete<TData>(
       `/api/v1/teachers/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary A teacher's private details (cédula, birth date, contact, birthday switch): admins, the teacher and VIEW_STAFF_PRIVATE holders; logged
+ */
+ teachersControllerFindPrivate<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ teachersControllerFindPrivate<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ teachersControllerFindPrivate<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  teachersControllerFindPrivate<TData = void>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/teachers/${id}/private`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/teachers/${id}/private`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/teachers/${id}/private`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Update a teacher's private details: admins and MANAGE_TEACHERS any field except shareBirthday; the teacher only phone, personal email, address and shareBirthday (403 otherwise); shareBirthday is the teacher's alone (403 Solo la docente puede cambiar esta opción.)
+ */
+ teachersControllerUpdatePrivate<TData = void>(id: string,
+    updateTeacherPrivateInput: UpdateTeacherPrivateInput, options?: HttpClientBodyOptions): Observable<TData>;
+ teachersControllerUpdatePrivate<TData = void>(id: string,
+    updateTeacherPrivateInput: UpdateTeacherPrivateInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ teachersControllerUpdatePrivate<TData = void>(id: string,
+    updateTeacherPrivateInput: UpdateTeacherPrivateInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  teachersControllerUpdatePrivate<TData = void>(
+    id: string,
+    updateTeacherPrivateInput: UpdateTeacherPrivateInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(
+      `/api/v1/teachers/${id}/private`,
+      updateTeacherPrivateInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(
+      `/api/v1/teachers/${id}/private`,
+      updateTeacherPrivateInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.put<TData>(
+      `/api/v1/teachers/${id}/private`,
+      updateTeacherPrivateInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

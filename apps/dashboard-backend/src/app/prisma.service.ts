@@ -12,9 +12,10 @@ import { PrismaPg } from '@prisma/adapter-pg';
  * - A student's enrollment code lets a new account link itself as that child's parent, so it must
  *   never ride along in an `include: { student: true }`. Only admins read it, through
  *   `StudentsService` (`MANAGE_STUDENTS`).
- * - Personal details (contact, birth date, medical) of students and teachers. Rosters, grades,
- *   chats, attendance and the rest include students and teachers everywhere; only their profile
- *   pages read these, through `STUDENT_PERSONAL_DETAILS` / `TEACHER_PERSONAL_DETAILS`.
+ * - Personal details (contact, birth date, medical) of students. Rosters, grades, chats, attendance
+ *   and the rest include students everywhere; only their profile pages read these, through
+ *   `STUDENT_PERSONAL_DETAILS`. A teacher's live in the `TeacherPrivate` relation (PPL-003 BR .5),
+ *   which no query returns unless it selects `private`.
  * - A household's address and home phone (PPL-002-S06): nothing that includes a household returns them; the
  *   household endpoints and the student profile select them for the rows that may read them.
  * - A student's emergency contacts are a relation (`emergencyContacts`), which a query returns only when
@@ -41,7 +42,6 @@ export const OMITTED_BY_DEFAULT = {
     emergencyContactName: true,
     emergencyContactPhone: true,
   },
-  teacher: { documentId: true, birthDate: true, address: true, phoneNumber: true, personalEmail: true },
   // The family address and home phone of minors: only the household endpoints and the profile select them (PPL-002 BR .4).
   household: { address: true, phone: true },
 } as const;
@@ -54,15 +54,6 @@ export const STUDENT_PERSONAL_DETAILS = {
   bloodType: false,
   allergies: false,
   medicalNotes: false,
-} as const;
-
-/** `omit` for a teacher profile: brings back the personal details omitted by default. */
-export const TEACHER_PERSONAL_DETAILS = {
-  documentId: false,
-  birthDate: false,
-  address: false,
-  phoneNumber: false,
-  personalEmail: false,
 } as const;
 
 @Injectable()

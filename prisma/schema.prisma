@@ -726,13 +726,8 @@ model Teacher {
   middleName            String
   fatherName            String
   motherName            String
-  documentId            String
   organizationId        String
   organization          Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  birthDate             DateTime
-  address               String              @default("")
-  phoneNumber           String              @default("")
-  personalEmail         String              @default("")
   about                 String              @default("")
   teacherSince          Int?
   memberSince           DateTime?
@@ -755,8 +750,30 @@ model Teacher {
   /// PPL-001 FR .8: official photo (R2 key under profile-photos/teachers/{id}/), set by the teacher.
   photoKey              String?
   photoUpdatedAt        DateTime?
+  /// PPL-003 BR .5: personal details live apart; no teacher query joins them unless it asks.
+  private               TeacherPrivate?
 
   @@map("teachers")
+}
+
+/// PPL-003-S01: a teacher's personal details (cédula, birth date, contact). Only HR, the teacher and
+/// `VIEW_STAFF_PRIVATE` holders read them; colleagues get at most the birthday's day and month when
+/// `shareBirthday` is on. One row per teacher, created with the teacher.
+model TeacherPrivate {
+  teacherId     String   @id
+  teacher       Teacher  @relation(fields: [teacherId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  documentId    String
+  birthDate     DateTime
+  address       String   @default("")
+  phoneNumber   String   @default("")
+  personalEmail String   @default("")
+  /// PPL-003 BR .6: the teacher's opt-in to show the birthday (day and month) to colleagues.
+  shareBirthday Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([documentId])
+  @@map("teacher_private")
 }
 
 model Assignment {

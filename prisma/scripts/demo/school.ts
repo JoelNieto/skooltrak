@@ -224,23 +224,34 @@ export function buildStaff(ctx: Ctx): void {
       lastLogin: recentLogin(ctx),
     });
     const since = ctx.rng.int(2004, 2021);
+    // Personal details live in the teacher's private record (PPL-003 BR .5). Drawn first, as before the move.
+    const personal = {
+      documentId: cedula(ctx, false),
+      birthDate: at(`${ctx.rng.int(1968, 1995)}-0${ctx.rng.int(1, 9)}-1${ctx.rng.int(0, 9)}`, '12:00'),
+      address: `${faker.location.street()}, Panamá`,
+      phoneNumber: phone(ctx),
+      personalEmail: emailFor(ctx, `personal.${slug(t.firstName)}.${slug(t.fatherName)}`),
+    };
     const teacher = ctx.world.add('teacher', {
       firstName: t.firstName,
       middleName: '',
       fatherName: t.fatherName,
       motherName: t.motherName,
-      documentId: cedula(ctx, false),
       organizationId: ctx.orgId,
-      birthDate: at(`${ctx.rng.int(1968, 1995)}-0${ctx.rng.int(1, 9)}-1${ctx.rng.int(0, 9)}`, '12:00'),
-      address: `${faker.location.street()}, Panamá`,
-      phoneNumber: phone(ctx),
-      personalEmail: emailFor(ctx, `personal.${slug(t.firstName)}.${slug(t.fatherName)}`),
       about: `Docente desde ${since}. ${t.homeroom ? 'Consejero(a) de grupo.' : ''}`.trim(),
       teacherSince: since,
       memberSince: TEACHERS_JOINED,
       gender: t.gender,
       userId: user.id,
       officeHours: ctx.rng.pick(['Lunes y miércoles, 12:30–1:15 p. m.', 'Martes 12:30–1:30 p. m.', 'Jueves 12:00–1:00 p. m.']),
+      createdAt: TEACHERS_JOINED,
+      updatedAt: TEACHERS_JOINED,
+    });
+    // Nobody shares a birthday until they opt in (BR .6).
+    ctx.world.addRaw('teacherPrivate', {
+      teacherId: teacher.id,
+      ...personal,
+      shareBirthday: false,
       createdAt: TEACHERS_JOINED,
       updatedAt: TEACHERS_JOINED,
     });

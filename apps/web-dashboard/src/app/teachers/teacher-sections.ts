@@ -6,8 +6,10 @@
 export interface TeacherSections {
   /** `edit` = may upload, replace and remove the photo (the teacher, admins and photo managers). */
   photo: 'edit' | 'view';
-  /** Document, birth date, address, phone and personal email. */
+  /** Document, birth date, address, phone, personal email and the birthday switch (`private` in the payload). */
   private: 'full' | 'none';
+  /** `dayMonth` = a colleague whose teacher shares it gets `birthday: { day, month }`; `full` = the whole date in `private`. */
+  birthday: 'full' | 'dayMonth' | 'none';
   /** The institutional email. */
   workEmail: boolean;
   /** `family` = only the courses, subjects and groups of the caller's children. */
@@ -25,7 +27,29 @@ export const TEACHER_SELF_FIELDS = [
   'address',
   'phoneNumber',
   'personalEmail',
+  'shareBirthday',
 ] as const;
+
+/** The part of `TEACHER_SELF_FIELDS` stored in the private record: saved with `PUT /teachers/:id/private`. */
+export const TEACHER_SELF_PRIVATE_FIELDS = ['address', 'phoneNumber', 'personalEmail', 'shareBirthday'] as const;
+
+/** A teacher's private record as `GET /teachers/:id` and `GET /teachers/:id/private` return it. */
+export interface TeacherPrivate {
+  documentId: string;
+  birthDate: string;
+  address: string;
+  phoneNumber: string;
+  personalEmail: string;
+  shareBirthday: boolean;
+}
+
+const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+/** *"14 de marzo"* for the birthday a colleague may see (day and month, never the year). */
+export function formatBirthday(birthday: { day: number; month: number } | null | undefined): string {
+  const month = birthday ? MONTHS[birthday.month - 1] : undefined;
+  return birthday && month ? `${birthday.day} de ${month}` : '';
+}
 
 /** Whether the form field is editable in this mode: all of them in `full`, only the teacher's own in `self`. */
 export function isTeacherFieldEditable(field: string, edit: TeacherSections['edit'] | undefined): boolean {

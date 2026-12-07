@@ -34,7 +34,6 @@ import {
   OMITTED_BY_DEFAULT,
   PrismaService,
   STUDENT_PERSONAL_DETAILS,
-  TEACHER_PERSONAL_DETAILS,
 } from '../prisma.service';
 import { StudentsController } from './students.controller';
 import { REFS_DENIED, STUDENT_DENIED, StudentsService } from './students.service';
@@ -182,16 +181,15 @@ describe('students API — enrollment codes', () => {
 });
 
 describe('Prisma client — personal details ride along only on profile pages', () => {
-  it("omits students' and teachers' contact, birth and medical details by default", () => {
+  it("omits students' contact, birth and medical details by default; a teacher's are a relation, not columns", () => {
     const student = Object.keys(STUDENT_PERSONAL_DETAILS);
     expect(student.sort()).toEqual(
       ['address', 'allergies', 'birthDate', 'bloodType', 'medicalNotes', 'phone'].sort(),
     );
     for (const field of student) expect(OMITTED_BY_DEFAULT.student).toHaveProperty(field, true);
-    for (const field of Object.keys(TEACHER_PERSONAL_DETAILS)) expect(OMITTED_BY_DEFAULT.teacher).toHaveProperty(field, true);
+    expect(OMITTED_BY_DEFAULT).not.toHaveProperty('teacher');
     // The profile opt-ins only bring fields back; they never omit more.
     expect(Object.values(STUDENT_PERSONAL_DETAILS).every((v) => v === false)).toBe(true);
-    expect(Object.values(TEACHER_PERSONAL_DETAILS).every((v) => v === false)).toBe(true);
   });
 });
 

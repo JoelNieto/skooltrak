@@ -15,7 +15,9 @@ jest.mock('@/api-contracts', () => ({ FetchDataQueryDto: class {}, PaginatedResp
 jest.mock('@prisma/adapter-pg', () => ({ PrismaPg: class {} }));
 jest.mock('@generated/prisma', () => ({ PrismaClient: class {}, Prisma: {}, EnrollmentSource: { PLAN: 'PLAN', MANUAL: 'MANUAL' } }));
 
-import { OMITTED_BY_DEFAULT, TEACHER_PERSONAL_DETAILS } from '../prisma.service';
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import { OMITTED_BY_DEFAULT } from '../prisma.service';
 import { PERMISSIONS_KEY } from '@/auth';
 import { TeachersController } from './teachers.controller';
 import { EMAIL_IN_OTHER_ORGANIZATION, TeachersService } from './teachers.service';
@@ -105,14 +107,14 @@ describe('Teacher access', () => {
     expect(db.user.update).not.toHaveBeenCalled();
   });
 
-  it('keeps personal details out of every default read, the document included', () => {
-    expect(OMITTED_BY_DEFAULT.teacher).toEqual({
-      documentId: true,
-      birthDate: true,
-      address: true,
-      phoneNumber: true,
-      personalEmail: true,
-    });
-    expect(Object.keys(TEACHER_PERSONAL_DETAILS).sort()).toEqual(Object.keys(OMITTED_BY_DEFAULT.teacher).sort());
+  it('keeps personal details out of every default read: they are not Teacher columns any more (BR .5)', () => {
+    const schema = readFileSync(join(__dirname, '../../../../../prisma/schema.prisma'), 'utf8');
+    const teacher = /model Teacher \{[\s\S]*?\n\}/.exec(schema)![0];
+    for (const column of ['documentId', 'birthDate', 'address', 'phoneNumber', 'personalEmail']) {
+      expect(teacher).not.toMatch(new RegExp(`^\\s+${column}\\s`, 'm'));
+    }
+    expect(teacher).toMatch(/^\s+private\s+TeacherPrivate\?/m);
+    // A relation is never returned unless a query selects it, so no `omit` is needed.
+    expect(OMITTED_BY_DEFAULT).not.toHaveProperty('teacher');
   });
 });

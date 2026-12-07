@@ -250,3 +250,55 @@ describe('AuthService.linkChildByCode', () => {
     },
   );
 });
+
+/** PPL-003-S01: approving a teacher's join request creates the teacher with a private record (BR .5). */
+describe('AuthService.approveJoinRequest — teacher', () => {
+  async function approve(requestedRole: string) {
+    const teacherCreate = vi.fn().mockResolvedValue({});
+    const tx = {
+      joinRequest: { update: vi.fn() },
+      role: { findFirst: vi.fn().mockResolvedValue({ id: 'role-t', permissions: [] }) },
+      user: { update: vi.fn() },
+      member: { upsert: vi.fn() },
+      teacher: { findUnique: vi.fn().mockResolvedValue(null), create: teacherCreate },
+      notification: { create: vi.fn() },
+    };
+    const prisma = {
+      joinRequest: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'J1',
+          status: 'PENDING',
+          userId: 'u-new',
+          requestedRole,
+          documentId: '8-123-4567',
+          user: { firstName: 'Nora', lastName: 'Vega' },
+          school: { name: 'Escuela', organizationId: 'org-1', organization: {} },
+        }),
+      },
+      user: { findUnique: vi.fn().mockResolvedValue({ id: 'u-admin', organizationId: 'org-1' }), update: vi.fn() },
+      onboardingAuditLog: { create: vi.fn() },
+      $transaction: vi.fn(async (fn: (t: unknown) => Promise<void>) => fn(tx)),
+    };
+    const module = await Test.createTestingModule({
+      providers: [AuthService, { provide: PrismaService, useValue: prisma }, { provide: AuthTokenService, useValue: {} }],
+    }).compile();
+    const service = module.get<AuthService>(AuthService);
+    vi.spyOn(service as any, 'transitionOnboardingStep').mockResolvedValue(undefined);
+    await service.approveJoinRequest('J1', true, 'u-admin');
+    return teacherCreate;
+  }
+
+  it('keeps the document and birth date in the private record, not on the teacher', async () => {
+    const create = await approve('TEACHER');
+    const [{ data }] = create.mock.calls[0];
+    expect(data).toMatchObject({ firstName: 'Nora', organizationId: 'org-1', userId: 'u-new' });
+    expect(data).not.toHaveProperty('documentId');
+    expect(data).not.toHaveProperty('birthDate');
+    expect(data.private.create).toMatchObject({ documentId: '8-123-4567' });
+    expect(data.private.create.birthDate).toBeInstanceOf(Date);
+  });
+
+  it('creates no teacher for another role', async () => {
+    expect((await approve('STAFF')).mock.calls).toHaveLength(0);
+  });
+});

@@ -209,7 +209,7 @@ export class ImportService {
     });
     const existingTeachers = await this.prisma.teacher.findMany({
       where: { organizationId },
-      select: { documentId: true },
+      select: { private: { select: { documentId: true } } },
     });
 
     const existingDocumentIds = new Set<string>();
@@ -217,7 +217,7 @@ export class ImportService {
       if (s.documentId) existingDocumentIds.add(`${schoolId}:${s.documentId}`);
     }
     for (const t of existingTeachers) {
-      if (t.documentId) existingDocumentIds.add(`${organizationId}:${t.documentId}`);
+      if (t.private?.documentId) existingDocumentIds.add(`${organizationId}:${t.private.documentId}`);
     }
 
     const results: RowValidationResult[] = [];
@@ -551,13 +551,25 @@ export class ImportService {
     // Resolve the existing teacher FIRST so a repeat import updates the record
     // instead of minting a second user/credential for the same document ID.
     const existingTeacher = await this.prisma.teacher.findFirst({
-      where: { documentId, organizationId: job.organizationId },
+      where: { private: { documentId }, organizationId: job.organizationId },
     });
 
     if (existingTeacher) {
+      // Phone and personal email live in the teacher's private record (PPL-003 BR .5).
       await this.prisma.teacher.update({
         where: { id: existingTeacher.id },
-        data: { firstName, middleName, fatherName, motherName, phoneNumber, personalEmail },
+        data: {
+          firstName,
+          middleName,
+          fatherName,
+          motherName,
+          private: {
+            upsert: {
+              create: { documentId, birthDate: new Date(birthDate), phoneNumber, personalEmail },
+              update: { phoneNumber, personalEmail },
+            },
+          },
+        },
       });
 
       if (personalEmail && !existingTeacher.userId) {
@@ -631,14 +643,10 @@ export class ImportService {
         middleName: middleName,
         fatherName,
         motherName: motherName,
-        documentId,
-        birthDate: new Date(birthDate),
         gender,
-        phoneNumber,
-        personalEmail,
-        address: '',
         userId: userId_,
         organizationId: job.organizationId,
+        private: { create: { documentId, birthDate: new Date(birthDate), phoneNumber, personalEmail, address: '' } },
       },
     });
 

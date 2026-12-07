@@ -48,7 +48,7 @@ Section visibility follows the [PPL-001 teacher matrix](PPL-001-profile-access-a
 - **BR-PPL-003.3** — `employeeCode` unique per organization. Violation: `409` *"Ese código ya está en uso."*
 - **BR-PPL-003.4** — There are no per-user permission grants. A teacher who needs more (e.g. health access) is given a custom role of the organization; the form never edits a role's permissions. Only roles of the caller's organization (or seeded roles) are offered; any other `roleId`: `400`.
 - **BR-PPL-003.5** — Private details are never part of the default `Teacher` select; only the profile read for admins/self (PPL-001 BR .1) joins `TeacherPrivate`.
-- **BR-PPL-003.6** — `shareBirthday` is `false` for every teacher until they turn it on. When off, colleagues' reads omit the birthday entirely.
+- **BR-PPL-003.6** — `shareBirthday` is `false` for every teacher until they turn it on. When off, colleagues' reads omit the birthday entirely. Only the teacher can change it: admins, `MANAGE_TEACHERS` and `VIEW_STAFF_PRIVATE` holders who send it get `403` *Solo la docente puede cambiar esta opción.*
 
 ## 5. Data
 - `Teacher`: add `title String?` (`Prof.`, `Lic.`, `Mgtr.`, `Dr.`, `Dra.`), `employeeCode String?`, `photoKey` (PPL-001); rename `about` → `bio` (≤ 280); rename `memberSince` → `hiredAt`; make `middleName`, `motherName` optional.
@@ -89,7 +89,7 @@ Section visibility follows the [PPL-001 teacher matrix](PPL-001-profile-access-a
 ## 11. Slices
 | Slice | Title | FRs | Status |
 |---|---|---|---|
-| PPL-003-S01 | Move personal details to `TeacherPrivate`; colleague and family reads scoped | .5, .6 | Proposed |
+| PPL-003-S01 | Move personal details to `TeacherPrivate`; colleague and family reads scoped | .5, .6 | In review (#207) |
 | PPL-003-S02 | New profile layout (header, office hours, Sobre mí, courses scoped for family) | .1, .2, .4, .7 | Proposed |
 | PPL-003-S03 | Title, education, employee code, hire date + sectioned admin form | .9 | Proposed |
 | PPL-003-S04 | Teacher self-edit form and *Ver como familia* | .8, .10, .11 | Proposed |

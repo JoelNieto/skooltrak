@@ -278,6 +278,7 @@ export * from './updateStudentInput';
 export * from './updateStudyPlanInput';
 export * from './updateSubjectInput';
 export * from './updateTeacherInput';
+export * from './updateTeacherPrivateInput';
 export * from './updateUserInput';
 export * from './usersControllerCountOrderDirection';
 export * from './usersControllerCountParams';

@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [PPL-002](../frd/PPL-002-student-profile-and-form.md) |
 | **Implements** | FR-PPL-002.1, .3, .4, .5 |
-| **Status** | In progress |
+| **Status** | Ready for review |
 | **Branch** | `claude/PPL-002-S01-profile-layout` |
 | **Estimate** | ≤ 3 days |
 
@@ -60,3 +60,29 @@ Scenario: stats access
 - [ ] Acceptance criteria pass
 - [ ] Cross-tenant / wrong-role access refused (test)
 - [ ] FRD slice table + `capabilities.md` updated
+
+## Built (2026-12-07)
+**Tabs sent:**
+
+| Viewer | Tabs |
+|---|---|
+| Admin | Resumen, Académico, Asistencia, Salud, Actividad |
+| Teacher | Resumen, Mi curso (Académico for a homeroom teacher), Asistencia |
+| Guardian | Resumen, Académico, Asistencia, Salud |
+| Student | Resumen, Mis notas, Asistencia, Horario |
+| Office staff | Resumen, Salud |
+
+**Not sent yet:**
+- Familia (S06) and Documentos.
+- Pagos: there is no per-student payments view.
+- Hábitos for teachers: only a group editor exists.
+
+**Actions:**
+- *Mensaje a acudientes* and *Escribir al consejero* open `/communication/direct` without a preselected recipient.
+- *Abrir en libreta* opens the gradebook on the teacher's first course with the student.
+- *Estado de cuenta* opens the family finances page.
+- *Invitar a Skooltrak* is omitted because there is no guardian invite flow.
+
+**Guardian access:** the seeded `PARENT` role holds `VIEW_GRADES` but not `VIEW_STUDENTS`. So the profile, summary and guardian photo routes accept either permission:
+- the photo, the batch photo URLs and the proposal upload, propose and *mine* routes;
+- the access checks in the services still decide which student a caller may see.

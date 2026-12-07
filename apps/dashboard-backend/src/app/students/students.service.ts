@@ -18,7 +18,8 @@ import { randomBytes, randomUUID } from 'crypto';
 import { Request } from 'express';
 import * as QRCode from 'qrcode';
 import { ACTIVE_ENROLLMENT, enrolledCourses, enrolledIn, syncStudentPlan } from '../courses/course-roster';
-import { PrismaService, STUDENT_PERSONAL_DETAILS } from '../prisma.service';
+import { PrismaService } from '../prisma.service';
+import { birthDayMonth, matchRow, maskDocumentId, sectionsFor, StudentRow, StudentSections, unreadableFields } from './student-profile';
 import { CreateStudentInput } from './dto/create-student.input';
 import { UpdateStudentInput } from './dto/update-student.input';
 import { PLAN_METRIC_INCLUDE, withEffectiveMetric } from '../study-plans/plan-settings';
@@ -26,6 +27,15 @@ import { listOrderBy, ListSorts } from '../list-order';
 
 export const STUDENT_DENIED = 'No tienes acceso a este estudiante';
 export const REFS_DENIED = 'La escuela o el grupo no pertenecen a tu organización';
+
+/** The caller's row for a student, the sections it allows and, for a teacher, the relationship. */
+export interface StudentAccess {
+  row: StudentRow;
+  sections: StudentSections;
+  homeroom: boolean;
+  /** For a teacher: the student's active courses the caller teaches. */
+  courseIds: string[];
+}
 
 const STAFF_ROLES = new Set(['ORG_ADMIN', 'ADMIN', 'SYSADMIN', 'TEACHER']);
 
@@ -336,20 +346,46 @@ export class StudentsService {
   }
 
   /**
-   * Throws 403 unless the caller may read this student's record: staff of the student's
-   * organization, the student, or a linked parent (parents can span organizations, BR-HOM-001.9).
+   * Who the caller is to this student, per the matrix of PPL-001 §2 (first row that matches):
+   * admin of the organization, linked parent, the student, staff holding MANAGE_STUDENTS, or a
+   * teacher of the student. Throws 403 for anyone else, an unrelated teacher included (BR .2).
+   * Parents can span organizations (BR-HOM-001.9).
    */
-  async assertCanRead(id: string): Promise<void> {
+  async resolveAccess(id: string): Promise<StudentAccess> {
     const user = (this.request as { user?: AuthUserContext } | undefined)?.user;
     if (!user?.userId) throw new ForbiddenException(STUDENT_DENIED);
     const student = await this.prisma.student.findUnique({
       where: { id },
-      select: { organizationId: true, userId: true, parents: { where: { userId: user.userId }, select: { id: true } } },
+      select: {
+        organizationId: true,
+        userId: true,
+        parents: { where: { userId: user.userId }, select: { id: true } },
+        classGroup: { select: { teacher: { select: { userId: true } } } },
+      },
     });
     if (!student) throw new ForbiddenException(STUDENT_DENIED);
-    if (isStudentStaff(user) && student.organizationId === user.organizationId) return;
-    if (student.userId === user.userId || student.parents.length) return;
-    throw new ForbiddenException(STUDENT_DENIED);
+    const row = matchRow(user, student);
+    if (!row) throw new ForbiddenException(STUDENT_DENIED);
+    if (row !== 'teacher') return { row, sections: sectionsFor(row), homeroom: false, courseIds: [] };
+
+    // Teacher: the homeroom teacher of the student's group, or the teacher of an active course.
+    const homeroom = student.classGroup?.teacher?.userId === user.userId;
+    const enrollments = await this.prisma.courseEnrollment.findMany({
+      where: {
+        studentId: id,
+        ...ACTIVE_ENROLLMENT,
+        course: { teacher: { userId: user.userId, organizationId: student.organizationId } },
+      },
+      select: { courseId: true },
+    });
+    const courseIds = enrollments.map((e) => e.courseId);
+    if (!homeroom && !courseIds.length) throw new ForbiddenException(STUDENT_DENIED);
+    return { row, sections: sectionsFor(row, homeroom), homeroom, courseIds };
+  }
+
+  /** Throws 403 unless the caller may open this student's profile. */
+  async assertCanRead(id: string): Promise<StudentRow> {
+    return (await this.resolveAccess(id)).row;
   }
 
   async assertInCallerOrganization(id: string): Promise<void> {
@@ -518,58 +554,113 @@ export class StudentsService {
     }));
   }
 
-  /** The student with `courses` read from their active roster entries (ACA-001 BR .15). */
+  /**
+   * The student profile: only the sections the caller's row allows (PPL-001 BR .1). Hidden columns
+   * are never selected, and hidden sections are absent from the result, not empty. `courses` are read
+   * from the student's active roster entries (ACA-001 BR .15).
+   */
   async findOne(id: string) {
-    const { courseEnrollments, ...student } = await this.prisma.student.findUniqueOrThrow({
-      where: { id },
-      // The profile page: the only read that brings back personal details (prisma.service.ts).
-      omit: STUDENT_PERSONAL_DETAILS,
-      include: {
-        classGroup: {
-          include: { studyPlan: { include: PLAN_METRIC_INCLUDE } },
-        },
-        courseEnrollments: {
-          where: ACTIVE_ENROLLMENT,
-          include: { course: { include: { subject: true, teacher: { include: { user: true } } } } },
-          orderBy: { course: { subject: { name: 'asc' } } },
-        },
-        user: true,
-        // Contact details only: the personal profile (document, occupation, address) stays with the parent.
-        parents: {
-          select: {
-            id: true,
-            firstName: true,
-            fatherName: true,
-            relationship: true,
-            phone: true,
-            email: true,
-            userId: true,
-          },
-          orderBy: { createdAt: 'asc' },
-        },
-        studentGrades: {
-          include: {
-            grade: {
-              include: {
-                period: true,
-                bucket: true,
-                course: { include: { subject: true } },
-              },
+    const { row, sections, courseIds } = await this.resolveAccess(id);
+    const own = sections.grades === 'own';
+    const isAdmin = row === 'admin';
+    // Display fields only; contact details of the account ride along with the contact section.
+    const userSelect = {
+      id: true,
+      name: true,
+      image: true,
+      color: true,
+      ...(sections.contact === 'full' ? { email: true, emailVerified: true } : {}),
+    };
+    const select = {
+      id: true,
+      firstName: true,
+      middleName: true,
+      fatherName: true,
+      motherName: true,
+      gender: true,
+      enrollmentStatus: true,
+      organizationId: true,
+      schoolId: true,
+      classGroupId: true,
+      userId: true,
+      createdAt: true,
+      updatedAt: true,
+      ...(sections.documentId !== 'none' ? { documentId: true } : {}),
+      ...(sections.birthDate !== 'none' ? { birthDate: true } : {}),
+      ...(sections.contact === 'full' ? { address: true, phone: true } : {}),
+      ...(sections.emergencyContacts === 'full' ? { emergencyContactName: true, emergencyContactPhone: true } : {}),
+      ...(sections.health === 'full' ? { bloodType: true, allergies: true, medicalNotes: true } : {}),
+      ...(sections.health === 'alerts' ? { allergies: true } : {}),
+      ...(isAdmin ? { enrollmentCode: true, enrollmentCodeGeneratedAt: true } : {}),
+      classGroup: { include: { studyPlan: { include: PLAN_METRIC_INCLUDE } } },
+      courseEnrollments: {
+        where: { ...ACTIVE_ENROLLMENT, ...(own ? { courseId: { in: courseIds } } : {}) },
+        include: {
+          course: {
+            include: {
+              subject: true,
+              teacher: isAdmin
+                ? { include: { user: true } }
+                : { select: { id: true, firstName: true, fatherName: true, user: { select: userSelect } } },
             },
           },
         },
+        orderBy: { course: { subject: { name: 'asc' } } },
       },
-    });
-    const classGroup = student.classGroup && {
-      ...student.classGroup,
-      studyPlan: withEffectiveMetric(student.classGroup.studyPlan),
+      user: isAdmin ? true : { select: userSelect },
+      // Contact details only: the personal profile (document, occupation, address) stays with the parent.
+      parents: {
+        select: {
+          id: true,
+          firstName: true,
+          fatherName: true,
+          relationship: true,
+          userId: true,
+          ...(sections.guardianContact === 'full' ? { phone: true, email: true } : {}),
+        },
+        orderBy: { createdAt: 'asc' },
+      },
+      ...(sections.grades !== 'none'
+        ? {
+            studentGrades: {
+              where: own ? { grade: { courseId: { in: courseIds } } } : undefined,
+              include: {
+                grade: { include: { period: true, bucket: true, course: { include: { subject: true } } } },
+              },
+            },
+          }
+        : {}),
+    } satisfies Prisma.StudentSelect;
+
+    // The select is built per row, so its result type is too wide to name: read it loosely.
+    const { courseEnrollments, ...student } = (await this.prisma.student.findUniqueOrThrow({
+      where: { id },
+      select,
+    })) as unknown as Record<string, any> & {
+      courseEnrollments: { course: unknown }[];
+      classGroup: Parameters<typeof withEffectiveMetric>[0] & Record<string, unknown>;
     };
-    return { ...student, classGroup, courses: courseEnrollments.map((e) => e.course) };
+
+    if (sections.documentId === 'masked') student['documentId'] = maskDocumentId(String(student['documentId']));
+    if (sections.birthDate === 'dayMonth') {
+      student['birthDayMonth'] = birthDayMonth(student['birthDate']);
+      delete student['birthDate'];
+    }
+    const classGroup = student['classGroup'] && {
+      ...student['classGroup'],
+      studyPlan: withEffectiveMetric(student['classGroup'].studyPlan),
+    };
+    return { ...student, classGroup, courses: courseEnrollments.map((e) => e.course), sections };
   }
 
   async update(id: string, updateStudentInput: UpdateStudentInput) {
     await this.assertInCallerOrganization(id);
-    const { email, parentIds, birthDate, ...rest } = updateStudentInput;
+    // Fields the caller's row can't read in full are never written: their form didn't receive them.
+    const { row: callerRow, sections } = await this.resolveAccess(id);
+    const { email, parentIds, birthDate: submittedBirthDate, ...rest } = updateStudentInput;
+    const unreadable = unreadableFields(sections);
+    for (const field of unreadable) delete (rest as Record<string, unknown>)[field];
+    const birthDate = unreadable.includes('birthDate') ? undefined : submittedBirthDate;
     if (rest.classGroupId) {
       const { schoolId } = await this.prisma.student.findUniqueOrThrow({ where: { id }, select: { schoolId: true } });
       await this.assertOrganizationRefs(schoolId, rest.classGroupId);
@@ -609,7 +700,12 @@ export class StudentsService {
       const row = await tx.student.update({
         where: { id },
         data: updateData,
-        include: { classGroup: true, user: true, parents: true },
+        // Guardian phones and emails stay with the rows that may read them.
+        include: {
+          classGroup: true,
+          user: true,
+          parents: callerRow === 'admin' ? true : { select: { id: true, firstName: true, fatherName: true, relationship: true } },
+        },
       });
       if (rest.classGroupId !== undefined) await syncStudentPlan(tx, id, row.classGroupId);
       return row;

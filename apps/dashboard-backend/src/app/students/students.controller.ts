@@ -40,12 +40,6 @@ function enrichStudent(s: Student) {
   };
 }
 
-/** Admins (and any role granted MANAGE_STUDENTS) may see parent-linking enrollment codes. */
-function canManageStudents(user: AuthUserContext | undefined): boolean {
-  const role = user?.role?.toUpperCase();
-  return role === 'ORG_ADMIN' || role === 'ADMIN' || role === 'SYSADMIN' || !!user?.permissions?.includes(Perm.MANAGE_STUDENTS);
-}
-
 @ApiTags('students')
 @ApiBearerAuth()
 @UseGuards(BetterAuthGuard, PermissionsGuard)
@@ -169,11 +163,11 @@ export class StudentsController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Get student by id' })
-  async findOne(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
-    await this.studentsService.assertCanRead(id);
-    const student = enrichStudent((await this.studentsService.findOne(id)) as Student);
-    const s = {
+  @ApiOperation({ summary: 'Get student by id: only the sections the caller\'s role allows, with a `sections` map' })
+  async findOne(@Param('id') id: string) {
+    // The service filters by the caller's row of the matrix (PPL-001 BR .1); this only shapes the result.
+    const student = enrichStudent((await this.studentsService.findOne(id)) as unknown as Student);
+    return {
       ...student,
       parents: (student.parents ?? []).map(({ userId, ...p }) => ({
         ...p,
@@ -182,11 +176,6 @@ export class StudentsController {
         hasAccount: !!userId,
       })),
     };
-    // The enrollment code is omitted from every query by default (prisma.service.ts); admins of the
-    // student's organization get it back for the student page.
-    if (!canManageStudents(req.user) || s.organizationId !== req.user?.organizationId) return s;
-    const { enrollmentCode, enrollmentCodeGeneratedAt } = await this.studentsService.getEnrollmentCode(id);
-    return { ...s, enrollmentCode, enrollmentCodeGeneratedAt };
   }
 
   @Patch()

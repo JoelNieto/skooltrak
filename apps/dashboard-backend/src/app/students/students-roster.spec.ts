@@ -27,7 +27,7 @@ function setup() {
   const prisma = {
     // update() first checks the student, and a new group, are in the caller's organization.
     student: {
-      findUnique: jest.fn(async () => ({ organizationId: 'org-1' })),
+      findUnique: jest.fn(async () => ({ organizationId: 'org-1', userId: 'u-st', parents: [], classGroup: null })),
       findUniqueOrThrow: jest.fn(async () => ({ schoolId: 'SC1' })),
     },
     school: { findFirst: jest.fn(async () => ({ id: 'SC1' })) },
@@ -38,7 +38,7 @@ function setup() {
     },
     studentClassGroupHistory: { updateMany: jest.fn(), create: jest.fn() },
   };
-  const request = { user: { userId: 'u-admin', organizationId: 'org-1' } };
+  const request = { user: { userId: 'u-admin', role: 'ORG_ADMIN', organizationId: 'org-1' } };
   const service = new StudentsService(prisma as never, {} as never, request as never);
   return { service, prisma, tx };
 }

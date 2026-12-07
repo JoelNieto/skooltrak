@@ -7,12 +7,15 @@ import { Prisma } from '@generated/prisma';
 import { firstValueFrom } from 'rxjs';
 import Store from '../core/store';
 import { isValidId } from '../core/validators';
+import { StudentSections } from './student-sections';
 
 type StudentType = Prisma.StudentGetPayload<{
   include: { classGroup: true; user: true; parents: true };
 }> & {
   name: string;
   email: string;
+  /** What the server let this caller read; fields of hidden sections are absent from the payload. */
+  sections?: StudentSections;
 };
 
 interface StudentFormData {
@@ -34,6 +37,19 @@ interface StudentFormData {
   emergencyContactName: string;
   emergencyContactPhone: string;
 }
+
+/** Fields of the profile's role-dependent sections; the server omits them when the caller can't read them. */
+const PROFILE_SECTION_FIELDS = [
+  'documentId',
+  'birthDate',
+  'address',
+  'phone',
+  'bloodType',
+  'allergies',
+  'medicalNotes',
+  'emergencyContactName',
+  'emergencyContactPhone',
+] as const satisfies readonly (keyof StudentFormData)[];
 
 @Component({
   selector: 'app-student-form',
@@ -165,19 +181,21 @@ interface StudentFormData {
               <div uiCard>
                 <div uiCardBody class="gap-y-4">
                   <div class="sm:grid sm:grid-cols-6 sm:gap-4">
-                    <ui-field label="Tipo de sangre" [field]="studentForm.bloodType" optional class="col-span-2">
-                      <select uiSelect id="bloodType" [formField]="studentForm.bloodType">
-                        <option value="">---Seleccionar---</option>
-                        <option value="A+">A+</option>
-                        <option value="A-">A-</option>
-                        <option value="B+">B+</option>
-                        <option value="B-">B-</option>
-                        <option value="AB+">AB+</option>
-                        <option value="AB-">AB-</option>
-                        <option value="O+">O+</option>
-                        <option value="O-">O-</option>
-                      </select>
-                    </ui-field>
+                    @if (canEdit('bloodType')) {
+                      <ui-field label="Tipo de sangre" [field]="studentForm.bloodType" optional class="col-span-2">
+                        <select uiSelect id="bloodType" [formField]="studentForm.bloodType">
+                          <option value="">---Seleccionar---</option>
+                          <option value="A+">A+</option>
+                          <option value="A-">A-</option>
+                          <option value="B+">B+</option>
+                          <option value="B-">B-</option>
+                          <option value="AB+">AB+</option>
+                          <option value="AB-">AB-</option>
+                          <option value="O+">O+</option>
+                          <option value="O-">O-</option>
+                        </select>
+                      </ui-field>
+                    }
                     <ui-field label="Alergias" [field]="studentForm.allergies" optional class="col-span-4">
                       <input
                         uiInput
@@ -187,15 +205,17 @@ interface StudentFormData {
                         placeholder="Ej: Penicilina, maní, etc."
                       />
                     </ui-field>
-                    <ui-field label="Notas médicas" [field]="studentForm.medicalNotes" optional class="col-span-6">
-                      <textarea
-                        uiInput
-                        id="medicalNotes"
-                        [formField]="studentForm.medicalNotes"
-                        rows="3"
-                        placeholder="Condiciones médicas, medicamentos, etc."
-                      ></textarea>
-                    </ui-field>
+                    @if (canEdit('medicalNotes')) {
+                      <ui-field label="Notas médicas" [field]="studentForm.medicalNotes" optional class="col-span-6">
+                        <textarea
+                          uiInput
+                          id="medicalNotes"
+                          [formField]="studentForm.medicalNotes"
+                          rows="3"
+                          placeholder="Condiciones médicas, medicamentos, etc."
+                        ></textarea>
+                      </ui-field>
+                    }
                   </div>
                 </div>
               </div>
@@ -312,10 +332,22 @@ export default class StudentForm {
     isValidId(this.id() ?? '') ? `/api/v1/students/${this.id()}` : undefined,
   );
 
+  /**
+   * Fields the server left out of the profile this caller read (their role can't see them). They are
+   * never sent back, so saving can't blank what the form never showed.
+   */
+  private absentFields = signal<ReadonlySet<string>>(new Set());
+
+  /** Whether the profile carried this field, so the form may show and save it. */
+  public canEdit(field: keyof StudentFormData): boolean {
+    return !this.isEditMode() || !this.absentFields().has(field);
+  }
+
   constructor() {
     afterRenderEffect(() => {
       const student = this.studentResource.value();
       if (student) {
+        this.absentFields.set(new Set(PROFILE_SECTION_FIELDS.filter((field) => !(field in student))));
         this.#studentModel.set({
           firstName: student.firstName ?? '',
           middleName: student.middleName ?? '',
@@ -358,11 +390,13 @@ export default class StudentForm {
         const formValue = this.studentForm().value();
 
         // Clean up empty classGroupId and convert birthDate to proper format
-        const request = {
+        const request: Record<string, unknown> = {
           ...formValue,
           classGroupId: formValue.classGroupId || null,
           birthDate: formValue.birthDate ? new Date(formValue.birthDate) : null,
         };
+        // Never send what the profile did not carry (hidden for this role): it would blank the record.
+        if (this.isEditMode()) for (const field of this.absentFields()) delete request[field];
 
         if (this.isEditMode()) {
           await firstValueFrom(

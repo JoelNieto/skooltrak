@@ -19,7 +19,7 @@ import { PrismaService } from '../prisma.service';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CreateTeacherInput } from './dto/create-teacher.input';
 import { UpdateTeacherInput } from './dto/update-teacher.input';
-import { TeachersService } from './teachers.service';
+import { TEACHER_ORG_DENIED, TeachersService } from './teachers.service';
 
 function enrichTeacher(t: {
   firstName: string;
@@ -83,14 +83,10 @@ export class TeachersController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Get teacher by id' })
+  @ApiOperation({ summary: "Get teacher by id: only the sections the caller's role allows, with a `sections` map" })
   async findOne(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
-    await this.assertInOrganization(req.user, id);
-    const t = await this.teachersService.findOne(id);
-    if (!t) {
-      return null;
-    }
-    return enrichTeacher(t);
+    // The service filters by the caller's row of the matrix (PPL-001 BR .1); this only shapes the result.
+    return enrichTeacher(await this.teachersService.findProfile(req.user, id));
   }
 
   @Patch()
@@ -98,7 +94,7 @@ export class TeachersController {
   @ApiOperation({ summary: 'Update teacher' })
   async update(@Req() req: AuthenticatedRequest, @Body() updateTeacherInput: UpdateTeacherInput) {
     await this.assertInOrganization(req.user, updateTeacherInput.id);
-    const x = await this.teachersService.update(updateTeacherInput.id, updateTeacherInput);
+    const x = await this.teachersService.update(updateTeacherInput.id, updateTeacherInput, req.user);
     return enrichTeacher(x);
   }
 
@@ -119,4 +115,4 @@ export class TeachersController {
   }
 }
 
-export const TEACHER_DENIED = 'El docente no pertenece a tu organización';
+export const TEACHER_DENIED = TEACHER_ORG_DENIED;

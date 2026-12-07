@@ -62,6 +62,10 @@ enum Perm {
   COMMUNICATION_INBOX = 'COMMUNICATION_INBOX',
   // Home dashboards (HOM-001)
   VIEW_SCHOOL_DASHBOARD = 'VIEW_SCHOOL_DASHBOARD',
+  // Profile access (PPL-001): sensitive sections beyond a role's default row; custom roles only.
+  VIEW_STUDENT_HEALTH = 'VIEW_STUDENT_HEALTH',
+  VIEW_STUDENT_CONTACT = 'VIEW_STUDENT_CONTACT',
+  VIEW_STAFF_PRIVATE = 'VIEW_STAFF_PRIVATE',
 }
 
 const PERMISSION_DESCRIPTIONS: Record<Perm, string> = {
@@ -107,6 +111,9 @@ const PERMISSION_DESCRIPTIONS: Record<Perm, string> = {
   [Perm.COMMUNICATION_DIRECT]: 'Use direct messages between staff and parents',
   [Perm.COMMUNICATION_INBOX]: "Answer parents' questions in the school inbox of the schools one handles",
   [Perm.VIEW_SCHOOL_DASHBOARD]: 'View the school dashboard on the home page',
+  [Perm.VIEW_STUDENT_HEALTH]: "Read and edit a student's full health record",
+  [Perm.VIEW_STUDENT_CONTACT]: "Read guardians' phones and emails on a student profile",
+  [Perm.VIEW_STAFF_PRIVATE]: 'Read and edit staff personal details',
 };
 
 const ALL_PERMISSIONS = Object.values(Perm);

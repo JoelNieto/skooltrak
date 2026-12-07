@@ -11,8 +11,10 @@ jest.mock('@/auth', () => ({
   sendUserInvitation: jest.fn(),
 }));
 jest.mock('@/api-contracts', () => ({ FetchDataQueryDto: class {}, PaginatedResponseDto: class {} }));
+jest.mock('@prisma/adapter-pg', () => ({ PrismaPg: class {} }));
+jest.mock('@generated/prisma', () => ({ PrismaClient: class {}, Prisma: {}, EnrollmentSource: { PLAN: 'PLAN', MANUAL: 'MANUAL' } }));
 
-import { TEACHER_PERSONAL_DETAILS } from '../prisma.service';
+import { OMITTED_BY_DEFAULT, TEACHER_PERSONAL_DETAILS } from '../prisma.service';
 import { TEACHER_DENIED, TeachersController } from './teachers.controller';
 import { EMAIL_IN_OTHER_ORGANIZATION, TeachersService } from './teachers.service';
 
@@ -36,7 +38,7 @@ function controller() {
   const service = {
     create: jest.fn(async (input: object) => ({ ...input, firstName: 'A', fatherName: 'B' })),
     findManyByOrganizationId: jest.fn(async () => []),
-    findOne: jest.fn(async () => ({ id: 'T1', firstName: 'A', fatherName: 'B' })),
+    findProfile: jest.fn(async () => ({ id: 'T1', firstName: 'A', middleName: '', fatherName: 'B', motherName: '' })),
     update: jest.fn(async () => ({ id: 'T1', firstName: 'A', fatherName: 'B' })),
     remove: jest.fn(async () => ({})),
   };
@@ -49,11 +51,11 @@ describe('Teacher access', () => {
     await c.findOne(admin, 'T1');
     await c.update(admin, { id: 'T1' } as never);
     await c.remove(admin, 'T1');
-    expect(service.findOne).toHaveBeenCalledTimes(1);
-    expect(service.update).toHaveBeenCalledTimes(1);
+    // The profile read is scoped by the service (teacher-profile.spec.ts), with the caller.
+    expect(service.findProfile).toHaveBeenCalledWith((admin as { user: unknown }).user, 'T1');
+    expect(service.update).toHaveBeenCalledWith('T1', { id: 'T1' }, (admin as { user: unknown }).user);
     expect(service.remove).toHaveBeenCalledTimes(1);
 
-    await expect(c.findOne(user('TEACHER'), 'T9')).rejects.toThrow(new ForbiddenException(TEACHER_DENIED));
     await expect(c.update(admin, { id: 'T9' } as never)).rejects.toThrow(ForbiddenException);
     await expect(c.remove(admin, 'T9')).rejects.toThrow(ForbiddenException);
     await expect(c.findManyByOrganizationId(admin, 'org-2')).rejects.toThrow(ForbiddenException);
@@ -81,10 +83,14 @@ describe('Teacher access', () => {
     expect(db.user.update).not.toHaveBeenCalled();
   });
 
-  it("brings personal details back only on the teacher's profile", async () => {
-    const findUnique = jest.fn(async () => null);
-    const service = new TeachersService({ teacher: { findUnique } } as never, {} as never);
-    await service.findOne('T1');
-    expect(findUnique).toHaveBeenCalledWith(expect.objectContaining({ omit: TEACHER_PERSONAL_DETAILS }));
+  it('keeps personal details out of every default read, the document included', () => {
+    expect(OMITTED_BY_DEFAULT.teacher).toEqual({
+      documentId: true,
+      birthDate: true,
+      address: true,
+      phoneNumber: true,
+      personalEmail: true,
+    });
+    expect(Object.keys(TEACHER_PERSONAL_DETAILS).sort()).toEqual(Object.keys(OMITTED_BY_DEFAULT.teacher).sort());
   });
 });

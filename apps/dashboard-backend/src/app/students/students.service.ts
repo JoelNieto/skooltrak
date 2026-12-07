@@ -19,7 +19,8 @@ import { Request } from 'express';
 import * as QRCode from 'qrcode';
 import { ACTIVE_ENROLLMENT, enrolledCourses, enrolledIn, syncStudentPlan } from '../courses/course-roster';
 import { PrismaService } from '../prisma.service';
-import { birthDayMonth, matchRow, maskDocumentId, sectionsFor, StudentRow, StudentSections, unreadableFields } from './student-profile';
+import { listProfileReads, recordProfileReads } from '../profile-access/profile-access-log';
+import { birthDayMonth, loggedSections, matchRow, maskDocumentId, sectionsFor, StudentRow, StudentSections, unreadableFields } from './student-profile';
 import { CreateStudentInput } from './dto/create-student.input';
 import { UpdateStudentInput } from './dto/update-student.input';
 import { PLAN_METRIC_INCLUDE, withEffectiveMetric } from '../study-plans/plan-settings';
@@ -36,6 +37,8 @@ export interface StudentAccess {
   /** For a teacher: the student's active courses the caller teaches. */
   courseIds: string[];
 }
+
+const ADMIN_ROLES = new Set(['ORG_ADMIN', 'ADMIN', 'SYSADMIN']);
 
 const STAFF_ROLES = new Set(['ORG_ADMIN', 'ADMIN', 'SYSADMIN', 'TEACHER']);
 
@@ -348,7 +351,7 @@ export class StudentsService {
   /**
    * Who the caller is to this student, per the matrix of PPL-001 §2 (first row that matches):
    * admin of the organization, linked parent, the student, staff holding MANAGE_STUDENTS, or a
-   * teacher of the student. Throws 403 for anyone else, an unrelated teacher included (BR .2).
+   * teacher of the student (the TEACHER role, or any role that has a Teacher record teaching them). Throws 403 for anyone else, an unrelated teacher included (BR .2).
    * Parents can span organizations (BR-HOM-001.9).
    */
   async resolveAccess(id: string): Promise<StudentAccess> {
@@ -366,7 +369,7 @@ export class StudentsService {
     if (!student) throw new ForbiddenException(STUDENT_DENIED);
     const row = matchRow(user, student);
     if (!row) throw new ForbiddenException(STUDENT_DENIED);
-    if (row !== 'teacher') return { row, sections: sectionsFor(row), homeroom: false, courseIds: [] };
+    if (row !== 'teacher') return { row, sections: sectionsFor(row, false, user.permissions), homeroom: false, courseIds: [] };
 
     // Teacher: the homeroom teacher of the student's group, or the teacher of an active course.
     const homeroom = student.classGroup?.teacher?.userId === user.userId;
@@ -380,7 +383,7 @@ export class StudentsService {
     });
     const courseIds = enrollments.map((e) => e.courseId);
     if (!homeroom && !courseIds.length) throw new ForbiddenException(STUDENT_DENIED);
-    return { row, sections: sectionsFor(row, homeroom), homeroom, courseIds };
+    return { row, sections: sectionsFor(row, homeroom, user.permissions), homeroom, courseIds };
   }
 
   /** Throws 403 unless the caller may open this student's profile. */
@@ -561,6 +564,7 @@ export class StudentsService {
    */
   async findOne(id: string) {
     const { row, sections, courseIds } = await this.resolveAccess(id);
+    const actorId = this.requestActor().userId;
     const own = sections.grades === 'own';
     const isAdmin = row === 'admin';
     // Display fields only; contact details of the account ride along with the contact section.
@@ -650,7 +654,27 @@ export class StudentsService {
       ...student['classGroup'],
       studyPlan: withEffectiveMetric(student['classGroup'].studyPlan),
     };
+    // Full health or guardian contact read by anyone but the family: one log row per section (FR .6).
+    await recordProfileReads(this.prisma, this.logger, {
+      organizationId: String(student['organizationId']),
+      subjectType: 'STUDENT',
+      subjectId: id,
+      actorId: actorId!,
+      sections: loggedSections(row, sections),
+    });
     return { ...student, classGroup, courses: courseEnrollments.map((e) => e.course), sections };
+  }
+
+  /** The profile activity log of a student: admins of the student's organization only (FR .6, BR .4). */
+  async activity(id: string, query: FetchDataQueryDto) {
+    const user = (this.request as { user?: AuthUserContext } | undefined)?.user;
+    const student = user?.userId
+      ? await this.prisma.student.findUnique({ where: { id }, select: { organizationId: true } })
+      : null;
+    if (!student || !ADMIN_ROLES.has(user?.role?.toUpperCase() ?? '') || student.organizationId !== user?.organizationId) {
+      throw new ForbiddenException(STUDENT_DENIED);
+    }
+    return listProfileReads(this.prisma, { organizationId: student.organizationId, subjectType: 'STUDENT', subjectId: id }, query);
   }
 
   async update(id: string, updateStudentInput: UpdateStudentInput) {
@@ -704,7 +728,18 @@ export class StudentsService {
         include: {
           classGroup: true,
           user: true,
-          parents: callerRow === 'admin' ? true : { select: { id: true, firstName: true, fatherName: true, relationship: true } },
+          parents:
+            callerRow === 'admin'
+              ? true
+              : {
+                  select: {
+                    id: true,
+                    firstName: true,
+                    fatherName: true,
+                    relationship: true,
+                    ...(sections.guardianContact === 'full' ? { phone: true, email: true } : {}),
+                  },
+                },
         },
       });
       if (rest.classGroupId !== undefined) await syncStudentPlan(tx, id, row.classGroupId);

@@ -28,7 +28,9 @@ import Auth from '../auth/auth';
 import Store from '../core/store';
 import { isValidId } from '../core/validators';
 import StudentAttendanceReport from './student-attendance-report';
-import { hiddenSectionCount, hiddenSectionsMessage, StudentSections } from './student-sections';
+import { hiddenSectionsMessage } from '../core/hidden-sections';
+import StudentActivity from './student-activity';
+import { hiddenSectionCount, StudentSections } from './student-sections';
 
 /** REST `GET /api/v1/students/:id` payload (includes nested relations used by this page). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -44,6 +46,7 @@ const NO_SECTIONS: StudentSections = {
   health: 'none',
   grades: 'none',
   enrollmentCode: false,
+  activity: false,
 };
 
 type StudentParent = {
@@ -90,6 +93,7 @@ const ENROLLMENT_STATUS_TONES: Record<$Enums.EnrollmentStatus, BadgeTone> = {
     UiTabContent,
     DecimalPipe,
     StudentAttendanceReport,
+    StudentActivity,
     Icon,
   ],
   template: `
@@ -176,6 +180,9 @@ const ENROLLMENT_STATUS_TONES: Record<$Enums.EnrollmentStatus, BadgeTone> = {
               }
               <button uiTab value="courses">Cursos</button>
               <button uiTab value="attendance">Asistencia</button>
+              @if (sections.activity) {
+                <button uiTab value="activity">Actividad</button>
+              }
             </div>
             <div class="w-64">
               <select uiSelect [ngModel]="periodId()" (ngModelChange)="periodId.set($event)">
@@ -479,6 +486,14 @@ const ENROLLMENT_STATUS_TONES: Record<$Enums.EnrollmentStatus, BadgeTone> = {
                 <app-student-attendance-report [studentId]="id()" />
               </ng-template>
             </div>
+
+            @if (sections.activity) {
+              <div uiTabPanel value="activity">
+                <ng-template uiTabContent>
+                  <app-student-activity [studentId]="id()" />
+                </ng-template>
+              </div>
+            }
 
             <div uiTabPanel value="courses">
               <ng-template uiTabContent>

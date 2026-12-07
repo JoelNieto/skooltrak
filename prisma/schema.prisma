@@ -24,6 +24,7 @@ model Organization {
   active                   Boolean                    @default(true)
   onboardingCompleted      Boolean                    @default(false)
   users                    User[]
+  profileAccessLogs        ProfileAccessLog[]
   roles                    Role[]
   schools                  School[]
   subjects                 Subject[]
@@ -96,6 +97,7 @@ model User {
   members                Member[]
   authTokens             AuthToken[]
   devices                DeviceRegistration[]
+  profileReads           ProfileAccessLog[]
   channelsCreated        Channel[]                  @relation("ChannelCreatedBy")
   channelPosts           ChannelPost[]
   channelReplies         ChannelReply[]             @relation("ChannelReplyAuthor")
@@ -2074,4 +2076,28 @@ model DeviceRegistration {
 enum DevicePlatform {
   IOS
   ANDROID
+}
+
+/// PPL-001 FR .6, BR .4: append-only record of who read a sensitive section of a profile. One row per
+/// section read; visible to admins only. The actor is kept (as null) if their account is deleted.
+model ProfileAccessLog {
+  id             String             @id @default(cuid())
+  organizationId String
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  subjectType    ProfileSubjectType
+  /// The student's or teacher's id (not a foreign key: the log outlives deleted records).
+  subjectId      String
+  /// `health`, `guardianContact` (students) or `private` (teachers).
+  section        String
+  actorId        String?
+  actor          User?              @relation(fields: [actorId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  createdAt      DateTime           @default(now())
+
+  @@index([organizationId, subjectType, subjectId, createdAt])
+  @@map("profile_access_logs")
+}
+
+enum ProfileSubjectType {
+  STUDENT
+  TEACHER
 }

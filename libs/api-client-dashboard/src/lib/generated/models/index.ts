@@ -192,6 +192,8 @@ export * from './storePublicControllerPublicStoreCategoriesParams';
 export * from './storePublicControllerPublicStoreProductsParams';
 export * from './studentGradesControllerAverageCourseScoreForStudentParams';
 export * from './studentGradesControllerFindByCourseIdParams';
+export * from './studentsControllerActivityOrderDirection';
+export * from './studentsControllerActivityParams';
 export * from './studentsControllerFindAllOrderDirection';
 export * from './studentsControllerFindAllParams';
 export * from './studentsControllerFindManyStudentsCountOrderDirection';

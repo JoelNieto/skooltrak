@@ -28,7 +28,7 @@ Students never get `COMMUNICATION_DIRECT` behaviour: every direct endpoint answe
 - **FR-MOB-007.1**: A user with the `STUDENT` role who finished onboarding gets the student app after signing in, instead of the web-only screen (amends FR-MOB-001.8). The tabs are **Hoy · Tareas · Canales · Más**.
 
 ### Hoy
-- **FR-MOB-007.2**: **Hoy** shows, as the web student home does: the class under way (*Ahora*, ending at …) and the next one, with teacher and room or the remote link (FR-HOM-001.12); a strip of today's classes; work due in the next 14 days and overdue in the last 7 for their class group, with status *Pendiente · Entregado · Vencida · Presencial* (FR-HOM-001.14); and quizzes open now or opening within 7 days (FR-HOM-001.15).
+- **FR-MOB-007.2**: **Hoy** shows, as the web student home does: the class under way (*Ahora*, ending at …) and the next one, with teacher and room or the remote link (FR-HOM-001.12); a strip of today's classes; work due in the next 14 days and overdue in the last 7 for their class group, with status *Pendiente · Entregado · Vencida · Presencial* (FR-HOM-001.14). Quizzes join Hoy once quiz scheduling exists (FR-HOM-001.15 is deferred: HOM-001 Q12).
 - **FR-MOB-007.3**: The bell on Hoy opens their notifications (the student's existing list), newest first, grouped by day as FR-MOB-003.19; opening one marks it read and goes to what it is about.
 
 ### Work
@@ -48,13 +48,13 @@ Students never get `COMMUNICATION_DIRECT` behaviour: every direct endpoint answe
 - **FR-MOB-007.11**: What the student loaded last (Hoy, Tareas and an assignment, Notas, Horario, the channels list and recent posts) stays readable without a connection, with the banner of FR-MOB-003.11. Handing in, replying and confirming need a connection and say so.
 
 ## 4. Business rules
-- **BR-MOB-007.1**: Self only. The student sees only their own enrolment, class group, courses, assignments, grades, attendance and submissions. Asking for anything else answers as the web does (`403` / `404`); the app shows *"No tienes acceso a este contenido"*.
+- **BR-MOB-007.1**: Self only. The student sees only their own enrolment, class group, courses, assignments, grades, attendance and submissions. Asking for anything else answers as the web does (`403` / `404`); the app shows *"No tienes acceso a este contenido"*. *Known gap (HOM-001 Q9): `GET attendance/stats/by-student/:studentId` checks neither organization nor ownership. S05 must not ship until that endpoint refuses another student's id (or the app uses a self-only endpoint).*
 - **BR-MOB-007.2**: No direct messages. The app has no direct inbox, no *Escribir*, and never calls `communication/direct*` for a student (BR-COM-003.7).
 - **BR-MOB-007.3**: In a channel, a student sees other members' replies only when the channel's replies are `PUBLIC`; in a `PRIVATE` channel they see only their own conversation with the managers (BR-COM-003.5). Other students' submissions and grades are never shown.
 - **BR-MOB-007.4**: A hand-in is sent only when the student presses *Enviar*; if it fails, the chosen files stay with *"No se pudo enviar. Intenta de nuevo."* Nothing is uploaded in the background or queued offline (BR-MOB-003.5).
 - **BR-MOB-007.5**: Photos taken for a hand-in are uploaded through the signed link and not kept in the app's cache or written to the phone's gallery by the app (mobile plan §12).
 - **BR-MOB-007.6**: Students are minors (Ley 81 de 2019): no tracking or ad SDKs, no personal data in logs or crash reports, notifications without message text or grades.
-- **BR-MOB-007.7**: Quizzes are listed (FR .2) but taken on the web in this release: *Comenzar* opens the quiz in the phone's browser, signed in.
+- **BR-MOB-007.7**: Quizzes aren't in this release: the web student home doesn't list them yet because quizzes can't be scheduled (HOM-001 Q12). When they can, they are listed in Hoy and taken on the web (*Comenzar* opens the phone's browser).
 
 ## 5. Data
 - No schema change expected. Reads `Student`, enrolment and class group, schedules, `Assignment` and `AssignmentDate`, `AssignmentSubmission`, grades, `AttendanceRecord`, `Channel*`, `Notification`; writes `AssignmentSubmission` and channel reads, confirmations and replies.
@@ -62,7 +62,7 @@ Students never get `COMMUNICATION_DIRECT` behaviour: every direct endpoint answe
 - The offline cache lives only on the phone, per user, cleared on sign-out.
 
 ## 6. API surface
-Reused as is: `GET home/student/today|work|progress`, `assignments/:id`, `assignment-submissions` (`POST upload-url`, `POST`, `GET mine`, `GET download-url/:fileId`), the student schedule, attendance (`GET records/by-student/:studentId`, `GET stats/by-student/:studentId` for their own id), `communication/channels` (list, posts, read, confirm, reply), `communication/unread`, `notifications`, quizzes (`GET` list only).
+Reused as is: `GET home/student/today|work|progress`, `assignments/:id`, `assignment-submissions` (`POST upload-url`, `POST`, `GET mine`, `GET download-url/:fileId`), the student schedule, attendance (`GET records/by-student/:studentId`, `GET stats/by-student/:studentId` for their own id), `communication/channels` (list, posts, read, confirm, reply), `communication/unread`, `notifications`, and nothing from `quizzes` (BR .7).
 
 | Method & path | Purpose | Permission | FRs |
 |---|---|---|---|
@@ -86,7 +86,7 @@ Each slice that touches a controller adds response types and a test that another
 
 ## 9. Out of scope
 - Direct messages for students (product decision, 2026-10-05).
-- Taking quizzes in the app (BR .7).
+- Quizzes, until they can be scheduled (BR .7); taking them in the app.
 - PK students (no login).
 - Habit evaluations and the report card (web).
 - Starting channels or posting outside replies.
@@ -105,5 +105,5 @@ Each slice that touches a controller adds response types and a test that another
 | MOB-007-S02 | Tareas week by week and an assignment's page | .4 .5 | Proposed |
 | MOB-007-S03 | Canales: read, confirm and reply where allowed | .7 .10 · BR .2 .3 | Proposed |
 | MOB-007-S04 | Entregar with camera, gallery or file | .6 · BR .4 .5 | Proposed |
-| MOB-007-S05 | Notas, Horario and Asistencia in Más | .8 .9 | Proposed |
+| MOB-007-S05 | Notas, Horario and Asistencia in Más (blocked by HOM-001 Q9 for Asistencia) | .8 .9 · BR .1 | Proposed |
 | MOB-007-S06 | Notifications and offline reading for students | .3 .11 | Proposed |

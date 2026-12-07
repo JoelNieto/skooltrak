@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **FRD** | [MOB-007](../frd/MOB-007-student-mobile-experience.md) |
-| **Implements** | FR-MOB-007.1, .2 · BR-MOB-007.1, .2, .7 · amends FR-MOB-001.8 |
+| **Implements** | FR-MOB-007.1, .2 · BR-MOB-007.1, .2 · amends FR-MOB-001.8 |
 | **Status** | Proposed |
 | **Branch** | `feat/MOB-007-S01-student-hoy` |
 | **Estimate** | 2–3 days |
@@ -30,11 +30,6 @@ Scenario: work due
   Then Hoy lists it as "Pendiente" with its course and due date
   And an assignment of another group doesn't appear
 
-Scenario: quizzes open on the web
-  Given a quiz of her course is open now
-  Then Hoy lists it with its closing time
-  And "Comenzar" opens it in the phone's browser
-
 Scenario: no direct messages
   Then the app shows no direct inbox and no "Escribir"
   And it never calls a communication/direct endpoint for Ana
@@ -42,7 +37,7 @@ Scenario: no direct messages
 
 ## Layers touched
 - [ ] Nest: none expected (`GET home/student/today`, `GET home/student/work` exist); confirm both answer only for the caller's own records.
-- [ ] `apps/mobile`: role gate (`STUDENT` → student shell), student tab routes, `student/hoy` screen; *Comenzar* opens the web quiz URL through MOB-004's link builder.
+- [ ] `apps/mobile`: role gate (`STUDENT` → student shell), student tab routes, `student/hoy` screen.
 - [ ] Tests: mobile unit for the role gate; Playwright e2e `@FR-MOB-007.1 @FR-MOB-007.2` with the `student` persona in the mobile viewport, including a check that no `communication/direct` request is made.
 
 ## Out of scope for this slice

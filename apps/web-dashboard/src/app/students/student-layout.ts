@@ -62,8 +62,8 @@ export interface StudentProfile {
   enrollmentStatus?: EnrollmentStatus;
   enrollmentCode?: string | null;
   enrollmentCodeGeneratedAt?: string | null;
-  emergencyContactName?: string;
-  emergencyContactPhone?: string;
+  /** Ordered by call priority; present when the caller's row reads emergency contacts. */
+  emergencyContacts?: { id?: string; name: string; relationship: string; phone: string; priority: number }[];
   bloodType?: string;
   allergies?: string;
   medicalNotes?: string;

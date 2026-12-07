@@ -2,7 +2,7 @@ import { Breadcrumbs, Button, Card, CardBody, Confirmation, Icon, Loader, Toast,
 import { HttpClient, httpResource } from '@angular/common/http';
 import { afterRenderEffect, Component, computed, ElementRef, HostListener, inject, input, linkedSignal, signal } from '@angular/core';
 import { disabled, email, form, FormField, required, submit } from '@angular/forms/signals';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, Observable } from 'rxjs';
 import Auth from '../auth/auth';
 import { ProfilePhotoEditor } from '../core/profile-photo-editor';
@@ -33,6 +33,24 @@ import {
   studentRequest,
   unsavedLabel,
 } from './student-form-state';
+import {
+  addContact,
+  canAddContact,
+  canRemoveContact,
+  ContactDraft,
+  contactChanges,
+  contactDrafts,
+  contactIssues,
+  contactsFailedMessage,
+  contactsMissing,
+  contactsRequest,
+  copyGuardian,
+  GuardianOption,
+  MAX_CONTACTS,
+  moveContact,
+  removeContact,
+  CONTACTS_REQUIRED_MESSAGE,
+} from './student-emergency-contacts';
 import { LeaveGuarded } from './student-form-leave';
 import { StudentProfile, StudentViewer } from './student-layout';
 
@@ -44,6 +62,8 @@ interface GroupOption {
   studyPlan?: (PlanNames & { id: string; level?: number }) | null;
   teacher?: { firstName?: string; fatherName?: string } | null;
 }
+
+type SavedContactList = { id?: string; name: string; relationship: string; phone: string; priority: number }[];
 
 type RefusedFields = Partial<Record<StudentField, { message: string; value: string | boolean }>>;
 
@@ -361,15 +381,139 @@ const STATE_TONES: Record<SectionState, string> = {
                   <h2 id="section-emergency-title" class="text-lg/7 font-semibold text-ink-strong">5 · Contactos de emergencia</h2>
                   <p class="text-sm text-ink-muted">{{ sections[4].description }}</p>
                 </header>
-                @if (canEdit('emergencyContactName')) {
-                  <div class="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
-                    <ui-field label="Nombre del contacto" [field]="studentForm.emergencyContactName" optional>
-                      <input uiInput id="emergencyContactName" type="text" autocomplete="off" class="min-h-11" [formField]="studentForm.emergencyContactName" />
-                    </ui-field>
-                    <ui-field label="Teléfono de emergencia" [field]="studentForm.emergencyContactPhone" optional>
-                      <input uiInput id="emergencyContactPhone" type="tel" autocomplete="off" class="min-h-11" [formField]="studentForm.emergencyContactPhone" />
-                    </ui-field>
+                @if (canEditContacts()) {
+                  <ol class="flex flex-col gap-3" data-testid="contacts">
+                    @for (contact of contacts(); track contact.key; let i = $index) {
+                      @let issues = contactErrors()[i];
+                      <li class="flex flex-wrap items-start gap-2 rounded-box bg-surface-2 p-3" [attr.data-testid]="'contact-' + (i + 1)">
+                        <span class="mt-2 grid size-7 shrink-0 place-items-center rounded-full bg-surface-3 text-xs font-semibold text-ink-strong" aria-hidden="true">{{ i + 1 }}</span>
+                        <div class="flex min-w-0 flex-[1_1_10rem] flex-col gap-1">
+                          <input
+                            uiInput
+                            type="text"
+                            autocomplete="off"
+                            class="min-h-11"
+                            placeholder="Nombre"
+                            [attr.id]="'contact-name-' + i"
+                            [attr.aria-label]="'Nombre del contacto ' + (i + 1)"
+                            [attr.aria-invalid]="issues?.name ? 'true' : null"
+                            [value]="contact.name"
+                            (input)="editContact(i, 'name', $event)"
+                          />
+                          @if (issues?.name) {
+                            <p class="text-xs text-error" role="alert">{{ issues?.name }}</p>
+                          }
+                        </div>
+                        <div class="flex min-w-0 flex-[1_1_8rem] flex-col gap-1">
+                          <input
+                            uiInput
+                            type="text"
+                            autocomplete="off"
+                            class="min-h-11"
+                            placeholder="Parentesco"
+                            [attr.aria-label]="'Parentesco del contacto ' + (i + 1)"
+                            [value]="contact.relationship"
+                            (input)="editContact(i, 'relationship', $event)"
+                          />
+                        </div>
+                        <div class="flex min-w-0 flex-[1_1_8rem] flex-col gap-1">
+                          <input
+                            uiInput
+                            type="tel"
+                            autocomplete="off"
+                            class="min-h-11"
+                            placeholder="Teléfono"
+                            [attr.id]="'contact-phone-' + i"
+                            [attr.aria-label]="'Teléfono del contacto ' + (i + 1)"
+                            [attr.aria-invalid]="issues?.phone ? 'true' : null"
+                            [value]="contact.phone"
+                            (input)="editContact(i, 'phone', $event)"
+                          />
+                          @if (issues?.phone) {
+                            <p class="text-xs text-error" role="alert">{{ issues?.phone }}</p>
+                          }
+                        </div>
+                        <div class="flex shrink-0 items-center">
+                          <button
+                            type="button"
+                            uiButton
+                            variant="ghost"
+                            class="min-h-11 min-w-11"
+                            [attr.aria-label]="'Subir contacto ' + (i + 1)"
+                            [disabled]="i === 0"
+                            (click)="moveContact(i, -1)"
+                          >
+                            <ui-icon name="arrow-up" />
+                          </button>
+                          <button
+                            type="button"
+                            uiButton
+                            variant="ghost"
+                            class="min-h-11 min-w-11"
+                            [attr.aria-label]="'Bajar contacto ' + (i + 1)"
+                            [disabled]="i === contacts().length - 1"
+                            (click)="moveContact(i, 1)"
+                          >
+                            <ui-icon name="arrow-down" />
+                          </button>
+                          <button
+                            type="button"
+                            uiButton
+                            variant="ghost"
+                            class="min-h-11 min-w-11"
+                            [attr.aria-label]="'Quitar contacto ' + (i + 1)"
+                            [disabled]="!canRemove()"
+                            (click)="removeContact(i)"
+                          >
+                            <ui-icon name="trash-2" />
+                          </button>
+                        </div>
+                      </li>
+                    }
+                  </ol>
+                  @if (contactsError(); as message) {
+                    <p class="text-sm text-error" role="alert" data-testid="contacts-error">{{ message }}</p>
+                  }
+                  <div class="flex flex-wrap items-start gap-2">
+                    <button type="button" uiButton variant="secondary" class="min-h-11" [disabled]="!canAdd()" (click)="addContactRow()">
+                      Agregar contacto
+                    </button>
+                    <div class="relative">
+                      <button
+                        type="button"
+                        uiButton
+                        variant="secondary"
+                        class="min-h-11"
+                        aria-controls="copy-guardian-list"
+                        [attr.aria-expanded]="copyOpen()"
+                        [disabled]="!canAdd() || !guardians().length"
+                        (click)="copyOpen.set(!copyOpen())"
+                      >
+                        Copiar de un acudiente
+                      </button>
+                      @if (copyOpen()) {
+                        <ul id="copy-guardian-list" class="mt-1 flex min-w-64 flex-col rounded-box border border-line bg-surface-1 p-1" data-testid="copy-guardian-list">
+                          @for (guardian of guardians(); track guardian.id) {
+                            <li>
+                              <button
+                                type="button"
+                                class="flex min-h-11 w-full flex-col items-start justify-center rounded-field px-3 text-left text-sm hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-primary"
+                                (click)="copyFromGuardian(guardian)"
+                              >
+                                <span class="font-medium text-ink-strong">{{ guardian.name }}</span>
+                                <span class="text-xs text-ink-muted">{{ guardian.relationship }}{{ guardian.phone ? ' · ' + guardian.phone : '' }}</span>
+                              </button>
+                            </li>
+                          }
+                        </ul>
+                      }
+                    </div>
                   </div>
+                  @if (!canAdd()) {
+                    <p class="text-xs text-ink-muted">Máximo {{ maxContacts }} contactos.</p>
+                  } @else if (!guardians().length) {
+                    <p class="text-xs text-ink-muted">Copiar de un acudiente está disponible cuando el estudiante tiene acudientes vinculados.</p>
+                  }
                 } @else {
                   <p class="text-sm text-ink-muted">No tienes permiso para ver ni editar los contactos de emergencia.</p>
                 }
@@ -454,6 +598,7 @@ export default class StudentForm implements LeaveGuarded {
   private auth = inject(Auth);
   private confirmation = inject(Confirmation);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private route = inject(ActivatedRoute);
 
   protected readonly sections = FORM_SECTIONS;
   protected readonly codeHint = STUDENT_CODE_HINT;
@@ -516,8 +661,8 @@ export default class StudentForm implements LeaveGuarded {
   /** The consent as saved: starts from the profile and follows what this page records. */
   public consent = linkedSignal<PhotoConsent | null>(() => (this.studentResource.value()?.photoConsent as PhotoConsent | null | undefined) ?? null);
   /** The student's linked guardians, who may be the one that answered. */
-  public guardians = computed(() =>
-    (this.studentResource.value()?.parents ?? []).map((p) => ({ id: p.id, name: p.name, relationship: p.relationship })),
+  public guardians = computed<GuardianOption[]>(() =>
+    (this.studentResource.value()?.parents ?? []).map((p) => ({ id: p.id, name: p.name, relationship: p.relationship, phone: p.phone })),
   );
   public displayName = computed(() => this.studentResource.value()?.name ?? '');
   public photoName = computed(() => this.studentResource.value()?.name ?? '');
@@ -537,6 +682,45 @@ export default class StudentForm implements LeaveGuarded {
   /** Whether the profile carried this field, so the form may show and save it. */
   public canEdit(field: StudentField): boolean {
     return !this.isEditMode() || !this.absentFields().has(field);
+  }
+
+  // --- Emergency contacts (FR .10): a list held apart from the model, saved through its own endpoint ---
+  protected readonly maxContacts = MAX_CONTACTS;
+  protected contacts = signal<ContactDraft[]>(contactDrafts([]));
+  /** The list as the server holds it. */
+  #savedContacts = signal<SavedContactList>([]);
+  protected copyOpen = signal(false);
+  /** Row errors show after the first save attempt, so an untouched blank row doesn't greet the user in red. */
+  private contactsAttempted = signal(false);
+  protected contactsError = signal<string | null>(null);
+  protected canEditContacts = computed(() => !this.isEditMode() || !this.absentFields().has('emergencyContacts'));
+  protected canAdd = computed(() => canAddContact(this.contacts()));
+  protected canRemove = computed(() => canRemoveContact(this.contacts()));
+  protected contactsAreMissing = computed(() => this.canEditContacts() && contactsMissing(this.contacts()));
+  protected contactErrors = computed(() => {
+    const show = this.contactsAttempted();
+    return this.contacts().map((c) => (show ? contactIssues(c) : {}));
+  });
+
+  protected editContact(index: number, field: 'name' | 'relationship' | 'phone', event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+    this.contactsError.set(null);
+    this.contacts.update((list) => list.map((c, i) => (i === index ? { ...c, [field]: value } : c)));
+  }
+  protected addContactRow(): void {
+    this.contacts.update((list) => addContact(list));
+    const index = this.contacts().length - 1;
+    queueMicrotask(() => this.host.nativeElement.querySelector<HTMLElement>(`#contact-name-${index}`)?.focus());
+  }
+  protected removeContact(index: number): void {
+    this.contacts.update((list) => removeContact(list, index));
+  }
+  protected moveContact(index: number, step: -1 | 1): void {
+    this.contacts.update((list) => moveContact(list, index, step));
+  }
+  protected copyFromGuardian(guardian: GuardianOption): void {
+    this.contacts.update((list) => copyGuardian(list, guardian));
+    this.copyOpen.set(false);
   }
 
   protected studentCode = computed(() => (this.isEditMode() ? (this.studentResource.value()?.studentCode ?? '') : STUDENT_CODE_PENDING));
@@ -580,11 +764,14 @@ export default class StudentForm implements LeaveGuarded {
     const restricted = new Set<FormSectionId>();
     if (this.isEditMode() && !this.canEditPhoto() && !this.canEditConsent()) restricted.add('photo');
     if (!this.canEditHealth()) restricted.add('health');
-    return sectionStates({ missing: this.missing(), restricted });
+    if (!this.canEditContacts()) restricted.add('emergency');
+    return sectionStates({ missing: this.missing(), restricted, contactsMissing: this.contactsAreMissing() });
   });
 
   /** FR .6: how many fields differ from what is saved. */
-  protected unsavedCount = computed(() => changedFields(this.#saved(), this.model()).length);
+  protected unsavedCount = computed(
+    () => changedFields(this.#saved(), this.model()).length + (this.canEditContacts() ? contactChanges(this.#savedContacts(), this.contacts()) : 0),
+  );
   protected unsavedText = computed(() => unsavedLabel(this.unsavedCount()));
   protected cancelLink = computed(() => (this.isEditMode() ? ['/students', this.id()] : ['/students']));
 
@@ -612,14 +799,19 @@ export default class StudentForm implements LeaveGuarded {
         phone: student.phone ?? '',
         enrollmentStatus: student.enrollmentStatus ?? 'ACTIVE',
         address: student.address ?? '',
-        emergencyContactName: student.emergencyContactName ?? '',
-        emergencyContactPhone: student.emergencyContactPhone ?? '',
         bloodType: student.bloodType ?? '',
         allergies: student.allergies ?? '',
         medicalNotes: student.medicalNotes ?? '',
       };
       this.#model.set(loaded);
       this.#saved.set(loaded);
+      this.#savedContacts.set(student.emergencyContacts ?? []);
+      this.contacts.set(contactDrafts(student.emergencyContacts));
+      // "Agregar" on the profile opens the form at this section.
+      const target = this.route.snapshot.fragment;
+      if (target && FORM_SECTIONS.some((section) => `section-${section.id}` === target)) {
+        queueMicrotask(() => this.goTo(target.replace('section-', '') as FormSectionId));
+      }
     });
   }
 
@@ -649,8 +841,8 @@ export default class StudentForm implements LeaveGuarded {
   }
 
   /** The menu link: scroll to the section and move the focus to its heading so keyboard users land there. */
-  protected goTo(section: FormSectionId, event: Event): void {
-    event.preventDefault();
+  protected goTo(section: FormSectionId, event?: Event): void {
+    event?.preventDefault();
     this.current.set(section);
     const heading = this.host.nativeElement.querySelector<HTMLElement>(`#section-${section}-title`);
     heading?.setAttribute('tabindex', '-1');
@@ -686,15 +878,36 @@ export default class StudentForm implements LeaveGuarded {
       if (tree[field]?.().invalid()) invalid.add(field);
     }
     const first = firstInvalidField(invalid);
-    if (!first) return;
+    if (!first) {
+      this.focusFirstInvalidContact();
+      return;
+    }
     this.current.set(FIELD_SECTIONS[first]);
     const element = this.host.nativeElement.querySelector<HTMLElement>(`#${first}`);
     element?.focus();
   }
 
+  /** Moves the focus to the first contact field that needs filling. */
+  private focusFirstInvalidContact(): void {
+    const list = this.contacts();
+    const index = list.findIndex((c) => Object.keys(contactIssues(c)).length > 0);
+    if (index < 0) return;
+    this.current.set('emergency');
+    const issues = contactIssues(list[index]);
+    this.host.nativeElement.querySelector<HTMLElement>(issues.name ? `#contact-name-${index}` : `#contact-phone-${index}`)?.focus();
+  }
+
   async onSubmit(event: Event) {
     event.preventDefault();
     this.#serverErrors.set({});
+    this.contactsAttempted.set(true);
+    if (this.contactsAreMissing()) {
+      // BR .5: refuse before sending anything, as the other required fields do.
+      this.contactsError.set(contactsRequest(this.contacts()).length ? null : CONTACTS_REQUIRED_MESSAGE);
+      await submit(this.studentForm, async () => undefined);
+      this.focusFirstInvalid();
+      return;
+    }
     const saved = await submit(this.studentForm, async () => this.save());
     if (!saved) this.focusFirstInvalid();
   }
@@ -711,6 +924,7 @@ export default class StudentForm implements LeaveGuarded {
         const created = await firstValueFrom(
           this.http.post<{ id: string }>('/api/v1/students', {
             ...request,
+            emergencyContacts: contactsRequest(this.contacts()),
             organizationId: this.store.currentOrganizationId()!,
             schoolId: this.store.currentSchoolId()!,
           }),
@@ -719,6 +933,22 @@ export default class StudentForm implements LeaveGuarded {
       }
       // What is saved is no longer unsaved, so the redirect passes the leave check.
       this.#saved.set(model);
+
+      // On edit the list has its own endpoint. It goes after the record: the record's validation is the likelier
+      // refusal, and if the list fails the record stays saved, so the toast says which half did not save.
+      if (this.isEditMode() && studentId && this.canEditContacts() && contactChanges(this.#savedContacts(), this.contacts()) > 0) {
+        try {
+          const rows = contactsRequest(this.contacts());
+          const stored = await firstValueFrom(this.http.put<SavedContactList>(`/api/v1/students/${studentId}/emergency-contacts`, rows));
+          this.#savedContacts.set(stored ?? []);
+        } catch (error) {
+          const { message } = mapSaveError(error);
+          this.contactsError.set(message);
+          this.toasts.showError(contactsFailedMessage(message));
+          this.focusFirstInvalidContact();
+          return;
+        }
+      }
       this.leaving = true;
 
       if (studentId && this.accessChecked()) {
@@ -735,7 +965,8 @@ export default class StudentForm implements LeaveGuarded {
       if (studentId) await this.router.navigate(['/students', studentId]);
     } catch (error: unknown) {
       this.leaving = false;
-      const { fields, message } = mapSaveError(error);
+      const { fields, contacts, message } = mapSaveError(error);
+      if (contacts) this.contactsError.set(contacts);
       const model = this.model();
       const refused: RefusedFields = {};
       for (const [field, text] of Object.entries(fields) as [StudentField, string][]) refused[field] = { message: text, value: model[field] };

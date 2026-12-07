@@ -241,7 +241,7 @@ export default class AssignmentSubmissionsList {
       id: string;
       firstName: string;
       fatherName: string;
-      motherName: string;
+      motherName: string | null;
       assignmentSubmissions: Array<{
         id: string;
         reviewedAt?: string | null;
@@ -267,9 +267,9 @@ export default class AssignmentSubmissionsList {
     unreviewed: 'Entregados sin revisar',
   };
   protected readonly view = clientRows(this.studentsList.rows, this.query, {
-    search: (s) => [s.firstName, s.fatherName, s.motherName],
+    search: (s) => [s.firstName, s.fatherName, s.motherName ?? ''],
     sort: {
-      name: (s) => `${s.fatherName} ${s.motherName} ${s.firstName}`,
+      name: (s) => `${s.fatherName} ${s.motherName ?? ''} ${s.firstName}`,
       // Pending first when ascending, then delivered, then reviewed.
       status: (s) => (!s.assignmentSubmissions[0] ? 0 : s.assignmentSubmissions[0].reviewedAt ? 2 : 1),
       submittedAt: (s) => (s.assignmentSubmissions[0]?.submittedAt as string | Date | undefined) ?? null,

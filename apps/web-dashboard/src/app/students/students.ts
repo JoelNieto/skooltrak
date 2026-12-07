@@ -48,6 +48,8 @@ const ENROLLMENT_STATUS_TONES: Record<$Enums.EnrollmentStatus, StatusTone> = {
 type StudentRow = {
   id: string;
   name: string;
+  preferredName?: string | null;
+  studentCode?: string;
   email?: string;
   documentId?: string;
   enrollmentStatus?: $Enums.EnrollmentStatus;
@@ -126,6 +128,9 @@ type StudentRow = {
                 <tr>
                   <td>
                     <a [routerLink]="['/students', student.id]" class="link link-hover">{{ student.name }}</a>
+                    @if (student.preferredName) {
+                      <span class="block text-xs text-ink-muted">Le dicen “{{ student.preferredName }}”</span>
+                    }
                   </td>
                   <td>
                     <div class="flex items-center gap-2">

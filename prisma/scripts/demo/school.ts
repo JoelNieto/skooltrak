@@ -3,6 +3,7 @@
  */
 import { faker } from '@faker-js/faker/locale/es';
 import { addDays, at, weekday, type Day } from './calendar';
+import { formatStudentCode } from '../../../apps/dashboard-backend/src/app/students/student-code';
 import { emailFor, type Ctx } from './context';
 import {
   BUCKETS,
@@ -475,6 +476,8 @@ export function buildFamilies(ctx: Ctx): void {
           })
         : undefined;
       const s = ctx.world.add('student', {
+        // The demo writes rows directly, so the code follows the creation order and year as the migration backfill does.
+        studentCode: formatStudentCode(enrolledAt.getFullYear(), ctx.students.length + 1),
         firstName: c.firstName,
         middleName: c.middleName,
         fatherName: plan.fatherName,

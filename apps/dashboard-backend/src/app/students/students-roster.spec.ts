@@ -28,7 +28,17 @@ function setup() {
     // update() first checks the student, and a new group, are in the caller's organization.
     student: {
       findUnique: jest.fn(async () => ({ organizationId: 'org-1', userId: 'u-st', parents: [], classGroup: null })),
-      findUniqueOrThrow: jest.fn(async () => ({ schoolId: 'SC1' })),
+      // The stored record is complete (PPL-002 BR .2), so a partial update passes the required fields.
+      findUniqueOrThrow: jest.fn(async () => ({
+        schoolId: 'SC1',
+        firstName: 'Ana',
+        fatherName: 'Pérez',
+        documentId: '8-1-1',
+        birthDate: new Date(),
+        gender: 'FEMALE',
+        classGroupId: 'G-OLD',
+        enrollmentStatus: 'ACTIVE',
+      })),
     },
     school: { findFirst: jest.fn(async () => ({ id: 'SC1' })) },
     $transaction: jest.fn((fn: (client: typeof tx) => Promise<unknown>) => fn(tx)),
@@ -54,11 +64,11 @@ describe('StudentsService roster sync (ACA-001-S11)', () => {
     expect(sync).toHaveBeenCalledWith(tx, 'ST1', 'G-NEW');
   });
 
-  it('removes plan enrollments when the class group is cleared', async () => {
+  it('removes plan enrollments when the class group is cleared (a candidate needs no group, BR .2)', async () => {
     const { service, tx } = setup();
     sync.mockResolvedValue([]);
 
-    await service.update('ST1', { id: 'ST1', classGroupId: '' } as never);
+    await service.update('ST1', { id: 'ST1', classGroupId: '', enrollmentStatus: 'CANDIDATE' } as never);
 
     expect(sync).toHaveBeenCalledWith(tx, 'ST1', null);
   });

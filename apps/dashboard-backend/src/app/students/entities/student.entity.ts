@@ -36,9 +36,13 @@ export class Student
 {
     id: string;
     firstName: string;
-    middleName: string;
+    middleName: string | null;
     fatherName: string;
-    motherName: string;
+    motherName: string | null;
+    preferredName: string | null;
+    /** `ALU-{year}-{sequence}`: generated on create, never edited (PPL-002 BR .1). */
+    studentCode: string;
+    enrolledAt: Date | null;
     documentId: string;
     enrollmentCode: string | null;
     enrollmentCodeGeneratedAt: Date | null;
@@ -52,7 +56,7 @@ export class Student
     birthDate: Date;
     gender: $Enums.Gender;
     address: string;
-    phone: string;
+    phone: string | null;
 
     enrollmentStatus: $Enums.EnrollmentStatus;
 

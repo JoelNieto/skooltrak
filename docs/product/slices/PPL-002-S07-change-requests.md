@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [PPL-002](../frd/PPL-002-student-profile-and-form.md) |
 | **Implements** | FR-PPL-002.13 · BR-PPL-002.6 |
-| **Status** | In progress |
+| **Status** | Ready for review (#204) |
 | **Branch** | `claude/PPL-002-S07-change-requests` (stacked on S06, #203) |
 | **Estimate** | ≤ 4 days |
 

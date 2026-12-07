@@ -16,17 +16,16 @@ import { DatePipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import Auth from '../auth/auth';
 import { hiddenSectionsMessage } from '../core/hidden-sections';
 import { isValidId } from '../core/validators';
-import { hiddenTeacherSectionCount, TeacherSections } from './teacher-sections';
+import { canEditTeacher, hiddenTeacherSectionCount, TeacherSections } from './teacher-sections';
 
 /** REST `GET /api/v1/teachers/:id` payload: only the sections the caller's role allows. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type TeacherView = any;
 
 /** Fallback while the profile loads: nothing is shown that the server did not allow. */
-const NO_SECTIONS: TeacherSections = { private: 'none', workEmail: false, courses: 'family' };
+const NO_SECTIONS: TeacherSections = { private: 'none', workEmail: false, courses: 'family', edit: 'none' };
 
 @Component({
   imports: [
@@ -89,8 +88,10 @@ const NO_SECTIONS: TeacherSections = { private: 'none', workEmail: false, course
               </div>
             </div>
             <div class="flex gap-2 items-center">
-              @if (auth.hasPermission('MANAGE_TEACHERS')) {
-                <a uiButton size="sm" routerLink="edit"> <ui-icon name="pencil" /></a>
+              @if (sections.edit === 'self') {
+                <a uiButton size="sm" routerLink="edit"> <ui-icon name="pencil" /> Editar mi perfil</a>
+              } @else if (canEdit(sections)) {
+                <a uiButton size="sm" routerLink="edit" aria-label="Editar docente"> <ui-icon name="pencil" /></a>
               }
               <button uiButton variant="primary" size="sm"><ui-icon name="message-circle" /></button>
             </div>
@@ -188,6 +189,12 @@ const NO_SECTIONS: TeacherSections = { private: 'none', workEmail: false, course
                       </dd>
                     </div>
                     <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
+                      <dt class="text-sm/6 font-medium text-ink-strong">Horario de atención</dt>
+                      <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
+                        {{ teacher.officeHours || 'No especificado' }}
+                      </dd>
+                    </div>
+                    <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
                       <dt class="text-sm/6 font-medium text-ink-strong">Miembro desde</dt>
                       <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
                         {{ teacher.memberSince ? (teacher.memberSince | date: 'dd/MM/yyyy') : 'No especificado' }}
@@ -254,7 +261,6 @@ export default class Teacher {
   /** Selected section; the tab list and panels follow it. */
   readonly tab = signal('informacion-personal');
   public id = input.required<string>();
-  public auth = inject(Auth);
   public teacherResource = httpResource<TeacherView>(() => {
     if (!isValidId(this.id())) {
       return undefined;
@@ -275,6 +281,10 @@ export default class Teacher {
   /** What the server lets this caller see (PPL-001 FR .5); nothing until the profile has loaded. */
   sectionsOf(teacher: TeacherView): TeacherSections {
     return teacher?.sections ?? NO_SECTIONS;
+  }
+
+  canEdit(sections: TeacherSections): boolean {
+    return canEditTeacher(sections);
   }
 
   /** "N datos no se muestran a tu rol." under the header card; empty when nothing is hidden. */

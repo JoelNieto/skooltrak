@@ -13,9 +13,9 @@ jest.mock('@prisma/adapter-pg', () => ({ PrismaPg: class {} }));
 jest.mock('@generated/prisma', () => ({ PrismaClient: class {}, Prisma: {}, EnrollmentSource: { PLAN: 'PLAN', MANUAL: 'MANUAL' } }));
 jest.mock('bcrypt', () => ({}));
 
-import { Perm } from '@/auth';
+import { DEFAULT_ROLE_PERMISSIONS, Perm } from '@/auth';
 import { Logger } from '@nestjs/common';
-import { matchTeacherRow, teacherSectionsFor, unreadableTeacherFields } from './teacher-profile';
+import { matchTeacherRow, teacherSectionsFor, unreadableTeacherFields, writableTeacherData } from './teacher-profile';
 import { TEACHER_NO_ACCESS, TEACHER_ORG_DENIED, TeachersService } from './teachers.service';
 
 /**
@@ -167,12 +167,12 @@ describe('teacher profile — which row the caller gets', () => {
 
 describe('teacher profile — sections map (FR .5)', () => {
   it.each([
-    ['admin', callers.admin, { private: 'full', workEmail: true, courses: 'all' }],
-    ['self', callers.self, { private: 'full', workEmail: true, courses: 'all' }],
-    ['colleague', callers.colleague, { private: 'none', workEmail: true, courses: 'all' }],
-    ['colleague with VIEW_STAFF_PRIVATE', callers.colleagueWithPrivate, { private: 'full', workEmail: true, courses: 'all' }],
-    ['guardian', callers.guardian, { private: 'none', workEmail: false, courses: 'family' }],
-    ['student', callers.student, { private: 'none', workEmail: false, courses: 'family' }],
+    ['admin', callers.admin, { private: 'full', workEmail: true, courses: 'all', edit: 'full' }],
+    ['self', callers.self, { private: 'full', workEmail: true, courses: 'all', edit: 'self' }],
+    ['colleague', callers.colleague, { private: 'none', workEmail: true, courses: 'all', edit: 'none' }],
+    ['colleague with VIEW_STAFF_PRIVATE', callers.colleagueWithPrivate, { private: 'full', workEmail: true, courses: 'all', edit: 'none' }],
+    ['guardian', callers.guardian, { private: 'none', workEmail: false, courses: 'family', edit: 'none' }],
+    ['student', callers.student, { private: 'none', workEmail: false, courses: 'family', edit: 'none' }],
   ])('%s', async (_row, caller, sections) => {
     expect((await profile(caller)).sections).toEqual(sections);
   });
@@ -406,5 +406,148 @@ describe('teacher profile — sensitive-read log (FR .6, BR .4)', () => {
     const { service, prisma, user } = build(callers.admin);
     prisma.profileAccessLog.createMany.mockRejectedValueOnce(new Error('db down'));
     expect(await service.findProfile(user as never, 'T1')).toMatchObject({ id: 'T1', documentId: '8-111-2222' });
+  });
+});
+
+describe('teacher self-edit (PPL-001 §2, "The teacher")', () => {
+  const body = {
+    id: 'T1',
+    firstName: 'Hack',
+    middleName: 'x',
+    fatherName: 'x',
+    motherName: 'x',
+    gender: 'FEMALE',
+    documentId: '0-000-0000',
+    birthDate: '2000-01-01',
+    memberSince: '2020-01-01',
+    organizationId: 'org-9',
+    email: 'other@school.test',
+    about: 'Hola',
+    teacherSince: 2012,
+    officeHours: '  Martes 2pm ',
+    acceptsParentMessages: false,
+    address: 'Calle 2',
+    phoneNumber: '555-0002',
+    personalEmail: 'new@personal.test',
+  };
+  const selfEdit = async (input: Record<string, unknown> = body, caller: Caller = callers.self) => {
+    const { service, prisma, user } = build(caller);
+    const result = await service.update('T1', input as never, user as never);
+    return { result, prisma, written: (prisma.teacher.update.mock.calls[0]?.[0] as { data: Record<string, unknown> } | undefined)?.data };
+  };
+
+  it('writes only the whitelisted fields; names, document, birth date, member since and email are dropped', async () => {
+    const { written, prisma } = await selfEdit();
+    expect(written).toEqual({
+      about: 'Hola',
+      teacherSince: 2012,
+      officeHours: 'Martes 2pm',
+      acceptsParentMessages: false,
+      address: 'Calle 2',
+      phoneNumber: '555-0002',
+      personalEmail: 'new@personal.test',
+    });
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it('does not touch fields that are not in the body (no data loss)', async () => {
+    const { written } = await selfEdit({ id: 'T1', about: 'Solo esto' });
+    expect(written).toEqual({ about: 'Solo esto' });
+  });
+
+  it('clears an empty horario de atención, as the COM-004 preferences do', async () => {
+    expect((await selfEdit({ id: 'T1', officeHours: '  ' })).written).toEqual({ officeHours: null });
+  });
+
+  it('refuses an horario de atención over 120 characters and a non-boolean switch, without writing', async () => {
+    const long = await selfEdit({ id: 'T1', officeHours: 'x'.repeat(121) }).catch((e) => e);
+    expect(long.message).toBe('El horario de atención debe tener hasta 120 caracteres');
+    const bad = await selfEdit({ id: 'T1', acceptsParentMessages: 'no' }).catch((e) => e);
+    expect(bad.status).toBe(400);
+  });
+
+  it.each([
+    ['a colleague', callers.colleague],
+    ['a guardian', callers.guardian],
+    ['a student', callers.student],
+  ])('refuses %s editing another teacher, without writing', async (_who, caller) => {
+    const { service, prisma, user } = build(caller);
+    await expect(service.update('T1', { id: 'T1', about: 'x' } as never, user as never)).rejects.toEqual(
+      expect.objectContaining({ message: TEACHER_NO_ACCESS }),
+    );
+    expect(prisma.teacher.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses a teacher of another organization editing, without writing', async () => {
+    const { service, prisma, user } = build({ ...callers.self, organizationId: 'org-2' });
+    await expect(service.update('T1', { id: 'T1', about: 'x' } as never, user as never)).rejects.toEqual(
+      expect.objectContaining({ message: TEACHER_ORG_DENIED }),
+    );
+    expect(prisma.teacher.update).not.toHaveBeenCalled();
+  });
+
+  it('the sections of a self caller with MANAGE_TEACHERS say full', () => {
+    expect(teacherSectionsFor('self', [Perm.MANAGE_TEACHERS]).edit).toBe('full');
+    expect(writableTeacherData({ firstName: 'A', about: 'b' }, teacherSectionsFor('self'))).toEqual({ about: 'b' });
+  });
+});
+
+describe('guardians open their children\'s teachers (PPL-001 decision 2026-12-07)', () => {
+  it('seeds VIEW_TEACHERS for PARENT', () => {
+    expect(DEFAULT_ROLE_PERMISSIONS.PARENT).toContain(Perm.VIEW_TEACHERS);
+    expect(DEFAULT_ROLE_PERMISSIONS.PARENT).not.toContain(Perm.MANAGE_TEACHERS);
+    expect(DEFAULT_ROLE_PERMISSIONS.PARENT).not.toContain(Perm.VIEW_STAFF_PRIVATE);
+  });
+
+  it("a guardian opens their child's teacher: family fields only", async () => {
+    const p = await profile(callers.guardian);
+    expect(p.sections).toEqual({ private: 'none', workEmail: false, courses: 'family', edit: 'none' });
+    for (const field of PRIVATE) expect(p).not.toHaveProperty(field);
+    expect(p.user).not.toHaveProperty('email');
+    expect(ids(p.courses)).toEqual(['K1']);
+  });
+
+  it("a guardian is refused another family's teacher", async () => {
+    const { service, user } = build({ ...callers.guardian, userId: 'u-parent3' });
+    await expect(service.findProfile(user as never, 'T1')).rejects.toEqual(expect.objectContaining({ message: TEACHER_NO_ACCESS }));
+  });
+});
+
+describe('teacher lists for family callers', () => {
+  function listed(caller: Caller) {
+    const findMany = jest.fn(async () => []);
+    const count = jest.fn(async () => 0);
+    const prisma = { teacher: { findMany, count }, $transaction: jest.fn(async (qs: Promise<unknown>[]) => Promise.all(qs)) };
+    const user = { permissions: [], ...caller };
+    return { service: new TeachersService(prisma as never, { user } as never), findMany, count };
+  }
+  const query = { skip: 0, pageSize: 10, page: 1, search: '' } as never;
+
+  it.each([
+    ['a guardian', callers.guardian],
+    ['a student', callers.student],
+  ])('scopes the list, count and by-organization of %s to their teachers, with no email', async (_who, caller) => {
+    const { service, findMany, count } = listed(caller);
+    await service.findAll(query);
+    await service.findManyByOrganizationId('org-1');
+    await service.findCount(query);
+    const [list, byOrg] = findMany.mock.calls as unknown as [{ where: any; select?: any; include?: any }][];
+    for (const [args] of [list, byOrg]) {
+      expect(args.where.AND).toHaveLength(1);
+      expect(args.where.AND[0].OR).toHaveLength(2);
+      expect(args.include).toBeUndefined();
+      expect(args.select.user).toEqual({ select: { id: true, name: true, image: true, color: true } });
+      for (const field of [...PRIVATE, 'memberSince']) expect(args.select).not.toHaveProperty(field);
+    }
+    expect(JSON.stringify(list[0].where.OR)).not.toContain('email');
+    expect(count.mock.calls.every(([a]: any[]) => a.where.AND?.length === 1 && !JSON.stringify(a.where.OR).includes('email'))).toBe(true);
+  });
+
+  it('leaves the organization-wide list as it was for staff and teachers', async () => {
+    const { service, findMany } = listed(callers.colleague);
+    await service.findAll(query);
+    const [args] = findMany.mock.calls[0] as unknown as [{ where: any; include: any }];
+    expect(args.where.AND).toBeUndefined();
+    expect(args.include).toEqual({ user: true });
   });
 });

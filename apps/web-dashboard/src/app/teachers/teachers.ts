@@ -117,13 +117,18 @@ type Teacher = Prisma.TeacherGetPayload<{ include: { user: true } }> & {
                       <div class="flex flex-col">
                         <div class="flex items-center gap-2">
                           {{ teacher.name }}
-                          @if (teacher.user?.emailVerified) {
-                            <span uiStatus tone="success">Verificado</span>
-                          } @else {
-                            <span uiStatus tone="warning">Pendiente</span>
+                          <!-- Families get no work email, so no account status either. -->
+                          @if (teacher.user?.email) {
+                            @if (teacher.user?.emailVerified) {
+                              <span uiStatus tone="success">Verificado</span>
+                            } @else {
+                              <span uiStatus tone="warning">Pendiente</span>
+                            }
                           }
                         </div>
-                        <span class="text-sm text-ink-subtle">{{ teacher.user?.email }}</span>
+                        @if (teacher.user?.email) {
+                          <span class="text-sm text-ink-subtle">{{ teacher.user?.email }}</span>
+                        }
                       </div>
                     </div>
                   </td>

@@ -40,6 +40,16 @@
 ¹ A family member may open the profile only if the teacher teaches an active course of, or is homeroom teacher of, a linked child, or the caller is that student. Anyone else gets `403 No tienes acceso a este docente.` (BR .3).
 ² Colleagues will see the birthday once the teacher can opt in (PPL-003).
 
+**Decisions (2026-12-07).**
+
+1. *Guardians open their children's teachers.* The seeded `PARENT` role holds `VIEW_TEACHERS` (students already did); the seed's `set` on every global and organization copy of the role applies it on reseed. The family row (BR .3) is the only gate for `GET /teachers/:id`. Because the permission now also opens the list endpoints, `GET /teachers`, `GET /teachers/count` and `GET /teachers/by-organization/:organizationId` return a parent or student **only the teachers of their children (or of themself)** by the same relationship, with the family-visible fields (names, about, teaching since, office hours, accepts messages, name/photo/colour of the account) and no work email, so no email search or account status either. Staff and teachers see the organization as before. The parent and student apps only call `/communication/direct/teachers` (own COM-004 endpoint), so no family UI needs the full list. On the web, the course header links the teacher's name to the profile and *Docentes* lists the family's teachers.
+2. *Teacher self-edit.* `PATCH /teachers` stays the one write path and is open to `VIEW_TEACHERS` holders; the service decides by row. `sections.edit` is `full` (admin, or `MANAGE_TEACHERS`), `self` (the teacher without `MANAGE_TEACHERS`) or `none`. In `self` mode only `about`, `teacherSince`, `officeHours`, `acceptsParentMessages`, `address`, `phoneNumber` and `personalEmail` are written; names, document, birth date, member-since and the work email are **dropped, not refused**, like the private fields a caller can't read, so a stale form can't change or blank them. `none` (colleague, family) gets `403 No tienes acceso a este docente.`; another organization gets the organization 403. Office hours follow the COM-004 rule (trimmed, ≤ 120, empty clears) through the shared `normalizeOfficeHours`; the COM-004 preferences endpoint keeps working. The photo is S03. Web: *Editar mi perfil* on the teacher's own profile opens the form with the other fields disabled.
+
+| Teacher section | Admin / `MANAGE_TEACHERS` | The teacher (`edit: 'self'`) |
+|---|---|---|
+| Names, document, birth date, member since, subjects, groups, courses | Edit (subjects, groups and courses are read-only) | View |
+| About, teaching since, office hours, accepts messages, address, phone, personal email | Edit | Edit |
+
 **Log.** One `ProfileAccessLog` row is written for each sensitive section read:
 
 | Section | Logged when |

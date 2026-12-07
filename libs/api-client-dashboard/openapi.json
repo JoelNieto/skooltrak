@@ -4620,7 +4620,7 @@
             "bearer": []
           }
         ],
-        "summary": "Update teacher",
+        "summary": "Update teacher: MANAGE_TEACHERS edits everything the caller can read; the teacher themself edits only their own fields (`sections.edit`)",
         "tags": [
           "teachers"
         ]

@@ -1,4 +1,4 @@
-import { AssignmentType } from '@generated/prisma';
+import { AssignmentType, WeekDay } from '@generated/prisma';
 
 /**
  * Responses of `GET /v1/home/teacher/*` (HOM-001).
@@ -43,6 +43,42 @@ export class TeacherSlot {
   classGroup: HomeRef;
   state: TeacherSlotState;
   attendance: TeacherSlotAttendance | null;
+  /** "Bloque N" of the school block the slot starts in (BR-HOM-001.21); null for recess. */
+  blockLabel: string | null;
+  /** Active students of the slot's class group (FR-HOM-001.37). */
+  studentCount: number;
+}
+
+/** One block of the school's day (BR-HOM-001.21), for the day track (FR-HOM-001.38). */
+export class TeacherDayBlock {
+  start: string;
+  end: string;
+  kind: 'class' | 'break';
+  /** "Bloque N" or "Recreo". */
+  label: string;
+}
+
+export class TeacherDay {
+  blocks: TeacherDayBlock[];
+}
+
+/** The class a "Tu día" card points to when nothing is left today (BR-HOM-001.25). */
+export class TeacherNextSlot {
+  startTime: string;
+  endTime: string;
+  location: string;
+  remote: boolean;
+  remoteLink: string;
+  course: HomeRef;
+  classGroup: HomeRef;
+  blockLabel: string | null;
+}
+
+export class TeacherNextClass {
+  /** `YYYY-MM-DD`, school-local, within the next 7 days. */
+  date: string;
+  weekday: WeekDay;
+  slot: TeacherNextSlot;
 }
 
 export class TeacherToday {
@@ -52,6 +88,10 @@ export class TeacherToday {
   time: string;
   period: HomePeriod | null;
   slots: TeacherSlot[];
+  /** The school's blocks for today (BR-HOM-001.21). */
+  day: TeacherDay;
+  /** First class on a later day (within 7 days) when none is left today; else null (BR-HOM-001.25). */
+  next: TeacherNextClass | null;
   /** Class slots (not recess) that are NOW or MISSED and have no attendance yet. */
   pendingAttendance: number;
 }

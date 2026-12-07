@@ -182,6 +182,83 @@ describe('ui-day-track', () => {
     expect(q('[data-runner]')).not.toBeNull();
   });
 
+  describe("blocks that are only some of the viewer's", () => {
+    const MINE: DayTrackBlock[] = [
+      { start: '08:00', end: '08:45', kind: 'class', status: 'done', label: 'Bloque 1', caption: '7.° A' },
+      { start: '08:45', end: '09:30', kind: 'class', status: 'free', label: 'Bloque 2' },
+      { start: '09:30', end: '09:45', kind: 'break', status: 'free', label: 'Recreo' },
+      { start: '09:45', end: '10:30', kind: 'class', status: 'missed', label: 'Bloque 3', caption: '7.° B', missedCount: 1, missedText: 'Sin tomar' },
+      { start: '10:30', end: '11:15', kind: 'class', status: 'upcoming', label: 'Bloque 4', caption: '9.° A' },
+      { start: '11:15', end: '12:00', kind: 'class', status: 'now', label: 'Bloque 5', caption: '8.° A' },
+    ];
+
+    it('leaves a free block as bare rail, and outlines a later class instead of filling it', () => {
+      const { q, host, update } = setup();
+      host.blocks.set(MINE);
+      update();
+      const segments = Array.from(q('[data-rail]')?.children ?? []) as HTMLElement[];
+
+      expect(segments[0].classList).toContain('bg-ink');
+      // Free class and free break: no fill, no border, the rail shows through.
+      expect(segments[1].className).not.toMatch(/bg-|border|ring/);
+      expect(segments[2].className).not.toMatch(/bg-|border|ring/);
+      expect(segments[3].classList).toContain('bg-warning');
+      expect(segments[4].classList).toContain('bg-surface-1');
+      expect(segments[4].classList).toContain('ring-inset');
+      expect(segments[4].classList).toContain('ring-ink');
+      expect(segments[4].classList).not.toContain('bg-surface-2');
+      expect(segments[5].classList).toContain('bg-ink'); // in progress: filled
+    });
+
+    it('labels owned blocks with their caption, free ones with nothing, and says "Sin tomar" in words', () => {
+      const { all, host, update } = setup();
+      host.blocks.set(MINE);
+      update();
+      const cells = all('[data-label]');
+
+      expect(cells.map((c) => c.querySelector('[data-full]')?.textContent?.trim() ?? '')).toEqual(['7.° A', '', '', '7.° B', '9.° A', '8.° A']);
+      expect(cells[1].textContent?.trim()).toBe('');
+      expect(cells[3].textContent).toContain('Sin tomar');
+      expect(cells[3].textContent).not.toContain('1 sin tomar');
+      expect(cells[1].getAttribute('title')).toBe('Bloque 2, 8:45 a 9:30, libre');
+    });
+
+    it('hides a caption that does not fit instead of cutting it', () => {
+      const { all, host, update } = setup();
+      host.blocks.set(MINE);
+      update();
+      expect(all('[data-caption]').every((c) => c.style.visibility === '')).toBe(true);
+
+      // jsdom has no layout: say the label cells are too narrow for their text.
+      const scroll = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(80);
+      const client = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(30);
+      host.blocks.set([...MINE]);
+      update();
+      TestBed.tick();
+      expect(all('[data-caption]').every((c) => c.style.visibility === 'hidden')).toBe(true);
+      // The accessible list and the tooltip keep the name.
+      expect(all('ol li')[0].textContent).toContain('7.° A');
+      scroll.mockRestore();
+      client.mockRestore();
+    });
+
+    it('lists a free block as "libre" for screen readers', () => {
+      const { all, host, update } = setup();
+      host.blocks.set(MINE);
+      host.now.set('10:00');
+      update();
+
+      expect(all('ol li').map((li) => li.textContent?.trim())).toEqual([
+        'Bloque 1, 7.° A, 8:00 a 8:45, con asistencia',
+        'Bloque 2, 8:45 a 9:30, libre',
+        'Recreo, 9:30 a 9:45',
+        'Bloque 3, 7.° B, 9:45 a 10:30, en curso, 1 clase sin asistencia',
+        'Bloque 4, 9.° A, 10:30 a 11:15, por empezar',
+        'Bloque 5, 8.° A, 11:15 a 12:00, en curso',
+      ]);
+    });
+  });
+
   it('renders nothing for a day without blocks', () => {
     const { q, host, update } = setup();
     host.blocks.set([]);

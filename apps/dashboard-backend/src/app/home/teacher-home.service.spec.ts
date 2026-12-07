@@ -32,6 +32,12 @@ describe('TeacherHomeService (HOM-001-S01)', () => {
       school?: unknown;
       teacher?: unknown;
       slots?: unknown[];
+      /** Every class slot of the teacher on any weekday (BR-HOM-001.25 "next class"). */
+      weekSlots?: unknown[];
+      /** The school's rows of a weekday (BR-HOM-001.21); defaults to the teacher's own slots. */
+      schoolSlots?: unknown[];
+      studentCounts?: Record<string, number>;
+      now?: Date;
       sessions?: unknown[];
       records?: { attendanceSessionId?: string; studentId?: string; status: AttendanceStatus; _count: { _all: number } }[];
       periods?: unknown[];
@@ -71,7 +77,13 @@ describe('TeacherHomeService (HOM-001-S01)', () => {
           ],
         ),
       },
-      classGroupWeeklySchedule: { findMany: jest.fn().mockResolvedValue(opts.slots ?? []) },
+      classGroupWeeklySchedule: {
+        // The teacher's day (weekday + course), the teacher's whole week (course, no weekday) or the school's rows.
+        findMany: jest.fn().mockImplementation(({ where }) => {
+          if (where.course) return Promise.resolve(where.weekday ? (opts.slots ?? []) : (opts.weekSlots ?? []));
+          return Promise.resolve(opts.schoolSlots ?? opts.slots ?? []);
+        }),
+      },
       attendanceSession: { findMany: jest.fn().mockResolvedValue(opts.sessions ?? []) },
       attendanceRecord: { groupBy: jest.fn().mockResolvedValue(opts.records ?? []) },
       assignmentSubmission: {
@@ -91,11 +103,14 @@ describe('TeacherHomeService (HOM-001-S01)', () => {
         findMany: jest.fn().mockImplementation(({ select }) =>
           Promise.resolve(select?.firstName ? (opts.people ?? []) : (opts.students ?? [])),
         ),
+        groupBy: jest
+          .fn()
+          .mockResolvedValue(Object.entries(opts.studentCounts ?? {}).map(([classGroupId, n]) => ({ classGroupId, _count: { _all: n } }))),
       },
       studentGrade: { findMany: jest.fn().mockResolvedValue(opts.scores ?? []) },
       directConversation: { findMany: jest.fn().mockResolvedValue(opts.threads ?? []) },
     };
-    const service = new TeacherHomeService(prisma as never, { now: () => NOW });
+    const service = new TeacherHomeService(prisma as never, { now: () => opts.now ?? NOW });
     return { service, prisma };
   }
 
@@ -152,6 +167,118 @@ describe('TeacherHomeService (HOM-001-S01)', () => {
         time: '09:15',
         timezone: 'America/Panama',
         period: { id: 'p2', name: 'II Trimestre', endDate: '2026-11-27' },
+      });
+      expect(today.next).toBeNull(); // s4 is in progress
+    });
+
+    it("returns the school's blocks, each slot's block label and its student count (BR-HOM-001.21)", async () => {
+      const { service } = build({
+        slots: [slot('s1', '07:00', '07:45'), slot('s3', '08:45', '09:00', { recess: true }), slot('s4', '09:00', '10:30')],
+        schoolSlots: [
+          { startTime: '07:00', endTime: '07:45', recess: false },
+          { startTime: '07:00', endTime: '07:45', recess: false },
+          { startTime: '08:00', endTime: '08:45', recess: false },
+          { startTime: '08:45', endTime: '09:00', recess: true },
+          { startTime: '09:00', endTime: '10:00', recess: false },
+          { startTime: '09:00', endTime: '10:30', recess: false },
+        ],
+        studentCounts: { 'cg-7a': 28 },
+      });
+
+      const today = await service.today(user, SCHOOL);
+
+      expect(today.day.blocks).toEqual([
+        { start: '07:00', end: '07:45', kind: 'class', label: 'Bloque 1' },
+        { start: '08:00', end: '08:45', kind: 'class', label: 'Bloque 2' },
+        { start: '08:45', end: '09:00', kind: 'break', label: 'Recreo' },
+        { start: '09:00', end: '10:30', kind: 'class', label: 'Bloque 3' },
+      ]);
+      expect(today.slots.map((s) => [s.id, s.blockLabel, s.studentCount])).toEqual([
+        ['s1', 'Bloque 1', 28],
+        ['s3', null, 28],
+        ['s4', 'Bloque 3', 28],
+      ]);
+    });
+
+    describe('"Tu día" states (BR-HOM-001.25)', () => {
+      const tuesday = slot('w1', '08:00', '08:45', { weekday: WeekDay.TUESDAY });
+      const friday = slot('w2', '07:00', '07:45', { weekday: WeekDay.FRIDAY, location: 'Lab' });
+
+      it('in class: a slot is in progress, so there is no next class', async () => {
+        const { service, prisma } = build({ slots: [slot('s1', '09:00', '10:00')], weekSlots: [tuesday] });
+
+        const today = await service.today(user, SCHOOL);
+
+        expect(today.slots[0].state).toBe('NOW');
+        expect(today.next).toBeNull();
+        expect(prisma.classGroupWeeklySchedule.findMany).toHaveBeenCalledTimes(2);
+      });
+
+      it('between classes: a later slot is left, so there is no next class either', async () => {
+        const { service } = build({ slots: [slot('s1', '07:00', '08:00'), slot('s2', '11:00', '12:00')], weekSlots: [tuesday] });
+
+        const today = await service.today(user, SCHOOL);
+
+        expect(today.slots.map((s) => s.state)).toEqual(['MISSED', 'LATER']);
+        expect(today.next).toBeNull();
+      });
+
+      it('done: every slot ended, so the next class is the first one on the next day that has one', async () => {
+        const { service } = build({
+          now: new Date('2026-11-16T20:00:00Z'), // Monday 15:00
+          slots: [slot('s1', '07:00', '08:00')],
+          weekSlots: [friday, tuesday],
+          schoolSlots: [{ startTime: '07:30', endTime: '08:15', recess: false }, { startTime: '08:00', endTime: '08:45', recess: false }],
+        });
+
+        const today = await service.today(user, SCHOOL);
+
+        expect(today.next).toEqual({
+          date: '2026-11-17',
+          weekday: WeekDay.TUESDAY,
+          slot: {
+            startTime: '08:00',
+            endTime: '08:45',
+            location: 'Aula 12',
+            remote: false,
+            remoteLink: '',
+            course: { id: 'c-math', name: 'Matemáticas' },
+            classGroup: { id: 'cg-7a', name: '7°A' },
+            blockLabel: 'Bloque 2',
+          },
+        });
+      });
+
+      it('no classes: the next class can be days away, and even a week away on the same weekday', async () => {
+        const { service } = build({ slots: [], weekSlots: [friday] });
+        expect((await service.today(user, SCHOOL)).next).toMatchObject({ date: '2026-11-20', weekday: WeekDay.FRIDAY });
+
+        const monday = slot('w3', '10:00', '10:45', { weekday: WeekDay.MONDAY });
+        const { service: weekAway } = build({ slots: [], weekSlots: [monday] });
+        expect((await weekAway.today(user, SCHOOL)).next).toMatchObject({ date: '2026-11-23', weekday: WeekDay.MONDAY });
+      });
+
+      it('no classes at all: there is nothing to point to', async () => {
+        const { service } = build({ slots: [], weekSlots: [] });
+
+        expect((await service.today(user, SCHOOL)).next).toBeNull();
+      });
+
+      it('uses the school calendar day, not the UTC one, near midnight', async () => {
+        // 22:30 Monday in Panama is already Tuesday in UTC.
+        const { service, prisma } = build({
+          now: new Date('2026-11-17T03:30:00Z'),
+          slots: [slot('s1', '07:00', '08:00')],
+          weekSlots: [tuesday],
+        });
+
+        const today = await service.today(user, SCHOOL);
+
+        expect(today).toMatchObject({ date: '2026-11-16', time: '22:30' });
+        expect(prisma.classGroupWeeklySchedule.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({ where: expect.objectContaining({ weekday: WeekDay.MONDAY }) }),
+        );
+        expect(today.next).toMatchObject({ date: '2026-11-17', weekday: WeekDay.TUESDAY });
       });
     });
 

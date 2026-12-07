@@ -1,6 +1,6 @@
 import { personName, preview } from '@/shared';
 import { AuthUserContext } from '@/auth';
-import { AttendanceStatus, EnrollmentStatus } from '@generated/prisma';
+import { AttendanceStatus, EnrollmentStatus, WeekDay } from '@generated/prisma';
 import { BadRequestException, ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import { ACTIVE_ENROLLMENT, enrolledIn } from '../courses/course-roster';
 import { PrismaService } from '../prisma.service';
@@ -14,6 +14,8 @@ import {
   TeacherGrades,
   TeacherGroupRate,
   TeacherPeriodClose,
+  TeacherDayBlock,
+  TeacherNextClass,
   TeacherSlot,
   TeacherSlotState,
   TeacherSummary,
@@ -25,13 +27,14 @@ import {
 import { addCount, attendanceRate, AttendanceStatusCounts } from './home-attendance';
 import { averageKey, GradeThresholds, round1, toThresholds, weightedAverages } from './home-grades';
 import { PeriodRef, resolveCurrentPeriod, resolvePeriodPair, toHomePeriod } from './home-period';
-import { timeState } from './home-schedule';
+import { ScheduleBlock, scheduleBlocks, timeState } from './home-schedule';
 import {
   addDays,
   CLOCK,
   Clock,
   daysBetween,
   localMidnight,
+  WEEKDAYS,
   SchoolLocalTime,
   schoolLocalTime,
   utcDate,
@@ -81,31 +84,21 @@ export class TeacherHomeService {
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
-  /** FR-HOM-001.6: today's slots for the teacher's courses, with attendance state. */
+  /**
+   * FR-HOM-001.6 / .37 / .38: today's slots for the teacher's courses with attendance state, the
+   * school's blocks for the day track (BR-HOM-001.21) and, when nothing is left today, the next class (BR-HOM-001.25).
+   */
   async today(user: AuthUserContext | undefined, schoolId: string | undefined): Promise<TeacherToday> {
     const { organizationId, school, teacher, local } = await this.context(user, schoolId);
 
-    const [period, rows] = await Promise.all([
+    const [period, rows, schoolRows] = await Promise.all([
       resolveCurrentPeriod(this.prisma, school, local.date),
       this.prisma.classGroupWeeklySchedule.findMany({
-        where: {
-          weekday: local.weekday,
-          course: { organizationId, schoolId: school.id, ...teacherCourseWhere(teacher.id) },
-          classGroup: { organizationId, active: true, ...teacherClassGroupWhere(teacher.id) },
-        },
-        select: {
-          id: true,
-          startTime: true,
-          endTime: true,
-          location: true,
-          remote: true,
-          remoteLink: true,
-          recess: true,
-          course: { select: { id: true, name: true } },
-          classGroup: { select: { id: true, name: true } },
-        },
+        where: { weekday: local.weekday, ...this.teacherSlotWhere(organizationId, school.id, teacher.id) },
+        select: SLOT_SELECT,
         orderBy: [{ startTime: 'asc' }, { endTime: 'asc' }],
       }),
+      this.schoolRows(organizationId, school.id, local.weekday),
     ]);
 
     const sessions = rows.length
@@ -119,9 +112,13 @@ export class TeacherHomeService {
           select: { id: true, courseId: true, classGroupId: true },
         })
       : [];
-    const countsBySession = await this.recordCountsBySession(sessions.map((s) => s.id));
+    const [countsBySession, studentCounts] = await Promise.all([
+      this.recordCountsBySession(sessions.map((s) => s.id)),
+      this.studentCounts(organizationId, unique(rows.map((r) => r.classGroup.id))),
+    ]);
     const sessionByKey = new Map(sessions.map((s) => [`${s.courseId}|${s.classGroupId}`, s.id]));
 
+    const blocks = scheduleBlocks(schoolRows);
     const slots: TeacherSlot[] = rows.map((row) => {
       const sessionId = row.recess ? undefined : sessionByKey.get(`${row.course.id}|${row.classGroup.id}`);
       const counts = sessionId ? countsBySession.get(sessionId) ?? {} : undefined;
@@ -136,8 +133,12 @@ export class TeacherHomeService {
                 total: sumCounts(counts),
               }
             : null,
+        blockLabel: row.recess ? null : blockLabelOf(blocks, row.startTime),
+        studentCount: studentCounts.get(row.classGroup.id) ?? 0,
       };
     });
+
+    const classesLeft = slots.some((s) => !s.recess && (s.state === 'NOW' || s.state === 'LATER'));
 
     return {
       firstName: teacher.firstName,
@@ -146,9 +147,76 @@ export class TeacherHomeService {
       time: local.time,
       period: toHomePeriod(period),
       slots,
+      day: { blocks: blocks.map(toDayBlock) },
+      next: classesLeft ? null : await this.nextClass(organizationId, school.id, teacher.id, local),
       pendingAttendance: slots.filter((s) => !s.recess && !s.attendance && (s.state === 'NOW' || s.state === 'MISSED'))
         .length,
     };
+  }
+
+  private teacherSlotWhere(organizationId: string, schoolId: string, teacherId: string) {
+    return {
+      course: { organizationId, schoolId, ...teacherCourseWhere(teacherId) },
+      classGroup: { organizationId, active: true, ...teacherClassGroupWhere(teacherId) },
+    };
+  }
+
+  /** The school's timetable rows of one weekday (BR-HOM-001.21). */
+  private schoolRows(organizationId: string, schoolId: string, weekday: WeekDay) {
+    return this.prisma.classGroupWeeklySchedule.findMany({
+      where: { weekday, classGroup: { organizationId, schoolId, active: true } },
+      select: { startTime: true, endTime: true, recess: true },
+    });
+  }
+
+  /** Active students per class group. */
+  private async studentCounts(organizationId: string, classGroupIds: string[]) {
+    if (!classGroupIds.length) return new Map<string, number>();
+    const rows = await this.prisma.student.groupBy({
+      by: ['classGroupId'],
+      where: { organizationId, enrollmentStatus: ACTIVE, classGroupId: { in: classGroupIds } },
+      _count: { _all: true },
+    });
+    return new Map(rows.map((r) => [r.classGroupId as string, r._count._all]));
+  }
+
+  /** BR-HOM-001.25: the first class slot on the first of the next 7 days that has one. */
+  private async nextClass(
+    organizationId: string,
+    schoolId: string,
+    teacherId: string,
+    local: SchoolLocalTime,
+  ): Promise<TeacherNextClass | null> {
+    const rows = await this.prisma.classGroupWeeklySchedule.findMany({
+      where: { recess: false, ...this.teacherSlotWhere(organizationId, schoolId, teacherId) },
+      select: { ...SLOT_SELECT, weekday: true },
+    });
+    if (!rows.length) return null;
+
+    for (let offset = 1; offset <= 7; offset++) {
+      const date = addDays(local.date, offset);
+      const weekday = WEEKDAYS[utcDate(date).getUTCDay()];
+      const first = rows
+        .filter((r) => r.weekday === weekday)
+        .sort((a, b) => a.startTime.localeCompare(b.startTime) || a.endTime.localeCompare(b.endTime))[0];
+      if (!first) continue;
+      const blocks = scheduleBlocks(await this.schoolRows(organizationId, schoolId, weekday));
+      return {
+        date,
+        weekday,
+        slot: {
+          startTime: first.startTime,
+          endTime: first.endTime,
+          location: first.location,
+          remote: first.remote,
+          remoteLink: first.remoteLink,
+          course: first.course,
+          classGroup: first.classGroup,
+          blockLabel: blockLabelOf(blocks, first.startTime),
+        },
+      };
+    }
+    return null;
   }
 
   /**
@@ -587,6 +655,33 @@ export class TeacherHomeService {
     }
     return bySession;
   }
+}
+
+const SLOT_SELECT = {
+  id: true,
+  startTime: true,
+  endTime: true,
+  location: true,
+  remote: true,
+  remoteLink: true,
+  recess: true,
+  course: { select: { id: true, name: true } },
+  classGroup: { select: { id: true, name: true } },
+} as const;
+
+type TimedBlock = ScheduleBlock<{ startTime: string; endTime: string; recess: boolean }>;
+
+const toDayBlock = (b: TimedBlock): TeacherDayBlock => ({
+  start: b.start,
+  end: b.end,
+  kind: b.recess ? 'break' : 'class',
+  label: b.label,
+});
+
+/** "Bloque N" of the class block a slot starts in: the one starting with it, else the one containing its start. */
+function blockLabelOf(blocks: TimedBlock[], start: string): string | null {
+  const classes = blocks.filter((b) => !b.recess);
+  return (classes.find((b) => b.start === start) ?? classes.find((b) => b.start <= start && start < b.end))?.label ?? null;
 }
 
 /**

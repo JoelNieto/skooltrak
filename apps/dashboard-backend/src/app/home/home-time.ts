@@ -22,7 +22,7 @@ export interface SchoolLocalTime {
   weekEnd: string;
 }
 
-const WEEKDAYS: WeekDay[] = [
+export const WEEKDAYS: WeekDay[] = [
   WeekDay.SUNDAY,
   WeekDay.MONDAY,
   WeekDay.TUESDAY,

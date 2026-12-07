@@ -6,26 +6,29 @@ import {
   Card,
   CardBody,
   ChartPlaceholder,
+  DayTrack,
+  DayTrackBlock,
   EmptyState,
   Icon,
   Meter,
   Modal,
-  PageHeader,
+  Skeleton,
   Spinner,
   StatCard,
   TimeAgoPipe,
   UiIconName,
 } from '#/ui';
 import { httpResource } from '@angular/common/http';
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import AttendanceForm from './attendance/attendance-form';
+import { CommandPalette } from './core/command-palette';
 import Store from './core/store';
 import { RecentChannelPosts } from './communication/recent-channel-posts';
 
-/** `GET /api/v1/home/teacher/today` (HOM-001 FR .6). */
+/** `GET /api/v1/home/teacher/today` (HOM-001 FR .6 .37 .38). */
 type TeacherSlotState = 'DONE' | 'NOW' | 'LATER' | 'MISSED' | 'PAST';
-type TeacherSlot = {
+export type TeacherSlot = {
   id: string;
   startTime: string;
   endTime: string;
@@ -37,16 +40,64 @@ type TeacherSlot = {
   classGroup: { id: string; name: string };
   state: TeacherSlotState;
   attendance: { sessionId: string; presentOrLate: number; total: number } | null;
+  /** "Bloque N" of the school block the slot starts in; null for recess. */
+  blockLabel: string | null;
+  studentCount: number;
 };
-type TeacherToday = {
+/** BR-HOM-001.25: the first class on a later day, when none is left today. */
+export type TeacherNextClass = {
+  date: string;
+  weekday: string;
+  slot: {
+    startTime: string;
+    endTime: string;
+    location: string;
+    remote: boolean;
+    remoteLink: string;
+    course: { id: string; name: string };
+    classGroup: { id: string; name: string };
+    blockLabel: string | null;
+  };
+};
+export type TeacherToday = {
   firstName: string;
   timezone: string;
   date: string;
   time: string;
   period: { id: string; name: string; endDate: string } | null;
   slots: TeacherSlot[];
+  /** The school's blocks for today (BR-HOM-001.21). */
+  day: { blocks: { start: string; end: string; kind: 'class' | 'break'; label: string }[] };
+  next: TeacherNextClass | null;
   pendingAttendance: number;
 };
+
+/** What "Tu día" shows (FR-HOM-001.37): one of four states of BR-HOM-001.25. */
+type TuDiaRow = { time: string; title: string; meta: string; location: string; isClass: boolean };
+type TuDia = {
+  /** In class: the status dot is Runner Orange. */
+  live: boolean;
+  status: string;
+  title: string;
+  meta: string;
+  /** The class the actions belong to. */
+  slot: TeacherSlot | null;
+  remoteLink: string;
+  canTakeAttendance: boolean;
+  /** "Asistencia tomada, 28 de 30" */
+  taken: string;
+  link: { label: string; route: string | string[] };
+  heading: string;
+  rows: TuDiaRow[];
+  /** One sentence for phones, where the list is left out. */
+  after: string;
+};
+
+/** How often the clock moves, and how many ticks pass between refetches. */
+const TICK_MS = 60_000;
+const REFETCH_EVERY_TICKS = 5;
+const PHONE_QUERY = '(max-width: 639px)';
+const ORDINALS = ['primera', 'segunda', 'tercera', 'cuarta', 'quinta', 'sexta', 'séptima', 'octava', 'novena', 'décima'];
 
 /** `GET /api/v1/home/teacher/summary` (HOM-001 FR .5 .7 .8). */
 type TeacherSummary = {
@@ -150,24 +201,126 @@ const longDate = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric'
     Card,
     CardBody,
     ChartPlaceholder,
+    DayTrack,
     EmptyState,
-    PageHeader,
     RecentChannelPosts,
     RouterLink,
     Meter,
+    Skeleton,
     Spinner,
     StatCard,
     TimeAgoPipe,
     Icon,
   ],
   template: `
-    <lib-page-header
-      [title]="greeting()"
-      [subtitle]="headerSubtitle()"
-      [actionLabel]="nextPendingSlot() ? 'Tomar asistencia' : undefined"
-      actionIcon="clipboard-check"
-      (action)="takeAttendance(nextPendingSlot()!)"
-    />
+    <header class="mb-7 flex flex-wrap items-end justify-between gap-4">
+      <div>
+        @if (dateLine(); as line) {
+          <p class="mb-1.5 text-sm text-ink-muted">{{ line }}</p>
+        }
+        <h1 class="type-heading-lg text-ink-strong">{{ greeting() }}</h1>
+      </div>
+      @if (palette.available()) {
+        <button
+          type="button"
+          class="flex h-11 min-w-0 items-center gap-2.5 rounded-full border border-line-control bg-surface-1 pr-2 pl-4 text-sm text-ink-muted transition-colors duration-150 hover:bg-surface-2 sm:min-w-70"
+          (click)="palette.show()"
+        >
+          <ui-icon name="search" class="text-base" />
+          <span class="flex-1 text-left">Buscar o ir a…</span>
+          <kbd class="type-caption rounded-full bg-surface-2 px-2 text-ink" aria-hidden="true">{{ palette.shortcutLabel }}</kbd>
+        </button>
+      }
+    </header>
+
+    <section uiCard class="mb-7" aria-label="Tu día" [attr.aria-busy]="!today.hasValue() && !today.error()">
+      <div class="px-4 pt-6 pb-5 sm:px-7 sm:pt-7">
+        @if (today.error()) {
+          <div uiAlert tone="danger" role="alert">
+            <span>No se pudo cargar tu horario de hoy.</span>
+            <button uiButton variant="ghost" size="sm" type="button" (click)="today.reload()">Reintentar</button>
+          </div>
+        } @else if (tuDia(); as c) {
+          <div class="flex flex-wrap items-start gap-x-12 gap-y-6">
+            <div class="flex min-w-0 flex-[999_1_440px] flex-col gap-2.5">
+              <p class="flex items-center gap-2 text-[15px] leading-[22px] font-medium text-ink" data-status>
+                <span aria-hidden="true" class="size-2.5 shrink-0 rounded-full" [class]="c.live ? 'bg-new' : 'bg-ink-subtle'"></span>
+                {{ c.status }}
+              </p>
+              <h2 class="font-display text-[1.875rem] leading-[2.125rem] font-bold tracking-[-0.015em] text-ink-strong sm:text-[2.5rem] sm:leading-[2.75rem]">
+                {{ c.title }}
+              </h2>
+              @if (c.meta) {
+                <p class="type-body text-ink-muted">{{ c.meta }}</p>
+              }
+              <div class="mt-2 flex flex-wrap items-center gap-x-5 gap-y-3">
+                @if (c.canTakeAttendance && c.slot) {
+                  <button uiButton variant="primary" size="lg" type="button" class="w-full sm:w-auto" (click)="takeAttendance(c.slot)">
+                    Tomar asistencia
+                  </button>
+                } @else if (c.taken) {
+                  <p class="flex items-center gap-2 font-medium text-ink-strong">
+                    <ui-icon name="check" class="text-xl text-success" />
+                    {{ c.taken }}
+                  </p>
+                }
+                <a class="link link-primary font-medium" [routerLink]="c.link.route">{{ c.link.label }}</a>
+                @if (c.remoteLink) {
+                  <a class="link link-primary font-medium" [href]="c.remoteLink" target="_blank" rel="noopener noreferrer">Abrir enlace</a>
+                }
+              </div>
+            </div>
+
+            @if (c.rows.length) {
+              <div class="hidden min-w-0 flex-[1_1_280px] border-line sm:block sm:border-l sm:pl-7" data-after-list>
+                <h3 class="mb-1.5 text-[15px] leading-[22px] font-medium text-ink-muted">{{ c.heading }}</h3>
+                <ol>
+                  @for (row of c.rows; track $index) {
+                    <li class="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-x-3 gap-y-0.5 border-t border-line py-2.5">
+                      <span class="type-num font-semibold text-ink-strong">{{ row.time }}</span>
+                      <span class="font-semibold text-ink-strong">{{ row.title }}</span>
+                      <span></span>
+                      <span class="text-[13px] leading-[18px] text-ink-muted">{{ row.meta }}</span>
+                    </li>
+                  }
+                </ol>
+              </div>
+            }
+          </div>
+
+          @if (trackBlocks().length) {
+            <div class="mt-6 border-t border-line pt-5">
+              <ui-day-track [blocks]="trackBlocks()" [now]="nowMinutes()" [compact]="phone()" />
+            </div>
+          }
+          @if (c.after) {
+            <p class="mt-3.5 text-sm text-ink-muted sm:hidden" data-after-sentence>{{ c.after }}</p>
+          }
+          @if (daySummary()) {
+            <p class="mt-3.5 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-ink-muted" data-day-line>
+              <span>{{ daySummary() }}</span>
+              @if (missedSlots(); as missed) {
+                @if (missed.length) {
+                  <span class="font-medium text-warning">{{ missed.length }} sin asistencia:</span>
+                  @for (m of missed; track m.id) {
+                    <button type="button" class="link link-primary font-medium" (click)="takeAttendance(m)">
+                      Tomar asistencia de {{ m.classGroup.name }}
+                    </button>
+                  }
+                }
+              }
+            </p>
+          }
+        } @else {
+          <div aria-label="Cargando">
+            <span uiSkeleton class="block h-4 w-1/3"></span>
+            <span uiSkeleton class="mt-3 block h-10 w-2/3"></span>
+            <span uiSkeleton class="mt-3 block h-4 w-1/2"></span>
+            <span uiSkeleton class="mt-6 block h-3.5 w-full rounded-full"></span>
+          </div>
+        }
+      </div>
+    </section>
 
     @if (summary.value()?.periodClose; as close) {
       <div uiAlert tone="info" class="mb-4">
@@ -218,94 +371,6 @@ const longDate = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric'
     </div>
 
     <div class="mt-6 flex flex-wrap gap-6">
-      <section uiCard bleed class="min-w-0 flex-[999_1_560px]" aria-labelledby="my-day-title">
-        <div uiCardBody>
-          <h2 id="my-day-title" class="text-base font-semibold text-ink-strong">Mi día</h2>
-
-          @if (today.isLoading()) {
-            <div class="flex justify-center py-8"><span uiSpinner></span></div>
-          } @else if (today.error()) {
-            <div uiAlert tone="danger" role="alert" class="mt-2">
-              <span>No se pudo cargar tu horario de hoy.</span>
-              <button uiButton variant="ghost" size="sm" type="button" (click)="today.reload()">Reintentar</button>
-            </div>
-          } @else if (slots().length === 0) {
-            <lib-empty-state
-              title="No tienes clases hoy"
-              description="Las clases de tu horario semanal aparecerán aquí."
-              icon="calendar-check"
-            />
-          } @else {
-            <ol class="mt-2 flex flex-col gap-2">
-              @for (slot of slots(); track slot.id) {
-                <li
-                  class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-field border p-3"
-                  [class]="slotClass(slot)"
-                  [attr.aria-current]="slot.state === 'NOW' ? 'time' : null"
-                >
-                  <span
-                    class="w-28 shrink-0 text-sm type-num"
-                    [class]="slot.state === 'NOW' ? 'font-semibold text-primary' : 'text-ink-muted'"
-                  >
-                    {{ slot.startTime }} – {{ slot.endTime }}
-                  </span>
-
-                  @if (slot.recess) {
-                    <span class="flex-1 text-ink-muted">Recreo</span>
-                  } @else {
-                    <div class="min-w-48 flex-1">
-                      <p class="flex flex-wrap items-center gap-2 font-medium text-ink-strong">
-                        {{ slot.course.name }} · {{ slot.classGroup.name }}
-                        @if (slot.state === 'NOW') {
-                          <span uiBadge tone="action" size="sm">Ahora</span>
-                        }
-                      </p>
-                      <p class="text-xs text-ink-muted">
-                        {{ slot.remote ? 'Clase virtual' : slot.location || 'Sin aula asignada' }}
-                      </p>
-                    </div>
-
-                    <div class="flex flex-wrap items-center gap-2">
-                      @if (slot.remote && slot.remoteLink) {
-                        <a
-                          uiButton
-                          variant="secondary"
-                          size="sm"
-                          [href]="slot.remoteLink"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          <ui-icon name="video" />
-                          Abrir enlace
-                        </a>
-                      }
-                      @if (slot.attendance) {
-                        <span uiBadge tone="success">
-                          <ui-icon name="check" class="text-base" />
-                          Asistencia tomada · {{ slot.attendance.presentOrLate }}/{{ slot.attendance.total }}
-                        </span>
-                      } @else if (slot.state === 'NOW' || slot.state === 'MISSED') {
-                        <button
-                          uiButton
-                          [variant]="slot.state === 'NOW' ? 'primary' : 'secondary'"
-                          size="sm"
-                          type="button"
-                          (click)="takeAttendance(slot)"
-                        >
-                          Tomar asistencia
-                        </button>
-                      } @else if (slot.state === 'LATER') {
-                        <span uiBadge tone="neutral">Más tarde</span>
-                      }
-                    </div>
-                  }
-                </li>
-              }
-            </ol>
-          }
-        </div>
-      </section>
-
       <section uiCard bleed class="min-w-0 flex-[1_1_340px]" aria-labelledby="pending-title">
         <div uiCardBody>
           <h2 id="pending-title" class="text-base font-semibold text-ink-strong">Pendientes</h2>
@@ -544,8 +609,9 @@ const longDate = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric'
 export default class TeacherHome {
   #store = inject(Store);
   #modal = inject(Modal);
+  protected palette = inject(CommandPalette);
 
-  // ── HOM-001-S01: "Mi día" + scoped attendance KPI ─────────────────────────
+  // ── HOM-001-S01 / S13: "Tu día" + scoped attendance KPI ───────────────────
   public today = httpResource<TeacherToday>(() => {
     const schoolId = this.#store.currentSchoolId();
     if (!schoolId) return undefined;
@@ -557,6 +623,31 @@ export default class TeacherHome {
     if (!schoolId) return undefined;
     return { url: '/api/v1/home/teacher/summary', params: { schoolId } };
   });
+
+  /** When the day was last loaded and the latest clock tick, to move "now" between fetches. */
+  #loadedAt = signal(Date.now());
+  #tick = signal(Date.now());
+  /** Phones get the compact track (FR-HOM-001.38). */
+  protected phone = signal(false);
+
+  constructor() {
+    effect(() => {
+      if (this.today.hasValue()) untracked(() => this.#loadedAt.set(Date.now()));
+    });
+    let ticks = 0;
+    const timer = setInterval(() => {
+      this.#tick.set(Date.now());
+      if (++ticks % REFETCH_EVERY_TICKS === 0) this.today.reload();
+    }, TICK_MS);
+    const query = typeof window !== 'undefined' ? window.matchMedia?.(PHONE_QUERY) : undefined;
+    const onChange = () => this.phone.set(!!query?.matches);
+    onChange();
+    query?.addEventListener?.('change', onChange);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(timer);
+      query?.removeEventListener?.('change', onChange);
+    });
+  }
 
   // ── HOM-001-S02: Pendientes, period banner, this week's assignments ──────
   public week = httpResource<TeacherWeek>(() => {
@@ -632,38 +723,184 @@ export default class TeacherHome {
     return reason.kind === 'BELOW_PASS' || reason.kind === 'ABSENCES' ? 'danger' : 'warning';
   }
 
-  public slots = computed(() => this.today.value()?.slots ?? []);
+  /** The day, or nothing while loading or failed (reading `value()` in an error state throws). */
+  #day = computed(() => (this.today.hasValue() ? this.today.value() : undefined));
 
-  /** The class to take attendance for from the header: the current one, else the earliest missed one. */
-  public nextPendingSlot = computed(() => {
-    const pending = this.slots().filter((s) => !s.recess && !s.attendance);
-    return pending.find((s) => s.state === 'NOW') ?? pending.find((s) => s.state === 'MISSED') ?? null;
+  /** The school clock in minutes: the server's "now" plus the time since it answered. */
+  public nowMinutes = computed(() => {
+    const d = this.#day();
+    if (!d) return null;
+    const elapsed = Math.max(0, Math.floor((this.#tick() - this.#loadedAt()) / 60_000));
+    return Math.min(24 * 60 - 1, toMinutes(d.time) + elapsed);
+  });
+
+  /** The teacher's classes today (no recess), each with where it stands at the minute. */
+  #classes = computed(() => {
+    const d = this.#day();
+    const now = this.nowMinutes();
+    if (!d || now === null) return [];
+    return d.slots
+      .filter((s) => !s.recess)
+      .map((slot) => ({ slot, phase: phaseOf(slot, now) }))
+      .sort((a, b) => a.slot.startTime.localeCompare(b.slot.startTime));
+  });
+
+  /** FR-HOM-001.37 / BR-HOM-001.25 */
+  public tuDia = computed<TuDia | null>(() => {
+    const d = this.#day();
+    const now = this.nowMinutes();
+    if (!d || now === null) return null;
+    const classes = this.#classes();
+    const current = classes.find((c) => c.phase === 'now');
+    const later = classes.filter((c) => c.phase === 'later');
+    const lastEnd = classes.map((c) => c.slot.endTime).sort().pop() ?? '';
+    const finish: TuDiaRow = { time: clock(lastEnd), title: 'Terminas por hoy', meta: 'No tienes más clases', location: '', isClass: false };
+    const rowOf = (slot: TeacherSlot): TuDiaRow => ({
+      time: clock(slot.startTime),
+      title: classTitle(slot),
+      meta: [slot.blockLabel, slot.remote ? 'clase virtual' : slot.location].filter(Boolean).join(', '),
+      location: slot.remote ? '' : slot.location,
+      isClass: true,
+    });
+    const afterSentence = (rows: TuDiaRow[]) => {
+      const first = rows[0];
+      if (!first?.isClass) return 'Después, terminas por hoy.';
+      return `Después, ${first.title} a las ${first.time}${first.location ? ` en ${first.location}` : ''}.`;
+    };
+    const schedule = { label: 'Ver mi horario', route: '/teacher/schedule' };
+
+    if (current) {
+      const slot = current.slot;
+      const rows = [...later.map((c) => rowOf(c.slot)), finish];
+      return {
+        live: true,
+        status: `En clase, termina ${inMinutes(toMinutes(slot.endTime) - now, slot.endTime)}`,
+        title: slot.course.name,
+        meta: classMeta(slot),
+        slot,
+        remoteLink: slot.remote ? slot.remoteLink : '',
+        canTakeAttendance: !slot.attendance,
+        taken: takenText(slot),
+        link: { label: 'Abrir la clase', route: ['/courses', slot.course.id] },
+        heading: 'Después',
+        rows,
+        after: afterSentence(rows),
+      };
+    }
+
+    if (later.length) {
+      const slot = later[0].slot;
+      const rows = [...later.slice(1).map((c) => rowOf(c.slot)), finish];
+      const wait = toMinutes(slot.startTime) - now;
+      return {
+        live: false,
+        status: `Estás libre hasta las ${clock(slot.startTime)}`,
+        title: slot.course.name,
+        meta: `${classMeta(slot)} Empieza en ${duration(wait)}.`,
+        slot,
+        remoteLink: slot.remote ? slot.remoteLink : '',
+        canTakeAttendance: false,
+        taken: '',
+        link: { label: 'Ver la clase', route: ['/courses', slot.course.id] },
+        heading: 'Y luego',
+        rows,
+        after: afterSentence(rows),
+      };
+    }
+
+    // Done or no classes: point to the next one (BR-HOM-001.25).
+    const next = d.next;
+    const none = classes.length === 0;
+    const nextRow: TuDiaRow[] = next
+      ? [
+          {
+            time: clock(next.slot.startTime),
+            title: classTitle(next.slot),
+            meta: [next.slot.blockLabel, next.slot.remote ? 'clase virtual' : next.slot.location].filter(Boolean).join(', '),
+            location: '',
+            isClass: true,
+          },
+        ]
+      : [];
+    return {
+      live: false,
+      status: none ? 'Hoy no tienes clases' : 'Sin más clases hoy',
+      title: none ? 'Un día para ponerte al día' : 'Terminaste tus clases de hoy',
+      meta: next
+        ? `Tu próxima clase es ${classTitle(next.slot)}, ${dayPhrase(d.date, next.date)} a las ${clock(next.slot.startTime)}.`
+        : 'No tienes clases en los próximos 7 días.',
+      slot: null,
+      remoteLink: '',
+      canTakeAttendance: false,
+      taken: '',
+      link: schedule,
+      heading: next ? capitalize(dayPhrase(d.date, next.date)) : '',
+      rows: nextRow,
+      after: '',
+    };
+  });
+
+  /** FR-HOM-001.38: the school's blocks for today, the teacher's classes filled by state, the rest bare rail. */
+  public trackBlocks = computed<DayTrackBlock[]>(() => {
+    const d = this.#day();
+    const classes = this.#classes();
+    if (!d || !classes.length) return [];
+    return d.day.blocks.map((block): DayTrackBlock => {
+      const mine = block.kind === 'class' ? classes.filter((c) => c.slot.blockLabel === block.label) : [];
+      if (!mine.length) return { start: block.start, end: block.end, kind: block.kind, label: block.label, status: 'free' };
+      const missed = mine.filter((c) => c.phase === 'past' && !c.slot.attendance).length;
+      const status: DayTrackBlock['status'] = missed
+        ? 'missed'
+        : mine.some((c) => c.phase === 'now')
+          ? 'now'
+          : mine.some((c) => c.phase === 'later')
+            ? 'upcoming'
+            : 'done';
+      return {
+        start: block.start,
+        end: block.end,
+        kind: 'class',
+        label: block.label,
+        status,
+        caption: [...new Set(mine.map((c) => c.slot.classGroup.name))].join(', '),
+        missedCount: missed,
+        missedText: 'Sin tomar',
+      };
+    });
+  });
+
+  /** The classes that ended without attendance, each one a way to take it (FR-HOM-001.38). */
+  public missedSlots = computed(() => this.#classes().filter((c) => c.phase === 'past' && !c.slot.attendance).map((c) => c.slot));
+
+  /** "4 clases hoy. Diste 2. Estás en la tercera." The classes without attendance follow as links. */
+  public daySummary = computed(() => {
+    if (!this.#day()) return '';
+    const classes = this.#classes();
+    if (!classes.length) return 'Hoy no hay clases en tu horario.';
+    const ended = classes.filter((c) => c.phase === 'past').length;
+    const left = classes.filter((c) => c.phase === 'later').length;
+    const index = classes.findIndex((c) => c.phase === 'now') + 1;
+    const parts = [`${plural(classes.length, 'clase', 'clases')} hoy.`];
+    if (ended) parts.push(`Diste ${ended}.`);
+    if (index) parts.push(index <= ORDINALS.length ? `Estás en la ${ORDINALS[index - 1]}.` : `Estás en la clase ${index}.`);
+    else if (left) parts.push(`Te ${left === 1 ? 'queda 1' : `quedan ${left}`}.`);
+    return parts.join(' ');
   });
 
   public greeting = computed(() => {
-    const today = this.today.value();
-    if (!today) return 'Hola';
-    const hour = Number(today.time.slice(0, 2));
+    const d = this.#day();
+    if (!d) return 'Hola';
+    const hour = Number(d.time.slice(0, 2));
     const salutation = hour < 12 ? 'Buenos días' : hour < 19 ? 'Buenas tardes' : 'Buenas noches';
-    return `${salutation}, ${today.firstName}`;
+    return `${salutation}, ${d.firstName}`;
   });
 
-  public headerSubtitle = computed(() => {
-    const today = this.today.value();
-    if (!today) return 'Resumen de tus clases y seguimiento semanal.';
-    const date = capitalize(longDate.format(new Date(`${today.date}T00:00:00Z`)));
-    const parts = [today.period ? `${date} · ${today.period.name}` : date];
-    const classes = today.slots.filter((s) => !s.recess).length;
-    if (classes > 0) {
-      const classesText = classes === 1 ? 'Tienes 1 clase hoy' : `Tienes ${classes} clases hoy`;
-      const pending = today.pendingAttendance;
-      parts.push(
-        pending > 0
-          ? `${classesText} y ${pending} ${pending === 1 ? 'asistencia' : 'asistencias'} por tomar.`
-          : `${classesText}.`,
-      );
-    }
-    return parts.join(' · ');
+  /** "Lunes 7 de diciembre, Periodo 2" */
+  public dateLine = computed(() => {
+    const d = this.#day();
+    if (!d) return '';
+    const date = capitalize(longDate.format(new Date(`${d.date}T00:00:00Z`)).replace(',', ''));
+    return d.period ? `${date}, ${d.period.name}` : date;
   });
 
   public attendanceValue = computed(() => {
@@ -760,12 +997,6 @@ export default class TeacherHome {
     );
   }
 
-  slotClass(slot: TeacherSlot): string {
-    if (slot.state === 'NOW') return 'border-primary bg-action-subtle';
-    if (slot.recess) return 'border-line bg-surface-2';
-    return 'border-line';
-  }
-
   takeAttendance(slot: TeacherSlot) {
     const today = this.today.value();
     if (!today) return;
@@ -793,4 +1024,53 @@ function plural(n: number, one: string, many: string) {
 
 function capitalize(text: string) {
   return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
+/** `09:40` → `9:40`. */
+function clock(time: string) {
+  return `${Number(time.slice(0, 2))}:${time.slice(3, 5)}`;
+}
+
+/** Where a class stands at `now` (minutes): not started, in progress, or over. */
+function phaseOf(slot: { startTime: string; endTime: string }, now: number): 'later' | 'now' | 'past' {
+  if (now < toMinutes(slot.startTime)) return 'later';
+  return now < toMinutes(slot.endTime) ? 'now' : 'past';
+}
+
+/** "20 minutos", "1 h 5 min". */
+function duration(minutes: number) {
+  const m = Math.max(1, minutes);
+  if (m < 60) return plural(m, 'minuto', 'minutos');
+  return m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`;
+}
+
+/** "en 20 minutos", or the clock time when it is far off. */
+function inMinutes(minutes: number, end: string) {
+  return minutes < 60 ? `en ${duration(minutes)}` : `a las ${clock(end)}`;
+}
+
+/** "Matemáticas, 8.° A": a class named in a list or a sentence. */
+const classTitle = (slot: { course: { name: string }; classGroup: { name: string } }) => `${slot.course.name}, ${slot.classGroup.name}`;
+
+/** "Bloque 5, de 10:25 a 11:10. Aula 12, 32 estudiantes." */
+function classMeta(slot: TeacherSlot) {
+  const time = `de ${clock(slot.startTime)} a ${clock(slot.endTime)}`;
+  const when = `${slot.classGroup.name}. ${slot.blockLabel ? `${slot.blockLabel}, ${time}` : capitalize(time)}.`;
+  const where = [slot.remote ? 'Clase virtual' : slot.location, slot.studentCount ? plural(slot.studentCount, 'estudiante', 'estudiantes') : '']
+    .filter(Boolean)
+    .join(', ');
+  return where ? `${when} ${where}.` : when;
+}
+
+const takenText = (slot: TeacherSlot) =>
+  slot.attendance ? `Asistencia tomada, ${slot.attendance.presentOrLate} de ${slot.attendance.total}` : '';
+
+const weekdayName = new Intl.DateTimeFormat('es', { weekday: 'long', timeZone: 'UTC' });
+
+/** "mañana", or "el martes" for any other day. */
+function dayPhrase(today: string, date: string) {
+  const days = Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
+  return days === 1 ? 'mañana' : `el ${weekdayName.format(new Date(`${date}T00:00:00Z`))}`;
 }

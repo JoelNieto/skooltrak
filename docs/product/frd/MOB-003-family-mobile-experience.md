@@ -5,8 +5,8 @@
 | **Status** | In build |
 | **Context** | MOB — Mobile app (see [capabilities](../capabilities.md#mob-mobile-app)) |
 | **Owner** | Joel |
-| **Last updated** | 2026-12-03 |
-| **Related** | Technical plan: [`.kilo/plans/mobile-architecture.md`](../../../.kilo/plans/mobile-architecture.md) · [MOB-001](MOB-001-mobile-app-foundation.md) · [MOB-002](MOB-002-notifications-and-live-updates.md) · [HOM-001](HOM-001-persona-home-dashboards.md) (parent home) · [COM-003](COM-003-channels-and-direct.md) · [COM-004](COM-004-parent-initiated-messages.md) · [FIN-001](FIN-001-financing-module.md) · `apps/web-dashboard/src/app/parent/` · Design: [Skooltrak Mobile — Parent App](https://claude.ai/artifact/KkYEPjQKBSjG2tAmTef6kP) (Main, Courses, Course detail, Messages, Payments, More) |
+| **Last updated** | 2026-12-07 |
+| **Related** | Technical plan: [`.kilo/plans/mobile-architecture.md`](../../../.kilo/plans/mobile-architecture.md) · [MOB-001](MOB-001-mobile-app-foundation.md) · [MOB-002](MOB-002-notifications-and-live-updates.md) · [HOM-001](HOM-001-persona-home-dashboards.md) (parent home) · [COM-003](COM-003-channels-and-direct.md) · [COM-004](COM-004-parent-initiated-messages.md) · [FIN-001](FIN-001-financing-module.md) · [MOB-005](MOB-005-bottom-sheets.md) (switcher and *Escribir* in sheets) · `apps/web-dashboard/src/app/parent/` · Design: [Skooltrak Mobile — Parent App](https://claude.ai/artifact/KkYEPjQKBSjG2tAmTef6kP) (Main, Courses, Course detail, Messages, Payments, More) |
 
 ## 1. Problem & outcome
 The parent pages already exist on the web: the home with a child switcher and "Requiere tu atención", channels and direct messages, the weekly schedule, the progress page and the family account. They are built for a desktop browser, and they need a connection and a sign-in every time.
@@ -26,7 +26,7 @@ The mobile app never shows more than the web shows to the same person. Other rol
 
 ### Home
 - **FR-MOB-003.1**: The guardian's Inicio opens on **Todos los hijos**: the *"Requiere tu atención"* alerts of HOM-001 (FR-HOM-001.19) for every linked child, each labeled with the child and the school, in one list.
-- **FR-MOB-003.2**: A switcher with one button per linked child (name, group, school, alert count) lets the guardian focus on one child. For that child, Inicio shows what the web parent home shows: KPIs, upcoming work, recent published grades, the account summary and the latest teacher messages (FR-HOM-001.20 to .23).
+- **FR-MOB-003.2**: A switcher with one button per linked child (name, group, school, alert count) lets the guardian focus on one child (*Amended by [MOB-005](MOB-005-bottom-sheets.md) FR .6–.9: the switcher opens in a bottom sheet.*). For that child, Inicio shows what the web parent home shows: KPIs, upcoming work, recent published grades, the account summary and the latest teacher messages (FR-HOM-001.20 to .23).
 - **FR-MOB-003.3**: The app remembers whether the guardian was looking at **Todos los hijos** or at one child.
 
 ### Messages
@@ -34,7 +34,7 @@ The mobile app never shows more than the web shows to the same person. Other rol
 - **FR-MOB-003.5**: Opening a channel shows its posts. The guardian can **confirm reading** on posts that ask for it, and reply where the channel allows replies (COM-003 FR .6 to .10).
 - **FR-MOB-003.6**: Opening a direct conversation shows its messages. The guardian can reply, and sees when the other side has read them (*Leído*) (COM-003 FR .13).
 - **FR-MOB-003.7**: Opening a channel or conversation marks it read.
-- **FR-MOB-003.14**: From Mensajes (*Escribir*), the guardian starts a conversation as on the web (COM-004): they pick the child (when they have several), then one of the child's teachers who accept parent messages (with the courses they teach the child, *Consejero/a de …* and their *horario de atención*), or **Personal de la escuela** of the child's school (once it has a handler, with a category and a subject). Sending opens the conversation. Writing to a teacher who already has a conversation about that child reopens it (COM-004 BR .1–.3); each message to the school starts a new one (COM-004 BR .5). *Added 2026-12-03: the question in §10 was decided "as on the web".*
+- **FR-MOB-003.14**: From Mensajes (*Escribir*), the guardian starts a conversation as on the web (COM-004): they pick the child (when they have several), then one of the child's teachers who accept parent messages (with the courses they teach the child, *Consejero/a de …* and their *horario de atención*), or **Personal de la escuela** of the child's school (once it has a handler, with a category and a subject). Sending opens the conversation. Writing to a teacher who already has a conversation about that child reopens it (COM-004 BR .1–.3); each message to the school starts a new one (COM-004 BR .5). *Added 2026-12-03: the question in §10 was decided "as on the web".* *Amended by [MOB-005](MOB-005-bottom-sheets.md) FR .10–.16: the child and the recipient are chosen in a bottom sheet before the composer.*
 
 ### Courses and schedule
 - **FR-MOB-003.8**: Horario shows each child's weekly class schedule (read-only), with a switcher between children (no *Todos*, remembered as Inicio's FR .3). It shows one day at a time, opening on today by the school's clock: the classes in order with their times, the course's color and icon, the teacher and the room (*Virtual* for remote classes), *Ahora* on the class under way and breaks as *Recreo*. A class opens the course's detail (FR .13). It opens from Inicio's one-child view (on that child) and from Mi cuenta (S07).
@@ -146,7 +146,7 @@ Responses are untyped in the generated OpenAPI client (see `docs/api-clients.md`
 - **i18n:** Spanish.
 
 ## 9. Out of scope
-- Teacher, student and staff experiences (later phases).
+- Teacher and student experiences: [MOB-006](MOB-006-teacher-mobile-experience.md) and [MOB-007](MOB-007-student-mobile-experience.md). Staff and admins stay on the web.
 - Automatic translation of messages (not present on the web either).
 - Attachments in messages, scheduling, quizzes and assignments' submission.
 - In the design, but not in the product: materials attached to an assignment (files and links), group work, and a late-acceptance window. An assignment has only its instructions (FR .15); attaching materials would be a teacher-side (ASM) feature first.

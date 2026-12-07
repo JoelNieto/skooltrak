@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [PPL-002](../frd/PPL-002-student-profile-and-form.md) |
 | **Implements** | FR-PPL-002.6, .7, .8 · BR-PPL-002.1, .2, .3 |
-| **Status** | In progress |
+| **Status** | Ready for review |
 | **Branch** | `claude/PPL-002-S02-identity-enrollment-form` (stacked on S01, #196) |
 | **Estimate** | ≤ 3 days |
 
@@ -65,3 +65,16 @@ Scenario: unsaved changes
 - [ ] Acceptance criteria pass
 - [ ] Cross-tenant / wrong-role access refused (test)
 - [ ] FRD slice table + `capabilities.md` updated
+
+## Built (2026-12-07)
+- **Code:** the sequence is per organization across years. Only the year part changes: `ALU-2026-0142` is followed by `ALU-2027-0143`.
+  - It's an atomic upsert. When an organization has no sequence row yet, it starts at the student count + 1.
+  - The backfill was checked on in-memory Postgres with sample rows.
+- **PK** is detected from the group's study plan and degree names: `PK`, `Pre-K`, `Prekinder`, `Pre-Kínder`, ignoring case and accents. Plain `Kínder` doesn't match. The server is the authority.
+- **Required fields:**
+  - The study plan comes from the group, so the API requires the group (unless the student is a candidate).
+  - Update checks the stored values merged with the changes, so a record that was already incomplete must be completed before it can be saved.
+  - CSV import keeps its own validation.
+- **Form:**
+  - The Familia section lists the linked guardians read-only and links to the parents page; the old form had no guardian-linking UI to move.
+  - Health is locked unless the caller has full health access, and its fields are then never sent.

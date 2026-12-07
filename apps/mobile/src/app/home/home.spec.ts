@@ -7,6 +7,7 @@ import { provideRouter } from '@angular/router';
 import { MySchools } from '../core/my-schools';
 import { NotificationCount } from '../core/notification-count';
 import { Session } from '../core/session';
+import { switcherPill, switcherRow, switcherRows } from '../family/switcher-testing';
 import { Home } from './home';
 
 const children: ParentChildrenResponse = {
@@ -119,7 +120,7 @@ describe('Home (MOB-003-S01)', () => {
 
   it('@FR-MOB-003.1 opens on Todos with every child’s alerts, danger first, each labelled with child and school', async () => {
     const el = await render();
-    expect(el.querySelector('[aria-pressed="true"]')?.textContent).toContain('Todos');
+    expect(switcherPill(el)?.textContent).toContain('Todos los hijos');
 
     http
       .expectOne('/api/v1/home/parent/child/ana')
@@ -178,10 +179,16 @@ describe('Home (MOB-003-S01)', () => {
       .flush(childHome('nico', 'Nico P', 'Colegio Norte', 'warning', 'y'));
     await settle();
 
-    const nico = [...el.querySelectorAll<HTMLButtonElement>('[role="group"] button')].find((b) =>
-      b.getAttribute('aria-label')?.includes('Nico P'),
-    );
-    nico?.click();
+    // FR-MOB-005.6, .7: Todos first with its counts, then the children with their alerts, in the sheet.
+    switcherPill(el)?.click();
+    await settle();
+    expect(switcherRows(el).map((r) => r.getAttribute('aria-label'))).toEqual([
+      'Todos los hijos, 2 hijos, 2 escuelas, 2 alertas',
+      'Ana E2E, 7°A, Colegio E2E, 1 alerta',
+      'Nico P, Sin grupo, Colegio Norte, 1 alerta',
+    ]);
+    expect(switcherRow(el, 'Todos')?.getAttribute('aria-checked')).toBe('true');
+    switcherRow(el, 'Nico P')?.click();
     await settle();
 
     http
@@ -205,15 +212,14 @@ describe('Home (MOB-003-S01)', () => {
       .expectOne('/api/v1/home/parent/child/ana')
       .flush(childHome('ana', 'Ana E2E', 'Colegio E2E', 'warning', 'Tarea vencida'));
     await settle();
-    const pressed = el.querySelector('[aria-pressed="true"]');
-    expect(pressed?.getAttribute('aria-label')).toContain('Ana E2E');
+    expect(switcherPill(el)?.textContent).toContain('Ana');
     expect(choose).not.toHaveBeenCalled(); // Ana's school is already active
   });
 
   it('falls back to Todos when the remembered child is no longer linked', async () => {
     localStorage.setItem('skooltrak.home.selection.parent-1', 'gone');
     const el = await render();
-    expect(el.querySelector('[aria-pressed="true"]')?.textContent).toContain('Todos');
+    expect(switcherPill(el)?.textContent).toContain('Todos los hijos');
     http.expectOne('/api/v1/home/parent/child/ana').flush(childHome('ana', 'Ana E2E', 'Colegio E2E', 'warning', 'x'));
     http
       .expectOne('/api/v1/home/parent/child/nico')

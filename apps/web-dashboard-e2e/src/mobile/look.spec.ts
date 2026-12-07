@@ -1,6 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 import { data, personas } from '../support/fixtures';
-import { signIn } from './mobile-helpers';
+import { signIn, chooseChild } from './mobile-helpers';
 
 /**
  * DSG-001-S01: numbers line up and labels read as sentences. Paula (`parent`) on Inicio, a course and
@@ -34,10 +34,7 @@ test('Inicio, a course and Más use tabular figures for numbers and no uppercase
 }) => {
   await signIn(page, personas.parent.email);
   await expect(page).toHaveURL(/\/home$/);
-  await page
-    .getByRole('group', { name: 'Elegir hijo' })
-    .getByRole('button', { name: new RegExp(ana) })
-    .click();
+  await chooseChild(page, new RegExp(ana));
 
   // Inicio: KPI tiles and the alert detail (the charge's money).
   await expectTabular(page.getByTestId('kpi').locator('.tile-value'));

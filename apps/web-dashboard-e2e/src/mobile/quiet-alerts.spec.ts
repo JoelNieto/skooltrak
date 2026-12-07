@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { data, personas } from '../support/fixtures';
-import { signIn } from './mobile-helpers';
+import { signIn, chooseChild } from './mobile-helpers';
 
 /**
  * DSG-001-S03: an alert on Inicio is one row that opens its screen, and Todos names the child by
@@ -40,10 +40,7 @@ test('one child keeps the kind icon on a tinted tile, with no avatar, and the ro
   page,
 }) => {
   await signIn(page, personas.parent.email);
-  await page
-    .getByRole('group', { name: 'Elegir hijo' })
-    .getByRole('button', { name: new RegExp(ana) })
-    .click();
+  await chooseChild(page, new RegExp(ana));
 
   const alerts = page.getByRole('region', { name: `Requiere tu atención · ${data.relatedStudents[0]}` });
   await expect(alerts.getByRole('button')).toHaveCount(2);

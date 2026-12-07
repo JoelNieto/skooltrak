@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 import { data, personas } from '../support/fixtures';
-import { navigateInApp, signIn, transitionsDone } from './mobile-helpers';
+import { navigateInApp, signIn, transitionsDone, chooseChild, childPill } from './mobile-helpers';
 
 /**
  * MOB-001-S06: the family app feels like a phone app. Read-only: nothing is sent.
@@ -60,7 +60,7 @@ test('every control on the main screens has a 44-point tap area @NFR-touch-targe
   await check(); // Inicio, all children
 
   await page.getByTestId('courses-tab').click();
-  await page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(ana) }).click();
+  await chooseChild(page, new RegExp(ana));
   await expect(page.getByRole('region', { name: 'Materias' }).getByRole('link').first()).toBeVisible();
   await check(); // Cursos
 
@@ -81,7 +81,7 @@ test('every control on the main screens has a 44-point tap area @NFR-touch-targe
   await navigateInApp(page, '/schedule');
   await expect(page).toHaveURL(/\/schedule/);
   await expect(page.getByTestId('tareas')).toHaveCount(0);
-  await expect(page.getByRole('group', { name: 'Elegir hijo' })).toBeVisible();
+  await expect(childPill(page)).toBeVisible();
   await check(); // Horario
 
   await page.getByTestId('messages-tab').click();
@@ -143,7 +143,7 @@ test('going back returns to where Paula had scrolled; a new screen starts at the
   await signIn(page, personas.parent.email);
   await expect(page).toHaveURL(/\/home$/);
   await page.getByTestId('courses-tab').click();
-  await page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(ana) }).click();
+  await chooseChild(page, new RegExp(ana));
   await page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: subject }).click();
 
   const rows = page.getByRole('tabpanel', { name: 'Tareas' }).getByRole('link');

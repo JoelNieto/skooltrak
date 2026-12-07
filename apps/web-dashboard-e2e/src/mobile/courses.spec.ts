@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { E2E_API_PORT, E2E_MOBILE_PORT } from '../../scripts/e2e-env';
 import { data, E2E_PASSWORD, personas } from '../support/fixtures';
-import { navigateInApp, signIn } from './mobile-helpers';
+import { navigateInApp, signIn, chooseChild, childPill, openChildSwitcher } from './mobile-helpers';
 
 /**
  * MOB-003-S04: Cursos. Paula (`parent`) has Ana and Beto in 7°A, both enrolled in the teacher's
@@ -20,14 +20,18 @@ async function openCursos(page: import('@playwright/test').Page, child: string) 
   await expect(page).toHaveURL(/\/home$/);
   await page.getByTestId('courses-tab').click();
   await expect(page.getByTestId('courses')).toBeVisible();
-  await page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(child) }).click();
+  await chooseChild(page, new RegExp(child));
 }
 
 test('Cursos lists a child’s courses for the current period, with average and work @FR-MOB-003.9 @FR-MOB-003.20', async ({ page }) => {
   await openCursos(page, ana);
 
-  const switcher = page.getByRole('group', { name: 'Elegir hijo' });
-  await expect(switcher.getByRole('button', { name: /Todos/ })).toHaveCount(0);
+  // MOB-005: no Todos and no alert counts on Cursos.
+  const sheet = await openChildSwitcher(page);
+  await expect(sheet.getByRole('radio', { name: /Todos/ })).toHaveCount(0);
+  await expect(sheet.getByTestId('switcher-count')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
   // FR-MOB-003.20: the school year has one period (data.period), so there is nothing to choose.
   await expect(page.getByRole('group', { name: 'Elegir periodo' })).toHaveCount(0);
 
@@ -58,10 +62,7 @@ test('another child shows their own averages, and the choice is remembered @FR-M
   await page.getByTestId('account-link').click();
   await expect(page.getByTestId('account')).toBeVisible();
   await navigateInApp(page, '/courses');
-  await expect(page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(beto) })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(childPill(page)).toContainText(beto.split(' ')[0]);
 });
 
 test('a course’s detail shows its figures, work, published grades and attendance @FR-MOB-003.13', async ({ page }) => {

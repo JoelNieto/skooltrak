@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { data, personas } from '../support/fixtures';
-import { signIn } from './mobile-helpers';
+import { signIn, chooseChild, childPill } from './mobile-helpers';
 
 /**
  * MOB-003-S14: Más is the family's menu. Read-only: nothing is sent.
@@ -12,7 +12,7 @@ test('Más opens Tareas and Horario on Inicio’s child, and Notificaciones @FR-
   await signIn(page, personas.parent.email);
   await expect(page).toHaveURL(/\/home$/);
   // Inicio remembers Beto.
-  await page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(beto) }).click();
+  await chooseChild(page, new RegExp(beto));
   await expect(page.getByTestId('schedule-link')).toBeVisible();
 
   const openMas = async () => {
@@ -26,12 +26,12 @@ test('Más opens Tareas and Horario on Inicio’s child, and Notificaciones @FR-
 
   await menu.getByRole('link', { name: 'Tareas' }).click();
   await expect(page.getByTestId('week-range')).toBeVisible();
-  await expect(page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(beto) })).toHaveAttribute('aria-pressed', 'true');
+  await expect(childPill(page)).toContainText(beto.split(' ')[0]);
 
   await openMas();
   await menu.getByRole('link', { name: 'Horario de clases' }).click();
   await expect(page).toHaveURL(/\/schedule/);
-  await expect(page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(beto) })).toHaveAttribute('aria-pressed', 'true');
+  await expect(childPill(page)).toContainText(beto.split(' ')[0]);
 
   await openMas();
   await menu.getByRole('link', { name: /^Notificaciones/ }).click();

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { data, personas } from '../support/fixtures';
-import { signIn } from './mobile-helpers';
+import { signIn, chooseChild, childPill } from './mobile-helpers';
 
 /**
  * MOB-003-S07: Horario. Paula (`parent`) has Ana in 7°A, whose group has the teacher's course in
@@ -14,14 +14,11 @@ const teacherName = `${personas.teacher.firstName} ${personas.teacher.lastName}`
 test('Horario opens from Inicio on the chosen child and today, with the day’s classes @FR-MOB-003.8', async ({ page }) => {
   await signIn(page, personas.parent.email);
   await expect(page).toHaveURL(/\/home$/);
-  await page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(ana) }).click();
+  await chooseChild(page, new RegExp(ana));
   await page.getByTestId('schedule-link').click();
 
   await expect(page.getByTestId('schedule')).toBeVisible();
-  await expect(page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(ana) })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(childPill(page)).toContainText(ana.split(' ')[0]);
   // The school has classes every day, so the weekend shows too, and today is chosen.
   const days = page.getByRole('group', { name: 'Elegir día' }).getByRole('button');
   await expect(days).toHaveCount(7);
@@ -50,7 +47,7 @@ test('a class opens its course, and Horario is also in Más @FR-MOB-003.8', asyn
   await page.getByTestId('account').getByTestId('schedule-link').click();
   await expect(page.getByTestId('schedule')).toBeVisible();
 
-  await page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(ana) }).click();
+  await chooseChild(page, new RegExp(ana));
   await page.getByRole('group', { name: 'Elegir día' }).getByRole('button', { name: /^Lunes/ }).click();
   await expect(page.getByTestId('schedule-day')).toContainText('Lunes');
 
@@ -71,7 +68,7 @@ test('Horario’s back arrow returns where it was opened from @FR-MOB-003.8', as
   await page.getByTestId('account').getByTestId('schedule-link').click();
   await expect(page.getByTestId('schedule')).toBeVisible();
   // Choosing a child and a day doesn't add steps to go back through.
-  await page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(ana) }).click();
+  await chooseChild(page, new RegExp(ana));
   await page.getByRole('group', { name: 'Elegir día' }).getByRole('button', { name: /^Lunes/ }).click();
   await page.getByRole('button', { name: 'Volver' }).click();
   await expect(page).toHaveURL(/\/account$/);

@@ -13,7 +13,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { MySchools } from '../core/my-schools';
 import { Session } from '../core/session';
-import { ChildSwitcher } from '../home/child-switcher';
+import { ChildSwitcherPill } from '../home/child-switcher-sheet';
 import { ListSkeleton } from '../core/list-skeleton';
 import { CourseAvatar } from './course-avatar';
 import { bandMeterTone } from './course-format';
@@ -34,7 +34,7 @@ const HOME_KEY = 'skooltrak.home.selection';
 @Component({
   selector: 'mob-courses',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Alert, Badge, Button, Chip, ChildSwitcher, CourseAvatar, EmptyState, Icon, ListSkeleton, Meter, RouterLink, Skeleton],
+  imports: [Alert, Badge, Button, Chip, ChildSwitcherPill, CourseAvatar, EmptyState, Icon, ListSkeleton, Meter, RouterLink, Skeleton],
   template: `
     <div class="page" data-testid="courses">
       <div class="titlebar">
@@ -62,13 +62,7 @@ const HOME_KEY = 'skooltrak.home.selection';
             />
           </div>
         } @else {
-          <mob-child-switcher
-            [children]="data.children"
-            [selected]="child() ?? ''"
-            [showAll]="false"
-            [showAlerts]="false"
-            (choose)="select($event)"
-          />
+          <mob-child-switcher-sheet [children]="data.children" [selected]="child() ?? ''" (choose)="select($event)" />
 
           @if (courses.error()) {
             <div uiAlert tone="danger" class="mx">

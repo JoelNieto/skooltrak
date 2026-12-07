@@ -83,6 +83,24 @@ describe('NewMessage (MOB-005-S03)', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+
+  /** ACA-003-S07: types a `#` in the message box and returns what the sheet asked the API. */
+  async function hashRequest(el: HTMLElement, selector: string, http: HttpTestingController): Promise<Record<string, string | null>> {
+    const field = el.querySelector<HTMLTextAreaElement>(selector);
+    if (!field) throw new Error('no message box');
+    field.focus();
+    field.value = 'Sobre #';
+    field.setSelectionRange(7, 7);
+    field.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+    await settle();
+    await new Promise((resolve) => setTimeout(resolve, 230));
+    const req = http.expectOne((r) => r.url === '/api/v1/assignments/mentionable');
+    const params = { studentId: req.request.params.get('studentId'), courseId: req.request.params.get('courseId'), schoolId: req.request.params.get('schoolId') };
+    req.flush([]);
+    await settle();
+    return params;
+  }
+
   function fill(el: HTMLElement, name: string, value: string): void {
     const field = el.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name="${name}"]`);
     if (!field) throw new Error(`no ${name}`);
@@ -192,5 +210,10 @@ describe('NewMessage (MOB-005-S03)', () => {
   it('@FR-MOB-005.10 without a recipient in the address it goes back to Mensajes and opens the sheet', async () => {
     await open({});
     expect(navigate).toHaveBeenCalledWith(['/messages'], { queryParams: { escribir: 1 }, replaceUrl: true });
+  });
+
+  it('@FR-ACA-003.9 "#" in the message asks for the chosen child', async () => {
+    const el = await open({ forChild: 'beto', toTeacher: 'tomas' });
+    expect(await hashRequest(el, '[name="body"]', http)).toEqual({ studentId: 'beto', courseId: null, schoolId: null });
   });
 });

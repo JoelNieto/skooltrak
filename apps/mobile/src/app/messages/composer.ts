@@ -1,18 +1,21 @@
 import { Alert } from '#/ui/alert';
 import { Icon } from '#/ui/icon';
 import { Spinner } from '#/ui/spinner';
+import type { MentionContext } from '@/shared';
 import { booleanAttribute, Component, ElementRef, inject, input, model, output, viewChild } from '@angular/core';
 import { Connectivity, OFFLINE_ACTION } from '../core/connectivity';
+import { MentionField } from './mention-field';
 
 /**
  * The message box under a conversation or a post's replies (MOB-003-S03, BR-MOB-003.9). The parent
  * owns the text (`[(draft)]`) and clears it only once the server saved the message, so a failed send
  * leaves it in the box for a retry; nothing is queued (BR-MOB-003.5). On a phone, Enter adds a line:
- * only *Enviar* sends. `pinned` keeps it above the tab bar, as the design's conversation screen does.
+ * only *Enviar* sends. With `mentions` (the child, or the channel's course and school), typing `#` opens
+ * the sheet to mention an assignment (ACA-003-S07). `pinned` keeps it above the tab bar, as the design's conversation screen does.
  */
 @Component({
   selector: 'mob-composer',
-  imports: [Alert, Icon, Spinner],
+  imports: [Alert, Icon, MentionField, Spinner],
   host: { '[class.pinned]': 'pinned()' },
   template: `
     @if (connectivity.offline()) {
@@ -31,6 +34,7 @@ import { Connectivity, OFFLINE_ACTION } from '../core/connectivity';
         maxlength="5000"
         [attr.aria-label]="label()"
         [placeholder]="placeholder()"
+        [mobMention]="mentions()"
         [value]="draft()"
         [readOnly]="sending() || connectivity.offline()"
         (input)="onInput($event)"
@@ -121,6 +125,8 @@ export class Composer {
   readonly failed = input<string | null>(null);
   readonly placeholder = input('Escribe un mensaje…');
   readonly label = input('Mensaje');
+  /** Turns on the `#` sheet and ranks it (ACA-003-S07); without it `#` is just a character. */
+  readonly mentions = input<MentionContext | null>(null);
   readonly pinned = input(false, { transform: booleanAttribute });
   readonly send = output<string>();
 

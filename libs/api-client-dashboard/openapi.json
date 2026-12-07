@@ -6786,6 +6786,69 @@
         ]
       }
     },
+    "/api/v1/assignments/mentionable": {
+      "get": {
+        "operationId": "AssignmentsController_mentionable",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "courseId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "studentId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "schoolId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MentionableAssignment"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Assignments to suggest after \"#\" in a composer (up to 8)",
+        "tags": [
+          "assignments"
+        ]
+      }
+    },
     "/api/v1/assignments/{id}": {
       "get": {
         "operationId": "AssignmentsController_findOne",
@@ -14858,6 +14921,10 @@
         "properties": {}
       },
       "CreateAssignmentInput": {
+        "type": "object",
+        "properties": {}
+      },
+      "MentionableAssignment": {
         "type": "object",
         "properties": {}
       },

@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [ACA-003](../frd/ACA-003-assignment-keys-and-mentions.md) |
 | **Implements** | FR-ACA-003.8; BR-ACA-003.11 |
-| **Status** | Ready |
+| **Status** | In progress: built on branch `claude/inspiring-mendel-7zc8eb` (commit `feat(ACA-003-S03): # suggestions in web composers`), awaiting review |
 | **Branch** | `claude/inspiring-mendel-7zc8eb` (added to PR #200 with S01–S02) |
 | **Estimate** | 2 days |
 | **Depends on** | [ACA-003-S02](ACA-003-S02-message-mentions.md) (mentions resolve on send) |
@@ -76,21 +76,32 @@ Scenario: other organizations @FR-ACA-003.8
 - **Hint:** under composers whose author holds `VIEW_ASSIGNMENTS`, a muted line reads *"Escribe # para mencionar una asignación"*.
 
 ## Layers touched
-- [ ] **Prisma:** none.
-- [ ] **Nest (`assignments`):** `GET /v1/assignments/mentionable?search=&courseId=&studentId=&schoolId=` (`VIEW_ASSIGNMENTS`), declared before `:id`. It returns `{ id, key, title, courseId, courseName, dueDate }[]`, at most 8. `courseId`, `studentId` and `schoolId` only re-rank results and never widen what the caller may see. A `studentId` that isn't the parent's child, or that belongs to another organization for staff, is ignored. Debounced client-side; no server cache.
-- [ ] **OpenAPI:** `bun run openapi`.
-- [ ] **`libs/ui`:** a `uiMentionTrigger` directive for `<textarea>`/`<input>` plus a popover listbox component (combobox pattern: `aria-autocomplete="list"`, `aria-expanded`, `aria-controls`, `aria-activedescendant`; arrow keys, Enter, Tab, Esc). It emits the query and inserts the chosen text at the caret. It has no knowledge of assignments: the app passes the options in. Use or extend an existing `libs/ui` overlay or listbox if there is one (the ⌘K palette has a list pattern). Add a Storybook story if the library has stories for similar components.
-- [ ] **Angular (`apps/web-dashboard`):** a small `AssignmentMentionSource` (data access: `httpResource`/service, debounce 200 ms) wired into the composers in `communication/channel.ts` (post and reply), `direct.ts` (new conversation and reply) and `inbox.ts`. Not in `direct-reports.ts`: that text box is the admin's resolution note, not a message. Loading shows skeleton rows; empty shows *"Sin asignaciones que coincidan"*.
-- [ ] **Tests:**
+- [x] **Prisma:** none.
+- [x] **Nest (`assignments`):** `GET /v1/assignments/mentionable?search=&courseId=&studentId=&schoolId=` (`VIEW_ASSIGNMENTS`), declared before `:id`. It returns `{ id, key, title, courseId, courseName, dueDate }[]`, at most 8. `courseId`, `studentId` and `schoolId` only re-rank results and never widen what the caller may see. A `studentId` that isn't the parent's child, or that belongs to another organization for staff, is ignored. Debounced client-side; no server cache.
+- [x] **OpenAPI:** `bun run openapi`.
+- [x] **`libs/ui`:** a `uiMentionTrigger` directive for `<textarea>`/`<input>` plus a popover listbox component (combobox pattern: `aria-autocomplete="list"`, `aria-expanded`, `aria-controls`, `aria-activedescendant`; arrow keys, Enter, Tab, Esc). It emits the query and inserts the chosen text at the caret. It has no knowledge of assignments: the app passes the options in. Use or extend an existing `libs/ui` overlay or listbox if there is one (the ⌘K palette has a list pattern). Add a Storybook story if the library has stories for similar components.
+- [x] **Angular (`apps/web-dashboard`):** a small `AssignmentMentionSource` (data access: `httpResource`/service, debounce 200 ms) wired into the composers in `communication/channel.ts` (post and reply), `direct.ts` (new conversation and reply) and `inbox.ts`. Not in `direct-reports.ts`: that text box is the admin's resolution note, not a message. Loading shows skeleton rows; empty shows *"Sin asignaciones que coincidan"*.
+- [x] **Tests:**
   - Nest unit: ranking (context course first, then due date), key-prefix and title matching with accents, the cap of 8, student and parent scope (dated groups only), `studentId` not a child ignored, other organization returns nothing, `STAFF` gets 403.
   - `libs/ui` unit: the trigger rules (start, after space or `¿`, not inside a word), keyboard navigation, insertion and caret position, Esc.
   - Playwright `@FR-ACA-003.8`: the teacher picks with the keyboard in a course channel and the sent post shows the chip; a parent's list in a direct message holds only the child's work; the outsider's list holds no "Matemáticas 7°" assignment.
+
+## Build notes
+- **One reader rule:** `AssignmentAccessService.readableAssignments(user)` returns the rule S02 uses for chips as a Prisma `where` (staff: the course's organization; students and parents: for each of their students, the organization, an active enrollment in the course, and an `AssignmentDate` for the student's group) plus the groups whose dates the caller sees. `AssignmentMentionsService.forReader` (chips) now runs its one query with that `where` instead of checking `courseScope` per course, and `mentionable` (this slice) uses the same `where`, so the list never offers an assignment that would render as plain text. Behaviour of the chips is unchanged (the S02 tests pass against the new query).
+- **Endpoint:** `GET /v1/assignments/mentionable?search=&courseId=&studentId=&schoolId=` (class-level `VIEW_ASSIGNMENTS`, so `STAFF` gets 403), declared before `:id`, in `AssignmentMentionsService.mentionable`. `search` is stripped of `#`. Ranking: the context course, or the courses the child is actively enrolled in, then the context `schoolId`, then the rest; within each, the latest due date the caller sees (`AssignmentDate` of their groups; `Assignment.date` for staff), then key. At most 8. `courseId` and `schoolId` only re-rank. `studentId` counts only if it is the parent's child, the student's own record, or (staff) a student of their organization; otherwise it is ignored.
+- **Matching without `unaccent`:** no migration creates the extension, so Postgres narrows and the server folds accents. Per scope (all visible, and the context course on its own so a busy school can't push it out) it reads the newest 400 visible assignments and, when there is a query, up to 100 whose key starts with it or whose title contains it (`mode: 'insensitive'`, accents as typed). The union is filtered in JS with accents and case folded (key prefix or title substring). A school with more than 400 visible assignments per scope can miss an old one whose title differs from the query only by an accent; typing the key prefix always finds it.
+- **`libs/ui`:** `uiMentionTrigger` (`mention-trigger.ts`, with the pure `findMention` rule), `ui-mention-list` (the popover, a CDK overlay in the top layer so it also shows above dialogs) and `MentionSource`/`MentionOption` (`mention-option.ts`). `ThreadComposer` takes a `[mentions]` source and shows its hint, so every reply and message composer picks it up. Picking sets the value, puts the caret after `KEY `, and dispatches an `input` event, which `ngModel`, signal forms and `(input)` handlers all listen to (unit-tested with each). Story: `Patterns/Mention trigger`.
+- **Keyboard:** nothing is highlighted when the list opens. Arrow down/up move (wrapping), Enter or Tab pick the highlighted row, Esc closes and leaves the text; with no highlighted row, or while loading or empty, Enter and Tab keep their usual meaning (Enter sends a message, Tab moves focus). The slice's "Arrow down, then Enter" follows from this.
+- **ARIA:** the text box keeps its native role while the list is closed (the e2e specs and screen readers find composers as `textbox`; it still has `aria-autocomplete="list"`). While open it becomes `role="combobox"` with `aria-expanded`, `aria-controls` (the listbox) and `aria-activedescendant`.
+- **Web:** `communication/assignment-mention-source.ts` (`AssignmentMentionSource`, `injectAssignmentMentions`): `HttpClient` with `switchMap` and a 200 ms timer (so a newer query cancels the older request), `null` without `VIEW_ASSIGNMENTS` (`Auth.hasPermission`), which also hides the hint. Wired in `channel.ts` (post box; replies through `ChannelReplies` `[mentions]`; the course page's *Canales* tab embeds `channel.ts`, so it gets it too), `direct.ts` (new message and the reply box) and `inbox.ts` (reply box). Context: channel `courseId` + `schoolId`; direct `studentId` (the child) + school; inbox `schoolId` + `studentId`. Not in `direct-reports.ts` (the admin's resolution note) or the report-reason box.
+- **OpenAPI:** `bun run openapi` regenerated the client; entity classes have no Swagger properties in this API, so the generated `MentionableAssignment` is an open object and the web uses `MentionableAssignment` from `libs/shared` instead (like the communication types).
+- **Tests:** Nest unit in `assignment-mentions.spec.ts` (ranking, accents, cap 8, student and parent scope, non-child `studentId`, other organization, no permission; its Prisma stand-in now evaluates the `where` it receives) and `assignment-access.spec.ts` (`STAFF` refused by the guard); `libs/ui` `mention-trigger.spec.ts`; web `assignment-mention-source.spec.ts`; Playwright `assignment-suggestions.after.spec.ts` (`@FR-ACA-003.8`, in the `after-mentions` project with S02's: it only creates channels, no direct messages, so it changes no count other specs assert).
 
 ## Out of scope for this slice
 - The mobile composer (S07), ⌘K (S05).
 - Suggesting anything other than assignments.
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Cross-tenant / wrong-role access refused (test)
+- [x] FRD slice table + `capabilities.md` updated

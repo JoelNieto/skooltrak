@@ -7,6 +7,7 @@ import {
   Confirmation,
   EmptyState,
   Icon,
+  MentionTrigger,
   MessageText,
   PageHeader,
   Spinner,
@@ -32,6 +33,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { injectAssignmentMentions } from './assignment-mention-source';
 import { errorMessage } from './channel-form';
 import { ChannelReceipts, ChannelReplies } from './channel-replies';
 import { CommunicationApi } from './communication-api';
@@ -55,6 +57,7 @@ const REFRESH_MS = 30_000;
     Button,
     Icon,
     MessageText,
+    MentionTrigger,
     Spinner,
     EmptyState,
     Alert,
@@ -153,9 +156,13 @@ const REFRESH_MS = 30_000;
               rows="4"
               aria-label="Mensaje"
               placeholder="Escribe el aviso…"
+              [uiMentionTrigger]="mentions()"
               [ngModel]="draft()"
               (ngModelChange)="draft.set($event)"
             ></textarea>
+            @if (mentions(); as source) {
+              <p class="text-xs text-ink-muted">{{ source.hint }}</p>
+            }
             <div class="flex flex-wrap items-center justify-between gap-3">
               <ui-choice label="Requiere confirmación de lectura">
                 <input
@@ -285,6 +292,7 @@ const REFRESH_MS = 30_000;
                     [manager]="manager()"
                     [canReply]="c.canReply"
                     [visibility]="c.replyVisibility"
+                    [mentions]="mentions()"
                     (changed)="detail.reload(); changed.emit()"
                   />
                 }
@@ -335,6 +343,12 @@ export default class Channel {
   });
 
   readonly manager = computed(() => this.detail.value()?.role === 'MANAGER');
+
+  /** ACA-003 FR .8, BR .11: `#` suggestions in posts and replies, the channel's course ranked first. */
+  protected readonly mentions = injectAssignmentMentions(() => {
+    const c = this.detail.value();
+    return { courseId: c?.courseId, schoolId: c?.schoolId };
+  });
 
   constructor() {
     // FR .8: opening the channel marks its posts read.

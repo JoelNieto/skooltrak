@@ -1,4 +1,4 @@
-import { Button, MessageBubble, Spinner, ThreadComposer, Toast, UiTable } from '#/ui';
+import { Button, MentionSource, MessageBubble, Spinner, ThreadComposer, Toast, UiTable } from '#/ui';
 import { ChannelReceipt, ChannelReplyThread, ChannelReplyVisibilityKey } from '@/shared';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, resource, signal } from '@angular/core';
@@ -44,6 +44,7 @@ import { CommunicationApi } from './communication-api';
           @if (canReply() && (visibility() === 'PUBLIC' || !manager() || thread.member)) {
             <lib-thread-composer
               [placeholder]="manager() && thread.member ? 'Responder a ' + thread.member.name + '…' : 'Escribe una respuesta…'"
+              [mentions]="mentions()"
               (send)="send($event, manager() ? thread.member?.id : undefined)"
             />
           }
@@ -55,7 +56,7 @@ import { CommunicationApi } from './communication-api';
       }
       @if (showStarter()) {
         <div class="rounded-lg border border-line bg-surface-0">
-          <lib-thread-composer placeholder="Escribe una respuesta…" (send)="send($event)" />
+          <lib-thread-composer placeholder="Escribe una respuesta…" [mentions]="mentions()" (send)="send($event)" />
         </div>
       }
     }
@@ -71,6 +72,8 @@ export class ChannelReplies {
   readonly manager = input(false);
   readonly canReply = input(false);
   readonly visibility = input<ChannelReplyVisibilityKey>('PRIVATE');
+  /** ACA-003 FR .8: the `#` list of the reply boxes; none when the caller can't view assignments. */
+  readonly mentions = input<MentionSource | null>(null);
   readonly changed = output<void>();
 
   readonly me = computed(() => this.#auth.user()?.userId ?? null);

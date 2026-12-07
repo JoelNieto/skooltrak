@@ -75,7 +75,7 @@ No new permission keys. A mention never shows anyone more than they can already 
 | `GET /v1/assignments/:id` | Unchanged, plus `key` in the response | `VIEW_ASSIGNMENTS` | .2 |
 | `GET /v1/assignments/by-key/:key?schoolId=` | Resolve a key to the assignment (BR .6, .7) | `VIEW_ASSIGNMENTS` | .3 |
 | `GET /v1/assignments`, `by-school`, `by-course` | Add `key`; `search` also matches key | unchanged | .2, .4 |
-| `GET /v1/assignments/mentionable?search=&courseId=&childId=&schoolId=` | Up to 8 suggestions (BR .11) | `VIEW_ASSIGNMENTS` | .5, .8, .9 |
+| `GET /v1/assignments/mentionable?search=&courseId=&studentId=&schoolId=` | Up to 8 suggestions (BR .11) | `VIEW_ASSIGNMENTS` | .5, .8, .9 |
 | `POST` channel post / reply, direct and inbox send | Unchanged input; server resolves mentions (BR .8, .9) | unchanged | .6 |
 | `GET` channel posts / replies, direct and inbox messages | Each message adds `mentions: [{ key, assignmentId?, title?, courseName? }]` per reader (BR .10) | unchanged | .7 |
 | `GET /v1/assignments/:id/mentions` | *Proposal (Q3):* where it was mentioned, filtered to what the caller can open | `MANAGE_ASSIGNMENTS` | .10 |
@@ -122,7 +122,7 @@ Listed in build order.
 |---|---|---|---|
 | [ACA-003-S01](../slices/ACA-003-S01-assignment-keys.md) | Every assignment has a key, shown in lists and on its page, and opens at `/assignments/{key}` | .1, .2, .3, BR .1–.7 | In progress: built, awaiting review |
 | [ACA-003-S02](../slices/ACA-003-S02-message-mentions.md) | Keys typed in web messages (channels, replies, direct, inbox) become mention chips, per reader | .6, .7, BR .8–.10, .12 | In progress: built, awaiting review |
-| [ACA-003-S03](../slices/ACA-003-S03-mention-suggestions.md) | `#` suggestion list in web composers | .8, BR .11 | Ready |
+| [ACA-003-S03](../slices/ACA-003-S03-mention-suggestions.md) | `#` suggestion list in web composers | .8, BR .11 | In progress: built, awaiting review |
 | ACA-003-S04 | Mention chips in the mobile app open the assignment page | .7 (mobile) | Proposed |
 | ACA-003-S05 | Find by key: *Asignaciones* search and ⌘K | .4, .5 | Proposed |
 | ACA-003-S06 | *Mencionada en* on the assignment page (staff) | .10 | Proposed (Q3) |

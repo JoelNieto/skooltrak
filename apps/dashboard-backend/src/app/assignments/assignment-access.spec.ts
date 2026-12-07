@@ -11,7 +11,9 @@ jest.mock('@/auth', () => ({
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 jest.mock('./assignments.service', () => ({ AssignmentsService: class {} }));
 
-import { Perm, PERMISSIONS_KEY } from '@/auth';
+import { Perm, PERMISSIONS_KEY, PermissionsGuard } from '@/auth';
+import { ExecutionContext } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import {
   AssignmentAccessService,
   GROUP_MISMATCH,
@@ -141,7 +143,7 @@ describe('Assignment access', () => {
       update: jest.fn(async () => ({})),
       remove: jest.fn(async () => ({})),
     };
-    controller = new AssignmentsController(service as never, access);
+    controller = new AssignmentsController(service as never, access, { mentionable: jest.fn(async () => []) } as never);
   });
 
   it('needs VIEW_ASSIGNMENTS to read and MANAGE_ASSIGNMENTS to write', () => {
@@ -150,6 +152,23 @@ describe('Assignment access', () => {
     expect(perms()).toEqual([Perm.VIEW_ASSIGNMENTS]);
     for (const write of [controller.create, controller.update, controller.remove, controller.findAll]) {
       expect(perms(write)).toEqual([Perm.MANAGE_ASSIGNMENTS]);
+    }
+  });
+
+  it('GET mentionable needs VIEW_ASSIGNMENTS (class level): STAFF without it gets 403 @FR-ACA-003.8', () => {
+    expect(Reflect.getMetadata(PERMISSIONS_KEY, controller.mentionable)).toBeUndefined();
+    const guard = new PermissionsGuard(new Reflector());
+    const context = (u: object) =>
+      ({
+        getType: () => 'http',
+        getHandler: () => controller.mentionable,
+        getClass: () => AssignmentsController,
+        switchToHttp: () => ({ getRequest: () => ({ user: u }) }),
+      }) as unknown as ExecutionContext;
+    const staff = { userId: 'u-staff', role: 'STAFF', organizationId: 'org-1', permissions: ['COMMUNICATION_INBOX'] };
+    expect(() => guard.canActivate(context(staff))).toThrow(ForbiddenException);
+    for (const role of ['TEACHER', 'STUDENT', 'PARENT']) {
+      expect(guard.canActivate(context({ ...staff, role, permissions: [Perm.VIEW_ASSIGNMENTS] }))).toBe(true);
     }
   });
 

@@ -57,3 +57,22 @@ export function splitAtKeys(text: string, keys: ReadonlySet<string>): MessageTex
   if (cursor < text.length) parts.push({ text: text.slice(cursor) });
   return parts;
 }
+
+/** ACA-003 FR .8: one row of `GET /v1/assignments/mentionable`, the `#` list of a composer. */
+export interface MentionableAssignment {
+  id: string;
+  /** `MAT7-12`: what is inserted into the text. */
+  key: string;
+  title: string;
+  courseId: string;
+  courseName: string;
+  /** ISO date: the latest the caller sees (their groups' dates; staff: the assignment's own). */
+  dueDate: string;
+}
+
+/** What narrows and ranks the `#` list; it never widens what the caller may see (BR .11). */
+export interface MentionContext {
+  courseId?: string | null;
+  studentId?: string | null;
+  schoolId?: string | null;
+}

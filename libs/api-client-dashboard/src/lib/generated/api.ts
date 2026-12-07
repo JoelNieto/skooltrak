@@ -39,6 +39,7 @@ import type {
   AssignmentsControllerFindAssignmentDatesByCourseIdParams,
   AssignmentsControllerFindAssignmentDatesBySchoolIdParams,
   AssignmentsControllerFindByKeyParams,
+  AssignmentsControllerMentionableParams,
   AttendanceControllerGetAttendanceByStudentIdParams,
   AttendanceControllerGetStudentsForAttendanceParams,
   AuthSessionControllerAvailableSchoolsParams,
@@ -135,6 +136,7 @@ import type {
   InboxControllerListParams,
   InviteStaffInput,
   LinkChildInput,
+  MentionableAssignment,
   NotificationsControllerListParams,
   OrganizationsControllerListInvitationsParams,
   OrganizationsControllerListMembersParams,
@@ -6785,6 +6787,42 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
 
     return this.http.get<TData>(
       `/api/v1/assignments/by-key/${key}`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
+    );
+  }
+
+/**
+ * @summary Assignments to suggest after "#" in a composer (up to 8)
+ */
+ assignmentsControllerMentionable<TData = MentionableAssignment[]>(params?: AssignmentsControllerMentionableParams, options?: HttpClientBodyOptions): Observable<TData>;
+ assignmentsControllerMentionable<TData = MentionableAssignment[]>(params?: AssignmentsControllerMentionableParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ assignmentsControllerMentionable<TData = MentionableAssignment[]>(params?: AssignmentsControllerMentionableParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  assignmentsControllerMentionable<TData = MentionableAssignment[]>(
+    params?: AssignmentsControllerMentionableParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/assignments/mentionable`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/assignments/mentionable`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/assignments/mentionable`,{
     ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
         params: filteredParams,}

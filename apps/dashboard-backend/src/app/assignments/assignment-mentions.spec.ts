@@ -57,20 +57,65 @@ const schools = [
   { id: 'SCH9', organizationId: 'org-2' },
 ];
 const students = [
-  { userId: 'u-s1', organizationId: 'org-1', classGroupId: 'G1', courseIds: ['C1'], parentUserIds: ['u-parent'] },
-  { userId: 'u-s3', organizationId: 'org-1', classGroupId: 'G2', courseIds: ['C1'], parentUserIds: [] },
-  { userId: 'u-s4', organizationId: 'org-1', classGroupId: 'G2', courseIds: [], parentUserIds: [] },
-  { userId: 'u-s2', organizationId: 'org-1', classGroupId: 'G3', courseIds: ['C2'], parentUserIds: [] },
-  { userId: 'u-s9', organizationId: 'org-2', classGroupId: 'G9', courseIds: ['C9'], parentUserIds: [] },
+  { id: 'S1', userId: 'u-s1', organizationId: 'org-1', classGroupId: 'G1', courseIds: ['C1'], parentUserIds: ['u-parent'] },
+  { id: 'S3', userId: 'u-s3', organizationId: 'org-1', classGroupId: 'G2', courseIds: ['C1'], parentUserIds: [] },
+  { id: 'S4', userId: 'u-s4', organizationId: 'org-1', classGroupId: 'G2', courseIds: [], parentUserIds: [] },
+  { id: 'S2', userId: 'u-s2', organizationId: 'org-1', classGroupId: 'G3', courseIds: ['C2'], parentUserIds: [] },
+  { id: 'S9', userId: 'u-s9', organizationId: 'org-2', classGroupId: 'G9', courseIds: ['C9'], parentUserIds: [] },
 ];
 // MAT7-12 exists in SCH1, SCH2 and (another organization) SCH9. MAT7-13 and LEN7-1 only in SCH1.
-const baseAssignments = [
-  { id: 'A1', courseId: 'C1', schoolId: 'SCH1', key: 'MAT7-12', title: 'Guía 4: fracciones', dates: ['G1'] },
-  { id: 'A3', courseId: 'C1', schoolId: 'SCH1', key: 'MAT7-13', title: 'Taller 5', dates: ['G1', 'G2'] },
-  { id: 'A4', courseId: 'C1', schoolId: 'SCH1', key: 'LEN7-1', title: 'Lectura', dates: ['G1'] },
-  { id: 'A2', courseId: 'C2', schoolId: 'SCH2', key: 'MAT7-12', title: 'Guía B', dates: ['G3'] },
-  { id: 'A9', courseId: 'C9', schoolId: 'SCH9', key: 'MAT7-12', title: 'Secreta', dates: ['G9'] },
+type TestAssignment = {
+  id: string;
+  courseId: string;
+  schoolId: string;
+  key: string;
+  title: string;
+  date: string;
+  dates: string[];
+  dateOf?: Record<string, string>;
+};
+const baseAssignments: TestAssignment[] = [
+  { id: 'A1', courseId: 'C1', schoolId: 'SCH1', key: 'MAT7-12', title: 'Guía 4: fracciones', date: '2026-03-10', dates: ['G1'] },
+  { id: 'A3', courseId: 'C1', schoolId: 'SCH1', key: 'MAT7-13', title: 'Taller 5', date: '2026-03-05', dates: ['G1', 'G2'], dateOf: { G2: '2026-03-25' } },
+  { id: 'A4', courseId: 'C1', schoolId: 'SCH1', key: 'LEN7-1', title: 'Lectura', date: '2026-03-20', dates: ['G1'] },
+  { id: 'A2', courseId: 'C2', schoolId: 'SCH2', key: 'MAT7-12', title: 'Guía B', date: '2026-03-30', dates: ['G3'] },
+  { id: 'A9', courseId: 'C9', schoolId: 'SCH9', key: 'MAT7-12', title: 'Secreta', date: '2026-04-01', dates: ['G9'] },
 ];
+
+/** Evaluates the subset of Prisma `where` the readers use, so the real visibility rule runs against the fake. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function matches(a: TestAssignment, where: any): boolean {
+  const course = courses.find((c) => c.id === a.courseId)!;
+  return Object.entries(where).every(([k, v]) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const w = v as any;
+    switch (k) {
+      case 'AND':
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        return (w as any[]).every((x) => matches(a, x));
+      case 'OR':
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        return (w as any[]).some((x) => matches(a, x));
+      case 'id':
+        return w.in.includes(a.id);
+      case 'courseId':
+        return w.in.includes(a.courseId);
+      case 'key':
+        return a.key.toLowerCase().startsWith(String(w.startsWith).toLowerCase());
+      case 'title':
+        return a.title.toLowerCase().includes(String(w.contains).toLowerCase());
+      case 'course': {
+        if (w.organizationId && w.organizationId !== course.organizationId) return false;
+        const studentId = w.enrollments?.some?.student?.id;
+        return !studentId || students.find((s) => s.id === studentId)!.courseIds.includes(a.courseId);
+      }
+      case 'dates':
+        return a.dates.includes(w.some.classGroupId);
+      default:
+        throw new Error(`fake prisma: unsupported where key ${k}`);
+    }
+  });
+}
 
 function fakePrisma(assignments = baseAssignments) {
   const calls = { assignmentFindMany: 0, forIds: 0, courseFindUnique: 0 };
@@ -87,27 +132,35 @@ function fakePrisma(assignments = baseAssignments) {
     },
     assignment: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      findMany: async ({ where }: { where: any }) => {
+      findMany: async ({ where, take }: { where: any; take?: number }) => {
         calls.assignmentFindMany++;
-        if (where.id) {
-          calls.forIds++;
+        if (where.key) {
           return assignments
-            .filter((a) => where.id.in.includes(a.id))
-            .map((a) => ({
-              id: a.id,
-              title: a.title,
-              courseId: a.courseId,
-              course: { name: courses.find((c) => c.id === a.courseId)!.name },
-              dates: a.dates.map((classGroupId) => ({ classGroupId })),
-            }));
+            .filter(
+              (a) =>
+                a.key === where.key &&
+                where.school.organizationId.in.includes(schools.find((s) => s.id === a.schoolId)!.organizationId),
+            )
+            .map((a) => ({ id: a.id, courseId: a.courseId, schoolId: a.schoolId }));
         }
-        return assignments
-          .filter(
-            (a) =>
-              a.key === where.key &&
-              where.school.organizationId.in.includes(schools.find((s) => s.id === a.schoolId)!.organizationId),
-          )
-          .map((a) => ({ id: a.id, courseId: a.courseId, schoolId: a.schoolId }));
+        if (where.AND?.[0]?.id) calls.forIds++;
+        const found = assignments
+          .filter((a) => matches(a, where))
+          .sort((x, y) => y.date.localeCompare(x.date) || x.id.localeCompare(y.id))
+          .slice(0, take);
+        return found.map((a) => ({
+          id: a.id,
+          key: a.key,
+          title: a.title,
+          date: new Date(a.date),
+          schoolId: a.schoolId,
+          courseId: a.courseId,
+          course: { name: courses.find((c) => c.id === a.courseId)!.name },
+          dates: a.dates.map((classGroupId) => ({
+            classGroupId,
+            date: new Date(a.dateOf?.[classGroupId] ?? a.date),
+          })),
+        }));
       },
     },
     student: {
@@ -121,7 +174,19 @@ function fakePrisma(assignments = baseAssignments) {
             const courseId = where.courseEnrollments?.some?.courseId;
             return !courseId || s.courseIds.includes(courseId);
           })
-          .map((s) => ({ classGroupId: s.classGroupId, organizationId: s.organizationId })),
+          .map((s) => ({ id: s.id, classGroupId: s.classGroupId, organizationId: s.organizationId })),
+      // The context child of `#` suggestions: `{ AND: [{ id }, who] }`.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      findFirst: async ({ where }: { where: any }) => {
+        const [{ id }, who] = where.AND;
+        const found = students.find((s) => {
+          if (s.id !== id) return false;
+          if (who.userId && s.userId !== who.userId) return false;
+          if (who.organizationId && s.organizationId !== who.organizationId) return false;
+          return !who.parents?.some?.userId || s.parentUserIds.includes(who.parents.some.userId);
+        });
+        return found ? { courseEnrollments: found.courseIds.map((courseId) => ({ courseId })) } : null;
+      },
     },
   };
   return prisma;
@@ -287,7 +352,7 @@ describe('AssignmentMentionsService.forReader (BR .10)', () => {
     expect(result.get('m1')).toEqual([{ ...full, title: 'Taller 5 y 6' }]);
   });
 
-  it('batches: one assignment query and one visibility check per course for the whole page', async () => {
+  it('batches: one assignment query for the whole page, with the rule inside it', async () => {
     const { service, prisma } = build();
     const many = Array.from({ length: 10 }, (_, i) => ({
       id: `m${i}`,
@@ -300,8 +365,7 @@ describe('AssignmentMentionsService.forReader (BR .10)', () => {
     const result = await service.forReader(s1, many);
     expect(prisma.calls.forIds).toBe(1);
     expect(prisma.calls.assignmentFindMany).toBe(1);
-    // C1 and C2: one course lookup each, not one per mention.
-    expect(prisma.calls.courseFindUnique).toBe(2);
+    expect(prisma.calls.courseFindUnique).toBe(0);
     expect(result.get('m0')).toEqual([
       full,
       expect.objectContaining({ key: 'LEN7-1', title: 'Lectura' }),
@@ -314,6 +378,114 @@ describe('AssignmentMentionsService.forReader (BR .10)', () => {
     const result = await service.forReader(teacher, [{ id: 'm3', mentions: [] }, { id: 'm4' }]);
     expect(result.get('m3')).toEqual([]);
     expect(result.get('m4')).toEqual([]);
+    expect(prisma.calls.assignmentFindMany).toBe(0);
+  });
+});
+
+describe('AssignmentMentionsService.mentionable (FR .8)', () => {
+  const keys = (rows: { key: string }[]) => rows.map((r) => r.key);
+  const ids = (rows: { id: string }[]) => rows.map((r) => r.id);
+
+  it('lists what a teacher may see: the context course first, then the rest, newest due date first', async () => {
+    const { service } = build();
+    // Org 1: A2 (C2, newest) outranks A4 and A1 and A3 by date; with C1 as context its three come first.
+    expect(ids(await service.mentionable(teacher, {}))).toEqual(['A2', 'A4', 'A1', 'A3']);
+    expect(ids(await service.mentionable(teacher, { courseId: 'C1' }))).toEqual(['A4', 'A1', 'A3', 'A2']);
+    expect(ids(await service.mentionable(teacher, { courseId: 'C2' }))).toEqual(['A2', 'A4', 'A1', 'A3']);
+  });
+
+  it('returns key, title, course and due date', async () => {
+    const { service } = build();
+    const [first] = await service.mentionable(teacher, { courseId: 'C1', search: '#lectura' });
+    expect(first).toEqual({
+      id: 'A4',
+      key: 'LEN7-1',
+      title: 'Lectura',
+      courseId: 'C1',
+      courseName: 'Matemáticas 7°',
+      dueDate: new Date('2026-03-20'),
+    });
+  });
+
+  it('re-ranks by the context school after the context course, never widening', async () => {
+    const { service } = build();
+    expect(ids(await service.mentionable(teacher, { schoolId: 'SCH1' }))).toEqual(['A4', 'A1', 'A3', 'A2']);
+    // The other organization's school as context: nothing of it appears, nothing else changes.
+    expect(ids(await service.mentionable(teacher, { schoolId: 'SCH9', courseId: 'C9' }))).toEqual(['A2', 'A4', 'A1', 'A3']);
+  });
+
+  it('matches the key by prefix and the title anywhere, ignoring case and accents', async () => {
+    const { service } = build();
+    // "Guía B" (A2, another course) matches too, after the context course's.
+    expect(ids(await service.mentionable(teacher, { search: '#guia', courseId: 'C1' }))).toEqual(['A1', 'A2']);
+    expect(ids(await service.mentionable(teacher, { search: 'GUÍA', courseId: 'C1' }))).toEqual(['A1', 'A2']);
+    expect(keys(await service.mentionable(teacher, { search: 'fraccion', courseId: 'C1' }))).toEqual(['MAT7-12']);
+    expect(ids(await service.mentionable(teacher, { search: '#mat7-1', courseId: 'C1' }))).toEqual(['A1', 'A3', 'A2']);
+    expect(keys(await service.mentionable(teacher, { search: 'at7' }))).toEqual([]); // key prefix, not infix
+    expect(await service.mentionable(teacher, { search: '#zzz' })).toEqual([]);
+  });
+
+  it('caps the list at 8', async () => {
+    const many: TestAssignment[] = Array.from({ length: 12 }, (_, i) => ({
+      id: `X${i}`,
+      courseId: 'C1',
+      schoolId: 'SCH1',
+      key: `MAT7-${100 + i}`,
+      title: `Tarea ${i}`,
+      date: `2026-04-${String(i + 1).padStart(2, '0')}`,
+      dates: ['G1'],
+    }));
+    const { service } = build(many);
+    const rows = await service.mentionable(teacher, { search: '#' });
+    expect(rows).toHaveLength(8);
+    expect(ids(rows)[0]).toBe('X11');
+  });
+
+  it('a student only sees assignments dated for their groups, ranked by their groups dates', async () => {
+    const { service } = build();
+    // S3 (G2): Taller 5 only (its G2 date), not Lectura or Guía (dated G1).
+    expect(keys(await service.mentionable(s3, {}))).toEqual(['MAT7-13']);
+    expect((await service.mentionable(s3, {}))[0].dueDate).toEqual(new Date('2026-03-25'));
+    // S1 (G1): Taller 5's G1 date is the assignment's own date.
+    expect(ids(await service.mentionable(s1, {}))).toEqual(['A4', 'A1', 'A3']);
+  });
+
+  it('a student outside the course gets none of its assignments', async () => {
+    const { service } = build();
+    expect(await service.mentionable(outsider, { search: '#mat7' })).toEqual([]);
+    expect(await service.mentionable(s2, { search: '#mat7-13' })).toEqual([]);
+  });
+
+  it("a parent sees only their child's dated work, the child's courses first", async () => {
+    const { service } = build();
+    expect(ids(await service.mentionable(parent, { studentId: 'S1' }))).toEqual(['A4', 'A1', 'A3']);
+    expect(await service.mentionable(parent, { search: 'secreta' })).toEqual([]);
+  });
+
+  it("ignores a studentId that isn't the caller's child (only re-ranks, never widens)", async () => {
+    const { service } = build();
+    // S2 is in another school's course C2: ranking it first would need it to be the parent's child.
+    expect(ids(await service.mentionable(parent, { studentId: 'S2' }))).toEqual(['A4', 'A1', 'A3']);
+    expect(ids(await service.mentionable(teacher, { studentId: 'S2' }))).toEqual(['A2', 'A4', 'A1', 'A3']);
+    expect(ids(await service.mentionable(teacher, { studentId: 'S1' }))).toEqual(['A4', 'A1', 'A3', 'A2']);
+    // Another organization's student is ignored for staff.
+    expect(ids(await service.mentionable(teacher, { studentId: 'S9' }))).toEqual(['A2', 'A4', 'A1', 'A3']);
+    // A student can't use someone else's child as context.
+    expect(ids(await service.mentionable(s3, { studentId: 'S1' }))).toEqual(['A3']);
+  });
+
+  it('a teacher of another organization gets none of ours, whatever the school or course asked for', async () => {
+    const { service } = build();
+    const rows = await service.mentionable(otherOrgTeacher, { schoolId: 'SCH1', courseId: 'C1', search: '#mat7' });
+    expect(keys(rows)).toEqual(['MAT7-12']);
+    expect(ids(rows)).toEqual(['A9']);
+    expect(ids(await service.mentionable(otherOrgTeacher, { search: 'taller', courseId: 'C1' }))).toEqual([]);
+  });
+
+  it('gives nothing, without querying, to those who cannot view assignments', async () => {
+    const { service, prisma } = build();
+    expect(await service.mentionable(officeStaff, { search: '#' })).toEqual([]);
+    expect(await service.mentionable(undefined, {})).toEqual([]);
     expect(prisma.calls.assignmentFindMany).toBe(0);
   });
 });

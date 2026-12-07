@@ -1,8 +1,11 @@
 import { AuthUserContext } from '@/auth';
 import { extractKeys, MessageMention } from '@/shared';
+import { Prisma } from '@generated/prisma';
 import { Injectable } from '@nestjs/common';
+import { ACTIVE_ENROLLMENT } from '../courses/course-roster';
 import { PrismaService } from '../prisma.service';
-import { AssignmentAccessService, GroupScope } from './assignment-access.service';
+import { AssignmentAccessService } from './assignment-access.service';
+import { MentionableAssignment } from './entities/mentionable-assignment.entity';
 
 export { extractKeys };
 
@@ -19,6 +22,27 @@ export function canViewAssignments(user: AuthUserContext | undefined): boolean {
   if (!user?.userId) return false;
   if (ADMIN_ROLES.has(user.role?.toUpperCase() ?? '')) return true;
   return !!user.permissions?.includes(VIEW_ASSIGNMENTS);
+}
+
+/** At most this many suggestions (FR .8). */
+export const MENTIONABLE_LIMIT = 8;
+/** Candidates read per query before the accent-insensitive filter (see `mentionable`). */
+const CANDIDATES = 400;
+const EXACT_CANDIDATES = 100;
+
+/** Lower case without accents, so "Guía" and "guia" compare equal. */
+export function fold(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase();
+}
+
+export interface MentionableQuery {
+  search?: string;
+  courseId?: string;
+  studentId?: string;
+  schoolId?: string;
 }
 
 /** A mention as stored with a message. */
@@ -105,30 +129,15 @@ export class AssignmentMentionsService {
     ];
     if (!ids.length || !canViewAssignments(user)) return keysOnly();
 
+    // One reader rule (`readableAssignments`), applied in the query: what it doesn't return is not visible.
+    const readable = await this.access.readableAssignments(user);
+    if (!readable) return keysOnly();
     const assignments = await this.prisma.assignment.findMany({
-      where: { id: { in: ids } },
-      select: {
-        id: true,
-        title: true,
-        courseId: true,
-        course: { select: { name: true } },
-        dates: { select: { classGroupId: true } },
-      },
+      where: { AND: [{ id: { in: ids } }, readable.where] },
+      select: { id: true, title: true, course: { select: { name: true } } },
     });
-    const scopes = new Map<string, GroupScope | 'DENIED'>();
-    for (const courseId of new Set(assignments.map((a) => a.courseId))) {
-      try {
-        scopes.set(courseId, await this.access.courseScope(user, courseId));
-      } catch {
-        scopes.set(courseId, 'DENIED');
-      }
-    }
     const visible = new Map<string, MessageMention>();
     for (const a of assignments) {
-      const scope = scopes.get(a.courseId);
-      if (scope === undefined || scope === 'DENIED') continue;
-      // Students and parents see an assignment through the dates of their groups.
-      if (scope !== null && !a.dates.some((d) => scope.includes(d.classGroupId))) continue;
       visible.set(a.id, { key: '', assignmentId: a.id, title: a.title, courseName: a.course.name });
     }
 
@@ -142,5 +151,98 @@ export class AssignmentMentionsService {
       );
     }
     return byMessage;
+  }
+
+  /**
+   * FR .8: up to 8 assignments for the `#` list. Visibility is exactly the reader rule of the chips
+   * (`readableAssignments`, applied in the query). `courseId`, `studentId` and `schoolId` only re-rank:
+   * the context course, or the child's courses, first; then the context school; then the rest, each
+   * group by latest due date. A `studentId` that isn't the caller's own child (or, for staff, a student
+   * of their organization) is ignored.
+   *
+   * Matching is case- and accent-insensitive: the key starts with the query, or the title contains it.
+   * The database has no `unaccent` extension (none in the migrations), so Postgres narrows by key prefix
+   * and title substring (case-insensitive, accents as typed) and a bounded set of the newest visible
+   * assignments is filtered here with accents folded; the union of both is ranked.
+   */
+  async mentionable(user: AuthUserContext | undefined, query: MentionableQuery): Promise<MentionableAssignment[]> {
+    if (!canViewAssignments(user)) return [];
+    const readable = await this.access.readableAssignments(user);
+    if (!readable) return [];
+    const { where: visible, groupIds } = readable;
+
+    const search = (query.search ?? '').trim().replace(/^#+/, '');
+    const needle = fold(search);
+    const contextCourses = await this.contextCourses(user!, query);
+    if (query.courseId) contextCourses.add(query.courseId);
+
+    const select = {
+      id: true,
+      key: true,
+      title: true,
+      date: true,
+      schoolId: true,
+      courseId: true,
+      course: { select: { name: true } },
+      dates: { select: { date: true, classGroupId: true } },
+    } satisfies Prisma.AssignmentSelect;
+    const read = (extra: Prisma.AssignmentWhereInput, take: number) =>
+      this.prisma.assignment.findMany({
+        where: { AND: [visible, extra] },
+        select,
+        orderBy: [{ date: 'desc' }, { id: 'asc' }],
+        take,
+      });
+    const scopes: Prisma.AssignmentWhereInput[] = [{}];
+    // The context course's own assignments are read separately so a busy school can't push them out.
+    if (contextCourses.size) scopes.push({ courseId: { in: [...contextCourses] } });
+    const filters: [Prisma.AssignmentWhereInput, number][] = [[{}, CANDIDATES]];
+    if (search) {
+      filters.push([
+        { OR: [{ key: { startsWith: search, mode: 'insensitive' } }, { title: { contains: search, mode: 'insensitive' } }] },
+        EXACT_CANDIDATES,
+      ]);
+    }
+    const batches = await Promise.all(
+      scopes.flatMap((scope) => filters.map(([filter, take]) => read({ AND: [scope, filter] }, take))),
+    );
+
+    const seen = new Map<string, (typeof batches)[number][number]>();
+    for (const row of batches.flat()) seen.set(row.id, row);
+
+    const ranked = [...seen.values()]
+      .filter((a) => !needle || fold(a.key).startsWith(needle) || fold(a.title).includes(needle))
+      .map((a) => {
+        const dates = groupIds ? a.dates.filter((d) => groupIds.includes(d.classGroupId)).map((d) => d.date) : [a.date];
+        const dueDate = dates.reduce((latest, d) => (d > latest ? d : latest), dates[0] ?? a.date);
+        const tier = contextCourses.has(a.courseId) ? 0 : query.schoolId && a.schoolId === query.schoolId ? 1 : 2;
+        return { a, dueDate, tier };
+      })
+      .sort((x, y) => x.tier - y.tier || y.dueDate.getTime() - x.dueDate.getTime() || x.a.key.localeCompare(y.a.key));
+
+    return ranked.slice(0, MENTIONABLE_LIMIT).map(({ a, dueDate }) => ({
+      id: a.id,
+      key: a.key,
+      title: a.title,
+      courseId: a.courseId,
+      courseName: a.course.name,
+      dueDate,
+    }));
+  }
+
+  /** The courses of the child in `studentId`, if the caller may use that child as context; else none. */
+  private async contextCourses(user: AuthUserContext, query: MentionableQuery): Promise<Set<string>> {
+    if (!query.studentId) return new Set();
+    const role = user.role?.toUpperCase();
+    let who: Prisma.StudentWhereInput | null = null;
+    if (role === 'PARENT') who = { parents: { some: { userId: user.userId } } };
+    else if (role === 'STUDENT') who = { userId: user.userId };
+    else if (user.organizationId) who = { organizationId: user.organizationId };
+    if (!who) return new Set();
+    const student = await this.prisma.student.findFirst({
+      where: { AND: [{ id: query.studentId }, who] },
+      select: { courseEnrollments: { where: ACTIVE_ENROLLMENT, select: { courseId: true } } },
+    });
+    return new Set((student?.courseEnrollments ?? []).map((e) => e.courseId));
   }
 }

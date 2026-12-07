@@ -28,6 +28,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, injec
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { errorMessage } from './channel-form';
+import { injectAssignmentMentions } from './assignment-mention-source';
 import { CommunicationApi } from './communication-api';
 
 const API = '/api/v1/communication/inbox';
@@ -336,7 +337,7 @@ export function eventText(e: InboxEvent, parentId?: string): string {
             <p class="px-3 pt-2 text-xs text-ink-muted flex items-center gap-1">
               <ui-icon name="eye-off" /> El acudiente verá tu respuesta como «Personal de la escuela».
             </p>
-            <lib-thread-composer [disabled]="sending()" (send)="send($event)" />
+            <lib-thread-composer [disabled]="sending()" [mentions]="mentions()" (send)="send($event)" />
           }
         } @else {
           <div class="p-4">
@@ -431,6 +432,12 @@ export default class Inbox {
       ...c.history.map((event) => ({ kind: 'event' as const, at: event.createdAt, event })),
     ];
     return items.sort((a, b) => a.at.localeCompare(b.at));
+  });
+
+  /** ACA-003 FR .8, BR .11: `#` suggestions, ranked by the conversation's school and child. */
+  protected readonly mentions = injectAssignmentMentions(() => {
+    const c = this.conversation.value();
+    return { schoolId: c?.school.id, studentId: c?.student?.id };
   });
 
   readonly lastIsStaff = computed(() => {

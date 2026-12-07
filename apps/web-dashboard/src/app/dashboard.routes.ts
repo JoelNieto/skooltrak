@@ -265,6 +265,12 @@ export const DASHBOARD_ROUTES: Route[] = [
         loadComponent: () => import('./students/students'),
       },
       {
+        // Guardian photo proposals awaiting review (PPL-001 FR .11).
+        path: 'photo-proposals',
+        canActivate: [permissionGuard('MANAGE_PROFILE_PHOTOS')],
+        loadComponent: () => import('./students/photo-proposal-review'),
+      },
+      {
         path: 'students/new',
         canActivate: [permissionGuard('MANAGE_STUDENTS')],
         loadComponent: () => import('./students/student-form'),

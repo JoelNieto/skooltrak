@@ -9,6 +9,12 @@ export type StudentRow = 'admin' | 'staff' | 'teacher' | 'guardian' | 'self';
 
 /** The `sections` capability map returned with a student profile. */
 export interface StudentSections {
+  /** `edit` = may upload, replace and remove the official photo (`MANAGE_PROFILE_PHOTOS`). */
+  photo: 'edit' | 'view';
+  /** Image consent (PPL-001 FR .10): `edit` = may record it, `view` = admin/guardian/photo manager read the status, `none` = hidden. */
+  photoConsent: 'edit' | 'view' | 'none';
+  /** Photo proposals (PPL-001 FR .11): `propose` = the guardian may propose a photo for their child. */
+  photoProposal: 'propose' | 'none';
   documentId: 'full' | 'masked' | 'none';
   birthDate: 'full' | 'dayMonth' | 'none';
   /** Address and phone. */
@@ -34,6 +40,9 @@ const FIXED_ROLES = new Set(['TEACHER', 'STUDENT', 'PARENT']);
  */
 const SECTIONS: Record<StudentRow, StudentSections> = {
   admin: {
+    photo: 'edit',
+    photoConsent: 'edit',
+    photoProposal: 'none',
     documentId: 'full',
     birthDate: 'full',
     contact: 'full',
@@ -45,6 +54,9 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
     activity: true,
   },
   staff: {
+    photo: 'view',
+    photoConsent: 'edit',
+    photoProposal: 'none',
     documentId: 'full',
     birthDate: 'full',
     contact: 'full',
@@ -56,6 +68,9 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
     activity: false,
   },
   teacher: {
+    photo: 'view',
+    photoConsent: 'none',
+    photoProposal: 'none',
     documentId: 'none',
     birthDate: 'dayMonth',
     contact: 'none',
@@ -67,6 +82,9 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
     activity: false,
   },
   guardian: {
+    photo: 'view',
+    photoConsent: 'view',
+    photoProposal: 'propose',
     documentId: 'full',
     birthDate: 'full',
     contact: 'full',
@@ -78,6 +96,9 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
     activity: false,
   },
   self: {
+    photo: 'view',
+    photoConsent: 'none',
+    photoProposal: 'none',
     documentId: 'masked',
     birthDate: 'full',
     contact: 'full',
@@ -101,6 +122,12 @@ export function sectionsFor(row: StudentRow, homeroom = false, permissions: read
   if (row === 'staff' || row === 'teacher') {
     if (permissions.includes(Perm.VIEW_STUDENT_HEALTH)) sections.health = 'full';
     if (permissions.includes(Perm.VIEW_STUDENT_CONTACT)) sections.guardianContact = 'full';
+    if (permissions.includes(Perm.MANAGE_PROFILE_PHOTOS)) {
+      sections.photo = 'edit';
+      // Photo managers read the consent status (they see an unconsented photo); recording needs MANAGE_STUDENTS.
+      if (sections.photoConsent === 'none') sections.photoConsent = 'view';
+    }
+    if (permissions.includes(Perm.MANAGE_STUDENTS)) sections.photoConsent = 'edit';
   }
   return sections;
 }

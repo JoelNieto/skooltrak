@@ -9,6 +9,8 @@ export type TeacherRow = 'admin' | 'self' | 'colleague' | 'family';
 
 /** The `sections` capability map returned with a teacher profile. */
 export interface TeacherSections {
+  /** `edit` = may upload, replace and remove the photo: the teacher, admins and `MANAGE_PROFILE_PHOTOS` holders. */
+  photo: 'edit' | 'view';
   /** Document, birth date, address, phone, personal email. */
   private: 'full' | 'none';
   /** The institutional email (`user.email`). */
@@ -34,18 +36,19 @@ export function teacherSectionsFor(row: TeacherRow, permissions: readonly string
   const manages = row === 'admin' || permissions.includes(Perm.MANAGE_TEACHERS);
   switch (row) {
     case 'admin':
-      return { private: 'full', workEmail: true, courses: 'all', edit: 'full' };
+      return { photo: 'edit', private: 'full', workEmail: true, courses: 'all', edit: 'full' };
     case 'self':
-      return { private: 'full', workEmail: true, courses: 'all', edit: manages ? 'full' : 'self' };
+      return { photo: 'edit', private: 'full', workEmail: true, courses: 'all', edit: manages ? 'full' : 'self' };
     case 'colleague':
       return {
+        photo: permissions.includes(Perm.MANAGE_PROFILE_PHOTOS) ? 'edit' : 'view',
         private: permissions.includes(Perm.VIEW_STAFF_PRIVATE) ? 'full' : 'none',
         workEmail: true,
         courses: 'all',
         edit: manages ? 'full' : 'none',
       };
     case 'family':
-      return { private: 'none', workEmail: false, courses: 'family', edit: manages ? 'full' : 'none' };
+      return { photo: 'view', private: 'none', workEmail: false, courses: 'family', edit: manages ? 'full' : 'none' };
   }
 }
 

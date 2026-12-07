@@ -12,6 +12,8 @@ export class UserStudent
     documentId: string;
     enrollmentCode: string | null;
     enrollmentCodeGeneratedAt: Date | null;
+    photoKey: string | null;
+    photoUpdatedAt: Date | null;
     organizationId: string;
     schoolId: string;
     classGroupId: string | null;

@@ -1,12 +1,14 @@
 import { Breadcrumbs, Button, Card, CardBody, Loader, Toast, UiField, UiInput, UiSelect } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
-import { afterRenderEffect, Component, computed, inject, input, signal } from '@angular/core';
+import { afterRenderEffect, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { disabled, email, form, FormField, required, submit } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import { Prisma } from '@generated/prisma';
 import { firstValueFrom } from 'rxjs';
+import { ProfilePhotoEditor } from '../core/profile-photo-editor';
 import Store from '../core/store';
 import { isValidId } from '../core/validators';
+import { PhotoConsent, PhotoConsentEditor } from './photo-consent';
 import { StudentSections } from './student-sections';
 
 type StudentType = Prisma.StudentGetPayload<{
@@ -16,6 +18,7 @@ type StudentType = Prisma.StudentGetPayload<{
   email: string;
   /** What the server let this caller read; fields of hidden sections are absent from the payload. */
   sections?: StudentSections;
+  photoConsent?: PhotoConsent;
 };
 
 interface StudentFormData {
@@ -53,7 +56,20 @@ const PROFILE_SECTION_FIELDS = [
 
 @Component({
   selector: 'app-student-form',
-  imports: [Breadcrumbs, Card, CardBody, UiField, UiInput, UiSelect, Button, FormField, RouterLink, Loader],
+  imports: [
+    Breadcrumbs,
+    Card,
+    CardBody,
+    UiField,
+    UiInput,
+    UiSelect,
+    Button,
+    FormField,
+    RouterLink,
+    Loader,
+    ProfilePhotoEditor,
+    PhotoConsentEditor,
+  ],
   template: `
     <ui-breadcrumbs
       [items]="[
@@ -74,6 +90,49 @@ const PROFILE_SECTION_FIELDS = [
     } @else {
       <form (submit)="onSubmit($event)">
         <div class="flex flex-col gap-6 divide-y divide-line">
+          @if (canEditPhoto()) {
+            <!-- Official photo (PPL-001 FR .7) -->
+            <div class="sm:grid sm:grid-cols-4 sm:gap-4 pb-8">
+              <div class="mb-4">
+                <h2 class="text-lg/7 font-semibold text-ink-strong">Foto oficial</h2>
+                <p class="mt-1 text-sm text-ink-muted">
+                  La foto se guarda en el expediente del estudiante y la ven quienes lo atienden.
+                </p>
+              </div>
+              <div class="sm:col-span-3">
+                <div uiCard>
+                  <div uiCardBody>
+                    <app-profile-photo-editor
+                      kind="students"
+                      [personId]="id()!"
+                      [name]="photoName()"
+                      [initials]="photoInitials()"
+                      [color]="studentResource.value()?.user?.color"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          }
+          @if (canEditConsent()) {
+            <!-- Image consent (PPL-001 FR .10) -->
+            <div class="sm:grid sm:grid-cols-4 sm:gap-4 pb-8 pt-6">
+              <div class="mb-4">
+                <h2 class="text-lg/7 font-semibold text-ink-strong">Consentimiento de imagen</h2>
+                <p class="mt-1 text-sm text-ink-muted">
+                  Sin autorización, la foto solo la ven la administración y los acudientes del estudiante. Se guarda
+                  aparte del resto del formulario.
+                </p>
+              </div>
+              <div class="sm:col-span-3">
+                <div uiCard>
+                  <div uiCardBody>
+                    <app-photo-consent [studentId]="id()!" [consent]="consent()" [guardians]="guardians()" (saved)="consent.set($event)" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          }
           <!-- Personal Information Section -->
           <div class="sm:grid sm:grid-cols-4 sm:gap-4 pb-8">
             <div class="mb-4">
@@ -331,6 +390,25 @@ export default class StudentForm {
   public studentResource = httpResource<StudentType | null>(() =>
     isValidId(this.id() ?? '') ? `/api/v1/students/${this.id()}` : undefined,
   );
+
+  /** Whether the server lets this caller change the official photo (`MANAGE_PROFILE_PHOTOS`); never for a new student. */
+  public canEditPhoto = computed(() => this.isEditMode() && this.studentResource.value()?.sections?.photo === 'edit');
+  /** Whether the server lets this caller record the student's image consent (FR .10). */
+  public canEditConsent = computed(() => this.isEditMode() && this.studentResource.value()?.sections?.photoConsent === 'edit');
+  /** The consent as saved: starts from the profile and follows what this page records. */
+  public consent = linkedSignal(() => this.studentResource.value()?.photoConsent ?? null);
+  /** The student's linked guardians, who may be the one that answered. */
+  public guardians = computed(() =>
+    (this.studentResource.value()?.parents ?? []).map((p) => ({ id: p.id, name: `${p.firstName} ${p.fatherName}` })),
+  );
+  public photoName = computed(() => {
+    const student = this.studentResource.value();
+    return student ? `${student.firstName} ${student.fatherName}` : '';
+  });
+  public photoInitials = computed(() => {
+    const student = this.studentResource.value();
+    return student ? `${student.firstName.charAt(0)}${student.fatherName.charAt(0)}` : '';
+  });
 
   /**
    * Fields the server left out of the profile this caller read (their role can't see them). They are

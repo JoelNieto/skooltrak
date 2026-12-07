@@ -66,6 +66,9 @@ const ana = {
   schoolId: 'SC1',
   classGroupId: 'G1',
   userId: 'u-ana',
+  photoKey: 'profile-photos/students/ana/1.jpg' as string | null,
+  photoUpdatedAt: null,
+  photoConsent: { status: 'GRANTED', grantedAt: new Date('2026-12-01'), grantedByParent: { id: 'p1', firstName: 'Paco', fatherName: 'Pérez' } } as Record<string, unknown> | null,
   createdAt: 'then',
   updatedAt: 'then',
   documentId: '8-123-4545',
@@ -115,12 +118,15 @@ function project(record: Record<string, any>, select: Select): Record<string, un
       } else if (key === 'studentGrades' && opts.where?.grade?.courseId?.in) {
         out[key] = value.filter((g: { grade: { courseId: string } }) => opts.where.grade.courseId.in.includes(g.grade.courseId));
       } else if (opts.select) {
-        out[key] = Array.isArray(value) ? value.map((v) => project(v, opts.select!)) : project(value, opts.select);
+        out[key] = Array.isArray(value) ? value.map((v) => project(v, opts.select!)) : value && project(value, opts.select);
       } else out[key] = value;
     }
   }
   return out;
 }
+
+/** How many pending photo proposals the fake database holds for the student. */
+const pendingProposals = { value: 0 };
 
 function fakePrisma() {
   const prisma = {
@@ -143,6 +149,7 @@ function fakePrisma() {
         COURSES.filter((c) => c.teacherUserId === where.course.teacher.userId).map((c) => ({ courseId: c.id })),
       ),
     },
+    studentPhotoProposal: { count: jest.fn(async (_args: unknown) => pendingProposals.value) },
     profileAccessLog: {
       createMany: jest.fn(async (_args: unknown) => ({ count: 0 })),
       findMany: jest.fn(async (_args: unknown) => [] as unknown[]),
@@ -206,14 +213,97 @@ describe('student profile — which row the caller gets', () => {
 
 describe('student profile — sections map (FR .5)', () => {
   it.each([
-    ['admin', callers.admin, { documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'full', emergencyContacts: 'full', health: 'full', grades: 'all', enrollmentCode: true, activity: true }],
-    ['staff', callers.staff, { documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'none', enrollmentCode: false, activity: false }],
-    ['teacher', callers.teacher, { documentId: 'none', birthDate: 'dayMonth', contact: 'none', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'own', enrollmentCode: false, activity: false }],
-    ['homeroom teacher', homeroom, { documentId: 'none', birthDate: 'dayMonth', contact: 'none', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'all', enrollmentCode: false, activity: false }],
-    ['guardian', callers.guardian, { documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'full', emergencyContacts: 'full', health: 'full', grades: 'all', enrollmentCode: false, activity: false }],
-    ['self', callers.self, { documentId: 'masked', birthDate: 'full', contact: 'full', guardianContact: 'names', emergencyContacts: 'none', health: 'alerts', grades: 'all', enrollmentCode: false, activity: false }],
+    ['admin', callers.admin, { photo: 'edit', photoConsent: 'edit', photoProposal: 'none', documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'full', emergencyContacts: 'full', health: 'full', grades: 'all', enrollmentCode: true, activity: true }],
+    ['staff', callers.staff, { photo: 'view', photoConsent: 'edit', photoProposal: 'none', documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'none', enrollmentCode: false, activity: false }],
+    ['teacher', callers.teacher, { photo: 'view', photoConsent: 'none', photoProposal: 'none', documentId: 'none', birthDate: 'dayMonth', contact: 'none', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'own', enrollmentCode: false, activity: false }],
+    ['homeroom teacher', homeroom, { photo: 'view', photoConsent: 'none', photoProposal: 'none', documentId: 'none', birthDate: 'dayMonth', contact: 'none', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'all', enrollmentCode: false, activity: false }],
+    ['guardian', callers.guardian, { photo: 'view', photoConsent: 'view', photoProposal: 'propose', documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'full', emergencyContacts: 'full', health: 'full', grades: 'all', enrollmentCode: false, activity: false }],
+    ['self', callers.self, { photo: 'view', photoConsent: 'none', photoProposal: 'none', documentId: 'masked', birthDate: 'full', contact: 'full', guardianContact: 'names', emergencyContacts: 'none', health: 'alerts', grades: 'all', enrollmentCode: false, activity: false }],
   ])('%s', async (_row, user, sections) => {
     expect((await profile(user)).sections).toEqual(sections);
+  });
+});
+
+describe('student profile — pending photo proposal (PPL-001 FR .11)', () => {
+  const photoManager: Caller = { userId: 'u-hr', role: 'RRHH', organizationId: 'org-1', permissions: [Perm.MANAGE_PROFILE_PHOTOS, Perm.MANAGE_STUDENTS] };
+  afterEach(() => {
+    pendingProposals.value = 0;
+  });
+
+  it.each([
+    ['admin', callers.admin],
+    ['a photo manager', photoManager],
+  ])('tells %s that a proposal is pending', async (_who, user) => {
+    pendingProposals.value = 1;
+    expect((await profile(user)).photoProposalPending).toBe(true);
+    pendingProposals.value = 0;
+    expect((await profile(user)).photoProposalPending).toBe(false);
+  });
+
+  it.each([
+    ['guardian', callers.guardian],
+    ['self', callers.self],
+    ['staff without MANAGE_PROFILE_PHOTOS', callers.staff],
+    ['teacher', callers.teacher],
+  ])('does not tell %s', async (_who, user) => {
+    pendingProposals.value = 1;
+    expect(await profile(user)).not.toHaveProperty('photoProposalPending');
+  });
+});
+
+describe('student profile — image consent section (FR .10, BR .8)', () => {
+  const consent = (status: string | null) => {
+    ana.photoConsent = status ? { status, grantedAt: new Date('2026-12-01'), grantedByParent: { id: 'p1', firstName: 'Paco', fatherName: 'Pérez' } } : null;
+  };
+  afterEach(() => {
+    consent('GRANTED');
+    ana.photoKey = 'profile-photos/students/ana/1.jpg';
+  });
+  const photoManager: Caller = { userId: 'u-hr', role: 'RRHH', organizationId: 'org-1', permissions: [Perm.MANAGE_PROFILE_PHOTOS] };
+
+  it.each([
+    ['admin', callers.admin],
+    ['staff', callers.staff],
+    ['guardian', callers.guardian],
+  ])('shows the status, guardian and date to %s', async (_who, user) => {
+    consent('GRANTED');
+    expect((await profile(user)).photoConsent).toEqual({
+      status: 'GRANTED',
+      grantedBy: { id: 'p1', name: 'Paco Pérez' },
+      grantedAt: new Date('2026-12-01'),
+    });
+  });
+
+  it('reads a student without a row as PENDING', async () => {
+    consent(null);
+    expect((await profile(callers.admin)).photoConsent).toEqual({ status: 'PENDING', grantedBy: null, grantedAt: null });
+  });
+
+  it('lets a photo manager (no MANAGE_STUDENTS) read it, but not record it', async () => {
+    expect(sectionsFor('staff', false, [Perm.MANAGE_PROFILE_PHOTOS]).photoConsent).toBe('edit');
+    expect(sectionsFor('teacher', false, [Perm.MANAGE_PROFILE_PHOTOS]).photoConsent).toBe('view');
+    expect(sectionsFor('teacher', false, [Perm.MANAGE_STUDENTS]).photoConsent).toBe('edit');
+    expect(sectionsFor('self', false, [Perm.MANAGE_PROFILE_PHOTOS]).photoConsent).toBe('none');
+  });
+
+  it.each([
+    ['teacher', callers.teacher],
+    ['homeroom teacher', homeroom],
+    ['self', callers.self],
+  ])('omits the section and hides the photo from %s when consent is pending', async (_who, user) => {
+    consent('PENDING');
+    const result = await profile(user);
+    expect(result).not.toHaveProperty('photoConsent');
+    expect(result['photoKey']).toBeNull();
+  });
+
+  it('keeps the photo for a teacher once it is granted, and for admin and guardian whatever the status', async () => {
+    consent('GRANTED');
+    expect((await profile(callers.teacher))['photoKey']).toBeTruthy();
+    consent('DENIED');
+    expect((await profile(callers.admin))['photoKey']).toBeTruthy();
+    expect((await profile(callers.guardian))['photoKey']).toBeTruthy();
+    expect((await profile(callers.teacher))['photoKey']).toBeNull();
   });
 });
 

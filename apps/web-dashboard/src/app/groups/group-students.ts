@@ -1,6 +1,8 @@
 import { Badge, BadgeTone, Icon, UiInputGroup } from '#/ui';
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { PersonPhoto } from '../core/person-photo';
+import { studentPhotoUrls } from '../core/student-photo-urls';
 
 /** A student as the group detail (`GET /class-groups/:id`) returns it. */
 interface GroupStudent {
@@ -16,7 +18,6 @@ interface GroupStudent {
     firstName?: string | null;
     lastName?: string | null;
     color?: string | null;
-    image?: string | null;
   } | null;
 }
 
@@ -35,7 +36,7 @@ const normalize = (text: string) =>
 @Component({
   selector: 'app-group-students',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Badge, Icon, RouterLink, UiInputGroup],
+  imports: [Badge, Icon, PersonPhoto, RouterLink, UiInputGroup],
   template: `
     <div class="flex flex-col gap-5">
       <div class="flex flex-wrap items-center justify-between gap-3">
@@ -69,16 +70,13 @@ const normalize = (text: string) =>
                 class="flex items-center gap-3 rounded-2xl border border-line bg-surface-1 p-3 transition-colors hover:border-line-strong hover:bg-surface-0"
                 [routerLink]="['/students', student.id]"
               >
-                @if (student.image) {
-                  <img [src]="student.image" alt="" class="size-10 shrink-0 rounded-full object-cover" />
-                } @else {
-                  <span
-                    aria-hidden="true"
-                    class="grid size-10 shrink-0 place-items-center rounded-full text-sm font-semibold text-white"
-                    [style.background]="student.color"
-                    >{{ student.initials }}</span
-                  >
-                }
+                <app-person-photo
+                  class="shrink-0"
+                  [url]="photoUrls()[student.id]"
+                  [name]="student.name"
+                  [initials]="student.initials"
+                  [color]="student.color"
+                />
                 <span class="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span class="truncate text-sm font-semibold text-ink-strong">{{ student.name }}</span>
                   <span class="truncate font-mono text-xs text-ink-muted">{{ student.documentId || '—' }}</span>
@@ -105,6 +103,8 @@ const normalize = (text: string) =>
 export default class GroupStudents {
   readonly students = input.required<GroupStudent[]>();
   readonly search = signal('');
+  /** Official photos the caller may see (PPL-001 FR .9); a student's own account image is never shown here. */
+  protected readonly photoUrls = studentPhotoUrls(() => this.students().map((s) => s.id));
 
   protected readonly rows = computed(() =>
     this.students().map((s) => {
@@ -117,7 +117,6 @@ export default class GroupStudents {
         documentId: s.documentId,
         initials: `${first?.[0] ?? ''}${last?.[0] ?? ''}`.toUpperCase(),
         color: s.user?.color || 'var(--ui-ink-subtle)',
-        image: s.user?.image || null,
         status: s.enrollmentStatus ? (STATUS[s.enrollmentStatus] ?? null) : null,
         key: normalize(`${name} ${s.documentId}`),
       };

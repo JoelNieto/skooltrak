@@ -4,11 +4,15 @@ import { afterRenderEffect, Component, computed, inject, input, signal } from '@
 import { disabled, email, form, FormField, required, submit } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { ProfilePhotoEditor } from '../core/profile-photo-editor';
 import Store from '../core/store';
 import { isValidId } from '../core/validators';
 import { isTeacherFieldEditable, TEACHER_SELF_FIELDS, TeacherSections } from './teacher-sections';
 
 type TeacherDetail = {
+  id?: string;
+  name?: string;
+  initials?: string;
   firstName?: string;
   middleName?: string;
   fatherName?: string;
@@ -24,7 +28,7 @@ type TeacherDetail = {
   acceptsParentMessages?: boolean;
   teacherSince?: number | null;
   memberSince?: string;
-  user?: { email?: string };
+  user?: { email?: string; color?: string | null };
   /** What the server let this caller read; the private fields are absent from the payload without `private: 'full'`. */
   sections?: TeacherSections;
 };
@@ -50,7 +54,20 @@ interface TeacherFormData {
 
 @Component({
   selector: 'app-teacher-form',
-  imports: [Breadcrumbs, Card, CardBody, UiCheckbox, UiField, UiInput, UiSelect, Button, FormField, RouterLink, Loader],
+  imports: [
+    Breadcrumbs,
+    Card,
+    CardBody,
+    UiCheckbox,
+    UiField,
+    UiInput,
+    UiSelect,
+    Button,
+    FormField,
+    RouterLink,
+    Loader,
+    ProfilePhotoEditor,
+  ],
   template: `
     <ui-breadcrumbs
       [items]="[
@@ -79,6 +96,28 @@ interface TeacherFormData {
     } @else {
       <form (submit)="onSubmit($event)" novalidate="novalidate">
         <div class="flex flex-col gap-6 divide-y divide-line">
+          @if (canEditPhoto()) {
+            <!-- Photo (PPL-001 FR .8) -->
+            <div class="sm:grid sm:grid-cols-4 sm:gap-4 pb-8">
+              <div class="mb-4">
+                <h2 class="text-lg/7 font-semibold text-ink-strong">Foto</h2>
+                <p class="mt-1 text-sm text-ink-muted">La foto del docente se muestra en su perfil y en las listas.</p>
+              </div>
+              <div class="sm:col-span-3">
+                <div uiCard>
+                  <div uiCardBody>
+                    <app-profile-photo-editor
+                      kind="teachers"
+                      [personId]="id()!"
+                      [name]="teacherResource.value()?.name ?? ''"
+                      [initials]="teacherResource.value()?.initials ?? ''"
+                      [color]="teacherResource.value()?.user?.color"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          }
           <!-- Personal Information Section -->
           <div class="sm:grid sm:grid-cols-4 sm:gap-4 pb-8">
             <div class="mb-4">
@@ -273,6 +312,9 @@ export default class TeacherForm {
   public teacherResource = httpResource<TeacherDetail | null>(() =>
     isValidId(this.id() ?? '') ? `/api/v1/teachers/${this.id()}` : undefined,
   );
+
+  /** Whether the server lets this caller change the photo (the teacher, admins, photo managers). */
+  public canEditPhoto = computed(() => this.isEditMode() && this.teacherResource.value()?.sections?.photo === 'edit');
 
   /**
    * Whether the caller reads (and so may edit) the teacher's private details: document, birth date,

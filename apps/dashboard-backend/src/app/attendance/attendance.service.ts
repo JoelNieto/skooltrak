@@ -13,6 +13,7 @@ import { Request } from 'express';
 import { enrolledIn } from '../courses/course-roster';
 import { listOrderBy, ListSorts } from '../list-order';
 import { PrismaService } from '../prisma.service';
+import { StudentsService } from '../students/students.service';
 import { notifyAttendance, notifyInBackground } from '../notifications/parent-notifications';
 import { AttendanceFilterInput } from './dto/attendance-filter.input';
 import { CreateAttendanceSessionInput } from './dto/create-attendance-session.input';
@@ -23,14 +24,13 @@ export const STUDENT_ATTENDANCE_DENIED = 'No puedes ver la asistencia de este es
 export const RECORDS_NOT_ENROLLED = 'Hay estudiantes que no pertenecen a este curso y grupo';
 
 const ADMIN_ROLES = new Set(['ORG_ADMIN', 'ADMIN', 'SYSADMIN']);
-const STAFF_ROLES = new Set([...ADMIN_ROLES, 'TEACHER']);
 
 /**
  * Who may see or change attendance:
  * - a course's sessions and its attendance form: an admin of the course's organization or the
  *   course's teacher (reads and writes alike: sessions hold every student's record);
- * - one student's records and stats: staff of the student's organization, the student, or a
- *   linked parent.
+ * - one student's records and stats: admins of the student's organization, the student, a linked parent,
+ *   or a teacher of the student (a course teacher sees only the sessions of their own courses; PPL-002-S01).
  */
 /** The columns the sessions list sorts by (the table's uiSortHeader keys). */
 const ATTENDANCE_SORTS = {
@@ -43,6 +43,7 @@ export class AttendanceService {
   constructor(
     private readonly prisma: PrismaService,
     @Inject(REQUEST) private readonly request: Request,
+    private readonly students: StudentsService,
   ) {}
 
   private caller(): AuthUserContext {
@@ -65,17 +66,30 @@ export class AttendanceService {
     throw new ForbiddenException(ATTENDANCE_DENIED);
   }
 
-  /** Throws 403 unless the caller is staff of the student's organization, the student, or a linked parent. */
-  private async assertCanReadStudent(studentId: string): Promise<void> {
+  /**
+   * Throws 403 unless the caller is admin staff of the student's organization, the student, a linked parent
+   * or a teacher of the student (PPL-001). Returns the courses a course teacher may see (PPL-002-S01), or
+   * `undefined` when every course is visible (admin, homeroom teacher, student, parent).
+   */
+  private async assertCanReadStudent(studentId: string): Promise<{ courseIds: string[] } | undefined> {
     const user = this.caller();
+    const role = user.role?.toUpperCase() ?? '';
     const student = await this.prisma.student.findUnique({
       where: { id: studentId },
       select: { organizationId: true, userId: true, parents: { where: { userId: user.userId }, select: { id: true } } },
     });
     if (!student) throw new ForbiddenException(STUDENT_ATTENDANCE_DENIED);
-    const staff = STAFF_ROLES.has(user.role?.toUpperCase() ?? '');
-    if (staff && student.organizationId === user.organizationId) return;
-    if (student.userId === user.userId || student.parents.length) return;
+    if (student.userId === user.userId || student.parents.length) return undefined;
+    if (ADMIN_ROLES.has(role) && student.organizationId === user.organizationId) return undefined;
+    if (role === 'TEACHER' && student.organizationId === user.organizationId) {
+      let access;
+      try {
+        access = await this.students.resolveAccess(studentId);
+      } catch {
+        throw new ForbiddenException(STUDENT_ATTENDANCE_DENIED);
+      }
+      return access.homeroom ? undefined : { courseIds: access.courseIds };
+    }
     throw new ForbiddenException(STUDENT_ATTENDANCE_DENIED);
   }
 
@@ -369,9 +383,9 @@ export class AttendanceService {
 
   // Get attendance records for a specific student
   async getAttendanceByStudentId(studentId: string, take?: number) {
-    await this.assertCanReadStudent(studentId);
+    const scope = await this.assertCanReadStudent(studentId);
     return this.prisma.attendanceRecord.findMany({
-      where: { studentId },
+      where: { studentId, ...(scope && { attendanceSession: { courseId: { in: scope.courseIds } } }) },
       take: take || 50,
       orderBy: { attendanceSession: { date: 'desc' } },
       include: {
@@ -388,14 +402,15 @@ export class AttendanceService {
 
   // Get attendance statistics for a student
   async getStudentAttendanceStats(studentId: string) {
-    await this.assertCanReadStudent(studentId);
+    const scope = await this.assertCanReadStudent(studentId);
+    const base = { studentId, ...(scope && { attendanceSession: { courseId: { in: scope.courseIds } } }) };
     const [total, present, absent, late, sickLeave, excused] = await Promise.all([
-      this.prisma.attendanceRecord.count({ where: { studentId } }),
-      this.prisma.attendanceRecord.count({ where: { studentId, status: 'PRESENT' } }),
-      this.prisma.attendanceRecord.count({ where: { studentId, status: 'ABSENT' } }),
-      this.prisma.attendanceRecord.count({ where: { studentId, status: 'LATE' } }),
-      this.prisma.attendanceRecord.count({ where: { studentId, status: 'SICK_LEAVE' } }),
-      this.prisma.attendanceRecord.count({ where: { studentId, status: 'EXCUSED' } }),
+      this.prisma.attendanceRecord.count({ where: base }),
+      this.prisma.attendanceRecord.count({ where: { ...base, status: 'PRESENT' } }),
+      this.prisma.attendanceRecord.count({ where: { ...base, status: 'ABSENT' } }),
+      this.prisma.attendanceRecord.count({ where: { ...base, status: 'LATE' } }),
+      this.prisma.attendanceRecord.count({ where: { ...base, status: 'SICK_LEAVE' } }),
+      this.prisma.attendanceRecord.count({ where: { ...base, status: 'EXCUSED' } }),
     ]);
 
     return {

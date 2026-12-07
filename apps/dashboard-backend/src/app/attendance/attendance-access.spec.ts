@@ -34,6 +34,13 @@ const records: Record<string, { attendanceSession: { courseId: string } }> = {
   R2: { attendanceSession: { courseId: 'C2' } },
 };
 
+type Access = { homeroom: boolean; courseIds: string[] };
+/** PPL-001 `resolveAccess` for a teacher: homeroom, or the student's active courses they teach; else 403. */
+const teacherAccess: Record<string, Access | undefined> = {
+  'u-teacher': { homeroom: false, courseIds: ['C1'] },
+  'u-homeroom': { homeroom: true, courseIds: [] },
+};
+
 function setup(user: { userId: string; role: string; organizationId: string | null }, enrolledCount = 1) {
   const prisma = {
     course: {
@@ -67,11 +74,18 @@ function setup(user: { userId: string; role: string; organizationId: string | nu
         where.id ? where.id.in.filter((id) => records[id]).map((id) => records[id]) : [],
       ),
       update: jest.fn(async ({ where }: { where: { id: string } }) => ({ id: where.id })),
-      count: jest.fn(async () => 0),
+      count: jest.fn(async (_args: { where: Record<string, unknown> }) => 0),
     },
     $transaction: jest.fn(async (ops: unknown[]) => Promise.all(ops)),
   };
-  const service = new AttendanceService(prisma as never, { user } as never);
+  const students = {
+    resolveAccess: jest.fn(async () => {
+      const access = teacherAccess[user.userId];
+      if (!access) throw new ForbiddenException('no');
+      return access;
+    }),
+  };
+  const service = new AttendanceService(prisma as never, { user } as never, students as never);
   return { service, prisma };
 }
 
@@ -170,7 +184,8 @@ describe("attendance — one student's records and stats", () => {
   it.each([
     ['the student', { userId: 'u-ana', role: 'STUDENT', organizationId: 'org-1' }],
     ['a linked parent, from any organization', { userId: 'u-parent', role: 'PARENT', organizationId: 'org-9' }],
-    ['a teacher of the organization', teacher],
+    ['a teacher of the student', teacher],
+    ['the homeroom teacher', { userId: 'u-homeroom', role: 'TEACHER', organizationId: 'org-1' }],
     ['an admin of the organization', admin],
   ])('%s may read them', async (_who, user) => {
     const { service } = setup(user);
@@ -182,6 +197,7 @@ describe("attendance — one student's records and stats", () => {
     ['a classmate', { userId: 'u-bob', role: 'STUDENT', organizationId: 'org-1' }],
     ['an unlinked parent', { userId: 'u-other', role: 'PARENT', organizationId: 'org-1' }],
     ['staff of another organization', { ...admin, organizationId: 'org-2' }],
+    ['a teacher unrelated to the student', { userId: 'u-unrelated', role: 'TEACHER', organizationId: 'org-1' }],
   ])('%s is refused', async (_who, user) => {
     const { service, prisma } = setup(user);
     const refused = expect.objectContaining({ message: STUDENT_ATTENDANCE_DENIED });
@@ -192,7 +208,37 @@ describe("attendance — one student's records and stats", () => {
   });
 
   it('refuses an anonymous caller', async () => {
-    const service = new AttendanceService({} as never, {} as never);
+    const service = new AttendanceService({} as never, {} as never, {} as never);
     await expect(service.getAttendanceByStudentId('ana')).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  const sessionScope = { attendanceSession: { courseId: { in: ['C1'] } } };
+
+  it('a course teacher reads only the sessions of their own courses', async () => {
+    const { service, prisma } = setup(teacher);
+    await service.getAttendanceByStudentId('ana');
+    await service.getStudentAttendanceStats('ana');
+    expect(prisma.attendanceRecord.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { studentId: 'ana', ...sessionScope } }),
+    );
+    expect(prisma.attendanceRecord.count).toHaveBeenCalledTimes(6);
+    for (const [arg] of prisma.attendanceRecord.count.mock.calls) {
+      expect(arg.where).toMatchObject({ studentId: 'ana', ...sessionScope });
+    }
+  });
+
+  it.each([
+    ['the homeroom teacher', { userId: 'u-homeroom', role: 'TEACHER', organizationId: 'org-1' }],
+    ['an admin', admin],
+    ['the student', { userId: 'u-ana', role: 'STUDENT', organizationId: 'org-1' }],
+    ['a linked parent', { userId: 'u-parent', role: 'PARENT', organizationId: 'org-1' }],
+  ])('%s reads every session', async (_who, user) => {
+    const { service, prisma } = setup(user);
+    await service.getAttendanceByStudentId('ana');
+    await service.getStudentAttendanceStats('ana');
+    expect(prisma.attendanceRecord.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { studentId: 'ana' } }));
+    for (const [arg] of prisma.attendanceRecord.count.mock.calls) {
+      expect(arg.where).not.toHaveProperty('attendanceSession');
+    }
   });
 });

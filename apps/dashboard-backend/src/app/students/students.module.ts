@@ -26,5 +26,6 @@ import { StudentSummaryService } from './student-summary.service';
     PhotoProposalsService,
   ],
   imports: [PrismaModule, GradesModule, AuthModule],
+  exports: [StudentsService],
 })
 export class StudentsModule {}

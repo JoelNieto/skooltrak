@@ -20,6 +20,8 @@ jest.mock('../grades/grades.service', () => ({ GradesService: class {} }));
 
 import { ForbiddenException } from '@nestjs/common';
 import { Perm } from '@/auth';
+// Deep import on purpose: the `@/auth` barrel pulls in better-auth's ESM build.
+// eslint-disable-next-line @nx/enforce-module-boundaries
 import { AvatarService, PHOTO_INVALID } from '../../../../../libs/auth/src/lib/users/avatar.service';
 import { STUDENT_DENIED, StudentsService } from '../students/students.service';
 import { StudentPhotoAccessService } from './student-photo-access.service';

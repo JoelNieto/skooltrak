@@ -5004,6 +5004,40 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
   }
 
 /**
+ * @summary The caller's own teacher id in their organization (404 when they have no teacher profile)
+ */
+ teachersControllerFindMine<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
+ teachersControllerFindMine<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ teachersControllerFindMine<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  teachersControllerFindMine<TData = void>(
+     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/teachers/me`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/teachers/me`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/teachers/me`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
  * @summary Get teacher by id: only the sections the caller's role allows, with a `sections` map
  */
  teachersControllerFindOne<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;

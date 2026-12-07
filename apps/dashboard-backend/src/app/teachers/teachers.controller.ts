@@ -86,6 +86,21 @@ export class TeachersController {
     return list.map((t) => enrichTeacher(t));
   }
 
+  @Get('me')
+  // Any signed-in user may ask: the lookup is by the caller's own userId, so no permission is needed
+  // (an empty list on the handler overrides the class-level VIEW_TEACHERS).
+  @RequirePermissions()
+  @ApiOperation({ summary: "The caller's own teacher id in their organization (404 when they have no teacher profile)" })
+  async findMine(@Req() req: AuthenticatedRequest): Promise<{ id: string }> {
+    const organizationId = requireOrganization(req.user);
+    const teacher = await this.prisma.teacher.findFirst({
+      where: { userId: req.user!.userId, organizationId },
+      select: { id: true },
+    });
+    if (!teacher) throw new NotFoundException('No tienes un perfil docente.');
+    return { id: teacher.id };
+  }
+
   @Get(':id')
   @ApiOperation({ summary: "Get teacher by id: only the sections the caller's role allows, with a `sections` map" })
   async findOne(@Req() req: AuthenticatedRequest, @Param('id') id: string) {

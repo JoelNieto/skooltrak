@@ -9,7 +9,7 @@ export const REQUIRED_FIELDS_MESSAGE = 'Faltan campos obligatorios del estudiant
 
 /**
  * The required fields a student record leaves empty. The group is not required for a candidate. The study
- * plan is the group's, so it needs no field of its own; the emergency contact joins with the list in S03.
+ * plan is the group's, so it needs no field of its own.  The emergency contact is required on create only (`assertNewStudentComplete`).
  */
 export function missingStudentFields(
   student: Partial<Record<RequiredStudentField, unknown>> & { enrollmentStatus?: string | null },
@@ -56,6 +56,19 @@ export function assertStudentComplete(student: Parameters<typeof missingStudentF
 }
 
 export function throwIfMissing(missingFields: RequiredStudentField[]): void {
+  if (missingFields.length) {
+    throw new BadRequestException({ statusCode: 400, error: 'Bad Request', message: REQUIRED_FIELDS_MESSAGE, missingFields });
+  }
+}
+
+/**
+ * Create only (BR-PPL-002.2): every required field plus one emergency contact. An update validates what it
+ * changes, so a record that has no contact yet still saves; the list has its own endpoint.
+ */
+export function assertNewStudentComplete(student: Parameters<typeof missingStudentFields>[0] & { emergencyContacts?: unknown }): void {
+  const { emergencyContacts, ...fields } = student;
+  const missingFields: string[] = missingStudentFields(fields);
+  if (!Array.isArray(emergencyContacts) || emergencyContacts.length === 0) missingFields.push('emergencyContacts');
   if (missingFields.length) {
     throw new BadRequestException({ statusCode: 400, error: 'Bad Request', message: REQUIRED_FIELDS_MESSAGE, missingFields });
   }

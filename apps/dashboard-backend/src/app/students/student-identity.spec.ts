@@ -54,6 +54,7 @@ const COMPLETE = {
   documentId: '8-123-4567',
   birthDate: new Date('2015-05-01T12:00:00Z'),
   gender: 'FEMALE',
+  emergencyContacts: [{ name: ' Tía Rosa ', relationship: 'Tía', phone: '6000-0102' }],
 };
 
 /** A database whose sequence increments atomically per organization, as the upsert does. */

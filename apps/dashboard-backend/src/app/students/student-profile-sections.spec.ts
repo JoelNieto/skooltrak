@@ -78,8 +78,10 @@ const ana = {
   birthDate: new Date('2012-03-15T12:00:00.000Z'),
   address: 'Calle 1',
   phone: '555-0101',
-  emergencyContactName: 'Tía Rosa',
-  emergencyContactPhone: '555-0102',
+  emergencyContacts: [
+    { id: 'ec1', name: 'Tía Rosa', relationship: 'Tía', phone: '555-0102', priority: 1 },
+    { id: 'ec2', name: 'Abuelo Luis', relationship: 'Abuelo', phone: '555-0104', priority: 2 },
+  ],
   bloodType: 'O+',
   allergies: 'Maní',
   medicalNotes: 'Asma leve',
@@ -317,8 +319,7 @@ describe('student profile — hidden sections are absent, not empty (BR .1)', ()
     ['documentId', ['admin', 'staff', 'guardian'], ['teacher', 'homeroom']],
     ['address', ['admin', 'staff', 'guardian', 'self'], ['teacher', 'homeroom']],
     ['phone', ['admin', 'staff', 'guardian', 'self'], ['teacher', 'homeroom']],
-    ['emergencyContactName', ['admin', 'staff', 'teacher', 'homeroom', 'guardian'], ['self']],
-    ['emergencyContactPhone', ['admin', 'staff', 'teacher', 'homeroom', 'guardian'], ['self']],
+    ['emergencyContacts', ['admin', 'staff', 'teacher', 'homeroom', 'guardian'], ['self']],
     ['bloodType', ['admin', 'guardian'], ['staff', 'teacher', 'homeroom', 'self']],
     ['medicalNotes', ['admin', 'guardian'], ['staff', 'teacher', 'homeroom', 'self']],
     ['enrollmentCode', ['admin'], ['staff', 'teacher', 'homeroom', 'guardian', 'self']],
@@ -395,10 +396,30 @@ describe('student profile — hidden sections are absent, not empty (BR .1)', ()
     const { service, prisma } = build(callers.teacher);
     await service.findOne('ana');
     const [{ select }] = prisma.student.findUniqueOrThrow.mock.calls[0] as unknown as [{ select: Select }];
-    for (const column of ['documentId', 'address', 'phone', 'bloodType', 'medicalNotes', 'enrollmentCode']) {
+    for (const column of ['documentId', 'address', 'phone', 'bloodType', 'medicalNotes', 'enrollmentCode', 'emergencyContactName', 'emergencyContactPhone']) {
       expect(select).not.toHaveProperty(column);
     }
-    expect(select).toMatchObject({ allergies: true, emergencyContactName: true, birthDate: true });
+    expect(select).toMatchObject({ allergies: true, emergencyContacts: expect.anything(), birthDate: true });
+  });
+});
+
+describe('student profile — emergency contacts (PPL-002 FR .10)', () => {
+  it.each(['admin', 'staff', 'teacher', 'guardian'] as const)('returns the ordered list to %s', async (name) => {
+    const result = await profile(callers[name]);
+    expect(result.emergencyContacts).toEqual([
+      { id: 'ec1', name: 'Tía Rosa', relationship: 'Tía', phone: '555-0102', priority: 1 },
+      { id: 'ec2', name: 'Abuelo Luis', relationship: 'Abuelo', phone: '555-0104', priority: 2 },
+    ]);
+    expect(result).not.toHaveProperty('emergencyContactName');
+    expect(result).not.toHaveProperty('emergencyContactPhone');
+  });
+
+  it('asks the database for the list in call order, and gives the student none', async () => {
+    const { service, prisma } = build(callers.admin);
+    await service.findOne('ana');
+    const [{ select }] = prisma.student.findUniqueOrThrow.mock.calls[0] as unknown as [{ select: Record<string, any> }];
+    expect(select.emergencyContacts).toMatchObject({ orderBy: { priority: 'asc' } });
+    expect(await profile(callers.self)).not.toHaveProperty('emergencyContacts');
   });
 });
 
@@ -457,7 +478,8 @@ describe('student update — never writes what the caller could not read', () =>
     const { service, prisma } = build(callers.staff);
     await service.update('ana', body as never);
     const [{ data }] = prisma.student.update.mock.calls[0] as unknown as [{ data: Record<string, unknown> }];
-    expect(data).toEqual({ firstName: 'Ana', address: 'Calle 2', allergies: 'Ninguna', emergencyContactName: 'X' });
+    // The legacy single-contact field in the body is ignored: the list has its own endpoint.
+    expect(data).toEqual({ firstName: 'Ana', address: 'Calle 2', allergies: 'Ninguna' });
   });
 
   it('writes everything for an admin', async () => {

@@ -30,7 +30,12 @@ import { PLAN_METRIC_INCLUDE, withEffectiveMetric } from '../study-plans/plan-se
 import { listOrderBy, ListSorts } from '../list-order';
 import { nextStudentCode } from './student-code';
 import { isPkPlan } from './student-level';
-import { assertStudentComplete, missingOnUpdate, throwIfMissing } from './student-required';
+import {
+  assertNewStudentComplete,
+  missingOnUpdate,
+  throwIfMissing,
+} from './student-required';
+import { normalizeEmergencyContacts } from './emergency-contacts';
 
 export const STUDENT_DENIED = 'No tienes acceso a este estudiante';
 export const PK_NO_ACCESS = 'Los estudiantes de PK no tienen acceso propio.';
@@ -70,6 +75,12 @@ function blankToNull(value: string | null | undefined): string | null {
   const trimmed = value?.trim();
   return trimmed ? trimmed : null;
 }
+
+/** The contact list as the profile and the replace endpoint return it, in call order. */
+const EMERGENCY_CONTACTS_SELECT = {
+  select: { id: true, name: true, relationship: true, phone: true, priority: true },
+  orderBy: { priority: 'asc' },
+} satisfies Prisma.Student$emergencyContactsArgs;
 
 /** The columns the list sorts by (the table's uiSortHeader keys). */
 const STUDENT_SORTS = {
@@ -127,13 +138,14 @@ export class StudentsService {
       bloodType,
       allergies,
       medicalNotes,
-      emergencyContactName,
-      emergencyContactPhone,
+      emergencyContacts,
     } = createStudentInput;
     // The caller's organization, never the body's; the school and group must belong to it.
     const organizationId = await this.assertOrganizationRefs(schoolId, classGroupId);
     // BR .2: refuse an incomplete record before anything is written. `studentCode` is never read from the body.
-    assertStudentComplete({ firstName, fatherName, documentId, birthDate, gender, classGroupId, enrollmentStatus });
+    assertNewStudentComplete({ firstName, fatherName, documentId, birthDate, gender, classGroupId, enrollmentStatus, emergencyContacts });
+    // BR .5: 1 to 5 contacts with a name and a phone; a missing or empty list was refused above.
+    const contactRows = normalizeEmergencyContacts(emergencyContacts);
     if (email) await this.assertNotPk(classGroupId);
 
     const role = await this.prisma.role.findFirstOrThrow({
@@ -249,8 +261,7 @@ export class StudentsService {
       bloodType: bloodType || '',
       allergies: allergies || '',
       medicalNotes: medicalNotes || '',
-      emergencyContactName: emergencyContactName || '',
-      emergencyContactPhone: emergencyContactPhone || '',
+      emergencyContacts: { create: contactRows },
       userId: user?.id ?? null,
       organizationId,
       schoolId,
@@ -659,7 +670,7 @@ export class StudentsService {
       ...(sections.documentId !== 'none' ? { documentId: true } : {}),
       ...(sections.birthDate !== 'none' ? { birthDate: true } : {}),
       ...(sections.contact === 'full' ? { address: true, phone: true } : {}),
-      ...(sections.emergencyContacts === 'full' ? { emergencyContactName: true, emergencyContactPhone: true } : {}),
+      ...(sections.emergencyContacts === 'full' ? { emergencyContacts: EMERGENCY_CONTACTS_SELECT } : {}),
       ...(sections.health === 'full' ? { bloodType: true, allergies: true, medicalNotes: true } : {}),
       ...(sections.health === 'alerts' ? { allergies: true } : {}),
       ...(isAdmin ? { enrollmentCode: true, enrollmentCodeGeneratedAt: true } : {}),
@@ -801,6 +812,27 @@ export class StudentsService {
     return listProfileReads(this.prisma, { organizationId: student.organizationId, subjectType: 'STUDENT', subjectId: id }, query);
   }
 
+  /**
+   * Replaces the student's whole emergency-contact list in one transaction (PPL-002 FR .10, BR .5): the
+   * old rows are deleted and the new ones inserted, so a failure leaves the old list. Admins and staff
+   * with MANAGE_STUDENTS of the student's organization only (PPL-001 matrix, "Emergency contacts: edit").
+   */
+  async replaceEmergencyContacts(id: string, input: unknown) {
+    await this.assertInCallerOrganization(id);
+    const { row } = await this.resolveAccess(id);
+    if (row !== 'admin' && row !== 'staff') throw new ForbiddenException(STUDENT_DENIED);
+    const rows = normalizeEmergencyContacts(input);
+    return this.prisma.$transaction(async (tx) => {
+      await tx.emergencyContact.deleteMany({ where: { studentId: id } });
+      await tx.emergencyContact.createMany({ data: rows.map((contact) => ({ ...contact, studentId: id })) });
+      return tx.emergencyContact.findMany({
+        where: { studentId: id },
+        select: EMERGENCY_CONTACTS_SELECT.select,
+        orderBy: EMERGENCY_CONTACTS_SELECT.orderBy,
+      });
+    });
+  }
+
   async update(id: string, updateStudentInput: UpdateStudentInput) {
     await this.assertInCallerOrganization(id);
     // Fields the caller's row can't read in full are never written: their form didn't receive them.
@@ -835,8 +867,6 @@ export class StudentsService {
     if (rest.bloodType !== undefined) updateData.bloodType = rest.bloodType;
     if (rest.allergies !== undefined) updateData.allergies = rest.allergies;
     if (rest.medicalNotes !== undefined) updateData.medicalNotes = rest.medicalNotes;
-    if (rest.emergencyContactName !== undefined) updateData.emergencyContactName = rest.emergencyContactName;
-    if (rest.emergencyContactPhone !== undefined) updateData.emergencyContactPhone = rest.emergencyContactPhone;
 
     // BR .2: only what the request carries is checked, so an incomplete legacy record can still be saved
     // when other fields change; clearing a required field, or leaving a non-candidate without a group, is refused.

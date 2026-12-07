@@ -1,8 +1,9 @@
 import { TransformDateToNoon } from '@/shared';
 import { $Enums, Prisma } from '@generated/prisma';
+import { EmergencyContactInput } from './emergency-contact.input';
 type CreateStudentInputType = Omit<
   Prisma.StudentUncheckedCreateInput,
-  'userId' | 'parents' | 'studentCode' | 'address'
+  'userId' | 'parents' | 'studentCode' | 'address' | 'emergencyContacts'
 > & {
   /** Moves to the household in PPL-002-S06; until then it is optional. */
   address?: string;
@@ -53,9 +54,8 @@ export class CreateStudentInput implements CreateStudentInputType {
 
     medicalNotes?: string;
 
-    emergencyContactName?: string;
-
-    emergencyContactPhone?: string;
+    /** Ordered by call priority; 1 to 5 contacts, at least one (PPL-002 BR .2, .5). */
+    emergencyContacts?: EmergencyContactInput[];
 
     parentIds?: string[];
 }

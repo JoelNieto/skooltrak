@@ -94,9 +94,14 @@ describe('section states (FR .6)', () => {
       identity: 'complete',
       enrollment: 'complete',
       family: 'optional',
-      emergency: 'optional',
+      emergency: 'complete',
       health: 'optional',
     });
+  });
+
+  it('marks Contactos de emergencia Falta while the list is empty or incomplete, and Restringido when locked', () => {
+    expect(sectionStates({ missing: [], restricted: none, contactsMissing: true }).emergency).toBe('missing');
+    expect(sectionStates({ missing: [], restricted: new Set(['emergency'] as const), contactsMissing: true }).emergency).toBe('restricted');
   });
 
   it('marks a section Falta when a required field of it is empty', () => {
@@ -155,8 +160,15 @@ describe('mapping a failed save onto the form', () => {
     expect(errors.message).toBeNull();
   });
 
+  it('puts a missing emergency list on the contacts section', () => {
+    const errors = mapSaveError({ status: 400, error: { message: 'Faltan campos', missingFields: ['emergencyContacts'] } });
+    expect(errors.contacts).toBe('Agrega al menos un contacto de emergencia.');
+    expect(errors.fields).toEqual({});
+    expect(errors.message).toBeNull();
+  });
+
   it('puts the PK refusal on the access checkbox', () => {
-    expect(mapSaveError({ status: 400, error: { message: PK_NO_ACCESS } })).toEqual({ fields: { createAccess: PK_NO_ACCESS }, message: null });
+    expect(mapSaveError({ status: 400, error: { message: PK_NO_ACCESS } })).toEqual({ fields: { createAccess: PK_NO_ACCESS }, contacts: null, message: null });
   });
 
   it('puts a taken email on the access email', () => {
@@ -165,7 +177,7 @@ describe('mapping a failed save onto the form', () => {
   });
 
   it('ignores field names it does not know and keeps other errors as a message', () => {
-    expect(mapSaveError({ status: 400, error: { message: ['a', 'b'] } })).toEqual({ fields: {}, message: 'a. b' });
+    expect(mapSaveError({ status: 400, error: { message: ['a', 'b'] } })).toEqual({ fields: {}, contacts: null, message: 'a. b' });
     expect(mapSaveError({ status: 500, error: {} }).message).toBe('Error al guardar el alumno');
     expect(mapSaveError(new Error('sin red')).message).toBe('sin red');
   });

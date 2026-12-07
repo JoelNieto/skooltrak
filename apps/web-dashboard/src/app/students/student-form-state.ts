@@ -4,6 +4,8 @@
  * count and how a server error lands on the fields.
  */
 
+import { CONTACTS_REQUIRED_MESSAGE } from './student-emergency-contacts';
+
 /** The sections of this slice; Apoyos (7) joins with PPL-002-S05. */
 export type FormSectionId = 'photo' | 'identity' | 'enrollment' | 'family' | 'emergency' | 'health';
 
@@ -44,7 +46,7 @@ export const FORM_SECTIONS: readonly FormSection[] = [
     number: 5,
     label: 'Emergencia',
     title: 'Contactos de emergencia',
-    description: 'Persona a contactar en caso de emergencia.',
+    description: 'En orden de llamada. Los docentes del estudiante los ven en salidas y emergencias.',
   },
   { id: 'health', number: 6, label: 'Salud', title: 'Salud', description: 'Datos médicos relevantes del estudiante.' },
 ];
@@ -68,8 +70,6 @@ export interface StudentFormModel {
   createAccess: boolean;
   accessEmail: string;
   address: string;
-  emergencyContactName: string;
-  emergencyContactPhone: string;
   bloodType: string;
   allergies: string;
   medicalNotes: string;
@@ -94,8 +94,6 @@ export const EMPTY_STUDENT_FORM: StudentFormModel = {
   createAccess: false,
   accessEmail: '',
   address: '',
-  emergencyContactName: '',
-  emergencyContactPhone: '',
   bloodType: '',
   allergies: '',
   medicalNotes: '',
@@ -119,8 +117,6 @@ export const FIELD_SECTIONS: Record<FormField, FormSectionId> = {
   createAccess: 'enrollment',
   accessEmail: 'enrollment',
   address: 'family',
-  emergencyContactName: 'emergency',
-  emergencyContactPhone: 'emergency',
   bloodType: 'health',
   allergies: 'health',
   medicalNotes: 'health',
@@ -137,9 +133,9 @@ export const PROFILE_SECTION_FIELDS = [
   'bloodType',
   'allergies',
   'medicalNotes',
-  'emergencyContactName',
-  'emergencyContactPhone',
-] as const satisfies readonly FormField[];
+  // The contact list is held apart from the model (see `student-emergency-contacts.ts`).
+  'emergencyContacts',
+] as const satisfies readonly (FormField | 'emergencyContacts')[];
 
 /** Fields of the Salud section, never sent when the caller can't edit health. */
 export const HEALTH_FIELDS = ['bloodType', 'allergies', 'medicalNotes'] as const satisfies readonly FormField[];
@@ -224,9 +220,12 @@ export function sectionStates(input: {
   restricted: ReadonlySet<FormSectionId>;
   /** Sections that hold a required field. */
   required?: ReadonlySet<FormSectionId>;
+  /** The emergency list is empty or has an incomplete row (BR .2, .5). */
+  contactsMissing?: boolean;
 }): Record<FormSectionId, SectionState> {
-  const required = input.required ?? new Set<FormSectionId>(['identity', 'enrollment']);
+  const required = input.required ?? new Set<FormSectionId>(['identity', 'enrollment', 'emergency']);
   const withMissing = new Set(input.missing.map((field) => FIELD_SECTIONS[field]));
+  if (input.contactsMissing) withMissing.add('emergency');
   const states = {} as Record<FormSectionId, SectionState>;
   for (const { id } of FORM_SECTIONS) {
     states[id] = input.restricted.has(id)
@@ -286,6 +285,8 @@ export function studentArticle(gender: string): string {
 export interface SaveErrors {
   /** Messages per field, to show beside it and to mark the section. */
   fields: Partial<Record<FormField, string>>;
+  /** The emergency list was refused or is missing (`missingFields` names `emergencyContacts`). */
+  contacts: string | null;
   /** What can't be put on a field (a network failure, a refusal with no field). */
   message: string | null;
 }
@@ -301,14 +302,15 @@ export function mapSaveError(error: unknown): SaveErrors {
   const body = response?.error;
   const fields: SaveErrors['fields'] = {};
   const known = new Set<string>(FORM_FIELD_ORDER);
+  const contacts = body?.missingFields?.includes('emergencyContacts') ? CONTACTS_REQUIRED_MESSAGE : null;
   const missing = (body?.missingFields ?? []).filter((field): field is FormField => known.has(field));
   for (const field of missing) fields[field] = REQUIRED_MESSAGES[field] ?? 'Revisa este campo';
-  if (missing.length) return { fields, message: null };
+  if (missing.length || contacts) return { fields, contacts, message: null };
 
   const text = Array.isArray(body?.message) ? body.message.join('. ') : body?.message;
-  if (text === PK_NO_ACCESS) return { fields: { createAccess: text }, message: null };
-  if (response?.status === 409 && text) return { fields: { accessEmail: text }, message: null };
-  return { fields, message: text || (error instanceof Error ? error.message : null) || GENERIC_ERROR };
+  if (text === PK_NO_ACCESS) return { fields: { createAccess: text }, contacts: null, message: null };
+  if (response?.status === 409 && text) return { fields: { accessEmail: text }, contacts: null, message: null };
+  return { fields, contacts: null, message: text || (error instanceof Error ? error.message : null) || GENERIC_ERROR };
 }
 
 /** The first field, in form order, that has an error: it takes the focus after a failed save. */

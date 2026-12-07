@@ -3,6 +3,7 @@ import { $Enums, Prisma } from '@generated/prisma';
 import { ClassGroup } from '../../class-groups/entities/class-group.entity';
 import { Course } from '../../courses/entities/course.entity';
 import { Parent } from '../../parents/entities/parent.entity';
+import { EmergencyContact } from './emergency-contact.entity';
 import { StudentGrade } from '../../student-grades/entities/student-grade.entity';
 
 export class StudentSubmissionFile {
@@ -66,9 +67,14 @@ export class Student
 
     medicalNotes: string;
 
+    /** @deprecated Replaced by `emergencyContacts`; no longer read or written. The column goes in a later migration (PPL-002 §5). */
     emergencyContactName: string;
 
+    /** @deprecated See `emergencyContactName`. */
     emergencyContactPhone: string;
+
+    /** Present when the caller's row reads emergency contacts (admin, staff, teacher, guardian); ordered by priority. */
+    emergencyContacts?: EmergencyContact[];
 
     studentGrades: StudentGrade[];
 

@@ -5588,6 +5588,58 @@
         ]
       }
     },
+    "/api/v1/students/{id}/emergency-contacts": {
+      "put": {
+        "operationId": "StudentsController_replaceEmergencyContacts",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/EmergencyContactInput"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EmergencyContact"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Replace a student's emergency contacts (1 to 5, in call order) in one transaction; admins and staff only",
+        "tags": [
+          "students"
+        ]
+      }
+    },
     "/api/v1/students/{id}/activity": {
       "get": {
         "operationId": "StudentsController_activity",
@@ -14838,6 +14890,14 @@
         "properties": {}
       },
       "CreateStudentInput": {
+        "type": "object",
+        "properties": {}
+      },
+      "EmergencyContactInput": {
+        "type": "object",
+        "properties": {}
+      },
+      "EmergencyContact": {
         "type": "object",
         "properties": {}
       },

@@ -74,6 +74,7 @@ test.describe('Course roster managed by an admin @FR-ACA-001.19 @BR-ACA-001.15',
         gender: 'FEMALE',
         address: 'Calle 1',
         phone: '000-0000',
+        emergencyContacts: [{ name: 'Contacto E2E', phone: '6000-0000' }],
       },
     });
     expect(created.ok(), await created.text()).toBeTruthy();

@@ -64,6 +64,7 @@ test.describe('Homeroom teacher read-only course view @FR-ACA-001.18 @BR-ACA-001
         gender: 'MALE',
         address: 'Calle 1',
         phone: '000-0000',
+        emergencyContacts: [{ name: 'Contacto E2E', phone: '6000-0000' }],
       },
     });
     expect(created.ok(), await created.text()).toBeTruthy();

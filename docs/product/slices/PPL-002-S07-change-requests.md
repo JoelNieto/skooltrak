@@ -24,7 +24,7 @@
 - **Who requests:** a guardian linked to the student, for their own children only. Teachers, staff and the student get `403`.
 - **What's stored** (BR .6): each request stores the proposed values, a snapshot of the current values when it was sent, and an optional note (up to 500 characters).
   - Guardians never write the record directly.
-  - One open request per student and section: a new one replaces the open one, which becomes *Reemplazada*.
+  - One open request per student, section and guardian: a new one replaces that guardian's open one, which becomes *Reemplazada*. (The FRD says per student and section; see Built.)
 - **Validation:** proposed values follow the same rules as a direct save. Invalid values get `400` when sent, not when applied.
 - **Reviewers** may apply only what they could save directly:
 
@@ -83,10 +83,22 @@ Scenario: someone else requests
 ```
 
 ## Layers touched
-- [ ] Prisma migration: `StudentChangeRequest`, section and status enums
-- [ ] Nest (`change-requests`): create, list (guardian's own, review queue), apply, reject; notifications
-- [ ] Angular UI: guardian request forms on the profile; review queue with diff and confirm
-- [ ] Tests: rows × create/review per section, organization, replace, stale apply, notifications
+- [x] Prisma migration: `StudentChangeRequest`, section and status enums
+- [x] Nest (`change-requests`): create, list (guardian's own, review queue), apply, reject; notifications
+- [x] Angular UI: guardian request forms on the profile; review queue with diff and confirm
+- [x] Tests: rows × create/review per section, organization, replace, stale apply, notifications
+
+## Built (2026-12-07)
+- **Migration `20261217120000_ppl002_change_requests`** (hand-written from `prisma migrate diff --from-schema`): `StudentChangeRequest` with the `StudentChangeSection` and `StudentChangeRequestStatus` enums. The one-OPEN rule is a **partial unique index** (`("studentId","parentId","section") WHERE "status" = 'OPEN'`) created in raw SQL; Prisma can't declare it. It is not drift: `migrate diff` of the replayed migrations against the schema is empty. The code also moves the open request to `REPLACED` in the same transaction as the insert, and maps a unique violation (two concurrent sends) to `409`. Verified on PGlite.
+- **One open request per student, section *and guardian*.** The spec says per student and section; with two guardians that would let one silently replace the other's request, so replacement is per guardian. Reviewers may see two open requests for a section.
+- **API**: `POST` and `GET /students/:id/change-requests` (guardian routes, `VIEW_STUDENTS` or `VIEW_GRADES`; the service lets only a linked guardian through), `GET /change-requests?status=open|applied|rejected`, `POST /change-requests/:id/apply` (`{ confirm }`) and `.../reject` (`{ reason }`). The FRD table said `decline`; it is `reject`, like photo proposals.
+- **Validation at send time** reuses the direct paths: `normalizeEmergencyContacts`, `normalizeHealth`, `UpdateHouseholdInput` (class-validator) and `missingOnUpdate`. The student update has no DTO rules, so personal fields also get type, length (120/40), gender-enum and birth-date checks. Unknown fields are `400` (no `classGroupId`, no household name, no health plan). A request that changes nothing is `400 No hay cambios que solicitar.` A health request keeps the fields it omits.
+- **Snapshot and stale check**: `snapshot` holds the current values of the requested fields; on apply, inside the transaction after claiming the request, any field that differs gives `409 { code: 'STALE_REQUEST', fields: { field: { current, proposed } } }` unless `confirm === true`. The `409 Esta solicitud ya fue revisada.` is a separate case.
+- **Apply reuses the direct-save code**: `StudentsService.update`, `replaceEmergencyContacts`, `StudentHealthService.replace` and `HouseholdsService.save` (extracted from `update`) take an optional transaction client, so the claim, the write and the reviewer all share one transaction; a failed write leaves the request open. Health never carries the plan file.
+- **Reviewers** (`reviewableSections`): admins all four; other non-fixed roles emergency contacts with `MANAGE_STUDENTS` and health with `VIEW_STUDENT_HEALTH`; the seeded teacher, student and guardian roles none. Apply and reject also run the direct-save access check (`resolveAccess` / the health write access), so a reviewer with `VIEW_STUDENT_HEALTH` but no `MANAGE_STUDENTS` and no relationship to the student sees health requests in the queue but gets `403` on apply, exactly as on `PUT :id/health`. `403` precedes `409` for a reviewer without the section; another organization's request is `403`.
+- **Notifications**: reviewers get `CHANGE_REQUEST_RECEIVED` on arrival (admins, plus custom roles holding the section's permission; photo proposals notify no reviewers, so this is new, in `notifications/change-request-notifications.ts`). The guardian gets `CHANGE_REQUEST_REVIEWED` ("Aplicamos tu solicitud de cambio para {nombre}." / "Rechazamos tu solicitud de cambio para {nombre}: {motivo}") once per request. Failures are logged, never thrown.
+- **Web**: `app-change-request` (*Solicitar cambio* and the *Enviada / Aplicada / Rechazada* badge with the reason) on Datos personales, the household card, Contactos de emergencia and Salud, for `viewer === 'guardian'`; one shared fetch in `ChangeRequestsStore`. The review queue is `/change-requests`, linked from the Alumnos header next to *Propuestas de foto*: current → proposed diff, household-wide warning naming the siblings, a confirm dialog on the stale `409`, and a required reason to reject. Forms use libs/ui primitives and stack below 640 px.
+- Not built: the guardian's *REPLACED* history is returned by the API but not listed in the UI; no pending-count badge for reviewers.
 
 ## Done checklist
 - [ ] Acceptance criteria pass

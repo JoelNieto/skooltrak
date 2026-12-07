@@ -91,6 +91,11 @@ type StudentRow = {
             <ui-icon name="image" class="text-base" /> Propuestas de foto
           </a>
         }
+        @if (auth.hasPermission('MANAGE_STUDENTS') || auth.hasPermission('VIEW_STUDENT_HEALTH')) {
+          <a uiButton variant="ghost" routerLink="/change-requests">
+            <ui-icon name="clipboard-list" class="text-base" /> Solicitudes de cambio
+          </a>
+        }
         <a uiButton variant="primary" routerLink="/students/new">
           <ui-icon name="circle-plus" class="text-base" /> Agregar alumno
         </a>

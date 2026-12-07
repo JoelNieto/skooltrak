@@ -24,6 +24,7 @@ import { GroupsSchedulesModule } from './groups-schedules/groups-schedules.modul
 import { HabitEvaluationsModule } from './habit-evaluations/habit-evaluations.module';
 import { HabitMetricsModule } from './habit-metrics/habit-metrics.module';
 import { ImportsModule } from './imports/imports.module';
+import { ChangeRequestsModule } from './change-requests/change-requests.module';
 import { HouseholdsModule } from './households/households.module';
 import { ParentsModule } from './parents/parents.module';
 import { PeriodsModule } from './periods/periods.module';
@@ -60,6 +61,7 @@ const openApiExport = process.env['OPENAPI_EXPORT'] === 'true';
     TeachersModule,
     StudentsModule,
     HouseholdsModule,
+    ChangeRequestsModule,
     AssignmentsModule,
     AssignmentSubmissionsModule,
     AttendanceModule,

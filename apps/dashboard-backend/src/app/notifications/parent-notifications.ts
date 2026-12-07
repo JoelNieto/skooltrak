@@ -15,6 +15,7 @@ import { audienceMembers, channelStudentWhere } from '../communication/channel-a
  *   status, so saving the same list again sends nothing new.
  * - `GRADE_PUBLISHED`: a published grade has the child's score; once per (grade, child).
  * - `PHOTO_PROPOSAL_REVIEWED`: the school approved or rejected the photo they proposed (PPL-001 FR .11); once per proposal.
+ * - `CHANGE_REQUEST_REVIEWED`: the school applied or rejected their change request (PPL-002 FR .13); once per request.
  *
  * Nobody is notified of what they did themselves. Every function is safe to call after the write
  * committed; `notifyInBackground` keeps the caller from waiting or failing.
@@ -25,11 +26,12 @@ export const PARENT_NOTIFICATION = {
   ATTENDANCE_RECORDED: 'ATTENDANCE_RECORDED',
   GRADE_PUBLISHED: 'GRADE_PUBLISHED',
   PHOTO_PROPOSAL_REVIEWED: 'PHOTO_PROPOSAL_REVIEWED',
+  CHANGE_REQUEST_REVIEWED: 'CHANGE_REQUEST_REVIEWED',
 } as const;
 
 type Db = Pick<
   PrismaService,
-  'notification' | 'directConversation' | 'user' | 'channelPost' | 'student' | 'attendanceRecord' | 'grade' | 'parent' | 'studentPhotoProposal'
+  'notification' | 'directConversation' | 'user' | 'channelPost' | 'student' | 'attendanceRecord' | 'grade' | 'parent' | 'studentPhotoProposal' | 'studentChangeRequest'
 >;
 
 const SNIPPET = 140;
@@ -328,6 +330,45 @@ export async function notifyPhotoProposalReviewed(db: Db, proposalId: string, ac
       organizationId: proposal.organizationId,
       studentId: proposal.studentId,
       link: notificationLink(`/students/${proposal.studentId}`, proposal.organizationId),
+    },
+  });
+  return 1;
+}
+
+// ── Change requests ───────────────────────────────────────────────────────
+
+/** Tells the guardian the result of their change request (PPL-002 FR .13); nothing while it is open or replaced. */
+export async function notifyChangeRequestReviewed(db: Db, requestId: string, actorUserId?: string | null): Promise<number> {
+  const request = await db.studentChangeRequest.findUnique({
+    where: { id: requestId },
+    select: {
+      id: true,
+      status: true,
+      reason: true,
+      organizationId: true,
+      studentId: true,
+      student: { select: { firstName: true, fatherName: true } },
+      parent: { select: { userId: true } },
+    },
+  });
+  const recipientId = request?.parent.userId;
+  if (!request || !recipientId || (request.status !== 'APPLIED' && request.status !== 'REJECTED') || recipientId === actorUserId) return 0;
+  if ((await alreadySent(db, PARENT_NOTIFICATION.CHANGE_REQUEST_REVIEWED, [request.id])).size) return 0;
+  const name = childName(request.student);
+  const applied = request.status === 'APPLIED';
+  const reason = request.reason?.trim();
+  await db.notification.create({
+    data: {
+      recipientId,
+      type: PARENT_NOTIFICATION.CHANGE_REQUEST_REVIEWED,
+      title: applied ? 'Solicitud de cambio aplicada' : 'Solicitud de cambio rechazada',
+      message: applied
+        ? `Aplicamos tu solicitud de cambio para ${name}.`
+        : `Rechazamos tu solicitud de cambio para ${name}${reason ? `: ${snippet(reason)}` : '.'}`,
+      relatedId: request.id,
+      organizationId: request.organizationId,
+      studentId: request.studentId,
+      link: notificationLink(`/students/${request.studentId}`, request.organizationId),
     },
   });
   return 1;

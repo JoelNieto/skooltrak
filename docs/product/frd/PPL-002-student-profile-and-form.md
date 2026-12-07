@@ -74,7 +74,7 @@ Section visibility follows the [PPL-001 student matrix](PPL-001-profile-access-a
 | `GET` · `PUT /api/v1/households/:id` | Household address and phone | `MANAGE_STUDENTS` | .9 |
 | `POST /api/v1/students/:id/change-requests` | Guardian request | guardian | .13 |
 | `GET /api/v1/change-requests?status=open` | Review queue | `MANAGE_STUDENTS` (health: + `VIEW_STUDENT_HEALTH`) | .13 |
-| `POST /api/v1/change-requests/:id/apply` · `…/decline` | Review | as above | .13 |
+| `POST /api/v1/change-requests/:id/apply` · `…/reject` | Review | as above | .13 |
 
 ## 7. UX
 - Prototype boards linked in the header. Routes unchanged: `/students/:id`, `/students/new`, `/students/:id/edit`; guardians reach the same profile from *Mis hijos*, students from *Mi perfil*.

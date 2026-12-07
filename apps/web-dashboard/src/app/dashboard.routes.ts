@@ -272,6 +272,12 @@ export const DASHBOARD_ROUTES: Route[] = [
         loadComponent: () => import('./students/photo-proposal-review'),
       },
       {
+        // Guardian change requests awaiting review (PPL-002 FR .13); the server lists only the sections the caller may review.
+        path: 'change-requests',
+        canActivate: [permissionGuard('MANAGE_STUDENTS', 'VIEW_STUDENT_HEALTH')],
+        loadComponent: () => import('./students/change-request-review'),
+      },
+      {
         path: 'students/new',
         canActivate: [permissionGuard('MANAGE_STUDENTS')],
         canDeactivate: [studentFormLeaveGuard],

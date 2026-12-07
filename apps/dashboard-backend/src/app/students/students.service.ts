@@ -953,13 +953,14 @@ export class StudentsService {
    * Replaces the student's whole emergency-contact list in one transaction (PPL-002 FR .10, BR .5): the
    * old rows are deleted and the new ones inserted, so a failure leaves the old list. Admins and staff
    * with MANAGE_STUDENTS of the student's organization only (PPL-001 matrix, "Emergency contacts: edit").
+   * `outer` joins an open transaction (applying a change request).
    */
-  async replaceEmergencyContacts(id: string, input: unknown) {
+  async replaceEmergencyContacts(id: string, input: unknown, outer?: Prisma.TransactionClient) {
     await this.assertInCallerOrganization(id);
     const { row } = await this.resolveAccess(id);
     if (row !== 'admin' && row !== 'staff') throw new ForbiddenException(STUDENT_DENIED);
     const rows = normalizeEmergencyContacts(input);
-    return this.prisma.$transaction(async (tx) => {
+    return this.inTransaction(outer, async (tx) => {
       await tx.emergencyContact.deleteMany({ where: { studentId: id } });
       await tx.emergencyContact.createMany({ data: rows.map((contact) => ({ ...contact, studentId: id })) });
       return tx.emergencyContact.findMany({
@@ -968,6 +969,14 @@ export class StudentsService {
         orderBy: EMERGENCY_CONTACTS_SELECT.orderBy,
       });
     });
+  }
+
+  /**
+   * Runs `work` in the caller's transaction when there is one (a change request applies several writes atomically,
+   * PPL-002 FR .13), else in a new one.
+   */
+  private inTransaction<T>(outer: Prisma.TransactionClient | undefined, work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    return outer ? work(outer) : this.prisma.$transaction(work);
   }
 
   /**
@@ -1021,7 +1030,9 @@ export class StudentsService {
     });
   }
 
-  async update(id: string, updateStudentInput: UpdateStudentInput) {
+  /** `outer` joins an open transaction (applying a change request, PPL-002 FR .13); the reviewer is the request's user. */
+  async update(id: string, updateStudentInput: UpdateStudentInput, outer?: Prisma.TransactionClient) {
+    const db = outer ?? this.prisma;
     await this.assertInCallerOrganization(id);
     // Fields the caller's row can't read in full are never written: their form didn't receive them.
     const { row: callerRow, sections } = await this.resolveAccess(id);
@@ -1032,7 +1043,7 @@ export class StudentsService {
     for (const field of unreadable) delete (rest as Record<string, unknown>)[field];
     const birthDate = unreadable.includes('birthDate') ? undefined : submittedBirthDate;
     if (rest.classGroupId) {
-      const { schoolId } = await this.prisma.student.findUniqueOrThrow({ where: { id }, select: { schoolId: true } });
+      const { schoolId } = await db.student.findUniqueOrThrow({ where: { id }, select: { schoolId: true } });
       await this.assertOrganizationRefs(schoolId, rest.classGroupId);
     }
 
@@ -1058,7 +1069,7 @@ export class StudentsService {
     // BR .4: the household is checked only when the request carries it (the changed-fields rule of BR .2).
     // Moving a student to another household is for the rows that edit households; resending the current one is a no-op.
     if (rest.householdId !== undefined) {
-      const { householdId: currentHouseholdId, organizationId } = await this.prisma.student.findUniqueOrThrow({
+      const { householdId: currentHouseholdId, organizationId } = await db.student.findUniqueOrThrow({
         where: { id },
         select: { householdId: true, organizationId: true },
       });
@@ -1086,7 +1097,7 @@ export class StudentsService {
           enrollmentStatus: rest.enrollmentStatus,
           householdId: rest.householdId,
         },
-        () => this.prisma.student.findUniqueOrThrow({ where: { id }, select: { classGroupId: true, enrollmentStatus: true } }),
+        () => db.student.findUniqueOrThrow({ where: { id }, select: { classGroupId: true, enrollmentStatus: true } }),
       ),
     );
 
@@ -1099,7 +1110,7 @@ export class StudentsService {
 
     // A class-group change moves the student's plan enrollments in the same transaction
     // (ACA-001 BR .15).
-    const updated = await this.prisma.$transaction(async (tx) => {
+    const updated = await this.inTransaction(outer, async (tx) => {
       const row = await tx.student.update({
         where: { id },
         data: updateData,

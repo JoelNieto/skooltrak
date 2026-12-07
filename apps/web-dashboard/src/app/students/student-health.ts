@@ -1,5 +1,6 @@
 import { Badge, Card, CardBody, Icon } from '#/ui';
 import { Component, computed, input } from '@angular/core';
+import { ChangeRequestAction } from './change-request-action';
 import { alertPhrase, canOpenPlan, severityTone } from './student-health-alerts';
 import { KIND_LABELS, SEVERITY_LABELS } from './student-health-editor';
 import { StudentProfile } from './student-layout';
@@ -27,7 +28,7 @@ export function healthTitle(viewer: StudentProfile['viewer'] | undefined, health
  */
 @Component({
   selector: 'app-student-health',
-  imports: [Badge, Card, CardBody, Icon, StudentPlanLink],
+  imports: [Badge, Card, CardBody, ChangeRequestAction, Icon, StudentPlanLink],
   template: `
     <section uiCard aria-labelledby="health-title" data-testid="student-health">
       <div uiCardBody>
@@ -95,6 +96,9 @@ export function healthTitle(viewer: StudentProfile['viewer'] | undefined, health
           <div><app-student-plan-link [studentId]="student().id" /></div>
         }
         <p class="text-xs text-ink-subtle">{{ note() }}</p>
+        @if (full()) {
+          <app-change-request [student]="student()" section="HEALTH" />
+        }
       </div>
     </section>
   `,

@@ -48,6 +48,7 @@ model Organization {
   channels                 Channel[]
   notifications            Notification[]
   photoProposals           StudentPhotoProposal[]
+  changeRequests           StudentChangeRequest[]
   studentCodeSequence      StudentCodeSequence?
   households               Household[]
   directConversations      DirectConversation[]
@@ -103,6 +104,7 @@ model User {
   profileReads           ProfileAccessLog[]
   photoConsentsRecorded  StudentPhotoConsent[]
   photoProposalsReviewed StudentPhotoProposal[]
+  changeRequestsReviewed StudentChangeRequest[]
   channelsCreated        Channel[]                  @relation("ChannelCreatedBy")
   channelPosts           ChannelPost[]
   channelReplies         ChannelReply[]             @relation("ChannelReplyAuthor")
@@ -580,6 +582,7 @@ model Student {
   directConversations       DirectConversation[]
   photoConsent              StudentPhotoConsent?
   photoProposals            StudentPhotoProposal[]
+  changeRequests            StudentChangeRequest[]
 
   @@unique([organizationId, studentCode])
   @@index([householdId])
@@ -706,6 +709,7 @@ model Parent {
   userId         String?
   photoConsents  StudentPhotoConsent[]
   photoProposals StudentPhotoProposal[]
+  changeRequests StudentChangeRequest[]
   createdAt      DateTime               @default(now())
   updatedAt      DateTime               @updatedAt
 
@@ -1975,6 +1979,22 @@ enum PhotoProposalStatus {
   REJECTED
 }
 
+/// PPL-002 FR .13: the section of a student's record a guardian asks to change.
+enum StudentChangeSection {
+  PERSONAL
+  HOUSEHOLD
+  EMERGENCY_CONTACTS
+  HEALTH
+}
+
+/// PPL-002 FR .13: OPEN = Enviada, APPLIED = Aplicada, REJECTED = Rechazada, REPLACED = a newer request of the same guardian took its place.
+enum StudentChangeRequestStatus {
+  OPEN
+  APPLIED
+  REJECTED
+  REPLACED
+}
+
 enum EnrollmentStatus {
   ACTIVE
   CANDIDATE
@@ -2301,4 +2321,36 @@ model StudentPhotoProposal {
   @@index([organizationId, status, createdAt])
   @@index([studentId, parentId, status])
   @@map("student_photo_proposals")
+}
+
+/// PPL-002 FR .13 / BR .6: a guardian's request to change one section of their child's record. `payload` holds the
+/// proposed values and `snapshot` the current values of the same fields when it was sent (the stale check on apply).
+/// One OPEN request per student, section and guardian is enforced by a partial unique index created in the
+/// migration (`WHERE status = 'OPEN'`; Prisma can't declare it); a newer request moves the open one to REPLACED.
+model StudentChangeRequest {
+  id             String                     @id @default(cuid())
+  organizationId String
+  organization   Organization               @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  studentId      String
+  student        Student                    @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  parentId       String
+  parent         Parent                     @relation(fields: [parentId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  section        StudentChangeSection
+  status         StudentChangeRequestStatus @default(OPEN)
+  payload        Json
+  snapshot       Json
+  /// The guardian's optional note, up to 500 characters.
+  note           String?
+  /// Why it was rejected; required on reject, up to 500 characters.
+  reason         String?
+  /// The reviewer; null once that user is deleted.
+  reviewedById   String?
+  reviewedBy     User?                      @relation(fields: [reviewedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  reviewedAt     DateTime?
+  createdAt      DateTime                   @default(now())
+  updatedAt      DateTime                   @updatedAt
+
+  @@index([organizationId, status, createdAt])
+  @@index([studentId, parentId, section, status])
+  @@map("student_change_requests")
 }

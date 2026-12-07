@@ -22,6 +22,8 @@ import { GradesService } from '../grades/grades.service';
 import { CreateStudentInput } from './dto/create-student.input';
 import { UpdateStudentInput } from './dto/update-student.input';
 import { Student } from './entities/student.entity';
+import { StudentSummary } from './entities/student-summary.entity';
+import { StudentSummaryService } from './student-summary.service';
 import { isStudentStaff, STUDENT_DENIED, StudentsService } from './students.service';
 
 /** Lists of students are for staff of the organization (see `isStudentStaff`). */
@@ -53,6 +55,7 @@ export class StudentsController {
     private readonly studentsService: StudentsService,
     private readonly gradesService: GradesService,
     private readonly gradeAccess: GradeAccessService,
+    private readonly summaryService: StudentSummaryService,
   ) {}
 
   @Get('count')
@@ -171,8 +174,27 @@ export class StudentsController {
     return this.studentsService.activity(id, query);
   }
 
+  @Get('me')
+  // Any signed-in student may ask: the lookup is by the caller's own userId (like `GET /teachers/me`).
+  @RequirePermissions()
+  @ApiOperation({ summary: "The caller's own student id in their organization (404 when they have no student profile)" })
+  async findMine(@Req() req: AuthenticatedRequest): Promise<{ id: string }> {
+    return this.studentsService.findOwnId(req.user);
+  }
+
+  @Get(':id/summary')
+  // Same access as the profile: guardians and students hold VIEW_GRADES, not always VIEW_STUDENTS;
+  // `resolveAccess` decides who may read which student (PPL-001 BR .2).
+  @RequirePermissions(Perm.VIEW_STUDENTS, Perm.VIEW_GRADES)
+  @ApiOperation({ summary: "The profile's four stats: average, attendance, pending work and habits (a teacher's cover only their courses)" })
+  async summary(@Req() req: AuthenticatedRequest, @Param('id') id: string): Promise<StudentSummary> {
+    const access = await this.studentsService.resolveAccess(id);
+    return this.summaryService.summary(id, access, req.user.userId);
+  }
+
   @Get(':id')
-  @ApiOperation({ summary: 'Get student by id: only the sections the caller\'s role allows, with a `sections` map' })
+  @RequirePermissions(Perm.VIEW_STUDENTS, Perm.VIEW_GRADES)
+  @ApiOperation({ summary: 'Get student by id: only the sections the caller\'s role allows, with a `sections` map, the `tabs` and header `actions` of their row' })
   async findOne(@Param('id') id: string) {
     // The service filters by the caller's row of the matrix (PPL-001 BR .1); this only shapes the result.
     const student = enrichStudent((await this.studentsService.findOne(id)) as unknown as Student);

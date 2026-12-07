@@ -5760,7 +5760,75 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
   }
 
 /**
- * @summary Get student by id: only the sections the caller's role allows, with a `sections` map
+ * @summary The caller's own student id in their organization (404 when they have no student profile)
+ */
+ studentsControllerFindMine<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
+ studentsControllerFindMine<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ studentsControllerFindMine<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  studentsControllerFindMine<TData = void>(
+     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/students/me`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/students/me`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/students/me`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary The profile's four stats: average, attendance, pending work and habits (a teacher's cover only their courses)
+ */
+ studentsControllerSummary<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ studentsControllerSummary<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ studentsControllerSummary<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  studentsControllerSummary<TData = void>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/students/${id}/summary`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/students/${id}/summary`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/students/${id}/summary`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Get student by id: only the sections the caller's role allows, with a `sections` map, the `tabs` and header `actions` of their row
  */
  studentsControllerFindOne<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
  studentsControllerFindOne<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;

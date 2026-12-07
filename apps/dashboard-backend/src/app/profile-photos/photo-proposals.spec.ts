@@ -26,7 +26,9 @@ jest.mock('qrcode', () => ({}));
 jest.mock('../grades/grades.service', () => ({ GradesService: class {} }));
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 
-import { Perm } from '@/auth';
+import { Perm, PermissionsGuard } from '@/auth';
+import { ForbiddenException } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 // Deep import on purpose: the `@/auth` barrel pulls in better-auth's ESM build.
 // eslint-disable-next-line @nx/enforce-module-boundaries
 import { AvatarService, PHOTO_INVALID, PHOTO_KEY_INVALID } from '../../../../../libs/auth/src/lib/users/avatar.service';
@@ -381,12 +383,8 @@ describe('photo proposal — review queue', () => {
     await expect(build(caller).service.list({ page: 1, pageSize: 10, skip: 0 } as never)).rejects.toEqual(expect.objectContaining({ status: 403, message: PROPOSAL_DENIED }));
   });
 
-  it('keeps the review routes behind MANAGE_PROFILE_PHOTOS and the guardian routes behind VIEW_STUDENTS only', () => {
+  it('keeps the review routes behind MANAGE_PROFILE_PHOTOS', () => {
     expect(Reflect.getMetadata('requiredPermissions', PhotoProposalsController)).toEqual([Perm.MANAGE_PROFILE_PHOTOS]);
-    for (const route of ['proposalUploadUrl', 'propose', 'myProposal'] as const) {
-      expect(Reflect.getMetadata('requiredPermissions', StudentPhotosController.prototype[route])).toBeUndefined();
-    }
-    expect(Reflect.getMetadata('requiredPermissions', StudentPhotosController)).toEqual([Perm.VIEW_STUDENTS]);
   });
 });
 
@@ -568,5 +566,53 @@ describe('photo proposal — prefix helper', () => {
   it('keeps proposals apart from official photos', () => {
     expect(proposalPrefix('ana', 'p1')).toBe('profile-photos/proposals/ana/p1/');
     expect(proposalPrefix('ana', 'p1').startsWith('profile-photos/students/')).toBe(false);
+  });
+});
+
+describe('guardian-facing photo routes — PermissionsGuard metadata', () => {
+  const GUARDIAN_ROUTES = ['photoUrls', 'proposalUploadUrl', 'propose', 'myProposal', 'getPhoto'] as const;
+  // The seeded PARENT role: VIEW_GRADES, no VIEW_STUDENTS (prisma/scripts/seed-roles-permissions.ts).
+  const seededParent = { userId: 'u-parent', role: 'PARENT', organizationId: 'org-1', permissions: [Perm.VIEW_GRADES] };
+  const seededStudent = { userId: 'u-ana', role: 'STUDENT', organizationId: 'org-1', permissions: [Perm.VIEW_STUDENTS, Perm.VIEW_GRADES] };
+
+  function guardFor(route: keyof StudentPhotosController, user: object) {
+    const proto = StudentPhotosController.prototype;
+    const context = {
+      getType: () => 'http',
+      getHandler: () => proto[route],
+      getClass: () => StudentPhotosController,
+      switchToHttp: () => ({ getRequest: () => ({ user }) }),
+    };
+    return () => new PermissionsGuard(new Reflector()).canActivate(context as never);
+  }
+
+  it.each(GUARDIAN_ROUTES)('%s: a guardian with only VIEW_GRADES passes the guard', (route) => {
+    expect(guardFor(route, seededParent)()).toBe(true);
+  });
+
+  it.each(GUARDIAN_ROUTES)('%s: a caller with neither VIEW_STUDENTS nor VIEW_GRADES is refused', (route) => {
+    expect(guardFor(route, { ...seededParent, permissions: [Perm.VIEW_COURSES] })).toThrow(ForbiddenException);
+  });
+
+  it('a STUDENT-role caller reaches GET :id/photo', () => {
+    expect(guardFor('getPhoto', seededStudent)()).toBe(true);
+  });
+
+  it('the staff-only routes keep their permissions and refuse a guardian', () => {
+    const proto = StudentPhotosController.prototype;
+    for (const route of ['uploadUrl', 'setPhoto', 'removePhoto'] as const) {
+      expect(Reflect.getMetadata('requiredPermissions', proto[route])).toEqual([Perm.MANAGE_PROFILE_PHOTOS]);
+      expect(guardFor(route, seededParent)).toThrow(ForbiddenException);
+    }
+    expect(Reflect.getMetadata('requiredPermissions', proto.recordConsent)).toEqual([Perm.MANAGE_STUDENTS]);
+    expect(guardFor('recordConsent', seededParent)).toThrow(ForbiddenException);
+  });
+
+  it('the service still refuses an unlinked parent holding only VIEW_GRADES', async () => {
+    const unlinked = { ...callers.unlinkedParent, permissions: [Perm.VIEW_GRADES] };
+    const { service } = build(unlinked);
+    await expect(service.createUploadUrl('ana', JPG.mimeType, JPG.size)).rejects.toEqual(expect.objectContaining({ message: STUDENT_DENIED }));
+    await expect(service.propose('ana', PROPOSAL)).rejects.toEqual(expect.objectContaining({ message: STUDENT_DENIED }));
+    await expect(service.mine('ana')).rejects.toEqual(expect.objectContaining({ message: STUDENT_DENIED }));
   });
 });

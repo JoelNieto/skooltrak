@@ -26,7 +26,7 @@ The mobile app never shows more than the web shows to the same person. Other rol
 
 ### Home
 - **FR-MOB-003.1**: The guardian's Inicio opens on **Todos los hijos**: the *"Requiere tu atención"* alerts of HOM-001 (FR-HOM-001.19) for every linked child, each labeled with the child and the school, in one list.
-- **FR-MOB-003.2**: A switcher with one button per linked child (name, group, school, alert count) lets the guardian focus on one child (*Amended by [MOB-005](MOB-005-bottom-sheets.md) FR .6–.9: the switcher opens in a bottom sheet.*) For that child, Inicio shows what the web parent home shows: KPIs, upcoming work, recent published grades, the account summary and the latest teacher messages (FR-HOM-001.20 to .23).
+- **FR-MOB-003.2**: A switcher with one button per linked child (name, group, school, alert count) lets the guardian focus on one child (*Amended by [MOB-005](MOB-005-bottom-sheets.md) FR .6–.9: the switcher opens in a bottom sheet.*). For that child, Inicio shows what the web parent home shows: KPIs, upcoming work, recent published grades, the account summary and the latest teacher messages (FR-HOM-001.20 to .23).
 - **FR-MOB-003.3**: The app remembers whether the guardian was looking at **Todos los hijos** or at one child.
 
 ### Messages

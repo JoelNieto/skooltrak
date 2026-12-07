@@ -44,7 +44,7 @@ A user has one role (`User.role`), so a teacher who is also a guardian keeps one
 - **FR-MOB-006.9**: Opening a family conversation shows its messages, who it is about (the child and the group) and *Leído* marks; the teacher replies (COM-003 FR .13). Opening marks it read.
 - **FR-MOB-006.10**: Opening a channel shows its posts, each with *leído N/M* and, when it asks for confirmation, *confirmado N/M*; the teacher can open who has and hasn't (COM-003 FR .9). Replies show as the channel's visibility allows; in a `PRIVATE` channel the teacher sees one conversation per member and answers inside it (FR-COM-003.10). Q&A channels of assignments appear with their *por responder* count (FR-COM-003.17, .19).
 - **FR-MOB-006.11**: In a channel they manage, the teacher writes a post and may tick *Requiere confirmación de lectura* (FR-COM-003.6). The post is sent only on *Publicar*.
-- **FR-MOB-006.12**: *Escribir a una familia* opens the recipient sheet of MOB-005 (`ui-recipient-sheet`): the teacher picks one of their groups, then a student, then one of that student's guardians with an account; confirming opens the conversation, reopening the existing one for the same guardian and child (FR-COM-003.12).
+- **FR-MOB-006.12**: *Escribir a una familia* opens the recipient sheet of MOB-005 (`ui-recipient-sheet`): the teacher searches a student by name (`GET direct/recipients?q=`, which returns only the parents they may message, BR-COM-003.8) or browses one of their groups, then picks one of that student's guardians with an account; confirming opens the conversation, reopening the existing one for the same guardian and child (FR-COM-003.12).
 - **FR-MOB-006.13**: In **Más**, *Mensajes de familias* sets whether guardians may start conversations with them and their *horario de atención*, as on the web (COM-004-S07: `acceptsParentMessages`, `officeHours`).
 
 ### Grading
@@ -70,12 +70,11 @@ A user has one role (`User.role`), so a teacher who is also a guardian keeps one
 - The offline cache lives only on the phone, per user and organization, cleared on sign-out (BR-MOB-003.4).
 
 ## 6. API surface
-Reused as is: `GET home/teacher/today|summary|week|attention`, `attendance/sessions` (`POST`, `GET`, `GET :id`), `PATCH attendance/records/batch`, `GET attendance/students`, `gradebook` (`GET courses`, `GET :courseId`, `PUT :courseId/cells`, `POST :courseId/publish`), the grade creation endpoint, `assignment-submissions` (`GET by-assignment/:id`, `PATCH :id/review`, `GET download-url/:fileId`), `communication/channels`, `communication/direct`, `communication/unread`, `notifications`, the teacher's schedule and the COM-004-S07 preferences endpoint.
+Reused as is: `GET home/teacher/today|summary|week|attention`, `attendance/sessions` (`POST`, `GET`, `GET :id`), `PATCH attendance/records/batch`, `GET attendance/students`, `gradebook` (`GET courses`, `GET :courseId`, `PUT :courseId/cells`, `POST :courseId/publish`), the grade creation endpoint, `assignment-submissions` (`GET by-assignment/:id`, `PATCH :id/review`, `GET download-url/:fileId`), `communication/channels`, `communication/direct`, `communication/unread`, `notifications`, the teacher's schedule and `GET direct/recipients?q=` and `POST direct` for writing to a family (COM-003 FR .12: parents the teacher may message, by student), and `GET/PUT direct/preferences` (COM-004 FR .5, .6).
 
 | Method & path | Purpose | Permission | FRs |
 |---|---|---|---|
 | `GET /api/v1/gradebook/:courseId?classGroupId=&gradeId=` *(new parameter, only if needed)* | One column for one group, instead of the whole grid, if the grid is too heavy on a phone | `MANAGE_GRADES` | .14 |
-| `GET /api/v1/communication/direct/families?classGroupId=` *(new, unless an equivalent exists)* | The teacher's students in a group with their guardians who have an account, for *Escribir a una familia* | `COMMUNICATION_DIRECT` | .12 |
 
 Each slice that touches a controller adds response types to the OpenAPI client and a cross-tenant and other-teacher refusal test.
 

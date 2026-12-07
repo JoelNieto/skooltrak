@@ -16,3 +16,20 @@ export class SetPhotoInput {
 export class StudentPhotoUrlsInput {
   studentIds: string[];
 }
+
+/** `PUT /students/:id/photo-consent`. */
+export class PhotoConsentInput {
+  /** `GRANTED`, `DENIED` or `PENDING`. */
+  status: 'GRANTED' | 'DENIED' | 'PENDING';
+  /** The linked guardian who gave the answer; required for `GRANTED` and `DENIED`, ignored for `PENDING`. */
+  grantedByParentId?: string;
+  /** When the guardian answered (ISO date or date-time, not in the future); defaults to now. */
+  grantedAt?: string;
+}
+
+/** A student's image consent as the profile and the consent endpoint return it. */
+export class PhotoConsentView {
+  status: 'GRANTED' | 'DENIED' | 'PENDING';
+  grantedBy: { id: string; name: string } | null;
+  grantedAt: Date | null;
+}

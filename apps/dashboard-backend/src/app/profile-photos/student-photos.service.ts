@@ -5,7 +5,7 @@ import { REQUEST } from '@nestjs/core';
 import { Request } from 'express';
 import { PrismaService } from '../prisma.service';
 import { STUDENT_DENIED, StudentsService } from '../students/students.service';
-import { canManagePhotos, isFamilyRole } from './photo-permissions';
+import { canManagePhotos, isFamilyRole, seesUnconsentedPhoto } from './photo-permissions';
 import { StudentPhotoAccessService } from './student-photo-access.service';
 
 export const studentPhotoPrefix = (studentId: string) => `${PROFILE_PHOTO_PREFIX}students/${studentId}/`;
@@ -64,9 +64,16 @@ export class StudentPhotosService {
 
   /** The photo URL for a caller who holds a row for the student (403 otherwise); empty when there is none. */
   async getPhotoUrl(id: string): Promise<{ url: string }> {
-    await this.students.resolveAccess(id);
-    const student = await this.prisma.student.findUnique({ where: { id }, select: { photoKey: true } });
+    const { row } = await this.students.resolveAccess(id);
+    const student = await this.prisma.student.findUnique({
+      where: { id },
+      select: { photoKey: true, photoConsent: { select: { status: true } } },
+    });
     if (!student?.photoKey) return { url: '' };
+    // Not *Autorizado* (or no row yet): only admins, guardians and photo managers get it (BR .8), the rest an empty url.
+    if ((student.photoConsent?.status ?? 'PENDING') !== 'GRANTED' && !seesUnconsentedPhoto(row, this.user as AuthUserContext)) {
+      return { url: '' };
+    }
     return { url: (await this.avatars.getPhotoUrl(student.photoKey)) ?? '' };
   }
 
@@ -82,7 +89,7 @@ export class StudentPhotosService {
       where: { id: { in: ids }, photoKey: { not: null } },
       select: { id: true, photoKey: true },
     });
-    const visible = await this.access.visibleStudentIds(user, withPhoto.map((s) => s.id));
+    const visible = await this.access.visiblePhotoStudentIds(user, withPhoto.map((s) => s.id));
     const result: Record<string, string> = {};
     await Promise.all(
       withPhoto

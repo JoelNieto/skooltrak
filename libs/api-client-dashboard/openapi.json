@@ -5942,6 +5942,45 @@
         ]
       }
     },
+    "/api/v1/students/{id}/photo-consent": {
+      "put": {
+        "operationId": "StudentPhotosController_recordConsent",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoConsentInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Record a student's image consent (granted, denied or pending) and the guardian who answered",
+        "tags": [
+          "students"
+        ]
+      }
+    },
     "/api/v1/grades": {
       "post": {
         "operationId": "GradesController_create",
@@ -14442,6 +14481,10 @@
         "properties": {}
       },
       "StudentPhotoUrlsInput": {
+        "type": "object",
+        "properties": {}
+      },
+      "PhotoConsentInput": {
         "type": "object",
         "properties": {}
       },

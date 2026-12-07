@@ -1,7 +1,8 @@
 import { BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
 import { Body, Controller, Delete, Get, Param, Post, Put, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { PhotoUploadUrlInput, SetPhotoInput, StudentPhotoUrlsInput } from './photo-inputs';
+import { PhotoConsentInput, PhotoUploadUrlInput, SetPhotoInput, StudentPhotoUrlsInput } from './photo-inputs';
+import { StudentPhotoConsentService } from './student-photo-consent.service';
 import { StudentPhotosService } from './student-photos.service';
 
 /**
@@ -15,7 +16,10 @@ import { StudentPhotosService } from './student-photos.service';
 @RequirePermissions(Perm.VIEW_STUDENTS)
 @Controller('v1/students')
 export class StudentPhotosController {
-  constructor(private readonly photos: StudentPhotosService) {}
+  constructor(
+    private readonly photos: StudentPhotosService,
+    private readonly consent: StudentPhotoConsentService,
+  ) {}
 
   @Post('photo-urls')
   @ApiOperation({ summary: 'Official photo URLs for many students (lists); only those the caller may see are returned' })
@@ -42,6 +46,13 @@ export class StudentPhotosController {
   @ApiOperation({ summary: "Remove a student's official photo" })
   removePhoto(@Param('id') id: string) {
     return this.photos.removePhoto(id);
+  }
+
+  @Put(':id/photo-consent')
+  @RequirePermissions(Perm.MANAGE_STUDENTS)
+  @ApiOperation({ summary: "Record a student's image consent (granted, denied or pending) and the guardian who answered" })
+  recordConsent(@Param('id') id: string, @Body() body: PhotoConsentInput) {
+    return this.consent.record(id, body);
   }
 
   @Get(':id/photo')

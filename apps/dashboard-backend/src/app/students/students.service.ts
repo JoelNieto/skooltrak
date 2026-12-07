@@ -20,6 +20,7 @@ import * as QRCode from 'qrcode';
 import { ACTIVE_ENROLLMENT, enrolledCourses, enrolledIn, syncStudentPlan } from '../courses/course-roster';
 import { PrismaService } from '../prisma.service';
 import { listProfileReads, recordProfileReads } from '../profile-access/profile-access-log';
+import { seesUnconsentedPhoto } from '../profile-photos/photo-permissions';
 import { birthDayMonth, loggedSections, matchRow, maskDocumentId, sectionsFor, StudentRow, StudentSections, unreadableFields } from './student-profile';
 import { CreateStudentInput } from './dto/create-student.input';
 import { UpdateStudentInput } from './dto/update-student.input';
@@ -589,6 +590,14 @@ export class StudentsService {
       userId: true,
       photoKey: true,
       photoUpdatedAt: true,
+      // Always read: it decides whether the photo is returned at all; the section only if the caller may read it.
+      photoConsent: {
+        select: {
+          status: true,
+          grantedAt: true,
+          grantedByParent: { select: { id: true, firstName: true, fatherName: true } },
+        },
+      },
       createdAt: true,
       updatedAt: true,
       ...(sections.documentId !== 'none' ? { documentId: true } : {}),
@@ -647,6 +656,26 @@ export class StudentsService {
       classGroup: Parameters<typeof withEffectiveMetric>[0] & Record<string, unknown>;
     };
 
+    // Image consent (FR .10, BR .8): no row is PENDING. Callers who may not see an unconsented photo
+    // learn neither the status nor that a photo exists.
+    const consent = student['photoConsent'] as {
+      status: string;
+      grantedAt: Date | null;
+      grantedByParent: { id: string; firstName: string; fatherName: string } | null;
+    } | null;
+    delete student['photoConsent'];
+    if ((consent?.status ?? 'PENDING') !== 'GRANTED' && !seesUnconsentedPhoto(row, (this.request as { user?: AuthUserContext }).user as AuthUserContext)) {
+      student['photoKey'] = null;
+    }
+    if (sections.photoConsent !== 'none') {
+      student['photoConsent'] = {
+        status: consent?.status ?? 'PENDING',
+        grantedBy: consent?.grantedByParent
+          ? { id: consent.grantedByParent.id, name: `${consent.grantedByParent.firstName} ${consent.grantedByParent.fatherName}` }
+          : null,
+        grantedAt: consent?.grantedAt ?? null,
+      };
+    }
     if (sections.documentId === 'masked') student['documentId'] = maskDocumentId(String(student['documentId']));
     if (sections.birthDate === 'dayMonth') {
       student['birthDayMonth'] = birthDayMonth(student['birthDate']);

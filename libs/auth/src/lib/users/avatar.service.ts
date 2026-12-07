@@ -17,14 +17,14 @@ export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 const PHOTO_EXTENSIONS: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
 /**
- * Decides which students' official photos a caller may see (PPL-001 BR .7). The dashboard backend
- * provides it (it owns the student-profile rows); without a provider only the student themself
- * is served their photo.
+ * Decides which students' official photos a caller may see (PPL-001 BR .7, .8). The dashboard backend
+ * provides it (it owns the student-profile rows and the image consent); without a provider no
+ * student photo is served (consent is unknown, so initials).
  */
 export const STUDENT_PHOTO_ACCESS = Symbol('STUDENT_PHOTO_ACCESS');
 export interface StudentPhotoAccess {
-  /** The ids, among `studentIds`, whose profile row the caller holds (admin, staff, teacher, guardian, self). */
-  visibleStudentIds(caller: AuthUserContext, studentIds: string[]): Promise<Set<string>>;
+  /** The ids, among `studentIds`, whose official photo the caller may see: a profile row plus the consent rule. */
+  visiblePhotoStudentIds(caller: AuthUserContext, studentIds: string[]): Promise<Set<string>>;
 }
 
 function isSysadmin(caller: AuthUserContext | undefined): boolean {
@@ -228,12 +228,7 @@ export class AvatarService {
   private async visibleStudents(caller: AuthUserContext, studentIds: string[]): Promise<Set<string>> {
     if (!studentIds.length) return new Set();
     if (isSysadmin(caller)) return new Set(studentIds);
-    if (this.studentAccess) return this.studentAccess.visibleStudentIds(caller, studentIds);
-    const own = await this.prisma.student.findMany({
-      where: { id: { in: studentIds }, userId: caller.userId },
-      select: { id: true },
-    });
-    return new Set(own.map((s) => s.id));
+    return this.studentAccess ? this.studentAccess.visiblePhotoStudentIds(caller, studentIds) : new Set();
   }
 
   /** 400 unless the photo is JPG, PNG or WebP of at most 5 MB (`size` is the declared byte length). */

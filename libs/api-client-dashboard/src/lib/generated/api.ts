@@ -147,6 +147,7 @@ import type {
   PeriodsControllerSchoolYearParams,
   PermissionsControllerCountParams,
   PermissionsControllerFindAllParams,
+  PhotoConsentInput,
   PhotoUploadUrlInput,
   ProcessStorePaymentInput,
   PublishGradesInput,
@@ -6004,6 +6005,47 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
 
     return this.http.get<TData>(
       `/api/v1/students/${id}/photo`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Record a student's image consent (granted, denied or pending) and the guardian who answered
+ */
+ studentPhotosControllerRecordConsent<TData = void>(id: string,
+    photoConsentInput: PhotoConsentInput, options?: HttpClientBodyOptions): Observable<TData>;
+ studentPhotosControllerRecordConsent<TData = void>(id: string,
+    photoConsentInput: PhotoConsentInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ studentPhotosControllerRecordConsent<TData = void>(id: string,
+    photoConsentInput: PhotoConsentInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  studentPhotosControllerRecordConsent<TData = void>(
+    id: string,
+    photoConsentInput: PhotoConsentInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(
+      `/api/v1/students/${id}/photo-consent`,
+      photoConsentInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(
+      `/api/v1/students/${id}/photo-consent`,
+      photoConsentInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.put<TData>(
+      `/api/v1/students/${id}/photo-consent`,
+      photoConsentInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

@@ -105,11 +105,22 @@ export class HouseholdsService {
   /** `PUT`: only what is sent changes; saving the address clears *Revisar dirección*. Admins only. */
   async update(id: string, input: UpdateHouseholdInput): Promise<Household> {
     const { organizationId, access } = this.caller();
+    await this.save(this.prisma, id, input);
+    return this.read(id, organizationId, access);
+  }
+
+  /**
+   * The write behind `update`, on `db`: applying a guardian's change request (PPL-002 FR .13) runs it in the request's
+   * transaction, so the address changes for every sibling or nothing does. Same rules: admins of the household's
+   * organization only, a name can't be blanked.
+   */
+  async save(db: Prisma.TransactionClient | PrismaService, id: string, input: UpdateHouseholdInput): Promise<void> {
+    const { organizationId, access } = this.caller();
     if (access !== 'edit') throw new ForbiddenException(STUDENT_DENIED);
-    const found = await this.prisma.household.findFirst({ where: { id, organizationId }, select: { id: true } });
+    const found = await db.household.findFirst({ where: { id, organizationId }, select: { id: true } });
     if (!found) throw new NotFoundException(HOUSEHOLD_NOT_FOUND);
     if (input.name !== undefined && !input.name.trim()) throw new BadRequestException(HOUSEHOLD_INCOMPLETE);
-    await this.prisma.household.update({
+    await db.household.update({
       where: { id },
       data: {
         ...(input.name !== undefined ? { name: input.name.trim() } : {}),
@@ -118,7 +129,6 @@ export class HouseholdsService {
       },
       select: { id: true },
     });
-    return this.read(id, organizationId, access);
   }
 
   /** `POST`: a new household in the caller's organization; a name and an address are required. */

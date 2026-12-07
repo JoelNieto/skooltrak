@@ -1,6 +1,7 @@
 import { Avatar, Badge, Card, CardBody, Icon } from '#/ui';
 import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { ChangeRequestAction } from './change-request-action';
 import { StudentProfile } from './student-layout';
 import { REVIEW_ADDRESS_LABEL, siblingSubtitle } from './student-household';
 
@@ -12,7 +13,7 @@ import { REVIEW_ADDRESS_LABEL, siblingSubtitle } from './student-household';
  */
 @Component({
   selector: 'app-student-family',
-  imports: [Avatar, Badge, Card, CardBody, Icon, RouterLink],
+  imports: [Avatar, Badge, Card, CardBody, ChangeRequestAction, Icon, RouterLink],
   template: `
     @if (student().household; as household) {
       <section uiCard aria-labelledby="household-title" data-testid="student-household">
@@ -49,6 +50,8 @@ import { REVIEW_ADDRESS_LABEL, siblingSubtitle } from './student-household';
               Los hermanos tenían direcciones distintas y se conservó la más reciente. Confírmala o corrígela al editar.
             </p>
           }
+
+          <app-change-request [student]="student()" section="HOUSEHOLD" />
 
           <h4 class="pt-2 text-sm font-semibold text-ink-strong">Hermanos</h4>
           <ul class="divide-y divide-line" data-testid="siblings">

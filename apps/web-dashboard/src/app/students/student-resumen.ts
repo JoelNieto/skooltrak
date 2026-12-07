@@ -3,6 +3,7 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { hiddenSectionsMessage } from '../core/hidden-sections';
+import { ChangeRequestAction } from './change-request-action';
 import StudentActivity from './student-activity';
 import { StudentFamily } from './student-family';
 import { StudentHealth } from './student-health';
@@ -27,7 +28,7 @@ export function personalDataNote(student: Pick<StudentProfile, 'sections'>): str
  */
 @Component({
   selector: 'app-student-resumen',
-  imports: [Avatar, Badge, Card, CardBody, DatePipe, Icon, RouterLink, StudentActivity, StudentFamily, StudentHealth, StudentLinkCode],
+  imports: [Avatar, Badge, Card, CardBody, ChangeRequestAction, DatePipe, Icon, RouterLink, StudentActivity, StudentFamily, StudentHealth, StudentLinkCode],
   template: `
     <div class="flex flex-wrap items-start gap-6">
       <div class="flex min-w-0 flex-[999_1_32rem] flex-col gap-6">
@@ -96,6 +97,7 @@ export function personalDataNote(student: Pick<StudentProfile, 'sections'>): str
             @if (note(); as text) {
               <p class="text-xs text-ink-subtle" data-testid="hidden-sections">{{ text }}</p>
             }
+            <app-change-request [student]="student()" section="PERSONAL" />
           </div>
         </section>
 
@@ -156,6 +158,7 @@ export function personalDataNote(student: Pick<StudentProfile, 'sections'>): str
                   <a class="link link-primary inline-flex min-h-11 items-center text-sm" [routerLink]="link" fragment="section-emergency" data-testid="add-emergency">Agregar</a>
                 }
               }
+              <app-change-request [student]="student()" section="EMERGENCY_CONTACTS" />
             </div>
           </section>
         }

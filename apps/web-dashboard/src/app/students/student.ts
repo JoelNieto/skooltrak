@@ -19,6 +19,7 @@ import { Router, RouterLink } from '@angular/router';
 import { PersonPhoto } from '../core/person-photo';
 import { ProfilePhotoEditor } from '../core/profile-photo-editor';
 import { isValidId } from '../core/validators';
+import { ChangeRequestsStore } from './change-request';
 import { consentBadge } from './photo-consent';
 import { StudentPhotoProposal } from './photo-proposal';
 import StudentActivity from './student-activity';
@@ -77,6 +78,8 @@ import { StudentStats } from './student-stats';
     UiTabPanel,
     UiTabs,
   ],
+  // One fetch of the guardian's change requests, shared by the four sections that offer *Solicitar cambio*.
+  providers: [ChangeRequestsStore],
   template: `
     @if (studentResource.isLoading()) {
       <lib-loader />
@@ -251,6 +254,13 @@ export default class Student {
   public studentResource = httpResource<StudentProfile | null>(() =>
     isValidId(this.id()) ? `/api/v1/students/${this.id()}` : undefined,
   );
+
+  constructor() {
+    // Only the child's guardian has requests to show (PPL-002 FR .13); everyone else never asks.
+    inject(ChangeRequestsStore).connect(
+      computed(() => (isValidId(this.id()) && this.studentResource.value()?.viewer === 'guardian' ? this.id() : null)),
+    );
+  }
 
   /** The four stats (FR .3); read in parallel with the profile. */
   public summaryResource = httpResource<StudentSummary>(() =>

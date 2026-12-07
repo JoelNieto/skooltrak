@@ -32,6 +32,7 @@ import type {
   AdminHomeControllerAttentionParams,
   AdminHomeControllerKpisParams,
   AdminHomeControllerTodayParams,
+  ApplyChangeRequestInput,
   AssignInboxInput,
   AssignmentSubmissionsControllerMyAssignmentSubmissionParams,
   AssignmentsControllerFindAssignmentByCourseIdParams,
@@ -46,6 +47,8 @@ import type {
   AuthSessionControllerLoginBody,
   AvatarUploadUrlInput,
   BulkCreateStudyPlansInput,
+  ChangeRequestView,
+  ChangeRequestsControllerListParams,
   CheckoutInput,
   CheckoutStoreInput,
   ClassGroupsControllerCountParams,
@@ -71,6 +74,7 @@ import type {
   CreateAssignmentInput,
   CreateAssignmentSubmissionInput,
   CreateAttendanceSessionInput,
+  CreateChangeRequestInput,
   CreateChannelInput,
   CreateChannelPostInput,
   CreateChannelReplyInput,
@@ -146,6 +150,7 @@ import type {
   InviteStaffInput,
   LinkChildInput,
   MentionableAssignment,
+  MyChangeRequestsView,
   NotificationsControllerListParams,
   OrganizationsControllerListInvitationsParams,
   OrganizationsControllerListMembersParams,
@@ -169,6 +174,7 @@ import type {
   ReasonInput,
   RegisterDeviceInput,
   RegisterPaymentInput,
+  RejectChangeRequestInput,
   RejectProposalInput,
   RemoveShareInput,
   ReportDirectInput,
@@ -6990,6 +6996,199 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
     return this.http.put<TData>(
       `/api/v1/households/${id}`,
       updateHouseholdInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Ask the school to change a section of the guardian's child (replaces the guardian's open request for it)
+ */
+ studentChangeRequestsControllerCreate<TData = ChangeRequestView>(id: string,
+    createChangeRequestInput: CreateChangeRequestInput, options?: HttpClientBodyOptions): Observable<TData>;
+ studentChangeRequestsControllerCreate<TData = ChangeRequestView>(id: string,
+    createChangeRequestInput: CreateChangeRequestInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ studentChangeRequestsControllerCreate<TData = ChangeRequestView>(id: string,
+    createChangeRequestInput: CreateChangeRequestInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  studentChangeRequestsControllerCreate<TData = ChangeRequestView>(
+    id: string,
+    createChangeRequestInput: CreateChangeRequestInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/students/${id}/change-requests`,
+      createChangeRequestInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/students/${id}/change-requests`,
+      createChangeRequestInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/students/${id}/change-requests`,
+      createChangeRequestInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary The caller's change requests for the child, newest first (replaced ones are their history)
+ */
+ studentChangeRequestsControllerMine<TData = MyChangeRequestsView>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ studentChangeRequestsControllerMine<TData = MyChangeRequestsView>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ studentChangeRequestsControllerMine<TData = MyChangeRequestsView>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  studentChangeRequestsControllerMine<TData = MyChangeRequestsView>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/students/${id}/change-requests`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/students/${id}/change-requests`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/students/${id}/change-requests`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Change requests of the caller's organization they may review (default: open), oldest first
+ */
+ changeRequestsControllerList<TData = void>(params?: ChangeRequestsControllerListParams, options?: HttpClientBodyOptions): Observable<TData>;
+ changeRequestsControllerList<TData = void>(params?: ChangeRequestsControllerListParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ changeRequestsControllerList<TData = void>(params?: ChangeRequestsControllerListParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  changeRequestsControllerList<TData = void>(
+    params?: ChangeRequestsControllerListParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/change-requests`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/change-requests`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/change-requests`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
+    );
+  }
+
+/**
+ * @summary Apply a request through the direct save; 409 with the current and proposed values when a field changed since it was sent, unless confirm is true
+ */
+ changeRequestsControllerApply<TData = ChangeRequestView>(id: string,
+    applyChangeRequestInput: ApplyChangeRequestInput, options?: HttpClientBodyOptions): Observable<TData>;
+ changeRequestsControllerApply<TData = ChangeRequestView>(id: string,
+    applyChangeRequestInput: ApplyChangeRequestInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ changeRequestsControllerApply<TData = ChangeRequestView>(id: string,
+    applyChangeRequestInput: ApplyChangeRequestInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  changeRequestsControllerApply<TData = ChangeRequestView>(
+    id: string,
+    applyChangeRequestInput: ApplyChangeRequestInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/change-requests/${id}/apply`,
+      applyChangeRequestInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/change-requests/${id}/apply`,
+      applyChangeRequestInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/change-requests/${id}/apply`,
+      applyChangeRequestInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Reject a request with a reason shown to the guardian
+ */
+ changeRequestsControllerReject<TData = ChangeRequestView>(id: string,
+    rejectChangeRequestInput: RejectChangeRequestInput, options?: HttpClientBodyOptions): Observable<TData>;
+ changeRequestsControllerReject<TData = ChangeRequestView>(id: string,
+    rejectChangeRequestInput: RejectChangeRequestInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ changeRequestsControllerReject<TData = ChangeRequestView>(id: string,
+    rejectChangeRequestInput: RejectChangeRequestInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  changeRequestsControllerReject<TData = ChangeRequestView>(
+    id: string,
+    rejectChangeRequestInput: RejectChangeRequestInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/change-requests/${id}/reject`,
+      rejectChangeRequestInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/change-requests/${id}/reject`,
+      rejectChangeRequestInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/change-requests/${id}/reject`,
+      rejectChangeRequestInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

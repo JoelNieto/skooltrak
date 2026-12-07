@@ -43,6 +43,20 @@ export function personalDataNote(student: Pick<StudentProfile, 'sections'>): str
                 <dt class="text-ink-muted">Nombre completo</dt>
                 <dd class="text-ink sm:col-span-2">{{ student().fullName }}</dd>
               </div>
+              <div class="grid gap-1 py-3 sm:grid-cols-3 sm:gap-4">
+                <dt class="text-ink-muted">Nombre preferido</dt>
+                <dd class="text-ink sm:col-span-2" data-testid="preferred-name">{{ student().preferredName || '—' }}</dd>
+              </div>
+              <div class="grid gap-1 py-3 sm:grid-cols-3 sm:gap-4">
+                <dt class="text-ink-muted">Fecha de ingreso</dt>
+                <dd class="text-ink sm:col-span-2" data-testid="enrolled-at">
+                  {{ student().enrolledAt ? (student().enrolledAt | date: 'dd/MM/yyyy' : 'UTC') : '—' }}
+                </dd>
+              </div>
+              <div class="grid gap-1 py-3 sm:grid-cols-3 sm:gap-4">
+                <dt class="text-ink-muted">Código</dt>
+                <dd class="font-mono text-ink sm:col-span-2" data-testid="student-code-row">{{ student().studentCode || '—' }}</dd>
+              </div>
               @if (student().sections.documentId !== 'none') {
                 <div class="grid gap-1 py-3 sm:grid-cols-3 sm:gap-4">
                   <dt class="text-ink-muted">Documento de identidad</dt>

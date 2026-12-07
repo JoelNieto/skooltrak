@@ -26,10 +26,9 @@ import StudentAttendanceReport from './student-attendance-report';
 import { StudentGrades } from './student-grades';
 import { StudentHealth } from './student-health';
 import {
-  ageInYears,
-  ageLabel,
   ENROLLMENT_LABELS,
   ENROLLMENT_TONES,
+  identityLine,
   photoActionLabel,
   photoCaption,
   resolveTab,
@@ -110,8 +109,8 @@ import { StudentStats } from './student-stats';
 
               <div class="flex min-w-0 flex-[1_1_16rem] flex-col gap-2">
                 <h1 id="student-name" class="type-heading-lg">{{ student.name }}</h1>
-                @if (ageOf(student); as age) {
-                  <p class="text-ink-muted" data-testid="student-age">{{ age }}</p>
+                @if (identityOf(student); as line) {
+                  <p class="text-ink-muted" data-testid="student-identity">{{ line }}</p>
                 }
                 <div class="flex flex-wrap items-center gap-2">
                   @if (student.classGroup; as group) {
@@ -120,6 +119,9 @@ import { StudentStats } from './student-stats';
                     <span class="text-sm text-ink-subtle">Sin grupo asignado</span>
                   }
                   <span uiBadge [tone]="statusTone(student)" data-testid="enrollment-status">{{ statusLabel(student) }}</span>
+                  @if (student.studentCode) {
+                    <span uiBadge tone="neutral" class="font-mono" data-testid="student-code">{{ student.studentCode }}</span>
+                  }
                   @if (photoBadge(); as badge) {
                     <span uiBadge size="sm" [tone]="badge.tone" data-testid="photo-consent-badge">{{ badge.label }}</span>
                   }
@@ -278,9 +280,9 @@ export default class Student {
     return photoCaption(student.viewer, consent);
   }
 
-  /** Age from the birth date, only for rows that receive it (a teacher gets day and month). */
-  ageOf(student: StudentProfile) {
-    return student.sections.birthDate === 'full' ? ageLabel(ageInYears(student.birthDate)) : '';
+  /** "Le dicen “Anita” · 9 años": the preferred name for every row, the age only for rows that get the birth date. */
+  identityOf(student: StudentProfile) {
+    return identityLine(student);
   }
 
   groupChip(student: StudentProfile) {

@@ -1,0 +1,334 @@
+// Serve the auth guards/decorators from source (the `@/auth` barrel loads better-auth's ESM build)
+// and stub every heavy collaborator of the students module.
+jest.mock('@thallesp/nestjs-better-auth', () => ({ Session: () => () => undefined }));
+jest.mock('../../../../../libs/auth/src/lib/prisma.service', () => ({ PrismaService: class {} }));
+jest.mock('@/auth', () => ({
+  ...jest.requireActual('../../../../../libs/auth/src/lib/auth.guard'),
+  ...jest.requireActual('../../../../../libs/auth/src/lib/permissions/permissions.constants'),
+  AuthService: class {},
+  OnboardingStep: {},
+  sendUserInvitation: jest.fn(),
+}));
+jest.mock('@/api-contracts', () => ({ FetchDataQueryDto: class {}, PaginatedResponseDto: class {} }));
+jest.mock('@/shared', () => ({ TransformDateToNoon: () => () => undefined }));
+jest.mock('@prisma/adapter-pg', () => ({ PrismaPg: class {} }));
+jest.mock('@generated/prisma', () => ({
+  PrismaClient: class {
+    options: unknown;
+    constructor(options: unknown) {
+      this.options = options;
+    }
+  },
+  Prisma: {},
+}));
+jest.mock('bcrypt', () => ({ hashSync: () => 'hash' }));
+jest.mock('qrcode', () => ({}));
+jest.mock('../grades/grades.service', () => ({ GradesService: class {} }));
+jest.mock('./student-summary.service', () => ({ StudentSummaryService: class {} }));
+jest.mock('../courses/course-roster', () => ({
+  ...jest.requireActual('../courses/course-roster'),
+  syncStudentPlan: jest.fn(async () => undefined),
+}));
+
+import { BadRequestException, Logger } from '@nestjs/common';
+import { formatStudentCode, nextStudentCode } from './student-code';
+import { isPkPlan } from './student-level';
+import { missingStudentFields } from './student-required';
+import { PK_NO_ACCESS, StudentsService } from './students.service';
+import { StudentsController } from './students.controller';
+
+/**
+ * PPL-002-S02: the student code (BR .1), the required fields (BR .2) and the PK rule (BR .3).
+ */
+
+beforeAll(() => {
+  jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+});
+
+const COMPLETE = {
+  organizationId: 'ignored',
+  schoolId: 'SC1',
+  classGroupId: 'G1',
+  firstName: 'Ana',
+  fatherName: 'Pérez',
+  documentId: '8-123-4567',
+  birthDate: new Date('2015-05-01T12:00:00Z'),
+  gender: 'FEMALE',
+};
+
+/** A database whose sequence increments atomically per organization, as the upsert does. */
+function fakePrisma(options: { pk?: boolean; counters?: Record<string, number> } = {}) {
+  const counters: Record<string, number> = options.counters ?? {};
+  const created: Record<string, any>[] = [];
+  const queryRaw = jest.fn(async (_strings: unknown, organizationId: string) => {
+    // Never awaits between read and write: the atomic increment.
+    counters[organizationId] = (counters[organizationId] ?? 0) + 1;
+    return [{ lastValue: counters[organizationId] }];
+  });
+  const plan = options.pk ? { name: 'Pre-Kínder', shortName: 'PK', degree: { name: 'Preescolar', shortName: 'PRE' } } : { name: '3° Primaria', shortName: '3P', degree: { name: 'Primaria', shortName: 'PRI' } };
+  const tx = {
+    $queryRaw: queryRaw,
+    student: {
+      create: jest.fn(async ({ data }: { data: Record<string, any> }) => {
+        const row = { id: `s${created.length + 1}`, classGroup: null, user: null, parents: [], ...data };
+        created.push(row);
+        return row;
+      }),
+    },
+  };
+  const prisma = {
+    ...tx,
+    school: { findFirst: jest.fn(async () => ({ id: 'SC1' })) },
+    classGroup: {
+      findFirst: jest.fn(async () => ({ id: 'G1' })),
+      findUnique: jest.fn(async () => ({ schoolId: 'SC1', organizationId: 'org-1', studyPlan: plan })),
+    },
+    role: { findFirstOrThrow: jest.fn(async () => ({ id: 'role-student' })) },
+    organization: { findUnique: jest.fn(async () => ({ name: 'Colegio' })) },
+    user: { findUnique: jest.fn(async () => null), create: jest.fn(), update: jest.fn() },
+    account: { create: jest.fn() },
+    studentClassGroupHistory: { updateMany: jest.fn(), create: jest.fn() },
+    $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn(tx)),
+  };
+  // `student.findUnique` (enrollment-code uniqueness) and the rest of the student delegate.
+  Object.assign(prisma.student, { findUnique: jest.fn(async () => null) });
+  return { prisma, tx, created, counters };
+}
+
+function build(prisma: unknown, organizationId = 'org-1') {
+  const user = { userId: 'u-admin', role: 'ORG_ADMIN', organizationId, permissions: [] };
+  return new StudentsService(prisma as never, { requestMagicLink: jest.fn() } as never, { user } as never);
+}
+
+describe('student code', () => {
+  it('formats ALU-{year}-{sequence} with at least four digits', () => {
+    expect(formatStudentCode(2026, 1)).toBe('ALU-2026-0001');
+    expect(formatStudentCode(2026, 142)).toBe('ALU-2026-0142');
+    expect(formatStudentCode(2027, 12345)).toBe('ALU-2027-12345');
+  });
+
+  it('takes the next number of the organization and the year of the call', async () => {
+    const { tx } = fakePrisma({ counters: { 'org-1': 141 } });
+    expect(await nextStudentCode(tx as never, 'org-1', 2026)).toBe('ALU-2026-0142');
+    // A new year continues the same sequence.
+    expect(await nextStudentCode(tx as never, 'org-1', 2027)).toBe('ALU-2027-0143');
+  });
+
+  it('keeps one sequence per organization', async () => {
+    const { tx } = fakePrisma();
+    expect(await nextStudentCode(tx as never, 'org-1', 2026)).toBe('ALU-2026-0001');
+    expect(await nextStudentCode(tx as never, 'org-2', 2026)).toBe('ALU-2026-0001');
+    expect(await nextStudentCode(tx as never, 'org-1', 2026)).toBe('ALU-2026-0002');
+  });
+
+  it('upserts the counter in one statement, starting after the existing students', async () => {
+    const { tx } = fakePrisma();
+    await nextStudentCode(tx as never, 'org-1');
+    const [strings] = tx.$queryRaw.mock.calls[0] as unknown as [string[]];
+    const sql = strings.join('?');
+    expect(sql).toContain('ON CONFLICT ("organizationId")');
+    expect(sql).toContain('"lastValue" + 1');
+    expect(sql).toContain('RETURNING "lastValue"');
+    expect(sql).toContain('COUNT(*)');
+  });
+});
+
+describe('create student', () => {
+  it('assigns the next code of the caller organization in the create transaction', async () => {
+    const { prisma, tx, created } = fakePrisma({ counters: { 'org-1': 141 } });
+    await build(prisma).create(COMPLETE as never);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(created[0]['studentCode']).toBe(formatStudentCode(new Date().getFullYear(), 142));
+    expect(created[0]['organizationId']).toBe('org-1');
+  });
+
+  it('ignores a code sent by the client', async () => {
+    const { prisma, created } = fakePrisma();
+    await build(prisma).create({ ...COMPLETE, studentCode: 'ALU-1999-9999' } as never);
+    expect(created[0]['studentCode']).toBe(formatStudentCode(new Date().getFullYear(), 1));
+  });
+
+  it('gives two concurrent creates different codes', async () => {
+    const { prisma, created } = fakePrisma();
+    await Promise.all([build(prisma).create(COMPLETE as never), build(prisma).create({ ...COMPLETE, firstName: 'Luis' } as never)]);
+    const codes = created.map((s) => s['studentCode']);
+    expect(new Set(codes).size).toBe(2);
+  });
+
+  it('stores blank optional names and phone as null, and the preferred name and enrollment date', async () => {
+    const { prisma, created } = fakePrisma();
+    await build(prisma).create({
+      ...COMPLETE,
+      middleName: '  ',
+      motherName: '',
+      phone: '',
+      preferredName: 'Anita',
+      enrolledAt: '2026-03-02',
+    } as never);
+    expect(created[0]).toMatchObject({ middleName: null, motherName: null, phone: null, preferredName: 'Anita', address: '' });
+    expect(created[0]['enrolledAt']).toEqual(new Date('2026-03-02'));
+  });
+
+  it('answers 400 with the missing fields and writes nothing', async () => {
+    const { prisma } = fakePrisma();
+    const error = await build(prisma)
+      .create({ ...COMPLETE, documentId: '', birthDate: null } as never)
+      .catch((e: BadRequestException) => e);
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect((error as BadRequestException).getResponse()).toMatchObject({
+      statusCode: 400,
+      missingFields: ['documentId', 'birthDate'],
+    });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('requires the group unless the student is a candidate', async () => {
+    const { prisma, created } = fakePrisma();
+    await expect(build(prisma).create({ ...COMPLETE, classGroupId: undefined } as never)).rejects.toMatchObject({
+      response: expect.objectContaining({ missingFields: ['classGroupId'] }),
+    });
+    await build(prisma).create({ ...COMPLETE, classGroupId: undefined, enrollmentStatus: 'CANDIDATE' } as never);
+    expect(created[0]).toMatchObject({ enrollmentStatus: 'CANDIDATE', classGroupId: null });
+  });
+
+  it('refuses a school outside the caller organization as before', async () => {
+    const { prisma } = fakePrisma();
+    prisma.school.findFirst.mockResolvedValueOnce(null as never);
+    await expect(build(prisma).create(COMPLETE as never)).rejects.toMatchObject({ message: expect.stringContaining('organización') });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('refuses login access for a PK group when an email is sent', async () => {
+    const { prisma } = fakePrisma({ pk: true });
+    await expect(build(prisma).create({ ...COMPLETE, email: 'a@x.com' } as never)).rejects.toThrow(PK_NO_ACCESS);
+  });
+});
+
+describe('update student', () => {
+  function updatable(stored: Record<string, unknown> = {}) {
+    const row = { firstName: 'Ana', fatherName: 'Pérez', documentId: '8-1-1', birthDate: new Date(), gender: 'FEMALE', classGroupId: 'G1', enrollmentStatus: 'ACTIVE', ...stored };
+    const update = jest.fn(async ({ data }: { data: unknown }) => ({ id: 'ana', ...(data as object) }));
+    const prisma = {
+      student: {
+        findUnique: jest.fn(async () => ({ organizationId: 'org-1', userId: null, parents: [], classGroup: null })),
+        findUniqueOrThrow: jest.fn(async () => row),
+        update,
+      },
+      classGroup: { findUnique: jest.fn(async () => null) },
+      studentClassGroupHistory: { updateMany: jest.fn(), create: jest.fn() },
+      $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn(prisma)),
+    };
+    return { prisma, update };
+  }
+
+  it('never changes the student code', async () => {
+    const { prisma, update } = updatable();
+    await build(prisma).update('ana', { id: 'ana', studentCode: 'ALU-1999-0001', preferredName: 'Anita' } as never);
+    const [{ data }] = update.mock.calls[0] as unknown as [{ data: Record<string, unknown> }];
+    expect(data).not.toHaveProperty('studentCode');
+    expect(data).toMatchObject({ preferredName: 'Anita' });
+  });
+
+  it('saves the preferred name and enrollment date, and clears an optional name', async () => {
+    const { prisma, update } = updatable();
+    await build(prisma).update('ana', { id: 'ana', middleName: '', enrolledAt: '2026-03-02' } as never);
+    const [{ data }] = update.mock.calls[0] as unknown as [{ data: Record<string, unknown> }];
+    expect(data).toMatchObject({ middleName: null, enrolledAt: new Date('2026-03-02') });
+  });
+
+  it('answers 400 when the saved record would miss a required field', async () => {
+    const { prisma, update } = updatable();
+    await expect(build(prisma).update('ana', { id: 'ana', documentId: '' } as never)).rejects.toMatchObject({
+      response: expect.objectContaining({ missingFields: ['documentId'] }),
+    });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('lets a candidate keep no group, and rejects removing the group of an active student', async () => {
+    const candidate = updatable({ classGroupId: null, enrollmentStatus: 'CANDIDATE' });
+    await build(candidate.prisma).update('ana', { id: 'ana', firstName: 'Ana M' } as never);
+    expect(candidate.update).toHaveBeenCalled();
+
+    const active = updatable();
+    await expect(build(active.prisma).update('ana', { id: 'ana', classGroupId: '' } as never)).rejects.toMatchObject({
+      response: expect.objectContaining({ missingFields: ['classGroupId'] }),
+    });
+  });
+
+  it('refuses another organization as before', async () => {
+    const { prisma } = updatable();
+    await expect(build(prisma, 'org-2').update('ana', { id: 'ana', firstName: 'X' } as never)).rejects.toMatchObject({ status: 403 });
+  });
+});
+
+describe('attach user', () => {
+  function attachable(pk: boolean) {
+    const prisma = {
+      student: {
+        findUnique: jest.fn(async () => ({ organizationId: 'org-1' })),
+        findUniqueOrThrow: jest.fn(async () => ({ id: 'ana', userId: null, firstName: 'Ana', fatherName: 'Pérez', organizationId: 'org-1', classGroupId: 'G1' })),
+      },
+      classGroup: {
+        findUnique: jest.fn(async () => ({
+          studyPlan: pk ? { name: 'Pre-Kínder', shortName: 'PK', degree: { name: 'Preescolar', shortName: 'PRE' } } : { name: '3° Primaria', shortName: '3P', degree: { name: 'Primaria', shortName: 'PRI' } },
+        })),
+      },
+      user: { findUnique: jest.fn(async () => ({ id: 'taken' })) },
+    };
+    return prisma;
+  }
+
+  it('refuses a student of a PK level', async () => {
+    const prisma = attachable(true);
+    await expect(build(prisma).attachUser('ana', { email: 'ana@x.com' })).rejects.toMatchObject({ message: PK_NO_ACCESS, status: 400 });
+    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('goes on for other levels', async () => {
+    const prisma = attachable(false);
+    // The fake email is taken, which is the next check after the PK rule.
+    await expect(build(prisma).attachUser('ana', { email: 'ana@x.com' })).rejects.toThrow('Ya existe un usuario con ese correo');
+  });
+});
+
+describe('PK detection', () => {
+  it.each([
+    [{ name: 'Pre-Kínder' }],
+    [{ name: 'Prekinder' }],
+    [{ name: 'PK' }],
+    [{ name: 'PK-4' }],
+    [{ name: 'Nivel 1', shortName: 'Pre-K' }],
+    [{ name: '1° Preescolar', degree: { name: 'Pre Kínder' } }],
+    [{ name: 'x', degree: { name: 'x', shortName: 'PK' } }],
+  ])('treats %j as PK', (plan) => expect(isPkPlan(plan)).toBe(true));
+
+  it.each([
+    [{ name: 'Kínder' }],
+    [{ name: '3° Primaria', shortName: '3P', degree: { name: 'Primaria', shortName: 'PRI' } }],
+    [{ name: 'Park' }],
+    [null],
+  ])('does not treat %j as PK', (plan) => expect(isPkPlan(plan)).toBe(false));
+});
+
+describe('required fields', () => {
+  it('lists the empty ones in form order', () => {
+    expect(missingStudentFields({ firstName: ' ', gender: 'MALE' })).toEqual(['firstName', 'fatherName', 'documentId', 'birthDate', 'classGroupId']);
+  });
+
+  it('skips the group for a candidate only', () => {
+    expect(missingStudentFields({ ...COMPLETE, classGroupId: null, enrollmentStatus: 'CANDIDATE' })).toEqual([]);
+    expect(missingStudentFields({ ...COMPLETE, classGroupId: null, enrollmentStatus: 'RETIRED' })).toEqual(['classGroupId']);
+  });
+});
+
+describe('students without a middle or maternal name', () => {
+  it('builds the full name from the names that exist', async () => {
+    const studentsService = {
+      findManyByClassGroupId: async () => [{ id: 's1', firstName: 'Ana', middleName: null, fatherName: 'Pérez', motherName: null, user: null }],
+    };
+    const controller = new StudentsController(studentsService as never, {} as never, {} as never, {} as never);
+    const [row] = await controller.findManyByClassGroupId({ user: { role: 'ORG_ADMIN' } } as never, 'G1');
+    expect(row.fullName).toBe('Ana Pérez');
+  });
+});

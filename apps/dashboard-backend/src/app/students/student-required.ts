@@ -1,0 +1,31 @@
+import { BadRequestException } from '@nestjs/common';
+
+/** The student fields BR-PPL-002.2 requires on save, in the order the form shows them. */
+export const REQUIRED_STUDENT_FIELDS = ['firstName', 'fatherName', 'documentId', 'birthDate', 'gender', 'classGroupId'] as const;
+
+export type RequiredStudentField = (typeof REQUIRED_STUDENT_FIELDS)[number];
+
+export const REQUIRED_FIELDS_MESSAGE = 'Faltan campos obligatorios del estudiante';
+
+/**
+ * The required fields a student record leaves empty. The group is not required for a candidate. The study
+ * plan is the group's, so it needs no field of its own; the emergency contact joins with the list in S03.
+ */
+export function missingStudentFields(
+  student: Partial<Record<RequiredStudentField, unknown>> & { enrollmentStatus?: string | null },
+): RequiredStudentField[] {
+  const candidate = student.enrollmentStatus === 'CANDIDATE';
+  return REQUIRED_STUDENT_FIELDS.filter((field) => {
+    if (field === 'classGroupId' && candidate) return false;
+    const value = student[field];
+    return value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
+  });
+}
+
+/** `400` listing `missingFields`, so the form can mark each field and the section that holds it. */
+export function assertStudentComplete(student: Parameters<typeof missingStudentFields>[0]): void {
+  const missingFields = missingStudentFields(student);
+  if (missingFields.length) {
+    throw new BadRequestException({ statusCode: 400, error: 'Bad Request', message: REQUIRED_FIELDS_MESSAGE, missingFields });
+  }
+}

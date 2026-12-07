@@ -13,6 +13,7 @@ import type { ImportEntityType } from '@generated/prisma';
 import * as bcrypt from 'bcrypt';
 import { randomBytes, randomUUID } from 'crypto';
 import Papa from 'papaparse';
+import { nextStudentCode } from '../students/student-code';
 
 export interface RowValidationResult {
   rowNumber: number;
@@ -452,17 +453,19 @@ export class ImportService {
         })
       : null;
 
-    const createdStudent = await this.prisma.student.create({
+    // The student code comes from the organization's sequence, in the same transaction (PPL-002 BR .1).
+    const createdStudent = await this.prisma.$transaction(async (tx) => tx.student.create({
       data: {
+        studentCode: await nextStudentCode(tx, job.organizationId),
         firstName,
-        middleName: String(data.middleName || ''),
+        middleName: String(data.middleName || '') || null,
         fatherName,
-        motherName: String(data.motherName || ''),
+        motherName: String(data.motherName || '') || null,
         documentId,
         birthDate: new Date(String(data.birthDate)),
         gender: this.requireGender(data.gender),
         address: String(data.address || ''),
-        phone: String(data.phone || ''),
+        phone: String(data.phone || '') || null,
         enrollmentStatus: 'ACTIVE',
         bloodType: String(data.bloodType || ''),
         allergies: String(data.allergies || ''),
@@ -475,7 +478,7 @@ export class ImportService {
         classGroupId: classGroup?.id || null,
         enrollmentCode: await this.generateEnrollmentCode(),
       },
-    });
+    }));
 
     // Put the student on their plan's course rosters, as a hand-created student is (ACA-001 FR .20).
     await syncStudentPlan(this.prisma, createdStudent.id, createdStudent.classGroupId);

@@ -1,0 +1,188 @@
+import {
+  changedFields,
+  EMPTY_STUDENT_FORM,
+  firstInvalidField,
+  isPkPlan,
+  mapSaveError,
+  missingRequired,
+  PK_NO_ACCESS,
+  sectionStates,
+  studentArticle,
+  studentRequest,
+  StudentFormModel,
+  unsavedLabel,
+} from './student-form-state';
+
+const COMPLETE: StudentFormModel = {
+  ...EMPTY_STUDENT_FORM,
+  firstName: 'Ana',
+  fatherName: 'Pérez',
+  documentId: '8-123-4567',
+  birthDate: '2015-05-01',
+  gender: 'FEMALE',
+  studyPlanId: 'P1',
+  classGroupId: 'G1',
+};
+
+describe('missing required fields (BR .2)', () => {
+  it('lists every empty required field in form order', () => {
+    expect(missingRequired(EMPTY_STUDENT_FORM)).toEqual(['firstName', 'fatherName', 'documentId', 'birthDate', 'gender', 'studyPlanId', 'classGroupId']);
+  });
+
+  it('is empty for a complete record', () => {
+    expect(missingRequired(COMPLETE)).toEqual([]);
+  });
+
+  it('counts blanks as empty', () => {
+    expect(missingRequired({ ...COMPLETE, firstName: '   ' })).toEqual(['firstName']);
+  });
+
+  it('does not ask a candidate for a plan or a group', () => {
+    expect(missingRequired({ ...COMPLETE, studyPlanId: '', classGroupId: '', enrollmentStatus: 'CANDIDATE' })).toEqual([]);
+    expect(missingRequired({ ...COMPLETE, classGroupId: '', enrollmentStatus: 'RETIRED' })).toEqual(['classGroupId']);
+  });
+
+  it('does not ask for what the caller cannot read', () => {
+    const absent = new Set(['documentId', 'birthDate']);
+    expect(missingRequired({ ...COMPLETE, documentId: '', birthDate: '' }, { absent })).toEqual([]);
+  });
+
+  it('asks for the email once the access is checked', () => {
+    expect(missingRequired({ ...COMPLETE, createAccess: true })).toEqual(['accessEmail']);
+    expect(missingRequired({ ...COMPLETE, createAccess: true }, { accessChecked: false })).toEqual([]);
+    expect(missingRequired({ ...COMPLETE, createAccess: true, accessEmail: 'a@x.com' })).toEqual([]);
+  });
+});
+
+describe('section states (FR .6)', () => {
+  const none = new Set<never>();
+
+  it('marks sections without required fields Opcional and the others Completo', () => {
+    expect(sectionStates({ missing: [], restricted: none })).toEqual({
+      photo: 'optional',
+      identity: 'complete',
+      enrollment: 'complete',
+      family: 'optional',
+      emergency: 'optional',
+      health: 'optional',
+    });
+  });
+
+  it('marks a section Falta when a required field of it is empty', () => {
+    const states = sectionStates({ missing: ['documentId', 'classGroupId'], restricted: none });
+    expect(states.identity).toBe('missing');
+    expect(states.enrollment).toBe('missing');
+    expect(states.family).toBe('optional');
+  });
+
+  it('puts the access email under Matrícula', () => {
+    expect(sectionStates({ missing: ['accessEmail'], restricted: none }).enrollment).toBe('missing');
+  });
+
+  it('marks a restricted section Restringido, even with nothing to fill', () => {
+    const states = sectionStates({ missing: [], restricted: new Set(['health', 'photo'] as const) });
+    expect(states.health).toBe('restricted');
+    expect(states.photo).toBe('restricted');
+    expect(states.identity).toBe('complete');
+  });
+
+  it('follows the form: filling a field turns Falta into Completo', () => {
+    const before = sectionStates({ missing: missingRequired({ ...COMPLETE, documentId: '' }), restricted: none });
+    const after = sectionStates({ missing: missingRequired(COMPLETE), restricted: none });
+    expect([before.identity, after.identity]).toEqual(['missing', 'complete']);
+  });
+});
+
+describe('unsaved changes', () => {
+  it('counts the fields that differ from the saved ones', () => {
+    expect(changedFields(COMPLETE, COMPLETE)).toEqual([]);
+    const edited = { ...COMPLETE, firstName: 'Ana M', preferredName: 'Anita', phone: '6000-0000' };
+    expect(changedFields(COMPLETE, edited)).toEqual(['firstName', 'preferredName', 'phone']);
+  });
+
+  it('stops counting a field that goes back to its saved value', () => {
+    expect(changedFields(COMPLETE, { ...COMPLETE, firstName: 'X' })).toHaveLength(1);
+    expect(changedFields(COMPLETE, { ...COMPLETE, firstName: 'Ana' })).toHaveLength(0);
+  });
+
+  it('counts the access checkbox as one change', () => {
+    expect(changedFields(COMPLETE, { ...COMPLETE, createAccess: true })).toEqual(['createAccess']);
+  });
+
+  it('words the bar: nothing, one, many', () => {
+    expect(unsavedLabel(0)).toBe('');
+    expect(unsavedLabel(1)).toBe('1 cambio sin guardar');
+    expect(unsavedLabel(3)).toBe('3 cambios sin guardar');
+  });
+});
+
+describe('mapping a failed save onto the form', () => {
+  it('puts each missing field on its field', () => {
+    const errors = mapSaveError({ status: 400, error: { message: 'Faltan campos', missingFields: ['documentId', 'birthDate'] } });
+    expect(Object.keys(errors.fields)).toEqual(['documentId', 'birthDate']);
+    expect(errors.fields.documentId).toBe('La cédula es requerida');
+    expect(errors.message).toBeNull();
+  });
+
+  it('puts the PK refusal on the access checkbox', () => {
+    expect(mapSaveError({ status: 400, error: { message: PK_NO_ACCESS } })).toEqual({ fields: { createAccess: PK_NO_ACCESS }, message: null });
+  });
+
+  it('puts a taken email on the access email', () => {
+    const errors = mapSaveError({ status: 409, error: { message: 'Ya existe un usuario con ese correo' } });
+    expect(errors.fields.accessEmail).toBe('Ya existe un usuario con ese correo');
+  });
+
+  it('ignores field names it does not know and keeps other errors as a message', () => {
+    expect(mapSaveError({ status: 400, error: { message: ['a', 'b'] } })).toEqual({ fields: {}, message: 'a. b' });
+    expect(mapSaveError({ status: 500, error: {} }).message).toBe('Error al guardar el alumno');
+    expect(mapSaveError(new Error('sin red')).message).toBe('sin red');
+  });
+
+  it('picks the first invalid field in form order for the focus', () => {
+    expect(firstInvalidField(['classGroupId', 'documentId', 'accessEmail'])).toBe('documentId');
+    expect(firstInvalidField([])).toBeNull();
+  });
+});
+
+describe('student request', () => {
+  const options = { absent: new Set<string>(), canEditHealth: true };
+
+  it('leaves the form-only fields out and sends the group as null when empty', () => {
+    const request = studentRequest({ ...COMPLETE, classGroupId: '', createAccess: true, accessEmail: 'a@x.com' }, options);
+    expect(request).not.toHaveProperty('studyPlanId');
+    expect(request).not.toHaveProperty('createAccess');
+    expect(request).not.toHaveProperty('accessEmail');
+    expect(request).not.toHaveProperty('studentCode');
+    expect(request['classGroupId']).toBeNull();
+  });
+
+  it('sends the dates as dates, and no birth date when empty', () => {
+    const request = studentRequest({ ...COMPLETE, enrolledAt: '2026-03-02' }, options);
+    expect(request['birthDate']).toEqual(new Date('2015-05-01'));
+    expect(request['enrolledAt']).toEqual(new Date('2026-03-02'));
+    expect(studentRequest({ ...COMPLETE, birthDate: '' }, options)['birthDate']).toBeUndefined();
+  });
+
+  it('never sends fields the caller could not read, or health without permission', () => {
+    const request = studentRequest(COMPLETE, { absent: new Set(['documentId', 'phone']), canEditHealth: false });
+    for (const field of ['documentId', 'phone', 'bloodType', 'allergies', 'medicalNotes']) expect(request).not.toHaveProperty(field);
+    expect(request).toHaveProperty('firstName');
+  });
+});
+
+describe('PK and wording', () => {
+  it('recognises PK plans by plan and degree names', () => {
+    expect(isPkPlan({ name: 'Pre-Kínder' })).toBe(true);
+    expect(isPkPlan({ name: 'Nivel 1', degree: { shortName: 'PK' } })).toBe(true);
+    expect(isPkPlan({ name: 'Kínder' })).toBe(false);
+    expect(isPkPlan({ name: '3° Primaria', degree: { name: 'Primaria' } })).toBe(false);
+    expect(isPkPlan(null)).toBe(false);
+  });
+
+  it('says la or el for the access checkbox', () => {
+    expect(studentArticle('FEMALE')).toBe('la');
+    expect(studentArticle('MALE')).toBe('el');
+    expect(studentArticle('')).toBe('el/la');
+  });
+});

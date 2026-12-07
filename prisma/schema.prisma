@@ -48,6 +48,7 @@ model Organization {
   channels                 Channel[]
   notifications            Notification[]
   photoProposals           StudentPhotoProposal[]
+  studentCodeSequence      StudentCodeSequence?
   directConversations      DirectConversation[]
   familyAccounts           FamilyAccount[]
   payments                 Payment[]
@@ -513,9 +514,15 @@ model ClassGroup {
 model Student {
   id                        String                     @id @default(cuid())
   firstName                 String
-  middleName                String
+  middleName                String?
   fatherName                String
-  motherName                String
+  motherName                String?
+  /// PPL-002 FR .7: what the student is called in class and in the app.
+  preferredName             String?
+  /// PPL-002 BR .1: `ALU-{year}-{sequence}`, generated on create, one sequence per organization, read-only afterwards.
+  studentCode               String
+  /// PPL-002 FR .8: when the student joined the school.
+  enrolledAt                DateTime?
   documentId                String
   /// Per-student enrollment/invite code used by parents to self-link (reusable, regenerable)
   enrollmentCode            String?                    @unique
@@ -532,7 +539,7 @@ model Student {
   birthDate                 DateTime
   gender                    Gender
   address                   String
-  phone                     String
+  phone                     String?
   enrollmentStatus          EnrollmentStatus           @default(ACTIVE)
   bloodType                 String                     @default("")
   allergies                 String                     @default("")
@@ -559,7 +566,17 @@ model Student {
   photoConsent              StudentPhotoConsent?
   photoProposals            StudentPhotoProposal[]
 
+  @@unique([organizationId, studentCode])
   @@map("students")
+}
+
+/// PPL-002 BR .1: the last student number issued in an organization. Only ever incremented, so numbers are never reused.
+model StudentCodeSequence {
+  organizationId String       @id
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  lastValue      Int          @default(0)
+
+  @@map("student_code_sequences")
 }
 
 model Parent {

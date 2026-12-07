@@ -6,9 +6,12 @@ export class UserStudent
 {
     id: string;
     firstName: string;
-    middleName: string;
+    middleName: string | null;
     fatherName: string;
-    motherName: string;
+    motherName: string | null;
+    preferredName: string | null;
+    studentCode: string;
+    enrolledAt: Date | null;
     documentId: string;
     enrollmentCode: string | null;
     enrollmentCodeGeneratedAt: Date | null;
@@ -23,7 +26,7 @@ export class UserStudent
     birthDate: Date;
     gender: $Enums.Gender;
     address: string;
-    phone: string;
+    phone: string | null;
     enrollmentStatus: $Enums.EnrollmentStatus;
     bloodType: string;
     allergies: string;

@@ -1,0 +1,314 @@
+/**
+ * The state rules of the student form (PPL-002 FR .6 to .8, BR .2, .3), kept apart from the component so
+ * they are plain functions: the sections and their menu states, what is missing, the unsaved-change
+ * count and how a server error lands on the fields.
+ */
+
+/** The sections of this slice; Apoyos (7) joins with PPL-002-S05. */
+export type FormSectionId = 'photo' | 'identity' | 'enrollment' | 'family' | 'emergency' | 'health';
+
+export interface FormSection {
+  id: FormSectionId;
+  /** Shown as "N · Label" on the card and in the menu. */
+  number: number;
+  label: string;
+  title: string;
+  description: string;
+}
+
+export const FORM_SECTIONS: readonly FormSection[] = [
+  {
+    id: 'photo',
+    number: 1,
+    label: 'Foto',
+    title: 'Foto oficial y consentimiento',
+    description: 'La foto la gestiona la escuela. Sin consentimiento del acudiente, Skooltrak muestra iniciales.',
+  },
+  {
+    id: 'identity',
+    number: 2,
+    label: 'Identidad',
+    title: 'Identidad',
+    description: 'Nombres como aparecen en la cédula o el certificado de nacimiento.',
+  },
+  {
+    id: 'enrollment',
+    number: 3,
+    label: 'Matrícula',
+    title: 'Matrícula',
+    description: 'Dónde estudia este año y cómo entra a Skooltrak.',
+  },
+  { id: 'family', number: 4, label: 'Familia', title: 'Familia', description: 'Acudientes y dirección de la familia.' },
+  {
+    id: 'emergency',
+    number: 5,
+    label: 'Emergencia',
+    title: 'Contactos de emergencia',
+    description: 'Persona a contactar en caso de emergencia.',
+  },
+  { id: 'health', number: 6, label: 'Salud', title: 'Salud', description: 'Datos médicos relevantes del estudiante.' },
+];
+
+/** What the form edits. Dates are `YYYY-MM-DD`. `accessEmail` is only for the "Crear acceso" checkbox. */
+export interface StudentFormModel {
+  firstName: string;
+  middleName: string;
+  fatherName: string;
+  motherName: string;
+  preferredName: string;
+  documentId: string;
+  birthDate: string;
+  gender: string;
+  /** The group's study plan: it filters the groups and is saved through the group. */
+  studyPlanId: string;
+  classGroupId: string;
+  enrolledAt: string;
+  phone: string;
+  enrollmentStatus: string;
+  createAccess: boolean;
+  accessEmail: string;
+  address: string;
+  emergencyContactName: string;
+  emergencyContactPhone: string;
+  bloodType: string;
+  allergies: string;
+  medicalNotes: string;
+}
+
+export type FormField = keyof StudentFormModel;
+
+export const EMPTY_STUDENT_FORM: StudentFormModel = {
+  firstName: '',
+  middleName: '',
+  fatherName: '',
+  motherName: '',
+  preferredName: '',
+  documentId: '',
+  birthDate: '',
+  gender: '',
+  studyPlanId: '',
+  classGroupId: '',
+  enrolledAt: '',
+  phone: '',
+  enrollmentStatus: 'ACTIVE',
+  createAccess: false,
+  accessEmail: '',
+  address: '',
+  emergencyContactName: '',
+  emergencyContactPhone: '',
+  bloodType: '',
+  allergies: '',
+  medicalNotes: '',
+};
+
+/** Which section holds each field, in the order the form shows them (the first invalid one takes the focus). */
+export const FIELD_SECTIONS: Record<FormField, FormSectionId> = {
+  firstName: 'identity',
+  middleName: 'identity',
+  fatherName: 'identity',
+  motherName: 'identity',
+  preferredName: 'identity',
+  documentId: 'identity',
+  birthDate: 'identity',
+  gender: 'identity',
+  enrolledAt: 'enrollment',
+  studyPlanId: 'enrollment',
+  classGroupId: 'enrollment',
+  phone: 'enrollment',
+  enrollmentStatus: 'enrollment',
+  createAccess: 'enrollment',
+  accessEmail: 'enrollment',
+  address: 'family',
+  emergencyContactName: 'emergency',
+  emergencyContactPhone: 'emergency',
+  bloodType: 'health',
+  allergies: 'health',
+  medicalNotes: 'health',
+};
+
+export const FORM_FIELD_ORDER = Object.keys(FIELD_SECTIONS) as FormField[];
+
+/** Fields of the role-dependent sections: the profile omits them when the caller can't read them. */
+export const PROFILE_SECTION_FIELDS = [
+  'documentId',
+  'birthDate',
+  'address',
+  'phone',
+  'bloodType',
+  'allergies',
+  'medicalNotes',
+  'emergencyContactName',
+  'emergencyContactPhone',
+] as const satisfies readonly FormField[];
+
+/** Fields of the Salud section, never sent when the caller can't edit health. */
+export const HEALTH_FIELDS = ['bloodType', 'allergies', 'medicalNotes'] as const satisfies readonly FormField[];
+
+/** Fields that exist only in the form: they are not part of the student record. */
+const FORM_ONLY_FIELDS = ['studyPlanId', 'createAccess', 'accessEmail'] as const satisfies readonly FormField[];
+
+export const REQUIRED_MESSAGES: Partial<Record<FormField, string>> = {
+  firstName: 'Primer nombre es requerido',
+  fatherName: 'Apellido paterno es requerido',
+  documentId: 'La cédula es requerida',
+  birthDate: 'Fecha de nacimiento es requerida',
+  gender: 'Género es requerido',
+  studyPlanId: 'Elige un plan de estudios',
+  classGroupId: 'Elige un grupo, o marca al estudiante como candidato',
+  accessEmail: 'Escribe el correo del estudiante',
+};
+
+const REQUIRED_FIELDS = ['firstName', 'fatherName', 'documentId', 'birthDate', 'gender', 'studyPlanId', 'classGroupId'] as const;
+
+/**
+ * The required fields (BR .2) the form still has empty, in form order. The plan and the group aren't
+ * required for a candidate. Fields the caller can't read (`absent`) aren't asked: the server keeps what it
+ * holds. The access email is required once "Crear acceso" is checked.
+ */
+export function missingRequired(
+  model: Pick<StudentFormModel, FormField>,
+  options: { absent?: ReadonlySet<string>; accessChecked?: boolean } = {},
+): FormField[] {
+  const candidate = model.enrollmentStatus === 'CANDIDATE';
+  const wanted: FormField[] = REQUIRED_FIELDS.filter((field) => {
+    if (options.absent?.has(field)) return false;
+    return !(candidate && (field === 'studyPlanId' || field === 'classGroupId'));
+  });
+  if (options.accessChecked ?? model.createAccess) wanted.push('accessEmail');
+  return FORM_FIELD_ORDER.filter((field) => wanted.includes(field) && isBlank(model[field]));
+}
+
+function isBlank(value: string | boolean): boolean {
+  return typeof value === 'string' ? value.trim() === '' : !value;
+}
+
+export type SectionState = 'complete' | 'missing' | 'restricted' | 'optional';
+
+export const SECTION_STATE_LABELS: Record<SectionState, string> = {
+  complete: 'Completo',
+  missing: 'Falta',
+  restricted: 'Restringido',
+  optional: 'Opcional',
+};
+
+/**
+ * The menu state of each section, from the form and not from roles: *Restringido* when the caller can't
+ * edit it, *Falta* when a required field of it is empty or refused by the server, *Completo* when it has
+ * required fields and all are filled, else *Opcional*.
+ */
+export function sectionStates(input: {
+  missing: readonly FormField[];
+  restricted: ReadonlySet<FormSectionId>;
+  /** Sections that hold a required field. */
+  required?: ReadonlySet<FormSectionId>;
+}): Record<FormSectionId, SectionState> {
+  const required = input.required ?? new Set<FormSectionId>(['identity', 'enrollment']);
+  const withMissing = new Set(input.missing.map((field) => FIELD_SECTIONS[field]));
+  const states = {} as Record<FormSectionId, SectionState>;
+  for (const { id } of FORM_SECTIONS) {
+    states[id] = input.restricted.has(id)
+      ? 'restricted'
+      : withMissing.has(id)
+        ? 'missing'
+        : required.has(id)
+          ? 'complete'
+          : 'optional';
+  }
+  return states;
+}
+
+/** The fields whose value differs from the saved one. */
+export function changedFields(saved: StudentFormModel, current: StudentFormModel): FormField[] {
+  return FORM_FIELD_ORDER.filter((field) => saved[field] !== current[field]);
+}
+
+/** "3 cambios sin guardar"; empty when there are none (the bar hides it). */
+export function unsavedLabel(count: number): string {
+  if (count <= 0) return '';
+  return count === 1 ? '1 cambio sin guardar' : `${count} cambios sin guardar`;
+}
+
+/** The sentence under the student-code field. */
+export const STUDENT_CODE_HINT = 'Se genera al crear el registro.';
+export const STUDENT_CODE_PENDING = 'Se asigna al guardar';
+
+/** BR .3: the API's refusal for a PK student; the checkbox sits next to it. */
+export const PK_NO_ACCESS = 'Los estudiantes de PK no tienen acceso propio.';
+
+/** `pk`, `pk4`, `pre-k`, `prek`, `pre kinder`, `Pre-Kínder`; not `Kínder` alone. Mirrors the server's rule. */
+const PK_PATTERN = /\b(pk\d*|pre[\s-]?k(inder)?)\b/;
+
+export interface PlanNames {
+  name?: string | null;
+  shortName?: string | null;
+  degree?: { name?: string | null; shortName?: string | null } | null;
+}
+
+/**
+ * Whether a study plan is a PK level, by the names of the plan and its degree (the schema has no level kind).
+ * The checkbox is disabled for it; the API enforces the same rule (BR .3).
+ */
+export function isPkPlan(plan: PlanNames | null | undefined): boolean {
+  if (!plan) return false;
+  return [plan.name, plan.shortName, plan.degree?.name, plan.degree?.shortName].some(
+    (name) => !!name && PK_PATTERN.test(name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()),
+  );
+}
+
+/** "la" or "el", for "Crear acceso a Skooltrak para la estudiante". */
+export function studentArticle(gender: string): string {
+  return gender === 'FEMALE' ? 'la' : gender === 'MALE' ? 'el' : 'el/la';
+}
+
+export interface SaveErrors {
+  /** Messages per field, to show beside it and to mark the section. */
+  fields: Partial<Record<FormField, string>>;
+  /** What can't be put on a field (a network failure, a refusal with no field). */
+  message: string | null;
+}
+
+const GENERIC_ERROR = 'Error al guardar el alumno';
+
+/**
+ * Maps a failed save onto the form: the API's `400` lists `missingFields` (BR .2), the PK refusal belongs to
+ * the "Crear acceso" checkbox (BR .3) and a taken email to the access email. Anything else is a message.
+ */
+export function mapSaveError(error: unknown): SaveErrors {
+  const response = error as { status?: number; error?: { message?: string | string[]; missingFields?: string[] } } | null;
+  const body = response?.error;
+  const fields: SaveErrors['fields'] = {};
+  const known = new Set<string>(FORM_FIELD_ORDER);
+  const missing = (body?.missingFields ?? []).filter((field): field is FormField => known.has(field));
+  for (const field of missing) fields[field] = REQUIRED_MESSAGES[field] ?? 'Revisa este campo';
+  if (missing.length) return { fields, message: null };
+
+  const text = Array.isArray(body?.message) ? body.message.join('. ') : body?.message;
+  if (text === PK_NO_ACCESS) return { fields: { createAccess: text }, message: null };
+  if (response?.status === 409 && text) return { fields: { accessEmail: text }, message: null };
+  return { fields, message: text || (error instanceof Error ? error.message : null) || GENERIC_ERROR };
+}
+
+/** The first field, in form order, that has an error: it takes the focus after a failed save. */
+export function firstInvalidField(fields: Iterable<FormField>): FormField | null {
+  const invalid = new Set(fields);
+  return FORM_FIELD_ORDER.find((field) => invalid.has(field)) ?? null;
+}
+
+/** The request body of the record: the form-only fields stay out and hidden sections are never sent. */
+export function studentRequest(
+  model: StudentFormModel,
+  options: { absent: ReadonlySet<string>; canEditHealth: boolean },
+): Record<string, unknown> {
+  const request: Record<string, unknown> = {};
+  for (const field of FORM_FIELD_ORDER) {
+    if ((FORM_ONLY_FIELDS as readonly string[]).includes(field)) continue;
+    if (options.absent.has(field)) continue;
+    if (!options.canEditHealth && (HEALTH_FIELDS as readonly string[]).includes(field)) continue;
+    request[field] = model[field];
+  }
+  request['classGroupId'] = model.classGroupId || null;
+  request['birthDate'] = model.birthDate ? new Date(model.birthDate) : undefined;
+  request['enrolledAt'] = model.enrolledAt ? new Date(model.enrolledAt) : null;
+  if (options.absent.has('birthDate')) delete request['birthDate'];
+  return request;
+}

@@ -39,7 +39,7 @@ function enrichStudent(s: Student) {
     hasPhoto: !!photoKey,
     initials: `${s.firstName.charAt(0)}${s.fatherName.charAt(0)}`,
     name: `${s.firstName} ${s.fatherName}`,
-    fullName: `${s.firstName} ${s.middleName} ${s.fatherName} ${s.motherName}`,
+    fullName: [s.firstName, s.middleName, s.fatherName, s.motherName].filter(Boolean).join(' '),
     email: s.user?.email,
     color: s.user?.color,
   };

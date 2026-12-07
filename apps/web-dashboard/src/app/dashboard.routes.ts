@@ -12,6 +12,7 @@ import {
 } from './auth/auth.guard';
 import { STORE_ROUTES } from './store/store.routes';
 import { unsavedChangesGuard } from './gradebook/unsaved-changes';
+import { studentFormLeaveGuard } from './students/student-form-leave';
 
 export const DASHBOARD_ROUTES: Route[] = [
   {
@@ -273,6 +274,7 @@ export const DASHBOARD_ROUTES: Route[] = [
       {
         path: 'students/new',
         canActivate: [permissionGuard('MANAGE_STUDENTS')],
+        canDeactivate: [studentFormLeaveGuard],
         loadComponent: () => import('./students/student-form'),
       },
       {
@@ -287,6 +289,7 @@ export const DASHBOARD_ROUTES: Route[] = [
       {
         path: 'students/:id/edit',
         canActivate: [permissionGuard('MANAGE_STUDENTS')],
+        canDeactivate: [studentFormLeaveGuard],
         loadComponent: () => import('./students/student-form'),
       },
       {

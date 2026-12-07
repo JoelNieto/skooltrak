@@ -14,6 +14,7 @@ import { randomUUID } from 'crypto';
 import 'dotenv/config';
 import { PrismaClient, type Gender } from '../../generated/prisma/client.js';
 import { PrismaPg } from '@prisma/adapter-pg';
+import { nextStudentCode } from '../../apps/dashboard-backend/src/app/students/student-code';
 
 const adapter = new PrismaPg({
   connectionString: process.env['DATABASE_URL']!,
@@ -172,6 +173,7 @@ async function main() {
         // Create Student
         await tx.student.create({
           data: {
+            studentCode: await nextStudentCode(tx, school.organizationId),
             firstName: data.firstName,
             middleName: data.middleName,
             fatherName: data.fatherName,

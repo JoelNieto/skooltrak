@@ -433,7 +433,8 @@ export class DirectService {
       take: MAX_MESSAGES,
       include: { sender: PERSON, mentions: MENTION_SELECT },
     });
-    const mentioned = await this.mentions.forReader(me, messages);
+    // ACA-003-S04: a parent's chips open the conversation's child first.
+    const mentioned = await this.mentions.forReader(me, messages, { studentId: conversation.studentId });
     const [openReports, open, officeHours] = await Promise.all([
       this.prisma.directConversationReport.count({ where: { conversationId, resolvedAt: null } }),
       this.isOpen(conversation),

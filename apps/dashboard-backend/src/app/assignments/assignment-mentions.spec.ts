@@ -57,11 +57,17 @@ const schools = [
   { id: 'SCH9', organizationId: 'org-2' },
 ];
 const students = [
-  { id: 'S1', userId: 'u-s1', organizationId: 'org-1', classGroupId: 'G1', courseIds: ['C1'], parentUserIds: ['u-parent'] },
-  { id: 'S3', userId: 'u-s3', organizationId: 'org-1', classGroupId: 'G2', courseIds: ['C1'], parentUserIds: [] },
-  { id: 'S4', userId: 'u-s4', organizationId: 'org-1', classGroupId: 'G2', courseIds: [], parentUserIds: [] },
-  { id: 'S2', userId: 'u-s2', organizationId: 'org-1', classGroupId: 'G3', courseIds: ['C2'], parentUserIds: [] },
-  { id: 'S9', userId: 'u-s9', organizationId: 'org-2', classGroupId: 'G9', courseIds: ['C9'], parentUserIds: [] },
+  { id: 'S1', firstName: 'Ana', userId: 'u-s1', organizationId: 'org-1', classGroupId: 'G1', courseIds: ['C1'], parentUserIds: ['u-parent'] },
+  { id: 'S3', firstName: 'Beto', userId: 'u-s3', organizationId: 'org-1', classGroupId: 'G2', courseIds: ['C1'], parentUserIds: [] },
+  { id: 'S4', firstName: 'Carla', userId: 'u-s4', organizationId: 'org-1', classGroupId: 'G2', courseIds: [], parentUserIds: [] },
+  { id: 'S2', firstName: 'Diego', userId: 'u-s2', organizationId: 'org-1', classGroupId: 'G3', courseIds: ['C2'], parentUserIds: [] },
+  { id: 'S9', firstName: 'Eva', userId: 'u-s9', organizationId: 'org-2', classGroupId: 'G9', courseIds: ['C9'], parentUserIds: [] },
+  // ACA-003-S04: a parent with two children, Zoe (G1) and Luis (G2), both enrolled in C1. The names are
+  // in the opposite order of the ids, so "first by first name" is not "first by id".
+  { id: 'S5', firstName: 'Zoe', userId: 'u-s5', organizationId: 'org-1', classGroupId: 'G1', courseIds: ['C1'], parentUserIds: ['u-two'] },
+  { id: 'S6', firstName: 'Luis', userId: 'u-s6', organizationId: 'org-1', classGroupId: 'G2', courseIds: ['C1'], parentUserIds: ['u-two'] },
+  // Another family's child, in G1 and C1, whose parent has a child in no course: sees nothing.
+  { id: 'S7', firstName: 'Mara', userId: 'u-s7', organizationId: 'org-1', classGroupId: 'G2', courseIds: [], parentUserIds: ['u-none'] },
 ];
 // MAT7-12 exists in SCH1, SCH2 and (another organization) SCH9. MAT7-13 and LEN7-1 only in SCH1.
 type TestAssignment = {
@@ -132,7 +138,7 @@ function fakePrisma(assignments = baseAssignments) {
     },
     assignment: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      findMany: async ({ where, take }: { where: any; take?: number }) => {
+      findMany: async ({ where, take, select }: { where: any; take?: number; select?: any }) => {
         calls.assignmentFindMany++;
         if (where.key) {
           return assignments
@@ -155,11 +161,25 @@ function fakePrisma(assignments = baseAssignments) {
           date: new Date(a.date),
           schoolId: a.schoolId,
           courseId: a.courseId,
-          course: { name: courses.find((c) => c.id === a.courseId)!.name },
-          dates: a.dates.map((classGroupId) => ({
-            classGroupId,
-            date: new Date(a.dateOf?.[classGroupId] ?? a.date),
-          })),
+          course: {
+            name: courses.find((c) => c.id === a.courseId)!.name,
+            organizationId: courses.find((c) => c.id === a.courseId)!.organizationId,
+            // Only when asked for (`select.course.select.enrollments`), like Prisma.
+            ...(select?.course?.select?.enrollments
+              ? {
+                  enrollments: students
+                    .filter((s) => s.courseIds.includes(a.courseId))
+                    .filter((s) => select.course.select.enrollments.where.studentId.in.includes(s.id))
+                    .map((s) => ({ studentId: s.id })),
+                }
+              : {}),
+          },
+          dates: a.dates
+            .filter((g) => !select?.dates?.where || select.dates.where.classGroupId.in.includes(g))
+            .map((classGroupId) => ({
+              classGroupId,
+              date: new Date(a.dateOf?.[classGroupId] ?? a.date),
+            })),
         }));
       },
     },
@@ -174,7 +194,7 @@ function fakePrisma(assignments = baseAssignments) {
             const courseId = where.courseEnrollments?.some?.courseId;
             return !courseId || s.courseIds.includes(courseId);
           })
-          .map((s) => ({ id: s.id, classGroupId: s.classGroupId, organizationId: s.organizationId })),
+          .map((s) => ({ id: s.id, firstName: s.firstName, classGroupId: s.classGroupId, organizationId: s.organizationId })),
       // The context child of `#` suggestions: `{ AND: [{ id }, who] }`.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       findFirst: async ({ where }: { where: any }) => {
@@ -202,6 +222,8 @@ const s3 = user('u-s3', 'STUDENT');
 const s2 = user('u-s2', 'STUDENT');
 const outsider = user('u-s4', 'STUDENT');
 const parent = user('u-parent', 'PARENT', null);
+const twoChildren = user('u-two', 'PARENT', null);
+const childlessInCourse = user('u-none', 'PARENT', null);
 const officeStaff = user('u-staff', 'STAFF', 'org-1', ['COMMUNICATION_INBOX']);
 const otherOrgTeacher = user('u-teacher9', 'TEACHER', 'org-2');
 
@@ -305,10 +327,10 @@ describe('AssignmentMentionsService.forReader (BR .10)', () => {
     { id: 'm2', mentions: [{ key: 'MAT7-13', assignmentId: 'A3' }] },
     { id: 'm3', mentions: [] },
   ];
-  const full = { key: 'MAT7-13', assignmentId: 'A3', title: 'Taller 5', courseName: 'Matemáticas 7°' };
+  const full = { key: 'MAT7-13', assignmentId: 'A3', title: 'Taller 5', courseName: 'Matemáticas 7°', courseId: 'C1' };
 
-  it('gives the teacher, an admin and an in-course student the details', async () => {
-    for (const reader of [teacher, admin, s1, parent]) {
+  it('gives the teacher, an admin and an in-course student the details, with the course and no child @FR-ACA-003.7', async () => {
+    for (const reader of [teacher, admin, s1]) {
       const { service } = build();
       const result = await service.forReader(reader, page);
       expect(result.get('m2')).toEqual([full]);
@@ -316,11 +338,19 @@ describe('AssignmentMentionsService.forReader (BR .10)', () => {
     }
   });
 
+  it('a parent gets the details, the course and their child @FR-ACA-003.7', async () => {
+    const { service } = build();
+    const result = await service.forReader(parent, page);
+    expect(result.get('m2')).toEqual([{ ...full, studentId: 'S1' }]);
+    expect(result.get('m3')).toEqual([]);
+  });
+
   it('a student sees the assignments that have a date for their groups, and only those', async () => {
     const { service } = build();
     // S3 is in G2: Taller 5 has a date for G2, Lectura only for G1.
     const result = await service.forReader(s3, page);
     expect(result.get('m1')).toEqual([full, { key: 'LEN7-1' }]);
+    expect(JSON.stringify([...result.values()])).not.toContain('studentId');
   });
 
   it('a reader outside the course gets the key only, with nothing else', async () => {
@@ -328,7 +358,7 @@ describe('AssignmentMentionsService.forReader (BR .10)', () => {
       const { service } = build();
       const result = await service.forReader(reader, page);
       expect(result.get('m1')).toEqual([{ key: 'MAT7-13' }, { key: 'LEN7-1' }]);
-      expect(JSON.stringify([...result.values()])).not.toMatch(/Taller|Matemáticas|A3|assignmentId/);
+      expect(JSON.stringify([...result.values()])).not.toMatch(/Taller|Matemáticas|A3|assignmentId|courseId|studentId/);
     }
   });
 
@@ -371,6 +401,71 @@ describe('AssignmentMentionsService.forReader (BR .10)', () => {
       expect.objectContaining({ key: 'LEN7-1', title: 'Lectura' }),
       { key: 'MAT7-12' },
     ]);
+  });
+
+  describe("a parent's child (ACA-003-S04)", () => {
+    const mention = (id: string, key: string) => ({ id: `m-${id}`, mentions: [{ key, assignmentId: id }] });
+    const studentOf = async (reader: never, id: string, key: string, studentId?: string | null) => {
+      const { service } = build();
+      const result = await service.forReader(reader, [mention(id, key)], { studentId });
+      return result.get(`m-${id}`)?.[0];
+    };
+
+    it('with two children who both see it, the first by first name; not by id @FR-ACA-003.7', async () => {
+      // Luis (S6) comes before Zoe (S5) by name, though S5 comes first by id.
+      expect(await studentOf(twoChildren, 'A3', 'MAT7-13')).toEqual({ ...full, studentId: 'S6' });
+      expect(await studentOf(twoChildren, 'A3', 'MAT7-13', null)).toEqual({ ...full, studentId: 'S6' });
+    });
+
+    it("the conversation's child wins when they see it @FR-ACA-003.7", async () => {
+      expect(await studentOf(twoChildren, 'A3', 'MAT7-13', 'S5')).toEqual({ ...full, studentId: 'S5' });
+      expect(await studentOf(twoChildren, 'A3', 'MAT7-13', 'S6')).toEqual({ ...full, studentId: 'S6' });
+    });
+
+    it('only the child with a date for their group counts: a school-wide post for the other grade @FR-ACA-003.7', async () => {
+      // Lectura (A4) is dated for G1 only: Zoe, even when the conversation is about Luis (G2).
+      expect(await studentOf(twoChildren, 'A4', 'LEN7-1', 'S6')).toEqual(
+        expect.objectContaining({ key: 'LEN7-1', courseId: 'C1', studentId: 'S5' }),
+      );
+      expect(await studentOf(twoChildren, 'A4', 'LEN7-1')).toEqual(expect.objectContaining({ studentId: 'S5' }));
+    });
+
+    it("ignores a conversation child that is not the parent's @BR-ACA-003.10", async () => {
+      // S9 belongs to another organization and parent; S1 is another family's child.
+      expect(await studentOf(twoChildren, 'A3', 'MAT7-13', 'S9')).toEqual({ ...full, studentId: 'S6' });
+      expect(await studentOf(twoChildren, 'A3', 'MAT7-13', 'S1')).toEqual({ ...full, studentId: 'S6' });
+    });
+
+    it('a parent whose children do not see it gets the key only, whoever the conversation is about @FR-ACA-003.7', async () => {
+      expect(await studentOf(childlessInCourse, 'A3', 'MAT7-13', 'S7')).toEqual({ key: 'MAT7-13' });
+      // Ana (S1) sees Lectura, the other family's parent does not, and a given child can't change that.
+      expect(await studentOf(childlessInCourse, 'A4', 'LEN7-1', 'S1')).toEqual({ key: 'LEN7-1' });
+      // Another organization's assignment is never visible to a parent of org 1.
+      expect(await studentOf(parent, 'A9', 'MAT7-12', 'S1')).toEqual({ key: 'MAT7-12' });
+    });
+
+    it('non-parent readers never get a studentId, even with a conversation child @BR-ACA-003.10', async () => {
+      for (const reader of [teacher, admin, s1, s3]) {
+        const found = await studentOf(reader, 'A3', 'MAT7-13', 'S1');
+        expect(found).toEqual(full);
+        expect(found).not.toHaveProperty('studentId');
+      }
+    });
+
+    it('resolves a whole page in one assignment query, whatever the number of mentions', async () => {
+      const { service, prisma } = build();
+      const many = Array.from({ length: 10 }, (_, i) => ({
+        id: `p${i}`,
+        mentions: [
+          { key: 'MAT7-13', assignmentId: 'A3' },
+          { key: 'LEN7-1', assignmentId: 'A4' },
+          { key: 'MAT7-12', assignmentId: 'A1' },
+        ],
+      }));
+      const result = await service.forReader(twoChildren, many, { studentId: 'S5' });
+      expect(prisma.calls.assignmentFindMany).toBe(1);
+      expect(result.get('p9')?.map((m) => m.studentId)).toEqual(['S5', 'S5', 'S5']);
+    });
   });
 
   it('does nothing when no message carries a mention', async () => {

@@ -92,6 +92,10 @@ export interface MessageMention {
   assignmentId?: string;
   title?: string;
   courseName?: string;
+  /** ACA-003-S04: the assignment's course, for readers who may see it. */
+  courseId?: string;
+  /** ACA-003-S04: for a parent, the child whose assignment page it opens (the conversation's child when they see it). */
+  studentId?: string;
 }
 
 export interface ChannelPost {

@@ -196,7 +196,8 @@ describe('DirectService (COM-003)', () => {
       ] as never);
       const detail = await service.get(teacher, 'D1');
       expect(mentions.forReader).toHaveBeenCalledTimes(1);
-      expect(mentions.forReader).toHaveBeenCalledWith(teacher, [expect.objectContaining({ id: 'M1' })]);
+      // ACA-003-S04: the conversation's child goes along, for a parent's chips to open first.
+      expect(mentions.forReader).toHaveBeenCalledWith(teacher, [expect.objectContaining({ id: 'M1' })], { studentId: 'st-1' });
       expect(detail.messages[0].mentions).toEqual([expect.objectContaining({ key: 'MAT7-12', title: 'Guía 4: fracciones' })]);
     });
   });

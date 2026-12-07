@@ -108,10 +108,17 @@ export class AssignmentMentionsService {
    * BR .10: each message's mentions as this reader may see them, for a whole page at once. One query
    * loads every mentioned assignment, and visibility is checked once per distinct course. A mention the
    * reader may not see, or whose assignment is gone, is just `{ key }`.
+   *
+   * ACA-003-S04: a visible mention also carries its `courseId`; for a parent, also the `studentId` of
+   * the child whose assignment page the app opens: the conversation's child (`context.studentId`) if
+   * that child sees the assignment, else the first of the parent's children by first name who does.
+   * It comes from the same query (the rule's per-student rows plus each assignment's enrolments and
+   * group dates), so there is no query per mention.
    */
   async forReader(
     user: AuthUserContext | undefined,
     messages: { id: string; mentions?: MentionRow[] }[],
+    context: { studentId?: string | null } = {},
   ): Promise<Map<string, MessageMention[]>> {
     const byMessage = new Map<string, MessageMention[]>();
     const keysOnly = () => {
@@ -132,13 +139,47 @@ export class AssignmentMentionsService {
     // One reader rule (`readableAssignments`), applied in the query: what it doesn't return is not visible.
     const readable = await this.access.readableAssignments(user);
     if (!readable) return keysOnly();
+    const isParent = user?.role?.toUpperCase() === 'PARENT';
+    const children = isParent ? readable.students : [];
     const assignments = await this.prisma.assignment.findMany({
       where: { AND: [{ id: { in: ids } }, readable.where] },
-      select: { id: true, title: true, course: { select: { name: true } } },
+      select: {
+        id: true,
+        title: true,
+        courseId: true,
+        course: {
+          select: {
+            name: true,
+            organizationId: true,
+            ...(isParent
+              ? { enrollments: { where: { ...ACTIVE_ENROLLMENT, studentId: { in: children.map((c) => c.id) } }, select: { studentId: true } } }
+              : {}),
+          },
+        },
+        ...(isParent ? { dates: { where: { classGroupId: { in: readable.groupIds ?? [] } }, select: { classGroupId: true } } } : {}),
+      },
     });
+    // Children in the order the app picks from: by first name, then id.
+    const byName = [...children].sort((a, b) => a.firstName.localeCompare(b.firstName) || a.id.localeCompare(b.id));
     const visible = new Map<string, MessageMention>();
     for (const a of assignments) {
-      visible.set(a.id, { key: '', assignmentId: a.id, title: a.title, courseName: a.course.name });
+      const mention: MessageMention = {
+        key: '',
+        assignmentId: a.id,
+        title: a.title,
+        courseName: a.course.name,
+        courseId: a.courseId,
+      };
+      if (isParent) {
+        const enrolled = new Set((a.course.enrollments ?? []).map((e) => e.studentId));
+        const groups = new Set((a.dates ?? []).map((d) => d.classGroupId));
+        const sees = (c: (typeof children)[number]) =>
+          c.organizationId === a.course.organizationId && enrolled.has(c.id) && groups.has(c.classGroupId);
+        const preferred = byName.find((c) => c.id === context.studentId);
+        const child = preferred && sees(preferred) ? preferred : byName.find(sees);
+        if (child) mention.studentId = child.id;
+      }
+      visible.set(a.id, mention);
     }
 
     for (const m of messages) {

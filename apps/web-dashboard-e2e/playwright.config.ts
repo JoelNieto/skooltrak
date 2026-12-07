@@ -84,7 +84,7 @@ export default defineConfig({
       name: 'mobile',
       use: { ...devices['Pixel 7'], baseURL: process.env['MOBILE_BASE_URL'] || `http://localhost:${E2E_MOBILE_PORT}` },
       testMatch: /\/mobile\/.*\.spec\.ts$/,
-      testIgnore: /\.after\.spec\.ts$/,
+      testIgnore: [/\.after\.spec\.ts$/, /\.after-mentions\.spec\.ts$/],
     },
     // MOB-002-S01 writes to Paula, so it runs last, after every spec that counts her messages.
     // One file at a time: these specs all write to Paula, and `notifications.after` counts her
@@ -145,6 +145,16 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['after-assignments', 'mobile-after'],
       testMatch: /assignment-(mentions|suggestions)\.after\.spec\.ts$/,
+    },
+    // ACA-003-S04: Paula's app shows the chips of a direct message the teacher writes to her. Paula's
+    // messages are counted by the other mobile specs, so it runs after `mobile-after` and the
+    // ACA-003-S02 spec (which writes to her too).
+    {
+      name: 'after-mentions-mobile',
+      workers: 1,
+      use: { ...devices['Pixel 7'], baseURL: process.env['MOBILE_BASE_URL'] || `http://localhost:${E2E_MOBILE_PORT}` },
+      dependencies: ['after-mentions'],
+      testMatch: /\/mobile\/.*\.after-mentions\.spec\.ts$/,
     },
   ],
 });

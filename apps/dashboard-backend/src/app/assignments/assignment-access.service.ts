@@ -20,6 +20,20 @@ const ADMIN_ROLES = new Set(['ORG_ADMIN', 'ADMIN', 'SYSADMIN']);
  */
 export type GroupScope = string[] | null;
 
+/** A student the reader rule counts: the caller's own record, or one of their children. */
+export interface ReadableStudent {
+  id: string;
+  firstName: string;
+  organizationId: string;
+  classGroupId: string;
+}
+
+export interface ReadableAssignments {
+  where: Prisma.AssignmentWhereInput;
+  groupIds: string[] | null;
+  students: ReadableStudent[];
+}
+
 type CourseRef = { id: string; organizationId: string; schoolId: string; teacherId: string | null };
 
 /**
@@ -65,15 +79,17 @@ export class AssignmentAccessService {
    * the course's scope, then for students and parents a date for one of their groups. It is the same
    * rule as `courseScope` followed by the dates check, but applied in the database, so chips (S02) and
    * `#` suggestions (S03) can't drift apart. `null` means the caller sees no assignment at all;
-   * `groupIds` is the groups whose dates they see (`null`: every group, i.e. staff).
+   * `groupIds` is the groups whose dates they see (`null`: every group, i.e. staff). `students` is
+   * the rule's per-student rows (the caller's own record, or their children), empty for staff, so a
+   * caller can tell which of them an assignment is visible to without asking again (ACA-003-S04).
    */
-  async readableAssignments(
-    user: AuthUserContext | undefined,
-  ): Promise<{ where: Prisma.AssignmentWhereInput; groupIds: string[] | null } | null> {
+  async readableAssignments(user: AuthUserContext | undefined): Promise<ReadableAssignments | null> {
     if (!user?.userId) return null;
     const role = user.role?.toUpperCase();
     if (role === 'TEACHER' || isAdmin(user)) {
-      return user.organizationId ? { where: { course: { organizationId: user.organizationId } }, groupIds: null } : null;
+      return user.organizationId
+        ? { where: { course: { organizationId: user.organizationId } }, groupIds: null, students: [] }
+        : null;
     }
     let link: Prisma.StudentWhereInput | null = null;
     if (role === 'STUDENT' && user.organizationId) link = { userId: user.userId, organizationId: user.organizationId };
@@ -82,7 +98,7 @@ export class AssignmentAccessService {
     if (!link) return null;
     const rows = await this.prisma.student.findMany({
       where: link,
-      select: { id: true, organizationId: true, classGroupId: true },
+      select: { id: true, firstName: true, organizationId: true, classGroupId: true },
     });
     const own = rows.filter((r): r is typeof r & { classGroupId: string } => !!r.classGroupId);
     if (!own.length) return null;
@@ -94,6 +110,7 @@ export class AssignmentAccessService {
         })),
       },
       groupIds: [...new Set(own.map((r) => r.classGroupId))],
+      students: own,
     };
   }
 

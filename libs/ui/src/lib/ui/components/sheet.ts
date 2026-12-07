@@ -139,6 +139,8 @@ export class SheetFooter {}
       background: transparent;
       color: inherit;
       overflow: hidden;
+      /* Not a scroll container: WebKit would scroll it to reveal the offscreen autofocus target. */
+      overflow: clip;
     }
     dialog.ui-sheet[open] {
       display: flex;
@@ -330,6 +332,7 @@ export class Sheet implements OnDestroy {
 
   ngOnDestroy(): void {
     clearTimeout(this.#closeTimer);
+    this.dialog().nativeElement.removeEventListener('scroll', this.#resetScroll);
     this.#unlockScroll();
   }
 
@@ -427,7 +430,18 @@ export class Sheet implements OnDestroy {
     this.#lockScroll();
     this.#isOpen = true;
     dialog.showModal();
+    // The panel starts offscreen (translateY(100%)); WebKit scrolls the dialog to reveal the
+    // focused control, drawing the sheet at the top. Keep the dialog unscrolled.
+    dialog.scrollTop = 0;
+    dialog.addEventListener('scroll', this.#resetScroll);
+    dialog.querySelector<HTMLElement>('button[aria-label="Cerrar"]')?.focus({ preventScroll: true });
   }
+
+  readonly #resetScroll = (): void => {
+    const dialog = this.dialog().nativeElement;
+    if (dialog.scrollTop !== 0) dialog.scrollTop = 0;
+    if (dialog.scrollLeft !== 0) dialog.scrollLeft = 0;
+  };
 
   #finishClose(): void {
     clearTimeout(this.#closeTimer);
@@ -436,6 +450,7 @@ export class Sheet implements OnDestroy {
     this.#isOpen = false;
     this.closing.set(false);
     this.#endDrag();
+    dialog.removeEventListener('scroll', this.#resetScroll);
     if (dialog.open) dialog.close();
     if (!wasOpen) return;
     this.#unlockScroll();

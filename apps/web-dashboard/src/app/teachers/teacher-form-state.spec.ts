@@ -20,6 +20,9 @@ import {
   removeEducation,
   roleDescription,
   roleChoiceLabel,
+  selfPatchRequest,
+  SELF_BAR_NOTE,
+  ME_PATCH_FIELDS,
   roleOptionLabel,
   ROLE_UNASSIGNABLE,
   sectionStates,
@@ -293,5 +296,46 @@ describe('server errors', () => {
   it('focuses the first invalid field in form order', () => {
     expect(firstInvalidField(['documentId', 'bio', 'firstName'])).toBe('firstName');
     expect(firstInvalidField([])).toBeNull();
+  });
+});
+
+describe('the self form state (PPL-003-S04)', () => {
+  const saved = model({ bio: 'Hola', officeHours: '', acceptsParentMessages: true });
+
+  it('names the five fields of PATCH /teachers/me, the BR .2 whitelist', () => {
+    expect([...ME_PATCH_FIELDS]).toEqual(['title', 'bio', 'teacherSince', 'officeHours', 'acceptsParentMessages']);
+  });
+
+  it('sends only the changed whitelisted fields', () => {
+    const changed = { ...saved, title: 'Dra.', bio: 'Nueva', teacherSince: '2012', officeHours: 'Lunes', acceptsParentMessages: false };
+    expect(selfPatchRequest(saved, changed)).toEqual({ title: 'Dra.', bio: 'Nueva', teacherSince: 2012, officeHours: 'Lunes', acceptsParentMessages: false });
+    expect(selfPatchRequest(saved, { ...saved, bio: 'Nueva' })).toEqual({ bio: 'Nueva' });
+  });
+
+  it('sends no id, no locked field, no private field and no education', () => {
+    const changed = { ...saved, firstName: 'Hack', fatherName: 'Hack', gender: 'MALE', documentId: 'x', birthDate: '2000-01-01', phoneNumber: '1', address: 'a', personalEmail: 'a@b.c', shareBirthday: true, employeeCode: 'E', hiredAt: '2020-01-01', roleId: 'r', email: 'o@s.t', bio: 'Nueva' };
+    const request = selfPatchRequest(saved, changed)!;
+    expect(request).toEqual({ bio: 'Nueva' });
+    expect(request).not.toHaveProperty('id');
+    expect(selfPatchRequest(saved, { ...changed, bio: saved.bio })).toBeNull();
+  });
+
+  it('clears a title, the year and the office hours with null', () => {
+    const before = { ...saved, title: 'Dr.', teacherSince: '2010', officeHours: 'Lunes' };
+    expect(selfPatchRequest(before, { ...before, title: '', teacherSince: '', officeHours: '' })).toEqual({ title: null, teacherSince: null, officeHours: '' });
+  });
+
+  it('keeps the private four (with the switch) for PUT …/private, and the locked fields out of both', () => {
+    const absent = absentFields(self);
+    const locked = new Set(['firstName', 'documentId', 'birthDate', 'gender']);
+    const changed = { ...saved, shareBirthday: true, phoneNumber: '555', bio: 'Nueva', documentId: 'hack' };
+    expect(privateRequest(saved, changed, absent, locked)).toEqual({ phoneNumber: '555', shareBirthday: true });
+  });
+
+  it('runs five sections, counts the unsaved fields and notes what RR. HH. changes', () => {
+    expect(visibleSections({ self: true }).map((s) => s.label)).toEqual(['Foto', 'Identidad', 'Perfil público', 'Comunicación', 'Datos privados']);
+    expect(changedFields(saved, { ...saved, bio: 'x', shareBirthday: true })).toHaveLength(2);
+    expect(unsavedLabel(2)).toBe('2 cambios sin guardar');
+    expect(SELF_BAR_NOTE).toBe('Los campos en gris los cambia RR. HH.');
   });
 });

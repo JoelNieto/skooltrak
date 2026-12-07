@@ -62,9 +62,19 @@ Scenario: admin who is a teacher
 ```
 
 ## Layers touched
-- [ ] Nest (`teachers`): `GET`/`PATCH /teachers/me`, family preview
-- [ ] Angular UI: `/profile/teacher` form, *Ver como familia*, entry points, COM-004 preferences link
-- [ ] Tests: self whitelist and 403, preview has no private data, admin-teacher routing
+- [x] Nest (`teachers`): `GET`/`PATCH /teachers/me`, family preview
+- [x] Angular UI: `/profile/teacher` form, *Ver como familia*, entry points, COM-004 preferences link
+- [x] Tests: self whitelist and 403, preview has no private data, admin-teacher routing
+
+## Built (2026-12-07)
+Decisions:
+- **`GET /teachers/me` keeps its callers.** It now returns the whole own profile (the `self` row of `GET /teachers/:id`) with `id` still at the top level, so the sidebar and the profile page, which read only `id`, are untouched (`OwnTeacher` has a test with the full payload). `404 "No tienes un perfil docente."` stays for callers without a teacher record.
+- **`sections.edit` is `self` on `/me`, always.** An admin or `MANAGE_TEACHERS` holder who is the teacher gets the self form (the birthday switch, no role) and `PATCH /teachers/me` applies the whitelist to them too. `/teachers/:id` for the same person still says `admin` / `full`.
+- **`PATCH /teachers/me` takes exactly five keys:** `title`, `bio`, `teacherSince`, `officeHours`, `acceptsParentMessages`. Any other key, even `education`, a private field or a value that is unchanged, gets `403 Este dato lo cambia Administración.` (`TEACHER_LOCKED_FIELD`) before anything is written. The values go through the S03 checks (bio 280, office hours 120, the title list) and `teacherSince` must be a four-digit year that is not in the future; all `400`. It returns the updated own profile. The private record, education and the photo keep their own endpoints. The legacy `PATCH /teachers` self path is unchanged; the web app no longer uses it for the teacher's own record.
+- **Family preview:** `GET /teachers/me?as=family` runs `findProfile`'s query and shaping with the row forced to `family` and the sections of `family` (permissions `[]`, so `edit` is `none` even for a manager). It has no guardian, so the family links are empty: no courses, course rows, subjects or groups, and `coursesSample: true` so the page shows *"Las familias ven solo los cursos que das a sus hijos."* It skips the access log entirely. *Enviar mensaje* is evaluated against a default guardian's permissions (the teacher is the caller, so their own permissions are irrelevant) and follows `acceptsParentMessages`. Any other `as` value is `400`.
+- **Actions:** *Editar mi perfil* goes to `/profile/teacher`. *Ver como familia* (`/profile/teacher/preview`) is a self action, and also shows for an admin who is the teacher on `/teachers/:id` (their *Editar perfil* still points to the edit route, which redirects).
+- **Web:** `/profile/teacher` is `TeacherForm` with route data `own: true` (loads `/teachers/me`; saves public fields with `PATCH /teachers/me`, private fields with `PUT …/private`, education with `PUT …/education`). `/profile/teacher/preview` is the existing profile component with `preview: true`, a banner and *Volver a mi perfil* (to `/teachers/:id`). `/teachers/:id/edit` has a `canActivate` guard that redirects to `/profile/teacher` when `:id` is the caller's own teacher record. The account menu's *Mi perfil docente* opens `/profile/teacher`; the *Perfil* page link still opens the profile view.
+- **COM-004:** the *Preferencias* panel of *Mensajes directos* is gone; the button is now a link to `/profile/teacher`, and the unused client calls were removed. The backend `GET`/`PUT /communication/direct/preferences` stay (same columns, still tested). The two e2e tests that edited through the panel now use the form (not run here). The mobile app only reads `officeHours` and `acceptsParentMessages`; it edits neither.
 
 ## Out of scope for this slice
 - Load stats (S05).

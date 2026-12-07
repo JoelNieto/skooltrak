@@ -42,6 +42,18 @@ export function normalizeTitle(value: string | null | undefined): string | null 
   return title;
 }
 
+export const TEACHER_SINCE_INVALID = 'Enseña desde debe ser un año de cuatro dígitos que no sea futuro';
+
+/** *Enseña desde* as stored: a four-digit year not in the future, or `null` to clear it. */
+export function parseTeacherSince(value: unknown, now: Date = new Date()): number | null {
+  if (value === null || value === '') return null;
+  const year = typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value.trim()) : value;
+  if (typeof year !== 'number' || !Number.isInteger(year) || year < 1000 || year > now.getUTCFullYear()) {
+    throw new BadRequestException(TEACHER_SINCE_INVALID);
+  }
+  return year;
+}
+
 /** The employee code as stored: trimmed, at most 40 characters; empty clears it (several teachers may have none). */
 export function normalizeEmployeeCode(value: string | null | undefined): string | null {
   const code = (value ?? '').trim();

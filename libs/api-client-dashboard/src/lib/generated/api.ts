@@ -227,6 +227,7 @@ import type {
   TeacherHomeControllerWeekParams,
   TeachersControllerFindAllParams,
   TeachersControllerFindManyTeachersCountParams,
+  TeachersControllerFindMineParams,
   UpdateAssignmentInput,
   UpdateAttendanceRecordInput,
   UpdateCartItemInput,
@@ -242,6 +243,7 @@ import type {
   UpdateInboxCategoryInput,
   UpdateInboxConversationInput,
   UpdateOrganizationInput,
+  UpdateOwnTeacherInput,
   UpdateParentInput,
   UpdatePeriodInput,
   UpdatePermissionInput,
@@ -5061,16 +5063,53 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
   }
 
 /**
- * @summary The caller's own teacher id in their organization (404 when they have no teacher profile)
+ * @summary The caller's own teacher profile, as the `self` row of GET /teachers/:id returns it (`id` first, so callers that only need the id keep working); 404 when they have no teacher profile. `?as=family` returns the family view of this teacher (no private data, work email, employee code or roster; no courses, `coursesSample: true`), never logged as a sensitive read
  */
- teachersControllerFindMine<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
- teachersControllerFindMine<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- teachersControllerFindMine<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+ teachersControllerFindMine<TData = void>(params?: TeachersControllerFindMineParams, options?: HttpClientBodyOptions): Observable<TData>;
+ teachersControllerFindMine<TData = void>(params?: TeachersControllerFindMineParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ teachersControllerFindMine<TData = void>(params?: TeachersControllerFindMineParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   teachersControllerFindMine<TData = void>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    params?: TeachersControllerFindMineParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
     if (options?.observe === 'events') {
       return this.http.get<TData>(
       `/api/v1/teachers/me`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/teachers/me`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/teachers/me`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
+    );
+  }
+
+/**
+ * @summary Update the caller's own public profile: only title, bio, teacherSince, officeHours and acceptsParentMessages (BR-PPL-003.2). Any other field gets 403 'Este dato lo cambia Administración.', even unchanged; 404 without a teacher profile. Returns the updated own profile
+ */
+ teachersControllerUpdateMine<TData = void>(updateOwnTeacherInput: UpdateOwnTeacherInput, options?: HttpClientBodyOptions): Observable<TData>;
+ teachersControllerUpdateMine<TData = void>(updateOwnTeacherInput: UpdateOwnTeacherInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ teachersControllerUpdateMine<TData = void>(updateOwnTeacherInput: UpdateOwnTeacherInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  teachersControllerUpdateMine<TData = void>(
+    updateOwnTeacherInput: UpdateOwnTeacherInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.patch<TData>(
+      `/api/v1/teachers/me`,
+      updateOwnTeacherInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
       }
@@ -5078,16 +5117,18 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/v1/teachers/me`,{
+      return this.http.patch<TData>(
+      `/api/v1/teachers/me`,
+      updateOwnTeacherInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
       }
     );
     }
 
-    return this.http.get<TData>(
-      `/api/v1/teachers/me`,{
+    return this.http.patch<TData>(
+      `/api/v1/teachers/me`,
+      updateOwnTeacherInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

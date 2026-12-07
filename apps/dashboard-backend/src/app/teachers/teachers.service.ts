@@ -9,6 +9,7 @@ import { randomBytes, randomUUID } from 'crypto';
 import { Request } from 'express';
 import { normalizeOfficeHours } from '../communication/office-hours';
 import { ACTIVE_ENROLLMENT, enrolledCourses } from '../courses/course-roster';
+import { requireOrganization } from '../org-scope';
 import { PrismaService } from '../prisma.service';
 import { recordProfileReads } from '../profile-access/profile-access-log';
 import {
@@ -20,6 +21,7 @@ import {
   sendsTeacherOnlyField,
   splitTeacherData,
   TEACHER_LOCKED_FIELD,
+  TEACHER_ME_FIELDS,
   TEACHER_ONLY_FIELD_DENIED,
   TEACHER_PRIVATE_FIELDS,
   TEACHER_SELF_PRIVATE_FIELDS,
@@ -39,6 +41,7 @@ import {
   normalizeBio,
   normalizeEmployeeCode,
   normalizeTitle,
+  parseTeacherSince,
   parseEducation,
   ROLE_CHANGE_DENIED,
   TeacherEducationValueError,
@@ -52,6 +55,7 @@ import { listOrderBy, ListSorts } from '../list-order';
 export const EMAIL_IN_OTHER_ORGANIZATION = 'Ese correo ya pertenece a una cuenta de otra organización';
 export const TEACHER_ORG_DENIED = 'El docente no pertenece a tu organización';
 export const TEACHER_NO_ACCESS = 'No tienes acceso a este docente.';
+export const NO_OWN_TEACHER = 'No tienes un perfil docente.';
 export const TEACHER_PRIVATE_MISSING = 'Datos privados no encontrados';
 export const TEACHER_NO_ACCOUNT = 'El docente no tiene una cuenta de usuario.';
 
@@ -481,6 +485,46 @@ export class TeachersService {
    */
   async findProfile(user: AuthUserContext | undefined, id: string) {
     const { access, family } = await this.assertCanOpen(user, id);
+    return this.buildProfile(user, id, access, family);
+  }
+
+  /**
+   * `GET /teachers/me` (PPL-003-S04): the caller's own profile, as `findProfile` returns it for the `self` row, with
+   * `id` first so the callers that only read the id keep working. Whoever the caller's role is, they are the teacher
+   * here: `sections.edit` is `self` (the form edits the BR .2 fields only), even for an admin or a `MANAGE_TEACHERS`
+   * holder who is also a teacher. `404` when the caller has no teacher record in their organization.
+   *
+   * With `preview: 'family'` it returns what the `family` row returns for this teacher: the same code path with the
+   * row forced, so it can't drift from the real family view. A preview has no guardian, so it carries no courses,
+   * subjects or groups and says so in `coursesSample`. It is not a sensitive read and is never logged.
+   */
+  async findOwn(user: AuthUserContext | undefined, preview?: 'family') {
+    const organizationId = requireOrganization(user);
+    const teacher = await this.prisma.teacher.findFirst({ where: { userId: user!.userId, organizationId }, select: { id: true, organizationId: true } });
+    if (!teacher) throw new NotFoundException(NO_OWN_TEACHER);
+    if (preview === 'family') {
+      // No permissions: the family row's `edit` must not follow the teacher's own MANAGE_TEACHERS.
+      const access: TeacherAccess = { row: 'family', sections: teacherSectionsFor('family', []), organizationId, isTeacher: true };
+      const none: FamilyLinks = { courseIds: [], subjectIds: [], groupIds: [], childCourses: [] };
+      return { ...(await this.buildProfile(user, teacher.id, access, none, { preview: true })), coursesSample: true };
+    }
+    const access: TeacherAccess = {
+      row: 'self',
+      sections: { ...teacherSectionsFor('self', user?.permissions), edit: 'self' },
+      organizationId,
+      isTeacher: true,
+    };
+    return this.buildProfile(user, teacher.id, access, null);
+  }
+
+  /** The profile of a teacher for a caller whose row and sections are already decided. */
+  private async buildProfile(
+    user: AuthUserContext | undefined,
+    id: string,
+    access: TeacherAccess,
+    family: FamilyLinks | null,
+    options: { preview?: boolean } = {},
+  ) {
     const { row, organizationId } = access;
     // A colleague without private access gets the birthday's day and month only if the teacher shares it:
     // the one read of the private record a profile makes outside `sections.private === 'full'` (FR .6).
@@ -557,13 +601,16 @@ export class TeachersService {
     if (!teacher) throw new NotFoundException('Docente no encontrado');
 
     // Private details read by anyone but the teacher: one log row (FR .6).
-    await recordProfileReads(this.prisma, this.logger, {
-      organizationId,
-      subjectType: 'TEACHER',
-      subjectId: id,
-      actorId: user!.userId,
-      sections: sections.private === 'full' && row !== 'self' ? ['private'] : [],
-    });
+    // A family preview shows no private data, so there is nothing to log.
+    if (!options.preview) {
+      await recordProfileReads(this.prisma, this.logger, {
+        organizationId,
+        subjectType: 'TEACHER',
+        subjectId: id,
+        actorId: user!.userId,
+        sections: sections.private === 'full' && row !== 'self' ? ['private'] : [],
+      });
+    }
     const { courses, classGroups, user: account, ...rest } = teacher;
     const { role, ...userFields } = (account ?? {}) as NonNullable<typeof account> & { role?: Parameters<typeof roleSummary>[0] };
     return {
@@ -581,6 +628,8 @@ export class TeachersService {
         sections,
         user,
         acceptsParentMessages: teacher.acceptsParentMessages,
+        isTeacher: access.isTeacher && !options.preview,
+        previewAsFamily: options.preview,
       }),
       ...(row === 'admin' ? { roleSummary: roleSummary(role) } : {}),
       ...(sections.birthday === 'dayMonth' && shared ? { birthday: birthdayOf(shared.birthDate) } : {}),
@@ -719,6 +768,30 @@ export class TeachersService {
     }
 
     return teacher;
+  }
+
+  /**
+   * `PATCH /teachers/me` (PPL-003-S04, BR .2): the teacher's own public fields. Only `TEACHER_ME_FIELDS` may be in the
+   * body; any other key, even with the value it already has, is refused with 403 and nothing is written. The values are
+   * checked like the admin form's (bio 280, office hours 120, the title list). Whoever the caller's role is, this is the
+   * teacher's own record and the whitelist applies. `404` when the caller has no teacher record.
+   */
+  async updateOwn(user: AuthUserContext | undefined, body: Record<string, unknown> | null | undefined) {
+    const organizationId = requireOrganization(user);
+    const sent = Object.fromEntries(Object.entries(body ?? {}).filter(([, value]) => value !== undefined));
+    const teacher = await this.prisma.teacher.findFirst({ where: { userId: user!.userId, organizationId }, select: { id: true } });
+    if (!teacher) throw new NotFoundException(NO_OWN_TEACHER);
+    if (Object.keys(sent).some((key) => !(TEACHER_ME_FIELDS as readonly string[]).includes(key))) throw new ForbiddenException(TEACHER_LOCKED_FIELD);
+    const data: Record<string, unknown> = { ...sent };
+    normalizeFormFields(data);
+    if ('teacherSince' in data) data['teacherSince'] = parseTeacherSince(data['teacherSince']);
+    if ('acceptsParentMessages' in data && typeof data['acceptsParentMessages'] !== 'boolean') {
+      throw new BadRequestException('acceptsParentMessages debe ser verdadero o falso');
+    }
+    if ('officeHours' in data) data['officeHours'] = normalizeOfficeHours(data['officeHours'] as string | null);
+    if (!Object.keys(data).length) return this.findOwn(user);
+    await this.prisma.teacher.update({ where: { id: teacher.id }, data });
+    return this.findOwn(user);
   }
 
   /**

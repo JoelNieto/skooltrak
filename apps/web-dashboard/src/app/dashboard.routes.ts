@@ -14,6 +14,7 @@ import { STORE_ROUTES } from './store/store.routes';
 import { unsavedChangesGuard } from './gradebook/unsaved-changes';
 import { studentFormLeaveGuard } from './students/student-form-leave';
 import { teacherFormLeaveGuard } from './teachers/teacher-form-leave';
+import { ownTeacherEditGuard } from './teachers/teacher-own';
 
 export const DASHBOARD_ROUTES: Route[] = [
   {
@@ -228,8 +229,9 @@ export const DASHBOARD_ROUTES: Route[] = [
       },
       {
         // The teacher edits themself with VIEW_TEACHERS alone; the form and the API decide from `sections.edit`.
+        // One's own record goes to `/profile/teacher` (PPL-003-S04), admins and MANAGE_TEACHERS holders who are the teacher included.
         path: 'teachers/:id/edit',
-        canActivate: [permissionGuard('VIEW_TEACHERS')],
+        canActivate: [permissionGuard('VIEW_TEACHERS'), ownTeacherEditGuard],
         canDeactivate: [teacherFormLeaveGuard],
         loadComponent: () => import('./teachers/teacher-form'),
       },
@@ -465,6 +467,21 @@ export const DASHBOARD_ROUTES: Route[] = [
       {
         path: 'profile',
         loadComponent: () => import('./profile'),
+      },
+      {
+        // The teacher's own form (PPL-003-S04): loads `GET /teachers/me`; the API answers 404 to a caller with no teacher record.
+        path: 'profile/teacher',
+        canDeactivate: [teacherFormLeaveGuard],
+        data: { own: true },
+        loadComponent: () => import('./teachers/teacher-form'),
+        title: 'Mi perfil docente | Skooltrak',
+      },
+      {
+        // *Ver como familia*: the profile as a guardian gets it (`GET /teachers/me?as=family`).
+        path: 'profile/teacher/preview',
+        data: { preview: true },
+        loadComponent: () => import('./teachers/teacher'),
+        title: 'Así te ven las familias | Skooltrak',
       },
       {
         path: 'change-password',

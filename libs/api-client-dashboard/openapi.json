@@ -4806,7 +4806,19 @@
     "/api/v1/teachers/me": {
       "get": {
         "operationId": "TeachersController_findMine",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "as",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "family"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -4817,7 +4829,35 @@
             "bearer": []
           }
         ],
-        "summary": "The caller's own teacher id in their organization (404 when they have no teacher profile)",
+        "summary": "The caller's own teacher profile, as the `self` row of GET /teachers/:id returns it (`id` first, so callers that only need the id keep working); 404 when they have no teacher profile. `?as=family` returns the family view of this teacher (no private data, work email, employee code or roster; no courses, `coursesSample: true`), never logged as a sensitive read",
+        "tags": [
+          "teachers"
+        ]
+      },
+      "patch": {
+        "operationId": "TeachersController_updateMine",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOwnTeacherInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update the caller's own public profile: only title, bio, teacherSince, officeHours and acceptsParentMessages (BR-PPL-003.2). Any other field gets 403 'Este dato lo cambia Administración.', even unchanged; 404 without a teacher profile. Returns the updated own profile",
         "tags": [
           "teachers"
         ]
@@ -15800,6 +15840,10 @@
         "properties": {}
       },
       "CreateTeacherInput": {
+        "type": "object",
+        "properties": {}
+      },
+      "UpdateOwnTeacherInput": {
         "type": "object",
         "properties": {}
       },

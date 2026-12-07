@@ -485,6 +485,24 @@ export function patchRequest(
   return Object.keys(request).length ? { id, ...request } : null;
 }
 
+/** *"Los campos en gris los cambia RR. HH."*: the bottom bar's note in the teacher's own form (PPL-003-S04). */
+export const SELF_BAR_NOTE = 'Los campos en gris los cambia RR. HH.';
+
+/** The only fields `PATCH /teachers/me` takes (BR .2); the server refuses any other key with 403. */
+export const ME_PATCH_FIELDS = ['title', 'bio', 'teacherSince', 'officeHours', 'acceptsParentMessages'] as const satisfies readonly TeacherField[];
+
+/**
+ * The body of `PATCH /teachers/me`: only the changed fields of `ME_PATCH_FIELDS`, or `null` when none changed. Nothing
+ * else is ever put in it, so the server's 403 for a locked field can't be tripped by the form.
+ */
+export function selfPatchRequest(saved: TeacherFormModel, model: TeacherFormModel): Record<string, unknown> | null {
+  const request: Record<string, unknown> = {};
+  for (const field of changedFields(saved, model)) {
+    if ((ME_PATCH_FIELDS as readonly string[]).includes(field)) request[field] = requestValue(field, model);
+  }
+  return Object.keys(request).length ? request : null;
+}
+
 /**
  * The body of `PUT /teachers/:id/private`: only the changed private fields, and only those the caller may write
  * (the teacher: phone, personal email, address and the birthday switch; Administración: the rest, never the switch).

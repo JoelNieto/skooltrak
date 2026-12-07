@@ -5,8 +5,8 @@ import { catchError, map, of } from 'rxjs';
 import Auth from '../auth/auth';
 
 /**
- * The id of the caller's own teacher profile (`GET /teachers/me`), looked up once per session and
- * cached. `null` when the user has none (404), so the "Mi perfil docente" links stay hidden.
+ * The id of the caller's own teacher profile (`GET /teachers/me`, which now returns the whole own profile; only
+ * `id` is read here), looked up once per session and cached. `null` when the user has none (404), so the "Mi perfil docente" links stay hidden.
  */
 @Service()
 export class OwnTeacher {
@@ -32,4 +32,6 @@ export class OwnTeacher {
     const id = this.id();
     return id ? ['/teachers', id] : null;
   });
+  /** The teacher's own form (PPL-003-S04): where the account menu's *Mi perfil docente* goes. `null` without a teacher profile. */
+  readonly formLink = computed(() => (this.id() ? ['/profile/teacher'] : null));
 }

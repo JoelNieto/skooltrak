@@ -26,6 +26,8 @@ import {
   normalizeTitle,
   parseEducation,
   ROLE_CHANGE_DENIED,
+  ROLE_ESCALATION,
+  ROLE_SELF_CHANGE,
   ROLE_INVALID,
 } from './teacher-form-rules';
 import { teacherRoleOptions } from './teacher-profile-layout';
@@ -40,12 +42,22 @@ import { TEACHER_NO_ACCESS, TEACHER_ORG_DENIED, TeachersService } from './teache
 type Caller = { userId: string; role: string; organizationId: string | null; permissions?: string[] };
 
 const callers = {
-  admin: { userId: 'u-admin', role: 'ORG_ADMIN', organizationId: 'org-1' },
+  // The seeded ORG_ADMIN role holds every permission (ALL_PERMISSIONS).
+  admin: { userId: 'u-admin', role: 'ORG_ADMIN', organizationId: 'org-1', permissions: Object.values(Perm) as string[] },
   manager: { userId: 'u-hr', role: 'STAFF', organizationId: 'org-1', permissions: [Perm.VIEW_TEACHERS, Perm.MANAGE_TEACHERS] },
   self: { userId: 'u-teach', role: 'TEACHER', organizationId: 'org-1', permissions: [Perm.VIEW_TEACHERS] },
   colleague: { userId: 'u-col', role: 'TEACHER', organizationId: 'org-1', permissions: [Perm.VIEW_TEACHERS] },
   guardian: { userId: 'u-parent', role: 'PARENT', organizationId: 'org-1', permissions: [Perm.VIEW_TEACHERS] },
-  otherOrgAdmin: { userId: 'u-admin2', role: 'ORG_ADMIN', organizationId: 'org-2' },
+  otherOrgAdmin: { userId: 'u-admin2', role: 'ORG_ADMIN', organizationId: 'org-2', permissions: Object.values(Perm) as string[] },
+  // A teacher whose own account is T1's and who holds MANAGE_TEACHERS (and VIEW_STAFF_PRIVATE, MANAGE_ATTENDANCE, MANAGE_FINANCIALS: all of r-coord).
+  selfManager: {
+    userId: 'u-teach',
+    role: 'Coordinación',
+    organizationId: 'org-1',
+    permissions: [Perm.VIEW_TEACHERS, Perm.MANAGE_TEACHERS, Perm.MANAGE_ATTENDANCE, Perm.VIEW_STAFF_PRIVATE, Perm.MANAGE_FINANCIALS],
+  },
+  // An admin who is the account of T2.
+  selfAdmin: { userId: 'u-two', role: 'ORG_ADMIN', organizationId: 'org-1', permissions: Object.values(Perm) as string[] },
 } satisfies Record<string, Caller>;
 
 // Roles: the seeded TEACHER, ORG_ADMIN and PARENT, org-1's custom "Coordinación", and org-2's custom "Tesorería".
@@ -65,9 +77,9 @@ const ROLES = [
 
 /** Teachers: T1 (org-1, user u-teach, code EMP-0417), T2 (org-1, code EMP-0001), T3 (org-2, code EMP-0417). */
 const TEACHERS = [
-  { id: 'T1', organizationId: 'org-1', userId: 'u-teach', employeeCode: 'EMP-0417' },
-  { id: 'T2', organizationId: 'org-1', userId: 'u-two', employeeCode: 'EMP-0001' },
-  { id: 'T3', organizationId: 'org-2', userId: 'u-three', employeeCode: 'EMP-0417' },
+  { id: 'T1', organizationId: 'org-1', userId: 'u-teach', employeeCode: 'EMP-0417', user: { roleId: 'r-teacher' } },
+  { id: 'T2', organizationId: 'org-1', userId: 'u-two', employeeCode: 'EMP-0001', user: { roleId: 'r-teacher' } },
+  { id: 'T3', organizationId: 'org-2', userId: 'u-three', employeeCode: 'EMP-0417', user: { roleId: 'r-teacher' } },
 ];
 
 function fakePrisma() {
@@ -106,7 +118,7 @@ function fakePrisma() {
     },
     role: {
       findUnique: jest.fn(async ({ where }: { where: { id: string } }) => ROLES.find((r) => r.id === where.id) ?? null),
-      findFirstOrThrow: jest.fn(async () => ROLES[0]),
+      findFirstOrThrow: jest.fn(async (_args?: unknown) => ROLES[0]),
       findMany: jest.fn(async () => ROLES),
     },
     user: {
@@ -291,12 +303,12 @@ describe('employee code unique per organization (BR .3)', () => {
 
 describe('role (BR .4)', () => {
   it('offers the seeded TEACHER role and the organization custom roles with their extras over TEACHER', () => {
-    const options = teacherRoleOptions(ROLES, 'org-1');
+    const options = teacherRoleOptions(ROLES, 'org-1', callers.admin);
     expect(options.map((o) => o.id)).toEqual(['r-teacher', 'r-coord']);
-    expect(options[0]).toEqual({ id: 'r-teacher', name: 'Docente', description: 'Docente', custom: false, extraPermissions: [] });
+    expect(options[0]).toEqual({ id: 'r-teacher', name: 'Docente', description: 'Docente', custom: false, extraPermissions: [], assignable: true });
     // VIEW_TEACHERS and MANAGE_ATTENDANCE are in TEACHER's own set; the other two are the extras.
-    expect(options[1]).toMatchObject({ name: 'Coordinación', custom: true, extraPermissions: [Perm.MANAGE_FINANCIALS, Perm.VIEW_STAFF_PRIVATE].sort() });
-    expect(teacherRoleOptions(ROLES, 'org-2').map((o) => o.id)).toEqual(['r-teacher', 'r-treasury']);
+    expect(options[1]).toMatchObject({ name: 'Coordinación', custom: true, extraPermissions: [Perm.MANAGE_FINANCIALS, Perm.VIEW_STAFF_PRIVATE].sort(), assignable: true });
+    expect(teacherRoleOptions(ROLES, 'org-2', callers.otherOrgAdmin).map((o) => o.id)).toEqual(['r-teacher', 'r-treasury']);
   });
 
   it('lists the options through the service for the caller organization', async () => {
@@ -305,6 +317,18 @@ describe('role (BR .4)', () => {
     expect(prisma.role.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { OR: [{ organizationId: null, name: 'TEACHER' }, { organizationId: 'org-1' }] } }),
     );
+  });
+
+  it('marks the options the caller cannot assign, with a reason, and keeps them listed', async () => {
+    // r-coord holds permissions the plain manager lacks; the admin holds them all.
+    const asManager = (await build(callers.manager).service.findRoleOptions('org-1')) as { id: string; assignable: boolean; reason?: string }[];
+    expect(asManager.map((o) => [o.id, o.assignable])).toEqual([['r-teacher', true], ['r-coord', false]]);
+    expect(asManager[0].reason).toBeUndefined();
+    expect(asManager[1].reason).toEqual(expect.any(String));
+    const asAdmin = await build(callers.admin).service.findRoleOptions('org-1');
+    expect(asAdmin.every((o) => o.assignable && o.reason === undefined)).toBe(true);
+    const noPermissions = await build({ ...callers.guardian, permissions: [] }).service.findRoleOptions('org-1');
+    expect(noPermissions.map((o) => o.assignable)).toEqual([false, false]);
   });
 
   it.each([
@@ -329,7 +353,7 @@ describe('role (BR .4)', () => {
 
   it.each([
     ['an admin', callers.admin],
-    ['a MANAGE_TEACHERS holder', callers.manager],
+    ['a MANAGE_TEACHERS holder who holds the role permissions', { ...callers.manager, permissions: callers.selfManager.permissions }],
   ])("%s gives the teacher's account a custom role of the organization", async (_who, caller) => {
     const { run, prisma } = update(caller, { roleId: 'r-coord' });
     await run();
@@ -356,7 +380,7 @@ describe('role (BR .4)', () => {
 
   it('refuses a role of a teacher without an account with 400', async () => {
     const { run, prisma } = update(callers.admin, { roleId: 'r-coord' });
-    prisma.teacher.findUnique.mockResolvedValueOnce({ id: 'T1', organizationId: 'org-1', userId: null, employeeCode: null });
+    prisma.teacher.findUnique.mockResolvedValueOnce({ id: 'T1', organizationId: 'org-1', userId: null, employeeCode: null, user: null } as never);
     await expect(run()).rejects.toMatchObject({ status: 400 });
   });
 
@@ -519,5 +543,115 @@ describe('PUT /teachers/:id/education', () => {
     await expect(run()).rejects.toThrow('db down');
     // The delete and the insert ran in the same $transaction callback, so the database rolls both back.
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('role guards: no escalation, no self change', () => {
+  const base = { firstName: 'A', fatherName: 'B', documentId: '1', birthDate: new Date(), gender: 'MALE', email: 'x@y.test', organizationId: 'org-1' };
+  // r-coord needs VIEW_TEACHERS, MANAGE_ATTENDANCE, VIEW_STAFF_PRIVATE, MANAGE_FINANCIALS; this manager lacks the last three.
+  const subsetManager = { ...callers.manager, permissions: [Perm.VIEW_TEACHERS, Perm.MANAGE_TEACHERS, Perm.MANAGE_ATTENDANCE, Perm.VIEW_STAFF_PRIVATE, Perm.MANAGE_FINANCIALS] };
+
+  it('refuses a MANAGE_TEACHERS holder assigning a role with a permission they lack: 403, nothing written', async () => {
+    const { run, prisma } = update(callers.manager, { roleId: 'r-coord', bio: 'x' });
+    await expect(run()).rejects.toMatchObject({ status: 403, message: ROLE_ESCALATION });
+    expect(ROLE_ESCALATION).toBe('No puedes asignar un rol con más permisos que los tuyos.');
+    expect(prisma.teacher.update).not.toHaveBeenCalled();
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses when a single permission is missing', async () => {
+    const caller = { ...subsetManager, permissions: subsetManager.permissions.filter((p) => p !== Perm.MANAGE_FINANCIALS) };
+    const { run, prisma } = update(caller, { roleId: 'r-coord' });
+    await expect(run()).rejects.toMatchObject({ status: 403, message: ROLE_ESCALATION });
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it('allows a role whose permissions are a subset of the caller (a role with fewer is fine)', async () => {
+    const { run, prisma } = update(subsetManager, { roleId: 'r-coord' });
+    await run();
+    expect(prisma.user.update).toHaveBeenCalledWith({ where: { id: 'u-teach' }, data: { roleId: 'r-coord' } });
+    const fewer = update(callers.manager, { roleId: 'r-teacher' }, 'T2');
+    fewer.prisma.user.update.mockClear();
+    await fewer.run();
+  });
+
+  it("an admin (the guard's bypass roles) holds every permission, even when their stored rows lag", async () => {
+    // The caller's rows lack VIEW_TEACHERS and MANAGE_FINANCIALS, which r-coord needs.
+    const lagging = { ...callers.admin, permissions: [Perm.MANAGE_TEACHERS] };
+    const { run, prisma } = update(lagging, { roleId: 'r-coord' });
+    await run();
+    expect(prisma.user.update).toHaveBeenCalledWith({ where: { id: 'u-teach' }, data: { roleId: 'r-coord' } });
+    for (const role of ['ADMIN', 'SYSADMIN']) {
+      const other = update({ ...lagging, role }, { roleId: 'r-coord' });
+      await other.run();
+      expect(other.prisma.user.update).toHaveBeenCalled();
+    }
+  });
+
+  it('an admin whose permission list lacks VIEW_STORE can create a teacher with the default TEACHER role', async () => {
+    const withStore = { ...ROLES[0], permissions: [{ descriptiveId: Perm.VIEW_TEACHERS }, { descriptiveId: Perm.VIEW_STORE }] };
+    const admin = build({ ...callers.admin, permissions: [Perm.MANAGE_TEACHERS, Perm.MANAGE_STORE] });
+    admin.prisma.role.findFirstOrThrow.mockResolvedValue(withStore);
+    await admin.service.create(base as never);
+    expect(admin.prisma.user.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ roleId: 'r-teacher' }) }));
+    // A non-admin caller lacking a TEACHER permission still gets 403, and nothing is created.
+    const manager = build({ ...callers.manager, permissions: [Perm.MANAGE_TEACHERS, Perm.VIEW_TEACHERS] });
+    manager.prisma.role.findFirstOrThrow.mockResolvedValue(withStore);
+    await expect(manager.service.create(base as never)).rejects.toMatchObject({ status: 403, message: ROLE_ESCALATION });
+    expect(manager.prisma.user.create).not.toHaveBeenCalled();
+  });
+
+  it('decides on permissions for any other role name: a custom-named caller without them is refused', async () => {
+    const { run } = update({ ...callers.manager, role: 'Coordinación', permissions: [Perm.MANAGE_TEACHERS] }, { roleId: 'r-coord' });
+    await expect(run()).rejects.toMatchObject({ status: 403, message: ROLE_ESCALATION });
+  });
+
+  it('refuses an escalation on create before any account is created', async () => {
+    const { service, prisma } = build(callers.manager);
+    await expect(service.create({ ...base, roleId: 'r-coord' } as never)).rejects.toMatchObject({ status: 403, message: ROLE_ESCALATION });
+    expect(prisma.user.create).not.toHaveBeenCalled();
+    expect(prisma.account.create).not.toHaveBeenCalled();
+    expect(prisma.teacher.create).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(prisma.organization.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('create with a subset role is fine', async () => {
+    const { service, prisma } = build(subsetManager);
+    await service.create({ ...base, roleId: 'r-coord' } as never);
+    expect(prisma.user.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ roleId: 'r-coord' }) }));
+  });
+
+  it('create without a roleId assigns TEACHER, so it needs its permissions too', async () => {
+    const { service, prisma } = build({ ...callers.manager, permissions: [Perm.MANAGE_TEACHERS] });
+    await expect(service.create(base as never)).rejects.toMatchObject({ status: 403, message: ROLE_ESCALATION });
+    expect(prisma.user.create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an admin', callers.selfAdmin],
+    ['a MANAGE_TEACHERS holder', callers.selfManager],
+  ])('refuses %s changing their own role: 403, nothing written', async (_who, caller) => {
+    const { run, prisma } = update(caller, { roleId: 'r-coord', bio: 'x' }, caller.userId === 'u-two' ? 'T2' : 'T1');
+    await expect(run()).rejects.toMatchObject({ status: 403, message: ROLE_SELF_CHANGE });
+    expect(ROLE_SELF_CHANGE).toBe('No puedes cambiar tu propio rol.');
+    expect(prisma.teacher.update).not.toHaveBeenCalled();
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an admin', callers.selfAdmin, 'T2'],
+    ['a MANAGE_TEACHERS holder', callers.selfManager, 'T1'],
+  ])('lets %s send their current roleId unchanged, and writes no role', async (_who, caller, id) => {
+    const { run, prisma } = update(caller, { roleId: 'r-teacher', bio: 'x' }, id);
+    await run();
+    expect(prisma.teacher.update).toHaveBeenCalled();
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it('an admin changing someone else is not a self change', async () => {
+    const { run, prisma } = update(callers.selfAdmin, { roleId: 'r-coord' }, 'T1');
+    await run();
+    expect(prisma.user.update).toHaveBeenCalledWith({ where: { id: 'u-teach' }, data: { roleId: 'r-coord' } });
   });
 });

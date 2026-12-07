@@ -1,4 +1,5 @@
-import { BadRequestException } from '@nestjs/common';
+import { hasPermissionBypass } from '@/auth';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 
 /**
  * The rules of the teacher admin form (PPL-003-S03): the title list, the limits of BR .1, the employee code
@@ -21,6 +22,10 @@ export const EMPLOYEE_CODE_IN_USE = 'Ese código ya está en uso.';
 
 export const ROLE_INVALID = 'El rol no es válido para esta organización';
 export const ROLE_CHANGE_DENIED = 'Solo Administración puede cambiar el rol.';
+/** No escalation: the role holds a permission the caller doesn't. */
+export const ROLE_ESCALATION = 'No puedes asignar un rol con más permisos que los tuyos.';
+/** Nobody changes their own role, admins included. */
+export const ROLE_SELF_CHANGE = 'No puedes cambiar tu propio rol.';
 
 /** The bio as stored: at most 280 characters as typed (the form's counter), then trimmed; empty or `null` clears it. */
 export function normalizeBio(value: string | null | undefined): string {
@@ -134,4 +139,36 @@ export function isSelectableTeacherRole(role: RoleFacts | null | undefined, orga
 /** Throws 400 unless the role may be given to a teacher of this organization (BR .4). */
 export function assertSelectableTeacherRole(role: RoleFacts | null | undefined, organizationId: string): void {
   if (!isSelectableTeacherRole(role, organizationId)) throw new BadRequestException(ROLE_INVALID);
+}
+
+/** The caller as the role check reads them: their role name (for the guard's bypass) and effective permissions. */
+export interface RoleCaller {
+  role?: string | null;
+  permissions?: readonly string[];
+}
+
+/**
+ * The permissions of the role the caller doesn't hold, sorted. The caller's set is their effective one
+ * (`request.user.permissions`), as `PermissionsGuard` reads it; callers whose role gets the guard's bypass
+ * (`hasPermissionBypass`) hold every permission, so stored-row lag never blocks them.
+ */
+export function missingPermissions(role: { permissions: { descriptiveId: string }[] }, caller: RoleCaller | null | undefined): string[] {
+  if (hasPermissionBypass(caller?.role)) return [];
+  const own = new Set(caller?.permissions ?? []);
+  return role.permissions.map((p) => p.descriptiveId).filter((id) => !own.has(id)).sort();
+}
+
+/** Throws 403 unless every permission of the role is one the caller holds. */
+export function assertCanAssignRole(role: { permissions: { descriptiveId: string }[] }, caller: RoleCaller | null | undefined): void {
+  if (missingPermissions(role, caller).length) throw new ForbiddenException(ROLE_ESCALATION);
+}
+
+/** Throws 403 when the caller is the teacher's own account and the request moves it to another role. */
+export function assertNotOwnRoleChange(
+  callerUserId: string | undefined,
+  teacherUserId: string | null,
+  roleId: string,
+  currentRoleId: string | null | undefined,
+): void {
+  if (callerUserId && teacherUserId === callerUserId && roleId !== currentRoleId) throw new ForbiddenException(ROLE_SELF_CHANGE);
 }

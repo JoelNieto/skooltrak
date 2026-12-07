@@ -1,6 +1,6 @@
 import { DEFAULT_ROLE_PERMISSIONS, Perm } from '@/auth';
 import type { AuthUserContext } from '@/auth';
-import { isSelectableTeacherRole } from './teacher-form-rules';
+import { isSelectableTeacherRole, missingPermissions, RoleCaller } from './teacher-form-rules';
 import type { TeacherRow, TeacherSections } from './teacher-profile';
 
 /**
@@ -179,6 +179,10 @@ export interface TeacherRoleOption {
   custom: boolean;
   /** Permissions the role adds over `TEACHER`, sorted; the option lists them. */
   extraPermissions: string[];
+  /** Whether the caller may assign it: every permission of the role is one the caller holds. */
+  assignable: boolean;
+  /** Why not, when `assignable` is false. */
+  reason?: string;
 }
 
 export interface RoleWithPermissions extends StoredRole {
@@ -188,14 +192,23 @@ export interface RoleWithPermissions extends StoredRole {
 
 /**
  * The roles a teacher may be given: the seeded `TEACHER` role first, then the organization's custom roles by
- * name. Other seeded roles (`ORG_ADMIN`, `PARENT`, …) and other organizations' roles are never offered.
+ * name, each marked with whether the caller may assign it (`caller` is their role name and permissions). Other seeded roles (`ORG_ADMIN`, `PARENT`, …) and other organizations' roles are never offered.
  */
-export function teacherRoleOptions(roles: RoleWithPermissions[], organizationId: string): TeacherRoleOption[] {
+export function teacherRoleOptions(roles: RoleWithPermissions[], organizationId: string, caller: RoleCaller | null | undefined): TeacherRoleOption[] {
   return roles
     .filter((role) => isSelectableTeacherRole(role, organizationId))
     .map((role) => {
       const summary = roleSummary(role)!;
-      return { id: role.id, name: summary.name, description: role.description, custom: summary.custom, extraPermissions: summary.extraPermissions };
+      const missing = missingPermissions(role, caller);
+      return {
+        id: role.id,
+        name: summary.name,
+        description: role.description,
+        custom: summary.custom,
+        extraPermissions: summary.extraPermissions,
+        assignable: !missing.length,
+        ...(missing.length ? { reason: 'Tiene permisos que tú no tienes.' } : {}),
+      };
     })
     .sort((a, b) => Number(a.custom) - Number(b.custom) || a.name.localeCompare(b.name, 'es'));
 }

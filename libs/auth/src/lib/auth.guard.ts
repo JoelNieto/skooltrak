@@ -242,6 +242,14 @@ export class JwtAuthGuard extends BetterAuthGuard {}
 // ---------------------------------------------------------------------------
 // PermissionsGuard – checks @RequirePermissions() metadata
 // ---------------------------------------------------------------------------
+/** Role names that pass every permission check, whatever their stored permission rows hold. */
+export const PERMISSION_BYPASS_ROLES: readonly string[] = ['ORG_ADMIN', 'ADMIN', 'SYSADMIN'];
+
+/** Whether the role name gets `PermissionsGuard`'s bypass (and so counts as holding every permission). */
+export function hasPermissionBypass(role: string | null | undefined): boolean {
+  return PERMISSION_BYPASS_ROLES.includes((role ?? '').toUpperCase());
+}
+
 @Injectable()
 export class PermissionsGuard implements CanActivate {
   constructor(private reflector: Reflector) {}
@@ -278,8 +286,7 @@ export class PermissionsGuard implements CanActivate {
 
     // Match dashboard `Auth.hasPermission`: ORG_ADMIN / ADMIN / SYSADMIN pass any permission check
     // when the role’s permission rows are missing newer entries (e.g. MANAGE_STORE).
-    const role = user.role?.toUpperCase();
-    if (role === 'ORG_ADMIN' || role === 'ADMIN' || role === 'SYSADMIN') {
+    if (hasPermissionBypass(user.role)) {
       return true;
     }
 

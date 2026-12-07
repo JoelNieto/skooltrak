@@ -42,8 +42,8 @@ const teacher = (over: object) => ({
   ...over,
 });
 const ROLES = [
-  { id: 'r-teacher', name: 'Docente', description: 'Rol base', custom: false, extraPermissions: [] },
-  { id: 'r-coord', name: 'Coordinación', description: 'Coordina el ciclo', custom: true, extraPermissions: ['MANAGE_GRADES', 'VIEW_STAFF_PRIVATE'] },
+  { id: 'r-teacher', name: 'Docente', description: 'Rol base', custom: false, extraPermissions: [], assignable: true },
+  { id: 'r-coord', name: 'Coordinación', description: 'Coordina el ciclo', custom: true, extraPermissions: ['MANAGE_GRADES', 'VIEW_STAFF_PRIVATE'], assignable: true },
 ];
 
 const settle = async (fixture: { whenStable(): Promise<unknown>; detectChanges(): void }) => {
@@ -70,7 +70,7 @@ function setup() {
   return { http: TestBed.inject(HttpTestingController), confirm, toast, navigate };
 }
 
-async function open(payload: object) {
+async function open(payload: object, roles: object[] = ROLES) {
   const env = setup();
   const fixture = TestBed.createComponent(TeacherForm);
   fixture.componentRef.setInput('id', 'T1');
@@ -80,7 +80,7 @@ async function open(payload: object) {
   for (let round = 0; round < 3; round++) {
     fixture.detectChanges();
     await new Promise((resolve) => setTimeout(resolve));
-    for (const request of env.http.match('/api/v1/teachers/roles')) request.flush(ROLES);
+    for (const request of env.http.match('/api/v1/teachers/roles')) request.flush(roles);
     // The photo editor (the caller may change the photo) asks for the current one.
     for (const request of env.http.match((r) => r.url.endsWith('/photo'))) request.flush({ url: '' });
   }
@@ -359,6 +359,39 @@ describe('TeacherForm — role (BR .4)', () => {
 
     const other = await open({ ...teacher({ user: { email: 'a@b.test', roleId: 'r-admin' } }), sections: sections({}) });
     expect(text(other.el.querySelector('#roleId option'))).toBe('Rol actual (no seleccionable aquí)');
+  });
+
+  it('shows an option the caller cannot assign disabled, with the reason', async () => {
+    const { el } = await open({ ...teacher({}), sections: sections({}) }, [
+      ROLES[0],
+      { ...ROLES[1], assignable: false, reason: 'Tiene permisos que tú no tienes.' },
+    ]);
+    const options = Array.from(el.querySelectorAll('#roleId option')) as HTMLOptionElement[];
+    expect(options.map((o) => o.disabled)).toEqual([false, true]);
+    expect(text(options[1])).toContain('Tiene permisos que tú no tienes.');
+  });
+
+  it('on one\'s own record shows the role read-only with the reason, and never sends it', async () => {
+    const { el, form, http } = await open({ ...teacher({}), viewer: 'self', sections: sections({}) });
+    expect(el.querySelector('#roleId')).toBeNull();
+    expect(text(el.querySelector('[data-testid="own-role"]'))).toContain('No puedes cambiar tu propio rol.');
+    expect(text(el.querySelector('[data-testid="own-role"]'))).toContain('Docente');
+    form.teacherForm.bio().value.set('Nueva bio');
+    const saving = save(form);
+    const patch = http.expectOne('/api/v1/teachers');
+    expect(body(patch)).toEqual({ id: 'T1', bio: 'Nueva bio' });
+    await flush(patch);
+    await saving;
+  });
+
+  it('does not send roleId when it is unchanged', async () => {
+    const { form, http } = await open({ ...teacher({}), sections: sections({}) });
+    form.teacherForm.bio().value.set('Otra');
+    const saving = save(form);
+    const patch = http.expectOne('/api/v1/teachers');
+    expect(body(patch)).not.toHaveProperty('roleId');
+    await flush(patch);
+    await saving;
   });
 
   it('shows no role select to a caller who may not change it', async () => {

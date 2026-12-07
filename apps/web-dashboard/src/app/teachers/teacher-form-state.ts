@@ -156,6 +156,8 @@ export interface FormContext {
   canReadPrivate: boolean;
   /** `sections.edit === 'full'` (admins and MANAGE_TEACHERS): may set the role. */
   canChangeRole: boolean;
+  /** Editing one's own record (`viewer === 'self'`): nobody changes their own role, so the role is read-only and never sent. */
+  ownRecord?: boolean;
 }
 
 /** Fields that are not part of the form for this caller: neither shown nor sent. */
@@ -165,7 +167,7 @@ export function absentFields(context: FormContext): Set<TeacherField> {
   // The birthday switch is the teacher's alone (BR .6): the admin form never sends it.
   if (!context.self) absent.add('shareBirthday');
   if (context.self) for (const field of ['email', 'employeeCode', 'hiredAt', 'roleId'] as const) absent.add(field);
-  else if (!context.canChangeRole) absent.add('roleId');
+  else if (!context.canChangeRole || (context.ownRecord && !context.creating)) absent.add('roleId');
   // Office hours and the parent-messages switch exist on create too: they are sent after the teacher exists.
   return absent;
 }
@@ -370,12 +372,26 @@ export interface RoleOption {
   custom: boolean;
   /** What the role adds over `TEACHER`. */
   extraPermissions: string[];
+  /** Whether the caller may assign it; false when it holds a permission the caller doesn't. */
+  assignable: boolean;
+  /** Why not, when `assignable` is false. */
+  reason?: string;
 }
+
+/** Shown on an option the caller may not assign when the server gives no reason. */
+export const ROLE_UNASSIGNABLE = 'Tiene permisos que tú no tienes.';
+/** Shown instead of the select on one's own record. */
+export const ROLE_SELF_CHANGE = 'No puedes cambiar tu propio rol.';
 
 /** The option's line in the select: *"Coordinación · +3 permisos"*. */
 export function roleOptionLabel(role: RoleOption): string {
   const n = role.extraPermissions.length;
   return n ? `${role.name} · +${n} ${n === 1 ? 'permiso' : 'permisos'}` : role.name;
+}
+
+/** The option as the select shows it: its line, and the short reason when the caller can't assign it. */
+export function roleChoiceLabel(role: RoleOption): string {
+  return role.assignable === false ? `${roleOptionLabel(role)} · ${role.reason || ROLE_UNASSIGNABLE}` : roleOptionLabel(role);
 }
 
 /** The description under the select for the chosen role: what it is and what it adds over *Docente*. */

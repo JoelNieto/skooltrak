@@ -35,7 +35,8 @@ import {
   REQUIRED_MESSAGES,
   RoleOption,
   roleDescription,
-  roleOptionLabel,
+  roleChoiceLabel,
+  ROLE_SELF_CHANGE,
   removeEducation,
   SavedEducation,
   SECTION_STATE_LABELS,
@@ -75,6 +76,8 @@ type TeacherDetail = {
   teacherSince?: number | null;
   hiredAt?: string | null;
   user?: { email?: string; color?: string | null; roleId?: string | null };
+  /** Who the caller is to this teacher; `self` on one's own record. */
+  viewer?: string;
   /** What the server let this caller read; the private fields are absent from the payload without `private: 'full'`. */
   sections?: TeacherSections;
 };
@@ -397,20 +400,26 @@ const STATE_TONES: Record<SectionState, string> = {
                     <ui-field label="Fecha de ingreso" [field]="teacherForm.hiredAt" optional>
                       <input uiInput id="hiredAt" type="date" class="min-h-11" [formField]="teacherForm.hiredAt" />
                     </ui-field>
-                    @if (canChangeRole()) {
+                    @if (ownRecord()) {
+                      <div class="flex flex-col gap-1" data-testid="own-role">
+                        <span class="text-sm font-medium text-ink-strong">Rol</span>
+                        <span class="flex min-h-11 items-center rounded-field border border-line bg-surface-2 px-3" id="own-role-name">{{ ownRoleName() }}</span>
+                        <span class="text-xs text-ink-muted">{{ ownRoleMessage }}</span>
+                      </div>
+                    } @else if (canChangeRole()) {
                       <ui-field label="Rol" [field]="teacherForm.roleId" [hint]="roleHint()">
                         <select uiSelect id="roleId" class="min-h-11" [formField]="teacherForm.roleId">
                           @if (roleMissing()) {
                             <option [value]="model().roleId" disabled>Rol actual (no seleccionable aquí)</option>
                           }
                           @for (role of roles(); track role.id) {
-                            <option [value]="role.id">{{ roleLabel(role) }}</option>
+                            <option [value]="role.id" [disabled]="role.assignable === false">{{ roleLabel(role) }}</option>
                           }
                         </select>
                       </ui-field>
                     }
                   </div>
-                  @if (canChangeRole() && roles().length) {
+                  @if (canChangeRole() && !ownRecord() && roles().length) {
                     <ul class="flex flex-col gap-1 text-sm text-ink-muted" aria-label="Qué añade cada rol a Docente" data-testid="role-options">
                       @for (role of roles(); track role.id) {
                         <li>
@@ -558,6 +567,10 @@ export default class TeacherForm implements LeaveGuarded {
   protected selectedRole = computed(() => this.roles().find((role) => role.id === this.model().roleId) ?? null);
   /** The account's current role is not one the select offers (e.g. an administrator who is also a teacher). */
   protected roleMissing = computed(() => !!this.model().roleId && this.roles().length > 0 && !this.selectedRole());
+  /** Editing one's own record: the role is shown read-only (nobody changes their own role). */
+  protected ownRecord = computed(() => this.isEditMode() && this.canChangeRole() && this.teacherResource.value()?.viewer === 'self');
+  protected ownRoleMessage = ROLE_SELF_CHANGE;
+  protected ownRoleName = computed(() => (this.selectedRole() ? this.selectedRole()!.name : 'Rol actual'));
   protected roleHint = computed(() => roleDescription(this.selectedRole()) || 'Elige el rol de su cuenta.');
 
   private context = computed(() => ({
@@ -565,6 +578,7 @@ export default class TeacherForm implements LeaveGuarded {
     self: this.isSelfMode(),
     canReadPrivate: this.canReadPrivate(),
     canChangeRole: this.canChangeRole(),
+    ownRecord: this.ownRecord(),
   }));
   private absent = computed(() => absentFields(this.context()));
   /** Fields only Administración changes, in the teacher's own form: shown, disabled and marked (FR .10). */
@@ -698,7 +712,7 @@ export default class TeacherForm implements LeaveGuarded {
   }
 
   protected roleLabel(role: RoleOption): string {
-    return roleOptionLabel(role);
+    return roleChoiceLabel(role);
   }
 
   protected roleText(role: RoleOption): string {

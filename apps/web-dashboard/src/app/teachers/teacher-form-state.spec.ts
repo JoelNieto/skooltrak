@@ -19,7 +19,9 @@ import {
   privateRequest,
   removeEducation,
   roleDescription,
+  roleChoiceLabel,
   roleOptionLabel,
+  ROLE_UNASSIGNABLE,
   sectionStates,
   TEACHER_FORM_SECTIONS,
   TeacherFormModel,
@@ -183,13 +185,21 @@ describe('education rows', () => {
 });
 
 describe('role select', () => {
-  const coord = { id: 'r1', name: 'Coordinación', description: 'Coordina el ciclo', custom: true, extraPermissions: ['MANAGE_GRADES', 'VIEW_STAFF_PRIVATE'] };
-  const plain = { id: 'r0', name: 'Docente', description: 'Rol base', custom: false, extraPermissions: [] };
+  const coord = { id: 'r1', name: 'Coordinación', description: 'Coordina el ciclo', custom: true, extraPermissions: ['MANAGE_GRADES', 'VIEW_STAFF_PRIVATE'], assignable: true };
+  const plain = { id: 'r0', name: 'Docente', description: 'Rol base', custom: false, extraPermissions: [], assignable: true };
 
   it('labels each option with what it adds over Docente', () => {
     expect(roleOptionLabel(coord)).toBe('Coordinación · +2 permisos');
     expect(roleOptionLabel({ ...coord, extraPermissions: ['X'] })).toBe('Coordinación · +1 permiso');
     expect(roleOptionLabel(plain)).toBe('Docente');
+  });
+
+  it('adds a short reason to an option the caller cannot assign', () => {
+    expect(roleChoiceLabel(coord)).toBe('Coordinación · +2 permisos');
+    expect(roleChoiceLabel({ ...coord, assignable: false, reason: 'Tiene permisos que tú no tienes.' })).toBe(
+      'Coordinación · +2 permisos · Tiene permisos que tú no tienes.',
+    );
+    expect(roleChoiceLabel({ ...plain, assignable: false })).toBe(`Docente · ${ROLE_UNASSIGNABLE}`);
   });
 
   it('describes the chosen role and its extras', () => {
@@ -206,6 +216,19 @@ describe('what is sent', () => {
     expect([...absentFields(self)].sort()).toEqual(['email', 'employeeCode', 'hiredAt', 'roleId']);
     const noPrivate = absentFields({ ...admin, canReadPrivate: false });
     for (const field of ['documentId', 'birthDate', 'phoneNumber', 'personalEmail', 'address', 'shareBirthday']) expect(noPrivate.has(field as never)).toBe(true);
+  });
+
+  it('never sends the role on one\'s own record, and sends it only when it changed', () => {
+    const own = { ...admin, ownRecord: true };
+    expect(absentFields(own).has('roleId')).toBe(true);
+    expect(patchRequest('T1', saved, model({ roleId: 'r1', bio: 'Hola' }), absentFields(own))).toEqual({ id: 'T1', bio: 'Hola' });
+    // Someone else's record: an unchanged role is not sent, a changed one is.
+    expect(absentFields(admin).has('roleId')).toBe(false);
+    expect(patchRequest('T1', saved, model({ roleId: 'r0', bio: 'Hola' }), absentFields(admin))).toEqual({ id: 'T1', bio: 'Hola' });
+    expect(patchRequest('T1', saved, model({ roleId: 'r0' }), absentFields(admin))).toBeNull();
+    expect(patchRequest('T1', saved, model({ roleId: 'r1' }), absentFields(admin))).toEqual({ id: 'T1', roleId: 'r1' });
+    // A new teacher is not "own record".
+    expect(absentFields({ ...admin, creating: true, ownRecord: true }).has('roleId')).toBe(false);
   });
 
   it('never lets an admin send the birthday switch, and gives a caller without role rights no role', () => {

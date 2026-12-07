@@ -418,6 +418,7 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
               @for (m of c.messages; track m.id) {
                 <lib-message-bubble
                   [body]="m.body"
+                  [mentions]="m.mentions"
                   [senderName]="m.sender?.name ?? ''"
                   [sentAt]="(m.createdAt | date: 'short') + (m.mine && m.readByCounterpart ? ' · Leído' : '')"
                   [mine]="m.mine"

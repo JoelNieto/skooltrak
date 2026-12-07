@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [ACA-003](../frd/ACA-003-assignment-keys-and-mentions.md) |
 | **Implements** | FR-ACA-003.6, .7 (web); BR-ACA-003.6, .8, .9, .10, .12 |
-| **Status** | Ready |
+| **Status** | In progress: built on branch `feat/ACA-003-S02-message-mentions` (commit `feat(ACA-003-S02): assignment mentions in web messages`), awaiting review |
 | **Branch** | `feat/ACA-003-S02-message-mentions` |
 | **Estimate** | 2–3 days |
 | **Depends on** | [ACA-003-S01](ACA-003-S01-assignment-keys.md) (keys, `resolveKey`) |
@@ -65,25 +65,36 @@ Scenario: office staff see plain keys (Q4)
 - **Previews stay plain text:** the home's recent posts, the group home, emails and push (BR .12).
 
 ## Layers touched
-- [ ] **Prisma migration:** `MessageMention` (`id`, `assignmentId String?` → `Assignment` `onDelete: SetNull`, `key String`, exactly one of `channelPostId`, `channelReplyId`, `directMessageId` with cascade; indexes on each foreign key). A `CHECK` constraint makes sure exactly one message id is set.
-- [ ] **Nest:**
+- [x] **Prisma migration:** `MessageMention` (`id`, `assignmentId String?` → `Assignment` `onDelete: SetNull`, `key String`, exactly one of `channelPostId`, `channelReplyId`, `directMessageId` with cascade; indexes on each foreign key). A `CHECK` constraint makes sure exactly one message id is set.
+- [x] **Nest:**
   - `assignments/assignment-mentions.ts`: `extractKeys(body)` per BR .8 (boundaries, optional `#`, URLs skipped, case-insensitive, de-duplicated, at most 20); `resolveForAuthor(user, keys, schoolId?)` reusing S01's `resolveKey` rules without throwing; `mentionsForReader(user, rows)` batched (decisions above).
   - `communication`: the send paths in `channels.service.ts` (`createPost`, `reply`), `direct.service.ts` (`send`, `start`, `startWithTeacher`, `startInbox`) and `inbox.service.ts` (`send`) write `MessageMention` rows in the same transaction as the message. The read paths (`channels.get`, `replies`, `direct.get`, `inbox.get`, `direct.review` for admins) add `mentions: { key, assignmentId?, title?, courseName? }[]` to each message.
   - Shared types in `libs/shared/src/lib/communication.ts`.
-- [ ] **OpenAPI:** `bun run openapi`.
-- [ ] **Angular (`apps/web-dashboard`):**
+- [x] **OpenAPI:** `bun run openapi`.
+- [x] **Angular (`apps/web-dashboard`):**
   - A `lib-message-text` (or the existing message-bubble component's body) that takes `body` and `mentions` and renders text with chips: a `uiBadge`-based link to `/assignments/{key}` reading *"MAT7-12 · {title}"*, one line and truncated, with the accessible name *"Asignación MAT7-12, {title}"*.
   - Used by `communication/channel.ts` (posts), `channel-replies.ts`, `direct.ts`, `inbox.ts` and `direct-reports.ts`, and the course page's channel views (ACA-001-S18) if they don't already reuse these.
-- [ ] **Tests:**
+- [x] **Tests:**
   - Nest unit: `extractKeys` boundaries and URLs; author resolution (no access, other organization, ambiguous across two schools, school context); per-reader rendering (student outside the course gets the key only, deleted assignment, renamed title); one batched query per response; the transaction writes message and mentions together.
   - Cross-tenant: a key of another organization's school never resolves.
   - Playwright `@FR-ACA-003.6`, `@FR-ACA-003.7`: parent → teacher direct message with a chip; teacher channel post read by an in-course student (chip) and by `outsider` (plain text).
+
+## Build notes
+- **Shared matching:** `extractKeys`, `findKeyMatches` and `splitAtKeys` live in `libs/shared/src/lib/message-mentions.ts`, so the API (which stores mentions) and the web (which splits the body) agree on where a key starts and ends. `assignments/assignment-mentions.ts` re-exports `extractKeys` and adds `AssignmentMentionsService` (`resolveForAuthor`, `forReader`).
+- **One write:** the message and its mention rows are one Prisma nested create (`mentions: { create: [...] }`), so they commit together, inside the same `$transaction` as the conversation update for direct and inbox messages. Mentions are resolved before the write; resolving never throws.
+- **Module wiring:** `AssignmentsModule` imports `CommunicationModule`, so `CommunicationModule` provides its own (stateless) `AssignmentAccessService` and `AssignmentMentionsService` instead of importing the other module back.
+- **Permission:** authors and readers without `VIEW_ASSIGNMENTS` (the `STAFF` role; admins always pass, like `PermissionsGuard`) get no mentions written and keys only when reading (Q4).
+- **Reader rule:** for students and parents the assignment must also have a date for one of their groups. `GET /assignments/:id` returns an assignment without dates in that case; the chip is stricter on purpose, so nothing links to a page that shows an empty schedule. Staff of the organization see every mentioned assignment.
+- **School context:** a channel's `schoolId`; an inbox conversation's `schoolId`; the child's school for a direct conversation about a child; otherwise none. The pinned opening post of a Q&A channel is created by the system and never scanned.
+- **Web:** `lib-message-text` (`libs/ui`) renders text plus chips; `lib-message-bubble` takes `[mentions]` and uses it, so direct, inbox, channel replies and the admin review get chips with one change, and `channel.ts` (also embedded in the course page's *Canales* tab) uses it for posts. Previews (home's recent posts, group home) stay plain text.
+- **Tests:** Nest unit (`assignment-mentions.spec.ts`, the send and read paths in the channel, direct, inbox and review specs), a real-Postgres check of the `CHECK` constraint (`message-mention.db.spec.ts`, with `ASSIGNMENT_KEY_TEST_DATABASE_URL`), `message-text.spec.ts`, `channel.spec.ts`, and Playwright `assignment-mentions.after.spec.ts` (runs last, in the `after-mentions` project). No new seed data: it uses the seeded "Proyecto E2E" (`data.assignmentKeys.project`). `outsider` can't read a teacher's course channel, so the plain-text reader reads a school-level channel posted by the admin.
+- `bun run openapi` produced no change: communication responses aren't typed in the OpenAPI document (the web and the app use the types in `libs/shared`).
 
 ## Out of scope for this slice
 - `#` suggestions (S03), mobile rendering (S04), search and ⌘K (S05), *Mencionada en* (S06).
 - Re-scanning messages sent before this slice.
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Cross-tenant / wrong-role access refused (test)
+- [x] FRD slice table + `capabilities.md` updated

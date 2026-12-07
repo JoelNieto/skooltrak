@@ -321,6 +321,7 @@ export function eventText(e: InboxEvent, parentId?: string): string {
                 @if (item.kind === 'message') {
                   <lib-message-bubble
                     [body]="item.message.body"
+                    [mentions]="item.message.mentions"
                     [senderName]="item.message.sender?.name ?? ''"
                     [sentAt]="(item.message.createdAt | date: 'short') ?? ''"
                     [mine]="!item.message.fromParent"

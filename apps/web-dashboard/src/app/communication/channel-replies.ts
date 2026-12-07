@@ -32,6 +32,7 @@ import { CommunicationApi } from './communication-api';
             @for (r of thread.replies; track r.id) {
               <lib-message-bubble
                 [body]="r.body"
+                [mentions]="r.mentions"
                 [senderName]="(r.author?.name ?? '—') + (r.fromManager ? ' · Administrador del canal' : '')"
                 [sentAt]="(r.createdAt | date: 'short') ?? ''"
                 [mine]="r.author?.id === me()"

@@ -121,7 +121,7 @@ Listed in build order.
 | Slice | Title | FRs | Status |
 |---|---|---|---|
 | [ACA-003-S01](../slices/ACA-003-S01-assignment-keys.md) | Every assignment has a key, shown in lists and on its page, and opens at `/assignments/{key}` | .1, .2, .3, BR .1–.7 | In progress: built, awaiting review |
-| [ACA-003-S02](../slices/ACA-003-S02-message-mentions.md) | Keys typed in web messages (channels, replies, direct, inbox) become mention chips, per reader | .6, .7, BR .8–.10, .12 | Ready |
+| [ACA-003-S02](../slices/ACA-003-S02-message-mentions.md) | Keys typed in web messages (channels, replies, direct, inbox) become mention chips, per reader | .6, .7, BR .8–.10, .12 | In progress: built, awaiting review |
 | ACA-003-S03 | `#` suggestion list in web composers | .8, BR .11 | Proposed |
 | ACA-003-S04 | Mention chips in the mobile app open the assignment page | .7 (mobile) | Proposed |
 | ACA-003-S05 | Find by key: *Asignaciones* search and ⌘K | .4, .5 | Proposed |

@@ -121,6 +121,30 @@ describe('Channel', () => {
     expect(el.textContent).toContain('Este canal de preguntas cerró el 02/03/2020');
   });
 
+  it('draws the mentions of a post as chips and leaves key-only ones as text @FR-ACA-003.7', async () => {
+    api.channel.mockResolvedValueOnce({
+      ...detail,
+      posts: [
+        {
+          ...detail.posts[0],
+          body: 'Se extiende #MAT7-12 y MAT7-13 hasta el viernes',
+          mentions: [
+            { key: 'MAT7-12', assignmentId: 'a1', title: 'Guía 4: fracciones', courseName: 'Matemáticas 7°' },
+            { key: 'MAT7-13' },
+          ],
+        },
+      ],
+    });
+    const el = await setup(true);
+    const chips = [...el.querySelectorAll('a[href="/assignments/MAT7-12"]')];
+    expect(chips).toHaveLength(1);
+    expect(chips[0].getAttribute('aria-label')).toBe('Asignación MAT7-12, Guía 4: fracciones');
+    expect(el.querySelector('lib-message-text')?.textContent).toBe(
+      'Se extiende MAT7-12 · Guía 4: fracciones y MAT7-13 hasta el viernes',
+    );
+    expect(el.querySelector('a[href="/assignments/MAT7-13"]')).toBeNull();
+  });
+
   it('on its own page keeps the page header', async () => {
     const el = await setup(false);
     expect(el.querySelector('lib-page-header')).not.toBeNull();

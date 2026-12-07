@@ -1,3 +1,4 @@
+import { noMentions } from './test-mentions';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -83,7 +84,7 @@ describe('channel payloads (FR-PPL-001.12)', () => {
     },
     user: { findMany: jest.fn(async () => []) },
   };
-  const service = new ChannelsService(prisma as never);
+  const service = new ChannelsService(prisma as never, noMentions);
   const calls = () => Object.values(prisma).flatMap((m) => Object.values(m).flatMap((fn) => (fn as jest.Mock).mock.calls));
 
   it('carries no picture in a channel, its posts or its replies, for a classmate, a guardian or a teacher', async () => {
@@ -115,7 +116,7 @@ describe('direct payloads (FR-PPL-001.12)', () => {
       student: { count: jest.fn(async () => 1) },
       parent: { count: jest.fn(async () => 1) },
     };
-    const service = new DirectService(prisma as never);
+    const service = new DirectService(prisma as never, noMentions);
     const viewer = user('u-parent', 'PARENT');
     const detail = await service.get(viewer, 'D1');
     const list = await service.list(viewer);

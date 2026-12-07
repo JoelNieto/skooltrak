@@ -104,7 +104,7 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['chromium'],
       testMatch: /\.after\.spec\.ts$/,
-      testIgnore: [/\/mobile\//, /assignment-(channels|keys)\.after\.spec\.ts$/, /finance-(payments|checkout|void)\.after\.spec\.ts$/],
+      testIgnore: [/\/mobile\//, /assignment-(channels|keys|mentions)\.after\.spec\.ts$/, /finance-(payments|checkout|void)\.after\.spec\.ts$/],
     },
     // COM-003-S02 creates assignment Q&A channels on the teacher's course, which the course page's
     // Canales tab counts (ACA-001 FR .29); it runs once `after` is done so those counts stay stable.
@@ -136,6 +136,14 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['after-checkout'],
       testMatch: /finance-void\.after\.spec\.ts$/,
+    },
+    // ACA-003-S02 writes messages and channels (and a direct message from Paula, whom the mobile
+    // specs count), so it runs once everything else, mobile-after included, is done.
+    {
+      name: 'after-mentions',
+      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['after-assignments', 'mobile-after'],
+      testMatch: /assignment-mentions\.after\.spec\.ts$/,
     },
   ],
 });

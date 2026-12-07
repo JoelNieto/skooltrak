@@ -7,6 +7,7 @@ import {
   Confirmation,
   EmptyState,
   Icon,
+  MessageText,
   PageHeader,
   Spinner,
   Toast,
@@ -53,6 +54,7 @@ const REFRESH_MS = 30_000;
     Badge,
     Button,
     Icon,
+    MessageText,
     Spinner,
     EmptyState,
     Alert,
@@ -211,7 +213,7 @@ const REFRESH_MS = 30_000;
                   </button>
                 }
               </header>
-              <p class="whitespace-pre-wrap break-words text-ink-strong">{{ p.body }}</p>
+              <lib-message-text class="text-ink-strong" [body]="p.body" [mentions]="p.mentions" />
 
               @if (p.stats; as s) {
                 <div class="flex flex-wrap items-center gap-3 text-sm">

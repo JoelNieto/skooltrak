@@ -1,3 +1,4 @@
+import { noMentions } from './test-mentions';
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 
 import { ChannelsService } from './channels.service';
@@ -145,7 +146,7 @@ describe('GET channels: toAnswer @FR-COM-003.19', () => {
       channelPost: { findMany: jest.fn(async () => []) },
       channelReply: { findMany: replyFind },
     };
-    const service = new ChannelsService(prisma as never);
+    const service = new ChannelsService(prisma as never, noMentions);
     const list = await service.list({ userId: 'u-admin', role: 'ORG_ADMIN', organizationId: 'org-1' } as never);
 
     expect(Object.fromEntries(list.map((c) => [c.id, c.toAnswer]))).toEqual({ OPEN: 1, ARCHIVED: 0 });

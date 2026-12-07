@@ -85,6 +85,27 @@ describe('Sheet', () => {
     expect(el.querySelector('.ui-sheet__footer #confirm')).not.toBeNull();
   });
 
+  it('keeps the dialog unscrolled and focuses "Cerrar" without scrolling', async () => {
+    const { el, dialog, open, settle } = await setup();
+    // jsdom does not scroll: back scrollTop with a plain value so a forced scroll is observable.
+    let top = 0;
+    Object.defineProperty(dialog, 'scrollTop', { configurable: true, get: () => top, set: (v: number) => (top = v) });
+    const close = el.querySelector('button[aria-label="Cerrar"]') as HTMLButtonElement;
+    const focus = vi.spyOn(close, 'focus');
+    await open();
+    expect(top).toBe(0);
+    expect(document.activeElement).toBe(close);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    top = 120;
+    dialog.dispatchEvent(new Event('scroll'));
+    expect(top).toBe(0);
+    close.click();
+    await settle();
+    top = 50;
+    dialog.dispatchEvent(new Event('scroll'));
+    expect(top).toBe(50);
+  });
+
   it('locks page scroll while open and releases it on close', async () => {
     const { el, open, settle } = await setup();
     await open();

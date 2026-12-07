@@ -153,6 +153,8 @@ export const ExpandableWithLongList: Story = {
     await waitFor(() => expect(canvas.getByRole('button', { name: 'Confirmar' })).toBeVisible());
     const expand = canvas.getByRole('button', { name: 'Expandir' });
     await expect(expand).toHaveAttribute('aria-expanded', 'false');
+    // The dialog must not be scrolled (iOS drew the sheet at the top, then jumped it down).
+    await expect(dialog.scrollTop).toBe(0);
     await userEvent.click(expand);
     await expect(canvas.getByRole('button', { name: 'Contraer' })).toHaveAttribute('aria-expanded', 'true');
     await expect(dialog).toBeVisible();

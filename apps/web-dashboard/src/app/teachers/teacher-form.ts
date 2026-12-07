@@ -6,6 +6,7 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import Store from '../core/store';
 import { isValidId } from '../core/validators';
+import { TeacherSections } from './teacher-sections';
 
 type TeacherDetail = {
   firstName?: string;
@@ -22,6 +23,8 @@ type TeacherDetail = {
   teacherSince?: number | null;
   memberSince?: string;
   user?: { email?: string };
+  /** What the server let this caller read; the private fields are absent from the payload without `private: 'full'`. */
+  sections?: TeacherSections;
 };
 
 interface TeacherFormData {
@@ -86,12 +89,14 @@ interface TeacherFormData {
                     <ui-field label="Apellido materno" [field]="teacherForm.motherName" optional class="col-span-3">
                       <input uiInput id="motherName" type="text" [formField]="teacherForm.motherName" />
                     </ui-field>
-                    <ui-field label="Nro. documento" [field]="teacherForm.documentId" class="col-span-2">
-                      <input uiInput id="documentId" type="text" [formField]="teacherForm.documentId" />
-                    </ui-field>
-                    <ui-field label="Fecha de nacimiento" [field]="teacherForm.birthDate" class="col-span-2">
-                      <input uiInput id="birthDate" type="date" [formField]="teacherForm.birthDate" />
-                    </ui-field>
+                    @if (canEditPrivate()) {
+                      <ui-field label="Nro. documento" [field]="teacherForm.documentId" class="col-span-2">
+                        <input uiInput id="documentId" type="text" [formField]="teacherForm.documentId" />
+                      </ui-field>
+                      <ui-field label="Fecha de nacimiento" [field]="teacherForm.birthDate" class="col-span-2">
+                        <input uiInput id="birthDate" type="date" [formField]="teacherForm.birthDate" />
+                      </ui-field>
+                    }
                     <ui-field label="Género" [field]="teacherForm.gender" class="col-span-2">
                       <select uiSelect id="gender" [formField]="teacherForm.gender">
                         <option value="" disabled>---Seleccionar---</option>
@@ -118,15 +123,17 @@ interface TeacherFormData {
                     <ui-field label="Correo institucional" [field]="teacherForm.email" class="col-span-3">
                       <input uiInput id="email" type="email" [formField]="teacherForm.email" />
                     </ui-field>
-                    <ui-field label="Correo personal" [field]="teacherForm.personalEmail" optional class="col-span-3">
-                      <input uiInput id="personalEmail" type="email" [formField]="teacherForm.personalEmail" />
-                    </ui-field>
-                    <ui-field label="Teléfono" [field]="teacherForm.phoneNumber" optional class="col-span-3">
-                      <input uiInput id="phoneNumber" type="text" [formField]="teacherForm.phoneNumber" />
-                    </ui-field>
-                    <ui-field label="Dirección" [field]="teacherForm.address" optional class="col-span-3">
-                      <input uiInput id="address" type="text" [formField]="teacherForm.address" />
-                    </ui-field>
+                    @if (canEditPrivate()) {
+                      <ui-field label="Correo personal" [field]="teacherForm.personalEmail" optional class="col-span-3">
+                        <input uiInput id="personalEmail" type="email" [formField]="teacherForm.personalEmail" />
+                      </ui-field>
+                      <ui-field label="Teléfono" [field]="teacherForm.phoneNumber" optional class="col-span-3">
+                        <input uiInput id="phoneNumber" type="text" [formField]="teacherForm.phoneNumber" />
+                      </ui-field>
+                      <ui-field label="Dirección" [field]="teacherForm.address" optional class="col-span-3">
+                        <input uiInput id="address" type="text" [formField]="teacherForm.address" />
+                      </ui-field>
+                    }
                   </div>
                 </div>
               </div>
@@ -218,16 +225,25 @@ export default class TeacherForm {
   public teacherForm = form(this.#teacherModel, (schemaPath) => {
     required(schemaPath.firstName, { message: 'Primer nombre es requerido' });
     required(schemaPath.fatherName, { message: 'Apellido paterno es requerido' });
-    required(schemaPath.documentId, { message: 'Nro. documento es requerido' });
+    required(schemaPath.documentId, { message: 'Nro. documento es requerido', when: () => this.canEditPrivate() });
     required(schemaPath.email, { message: 'Correo electrónico es requerido' });
     email(schemaPath.email, { message: 'Ingrese un correo válido' });
-    required(schemaPath.birthDate, { message: 'Fecha de nacimiento es requerida' });
+    required(schemaPath.birthDate, { message: 'Fecha de nacimiento es requerida', when: () => this.canEditPrivate() });
     required(schemaPath.gender, { message: 'Género es requerido' });
     disabled(schemaPath.email, { when: () => this.isEditMode() });
   });
 
   public teacherResource = httpResource<TeacherDetail | null>(() =>
     isValidId(this.id() ?? '') ? `/api/v1/teachers/${this.id()}` : undefined,
+  );
+
+  /**
+   * Whether the caller reads (and so may edit) the teacher's private details: document, birth date,
+   * address, phone and personal email. Without it the server omits them, and the form neither shows
+   * nor sends them, so saving can't blank what the caller never saw (PPL-001 BR .1).
+   */
+  public canEditPrivate = computed(
+    () => !this.isEditMode() || this.teacherResource.value()?.sections?.private === 'full',
   );
 
   constructor() {
@@ -269,10 +285,16 @@ export default class TeacherForm {
       this.isSaving.set(true);
       const formValue = this.teacherForm().value();
 
+      // Private fields only travel when the caller could read them.
+      const { documentId, birthDate, address, phoneNumber, personalEmail, ...shared } = formValue;
+      const privateFields = this.canEditPrivate()
+        ? { documentId, birthDate: birthDate ? new Date(birthDate) : null, address, phoneNumber, personalEmail }
+        : {};
+
       // Convert dates and numbers to proper format
       const request = {
-        ...formValue,
-        birthDate: formValue.birthDate ? new Date(formValue.birthDate) : null,
+        ...shared,
+        ...privateFields,
         teacherSince: formValue.teacherSince ? parseInt(formValue.teacherSince, 10) : null,
         memberSince: formValue.memberSince ? new Date(formValue.memberSince) : null,
       };

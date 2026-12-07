@@ -15,7 +15,7 @@ jest.mock('@prisma/adapter-pg', () => ({ PrismaPg: class {} }));
 jest.mock('@generated/prisma', () => ({ PrismaClient: class {}, Prisma: {}, EnrollmentSource: { PLAN: 'PLAN', MANUAL: 'MANUAL' } }));
 
 import { OMITTED_BY_DEFAULT, TEACHER_PERSONAL_DETAILS } from '../prisma.service';
-import { TEACHER_DENIED, TeachersController } from './teachers.controller';
+import { TeachersController } from './teachers.controller';
 import { EMAIL_IN_OTHER_ORGANIZATION, TeachersService } from './teachers.service';
 
 /**

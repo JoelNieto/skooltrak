@@ -219,6 +219,27 @@ export function personalDataNote(student: Pick<StudentProfile, 'sections'>): str
           />
         }
 
+        @if (student().accommodations || (student().sections.supports === 'edit' && editLink())) {
+          <section uiCard aria-labelledby="supports-title" data-testid="student-supports">
+            <div uiCardBody>
+              <div class="flex items-center justify-between gap-2">
+                <h3 id="supports-title" class="text-base/7 font-semibold">Apoyos de aprendizaje</h3>
+                @if (student().sections.supports === 'edit' && student().accommodations && editLink(); as link) {
+                  <a class="link link-primary inline-flex min-h-11 items-center text-sm" [routerLink]="link" fragment="section-supports">Editar</a>
+                }
+              </div>
+              @if (student().accommodations) {
+                <p class="whitespace-pre-line text-sm text-ink" data-testid="supports-text">{{ student().accommodations }}</p>
+              } @else {
+                <p class="text-sm text-ink-subtle">Sin apoyos registrados</p>
+                @if (editLink(); as link) {
+                  <a class="link link-primary inline-flex min-h-11 items-center text-sm" [routerLink]="link" fragment="section-supports" data-testid="add-supports">Editar</a>
+                }
+              }
+            </div>
+          </section>
+        }
+
         @if (student().sections.activity) {
           <app-student-activity [studentId]="student().id" [limit]="3" (seeAll)="seeActivity.emit()" />
         }

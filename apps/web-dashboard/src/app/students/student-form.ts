@@ -1,7 +1,7 @@
 import { Breadcrumbs, Button, Card, CardBody, Confirmation, Icon, Loader, Toast, UiCheckbox, UiChoice, UiField, UiInput, UiSelect } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { afterRenderEffect, Component, computed, ElementRef, HostListener, inject, input, linkedSignal, signal } from '@angular/core';
-import { disabled, email, form, FormField, required, submit } from '@angular/forms/signals';
+import { disabled, email, form, FormField, maxLength, required, submit } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, Observable } from 'rxjs';
 import Auth from '../auth/auth';
@@ -707,6 +707,22 @@ const STATE_TONES: Record<SectionState, string> = {
                 }
               </div>
             </section>
+
+            <!-- 7 · Apoyos de aprendizaje -->
+            <section uiCard id="section-supports" aria-labelledby="section-supports-title" (focusin)="current.set('supports')">
+              <div uiCardBody class="gap-y-4">
+                <header>
+                  <h2 id="section-supports-title" class="text-lg/7 font-semibold text-ink-strong">7 · Apoyos de aprendizaje</h2>
+                </header>
+                @if (canEditSupports()) {
+                  <ui-field label="Apoyos de aprendizaje" [field]="studentForm.accommodations" [hint]="sections[6].description" optional>
+                    <textarea uiInput id="accommodations" rows="4" class="min-h-11" [formField]="studentForm.accommodations"></textarea>
+                  </ui-field>
+                } @else {
+                  <p class="text-sm text-ink-muted" data-testid="supports-locked">No tienes permiso para editar los apoyos de aprendizaje.</p>
+                }
+              </div>
+            </section>
           </div>
         </div>
 
@@ -777,6 +793,7 @@ export default class StudentForm implements LeaveGuarded {
     required(path.classGroupId, { message: 'Elige un grupo, o marca al estudiante como candidato', when: blocks('classGroupId') });
     required(path.accessEmail, { message: 'Escribe el correo del estudiante', when: blocks('accessEmail') });
     email(path.accessEmail, { message: 'Ingrese un correo válido' });
+    maxLength(path.accommodations, 2000, { message: 'Máximo 2000 caracteres' });
     disabled(path.createAccess, { when: () => this.isPk() || this.hasAccess() });
   });
 
@@ -802,6 +819,8 @@ export default class StudentForm implements LeaveGuarded {
   public canEditHealth = computed(() =>
     this.isEditMode() ? this.sectionsMap()?.health === 'full' : this.auth.hasPermission('VIEW_STUDENT_HEALTH'),
   );
+  /** Learning supports (FR .12) are written by admins only: `edit` on the profile, the admin role on create. */
+  public canEditSupports = computed(() => (this.isEditMode() ? this.sectionsMap()?.supports === 'edit' : this.auth.isAdmin()));
   /** The consent as saved: starts from the profile and follows what this page records. */
   public consent = linkedSignal<PhotoConsent | null>(() => (this.studentResource.value()?.photoConsent as PhotoConsent | null | undefined) ?? null);
   /** The student's linked guardians, who may be the one that answered. */
@@ -822,6 +841,10 @@ export default class StudentForm implements LeaveGuarded {
    * never sent back, so saving can't blank what the form never showed.
    */
   private absentFields = signal<ReadonlySet<string>>(new Set());
+  /** Fields the save never sends: the absent ones, plus the supports for a caller who can't write them. */
+  private unsent = computed<ReadonlySet<string>>(() =>
+    this.canEditSupports() ? this.absentFields() : new Set([...this.absentFields(), 'accommodations']),
+  );
 
   /** Whether the profile carried this field, so the form may show and save it. */
   public canEdit(field: StudentField): boolean {
@@ -1002,6 +1025,7 @@ export default class StudentForm implements LeaveGuarded {
     if (this.isEditMode() && !this.canEditPhoto() && !this.canEditConsent()) restricted.add('photo');
     if (!this.canEditHealth()) restricted.add('health');
     if (!this.canEditContacts()) restricted.add('emergency');
+    if (!this.canEditSupports()) restricted.add('supports');
     return sectionStates({ missing: this.missing(), restricted, contactsMissing: this.contactsAreMissing() });
   });
 
@@ -1039,6 +1063,7 @@ export default class StudentForm implements LeaveGuarded {
         phone: student.phone ?? '',
         enrollmentStatus: student.enrollmentStatus ?? 'ACTIVE',
         address: student.address ?? '',
+        accommodations: student.accommodations ?? '',
       };
       this.#model.set(loaded);
       this.#saved.set(loaded);
@@ -1203,7 +1228,7 @@ export default class StudentForm implements LeaveGuarded {
     try {
       const model = this.model();
       const request = studentRequest(model, {
-        absent: this.absentFields(),
+        absent: this.unsent(),
         // On update only the changed fields travel, so the server checks just those.
         only: this.isEditMode() ? new Set<string>(changedFields(this.#saved(), model)) : undefined,
       });

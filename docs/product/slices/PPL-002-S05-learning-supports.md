@@ -48,12 +48,24 @@ Scenario: staff can't write it
 ```
 
 ## Layers touched
-- [ ] Prisma migration: `accommodations String @default("")`
-- [ ] Nest (`students`): `supports` section, field dropping, write guard, length
-- [ ] Angular UI: form section 7; Resumen card
-- [ ] Tests: rows × read/write, length, form section state
+- [x] Prisma migration: `accommodations String @default("")`
+- [x] Nest (`students`): `supports` section, field dropping, write guard, length
+- [x] Angular UI: form section 7; Resumen card
+- [x] Tests: rows × read/write, length, form section state
 
 ## Done checklist
 - [ ] Acceptance criteria pass
 - [ ] Cross-tenant / wrong-role access refused (test)
 - [ ] FRD slice table + `capabilities.md` updated
+
+## Built (2026-12-07)
+- Migration `20261215120000_ppl002_learning_supports` adds `students.accommodations TEXT NOT NULL DEFAULT ''`; checked with `prisma migrate diff --from-schema`.
+- `supports` joins the `sections` map: admin `edit`, teacher `view` (also the homeroom teacher and any permission upgrade), guardian `view`, staff `none`, self `none`.
+- The field is selected in `findOne` only for `view` or `edit`. `update` returns the row with `accommodations` removed when the caller's `supports` is `none`, and `create` does the same for non-admins.
+- Write guard: `update` throws 403 (`STUDENT_DENIED`) before writing when the body carries `accommodations` and `supports` is not `edit`. `create` has no row, so it applies the admin rule (`ORG_ADMIN`/`ADMIN`/`SYSADMIN`) and throws 403 for anyone else who sends the field.
+- Length: `@MaxLength(2000)` and trim on `CreateStudentInput` (and so on `UpdateStudentInput`); the service trims again. Clearing with `''` is allowed.
+- Form: section 7 is *Restringido* unless the caller can edit (edit mode: `sections.supports === 'edit'`; create: `Auth.isAdmin`). The field is then never sent. The textarea also uses the signal-forms `maxLength` validator (a `maxlength` attribute is refused on `[formField]`).
+- Resumen: the card shows for `view`/`edit` rows when there is text; when empty only admins see *Sin apoyos registrados* with *Editar*.
+- `libs/auth` `UserStudent` entity gained `accommodations` (it implements the Prisma payload).
+- Not covered by a test: a successful admin `POST /students` carrying the field (the create path needs heavy mocks); the field is covered through the 403 and length checks.
+

@@ -160,7 +160,12 @@ export class StudentsService {
       phone,
       enrollmentStatus,
       emergencyContacts,
+      accommodations,
     } = createStudentInput;
+    // FR .12: only an admin row writes learning supports; nothing is written otherwise.
+    const callerRole = (this.request as { user?: AuthUserContext } | undefined)?.user?.role?.toUpperCase() ?? '';
+    const callerIsAdmin = ADMIN_ROLES.has(callerRole);
+    if (accommodations !== undefined && !callerIsAdmin) throw new ForbiddenException(STUDENT_DENIED);
     // The caller's organization, never the body's; the school and group must belong to it.
     const organizationId = await this.assertOrganizationRefs(schoolId, classGroupId);
     // BR .2: refuse an incomplete record before anything is written. `studentCode` is never read from the body.
@@ -280,6 +285,7 @@ export class StudentsService {
       phone: blankToNull(phone),
       enrollmentStatus: enrollmentStatus || 'ACTIVE',
       emergencyContacts: { create: contactRows },
+      accommodations: (accommodations ?? '').trim(),
       userId: user?.id ?? null,
       organizationId,
       schoolId,
@@ -351,6 +357,8 @@ export class StudentsService {
       }
 
 
+      // The default column value is not shown to rows that may not read it.
+      if (!callerIsAdmin) delete (student as { accommodations?: string }).accommodations;
       return student;
     } catch (error) {
       this.logger.error('Prisma error creating student:', error);
@@ -688,6 +696,7 @@ export class StudentsService {
       ...(sections.documentId !== 'none' ? { documentId: true } : {}),
       ...(sections.birthDate !== 'none' ? { birthDate: true } : {}),
       ...(sections.contact === 'full' ? { address: true, phone: true } : {}),
+      ...(sections.supports !== 'none' ? { accommodations: true } : {}),
       ...(sections.emergencyContacts === 'full' ? { emergencyContacts: EMERGENCY_CONTACTS_SELECT } : {}),
       // Full access reads the record; `alerts` rows get only the shown items, so nothing else leaves the database (BR .7).
       ...(sections.health === 'full' ? { health: { select: HEALTH_PROFILE_SELECT } } : {}),
@@ -861,6 +870,8 @@ export class StudentsService {
     // Fields the caller's row can't read in full are never written: their form didn't receive them.
     const { row: callerRow, sections } = await this.resolveAccess(id);
     const { email, parentIds, birthDate: submittedBirthDate, ...rest } = updateStudentInput;
+    // FR .12: a row without `edit` on supports is refused before anything is written.
+    if (rest.accommodations !== undefined && sections.supports !== 'edit') throw new ForbiddenException(STUDENT_DENIED);
     const unreadable = unreadableFields(sections);
     for (const field of unreadable) delete (rest as Record<string, unknown>)[field];
     const birthDate = unreadable.includes('birthDate') ? undefined : submittedBirthDate;
@@ -885,6 +896,7 @@ export class StudentsService {
     if (rest.gender !== undefined) updateData.gender = rest.gender;
     if (rest.address !== undefined) updateData.address = rest.address;
     if (rest.phone !== undefined) updateData.phone = blankToNull(rest.phone);
+    if (rest.accommodations !== undefined) updateData.accommodations = rest.accommodations.trim();
     if (rest.classGroupId !== undefined) updateData.classGroupId = rest.classGroupId || null;
     if (rest.enrollmentStatus !== undefined) updateData.enrollmentStatus = rest.enrollmentStatus;
 
@@ -947,6 +959,7 @@ export class StudentsService {
       await this.recordClassGroupChange(id, rest.classGroupId || null, 'update', actorId);
     }
 
+    if (sections.supports === 'none') delete (updated as { accommodations?: string }).accommodations;
     return updated;
   }
 

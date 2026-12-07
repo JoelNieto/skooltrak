@@ -58,6 +58,8 @@ export interface StudentProfile {
   email?: string;
   phone?: string | null;
   address?: string;
+  /** Learning supports (PPL-002 FR .12); present when the caller's `sections.supports` is `view` or `edit`. */
+  accommodations?: string;
   documentId?: string;
   birthDate?: string;
   birthDayMonth?: { day: number; month: number };

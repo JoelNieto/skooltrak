@@ -1,4 +1,6 @@
 import { TransformDateToNoon } from '@/shared';
+import { Transform } from 'class-transformer';
+import { IsOptional, IsString, MaxLength } from 'class-validator';
 import { $Enums, Prisma } from '@generated/prisma';
 import { EmergencyContactInput } from './emergency-contact.input';
 type CreateStudentInputType = Omit<
@@ -50,6 +52,13 @@ export class CreateStudentInput implements CreateStudentInputType {
 
     /** Ordered by call priority; 1 to 5 contacts, at least one (PPL-002 BR .2, .5). */
     emergencyContacts?: EmergencyContactInput[];
+
+    /** Concrete classroom actions the student needs, at most 2,000 characters; only an admin may write it (PPL-002 FR .12). */
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MaxLength(2000)
+    accommodations?: string;
 
     parentIds?: string[];
 }

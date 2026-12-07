@@ -1,6 +1,6 @@
 import { Breadcrumbs, Button, Card, CardBody, Confirmation, Icon, Loader, Toast, UiCheckbox, UiChoice, UiField, UiInput, UiSelect } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
-import { afterRenderEffect, Component, computed, ElementRef, HostListener, inject, input, linkedSignal, signal } from '@angular/core';
+import { afterRenderEffect, Component, computed, effect, ElementRef, HostListener, inject, input, linkedSignal, signal, untracked } from '@angular/core';
 import { disabled, email, form, FormField, maxLength, required, submit } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, Observable } from 'rxjs';
@@ -79,6 +79,19 @@ import {
   SEVERITY_LABELS,
 } from './student-health-editor';
 import { LeaveGuarded } from './student-form-leave';
+import { StudentFamilyEditor } from './student-family-editor';
+import {
+  choiceChanges,
+  choiceIsComplete,
+  createHouseholdRequest,
+  HOUSEHOLD_MISSING_MESSAGE,
+  HouseholdChoice,
+  HouseholdDraft,
+  householdChanges,
+  householdDraft,
+  householdRequest,
+  LinkedGuardian,
+} from './student-household';
 import { StudentProfile, StudentViewer } from './student-layout';
 
 /** A group as `GET /class-groups/by-school/:id` returns it. */
@@ -128,6 +141,7 @@ const STATE_TONES: Record<SectionState, string> = {
     PhotoConsentEditor,
     ProfilePhotoEditor,
     RouterLink,
+    StudentFamilyEditor,
     UiCheckbox,
     UiChoice,
     UiField,
@@ -375,28 +389,21 @@ const STATE_TONES: Record<SectionState, string> = {
                   <h2 id="section-family-title" class="text-lg/7 font-semibold text-ink-strong">4 · Familia</h2>
                   <p class="text-sm text-ink-muted">{{ sections[3].description }}</p>
                 </header>
-                <div class="flex flex-col gap-2">
-                  <h3 class="text-sm font-semibold text-ink-strong">Acudientes vinculados</h3>
-                  @if (!isEditMode()) {
-                    <p class="text-sm text-ink-muted">Vincula a los acudientes desde su ficha una vez creado el estudiante.</p>
-                  } @else if (guardians().length) {
-                    <ul class="divide-y divide-line text-sm" data-testid="guardians">
-                      @for (guardian of guardians(); track guardian.id) {
-                        <li class="flex min-h-11 items-center justify-between gap-3 py-2">
-                          <span class="text-ink">{{ guardian.name }}</span>
-                          <span class="text-ink-muted">{{ guardian.relationship }}</span>
-                        </li>
-                      }
-                    </ul>
-                  } @else {
-                    <p class="text-sm text-ink-muted">El estudiante no tiene acudientes vinculados.</p>
-                  }
-                  <a class="link link-primary inline-flex min-h-11 items-center text-sm" routerLink="/parents">Ir a acudientes</a>
-                </div>
-                @if (canEdit('address')) {
-                  <ui-field label="Dirección" [field]="studentForm.address" optional>
-                    <input uiInput id="address" type="text" autocomplete="off" class="min-h-11" [formField]="studentForm.address" />
-                  </ui-field>
+                <app-student-family-editor
+                  [studentId]="id()"
+                  [household]="studentResource.value()?.household"
+                  [canEditHousehold]="canEditHousehold()"
+                  [canManageGuardians]="canManageGuardians()"
+                  [fatherName]="model().fatherName"
+                  [motherName]="model().motherName"
+                  [error]="householdError()"
+                  [showIssues]="householdAttempted()"
+                  [(draft)]="householdEdit"
+                  [(choice)]="householdChoice"
+                  [(guardians)]="linkedGuardians"
+                />
+                @if (householdSaveError(); as message) {
+                  <p class="text-sm text-error" role="alert" data-testid="household-error">{{ message }}</p>
                 }
               </div>
             </section>
@@ -792,6 +799,7 @@ export default class StudentForm implements LeaveGuarded {
     required(path.studyPlanId, { message: 'Elige un plan de estudios', when: blocks('studyPlanId') });
     required(path.classGroupId, { message: 'Elige un grupo, o marca al estudiante como candidato', when: blocks('classGroupId') });
     required(path.accessEmail, { message: 'Escribe el correo del estudiante', when: blocks('accessEmail') });
+    required(path.householdId, { message: HOUSEHOLD_MISSING_MESSAGE, when: blocks('householdId') });
     email(path.accessEmail, { message: 'Ingrese un correo válido' });
     maxLength(path.accommodations, 2000, { message: 'Máximo 2000 caracteres' });
     disabled(path.createAccess, { when: () => this.isPk() || this.hasAccess() });
@@ -823,9 +831,11 @@ export default class StudentForm implements LeaveGuarded {
   public canEditSupports = computed(() => (this.isEditMode() ? this.sectionsMap()?.supports === 'edit' : this.auth.isAdmin()));
   /** The consent as saved: starts from the profile and follows what this page records. */
   public consent = linkedSignal<PhotoConsent | null>(() => (this.studentResource.value()?.photoConsent as PhotoConsent | null | undefined) ?? null);
-  /** The student's linked guardians, who may be the one that answered. */
+  /** The student's linked guardians; follows *Vincular* and *Desvincular*, which act at once and keep every unsaved edit. */
+  protected linkedGuardians = linkedSignal<LinkedGuardian[]>(() => this.studentResource.value()?.parents ?? []);
+  /** The linked guardians, who may be the one that answered and whose phone a contact can copy. */
   public guardians = computed<GuardianOption[]>(() =>
-    (this.studentResource.value()?.parents ?? []).map((p) => ({ id: p.id, name: p.name, relationship: p.relationship, phone: p.phone })),
+    this.linkedGuardians().map((p) => ({ id: p.id, name: p.name, relationship: p.relationship, phone: p.phone })),
   );
   public displayName = computed(() => this.studentResource.value()?.name ?? '');
   public photoName = computed(() => this.studentResource.value()?.name ?? '');
@@ -850,6 +860,30 @@ export default class StudentForm implements LeaveGuarded {
   public canEdit(field: StudentField): boolean {
     return !this.isEditMode() || !this.absentFields().has(field);
   }
+
+  // --- Household (FR .9, BR .4): the picker on create; on edit the address and phone are the household's, saved through its endpoint ---
+  /** The household chosen on create, or the one an admin moves the student to. */
+  protected householdChoice = signal<HouseholdChoice | null>(null);
+  /** The household's address and phone as edited; `#savedHousehold` is what the server holds. */
+  protected householdEdit = signal<HouseholdDraft>(householdDraft(null));
+  #savedHousehold = signal<HouseholdDraft>(householdDraft(null));
+  protected householdAttempted = signal(false);
+  protected householdSaveError = signal<string | null>(null);
+  /** Admins change the household; on create anyone who may create students picks one. */
+  protected canEditHousehold = computed(() => !this.isEditMode() || this.sectionsMap()?.household === 'edit');
+  /** Admin and staff rows link and unlink guardians (the form itself is for `MANAGE_STUDENTS`). */
+  protected canManageGuardians = computed(() => {
+    const viewer = this.studentResource.value()?.viewer;
+    return this.isEditMode() && (viewer === 'admin' || viewer === 'staff');
+  });
+  /** A new household to create with the save stands in for the id. */
+  private householdPending = computed(() => this.householdChoice()?.kind === 'new');
+  /** What is wrong with the household, shown under the search: nothing chosen on create, or a refusal. */
+  protected householdError = computed(() => {
+    const choice = this.householdChoice();
+    if (this.householdAttempted() && !choice && this.blocking().has('householdId')) return HOUSEHOLD_MISSING_MESSAGE;
+    return this.fieldError('householdId');
+  });
 
   // --- Emergency contacts (FR .10): a list held apart from the model, saved through its own endpoint ---
   protected readonly maxContacts = MAX_CONTACTS;
@@ -999,7 +1033,11 @@ export default class StudentForm implements LeaveGuarded {
 
   /** Every required field still empty: what the sections show as *Falta*, saved or not. */
   private localMissing = computed(() =>
-    missingRequired(this.model(), { absent: this.absentFields(), accessChecked: this.accessChecked() }),
+    missingRequired(this.model(), {
+      absent: this.absentFields(),
+      accessChecked: this.accessChecked(),
+      householdPending: this.householdPending(),
+    }),
   );
 
   /** What stops the save: all of it on create; on edit only the fields changed or cleared (a legacy gap is a warning). */
@@ -1009,6 +1047,7 @@ export default class StudentForm implements LeaveGuarded {
         blockingRequired(this.model(), this.isEditMode() ? this.#saved() : null, {
           absent: this.absentFields(),
           accessChecked: this.accessChecked(),
+          householdPending: this.householdPending(),
         }),
       ),
   );
@@ -1033,6 +1072,8 @@ export default class StudentForm implements LeaveGuarded {
   protected unsavedCount = computed(
     () =>
       changedFields(this.#saved(), this.model()).length +
+      choiceChanges(this.householdChoice()) +
+      (this.isEditMode() && this.canEditHousehold() && !this.householdChoice() ? householdChanges(this.#savedHousehold(), this.householdEdit()) : 0) +
       (this.canEditContacts() ? contactChanges(this.#savedContacts(), this.contacts()) : 0) +
       (this.canEditHealth() ? healthChanges(this.#savedHealth(), this.health(), this.planChange()) : 0),
   );
@@ -1043,10 +1084,20 @@ export default class StudentForm implements LeaveGuarded {
   private leaving = false;
 
   constructor() {
+    // The picked household stands in the model's `householdId`; a new one has none until the save creates it.
+    effect(() => {
+      const choice = this.householdChoice();
+      if (!choice) return;
+      const householdId = choice.kind === 'existing' ? choice.household.id : '';
+      untracked(() => this.#model.update((m) => (m.householdId === householdId ? m : { ...m, householdId })));
+    });
     afterRenderEffect(() => {
       const student = this.studentResource.value();
       if (!student) return;
-      this.absentFields.set(new Set(PROFILE_SECTION_FIELDS.filter((field) => !(field in student))));
+      // The household rides along with the profile only for rows that may read it, and only admins move a student.
+      const absent: string[] = PROFILE_SECTION_FIELDS.filter((field) => !(field in student));
+      if (student.sections.household !== 'edit') absent.push('householdId');
+      this.absentFields.set(new Set(absent));
       const loaded: StudentFormModel = {
         ...EMPTY_STUDENT_FORM,
         firstName: student.firstName ?? '',
@@ -1062,11 +1113,15 @@ export default class StudentForm implements LeaveGuarded {
         enrolledAt: dateValue(student.enrolledAt),
         phone: student.phone ?? '',
         enrollmentStatus: student.enrollmentStatus ?? 'ACTIVE',
-        address: student.address ?? '',
+        householdId: student.household?.id ?? '',
         accommodations: student.accommodations ?? '',
       };
       this.#model.set(loaded);
       this.#saved.set(loaded);
+      this.#savedHousehold.set(householdDraft(student.household));
+      this.householdEdit.set(householdDraft(student.household));
+      this.householdChoice.set(null);
+      this.householdSaveError.set(null);
       this.#savedContacts.set(student.emergencyContacts ?? []);
       this.contacts.set(contactDrafts(student.emergencyContacts));
       // Only the full record is editable; an alerts row has no form for it.
@@ -1205,6 +1260,15 @@ export default class StudentForm implements LeaveGuarded {
     this.#serverErrors.set({});
     this.contactsAttempted.set(true);
     this.healthAttempted.set(true);
+    this.householdAttempted.set(true);
+    this.householdSaveError.set(null);
+    const choice = this.householdChoice();
+    if (this.canEditHousehold() && choice?.kind === 'new' && !choiceIsComplete(choice)) {
+      // BR .4: a household to create needs its name and address before anything is sent.
+      this.current.set('family');
+      await submit(this.studentForm, async () => undefined);
+      return;
+    }
     if (this.canEditHealth() && healthBlocksSubmit(this.health())) {
       // A row without a name is refused here, before anything is sent.
       this.current.set('health');
@@ -1233,12 +1297,20 @@ export default class StudentForm implements LeaveGuarded {
         only: this.isEditMode() ? new Set<string>(changedFields(this.#saved(), model)) : undefined,
       });
       let studentId = this.id();
+      const choice = this.householdChoice();
       if (studentId) {
-        await firstValueFrom(this.http.patch('/api/v1/students', { ...request, id: studentId }));
+        let moved: string | undefined;
+        if (choice?.kind === 'new' && this.canEditHousehold()) {
+          const body = createHouseholdRequest(choice).household;
+          const made = await firstValueFrom(this.http.post<{ id: string }>('/api/v1/households', body));
+          moved = made?.id;
+        }
+        await firstValueFrom(this.http.patch('/api/v1/students', { ...request, ...(moved ? { householdId: moved } : {}), id: studentId }));
       } else {
         const created = await firstValueFrom(
           this.http.post<{ id: string }>('/api/v1/students', {
             ...request,
+            ...createHouseholdRequest(choice),
             emergencyContacts: contactsRequest(this.contacts()),
             organizationId: this.store.currentOrganizationId()!,
             schoolId: this.store.currentSchoolId()!,
@@ -1248,6 +1320,25 @@ export default class StudentForm implements LeaveGuarded {
       }
       // What is saved is no longer unsaved, so the redirect passes the leave check.
       this.#saved.set(model);
+
+      // The household's address and phone are the household's own: its endpoint, after the record (the same reasoning as below).
+      const householdId = this.studentResource.value()?.household?.id;
+      if (this.isEditMode() && householdId && this.canEditHousehold() && !choice) {
+        const changes = householdRequest(this.#savedHousehold(), this.householdEdit());
+        if (Object.keys(changes).length > 0) {
+          try {
+            await firstValueFrom(this.http.put(`/api/v1/households/${householdId}`, changes));
+            this.#savedHousehold.set(this.householdEdit());
+          } catch (error) {
+            const { message } = mapSaveError(error);
+            this.householdSaveError.set(message ?? 'No se pudo guardar el hogar');
+            this.toasts.showError(`Estudiante guardado, pero no se pudo guardar el hogar: ${message ?? 'inténtalo de nuevo'}`);
+            this.leaving = false;
+            this.current.set('family');
+            return;
+          }
+        }
+      }
 
       // On edit the list has its own endpoint. It goes after the record: the record's validation is the likelier
       // refusal, and if the list fails the record stays saved, so the toast says which half did not save.

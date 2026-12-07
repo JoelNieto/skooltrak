@@ -5,6 +5,7 @@
  */
 
 import { CONTACTS_REQUIRED_MESSAGE } from './student-emergency-contacts';
+import { HOUSEHOLD_MISSING_MESSAGE } from './student-household';
 
 /** The sections of the form. Salud (6) is saved through its own endpoint, like the contacts. */
 export type FormSectionId = 'photo' | 'identity' | 'enrollment' | 'family' | 'emergency' | 'health' | 'supports';
@@ -40,7 +41,7 @@ export const FORM_SECTIONS: readonly FormSection[] = [
     title: 'Matrícula',
     description: 'Dónde estudia este año y cómo entra a Skooltrak.',
   },
-  { id: 'family', number: 4, label: 'Familia', title: 'Familia', description: 'Acudientes y dirección de la familia.' },
+  { id: 'family', number: 4, label: 'Familia', title: 'Familia', description: 'El hogar con la dirección de la familia, y los acudientes del estudiante.' },
   {
     id: 'emergency',
     number: 5,
@@ -76,7 +77,8 @@ export interface StudentFormModel {
   enrollmentStatus: string;
   createAccess: boolean;
   accessEmail: string;
-  address: string;
+  /** The household the student belongs to (BR .4); empty on create until one is chosen, or a new one is created with the save. */
+  householdId: string;
   /** Learning supports (FR .12); only an admin writes it, so it is never sent otherwise. */
   accommodations: string;
 }
@@ -99,7 +101,7 @@ export const EMPTY_STUDENT_FORM: StudentFormModel = {
   enrollmentStatus: 'ACTIVE',
   createAccess: false,
   accessEmail: '',
-  address: '',
+  householdId: '',
   accommodations: '',
 };
 
@@ -120,7 +122,7 @@ export const FIELD_SECTIONS: Record<FormField, FormSectionId> = {
   enrollmentStatus: 'enrollment',
   createAccess: 'enrollment',
   accessEmail: 'enrollment',
-  address: 'family',
+  householdId: 'family',
   accommodations: 'supports',
 };
 
@@ -130,7 +132,6 @@ export const FORM_FIELD_ORDER = Object.keys(FIELD_SECTIONS) as FormField[];
 export const PROFILE_SECTION_FIELDS = [
   'documentId',
   'birthDate',
-  'address',
   'phone',
   'accommodations',
   // The contact list is held apart from the model (see `student-emergency-contacts.ts`).
@@ -149,22 +150,25 @@ export const REQUIRED_MESSAGES: Partial<Record<FormField, string>> = {
   studyPlanId: 'Elige un plan de estudios',
   classGroupId: 'Elige un grupo, o marca al estudiante como candidato',
   accessEmail: 'Escribe el correo del estudiante',
+  householdId: HOUSEHOLD_MISSING_MESSAGE,
 };
 
-const REQUIRED_FIELDS = ['firstName', 'fatherName', 'documentId', 'birthDate', 'gender', 'studyPlanId', 'classGroupId'] as const;
+const REQUIRED_FIELDS = ['firstName', 'fatherName', 'documentId', 'birthDate', 'gender', 'studyPlanId', 'classGroupId', 'householdId'] as const;
 
 /**
  * The required fields (BR .2) the form still has empty, in form order. The plan and the group aren't
  * required for a candidate. Fields the caller can't read (`absent`) aren't asked: the server keeps what it
- * holds. The access email is required once "Crear acceso" is checked.
+ * holds. The access email is required once "Crear acceso" is checked. The household is asked until one is
+ * chosen, unless the form holds a new one to create with the save (`householdPending`, BR .4).
  */
 export function missingRequired(
   model: Pick<StudentFormModel, FormField>,
-  options: { absent?: ReadonlySet<string>; accessChecked?: boolean } = {},
+  options: { absent?: ReadonlySet<string>; accessChecked?: boolean; householdPending?: boolean } = {},
 ): FormField[] {
   const candidate = model.enrollmentStatus === 'CANDIDATE';
   const wanted: FormField[] = REQUIRED_FIELDS.filter((field) => {
     if (options.absent?.has(field)) return false;
+    if (field === 'householdId' && options.householdPending) return false;
     return !(candidate && (field === 'studyPlanId' || field === 'classGroupId'));
   });
   if (options.accessChecked ?? model.createAccess) wanted.push('accessEmail');
@@ -181,7 +185,7 @@ export function missingRequired(
 export function blockingRequired(
   model: Pick<StudentFormModel, FormField>,
   saved: Pick<StudentFormModel, FormField> | null,
-  options: { absent?: ReadonlySet<string>; accessChecked?: boolean } = {},
+  options: { absent?: ReadonlySet<string>; accessChecked?: boolean; householdPending?: boolean } = {},
 ): FormField[] {
   const missing = missingRequired(model, options);
   if (!saved) return missing;
@@ -220,7 +224,7 @@ export function sectionStates(input: {
   /** The emergency list is empty or has an incomplete row (BR .2, .5). */
   contactsMissing?: boolean;
 }): Record<FormSectionId, SectionState> {
-  const required = input.required ?? new Set<FormSectionId>(['identity', 'enrollment', 'emergency']);
+  const required = input.required ?? new Set<FormSectionId>(['identity', 'enrollment', 'family', 'emergency']);
   const withMissing = new Set(input.missing.map((field) => FIELD_SECTIONS[field]));
   if (input.contactsMissing) withMissing.add('emergency');
   const states = {} as Record<FormSectionId, SectionState>;
@@ -331,6 +335,8 @@ export function studentRequest(
     request[field] = model[field];
   }
   request['classGroupId'] = model.classGroupId || null;
+  // A new household travels inline, not as an id (the form adds it).
+  if (!model.householdId) delete request['householdId'];
   request['birthDate'] = model.birthDate ? new Date(model.birthDate) : undefined;
   request['enrolledAt'] = model.enrolledAt ? new Date(model.enrolledAt) : null;
   if (options.absent.has('birthDate')) delete request['birthDate'];

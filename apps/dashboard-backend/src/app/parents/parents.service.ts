@@ -62,11 +62,16 @@ export class ParentsService {
   ) {}
 
   async create(createParentInput: CreateParentInput) {
-    const { studentIds, ...rest } = createParentInput;
+    // A body never picks the household: a new guardian joins the household of the first student they are linked to (PPL-002 FR .9).
+    const { studentIds, householdId: _household, ...rest } = createParentInput as CreateParentInput & { householdId?: string | null };
+    const first = studentIds?.length
+      ? await this.prisma.student.findFirst({ where: { id: studentIds[0], organizationId: this.organizationId() }, select: { householdId: true } })
+      : null;
 
     return this.prisma.parent.create({
       data: {
         ...rest,
+        householdId: first?.householdId,
         students: studentIds?.length ? { connect: studentIds.map((id) => ({ id })) } : undefined,
       },
       include: { students: true },
@@ -129,7 +134,8 @@ export class ParentsService {
   }
 
   async update(id: string, updateParentInput: UpdateParentInput) {
-    const { studentIds, ...rest } = updateParentInput;
+    // The household is changed through the student's link, never from a body (it could point at another organization's).
+    const { studentIds, householdId: _household, ...rest } = updateParentInput as UpdateParentInput & { householdId?: string | null };
 
     // If studentIds is provided, update the relationship
     if (studentIds !== undefined) {

@@ -13,13 +13,17 @@ const labels = (row: StudentRow, homeroom = false) => profileTabs(row, sectionsF
 
 describe('profile tabs per row', () => {
   it('sends the admin the tabs whose content exists today', () => {
-    // Familia (household, S06) and Documentos (later FRD) are left out.
-    expect(labels('admin')).toEqual(['Resumen', 'Académico', 'Asistencia', 'Salud', 'Actividad']);
+    // Documentos (a later FRD) is left out.
+    expect(labels('admin')).toEqual(['Resumen', 'Académico', 'Asistencia', 'Familia', 'Salud', 'Actividad']);
   });
 
   it('gives a teacher Mi curso, or Académico when they see every course (homeroom)', () => {
     expect(labels('teacher')).toEqual(['Resumen', 'Mi curso', 'Asistencia']);
     expect(labels('teacher', true)).toEqual(['Resumen', 'Académico', 'Asistencia']);
+  });
+
+  it('sends Familia only to the rows that manage students; the others read the household in Resumen', () => {
+    for (const row of ['teacher', 'guardian', 'self'] as const) expect(labels(row)).not.toContain('Familia');
   });
 
   it('gives a guardian Salud but not Pagos (no per-student payments yet)', () => {
@@ -30,12 +34,12 @@ describe('profile tabs per row', () => {
     expect(labels('self')).toEqual(['Resumen', 'Mis notas', 'Asistencia', 'Horario']);
   });
 
-  it('gives office staff neither grades nor attendance', () => {
-    expect(labels('staff')).toEqual(['Resumen', 'Salud']);
+  it('gives office staff neither grades nor attendance, but the Familia tab', () => {
+    expect(labels('staff')).toEqual(['Resumen', 'Familia', 'Salud']);
   });
 
   it('uses stable ids', () => {
-    expect(profileTabs('admin', sectionsFor('admin')).map((t) => t.id)).toEqual(['summary', 'grades', 'attendance', 'health', 'activity']);
+    expect(profileTabs('admin', sectionsFor('admin')).map((t) => t.id)).toEqual(['summary', 'grades', 'attendance', 'family', 'health', 'activity']);
   });
 });
 

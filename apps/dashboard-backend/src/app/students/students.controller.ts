@@ -34,6 +34,11 @@ function assertStaff(user: AuthUserContext | undefined): void {
   if (!isStudentStaff(user)) throw new ForbiddenException(STUDENT_DENIED);
 }
 
+/** A guardian as the profile lists them: the account link becomes `hasAccount`. */
+function enrichGuardian<T extends { firstName: string; fatherName: string; userId: string | null }>({ userId, ...p }: T) {
+  return { ...p, name: `${p.firstName} ${p.fatherName}`, hasAccount: !!userId };
+}
+
 function enrichStudent(s: Student) {
   // The storage key stays server-side; lists and profiles learn only that a photo exists.
   const { photoKey, ...rest } = s;
@@ -178,6 +183,20 @@ export class StudentsController {
   @ApiOkResponse({ type: [EmergencyContact] })
   replaceEmergencyContacts(@Param('id') id: string, @Body() body: EmergencyContactInput[]) {
     return this.studentsService.replaceEmergencyContacts(id, body);
+  }
+
+  @Post(':id/guardians/:parentId')
+  @RequirePermissions(Perm.MANAGE_STUDENTS)
+  @ApiOperation({ summary: 'Link an existing guardian of the organization to the student (Vincular acudiente existente); admins and staff only' })
+  async linkGuardian(@Param('id') id: string, @Param('parentId') parentId: string) {
+    return (await this.studentsService.linkGuardian(id, parentId)).map(enrichGuardian);
+  }
+
+  @Delete(':id/guardians/:parentId')
+  @RequirePermissions(Perm.MANAGE_STUDENTS)
+  @ApiOperation({ summary: 'Unlink a guardian from the student (Desvincular); the guardian and their other children stay. Admins and staff only' })
+  async unlinkGuardian(@Param('id') id: string, @Param('parentId') parentId: string) {
+    return (await this.studentsService.unlinkGuardian(id, parentId)).map(enrichGuardian);
   }
 
   @Get(':id/activity')

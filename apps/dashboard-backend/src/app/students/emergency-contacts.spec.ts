@@ -214,12 +214,14 @@ describe('create student — one emergency contact (BR .2)', () => {
     documentId: '8-123-4567',
     birthDate: new Date('2015-05-01T12:00:00Z'),
     gender: 'FEMALE',
+    householdId: 'H1',
   };
 
   function creatable() {
     const created: Record<string, any>[] = [];
     const tx = {
       $queryRaw: jest.fn(async () => [{ lastValue: 1 }]),
+      household: { create: jest.fn(async () => ({ id: 'H-new' })) },
       student: {
         create: jest.fn(async ({ data }: { data: Record<string, any> }) => {
           const row = { id: 's1', classGroup: null, user: null, parents: [], ...data };
@@ -231,6 +233,7 @@ describe('create student — one emergency contact (BR .2)', () => {
     const prisma = {
       ...tx,
       school: { findFirst: jest.fn(async () => ({ id: 'SC1' })) },
+      household: { findFirst: jest.fn(async () => ({ id: 'H1' })), create: tx.household.create },
       classGroup: { findFirst: jest.fn(async () => ({ id: 'G1' })), findUnique: jest.fn(async () => null) },
       role: { findFirstOrThrow: jest.fn(async () => ({ id: 'r' })) },
       organization: { findUnique: jest.fn(async () => ({ name: 'Colegio' })) },

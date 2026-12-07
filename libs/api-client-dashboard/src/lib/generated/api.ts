@@ -134,6 +134,10 @@ import type {
   HealthPlanUploadUrl,
   HealthPlanUploadUrlInput,
   HealthPlanUrl,
+  Household,
+  HouseholdInput,
+  HouseholdSummary,
+  HouseholdsControllerSearchParams,
   InboxControllerAssigneesParams,
   InboxControllerCategoryOptionsParams,
   InboxControllerListParams,
@@ -225,6 +229,7 @@ import type {
   UpdateGradeBucketInput,
   UpdateGradeInput,
   UpdateGroupsScheduleInput,
+  UpdateHouseholdInput,
   UpdateInboxCategoryInput,
   UpdateInboxConversationInput,
   UpdateOrganizationInput,
@@ -5768,6 +5773,82 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
   }
 
 /**
+ * @summary Link an existing guardian of the organization to the student (Vincular acudiente existente); admins and staff only
+ */
+ studentsControllerLinkGuardian<TData = void>(id: string,
+    parentId: string, options?: HttpClientBodyOptions): Observable<TData>;
+ studentsControllerLinkGuardian<TData = void>(id: string,
+    parentId: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ studentsControllerLinkGuardian<TData = void>(id: string,
+    parentId: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  studentsControllerLinkGuardian<TData = void>(
+    id: string,
+    parentId: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/students/${id}/guardians/${parentId}`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/students/${id}/guardians/${parentId}`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/students/${id}/guardians/${parentId}`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Unlink a guardian from the student (Desvincular); the guardian and their other children stay. Admins and staff only
+ */
+ studentsControllerUnlinkGuardian<TData = void>(id: string,
+    parentId: string, options?: HttpClientBodyOptions): Observable<TData>;
+ studentsControllerUnlinkGuardian<TData = void>(id: string,
+    parentId: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ studentsControllerUnlinkGuardian<TData = void>(id: string,
+    parentId: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  studentsControllerUnlinkGuardian<TData = void>(
+    id: string,
+    parentId: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(
+      `/api/v1/students/${id}/guardians/${parentId}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(
+      `/api/v1/students/${id}/guardians/${parentId}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.delete<TData>(
+      `/api/v1/students/${id}/guardians/${parentId}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
  * @summary Profile activity log: who read the student's sensitive sections (admins only)
  */
  studentsControllerActivity<TData = void>(id: string,
@@ -6758,6 +6839,154 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
 
     return this.http.delete<TData>(
       `/api/v1/grades/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Search the organization's households by household, guardian or student name (the picker; up to 20)
+ */
+ householdsControllerSearch<TData = HouseholdSummary[]>(params?: HouseholdsControllerSearchParams, options?: HttpClientBodyOptions): Observable<TData>;
+ householdsControllerSearch<TData = HouseholdSummary[]>(params?: HouseholdsControllerSearchParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ householdsControllerSearch<TData = HouseholdSummary[]>(params?: HouseholdsControllerSearchParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  householdsControllerSearch<TData = HouseholdSummary[]>(
+    params?: HouseholdsControllerSearchParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/households`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/households`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/households`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
+    );
+  }
+
+/**
+ * @summary Create a household (name and address required)
+ */
+ householdsControllerCreate<TData = Household>(householdInput: HouseholdInput, options?: HttpClientBodyOptions): Observable<TData>;
+ householdsControllerCreate<TData = Household>(householdInput: HouseholdInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ householdsControllerCreate<TData = Household>(householdInput: HouseholdInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  householdsControllerCreate<TData = Household>(
+    householdInput: HouseholdInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/households`,
+      householdInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/households`,
+      householdInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/households`,
+      householdInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary A household with the students the caller could open and its guardians; 404 in another organization
+ */
+ householdsControllerFindOne<TData = Household>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ householdsControllerFindOne<TData = Household>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ householdsControllerFindOne<TData = Household>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  householdsControllerFindOne<TData = Household>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/households/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/households/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/households/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Edit a household's name, address and home phone for every sibling; saving the address clears the review flag. Admins only
+ */
+ householdsControllerUpdate<TData = Household>(id: string,
+    updateHouseholdInput: UpdateHouseholdInput, options?: HttpClientBodyOptions): Observable<TData>;
+ householdsControllerUpdate<TData = Household>(id: string,
+    updateHouseholdInput: UpdateHouseholdInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ householdsControllerUpdate<TData = Household>(id: string,
+    updateHouseholdInput: UpdateHouseholdInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  householdsControllerUpdate<TData = Household>(
+    id: string,
+    updateHouseholdInput: UpdateHouseholdInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(
+      `/api/v1/households/${id}`,
+      updateHouseholdInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(
+      `/api/v1/households/${id}`,
+      updateHouseholdInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.put<TData>(
+      `/api/v1/households/${id}`,
+      updateHouseholdInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

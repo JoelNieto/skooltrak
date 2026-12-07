@@ -8,7 +8,7 @@ import type { StudentRow, StudentSections } from './student-profile';
  * Only tabs whose content exists in the app today, and actions whose target exists, are sent.
  */
 
-export type StudentTabId = 'summary' | 'grades' | 'attendance' | 'schedule' | 'health' | 'activity';
+export type StudentTabId = 'summary' | 'grades' | 'attendance' | 'schedule' | 'family' | 'health' | 'activity';
 
 export interface StudentTab {
   id: StudentTabId;
@@ -48,8 +48,9 @@ function gradesLabel(row: StudentRow, sections: StudentSections): string {
 }
 
 /**
- * Tabs of a row, in display order. Familia, Documentos, Pagos and Hábitos are not sent yet: their
- * content (household, enrollment documents, per-student payments, per-student habits) doesn't exist.
+ * Tabs of a row, in display order. Documentos, Pagos and Hábitos are not sent yet: their content (enrollment
+ * documents, per-student payments, per-student habits) doesn't exist. Familia (the household, PPL-002 FR .9) goes
+ * to the rows that manage students; guardians, teachers and the student read it as a card in Resumen, where allowed.
  */
 export function profileTabs(row: StudentRow, sections: StudentSections): StudentTab[] {
   const tabs: StudentTab[] = [{ id: 'summary', label: 'Resumen' }];
@@ -57,6 +58,7 @@ export function profileTabs(row: StudentRow, sections: StudentSections): Student
   // The matrix gives office staff neither grades nor attendance (PPL-001 §2).
   if (row !== 'staff') tabs.push({ id: 'attendance', label: 'Asistencia' });
   if (row === 'self') tabs.push({ id: 'schedule', label: 'Horario' });
+  if ((row === 'admin' || row === 'staff') && sections.household !== 'none') tabs.push({ id: 'family', label: 'Familia' });
   // Teachers and students read their health alerts in Resumen; the tab is the record for the rest.
   if (sections.health !== 'none' && row !== 'teacher' && row !== 'self') tabs.push({ id: 'health', label: 'Salud' });
   if (sections.activity) tabs.push({ id: 'activity', label: 'Actividad' });

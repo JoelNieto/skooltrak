@@ -68,14 +68,23 @@ Scenario: other organization
 ```
 
 ## Layers touched
-- [ ] Prisma migration: `Household`, `householdId` on `Student`, `Parent` and `FamilyAccount`, grouping backfill
-- [ ] Nest (`households`, `students`): get, update, search, create; student assignment; profile Familia
-- [ ] Angular UI: form section 4 Familia (picker, household address, guardians); profile Familia card and tab
-- [ ] Tests: rows × access, organization scoping, BR .4, migration grouping
+- [x] Prisma migration: `Household`, `householdId` on `Student`, `Parent` and `FamilyAccount`, grouping backfill
+- [x] Nest (`households`, `students`): get, update, search, create; student assignment; profile Familia
+- [x] Angular UI: form section 4 Familia (picker, household address, guardians); profile Familia card and tab
+- [x] Tests: rows × access, organization scoping, BR .4, migration grouping
 
 ## Out of scope for this slice
 - Guardian change requests (S07) and guardian invitations.
 - Finance changes beyond the new `FamilyAccount.householdId` link.
+
+## Built (2026-12-07)
+- `Student.householdId` is NOT NULL: the backfill gives every student a household and the migration fails if one is missed. `Parent.householdId` and `FamilyAccount.householdId` are optional (SET NULL). The student FK is NO ACTION so organization deletes still cascade.
+- Backfill: connected components over family-account and guardian links within one organization. Address is the most recently updated sibling's non-empty address; *Revisar dirección* is set when sibling addresses differ (case and spacing ignored). Phone is the most recent non-empty student phone. Verified on PGlite and with `prisma migrate diff --from-schema`.
+- Access: admin edits the household; staff, guardian and self view; teacher none. Only admins edit (staff keep View per the matrix). The review flag is visible to the edit row only. Siblings are filtered with a batch equivalent of `resolveAccess` (no N+1). The Familia tab is for admin and staff.
+- Guardian link and unlink are open to admin and staff rows.
+- Student create needs `householdId` or an inline `household` (`400 Asigna un hogar al estudiante.`); update may change `householdId` for admins (changed-fields rule); `Student.address` is no longer written (kept, deprecated).
+- CSV import creates one new household per imported student (no guardian columns to reuse); updates of existing students no longer write address.
+- The web has no parent create form, so *Agregar acudiente nuevo* links to `/parents`.
 
 ## Done checklist
 - [ ] Acceptance criteria pass

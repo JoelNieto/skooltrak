@@ -106,5 +106,5 @@ Section visibility follows the [PPL-001 student matrix](PPL-001-profile-access-a
 | PPL-002-S03 | Emergency contacts list (migration from single fields) | .10 | In review (#198) |
 | PPL-002-S04 | Structured health record + classroom alerts strip | .2, .11 | In review (#199) |
 | PPL-002-S05 | Learning supports | .12 | In review (#201) |
-| PPL-002-S06 | Household model, migration and *Familia* section | .9 | In progress |
+| PPL-002-S06 | Household model, migration and *Familia* section | .9 | In review |
 | PPL-002-S07 | Guardian change requests and review queue | .13 | Proposed |

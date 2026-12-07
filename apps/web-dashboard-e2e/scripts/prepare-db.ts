@@ -182,6 +182,10 @@ async function seedFixtures(databaseUrl: string) {
     });
 
     // HOM-001-S01: students to take attendance for, and slots on every weekday.
+    // Every student belongs to a household (PPL-002 BR .4); the related students are one family.
+    const household = await prisma.household.create({
+      data: { organizationId: org.id, name: 'Familia E2E', address: 'Calle 1', phone: '000-0000' },
+    });
     const relatedStudentIds: string[] = [];
     for (const [i, firstName] of data.relatedStudents.entries()) {
       const student = await prisma.student.create({
@@ -197,7 +201,7 @@ async function seedFixtures(databaseUrl: string) {
           classGroupId: relatedGroup.id,
           birthDate: new Date('2013-05-01'),
           gender: i % 2 ? 'MALE' : 'FEMALE',
-          address: 'Calle 1',
+          householdId: household.id,
           phone: '000-0000',
           courseEnrollments: { create: { courseId: teacherCourse.id, source: 'PLAN' } },
         },

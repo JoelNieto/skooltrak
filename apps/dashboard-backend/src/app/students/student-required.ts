@@ -1,15 +1,25 @@
 import { BadRequestException } from '@nestjs/common';
 
 /** The student fields BR-PPL-002.2 requires on save, in the order the form shows them. */
-export const REQUIRED_STUDENT_FIELDS = ['firstName', 'fatherName', 'documentId', 'birthDate', 'gender', 'classGroupId'] as const;
+export const REQUIRED_STUDENT_FIELDS = ['firstName', 'fatherName', 'documentId', 'birthDate', 'gender', 'classGroupId', 'householdId'] as const;
 
 export type RequiredStudentField = (typeof REQUIRED_STUDENT_FIELDS)[number];
 
 export const REQUIRED_FIELDS_MESSAGE = 'Faltan campos obligatorios del estudiante';
 
+/** BR-PPL-002.4: a student always belongs to a household. */
+export const HOUSEHOLD_REQUIRED_MESSAGE = 'Asigna un hogar al estudiante.';
+
+/** `400` listing `missingFields`; a missing household names itself in the message (BR .4). */
+function missingFieldsError(missingFields: string[]): BadRequestException {
+  const message = missingFields.includes('householdId') ? HOUSEHOLD_REQUIRED_MESSAGE : REQUIRED_FIELDS_MESSAGE;
+  return new BadRequestException({ statusCode: 400, error: 'Bad Request', message, missingFields });
+}
+
 /**
  * The required fields a student record leaves empty. The group is not required for a candidate. The study
  * plan is the group's, so it needs no field of its own.  The emergency contact is required on create only (`assertNewStudentComplete`).
+ * The household (`householdId`) is required too (BR .4); on create it is the chosen id, or any value when a new household is sent inline.
  */
 export function missingStudentFields(
   student: Partial<Record<RequiredStudentField, unknown>> & { enrollmentStatus?: string | null },
@@ -56,9 +66,7 @@ export function assertStudentComplete(student: Parameters<typeof missingStudentF
 }
 
 export function throwIfMissing(missingFields: RequiredStudentField[]): void {
-  if (missingFields.length) {
-    throw new BadRequestException({ statusCode: 400, error: 'Bad Request', message: REQUIRED_FIELDS_MESSAGE, missingFields });
-  }
+  if (missingFields.length) throw missingFieldsError(missingFields);
 }
 
 /**
@@ -69,7 +77,5 @@ export function assertNewStudentComplete(student: Parameters<typeof missingStude
   const { emergencyContacts, ...fields } = student;
   const missingFields: string[] = missingStudentFields(fields);
   if (!Array.isArray(emergencyContacts) || emergencyContacts.length === 0) missingFields.push('emergencyContacts');
-  if (missingFields.length) {
-    throw new BadRequestException({ statusCode: 400, error: 'Bad Request', message: REQUIRED_FIELDS_MESSAGE, missingFields });
-  }
+  if (missingFields.length) throw missingFieldsError(missingFields);
 }

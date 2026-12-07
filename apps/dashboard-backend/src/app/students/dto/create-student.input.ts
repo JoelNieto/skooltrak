@@ -1,14 +1,13 @@
 import { TransformDateToNoon } from '@/shared';
-import { Transform } from 'class-transformer';
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { IsOptional, IsString, MaxLength, ValidateNested } from 'class-validator';
 import { $Enums, Prisma } from '@generated/prisma';
+import { HouseholdInput } from '../../households/dto/household.input';
 import { EmergencyContactInput } from './emergency-contact.input';
 type CreateStudentInputType = Omit<
   Prisma.StudentUncheckedCreateInput,
-  'userId' | 'parents' | 'studentCode' | 'address' | 'emergencyContacts'
+  'userId' | 'parents' | 'studentCode' | 'address' | 'emergencyContacts' | 'householdId'
 > & {
-  /** Moves to the household in PPL-002-S06; until then it is optional. */
-  address?: string;
   email?: string;
   parentIds?: string[];
 };
@@ -38,9 +37,18 @@ export class CreateStudentInput implements CreateStudentInputType {
 
     gender: $Enums.Gender;
 
-    address?: string;
-
     phone?: string | null;
+
+    /** An existing household of the organization (PPL-002 BR .4). Create needs this or `household`; `400` "Asigna un hogar al estudiante." otherwise. */
+  @IsOptional()
+  @IsString()
+    householdId?: string;
+
+    /** A new household to create with the student: a name and an address are required. Ignored when `householdId` is sent. */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => HouseholdInput)
+    household?: HouseholdInput;
 
     /** When the student joined the school (PPL-002 FR .8). */
   @TransformDateToNoon()

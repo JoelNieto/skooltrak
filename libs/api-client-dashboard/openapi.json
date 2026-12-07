@@ -5640,6 +5640,78 @@
         ]
       }
     },
+    "/api/v1/students/{id}/guardians/{parentId}": {
+      "post": {
+        "operationId": "StudentsController_linkGuardian",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "parentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Link an existing guardian of the organization to the student (Vincular acudiente existente); admins and staff only",
+        "tags": [
+          "students"
+        ]
+      },
+      "delete": {
+        "operationId": "StudentsController_unlinkGuardian",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "parentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Unlink a guardian from the student (Desvincular); the guardian and their other children stay. Admins and staff only",
+        "tags": [
+          "students"
+        ]
+      }
+    },
     "/api/v1/students/{id}/activity": {
       "get": {
         "operationId": "StudentsController_activity",
@@ -6737,6 +6809,160 @@
         "summary": "Delete grade",
         "tags": [
           "grades"
+        ]
+      }
+    },
+    "/api/v1/households": {
+      "get": {
+        "operationId": "HouseholdsController_search",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HouseholdSummary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Search the organization's households by household, guardian or student name (the picker; up to 20)",
+        "tags": [
+          "households"
+        ]
+      },
+      "post": {
+        "operationId": "HouseholdsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseholdInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Household"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a household (name and address required)",
+        "tags": [
+          "households"
+        ]
+      }
+    },
+    "/api/v1/households/{id}": {
+      "get": {
+        "operationId": "HouseholdsController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Household"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A household with the students the caller could open and its guardians; 404 in another organization",
+        "tags": [
+          "households"
+        ]
+      },
+      "put": {
+        "operationId": "HouseholdsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateHouseholdInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Household"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Edit a household's name, address and home phone for every sibling; saving the address clears the review flag. Admins only",
+        "tags": [
+          "households"
         ]
       }
     },
@@ -15108,6 +15334,22 @@
         "properties": {}
       },
       "UpdateGradeInput": {
+        "type": "object",
+        "properties": {}
+      },
+      "HouseholdSummary": {
+        "type": "object",
+        "properties": {}
+      },
+      "HouseholdInput": {
+        "type": "object",
+        "properties": {}
+      },
+      "Household": {
+        "type": "object",
+        "properties": {}
+      },
+      "UpdateHouseholdInput": {
         "type": "object",
         "properties": {}
       },

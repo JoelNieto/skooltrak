@@ -4,6 +4,7 @@ import { Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { hiddenSectionsMessage } from '../core/hidden-sections';
 import StudentActivity from './student-activity';
+import { StudentFamily } from './student-family';
 import { StudentHealth } from './student-health';
 import { StudentLinkCode } from './student-link-code';
 import { StudentProfile, StudentSummary } from './student-layout';
@@ -22,11 +23,11 @@ export function personalDataNote(student: Pick<StudentProfile, 'sections'>): str
 /**
  * "Resumen" tab (PPL-002 FR .5): personal data, courses, guardians, emergency contact and health, and for
  * admins the link code and the profile activity. Everything is drawn from what the server sent for this
- * caller's row; fields of later slices (supports, structured health, household) have no slot yet.
+ * caller's row; the family and household are the `app-student-family` card.
  */
 @Component({
   selector: 'app-student-resumen',
-  imports: [Avatar, Badge, Card, CardBody, DatePipe, Icon, RouterLink, StudentActivity, StudentHealth, StudentLinkCode],
+  imports: [Avatar, Badge, Card, CardBody, DatePipe, Icon, RouterLink, StudentActivity, StudentFamily, StudentHealth, StudentLinkCode],
   template: `
     <div class="flex flex-wrap items-start gap-6">
       <div class="flex min-w-0 flex-[999_1_32rem] flex-col gap-6">
@@ -87,12 +88,8 @@ export function personalDataNote(student: Pick<StudentProfile, 'sections'>): str
                   <dd class="break-words text-ink sm:col-span-2">{{ student().email || '—' }}</dd>
                 </div>
                 <div class="grid gap-1 py-3 sm:grid-cols-3 sm:gap-4">
-                  <dt class="text-ink-muted">Teléfono</dt>
+                  <dt class="text-ink-muted">Teléfono del estudiante</dt>
                   <dd class="text-ink sm:col-span-2">{{ student().phone || '—' }}</dd>
-                </div>
-                <div class="grid gap-1 py-3 sm:grid-cols-3 sm:gap-4">
-                  <dt class="text-ink-muted">Dirección</dt>
-                  <dd class="text-ink sm:col-span-2">{{ student().address || '—' }}</dd>
                 </div>
               }
             </dl>
@@ -133,50 +130,7 @@ export function personalDataNote(student: Pick<StudentProfile, 'sections'>): str
       </div>
 
       <div class="flex min-w-0 flex-[1_1_20rem] flex-col gap-6">
-        <section uiCard aria-labelledby="family-title" data-testid="student-family">
-          <div uiCardBody>
-            <h3 id="family-title" class="text-base/7 font-semibold">Familia y acudientes</h3>
-            <ul class="divide-y divide-line">
-              @for (parent of student().parents ?? []; track parent.id) {
-                <li class="flex flex-col gap-1 py-3">
-                  <div class="flex items-center gap-3">
-                    <ui-avatar [name]="parent.name" [size]="40" />
-                    <div class="min-w-0 flex-1">
-                      <p class="truncate text-sm font-medium text-ink-strong">{{ parent.name }}</p>
-                      <p class="truncate text-xs text-ink-muted">{{ parent.relationship || 'Acudiente' }}</p>
-                    </div>
-                    @if (parent.hasAccount) {
-                      <span uiBadge size="sm" tone="success">Con cuenta</span>
-                    } @else {
-                      <span uiBadge size="sm" tone="neutral" title="Aún no ha ingresado a Skooltrak">Sin cuenta</span>
-                    }
-                  </div>
-                  @if (parent.phone || parent.email) {
-                    <div class="flex flex-wrap gap-x-3 pl-[3.25rem] text-sm text-ink-muted">
-                      @if (parent.phone) {
-                        <a class="link link-hover" [href]="'tel:' + parent.phone">{{ parent.phone }}</a>
-                      }
-                      @if (parent.email) {
-                        <a class="link link-hover break-all" [href]="'mailto:' + parent.email">{{ parent.email }}</a>
-                      }
-                    </div>
-                  } @else if (canMessage() && parent.hasAccount) {
-                    <a class="link link-primary inline-flex min-h-11 items-center pl-[3.25rem] text-sm" routerLink="/communication/direct">
-                      Enviar mensaje en Skooltrak
-                    </a>
-                  }
-                </li>
-              } @empty {
-                <li class="py-3 text-sm text-ink-subtle">
-                  Ningún padre o acudiente vinculado todavía.
-                  @if (student().sections.enrollmentCode) {
-                    Comparte el código de vinculación o el QR para que se vinculen.
-                  }
-                </li>
-              }
-            </ul>
-          </div>
-        </section>
+        <app-student-family [student]="student()" />
 
         @if (student().sections.emergencyContacts === 'full') {
           <section uiCard aria-labelledby="emergency-title" data-testid="student-emergency">
@@ -261,10 +215,6 @@ export class StudentResumen {
     const edit = this.student().actions.find((a) => a.id === 'edit');
     return edit ? [edit.link] : null;
   });
-  /** The server only offers a message to a viewer who can send one (direct messages exist for them). */
-  protected readonly canMessage = computed(
-    () => this.student().sections.guardianContact === 'names' && this.student().actions.some((a) => a.id === 'message-guardians'),
-  );
   protected readonly coursesTitle = computed(() => {
     const student = this.student();
     if (student.sections.grades !== 'own') return 'Cursos';

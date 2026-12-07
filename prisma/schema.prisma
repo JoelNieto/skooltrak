@@ -49,6 +49,7 @@ model Organization {
   notifications            Notification[]
   photoProposals           StudentPhotoProposal[]
   studentCodeSequence      StudentCodeSequence?
+  households               Household[]
   directConversations      DirectConversation[]
   familyAccounts           FamilyAccount[]
   payments                 Payment[]
@@ -538,8 +539,13 @@ model Student {
   classGroupId              String?
   birthDate                 DateTime
   gender                    Gender
-  address                   String
+  /// Deprecated (PPL-002-S06): the address is the household's (BR .4); no longer read or written. Remove in a later migration.
+  address                   String                     @default("")
+  /// The student's own phone (PPL-002 FR .8); the home phone is the household's.
   phone                     String?
+  /// PPL-002 BR .4: every student belongs to exactly one household, which holds the family address and home phone.
+  household                 Household                  @relation(fields: [householdId], references: [id], onDelete: NoAction, onUpdate: Cascade)
+  householdId               String
   enrollmentStatus          EnrollmentStatus           @default(ACTIVE)
   /// PPL-002 FR .12: learning supports (concrete classroom actions); admins write, teachers and guardians read.
   accommodations            String                     @default("")
@@ -576,7 +582,31 @@ model Student {
   photoProposals            StudentPhotoProposal[]
 
   @@unique([organizationId, studentCode])
+  @@index([householdId])
   @@map("students")
+}
+
+/// PPL-002 FR .9 / BR .4: a family of the organization. It holds the address and home phone that every sibling shows,
+/// across all the organization's schools.
+model Household {
+  id                 String          @id @default(cuid())
+  organizationId     String
+  organization       Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  /// "Familia Castillo Pérez".
+  name               String
+  address            String          @default("")
+  /// Home phone.
+  phone              String          @default("")
+  /// *Revisar dirección*: the migration found siblings with different addresses and kept one; saving the address clears it.
+  addressNeedsReview Boolean         @default(false)
+  students           Student[]
+  parents            Parent[]
+  familyAccounts     FamilyAccount[]
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  @@index([organizationId])
+  @@map("households")
 }
 
 /// PPL-002 FR .10 / BR .5: a student's emergency contacts, called in `priority` order (1..5, unique per student).
@@ -669,6 +699,9 @@ model Parent {
   organizationId String
   organization   Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   students       Student[]
+  /// PPL-002 FR .9: the family the guardian belongs to, when known.
+  household      Household?             @relation(fields: [householdId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  householdId    String?
   user           User?                  @relation(fields: [userId], references: [id], onDelete: SetNull, onUpdate: Cascade)
   userId         String?
   photoConsents  StudentPhotoConsent[]
@@ -678,6 +711,7 @@ model Parent {
 
   /// A parent (User) may hold one profile per Organization (federated cross-org identity)
   @@unique([userId, organizationId])
+  @@index([householdId])
   @@map("parents")
 }
 
@@ -1530,6 +1564,9 @@ model FamilyAccount {
   organization   Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   schoolId       String
   school         School                 @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  /// PPL-002 FR .9: the household of the account's students, so finance and people point at the same family.
+  household      Household?             @relation(fields: [householdId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  householdId    String?
   /// Sequential per school; shown as C-0001.
   number         Int
   /// Saldo a favor; a cache of the sum of the account's credit entries (FR-FIN-001.17).
@@ -1543,6 +1580,7 @@ model FamilyAccount {
 
   @@unique([schoolId, number])
   @@index([organizationId, schoolId])
+  @@index([householdId])
   @@map("family_accounts")
 }
 

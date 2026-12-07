@@ -25,6 +25,24 @@ export class StudentAssignmentSubmission {
     file: StudentSubmissionFile;
 }
 
+/** A sibling in the Familia section: a student of the same household the caller could open. */
+export class StudentSibling {
+    id: string;
+    name: string;
+    school: { id: string; name: string };
+    group: { id: string; name: string } | null;
+}
+
+export class StudentHousehold {
+    id: string;
+    name: string;
+    address: string;
+    phone: string;
+    /** *Revisar dirección*; only sent to rows that may edit the household. */
+    addressNeedsReview?: boolean;
+    siblings: StudentSibling[];
+}
+
 export class Student
   implements
     Prisma.StudentGetPayload<{
@@ -57,8 +75,12 @@ export class Student
     classGroup: ClassGroup | null;
     birthDate: Date;
     gender: $Enums.Gender;
+    /** @deprecated The address is the household's (PPL-002 BR .4); no longer read or written. The column goes in a later migration. */
     address: string;
     phone: string | null;
+    householdId: string;
+    /** The family's address and home phone with the siblings the caller may open; absent for rows without the household section (PPL-002 FR .9). */
+    household?: StudentHousehold;
 
     enrollmentStatus: $Enums.EnrollmentStatus;
 

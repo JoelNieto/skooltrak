@@ -66,7 +66,7 @@ export function buildFinance(ctx: Ctx): void {
   const accountOf = new Map<DemoFamily, Row & { id: string }>();
   families.forEach((family, i) => {
     const opened = firstEnrolled(family);
-    const account = w.add('familyAccount', { organizationId: ctx.orgId, schoolId: ctx.schoolId, number: i + 1, creditBalance: 0, createdAt: opened, updatedAt: opened });
+    const account = w.add('familyAccount', { organizationId: ctx.orgId, schoolId: ctx.schoolId, householdId: family.householdId, number: i + 1, creditBalance: 0, createdAt: opened, updatedAt: opened });
     accountOf.set(family, account);
     const charges: LedgerCharge[] = [];
     const kids = [...family.children].sort((a, b) => b.level - a.level);

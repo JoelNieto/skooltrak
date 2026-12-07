@@ -29,6 +29,9 @@ export class Parent
 
     organizationId: string;
 
+    /** The family the guardian belongs to, when known (PPL-002 FR .9). */
+    householdId: string | null;
+
     userId: string | null;
 
   // Students relation is omitted to avoid circular dependency

@@ -41,6 +41,17 @@ import { profileHealth, RawProfileHealth } from './student-health';
 export const STUDENT_DENIED = 'No tienes acceso a este estudiante';
 export const PK_NO_ACCESS = 'Los estudiantes de PK no tienen acceso propio.';
 export const REFS_DENIED = 'La escuela o el grupo no pertenecen a tu organización';
+export const HOUSEHOLD_NOT_FOUND = 'Hogar no encontrado';
+export const HOUSEHOLD_INCOMPLETE = 'El hogar necesita un nombre y una dirección.';
+export const PARENT_NOT_FOUND = 'Acudiente no encontrado';
+
+/** A student of a household as the Familia section lists them (PPL-002 FR .9). */
+export interface HouseholdMember {
+  id: string;
+  name: string;
+  school: { id: string; name: string };
+  group: { id: string; name: string } | null;
+}
 
 /** The homeroom teacher as the profile selects them. */
 interface HomeroomRow {
@@ -156,7 +167,8 @@ export class StudentsService {
       documentId,
       birthDate,
       gender,
-      address,
+      householdId,
+      household,
       phone,
       enrollmentStatus,
       emergencyContacts,
@@ -169,7 +181,21 @@ export class StudentsService {
     // The caller's organization, never the body's; the school and group must belong to it.
     const organizationId = await this.assertOrganizationRefs(schoolId, classGroupId);
     // BR .2: refuse an incomplete record before anything is written. `studentCode` is never read from the body.
-    assertNewStudentComplete({ firstName, fatherName, documentId, birthDate, gender, classGroupId, enrollmentStatus, emergencyContacts });
+    // BR .4: the household is an existing one or a new one sent inline; `'inline'` only stands for "present" here.
+    assertNewStudentComplete({
+      firstName,
+      fatherName,
+      documentId,
+      birthDate,
+      gender,
+      classGroupId,
+      enrollmentStatus,
+      emergencyContacts,
+      householdId: householdId || (household ? 'inline' : undefined),
+    });
+    // An existing household must belong to the caller's organization; a new one needs a name and an address.
+    if (householdId) await this.assertHouseholdInOrganization(householdId, organizationId);
+    else if (!household?.name?.trim() || !household.address?.trim()) throw new BadRequestException(HOUSEHOLD_INCOMPLETE);
     // BR .5: 1 to 5 contacts with a name and a phone; a missing or empty list was refused above.
     const contactRows = normalizeEmergencyContacts(emergencyContacts);
     if (email) await this.assertNotPk(classGroupId);
@@ -281,7 +307,7 @@ export class StudentsService {
       enrollmentCode: await this.generateEnrollmentCode(),
       birthDate: parsedBirthDate,
       gender,
-      address: address ?? '',
+      // The address and home phone are the household's (BR .4); `students.address` is no longer written.
       phone: blankToNull(phone),
       enrollmentStatus: enrollmentStatus || 'ACTIVE',
       emergencyContacts: { create: contactRows },
@@ -298,8 +324,22 @@ export class StudentsService {
       // The student code comes from the organization's sequence in the same transaction (PPL-002 BR .1).
       const student = await this.prisma.$transaction(async (tx) => {
         const studentCode = await nextStudentCode(tx, organizationId);
+        // A new household is created with the student, so a failure leaves neither.
+        const assignedHouseholdId =
+          householdId ||
+          (
+            await tx.household.create({
+              data: {
+                organizationId,
+                name: household!.name.trim(),
+                address: household!.address.trim(),
+                phone: household!.phone?.trim() ?? '',
+              },
+              select: { id: true },
+            })
+          ).id;
         const created = await tx.student.create({
-          data: { ...studentData, studentCode },
+          data: { ...studentData, studentCode, householdId: assignedHouseholdId },
           include: { classGroup: true, user: true, parents: true },
         });
         await syncStudentPlan(tx, created.id, created.classGroupId);
@@ -374,6 +414,12 @@ export class StudentsService {
       select: { studyPlan: { select: { name: true, shortName: true, degree: { select: { name: true, shortName: true } } } } },
     });
     if (isPkPlan(group?.studyPlan)) throw new BadRequestException(PK_NO_ACCESS);
+  }
+
+  /** `404` unless the household exists in the organization (another organization's household is never revealed). */
+  private async assertHouseholdInOrganization(householdId: string, organizationId: string): Promise<void> {
+    const found = await this.prisma.household.findFirst({ where: { id: householdId, organizationId }, select: { id: true } });
+    if (!found) throw new NotFoundException(HOUSEHOLD_NOT_FOUND);
   }
 
   getRandomPastelColor() {
@@ -462,6 +508,53 @@ export class StudentsService {
     const courseIds = enrollments.map((e) => e.courseId);
     if (!homeroom && !courseIds.length) throw new ForbiddenException(STUDENT_DENIED);
     return { row, sections: sectionsFor(row, homeroom, user.permissions), homeroom, courseIds };
+  }
+
+  /**
+   * The students of a household the caller could open, as the Familia section lists them (PPL-002 FR .9): a
+   * batch equivalent of `resolveAccess` (same `matchRow`, and for a teacher the same relationship rule), in two
+   * queries however many students the household has. `excludeId` leaves the viewed student out.
+   */
+  async householdStudents(householdId: string, organizationId: string, excludeId?: string): Promise<HouseholdMember[]> {
+    const user = (this.request as { user?: AuthUserContext } | undefined)?.user;
+    if (!user?.userId) return [];
+    const students = await this.prisma.student.findMany({
+      where: { householdId, organizationId, ...(excludeId ? { id: { not: excludeId } } : {}) },
+      select: {
+        id: true,
+        firstName: true,
+        fatherName: true,
+        organizationId: true,
+        userId: true,
+        school: { select: { id: true, name: true } },
+        classGroup: { select: { id: true, name: true, teacher: { select: { userId: true } } } },
+        parents: { where: { userId: user.userId }, select: { id: true } },
+      },
+      orderBy: [{ firstName: 'asc' }, { fatherName: 'asc' }],
+    });
+    const candidates = students.filter((student) => matchRow(user, student));
+    const teacherCandidates = candidates.filter((student) => matchRow(user, student) === 'teacher');
+    // A teacher opens a student they have as homeroom or in an active course (BR .2).
+    const taught = new Set<string>();
+    if (teacherCandidates.length) {
+      const enrollments = await this.prisma.courseEnrollment.findMany({
+        where: {
+          studentId: { in: teacherCandidates.map((student) => student.id) },
+          ...ACTIVE_ENROLLMENT,
+          course: { teacher: { userId: user.userId, organizationId } },
+        },
+        select: { studentId: true },
+      });
+      for (const enrollment of enrollments) taught.add(enrollment.studentId);
+    }
+    return candidates
+      .filter((student) => matchRow(user, student) !== 'teacher' || student.classGroup?.teacher?.userId === user.userId || taught.has(student.id))
+      .map((student) => ({
+        id: student.id,
+        name: `${student.firstName} ${student.fatherName}`,
+        school: student.school,
+        group: student.classGroup ? { id: student.classGroup.id, name: student.classGroup.name } : null,
+      }));
   }
 
   /** The caller's own Student record in their organization (`GET /students/me`); 404 without one. */
@@ -695,7 +788,11 @@ export class StudentsService {
       updatedAt: true,
       ...(sections.documentId !== 'none' ? { documentId: true } : {}),
       ...(sections.birthDate !== 'none' ? { birthDate: true } : {}),
-      ...(sections.contact === 'full' ? { address: true, phone: true } : {}),
+      ...(sections.contact === 'full' ? { phone: true } : {}),
+      // The family address and home phone are the household's (BR .4); the review flag is for the rows that may fix it.
+      ...(sections.household !== 'none'
+        ? { household: { select: { id: true, name: true, address: true, phone: true, ...(sections.household === 'edit' ? { addressNeedsReview: true } : {}) } } }
+        : {}),
       ...(sections.supports !== 'none' ? { accommodations: true } : {}),
       ...(sections.emergencyContacts === 'full' ? { emergencyContacts: EMERGENCY_CONTACTS_SELECT } : {}),
       // Full access reads the record; `alerts` rows get only the shown items, so nothing else leaves the database (BR .7).
@@ -810,6 +907,14 @@ export class StudentsService {
         })) > 0
       : undefined;
     const parents = (student['parents'] ?? []) as { userId: string | null }[];
+    // The household with the siblings the caller could open themselves (FR .9).
+    const household = student['household'] as Record<string, unknown> | undefined;
+    if (household) {
+      student['household'] = {
+        ...household,
+        siblings: await this.householdStudents(String(household['id']), String(student['organizationId']), id),
+      };
+    }
     return {
       ...student,
       classGroup,
@@ -865,6 +970,57 @@ export class StudentsService {
     });
   }
 
+  /**
+   * Links an existing guardian of the organization to the student (PPL-002 FR .9, *Vincular acudiente existente*):
+   * admins and staff with MANAGE_STUDENTS of the student's organization. A guardian without a household takes the
+   * student's. Linking twice is a no-op. Returns the student's guardians.
+   */
+  async linkGuardian(id: string, parentId: string) {
+    const { organizationId, householdId, sections } = await this.assertCanManageGuardians(id);
+    const parent = await this.prisma.parent.findFirst({ where: { id: parentId, organizationId }, select: { id: true, householdId: true } });
+    if (!parent) throw new NotFoundException(PARENT_NOT_FOUND);
+    await this.prisma.parent.update({
+      where: { id: parentId },
+      data: { students: { connect: { id } }, ...(parent.householdId ? {} : { householdId }) },
+      select: { id: true },
+    });
+    return this.guardiansOf(id, sections);
+  }
+
+  /** Removes the guardian–student link (*Desvincular*); the guardian and their other children stay. Returns the student's guardians. */
+  async unlinkGuardian(id: string, parentId: string) {
+    const { organizationId, sections } = await this.assertCanManageGuardians(id);
+    const parent = await this.prisma.parent.findFirst({ where: { id: parentId, organizationId }, select: { id: true } });
+    if (!parent) throw new NotFoundException(PARENT_NOT_FOUND);
+    await this.prisma.parent.update({ where: { id: parentId }, data: { students: { disconnect: { id } } }, select: { id: true } });
+    return this.guardiansOf(id, sections);
+  }
+
+  /** Only admin and staff rows of the student's organization manage guardian links (MANAGE_STUDENTS is the route's guard). */
+  private async assertCanManageGuardians(id: string) {
+    await this.assertInCallerOrganization(id);
+    const { row, sections } = await this.resolveAccess(id);
+    if (row !== 'admin' && row !== 'staff') throw new ForbiddenException(STUDENT_DENIED);
+    const { organizationId, householdId } = await this.prisma.student.findUniqueOrThrow({ where: { id }, select: { organizationId: true, householdId: true } });
+    return { organizationId, householdId, sections };
+  }
+
+  /** The student's guardians as the profile lists them: contact details only for rows that read them. */
+  private guardiansOf(id: string, sections: StudentSections) {
+    return this.prisma.parent.findMany({
+      where: { students: { some: { id } } },
+      select: {
+        id: true,
+        firstName: true,
+        fatherName: true,
+        relationship: true,
+        userId: true,
+        ...(sections.guardianContact === 'full' ? { phone: true, email: true } : {}),
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
   async update(id: string, updateStudentInput: UpdateStudentInput) {
     await this.assertInCallerOrganization(id);
     // Fields the caller's row can't read in full are never written: their form didn't receive them.
@@ -894,11 +1050,27 @@ export class StudentsService {
     if (rest.documentId !== undefined) updateData.documentId = rest.documentId;
     if (birthDate !== undefined) updateData.birthDate = new Date(birthDate);
     if (rest.gender !== undefined) updateData.gender = rest.gender;
-    if (rest.address !== undefined) updateData.address = rest.address;
     if (rest.phone !== undefined) updateData.phone = blankToNull(rest.phone);
     if (rest.accommodations !== undefined) updateData.accommodations = rest.accommodations.trim();
     if (rest.classGroupId !== undefined) updateData.classGroupId = rest.classGroupId || null;
     if (rest.enrollmentStatus !== undefined) updateData.enrollmentStatus = rest.enrollmentStatus;
+
+    // BR .4: the household is checked only when the request carries it (the changed-fields rule of BR .2).
+    // Moving a student to another household is for the rows that edit households; resending the current one is a no-op.
+    if (rest.householdId !== undefined) {
+      const { householdId: currentHouseholdId, organizationId } = await this.prisma.student.findUniqueOrThrow({
+        where: { id },
+        select: { householdId: true, organizationId: true },
+      });
+      // A blank id is refused by the required-fields check below ("Asigna un hogar al estudiante.").
+      const requested = rest.householdId?.trim();
+      const moved = requested !== currentHouseholdId;
+      if (moved && sections.household !== 'edit') throw new ForbiddenException(STUDENT_DENIED);
+      if (moved && requested) {
+        await this.assertHouseholdInOrganization(requested, organizationId);
+        updateData.householdId = requested;
+      }
+    }
 
     // BR .2: only what the request carries is checked, so an incomplete legacy record can still be saved
     // when other fields change; clearing a required field, or leaving a non-candidate without a group, is refused.
@@ -912,6 +1084,7 @@ export class StudentsService {
           gender: rest.gender,
           classGroupId: rest.classGroupId,
           enrollmentStatus: rest.enrollmentStatus,
+          householdId: rest.householdId,
         },
         () => this.prisma.student.findUniqueOrThrow({ where: { id }, select: { classGroupId: true, enrollmentStatus: true } }),
       ),

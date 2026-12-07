@@ -13,6 +13,7 @@ import type { ImportEntityType } from '@generated/prisma';
 import * as bcrypt from 'bcrypt';
 import { randomBytes, randomUUID } from 'crypto';
 import Papa from 'papaparse';
+import { householdName } from '../households/household-name';
 import { importedEmergencyContact } from '../students/emergency-contacts';
 import { importedHealth } from '../students/student-health';
 import { nextStudentCode } from '../students/student-code';
@@ -376,7 +377,7 @@ export class ImportService {
           middleName: String(data.middleName || ''),
           fatherName,
           motherName: String(data.motherName || ''),
-          address: String(data.address || ''),
+          // The address column is not applied to an existing student: it is the household's, edited there (PPL-002 BR .4).
           phone: String(data.phone || ''),
         },
       });
@@ -458,30 +459,43 @@ export class ImportService {
     const contact = importedEmergencyContact(data);
     const health = importedHealth(data);
     // The student code comes from the organization's sequence, in the same transaction (PPL-002 BR .1).
-    const createdStudent = await this.prisma.$transaction(async (tx) => tx.student.create({
-      data: {
-        studentCode: await nextStudentCode(tx, job.organizationId),
-        firstName,
-        middleName: String(data.middleName || '') || null,
-        fatherName,
-        motherName: String(data.motherName || '') || null,
-        documentId,
-        birthDate: new Date(String(data.birthDate)),
-        gender: this.requireGender(data.gender),
-        address: String(data.address || ''),
-        phone: String(data.phone || '') || null,
-        enrollmentStatus: 'ACTIVE',
-        // The old health columns of the file become the new record, as in the migration (PPL-002-S04); none when all are blank.
-        health: health ? { create: { bloodType: health.bloodType, items: { create: health.items } } } : undefined,
-        // The single contact columns of the file become the first contact (PPL-002 §5); none when both are blank.
-        emergencyContacts: contact ? { create: [contact] } : undefined,
-        userId: userId_,
-        organizationId: job.organizationId,
-        schoolId: job.schoolId,
-        classGroupId: classGroup?.id || null,
-        enrollmentCode: await this.generateEnrollmentCode(),
-      },
-    }));
+    const createdStudent = await this.prisma.$transaction(async (tx) => {
+      // Each imported student gets a household of their own from the address column (PPL-002 BR .4). The file has
+      // no guardian columns, so no existing guardian link can make a better one; schools merge siblings afterwards.
+      const household = await tx.household.create({
+        data: {
+          organizationId: job.organizationId,
+          name: householdName(fatherName, String(data.motherName || '')),
+          address: String(data.address || '').trim(),
+          phone: String(data.phone || '').trim(),
+        },
+        select: { id: true },
+      });
+      return tx.student.create({
+        data: {
+          studentCode: await nextStudentCode(tx, job.organizationId),
+          householdId: household.id,
+          firstName,
+          middleName: String(data.middleName || '') || null,
+          fatherName,
+          motherName: String(data.motherName || '') || null,
+          documentId,
+          birthDate: new Date(String(data.birthDate)),
+          gender: this.requireGender(data.gender),
+          phone: String(data.phone || '') || null,
+          enrollmentStatus: 'ACTIVE',
+          // The old health columns of the file become the new record, as in the migration (PPL-002-S04); none when all are blank.
+          health: health ? { create: { bloodType: health.bloodType, items: { create: health.items } } } : undefined,
+          // The single contact columns of the file become the first contact (PPL-002 §5); none when both are blank.
+          emergencyContacts: contact ? { create: [contact] } : undefined,
+          userId: userId_,
+          organizationId: job.organizationId,
+          schoolId: job.schoolId,
+          classGroupId: classGroup?.id || null,
+          enrollmentCode: await this.generateEnrollmentCode(),
+        },
+      });
+    });
 
     // Put the student on their plan's course rosters, as a hand-created student is (ACA-001 FR .20).
     await syncStudentPlan(this.prisma, createdStudent.id, createdStudent.classGroupId);

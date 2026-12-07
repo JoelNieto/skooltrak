@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [PPL-001](../frd/PPL-001-profile-access-and-photos.md) |
 | **Implements** | FR-PPL-001.11 · BR-PPL-001.5, .8, .9 |
-| **Status** | In progress |
+| **Status** | Ready for review |
 | **Branch** | `claude/PPL-001-S05-guardian-photo-proposals` (stacked on S04, #189) |
 | **Estimate** | ≤ 3 days |
 

@@ -8,6 +8,8 @@ export interface StudentSections {
   photo: 'edit' | 'view';
   /** Image consent (FR .10): `edit` = may record it, `view` = may read the status, `none` = hidden. */
   photoConsent: 'edit' | 'view' | 'none';
+  /** Photo proposals (FR .11): `propose` = a guardian may propose a photo for their child. */
+  photoProposal: 'propose' | 'none';
   documentId: 'full' | 'masked' | 'none';
   birthDate: 'full' | 'dayMonth' | 'none';
   contact: 'full' | 'none';

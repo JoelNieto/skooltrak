@@ -381,13 +381,12 @@ describe('photo proposal — review queue', () => {
     await expect(build(caller).service.list({ page: 1, pageSize: 10, skip: 0 } as never)).rejects.toEqual(expect.objectContaining({ status: 403, message: PROPOSAL_DENIED }));
   });
 
-  it('keeps the proposal routes behind MANAGE_PROFILE_PHOTOS and the guardian routes behind VIEW_STUDENTS', () => {
-    const perms = (target: object, method?: string) => Reflect.getMetadata('permissions', method ? (target as any)[method] : target);
-    // The decorator key is an implementation detail: assert through the metadata of every route instead.
-    const keys = Reflect.getMetadataKeys(PhotoProposalsController);
-    expect(keys.length).toBeGreaterThan(0);
-    expect(perms(PhotoProposalsController.prototype)).toBeUndefined;
-    expect(typeof StudentPhotosController.prototype.propose).toBe('function');
+  it('keeps the review routes behind MANAGE_PROFILE_PHOTOS and the guardian routes behind VIEW_STUDENTS only', () => {
+    expect(Reflect.getMetadata('requiredPermissions', PhotoProposalsController)).toEqual([Perm.MANAGE_PROFILE_PHOTOS]);
+    for (const route of ['proposalUploadUrl', 'propose', 'myProposal'] as const) {
+      expect(Reflect.getMetadata('requiredPermissions', StudentPhotosController.prototype[route])).toBeUndefined();
+    }
+    expect(Reflect.getMetadata('requiredPermissions', StudentPhotosController)).toEqual([Perm.VIEW_STUDENTS]);
   });
 });
 

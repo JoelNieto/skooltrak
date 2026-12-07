@@ -83,9 +83,16 @@ type StudentRow = {
     <ui-breadcrumbs [items]="[{ label: 'Inicio', link: '/' }, { label: 'Alumnos' }]" />
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <h1 class="text-2xl font-semibold">Alumnos</h1>
-      <a uiButton variant="primary" routerLink="/students/new">
-        <ui-icon name="circle-plus" class="text-base" /> Agregar alumno
-      </a>
+      <div class="flex flex-wrap items-center gap-2">
+        @if (auth.hasPermission('MANAGE_PROFILE_PHOTOS')) {
+          <a uiButton variant="ghost" routerLink="/photo-proposals">
+            <ui-icon name="image" class="text-base" /> Propuestas de foto
+          </a>
+        }
+        <a uiButton variant="primary" routerLink="/students/new">
+          <ui-icon name="circle-plus" class="text-base" /> Agregar alumno
+        </a>
+      </div>
     </div>
     <ui-table-panel>
       <ui-table-toolbar label="Filtrar alumnos">

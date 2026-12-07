@@ -90,6 +90,16 @@ describe('message rows (FR-MOB-003.4)', () => {
     expect(teacherAvatar(null)).toEqual({ icon: 'school' });
   });
 
+  it('@FR-PPL-001.12 draws conversation avatars from the name alone, even if a payload carried an image', () => {
+    const leaky = { ...channel, image: 'avatars/u/1.png', photoKey: 'profile-photos/students/s/1.jpg' } as unknown as ChannelSummary;
+    expect(Object.keys(channelRow(leaky, [north])).sort()).not.toEqual(expect.arrayContaining(['image']));
+    expect(channelRow(leaky, [north]).avatar).toEqual({ icon: 'users' });
+    const direct = { id: 'd1', organizationId: 'org-a', kind: 'TEACHER', counterpart: { id: 'u', name: 'Ana Pérez', image: 'avatars/u/1.png' }, unread: 0 } as unknown as DirectConversationSummary;
+    const row = directRow(direct, [north]);
+    expect(row.avatar).toEqual({ initials: 'AP' });
+    expect(JSON.stringify(row)).not.toContain('avatars/');
+  });
+
   it('opens a course channel inside the child’s course, naming the child @BR-MOB-003.6', () => {
     const course = { ...channel, scope: 'COURSE', courseId: 'math', targetName: 'Matemáticas 7', children: [{ id: 'nico', name: 'Nico P' }] } as ChannelSummary;
     const row = channelRow(course, [north, south]);

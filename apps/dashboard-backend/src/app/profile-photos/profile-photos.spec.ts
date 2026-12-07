@@ -135,6 +135,7 @@ function fakePrisma() {
       ),
     },
     user: {
+      findUnique: jest.fn(async ({ where }: { where: { id: string } }) => USERS.find((u) => u.id === where.id) ?? null),
       findMany: jest.fn(async ({ where }: { where: { id: { in: string[] }; OR?: ({ id: string } | { organizationId: string })[] } }) =>
         USERS.filter(
           (u) =>
@@ -461,6 +462,71 @@ describe('avatar resolution (FR .9, BR .7)', () => {
     const avatars = new AvatarService(prisma as never, config as never);
     jest.spyOn(avatars, 'getPhotoUrl').mockImplementation(async (key) => `photo:${key}`);
     expect((await avatars.getAvatarUrls(callers.teacherOfStudent as never, ['u-ana']))['u-ana']).toBeNull();
+  });
+});
+
+// PPL-001-S06: a channel or conversation viewer asks for the avatars of its members through the same
+// resolution (`getAvatarUrls`, behind `/users/avatar-urls`, `/users/avatar-download-url` and
+// `/users/:id/presigned-avatar-url`), so the server decides per viewer (FR .12).
+describe('avatars of channel members (FR-PPL-001.12)', () => {
+  const MEMBERS = ['u-ana', 'u-parent', 'u-teacher', 'u-adult', 'u-bob'];
+  const batch = (caller: Caller, consent: string | null) => build(caller, consent).avatars.getAvatarUrls(caller as never, MEMBERS);
+  const single = async (caller: Caller, consent: string | null) => {
+    const { avatars } = build(caller, consent);
+    await avatars.assertCanRead(caller as never, 'u-ana');
+    return (await avatars.createAvatarDownloadUrl(caller as never, 'u-ana')).downloadUrl;
+  };
+
+  it.each([
+    ['another guardian', callers.otherGuardian],
+    ['a classmate', callers.classmate],
+    ['an unrelated teacher', callers.unrelatedTeacher],
+    ['an unrelated staff member', callers.adult],
+  ])('never gives %s the student photo, whatever the consent', async (_who, caller) => {
+    for (const consent of ['GRANTED', 'PENDING', 'DENIED', null]) {
+      expect((await batch(caller, consent))['u-ana']).toBeNull();
+      expect(await single(caller, consent)).toBe('');
+    }
+  });
+
+  it('never gives a student viewer another student\'s account image either', async () => {
+    const result = await batch(callers.classmate, 'GRANTED');
+    expect(result['u-ana']).toBeNull();
+    expect(JSON.stringify(result)).not.toContain('avatars/u-ana');
+  });
+
+  it('gives the student guardian and the teacher the photo when the consent is GRANTED', async () => {
+    for (const caller of [callers.guardian, callers.teacherOfStudent, callers.homeroom, callers.admin]) {
+      expect((await batch(caller, 'GRANTED'))['u-ana']).toBe(`photo:${PHOTO}`);
+      expect(await single(caller, 'GRANTED')).toBe(`photo:${PHOTO}`);
+    }
+  });
+
+  it.each(['PENDING', 'DENIED', null])('with consent %s only the guardian and admins get it, not the teacher', async (consent) => {
+    for (const caller of [callers.guardian, callers.admin]) {
+      expect((await batch(caller, consent))['u-ana']).toBe(`photo:${PHOTO}`);
+    }
+    for (const caller of [callers.teacherOfStudent, callers.homeroom]) {
+      expect((await batch(caller, consent))['u-ana']).toBeNull();
+      expect(await single(caller, consent)).toBe('');
+    }
+  });
+
+  it('keeps the adults\' avatars for every member of the channel', async () => {
+    for (const caller of [callers.otherGuardian, callers.classmate, callers.guardian]) {
+      const result = await batch(caller, 'GRANTED');
+      expect(result['u-teacher']).toBe('photo:profile-photos/teachers/T1/1.png');
+      expect(result['u-adult']).toBe('avatar:avatars/u-adult/1.png');
+    }
+  });
+
+  it('resolves a channel page of members with a constant number of queries', async () => {
+    const { avatars, prisma } = build(callers.otherGuardian, 'GRANTED');
+    await avatars.getAvatarUrls(callers.otherGuardian as never, MEMBERS);
+    const small = prisma.user.findMany.mock.calls.length + prisma.student.findMany.mock.calls.length + prisma.teacher.findMany.mock.calls.length;
+    await avatars.getAvatarUrls(callers.otherGuardian as never, [...MEMBERS, 'u-teacher2', 'u-far']);
+    const large = prisma.user.findMany.mock.calls.length + prisma.student.findMany.mock.calls.length + prisma.teacher.findMany.mock.calls.length;
+    expect(large - small).toBe(small);
   });
 });
 

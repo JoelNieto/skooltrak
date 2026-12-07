@@ -161,4 +161,4 @@ Side effects: notification to the guardian when a proposal is approved or reject
 | PPL-001-S03 | Official student and teacher photos (upload, remove, avatar resolution) + `MANAGE_PROFILE_PHOTOS` | .7, .8, .9 | In review (#187) |
 | PPL-001-S04 | Image consent on the student form; photo hidden without it | .10 | In review (#189) |
 | PPL-001-S05 | Guardian photo proposals and admin review | .11 | In review (#191) |
-| PPL-001-S06 | Initials for students in channels for non-staff | .12 | Proposed |
+| PPL-001-S06 | Initials for students in channels for non-staff | .12 | In review (#192) |

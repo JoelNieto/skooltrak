@@ -111,7 +111,7 @@ Events / side effects: none. A mention sends no notification of its own (it isn'
   
   *Recommendation: (a).*
 - [x] **Q2: Bare keys.** **Decided 2026-12-07: recognise both** (BR .8). Should a key typed without `#` (BR .8) become a mention, or only `#MAT7-12` and picks from the list? Recognising bare keys is friendlier for parents; false matches are unlikely because only real, visible keys resolve.
-- [ ] **Q3: "Mencionada en".** Keep FR .10 (backlinks for staff), or drop it? **Deferred** to S06.
+- [x] **Q3: "Mencionada en".** Keep FR .10 (backlinks for staff), or drop it? **Decided 2026-12-07: deferred.** Ship S01–S05 and S07 first, then revisit S06 once there's evidence teachers mention assignments often enough for back-links to pay off.
 - [ ] **Q4: Office staff.** The seeded `STAFF` role has no `VIEW_ASSIGNMENTS` (`prisma/scripts/seed-roles-permissions.ts:172`), so staff answering the inbox see mentions as plain keys (BR .10). Granting it would also open every assignment page to them. **Deferred:** S02 ships with plain keys for staff.
 - [ ] **Q5: Other entities.** Quizzes are the obvious next candidate (`Q-…`). **Deferred.**
 
@@ -125,5 +125,5 @@ Listed in build order.
 | [ACA-003-S03](../slices/ACA-003-S03-mention-suggestions.md) | `#` suggestion list in web composers | .8, BR .11 | In progress: built, awaiting review |
 | [ACA-003-S04](../slices/ACA-003-S04-mobile-mention-chips.md) | Mention chips in the mobile app open the assignment page | .7 (mobile) | In progress: built, awaiting review |
 | [ACA-003-S05](../slices/ACA-003-S05-find-by-key.md) | Find by key: *Asignaciones* search and ⌘K | .4, .5 | In progress: built, awaiting review |
-| ACA-003-S06 | *Mencionada en* on the assignment page (staff) | .10 | Proposed (Q3) |
+| ACA-003-S06 | *Mencionada en* on the assignment page (staff) | .10 | Deferred (Q3, 2026-12-07) |
 | ACA-003-S07 | `#` suggestion sheet in the mobile composer | .9 | Proposed |

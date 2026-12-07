@@ -126,4 +126,4 @@ Listed in build order.
 | [ACA-003-S04](../slices/ACA-003-S04-mobile-mention-chips.md) | Mention chips in the mobile app open the assignment page | .7 (mobile) | In progress: built, awaiting review |
 | [ACA-003-S05](../slices/ACA-003-S05-find-by-key.md) | Find by key: *Asignaciones* search and ⌘K | .4, .5 | In progress: built, awaiting review |
 | ACA-003-S06 | *Mencionada en* on the assignment page (staff) | .10 | Deferred (Q3, 2026-12-07) |
-| [ACA-003-S07](../slices/ACA-003-S07-mobile-mention-sheet.md) | `#` suggestion sheet in the mobile composer | .9 | Ready |
+| [ACA-003-S07](../slices/ACA-003-S07-mobile-mention-sheet.md) | `#` suggestion sheet in the mobile composer | .9 | In progress: built, awaiting review |

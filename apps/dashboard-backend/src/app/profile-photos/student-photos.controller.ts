@@ -1,7 +1,8 @@
 import { BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
 import { Body, Controller, Delete, Get, Param, Post, Put, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { PhotoConsentInput, PhotoUploadUrlInput, SetPhotoInput, StudentPhotoUrlsInput } from './photo-inputs';
+import { PhotoConsentInput, PhotoUploadUrlInput, ProposePhotoInput, SetPhotoInput, StudentPhotoUrlsInput } from './photo-inputs';
+import { PhotoProposalsService } from './photo-proposals.service';
 import { StudentPhotoConsentService } from './student-photo-consent.service';
 import { StudentPhotosService } from './student-photos.service';
 
@@ -19,6 +20,7 @@ export class StudentPhotosController {
   constructor(
     private readonly photos: StudentPhotosService,
     private readonly consent: StudentPhotoConsentService,
+    private readonly proposals: PhotoProposalsService,
   ) {}
 
   @Post('photo-urls')
@@ -53,6 +55,24 @@ export class StudentPhotosController {
   @ApiOperation({ summary: "Record a student's image consent (granted, denied or pending) and the guardian who answered" })
   recordConsent(@Param('id') id: string, @Body() body: PhotoConsentInput) {
     return this.consent.record(id, body);
+  }
+
+  @Post(':id/photo-proposals/upload-url')
+  @ApiOperation({ summary: "Presigned upload URL for a guardian's photo proposal (JPG, PNG or WebP, ≤ 5 MB); guardians of the student only" })
+  proposalUploadUrl(@Param('id') id: string, @Body() body: PhotoUploadUrlInput) {
+    return this.proposals.createUploadUrl(id, body?.mimeType, body?.size);
+  }
+
+  @Post(':id/photo-proposals')
+  @ApiOperation({ summary: "Propose a photo for the guardian's child from an uploaded key; replaces their pending proposal" })
+  propose(@Param('id') id: string, @Body() body: ProposePhotoInput) {
+    return this.proposals.propose(id, body?.storageKey);
+  }
+
+  @Get(':id/photo-proposals/mine')
+  @ApiOperation({ summary: "The caller's latest photo proposal for the child (status, reason, preview while pending)" })
+  myProposal(@Param('id') id: string) {
+    return this.proposals.mine(id);
   }
 
   @Get(':id/photo')

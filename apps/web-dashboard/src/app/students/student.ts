@@ -32,6 +32,7 @@ import { hiddenSectionsMessage } from '../core/hidden-sections';
 import StudentActivity from './student-activity';
 import { PersonPhoto } from '../core/person-photo';
 import { consentBadge } from './photo-consent';
+import { StudentPhotoProposal } from './photo-proposal';
 import { hiddenSectionCount, StudentSections } from './student-sections';
 
 /** REST `GET /api/v1/students/:id` payload (includes nested relations used by this page). */
@@ -42,6 +43,7 @@ type StudentView = any;
 const NO_SECTIONS: StudentSections = {
   photo: 'view',
   photoConsent: 'none',
+  photoProposal: 'none',
   documentId: 'none',
   birthDate: 'none',
   contact: 'none',
@@ -100,6 +102,7 @@ const ENROLLMENT_STATUS_TONES: Record<$Enums.EnrollmentStatus, BadgeTone> = {
     StudentActivity,
     Icon,
     PersonPhoto,
+    StudentPhotoProposal,
   ],
   template: `
     @if (studentResource.isLoading()) {
@@ -125,6 +128,11 @@ const ENROLLMENT_STATUS_TONES: Record<$Enums.EnrollmentStatus, BadgeTone> = {
                     </span>
                     @if (photoBadge(); as badge) {
                       <span uiBadge size="sm" [tone]="badge.tone" data-testid="photo-consent-badge">{{ badge.label }}</span>
+                    }
+                    @if (student.photoProposalPending) {
+                      <a uiBadge size="sm" tone="warning" routerLink="/photo-proposals" data-testid="photo-proposal-pending">
+                        Propuesta de foto pendiente
+                      </a>
                     }
                     @if (sections.contact === 'full') {
                       @if (student.user?.emailVerified) {
@@ -170,6 +178,11 @@ const ENROLLMENT_STATUS_TONES: Record<$Enums.EnrollmentStatus, BadgeTone> = {
               </div>
             </div>
           </div>
+          @if (sections.photoProposal === 'propose') {
+            <div class="px-6 pb-4">
+              <app-photo-proposal [studentId]="student.id" [name]="student.name" [initials]="student.initials" />
+            </div>
+          }
           @if (hiddenMessage(); as message) {
             <p class="px-6 pb-4 text-xs text-ink-subtle" data-testid="hidden-sections">{{ message }}</p>
           }

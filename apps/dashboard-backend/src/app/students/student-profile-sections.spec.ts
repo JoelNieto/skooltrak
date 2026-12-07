@@ -125,6 +125,9 @@ function project(record: Record<string, any>, select: Select): Record<string, un
   return out;
 }
 
+/** How many pending photo proposals the fake database holds for the student. */
+const pendingProposals = { value: 0 };
+
 function fakePrisma() {
   const prisma = {
     student: {
@@ -146,6 +149,7 @@ function fakePrisma() {
         COURSES.filter((c) => c.teacherUserId === where.course.teacher.userId).map((c) => ({ courseId: c.id })),
       ),
     },
+    studentPhotoProposal: { count: jest.fn(async (_args: unknown) => pendingProposals.value) },
     profileAccessLog: {
       createMany: jest.fn(async (_args: unknown) => ({ count: 0 })),
       findMany: jest.fn(async (_args: unknown) => [] as unknown[]),
@@ -209,14 +213,41 @@ describe('student profile — which row the caller gets', () => {
 
 describe('student profile — sections map (FR .5)', () => {
   it.each([
-    ['admin', callers.admin, { photo: 'edit', photoConsent: 'edit', documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'full', emergencyContacts: 'full', health: 'full', grades: 'all', enrollmentCode: true, activity: true }],
-    ['staff', callers.staff, { photo: 'view', photoConsent: 'edit', documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'none', enrollmentCode: false, activity: false }],
-    ['teacher', callers.teacher, { photo: 'view', photoConsent: 'none', documentId: 'none', birthDate: 'dayMonth', contact: 'none', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'own', enrollmentCode: false, activity: false }],
-    ['homeroom teacher', homeroom, { photo: 'view', photoConsent: 'none', documentId: 'none', birthDate: 'dayMonth', contact: 'none', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'all', enrollmentCode: false, activity: false }],
-    ['guardian', callers.guardian, { photo: 'view', photoConsent: 'view', documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'full', emergencyContacts: 'full', health: 'full', grades: 'all', enrollmentCode: false, activity: false }],
-    ['self', callers.self, { photo: 'view', photoConsent: 'none', documentId: 'masked', birthDate: 'full', contact: 'full', guardianContact: 'names', emergencyContacts: 'none', health: 'alerts', grades: 'all', enrollmentCode: false, activity: false }],
+    ['admin', callers.admin, { photo: 'edit', photoConsent: 'edit', photoProposal: 'none', documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'full', emergencyContacts: 'full', health: 'full', grades: 'all', enrollmentCode: true, activity: true }],
+    ['staff', callers.staff, { photo: 'view', photoConsent: 'edit', photoProposal: 'none', documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'none', enrollmentCode: false, activity: false }],
+    ['teacher', callers.teacher, { photo: 'view', photoConsent: 'none', photoProposal: 'none', documentId: 'none', birthDate: 'dayMonth', contact: 'none', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'own', enrollmentCode: false, activity: false }],
+    ['homeroom teacher', homeroom, { photo: 'view', photoConsent: 'none', photoProposal: 'none', documentId: 'none', birthDate: 'dayMonth', contact: 'none', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'all', enrollmentCode: false, activity: false }],
+    ['guardian', callers.guardian, { photo: 'view', photoConsent: 'view', photoProposal: 'propose', documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'full', emergencyContacts: 'full', health: 'full', grades: 'all', enrollmentCode: false, activity: false }],
+    ['self', callers.self, { photo: 'view', photoConsent: 'none', photoProposal: 'none', documentId: 'masked', birthDate: 'full', contact: 'full', guardianContact: 'names', emergencyContacts: 'none', health: 'alerts', grades: 'all', enrollmentCode: false, activity: false }],
   ])('%s', async (_row, user, sections) => {
     expect((await profile(user)).sections).toEqual(sections);
+  });
+});
+
+describe('student profile — pending photo proposal (PPL-001 FR .11)', () => {
+  const photoManager: Caller = { userId: 'u-hr', role: 'RRHH', organizationId: 'org-1', permissions: [Perm.MANAGE_PROFILE_PHOTOS, Perm.MANAGE_STUDENTS] };
+  afterEach(() => {
+    pendingProposals.value = 0;
+  });
+
+  it.each([
+    ['admin', callers.admin],
+    ['a photo manager', photoManager],
+  ])('tells %s that a proposal is pending', async (_who, user) => {
+    pendingProposals.value = 1;
+    expect((await profile(user)).photoProposalPending).toBe(true);
+    pendingProposals.value = 0;
+    expect((await profile(user)).photoProposalPending).toBe(false);
+  });
+
+  it.each([
+    ['guardian', callers.guardian],
+    ['self', callers.self],
+    ['staff without MANAGE_PROFILE_PHOTOS', callers.staff],
+    ['teacher', callers.teacher],
+  ])('does not tell %s', async (_who, user) => {
+    pendingProposals.value = 1;
+    expect(await profile(user)).not.toHaveProperty('photoProposalPending');
   });
 });
 

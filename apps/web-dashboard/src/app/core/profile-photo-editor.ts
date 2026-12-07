@@ -1,22 +1,28 @@
-import { Button, Icon, Toast } from '#/ui';
+import { Button, Confirmation, Icon, Toast } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { ImageCroppedEvent, ImageCropperComponent } from 'ngx-image-cropper';
 import { firstValueFrom } from 'rxjs';
 import { PersonPhoto } from './person-photo';
-import { croppedPhotoType, PHOTO_ERROR, PHOTO_TYPES, PhotoKind, photoFileError, photoUrl } from './profile-photo';
+import { croppedPhotoType, PHOTO_ERROR, PHOTO_TYPES, PhotoKind, photoFileError, photoUrl, proposalUrl } from './profile-photo';
 
 /**
  * Upload, replace and remove the official photo of a student or teacher (PPL-001 FR .7 / .8). The
  * picture is cropped square in the browser, uploaded straight to storage with a presigned URL and
  * then attached to the record. Render it only when the server's `sections.photo` is `edit`.
+ *
+ * In `proposal` mode (a guardian on their child's profile, PPL-001 FR .11, `sections.photoProposal`
+ * is `propose`) the same crop flow sends the picture as a proposal for the school to review: no
+ * current photo, no removal, and `replaceMessage` (when set) asks before replacing a pending one.
  */
 @Component({
   selector: 'app-profile-photo-editor',
   imports: [ImageCropperComponent, Button, Icon, PersonPhoto],
   template: `
     <div class="flex items-center gap-4">
-      <app-person-photo [url]="currentUrl()" [name]="name()" [initials]="initials()" [color]="color()" size="lg" />
+      @if (!proposal()) {
+        <app-person-photo [url]="currentUrl()" [name]="name()" [initials]="initials()" [color]="color()" size="lg" />
+      }
       <div class="flex flex-col gap-2">
         <input
           #fileInput
@@ -29,9 +35,9 @@ import { croppedPhotoType, PHOTO_ERROR, PHOTO_TYPES, PhotoKind, photoFileError, 
         <div class="flex flex-wrap gap-2">
           <button uiButton size="sm" type="button" [loading]="busy()" (click)="fileInput.click()">
             <ui-icon name="upload" />
-            {{ currentUrl() ? 'Reemplazar foto' : 'Subir foto' }}
+            {{ proposal() ? 'Proponer foto' : currentUrl() ? 'Reemplazar foto' : 'Subir foto' }}
           </button>
-          @if (currentUrl()) {
+          @if (!proposal() && currentUrl()) {
             <button uiButton variant="ghost" size="sm" type="button" [disabled]="busy()" (click)="remove()">
               Quitar foto
             </button>
@@ -77,7 +83,11 @@ import { croppedPhotoType, PHOTO_ERROR, PHOTO_TYPES, PhotoKind, photoFileError, 
   `,
 })
 export class ProfilePhotoEditor {
-  readonly kind = input.required<PhotoKind>();
+  readonly kind = input<PhotoKind>('students');
+  /** Send the picture as a guardian's proposal instead of setting the official photo. */
+  readonly proposal = input(false);
+  /** In proposal mode: when set, confirm with this message before sending (a pending proposal is replaced). */
+  readonly replaceMessage = input<string | null>(null);
   readonly personId = input.required<string>();
   readonly name = input.required<string>();
   readonly initials = input.required<string>();
@@ -87,6 +97,7 @@ export class ProfilePhotoEditor {
 
   private readonly http = inject(HttpClient);
   private readonly toasts = inject(Toast);
+  private readonly confirmation = inject(Confirmation);
 
   protected readonly accept = PHOTO_TYPES.join(',');
   protected readonly busy = signal(false);
@@ -97,7 +108,7 @@ export class ProfilePhotoEditor {
 
   private readonly photo = httpResource<{ url: string }>(() => {
     this.version();
-    return this.personId() ? { url: photoUrl(this.kind(), this.personId()) } : undefined;
+    return this.personId() && !this.proposal() ? { url: photoUrl(this.kind(), this.personId()) } : undefined;
   });
   protected readonly currentUrl = computed(() => (this.photo.hasValue() ? this.photo.value().url || null : null));
 
@@ -143,20 +154,27 @@ export class ProfilePhotoEditor {
       this.toasts.showError(PHOTO_ERROR);
       return;
     }
+    const message = this.replaceMessage();
+    if (this.proposal() && message) {
+      const confirmed = await firstValueFrom(
+        this.confirmation.confirm({ title: 'Reemplazar propuesta', message, confirmText: 'Reemplazar', severity: 'warning' }),
+      );
+      if (!confirmed) return;
+    }
     this.busy.set(true);
     try {
-      const base = photoUrl(this.kind(), this.personId());
+      const base = this.proposal() ? proposalUrl(this.personId()) : photoUrl(this.kind(), this.personId());
       const { uploadUrl, storageKey } = await firstValueFrom(
         this.http.post<{ uploadUrl: string; storageKey: string }>(`${base}/upload-url`, { mimeType, size: blob.size }),
       );
       // The size and type are signed into the URL, so the body must match what was declared.
       const response = await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': mimeType }, body: blob });
       if (!response.ok) throw new Error('upload failed');
-      await firstValueFrom(this.http.put(base, { storageKey }));
+      await firstValueFrom(this.proposal() ? this.http.post(base, { storageKey }) : this.http.put(base, { storageKey }));
       this.cancelCrop();
       this.version.update((v) => v + 1);
       this.changed.emit(true);
-      this.toasts.showSuccess('Foto actualizada');
+      this.toasts.showSuccess(this.proposal() ? 'Foto enviada para revisión' : 'Foto actualizada');
     } catch {
       this.toasts.showError('No se pudo subir la foto');
     } finally {

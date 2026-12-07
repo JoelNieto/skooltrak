@@ -13,6 +13,8 @@ export interface StudentSections {
   photo: 'edit' | 'view';
   /** Image consent (PPL-001 FR .10): `edit` = may record it, `view` = admin/guardian/photo manager read the status, `none` = hidden. */
   photoConsent: 'edit' | 'view' | 'none';
+  /** Photo proposals (PPL-001 FR .11): `propose` = the guardian may propose a photo for their child. */
+  photoProposal: 'propose' | 'none';
   documentId: 'full' | 'masked' | 'none';
   birthDate: 'full' | 'dayMonth' | 'none';
   /** Address and phone. */
@@ -40,6 +42,7 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
   admin: {
     photo: 'edit',
     photoConsent: 'edit',
+    photoProposal: 'none',
     documentId: 'full',
     birthDate: 'full',
     contact: 'full',
@@ -53,6 +56,7 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
   staff: {
     photo: 'view',
     photoConsent: 'edit',
+    photoProposal: 'none',
     documentId: 'full',
     birthDate: 'full',
     contact: 'full',
@@ -66,6 +70,7 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
   teacher: {
     photo: 'view',
     photoConsent: 'none',
+    photoProposal: 'none',
     documentId: 'none',
     birthDate: 'dayMonth',
     contact: 'none',
@@ -79,6 +84,7 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
   guardian: {
     photo: 'view',
     photoConsent: 'view',
+    photoProposal: 'propose',
     documentId: 'full',
     birthDate: 'full',
     contact: 'full',
@@ -92,6 +98,7 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
   self: {
     photo: 'view',
     photoConsent: 'none',
+    photoProposal: 'none',
     documentId: 'masked',
     birthDate: 'full',
     contact: 'full',

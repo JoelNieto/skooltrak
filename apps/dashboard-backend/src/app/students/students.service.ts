@@ -20,7 +20,7 @@ import * as QRCode from 'qrcode';
 import { ACTIVE_ENROLLMENT, enrolledCourses, enrolledIn, syncStudentPlan } from '../courses/course-roster';
 import { PrismaService } from '../prisma.service';
 import { listProfileReads, recordProfileReads } from '../profile-access/profile-access-log';
-import { seesUnconsentedPhoto } from '../profile-photos/photo-permissions';
+import { canManagePhotos, seesUnconsentedPhoto } from '../profile-photos/photo-permissions';
 import { birthDayMonth, loggedSections, matchRow, maskDocumentId, sectionsFor, StudentRow, StudentSections, unreadableFields } from './student-profile';
 import { CreateStudentInput } from './dto/create-student.input';
 import { UpdateStudentInput } from './dto/update-student.input';
@@ -693,7 +693,21 @@ export class StudentsService {
       actorId: actorId!,
       sections: loggedSections(row, sections),
     });
-    return { ...student, classGroup, courses: courseEnrollments.map((e) => e.course), sections };
+    // A pending guardian proposal is shown to reviewers only (PPL-001 FR .11, §7).
+    const caller = (this.request as { user?: AuthUserContext }).user;
+    const reviewer = row !== 'guardian' && row !== 'self' && canManagePhotos(caller);
+    const photoProposalPending = reviewer
+      ? (await this.prisma.studentPhotoProposal.count({
+          where: { studentId: id, organizationId: String(student['organizationId']), status: 'PENDING' },
+        })) > 0
+      : undefined;
+    return {
+      ...student,
+      classGroup,
+      courses: courseEnrollments.map((e) => e.course),
+      sections,
+      ...(photoProposalPending === undefined ? {} : { photoProposalPending }),
+    };
   }
 
   /** The profile activity log of a student: admins of the student's organization only (FR .6, BR .4). */

@@ -33,3 +33,38 @@ export class PhotoConsentView {
   grantedBy: { id: string; name: string } | null;
   grantedAt: Date | null;
 }
+
+/** `POST /students/:id/photo-proposals`. */
+export class ProposePhotoInput {
+  /** The `storageKey` the proposal upload-url call returned. */
+  storageKey: string;
+}
+
+/** `POST /photo-proposals/:id/reject`. */
+export class RejectProposalInput {
+  /** Why the photo can't be used (≤ 300 characters); shown to the guardian. Optional. */
+  reason?: string;
+}
+
+/** A photo proposal as the guardian sees it. `previewUrl` is set only while it is pending (the object is deleted once reviewed). */
+export class PhotoProposalView {
+  id: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  rejectionReason: string | null;
+  createdAt: Date;
+  reviewedAt: Date | null;
+  previewUrl: string | null;
+}
+
+/** `GET /students/:id/photo-proposals/mine`: the caller's latest proposal for the child, or `null`. */
+export class MyPhotoProposalView {
+  proposal: PhotoProposalView | null;
+}
+
+/** One row of the review queue. */
+export class PhotoProposalReviewItem extends PhotoProposalView {
+  student: { id: string; name: string };
+  guardian: { id: string; name: string };
+  /** The current official photo (empty when the student has none). */
+  currentPhotoUrl: string | null;
+}

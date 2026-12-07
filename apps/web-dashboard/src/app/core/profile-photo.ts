@@ -20,3 +20,6 @@ export function photoFileError(file: { type: string; size: number }): string | n
 export function croppedPhotoType(blob: { type: string }): (typeof PHOTO_TYPES)[number] {
   return (PHOTO_TYPES as readonly string[]).includes(blob.type) ? (blob.type as (typeof PHOTO_TYPES)[number]) : 'image/png';
 }
+
+/** Guardian photo proposals for a child (PPL-001 FR .11): `…/upload-url`, then POST `{ storageKey }`, `…/mine`. */
+export const proposalUrl = (studentId: string) => `/api/v1/students/${studentId}/photo-proposals`;

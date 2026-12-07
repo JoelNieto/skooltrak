@@ -148,13 +148,16 @@ import type {
   PermissionsControllerCountParams,
   PermissionsControllerFindAllParams,
   PhotoConsentInput,
+  PhotoProposalsControllerListParams,
   PhotoUploadUrlInput,
   ProcessStorePaymentInput,
+  ProposePhotoInput,
   PublishGradesInput,
   QuizzesControllerFindAllParams,
   ReasonInput,
   RegisterDeviceInput,
   RegisterPaymentInput,
+  RejectProposalInput,
   RemoveShareInput,
   ReportDirectInput,
   RequestJoinSchoolInput,
@@ -6046,6 +6049,233 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
     return this.http.put<TData>(
       `/api/v1/students/${id}/photo-consent`,
       photoConsentInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Presigned upload URL for a guardian's photo proposal (JPG, PNG or WebP, ≤ 5 MB); guardians of the student only
+ */
+ studentPhotosControllerProposalUploadUrl<TData = void>(id: string,
+    photoUploadUrlInput: PhotoUploadUrlInput, options?: HttpClientBodyOptions): Observable<TData>;
+ studentPhotosControllerProposalUploadUrl<TData = void>(id: string,
+    photoUploadUrlInput: PhotoUploadUrlInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ studentPhotosControllerProposalUploadUrl<TData = void>(id: string,
+    photoUploadUrlInput: PhotoUploadUrlInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  studentPhotosControllerProposalUploadUrl<TData = void>(
+    id: string,
+    photoUploadUrlInput: PhotoUploadUrlInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/students/${id}/photo-proposals/upload-url`,
+      photoUploadUrlInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/students/${id}/photo-proposals/upload-url`,
+      photoUploadUrlInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/students/${id}/photo-proposals/upload-url`,
+      photoUploadUrlInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Propose a photo for the guardian's child from an uploaded key; replaces their pending proposal
+ */
+ studentPhotosControllerPropose<TData = void>(id: string,
+    proposePhotoInput: ProposePhotoInput, options?: HttpClientBodyOptions): Observable<TData>;
+ studentPhotosControllerPropose<TData = void>(id: string,
+    proposePhotoInput: ProposePhotoInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ studentPhotosControllerPropose<TData = void>(id: string,
+    proposePhotoInput: ProposePhotoInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  studentPhotosControllerPropose<TData = void>(
+    id: string,
+    proposePhotoInput: ProposePhotoInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/students/${id}/photo-proposals`,
+      proposePhotoInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/students/${id}/photo-proposals`,
+      proposePhotoInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/students/${id}/photo-proposals`,
+      proposePhotoInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary The caller's latest photo proposal for the child (status, reason, preview while pending)
+ */
+ studentPhotosControllerMyProposal<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ studentPhotosControllerMyProposal<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ studentPhotosControllerMyProposal<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  studentPhotosControllerMyProposal<TData = void>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/students/${id}/photo-proposals/mine`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/students/${id}/photo-proposals/mine`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/students/${id}/photo-proposals/mine`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Photo proposals of the caller's organization (default: pending), oldest first
+ */
+ photoProposalsControllerList<TData = void>(params?: PhotoProposalsControllerListParams, options?: HttpClientBodyOptions): Observable<TData>;
+ photoProposalsControllerList<TData = void>(params?: PhotoProposalsControllerListParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ photoProposalsControllerList<TData = void>(params?: PhotoProposalsControllerListParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  photoProposalsControllerList<TData = void>(
+    params?: PhotoProposalsControllerListParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/photo-proposals`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/photo-proposals`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/photo-proposals`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
+    );
+  }
+
+/**
+ * @summary Approve a proposal: it becomes the student's official photo
+ */
+ photoProposalsControllerApprove<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ photoProposalsControllerApprove<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ photoProposalsControllerApprove<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  photoProposalsControllerApprove<TData = void>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/photo-proposals/${id}/approve`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/photo-proposals/${id}/approve`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/photo-proposals/${id}/approve`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Reject a proposal, with an optional reason shown to the guardian
+ */
+ photoProposalsControllerReject<TData = void>(id: string,
+    rejectProposalInput: RejectProposalInput, options?: HttpClientBodyOptions): Observable<TData>;
+ photoProposalsControllerReject<TData = void>(id: string,
+    rejectProposalInput: RejectProposalInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ photoProposalsControllerReject<TData = void>(id: string,
+    rejectProposalInput: RejectProposalInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  photoProposalsControllerReject<TData = void>(
+    id: string,
+    rejectProposalInput: RejectProposalInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/photo-proposals/${id}/reject`,
+      rejectProposalInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/photo-proposals/${id}/reject`,
+      rejectProposalInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/photo-proposals/${id}/reject`,
+      rejectProposalInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

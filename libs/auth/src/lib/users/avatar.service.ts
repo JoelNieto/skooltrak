@@ -1,4 +1,4 @@
-import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { CopyObjectCommand, DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { BadRequestException, ForbiddenException, Inject, Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -275,6 +275,28 @@ export class AvatarService {
     ) {
       throw new BadRequestException(PHOTO_KEY_INVALID);
     }
+  }
+
+  /**
+   * Copies a stored photo to a new key under `prefix` (an approved proposal becomes the official
+   * photo, PPL-001 BR .9) and returns the new key. Throws when storage is not configured or the copy
+   * fails, so the caller can leave the proposal pending.
+   */
+  async copyPhoto(sourceKey: string, prefix: string): Promise<string> {
+    if (!this.s3Client) throw new Error('Avatar storage is not configured.');
+    if (!sourceKey.startsWith(PROFILE_PHOTO_PREFIX) || sourceKey.includes('..') || !prefix.startsWith(PROFILE_PHOTO_PREFIX)) {
+      throw new BadRequestException(PHOTO_KEY_INVALID);
+    }
+    const extension = sourceKey.slice(sourceKey.lastIndexOf('.') + 1);
+    const storageKey = `${prefix}${Date.now()}.${extension}`;
+    await this.s3Client.send(
+      new CopyObjectCommand({
+        Bucket: this.avatarsBucket,
+        Key: storageKey,
+        CopySource: `${this.avatarsBucket}/${sourceKey.split('/').map(encodeURIComponent).join('/')}`,
+      }),
+    );
+    return storageKey;
   }
 
   /** Best-effort removal of a replaced or removed official photo from storage; never throws. */

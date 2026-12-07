@@ -152,7 +152,8 @@ export class ClassGroupsService {
             documentId: true,
             classGroupId: true,
             enrollmentStatus: true,
-            user: { select: USER_PUBLIC },
+            // A student's own account image is for the student alone; the group sees the official photo (PPL-001 BR .7).
+            user: { select: STUDENT_USER_PUBLIC },
           },
           orderBy: { firstName: 'asc' },
         },
@@ -218,3 +219,4 @@ const TEACHER_PUBLIC = {
 
 /** What a group's pages show of a user: never the email or account fields. */
 const USER_PUBLIC = { id: true, name: true, firstName: true, lastName: true, color: true, image: true } as const;
+const STUDENT_USER_PUBLIC = { id: true, name: true, firstName: true, lastName: true, color: true } as const;

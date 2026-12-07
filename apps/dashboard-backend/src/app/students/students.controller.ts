@@ -30,8 +30,11 @@ function assertStaff(user: AuthUserContext | undefined): void {
 }
 
 function enrichStudent(s: Student) {
+  // The storage key stays server-side; lists and profiles learn only that a photo exists.
+  const { photoKey, ...rest } = s;
   return {
-    ...s,
+    ...rest,
+    hasPhoto: !!photoKey,
     initials: `${s.firstName.charAt(0)}${s.fatherName.charAt(0)}`,
     name: `${s.firstName} ${s.fatherName}`,
     fullName: `${s.firstName} ${s.middleName} ${s.fatherName} ${s.motherName}`,
@@ -160,6 +163,12 @@ export class StudentsController {
   @ApiOperation({ summary: 'Create student' })
   create(@Body() createStudentInput: CreateStudentInput) {
     return this.studentsService.create(createStudentInput).then((s) => enrichStudent(s as Student));
+  }
+
+  @Get(':id/activity')
+  @ApiOperation({ summary: "Profile activity log: who read the student's sensitive sections (admins only)" })
+  activity(@Param('id') id: string, @Query() query: FetchDataQueryDto) {
+    return this.studentsService.activity(id, query);
   }
 
   @Get(':id')

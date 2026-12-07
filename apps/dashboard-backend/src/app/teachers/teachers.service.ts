@@ -1,17 +1,38 @@
 import { FetchDataQueryDto, PaginatedResponseDto } from '@/api-contracts';
-import { OnboardingStep, sendUserInvitation } from '@/auth';
+import type { AuthUserContext } from '@/auth';
+import { OnboardingStep, Perm, sendUserInvitation } from '@/auth';
 import { Prisma } from '@generated/prisma';
-import { ConflictException, Inject, Injectable, Logger, Scope } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Scope } from '@nestjs/common';
 import { REQUEST } from '@nestjs/core';
 import * as bcrypt from 'bcrypt';
 import { randomBytes, randomUUID } from 'crypto';
 import { Request } from 'express';
-import { PrismaService, TEACHER_PERSONAL_DETAILS } from '../prisma.service';
+import { normalizeOfficeHours } from '../communication/office-hours';
+import { ACTIVE_ENROLLMENT, enrolledCourses } from '../courses/course-roster';
+import { PrismaService } from '../prisma.service';
+import { recordProfileReads } from '../profile-access/profile-access-log';
+import { isFamilyRole, matchTeacherRow, TeacherRow, TeacherSections, teacherSectionsFor, writableTeacherData } from './teacher-profile';
 import { CreateTeacherInput } from './dto/create-teacher.input';
 import { UpdateTeacherInput } from './dto/update-teacher.input';
 import { listOrderBy, ListSorts } from '../list-order';
 
 export const EMAIL_IN_OTHER_ORGANIZATION = 'Ese correo ya pertenece a una cuenta de otra organización';
+export const TEACHER_ORG_DENIED = 'El docente no pertenece a tu organización';
+export const TEACHER_NO_ACCESS = 'No tienes acceso a este docente.';
+
+/** The ids of a teacher's courses, subjects and groups that a family member is linked to (BR .3). */
+interface FamilyLinks {
+  courseIds: string[];
+  subjectIds: string[];
+  groupIds: string[];
+}
+
+/** The caller's row for a teacher and the sections it allows. */
+export interface TeacherAccess {
+  row: TeacherRow;
+  sections: TeacherSections;
+  organizationId: string;
+}
 
 /** The columns the list sorts by (the table's uiSortHeader keys). */
 const TEACHER_SORTS = {
@@ -193,23 +214,63 @@ export class TeachersService {
     return `hsl(${hue}, 70%, 70%)`;
   }
 
+  /**
+   * The list scope of a family caller (parent or student): only the teachers of their children (or of
+   * themselves) by the relationship of BR .3. `null` for everyone else, who sees the organization.
+   */
+  private familyScope(user: AuthUserContext | undefined): Prisma.TeacherWhereInput | null {
+    if (!user || !isFamilyRole(user)) return null;
+    const student: Prisma.StudentWhereInput = {
+      organizationId: user.organizationId ?? undefined,
+      OR: [{ userId: user.userId }, { parents: { some: { userId: user.userId } } }],
+    };
+    return { OR: [{ courses: { some: enrolledCourses(student) } }, { classGroups: { some: { students: { some: student } } } }] };
+  }
+
+  /** What a family member reads of a teacher in a list: names, about and the display fields of the account; no email. */
+  private static readonly FAMILY_LIST_SELECT = {
+    id: true,
+    firstName: true,
+    middleName: true,
+    fatherName: true,
+    motherName: true,
+    gender: true,
+    organizationId: true,
+    userId: true,
+    about: true,
+    teacherSince: true,
+    officeHours: true,
+    acceptsParentMessages: true,
+    createdAt: true,
+    updatedAt: true,
+    user: { select: { id: true, name: true, image: true, color: true } },
+  } satisfies Prisma.TeacherSelect;
+
+  /**
+   * The columns of a list row. Typed as the staff shape (`include: { user }`) because the callers only
+   * read the fields both shapes share; the family select is a strict subset.
+   */
+  private listShape(family: Prisma.TeacherWhereInput | null) {
+    return (family ? { select: TeachersService.FAMILY_LIST_SELECT } : { include: { user: true } }) as { include: { user: true } };
+  }
+
   async findAll(fetchDataInput: FetchDataQueryDto) {
     const { skip, pageSize, page, search, orderBy, orderDirection } = fetchDataInput;
     const req = this.request;
     const { organizationId } = req.user as any;
+    const family = this.familyScope(req.user as AuthUserContext);
 
     const orConditions: Prisma.TeacherWhereInput[] = [
       { firstName: { contains: search, mode: 'insensitive' } },
       { fatherName: { contains: search, mode: 'insensitive' } },
-      { user: { email: { contains: search, mode: 'insensitive' } } },
+      // Family members don't see work emails, so they can't search by them either.
+      ...(family ? [] : [{ user: { email: { contains: search, mode: 'insensitive' } } } as Prisma.TeacherWhereInput]),
     ];
+    const where: Prisma.TeacherWhereInput = { organizationId, OR: orConditions, ...(family ? { AND: [family] } : {}) };
     const [data, total] = await this.prisma.$transaction([
       this.prisma.teacher.findMany({
-        where: {
-          organizationId,
-          OR: orConditions,
-        },
-        include: { user: true },
+        where,
+        ...this.listShape(family),
         skip,
         take: pageSize,
         orderBy: listOrderBy<Prisma.TeacherOrderByWithRelationInput>({ orderBy, orderDirection }, TEACHER_SORTS, {
@@ -217,67 +278,176 @@ export class TeachersService {
           orderDirection: 'asc',
         }),
       }),
-      this.prisma.teacher.count({
-        where: {
-          organizationId,
-          OR: orConditions,
-        },
-      }),
+      this.prisma.teacher.count({ where }),
     ]);
     return new PaginatedResponseDto(data, total, page, pageSize);
   }
 
   findManyByOrganizationId(organizationId: string) {
+    const family = this.familyScope(this.request.user as AuthUserContext);
     return this.prisma.teacher.findMany({
-      where: { organizationId },
-      include: { user: true },
+      where: { organizationId, ...(family ? { AND: [family] } : {}) },
+      ...this.listShape(family),
     });
   }
 
-  findOne(id: string) {
-    return this.prisma.teacher.findUnique({
-      where: { id },
-      // The profile page: the only read that brings back personal details (prisma.service.ts).
-      omit: TEACHER_PERSONAL_DETAILS,
-      include: {
-        user: { select: { id: true, email: true, color: true, emailVerified: true } },
-        classGroups: true,
-        courses: true,
-        assignments: true,
-        subjects: true,
+  /**
+   * Who the caller is to this teacher, per the matrix of PPL-001 §2 (first row that matches): admin
+   * of the organization, the teacher, a family member (parent or student) or a colleague. Another
+   * organization is refused; a family member needs the relationship of BR .3.
+   */
+  private async resolveAccess(user: AuthUserContext | undefined, id: string) {
+    if (!user?.userId) throw new ForbiddenException(TEACHER_ORG_DENIED);
+    const teacher = await this.prisma.teacher.findUnique({ where: { id }, select: { organizationId: true, userId: true } });
+    if (!teacher) throw new NotFoundException('Docente no encontrado');
+    const row = matchTeacherRow(user, teacher);
+    if (!row) throw new ForbiddenException(TEACHER_ORG_DENIED);
+    if (row === 'colleague' && !user.permissions?.includes(Perm.VIEW_TEACHERS)) {
+      throw new ForbiddenException(TEACHER_NO_ACCESS);
+    }
+    const access: TeacherAccess = {
+      row,
+      sections: teacherSectionsFor(row, user.permissions),
+      organizationId: teacher.organizationId,
+    };
+    return access;
+  }
+
+  /**
+   * The teacher's courses, subjects and groups the family may see: those of a student linked to the
+   * caller (guardian) or the caller themself (student) — BR .3. Empty ids mean no relationship.
+   */
+  private async familyLinks(userId: string, teacherId: string, organizationId: string): Promise<FamilyLinks> {
+    const students = await this.prisma.student.findMany({
+      where: { organizationId, OR: [{ userId }, { parents: { some: { userId } } }] },
+      select: {
+        classGroupId: true,
+        classGroup: { select: { teacherId: true } },
+        courseEnrollments: {
+          where: { ...ACTIVE_ENROLLMENT, course: { teacherId } },
+          select: { course: { select: { id: true, subjectId: true } } },
+        },
       },
     });
+    const courses = students.flatMap((student) => student.courseEnrollments.map((e) => e.course));
+    return {
+      courseIds: [...new Set(courses.map((c) => c.id))],
+      subjectIds: [...new Set(courses.map((c) => c.subjectId))],
+      groupIds: students.filter((s) => s.classGroupId && s.classGroup?.teacherId === teacherId).map((s) => s.classGroupId as string),
+    };
+  }
+
+  /**
+   * Throws 403 unless the caller may open this teacher's profile (matrix row plus, for a family
+   * member, the relationship of BR .3). Returns the row and, for family, the links.
+   */
+  async assertCanOpen(user: AuthUserContext | undefined, id: string) {
+    const access = await this.resolveAccess(user, id);
+    let family: FamilyLinks | null = null;
+    if (access.row === 'family') {
+      family = await this.familyLinks(user!.userId, id, access.organizationId);
+      if (!family.courseIds.length && !family.groupIds.length) throw new ForbiddenException(TEACHER_NO_ACCESS);
+    }
+    return { access, family };
+  }
+
+  /**
+   * The teacher profile: only the sections the caller's row allows (PPL-001 BR .1). Hidden columns
+   * are never selected, and hidden sections are absent from the result, not empty. Family members see
+   * only the courses, subjects and groups of their own children.
+   */
+  async findProfile(user: AuthUserContext | undefined, id: string) {
+    const { access, family } = await this.assertCanOpen(user, id);
+    const { row, sections, organizationId } = access;
+    const select = {
+      id: true,
+      firstName: true,
+      middleName: true,
+      fatherName: true,
+      motherName: true,
+      gender: true,
+      organizationId: true,
+      userId: true,
+      about: true,
+      teacherSince: true,
+      memberSince: true,
+      officeHours: true,
+      acceptsParentMessages: true,
+      photoKey: true,
+      photoUpdatedAt: true,
+      createdAt: true,
+      updatedAt: true,
+      ...(sections.private === 'full'
+        ? { documentId: true, birthDate: true, address: true, phoneNumber: true, personalEmail: true }
+        : {}),
+      // Display fields only; the institutional email rides along with the workEmail section.
+      user: {
+        select: { id: true, name: true, image: true, color: true, ...(sections.workEmail ? { email: true, emailVerified: true } : {}) },
+      },
+      classGroups: family ? { where: { id: { in: family.groupIds } } } : true,
+      courses: family ? { where: { id: { in: family.courseIds } } } : true,
+      subjects: family ? { where: { id: { in: family.subjectIds } } } : true,
+    } satisfies Prisma.TeacherSelect;
+
+    const teacher = await this.prisma.teacher.findUnique({ where: { id }, select });
+    if (!teacher) throw new NotFoundException('Docente no encontrado');
+
+    // Private details read by anyone but the teacher: one log row (FR .6).
+    await recordProfileReads(this.prisma, this.logger, {
+      organizationId,
+      subjectType: 'TEACHER',
+      subjectId: id,
+      actorId: user!.userId,
+      sections: sections.private === 'full' && row !== 'self' ? ['private'] : [],
+    });
+    return { ...teacher, sections };
   }
 
   findCount(fetchDataInput: FetchDataQueryDto) {
     const { search } = fetchDataInput;
     const req = this.request;
     const { organizationId } = req.user as any;
+    const family = this.familyScope(req.user as AuthUserContext);
     return this.prisma.teacher.count({
       where: {
         organizationId,
         OR: [
           { firstName: { contains: search, mode: 'insensitive' } },
           { fatherName: { contains: search, mode: 'insensitive' } },
-          { user: { email: { contains: search, mode: 'insensitive' } } },
+          ...(family ? [] : [{ user: { email: { contains: search, mode: 'insensitive' } } } as Prisma.TeacherWhereInput]),
         ],
+        ...(family ? { AND: [family] } : {}),
       },
     });
   }
 
-  async update(id: string, updateTeacherInput: UpdateTeacherInput) {
+  async update(id: string, updateTeacherInput: UpdateTeacherInput, user: AuthUserContext | undefined) {
     // Extract email and other non-Teacher fields
     const { email, organizationId, ...teacherData } = updateTeacherInput as any;
+
+    // What the caller may write follows their row (PPL-001 §2): the teacher alone edits only their own
+    // fields, private details are never written by a caller who can't read them (their form didn't
+    // receive them), and everything else is dropped rather than refused.
+    const teacherFacts = await this.prisma.teacher.findUnique({ where: { id }, select: { organizationId: true, userId: true } });
+    const row = user && teacherFacts ? matchTeacherRow(user, teacherFacts) : null;
+    if (!row) throw new ForbiddenException(TEACHER_ORG_DENIED);
+    const sections = teacherSectionsFor(row, user?.permissions);
+    if (sections.edit === 'none') throw new ForbiddenException(TEACHER_NO_ACCESS);
+    const data = writableTeacherData(teacherData, sections);
+    if ('acceptsParentMessages' in data && typeof data['acceptsParentMessages'] !== 'boolean') {
+      throw new BadRequestException('acceptsParentMessages debe ser verdadero o falso');
+    }
+    if ('officeHours' in data) data['officeHours'] = normalizeOfficeHours(data['officeHours'] as string | null);
 
     // Update teacher data (excluding email which belongs to User)
     const teacher = await this.prisma.teacher.update({
       where: { id },
-      data: teacherData,
+      data,
       include: { user: { select: { id: true, email: true } } },
     });
 
     // If email was provided and changed, update the user's email
-    if (email && teacher.user && email !== teacher.user.email) {
+    if (sections.edit === 'full' && email && teacher.user && email !== teacher.user.email) {
       // teacher.user.id is guaranteed by the include above; guard to satisfy TS when it may be null
       const userId = teacher.user.id;
       if (userId) {

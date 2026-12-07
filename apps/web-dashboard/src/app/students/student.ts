@@ -28,7 +28,12 @@ import Auth from '../auth/auth';
 import Store from '../core/store';
 import { isValidId } from '../core/validators';
 import StudentAttendanceReport from './student-attendance-report';
-import { hiddenSectionCount, hiddenSectionsMessage, StudentSections } from './student-sections';
+import { hiddenSectionsMessage } from '../core/hidden-sections';
+import StudentActivity from './student-activity';
+import { PersonPhoto } from '../core/person-photo';
+import { consentBadge } from './photo-consent';
+import { StudentPhotoProposal } from './photo-proposal';
+import { hiddenSectionCount, StudentSections } from './student-sections';
 
 /** REST `GET /api/v1/students/:id` payload (includes nested relations used by this page). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -36,6 +41,9 @@ type StudentView = any;
 
 /** Fallback while the profile loads: nothing is shown that the server did not allow. */
 const NO_SECTIONS: StudentSections = {
+  photo: 'view',
+  photoConsent: 'none',
+  photoProposal: 'none',
   documentId: 'none',
   birthDate: 'none',
   contact: 'none',
@@ -44,6 +52,7 @@ const NO_SECTIONS: StudentSections = {
   health: 'none',
   grades: 'none',
   enrollmentCode: false,
+  activity: false,
 };
 
 type StudentParent = {
@@ -90,7 +99,10 @@ const ENROLLMENT_STATUS_TONES: Record<$Enums.EnrollmentStatus, BadgeTone> = {
     UiTabContent,
     DecimalPipe,
     StudentAttendanceReport,
+    StudentActivity,
     Icon,
+    PersonPhoto,
+    StudentPhotoProposal,
   ],
   template: `
     @if (studentResource.isLoading()) {
@@ -107,17 +119,21 @@ const ENROLLMENT_STATUS_TONES: Record<$Enums.EnrollmentStatus, BadgeTone> = {
           <div uiCardBody>
             <div class="flex items-center justify-between">
               <div class="flex gap-3 items-center">
-                <div class="avatar avatar-placeholder">
-                  <div class="rounded-full h-12 text-white" [style.background]="student.color">
-                    <span class="text-lg">{{ student.initials }}</span>
-                  </div>
-                </div>
+                <app-person-photo [url]="photoUrl()" [name]="student.name" [initials]="student.initials" [color]="student.color" />
                 <div class="flex flex-col">
                   <div class="flex items-center gap-2">
                     <span class="font-semibold">{{ student.name }}</span>
                     <span uiBadge size="sm" [tone]="enrollmentTone(student.enrollmentStatus ?? 'ACTIVE')">
                       {{ getStatusLabel(student.enrollmentStatus ?? 'ACTIVE') }}
                     </span>
+                    @if (photoBadge(); as badge) {
+                      <span uiBadge size="sm" [tone]="badge.tone" data-testid="photo-consent-badge">{{ badge.label }}</span>
+                    }
+                    @if (student.photoProposalPending) {
+                      <a uiBadge size="sm" tone="warning" routerLink="/photo-proposals" data-testid="photo-proposal-pending">
+                        Propuesta de foto pendiente
+                      </a>
+                    }
                     @if (sections.contact === 'full') {
                       @if (student.user?.emailVerified) {
                         <span uiBadge tone="success" size="sm" class="gap-1">
@@ -162,6 +178,11 @@ const ENROLLMENT_STATUS_TONES: Record<$Enums.EnrollmentStatus, BadgeTone> = {
               </div>
             </div>
           </div>
+          @if (sections.photoProposal === 'propose') {
+            <div class="px-6 pb-4">
+              <app-photo-proposal [studentId]="student.id" [name]="student.name" [initials]="student.initials" />
+            </div>
+          }
           @if (hiddenMessage(); as message) {
             <p class="px-6 pb-4 text-xs text-ink-subtle" data-testid="hidden-sections">{{ message }}</p>
           }
@@ -176,6 +197,9 @@ const ENROLLMENT_STATUS_TONES: Record<$Enums.EnrollmentStatus, BadgeTone> = {
               }
               <button uiTab value="courses">Cursos</button>
               <button uiTab value="attendance">Asistencia</button>
+              @if (sections.activity) {
+                <button uiTab value="activity">Actividad</button>
+              }
             </div>
             <div class="w-64">
               <select uiSelect [ngModel]="periodId()" (ngModelChange)="periodId.set($event)">
@@ -480,6 +504,14 @@ const ENROLLMENT_STATUS_TONES: Record<$Enums.EnrollmentStatus, BadgeTone> = {
               </ng-template>
             </div>
 
+            @if (sections.activity) {
+              <div uiTabPanel value="activity">
+                <ng-template uiTabContent>
+                  <app-student-activity [studentId]="id()" />
+                </ng-template>
+              </div>
+            }
+
             <div uiTabPanel value="courses">
               <ng-template uiTabContent>
                 <div class="flex flex-col gap-4">
@@ -606,6 +638,14 @@ export default class Student {
   public studentResource = httpResource<StudentView | null>(() =>
     isValidId(this.id()) ? `/api/v1/students/${this.id()}` : undefined,
   );
+
+  /** The official photo (PPL-001 FR .9); only asked for when the student has one, empty means initials. */
+  private photoResource = httpResource<{ url: string }>(() =>
+    isValidId(this.id()) && this.studentResource.value()?.hasPhoto ? `/api/v1/students/${this.id()}/photo` : undefined,
+  );
+  /** Only callers the server lets see an unauthorised photo get a URL and a consent section, so others see no hint. */
+  public photoBadge = computed(() => consentBadge(!!this.photoUrl(), this.studentResource.value()?.photoConsent));
+  public photoUrl = computed(() => (this.photoResource.hasValue() ? this.photoResource.value().url || null : null));
 
   /** "N datos no se muestran a tu rol." under the header card; empty when nothing is hidden. */
   public hiddenMessage = computed(() =>

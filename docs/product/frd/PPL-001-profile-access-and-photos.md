@@ -105,7 +105,7 @@ No new persona. There are no per-user permission grants: organizations give thes
 
 ## 5. Data
 - `Student`: `photoKey String?`, `photoUpdatedAt DateTime?`.
-- New `StudentPhotoConsent` (1–1 with `Student`): `status` (`GRANTED | DENIED | PENDING`), `grantedByParentId String?`, `grantedAt DateTime?`, `recordedById String`.
+- New `StudentPhotoConsent` (1–1 with `Student`): `status` (`GRANTED | DENIED | PENDING`), `grantedByParentId String?`, `grantedAt DateTime?`, `recordedById String?` (kept when the recording user is deleted).
 - New `StudentPhotoProposal`: `studentId`, `parentId`, `photoKey`, `status` (`PENDING | APPROVED | REJECTED`), `reviewedById String?`, `reviewedAt DateTime?`.
 - `Teacher`: `photoKey String?`, `photoUpdatedAt DateTime?`.
 - New `ProfileAccessLog`: `organizationId`, `subjectType` (`STUDENT | TEACHER`), `subjectId`, `section`, `actorId`, `createdAt`.
@@ -156,9 +156,9 @@ Side effects: notification to the guardian when a proposal is approved or reject
 ## 11. Slices
 | Slice | Title | FRs | Status |
 |---|---|---|---|
-| PPL-001-S01 | Teachers open only their own students; profile returns sections by role (no schema change) | .1, .2, .4, .5 | Proposed |
-| PPL-001-S02 | Seed `VIEW_STUDENT_HEALTH`, `VIEW_STUDENT_CONTACT`, `VIEW_STAFF_PRIVATE`; teacher profile scoped; sensitive-read log | .3, .6 | Proposed |
-| PPL-001-S03 | Official student and teacher photos (upload, remove, avatar resolution) + `MANAGE_PROFILE_PHOTOS` | .7, .8, .9 | Proposed |
-| PPL-001-S04 | Image consent on the student form; photo hidden without it | .10 | Proposed |
-| PPL-001-S05 | Guardian photo proposals and admin review | .11 | Proposed |
-| PPL-001-S06 | Initials for students in channels for non-staff | .12 | Proposed |
+| PPL-001-S01 | Teachers open only their own students; profile returns sections by role (no schema change) | .1, .2, .4, .5 | In review (#184) |
+| PPL-001-S02 | Seed `VIEW_STUDENT_HEALTH`, `VIEW_STUDENT_CONTACT`, `VIEW_STAFF_PRIVATE`; teacher profile scoped; sensitive-read log | .3, .6 | In review (#186) |
+| PPL-001-S03 | Official student and teacher photos (upload, remove, avatar resolution) + `MANAGE_PROFILE_PHOTOS` | .7, .8, .9 | In review (#187) |
+| PPL-001-S04 | Image consent on the student form; photo hidden without it | .10 | In review (#189) |
+| PPL-001-S05 | Guardian photo proposals and admin review | .11 | In review (#191) |
+| PPL-001-S06 | Initials for students in channels for non-staff | .12 | In review (#192) |

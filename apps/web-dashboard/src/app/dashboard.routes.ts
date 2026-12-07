@@ -224,8 +224,9 @@ export const DASHBOARD_ROUTES: Route[] = [
         loadComponent: () => import('./teachers/teacher'),
       },
       {
+        // The teacher edits themself with VIEW_TEACHERS alone; the form and the API decide from `sections.edit`.
         path: 'teachers/:id/edit',
-        canActivate: [permissionGuard('MANAGE_TEACHERS')],
+        canActivate: [permissionGuard('VIEW_TEACHERS')],
         loadComponent: () => import('./teachers/teacher-form'),
       },
       {
@@ -262,6 +263,12 @@ export const DASHBOARD_ROUTES: Route[] = [
         path: 'students',
         canActivate: [permissionGuard('VIEW_STUDENTS')],
         loadComponent: () => import('./students/students'),
+      },
+      {
+        // Guardian photo proposals awaiting review (PPL-001 FR .11).
+        path: 'photo-proposals',
+        canActivate: [permissionGuard('MANAGE_PROFILE_PHOTOS')],
+        loadComponent: () => import('./students/photo-proposal-review'),
       },
       {
         path: 'students/new',

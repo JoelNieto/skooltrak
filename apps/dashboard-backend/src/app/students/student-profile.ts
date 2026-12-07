@@ -9,6 +9,12 @@ export type StudentRow = 'admin' | 'staff' | 'teacher' | 'guardian' | 'self';
 
 /** The `sections` capability map returned with a student profile. */
 export interface StudentSections {
+  /** `edit` = may upload, replace and remove the official photo (`MANAGE_PROFILE_PHOTOS`). */
+  photo: 'edit' | 'view';
+  /** Image consent (PPL-001 FR .10): `edit` = may record it, `view` = admin/guardian/photo manager read the status, `none` = hidden. */
+  photoConsent: 'edit' | 'view' | 'none';
+  /** Photo proposals (PPL-001 FR .11): `propose` = the guardian may propose a photo for their child. */
+  photoProposal: 'propose' | 'none';
   documentId: 'full' | 'masked' | 'none';
   birthDate: 'full' | 'dayMonth' | 'none';
   /** Address and phone. */
@@ -20,6 +26,8 @@ export interface StudentSections {
   /** `own` = only the courses the caller teaches. */
   grades: 'all' | 'own' | 'none';
   enrollmentCode: boolean;
+  /** The profile activity log card (admins only, PPL-001 FR .6). */
+  activity: boolean;
 }
 
 const ADMIN_ROLES = new Set(['ORG_ADMIN', 'ADMIN', 'SYSADMIN']);
@@ -27,11 +35,14 @@ const ADMIN_ROLES = new Set(['ORG_ADMIN', 'ADMIN', 'SYSADMIN']);
 const FIXED_ROLES = new Set(['TEACHER', 'STUDENT', 'PARENT']);
 
 /**
- * The matrix. `staff` gets the reduced value wherever the full one needs a permission that arrives
- * in PPL-001-S02 (`VIEW_STUDENT_CONTACT`, `VIEW_STUDENT_HEALTH`).
+ * The matrix. `staff` and `teacher` get the reduced value wherever the full one needs a permission
+ * (`VIEW_STUDENT_CONTACT`, `VIEW_STUDENT_HEALTH`); `sectionsFor` upgrades it when the caller holds it.
  */
 const SECTIONS: Record<StudentRow, StudentSections> = {
   admin: {
+    photo: 'edit',
+    photoConsent: 'edit',
+    photoProposal: 'none',
     documentId: 'full',
     birthDate: 'full',
     contact: 'full',
@@ -40,8 +51,12 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
     health: 'full',
     grades: 'all',
     enrollmentCode: true,
+    activity: true,
   },
   staff: {
+    photo: 'view',
+    photoConsent: 'edit',
+    photoProposal: 'none',
     documentId: 'full',
     birthDate: 'full',
     contact: 'full',
@@ -50,8 +65,12 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
     health: 'alerts',
     grades: 'none',
     enrollmentCode: false,
+    activity: false,
   },
   teacher: {
+    photo: 'view',
+    photoConsent: 'none',
+    photoProposal: 'none',
     documentId: 'none',
     birthDate: 'dayMonth',
     contact: 'none',
@@ -60,8 +79,12 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
     health: 'alerts',
     grades: 'own',
     enrollmentCode: false,
+    activity: false,
   },
   guardian: {
+    photo: 'view',
+    photoConsent: 'view',
+    photoProposal: 'propose',
     documentId: 'full',
     birthDate: 'full',
     contact: 'full',
@@ -70,8 +93,12 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
     health: 'full',
     grades: 'all',
     enrollmentCode: false,
+    activity: false,
   },
   self: {
+    photo: 'view',
+    photoConsent: 'none',
+    photoProposal: 'none',
     documentId: 'masked',
     birthDate: 'full',
     contact: 'full',
@@ -80,14 +107,41 @@ const SECTIONS: Record<StudentRow, StudentSections> = {
     health: 'alerts',
     grades: 'all',
     enrollmentCode: false,
+    activity: false,
   },
 };
 
-/** The sections of a row; a homeroom teacher sees every course's grades, like `studentCoursesScope`. */
-export function sectionsFor(row: StudentRow, homeroom = false): StudentSections {
+/**
+ * The sections of a row. A homeroom teacher sees every course's grades, like `studentCoursesScope`.
+ * `staff` and `teacher` read the full health record and guardians' contact details when the caller
+ * holds `VIEW_STUDENT_HEALTH` / `VIEW_STUDENT_CONTACT` (a custom role such as "Docente + Enfermería").
+ */
+export function sectionsFor(row: StudentRow, homeroom = false, permissions: readonly string[] = []): StudentSections {
   const sections = { ...SECTIONS[row] };
   if (row === 'teacher' && homeroom) sections.grades = 'all';
+  if (row === 'staff' || row === 'teacher') {
+    if (permissions.includes(Perm.VIEW_STUDENT_HEALTH)) sections.health = 'full';
+    if (permissions.includes(Perm.VIEW_STUDENT_CONTACT)) sections.guardianContact = 'full';
+    if (permissions.includes(Perm.MANAGE_PROFILE_PHOTOS)) {
+      sections.photo = 'edit';
+      // Photo managers read the consent status (they see an unconsented photo); recording needs MANAGE_STUDENTS.
+      if (sections.photoConsent === 'none') sections.photoConsent = 'view';
+    }
+    if (permissions.includes(Perm.MANAGE_STUDENTS)) sections.photoConsent = 'edit';
+  }
   return sections;
+}
+
+/**
+ * The sensitive sections this read returns in full, for the access log (FR .6, BR .4). Guardians and
+ * the student read their own record, which is not logged.
+ */
+export function loggedSections(row: StudentRow, sections: StudentSections): string[] {
+  if (row === 'guardian' || row === 'self') return [];
+  const logged: string[] = [];
+  if (sections.health === 'full') logged.push('health');
+  if (sections.guardianContact === 'full') logged.push('guardianContact');
+  return logged;
 }
 
 /** The student facts the row is decided from. */
@@ -99,8 +153,8 @@ export interface StudentAccessFacts {
 }
 
 /**
- * The first row of the matrix that matches, or `null`. A `teacher` result still needs the
- * relationship check (teaches an active course, or homeroom).
+ * The first row of the matrix that matches, or `null`. A `teacher` result is a candidate: it still
+ * needs the relationship check (teaches an active course, or homeroom).
  */
 export function matchRow(user: AuthUserContext, student: StudentAccessFacts): StudentRow | null {
   const role = user.role?.toUpperCase() ?? '';
@@ -111,7 +165,9 @@ export function matchRow(user: AuthUserContext, student: StudentAccessFacts): St
   if (sameOrg && !FIXED_ROLES.has(role) && !ADMIN_ROLES.has(role) && user.permissions?.includes(Perm.MANAGE_STUDENTS)) {
     return 'staff';
   }
-  if (sameOrg && role === 'TEACHER') return 'teacher';
+  // A teacher by role, or any other role without MANAGE_STUDENTS (e.g. "Docente + Enfermería"): the
+  // service then checks the relationship (a Teacher record that teaches the student, BR .2).
+  if (sameOrg && !ADMIN_ROLES.has(role) && role !== 'STUDENT' && role !== 'PARENT') return 'teacher';
   return null;
 }
 

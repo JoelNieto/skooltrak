@@ -1,4 +1,4 @@
-import { hiddenSectionCount, hiddenSectionsMessage, StudentSections } from './student-sections';
+import { activitySectionLabel, hiddenSectionCount, StudentSections } from './student-sections';
 
 const full: StudentSections = {
   documentId: 'full',
@@ -9,6 +9,7 @@ const full: StudentSections = {
   health: 'full',
   grades: 'all',
   enrollmentCode: true,
+  activity: true,
 };
 
 describe('hiddenSectionCount', () => {
@@ -30,22 +31,23 @@ describe('hiddenSectionCount', () => {
         health: 'alerts',
         grades: 'own',
         enrollmentCode: false,
+        activity: false,
       }),
     ).toBe(6);
   });
 
-  it('does not count the enrollment code', () => {
-    expect(hiddenSectionCount({ ...full, enrollmentCode: false })).toBe(0);
+  it('does not count the enrollment code or the activity card', () => {
+    expect(hiddenSectionCount({ ...full, enrollmentCode: false, activity: false })).toBe(0);
   });
 });
 
-describe('hiddenSectionsMessage', () => {
-  it('is empty when nothing is hidden', () => {
-    expect(hiddenSectionsMessage(0)).toBe('');
+describe('activitySectionLabel', () => {
+  it('names the logged sections in Spanish', () => {
+    expect(activitySectionLabel('health')).toBe('Salud');
+    expect(activitySectionLabel('guardianContact')).toBe('Contacto de acudientes');
   });
 
-  it('is singular for one and plural for more', () => {
-    expect(hiddenSectionsMessage(1)).toBe('1 dato no se muestra a tu rol.');
-    expect(hiddenSectionsMessage(2)).toBe('2 datos no se muestran a tu rol.');
+  it('shows an unknown section as is rather than hiding the entry', () => {
+    expect(activitySectionLabel('photo')).toBe('photo');
   });
 });

@@ -35,7 +35,7 @@ export const OMITTED_BY_DEFAULT = {
     emergencyContactName: true,
     emergencyContactPhone: true,
   },
-  teacher: { birthDate: true, address: true, phoneNumber: true, personalEmail: true },
+  teacher: { documentId: true, birthDate: true, address: true, phoneNumber: true, personalEmail: true },
 } as const;
 
 /** `omit` for a student profile: brings back the personal details omitted by default. */
@@ -52,6 +52,7 @@ export const STUDENT_PERSONAL_DETAILS = {
 
 /** `omit` for a teacher profile: brings back the personal details omitted by default. */
 export const TEACHER_PERSONAL_DETAILS = {
+  documentId: false,
   birthDate: false,
   address: false,
   phoneNumber: false,

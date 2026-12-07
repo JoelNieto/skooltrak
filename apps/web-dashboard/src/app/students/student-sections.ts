@@ -4,6 +4,12 @@
  * response as `void`.
  */
 export interface StudentSections {
+  /** `edit` = may upload, replace and remove the official photo. */
+  photo: 'edit' | 'view';
+  /** Image consent (FR .10): `edit` = may record it, `view` = may read the status, `none` = hidden. */
+  photoConsent: 'edit' | 'view' | 'none';
+  /** Photo proposals (FR .11): `propose` = a guardian may propose a photo for their child. */
+  photoProposal: 'propose' | 'none';
   documentId: 'full' | 'masked' | 'none';
   birthDate: 'full' | 'dayMonth' | 'none';
   contact: 'full' | 'none';
@@ -12,9 +18,11 @@ export interface StudentSections {
   health: 'full' | 'alerts' | 'none';
   grades: 'all' | 'own' | 'none';
   enrollmentCode: boolean;
+  /** The profile activity card (admins only). */
+  activity: boolean;
 }
 
-/** How many data groups are hidden or reduced for the caller (the enrollment code is a tool, not data). */
+/** How many data groups are hidden or reduced for the caller (the enrollment code and activity card are tools, not data). */
 export function hiddenSectionCount(sections: StudentSections | null | undefined): number {
   if (!sections) return 0;
   const { documentId, birthDate, contact, guardianContact, emergencyContacts, health, grades } = sections;
@@ -29,8 +37,14 @@ export function hiddenSectionCount(sections: StudentSections | null | undefined)
   ].filter(Boolean).length;
 }
 
-/** The one line shown under a card when something is hidden or masked; empty when nothing is. */
-export function hiddenSectionsMessage(count: number): string {
-  if (count <= 0) return '';
-  return count === 1 ? '1 dato no se muestra a tu rol.' : `${count} datos no se muestran a tu rol.`;
+/** The Spanish name of a logged section, for the activity card. */
+export function activitySectionLabel(section: string): string {
+  switch (section) {
+    case 'health':
+      return 'Salud';
+    case 'guardianContact':
+      return 'Contacto de acudientes';
+    default:
+      return section;
+  }
 }

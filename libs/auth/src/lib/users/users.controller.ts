@@ -82,7 +82,7 @@ export class UsersController {
   @ApiOperation({ summary: 'Presigned URL for avatar download' })
   async getAvatarDownloadUrl(@Req() req: AuthenticatedRequest, @Query('userId') userId: string) {
     await this.avatarService.assertCanRead(req.user, userId);
-    return this.avatarService.createAvatarDownloadUrl(userId);
+    return this.avatarService.createAvatarDownloadUrl(req.user, userId);
   }
 
   @Get(':id')
@@ -131,10 +131,8 @@ export class UsersController {
   @ApiOperation({ summary: 'Resolve avatar key to presigned URL' })
   async getAvatarUrl(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     await this.avatarService.assertCanRead(req.user, id);
-    const user = await this.usersService.findOne(id);
-    if (!user?.image) return { url: null as string | null };
-    const url = await this.avatarService.getAvatarUrl(user.image);
-    return { url };
+    const urls = await this.avatarService.getAvatarUrls(req.user, [id]);
+    return { url: urls[id] ?? (null as string | null) };
   }
 
   @Patch(':id/avatar')

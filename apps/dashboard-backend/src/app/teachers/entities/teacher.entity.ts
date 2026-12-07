@@ -35,6 +35,8 @@ export class Teacher
     /** COM-004-S07: parents may start conversations; horario de atención. */
     acceptsParentMessages: boolean;
     officeHours: string | null;
+    photoKey: string | null;
+    photoUpdatedAt: Date | null;
     user: User | null;
     createdAt: Date;
     updatedAt: Date;

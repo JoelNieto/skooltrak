@@ -4620,7 +4620,7 @@
             "bearer": []
           }
         ],
-        "summary": "Update teacher",
+        "summary": "Update teacher: MANAGE_TEACHERS edits everything the caller can read; the teacher themself edits only their own fields (`sections.edit`)",
         "tags": [
           "teachers"
         ]
@@ -4783,6 +4783,26 @@
         ]
       }
     },
+    "/api/v1/teachers/me": {
+      "get": {
+        "operationId": "TeachersController_findMine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The caller's own teacher id in their organization (404 when they have no teacher profile)",
+        "tags": [
+          "teachers"
+        ]
+      }
+    },
     "/api/v1/teachers/{id}": {
       "get": {
         "operationId": "TeachersController_findOne",
@@ -4806,7 +4826,7 @@
             "bearer": []
           }
         ],
-        "summary": "Get teacher by id",
+        "summary": "Get teacher by id: only the sections the caller's role allows, with a `sections` map",
         "tags": [
           "teachers"
         ]
@@ -4834,6 +4854,138 @@
           }
         ],
         "summary": "Delete teacher",
+        "tags": [
+          "teachers"
+        ]
+      }
+    },
+    "/api/v1/teachers/{id}/photo/upload-url": {
+      "post": {
+        "operationId": "TeacherPhotosController_uploadUrl",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoUploadUrlInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Presigned upload URL for a teacher's photo (JPG, PNG or WebP, ≤ 5 MB)",
+        "tags": [
+          "teachers"
+        ]
+      }
+    },
+    "/api/v1/teachers/{id}/photo": {
+      "put": {
+        "operationId": "TeacherPhotosController_setPhoto",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPhotoInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set a teacher's official photo from an uploaded key",
+        "tags": [
+          "teachers"
+        ]
+      },
+      "delete": {
+        "operationId": "TeacherPhotosController_removePhoto",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a teacher's official photo",
+        "tags": [
+          "teachers"
+        ]
+      },
+      "get": {
+        "operationId": "TeacherPhotosController_getPhoto",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Presigned download URL of a teacher's photo (official photo, else the account image)",
         "tags": [
           "teachers"
         ]
@@ -5436,6 +5588,142 @@
         ]
       }
     },
+    "/api/v1/students/{id}/activity": {
+      "get": {
+        "operationId": "StudentsController_activity",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page",
+            "schema": {
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Take / page size",
+            "schema": {
+              "default": 10,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "orderBy",
+            "required": false,
+            "in": "query",
+            "description": "Order by field",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderDirection",
+            "required": false,
+            "in": "query",
+            "description": "Order direction",
+            "schema": {
+              "default": "asc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "schoolId",
+            "required": false,
+            "in": "query",
+            "description": "School ID filter",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "organizationId",
+            "required": false,
+            "in": "query",
+            "description": "Organization ID filter (admin)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Search query",
+            "schema": {
+              "default": "",
+              "type": "string"
+            }
+          },
+          {
+            "name": "studyPlanId",
+            "required": false,
+            "in": "query",
+            "description": "Study plan ID filter",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "courseId",
+            "required": false,
+            "in": "query",
+            "description": "Course ID filter (e.g. files for course)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "degreeId",
+            "required": false,
+            "in": "query",
+            "description": "Degree ID filter (e.g. files for course)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "teacherId",
+            "required": false,
+            "in": "query",
+            "description": "Teacher ID filter (e.g. files for teacher)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Profile activity log: who read the student's sensitive sections (admins only)",
+        "tags": [
+          "students"
+        ]
+      }
+    },
     "/api/v1/students/{id}": {
       "get": {
         "operationId": "StudentsController_findOne",
@@ -5459,7 +5747,7 @@
             "bearer": []
           }
         ],
-        "summary": "Get student by id",
+        "summary": "Get student by id: only the sections the caller's role allows, with a `sections` map",
         "tags": [
           "students"
         ]
@@ -5487,6 +5775,523 @@
           }
         ],
         "summary": "Delete student",
+        "tags": [
+          "students"
+        ]
+      }
+    },
+    "/api/v1/students/photo-urls": {
+      "post": {
+        "operationId": "StudentPhotosController_photoUrls",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudentPhotoUrlsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Official photo URLs for many students (lists); only those the caller may see are returned",
+        "tags": [
+          "students"
+        ]
+      }
+    },
+    "/api/v1/students/{id}/photo/upload-url": {
+      "post": {
+        "operationId": "StudentPhotosController_uploadUrl",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoUploadUrlInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Presigned upload URL for a student's official photo (JPG, PNG or WebP, ≤ 5 MB)",
+        "tags": [
+          "students"
+        ]
+      }
+    },
+    "/api/v1/students/{id}/photo": {
+      "put": {
+        "operationId": "StudentPhotosController_setPhoto",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPhotoInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set a student's official photo from an uploaded key",
+        "tags": [
+          "students"
+        ]
+      },
+      "delete": {
+        "operationId": "StudentPhotosController_removePhoto",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a student's official photo",
+        "tags": [
+          "students"
+        ]
+      },
+      "get": {
+        "operationId": "StudentPhotosController_getPhoto",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Presigned download URL of a student's official photo (empty when none)",
+        "tags": [
+          "students"
+        ]
+      }
+    },
+    "/api/v1/students/{id}/photo-consent": {
+      "put": {
+        "operationId": "StudentPhotosController_recordConsent",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoConsentInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Record a student's image consent (granted, denied or pending) and the guardian who answered",
+        "tags": [
+          "students"
+        ]
+      }
+    },
+    "/api/v1/students/{id}/photo-proposals/upload-url": {
+      "post": {
+        "operationId": "StudentPhotosController_proposalUploadUrl",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoUploadUrlInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Presigned upload URL for a guardian's photo proposal (JPG, PNG or WebP, ≤ 5 MB); guardians of the student only",
+        "tags": [
+          "students"
+        ]
+      }
+    },
+    "/api/v1/students/{id}/photo-proposals": {
+      "post": {
+        "operationId": "StudentPhotosController_propose",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposePhotoInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Propose a photo for the guardian's child from an uploaded key; replaces their pending proposal",
+        "tags": [
+          "students"
+        ]
+      }
+    },
+    "/api/v1/students/{id}/photo-proposals/mine": {
+      "get": {
+        "operationId": "StudentPhotosController_myProposal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The caller's latest photo proposal for the child (status, reason, preview while pending)",
+        "tags": [
+          "students"
+        ]
+      }
+    },
+    "/api/v1/photo-proposals": {
+      "get": {
+        "operationId": "PhotoProposalsController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page",
+            "schema": {
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Take / page size",
+            "schema": {
+              "default": 10,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "orderBy",
+            "required": false,
+            "in": "query",
+            "description": "Order by field",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderDirection",
+            "required": false,
+            "in": "query",
+            "description": "Order direction",
+            "schema": {
+              "default": "asc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "schoolId",
+            "required": false,
+            "in": "query",
+            "description": "School ID filter",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "organizationId",
+            "required": false,
+            "in": "query",
+            "description": "Organization ID filter (admin)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Search query",
+            "schema": {
+              "default": "",
+              "type": "string"
+            }
+          },
+          {
+            "name": "studyPlanId",
+            "required": false,
+            "in": "query",
+            "description": "Study plan ID filter",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "courseId",
+            "required": false,
+            "in": "query",
+            "description": "Course ID filter (e.g. files for course)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "degreeId",
+            "required": false,
+            "in": "query",
+            "description": "Degree ID filter (e.g. files for course)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "teacherId",
+            "required": false,
+            "in": "query",
+            "description": "Teacher ID filter (e.g. files for teacher)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "PENDING",
+                "APPROVED",
+                "REJECTED"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Photo proposals of the caller's organization (default: pending), oldest first",
+        "tags": [
+          "students"
+        ]
+      }
+    },
+    "/api/v1/photo-proposals/{id}/approve": {
+      "post": {
+        "operationId": "PhotoProposalsController_approve",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Approve a proposal: it becomes the student's official photo",
+        "tags": [
+          "students"
+        ]
+      }
+    },
+    "/api/v1/photo-proposals/{id}/reject": {
+      "post": {
+        "operationId": "PhotoProposalsController_reject",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectProposalInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reject a proposal, with an optional reason shown to the guardian",
         "tags": [
           "students"
         ]
@@ -13975,11 +14780,35 @@
         "type": "object",
         "properties": {}
       },
+      "PhotoUploadUrlInput": {
+        "type": "object",
+        "properties": {}
+      },
+      "SetPhotoInput": {
+        "type": "object",
+        "properties": {}
+      },
       "CreateStudentInput": {
         "type": "object",
         "properties": {}
       },
       "UpdateStudentInput": {
+        "type": "object",
+        "properties": {}
+      },
+      "StudentPhotoUrlsInput": {
+        "type": "object",
+        "properties": {}
+      },
+      "PhotoConsentInput": {
+        "type": "object",
+        "properties": {}
+      },
+      "ProposePhotoInput": {
+        "type": "object",
+        "properties": {}
+      },
+      "RejectProposalInput": {
         "type": "object",
         "properties": {}
       },

@@ -9,7 +9,19 @@ jest.mock('@/auth', () => ({
   OnboardingStep: {},
   sendUserInvitation: jest.fn(),
 }));
-jest.mock('@/api-contracts', () => ({ FetchDataQueryDto: class {}, PaginatedResponseDto: class {} }));
+jest.mock('@/api-contracts', () => ({
+  FetchDataQueryDto: class {},
+  PaginatedResponseDto: class {
+    constructor(
+      public data: unknown[],
+      total: number,
+      page: number,
+      pageSize: number,
+    ) {
+      Object.assign(this, { meta: { total, page, pageSize } });
+    }
+  },
+}));
 jest.mock('@/shared', () => ({ TransformDateToNoon: () => () => undefined }));
 jest.mock('@prisma/adapter-pg', () => ({ PrismaPg: class {} }));
 jest.mock('@generated/prisma', () => ({
@@ -26,6 +38,7 @@ jest.mock('qrcode', () => ({}));
 jest.mock('../grades/grades.service', () => ({ GradesService: class {} }));
 
 import { Perm } from '@/auth';
+import { Logger } from '@nestjs/common';
 import { maskDocumentId, sectionsFor, StudentRow, unreadableFields } from './student-profile';
 import { STUDENT_DENIED, StudentsService } from './students.service';
 
@@ -53,6 +66,9 @@ const ana = {
   schoolId: 'SC1',
   classGroupId: 'G1',
   userId: 'u-ana',
+  photoKey: 'profile-photos/students/ana/1.jpg' as string | null,
+  photoUpdatedAt: null,
+  photoConsent: { status: 'GRANTED', grantedAt: new Date('2026-12-01'), grantedByParent: { id: 'p1', firstName: 'Paco', fatherName: 'Pérez' } } as Record<string, unknown> | null,
   createdAt: 'then',
   updatedAt: 'then',
   documentId: '8-123-4545',
@@ -102,12 +118,15 @@ function project(record: Record<string, any>, select: Select): Record<string, un
       } else if (key === 'studentGrades' && opts.where?.grade?.courseId?.in) {
         out[key] = value.filter((g: { grade: { courseId: string } }) => opts.where.grade.courseId.in.includes(g.grade.courseId));
       } else if (opts.select) {
-        out[key] = Array.isArray(value) ? value.map((v) => project(v, opts.select!)) : project(value, opts.select);
+        out[key] = Array.isArray(value) ? value.map((v) => project(v, opts.select!)) : value && project(value, opts.select);
       } else out[key] = value;
     }
   }
   return out;
 }
+
+/** How many pending photo proposals the fake database holds for the student. */
+const pendingProposals = { value: 0 };
 
 function fakePrisma() {
   const prisma = {
@@ -130,7 +149,13 @@ function fakePrisma() {
         COURSES.filter((c) => c.teacherUserId === where.course.teacher.userId).map((c) => ({ courseId: c.id })),
       ),
     },
-    $transaction: jest.fn(async (fn: (tx: unknown) => unknown) => fn(prisma)),
+    studentPhotoProposal: { count: jest.fn(async (_args: unknown) => pendingProposals.value) },
+    profileAccessLog: {
+      createMany: jest.fn(async (_args: unknown) => ({ count: 0 })),
+      findMany: jest.fn(async (_args: unknown) => [] as unknown[]),
+      count: jest.fn(async (_args: unknown) => 0),
+    },
+    $transaction: jest.fn(async (arg: unknown) => (typeof arg === 'function' ? arg(prisma) : Promise.all(arg as unknown[]))),
   };
   return prisma;
 }
@@ -188,14 +213,97 @@ describe('student profile — which row the caller gets', () => {
 
 describe('student profile — sections map (FR .5)', () => {
   it.each([
-    ['admin', callers.admin, { documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'full', emergencyContacts: 'full', health: 'full', grades: 'all', enrollmentCode: true }],
-    ['staff', callers.staff, { documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'none', enrollmentCode: false }],
-    ['teacher', callers.teacher, { documentId: 'none', birthDate: 'dayMonth', contact: 'none', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'own', enrollmentCode: false }],
-    ['homeroom teacher', homeroom, { documentId: 'none', birthDate: 'dayMonth', contact: 'none', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'all', enrollmentCode: false }],
-    ['guardian', callers.guardian, { documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'full', emergencyContacts: 'full', health: 'full', grades: 'all', enrollmentCode: false }],
-    ['self', callers.self, { documentId: 'masked', birthDate: 'full', contact: 'full', guardianContact: 'names', emergencyContacts: 'none', health: 'alerts', grades: 'all', enrollmentCode: false }],
+    ['admin', callers.admin, { photo: 'edit', photoConsent: 'edit', photoProposal: 'none', documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'full', emergencyContacts: 'full', health: 'full', grades: 'all', enrollmentCode: true, activity: true }],
+    ['staff', callers.staff, { photo: 'view', photoConsent: 'edit', photoProposal: 'none', documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'none', enrollmentCode: false, activity: false }],
+    ['teacher', callers.teacher, { photo: 'view', photoConsent: 'none', photoProposal: 'none', documentId: 'none', birthDate: 'dayMonth', contact: 'none', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'own', enrollmentCode: false, activity: false }],
+    ['homeroom teacher', homeroom, { photo: 'view', photoConsent: 'none', photoProposal: 'none', documentId: 'none', birthDate: 'dayMonth', contact: 'none', guardianContact: 'names', emergencyContacts: 'full', health: 'alerts', grades: 'all', enrollmentCode: false, activity: false }],
+    ['guardian', callers.guardian, { photo: 'view', photoConsent: 'view', photoProposal: 'propose', documentId: 'full', birthDate: 'full', contact: 'full', guardianContact: 'full', emergencyContacts: 'full', health: 'full', grades: 'all', enrollmentCode: false, activity: false }],
+    ['self', callers.self, { photo: 'view', photoConsent: 'none', photoProposal: 'none', documentId: 'masked', birthDate: 'full', contact: 'full', guardianContact: 'names', emergencyContacts: 'none', health: 'alerts', grades: 'all', enrollmentCode: false, activity: false }],
   ])('%s', async (_row, user, sections) => {
     expect((await profile(user)).sections).toEqual(sections);
+  });
+});
+
+describe('student profile — pending photo proposal (PPL-001 FR .11)', () => {
+  const photoManager: Caller = { userId: 'u-hr', role: 'RRHH', organizationId: 'org-1', permissions: [Perm.MANAGE_PROFILE_PHOTOS, Perm.MANAGE_STUDENTS] };
+  afterEach(() => {
+    pendingProposals.value = 0;
+  });
+
+  it.each([
+    ['admin', callers.admin],
+    ['a photo manager', photoManager],
+  ])('tells %s that a proposal is pending', async (_who, user) => {
+    pendingProposals.value = 1;
+    expect((await profile(user)).photoProposalPending).toBe(true);
+    pendingProposals.value = 0;
+    expect((await profile(user)).photoProposalPending).toBe(false);
+  });
+
+  it.each([
+    ['guardian', callers.guardian],
+    ['self', callers.self],
+    ['staff without MANAGE_PROFILE_PHOTOS', callers.staff],
+    ['teacher', callers.teacher],
+  ])('does not tell %s', async (_who, user) => {
+    pendingProposals.value = 1;
+    expect(await profile(user)).not.toHaveProperty('photoProposalPending');
+  });
+});
+
+describe('student profile — image consent section (FR .10, BR .8)', () => {
+  const consent = (status: string | null) => {
+    ana.photoConsent = status ? { status, grantedAt: new Date('2026-12-01'), grantedByParent: { id: 'p1', firstName: 'Paco', fatherName: 'Pérez' } } : null;
+  };
+  afterEach(() => {
+    consent('GRANTED');
+    ana.photoKey = 'profile-photos/students/ana/1.jpg';
+  });
+  const photoManager: Caller = { userId: 'u-hr', role: 'RRHH', organizationId: 'org-1', permissions: [Perm.MANAGE_PROFILE_PHOTOS] };
+
+  it.each([
+    ['admin', callers.admin],
+    ['staff', callers.staff],
+    ['guardian', callers.guardian],
+  ])('shows the status, guardian and date to %s', async (_who, user) => {
+    consent('GRANTED');
+    expect((await profile(user)).photoConsent).toEqual({
+      status: 'GRANTED',
+      grantedBy: { id: 'p1', name: 'Paco Pérez' },
+      grantedAt: new Date('2026-12-01'),
+    });
+  });
+
+  it('reads a student without a row as PENDING', async () => {
+    consent(null);
+    expect((await profile(callers.admin)).photoConsent).toEqual({ status: 'PENDING', grantedBy: null, grantedAt: null });
+  });
+
+  it('lets a photo manager (no MANAGE_STUDENTS) read it, but not record it', async () => {
+    expect(sectionsFor('staff', false, [Perm.MANAGE_PROFILE_PHOTOS]).photoConsent).toBe('edit');
+    expect(sectionsFor('teacher', false, [Perm.MANAGE_PROFILE_PHOTOS]).photoConsent).toBe('view');
+    expect(sectionsFor('teacher', false, [Perm.MANAGE_STUDENTS]).photoConsent).toBe('edit');
+    expect(sectionsFor('self', false, [Perm.MANAGE_PROFILE_PHOTOS]).photoConsent).toBe('none');
+  });
+
+  it.each([
+    ['teacher', callers.teacher],
+    ['homeroom teacher', homeroom],
+    ['self', callers.self],
+  ])('omits the section and hides the photo from %s when consent is pending', async (_who, user) => {
+    consent('PENDING');
+    const result = await profile(user);
+    expect(result).not.toHaveProperty('photoConsent');
+    expect(result['photoKey']).toBeNull();
+  });
+
+  it('keeps the photo for a teacher once it is granted, and for admin and guardian whatever the status', async () => {
+    consent('GRANTED');
+    expect((await profile(callers.teacher))['photoKey']).toBeTruthy();
+    consent('DENIED');
+    expect((await profile(callers.admin))['photoKey']).toBeTruthy();
+    expect((await profile(callers.guardian))['photoKey']).toBeTruthy();
+    expect((await profile(callers.teacher))['photoKey']).toBeNull();
   });
 });
 
@@ -375,5 +483,219 @@ describe('student update — never writes what the caller could not read', () =>
     expect(unreadableFields(sectionsFor('teacher'))).toEqual(
       expect.arrayContaining(['documentId', 'address', 'phone', 'bloodType', 'medicalNotes']),
     );
+  });
+});
+
+/**
+ * PPL-001-S02: `VIEW_STUDENT_HEALTH` and `VIEW_STUDENT_CONTACT` upgrade the staff and teacher rows
+ * (footnotes 2 and 3 of the student matrix); a custom role with a teacher relationship gets the teacher row.
+ */
+describe('student profile — permission upgrades (S02)', () => {
+  const withPerms = (base: Caller, ...permissions: string[]): Caller => ({
+    ...base,
+    permissions: [...(base.permissions ?? []), ...permissions],
+  });
+
+  it.each([
+    ['staff', callers.staff],
+    ['teacher', callers.teacher],
+  ])('%s with VIEW_STUDENT_HEALTH reads the full health record', async (_n, base) => {
+    const result = await profile(withPerms(base, Perm.VIEW_STUDENT_HEALTH));
+    expect(result.sections.health).toBe('full');
+    expect(result).toMatchObject({ bloodType: 'O+', allergies: 'Maní', medicalNotes: 'Asma leve' });
+    // The other upgrade is not implied.
+    expect(result.sections.guardianContact).toBe('names');
+    expect('phone' in result.parents[0]).toBe(false);
+  });
+
+  it.each([
+    ['staff', callers.staff],
+    ['teacher', callers.teacher],
+  ])("%s with VIEW_STUDENT_CONTACT reads guardians' phones and emails", async (_n, base) => {
+    const result = await profile(withPerms(base, Perm.VIEW_STUDENT_CONTACT));
+    expect(result.sections.guardianContact).toBe('full');
+    expect(result.parents[0]).toMatchObject({ phone: '555-0103', email: 'paco@x.test' });
+    expect(result.sections.health).toBe('alerts');
+    expect(Object.keys(result)).not.toContain('medicalNotes');
+  });
+
+  it('upgrades nothing else for staff and teachers', async () => {
+    for (const base of [callers.staff, callers.teacher]) {
+      const { sections } = await profile(withPerms(base, Perm.VIEW_STUDENT_HEALTH, Perm.VIEW_STUDENT_CONTACT));
+      expect(sections).toMatchObject({ health: 'full', guardianContact: 'full' });
+    }
+    const staff = (await profile(withPerms(callers.staff, Perm.VIEW_STUDENT_HEALTH, Perm.VIEW_STUDENT_CONTACT))).sections;
+    expect(staff).toMatchObject({ documentId: 'full', grades: 'none', enrollmentCode: false, activity: false });
+    const teacher = (await profile(withPerms(callers.teacher, Perm.VIEW_STUDENT_HEALTH, Perm.VIEW_STUDENT_CONTACT))).sections;
+    expect(teacher).toMatchObject({ documentId: 'none', contact: 'none', grades: 'own', activity: false });
+  });
+
+  it('does not change the self row, which never has the full record', async () => {
+    const self = withPerms(callers.self, Perm.VIEW_STUDENT_HEALTH, Perm.VIEW_STUDENT_CONTACT);
+    expect((await profile(self)).sections).toMatchObject({ health: 'alerts', guardianContact: 'names' });
+  });
+
+  describe('a custom role with a Teacher record', () => {
+    const nurseTeacher: Caller = {
+      userId: 'u-teacher',
+      role: 'Docente + Enfermería',
+      organizationId: 'org-1',
+      permissions: [Perm.VIEW_STUDENTS, Perm.VIEW_STUDENT_HEALTH],
+    };
+
+    it('gets the teacher row, with the health upgrade, for a student they teach', async () => {
+      const { service } = build(nurseTeacher);
+      expect(await service.resolveAccess('ana')).toMatchObject({ row: 'teacher', courseIds: ['C1'] });
+      const result = await profile(nurseTeacher);
+      expect(result.sections).toMatchObject({ documentId: 'none', health: 'full', grades: 'own' });
+      expect(result.medicalNotes).toBe('Asma leve');
+      expect(ids(result.studentGrades)).toEqual(['sg1']);
+    });
+
+    it('is the homeroom teacher row when it leads the group', async () => {
+      const access = await build({ ...nurseTeacher, userId: 'u-homeroom' }).service.resolveAccess('ana');
+      expect(access).toMatchObject({ row: 'teacher', homeroom: true });
+    });
+
+    it.each([
+      ['has no course or group of the student', { ...nurseTeacher, userId: 'u-nobody' }],
+      ['is in another organization', { ...nurseTeacher, organizationId: 'org-2' }],
+    ])('is refused when it %s', async (_why, user) => {
+      await expect(build(user).service.findOne('ana')).rejects.toEqual(expect.objectContaining({ message: STUDENT_DENIED }));
+    });
+
+    it('keeps the staff row when it also holds MANAGE_STUDENTS', async () => {
+      const both = { ...nurseTeacher, permissions: [Perm.MANAGE_STUDENTS] };
+      expect((await build(both).service.resolveAccess('ana')).row).toBe('staff');
+    });
+  });
+});
+
+describe('student update — health fields follow VIEW_STUDENT_HEALTH (S02)', () => {
+  const body = { id: 'ana', firstName: 'Ana', allergies: 'Ninguna', bloodType: 'A+', medicalNotes: 'Nada' };
+  const written = async (user: Caller) => {
+    const { service, prisma } = build(user);
+    await service.update('ana', body as never);
+    return (prisma.student.update.mock.calls[0] as unknown as [{ data: Record<string, unknown>; include: { parents: unknown } }])[0];
+  };
+
+  it.each([
+    ['staff', callers.staff],
+    ['a TEACHER with MANAGE_STUDENTS', { ...callers.teacher, permissions: [Perm.MANAGE_STUDENTS] }],
+  ])('drops blood type and medical notes for %s without it', async (_n, user) => {
+    expect((await written(user)).data).toEqual({ firstName: 'Ana', allergies: 'Ninguna' });
+  });
+
+  it.each([
+    ['staff', callers.staff],
+    ['a TEACHER with MANAGE_STUDENTS', { ...callers.teacher, permissions: [Perm.MANAGE_STUDENTS] }],
+  ])('writes them for %s with it', async (_n, user) => {
+    const { data } = await written({ ...user, permissions: [...(user.permissions ?? []), Perm.VIEW_STUDENT_HEALTH] });
+    expect(data).toMatchObject({ bloodType: 'A+', medicalNotes: 'Nada' });
+  });
+
+  it("answers with guardians' phones and emails only for VIEW_STUDENT_CONTACT", async () => {
+    const plain = await written(callers.staff);
+    expect(plain.include.parents).toEqual({ select: { id: true, firstName: true, fatherName: true, relationship: true } });
+    const withContact = await written({ ...callers.staff, permissions: [Perm.MANAGE_STUDENTS, Perm.VIEW_STUDENT_CONTACT] });
+    expect(withContact.include.parents).toEqual({
+      select: { id: true, firstName: true, fatherName: true, relationship: true, phone: true, email: true },
+    });
+  });
+
+  it('lists the unreadable columns by permission', () => {
+    expect(unreadableFields(sectionsFor('staff', false, [Perm.VIEW_STUDENT_HEALTH]))).toEqual([]);
+    expect(unreadableFields(sectionsFor('staff', false, [Perm.VIEW_STUDENT_CONTACT]))).toEqual(['bloodType', 'medicalNotes']);
+  });
+});
+
+describe('student profile — sensitive-read log (FR .6, BR .4)', () => {
+  const logged = async (user: Caller) => {
+    const { service, prisma } = build(user);
+    await service.findOne('ana');
+    return prisma.profileAccessLog.createMany.mock.calls.map(([args]) => (args as { data: Record<string, unknown>[] }).data);
+  };
+  const both = [Perm.MANAGE_STUDENTS, Perm.VIEW_STUDENT_HEALTH, Perm.VIEW_STUDENT_CONTACT];
+
+  it('records the full health record and the guardians contact read by an admin, in one createMany', async () => {
+    const calls = await logged(callers.admin);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toEqual([
+      { organizationId: 'org-1', subjectType: 'STUDENT', subjectId: 'ana', section: 'health', actorId: 'u-admin' },
+      { organizationId: 'org-1', subjectType: 'STUDENT', subjectId: 'ana', section: 'guardianContact', actorId: 'u-admin' },
+    ]);
+  });
+
+  it.each([
+    ['staff with VIEW_STUDENT_HEALTH', { ...callers.staff, permissions: [Perm.MANAGE_STUDENTS, Perm.VIEW_STUDENT_HEALTH] }, ['health']],
+    ['staff with VIEW_STUDENT_CONTACT', { ...callers.staff, permissions: [Perm.MANAGE_STUDENTS, Perm.VIEW_STUDENT_CONTACT] }, ['guardianContact']],
+    ['staff with both', { ...callers.staff, permissions: both }, ['health', 'guardianContact']],
+    ['a teacher with VIEW_STUDENT_HEALTH', { ...callers.teacher, permissions: [Perm.VIEW_STUDENT_HEALTH] }, ['health']],
+  ])('records %s', async (_n, user, sections) => {
+    const calls = await logged(user);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].map((r) => r.section)).toEqual(sections);
+    expect(calls[0].every((r) => r.actorId === user.userId && r.organizationId === 'org-1')).toBe(true);
+  });
+
+  it.each([
+    ['the guardian', callers.guardian],
+    ['the student', callers.self],
+    ['staff without the permissions', callers.staff],
+    ['a teacher', callers.teacher],
+    ['the homeroom teacher', homeroom],
+  ])('does not record a read by %s', async (_n, user) => {
+    expect(await logged(user)).toEqual([]);
+  });
+
+  it('does not log a refused read', async () => {
+    const { service, prisma } = build({ userId: 'u-nobody', role: 'TEACHER', organizationId: 'org-1' });
+    await service.findOne('ana').catch(() => undefined);
+    expect(prisma.profileAccessLog.createMany).not.toHaveBeenCalled();
+  });
+
+  it('still returns the profile when the log write fails', async () => {
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const { service, prisma } = build(callers.admin);
+    prisma.profileAccessLog.createMany.mockRejectedValueOnce(new Error('db down'));
+    const result = (await service.findOne('ana')) as Record<string, any>;
+    expect(result.medicalNotes).toBe('Asma leve');
+  });
+
+  it('never updates or deletes log rows', async () => {
+    const { service, prisma } = build(callers.admin);
+    await service.findOne('ana');
+    expect(Object.keys(prisma.profileAccessLog).sort()).toEqual(['count', 'createMany', 'findMany']);
+  });
+});
+
+describe('student activity log endpoint (FR .6)', () => {
+  const query = { page: 1, pageSize: 10, skip: 0 } as never;
+
+  it('lists the entries of an admin of the same organization, newest first', async () => {
+    const { service, prisma } = build(callers.admin);
+    const entry = { id: 'l1', section: 'health', createdAt: new Date(), actor: { id: 'u-sec', name: 'Sec' } };
+    prisma.profileAccessLog.findMany.mockResolvedValueOnce([entry]);
+    prisma.profileAccessLog.count.mockResolvedValueOnce(1);
+    const page = (await service.activity('ana', query)) as unknown as { data: unknown[]; meta: { total: number } };
+    expect(page.data).toEqual([entry]);
+    expect(page.meta.total).toBe(1);
+    const [args] = prisma.profileAccessLog.findMany.mock.calls[0] as unknown as [Record<string, any>];
+    expect(args['where']).toEqual({ organizationId: 'org-1', subjectType: 'STUDENT', subjectId: 'ana' });
+    expect(args['orderBy'][0]).toEqual({ createdAt: 'desc' });
+    expect(args['select'].actor).toEqual({ select: { id: true, name: true } });
+    expect(args).toMatchObject({ skip: 0, take: 10 });
+  });
+
+  it.each([
+    ['an admin of another organization', { ...callers.admin, organizationId: 'org-2' }],
+    ['staff', { ...callers.staff, permissions: [Perm.MANAGE_STUDENTS, Perm.VIEW_STUDENT_HEALTH] }],
+    ['a teacher of the student', callers.teacher],
+    ['the guardian', callers.guardian],
+    ['the student', callers.self],
+  ])('refuses %s', async (_n, user) => {
+    const { service, prisma } = build(user);
+    await expect(service.activity('ana', query)).rejects.toEqual(expect.objectContaining({ message: STUDENT_DENIED }));
+    expect(prisma.profileAccessLog.findMany).not.toHaveBeenCalled();
   });
 });

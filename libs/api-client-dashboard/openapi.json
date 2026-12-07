@@ -4620,7 +4620,7 @@
             "bearer": []
           }
         ],
-        "summary": "Update teacher",
+        "summary": "Update teacher: MANAGE_TEACHERS edits everything the caller can read; the teacher themself edits only their own fields (`sections.edit`)",
         "tags": [
           "teachers"
         ]
@@ -4783,6 +4783,26 @@
         ]
       }
     },
+    "/api/v1/teachers/me": {
+      "get": {
+        "operationId": "TeachersController_findMine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The caller's own teacher id in their organization (404 when they have no teacher profile)",
+        "tags": [
+          "teachers"
+        ]
+      }
+    },
     "/api/v1/teachers/{id}": {
       "get": {
         "operationId": "TeachersController_findOne",
@@ -4806,7 +4826,7 @@
             "bearer": []
           }
         ],
-        "summary": "Get teacher by id",
+        "summary": "Get teacher by id: only the sections the caller's role allows, with a `sections` map",
         "tags": [
           "teachers"
         ]
@@ -5436,6 +5456,142 @@
         ]
       }
     },
+    "/api/v1/students/{id}/activity": {
+      "get": {
+        "operationId": "StudentsController_activity",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page",
+            "schema": {
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Take / page size",
+            "schema": {
+              "default": 10,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "orderBy",
+            "required": false,
+            "in": "query",
+            "description": "Order by field",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderDirection",
+            "required": false,
+            "in": "query",
+            "description": "Order direction",
+            "schema": {
+              "default": "asc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "schoolId",
+            "required": false,
+            "in": "query",
+            "description": "School ID filter",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "organizationId",
+            "required": false,
+            "in": "query",
+            "description": "Organization ID filter (admin)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Search query",
+            "schema": {
+              "default": "",
+              "type": "string"
+            }
+          },
+          {
+            "name": "studyPlanId",
+            "required": false,
+            "in": "query",
+            "description": "Study plan ID filter",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "courseId",
+            "required": false,
+            "in": "query",
+            "description": "Course ID filter (e.g. files for course)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "degreeId",
+            "required": false,
+            "in": "query",
+            "description": "Degree ID filter (e.g. files for course)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "teacherId",
+            "required": false,
+            "in": "query",
+            "description": "Teacher ID filter (e.g. files for teacher)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Profile activity log: who read the student's sensitive sections (admins only)",
+        "tags": [
+          "students"
+        ]
+      }
+    },
     "/api/v1/students/{id}": {
       "get": {
         "operationId": "StudentsController_findOne",
@@ -5459,7 +5615,7 @@
             "bearer": []
           }
         ],
-        "summary": "Get student by id",
+        "summary": "Get student by id: only the sections the caller's role allows, with a `sections` map",
         "tags": [
           "students"
         ]

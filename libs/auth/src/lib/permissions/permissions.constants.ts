@@ -86,6 +86,10 @@ export enum Perm {
   COMMUNICATION_INBOX = 'COMMUNICATION_INBOX',
   // Home dashboards (HOM-001)
   VIEW_SCHOOL_DASHBOARD = 'VIEW_SCHOOL_DASHBOARD',
+  // Profile access (PPL-001): sensitive sections beyond a role's default row; custom roles only.
+  VIEW_STUDENT_HEALTH = 'VIEW_STUDENT_HEALTH',
+  VIEW_STUDENT_CONTACT = 'VIEW_STUDENT_CONTACT',
+  VIEW_STAFF_PRIVATE = 'VIEW_STAFF_PRIVATE',
 }
 
 /**
@@ -136,6 +140,9 @@ export const PERMISSION_DESCRIPTIONS: Record<Perm, string> = {
   [Perm.COMMUNICATION_DIRECT]: 'Use direct messages between staff and parents',
   [Perm.COMMUNICATION_INBOX]: "Answer parents' questions in the school inbox of the schools one handles",
   [Perm.VIEW_SCHOOL_DASHBOARD]: 'View the school dashboard on the home page',
+  [Perm.VIEW_STUDENT_HEALTH]: "Read and edit a student's full health record",
+  [Perm.VIEW_STUDENT_CONTACT]: "Read guardians' phones and emails on a student profile",
+  [Perm.VIEW_STAFF_PRIVATE]: 'Read and edit staff personal details',
 };
 
 /** All permission values as an array */
@@ -224,6 +231,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<DefaultRole, Perm[]> = {
     // FIN-001-S04: family checkout.
     Perm.PAY_FINANCIALS,
     Perm.VIEW_COURSES,
+    // PPL-001 (2026-12-07): a guardian opens their children's teachers' profiles (scoped by BR .3).
+    Perm.VIEW_TEACHERS,
     Perm.VIEW_ASSIGNMENTS,
     Perm.VIEW_ATTENDANCE,
     Perm.VIEW_GRADES,

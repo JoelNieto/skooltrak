@@ -1,4 +1,5 @@
-import { ConflictException, ForbiddenException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 
 // The `@/auth` barrel pulls in better-auth's ESM build, which this Jest setup can't parse. Serve
 // the guards, decorators and Perm enum from source, plus the two helpers the service imports.
@@ -11,9 +12,12 @@ jest.mock('@/auth', () => ({
   sendUserInvitation: jest.fn(),
 }));
 jest.mock('@/api-contracts', () => ({ FetchDataQueryDto: class {}, PaginatedResponseDto: class {} }));
+jest.mock('@prisma/adapter-pg', () => ({ PrismaPg: class {} }));
+jest.mock('@generated/prisma', () => ({ PrismaClient: class {}, Prisma: {}, EnrollmentSource: { PLAN: 'PLAN', MANUAL: 'MANUAL' } }));
 
-import { TEACHER_PERSONAL_DETAILS } from '../prisma.service';
-import { TEACHER_DENIED, TeachersController } from './teachers.controller';
+import { OMITTED_BY_DEFAULT, TEACHER_PERSONAL_DETAILS } from '../prisma.service';
+import { PERMISSIONS_KEY } from '@/auth';
+import { TeachersController } from './teachers.controller';
 import { EMAIL_IN_OTHER_ORGANIZATION, TeachersService } from './teachers.service';
 
 /**
@@ -36,7 +40,7 @@ function controller() {
   const service = {
     create: jest.fn(async (input: object) => ({ ...input, firstName: 'A', fatherName: 'B' })),
     findManyByOrganizationId: jest.fn(async () => []),
-    findOne: jest.fn(async () => ({ id: 'T1', firstName: 'A', fatherName: 'B' })),
+    findProfile: jest.fn(async () => ({ id: 'T1', firstName: 'A', middleName: '', fatherName: 'B', motherName: '' })),
     update: jest.fn(async () => ({ id: 'T1', firstName: 'A', fatherName: 'B' })),
     remove: jest.fn(async () => ({})),
   };
@@ -44,16 +48,36 @@ function controller() {
 }
 
 describe('Teacher access', () => {
+  it('GET me returns the caller\'s own teacher id, scoped to their organization', async () => {
+    const findFirst = jest.fn(async ({ where }: { where: { userId: string; organizationId: string } }) =>
+      where.userId === 'u-teach' && where.organizationId === 'org-1' ? { id: 'T1' } : null,
+    );
+    const c = new TeachersController({} as never, { teacher: { findFirst } } as never);
+    const as = (userId: string, role: string, organizationId = 'org-1') => ({ user: { userId, role, organizationId } }) as never;
+    await expect(c.findMine(as('u-teach', 'TEACHER'))).resolves.toEqual({ id: 'T1' });
+    await expect(c.findMine(as('u-parent', 'PARENT'))).rejects.toThrow('No tienes un perfil docente.');
+    // Same user, but their teacher record lives in another organization.
+    await expect(c.findMine(as('u-teach', 'TEACHER', 'org-2'))).rejects.toThrow(NotFoundException);
+    expect(findFirst).toHaveBeenCalledWith({ where: { userId: 'u-teach', organizationId: 'org-2' }, select: { id: true } });
+  });
+
+  it('GET me needs no permission while the rest of the controller requires VIEW_TEACHERS', () => {
+    const reflector = new Reflector();
+    const perms = (fn: object) => reflector.getAllAndOverride<string[]>(PERMISSIONS_KEY, [fn as never, TeachersController]);
+    expect(perms(TeachersController.prototype.findMine)).toEqual([]);
+    expect(perms(TeachersController.prototype.findOne)).toEqual(['VIEW_TEACHERS']);
+  });
+
   it("reads and writes only the caller's organization's teachers", async () => {
     const { service, controller: c } = controller();
     await c.findOne(admin, 'T1');
     await c.update(admin, { id: 'T1' } as never);
     await c.remove(admin, 'T1');
-    expect(service.findOne).toHaveBeenCalledTimes(1);
-    expect(service.update).toHaveBeenCalledTimes(1);
+    // The profile read is scoped by the service (teacher-profile.spec.ts), with the caller.
+    expect(service.findProfile).toHaveBeenCalledWith((admin as { user: unknown }).user, 'T1');
+    expect(service.update).toHaveBeenCalledWith('T1', { id: 'T1' }, (admin as { user: unknown }).user);
     expect(service.remove).toHaveBeenCalledTimes(1);
 
-    await expect(c.findOne(user('TEACHER'), 'T9')).rejects.toThrow(new ForbiddenException(TEACHER_DENIED));
     await expect(c.update(admin, { id: 'T9' } as never)).rejects.toThrow(ForbiddenException);
     await expect(c.remove(admin, 'T9')).rejects.toThrow(ForbiddenException);
     await expect(c.findManyByOrganizationId(admin, 'org-2')).rejects.toThrow(ForbiddenException);
@@ -81,10 +105,14 @@ describe('Teacher access', () => {
     expect(db.user.update).not.toHaveBeenCalled();
   });
 
-  it("brings personal details back only on the teacher's profile", async () => {
-    const findUnique = jest.fn(async () => null);
-    const service = new TeachersService({ teacher: { findUnique } } as never, {} as never);
-    await service.findOne('T1');
-    expect(findUnique).toHaveBeenCalledWith(expect.objectContaining({ omit: TEACHER_PERSONAL_DETAILS }));
+  it('keeps personal details out of every default read, the document included', () => {
+    expect(OMITTED_BY_DEFAULT.teacher).toEqual({
+      documentId: true,
+      birthDate: true,
+      address: true,
+      phoneNumber: true,
+      personalEmail: true,
+    });
+    expect(Object.keys(TEACHER_PERSONAL_DETAILS).sort()).toEqual(Object.keys(OMITTED_BY_DEFAULT.teacher).sort());
   });
 });

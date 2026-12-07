@@ -224,8 +224,9 @@ export const DASHBOARD_ROUTES: Route[] = [
         loadComponent: () => import('./teachers/teacher'),
       },
       {
+        // The teacher edits themself with VIEW_TEACHERS alone; the form and the API decide from `sections.edit`.
         path: 'teachers/:id/edit',
-        canActivate: [permissionGuard('MANAGE_TEACHERS')],
+        canActivate: [permissionGuard('VIEW_TEACHERS')],
         loadComponent: () => import('./teachers/teacher-form'),
       },
       {

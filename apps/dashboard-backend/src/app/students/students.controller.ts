@@ -162,6 +162,12 @@ export class StudentsController {
     return this.studentsService.create(createStudentInput).then((s) => enrichStudent(s as Student));
   }
 
+  @Get(':id/activity')
+  @ApiOperation({ summary: "Profile activity log: who read the student's sensitive sections (admins only)" })
+  activity(@Param('id') id: string, @Query() query: FetchDataQueryDto) {
+    return this.studentsService.activity(id, query);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get student by id: only the sections the caller\'s role allows, with a `sections` map' })
   async findOne(@Param('id') id: string) {

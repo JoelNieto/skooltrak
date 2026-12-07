@@ -19,7 +19,7 @@ import { PrismaService } from '../prisma.service';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CreateTeacherInput } from './dto/create-teacher.input';
 import { UpdateTeacherInput } from './dto/update-teacher.input';
-import { TeachersService } from './teachers.service';
+import { TEACHER_ORG_DENIED, TeachersService } from './teachers.service';
 
 function enrichTeacher(t: {
   firstName: string;
@@ -82,23 +82,38 @@ export class TeachersController {
     return list.map((t) => enrichTeacher(t));
   }
 
+  @Get('me')
+  // Any signed-in user may ask: the lookup is by the caller's own userId, so no permission is needed
+  // (an empty list on the handler overrides the class-level VIEW_TEACHERS).
+  @RequirePermissions()
+  @ApiOperation({ summary: "The caller's own teacher id in their organization (404 when they have no teacher profile)" })
+  async findMine(@Req() req: AuthenticatedRequest): Promise<{ id: string }> {
+    const organizationId = requireOrganization(req.user);
+    const teacher = await this.prisma.teacher.findFirst({
+      where: { userId: req.user!.userId, organizationId },
+      select: { id: true },
+    });
+    if (!teacher) throw new NotFoundException('No tienes un perfil docente.');
+    return { id: teacher.id };
+  }
+
   @Get(':id')
-  @ApiOperation({ summary: 'Get teacher by id' })
+  @ApiOperation({ summary: "Get teacher by id: only the sections the caller's role allows, with a `sections` map" })
   async findOne(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
-    await this.assertInOrganization(req.user, id);
-    const t = await this.teachersService.findOne(id);
-    if (!t) {
-      return null;
-    }
-    return enrichTeacher(t);
+    // The service filters by the caller's row of the matrix (PPL-001 BR .1); this only shapes the result.
+    return enrichTeacher(await this.teachersService.findProfile(req.user, id));
   }
 
   @Patch()
-  @RequirePermissions(Perm.MANAGE_TEACHERS)
-  @ApiOperation({ summary: 'Update teacher' })
+  // The teacher edits themself with VIEW_TEACHERS alone; the service decides what each caller may write.
+  @RequirePermissions(Perm.MANAGE_TEACHERS, Perm.VIEW_TEACHERS)
+  @ApiOperation({
+    summary:
+      'Update teacher: MANAGE_TEACHERS edits everything the caller can read; the teacher themself edits only their own fields (`sections.edit`)',
+  })
   async update(@Req() req: AuthenticatedRequest, @Body() updateTeacherInput: UpdateTeacherInput) {
     await this.assertInOrganization(req.user, updateTeacherInput.id);
-    const x = await this.teachersService.update(updateTeacherInput.id, updateTeacherInput);
+    const x = await this.teachersService.update(updateTeacherInput.id, updateTeacherInput, req.user);
     return enrichTeacher(x);
   }
 
@@ -119,4 +134,4 @@ export class TeachersController {
   }
 }
 
-export const TEACHER_DENIED = 'El docente no pertenece a tu organización';
+export const TEACHER_DENIED = TEACHER_ORG_DENIED;

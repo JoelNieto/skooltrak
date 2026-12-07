@@ -23,6 +23,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 import { forkJoin, map, of, switchMap } from 'rxjs';
 import Auth from '../auth/auth';
 import { CommandPalette } from './command-palette';
+import { OwnTeacher } from './own-teacher';
 import { NavPages } from './nav-pages';
 import { RailTooltip } from './rail-tooltip';
 import { isValidHex, schoolInitials, schoolRamp } from '@/shared';
@@ -374,6 +375,14 @@ export class SchoolCrest {
                 <span class="ml-1">Perfil</span>
               </a>
             </li>
+            @if (ownTeacher.link(); as teacherLink) {
+              <li>
+                <a [routerLink]="teacherLink">
+                  <ui-icon name="graduation-cap" class="text-xl" />
+                  <span class="ml-1">Mi perfil docente</span>
+                </a>
+              </li>
+            }
             <li>
               <a routerLink="change-password">
                 <ui-icon name="key-round" class="text-xl" />
@@ -452,6 +461,7 @@ export class SchoolCrest {
 })
 export class Sidebar {
   protected readonly auth = inject(Auth);
+  protected readonly ownTeacher = inject(OwnTeacher);
   protected readonly store = inject(Store);
   protected readonly theme = inject(ThemeService);
   protected readonly layout = inject(SidebarLayout);

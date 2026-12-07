@@ -16,11 +16,16 @@ import { DatePipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import Auth from '../auth/auth';
+import { hiddenSectionsMessage } from '../core/hidden-sections';
 import { isValidId } from '../core/validators';
+import { canEditTeacher, hiddenTeacherSectionCount, TeacherSections } from './teacher-sections';
 
+/** REST `GET /api/v1/teachers/:id` payload: only the sections the caller's role allows. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type TeacherView = any;
+
+/** Fallback while the profile loads: nothing is shown that the server did not allow. */
+const NO_SECTIONS: TeacherSections = { private: 'none', workEmail: false, courses: 'family', edit: 'none' };
 
 @Component({
   imports: [
@@ -42,6 +47,7 @@ type TeacherView = any;
   template: `@defer {
       @if (teacherResource.hasValue() && teacherResource.value()?.id) {
         @let teacher = teacherResource.value()!;
+        @let sections = sectionsOf(teacher);
         <ui-breadcrumbs
           [items]="[{ label: 'Inicio', link: '/' }, { label: 'Docentes', link: '/teachers' }, { label: teacher.name }]"
         />
@@ -62,28 +68,37 @@ type TeacherView = any;
               <div class="flex flex-col">
                 <div class="flex items-center gap-2">
                   {{ teacher.name }}
-                  @if (teacher.user?.emailVerified) {
-                    <span uiBadge tone="success" size="sm" class="gap-1">
-                      <ui-icon name="circle-check" class="text-sm!" />
-                      Verificado
-                    </span>
-                  } @else {
-                    <span uiBadge tone="warning" size="sm" class="gap-1">
-                      <ui-icon name="clock" class="text-sm!" />
-                      Pendiente
-                    </span>
+                  @if (sections.workEmail) {
+                    @if (teacher.user?.emailVerified) {
+                      <span uiBadge tone="success" size="sm" class="gap-1">
+                        <ui-icon name="circle-check" class="text-sm!" />
+                        Verificado
+                      </span>
+                    } @else {
+                      <span uiBadge tone="warning" size="sm" class="gap-1">
+                        <ui-icon name="clock" class="text-sm!" />
+                        Pendiente
+                      </span>
+                    }
                   }
                 </div>
-                <span class="text-sm text-ink-subtle">{{ teacher.user?.email }}</span>
+                @if (sections.workEmail) {
+                  <span class="text-sm text-ink-subtle">{{ teacher.user?.email }}</span>
+                }
               </div>
             </div>
             <div class="flex gap-2 items-center">
-              @if (auth.hasPermission('MANAGE_TEACHERS')) {
-                <a uiButton size="sm" routerLink="edit"> <ui-icon name="pencil" /></a>
+              @if (sections.edit === 'self') {
+                <a uiButton size="sm" routerLink="edit"> <ui-icon name="pencil" /> Editar mi perfil</a>
+              } @else if (canEdit(sections)) {
+                <a uiButton size="sm" routerLink="edit" aria-label="Editar docente"> <ui-icon name="pencil" /></a>
               }
               <button uiButton variant="primary" size="sm"><ui-icon name="message-circle" /></button>
             </div>
           </div>
+          @if (hiddenMessage(); as message) {
+            <p class="px-6 pb-4 text-xs text-ink-subtle" data-testid="hidden-sections">{{ message }}</p>
+          }
         </div>
         <div uiTabs class="mt-4 flex flex-col gap-4">
           <div uiTabList [(selectedTab)]="tab" aria-label="Secciones del docente">
@@ -105,42 +120,46 @@ type TeacherView = any;
                         {{ teacher.fullName }}
                       </dd>
                     </div>
-                    <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                      <dt class="text-sm/6 font-medium text-ink-strong">Documento de identidad</dt>
-                      <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                        {{ teacher.documentId }}
-                      </dd>
-                    </div>
-                    <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                      <dt class="text-sm/6 font-medium text-ink-strong">Fecha de nacimiento</dt>
-                      <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                        {{ teacher.birthDate | date: 'dd/MM/yyyy' }}
-                      </dd>
-                    </div>
+                    @if (sections.private === 'full') {
+                      <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
+                        <dt class="text-sm/6 font-medium text-ink-strong">Documento de identidad</dt>
+                        <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
+                          {{ teacher.documentId }}
+                        </dd>
+                      </div>
+                      <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
+                        <dt class="text-sm/6 font-medium text-ink-strong">Fecha de nacimiento</dt>
+                        <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
+                          {{ teacher.birthDate | date: 'dd/MM/yyyy' }}
+                        </dd>
+                      </div>
+                    }
                     <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
                       <dt class="text-sm/6 font-medium text-ink-strong">Género</dt>
                       <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
                         {{ teacher.gender === 'MALE' ? 'Masculino' : 'Femenino' }}
                       </dd>
                     </div>
-                    <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                      <dt class="text-sm/6 font-medium text-ink-strong">Dirección</dt>
-                      <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                        {{ teacher.address || 'No especificada' }}
-                      </dd>
-                    </div>
-                    <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                      <dt class="text-sm/6 font-medium text-ink-strong">Teléfono</dt>
-                      <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                        {{ teacher.phoneNumber || 'No especificado' }}
-                      </dd>
-                    </div>
-                    <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                      <dt class="text-sm/6 font-medium text-ink-strong">Correo personal</dt>
-                      <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                        {{ teacher.personalEmail || 'No especificado' }}
-                      </dd>
-                    </div>
+                    @if (sections.private === 'full') {
+                      <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
+                        <dt class="text-sm/6 font-medium text-ink-strong">Dirección</dt>
+                        <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
+                          {{ teacher.address || 'No especificada' }}
+                        </dd>
+                      </div>
+                      <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
+                        <dt class="text-sm/6 font-medium text-ink-strong">Teléfono</dt>
+                        <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
+                          {{ teacher.phoneNumber || 'No especificado' }}
+                        </dd>
+                      </div>
+                      <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
+                        <dt class="text-sm/6 font-medium text-ink-strong">Correo personal</dt>
+                        <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
+                          {{ teacher.personalEmail || 'No especificado' }}
+                        </dd>
+                      </div>
+                    }
                     @if (teacher.about) {
                       <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
                         <dt class="text-sm/6 font-medium text-ink-strong">Acerca de</dt>
@@ -167,6 +186,12 @@ type TeacherView = any;
                       <dt class="text-sm/6 font-medium text-ink-strong">Docente desde</dt>
                       <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
                         {{ teacher.teacherSince || 'No especificado' }}
+                      </dd>
+                    </div>
+                    <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
+                      <dt class="text-sm/6 font-medium text-ink-strong">Horario de atención</dt>
+                      <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
+                        {{ teacher.officeHours || 'No especificado' }}
                       </dd>
                     </div>
                     <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
@@ -236,7 +261,6 @@ export default class Teacher {
   /** Selected section; the tab list and panels follow it. */
   readonly tab = signal('informacion-personal');
   public id = input.required<string>();
-  public auth = inject(Auth);
   public teacherResource = httpResource<TeacherView>(() => {
     if (!isValidId(this.id())) {
       return undefined;
@@ -253,4 +277,18 @@ export default class Teacher {
   });
 
   public avatarUrl = computed(() => this.avatarResource.value()?.url ?? null);
+
+  /** What the server lets this caller see (PPL-001 FR .5); nothing until the profile has loaded. */
+  sectionsOf(teacher: TeacherView): TeacherSections {
+    return teacher?.sections ?? NO_SECTIONS;
+  }
+
+  canEdit(sections: TeacherSections): boolean {
+    return canEditTeacher(sections);
+  }
+
+  /** "N datos no se muestran a tu rol." under the header card; empty when nothing is hidden. */
+  public hiddenMessage = computed(() =>
+    hiddenSectionsMessage(hiddenTeacherSectionCount(this.teacherResource.value()?.sections)),
+  );
 }

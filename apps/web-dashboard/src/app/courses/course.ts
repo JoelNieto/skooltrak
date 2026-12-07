@@ -62,6 +62,7 @@ type CourseVm = {
   color: string;
   subject?: { name?: string; icon?: string | null; area?: string | null } | null;
   teacher?: {
+    id?: string;
     firstName?: string;
     fatherName?: string;
     name?: string;
@@ -183,7 +184,12 @@ type CourseVm = {
                           <span class="text-xs">{{ course.teacher.initials }}</span>
                         </span>
                       </span>
-                      Prof. {{ course.teacher.name }}
+                      @if (course.teacher.id && auth.hasPermission('VIEW_TEACHERS')) {
+                        Prof.
+                        <a class="link link-hover" [routerLink]="['/teachers', course.teacher.id]">{{ course.teacher.name }}</a>
+                      } @else {
+                        Prof. {{ course.teacher.name }}
+                      }
                     </span>
                   } @else {
                     <span class="text-ink-subtle">No hay docente asignado</span>

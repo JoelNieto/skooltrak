@@ -185,6 +185,7 @@ import type {
   StorePublicControllerPublicStoreProductsParams,
   StudentGradesControllerAverageCourseScoreForStudentParams,
   StudentGradesControllerFindByCourseIdParams,
+  StudentsControllerActivityParams,
   StudentsControllerFindAllParams,
   StudentsControllerFindManyStudentsCountParams,
   StudentsControllerGetAverageScoreForStudentParams,
@@ -4889,7 +4890,7 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
   }
 
 /**
- * @summary Update teacher
+ * @summary Update teacher: MANAGE_TEACHERS edits everything the caller can read; the teacher themself edits only their own fields (`sections.edit`)
  */
  teachersControllerUpdate<TData = void>(updateTeacherInput: UpdateTeacherInput, options?: HttpClientBodyOptions): Observable<TData>;
  teachersControllerUpdate<TData = void>(updateTeacherInput: UpdateTeacherInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
@@ -4996,7 +4997,41 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
   }
 
 /**
- * @summary Get teacher by id
+ * @summary The caller's own teacher id in their organization (404 when they have no teacher profile)
+ */
+ teachersControllerFindMine<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
+ teachersControllerFindMine<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ teachersControllerFindMine<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  teachersControllerFindMine<TData = void>(
+     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/teachers/me`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/teachers/me`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/teachers/me`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Get teacher by id: only the sections the caller's role allows, with a `sections` map
  */
  teachersControllerFindOne<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
  teachersControllerFindOne<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
@@ -5528,7 +5563,47 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
   }
 
 /**
- * @summary Get student by id
+ * @summary Profile activity log: who read the student's sensitive sections (admins only)
+ */
+ studentsControllerActivity<TData = void>(id: string,
+    params?: StudentsControllerActivityParams, options?: HttpClientBodyOptions): Observable<TData>;
+ studentsControllerActivity<TData = void>(id: string,
+    params?: StudentsControllerActivityParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ studentsControllerActivity<TData = void>(id: string,
+    params?: StudentsControllerActivityParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  studentsControllerActivity<TData = void>(
+    id: string,
+    params?: StudentsControllerActivityParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/students/${id}/activity`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/students/${id}/activity`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/students/${id}/activity`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
+    );
+  }
+
+/**
+ * @summary Get student by id: only the sections the caller's role allows, with a `sections` map
  */
  studentsControllerFindOne<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
  studentsControllerFindOne<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;

@@ -110,6 +110,8 @@ import type {
   DegreesControllerFindManyBySchoolIdParams,
   DirectPreferencesInput,
   DuplicateStudyPlanInput,
+  EmergencyContact,
+  EmergencyContactInput,
   FilesControllerFilesAccessibleParams,
   FilesControllerFilesForCourseParams,
   FilesControllerFilesOwnedParams,
@@ -5713,6 +5715,47 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
 
     return this.http.post<TData>(
       `/api/v1/students/${id}/attach-user`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Replace a student's emergency contacts (1 to 5, in call order) in one transaction; admins and staff only
+ */
+ studentsControllerReplaceEmergencyContacts<TData = EmergencyContact[]>(id: string,
+    emergencyContactInput: EmergencyContactInput[], options?: HttpClientBodyOptions): Observable<TData>;
+ studentsControllerReplaceEmergencyContacts<TData = EmergencyContact[]>(id: string,
+    emergencyContactInput: EmergencyContactInput[], options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ studentsControllerReplaceEmergencyContacts<TData = EmergencyContact[]>(id: string,
+    emergencyContactInput: EmergencyContactInput[], options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  studentsControllerReplaceEmergencyContacts<TData = EmergencyContact[]>(
+    id: string,
+    emergencyContactInput: EmergencyContactInput[], options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(
+      `/api/v1/students/${id}/emergency-contacts`,
+      emergencyContactInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(
+      `/api/v1/students/${id}/emergency-contacts`,
+      emergencyContactInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.put<TData>(
+      `/api/v1/students/${id}/emergency-contacts`,
+      emergencyContactInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

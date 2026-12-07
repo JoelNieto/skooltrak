@@ -187,6 +187,8 @@ async function main() {
             address: data.address,
             phone: data.phone,
             userId: user.id,
+            // BR-PPL-002.2: a student has at least one emergency contact.
+            emergencyContacts: { create: [{ name: 'Contacto de emergencia', phone: data.phone ?? '6000-0000', priority: 1 }] },
             // Course roster (ACA-001 BR .15): one PLAN enrollment per course of the group's plan.
             courseEnrollments: courseIds.length
               ? { create: courseIds.map((courseId) => ({ courseId, source: 'PLAN' as const })) }

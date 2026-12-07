@@ -99,6 +99,8 @@ export * from './degreesControllerDegreesBySchoolIdCountParams';
 export * from './degreesControllerFindManyBySchoolIdParams';
 export * from './directPreferencesInput';
 export * from './duplicateStudyPlanInput';
+export * from './emergencyContact';
+export * from './emergencyContactInput';
 export * from './feeKind';
 export * from './feeSchedule';
 export * from './filesControllerFilesAccessibleOrderDirection';

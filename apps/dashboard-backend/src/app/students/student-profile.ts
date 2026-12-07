@@ -192,7 +192,6 @@ export function unreadableFields(sections: StudentSections): string[] {
   if (sections.documentId !== 'full') fields.push('documentId');
   if (sections.birthDate !== 'full') fields.push('birthDate');
   if (sections.contact !== 'full') fields.push('address', 'phone');
-  if (sections.emergencyContacts !== 'full') fields.push('emergencyContactName', 'emergencyContactPhone');
   if (sections.health !== 'full') fields.push('bloodType', 'medicalNotes');
   if (sections.health === 'none') fields.push('allergies');
   return fields;

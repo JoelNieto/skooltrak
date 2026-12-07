@@ -26,6 +26,7 @@ export const TABLES = [
   'classGroupWeeklySchedule',
   'student',
   'parent',
+  'emergencyContact',
   'courseEnrollment',
   'studentClassGroupHistory',
   'habitMetric',

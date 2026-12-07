@@ -492,8 +492,6 @@ export function buildFamilies(ctx: Ctx): void {
         phone: phone(ctx),
         enrollmentStatus: 'ACTIVE',
         bloodType: ctx.rng.pick(['O+', 'O+', 'A+', 'B+', 'O-', 'AB+']),
-        emergencyContactName: '',
-        emergencyContactPhone: phone(ctx),
         userId: user?.id ?? null,
         createdAt: enrolledAt,
         updatedAt: enrolledAt,
@@ -534,7 +532,7 @@ export function buildFamilies(ctx: Ctx): void {
     }
 
     const firstEnrolled = family.children.reduce((min, c) => (c.createdAt < min ? c.createdAt : min), family.children[0].createdAt);
-    for (const g of plan.guardians) {
+    for (const [guardianIndex, g] of plan.guardians.entries()) {
       const user = g.login
         ? makeUser(ctx, {
             local: g.local ?? `${slug(g.firstName)}.${slug(g.fatherName)}`,
@@ -563,6 +561,20 @@ export function buildFamilies(ctx: Ctx): void {
       const guardian: DemoGuardian = { id: parent.id, name: `${g.firstName} ${g.fatherName}`, firstName: g.firstName, user };
       family.guardians.push(guardian);
       for (const child of family.children) ctx.world.join('_ParentToStudent', parent.id, child.id);
+      // The first guardians are the students' emergency contacts, in this order (PPL-002 FR .10).
+      if (guardianIndex < 2) {
+        for (const child of family.children) {
+          ctx.world.add('emergencyContact', {
+            studentId: child.id,
+            name: guardian.name,
+            relationship: g.relationship,
+            phone: parent.phone,
+            priority: guardianIndex + 1,
+            createdAt: firstEnrolled,
+            updatedAt: firstEnrolled,
+          });
+        }
+      }
       if (g.local && user && isStory) {
         ctx.personas.push({ who: `${guardian.name} (${g.relationship.toLowerCase()})`, email: user.email, role: 'PARENT', story: plan.story ?? '' });
       }

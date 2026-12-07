@@ -15,6 +15,10 @@ import { PrismaPg } from '@prisma/adapter-pg';
  * - Personal details (contact, birth date, medical) of students and teachers. Rosters, grades,
  *   chats, attendance and the rest include students and teachers everywhere; only their profile
  *   pages read these, through `STUDENT_PERSONAL_DETAILS` / `TEACHER_PERSONAL_DETAILS`.
+ * - A student's emergency contacts are a relation (`emergencyContacts`), which a query returns only when
+ *   it includes it: nothing includes it by default, and only the profile (sections allowing it) selects it.
+ *   The old `emergencyContactName` / `emergencyContactPhone` columns stay omitted and unused until a later
+ *   migration drops them (PPL-002 §5).
  *
  * Applied at runtime only: typing the client with it would ripple through every helper that takes
  * a plain `PrismaClient`. Result types therefore still list these fields; treat them as absent
@@ -46,8 +50,6 @@ export const STUDENT_PERSONAL_DETAILS = {
   bloodType: false,
   allergies: false,
   medicalNotes: false,
-  emergencyContactName: false,
-  emergencyContactPhone: false,
 } as const;
 
 /** `omit` for a teacher profile: brings back the personal details omitted by default. */

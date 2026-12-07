@@ -10,16 +10,19 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   Req,
   Res,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiBody, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { canSeeStudent, GradeAccessService, READ_DENIED } from '../grades/grade-access.service';
 import { GradesService } from '../grades/grades.service';
 import { CreateStudentInput } from './dto/create-student.input';
+import { EmergencyContactInput } from './dto/emergency-contact.input';
+import { EmergencyContact } from './entities/emergency-contact.entity';
 import { UpdateStudentInput } from './dto/update-student.input';
 import { Student } from './entities/student.entity';
 import { StudentSummary } from './entities/student-summary.entity';
@@ -166,6 +169,15 @@ export class StudentsController {
   @ApiOperation({ summary: 'Create student' })
   create(@Body() createStudentInput: CreateStudentInput) {
     return this.studentsService.create(createStudentInput).then((s) => enrichStudent(s as Student));
+  }
+
+  @Put(':id/emergency-contacts')
+  @RequirePermissions(Perm.MANAGE_STUDENTS)
+  @ApiOperation({ summary: "Replace a student's emergency contacts (1 to 5, in call order) in one transaction; admins and staff only" })
+  @ApiBody({ type: [EmergencyContactInput] })
+  @ApiOkResponse({ type: [EmergencyContact] })
+  replaceEmergencyContacts(@Param('id') id: string, @Body() body: EmergencyContactInput[]) {
+    return this.studentsService.replaceEmergencyContacts(id, body);
   }
 
   @Get(':id/activity')

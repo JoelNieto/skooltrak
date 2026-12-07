@@ -13,6 +13,7 @@ import type { ImportEntityType } from '@generated/prisma';
 import * as bcrypt from 'bcrypt';
 import { randomBytes, randomUUID } from 'crypto';
 import Papa from 'papaparse';
+import { importedEmergencyContact } from '../students/emergency-contacts';
 import { nextStudentCode } from '../students/student-code';
 
 export interface RowValidationResult {
@@ -453,6 +454,7 @@ export class ImportService {
         })
       : null;
 
+    const contact = importedEmergencyContact(data);
     // The student code comes from the organization's sequence, in the same transaction (PPL-002 BR .1).
     const createdStudent = await this.prisma.$transaction(async (tx) => tx.student.create({
       data: {
@@ -470,8 +472,8 @@ export class ImportService {
         bloodType: String(data.bloodType || ''),
         allergies: String(data.allergies || ''),
         medicalNotes: String(data.medicalNotes || ''),
-        emergencyContactName: String(data.emergencyContactName || ''),
-        emergencyContactPhone: String(data.emergencyContactPhone || ''),
+        // The single contact columns of the file become the first contact (PPL-002 §5); none when both are blank.
+        emergencyContacts: contact ? { create: [contact] } : undefined,
         userId: userId_,
         organizationId: job.organizationId,
         schoolId: job.schoolId,

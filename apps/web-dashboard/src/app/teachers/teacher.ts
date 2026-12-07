@@ -1,284 +1,288 @@
-import {
-  Badge,
-  Breadcrumbs,
-  Button,
-  Card,
-  CardBody,
-  Icon,
-  Loader,
-  UiTab,
-  UiTabContent,
-  UiTabList,
-  UiTabPanel,
-  UiTabs,
-} from '#/ui';
+import { Avatar, Badge, Breadcrumbs, Button, Card, CardBody, EmptyState, Icon, Loader } from '#/ui';
 import { DatePipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { hiddenSectionsMessage } from '../core/hidden-sections';
 import { PersonPhoto } from '../core/person-photo';
 import { ProfilePhotoEditor } from '../core/profile-photo-editor';
 import { isValidId } from '../core/validators';
-import { canEditTeacher, formatBirthday, hiddenTeacherSectionCount, TeacherSections } from './teacher-sections';
-
-/** REST `GET /api/v1/teachers/:id` payload: only the sections the caller's role allows. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type TeacherView = any;
+import {
+  courseMeta,
+  courseTitle,
+  displayName,
+  groupMeta,
+  homeroomChip,
+  memberSinceText,
+  personalNote,
+  photoCaption,
+  showsPersonalData,
+  TeacherCourseRow,
+  TeacherProfile,
+  teacherSubline,
+  viewerCrumb,
+} from './teacher-layout';
+import { formatBirthday, hiddenTeacherSectionCount, TeacherSections } from './teacher-sections';
 
 /** Fallback while the profile loads: nothing is shown that the server did not allow. */
 const NO_SECTIONS: TeacherSections = { photo: 'view', private: 'none', birthday: 'none', workEmail: false, courses: 'family', edit: 'none' };
 
+/**
+ * The teacher profile (PPL-003-S02 FR .1, .2, .4–.7): a header card, the office-hours strip and two columns
+ * (Sobre mí and Cursos y grupos; Contacto, Datos personales and Datos laborales) that stack on a narrow
+ * screen. The server decides what each row sees (`sections`), the header actions, the course rows and the
+ * role summary, so the page derives no role.
+ */
 @Component({
-  imports: [
-    Breadcrumbs,
-    Badge,
-    Card,
-    CardBody,
-    Button,
-    Loader,
-    RouterLink,
-    DatePipe,
-    PersonPhoto,
-    ProfilePhotoEditor,
-    UiTab,
-    UiTabContent,
-    UiTabList,
-    UiTabPanel,
-    UiTabs,
-    Icon,
-  ],
+  selector: 'app-teacher',
+  imports: [Avatar, Badge, Breadcrumbs, Button, Card, CardBody, DatePipe, EmptyState, Icon, Loader, PersonPhoto, ProfilePhotoEditor, RouterLink],
   template: `@defer {
       @if (teacherResource.hasValue() && teacherResource.value()?.id) {
         @let teacher = teacherResource.value()!;
-        @let sections = sectionsOf(teacher);
-        <ui-breadcrumbs
-          [items]="[{ label: 'Inicio', link: '/' }, { label: 'Docentes', link: '/teachers' }, { label: teacher.name }]"
-        />
-        <div uiCard class="mt-4">
-          <div uiCardBody class="flex flex-row justify-between items-center">
-            <div class="flex gap-2 items-center ">
-              <app-person-photo
-                [url]="avatarUrl()"
-                [name]="teacher.name"
-                [initials]="teacher.initials"
-                [color]="teacher.user?.color"
-              />
-              <div class="flex flex-col">
-                <div class="flex items-center gap-2">
-                  {{ teacher.name }}
-                  @if (sections.workEmail) {
-                    @if (teacher.user?.emailVerified) {
-                      <span uiBadge tone="success" size="sm" class="gap-1">
-                        <ui-icon name="circle-check" class="text-sm!" />
-                        Verificado
-                      </span>
-                    } @else {
-                      <span uiBadge tone="warning" size="sm" class="gap-1">
-                        <ui-icon name="clock" class="text-sm!" />
-                        Pendiente
+        @let sections = teacher.sections ?? noSections;
+        @let crumb = crumbOf(teacher);
+        <div class="mx-auto flex w-full max-w-[75rem] flex-col gap-6">
+          <ui-breadcrumbs [items]="[{ label: 'Inicio', link: '/' }, { label: crumb.label, link: crumb.link }, { label: teacher.name }]" />
+
+          <section uiCard aria-labelledby="teacher-name" data-testid="teacher-header">
+            <div uiCardBody>
+              <div class="flex flex-wrap items-start gap-6">
+                <div class="flex w-37 shrink-0 flex-col items-center gap-2">
+                  <div class="relative">
+                    <app-person-photo size="xl" [url]="avatarUrl()" [name]="teacher.name" [initials]="teacher.initials" [color]="teacher.user?.color" />
+                    @if (sections.photo === 'edit') {
+                      <button
+                        uiButton
+                        variant="secondary"
+                        iconOnly
+                        type="button"
+                        class="absolute -right-2 -bottom-2 min-h-11 min-w-11"
+                        aria-label="Cambiar foto"
+                        aria-controls="teacher-photo-panel"
+                        [attr.aria-expanded]="editingPhoto()"
+                        (click)="editingPhoto.set(!editingPhoto())"
+                      >
+                        <ui-icon name="camera" class="text-lg" />
+                      </button>
+                    }
+                  </div>
+                  <p class="text-center text-xs text-ink-muted" data-testid="photo-caption">{{ captionOf(teacher) }}</p>
+                </div>
+
+                <div class="flex min-w-0 flex-[1_1_16rem] flex-col gap-2">
+                  <h1 id="teacher-name" class="type-heading-lg">{{ nameOf(teacher) }}</h1>
+                  @if (sublineOf(teacher); as line) {
+                    <p class="text-ink-muted" data-testid="teacher-subline">{{ line }}</p>
+                  }
+                  <div class="flex flex-wrap items-center gap-2" data-testid="teacher-chips">
+                    @for (subject of teacher.subjects ?? []; track subject.id) {
+                      <span uiBadge tone="action">{{ subject.name }}</span>
+                    }
+                    @for (group of teacher.classGroups ?? []; track group.id) {
+                      <a uiBadge tone="neutral" [routerLink]="['/groups', group.id]">{{ homeroomChipOf(teacher, group.name) }}</a>
+                    }
+                    @if (teacher.acceptsParentMessages) {
+                      <span uiBadge tone="success" class="gap-1" data-testid="accepts-messages">
+                        <ui-icon name="circle-check" class="text-xs" />
+                        Recibe mensajes de familias
                       </span>
                     }
-                  }
+                  </div>
                 </div>
-                @if (sections.workEmail) {
-                  <span class="text-sm text-ink-subtle">{{ teacher.user?.email }}</span>
+
+                @if (teacher.actions?.length) {
+                  <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Acciones del perfil" data-testid="teacher-actions">
+                    @for (action of teacher.actions; track action.id; let first = $first) {
+                      <a uiButton class="min-h-11" [variant]="first ? 'primary' : 'secondary'" [routerLink]="action.link">{{ action.label }}</a>
+                    }
+                  </div>
                 }
               </div>
             </div>
-            <div class="flex gap-2 items-center">
-              @if (sections.photo === 'edit') {
-                <button
-                  uiButton
-                  size="sm"
-                  type="button"
-                  aria-label="Cambiar foto"
-                  [attr.aria-expanded]="editingPhoto()"
-                  (click)="editingPhoto.set(!editingPhoto())"
-                >
-                  <ui-icon name="image" />
-                </button>
-              }
-              @if (sections.edit === 'self') {
-                <a uiButton size="sm" routerLink="edit"> <ui-icon name="pencil" /> Editar mi perfil</a>
-              } @else if (canEdit(sections)) {
-                <a uiButton size="sm" routerLink="edit" aria-label="Editar docente"> <ui-icon name="pencil" /></a>
-              }
-              <button uiButton variant="primary" size="sm"><ui-icon name="message-circle" /></button>
-            </div>
-          </div>
-          @if (sections.photo === 'edit' && editingPhoto()) {
-            <div class="px-6 pb-4">
-              <app-profile-photo-editor
-                kind="teachers"
-                [personId]="teacher.id"
-                [name]="teacher.name"
-                [initials]="teacher.initials"
-                [color]="teacher.user?.color"
-                (changed)="photoResource.reload()"
-              />
+
+            @if (sections.photo === 'edit' && editingPhoto()) {
+              <div id="teacher-photo-panel" class="border-t border-line p-6">
+                <app-profile-photo-editor
+                  kind="teachers"
+                  [personId]="teacher.id"
+                  [name]="teacher.name"
+                  [initials]="teacher.initials"
+                  [color]="teacher.user?.color"
+                  (changed)="photoResource.reload()"
+                />
+              </div>
+            }
+            @if (hiddenMessage(); as message) {
+              <p class="px-6 pb-4 text-xs text-ink-subtle" data-testid="hidden-sections">{{ message }}</p>
+            }
+          </section>
+
+          @if (teacher.officeHours) {
+            <div role="note" class="flex items-center gap-3 rounded-xl border border-line bg-action-subtle px-4 py-3 text-sm text-ink" data-testid="office-hours">
+              <ui-icon name="clock" class="text-lg text-action" />
+              <p><strong class="font-semibold">Horario de atención:</strong> {{ teacher.officeHours }}</p>
             </div>
           }
-          @if (hiddenMessage(); as message) {
-            <p class="px-6 pb-4 text-xs text-ink-subtle" data-testid="hidden-sections">{{ message }}</p>
-          }
-        </div>
-        <div uiTabs class="mt-4 flex flex-col gap-4">
-          <div uiTabList [(selectedTab)]="tab" aria-label="Secciones del docente">
-            <button uiTab value="informacion-personal">Información Personal</button>
-            <button uiTab value="informacion-academica">Información Académica</button>
-          </div>
-          <div uiTabPanel uiCard value="informacion-personal" class="p-6">
-            <ng-template uiTabContent>
-              <div>
-                <div class="px-4 sm:px-0">
-                  <h3 class="text-base/7 font-semibold">Información Personal</h3>
-                  <p class="mt-1 max-w-2xl text-sm/6 text-ink-muted">Detalles personales y de contacto</p>
+
+          <div class="flex flex-wrap items-start gap-6">
+            <div class="flex min-w-0 flex-[999_1_32rem] flex-col gap-6">
+              <section uiCard aria-labelledby="about-title" data-testid="about">
+                <div uiCardBody>
+                  <div class="flex items-center justify-between gap-2">
+                    <h2 id="about-title" class="text-base/7 font-semibold">Sobre mí</h2>
+                    @if (teacher.about && teacher.viewer === 'self' && sections.edit !== 'none') {
+                      <a class="link link-primary inline-flex min-h-11 items-center text-sm" routerLink="edit">Editar</a>
+                    }
+                  </div>
+                  @if (teacher.about) {
+                    <p class="whitespace-pre-line text-sm/6 text-ink">{{ teacher.about }}</p>
+                  } @else if (teacher.viewer === 'self' && sections.edit !== 'none') {
+                    <a uiButton class="min-h-11 self-start" routerLink="edit"><ui-icon name="plus" /> Agregar</a>
+                  } @else {
+                    <p class="text-sm text-ink-muted">Aún no ha escrito su presentación.</p>
+                  }
                 </div>
-                <div class="mt-6 border-t border-line">
-                  <dl class="divide-y divide-line">
-                    <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                      <dt class="text-sm/6 font-medium text-ink-strong">Nombre completo</dt>
-                      <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                        {{ teacher.fullName }}
-                      </dd>
-                    </div>
-                    @if (sections.private === 'full') {
-                      <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                        <dt class="text-sm/6 font-medium text-ink-strong">Documento de identidad</dt>
-                        <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                          {{ teacher.private?.documentId }}
-                        </dd>
-                      </div>
-                      <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                        <dt class="text-sm/6 font-medium text-ink-strong">Fecha de nacimiento</dt>
-                        <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                          {{ teacher.private?.birthDate | date: 'dd/MM/yyyy' }}
-                        </dd>
-                      </div>
+              </section>
+
+              <section uiCard aria-labelledby="courses-title" data-testid="courses">
+                <div uiCardBody>
+                  <h2 id="courses-title" class="text-base/7 font-semibold">{{ sections.courses === 'family' ? 'Con tu familia' : 'Cursos y grupos' }}</h2>
+                  <ul class="flex flex-col divide-y divide-line">
+                    @for (row of teacher.courseRows ?? []; track row.courseId + (row.groupId ?? '')) {
+                      <li>
+                        <a class="flex min-h-11 items-center gap-3 py-3 hover:bg-surface-subtle" [routerLink]="['/courses', row.courseId]">
+                          <ui-avatar [name]="row.subject" [size]="40" />
+                          <span class="flex min-w-0 flex-col">
+                            <span class="text-sm font-medium text-ink-strong" data-testid="course-title">{{ titleOf(row) }}</span>
+                            @if (metaOf(row); as meta) {
+                              <span class="text-xs text-ink-muted" data-testid="course-meta">{{ meta }}</span>
+                            }
+                          </span>
+                        </a>
+                      </li>
                     }
-                    <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                      <dt class="text-sm/6 font-medium text-ink-strong">Género</dt>
-                      <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                        {{ teacher.gender === 'MALE' ? 'Masculino' : 'Femenino' }}
-                      </dd>
-                    </div>
-                    @if (sections.private === 'full') {
-                      <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                        <dt class="text-sm/6 font-medium text-ink-strong">Dirección</dt>
-                        <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                          {{ teacher.private?.address || 'No especificada' }}
-                        </dd>
-                      </div>
-                      <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                        <dt class="text-sm/6 font-medium text-ink-strong">Teléfono</dt>
-                        <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                          {{ teacher.private?.phoneNumber || 'No especificado' }}
-                        </dd>
-                      </div>
-                      <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                        <dt class="text-sm/6 font-medium text-ink-strong">Correo personal</dt>
-                        <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                          {{ teacher.private?.personalEmail || 'No especificado' }}
-                        </dd>
-                      </div>
+                    @for (group of teacher.classGroups ?? []; track group.id) {
+                      <li>
+                        <a class="flex min-h-11 items-center gap-3 py-3 hover:bg-surface-subtle" [routerLink]="['/groups', group.id]">
+                          <ui-avatar [name]="group.name" [size]="40" />
+                          <span class="flex min-w-0 flex-col">
+                            <span class="text-sm font-medium text-ink-strong" data-testid="group-title">Consejería · {{ group.name }}</span>
+                            <span class="text-xs text-ink-muted">{{ groupMetaOf(group) }}</span>
+                          </span>
+                        </a>
+                      </li>
                     }
-                    @if (sections.private !== 'full' && teacher.birthday) {
-                      <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                        <dt class="text-sm/6 font-medium text-ink-strong">Cumpleaños</dt>
-                        <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0" data-testid="birthday">
-                          {{ birthdayText(teacher.birthday) }}
-                        </dd>
-                      </div>
-                    }
-                    @if (teacher.about) {
-                      <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                        <dt class="text-sm/6 font-medium text-ink-strong">Acerca de</dt>
-                        <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                          {{ teacher.about }}
-                        </dd>
-                      </div>
-                    }
-                  </dl>
+                  </ul>
+                  @if (!teacher.courseRows?.length && !teacher.classGroups?.length) {
+                    <p class="text-sm text-ink-muted" data-testid="no-courses">
+                      {{ sections.courses === 'family' ? 'No hay cursos compartidos.' : 'Aún no tiene cursos ni grupos asignados.' }}
+                    </p>
+                  }
+                  @if (sections.courses === 'family') {
+                    <p class="text-xs text-ink-muted" data-testid="family-note">Solo ves los cursos que la docente da a tus hijos.</p>
+                  }
                 </div>
-              </div>
-            </ng-template>
-          </div>
-          <div uiTabPanel uiCard value="informacion-academica" class="p-6">
-            <ng-template uiTabContent>
-              <div>
-                <div class="px-4 sm:px-0">
-                  <h3 class="text-base/7 font-semibold">Información Académica</h3>
-                  <p class="mt-1 max-w-2xl text-sm/6 text-ink-muted">Materias, cursos y grupos asignados</p>
+              </section>
+            </div>
+
+            <div class="flex min-w-0 flex-[1_1_20rem] flex-col gap-6">
+              <section uiCard aria-labelledby="contact-title" data-testid="contact">
+                <div uiCardBody>
+                  <h2 id="contact-title" class="text-base/7 font-semibold">Contacto</h2>
+                  @if (sections.workEmail) {
+                    <dl class="text-sm">
+                      <dt class="text-ink-muted">Correo institucional</dt>
+                      <dd class="flex flex-wrap items-center gap-2 text-ink">
+                        <a class="link link-primary break-all" [href]="'mailto:' + teacher.user?.email">{{ teacher.user?.email }}</a>
+                        @if (teacher.user?.emailVerified) {
+                          <span uiBadge tone="success" size="sm" class="gap-1"><ui-icon name="circle-check" class="text-xs" /> Verificado</span>
+                        } @else {
+                          <span uiBadge tone="warning" size="sm" class="gap-1"><ui-icon name="clock" class="text-xs" /> Pendiente</span>
+                        }
+                      </dd>
+                    </dl>
+                  } @else {
+                    <p class="text-sm text-ink-muted">Escríbele por Skooltrak. Los datos personales del personal docente no se comparten.</p>
+                  }
                 </div>
-                <div class="mt-6 border-t border-line">
-                  <dl class="divide-y divide-line">
-                    <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                      <dt class="text-sm/6 font-medium text-ink-strong">Docente desde</dt>
-                      <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                        {{ teacher.teacherSince || 'No especificado' }}
-                      </dd>
+              </section>
+
+              @if (showsPersonal(teacher)) {
+                <section uiCard aria-labelledby="personal-title" data-testid="personal-data">
+                  <div uiCardBody>
+                    <div class="flex items-center justify-between gap-2">
+                      <h2 id="personal-title" class="text-base/7 font-semibold">Datos personales</h2>
+                      <span uiBadge tone="neutral" size="sm" class="gap-1"><ui-icon name="lock" class="text-xs" /> Privado</span>
                     </div>
-                    <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                      <dt class="text-sm/6 font-medium text-ink-strong">Horario de atención</dt>
-                      <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                        {{ teacher.officeHours || 'No especificado' }}
-                      </dd>
-                    </div>
-                    <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                      <dt class="text-sm/6 font-medium text-ink-strong">Miembro desde</dt>
-                      <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                        {{ teacher.memberSince ? (teacher.memberSince | date: 'dd/MM/yyyy') : 'No especificado' }}
-                      </dd>
-                    </div>
-                    <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                      <dt class="text-sm/6 font-medium text-ink-strong">Materias</dt>
-                      <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                        <div class="flex flex-wrap gap-2">
-                          @for (subject of teacher.subjects; track subject.id) {
-                            <span uiBadge>
-                              {{ subject.name }}
-                            </span>
-                          } @empty {
-                            <span class="text-sm/6 text-ink-muted"> No hay materias asignadas </span>
-                          }
+                    <dl class="divide-y divide-line text-sm">
+                      @if (sections.private === 'full') {
+                        <div class="grid gap-1 py-3">
+                          <dt class="text-ink-muted">Documento de identidad</dt>
+                          <dd class="text-ink">{{ teacher.private?.documentId }}</dd>
                         </div>
-                      </dd>
-                    </div>
-                    <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                      <dt class="text-sm/6 font-medium text-ink-strong">Cursos</dt>
-                      <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                        <div class="flex flex-wrap gap-2">
-                          @for (course of teacher.courses; track course.id) {
-                            <a uiBadge tone="action" [routerLink]="['/courses', course.id]">
-                              {{ course.name }}
-                            </a>
-                          } @empty {
-                            <span class="text-sm/6 text-ink-muted"> No hay cursos asignados </span>
-                          }
+                        <div class="grid gap-1 py-3">
+                          <dt class="text-ink-muted">Fecha de nacimiento</dt>
+                          <dd class="text-ink">{{ teacher.private?.birthDate | date: 'dd/MM/yyyy' }}</dd>
                         </div>
-                      </dd>
-                    </div>
-                    <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
-                      <dt class="text-sm/6 font-medium text-ink-strong">Grupos</dt>
-                      <dd class="mt-2 text-sm text-ink sm:col-span-2 sm:mt-0">
-                        <div class="flex flex-wrap gap-2">
-                          @for (group of teacher.classGroups; track group.id) {
-                            <a uiBadge [routerLink]="['/groups', group.id]">
-                              {{ group.name }}
-                            </a>
-                          } @empty {
-                            <span class="text-sm/6 text-ink-muted"> No hay grupos asignados </span>
-                          }
+                        <div class="grid gap-1 py-3">
+                          <dt class="text-ink-muted">Teléfono</dt>
+                          <dd class="text-ink">{{ teacher.private?.phoneNumber || 'No especificado' }}</dd>
                         </div>
-                      </dd>
-                    </div>
-                  </dl>
-                </div>
-              </div>
-            </ng-template>
+                        <div class="grid gap-1 py-3">
+                          <dt class="text-ink-muted">Correo personal</dt>
+                          <dd class="break-all text-ink">{{ teacher.private?.personalEmail || 'No especificado' }}</dd>
+                        </div>
+                        <div class="grid gap-1 py-3">
+                          <dt class="text-ink-muted">Dirección</dt>
+                          <dd class="text-ink">{{ teacher.private?.address || 'No especificada' }}</dd>
+                        </div>
+                      } @else if (teacher.birthday) {
+                        <div class="grid gap-1 py-3">
+                          <dt class="text-ink-muted">Cumpleaños</dt>
+                          <dd class="text-ink" data-testid="birthday">{{ birthdayText(teacher.birthday) }}</dd>
+                        </div>
+                      }
+                    </dl>
+                    @if (noteOf(teacher); as note) {
+                      <p class="text-xs text-ink-muted" data-testid="personal-note">{{ note }}</p>
+                    }
+                  </div>
+                </section>
+              }
+
+              @if (sections.workEmail) {
+                <section uiCard aria-labelledby="work-title" data-testid="work-data">
+                  <div uiCardBody>
+                    <h2 id="work-title" class="text-base/7 font-semibold">Datos laborales</h2>
+                    <dl class="divide-y divide-line text-sm">
+                      <div class="grid gap-1 py-3">
+                        <dt class="text-ink-muted">En la escuela</dt>
+                        <dd class="text-ink" data-testid="member-since">{{ memberSinceOf(teacher) }}</dd>
+                      </div>
+                      @if (teacher.roleSummary; as role) {
+                        <div class="grid gap-1 py-3" data-testid="role">
+                          <dt class="text-ink-muted">Rol y permisos</dt>
+                          <dd class="flex flex-col gap-2 text-ink">
+                            <span>{{ role.name }}{{ role.extraPermissions.length ? '' : ' · sin permisos extra' }}</span>
+                            @if (role.extraPermissions.length) {
+                              <span class="flex flex-wrap gap-1" aria-label="Permisos adicionales al rol Docente">
+                                @for (permission of role.extraPermissions; track permission) {
+                                  <span uiBadge size="sm" tone="info" class="font-mono">{{ permission }}</span>
+                                }
+                              </span>
+                            }
+                          </dd>
+                        </div>
+                      }
+                    </dl>
+                  </div>
+                </section>
+              }
+            </div>
           </div>
         </div>
+      } @else if (forbidden()) {
+        <lib-empty-state title="No tienes acceso a este docente" description="Solo ves a los docentes de tus hijos." icon="lock" />
       } @else {
         <div>No se encontró el docente</div>
       }
@@ -289,10 +293,9 @@ const NO_SECTIONS: TeacherSections = { photo: 'view', private: 'none', birthday:
     }`,
 })
 export default class Teacher {
-  /** Selected section; the tab list and panels follow it. */
-  readonly tab = signal('informacion-personal');
   public id = input.required<string>();
-  public teacherResource = httpResource<TeacherView>(() => {
+  protected readonly noSections = NO_SECTIONS;
+  public teacherResource = httpResource<TeacherProfile>(() => {
     if (!isValidId(this.id())) {
       return undefined;
     }
@@ -306,19 +309,55 @@ export default class Teacher {
 
   public avatarUrl = computed(() => (this.photoResource.hasValue() ? this.photoResource.value().url || null : null));
   public editingPhoto = signal(false);
+  public forbidden = computed(() => (this.teacherResource.error() as { status?: number } | undefined)?.status === 403);
 
-  /** What the server lets this caller see (PPL-001 FR .5); nothing until the profile has loaded. */
-  sectionsOf(teacher: TeacherView): TeacherSections {
-    return teacher?.sections ?? NO_SECTIONS;
+  crumbOf(teacher: TeacherProfile) {
+    return viewerCrumb(teacher.viewer);
+  }
+
+  captionOf(teacher: TeacherProfile) {
+    return photoCaption(teacher.viewer);
+  }
+
+  nameOf(teacher: TeacherProfile) {
+    return displayName(teacher);
+  }
+
+  sublineOf(teacher: TeacherProfile) {
+    return teacherSubline(teacher);
+  }
+
+  homeroomChipOf(teacher: TeacherProfile, groupName: string) {
+    return homeroomChip(teacher.gender, groupName);
+  }
+
+  titleOf(row: TeacherCourseRow) {
+    return courseTitle(row);
+  }
+
+  metaOf(row: TeacherCourseRow) {
+    return courseMeta(row);
+  }
+
+  groupMetaOf(group: { studentCount: number | null }) {
+    return groupMeta(group);
+  }
+
+  showsPersonal(teacher: TeacherProfile) {
+    return showsPersonalData({ sections: teacher.sections ?? NO_SECTIONS, birthday: teacher.birthday });
+  }
+
+  noteOf(teacher: TeacherProfile) {
+    return personalNote(teacher.viewer, teacher.sections ?? NO_SECTIONS);
+  }
+
+  memberSinceOf(teacher: TeacherProfile) {
+    return memberSinceText(teacher.memberSince);
   }
 
   /** *"14 de marzo"*: the day and month a colleague's teacher chose to share. */
   birthdayText(birthday: { day: number; month: number }): string {
     return formatBirthday(birthday);
-  }
-
-  canEdit(sections: TeacherSections): boolean {
-    return canEditTeacher(sections);
   }
 
   /** "N datos no se muestran a tu rol." under the header card; empty when nothing is hidden. */

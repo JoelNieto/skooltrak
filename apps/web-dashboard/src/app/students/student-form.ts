@@ -54,6 +54,30 @@ import {
   removeContact,
   CONTACTS_REQUIRED_MESSAGE,
 } from './student-emergency-contacts';
+import {
+  addHealthItem,
+  BLOOD_TYPES,
+  canAddHealthItem,
+  fileSizeLabel,
+  HEALTH_KINDS,
+  HEALTH_SEVERITIES,
+  healthBlocksSubmit,
+  healthChanges,
+  healthDraft,
+  HealthDraft,
+  healthFailedMessage,
+  healthItemIssues,
+  healthRequest,
+  KEEP_PLAN,
+  KIND_LABELS,
+  MAX_HEALTH_ITEMS,
+  PLAN_ACCEPT,
+  PlanChange,
+  planFileProblem,
+  removeHealthItem,
+  SavedHealth,
+  SEVERITY_LABELS,
+} from './student-health-editor';
 import { LeaveGuarded } from './student-form-leave';
 import { StudentProfile, StudentViewer } from './student-layout';
 
@@ -532,34 +556,151 @@ const STATE_TONES: Record<SectionState, string> = {
                 </header>
                 @if (canEditHealth()) {
                   <div class="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
-                    <ui-field label="Tipo de sangre" [field]="studentForm.bloodType" optional>
-                      <select uiSelect id="bloodType" class="min-h-11" [formField]="studentForm.bloodType">
+                    <div class="flex flex-col gap-1">
+                      <label for="bloodType" class="text-sm font-medium text-ink-strong">
+                        Tipo de sangre <span class="font-normal text-ink-muted">(opcional)</span>
+                      </label>
+                      <select uiSelect id="bloodType" class="min-h-11" [value]="health().bloodType" (change)="editBloodType($event)">
                         <option value="">---Seleccionar---</option>
-                        @for (type of bloodTypes; track type) {
-                          <option [value]="type">{{ type }}</option>
+                        @for (type of bloodTypeOptions(); track type) {
+                          <option [value]="type" [selected]="type === health().bloodType">{{ type }}</option>
                         }
                       </select>
-                    </ui-field>
-                    <ui-field label="Alergias" [field]="studentForm.allergies" optional>
-                      <input uiInput id="allergies" type="text" class="min-h-11" placeholder="Ej: Penicilina, maní, etc." [formField]="studentForm.allergies" />
-                    </ui-field>
-                    <ui-field class="col-span-full" label="Notas médicas" [field]="studentForm.medicalNotes" optional>
-                      <textarea
-                        uiInput
-                        id="medicalNotes"
-                        rows="3"
-                        placeholder="Condiciones médicas, medicamentos, etc."
-                        [formField]="studentForm.medicalNotes"
-                      ></textarea>
-                    </ui-field>
+                    </div>
                   </div>
+
+                  <fieldset class="flex flex-col gap-3">
+                    <legend class="text-sm font-semibold text-ink-strong">Alergias y condiciones</legend>
+                    <p class="text-xs text-ink-muted">
+                      Marca «Mostrar en el aula» en lo que los docentes del estudiante deben saber: verán solo el nombre y la severidad.
+                    </p>
+                    @if (health().items.length) {
+                      <ul class="flex flex-col gap-3" data-testid="health-items">
+                        @for (item of health().items; track item.key; let i = $index) {
+                          @let issues = healthIssues()[i];
+                          <li class="flex flex-wrap items-start gap-3 rounded-box bg-surface-2 p-3" [attr.data-testid]="'health-item-' + (i + 1)">
+                            <div class="flex min-w-0 flex-[0_1_9rem] flex-col gap-1">
+                              <label [attr.for]="'health-kind-' + i" class="text-xs font-medium text-ink-strong">Tipo</label>
+                              <select uiSelect class="min-h-11" [attr.id]="'health-kind-' + i" [value]="item.kind" (change)="editItem(i, 'kind', $event)">
+                                @for (kind of kinds; track kind) {
+                                  <option [value]="kind" [selected]="kind === item.kind">{{ kindLabels[kind] }}</option>
+                                }
+                              </select>
+                            </div>
+                            <div class="flex min-w-0 flex-[1_1_12rem] flex-col gap-1">
+                              <label [attr.for]="'health-name-' + i" class="text-xs font-medium text-ink-strong">Nombre</label>
+                              <input
+                                uiInput
+                                type="text"
+                                autocomplete="off"
+                                class="min-h-11"
+                                placeholder="Ej: Maní, asma"
+                                [attr.id]="'health-name-' + i"
+                                [attr.aria-invalid]="issues?.name ? 'true' : null"
+                                [value]="item.name"
+                                (input)="editItem(i, 'name', $event)"
+                              />
+                              @if (issues?.name) {
+                                <p class="text-xs text-error" role="alert">{{ issues?.name }}</p>
+                              }
+                            </div>
+                            <div class="flex min-w-0 flex-[0_1_9rem] flex-col gap-1">
+                              <label [attr.for]="'health-severity-' + i" class="text-xs font-medium text-ink-strong">Severidad</label>
+                              <select uiSelect class="min-h-11" [attr.id]="'health-severity-' + i" [value]="item.severity" (change)="editItem(i, 'severity', $event)">
+                                @for (severity of severities; track severity) {
+                                  <option [value]="severity" [selected]="severity === item.severity">{{ severityLabels[severity] }}</option>
+                                }
+                              </select>
+                            </div>
+                            <div class="flex min-h-11 shrink-0 items-center gap-2 self-end">
+                              <input
+                                type="checkbox"
+                                uiCheckbox
+                                [attr.id]="'health-show-' + i"
+                                [checked]="item.showInClassroom"
+                                (change)="editItem(i, 'showInClassroom', $event)"
+                              />
+                              <label [attr.for]="'health-show-' + i" class="text-sm text-ink-strong">Mostrar en el aula</label>
+                            </div>
+                            <button
+                              type="button"
+                              uiButton
+                              variant="ghost"
+                              class="min-h-11 min-w-11 shrink-0 self-end"
+                              [attr.aria-label]="'Quitar ' + (item.name.trim() || 'elemento ' + (i + 1))"
+                              (click)="removeItem(i)"
+                            >
+                              <ui-icon name="trash-2" />
+                            </button>
+                          </li>
+                        }
+                      </ul>
+                    } @else {
+                      <p class="text-sm text-ink-subtle" data-testid="health-empty">Sin alergias ni condiciones registradas.</p>
+                    }
+                    <div>
+                      <button type="button" uiButton variant="secondary" class="min-h-11" [disabled]="!canAddItem()" (click)="addItem()">
+                        Agregar alergia o condición
+                      </button>
+                    </div>
+                    @if (!canAddItem()) {
+                      <p class="text-xs text-ink-muted">Máximo {{ maxItems }} elementos.</p>
+                    }
+                  </fieldset>
+
+                  <div class="flex flex-col gap-1">
+                    <label for="medications" class="text-sm font-medium text-ink-strong">
+                      Medicamentos <span class="font-normal text-ink-muted">(opcional)</span>
+                    </label>
+                    <textarea
+                      uiInput
+                      id="medications"
+                      rows="3"
+                      placeholder="Medicamentos que toma o que puede necesitar, con la dosis."
+                      [value]="health().medications"
+                      (input)="editMedications($event)"
+                    ></textarea>
+                  </div>
+
+                  <div class="flex flex-col gap-2" data-testid="health-plan">
+                    <label for="emergencyPlan" class="text-sm font-medium text-ink-strong">
+                      Plan de emergencia <span class="font-normal text-ink-muted">(PDF, JPG o PNG, hasta 10 MB; opcional)</span>
+                    </label>
+                    @if (planStatus(); as status) {
+                      <p class="flex flex-wrap items-center gap-2 text-sm text-ink-strong" data-testid="plan-status">
+                        <ui-icon name="file-text" class="text-ink-muted" />
+                        <span>{{ status.text }}</span>
+                        @if (status.undo) {
+                          <button type="button" uiButton variant="ghost" class="min-h-11" (click)="undoPlan()">{{ status.undo }}</button>
+                        }
+                        @if (status.remove) {
+                          <button type="button" uiButton variant="ghost" class="min-h-11" (click)="removePlan()">Quitar plan</button>
+                        }
+                      </p>
+                    }
+                    <input
+                      id="emergencyPlan"
+                      type="file"
+                      class="file-input min-h-11 w-full max-w-md"
+                      [attr.accept]="planAccept"
+                      [attr.aria-invalid]="planError() ? 'true' : null"
+                      (change)="pickPlan($event)"
+                    />
+                    @if (planError(); as message) {
+                      <p class="text-sm text-error" role="alert" data-testid="plan-file-error">{{ message }}</p>
+                    }
+                  </div>
+
+                  @if (healthError(); as message) {
+                    <p class="text-sm text-error" role="alert" data-testid="health-error">{{ message }}</p>
+                  }
                 } @else {
                   <div class="flex items-start gap-3 rounded-box bg-surface-2 p-4" data-testid="health-locked">
                     <ui-icon name="lock" class="mt-0.5 text-lg text-ink-muted" />
                     <div class="flex flex-col gap-1">
-                      <p class="text-sm font-semibold text-ink-strong">No tienes permiso para ver ni editar la salud del estudiante</p>
+                      <p class="text-sm font-semibold text-ink-strong">No tienes permiso para ver ni editar la salud del estudiante.</p>
                       <p class="text-sm text-ink-muted">
-                        Enfermería completa esta sección. Las alertas para el aula se verán en el perfil cuando las registren.
+                        Enfermería completa esta sección. Las alertas para el aula se ven en el perfil.
                       </p>
                     </div>
                   </div>
@@ -610,7 +751,6 @@ export default class StudentForm implements LeaveGuarded {
     { value: 'CANDIDATE', label: 'Candidato' },
     { value: 'RETIRED', label: 'Retirado' },
   ];
-  protected readonly bloodTypes = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 
   public isEditMode = computed(() => !!this.id());
   public isSaving = signal(false);
@@ -727,6 +867,86 @@ export default class StudentForm implements LeaveGuarded {
     this.copyOpen.set(false);
   }
 
+  // --- Health (FR .11): its own record, saved through its own endpoint after the student ---
+  protected readonly kinds = HEALTH_KINDS;
+  protected readonly severities = HEALTH_SEVERITIES;
+  protected readonly kindLabels = KIND_LABELS;
+  protected readonly severityLabels = SEVERITY_LABELS;
+  protected readonly maxItems = MAX_HEALTH_ITEMS;
+  protected readonly planAccept = PLAN_ACCEPT;
+  protected health = signal<HealthDraft>(healthDraft(null));
+  /** The record as the server holds it. */
+  #savedHealth = signal<SavedHealth | null>(null);
+  /** The plan file the user picked, or removed; nothing travels until the save. */
+  protected planChange = signal<PlanChange>(KEEP_PLAN);
+  protected healthError = signal<string | null>(null);
+  protected planError = signal<string | null>(null);
+  private healthAttempted = signal(false);
+  protected canAddItem = computed(() => canAddHealthItem(this.health().items));
+  /** The eight types, plus a legacy value the record already holds. */
+  protected bloodTypeOptions = computed<string[]>(() => {
+    const current = this.health().bloodType;
+    return current && !(BLOOD_TYPES as readonly string[]).includes(current) ? [...BLOOD_TYPES, current] : [...BLOOD_TYPES];
+  });
+  protected healthIssues = computed(() => {
+    const show = this.healthAttempted();
+    return this.health().items.map((item) => (show ? healthItemIssues(item) : {}));
+  });
+  /** What the plan field says: the saved file, the picked one, or the pending removal. */
+  protected planStatus = computed<{ text: string; undo?: string; remove?: boolean } | null>(() => {
+    const change = this.planChange();
+    if (change.kind === 'replace') return { text: `${change.file.name} (${fileSizeLabel(change.file.size)}) se sube al guardar`, undo: 'Cancelar' };
+    if (change.kind === 'remove') return { text: 'El plan se quitará al guardar', undo: 'Deshacer' };
+    const saved = this.#savedHealth()?.emergencyPlan;
+    return saved ? { text: saved.name, remove: true } : null;
+  });
+  private planFile: File | null = null;
+
+  protected editBloodType(event: Event): void {
+    const bloodType = (event.target as HTMLSelectElement).value;
+    this.health.update((h) => ({ ...h, bloodType }));
+  }
+  protected editMedications(event: Event): void {
+    const medications = (event.target as HTMLTextAreaElement).value;
+    this.healthError.set(null);
+    this.health.update((h) => ({ ...h, medications }));
+  }
+  protected editItem(index: number, field: 'kind' | 'name' | 'severity' | 'showInClassroom', event: Event): void {
+    const target = event.target as HTMLInputElement;
+    const value = field === 'showInClassroom' ? target.checked : target.value;
+    this.healthError.set(null);
+    this.health.update((h) => ({ ...h, items: h.items.map((item, i) => (i === index ? { ...item, [field]: value } : item)) }));
+  }
+  protected addItem(): void {
+    this.health.update((h) => ({ ...h, items: addHealthItem(h.items) }));
+    const index = this.health().items.length - 1;
+    queueMicrotask(() => this.host.nativeElement.querySelector<HTMLElement>(`#health-name-${index}`)?.focus());
+  }
+  protected removeItem(index: number): void {
+    this.health.update((h) => ({ ...h, items: removeHealthItem(h.items, index) }));
+  }
+  protected pickPlan(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    const problem = planFileProblem(file);
+    this.planError.set(problem);
+    if (problem) return;
+    this.planFile = file;
+    this.planChange.set({ kind: 'replace', file });
+  }
+  protected removePlan(): void {
+    this.planError.set(null);
+    this.planFile = null;
+    this.planChange.set({ kind: 'remove' });
+  }
+  protected undoPlan(): void {
+    this.planError.set(null);
+    this.planFile = null;
+    this.planChange.set(KEEP_PLAN);
+  }
+
   protected studentCode = computed(() => (this.isEditMode() ? (this.studentResource.value()?.studentCode ?? '') : STUDENT_CODE_PENDING));
   protected hasAccess = computed(() => !!this.studentResource.value()?.userId);
   protected accountEmail = computed(() => this.studentResource.value()?.email ?? '');
@@ -787,7 +1007,10 @@ export default class StudentForm implements LeaveGuarded {
 
   /** FR .6: how many fields differ from what is saved. */
   protected unsavedCount = computed(
-    () => changedFields(this.#saved(), this.model()).length + (this.canEditContacts() ? contactChanges(this.#savedContacts(), this.contacts()) : 0),
+    () =>
+      changedFields(this.#saved(), this.model()).length +
+      (this.canEditContacts() ? contactChanges(this.#savedContacts(), this.contacts()) : 0) +
+      (this.canEditHealth() ? healthChanges(this.#savedHealth(), this.health(), this.planChange()) : 0),
   );
   protected unsavedText = computed(() => unsavedLabel(this.unsavedCount()));
   protected cancelLink = computed(() => (this.isEditMode() ? ['/students', this.id()] : ['/students']));
@@ -816,14 +1039,17 @@ export default class StudentForm implements LeaveGuarded {
         phone: student.phone ?? '',
         enrollmentStatus: student.enrollmentStatus ?? 'ACTIVE',
         address: student.address ?? '',
-        bloodType: student.bloodType ?? '',
-        allergies: student.allergies ?? '',
-        medicalNotes: student.medicalNotes ?? '',
       };
       this.#model.set(loaded);
       this.#saved.set(loaded);
       this.#savedContacts.set(student.emergencyContacts ?? []);
       this.contacts.set(contactDrafts(student.emergencyContacts));
+      // Only the full record is editable; an alerts row has no form for it.
+      const health = student.sections.health === 'full' ? (student.health ?? null) : null;
+      this.#savedHealth.set(health);
+      this.health.set(healthDraft(health));
+      this.planChange.set(KEEP_PLAN);
+      this.planFile = null;
       // "Agregar" on the profile opens the form at this section.
       const target = this.route.snapshot.fragment;
       if (target && FORM_SECTIONS.some((section) => `section-${section.id}` === target)) {
@@ -906,6 +1132,39 @@ export default class StudentForm implements LeaveGuarded {
     element?.focus();
   }
 
+  /** Saves the health record (uploading a new plan first); on failure shows the reason and keeps what was typed. */
+  private async saveHealth(studentId: string): Promise<boolean> {
+    const plan = this.planChange();
+    try {
+      let uploaded: { storageKey: string; name: string } | undefined;
+      if (plan.kind === 'replace' && this.planFile) {
+        const file = this.planFile;
+        const { uploadUrl, storageKey } = await firstValueFrom(
+          this.http.post<{ uploadUrl: string; storageKey: string }>(`/api/v1/students/${studentId}/health/plan-upload-url`, {
+            mimeType: file.type,
+            size: file.size,
+          }),
+        );
+        const response = await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
+        if (!response.ok) throw new Error('No se pudo subir el plan de emergencia.');
+        uploaded = { storageKey, name: file.name };
+      }
+      const stored = await firstValueFrom(
+        this.http.put<SavedHealth>(`/api/v1/students/${studentId}/health`, healthRequest(this.health(), plan, uploaded)),
+      );
+      this.#savedHealth.set(stored ?? null);
+      this.health.set(healthDraft(stored));
+      this.planChange.set(KEEP_PLAN);
+      this.planFile = null;
+      return true;
+    } catch (error) {
+      const { message } = mapSaveError(error);
+      this.healthError.set(message);
+      this.toasts.showError(healthFailedMessage(message));
+      return false;
+    }
+  }
+
   /** Moves the focus to the first contact field that needs filling. */
   private focusFirstInvalidContact(): void {
     const list = this.contacts();
@@ -920,6 +1179,14 @@ export default class StudentForm implements LeaveGuarded {
     event.preventDefault();
     this.#serverErrors.set({});
     this.contactsAttempted.set(true);
+    this.healthAttempted.set(true);
+    if (this.canEditHealth() && healthBlocksSubmit(this.health())) {
+      // A row without a name is refused here, before anything is sent.
+      this.current.set('health');
+      await submit(this.studentForm, async () => undefined);
+      this.host.nativeElement.querySelector<HTMLElement>(`#health-name-${this.health().items.findIndex((i) => !i.name.trim())}`)?.focus();
+      return;
+    }
     if (this.canEditContacts() && contactsBlockSubmit(this.isEditMode(), this.#savedContacts(), this.contacts())) {
       // BR .5: refuse before sending anything, as the other required fields do.
       this.contactsError.set(contactsRequest(this.contacts()).length ? null : CONTACTS_REQUIRED_MESSAGE);
@@ -937,7 +1204,6 @@ export default class StudentForm implements LeaveGuarded {
       const model = this.model();
       const request = studentRequest(model, {
         absent: this.absentFields(),
-        canEditHealth: this.canEditHealth(),
         // On update only the changed fields travel, so the server checks just those.
         only: this.isEditMode() ? new Set<string>(changedFields(this.#saved(), model)) : undefined,
       });
@@ -970,6 +1236,20 @@ export default class StudentForm implements LeaveGuarded {
           this.contactsError.set(message);
           this.toasts.showError(contactsFailedMessage(message));
           this.focusFirstInvalidContact();
+          return;
+        }
+      }
+
+      // Health goes after the record and the contacts (its own endpoint). If it fails the student stays saved: on edit
+      // the page stays with the message; a new student's page opens at this section so a retry doesn't create a duplicate.
+      if (studentId && this.canEditHealth() && healthChanges(this.#savedHealth(), this.health(), this.planChange()) > 0) {
+        if (!(await this.saveHealth(studentId))) {
+          if (!this.isEditMode()) {
+            this.leaving = true;
+            await this.router.navigate(['/students', studentId, 'edit'], { fragment: 'section-health' });
+          } else {
+            this.current.set('health');
+          }
           return;
         }
       }

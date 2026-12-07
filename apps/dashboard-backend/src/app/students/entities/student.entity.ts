@@ -4,6 +4,7 @@ import { ClassGroup } from '../../class-groups/entities/class-group.entity';
 import { Course } from '../../courses/entities/course.entity';
 import { Parent } from '../../parents/entities/parent.entity';
 import { EmergencyContact } from './emergency-contact.entity';
+import { StudentProfileHealth } from './student-health.entity';
 import { StudentGrade } from '../../student-grades/entities/student-grade.entity';
 
 export class StudentSubmissionFile {
@@ -61,10 +62,13 @@ export class Student
 
     enrollmentStatus: $Enums.EnrollmentStatus;
 
+    /** @deprecated Replaced by the structured health record (`health`); no longer read or written. The column goes in a later migration (PPL-002-S04). */
     bloodType: string;
 
+    /** @deprecated See `bloodType`. */
     allergies: string;
 
+    /** @deprecated See `bloodType`. */
     medicalNotes: string;
 
     /** @deprecated Replaced by `emergencyContacts`; no longer read or written. The column goes in a later migration (PPL-002 §5). */
@@ -75,6 +79,9 @@ export class Student
 
     /** Present when the caller's row reads emergency contacts (admin, staff, teacher, guardian); ordered by priority. */
     emergencyContacts?: EmergencyContact[];
+
+    /** Classroom alerts, plus the full record for rows with full health access (PPL-002 FR .11, BR .7); absent without health access. */
+    health?: StudentProfileHealth;
 
     studentGrades: StudentGrade[];
 

@@ -6,7 +6,7 @@
 
 import { CONTACTS_REQUIRED_MESSAGE } from './student-emergency-contacts';
 
-/** The sections of this slice; Apoyos (7) joins with PPL-002-S05. */
+/** The sections of this slice; Apoyos (7) joins with PPL-002-S05. Salud (6) is saved through its own endpoint, like the contacts. */
 export type FormSectionId = 'photo' | 'identity' | 'enrollment' | 'family' | 'emergency' | 'health';
 
 export interface FormSection {
@@ -48,7 +48,7 @@ export const FORM_SECTIONS: readonly FormSection[] = [
     title: 'Contactos de emergencia',
     description: 'En orden de llamada. Los docentes del estudiante los ven en salidas y emergencias.',
   },
-  { id: 'health', number: 6, label: 'Salud', title: 'Salud', description: 'Datos médicos relevantes del estudiante.' },
+  { id: 'health', number: 6, label: 'Salud', title: 'Salud', description: 'Alergias y condiciones, medicamentos y plan de emergencia. Lo que marques «Mostrar en el aula» lo ven los docentes.' },
 ];
 
 /** What the form edits. Dates are `YYYY-MM-DD`. `accessEmail` is only for the "Crear acceso" checkbox. */
@@ -70,9 +70,6 @@ export interface StudentFormModel {
   createAccess: boolean;
   accessEmail: string;
   address: string;
-  bloodType: string;
-  allergies: string;
-  medicalNotes: string;
 }
 
 export type FormField = keyof StudentFormModel;
@@ -94,9 +91,6 @@ export const EMPTY_STUDENT_FORM: StudentFormModel = {
   createAccess: false,
   accessEmail: '',
   address: '',
-  bloodType: '',
-  allergies: '',
-  medicalNotes: '',
 };
 
 /** Which section holds each field, in the order the form shows them (the first invalid one takes the focus). */
@@ -117,9 +111,6 @@ export const FIELD_SECTIONS: Record<FormField, FormSectionId> = {
   createAccess: 'enrollment',
   accessEmail: 'enrollment',
   address: 'family',
-  bloodType: 'health',
-  allergies: 'health',
-  medicalNotes: 'health',
 };
 
 export const FORM_FIELD_ORDER = Object.keys(FIELD_SECTIONS) as FormField[];
@@ -130,15 +121,9 @@ export const PROFILE_SECTION_FIELDS = [
   'birthDate',
   'address',
   'phone',
-  'bloodType',
-  'allergies',
-  'medicalNotes',
   // The contact list is held apart from the model (see `student-emergency-contacts.ts`).
   'emergencyContacts',
 ] as const satisfies readonly (FormField | 'emergencyContacts')[];
-
-/** Fields of the Salud section, never sent when the caller can't edit health. */
-export const HEALTH_FIELDS = ['bloodType', 'allergies', 'medicalNotes'] as const satisfies readonly FormField[];
 
 /** Fields that exist only in the form: they are not part of the student record. */
 const FORM_ONLY_FIELDS = ['studyPlanId', 'createAccess', 'accessEmail'] as const satisfies readonly FormField[];
@@ -325,13 +310,12 @@ export function firstInvalidField(fields: Iterable<FormField>): FormField | null
  */
 export function studentRequest(
   model: StudentFormModel,
-  options: { absent: ReadonlySet<string>; canEditHealth: boolean; /** On update: only these fields are sent. */ only?: ReadonlySet<string> },
+  options: { absent: ReadonlySet<string>; /** On update: only these fields are sent. */ only?: ReadonlySet<string> },
 ): Record<string, unknown> {
   const request: Record<string, unknown> = {};
   for (const field of FORM_FIELD_ORDER) {
     if ((FORM_ONLY_FIELDS as readonly string[]).includes(field)) continue;
     if (options.absent.has(field)) continue;
-    if (!options.canEditHealth && (HEALTH_FIELDS as readonly string[]).includes(field)) continue;
     request[field] = model[field];
   }
   request['classGroupId'] = model.classGroupId || null;

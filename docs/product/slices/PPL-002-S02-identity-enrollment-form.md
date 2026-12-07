@@ -70,11 +70,16 @@ Scenario: unsaved changes
 - **Code:** the sequence is per organization across years. Only the year part changes: `ALU-2026-0142` is followed by `ALU-2027-0143`.
   - It's an atomic upsert. When an organization has no sequence row yet, it starts at the student count + 1.
   - The backfill was checked on in-memory Postgres with sample rows.
-- **PK** is detected from the group's study plan and degree names: `PK`, `Pre-K`, `Prekinder`, `Pre-Kínder`, ignoring case and accents. Plain `Kínder` doesn't match. The server is the authority.
+- **PK** is detected from the group's study plan and degree names: `PK`, `Pre-K`, `Prekinder`, `Pre-Kínder`, ignoring case and accents. `Kínder` and `Kinder` count as PK too, as a whole word, so `Kinder 2` matches but `Kinderland Academy` and `Kindergarten` don't (decided 2026-12-07). The server is the authority.
 - **Required fields:**
   - The study plan comes from the group, so the API requires the group (unless the student is a candidate).
-  - Update checks the stored values merged with the changes, so a record that was already incomplete must be completed before it can be saved.
+  - **On create**, every required field is checked.
+  - **On update**, only the fields the request carries are checked (decided 2026-12-07):
+    - Clearing a required field (an empty `documentId`, say) answers `400`; a field the request leaves out isn't checked, even if it's empty in the database. So an incomplete legacy record saves when other fields change.
+    - The group goes with the status: if the request touches either, that pair is checked, with the stored value standing in for the one it doesn't carry. Changing the status to anything but `CANDIDATE` while the group is empty answers `400` with `classGroupId`.
   - CSV import keeps its own validation.
 - **Form:**
   - The Familia section lists the linked guardians read-only and links to the parents page; the old form had no guardian-linking UI to move.
+  - **Client rule:** on create the form blocks on every required field. On edit it blocks only on fields the user changed or cleared, and on the plan and group when the status, plan or group changed (unless the student is a candidate). What a legacy record lacks stays a warning: the section reads *Falta* and the field is flagged, but saving other changes is allowed. An update sends only the changed fields, so the server checks just those.
   - Health is locked unless the caller has full health access, and its fields are then never sent.
+- **Logging:** `StudentsService.create` no longer logs the student payload (names, document, health and emergency data). After the create it logs only `Student {id} created in organization {organizationId}`. `update` and the CSV import never logged payloads; their remaining logs carry an email address or an error object only.

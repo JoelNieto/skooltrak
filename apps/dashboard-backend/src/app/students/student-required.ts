@@ -22,9 +22,40 @@ export function missingStudentFields(
   });
 }
 
+type StudentValues = Partial<Record<RequiredStudentField, unknown>> & { enrollmentStatus?: string | null };
+
+function isBlank(value: unknown): boolean {
+  return value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
+}
+
+/**
+ * What an update request leaves invalid (BR-PPL-002.2). Only the fields the request carries are checked: sending
+ * one empty is refused, while a field it leaves out isn't, even if the stored record lacks it, so an incomplete
+ * legacy record can still be saved. The group goes with the status: a request that touches either checks that
+ * pair, using the stored value for the one it doesn't carry. `current` is read lazily, only for that pair.
+ */
+export async function missingOnUpdate(
+  request: StudentValues,
+  current: () => Promise<Pick<StudentValues, 'classGroupId' | 'enrollmentStatus'>>,
+): Promise<RequiredStudentField[]> {
+  const missing: RequiredStudentField[] = REQUIRED_STUDENT_FIELDS.filter(
+    (field) => field !== 'classGroupId' && request[field] !== undefined && isBlank(request[field]),
+  );
+  if (request.classGroupId !== undefined || request.enrollmentStatus !== undefined) {
+    const stored = await current();
+    const status = request.enrollmentStatus !== undefined ? request.enrollmentStatus : stored.enrollmentStatus;
+    const group = request.classGroupId !== undefined ? request.classGroupId : stored.classGroupId;
+    if (status !== 'CANDIDATE' && isBlank(group)) missing.push('classGroupId');
+  }
+  return REQUIRED_STUDENT_FIELDS.filter((field) => missing.includes(field));
+}
+
 /** `400` listing `missingFields`, so the form can mark each field and the section that holds it. */
 export function assertStudentComplete(student: Parameters<typeof missingStudentFields>[0]): void {
-  const missingFields = missingStudentFields(student);
+  throwIfMissing(missingStudentFields(student));
+}
+
+export function throwIfMissing(missingFields: RequiredStudentField[]): void {
   if (missingFields.length) {
     throw new BadRequestException({ statusCode: 400, error: 'Bad Request', message: REQUIRED_FIELDS_MESSAGE, missingFields });
   }

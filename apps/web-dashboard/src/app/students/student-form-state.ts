@@ -174,6 +174,29 @@ export function missingRequired(
   return FORM_FIELD_ORDER.filter((field) => wanted.includes(field) && isBlank(model[field]));
 }
 
+/**
+ * What stops a save (BR .2). A new record needs every required field. An edit checks only what the user
+ * changed or cleared, so an incomplete legacy record still saves when other fields change (`missingRequired`
+ * still lists what it lacks, as a warning). The plan and the group go with the status: changing any of the
+ * three asks for them, unless the student is a candidate. The access email is checked whenever it applies.
+ * This mirrors the server, which checks the fields the request carries (`missingOnUpdate`).
+ */
+export function blockingRequired(
+  model: Pick<StudentFormModel, FormField>,
+  saved: Pick<StudentFormModel, FormField> | null,
+  options: { absent?: ReadonlySet<string>; accessChecked?: boolean } = {},
+): FormField[] {
+  const missing = missingRequired(model, options);
+  if (!saved) return missing;
+  const changed = new Set(changedFields(saved as StudentFormModel, model as StudentFormModel));
+  const enrollmentTouched = changed.has('classGroupId') || changed.has('studyPlanId') || changed.has('enrollmentStatus');
+  return missing.filter((field) => {
+    if (field === 'accessEmail') return true;
+    if (field === 'studyPlanId' || field === 'classGroupId') return enrollmentTouched;
+    return changed.has(field);
+  });
+}
+
 function isBlank(value: string | boolean): boolean {
   return typeof value === 'string' ? value.trim() === '' : !value;
 }
@@ -234,8 +257,8 @@ export const STUDENT_CODE_PENDING = 'Se asigna al guardar';
 /** BR .3: the API's refusal for a PK student; the checkbox sits next to it. */
 export const PK_NO_ACCESS = 'Los estudiantes de PK no tienen acceso propio.';
 
-/** `pk`, `pk4`, `pre-k`, `prek`, `pre kinder`, `Pre-Kínder`; not `Kínder` alone. Mirrors the server's rule. */
-const PK_PATTERN = /\b(pk\d*|pre[\s-]?k(inder)?)\b/;
+/** `pk`, `pk4`, `pre-k`, `prek`, `pre kinder`, `Pre-Kínder`, `Kínder` / `Kinder` as a word (not `Kinderland`). Mirrors the server's rule. */
+const PK_PATTERN = /\b(pk\d*|pre[\s-]?k(inder)?|kinder)\b/;
 
 export interface PlanNames {
   name?: string | null;
@@ -296,10 +319,13 @@ export function firstInvalidField(fields: Iterable<FormField>): FormField | null
   return FORM_FIELD_ORDER.find((field) => invalid.has(field)) ?? null;
 }
 
-/** The request body of the record: the form-only fields stay out and hidden sections are never sent. */
+/**
+ * The request body of the record: the form-only fields stay out and hidden sections are never sent. An update
+ * sends `only` the changed fields, so the server checks just those (BR .2).
+ */
 export function studentRequest(
   model: StudentFormModel,
-  options: { absent: ReadonlySet<string>; canEditHealth: boolean },
+  options: { absent: ReadonlySet<string>; canEditHealth: boolean; /** On update: only these fields are sent. */ only?: ReadonlySet<string> },
 ): Record<string, unknown> {
   const request: Record<string, unknown> = {};
   for (const field of FORM_FIELD_ORDER) {
@@ -312,5 +338,8 @@ export function studentRequest(
   request['birthDate'] = model.birthDate ? new Date(model.birthDate) : undefined;
   request['enrolledAt'] = model.enrolledAt ? new Date(model.enrolledAt) : null;
   if (options.absent.has('birthDate')) delete request['birthDate'];
+  if (options.only) {
+    for (const key of Object.keys(request)) if (!options.only.has(key)) delete request[key];
+  }
   return request;
 }

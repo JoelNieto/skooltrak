@@ -119,6 +119,19 @@ export function contactChanges(saved: readonly SavedContact[] | null | undefined
   return changes;
 }
 
+/**
+ * Whether an incomplete contact list stops the submit. On create the list is required; on edit only a list the
+ * user changed is validated, so a legacy student with an empty or incomplete list still saves other fields.
+ */
+export function contactsBlockSubmit(
+  isEdit: boolean,
+  saved: readonly SavedContact[] | null | undefined,
+  list: readonly ContactDraft[],
+): boolean {
+  if (!contactsMissing(list)) return false;
+  return !isEdit || contactChanges(saved, list) > 0;
+}
+
 /** The toast when the record saved and the contacts did not (the contacts are saved after the record). */
 export function contactsFailedMessage(reason: string | null): string {
   return `Los datos del estudiante se guardaron, pero no los contactos de emergencia${reason ? `: ${reason}` : '.'}`;

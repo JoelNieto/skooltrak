@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [PPL-002](../frd/PPL-002-student-profile-and-form.md) |
 | **Implements** | FR-PPL-002.10 · BR-PPL-002.2 (emergency contact), .5 |
-| **Status** | In progress |
+| **Status** | Ready for review |
 | **Branch** | `claude/PPL-002-S03-emergency-contacts` (stacked on S02, #197) |
 | **Estimate** | ≤ 2 days |
 
@@ -56,3 +56,12 @@ Scenario: teacher view
 - [ ] Acceptance criteria pass
 - [ ] Cross-tenant / wrong-role access refused (test)
 - [ ] FRD slice table + `capabilities.md` updated
+
+## Built (2026-12-07)
+- **Migration** `20261213120000_ppl002_emergency_contacts`: each student's single contact becomes priority 1. A contact with only a name or only a phone is copied as is and shows *Falta* in the form until completed.
+- **Edit rule** (follows S02's changed-fields decision):
+  - An edit that doesn't touch the contacts saves even when the list is empty or incomplete, and *Falta* stays as a warning.
+  - Editing the list into an incomplete state is refused before anything is sent.
+  - Create always needs one complete contact.
+- **Saving:** the form saves the record first, then the list through `PUT /students/:id/emergency-contacts`. If only the list fails, the toast says so and the record stays saved.
+- **Old columns** remain in the database and will be dropped in a later migration.

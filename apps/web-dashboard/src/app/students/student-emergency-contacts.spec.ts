@@ -6,6 +6,7 @@ import {
   contactChanges,
   contactDrafts,
   contactIssues,
+  contactsBlockSubmit,
   contactsFailedMessage,
   contactsMissing,
   contactsRequest,
@@ -131,6 +132,26 @@ describe('request and unsaved count', () => {
     const drafts = contactDrafts(saved);
     expect(contactChanges(saved, [{ ...drafts[0], name: 'X' }, drafts[1]])).toBe(1);
     expect(contactChanges(saved, [{ ...drafts[0], name: 'Ana' }, drafts[1]])).toBe(0);
+  });
+});
+
+describe('contactsBlockSubmit', () => {
+  const saved: SavedContact[] = [{ name: 'Ana', relationship: '', phone: '', priority: 1 }];
+
+  it('always blocks an incomplete list on create, never a complete one', () => {
+    expect(contactsBlockSubmit(false, [], contactDrafts([]))).toBe(true);
+    expect(contactsBlockSubmit(false, [], [row('Ana')])).toBe(false);
+  });
+
+  it('lets a legacy student with an empty or incomplete list save when the contacts are untouched', () => {
+    expect(contactsBlockSubmit(true, [], contactDrafts([]))).toBe(false);
+    expect(contactsBlockSubmit(true, saved, contactDrafts(saved))).toBe(false);
+  });
+
+  it('blocks on edit once the list changed and is still incomplete', () => {
+    expect(contactsBlockSubmit(true, saved, [{ ...contactDrafts(saved)[0], name: 'Ana B' }])).toBe(true);
+    expect(contactsBlockSubmit(true, saved, [])).toBe(true);
+    expect(contactsBlockSubmit(true, [], [row('Nuevo')])).toBe(false);
   });
 });
 

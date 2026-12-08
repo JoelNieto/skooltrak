@@ -141,15 +141,30 @@ test.describe('Teacher preferences', () => {
   test.describe('as the teacher', () => {
     test.use({ storageState: storageStatePath('teacher') });
 
-    // PPL-003-S04: Preferencias links to the teacher's own form, the one place that edits these values.
-    test('sets office hours @FR-COM-004.6', async ({ page }) => {
+    // COM-006 FR .9: Preferencias is a dialog on the page; the profile form keeps the same stored values (Q5).
+    test('sets office hours in the Preferencias dialog @FR-COM-004.6 @FR-COM-006.9 @FR-COM-006.11', async ({ page }) => {
       await page.goto('/communication/direct');
-      await page.getByTestId('preferences-link').click();
-      await expect(page).toHaveURL(/\/profile\/teacher$/);
-      await expect(page.getByRole('checkbox', { name: /Las familias pueden iniciar conversaciones/ })).toBeChecked();
-      await page.getByRole('textbox', { name: 'Horario de atención' }).fill(hours);
-      await page.getByRole('button', { name: 'Guardar cambios' }).click();
-      await expect(page).toHaveURL(/\/teachers\//);
+      const open = page.getByTestId('preferences-button');
+      await open.click();
+      const dialog = page.getByRole('dialog', { name: 'Preferencias' });
+      await expect(dialog.getByRole('checkbox', { name: /Recibir mensajes de acudientes/ })).toBeChecked();
+      await dialog.getByRole('textbox', { name: /Horario de atención/ }).fill(hours);
+      await dialog.getByRole('button', { name: 'Guardar', exact: true }).click();
+      await expect(dialog).toBeHidden();
+      // No navigation: still on Mensajes directos, and focus is back on the button.
+      await expect(page).toHaveURL(/\/communication\/direct$/);
+      await expect(open).toBeFocused();
+
+      // The value persisted; Escape closes without saving.
+      await open.click();
+      await expect(dialog.getByRole('textbox', { name: /Horario de atención/ })).toHaveValue(hours);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(open).toBeFocused();
+
+      // Q5: the teacher's own form shows the same value.
+      await page.goto('/profile/teacher');
+      await expect(page.getByRole('textbox', { name: 'Horario de atención' })).toHaveValue(hours);
     });
   });
 

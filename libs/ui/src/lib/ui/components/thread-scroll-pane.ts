@@ -1,4 +1,4 @@
-import { afterRenderEffect, Component, computed, ElementRef, input, signal, untracked, viewChild } from '@angular/core';
+import { afterRenderEffect, booleanAttribute, Component, computed, ElementRef, input, signal, untracked, viewChild } from '@angular/core';
 import { Button } from './button';
 import { Icon } from './icon';
 
@@ -11,7 +11,12 @@ const NEAR_BOTTOM_PX = 96;
     class: 'relative flex flex-col flex-1 min-h-0',
   },
   template: `
-    <div #scroller class="min-h-0 flex-1 overflow-y-auto p-3 space-y-2" (scroll)="onScroll($event)">
+    <div
+      #scroller
+      class="min-h-0 flex-1 overflow-y-auto"
+      [class]="chat() ? 'flex flex-col gap-2.5 bg-surface-0 px-6 py-5' : 'space-y-2 p-3'"
+      (scroll)="onScroll($event)"
+    >
       <ng-content />
     </div>
     @if (showJump()) {
@@ -32,6 +37,8 @@ const NEAR_BOTTOM_PX = 96;
   `,
 })
 export class ThreadScrollPane {
+  /** Conversation look (COM-006): the page background and 20/24 px of padding, 10 px between messages. */
+  chat = input(false, { transform: booleanAttribute });
   /** Bumps when the transcript changes so we can follow new messages. */
   itemCount = input(0);
   /** True when the latest message is from the current user (always follow). */

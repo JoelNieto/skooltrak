@@ -100,9 +100,9 @@ test.describe('as the teacher on a wide screen', () => {
     expect(toAnswer.length).toBeGreaterThan(0);
 
     await page.goto('/communication/direct');
-    await expect(tab(page, 'Todas')).toHaveText(new RegExp(`${list.length}$`));
-    await expect(tab(page, 'Sin leer')).toHaveText(new RegExp(`${unread.length}$`));
-    await expect(tab(page, 'Por responder')).toHaveText(new RegExp(`${toAnswer.length}$`));
+    await expect(tab(page, 'Todas')).toHaveText(new RegExp(`· ${list.length}$`));
+    await expect(tab(page, 'Sin leer')).toHaveText(new RegExp(`· ${unread.length}$`));
+    await expect(tab(page, 'Por responder')).toHaveText(new RegExp(`· ${toAnswer.length}$`));
 
     await tab(page, 'Sin leer').click();
     await expect(rows(page)).toHaveCount(unread.length);
@@ -115,7 +115,7 @@ test.describe('as the teacher on a wide screen', () => {
 
     // The search narrows the rows, not the counts.
     await search(page).fill('zzzz');
-    await expect(tab(page, 'Por responder')).toHaveText(new RegExp(`${toAnswer.length}$`));
+    await expect(tab(page, 'Por responder')).toHaveText(new RegExp(`· ${toAnswer.length}$`));
 
     await tab(page, 'Todas').click();
     await search(page).fill('');

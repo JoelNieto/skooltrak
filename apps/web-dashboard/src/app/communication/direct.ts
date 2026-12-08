@@ -13,9 +13,8 @@ import {
   Spinner,
   Composer,
   ThreadScrollPane,
-  UiInput,
+  UiInputGroup,
   UiTab,
-  UiTabCount,
   UiTabList,
   UiTabs,
   normalizeSearch,
@@ -27,8 +26,10 @@ import {
   DirectConversationSummary,
   PARENT_INBOX_STATUS_LABELS,
   ParentInboxStatusKey,
+  dayLabel,
+  shortWhen,
+  timeText,
 } from '@/shared';
-import { DatePipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, linkedSignal, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -96,14 +97,12 @@ function matchesDirectSearch(c: DirectConversationSummary, term: string): boolea
     UiTabs,
     UiTabList,
     UiTab,
-    UiTabCount,
     EmptyState,
     MessageBubble,
     Composer,
     ThreadScrollPane,
-    UiInput,
+    UiInputGroup,
     FormsModule,
-    DatePipe,
     Sheet,
     DirectDetails,
     DirectReportDialog,
@@ -138,29 +137,30 @@ function matchesDirectSearch(c: DirectConversationSummary, term: string): boolea
         @if (rows(); as all) {
           @if (all.length) {
             <!-- COM-006 FR .6: search by person, student or subject, and the Todas · Sin leer · Por responder filter. -->
-            <div class="p-2 grid gap-2 border-b border-line">
-              <input
-                uiInput
-                type="search"
-                data-testid="direct-search"
-                [attr.aria-label]="searchLabel()"
-                [placeholder]="searchLabel()"
-                [ngModel]="search()"
-                (ngModelChange)="search.set($event)"
-              />
-              <div uiTabs class="overflow-x-auto">
-                <div uiTabList variant="pill" [selectedTab]="filter()" (selectedTabChange)="setFilter($event)" aria-label="Filtrar conversaciones">
+            <div class="grid gap-2.5 border-b border-line p-3.5">
+              <label uiInputGroup class="h-10 w-full rounded-lg px-3">
+                <ui-icon name="search" class="text-base text-ink-subtle" />
+                <input
+                  type="search"
+                  data-testid="direct-search"
+                  [attr.aria-label]="searchLabel()"
+                  [placeholder]="searchLabel()"
+                  [ngModel]="search()"
+                  (ngModelChange)="search.set($event)"
+                />
+              </label>
+              <div uiTabs>
+                <div uiTabList variant="pill" fill [selectedTab]="filter()" (selectedTabChange)="setFilter($event)" aria-label="Filtrar conversaciones">
                   @for (f of filters; track f) {
                     <button uiTab [value]="f">
-                      {{ filterLabels[f] }}
-                      <span uiTabCount [tone]="f !== 'all' && counts()[f] > 0 ? 'new' : 'neutral'">{{ counts()[f] }}</span>
+                      <span class="truncate">{{ filterLabels[f] }} · {{ counts()[f] }}</span>
                     </button>
                   }
                 </div>
               </div>
             </div>
           }
-          <ul class="flex-1 overflow-y-auto p-2 grid content-start gap-1">
+          <ul class="flex-1 overflow-y-auto p-2 grid grid-cols-1 content-start gap-1">
             @for (c of visible(); track c.id) {
               <li>
                 <a
@@ -169,10 +169,11 @@ function matchesDirectSearch(c: DirectConversationSummary, term: string): boolea
                   [selected]="c.id === id()"
                   [name]="c.counterpart.name"
                   [subtitle]="c.subject ? c.subject + (c.category ? ' · ' + c.category : '') : null"
-                  [detail]="c.student ? 'Sobre ' + c.student.name : null"
+                  [detail]="rowDetail(c)"
                   [preview]="c.lastMessagePreview"
-                  [time]="c.lastMessageAt | date: 'short'"
+                  [time]="rowTime(c.lastMessageAt)"
                   [unread]="c.unread"
+                  [awaiting]="c.lastFromCounterpart"
                 >
                   <!-- COM-006 FR .1–.3: the counterpart's avatar (the crest for a parent's inbox row), the student on its corner. -->
                   <ui-avatar-stack>
@@ -242,13 +243,13 @@ function matchesDirectSearch(c: DirectConversationSummary, term: string): boolea
               <lib-empty-state title="Conversación no disponible" icon="circle-alert" color="warning" />
             </div>
           } @else if (conversation.value(); as c) {
-            <header class="p-3 border-b border-line">
+            <header class="border-b border-line px-4.5 py-3.5">
               <div class="flex flex-wrap items-start justify-between gap-2">
                 <div class="flex items-start gap-3 min-w-0">
                   @let hf = rowFace(c);
                   <ui-avatar [name]="hf.name" [src]="hf.src" [color]="hf.color" [shape]="hf.shape" [size]="44" />
                   <div class="min-w-0">
-                  <h2 class="font-semibold text-ink-strong">
+                  <h2 class="text-lg font-medium text-ink-strong">
                     {{ c.counterpart.name }}{{ c.kind === 'SCHOOL_INBOX' && c.school ? ' · ' + c.school.name : '' }}
                   </h2>
                   @if (c.subject) {
@@ -262,7 +263,7 @@ function matchesDirectSearch(c: DirectConversationSummary, term: string): boolea
                   }
                   @if (c.student; as s) {
                     <!-- COM-006 FR .2: the child the conversation is about, with their group. -->
-                    <p class="inline-flex items-center gap-1.5 text-sm text-ink-muted" data-testid="student-chip">
+                    <p class="inline-flex items-center gap-1.5 text-[13px] text-ink-muted" data-testid="student-chip">
                       @let sf = studentFaceOf(s);
                       <ui-avatar [name]="sf.name" [src]="sf.src" [color]="sf.color" [size]="20" />
                       {{ chip(s) }}
@@ -278,23 +279,27 @@ function matchesDirectSearch(c: DirectConversationSummary, term: string): boolea
                   <button
                     uiButton
                     variant="ghost"
-                    size="sm"
                     type="button"
+                    class="h-10 min-h-10 border border-line-strong px-4"
+                    [class.bg-action-subtle]="detailsExpanded()"
                     data-testid="details-toggle"
                     aria-controls="direct-details"
                     [attr.aria-expanded]="detailsExpanded()"
                     (click)="toggleDetails()"
                   >
-                    <ui-icon name="info" /> Detalles
+                    <ui-icon name="panel-right" /> Detalles
                   </button>
                 </div>
               </div>
             </header>
-            <lib-thread-scroll-pane [itemCount]="c.messages.length" [lastIsMine]="lastIsMine()" [resetKey]="c.id">
+            <lib-thread-scroll-pane chat [itemCount]="c.messages.length" [lastIsMine]="lastIsMine()" [resetKey]="c.id">
               @for (item of runs(); track item.message.id) {
                 @let m = item.message;
+                @if (item.dayLabel; as day) {
+                  <p class="mx-auto rounded-full bg-surface-2 px-2.5 py-0.5 text-xs font-medium text-ink-muted" data-testid="day-separator">{{ day }}</p>
+                }
                 <!-- COM-006 FR .1: the other side's avatar and name once per run; the caller's own messages have none. -->
-                <div class="flex items-start gap-2" [class.mt-2]="item.firstOfRun">
+                <div class="flex items-start gap-2" [class.mt-2]="item.firstOfRun" [class]="m.mine ? '' : 'max-w-[78%]'">
                   @if (!m.mine) {
                     @if (item.firstOfRun && m.sender; as sender) {
                       @let sf = senderFaceOf(sender, c.school);
@@ -304,11 +309,13 @@ function matchesDirectSearch(c: DirectConversationSummary, term: string): boolea
                     }
                   }
                   <lib-message-bubble
+                    chat
                     class="min-w-0 flex-1"
                     [body]="m.body"
                     [mentions]="m.mentions"
                     [senderName]="item.firstOfRun ? (m.sender?.name ?? '') : ''"
-                    [sentAt]="(m.createdAt | date: 'short') + (m.mine && m.readByCounterpart ? ' · Leído' : '')"
+                    [sentAt]="m.mine || item.lastOfRun ? timeOf(m.createdAt) : ''"
+                    [read]="m.mine && m.readByCounterpart"
                     [mine]="m.mine"
                   />
                 </div>
@@ -326,7 +333,7 @@ function matchesDirectSearch(c: DirectConversationSummary, term: string): boolea
               }
               <lib-composer
               size="reply"
-              class="block border-t border-line bg-surface-1 p-2"
+              class="block"
               label="Escribe un mensaje…"
               placeholder="Escribe un mensaje…"
               [maxLength]="5000"
@@ -501,6 +508,17 @@ export default class Direct {
   protected readonly studentFaceOf = studentFace;
   protected readonly senderFaceOf = senderFace;
   protected readonly chip = studentChip;
+  protected readonly timeOf = timeText;
+
+  /** FR .2: "Sobre Carlos Gonzalez · 6.° A" under the name: the child, then their group. */
+  protected rowDetail(c: DirectConversationSummary): string | null {
+    return c.student ? studentChip(c.student) : null;
+  }
+
+  /** The row's time as short as the design has it: "9:42 a. m.", "Ayer", "lun", "28 nov", "28 nov 2025". */
+  protected rowTime(iso: string): string {
+    return shortWhen(iso, new Date(), { yesterday: true, hour12: true });
+  }
 
   readonly lastIsMine = computed(() => {
     const messages = this.conversation.value()?.messages ?? [];

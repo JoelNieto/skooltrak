@@ -9,6 +9,7 @@ import {
   ChannelSummary,
   ChannelTarget,
   MessageMention,
+  CourseColorKey,
   CreatableChannelScopeKey,
   DEFAULT_SUBJECT_ICON,
   personName,
@@ -19,6 +20,7 @@ import {
 import { Prisma } from '@generated/prisma';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { AssignmentMentionsService, MENTION_SELECT, mentionsCreate } from '../assignments/assignment-mentions';
+import { linkedChildOrThrow } from '../home/parent-home.service';
 import { PrismaService } from '../prisma.service';
 import { notifyConfirmationPost, notifyInBackground } from '../notifications/parent-notifications';
 import { teacherClassGroupWhere } from '../teachers/teacher-scope';
@@ -89,6 +91,12 @@ function targetName(c: ChannelRow): string {
     case 'ASSIGNMENT':
       return c.course?.name ?? '—';
   }
+}
+
+/** BR-COM-005.7: COURSE and ASSIGNMENT tiles use the course's colour and icon. */
+function courseTile(c: ChannelRow): { color: CourseColorKey; icon: string } | null {
+  if ((c.scope !== 'COURSE' && c.scope !== 'ASSIGNMENT') || !c.course || !c.courseId) return null;
+  return { color: resolveCourseColor(c.courseId, c.course.color), icon: c.course.icon ?? c.course.subject.icon ?? DEFAULT_SUBJECT_ICON };
 }
 
 const person = (u: { id: string; name: string | null; firstName: string; lastName: string } | null) =>
@@ -253,44 +261,84 @@ export class ChannelsService {
     };
   }
 
-  /** FR-COM-003.16: the latest posts across the caller's channels, for home pages. */
-  async recent(user: AuthUserContext | undefined, take = 5): Promise<RecentChannelPost[]> {
+  /**
+   * FR-COM-003.16, COM-005 FR .19: the latest posts across the caller's channels, for home pages.
+   * With `studentId` (BR-COM-005.9) the caller must be that child's guardian and only the channels
+   * reaching the child as seen by a parent count. For members, the newest post asking for a
+   * confirmation the caller hasn't given (last 30 days) is always included, even if older than the
+   * latest `take`. Queries after the caller's context: 2, however many channels there are.
+   */
+  async recent(user: AuthUserContext | undefined, take = 5, studentId?: string): Promise<RecentChannelPost[]> {
     const me = requireUser(user);
     const limit = Math.min(Math.max(1, take || 5), MAX_RECENT);
-    const [staff, ctx] = await Promise.all([staffCaller(this.prisma, me), memberContext(this.prisma, me.userId)]);
+    if (studentId) await linkedChildOrThrow(this.prisma, me.userId, studentId);
+    const [staff, ctx] = await Promise.all([
+      studentId ? Promise.resolve(null) : staffCaller(this.prisma, me),
+      memberContext(this.prisma, me.userId),
+    ]);
     const or: Prisma.ChannelWhereInput[] = [];
     if (staff) or.push(managedChannelWhere(staff));
-    const memberWhere = memberChannelWhere(ctx);
+    const memberWhere = memberChannelWhere(
+      studentId ? { ...ctx, asStudent: [], asParent: ctx.asParent.filter((p) => p.studentId === studentId) } : ctx,
+    );
     if (memberWhere) or.push(memberWhere);
     if (!or.length) return [];
 
-    const posts = await this.prisma.channelPost.findMany({
-      where: { deletedAt: null, channel: { OR: or } },
-      orderBy: { createdAt: 'desc' },
-      take: limit,
-      select: {
-        id: true,
-        body: true,
-        createdAt: true,
-        requiresConfirmation: true,
-        channelId: true,
-        authorId: true,
-        channel: { select: { name: true } },
-        author: PERSON,
-        reads: { where: { userId: me.userId }, select: { confirmedAt: true } },
-      },
+    const select = {
+      id: true,
+      body: true,
+      createdAt: true,
+      requiresConfirmation: true,
+      channelId: true,
+      authorId: true,
+      channel: { include: CHANNEL_INCLUDE },
+      author: PERSON,
+      reads: { where: { userId: me.userId }, select: { confirmedAt: true } },
+    } satisfies Prisma.ChannelPostSelect;
+    const since = new Date(Date.now() - CONFIRMATION_WINDOW_DAYS * 24 * 60 * 60 * 1000);
+    const [latest, pending] = await Promise.all([
+      this.prisma.channelPost.findMany({
+        where: { deletedAt: null, channel: { OR: or } },
+        orderBy: { createdAt: 'desc' },
+        take: limit,
+        select,
+      }),
+      // Managers can't confirm (BR .6), so only members get the waiting post.
+      staff
+        ? Promise.resolve(null)
+        : this.prisma.channelPost.findFirst({
+            where: {
+              deletedAt: null,
+              channel: { OR: or },
+              requiresConfirmation: true,
+              createdAt: { gte: since },
+              authorId: { not: me.userId },
+              reads: { none: { userId: me.userId, confirmedAt: { not: null } } },
+            },
+            orderBy: { createdAt: 'desc' },
+            select,
+          }),
+    ]);
+    const posts = pending && !latest.some((p) => p.id === pending.id) ? [...latest, pending] : latest;
+    return posts.map((p) => {
+      const tile = courseTile(p.channel);
+      return {
+        id: p.id,
+        channelId: p.channelId,
+        channelName: p.channel.name,
+        body: preview(p.body, 240),
+        author: person(p.author),
+        createdAt: p.createdAt.toISOString(),
+        unread: p.authorId !== me.userId && p.reads.length === 0,
+        requiresConfirmation: p.requiresConfirmation,
+        confirmed: !!p.reads[0]?.confirmedAt,
+        confirmedAt: p.reads[0]?.confirmedAt?.toISOString() ?? null,
+        channelScope: p.channel.scope,
+        courseColor: tile?.color ?? null,
+        courseIcon: tile?.icon ?? null,
+        targetName: targetName(p.channel),
+      };
     });
-    return posts.map((p) => ({
-      id: p.id,
-      channelId: p.channelId,
-      channelName: p.channel.name,
-      body: preview(p.body, 240),
-      author: person(p.author),
-      createdAt: p.createdAt.toISOString(),
-      unread: p.authorId !== me.userId && p.reads.length === 0,
-      requiresConfirmation: p.requiresConfirmation,
-      confirmed: !!p.reads[0]?.confirmedAt,
-    }));
   }
 
   /** FR .15: unread posts across the channels the caller belongs to. */
@@ -712,7 +760,7 @@ export class ChannelsService {
     figures: Partial<ChannelFigures> = {},
   ): ChannelSummary {
     const manager = role === 'MANAGER';
-    const withCourse = (c.scope === 'COURSE' || c.scope === 'ASSIGNMENT') && !!c.course && !!c.courseId;
+    const tile = courseTile(c);
     return {
       id: c.id,
       scope: c.scope,
@@ -743,8 +791,8 @@ export class ChannelsService {
       lastPost: manager ? (figures.lastPost ?? null) : null,
       unconfirmedPosts: manager ? (figures.unconfirmedPosts ?? 0) : 0,
       reach: manager ? (figures.reach ?? null) : null,
-      courseColor: withCourse ? resolveCourseColor(c.courseId as string, c.course?.color) : null,
-      courseIcon: withCourse ? (c.course?.icon ?? c.course?.subject.icon ?? DEFAULT_SUBJECT_ICON) : null,
+      courseColor: tile?.color ?? null,
+      courseIcon: tile?.icon ?? null,
       children,
     };
   }

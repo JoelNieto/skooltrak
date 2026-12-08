@@ -406,7 +406,7 @@ const ALERT_ICONS: Record<AlertKind, UiIconName> = {
           </section>
 
           <div class="min-w-0 flex-[1_1_340px]">
-            <app-recent-channel-posts />
+            <app-recent-channel-posts [studentId]="selectedId()" />
           </div>
         </div>
 

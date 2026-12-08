@@ -1,0 +1,209 @@
+import { RecentChannelPost } from '@/shared';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { RecentChannelPosts } from './recent-channel-posts';
+
+const HOUR = 60 * 60 * 1000;
+const ago = (hours: number) => new Date(Date.now() - hours * HOUR).toISOString();
+
+const post = (id: string, over: Partial<RecentChannelPost> = {}): RecentChannelPost => ({
+  id,
+  channelId: 'ch-6a',
+  channelName: '6.° A',
+  body: 'Gira al Biomuseo, viernes 12',
+  author: { id: 'u-t', name: 'Ana Pérez' },
+  createdAt: ago(2),
+  unread: false,
+  requiresConfirmation: false,
+  confirmed: false,
+  confirmedAt: null,
+  channelScope: 'CLASS_GROUP',
+  courseColor: null,
+  courseIcon: null,
+  targetName: '6.° A',
+  ...over,
+});
+
+const URL = '/api/v1/communication/channels/recent';
+
+@Component({
+  imports: [RecentChannelPosts],
+  template: `<app-recent-channel-posts [studentId]="child()" />`,
+})
+class ParentHost {
+  readonly child = signal<string | null>('st-sofia');
+}
+
+@Component({ imports: [RecentChannelPosts], template: `<app-recent-channel-posts />` })
+class StudentHost {}
+
+describe('RecentChannelPosts, member variant (COM-005-S07)', () => {
+  let http: HttpTestingController;
+  let fixture: ComponentFixture<unknown>;
+  const el = () => fixture.nativeElement as HTMLElement;
+  const text = (root: Element = el()) => root.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+  async function settle() {
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+    fixture.detectChanges();
+  }
+  async function create(host: typeof ParentHost | typeof StudentHost) {
+    fixture = TestBed.createComponent(host as never);
+    fixture.detectChanges();
+    await settle();
+  }
+  const query = (url: string) => new URLSearchParams(url.split('?')[1] ?? '');
+  const recent = (studentId?: string) =>
+    http.expectOne((r) => r.url.startsWith(URL) && query(r.url).get('studentId') === (studentId ?? null) && query(r.url).get('take') === '5');
+  async function load(posts: RecentChannelPost[], studentId?: string) {
+    recent(studentId).flush(posts);
+    await settle();
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  it('shows a skeleton while loading', async () => {
+    await create(ParentHost);
+    expect(el().querySelector('[data-testid="posts-loading"]')).not.toBeNull();
+    expect(el().querySelector('section')?.getAttribute('aria-busy')).toBe('true');
+    await load([], 'st-sofia');
+  });
+
+  it('says there are no recent posts', async () => {
+    await create(ParentHost);
+    await load([], 'st-sofia');
+    expect(text()).toContain('Avisos de la escuela');
+    expect(text()).toContain('No hay avisos recientes');
+  });
+
+  it('shows the error with "Reintentar", which loads again', async () => {
+    await create(ParentHost);
+    recent('st-sofia').flush('boom', { status: 500, statusText: 'Server Error' });
+    await settle();
+    expect(text()).toContain('No pudimos cargar los avisos');
+    const retry = [...el().querySelectorAll('button')].find((b) => b.textContent?.includes('Reintentar'));
+    retry?.click();
+    await settle();
+    await load([post('p1')], 'st-sofia');
+    expect(text()).toContain('6.° A');
+  });
+
+  it('puts the newest post waiting for confirmation first, highlighted @FR-COM-005.19 @BR-COM-005.10', async () => {
+    await create(ParentHost);
+    await load(
+      [
+        post('p-new', { channelName: 'Matemáticas 7', createdAt: ago(1), unread: true }),
+        post('p-wait', { requiresConfirmation: true, createdAt: ago(5), unread: true }),
+        post('p-wait-old', { requiresConfirmation: true, createdAt: ago(30), channelName: 'Vieja' }),
+        post('p-done', { requiresConfirmation: true, confirmed: true, confirmedAt: ago(3), createdAt: ago(4) }),
+      ],
+      'st-sofia',
+    );
+    const waiting = el().querySelector('[data-testid="waiting-post"]') as HTMLElement;
+    expect(waiting).not.toBeNull();
+    expect(text(waiting)).toContain('Necesita tu confirmación');
+    expect(text(waiting)).toContain('6.° A');
+    expect(text(waiting)).toContain('Gira al Biomuseo, viernes 12');
+    expect(waiting.querySelector('ui-channel-tile')).not.toBeNull();
+    expect(waiting.className).toContain('border-new');
+    const actions = [...waiting.querySelectorAll('button, a')].map((n) => n.textContent?.trim());
+    expect(actions).toEqual(['Confirmar lectura', 'Abrir el aviso']);
+    expect(waiting.querySelector('a')?.getAttribute('href')).toBe('/communication/channels/ch-6a?post=p-wait');
+    // The list is the rest, newest first; the waiting post isn't repeated.
+    const rows = [...el().querySelectorAll('ul[aria-label="Últimos avisos"] li a')];
+    expect(rows.map((a) => a.getAttribute('href'))).toEqual([
+      '/communication/channels/ch-6a?post=p-new',
+      '/communication/channels/ch-6a?post=p-done',
+      '/communication/channels/ch-6a?post=p-wait-old',
+    ]);
+  });
+
+  it('does not highlight a post waiting for more than 30 days or one already confirmed', async () => {
+    await create(ParentHost);
+    await load(
+      [
+        post('p-old', { requiresConfirmation: true, createdAt: ago(31 * 24) }),
+        post('p-done', { requiresConfirmation: true, confirmed: true, confirmedAt: ago(1) }),
+      ],
+      'st-sofia',
+    );
+    expect(el().querySelector('[data-testid="waiting-post"]')).toBeNull();
+    expect(el().querySelectorAll('ul[aria-label="Últimos avisos"] li')).toHaveLength(2);
+  });
+
+  it('marks unread posts with a dot and a bolder name, in a two-line preview @FR-COM-005.19', async () => {
+    await create(ParentHost);
+    await load([post('p1', { unread: true, channelName: 'Nuevo canal' }), post('p2', { channelName: 'Leído' })], 'st-sofia');
+    const [unread, read] = [...el().querySelectorAll('ul[aria-label="Últimos avisos"] li')];
+    expect(unread.querySelector('[data-testid="unread-dot"]')).not.toBeNull();
+    expect(unread.querySelector('.font-semibold')?.textContent).toContain('Nuevo canal');
+    expect(read.querySelector('[data-testid="unread-dot"]')).toBeNull();
+    expect(read.querySelector('.font-medium')?.textContent).toContain('Leído');
+    expect(unread.querySelector('.line-clamp-2')).not.toBeNull();
+  });
+
+  it('confirms in place: the highlight goes away and the post shows in the list as read @FR-COM-005.19', async () => {
+    await create(ParentHost);
+    await load([post('p-wait', { requiresConfirmation: true, unread: true }), post('p2', { channelName: 'Otro' })], 'st-sofia');
+    const confirm = [...el().querySelectorAll('button')].find((b) => b.textContent?.includes('Confirmar lectura'));
+    confirm?.click();
+    const req = http.expectOne('/api/v1/communication/channels/ch-6a/posts/p-wait/confirm');
+    expect(req.request.method).toBe('POST');
+    req.flush({ confirmedAt: new Date().toISOString() });
+    await settle();
+    expect(el().querySelector('[data-testid="waiting-post"]')).toBeNull();
+    const rows = [...el().querySelectorAll('ul[aria-label="Últimos avisos"] li')];
+    expect(rows).toHaveLength(2);
+    expect(rows.every((r) => r.querySelector('[data-testid="unread-dot"]') === null)).toBe(true);
+    // Confirming didn't reload the card.
+    http.expectNone((r) => r.url.startsWith(URL));
+  });
+
+  it('keeps the highlight and shows the error inline when confirming fails', async () => {
+    await create(ParentHost);
+    await load([post('p-wait', { requiresConfirmation: true })], 'st-sofia');
+    const confirm = [...el().querySelectorAll('button')].find((b) => b.textContent?.includes('Confirmar lectura'));
+    confirm?.click();
+    http
+      .expectOne('/api/v1/communication/channels/ch-6a/posts/p-wait/confirm')
+      .flush({ message: 'No se pudo confirmar' }, { status: 500, statusText: 'Server Error' });
+    await settle();
+    const waiting = el().querySelector('[data-testid="waiting-post"]') as HTMLElement;
+    expect(waiting).not.toBeNull();
+    expect(waiting.querySelector('[role="alert"]')?.textContent).toContain('No se pudo confirmar');
+  });
+
+  it('loads the chosen child and reloads when the switcher changes @BR-COM-005.9', async () => {
+    await create(ParentHost);
+    await load([post('p-sofia')], 'st-sofia');
+    (fixture.componentInstance as ParentHost).child.set('st-mateo');
+    fixture.detectChanges();
+    await settle();
+    await load([post('p-mateo', { channelName: '9.° B' })], 'st-mateo');
+    expect(text()).toContain('9.° B');
+    expect(text()).not.toContain('6.° A');
+  });
+
+  it('waits for the child before loading anything', async () => {
+    fixture = TestBed.createComponent(ParentHost);
+    (fixture.componentInstance as ParentHost).child.set(null);
+    fixture.detectChanges();
+    await settle();
+    http.expectNone((r) => r.url.startsWith(URL));
+    expect(el().querySelector('[data-testid="posts-loading"]')).not.toBeNull();
+  });
+
+  it('reads the caller\'s own channels without a studentId on the student home @FR-COM-005.19', async () => {
+    await create(StudentHost);
+    await load([post('p1')]);
+    expect(text()).toContain('Avisos de la escuela');
+    expect(text()).toContain('6.° A');
+  });
+});

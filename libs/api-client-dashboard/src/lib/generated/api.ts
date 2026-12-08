@@ -8142,6 +8142,40 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
   }
 
 /**
+ * @summary The students and parents with an account a channel reaches, for its managers (COM-005 FR .22)
+ */
+ communicationControllerChannelMembers<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ communicationControllerChannelMembers<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ communicationControllerChannelMembers<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  communicationControllerChannelMembers<TData = void>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/communication/channels/${id}/members`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/communication/channels/${id}/members`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/communication/channels/${id}/members`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
  * @summary Mark the channel's posts read (FR-COM-003.8)
  */
  communicationControllerMarkChannelRead<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;

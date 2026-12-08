@@ -8167,6 +8167,35 @@
         ]
       }
     },
+    "/api/v1/communication/channels/{id}/members": {
+      "get": {
+        "operationId": "CommunicationController_channelMembers",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The students and parents with an account a channel reaches, for its managers (COM-005 FR .22)",
+        "tags": [
+          "communication"
+        ]
+      }
+    },
     "/api/v1/communication/channels/{id}/read": {
       "post": {
         "operationId": "CommunicationController_markChannelRead",

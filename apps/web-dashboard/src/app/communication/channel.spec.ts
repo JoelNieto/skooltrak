@@ -351,8 +351,11 @@ describe('Channel', () => {
       const chips = [...el.querySelectorAll('[data-testid=channel-chips] [uiBadge]')].map((b) => text(b));
       expect(chips).toEqual(['Grupo · Primaria', '31 estudiantes · 54 acudientes', 'Responden acudientes, en privado']);
       expect(el.querySelector('[data-testid=channel-header] ui-channel-tile')).not.toBeNull();
-      const buttons = [...el.querySelectorAll('[data-testid=channel-header] button')].map((b) => text(b));
-      expect(buttons).toEqual(['Miembros', 'Configurar']);
+      const actions = [...el.querySelectorAll('[data-testid=channel-header] [uiButton]')].map((b) => text(b));
+      expect(actions).toEqual(['Miembros', 'Configurar']);
+      // FR-COM-005.22: Miembros is a real link to the members page.
+      const link = [...el.querySelectorAll('[data-testid=channel-header] a')].find((a) => text(a) === 'Miembros');
+      expect(link?.getAttribute('href')).toBe(`/communication/channels/${manager.id}/members`);
     });
 
     it('omits a reach side the channel does not address', async () => {

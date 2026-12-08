@@ -4,8 +4,8 @@
 |---|---|
 | **FRD** | [COM-005](../frd/COM-005-channels-redesign.md) |
 | **Implements** | FR-COM-005.3 .4 .5 .6 .7; BR-COM-005.3 .4 |
-| **Status** | Ready |
-| **Branch** | `feat/COM-005-S02-post-composer` |
+| **Status** | Ready for review (#216) |
+| **Branch** | `claude/COM-005-S02-post-composer` |
 | **Estimate** | 3 days |
 | **Design** | [Canales — rediseño, composer y vista en inicio](https://claude.ai/artifact/RpAfe8gMEHeKj3eN5mi1Ts) |
 
@@ -50,7 +50,7 @@ Scenario: failure keeps the draft @FR-COM-005.7
 
 ## Layers touched
 - [ ] Prisma: none.
-- [ ] Nest: `GET channels/:id` returns `audienceStudents` / `audienceParents` for managers (grouped count, BR .4); `null` for members. Unit test both and cross-tenant.
+- [ ] Nest: `GET channels/:id` returns `reach: { students, parents }` for managers (counts, BR .4; a side the channel does not address is `null`); `reach: null` for members. Unit test both and cross-tenant.
 - [ ] Shared: `ChannelDetail` fields.
 - [ ] `libs/ui`: `lib-composer` (size `post`), `lib-format-toolbar` (`role="toolbar"`, arrow keys, `aria-pressed`), Tiptap with BR .3's extensions and a markdown-subset serializer (round-trip tests), `#` suggestion via the existing `MentionSource`, a `switch` look for `uiCheckbox`. Stories for every state.
 - [ ] Angular `communication/channel.ts`: replace the `textarea` form with `lib-composer`.

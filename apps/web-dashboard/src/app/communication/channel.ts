@@ -4,19 +4,17 @@ import {
   Button,
   Card,
   CardBody,
+  Composer,
+  ComposerSubmit,
   Confirmation,
   EmptyState,
   Icon,
-  MentionTrigger,
   MessageText,
   PageHeader,
   Spinner,
   Toast,
-  UiCheckbox,
-  UiChoice,
-  UiInput,
 } from '#/ui';
-import { CHANNEL_SCOPE_LABELS, ChannelDetail, ChannelPost } from '@/shared';
+import { CHANNEL_SCOPE_LABELS, ChannelDetail, ChannelPost, reachText } from '@/shared';
 import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -30,10 +28,10 @@ import {
   resource,
   signal,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { injectAssignmentMentions } from './assignment-mention-source';
+import Auth from '../auth/auth';
 import { errorMessage } from './channel-form';
 import { ChannelReceipts, ChannelReplies } from './channel-replies';
 import { CommunicationApi } from './communication-api';
@@ -57,14 +55,10 @@ const REFRESH_MS = 30_000;
     Button,
     Icon,
     MessageText,
-    MentionTrigger,
+    Composer,
     Spinner,
     EmptyState,
     Alert,
-    UiInput,
-    UiChoice,
-    UiCheckbox,
-    FormsModule,
     DatePipe,
     ChannelReplies,
     ChannelReceipts,
@@ -146,46 +140,20 @@ const REFRESH_MS = 30_000;
       }
 
       @if (manager() && !c.archived) {
-        <form uiCard class="mb-6" (submit)="publish($event)" aria-labelledby="compose-title">
-          <div uiCardBody class="grid gap-3">
-            <h2 id="compose-title" class="type-label text-ink-strong">Nueva publicación</h2>
-            <textarea
-              uiInput
-              id="post-body"
-              name="body"
-              rows="4"
-              aria-label="Mensaje"
-              placeholder="Escribe el aviso…"
-              [uiMentionTrigger]="mentions()"
-              [ngModel]="draft()"
-              (ngModelChange)="draft.set($event)"
-            ></textarea>
-            @if (mentions(); as source) {
-              <p class="text-xs text-ink-muted">{{ source.hint }}</p>
-            }
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <ui-choice label="Requiere confirmación de lectura">
-                <input
-                  uiCheckbox
-                  type="checkbox"
-                  id="post-confirm"
-                  name="confirm"
-                  [ngModel]="requireConfirmation()"
-                  (ngModelChange)="requireConfirmation.set($event)"
-                />
-              </ui-choice>
-              <button
-                uiButton
-                variant="primary"
-                type="submit"
-                [disabled]="!draft().trim() || publishing()"
-                [loading]="publishing()"
-              >
-                <ui-icon name="send" /> Publicar
-              </button>
-            </div>
-          </div>
-        </form>
+        <lib-composer
+          class="mb-6"
+          size="post"
+          label="Mensaje"
+          [placeholder]="'Escribe un aviso para ' + c.name + '…'"
+          [initials]="initials()"
+          [reach]="reach(c)"
+          [mentions]="mentions()"
+          [(value)]="draft"
+          [(confirm)]="requireConfirmation"
+          [busy]="publishing()"
+          [error]="publishError()"
+          (submitted)="publish($event)"
+        />
       }
 
       <section aria-label="Publicaciones" class="grid gap-4">
@@ -316,6 +284,7 @@ export default class Channel {
   #api = inject(CommunicationApi);
   #router = inject(Router);
   #toast = inject(Toast);
+  #auth = inject(Auth);
   #confirmation = inject(Confirmation);
 
   /** Route param, or the host's chosen channel when embedded. */
@@ -331,6 +300,9 @@ export default class Channel {
   readonly draft = signal('');
   readonly requireConfirmation = signal(false);
   readonly publishing = signal(false);
+  /** FR-COM-005.7: why the last publish failed; shown above the composer's footer, the draft stays. */
+  readonly publishError = signal<string | null>(null);
+  protected readonly initials = this.#auth.userInitials;
   readonly confirming = signal<string | null>(null);
   readonly openReplies = signal<string | null>(null);
   readonly openReceipts = signal<string | null>(null);
@@ -389,19 +361,24 @@ export default class Channel {
     this.#router.navigate(['/communication/channels', this.id(), 'edit']);
   }
 
-  async publish(event: Event) {
-    event.preventDefault();
-    const body = this.draft().trim();
-    if (!body || this.publishing()) return;
+  /** FR-COM-005.6, BR-COM-005.4: "Llega a 31 estudiantes y 54 acudientes" (managers only). */
+  protected reach(c: ChannelDetail) {
+    return reachText(c.reach);
+  }
+
+  /** FR-COM-005.7: the composer clears only once the server saved the post. */
+  async publish(post: ComposerSubmit) {
+    if (!post.body || this.publishing()) return;
     this.publishing.set(true);
+    this.publishError.set(null);
     try {
-      await this.#api.createPost(this.id(), body, this.requireConfirmation());
+      await this.#api.createPost(this.id(), post.body, post.requiresConfirmation);
       this.draft.set('');
       this.requireConfirmation.set(false);
       this.#toast.showSuccess('Publicado');
       this.detail.reload();
     } catch (e) {
-      this.#toast.showError(errorMessage(e));
+      this.publishError.set(errorMessage(e));
     } finally {
       this.publishing.set(false);
     }

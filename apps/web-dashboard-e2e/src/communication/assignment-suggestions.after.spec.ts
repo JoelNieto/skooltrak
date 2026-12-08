@@ -67,7 +67,7 @@ async function createChannel(
 
 const list = (page: Page) => page.getByRole('listbox', { name: 'Sugerencias' });
 const options = (page: Page) => list(page).getByRole('option');
-/** The text box by its label: while the list is open it is a combobox, not a textbox. */
+/** The text box by its label: while the list is open it is a combobox, not a textbox. The post composer (COM-005-S02) is a contenteditable. */
 const box = (page: Page, label: string) => page.getByLabel(label, { exact: true });
 const rowName = (key: string, title: string, course: string) => `${key}, ${title}, ${course}`;
 
@@ -91,8 +91,10 @@ test.describe('The teacher in a course channel @FR-ACA-003.8', () => {
 
   test('"#" lists up to 8 assignments, the channel course first, and the hint is shown', async ({ page }) => {
     await page.goto(`/communication/channels/${channelId}`);
-    await expect(page.getByText(HINT)).toBeVisible();
     const message = box(page, 'Mensaje');
+    // The composer is one line until it takes focus; its hint shows once it expands (COM-005 FR .3).
+    await message.click();
+    await expect(page.getByText(HINT)).toBeVisible();
     await message.pressSequentially('Recuerden #');
     await expect(options(page).first()).toBeVisible();
     await expect(message).toHaveAttribute('aria-expanded', 'true');
@@ -134,8 +136,9 @@ test.describe('The teacher in a course channel @FR-ACA-003.8', () => {
     await message.press('Enter');
 
     await expect(list(page)).toHaveCount(0);
-    await expect(message).toHaveValue(`Para el viernes ${KEY} `);
-    // The form value follows (Publicar enables from the model, not from the DOM).
+    // The composer is a rich text box: its text, not a form value (trailing space is not compared).
+    await expect(message).toHaveText(`Para el viernes ${KEY}`);
+    // The composer's value follows (Publicar enables from the model, not from the DOM).
     await expect(page.getByRole('button', { name: 'Publicar' })).toBeEnabled();
     await message.pressSequentially('entrega.');
     await page.getByRole('button', { name: 'Publicar' }).click();
@@ -151,7 +154,7 @@ test.describe('The teacher in a course channel @FR-ACA-003.8', () => {
     await expect(options(page).first()).toBeVisible();
     await message.press('Escape');
     await expect(list(page)).toHaveCount(0);
-    await expect(message).toHaveValue('#proy');
+    await expect(message).toHaveText('#proy');
 
     await message.fill('');
     await message.pressSequentially('#zzz');

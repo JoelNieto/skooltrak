@@ -38,7 +38,7 @@ const isSpace = (c: string | undefined) => {
 const isWord = (c: string | undefined) => c !== undefined && /[\p{L}\p{N}]/u.test(c);
 
 /** BR .1: only https, http and mailto, with something after the scheme. */
-function isSafeUrl(url: string): boolean {
+export function isSafeUrl(url: string): boolean {
   if (!/^(?:https?:\/\/[^\s/?#]|mailto:[^\s])/i.test(url) || /\s/.test(url)) return false;
   for (let i = 0; i < url.length; i++) {
     const code = url.charCodeAt(i);
@@ -47,7 +47,8 @@ function isSafeUrl(url: string): boolean {
   return true;
 }
 
-function displayOf(href: string): string {
+/** How a bare link is shown: without its scheme (`mailto:` and `https://`). */
+export function linkDisplayText(href: string): string {
   if (/^mailto:/i.test(href)) return href.slice('mailto:'.length).split('?')[0];
   return href.replace(/^https?:\/\//i, '');
 }
@@ -174,7 +175,7 @@ function parseLine(line: string): MessageInline[] {
     } else if ((c === 'h' || c === 'H' || c === 'm' || c === 'M') && bareUrl(line, i)) {
       const url = bareUrl(line, i) as { href: string; end: number };
       flush();
-      nodes.push({ t: 'link', text: displayOf(url.href), href: url.href, bare: true });
+      nodes.push({ t: 'link', text: linkDisplayText(url.href), href: url.href, bare: true });
       i = url.end;
     } else {
       buf += c;

@@ -1,8 +1,9 @@
 import type { ChannelDetail } from '@/shared';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { Toast } from '#/ui';
 import Channel from './channel';
 import { CommunicationApi } from './communication-api';
 
@@ -33,6 +34,7 @@ const detail: ChannelDetail = {
   lastPostPreview: 'Traigan compás',
   children: [],
   canReply: true,
+  reach: null,
   posts: [
     {
       id: 'p1',
@@ -56,6 +58,7 @@ describe('Channel', () => {
     channel: vi.fn().mockResolvedValue(detail),
     markChannelRead: vi.fn().mockResolvedValue({ marked: 1 }),
     refreshUnread: vi.fn(),
+    createPost: vi.fn().mockResolvedValue({}),
   };
 
   async function setup(embedded: boolean) {
@@ -93,7 +96,8 @@ describe('Channel', () => {
     const el = await setup(true);
     const buttons = [...el.querySelectorAll('button')].map((b) => b.textContent?.trim());
     expect(buttons).toContain('Configurar');
-    expect(el.textContent).toContain('Nueva publicación');
+    expect(el.querySelector('lib-composer [role=textbox]')?.getAttribute('aria-label')).toBe('Mensaje');
+    expect(el.querySelector('[data-placeholder]')?.getAttribute('data-placeholder')).toBe('Escribe un aviso para General…');
     expect(api.markChannelRead).not.toHaveBeenCalled();
   });
 
@@ -170,5 +174,58 @@ describe('Channel', () => {
     await fixture.whenStable();
     await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
     expect(api.markChannelRead).toHaveBeenCalledWith('general');
+  });
+
+  describe('publishing with the composer @FR-COM-005.3 @FR-COM-005.6 @FR-COM-005.7', () => {
+    const manager = { ...detail, role: 'MANAGER' as const, unread: 0, reach: { students: 31, parents: 54 } };
+
+    async function draft(el: HTMLElement, body: string, confirm = false) {
+      fixture.componentInstance.draft.set(body);
+      fixture.componentInstance.requireConfirmation.set(confirm);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return () => [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Publicar')) as HTMLButtonElement;
+    }
+
+    it('shows the channel reach in the composer footer', async () => {
+      api.channel.mockResolvedValueOnce(manager);
+      const el = await setup(true);
+      await draft(el, 'Hola');
+      expect(el.querySelector('.lib-composer-reach')?.textContent).toContain('Llega a 31 estudiantes y 54 acudientes');
+    });
+
+    it('publishes the body and the switch, then empties the composer and reloads', async () => {
+      api.channel.mockResolvedValue(manager);
+      const el = await setup(true);
+      const toast = TestBed.inject(Toast);
+      const success = vi.spyOn(toast, 'showSuccess');
+      const publish = await draft(el, '**Gira**\n- uno', true);
+      publish().click();
+      await vi.waitFor(() => expect(api.createPost).toHaveBeenCalledWith('general', '**Gira**\n- uno', true));
+      await vi.waitFor(() => expect(fixture.componentInstance.draft()).toBe(''));
+      expect(fixture.componentInstance.requireConfirmation()).toBe(false);
+      expect(fixture.componentInstance.publishError()).toBeNull();
+      expect(success).toHaveBeenCalledWith('Publicado');
+      await vi.waitFor(() => expect(api.channel).toHaveBeenCalledTimes(2));
+      api.channel.mockResolvedValue(detail);
+    });
+
+    it('keeps the draft and the switch when publishing fails, and shows the error above the footer', async () => {
+      api.channel.mockResolvedValue(manager);
+      api.createPost.mockRejectedValueOnce(new HttpErrorResponse({ status: 500, error: { message: 'No se pudo guardar' } }));
+      const el = await setup(true);
+      const publish = await draft(el, 'Hola a todos', true);
+      publish().click();
+      await vi.waitFor(() => expect(fixture.componentInstance.publishError()).toBe('No se pudo guardar'));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(el.querySelector('lib-composer [role=alert]')?.textContent).toContain('No se pudo guardar');
+      expect(fixture.componentInstance.draft()).toBe('Hola a todos');
+      expect(fixture.componentInstance.requireConfirmation()).toBe(true);
+      expect(publish().disabled).toBe(false);
+      api.channel.mockResolvedValue(detail);
+    });
   });
 });

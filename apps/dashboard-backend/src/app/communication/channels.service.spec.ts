@@ -65,13 +65,14 @@ function setup(opts: { channel?: ReturnType<typeof channel> | null; manages?: bo
   const prisma = {
     teacher: { findFirst: jest.fn(async ({ where }) => (where.userId === 'u-teacher' ? { id: 'T1' } : null)) },
     student: {
+      count: jest.fn(async () => 31),
       findMany: jest.fn(async ({ where }) => {
         if (where.userId === 'u-student') return [placement];
         if (where.parents?.some?.userId === 'u-parent') return [placement];
         return [];
       }),
     },
-    parent: { findMany: jest.fn(async () => []) },
+    parent: { findMany: jest.fn(async () => []), count: jest.fn(async () => 54) },
     school: { findFirst: jest.fn(async ({ where }) => (where.id === 'S1' ? { id: 'S1' } : null)) },
     studyPlan: { findFirst: jest.fn(async () => ({ id: 'P1', schoolId: 'S1' })) },
     classGroup: {
@@ -93,6 +94,8 @@ function setup(opts: { channel?: ReturnType<typeof channel> | null; manages?: bo
       }),
     },
     channelPost: {
+      findMany: jest.fn(async () => []),
+      groupBy: jest.fn(async () => []),
       findFirst: jest.fn(async () => (opts.post === undefined ? { id: 'POST1', requiresConfirmation: true } : opts.post)),
     },
     channelPostRead: {
@@ -102,6 +105,7 @@ function setup(opts: { channel?: ReturnType<typeof channel> | null; manages?: bo
     channelReply: {
       create: jest.fn(async ({ data }) => replies.push(data)),
       findMany: jest.fn(async () => []),
+      groupBy: jest.fn(async () => []),
     },
     user: { findMany: jest.fn(async () => []) },
   };
@@ -259,6 +263,41 @@ describe('ChannelsService (COM-003)', () => {
     it('does not post to an archived channel @FR-COM-003.5', async () => {
       const { service } = setup({ manages: true, channel: channel({ archivedAt: new Date() }) });
       await expect(service.createPost(admin, 'CH1', { body: 'Hola' })).rejects.toThrow(new ForbiddenException(ARCHIVED));
+    });
+  });
+
+  describe('reach (COM-005-S02)', () => {
+    it('gives a manager the accounts a post reaches, per side @FR-COM-005.6 @BR-COM-005.4', async () => {
+      const { service, prisma } = setup({ manages: true });
+      const detail = await service.get(teacher, 'CH1');
+      expect(detail.reach).toEqual({ students: 31, parents: 54 });
+      expect(prisma.student.count).toHaveBeenCalledWith({
+        where: expect.objectContaining({ ...channelStudentWhere(channel() as never), userId: { not: null } }),
+      });
+      expect(prisma.parent.count).toHaveBeenCalledWith({
+        where: expect.objectContaining({ organizationId: 'org-1', userId: { not: null } }),
+      });
+    });
+
+    it('leaves out a side the channel does not address @BR-COM-005.4', async () => {
+      const { service, prisma } = setup({ manages: true, channel: channel({ audienceParents: false }) });
+      expect((await service.get(teacher, 'CH1')).reach).toEqual({ students: 31, parents: null });
+      expect(prisma.parent.count).not.toHaveBeenCalled();
+      const both = setup({ manages: true, channel: channel({ audienceStudents: false }) });
+      expect((await both.service.get(teacher, 'CH1')).reach).toEqual({ students: null, parents: 54 });
+    });
+
+    it('is null for members @BR-COM-005.4', async () => {
+      const { service, prisma } = setup({ manages: false });
+      expect((await service.get(parent, 'CH1')).reach).toBeNull();
+      expect(prisma.student.count).not.toHaveBeenCalled();
+    });
+
+    it("refuses a manager of another organization @BR-COM-003.3", async () => {
+      const { service } = setup({ manages: false });
+      await expect(service.get(user('u-admin2', 'ORG_ADMIN', 'org-2'), 'CH1')).rejects.toThrow(
+        new NotFoundException(CHANNEL_NOT_FOUND),
+      );
     });
   });
 

@@ -84,7 +84,7 @@ Scenario: the retired address @BR-COM-006.7
 - Making the sheet taller when the keyboard opens (it stays *expandable*, half height until dragged).
 
 ## Done checklist
-- [ ] Acceptance criteria pass in e2e (written, to be run)
+- [x] Acceptance criteria pass: unit specs and the full e2e suite (450 passed, 1 conditional skip)
 - [x] Vitest and lint pass for `mobile`, `ui`, `shared`, `web-dashboard`; `nx build mobile` passes
 - [x] Tokens only; *Cambiar*, pills and *Enviar* are at least 44 px; the error is `role="alert"`; focus moves to the message box
 - [x] No migration, no new endpoint

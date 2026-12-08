@@ -1,4 +1,4 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, input, linkedSignal } from '@angular/core';
 import { UiIconName } from '../icons/icons';
 import { Icon } from './icon';
 
@@ -21,7 +21,39 @@ export function childColor(colorIndex: number): AvatarColor {
   return CHILD_COLORS[((Math.trunc(colorIndex) % n) + n) % n];
 }
 
-export type AvatarSize = 32 | 40 | 44 | 48;
+/** The hue (0–360) of an `hsl(h, …)` or `#rgb` / `#rrggbb` colour; null when it is neither, or grey. */
+function hueOf(color: string | null | undefined): number | null {
+  const value = (color ?? '').trim();
+  const hsl = /^hsla?\(\s*(-?\d+(?:\.\d+)?)/i.exec(value);
+  if (hsl) return ((Number(hsl[1]) % 360) + 360) % 360;
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value);
+  if (!hex) return null;
+  const digits = hex[1].length === 3 ? [...hex[1]].map((d) => d + d).join('') : hex[1];
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(digits.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b);
+  const delta = max - Math.min(r, g, b);
+  if (!delta) return null;
+  const sector = max === r ? ((g - b) / delta) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+  return (sector * 60 + 360) % 360;
+}
+
+/**
+ * COM-006 BR .8: the colour token of a person or school. Their `User.color` is an `hsl(h, s%, l%)`
+ * string (a school's `primaryColor`, a hex), not a token, so its hue picks one of the eight in order
+ * (same hue, same token); without a usable colour, a stable hash of `seed` (the person's, student's or
+ * school's id) does. Components bind the token, never the string.
+ */
+export function avatarColor(color: string | null | undefined, seed: string): AvatarColor {
+  const n = CHILD_COLORS.length;
+  const hue = hueOf(color);
+  if (hue !== null) return CHILD_COLORS[Math.floor(hue / (360 / n)) % n];
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  return CHILD_COLORS[hash % n];
+}
+
+/** 20 is the corner avatar of a row (COM-006 §7). */
+export type AvatarSize = 20 | 32 | 40 | 44 | 48;
 export type AvatarShape = 'circle' | 'square';
 
 /**
@@ -31,7 +63,7 @@ export type AvatarShape = 'circle' | 'square';
  *   <ui-avatar name="Sofía Herrera" color="teal" [size]="44" />
  *   <ui-avatar name="Colegio San Agustín" shape="square" icon="school" />
  *
- * Decorative: the row or button around it carries the name. Size is in px (32, 40, 44, 48); for
+ * Decorative: the row or button around it carries the name. Size is in px (20, 32, 40, 44, 48); for
  * another size set `--ui-avatar-size` on the host.
  */
 @Component({
@@ -46,8 +78,8 @@ export type AvatarShape = 'circle' | 'square';
     '[style.color]': 'foreground()',
   },
   template: `
-    @if (src() && !failed) {
-      <img [src]="src()" alt="" class="size-full object-cover" (error)="failed = true" />
+    @if (src() && !failed()) {
+      <img [src]="src()" alt="" class="size-full object-cover" (error)="failed.set(true)" />
     } @else if (icon()) {
       <ui-icon [name]="icon()!" />
     } @else {
@@ -88,7 +120,8 @@ export class Avatar {
   readonly size = input<AvatarSize>(40);
   readonly shape = input<AvatarShape>('circle');
 
-  protected failed = false;
+  /** A photo that failed to load; a new `src` (a reused row, a refreshed URL) gets another try (COM-006 FR .4). */
+  protected readonly failed = linkedSignal<string | undefined, boolean>({ source: this.src, computation: () => false });
   protected readonly initials = computed(() => childInitials(this.name()));
   protected readonly background = computed(() => {
     const color = this.color();

@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Avatar, CHILD_COLORS, childColor, childInitials } from './avatar';
+import { Avatar, avatarColor, CHILD_COLORS, childColor, childInitials } from './avatar';
 
 function setup(inputs: Record<string, unknown>) {
   const fixture = TestBed.createComponent(Avatar);
@@ -77,5 +77,46 @@ describe('Avatar', () => {
     const el = setup({ name: 'Colegio', icon: 'school' });
     expect(el.querySelector('ui-icon svg')).not.toBeNull();
     expect(el.textContent?.trim()).toBe('');
+  });
+
+  it('tries a photo again when its src changes after a failure (a reused row)', () => {
+    const fixture = TestBed.createComponent(Avatar);
+    fixture.componentRef.setInput('name', 'Ana Ruiz');
+    fixture.componentRef.setInput('src', '/roto.jpg');
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    el.querySelector('img')?.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(el.querySelector('img')).toBeNull();
+    fixture.componentRef.setInput('src', '/nueva.jpg');
+    fixture.detectChanges();
+    expect(el.querySelector('img')?.getAttribute('src')).toBe('/nueva.jpg');
+  });
+
+  it('accepts the 20 px corner size', () => {
+    expect(setup({ name: 'Sofía Herrera', size: 20 }).style.getPropertyValue('--ui-avatar-px')).toBe('20px');
+  });
+});
+
+describe('avatarColor', () => {
+  it('maps the hue of an hsl colour to a token, the same hue to the same token', () => {
+    expect(avatarColor('hsl(0, 70%, 70%)', 'a')).toBe('indigo');
+    expect(avatarColor('hsl(210, 70%, 70%)', 'a')).toBe(avatarColor('hsl(210, 20%, 40%)', 'zzz'));
+    expect(avatarColor('hsl(210, 70%, 70%)', 'a')).toBe('amber');
+    expect(avatarColor('hsl(359, 70%, 70%)', 'a')).toBe('slate');
+    expect(avatarColor('hsl(-10, 70%, 70%)', 'a')).toBe('slate');
+    expect(avatarColor('hsl(400, 70%, 70%)', 'a')).toBe(avatarColor('hsl(40, 70%, 70%)', 'a'));
+    // A school's primaryColor is a hex: pure blue is hue 240, the sixth token.
+    expect(avatarColor('#0000ff', 'a')).toBe('green');
+    expect(avatarColor('#00f', 'a')).toBe('green');
+  });
+
+  it('falls back to a stable hash of the seed without a usable colour', () => {
+    for (const color of [null, undefined, '', 'not-a-color', '#808080']) {
+      expect(avatarColor(color, 'student-1')).toBe(avatarColor(null, 'student-1'));
+    }
+    expect(CHILD_COLORS).toContain(avatarColor(null, 'student-1'));
+    const seeds = Array.from({ length: 40 }, (_, i) => avatarColor(null, `id-${i}`));
+    expect(new Set(seeds).size).toBeGreaterThan(3);
   });
 });

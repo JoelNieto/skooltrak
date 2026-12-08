@@ -60,6 +60,7 @@ export * from './lib/ui/services/table-query';
 export * from './lib/ui/components/attention-row';
 export * from './lib/ui/components/day-track';
 export * from './lib/ui/components/avatar';
+export * from './lib/ui/components/avatar-stack';
 export * from './lib/ui/components/option-row';
 export * from './lib/ui/components/selector-pill';
 export * from './lib/ui/components/sheet';

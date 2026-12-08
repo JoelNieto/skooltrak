@@ -90,7 +90,7 @@ Scenario: every dialog closes and returns focus @FR-COM-006.11
 - The phone's first-message sheet (S06) and *Detalles* sheet (S07); the handlers' *Bandeja de la escuela* page.
 
 ## Done checklist
-- [ ] Acceptance criteria pass in the full e2e suite (Jest and Vitest pass; Playwright to run)
+- [x] Acceptance criteria pass: Jest and Vitest, and the full e2e suite (448 passed, 1 conditional skip)
 - [x] No migration, no new endpoint; avatars for recipients in one batch
 - [x] Tokens only; steps are buttons with `aria-expanded`
 - [x] FRD slice table + `capabilities.md` updated

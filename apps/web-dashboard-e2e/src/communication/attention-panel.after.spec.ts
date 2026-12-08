@@ -106,7 +106,7 @@ test.describe('as the teacher', () => {
     await expect(answers.getByRole('link')).toHaveCount(expected.toAnswer.items.length);
     await expect(answers.getByRole('link').first()).toContainText(expected.toAnswer.items[0].channelName);
     await expect(answers.getByRole('link').first()).toContainText(expected.toAnswer.items[0].preview);
-    await expect(answers.getByRole('link').first().locator('time')).toContainText(/^hace /);
+    await expect(answers.getByRole('link').first().locator('time')).toContainText(/^\s*hace\s/);
     // wide screens: the panel is on the right of the list
     const list = await page.locator('main').boundingBox();
     const side = await panel(page).boundingBox();

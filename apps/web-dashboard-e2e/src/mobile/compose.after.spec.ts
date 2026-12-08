@@ -139,7 +139,7 @@ test('Paula answers the teacher in their conversation, and the teacher gets it @
   const seen = (await (await request.get(`${COMM}/direct/${conversationId}`, { headers: teacher })).json()) as {
     messages: { body: string }[];
   };
-  expect(seen.messages.at(-1)?.body).toBe(message);
+  expect(seen.messages[seen.messages.length - 1]?.body).toBe(message);
 });
 
 test('Paula replies under a channel post where parents may reply, and nowhere else @FR-MOB-003.5', async ({

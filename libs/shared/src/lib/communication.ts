@@ -279,6 +279,10 @@ export interface RecentChannelPost {
   courseIcon: string | null;
   /** The school, plan, group or course the channel is for. */
   targetName: string;
+  /** COM-005 FR .18: read figures, for posts in channels the caller manages (null otherwise). */
+  stats: ChannelPostStats | null;
+  /** COM-005 BR .8: replies waiting for a manager under this post (managers only; 0 otherwise). */
+  toAnswer: number;
 }
 
 /** COM-004: a conversation with one teacher or member of staff, or with a school's inbox. */

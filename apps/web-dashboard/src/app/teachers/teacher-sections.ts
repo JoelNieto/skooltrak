@@ -16,6 +16,8 @@ export interface TeacherSections {
   courses: 'all' | 'family';
   /** `full` = every field the caller can read; `self` = the teacher's own editable fields; `none` = read-only. */
   edit: 'full' | 'self' | 'none';
+  /** The load stats row (PPL-003-S05): admins, the teacher themself and `MANAGE_TEACHERS` holders. */
+  stats: boolean;
 }
 
 /**

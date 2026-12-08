@@ -34,6 +34,8 @@ import {
   privateRequest,
   REQUIRED_MESSAGES,
   RoleOption,
+  selfPatchRequest,
+  SELF_BAR_NOTE,
   roleDescription,
   roleChoiceLabel,
   ROLE_SELF_CHANGE,
@@ -53,6 +55,7 @@ import {
   OFFICE_HOURS_MAX,
   EMPLOYEE_CODE_MAX,
 } from './teacher-form-state';
+import { OWN_PREVIEW_ROUTE } from './teacher-own';
 import { isTeacherFieldEditable, TeacherPrivate, TeacherSections } from './teacher-sections';
 
 type TeacherDetail = {
@@ -121,7 +124,14 @@ const STATE_TONES: Record<SectionState, string> = {
   template: `
     <ui-breadcrumbs
       [items]="
-        isEditMode()
+        own()
+          ? [
+              { label: 'Inicio', link: '/' },
+              { label: 'Mi perfil', link: '/profile' },
+              { label: displayName() || 'Docente', link: '/teachers/' + teacherId() },
+              { label: 'Editar' },
+            ]
+          : isEditMode()
           ? [
               { label: 'Inicio', link: '/' },
               { label: 'Docentes', link: '/teachers' },
@@ -134,6 +144,12 @@ const STATE_TONES: Record<SectionState, string> = {
 
     <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
       <h1 class="text-2xl font-semibold">{{ isEditMode() ? (isSelfMode() ? 'Editar mi perfil' : 'Editar docente') : 'Nuevo docente' }}</h1>
+      @if (isSelfMode()) {
+        <!-- FR .8: leaving with unsaved changes asks first; the preview shows what is saved. -->
+        <a uiButton variant="secondary" class="min-h-11" [routerLink]="previewLink" data-testid="preview-link">
+          <ui-icon name="eye" /> Ver como familia
+        </a>
+      }
     </div>
     @if (isSelfMode()) {
       <p class="mb-4 text-sm text-ink-muted" data-testid="self-mode-note">
@@ -143,6 +159,8 @@ const STATE_TONES: Record<SectionState, string> = {
 
     @if (isEditMode() && teacherResource.isLoading()) {
       <lib-loader />
+    } @else if (own() && teacherResource.error()) {
+      <p class="text-sm text-ink-muted" data-testid="no-teacher">No tienes un perfil docente.</p>
     } @else if (isEditMode() && teacherResource.hasValue() && sections()?.edit === 'none') {
       <p class="text-sm text-ink-muted" data-testid="no-edit">No tienes permiso para editar este docente.</p>
     } @else {
@@ -193,7 +211,7 @@ const STATE_TONES: Record<SectionState, string> = {
                 } @else if (canEditPhoto()) {
                   <app-profile-photo-editor
                     kind="teachers"
-                    [personId]="id()!"
+                    [personId]="teacherId()!"
                     [name]="teacherResource.value()?.name ?? ''"
                     [initials]="teacherResource.value()?.initials ?? ''"
                     [color]="teacherResource.value()?.user?.color"
@@ -505,7 +523,9 @@ const STATE_TONES: Record<SectionState, string> = {
                 <span data-testid="unsaved-count">{{ unsavedText() }}</span>
               </span>
             }
-            @if (canReadPrivate() && !isSelfMode()) {
+            @if (isSelfMode()) {
+              <span class="text-xs text-ink-muted" data-testid="self-note">{{ selfNote }}</span>
+            } @else if (canReadPrivate()) {
               <span class="text-xs text-ink-muted" data-testid="private-note">Los cambios en datos privados quedan registrados.</span>
             }
           </p>
@@ -522,6 +542,11 @@ const STATE_TONES: Record<SectionState, string> = {
 })
 export default class TeacherForm implements LeaveGuarded {
   public id = input<string>();
+  /**
+   * The teacher's own form (`/profile/teacher`, PPL-003-S04): loads `GET /teachers/me` and saves the public fields
+   * with `PATCH /teachers/me`. Set by the route's `data`.
+   */
+  public own = input(false);
 
   private http = inject(HttpClient);
   private store = inject(Store);
@@ -531,8 +556,10 @@ export default class TeacherForm implements LeaveGuarded {
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly titles = TEACHER_TITLES;
+  protected readonly previewLink = OWN_PREVIEW_ROUTE;
+  protected readonly selfNote = SELF_BAR_NOTE;
 
-  public isEditMode = computed(() => !!this.id());
+  public isEditMode = computed(() => !!this.id() || this.own());
   public isSaving = signal(false);
   /** The section the user is in (menu highlight). */
   protected current = signal<TeacherSectionId>('photo');
@@ -550,10 +577,17 @@ export default class TeacherForm implements LeaveGuarded {
   /** Refusals from the server, shown on their field while the field still holds the value that was refused. */
   #serverErrors = signal<RefusedFields>({});
 
-  public teacherResource = httpResource<TeacherDetail | null>(() => (isValidId(this.id() ?? '') ? `/api/v1/teachers/${this.id()}` : undefined));
+  public teacherResource = httpResource<TeacherDetail | null>(() => {
+    if (this.own()) return '/api/v1/teachers/me';
+    return isValidId(this.id() ?? '') ? `/api/v1/teachers/${this.id()}` : undefined;
+  });
+  /** The loaded record; `undefined` while loading and after an error (reading an errored resource throws). */
+  private loaded = computed(() => (this.teacherResource.hasValue() ? (this.teacherResource.value() ?? undefined) : undefined));
+  /** The record's id: from the route, or from the caller's own profile on `/profile/teacher`. */
+  protected teacherId = computed(() => this.id() ?? this.loaded()?.id);
 
   /** What the server lets the caller do with this teacher; drives the form, not the caller's role. */
-  public sections = computed(() => this.teacherResource.value()?.sections);
+  public sections = computed(() => this.loaded()?.sections);
   public isSelfMode = computed(() => this.isEditMode() && this.sections()?.edit === 'self');
   /** Whether the caller reads (and so may edit) the private details; without it the form neither shows nor sends them (PPL-001 BR .1). */
   public canReadPrivate = computed(() => !this.isEditMode() || this.sections()?.private === 'full');
@@ -568,7 +602,7 @@ export default class TeacherForm implements LeaveGuarded {
   /** The account's current role is not one the select offers (e.g. an administrator who is also a teacher). */
   protected roleMissing = computed(() => !!this.model().roleId && this.roles().length > 0 && !this.selectedRole());
   /** Editing one's own record: the role is shown read-only (nobody changes their own role). */
-  protected ownRecord = computed(() => this.isEditMode() && this.canChangeRole() && this.teacherResource.value()?.viewer === 'self');
+  protected ownRecord = computed(() => this.isEditMode() && this.canChangeRole() && this.loaded()?.viewer === 'self');
   protected ownRoleMessage = ROLE_SELF_CHANGE;
   protected ownRoleName = computed(() => (this.selectedRole() ? this.selectedRole()!.name : 'Rol actual'));
   protected roleHint = computed(() => roleDescription(this.selectedRole()) || 'Elige el rol de su cuenta.');
@@ -642,9 +676,9 @@ export default class TeacherForm implements LeaveGuarded {
     return fields.length + educationChanges(this.#savedEducation(), this.education());
   });
   protected unsavedText = computed(() => unsavedLabel(this.unsavedCount()));
-  protected cancelLink = computed(() => (this.isEditMode() ? ['/teachers', this.id()] : ['/teachers']));
+  protected cancelLink = computed(() => (this.isEditMode() ? ['/teachers', this.teacherId()] : ['/teachers']));
   protected displayName = computed(() => {
-    const t = this.teacherResource.value();
+    const t = this.loaded();
     return t ? [t.firstName, t.fatherName].filter(Boolean).join(' ') : '';
   });
 
@@ -653,7 +687,7 @@ export default class TeacherForm implements LeaveGuarded {
 
   constructor() {
     afterRenderEffect(() => {
-      const teacher = this.teacherResource.value();
+      const teacher = this.loaded();
       if (!teacher) return;
       const loaded: TeacherFormModel = {
         ...EMPTY_TEACHER_FORM,
@@ -823,15 +857,24 @@ export default class TeacherForm implements LeaveGuarded {
 
   /** Edit: only the changed fields travel, to the endpoint each belongs to. A step that fails leaves the others' result saved. */
   private async saveEdit(): Promise<void> {
-    const id = this.id()!;
+    const id = this.teacherId()!;
     const model = this.model();
     const absent = this.absent();
     const locked = this.locked();
     try {
-      const patch = patchRequest(id, this.#saved(), model, absent, locked);
-      if (patch) {
-        await firstValueFrom(this.http.patch('/api/v1/teachers', patch));
-        this.markSaved(Object.keys(patch).filter((key) => key !== 'id') as TeacherField[], model);
+      if (this.own()) {
+        // The public fields go to `PATCH /teachers/me`: only the BR .2 whitelist, nothing else.
+        const own = selfPatchRequest(this.#saved(), model);
+        if (own) {
+          await firstValueFrom(this.http.patch('/api/v1/teachers/me', own));
+          this.markSaved(Object.keys(own) as TeacherField[], model);
+        }
+      } else {
+        const patch = patchRequest(id, this.#saved(), model, absent, locked);
+        if (patch) {
+          await firstValueFrom(this.http.patch('/api/v1/teachers', patch));
+          this.markSaved(Object.keys(patch).filter((key) => key !== 'id') as TeacherField[], model);
+        }
       }
       if (educationChanges(this.#savedEducation(), this.education()) > 0) {
         const stored = await firstValueFrom(this.http.put<SavedEducation[]>(`/api/v1/teachers/${id}/education`, { education: educationRequest(this.education()) }));

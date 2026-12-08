@@ -4806,6 +4806,66 @@
     "/api/v1/teachers/me": {
       "get": {
         "operationId": "TeachersController_findMine",
+        "parameters": [
+          {
+            "name": "as",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "family"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The caller's own teacher profile, as the `self` row of GET /teachers/:id returns it (`id` first, so callers that only need the id keep working); 404 when they have no teacher profile. `?as=family` returns the family view of this teacher (no private data, work email, employee code or roster; no courses, `coursesSample: true`), never logged as a sensitive read",
+        "tags": [
+          "teachers"
+        ]
+      },
+      "patch": {
+        "operationId": "TeachersController_updateMine",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOwnTeacherInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update the caller's own public profile: only title, bio, teacherSince, officeHours and acceptsParentMessages (BR-PPL-003.2). Any other field gets 403 'Este dato lo cambia Administración.', even unchanged; 404 without a teacher profile. Returns the updated own profile",
+        "tags": [
+          "teachers"
+        ]
+      }
+    },
+    "/api/v1/teachers/me/summary": {
+      "get": {
+        "operationId": "TeachersController_mySummary",
         "parameters": [],
         "responses": {
           "200": {
@@ -4817,7 +4877,7 @@
             "bearer": []
           }
         ],
-        "summary": "The caller's own teacher id in their organization (404 when they have no teacher profile)",
+        "summary": "The caller's own load stats, as GET /teachers/:id/summary returns them; 404 without a teacher profile",
         "tags": [
           "teachers"
         ]
@@ -4874,6 +4934,35 @@
           }
         ],
         "summary": "Delete teacher",
+        "tags": [
+          "teachers"
+        ]
+      }
+    },
+    "/api/v1/teachers/{id}/summary": {
+      "get": {
+        "operationId": "TeachersController_summary",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The profile's four load stats: weekly class hours, active courses, distinct students and submissions to grade (a stat that can't be computed is null). Admins, MANAGE_TEACHERS holders and the teacher themself; colleagues and family get 403",
         "tags": [
           "teachers"
         ]
@@ -7911,6 +8000,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "studentId",
+            "required": false,
+            "in": "query",
+            "description": "A linked child: only the channels that reach them (BR-COM-005.9)",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7923,7 +8021,7 @@
             "bearer": []
           }
         ],
-        "summary": "Latest channel posts for home pages (FR-COM-003.16)",
+        "summary": "Latest channel posts for home pages (FR-COM-003.16, COM-005 FR .19)",
         "tags": [
           "communication"
         ]
@@ -15859,6 +15957,10 @@
         "properties": {}
       },
       "CreateTeacherInput": {
+        "type": "object",
+        "properties": {}
+      },
+      "UpdateOwnTeacherInput": {
         "type": "object",
         "properties": {}
       },

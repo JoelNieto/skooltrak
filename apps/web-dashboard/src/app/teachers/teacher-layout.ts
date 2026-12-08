@@ -5,7 +5,7 @@ export type TeacherViewer = 'admin' | 'self' | 'colleague' | 'family';
 
 /** A header button the server sent; the first one is the primary. */
 export interface TeacherAction {
-  id: 'edit' | 'edit-own' | 'message';
+  id: 'edit' | 'edit-own' | 'message' | 'preview-family';
   label: string;
   link: string;
 }
@@ -65,7 +65,41 @@ export interface TeacherProfile {
   actions?: TeacherAction[];
   roleSummary?: { name: string; custom: boolean; extraPermissions: string[] } | null;
   viewer?: TeacherViewer;
+  /** *Ver como familia*: a preview has no guardian, so no courses; the page shows a sample note instead. */
+  coursesSample?: boolean;
   sections: TeacherSections;
+}
+
+/** `GET /api/v1/teachers/:id/summary` (PPL-003-S05); a stat the server can't compute is `null`. */
+export interface TeacherSummary {
+  weeklyHours: number | null;
+  courses: number;
+  homeroom: boolean;
+  students: number | null;
+  toGrade: number | null;
+}
+
+export interface TeacherStatView {
+  key: 'hours' | 'courses' | 'students' | 'toGrade';
+  label: string;
+  value: string;
+  note: string;
+}
+
+const NONE = '—';
+
+/**
+ * The four load cards (PPL-003-S05 FR .3). `summary` is `undefined` while it loads or failed: the cards keep their
+ * place and read "—". A `null` stat reads "—" too.
+ */
+export function teacherStatCards(summary: TeacherSummary | null | undefined): TeacherStatView[] {
+  const value = (n: number | null | undefined) => (n === null || n === undefined ? NONE : String(n));
+  return [
+    { key: 'hours', label: 'Horas semanales', value: value(summary?.weeklyHours), note: '' },
+    { key: 'courses', label: 'Cursos', value: value(summary?.courses), note: summary?.homeroom ? 'Más un grupo consejero' : '' },
+    { key: 'students', label: 'Estudiantes', value: value(summary?.students), note: 'En todos sus cursos' },
+    { key: 'toGrade', label: 'Por calificar', value: value(summary?.toGrade), note: 'Entregas pendientes' },
+  ];
 }
 
 const DAY_SHORT: Record<string, string> = {

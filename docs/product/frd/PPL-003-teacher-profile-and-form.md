@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Draft |
+| **Status** | Shipped |
 | **Context** | PPL — People (see [capabilities](../capabilities.md#ppl-people)) |
 | **Owner** | — |
-| **Last updated** | 2026-12-07 (product decisions recorded) |
+| **Last updated** | 2026-12-08 (S01–S05 shipped) |
 | **Related** | **Prototype:** [profile as Admin](https://claude.ai/artifact/HJyohFGs2MMApKGQouFUtE#artboard-TeacherProfile) · [as the teacher](https://claude.ai/artifact/HJyohFGs2MMApKGQouFUtE#artboard-TeacherAsSelf) · [as a colleague](https://claude.ai/artifact/HJyohFGs2MMApKGQouFUtE#artboard-TeacherAsColleague) · [as family](https://claude.ai/artifact/HJyohFGs2MMApKGQouFUtE#artboard-TeacherAsFamily) · [form as Admin](https://claude.ai/artifact/HJyohFGs2MMApKGQouFUtE#artboard-TeacherForm) · [form as the teacher](https://claude.ai/artifact/HJyohFGs2MMApKGQouFUtE#artboard-TeacherFormSelf) · Depends on [PPL-001](PPL-001-profile-access-and-photos.md) · [COM-004](COM-004-parent-initiated-messages.md) (office hours, accepts parent messages) · `apps/web-dashboard/src/app/teachers/teacher.ts`, `teacher-form.ts` · `apps/dashboard-backend/src/app/teachers/` |
 
 ## 1. Problem & outcome
@@ -91,6 +91,6 @@ Section visibility follows the [PPL-001 teacher matrix](PPL-001-profile-access-a
 |---|---|---|---|
 | PPL-003-S01 | Move personal details to `TeacherPrivate`; colleague and family reads scoped | .5, .6 | Done |
 | PPL-003-S02 | New profile layout (header, office hours, Sobre mí, courses scoped for family) | .1, .2, .4, .7 | Done |
-| PPL-003-S03 | Title, education, employee code, hire date + sectioned admin form | .9 | In review (#209) |
-| PPL-003-S04 | Teacher self-edit form and *Ver como familia* | .8, .10, .11 | Proposed |
-| PPL-003-S05 | Load stats for admin and self | .3 | Proposed |
+| PPL-003-S03 | Title, education, employee code, hire date + sectioned admin form | .9 | Done |
+| PPL-003-S04 | Teacher self-edit form and *Ver como familia* | .8, .10, .11 | Done |
+| PPL-003-S05 | Load stats for admin and self | .3 | Done |

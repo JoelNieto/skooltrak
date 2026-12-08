@@ -167,8 +167,7 @@ export enum DefaultRole {
  * ORG_ADMIN gets everything; other roles get a subset.
  *
  * The source of truth is `prisma/scripts/seed-roles-permissions.ts` (it writes the roles to the database);
- * `permissions.constants.spec.ts` fails when the two drift. The store permissions (VIEW_STORE, MANAGE_STORE)
- * are not in the seed: `prisma/scripts/add-store-permissions.ts` grants them, so the test skips them.
+ * `permissions.constants.spec.ts` fails when the two drift.
  */
 export const DEFAULT_ROLE_PERMISSIONS: Record<DefaultRole, Perm[]> = {
   [DefaultRole.ORG_ADMIN]: ALL_PERMISSIONS as Perm[],

@@ -153,7 +153,7 @@ Events / side effects: none new. MOB-002 push and digest use `plainText()` (BR .
 | [COM-005-S04](../slices/COM-005-S04-channels-list.md) | Channels list grouped by level, search, filters, rich rows | .10–.12, BR .5–.7 .10 | In review (#218) |
 | [COM-005-S05](../slices/COM-005-S05-attention-panel.md) | *Esperan tu respuesta* and *Falta confirmar* panel | .13, BR .6 | In review (#219) |
 | [COM-005-S06](../slices/COM-005-S06-channel-page.md) | Channel page: rail, header, per-post meters and *por responder*, member footer | .14–.17, BR .7 .8 | In review (#220) |
-| [COM-005-S07](../slices/COM-005-S07-family-home.md) | *Avisos de la escuela* on student and parent homes, confirm in place | .19 .20, BR .9 | Proposed |
+| [COM-005-S07](../slices/COM-005-S07-family-home.md) | *Avisos de la escuela* on student and parent homes, confirm in place | .19 .20, BR .9 | In review (#221) |
 | [COM-005-S08](../slices/COM-005-S08-admin-home.md) | *Lo último en canales* on the admin home with reading figures | .18, BR .8 | Proposed |
 | [COM-005-S09](../slices/COM-005-S09-forms-editor.md) | `lib-text-editor` fixes and restyle for forms | .21 | Proposed |
 | [COM-005-S10](../slices/COM-005-S10-channel-members.md) | Channel members page | .22, BR .4 | In review (#222) |

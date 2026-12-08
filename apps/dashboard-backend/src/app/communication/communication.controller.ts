@@ -54,9 +54,10 @@ export class CommunicationController {
 
   @Get('channels/recent')
   @ApiQuery({ name: 'take', required: false })
-  @ApiOperation({ summary: 'Latest channel posts for home pages (FR-COM-003.16)' })
-  recent(@Req() req: AuthenticatedRequest, @Query('take') take?: string) {
-    return this.channels.recent(req.user, take ? Number(take) : 5);
+  @ApiQuery({ name: 'studentId', required: false, description: 'A linked child: only the channels that reach them (BR-COM-005.9)' })
+  @ApiOperation({ summary: 'Latest channel posts for home pages (FR-COM-003.16, COM-005 FR .19)' })
+  recent(@Req() req: AuthenticatedRequest, @Query('take') take?: string, @Query('studentId') studentId?: string) {
+    return this.channels.recent(req.user, take ? Number(take) : 5, studentId || undefined);
   }
 
   @Get('channels/attention')

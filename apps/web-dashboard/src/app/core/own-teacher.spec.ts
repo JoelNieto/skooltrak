@@ -24,6 +24,16 @@ describe('OwnTeacher', () => {
     http.expectOne('/api/v1/teachers/me').flush({ id: 'T1' });
     await TestBed.inject(ApplicationRef).whenStable();
     expect(service.link()).toEqual(['/teachers', 'T1']);
+    // The account menu opens the teacher's own form (PPL-003-S04).
+    expect(service.formLink()).toEqual(['/profile/teacher']);
+  });
+
+  it('keeps reading only the id when /teachers/me returns the whole own profile', async () => {
+    const { service, http } = setup({ id: 'u1' });
+    TestBed.tick();
+    http.expectOne('/api/v1/teachers/me').flush({ id: 'T1', firstName: 'Ana', sections: { edit: 'self' }, private: { documentId: 'x' } });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(service.id()).toBe('T1');
   });
 
   it('has no link when the user has no teacher profile (404)', async () => {
@@ -32,6 +42,7 @@ describe('OwnTeacher', () => {
     http.expectOne('/api/v1/teachers/me').flush(null, { status: 404, statusText: 'Not Found' });
     await TestBed.inject(ApplicationRef).whenStable();
     expect(service.link()).toBeNull();
+    expect(service.formLink()).toBeNull();
   });
 
   it('does not ask for parents', () => {

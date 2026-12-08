@@ -443,6 +443,137 @@ describe('TeacherForm — the teacher editing themself', () => {
   });
 });
 
+describe('TeacherForm — own form at /profile/teacher (PPL-003-S04)', () => {
+  const me = (over: object = {}) => ({
+    ...teacher({ user: { email: 'tomas@school.test', color: null } }),
+    viewer: 'self',
+    sections: sections({ edit: 'self', photo: 'edit' }),
+    ...over,
+  });
+
+  async function openOwn(payload: object | null, error?: { status: number }) {
+    const env = setup();
+    const fixture = TestBed.createComponent(TeacherForm);
+    fixture.componentRef.setInput('own', true);
+    fixture.detectChanges();
+    const request = env.http.expectOne('/api/v1/teachers/me');
+    if (payload) request.flush(payload);
+    else request.flush(null, { status: error?.status ?? 404, statusText: 'Not Found' });
+    for (let round = 0; round < 3; round++) {
+      fixture.detectChanges();
+      await new Promise((resolve) => setTimeout(resolve));
+      for (const photo of env.http.match((r) => r.url.endsWith('/photo'))) photo.flush({ url: '' });
+    }
+    await settle(fixture);
+    return { ...env, fixture, form: fixture.componentInstance, el: fixture.nativeElement as HTMLElement };
+  }
+
+  it('loads GET /teachers/me and is the self form: five sections, the birthday switch, no access section', async () => {
+    const { el } = await openOwn(me());
+    expect(text(el.querySelector('h1'))).toBe('Editar mi perfil');
+    expect(el.querySelector('#section-access')).toBeNull();
+    expect(text(el.querySelector('#section-private-title'))).toBe('5 · Datos privados');
+    expect(text(el)).toContain('Mostrar mi cumpleaños a mis colegas');
+    expect(text(el.querySelector('[data-testid="subjects"]'))).toContain('Las materias las asigna Administración.');
+  });
+
+  it('is the self form for an admin who is the teacher too: the server says edit self', async () => {
+    const { el } = await openOwn(me({ viewer: 'self', sections: sections({ edit: 'self', private: 'full' }) }));
+    expect(el.querySelector('#shareBirthday')).not.toBeNull();
+    expect(el.querySelector('#roleId')).toBeNull();
+    expect(el.querySelector('#section-access')).toBeNull();
+  });
+
+  it('notes that RR. HH. changes the grey fields, locks them, and links to Ver como familia', async () => {
+    const { el } = await openOwn(me());
+    expect(text(el.querySelector('[data-testid="self-note"]'))).toBe('Los campos en gris los cambia RR. HH.');
+    expect(el.querySelector('[data-testid="private-note"]')).toBeNull();
+    expect((el.querySelector('#firstName') as HTMLInputElement).disabled).toBe(true);
+    expect(text(el.querySelector('#documentId')?.closest('ui-field'))).toContain('Pide el cambio a RR. HH.');
+    const link = el.querySelector<HTMLAnchorElement>('[data-testid="preview-link"]')!;
+    expect(text(link)).toBe('Ver como familia');
+    expect(link.getAttribute('href')).toBe('/profile/teacher/preview');
+  });
+
+  it('shows the breadcrumb Mi perfil and cancels to the profile page', async () => {
+    const { el } = await openOwn(me());
+    expect(text(el.querySelector('ui-breadcrumbs'))).toContain('Mi perfil');
+    const cancel = Array.from(el.querySelectorAll<HTMLAnchorElement>('[data-testid="form-bar"] a')).find((a) => text(a) === 'Cancelar');
+    expect(cancel?.getAttribute('href')).toBe('/teachers/T1');
+  });
+
+  it('saves the public fields with PATCH /teachers/me (only the whitelist), never PATCH /teachers', async () => {
+    const { form, http, toast, navigate } = await openOwn(me());
+    form.teacherForm.bio().value.set('Nueva');
+    form.teacherForm.officeHours().value.set('Lunes 3pm');
+    form.teacherForm.acceptsParentMessages().value.set(false);
+    const saving = save(form);
+    const patch = http.expectOne('/api/v1/teachers/me');
+    expect(patch.request.method).toBe('PATCH');
+    expect(body(patch)).toEqual({ bio: 'Nueva', officeHours: 'Lunes 3pm', acceptsParentMessages: false });
+    await flush(patch);
+    await saving;
+    http.expectNone('/api/v1/teachers');
+    expect(toast.showSuccess).toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith(['/teachers', 'T1']);
+  });
+
+  it('saves private fields with the switch to PUT /teachers/:id/private, using the id of the loaded profile', async () => {
+    const { form, http } = await openOwn(me());
+    form.teacherForm.shareBirthday().value.set(true);
+    form.teacherForm.phoneNumber().value.set('555-9');
+    const saving = save(form);
+    http.expectNone('/api/v1/teachers/me');
+    const put = http.expectOne('/api/v1/teachers/T1/private');
+    expect(put.request.method).toBe('PUT');
+    expect(body(put)).toEqual({ phoneNumber: '555-9', shareBirthday: true });
+    await flush(put);
+    await saving;
+  });
+
+  it('saves education with PUT /teachers/:id/education', async () => {
+    const { form, http } = await openOwn(me());
+    form.teacherForm.bio().value.set('x');
+    (form as unknown as { addRow(): void }).addRow();
+    await new Promise((resolve) => setTimeout(resolve));
+    (form as unknown as { setEducation(key: number, field: string, value: string): void }).setEducation(
+      (form as unknown as { education(): { key: number }[] }).education().at(-1)!.key,
+      'degree',
+      'Doctorado',
+    );
+    const saving = save(form);
+    await flush(http.expectOne('/api/v1/teachers/me'));
+    const put = http.expectOne('/api/v1/teachers/T1/education');
+    expect(put.request.method).toBe('PUT');
+    expect((body(put)['education'] as { degree: string }[]).map((r) => r.degree)).toEqual(['Licenciatura en Matemáticas', 'Doctorado']);
+    await flush(put, []);
+    await saving;
+  });
+
+  it('keeps the unsaved count and the leave confirmation', async () => {
+    const { form, el, fixture, confirm } = await openOwn(me());
+    expect(el.querySelector('[data-testid="unsaved-count"]')).toBeNull();
+    form.teacherForm.bio().value.set('Cambiada');
+    fixture.detectChanges();
+    expect(text(el.querySelector('[data-testid="unsaved-count"]'))).toBe('1 cambio sin guardar');
+    form.canLeave();
+    expect(confirm).toHaveBeenCalled();
+  });
+
+  it('sends nothing when nothing changed', async () => {
+    const { form, http } = await openOwn(me());
+    await save(form);
+    http.expectNone('/api/v1/teachers/me');
+    http.expectNone('/api/v1/teachers/T1/private');
+  });
+
+  it('says so, and shows no form, when the caller has no teacher profile (404)', async () => {
+    const { el } = await openOwn(null);
+    expect(text(el.querySelector('[data-testid="no-teacher"]'))).toBe('No tienes un perfil docente.');
+    expect(el.querySelector('form')).toBeNull();
+  });
+});
+
 describe('TeacherForm — new teacher', () => {
   it('starts on the seeded role and shows no unsaved changes', async () => {
     const { form, el } = await openNew();

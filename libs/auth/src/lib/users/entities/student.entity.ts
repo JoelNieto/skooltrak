@@ -25,16 +25,10 @@ export class UserStudent
 
     birthDate: Date;
     gender: $Enums.Gender;
-    address: string;
     phone: string | null;
     householdId: string;
     enrollmentStatus: $Enums.EnrollmentStatus;
     accommodations: string;
-    bloodType: string;
-    allergies: string;
-    medicalNotes: string;
-    emergencyContactName: string;
-    emergencyContactPhone: string;
     userId: string;
     createdAt: Date;
     updatedAt: Date;

@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [PPL-003](../frd/PPL-003-teacher-profile-and-form.md) |
 | **Implements** | FR-PPL-003.9 (and the S03 parts of .1, .4, .7) · BR-PPL-003.1, .3, .4 |
-| **Status** | Ready for review (#209) |
+| **Status** | Done |
 | **Branch** | `claude/PPL-003-S03-teacher-admin-form` |
 | **Estimate** | ≤ 3 days |
 

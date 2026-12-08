@@ -454,7 +454,6 @@ async function seedFixtures(databaseUrl: string) {
         userId: users.outsider.userId,
         birthDate: new Date('2012-05-01'),
         gender: 'MALE',
-        address: 'Calle 1',
         phone: '000-0000',
       },
     });
@@ -523,7 +522,6 @@ async function seedGuardian(
         schoolId: school.id,
         birthDate: new Date('2014-03-01'),
         gender: 'FEMALE',
-        address: 'Calle 2',
         phone: '000-0000',
       },
     });

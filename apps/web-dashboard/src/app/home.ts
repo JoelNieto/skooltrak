@@ -281,7 +281,7 @@ const SETUP_TODO: Record<SetupStep, { phrase: string; link: string }> = {
           </div>
         </section>
 
-        <app-recent-channel-posts heading="Lo último en canales" [showIcon]="false" />
+        <app-recent-channel-posts variant="admin" heading="Lo último en canales" [showIcon]="false" />
       </aside>
     </div>
   `,

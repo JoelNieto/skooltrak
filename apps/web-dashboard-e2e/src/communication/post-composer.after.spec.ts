@@ -54,14 +54,18 @@ const footer = (page: Page) => page.locator('lib-composer .lib-composer-footer')
 const publish = (page: Page) => page.getByRole('button', { name: 'Publicar' });
 const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
 
-/** Types a draft with formats: "Gira" in bold, then a bulleted list of two items. */
+/**
+ * Types a draft with formats: "Gira" in bold, then a bulleted list of two items. Bold is switched on
+ * before typing rather than applied to a selection: the editor reads a keyboard-made selection from the
+ * DOM a moment later, so a shortcut pressed right after it can still see the old caret under load.
+ */
 async function writeTrip(page: Page, message: Locator) {
+  const bold = toolbar(page).getByRole('button', { name: 'Negrita' });
+  await message.press(`${mod}+b`);
+  await expect(bold).toHaveAttribute('aria-pressed', 'true');
   await message.pressSequentially('Gira');
-  await message.press('Shift+Home');
   await message.press(`${mod}+b`);
-  await message.press('ArrowRight');
-  await expect(toolbar(page).getByRole('button', { name: 'Negrita' })).toHaveAttribute('aria-pressed', 'true');
-  await message.press(`${mod}+b`);
+  await expect(bold).toHaveAttribute('aria-pressed', 'false');
   await message.press('Enter');
   await toolbar(page).getByRole('button', { name: 'Lista', exact: true }).click();
   await message.pressSequentially('uno');
@@ -100,9 +104,14 @@ test.describe('The teacher writes a post @FR-COM-005.3 @FR-COM-005.4 @FR-COM-005
   test('stays expanded while it holds a draft @FR-COM-005.3', async ({ page }) => {
     await page.goto(`/communication/channels/${studentsId}`);
     await box(page).fill('Borrador sin enviar');
+    await expect(box(page)).toHaveText('Borrador sin enviar');
     await page.getByRole('heading', { name: STUDENTS_ONLY }).click();
     await expect(toolbar(page)).toBeVisible();
-    await box(page).fill('');
+    // Select all with the editor's own shortcut (a DOM selection made by `fill('')` may not have reached
+    // the editor yet, and Delete would then do nothing), and wait for the draft to be gone.
+    await box(page).press(`${mod}+a`);
+    await box(page).press('Backspace');
+    await expect(box(page)).toHaveText('');
     await page.getByRole('heading', { name: STUDENTS_ONLY }).click();
     await expect(toolbar(page)).toHaveCount(0);
   });
@@ -136,12 +145,17 @@ test.describe('The teacher writes a post @FR-COM-005.3 @FR-COM-005.4 @FR-COM-005
     const message = box(page);
     await message.click();
     await toolbar(page).getByRole('button', { name: 'Asignación' }).click();
-    await expect(page.getByRole('listbox', { name: 'Sugerencias' }).getByRole('option').first()).toBeVisible();
+    const listbox = page.getByRole('listbox', { name: 'Sugerencias' });
+    await expect(listbox.getByRole('option').first()).toBeVisible();
     const open = page.getByLabel('Mensaje', { exact: true });
     await expect(open).toHaveText('#');
     await expect(open).toHaveAttribute('aria-expanded', 'true');
     await expect(open).toHaveAttribute('aria-autocomplete', 'list');
     await open.pressSequentially(KEY.toLowerCase());
+    // Each key searches again (debounced); ArrowDown is ignored while loading, and new results reset the
+    // highlight. Move only once the list is exactly the filtered option.
+    await expect(listbox.getByRole('option')).toHaveCount(1);
+    await expect(listbox.getByRole('option')).toContainText(KEY);
     await open.press('ArrowDown');
     await expect(open).toHaveAttribute('aria-activedescendant', /.+/);
     await open.press('Enter');

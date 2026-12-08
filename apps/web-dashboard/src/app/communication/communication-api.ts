@@ -11,7 +11,6 @@ import type {
   DirectConversationDetail,
   DirectRecipient,
   DirectInboxSchool,
-  DirectPreferences,
   DirectReport,
   DirectTeacher,
   InboxCategory,
@@ -146,15 +145,6 @@ export class CommunicationApi {
     return firstValueFrom(
       this.#http.post<DirectConversationDetail>(`${API}/direct/teachers`, { teacherUserId, studentId, body }),
     );
-  }
-
-  /** COM-004 FR .5, .6: the teacher's direct-message preferences. */
-  directPreferences() {
-    return firstValueFrom(this.#http.get<DirectPreferences>(`${API}/direct/preferences`));
-  }
-
-  updateDirectPreferences(input: Partial<DirectPreferences>) {
-    return firstValueFrom(this.#http.put<DirectPreferences>(`${API}/direct/preferences`, input));
   }
 
   /** COM-004 FR .7: the school inbox the parent may write to about a child (empty while it has no handler). */

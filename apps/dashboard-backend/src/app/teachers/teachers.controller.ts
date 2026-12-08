@@ -1,6 +1,7 @@
 import { FetchDataQueryDto } from '@/api-contracts';
 import { AuthenticatedRequest, AuthUserContext, BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -17,8 +18,9 @@ import {
 } from '@nestjs/common';
 import { requireOrganization } from '../org-scope';
 import { PrismaService } from '../prisma.service';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { CreateTeacherInput } from './dto/create-teacher.input';
+import { UpdateOwnTeacherInput } from './dto/update-own-teacher.input';
 import { UpdateTeacherInput } from './dto/update-teacher.input';
 import { UpdateTeacherPrivateInput } from './dto/update-teacher-private.input';
 import { UpdateTeacherEducationInput } from './dto/update-teacher-education.input';
@@ -104,15 +106,25 @@ export class TeachersController {
   // Any signed-in user may ask: the lookup is by the caller's own userId, so no permission is needed
   // (an empty list on the handler overrides the class-level VIEW_TEACHERS).
   @RequirePermissions()
-  @ApiOperation({ summary: "The caller's own teacher id in their organization (404 when they have no teacher profile)" })
-  async findMine(@Req() req: AuthenticatedRequest): Promise<{ id: string }> {
-    const organizationId = requireOrganization(req.user);
-    const teacher = await this.prisma.teacher.findFirst({
-      where: { userId: req.user!.userId, organizationId },
-      select: { id: true },
-    });
-    if (!teacher) throw new NotFoundException('No tienes un perfil docente.');
-    return { id: teacher.id };
+  @ApiOperation({
+    summary:
+      "The caller's own teacher profile, as the `self` row of GET /teachers/:id returns it (`id` first, so callers that only need the id keep working); 404 when they have no teacher profile. `?as=family` returns the family view of this teacher (no private data, work email, employee code or roster; no courses, `coursesSample: true`), never logged as a sensitive read",
+  })
+  @ApiQuery({ name: 'as', required: false, enum: ['family'] })
+  async findMine(@Req() req: AuthenticatedRequest, @Query('as') as?: string) {
+    if (as !== undefined && as !== 'family') throw new BadRequestException("El parámetro `as` solo admite 'family'.");
+    return enrichTeacher(await this.teachersService.findOwn(req.user, as === 'family' ? 'family' : undefined));
+  }
+
+  @Patch('me')
+  // The teacher edits themself with no permission: the lookup is by the caller's own userId.
+  @RequirePermissions()
+  @ApiOperation({
+    summary:
+      "Update the caller's own public profile: only title, bio, teacherSince, officeHours and acceptsParentMessages (BR-PPL-003.2). Any other field gets 403 'Este dato lo cambia Administración.', even unchanged; 404 without a teacher profile. Returns the updated own profile",
+  })
+  async updateMine(@Req() req: AuthenticatedRequest, @Body() input: UpdateOwnTeacherInput) {
+    return enrichTeacher(await this.teachersService.updateOwn(req.user, input as Record<string, unknown>));
   }
 
   @Get(':id')

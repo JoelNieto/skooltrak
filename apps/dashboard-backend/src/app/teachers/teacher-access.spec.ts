@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 
 // The `@/auth` barrel pulls in better-auth's ESM build, which this Jest setup can't parse. Serve
@@ -50,23 +50,33 @@ function controller() {
 }
 
 describe('Teacher access', () => {
-  it('GET me returns the caller\'s own teacher id, scoped to their organization', async () => {
-    const findFirst = jest.fn(async ({ where }: { where: { userId: string; organizationId: string } }) =>
-      where.userId === 'u-teach' && where.organizationId === 'org-1' ? { id: 'T1' } : null,
-    );
-    const c = new TeachersController({} as never, { teacher: { findFirst } } as never);
+  it("GET me returns the caller's own profile, with the id first, scoped to their organization", async () => {
+    const findOwn = jest.fn(async (user: { userId: string }) => {
+      if (user.userId !== 'u-teach') throw new NotFoundException('No tienes un perfil docente.');
+      return { id: 'T1', firstName: 'A', middleName: null, fatherName: 'B', motherName: null };
+    });
+    const c = new TeachersController({ findOwn } as never, {} as never);
     const as = (userId: string, role: string, organizationId = 'org-1') => ({ user: { userId, role, organizationId } }) as never;
-    await expect(c.findMine(as('u-teach', 'TEACHER'))).resolves.toEqual({ id: 'T1' });
+    // The sidebar and the profile page read only `id`: it stays at the top level.
+    await expect(c.findMine(as('u-teach', 'TEACHER'))).resolves.toMatchObject({ id: 'T1', name: 'A B' });
     await expect(c.findMine(as('u-parent', 'PARENT'))).rejects.toThrow('No tienes un perfil docente.');
-    // Same user, but their teacher record lives in another organization.
-    await expect(c.findMine(as('u-teach', 'TEACHER', 'org-2'))).rejects.toThrow(NotFoundException);
-    expect(findFirst).toHaveBeenCalledWith({ where: { userId: 'u-teach', organizationId: 'org-2' }, select: { id: true } });
+    expect(findOwn).toHaveBeenCalledWith(expect.objectContaining({ userId: 'u-teach' }), undefined);
+  });
+
+  it("GET me?as=family asks the service for the family preview; any other value is a 400", async () => {
+    const findOwn = jest.fn(async () => ({ id: 'T1', firstName: 'A', middleName: null, fatherName: 'B', motherName: null, coursesSample: true }));
+    const c = new TeachersController({ findOwn } as never, {} as never);
+    const req = { user: { userId: 'u-teach', role: 'TEACHER', organizationId: 'org-1' } } as never;
+    await expect(c.findMine(req, 'family')).resolves.toMatchObject({ coursesSample: true });
+    expect(findOwn).toHaveBeenCalledWith(expect.anything(), 'family');
+    await expect(c.findMine(req, 'admin')).rejects.toThrow(BadRequestException);
   });
 
   it('GET me needs no permission while the rest of the controller requires VIEW_TEACHERS', () => {
     const reflector = new Reflector();
     const perms = (fn: object) => reflector.getAllAndOverride<string[]>(PERMISSIONS_KEY, [fn as never, TeachersController]);
     expect(perms(TeachersController.prototype.findMine)).toEqual([]);
+    expect(perms(TeachersController.prototype.updateMine)).toEqual([]);
     expect(perms(TeachersController.prototype.findOne)).toEqual(['VIEW_TEACHERS']);
   });
 

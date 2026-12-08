@@ -217,3 +217,79 @@ describe('Teacher profile — layout', () => {
     });
   });
 });
+
+describe('Teacher profile — Ver como familia (PPL-003-S04 FR .8)', () => {
+  const family = { photo: 'view', private: 'none', birthday: 'none', workEmail: false, courses: 'family', edit: 'none' };
+  const previewPayload = {
+    ...base,
+    viewer: 'family',
+    bio: 'Matemáticas',
+    officeHours: 'Lunes 3pm',
+    acceptsParentMessages: true,
+    coursesSample: true,
+    courseRows: [],
+    actions: [{ id: 'message', label: 'Enviar mensaje', link: '/communication/direct' }],
+    user: { color: null },
+    sections: family,
+  };
+
+  async function preview(payload: object) {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      deferBlockBehavior: DeferBlockBehavior.Playthrough,
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(Teacher);
+    fixture.componentRef.setInput('preview', true);
+    fixture.detectChanges();
+    const request = http.expectOne((r) => r.url === '/api/v1/teachers/me');
+    expect(request.request.params.get('as')).toBe('family');
+    request.flush(payload);
+    fixture.detectChanges();
+    for (const block of await fixture.getDeferBlocks()) await block.render(DeferBlockState.Complete);
+    fixture.detectChanges();
+    for (const photo of http.match('/api/v1/teachers/T1/photo')) photo.flush({ url: '' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+  const norm = (el: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+  it('reads GET /teachers/me?as=family and shows the banner with Volver a mi perfil', async () => {
+    const el = await preview(previewPayload);
+    expect(norm(el.querySelector('[data-testid="preview-banner"]'))).toContain('Así te ven las familias');
+    const back = el.querySelector<HTMLAnchorElement>('[data-testid="preview-back"]')!;
+    expect(norm(back)).toBe('Volver a mi perfil');
+    expect(back.getAttribute('href')).toBe('/teachers/T1');
+  });
+
+  it('shows the sample note instead of courses, and no private data, work email or employee code', async () => {
+    const el = await preview(previewPayload);
+    expect(norm(el.querySelector('[data-testid="courses"]'))).toContain('Con tu familia');
+    expect(norm(el.querySelector('[data-testid="courses-sample"]'))).toBe('Las familias ven solo los cursos que das a sus hijos.');
+    expect(el.querySelector('[data-testid="no-courses"]')).toBeNull();
+    expect(el.querySelector('[data-testid="personal-data"]')).toBeNull();
+    expect(el.querySelector('[data-testid="work-data"]')).toBeNull();
+    expect(norm(el.querySelector('[data-testid="contact"]'))).toContain('Escríbele por Skooltrak');
+    expect(el.textContent).not.toContain('tomas@school.test');
+  });
+
+  it('shows Enviar mensaje only when the server sent it (parent messages on)', async () => {
+    const on = await preview(previewPayload);
+    expect(norm(on.querySelector('[data-testid="teacher-actions"]'))).toBe('Enviar mensaje');
+    const off = await preview({ ...previewPayload, acceptsParentMessages: false, actions: [] });
+    expect(off.querySelector('[data-testid="teacher-actions"]')).toBeNull();
+  });
+
+  it('offers no photo change or edit link in the preview', async () => {
+    const el = await preview({ ...previewPayload, bio: '', sections: { ...family, photo: 'edit' } });
+    expect(el.querySelector('[aria-label="Cambiar foto"]')).toBeNull();
+  });
+
+  it('shows no preview banner on a normal profile, and sends the teacher to /profile/teacher from Sobre mí', async () => {
+    const el = await render({ ...base, viewer: 'self', bio: 'Hola', sections: { ...full, edit: 'self' } });
+    expect(el.querySelector('[data-testid="preview-banner"]')).toBeNull();
+    expect(el.querySelector('[data-testid="about"] a')?.getAttribute('href')).toBe('/profile/teacher');
+  });
+});

@@ -841,8 +841,11 @@ describe('teacher profile — header actions per row (PPL-003-S02 FR .1)', () =>
     expect(await act(callers.admin)).toEqual([['Editar perfil', '/teachers/T1/edit']]);
   });
 
-  it('gives the teacher Editar mi perfil (Ver como familia comes in S04)', async () => {
-    expect(await act(callers.self)).toEqual([['Editar mi perfil', '/teachers/T1/edit']]);
+  it('gives the teacher Editar mi perfil (their own form) and Ver como familia (S04)', async () => {
+    expect(await act(callers.self)).toEqual([
+      ['Editar mi perfil', '/profile/teacher'],
+      ['Ver como familia', '/profile/teacher/preview'],
+    ]);
   });
 
   it('gives a plain colleague no actions: direct messages are not between colleagues and schedules are own-only', async () => {

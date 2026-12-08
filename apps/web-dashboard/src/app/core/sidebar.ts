@@ -375,9 +375,9 @@ export class SchoolCrest {
                 <span class="ml-1">Perfil</span>
               </a>
             </li>
-            @if (ownTeacher.link(); as teacherLink) {
+            @if (ownTeacher.formLink(); as teacherLink) {
               <li>
-                <a [routerLink]="teacherLink">
+                <a [routerLink]="teacherLink" data-testid="own-teacher-link">
                   <ui-icon name="graduation-cap" class="text-xl" />
                   <span class="ml-1">Mi perfil docente</span>
                 </a>

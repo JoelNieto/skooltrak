@@ -5,7 +5,7 @@ export type TeacherViewer = 'admin' | 'self' | 'colleague' | 'family';
 
 /** A header button the server sent; the first one is the primary. */
 export interface TeacherAction {
-  id: 'edit' | 'edit-own' | 'message';
+  id: 'edit' | 'edit-own' | 'message' | 'preview-family';
   label: string;
   link: string;
 }
@@ -65,6 +65,8 @@ export interface TeacherProfile {
   actions?: TeacherAction[];
   roleSummary?: { name: string; custom: boolean; extraPermissions: string[] } | null;
   viewer?: TeacherViewer;
+  /** *Ver como familia*: a preview has no guardian, so no courses; the page shows a sample note instead. */
+  coursesSample?: boolean;
   sections: TeacherSections;
 }
 

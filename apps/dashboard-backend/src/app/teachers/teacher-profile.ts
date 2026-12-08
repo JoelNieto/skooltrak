@@ -95,6 +95,12 @@ export const TEACHER_SELF_PRIVATE_FIELDS = ['address', 'phoneNumber', 'personalE
 /** Refusal of a self-update that touches a field only Administración changes (BR .2). */
 export const TEACHER_LOCKED_FIELD = 'Este dato lo cambia Administración.';
 
+/**
+ * `PATCH /teachers/me` (PPL-003-S04) takes these five and nothing else; any other key is refused with `TEACHER_LOCKED_FIELD`.
+ * The rest of BR .2 has its own endpoints: the private record (`PUT …/private`), education (`PUT …/education`) and the photo.
+ */
+export const TEACHER_ME_FIELDS = ['title', 'bio', 'teacherSince', 'officeHours', 'acceptsParentMessages'] as const;
+
 /** The private fields only the teacher changes (BR-PPL-003.6): nobody else writes them, whatever their role or permissions. */
 export const TEACHER_ONLY_FIELDS = ['shareBirthday'] as const;
 

@@ -91,7 +91,7 @@ import { QuizQuestionControl } from './quiz-question-control';
                 </select>
               </ui-field>
               <ui-field label="Descripción">
-                <lib-text-editor id="details" name="details" formControlName="details" [bordered]="true" />
+                <lib-text-editor id="details" name="details" formControlName="details" [bordered]="true" placeholder="Descripción del quiz" />
               </ui-field>
             </div>
             <div class="flex justify-end mt-4">

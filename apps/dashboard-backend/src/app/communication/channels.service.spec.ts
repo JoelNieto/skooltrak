@@ -262,6 +262,28 @@ describe('ChannelsService (COM-003)', () => {
     });
   });
 
+  describe('plain previews (COM-005-S01)', () => {
+    it('shows recent posts without formatting markers @FR-COM-005.2 @BR-COM-005.2', async () => {
+      const { service, prisma } = setup({ manages: true });
+      const posts = prisma as unknown as { channelPost: { findMany: jest.Mock } };
+      posts.channelPost.findMany = jest.fn(async () => [
+        {
+          id: 'P1',
+          body: '**Gira al Biomuseo**, viernes 12.\nTraer:\n- Permiso firmado\n- B/. 8.00 ([info](https://biomuseo.org))',
+          createdAt: new Date(),
+          requiresConfirmation: false,
+          channelId: 'CH1',
+          authorId: 'u-teacher',
+          channel: { name: '6.° A' },
+          author: null,
+          reads: [],
+        },
+      ]);
+      const [post] = await service.recent(teacher, 5);
+      expect(post.body).toBe('Gira al Biomuseo, viernes 12. Traer: Permiso firmado B/. 8.00 (info)');
+    });
+  });
+
   describe('mentions (ACA-003-S02)', () => {
     const mentioned = [{ key: 'MAT7-12', assignmentId: 'A1' }];
     const stub = () => ({

@@ -4863,6 +4863,26 @@
         ]
       }
     },
+    "/api/v1/teachers/me/summary": {
+      "get": {
+        "operationId": "TeachersController_mySummary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The caller's own load stats, as GET /teachers/:id/summary returns them; 404 without a teacher profile",
+        "tags": [
+          "teachers"
+        ]
+      }
+    },
     "/api/v1/teachers/{id}": {
       "get": {
         "operationId": "TeachersController_findOne",
@@ -4914,6 +4934,35 @@
           }
         ],
         "summary": "Delete teacher",
+        "tags": [
+          "teachers"
+        ]
+      }
+    },
+    "/api/v1/teachers/{id}/summary": {
+      "get": {
+        "operationId": "TeachersController_summary",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The profile's four load stats: weekly class hours, active courses, distinct students and submissions to grade (a stat that can't be computed is null). Admins, MANAGE_TEACHERS holders and the teacher themself; colleagues and family get 403",
         "tags": [
           "teachers"
         ]

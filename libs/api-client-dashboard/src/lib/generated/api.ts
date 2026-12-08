@@ -5136,6 +5136,40 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
   }
 
 /**
+ * @summary The caller's own load stats, as GET /teachers/:id/summary returns them; 404 without a teacher profile
+ */
+ teachersControllerMySummary<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
+ teachersControllerMySummary<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ teachersControllerMySummary<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  teachersControllerMySummary<TData = void>(
+     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/teachers/me/summary`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/teachers/me/summary`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/teachers/me/summary`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
  * @summary Get teacher by id: only the sections the caller's role allows, with a `sections` map
  */
  teachersControllerFindOne<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
@@ -5197,6 +5231,40 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
 
     return this.http.delete<TData>(
       `/api/v1/teachers/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary The profile's four load stats: weekly class hours, active courses, distinct students and submissions to grade (a stat that can't be computed is null). Admins, MANAGE_TEACHERS holders and the teacher themself; colleagues and family get 403
+ */
+ teachersControllerSummary<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ teachersControllerSummary<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ teachersControllerSummary<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  teachersControllerSummary<TData = void>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/teachers/${id}/summary`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/teachers/${id}/summary`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/teachers/${id}/summary`,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

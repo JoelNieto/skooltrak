@@ -11,6 +11,7 @@ import {
   personalNote,
   photoCaption,
   showsPersonalData,
+  teacherStatCards,
   teacherSubline,
   TeacherCourseRow,
 } from './teacher-layout';
@@ -101,5 +102,27 @@ describe('title and Formación (PPL-003-S03)', () => {
   it('writes an education row as "degree, year", and only the degree without a year', () => {
     expect(educationTitle({ degree: 'Licenciatura en Matemáticas', year: 2015 })).toBe('Licenciatura en Matemáticas, 2015');
     expect(educationTitle({ degree: 'Maestría', year: null })).toBe('Maestría');
+  });
+});
+
+describe('teacher load stat cards (PPL-003-S05)', () => {
+  const read = (summary: Parameters<typeof teacherStatCards>[0]) => teacherStatCards(summary).map((c) => [c.label, c.value, c.note]);
+
+  it('reads the four stats with the spec labels and notes', () => {
+    expect(read({ weeklyHours: 22, courses: 3, homeroom: false, students: 90, toGrade: 9 })).toEqual([
+      ['Horas semanales', '22', ''],
+      ['Cursos', '3', ''],
+      ['Estudiantes', '90', 'En todos sus cursos'],
+      ['Por calificar', '9', 'Entregas pendientes'],
+    ]);
+  });
+
+  it('adds "Más un grupo consejero" to the courses of a homeroom teacher', () => {
+    expect(read({ weeklyHours: 22, courses: 3, homeroom: true, students: 90, toGrade: 9 })[1]).toEqual(['Cursos', '3', 'Más un grupo consejero']);
+  });
+
+  it('shows "—" for a null stat, a real zero as 0, and keeps the four cards while loading', () => {
+    expect(read({ weeklyHours: null, courses: 0, homeroom: false, students: null, toGrade: 0 }).map((c) => c[1])).toEqual(['—', '0', '—', '0']);
+    expect(read(undefined).map((c) => c[1])).toEqual(['—', '—', '—', '—']);
   });
 });

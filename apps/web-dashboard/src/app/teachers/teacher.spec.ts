@@ -293,3 +293,58 @@ describe('Teacher profile — Ver como familia (PPL-003-S04 FR .8)', () => {
     expect(el.querySelector('[data-testid="about"] a')?.getAttribute('href')).toBe('/profile/teacher');
   });
 });
+
+describe('Teacher profile — load stats (PPL-003-S05)', () => {
+  const norm = (el: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+  async function openWith(payload: object, summary?: object) {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      deferBlockBehavior: DeferBlockBehavior.Playthrough,
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(Teacher);
+    fixture.componentRef.setInput('id', 'T1');
+    fixture.detectChanges();
+    http.expectOne('/api/v1/teachers/T1').flush(payload);
+    fixture.detectChanges();
+    for (const block of await fixture.getDeferBlocks()) await block.render(DeferBlockState.Complete);
+    fixture.detectChanges();
+    for (const photo of http.match('/api/v1/teachers/T1/photo')) photo.flush({ url: '' });
+    const requests = http.match('/api/v1/teachers/T1/summary');
+    if (summary) requests.forEach((r) => r.flush(summary));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return { el: fixture.nativeElement as HTMLElement, requests: requests.length };
+  }
+
+  it('shows four cards under the office hours, with the values of the summary', async () => {
+    const { el, requests } = await openWith(
+      { ...base, officeHours: 'Lunes 3pm', sections: { ...full, stats: true } },
+      { weeklyHours: 22, courses: 3, homeroom: true, students: 90, toGrade: 9 },
+    );
+    expect(requests).toBe(1);
+    const cards = [...el.querySelectorAll('[data-testid="teacher-stats"] lib-stat-card')].map((c) => (c.textContent ?? '').replace(/\s+/g, ''));
+    expect(cards).toEqual(['Horassemanales22', 'Cursos3Másungrupoconsejero', 'Estudiantes90Entodossuscursos', 'Porcalificar9Entregaspendientes']);
+    const strip = el.querySelector('[data-testid="office-hours"]')!;
+    expect(strip.compareDocumentPosition(el.querySelector('[data-testid="teacher-stats"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('shows "—" for a null stat', async () => {
+    const { el } = await openWith(
+      { ...base, sections: { ...full, stats: true } },
+      { weeklyHours: null, courses: 0, homeroom: false, students: null, toGrade: null },
+    );
+    expect(norm(el.querySelector('[data-testid="stat-hours"]'))).toContain('—');
+    expect(norm(el.querySelector('[data-testid="stat-students"]'))).toContain('—');
+    expect(norm(el.querySelector('[data-testid="stat-toGrade"]'))).toContain('—');
+    expect(norm(el.querySelector('[data-testid="stat-courses"]'))).toContain('0');
+  });
+
+  it('shows no stats row and asks for no summary when sections.stats is false', async () => {
+    const { el, requests } = await openWith({ ...base, sections: { ...full, stats: false } });
+    expect(el.querySelector('[data-testid="teacher-stats"]')).toBeNull();
+    expect(requests).toBe(0);
+  });
+});

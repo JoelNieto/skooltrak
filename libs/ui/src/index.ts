@@ -37,7 +37,6 @@ export * from './lib/ui/components/status';
 export * from './lib/ui/components/table';
 export * from './lib/ui/components/tabs';
 export * from './lib/ui/components/text-editor';
-export * from './lib/ui/components/thread-composer';
 export * from './lib/ui/components/thread-list';
 export * from './lib/ui/components/thread-scroll-pane';
 export * from './lib/ui/components/toasts-container';

@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [PPL-003](../frd/PPL-003-teacher-profile-and-form.md) |
 | **Implements** | FR-PPL-003.3 |
-| **Status** | Ready for review (#212) |
+| **Status** | Done |
 | **Branch** | `claude/PPL-003-S05-teacher-load-stats` |
 | **Estimate** | ≤ 1 day |
 

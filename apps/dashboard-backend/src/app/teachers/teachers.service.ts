@@ -9,6 +9,7 @@ import { randomBytes, randomUUID } from 'crypto';
 import { Request } from 'express';
 import { normalizeOfficeHours } from '../communication/office-hours';
 import { ACTIVE_ENROLLMENT, enrolledCourses } from '../courses/course-roster';
+import { errorSummary } from '../error-summary';
 import { requireOrganization } from '../org-scope';
 import { PrismaService } from '../prisma.service';
 import { recordProfileReads } from '../profile-access/profile-access-log';
@@ -262,7 +263,7 @@ export class TeachersService {
           detail: `email=${email}`,
         },
       });
-      this.logger.log(`Welcome invitation sent to teacher: ${email}`);
+      this.logger.log(`Welcome invitation sent to teacher ${teacher.id}`);
     } catch (error) {
       // Record the failure so admins can see + retry; don't fail the creation.
       await this.prisma.invitationStatus.upsert({
@@ -278,7 +279,7 @@ export class TeachersService {
           detail: `create: ${(error as Error).message}`,
         },
       });
-      this.logger.error(`Failed to send welcome invitation to ${email}:`, error);
+      this.logger.error(`Failed to send welcome invitation to teacher ${teacher.id}: ${errorSummary(error)}`);
     }
 
     return teacher;

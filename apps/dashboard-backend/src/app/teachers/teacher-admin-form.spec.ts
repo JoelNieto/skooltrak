@@ -12,8 +12,8 @@ jest.mock('@prisma/adapter-pg', () => ({ PrismaPg: class {} }));
 jest.mock('@generated/prisma', () => ({ PrismaClient: class {}, Prisma: {}, EnrollmentSource: { PLAN: 'PLAN', MANUAL: 'MANUAL' } }));
 jest.mock('bcrypt', () => ({ hashSync: () => 'hash' }));
 
-import { Perm } from '@/auth';
-import { ValidationPipe } from '@nestjs/common';
+import { Perm, sendUserInvitation } from '@/auth';
+import { Logger, ValidationPipe } from '@nestjs/common';
 import { CreateTeacherInput } from './dto/create-teacher.input';
 import { UpdateTeacherInput } from './dto/update-teacher.input';
 import {
@@ -289,6 +289,27 @@ describe('employee code unique per organization (BR .3)', () => {
       const { service, prisma } = build(callers.admin);
       prisma.teacher.create.mockRejectedValueOnce({ code: 'P2002', meta: { target: ['organizationId', 'employeeCode'] } });
       await expect(service.create(input({ employeeCode: 'EMP-RACE' }) as never)).rejects.toMatchObject({ status: 409 });
+    });
+
+    it('logs the teacher id, never the email, when the welcome invitation is sent or fails', async () => {
+      const log = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+      const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      try {
+        jest.mocked(sendUserInvitation).mockResolvedValueOnce(undefined as never);
+        await build(callers.admin).service.create(input() as never);
+        expect(log).toHaveBeenCalledWith('Welcome invitation sent to teacher TN');
+
+        jest.mocked(sendUserInvitation).mockRejectedValueOnce(Object.assign(new Error('SMTP timeout'), { code: 'ETIMEDOUT' }));
+        await build(callers.admin).service.create(input() as never);
+        expect(error).toHaveBeenCalledWith('Failed to send welcome invitation to teacher TN: ETIMEDOUT');
+        expect(error.mock.calls[0]).toHaveLength(1);
+
+        const logged = [...log.mock.calls, ...error.mock.calls].map((call) => JSON.stringify(call)).join('\n');
+        expect(logged).not.toContain('ana@school.test');
+      } finally {
+        log.mockRestore();
+        error.mockRestore();
+      }
     });
 
     it('stores the new fields, with no middle or mother name', async () => {

@@ -9,9 +9,6 @@ import { ALL_PERMISSIONS, DEFAULT_ROLE_PERMISSIONS, DefaultRole } from './permis
  */
 const seed = readFileSync(resolve(__dirname, '../../../../../prisma/scripts/seed-roles-permissions.ts'), 'utf8');
 
-/** Permissions the seed does not define: `prisma/scripts/add-store-permissions.ts` grants them. */
-const OUTSIDE_SEED = new Set(['VIEW_STORE', 'MANAGE_STORE']);
-
 function seedPermissions(): string[] {
   const body = /enum Perm \{([\s\S]*?)\n\}/.exec(seed)?.[1] ?? '';
   return [...body.matchAll(/^\s*([A-Z_]+) = '/gm)].map((m) => m[1]);
@@ -43,12 +40,19 @@ describe('DEFAULT_ROLE_PERMISSIONS vs the seed script', () => {
 
   it.each(Object.values(DefaultRole))('%s holds the same permissions as the seeded role', (role) => {
     expect(roles[role]).toBeDefined();
-    const constants = DEFAULT_ROLE_PERMISSIONS[role].filter((p) => !OUTSIDE_SEED.has(p));
+    const constants = DEFAULT_ROLE_PERMISSIONS[role];
     expect([...constants].sort()).toEqual([...roles[role]].sort());
   });
 
-  it('every permission of the seed exists in the constants, and the extras are only the store ones', () => {
+  it('defines exactly the same permissions as the constants', () => {
     expect([...inSeed].filter((p) => !(ALL_PERMISSIONS as string[]).includes(p))).toEqual([]);
-    expect((ALL_PERMISSIONS as string[]).filter((p) => !inSeed.has(p)).sort()).toEqual([...OUTSIDE_SEED].sort());
+    expect((ALL_PERMISSIONS as string[]).filter((p) => !inSeed.has(p))).toEqual([]);
+  });
+
+  it('keeps the grants of the add-*-permissions scripts, so re-seeding does not strip them', () => {
+    const admins = ['VIEW_STORE', 'MANAGE_STORE', 'VIEW_FINANCIALS', 'MANAGE_FINANCIALS'];
+    for (const p of admins) expect(roles['ORG_ADMIN']).toContain(p);
+    for (const role of ['TEACHER', 'STUDENT', 'PARENT']) expect(roles[role]).toContain('VIEW_STORE');
+    for (const role of ['TEACHER', 'STUDENT', 'PARENT', 'STAFF']) expect(roles[role]).not.toContain('MANAGE_STORE');
   });
 });

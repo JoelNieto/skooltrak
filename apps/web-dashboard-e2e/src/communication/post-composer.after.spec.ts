@@ -153,9 +153,14 @@ test.describe('The teacher writes a post @FR-COM-005.3 @FR-COM-005.4 @FR-COM-005
     await expect(open).toHaveAttribute('aria-autocomplete', 'list');
     await open.pressSequentially(KEY.toLowerCase());
     // Each key searches again (debounced); ArrowDown is ignored while loading, and new results reset the
-    // highlight. Move only once the list is exactly the filtered option.
-    await expect(listbox.getByRole('option')).toHaveCount(1);
-    await expect(listbox.getByRole('option')).toContainText(KEY);
+    // highlight. Move only once the list holds just the filtered options: every one matches the typed key
+    // (others, like MATE2E7-10, may match it too once earlier specs have added assignments).
+    await expect
+      .poll(async () => {
+        const texts = await listbox.getByRole('option').allTextContents();
+        return texts.length > 0 && texts.every((text) => text.includes(KEY));
+      })
+      .toBe(true);
     await open.press('ArrowDown');
     await expect(open).toHaveAttribute('aria-activedescendant', /.+/);
     await open.press('Enter');

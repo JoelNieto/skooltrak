@@ -2,6 +2,7 @@ jest.mock('@/auth', () => ({ sendGradePublishedEmail: jest.fn() }));
 jest.mock('@/shared', () => ({ TransformDateToNoon: () => () => undefined }));
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 
+import { sendGradePublishedEmail } from '@/auth';
 import { GradesService } from './grades.service';
 
 describe('GradesService', () => {
@@ -86,5 +87,41 @@ describe('GradesService', () => {
       );
     });
   });
-});
 
+  describe('notifyPublished logs', () => {
+    it('names the student and the parent by id, never their email, when an email fails', async () => {
+      const failure = Object.assign(new Error('Recipient ana@school.test rejected'), { code: 'EENVELOPE' });
+      jest.mocked(sendGradePublishedEmail).mockReset().mockRejectedValue(failure);
+      const prisma = {
+        grade: {
+          findUnique: jest.fn().mockResolvedValue({
+            title: 'Quiz 1',
+            course: { name: 'Matemática' },
+            studentGrades: [
+              {
+                student: {
+                  id: 'S1',
+                  firstName: 'Ana',
+                  fatherName: 'Pérez',
+                  user: { email: 'ana@school.test' },
+                  parents: [{ id: 'P1', email: 'madre@family.test' }],
+                },
+              },
+            ],
+          }),
+        },
+      };
+      const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      try {
+        await new GradesService(prisma as never).notifyPublished('GR1');
+        expect(error).toHaveBeenCalledWith('[GradesService] Failed to send grade published email to student S1: EENVELOPE');
+        expect(error).toHaveBeenCalledWith('[GradesService] Failed to send grade published email to parent P1: EENVELOPE');
+        const logged = error.mock.calls.map((call) => JSON.stringify(call)).join('\n');
+        expect(logged).not.toContain('ana@school.test');
+        expect(logged).not.toContain('madre@family.test');
+      } finally {
+        error.mockRestore();
+      }
+    });
+  });
+});

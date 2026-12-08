@@ -1,5 +1,6 @@
 import { sendGradePublishedEmail } from '@/auth';
 import { courseAverage } from '@/shared';
+import { errorSummary } from '../error-summary';
 import { ConflictException, Injectable } from '@nestjs/common';
 import { Prisma } from '@generated/prisma';
 import { ASSIGNMENT_TAKEN } from './grade-access.service';
@@ -205,8 +206,7 @@ export class GradesService {
           emailsSent.add(student.user.email);
         } catch (error) {
           console.error(
-            `[GradesService] Failed to send grade published email to student ${student.user.email}:`,
-            error,
+            `[GradesService] Failed to send grade published email to student ${student.id}: ${errorSummary(error)}`,
           );
         }
       }
@@ -223,8 +223,7 @@ export class GradesService {
             emailsSent.add(parent.email);
           } catch (error) {
             console.error(
-              `[GradesService] Failed to send grade published email to parent ${parent.email}:`,
-              error,
+              `[GradesService] Failed to send grade published email to parent ${parent.id}: ${errorSummary(error)}`,
             );
           }
         }

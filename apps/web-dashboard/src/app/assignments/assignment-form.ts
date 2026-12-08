@@ -86,7 +86,7 @@ interface AssignmentFormData {
 
     <!-- 3. Instructions -->
     <ui-field label="Instrucciones" optional hint="Explica qué deben hacer, materiales y criterios de evaluación.">
-      <lib-text-editor [formField]="form.details" [bordered]="true" />
+      <lib-text-editor [formField]="form.details" [bordered]="true" placeholder="Instrucciones para los estudiantes" />
     </ui-field>
 
     <!-- 4. Due dates -->

@@ -144,7 +144,7 @@ test.describe('The teacher writes a post @FR-COM-005.3 @FR-COM-005.4 @FR-COM-005
     await open.pressSequentially(KEY.toLowerCase());
     // Each keystroke starts a debounced search and the list shows skeleton rows until it answers; the
     // arrow keys keep their usual meaning while it loads. Wait for the rows of the typed query.
-    await expect(page.getByRole('listbox', { name: 'Sugerencias' }).getByRole('option', { name: new RegExp(KEY) })).toBeVisible();
+    await expect(page.getByRole('listbox', { name: 'Sugerencias' }).getByRole('option', { name: new RegExp(`^${KEY},`) })).toBeVisible();
     await open.press('ArrowDown');
     await expect(open).toHaveAttribute('aria-activedescendant', /.+/);
     await open.press('Enter');

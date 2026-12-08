@@ -7,7 +7,9 @@ import { provideRouter } from '@angular/router';
 import { RecentChannelPosts } from './recent-channel-posts';
 
 const HOUR = 60 * 60 * 1000;
-const ago = (hours: number) => new Date(Date.now() - hours * HOUR).toISOString();
+// One fixed base, so posts built with the same default sort the same way on every run.
+const NOW = Date.now();
+const ago = (hours: number) => new Date(NOW - hours * HOUR).toISOString();
 
 const post = (id: string, over: Partial<RecentChannelPost> = {}): RecentChannelPost => ({
   id,
@@ -145,7 +147,7 @@ describe('RecentChannelPosts, member variant (COM-005-S07)', () => {
 
   it('marks unread posts with a dot and a bolder name, in a two-line preview @FR-COM-005.19', async () => {
     await create(ParentHost);
-    await load([post('p1', { unread: true, channelName: 'Nuevo canal' }), post('p2', { channelName: 'Leído' })], 'st-sofia');
+    await load([post('p1', { unread: true, channelName: 'Nuevo canal', createdAt: ago(1) }), post('p2', { channelName: 'Leído', createdAt: ago(2) })], 'st-sofia');
     const [unread, read] = [...el().querySelectorAll('ul[aria-label="Últimos avisos"] li')];
     expect(unread.querySelector('[data-testid="unread-dot"]')).not.toBeNull();
     expect(unread.querySelector('.font-semibold')?.textContent).toContain('Nuevo canal');

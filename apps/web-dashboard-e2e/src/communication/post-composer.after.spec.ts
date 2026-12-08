@@ -145,12 +145,11 @@ test.describe('The teacher writes a post @FR-COM-005.3 @FR-COM-005.4 @FR-COM-005
     // Earlier specs add assignments to this course, so the prefix can match longer keys too ("-1", "-10").
     // The list ignores arrows while it loads, so wait until it shows only rows for the typed query.
     const rows = page.getByRole('listbox', { name: 'Sugerencias' }).getByRole('option');
-    const keyRow = rows.filter({ hasText: new RegExp(`^${KEY},`) });
-    await expect(keyRow).toHaveCount(1);
-    await expect
-      .poll(async () => (await rows.allInnerTexts()).every((r) => r.toUpperCase().startsWith(KEY)))
-      .toBe(true);
-    const names = await rows.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label') ?? el.textContent ?? ''));
+    await expect(page.getByRole('listbox', { name: 'Sugerencias' }).getByRole('option', { name: new RegExp(`^${KEY},`) })).toHaveCount(1);
+    // A row's accessible name is its aria-label ("KEY, title, course"), not its visible text.
+    const labels = () => rows.evaluateAll((els) => els.map((el) => (el.getAttribute('aria-label') ?? '').trim()));
+    await expect.poll(async () => (await labels()).every((n) => n.toUpperCase().startsWith(KEY))).toBe(true);
+    const names = await labels();
     const index = names.findIndex((n) => n.trim().startsWith(`${KEY},`));
     expect(index).toBeGreaterThanOrEqual(0);
     for (let i = 0; i <= index; i++) await open.press('ArrowDown');

@@ -180,11 +180,12 @@ test.describe('The parent writing to the teacher @FR-ACA-003.8', () => {
   test("lists only the child's work", async ({ page }) => {
     await page.goto('/communication/direct');
     await page.getByRole('button', { name: 'Nuevo mensaje' }).first().click();
-    const picker = page.getByTestId('parent-new-message');
+    const dialog = page.getByRole('dialog', { name: 'Nuevo mensaje' });
+    const picker = dialog.getByTestId('parent-new-message');
     await picker.getByRole('group', { name: 'Acudido' }).getByRole('button', { name: /Beto/ }).click();
     await picker
-      .getByRole('list', { name: 'Docentes' })
-      .getByRole('button', { name: new RegExp(teacherName) })
+      .getByRole('radiogroup', { name: /^Docentes/ })
+      .getByRole('radio', { name: new RegExp(teacherName) })
       .click();
     await expect(picker.getByText(HINT)).toBeVisible();
     const message = picker.getByLabel('Mensaje', { exact: true });

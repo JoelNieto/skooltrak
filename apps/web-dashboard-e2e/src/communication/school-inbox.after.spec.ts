@@ -140,21 +140,22 @@ test.describe('as the parent', () => {
   test('writes to "Personal de la escuela" about Ana @FR-COM-004.7 @FR-COM-004.8', async ({ page }) => {
     await page.goto('/communication/direct');
     await page.getByRole('button', { name: 'Nuevo mensaje' }).first().click();
-    const picker = page.getByTestId('parent-new-message');
+    const dialog = page.getByRole('dialog', { name: 'Nuevo mensaje' });
+    const picker = dialog.getByTestId('parent-new-message');
     await picker.getByRole('group', { name: 'Acudido' }).getByRole('button', { name: /Ana/ }).click();
-    await picker.getByRole('button', { name: new RegExp(`Personal de la escuela · ${data.school}`) }).click();
-    // COM-004-S06: the school's default categories, in order.
-    await expect(picker.getByRole('combobox', { name: 'Categoría' }).locator('option:not([disabled])')).toHaveText([
+    await picker.getByRole('radio', { name: new RegExp(`Personal de la escuela · ${data.school}`) }).click();
+    // COM-004-S06: the school's default categories, in order (COM-006-S05: pills with radio semantics).
+    await expect(picker.getByRole('radiogroup', { name: 'Categoría' }).getByRole('radio')).toHaveText([
       'Pagos y estado de cuenta',
       'Matrícula y documentos',
       'Horarios y calendario',
       'Transporte',
       'Otros',
     ]);
-    await picker.getByRole('combobox', { name: 'Categoría' }).selectOption({ label: 'Matrícula y documentos' });
+    await picker.getByRole('radio', { name: 'Matrícula y documentos' }).click();
     await picker.getByRole('textbox', { name: 'Asunto' }).fill(subject);
     await picker.getByRole('textbox', { name: 'Mensaje' }).fill(question);
-    await picker.getByRole('button', { name: 'Enviar' }).click();
+    await dialog.getByRole('button', { name: 'Enviar' }).click();
 
     await expect(page.locator('section header').getByRole('heading', { name: `Personal de la escuela · ${data.school}` })).toBeVisible();
     await expect(page.getByText(subject).first()).toBeVisible();
@@ -527,15 +528,16 @@ test.describe('as the parent, with categories', () => {
   test('asks about uniforms; it goes straight to someone @FR-COM-004.7 @BR-COM-004.13', async ({ page }) => {
     await page.goto('/communication/direct');
     await page.getByRole('button', { name: 'Nuevo mensaje' }).first().click();
-    const picker = page.getByTestId('parent-new-message');
+    const dialog = page.getByRole('dialog', { name: 'Nuevo mensaje' });
+    const picker = dialog.getByTestId('parent-new-message');
     await picker.getByRole('group', { name: 'Acudido' }).getByRole('button', { name: /Ana/ }).click();
-    await picker.getByRole('button', { name: new RegExp(`Personal de la escuela · ${data.school}`) }).click();
-    const category = picker.getByRole('combobox', { name: 'Categoría' });
-    await expect(category.locator('option', { hasText: 'Transporte' })).toHaveCount(0);
-    await category.selectOption({ label: 'Uniformes' });
+    await picker.getByRole('radio', { name: new RegExp(`Personal de la escuela · ${data.school}`) }).click();
+    const category = picker.getByRole('radiogroup', { name: 'Categoría' });
+    await expect(category.getByRole('radio', { name: 'Transporte' })).toHaveCount(0);
+    await category.getByRole('radio', { name: 'Uniformes' }).click();
     await picker.getByRole('textbox', { name: 'Asunto' }).fill(third.subject);
     await picker.getByRole('textbox', { name: 'Mensaje' }).fill(third.body);
-    await picker.getByRole('button', { name: 'Enviar' }).click();
+    await dialog.getByRole('button', { name: 'Enviar' }).click();
 
     await expect(page.getByRole('paragraph').filter({ hasText: third.body })).toBeVisible();
     await expect(page.getByTestId('inbox-status')).toHaveText('En atención');

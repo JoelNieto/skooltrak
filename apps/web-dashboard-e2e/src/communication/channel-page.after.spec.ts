@@ -85,9 +85,13 @@ test.describe('as the teacher, on a wide screen', () => {
     const rail = page.getByRole('navigation', { name: 'Tus canales' });
     await expect(rail).toBeVisible();
     await expect(rail.getByRole('link', { name: 'Todos los canales' })).toHaveAttribute('href', '/communication/channels');
-    const current = rail.getByRole('link', { name: new RegExp(CHANNEL) });
+    // by href: a re-run of this spec leaves channels with the same name behind
+    const current = rail.locator(`a[href="/communication/channels/${channelId}"]`);
+    await expect(current).toContainText(CHANNEL);
     await expect(current).toHaveAttribute('aria-current', 'page');
-    await expect(current).toContainText('1 por responder');
+    // the count is a compact badge: "1" on screen, "1 por responder" as its label
+    await expect(current.locator('[title="1 por responder"]')).toHaveText('1');
+    await expect(current.getByLabel('1 por responder')).toBeVisible();
     await expect(rail.locator('[aria-current="page"]')).toHaveCount(1);
   });
 
@@ -98,7 +102,7 @@ test.describe('as the teacher, on a wide screen', () => {
     await expect(header).toContainText(`Grupo · ${data.classGroups.related}`);
     await expect(header).toContainText(/\d+ estudiantes? · \d+ acudientes?/);
     await expect(header).toContainText('Responden acudientes, en privado');
-    await expect(header.getByRole('button', { name: 'Miembros' })).toBeVisible();
+    await expect(header.getByRole('link', { name: 'Miembros' })).toBeVisible();
     await expect(header.getByRole('button', { name: 'Configurar' })).toBeVisible();
   });
 
@@ -162,6 +166,7 @@ test.describe('as the parent, on a phone', () => {
     await expect(footer.getByRole('button', { name: /^Tu conversación con .* \(1\)$/ })).toBeVisible();
 
     const confirm = footer.getByRole('button', { name: 'Confirmar lectura' });
+    await expect(confirm).toBeVisible();
     const box = await confirm.boundingBox();
     const area = await footer.boundingBox();
     expect(box?.width ?? 0).toBeGreaterThan((area?.width ?? 1) * 0.8);

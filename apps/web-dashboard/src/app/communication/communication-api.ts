@@ -130,9 +130,14 @@ export class CommunicationApi {
     return firstValueFrom(this.#http.get<DirectRecipient[]>(`${API}/direct/recipients`, { params: { q } }));
   }
 
-  startDirect(parentUserId: string, studentId?: string) {
+  /** COM-003 FR .12: staff start (or reopen) the conversation with a guardian, optionally with the first message. */
+  startDirect(parentUserId: string, studentId?: string, body?: string) {
     return firstValueFrom(
-      this.#http.post<DirectConversationDetail>(`${API}/direct`, { parentUserId, ...(studentId ? { studentId } : {}) }),
+      this.#http.post<DirectConversationDetail>(`${API}/direct`, {
+        parentUserId,
+        ...(studentId ? { studentId } : {}),
+        ...(body ? { body } : {}),
+      }),
     );
   }
 

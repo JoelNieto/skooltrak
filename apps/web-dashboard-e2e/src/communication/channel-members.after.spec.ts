@@ -73,7 +73,8 @@ test.describe('as the teacher', () => {
 
   test('Miembros opens the page with tab counts equal to the reach @FR-COM-005.22 @BR-COM-005.4', async ({ page }) => {
     await page.goto(`/communication/channels/${channelId}`);
-    await page.getByTestId('channel-header').getByRole('link', { name: 'Miembros' }).click();
+    // exact: the rail also lists this channel, whose name starts with "Miembros"
+    await page.getByRole('link', { name: 'Miembros', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/communication/channels/${channelId}/members`));
     await expect(page.getByRole('heading', { name: 'Miembros', level: 1 })).toBeVisible();
 
@@ -96,13 +97,22 @@ test.describe('as the teacher', () => {
     test.skip(!child, 'every child of the parent is a member themselves');
 
     await page.goto(`/communication/channels/${channelId}/members`);
-    const all = await page.getByTestId('member-name').count();
-    await page.getByRole('searchbox', { name: 'Buscar miembro' }).fill(child!);
-    await expect(page).toHaveURL(/search=/);
-    await expect(page.getByTestId('member-name').filter({ hasText: someone!.name })).toHaveCount(1);
-    expect(await page.getByTestId('member-name').count()).toBeLessThan(all);
+    const names = page.getByTestId('member-name');
+    await expect(names).not.toHaveCount(0);
+    const all = await names.count();
+    const search = page.getByRole('searchbox', { name: 'Buscar miembro' });
 
-    await page.getByRole('searchbox', { name: 'Buscar miembro' }).fill('zzzz-sin-coincidencia');
+    // a child's name finds the parent (it can also find the child, so the list may not shrink)
+    await search.fill(child);
+    await expect(page).toHaveURL(/search=/);
+    await expect(names.filter({ hasText: someone!.name })).toHaveCount(1);
+
+    // the member's own name narrows the list to them
+    await search.fill(someone!.name);
+    await expect(names.filter({ hasText: someone!.name })).toHaveCount(1);
+    if (all > 1) await expect.poll(() => names.count()).toBeLessThan(all);
+
+    await search.fill('zzzz-sin-coincidencia');
     await expect(page.getByText('Ningún miembro coincide con «zzzz-sin-coincidencia»')).toBeVisible();
   });
 });

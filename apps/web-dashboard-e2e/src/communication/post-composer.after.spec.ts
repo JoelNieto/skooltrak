@@ -55,6 +55,18 @@ const publish = (page: Page) => page.getByRole('button', { name: 'Publicar' });
 const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
 
 /**
+ * Replaces the editor's text. ProseMirror's focus handler re-applies its own (collapsed) selection 20 ms after the
+ * editor gains focus, which on a loaded machine lands after Playwright's select-all and turns the clear into a no-op.
+ * So the clear is retried until the editor is really empty.
+ */
+async function clearDraft(message: Locator) {
+  await expect(async () => {
+    await message.fill('');
+    await expect(message).toHaveText('', { timeout: 1000 });
+  }).toPass();
+}
+
+/**
  * Types a draft with formats: "Gira" in bold, then a bulleted list of two items. Bold is switched on
  * before typing rather than applied to a selection: the editor reads a keyboard-made selection from the
  * DOM a moment later, so a shortcut pressed right after it can still see the old caret under load.
@@ -104,14 +116,9 @@ test.describe('The teacher writes a post @FR-COM-005.3 @FR-COM-005.4 @FR-COM-005
   test('stays expanded while it holds a draft @FR-COM-005.3', async ({ page }) => {
     await page.goto(`/communication/channels/${studentsId}`);
     await box(page).fill('Borrador sin enviar');
-    await expect(box(page)).toHaveText('Borrador sin enviar');
     await page.getByRole('heading', { name: STUDENTS_ONLY }).click();
     await expect(toolbar(page)).toBeVisible();
-    // Select all with the editor's own shortcut (a DOM selection made by `fill('')` may not have reached
-    // the editor yet, and Delete would then do nothing), and wait for the draft to be gone.
-    await box(page).press(`${mod}+a`);
-    await box(page).press('Backspace');
-    await expect(box(page)).toHaveText('');
+    await clearDraft(box(page));
     await page.getByRole('heading', { name: STUDENTS_ONLY }).click();
     await expect(toolbar(page)).toHaveCount(0);
   });
@@ -145,27 +152,28 @@ test.describe('The teacher writes a post @FR-COM-005.3 @FR-COM-005.4 @FR-COM-005
     const message = box(page);
     await message.click();
     await toolbar(page).getByRole('button', { name: 'Asignación' }).click();
-    const listbox = page.getByRole('listbox', { name: 'Sugerencias' });
-    await expect(listbox.getByRole('option').first()).toBeVisible();
+    await expect(page.getByRole('listbox', { name: 'Sugerencias' }).getByRole('option').first()).toBeVisible();
     const open = page.getByLabel('Mensaje', { exact: true });
     await expect(open).toHaveText('#');
     await expect(open).toHaveAttribute('aria-expanded', 'true');
     await expect(open).toHaveAttribute('aria-autocomplete', 'list');
     await open.pressSequentially(KEY.toLowerCase());
-    // Each key searches again (debounced); ArrowDown is ignored while loading, and new results reset the
-    // highlight. Move only once the list holds just the filtered options: every one matches the typed key
-    // (others, like MATE2E7-10, may match it too once earlier specs have added assignments).
-    await expect
-      .poll(async () => {
-        const texts = await listbox.getByRole('option').allTextContents();
-        return texts.length > 0 && texts.every((text) => text.includes(KEY));
-      })
-      .toBe(true);
-    await open.press('ArrowDown');
-    await expect(open).toHaveAttribute('aria-activedescendant', /.+/);
+    // Earlier specs add assignments to this course, so the prefix can match longer keys too ("-1", "-10").
+    // The list ignores arrows while it loads, so wait until it shows only rows for the typed query.
+    const rows = page.getByRole('listbox', { name: 'Sugerencias' }).getByRole('option');
+    await expect(page.getByRole('listbox', { name: 'Sugerencias' }).getByRole('option', { name: new RegExp(`^${KEY},`) })).toHaveCount(1);
+    // A row's accessible name is its aria-label ("KEY, title, course"), not its visible text.
+    const labels = () => rows.evaluateAll((els) => els.map((el) => (el.getAttribute('aria-label') ?? '').trim()));
+    await expect.poll(async () => (await labels()).every((n) => n.toUpperCase().startsWith(KEY))).toBe(true);
+    const names = await labels();
+    const index = names.findIndex((n) => n.trim().startsWith(`${KEY},`));
+    expect(index).toBeGreaterThanOrEqual(0);
+    for (let i = 0; i <= index; i++) await open.press('ArrowDown');
+    await expect(open).toHaveAttribute('aria-activedescendant', (await rows.nth(index).getAttribute('id')) ?? /.+/);
     await open.press('Enter');
     await expect(page.getByRole('listbox')).toHaveCount(0);
-    await expect(open).toContainText(KEY);
+    // Exactly KEY, not a longer key it is a prefix of (the trailing space is not compared).
+    await expect(open).toHaveText(KEY);
   });
 
   test('Vista previa shows the draft as members will see it, and goes back @FR-COM-005.5', async ({ page }) => {
@@ -247,10 +255,14 @@ test.describe('The teacher writes a post @FR-COM-005.3 @FR-COM-005.4 @FR-COM-005
     await expect(message).toHaveText('');
     await expect(page.getByLabel(LABEL)).not.toBeChecked();
 
+    // The composer empties once the server saved the post; the page then reloads the channel, which on a loaded
+    // machine takes longer than the default 5 s. The stored body is read first: it says whether the bold was kept.
+    await expect.poll(async () => (await posts(request, studentsId))[0]).toMatchObject({
+      body: '**Gira**\n- uno\n- dos',
+      requiresConfirmation: true,
+    });
     const post = page.getByRole('article').filter({ hasText: 'uno' });
-    await expect(post.locator('strong')).toHaveText('Gira');
+    await expect(post.locator('strong')).toHaveText('Gira', { timeout: 15_000 });
     await expect(post.locator('ul li')).toHaveText(['uno', 'dos']);
-    const stored = await posts(request, studentsId);
-    expect(stored[0]).toMatchObject({ body: '**Gira**\n- uno\n- dos', requiresConfirmation: true });
   });
 });

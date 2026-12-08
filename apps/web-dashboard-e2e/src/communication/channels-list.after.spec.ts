@@ -156,7 +156,7 @@ test.describe('as the teacher', () => {
     await expect(group).toContainText(`Grupo · ${data.classGroups.related} · Estudiantes y acudientes · Responden acudientes, en privado`);
     await expect(group).toContainText(`Tú: ${PLAIN_POST}`);
     await expect(group).not.toContainText('**');
-    await expect(group).toContainText(/Leído 0 de \d+\s+· Confirmado 0/);
+    await expect(group).toContainText(/Leído 0 de \d+\s+·\s+Confirmado 0/);
     await expect(group.getByRole('progressbar')).toHaveCount(1);
     await expect(group).toContainText('Hoy,');
 

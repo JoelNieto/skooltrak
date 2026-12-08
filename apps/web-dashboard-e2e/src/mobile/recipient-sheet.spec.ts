@@ -161,7 +161,10 @@ test('the retired /messages/new address opens Mensajes with the sheet @BR-COM-00
   await expect(sheet).toBeVisible();
   await expect(page).toHaveURL(/\/messages$/);
   await expect(page.getByTestId('messages')).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Secciones' })).toHaveCount(0);
+  // The full-screen composer is gone: arriving there shows the recipient list in the sheet over
+  // Mensajes (the tab bar stays under it), with no message box until a recipient is chosen.
+  await expect(page.getByTestId('new-message')).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'Mensaje' })).toHaveCount(0);
   await expect(sheet.getByTestId('recipient-confirm')).toBeDisabled();
 });
 

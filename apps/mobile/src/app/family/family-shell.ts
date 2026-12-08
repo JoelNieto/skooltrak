@@ -12,9 +12,9 @@ import { Unread } from '../core/unread';
 import { PullToRefresh } from './pull-to-refresh';
 import { BadgePop, BadgePulse } from './badge-pop';
 
-/** A direct conversation, a channel or the composer opened from Mensajes (not a course's Canal). */
+/** A direct conversation or a channel opened from Mensajes (not a course's Canal). */
 export function isFullScreen(url: string): boolean {
-  return /^\/messages\/((direct|channels)\/[^/?#]+|new(?![^?#]))/.test(url);
+  return /^\/messages\/(direct|channels)\/[^/?#]+/.test(url);
 }
 
 /**

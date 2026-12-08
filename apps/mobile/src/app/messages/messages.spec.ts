@@ -71,14 +71,53 @@ describe('Messages: Escribir (FR-MOB-005.10)', () => {
     http.expectOne('/api/v1/home/parent/children');
   });
 
-  it('the old /messages/new address (?escribir=1) opens the sheet and clears the query', async () => {
+  it('@BR-COM-006.7 the retired /messages/new address (?escribir=1) opens the sheet and clears the query', async () => {
     const el = await render({ escribir: '1' });
     expect(dialog(el)?.hasAttribute('open')).toBe(true);
     expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith([], {
-      queryParams: { escribir: null },
+      queryParams: { escribir: null, forChild: null, toTeacher: null, about: null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
+  });
+
+  it('@BR-COM-006.7 the child, the teacher and the note it carried start the sheet, even once the address is cleaned', async () => {
+    const el = await render({ escribir: '1', forChild: 'beto', toTeacher: 'olga', about: 'Maqueta' });
+    expect(dialog(el)?.hasAttribute('open')).toBe(true);
+    const student = (studentId: string, name: string) => ({
+      studentId,
+      name,
+      organizationId: 'org-1',
+      classGroup: { id: 'g', name: '7°A' },
+      school: { id: 'sch-1', name: 'Colegio E2E' },
+      alertCount: 0,
+    });
+    http
+      .expectOne('/api/v1/home/parent/children')
+      .flush({
+        firstName: 'Paula',
+        defaultStudentId: 'ana',
+        children: [student('ana', 'Ana E2E'), student('beto', 'Beto E2E')],
+      });
+    await settle();
+    http
+      .expectOne((r) => r.url === '/api/v1/communication/direct/teachers' && r.params.get('studentId') === 'beto')
+      .flush([
+        {
+          userId: 'olga',
+          name: 'Olga Docente',
+          courses: ['Ciencias 7°'],
+          homeroomOf: null,
+          officeHours: null,
+          imageUrl: null,
+          color: null,
+        },
+      ]);
+    http.expectOne((r) => r.url === '/api/v1/communication/direct/schools').flush([]);
+    await settle();
+    // Straight to the write step on Olga, with the note started, and no look at the conversations.
+    expect(el.querySelector('[data-testid="recipient-para-name"]')?.textContent?.trim()).toBe('Olga Docente');
+    expect(el.querySelector<HTMLTextAreaElement>('[name="body"]')?.value).toBe('Sobre la tarea «Maqueta»: ');
   });
 
   it('@FR-COM-006.1 @FR-COM-006.2 @FR-COM-006.12 a direct row shows the photo and the student on its corner; a channel row keeps its tile', async () => {

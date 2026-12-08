@@ -4,7 +4,7 @@ import { EmptyState } from '#/ui/empty-state';
 import { Icon } from '#/ui/icon';
 import { ChannelSummary, DirectConversationSummary } from '@/shared';
 import { HttpClient } from '@angular/common/http';
-import { Component, effect, computed, inject, input, signal } from '@angular/core';
+import { Component, effect, computed, inject, input, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
@@ -38,8 +38,13 @@ type KindFilter = 'all' | 'channel' | 'direct';
           <ui-icon name="square-pen" /> Escribir
         </button>
       </header>
-      <!-- FR-MOB-005.10: the child and the recipient are chosen in a sheet, then the composer opens. -->
-      <mob-new-message-sheet [(open)]="writing" />
+      <!-- FR-MOB-005.10, COM-006 FR .13: the child and the recipient are chosen, and the first message written, in a sheet. -->
+      <mob-new-message-sheet
+        [(open)]="writing"
+        [forChild]="preset()?.forChild"
+        [toTeacher]="preset()?.toTeacher"
+        [about]="preset()?.about"
+      />
 
       <div role="group" aria-label="Tipo" class="seg">
         @for (k of kinds; track k.value) {
@@ -308,8 +313,16 @@ export class Messages {
 
   /** FR-MOB-005.10: *Escribir* is open. */
   protected readonly writing = signal(false);
-  /** `?escribir=1` (the old /messages/new address): open the sheet, once. */
+  /**
+   * `?escribir=1` (what the retired /messages/new address redirects to, COM-006 BR .7): open the sheet,
+   * once, with `forChild`, `toTeacher` and `about` when they came along (MOB-003-S08's *Escribir* on an assignment).
+   */
   readonly escribir = input<string | undefined>();
+  readonly forChild = input<string | undefined>();
+  readonly toTeacher = input<string | undefined>();
+  readonly about = input<string | undefined>();
+  /** What the address asked the sheet to start with; kept until it closes, though the address is cleaned at once. */
+  protected readonly preset = signal<{ forChild?: string; toTeacher?: string; about?: string } | null>(null);
 
   protected readonly kinds: { value: KindFilter; label: string }[] = [
     { value: 'all', label: 'Todos' },
@@ -366,11 +379,25 @@ export class Messages {
     // MOB-001-S06: reloads on return to the app and on pull to refresh (FR-MOB-001.12, .13).
     refreshable(this.lists);
     void inject(Unread).refresh();
-    // The old /messages/new address (`?escribir=1`) opens the sheet, once.
+    // The retired /messages/new address (`?escribir=1&forChild=&toTeacher=&about=`) opens the sheet, once.
     effect(() => {
       if (!this.escribir()) return;
-      this.writing.set(true);
-      void this.#router.navigate([], { queryParams: { escribir: null }, queryParamsHandling: 'merge', replaceUrl: true });
+      const forChild = this.forChild();
+      const toTeacher = this.toTeacher();
+      const about = this.about();
+      untracked(() => {
+        this.preset.set(forChild || toTeacher || about ? { forChild, toTeacher, about } : null);
+        this.writing.set(true);
+      });
+      void this.#router.navigate([], {
+        queryParams: { escribir: null, forChild: null, toTeacher: null, about: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    });
+    // The next opening (Escribir) starts clean.
+    effect(() => {
+      if (!this.writing()) untracked(() => this.preset.set(null));
     });
   }
 }

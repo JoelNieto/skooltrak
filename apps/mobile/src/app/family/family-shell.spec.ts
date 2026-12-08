@@ -6,10 +6,9 @@ describe('a conversation fills the screen (FR-MOB-003.18)', () => {
     expect(isFullScreen('/messages/channels/c1?org=o')).toBe(true);
   });
 
-  it('@FR-MOB-005.15 hides the tabs on the composer Escribir opens', () => {
-    expect(isFullScreen('/messages/new?forChild=ana&toTeacher=tomas')).toBe(true);
-    expect(isFullScreen('/messages/new')).toBe(true);
-    expect(isFullScreen('/messages/newsletter')).toBe(false);
+  it('@BR-COM-006.7 the retired composer address is no longer full screen: it redirects to Mensajes', () => {
+    expect(isFullScreen('/messages/new?forChild=ana&toTeacher=tomas')).toBe(false);
+    expect(isFullScreen('/messages/new')).toBe(false);
   });
 
   it('keeps the tabs everywhere else, including a course’s Canal', () => {

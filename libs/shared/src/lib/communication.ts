@@ -250,7 +250,16 @@ export interface RecentChannelPost {
   createdAt: string;
   unread: boolean;
   requiresConfirmation: boolean;
+  /** Whether the caller has confirmed this post. */
   confirmed: boolean;
+  /** COM-005 FR .19: when the caller confirmed it (null when they haven't). */
+  confirmedAt: string | null;
+  /** COM-005 BR .7: the channel's tile; the course colour and icon only on COURSE and ASSIGNMENT channels. */
+  channelScope: ChannelScopeKey;
+  courseColor: CourseColorKey | null;
+  courseIcon: string | null;
+  /** The school, plan, group or course the channel is for. */
+  targetName: string;
 }
 
 /** COM-004: a conversation with one teacher or member of staff, or with a school's inbox. */

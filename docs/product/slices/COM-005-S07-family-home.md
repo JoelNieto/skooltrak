@@ -5,7 +5,7 @@
 | **FRD** | [COM-005](../frd/COM-005-channels-redesign.md) |
 | **Implements** | FR-COM-005.19 .20; BR-COM-005.9 .10 |
 | **Status** | Proposed |
-| **Branch** | `feat/COM-005-S07-family-home` |
+| **Branch** | `claude/COM-005-S07-family-home` |
 | **Estimate** | 2 days |
 | **Design** | [Canales — rediseño, composer y vista en inicio](https://claude.ai/artifact/RpAfe8gMEHeKj3eN5mi1Ts) |
 

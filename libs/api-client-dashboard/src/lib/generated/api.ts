@@ -7850,7 +7850,7 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
   }
 
 /**
- * @summary Latest channel posts for home pages (FR-COM-003.16)
+ * @summary Latest channel posts for home pages (FR-COM-003.16, COM-005 FR .19)
  */
  communicationControllerRecent<TData = void>(params?: CommunicationControllerRecentParams, options?: HttpClientBodyOptions): Observable<TData>;
  communicationControllerRecent<TData = void>(params?: CommunicationControllerRecentParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;

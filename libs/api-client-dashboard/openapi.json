@@ -7911,6 +7911,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "studentId",
+            "required": false,
+            "in": "query",
+            "description": "A linked child: only the channels that reach them (BR-COM-005.9)",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7923,7 +7932,7 @@
             "bearer": []
           }
         ],
-        "summary": "Latest channel posts for home pages (FR-COM-003.16)",
+        "summary": "Latest channel posts for home pages (FR-COM-003.16, COM-005 FR .19)",
         "tags": [
           "communication"
         ]

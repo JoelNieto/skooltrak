@@ -119,7 +119,7 @@ test.describe('as the teacher', () => {
     await card(page, 'Esperan tu respuesta').getByRole('button', { name: `Ver las ${toAnswer.total}` }).click();
     await expect(page).toHaveURL(/filter=toAnswer/);
     await expect(page.getByRole('tab', { name: /^Por responder/ })).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator('main').getByRole('link').filter({ hasText: CHANNEL })).toBeVisible();
+    await expect(page.locator('main a[href^="/communication/channels/"]:not([href*="?"])').filter({ hasText: CHANNEL })).toBeVisible();
   });
 
   test('a post that asks for confirmation shows under Falta confirmar @FR-COM-005.13 @BR-COM-005.6', async ({ page }) => {

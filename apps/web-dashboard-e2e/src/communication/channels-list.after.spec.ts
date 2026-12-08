@@ -102,7 +102,8 @@ test.beforeAll(async ({ request }) => {
 });
 
 const headings = (page: import('@playwright/test').Page) => page.locator('main h2');
-const row = (page: import('@playwright/test').Page, name: string) => page.locator('main').getByRole('link').filter({ hasText: name });
+// List rows only: the attention panel links to the same channels with ?post=…&thread=…
+const row = (page: import('@playwright/test').Page, name: string) => page.locator('main a[href^="/communication/channels/"]:not([href*="?"])').filter({ hasText: name });
 
 test.describe('as the teacher', () => {
   test.use({ storageState: storageStatePath('teacher') });

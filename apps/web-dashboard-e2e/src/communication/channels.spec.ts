@@ -128,8 +128,8 @@ test.describe('Channels', () => {
 
     test('sees who confirmed and answers the parent in their private conversation @FR-COM-003.9 @FR-COM-003.10', async ({ page }) => {
       await page.goto('/communication/channels');
-      // the attention panel (COM-005-S05) links to the same channel from the side
-      await page.locator('main').getByRole('link', { name: new RegExp(channelName) }).click();
+      // the attention panel (COM-005-S05) links to the same channel with ?post=…&thread=…; only the list row has a bare channel href
+      await page.locator('main a[href^="/communication/channels/"]:not([href*="?"])').filter({ hasText: channelName }).click();
       const post = page.getByRole('article').filter({ hasText: postBody });
       await expect(post).toContainText('Confirmado 1 de');
 

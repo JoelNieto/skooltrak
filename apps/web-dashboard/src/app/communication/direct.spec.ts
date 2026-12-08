@@ -2,10 +2,12 @@ import { CommPerson, DirectConversationDetail, DirectConversationSummary, SCHOOL
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import Auth from '../auth/auth';
 import { CommunicationApi } from './communication-api';
 import Direct from './direct';
+import { directMatcher } from './direct-route';
 
 const API = '/api/v1/communication/direct';
 
@@ -135,5 +137,238 @@ describe('Direct avatars', () => {
     const bubbleAvatar = el.querySelector('lib-thread-scroll-pane ui-avatar') as HTMLElement;
     expect(bubbleAvatar.classList).toContain('ui-avatar--square');
     expect(el.querySelector('header ui-avatar')?.classList).toContain('ui-avatar--square');
+  });
+});
+
+/** COM-006-S03 (FR .5, .6): search, the Todas · Sin leer · Por responder filter, the list's states and keeping the list while choosing a row. */
+describe('Direct list', () => {
+  let http: HttpTestingController;
+
+  const rowsOf = (el: Element) => [...el.querySelectorAll('aside ul a[uiPersonRow]')];
+  const names = (el: Element) => rowsOf(el).map((a) => a.querySelector('.font-medium .truncate')?.textContent?.trim());
+  const tick = async (fixture: ComponentFixture<unknown>) => {
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+  };
+
+  const angela = { id: 'u-a', name: 'Ángela Núñez', imageUrl: null, color: null };
+  const luis = { id: 'u-l', name: 'Luis Pérez', imageUrl: null, color: null };
+  const ana = { id: 'st-2', name: 'Ana Pérez', group: '5.° B', imageUrl: null, color: null };
+  const list = [
+    summary({ id: 'D1', counterpart: angela, student, unread: 2, lastFromCounterpart: true, subject: null }),
+    summary({ id: 'D2', counterpart: luis, student: ana, unread: 0, lastFromCounterpart: false, subject: 'Reunión de padres' }),
+    summary({ id: 'D3', counterpart: parent, student: null, unread: 1, lastFromCounterpart: false, kind: 'SCHOOL_INBOX', subject: 'Constancia', category: 'Documentos' }),
+  ];
+
+  async function render(role: 'TEACHER' | 'PARENT', flush: DirectConversationSummary[] | 'error' | 'wait' = list) {
+    await TestBed.configureTestingModule({
+      imports: [Direct],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: CommunicationApi, useValue: { refreshUnread: vi.fn() } },
+        { provide: Auth, useValue: { isParent: () => role === 'PARENT', isStudent: () => false, isTeacher: () => role === 'TEACHER', hasPermission: () => false, user: () => ({ userId: 'me' }) } },
+      ],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(Direct);
+    fixture.detectChanges();
+    const req = http.expectOne(API);
+    if (flush === 'error') req.flush({ message: 'boom' }, { status: 500, statusText: 'Server Error' });
+    else if (flush !== 'wait') req.flush(flush);
+    await tick(fixture);
+    await tick(fixture);
+    return { fixture, el: fixture.nativeElement as HTMLElement, cmp: fixture.componentInstance, req };
+  }
+
+  async function type(fixture: ComponentFixture<unknown>, el: HTMLElement, text: string) {
+    const input = el.querySelector('[data-testid=direct-search]') as HTMLInputElement;
+    input.value = text;
+    input.dispatchEvent(new Event('input'));
+    await tick(fixture);
+  }
+
+  const tab = (el: Element, label: string) => [...el.querySelectorAll('aside [role=tab]')].find((t) => t.textContent?.includes(label)) as HTMLElement;
+
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('labels the search for the staff and for the parent @FR-COM-006.6', async () => {
+    const staff = await render('TEACHER');
+    const input = staff.el.querySelector('[data-testid=direct-search]') as HTMLInputElement;
+    expect(input.getAttribute('aria-label')).toBe('Buscar acudiente o estudiante');
+    expect(input.placeholder).toBe('Buscar acudiente o estudiante');
+    TestBed.resetTestingModule();
+
+    const parentView = await render('PARENT');
+    expect((parentView.el.querySelector('[data-testid=direct-search]') as HTMLInputElement).getAttribute('aria-label')).toBe('Buscar docente o asunto');
+  });
+
+  it('finds conversations by counterpart, student, subject and category, ignoring accents and case @FR-COM-006.6', async () => {
+    const { fixture, el } = await render('TEACHER');
+    expect(names(el)).toEqual(['Ángela Núñez', 'Luis Pérez', 'Marta Herrera']);
+
+    await type(fixture, el, 'angela NUNEZ');
+    expect(names(el)).toEqual(['Ángela Núñez']);
+
+    await type(fixture, el, 'sofia');
+    expect(names(el)).toEqual(['Ángela Núñez']);
+
+    await type(fixture, el, 'ana perez');
+    expect(names(el)).toEqual(['Luis Pérez']);
+
+    await type(fixture, el, 'REUNION');
+    expect(names(el)).toEqual(['Luis Pérez']);
+
+    await type(fixture, el, 'documentos');
+    expect(names(el)).toEqual(['Marta Herrera']);
+
+    await type(fixture, el, 'zzz');
+    expect(el.querySelector('[data-testid=direct-list-empty]')?.textContent?.trim()).toBe('Ninguna conversación coincide con «zzz»');
+
+    await type(fixture, el, '');
+    expect(names(el)).toHaveLength(3);
+  });
+
+  it('counts Todas, Sin leer and Por responder over the whole list and filters the rows @FR-COM-006.6', async () => {
+    const { fixture, el } = await render('TEACHER');
+    expect(tab(el, 'Todas').textContent).toContain('3');
+    expect(tab(el, 'Sin leer').textContent).toContain('2');
+    expect(tab(el, 'Por responder').textContent).toContain('1');
+
+    tab(el, 'Sin leer').click();
+    await tick(fixture);
+    expect(names(el)).toEqual(['Ángela Núñez', 'Marta Herrera']);
+
+    tab(el, 'Por responder').click();
+    await tick(fixture);
+    expect(names(el)).toEqual(['Ángela Núñez']);
+
+    // The search narrows the rows, not the counts.
+    await type(fixture, el, 'luis');
+    expect(tab(el, 'Todas').textContent).toContain('3');
+    expect(tab(el, 'Por responder').textContent).toContain('1');
+  });
+
+  it('says what is empty: nothing unread, nothing to answer @FR-COM-006.6', async () => {
+    const { fixture, el } = await render('TEACHER', [summary({ id: 'D1', unread: 0, lastFromCounterpart: false })]);
+    tab(el, 'Sin leer').click();
+    await tick(fixture);
+    expect(el.querySelector('[data-testid=direct-list-empty]')?.textContent?.trim()).toBe('Nada sin leer');
+    tab(el, 'Por responder').click();
+    await tick(fixture);
+    expect(el.querySelector('[data-testid=direct-list-empty]')?.textContent?.trim()).toBe('Nada por responder');
+  });
+
+  it('shows the empty text and no controls when there are no conversations @FR-COM-006.6', async () => {
+    const { el } = await render('TEACHER', []);
+    expect(el.querySelector('[data-testid=direct-list-empty]')?.textContent?.trim()).toBe('Aún no hay conversaciones.');
+    expect(el.querySelector('[data-testid=direct-search]')).toBeNull();
+  });
+
+  it('shows skeleton rows with avatar circles on the first load only', async () => {
+    const { fixture, el, cmp, req } = await render('TEACHER', 'wait');
+    expect(el.querySelectorAll('[data-testid=direct-list-skeleton] [uiSkeleton].rounded-full')).toHaveLength(5);
+    expect(el.querySelector('aside [uiSpinner]')).toBeNull();
+
+    req.flush(list);
+    await tick(fixture);
+    expect(el.querySelector('[data-testid=direct-list-skeleton]')).toBeNull();
+    expect(names(el)).toHaveLength(3);
+
+    // A refresh keeps the rows on screen.
+    cmp.list.reload();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid=direct-list-skeleton]')).toBeNull();
+    expect(names(el)).toHaveLength(3);
+    http.expectOne(API).flush(list);
+  });
+
+  it('shows an inline error with Reintentar that loads the list again', async () => {
+    const { fixture, el } = await render('TEACHER', 'error');
+    expect(el.querySelector('aside lib-empty-state')?.textContent).toContain('No se pudieron cargar las conversaciones');
+    (el.querySelector('aside lib-empty-state button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    http.expectOne(API).flush(list);
+    await tick(fixture);
+    expect(el.querySelector('aside lib-empty-state')).toBeNull();
+    expect(names(el)).toHaveLength(3);
+  });
+
+  it('keeps the rows when a background refresh fails', async () => {
+    const { fixture, el, cmp } = await render('TEACHER');
+    cmp.list.reload();
+    fixture.detectChanges();
+    await tick(fixture);
+    http.expectOne(API).flush({}, { status: 500, statusText: 'Server Error' });
+    await tick(fixture);
+    expect(names(el)).toHaveLength(3);
+    expect(el.querySelector('aside lib-empty-state')).toBeNull();
+  });
+
+  it('marks the open row with aria-current and names the row by person and student @FR-COM-006.5', async () => {
+    const { fixture, el } = await render('TEACHER');
+    fixture.componentRef.setInput('id', 'D1');
+    http.match(`${API}/D1`);
+    fixture.detectChanges();
+    const current = rowsOf(el).filter((a) => a.getAttribute('aria-current') === 'page');
+    expect(current).toHaveLength(1);
+    expect(current[0].textContent?.replace(/\s+/g, ' ')).toMatch(/Ángela Núñez.*Sobre Sofía Herrera/);
+  });
+});
+
+/** COM-006-S03 FR .5: choosing a row changes the conversation and the URL without reloading the list. */
+describe('Direct list routing', () => {
+  afterEach(() => TestBed.resetTestingModule());
+  beforeAll(() => {
+    Element.prototype.scrollTo = vi.fn() as never;
+  });
+
+  it('keeps one page and one list request from the bare list to a conversation and to another @FR-COM-006.5', async () => {
+    const a = summary({ id: 'D1' });
+    const b = summary({ id: 'D2', counterpart: { id: 'u-x', name: 'Luis Pérez', imageUrl: null, color: null } });
+    await TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ matcher: directMatcher, component: Direct }], withComponentInputBinding()),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: CommunicationApi, useValue: { refreshUnread: vi.fn() } },
+        { provide: Auth, useValue: { isParent: () => false, isStudent: () => false, isTeacher: () => true, hasPermission: () => false, user: () => ({ userId: 'me' }) } },
+      ],
+    }).compileComponents();
+    const http = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create('/communication/direct');
+    const page = harness.routeDebugElement?.componentInstance;
+    http.expectOne(API).flush([a, b]);
+    await harness.fixture.whenStable().catch(() => undefined);
+    harness.detectChanges();
+    const rows = () => harness.routeNativeElement?.querySelectorAll('aside ul a[uiPersonRow]').length;
+    expect(rows()).toBe(2);
+
+    const go = async (url: string, id: string) => {
+      await harness.navigateByUrl(url);
+      harness.detectChanges();
+      // Choosing a row asks only for the conversation; the list stays on screen the whole time.
+      http.expectNone(API);
+      expect(rows()).toBe(2);
+      expect(harness.routeDebugElement?.componentInstance).toBe(page);
+      http.expectOne(`${API}/${id}`).flush({ ...a, id, side: 'STAFF', reported: false, open: true, officeHours: null, messages: [message('m1', false)] });
+      await new Promise((resolve) => setTimeout(resolve));
+      harness.detectChanges();
+      // Opening marks it read: the page refreshes the list in the background, rows kept.
+      for (const r of http.match(API)) r.flush([a, b]);
+      harness.detectChanges();
+      expect(rows()).toBe(2);
+      expect(harness.routeNativeElement?.querySelector('[data-testid=direct-list-skeleton]')).toBeNull();
+    };
+    await go('/communication/direct/D1', 'D1');
+    await go('/communication/direct/D2', 'D2');
+    expect((harness.routeNativeElement?.querySelector('aside [aria-current=page]') as HTMLElement).textContent).toContain('Luis Pérez');
+
+    await harness.navigateByUrl('/communication/direct');
+    harness.detectChanges();
+    expect(harness.routeDebugElement?.componentInstance).toBe(page);
+    expect(rows()).toBe(2);
+    expect(harness.routeNativeElement?.querySelector('aside [aria-current=page]')).toBeNull();
   });
 });

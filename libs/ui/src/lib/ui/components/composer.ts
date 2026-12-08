@@ -1,0 +1,896 @@
+import { Overlay, OverlayRef, FlexibleConnectedPositionStrategy } from '@angular/cdk/overlay';
+import { ComponentPortal } from '@angular/cdk/portal';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  ComponentRef,
+  computed,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  model,
+  output,
+  signal,
+  untracked,
+  viewChild,
+  ViewEncapsulation,
+  booleanAttribute,
+} from '@angular/core';
+import { isSafeUrl } from '@/shared';
+import { Editor, Extension, mergeAttributes, Node as TiptapNode } from '@tiptap/core';
+import { Placeholder, UndoRedo } from '@tiptap/extensions';
+import type { Node as PMNode } from '@tiptap/pm/model';
+import { PluginKey } from '@tiptap/pm/state';
+import Link from '@tiptap/extension-link';
+import StarterKit from '@tiptap/starter-kit';
+import Suggestion from '@tiptap/suggestion';
+import { Button } from './button';
+import { messageToDoc, serializeDoc } from './composer-serializer';
+import { UiChoice, UiInput, UiToggle } from './field';
+import { FormatAction, FormatState, FormatToolbar, modifierKey } from './format-toolbar';
+import { Icon } from './icon';
+import { MentionList, mentionOptionId } from './mention-list';
+import { MentionOption, MentionSource } from './mention-option';
+import { findMention } from './mention-trigger';
+import { MessageText } from './message-text';
+
+/** Where the composer is used. Only the post box (COM-005 S02) exists so far. */
+export type ComposerSize = 'post';
+
+/** What `submitted` carries: the body as BR .1 text and whether readers must confirm they read it. */
+export interface ComposerSubmit {
+  body: string;
+  requiresConfirmation: boolean;
+}
+
+const LINK_ERROR = 'Escribe una dirección que empiece por https://, http:// o mailto:';
+const DOMAIN = /^(?:www\.)?[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+(?:[/?#]\S*)?$/u;
+const EMAIL = /^[^\s@:/]+@[^\s@:/]+\.[^\s@:/]+$/;
+
+/** The address as typed → a safe https, http or mailto address, or null. `www.x.edu` and `ana@x.edu` are completed. */
+export function normalizeLink(input: string): string | null {
+  const url = input.trim();
+  if (isSafeUrl(url)) return url;
+  if (EMAIL.test(url) && isSafeUrl(`mailto:${url}`)) return `mailto:${url}`;
+  if (DOMAIN.test(url) && isSafeUrl(`https://${url}`)) return `https://${url}`;
+  return null;
+}
+
+/** One level of list items, each a single paragraph: no nesting, so Tab keeps its job of moving focus. */
+const ListItem = TiptapNode.create({
+  name: 'listItem',
+  content: 'paragraph',
+  defining: true,
+  parseHTML: () => [{ tag: 'li' }],
+  renderHTML: ({ HTMLAttributes }) => ['li', mergeAttributes(HTMLAttributes), 0],
+  addKeyboardShortcuts() {
+    return {
+      Enter: () => this.editor.commands.splitListItem(this.name),
+      Backspace: () => {
+        const { selection } = this.editor.state;
+        return selection.empty && selection.$from.parentOffset === 0 ? this.editor.commands.liftListItem(this.name) : false;
+      },
+    };
+  },
+});
+
+/** A line break (`\n` in the stored text). Shift+Enter only: Ctrl/⌘+Enter publishes. Not inside lists (one line per item). */
+const HardBreak = TiptapNode.create({
+  name: 'hardBreak',
+  inline: true,
+  group: 'inline',
+  selectable: false,
+  linebreakReplacement: true,
+  parseHTML: () => [{ tag: 'br' }],
+  renderHTML: ({ HTMLAttributes }) => ['br', mergeAttributes(HTMLAttributes)],
+  renderText: () => '\n',
+  addKeyboardShortcuts() {
+    return {
+      'Shift-Enter': () => this.editor.isActive('listItem') || this.editor.commands.insertContent({ type: this.name }),
+    };
+  },
+});
+
+let nextId = 0;
+
+/**
+ * Writing box for a channel post (COM-005 FR .3 to .7): bold, italic, lists, links and `#` assignment
+ * suggestions in Tiptap, stored as the BR .1 text that `lib-message-text` reads.
+ *
+ *   <lib-composer
+ *     size="post"
+ *     label="Mensaje"
+ *     placeholder="Escribe un aviso para 6.° A…"
+ *     initials="MG"
+ *     reach="Llega a 31 estudiantes y 54 acudientes"
+ *     [mentions]="assignments"
+ *     [(value)]="draft"
+ *     [(confirm)]="requireConfirmation"
+ *     [busy]="publishing()"
+ *     [error]="publishError()"
+ *     (submitted)="publish($event)"
+ *   >
+ *     <app-urgency composerFooterExtra />   // optional: sits left of Publicar
+ *   </lib-composer>
+ *
+ * At rest it is one line (initials and the placeholder); it expands on focus and stays expanded while it
+ * holds a draft. `value` is the stored text: set it from outside to load a draft, `''` to clear. The
+ * composer never clears itself: the parent clears `value` and `confirm` once the server saved the post, so
+ * a failure keeps the draft and the switch and shows `error` above the footer.
+ *
+ * The editor only knows the BR .1 subset: pasted HTML is reduced to bold, italic, lists and links.
+ * Shortcuts: Ctrl/⌘ + B, I, K (link), Enter with Ctrl/⌘ publishes. The editor is a `textbox` that becomes
+ * a `combobox` while the `#` list is open, like `uiMentionTrigger`.
+ */
+@Component({
+  selector: 'lib-composer',
+  imports: [Button, FormatToolbar, Icon, MessageText, UiChoice, UiToggle, UiInput],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  encapsulation: ViewEncapsulation.None,
+  host: {
+    class: 'lib-composer',
+    '[attr.data-size]': 'size()',
+    '[class.lib-composer--expanded]': 'expanded()',
+    '[class.lib-composer--disabled]': 'disabled()',
+    '(focusin)': 'hasFocus.set(true)',
+    '(focusout)': 'onFocusout($event)',
+  },
+  template: `
+    @if (expanded()) {
+      <div class="lib-composer-bar">
+        <lib-format-toolbar
+          label="Formato del mensaje"
+          [pressed]="pressed()"
+          [mention]="!!mentions()"
+          [disabled]="disabled() || previewing()"
+          (activated)="apply($event)"
+        />
+        <button
+          type="button"
+          uiButton
+          variant="ghost"
+          size="sm"
+          class="lib-composer-preview"
+          [attr.aria-pressed]="previewing()"
+          [disabled]="disabled()"
+          (click)="previewing.set(!previewing())"
+        >
+          <ui-icon [name]="previewing() ? 'eye-off' : 'eye'" />
+          Vista previa
+        </button>
+      </div>
+    }
+
+    @if (linkOpen()) {
+      <form class="lib-composer-link" role="group" aria-label="Enlace" (submit)="applyLink($event)" (keydown.escape)="closeLink(true)">
+        <input
+          #linkField
+          uiInput
+          size="sm"
+          type="text"
+          inputmode="url"
+          autocomplete="off"
+          aria-label="Dirección del enlace"
+          placeholder="https://…"
+          [attr.aria-invalid]="linkError() ? 'true' : null"
+          [attr.aria-describedby]="linkError() ? linkErrorId : null"
+          [value]="linkValue()"
+          (input)="linkValue.set(linkField.value); linkError.set(null)"
+        />
+        <button type="submit" uiButton variant="primary" size="sm">Aplicar</button>
+        @if (linkHasLink()) {
+          <button type="button" uiButton variant="ghost" size="sm" (click)="removeLink()">Quitar enlace</button>
+        }
+        <button type="button" uiButton variant="ghost" size="sm" (click)="closeLink(true)">Cancelar</button>
+        @if (linkError(); as message) {
+          <p class="lib-composer-link-error" role="alert" [id]="linkErrorId">{{ message }}</p>
+        }
+      </form>
+    }
+
+    <div class="lib-composer-row">
+      <span class="lib-composer-initials" aria-hidden="true">{{ initials() }}</span>
+      <div class="lib-composer-field">
+        <div #editorHost class="lib-composer-editor" [hidden]="previewing()"></div>
+        @if (previewing()) {
+          <div class="lib-composer-preview-box" role="region" aria-label="Vista previa del mensaje">
+            @if (body()) {
+              <lib-message-text [body]="body()" />
+            } @else {
+              <p class="lib-composer-muted">Todavía no hay nada que mostrar.</p>
+            }
+          </div>
+        }
+      </div>
+    </div>
+
+    @if (expanded()) {
+      @if (mentions()?.hint; as hint) {
+        @if (!previewing()) {
+          <p class="lib-composer-note" [id]="hintId">{{ hint }}</p>
+        }
+      }
+      @if (showCounter()) {
+        <p class="lib-composer-note" [class.lib-composer-over]="over()" role="status">
+          {{ count() }} / {{ maxLength() }}@if (over()) {
+            · Quita {{ count() - maxLength() }} {{ count() - maxLength() === 1 ? 'carácter' : 'caracteres' }} para publicar
+          }
+        </p>
+      }
+      @if (error(); as message) {
+        <p class="lib-composer-error" role="alert"><ui-icon name="circle-alert" /> {{ message }}</p>
+      }
+      <div class="lib-composer-footer">
+        <ui-choice label="Pedir confirmación de lectura">
+          <input
+            uiToggle
+            type="checkbox"
+            [checked]="confirm()"
+            [disabled]="disabled() || busy()"
+            (change)="confirm.set(toggleInput.checked)"
+            #toggleInput
+          />
+        </ui-choice>
+        @if (reach(); as text) {
+          <span class="lib-composer-reach">{{ text }}</span>
+        }
+        <span class="lib-composer-spacer"></span>
+        <span class="lib-composer-shortcut">{{ mod }} + Enter</span>
+        <ng-content select="[composerFooterExtra]" />
+        <button
+          type="button"
+          uiButton
+          variant="primary"
+          [attr.aria-keyshortcuts]="mod === '⌘' ? 'Meta+Enter' : 'Control+Enter'"
+          [loading]="busy()"
+          [disabled]="!canSubmit()"
+          (click)="submit()"
+        >
+          <ui-icon name="send" /> Publicar
+        </button>
+      </div>
+    }
+  `,
+  styles: `
+    .lib-composer {
+      display: block;
+      border: 1px solid var(--ui-line-control);
+      border-radius: var(--radius-box);
+      background: var(--ui-surface-1);
+      padding: 0.5rem 0.75rem;
+      transition: border-color 0.2s var(--ui-ease);
+    }
+    .lib-composer:focus-within {
+      border-color: var(--color-primary);
+      box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 20%, transparent);
+    }
+    .lib-composer--disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .lib-composer-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.25rem 0.5rem;
+      padding-bottom: 0.5rem;
+      margin-bottom: 0.5rem;
+      border-bottom: 1px solid var(--ui-line);
+    }
+    .lib-composer-preview[aria-pressed='true'] {
+      background: var(--ui-action-subtle);
+      color: var(--ui-action);
+    }
+    .lib-composer-link {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      padding-bottom: 0.5rem;
+    }
+    .lib-composer-link input {
+      flex: 1 1 14rem;
+      min-width: 0;
+    }
+    .lib-composer-link-error {
+      flex-basis: 100%;
+      margin: 0;
+      font-size: 0.875rem;
+      color: var(--color-error);
+    }
+    .lib-composer-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+    }
+    .lib-composer-initials {
+      flex: none;
+      display: inline-grid;
+      place-items: center;
+      width: 2rem;
+      height: 2rem;
+      border-radius: 50%;
+      background: var(--ui-surface-2);
+      color: var(--ui-ink-muted);
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    .lib-composer-field {
+      flex: 1;
+      min-width: 0;
+    }
+    .lib-composer-editor .ProseMirror,
+    .lib-composer-preview-box {
+      min-height: 2rem;
+      padding: 0.25rem 0;
+      font-size: 1rem;
+      line-height: 1.5rem;
+      color: var(--ui-ink-strong);
+    }
+    .lib-composer--expanded .lib-composer-editor .ProseMirror,
+    .lib-composer--expanded .lib-composer-preview-box {
+      min-height: 6rem;
+      max-height: 24rem;
+      overflow-y: auto;
+    }
+    .lib-composer-editor .ProseMirror {
+      outline: none;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .lib-composer-editor .ProseMirror p {
+      margin: 0;
+    }
+    .lib-composer-editor .ProseMirror ul {
+      list-style: disc;
+      margin: 0.25rem 0;
+      padding-inline-start: 1.5rem;
+    }
+    .lib-composer-editor .ProseMirror ol {
+      list-style: decimal;
+      margin: 0.25rem 0;
+      padding-inline-start: 1.5rem;
+    }
+    .lib-composer-editor .ProseMirror a {
+      color: var(--color-action);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      cursor: text;
+    }
+    .lib-composer-editor .ProseMirror p.is-editor-empty::before {
+      content: attr(data-placeholder);
+      float: left;
+      height: 0;
+      pointer-events: none;
+      color: var(--ui-ink-subtle);
+    }
+    .lib-composer-muted,
+    .lib-composer-note {
+      margin: 0.25rem 0 0;
+      font-size: 0.75rem;
+      line-height: 1rem;
+      color: var(--ui-ink-muted);
+    }
+    .lib-composer-muted {
+      font-size: 1rem;
+      line-height: 1.5rem;
+      color: var(--ui-ink-subtle);
+    }
+    .lib-composer-over {
+      color: var(--color-error);
+      font-weight: 600;
+    }
+    .lib-composer-error {
+      display: flex;
+      align-items: center;
+      gap: 0.375rem;
+      margin: 0.5rem 0 0;
+      font-size: 0.875rem;
+      line-height: 1.25rem;
+      color: var(--color-error);
+    }
+    .lib-composer-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem 1rem;
+      margin-top: 0.5rem;
+      padding-top: 0.5rem;
+      border-top: 1px solid var(--ui-line);
+    }
+    .lib-composer-spacer {
+      flex: 1;
+    }
+    .lib-composer-reach,
+    .lib-composer-shortcut {
+      font-size: 0.875rem;
+      line-height: 1.25rem;
+      color: var(--ui-ink-muted);
+    }
+    .lib-composer-shortcut {
+      font-size: 0.75rem;
+    }
+  `,
+})
+export class Composer {
+  /** Where it is used; the reply size arrives with COM-005-S03. */
+  readonly size = input<ComposerSize>('post');
+  /** The stored text (BR .1). Set it to load a draft, `''` to clear. */
+  readonly value = model('');
+  /** "Pedir confirmación de lectura". */
+  readonly confirm = model(false);
+  /** Publishing: shows the spinner and blocks a second send. */
+  readonly busy = input(false);
+  /** Why publishing failed; shown above the footer. The draft is kept. */
+  readonly error = input<string | null>(null);
+  /** Longest body, counted on the stored text. */
+  readonly maxLength = input(10_000);
+  /** Suggestions after `#`; without it there is no *Asignación* button and no list. */
+  readonly mentions = input<MentionSource | null | undefined>();
+  /** At rest, e.g. "Escribe un aviso para 6.° A…". */
+  readonly placeholder = input('Escribe un mensaje…');
+  /** The author's initials, shown at rest. */
+  readonly initials = input('');
+  /** Accessible name of the text box. */
+  readonly label = input('Mensaje');
+  /** "Llega a 31 estudiantes y 54 acudientes", already worded. */
+  readonly reach = input<string | null | undefined>();
+  readonly disabled = input(false, { transform: booleanAttribute });
+  /** Ctrl/⌘ + Enter or *Publicar*. The composer keeps its draft until the parent clears `value`. */
+  readonly submitted = output<ComposerSubmit>();
+
+  protected readonly mod = modifierKey();
+  protected readonly hintId = `lib-composer-hint-${nextId}`;
+  protected readonly linkErrorId = `lib-composer-link-error-${nextId}`;
+  private readonly listboxId = `lib-composer-list-${nextId++}`;
+
+  protected readonly hasFocus = signal(false);
+  protected readonly previewing = signal(false);
+  protected readonly pressed = signal<FormatState>({});
+  /** The editor's text now. */
+  private readonly text = signal('');
+  protected readonly body = computed(() => this.text().trim());
+  protected readonly count = computed(() => this.body().length);
+  protected readonly over = computed(() => this.count() > this.maxLength());
+  protected readonly showCounter = computed(() => this.count() >= this.maxLength() * 0.9);
+  protected readonly canSubmit = computed(() => !!this.body() && !this.over() && !this.busy() && !this.disabled());
+  protected readonly expanded = computed(
+    () => this.hasFocus() || !!this.body() || this.previewing() || this.linkOpen() || this.busy() || !!this.error(),
+  );
+
+  protected readonly linkOpen = signal(false);
+  protected readonly linkValue = signal('');
+  protected readonly linkError = signal<string | null>(null);
+  protected readonly linkHasLink = signal(false);
+  private linkRange = { from: 0, to: 0 };
+
+  private readonly editor = signal<Editor | null>(null);
+  private readonly editorHost = viewChild.required<ElementRef<HTMLElement>>('editorHost');
+  private readonly linkField = viewChild<ElementRef<HTMLInputElement>>('linkField');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
+  private readonly overlay = inject(Overlay);
+  /** The text last loaded into or read from the editor, so `value` changes from outside are told apart. */
+  private synced = '';
+
+  // `#` suggestions.
+  private readonly suggest = signal<{
+    rect: () => DOMRect | null;
+    pick: (option: MentionOption) => void;
+  } | null>(null);
+  private readonly active = signal(-1);
+  private readonly suggestOpen = computed(() => !!this.suggest() && !!this.mentions());
+  private lastQuery: string | null = null;
+  private dismissedAt: number | null = null;
+  private overlayRef: OverlayRef | null = null;
+  private list: ComponentRef<MentionList> | null = null;
+
+  constructor() {
+    afterNextRender(() => this.createEditor());
+    inject(DestroyRef).onDestroy(() => {
+      this.detach();
+      this.editor()?.destroy();
+    });
+
+    // `value` set from outside (a draft, or '' once the post is saved) is loaded into the editor.
+    effect(() => {
+      const value = this.value();
+      const editor = this.editor();
+      if (!editor || value === this.synced) return;
+      untracked(() => {
+        this.synced = value;
+        editor.commands.setContent(messageToDoc(value), { emitUpdate: false });
+        this.text.set(serializeDoc(editor.getJSON()));
+      });
+    });
+
+    effect(() => {
+      const editor = this.editor();
+      const editable = !this.disabled();
+      if (editor && editor.isEditable !== editable) untracked(() => editor.setEditable(editable));
+    });
+
+    // The placeholder is read when the editor draws, so ask it to draw again when the text changes.
+    effect(() => {
+      this.placeholder();
+      const editor = this.editor();
+      if (editor) untracked(() => editor.view.dispatch(editor.state.tr));
+    });
+
+    // Accessible name, state and the combobox contract of the `#` list (the same as `uiMentionTrigger`).
+    effect(() => {
+      const editor = this.editor();
+      if (!editor) return;
+      const open = this.suggestOpen();
+      const active = this.active();
+      const attrs: Record<string, string | null> = {
+        role: open ? 'combobox' : 'textbox',
+        'aria-label': this.label(),
+        'aria-placeholder': this.placeholder(),
+        'aria-autocomplete': this.mentions() ? 'list' : null,
+        'aria-haspopup': open ? 'listbox' : null,
+        'aria-expanded': open ? 'true' : null,
+        'aria-controls': open ? this.listboxId : null,
+        'aria-activedescendant': open && active >= 0 ? mentionOptionId(this.listboxId, active) : null,
+        'aria-describedby': this.mentions()?.hint && this.expanded() ? this.hintId : null,
+        'aria-disabled': this.disabled() ? 'true' : null,
+      };
+      const dom = editor.view.dom;
+      for (const [name, value] of Object.entries(attrs)) {
+        if (value === null) dom.removeAttribute(name);
+        else dom.setAttribute(name, value);
+      }
+    });
+
+    // New results start with no row highlighted.
+    effect(() => {
+      this.mentions()?.options();
+      untracked(() => this.active.set(-1));
+    });
+    effect(() => {
+      const source = this.mentions();
+      const open = this.suggestOpen();
+      const active = this.active();
+      const options = source?.options();
+      const loading = source?.loading();
+      untracked(() => {
+        if (!open || !source) return this.detach();
+        const list = this.attach();
+        list.setInput('options', options);
+        list.setInput('loading', loading);
+        list.setInput('emptyText', source.emptyText ?? 'Sin resultados');
+        list.setInput('active', active);
+        this.place();
+      });
+    });
+
+    // Leaving preview with the toolbar gone (e.g. disabled) must not strand the editor hidden.
+    effect(() => {
+      if (this.disabled()) this.previewing.set(false);
+    });
+  }
+
+  protected onFocusout(event: FocusEvent): void {
+    const to = event.relatedTarget as Node | null;
+    if (!to || !this.host.contains(to)) this.hasFocus.set(false);
+  }
+
+  private createEditor(): void {
+    const match = (parent: PMNode, start: number, caret: number) => this.findMatch(parent, start, caret);
+    const open = (query: string, rect: (() => DOMRect | null) | null | undefined, pick: (option: MentionOption) => void) =>
+      this.openSuggestions(query, rect ?? null, pick);
+    const close = () => this.closeSuggestions();
+    const onKey = (event: KeyboardEvent, from: number) => this.onSuggestKey(event, from);
+    const mention = Extension.create({
+      name: 'composerMention',
+      addProseMirrorPlugins() {
+        return [
+          Suggestion<MentionOption, MentionOption>({
+            editor: this.editor,
+            pluginKey: new PluginKey('composerMention'),
+            char: '#',
+            decorationClass: 'lib-composer-mention',
+            findSuggestionMatch: ({ $position }) => match($position.parent, $position.start(), $position.parentOffset),
+            command: ({ editor, range, props }) => {
+              editor.chain().focus().insertContentAt(range, { type: 'text', text: `${props.insertText} ` }).run();
+            },
+            render: () => ({
+              onStart: (props) => open(props.query, props.clientRect, props.command),
+              onUpdate: (props) => open(props.query, props.clientRect, props.command),
+              onExit: close,
+              onKeyDown: ({ event, range }) => onKey(event, range.from),
+            }),
+          }),
+        ];
+      },
+    });
+    const keys = Extension.create({
+      name: 'composerKeys',
+      addKeyboardShortcuts: () => ({ 'Mod-k': () => (this.openLink(), true) }),
+    });
+
+    const editor = new Editor({
+      element: this.editorHost().nativeElement,
+      content: messageToDoc(this.value()),
+      editable: !this.disabled(),
+      extensions: [
+        StarterKit.configure({
+          blockquote: false,
+          code: false,
+          codeBlock: false,
+          dropcursor: false,
+          gapcursor: false,
+          hardBreak: false,
+          heading: false,
+          horizontalRule: false,
+          link: false,
+          listItem: false,
+          listKeymap: false,
+          strike: false,
+          trailingNode: false,
+          underline: false,
+          undoRedo: false,
+        }),
+        ListItem,
+        HardBreak,
+        UndoRedo,
+        Link.configure({
+          autolink: true,
+          openOnClick: false,
+          linkOnPaste: true,
+          defaultProtocol: 'https',
+          isAllowedUri: (url) => !!url && isSafeUrl(url),
+        }),
+        Placeholder.configure({ placeholder: ({ editor: e }) => (e.isEmpty ? this.placeholder() : '') }),
+        keys,
+        mention,
+      ],
+      editorProps: {
+        attributes: {
+          role: 'textbox',
+          'aria-multiline': 'true',
+          'aria-label': this.label(),
+          spellcheck: 'true',
+          lang: document.documentElement.lang || 'es',
+        },
+        handleKeyDown: (_view, event) => {
+          if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing) {
+            event.preventDefault();
+            this.submit();
+            return true;
+          }
+          return false;
+        },
+      },
+      onUpdate: ({ editor: e }) => {
+        const text = serializeDoc(e.getJSON());
+        this.synced = text;
+        this.text.set(text);
+        this.value.set(text);
+      },
+      onTransaction: ({ editor: e }) => this.refreshPressed(e),
+    });
+    this.synced = this.value();
+    this.text.set(serializeDoc(editor.getJSON()));
+    this.refreshPressed(editor);
+    this.editor.set(editor);
+  }
+
+  private refreshPressed(editor: Editor): void {
+    const next: FormatState = {
+      bold: editor.isActive('bold'),
+      italic: editor.isActive('italic'),
+      bulletList: editor.isActive('bulletList'),
+      orderedList: editor.isActive('orderedList'),
+      link: editor.isActive('link'),
+    };
+    const prev = this.pressed();
+    if ((Object.keys(next) as FormatAction[]).some((k) => next[k] !== prev[k])) this.pressed.set(next);
+  }
+
+  protected apply(action: FormatAction): void {
+    const editor = this.editor();
+    if (!editor) return;
+    const chain = editor.chain().focus();
+    switch (action) {
+      case 'bold':
+        chain.toggleBold().run();
+        break;
+      case 'italic':
+        chain.toggleItalic().run();
+        break;
+      case 'bulletList':
+        chain.toggleBulletList().run();
+        break;
+      case 'orderedList':
+        chain.toggleOrderedList().run();
+        break;
+      case 'link':
+        this.openLink();
+        break;
+      case 'mention': {
+        // A `#` glued to a word is not a mention, so start a new word first.
+        const { $from } = editor.state.selection;
+        const before = $from.parentOffset > 0 ? $from.parent.textBetween($from.parentOffset - 1, $from.parentOffset, undefined, '\n') : '';
+        chain.insertContent(before && !/\s/.test(before) ? ' #' : '#').run();
+        break;
+      }
+    }
+  }
+
+  // ── Links ──────────────────────────────────────────────────────────────
+
+  private openLink(): void {
+    const editor = this.editor();
+    if (!editor || this.disabled() || this.previewing()) return;
+    const { from, to } = editor.state.selection;
+    this.linkRange = { from, to };
+    const current = editor.isActive('link') ? (editor.getAttributes('link')['href'] as string) : '';
+    this.linkHasLink.set(!!current);
+    this.linkValue.set(current);
+    this.linkError.set(null);
+    this.linkOpen.set(true);
+    afterNextRender(
+      () => {
+        const field = this.linkField()?.nativeElement;
+        field?.focus();
+        field?.select();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected closeLink(refocus: boolean): void {
+    this.linkOpen.set(false);
+    this.linkError.set(null);
+    if (refocus) this.editor()?.chain().focus().setTextSelection(this.linkRange).run();
+  }
+
+  protected applyLink(event: Event): void {
+    event.preventDefault();
+    const editor = this.editor();
+    const href = normalizeLink(this.linkValue());
+    if (!editor) return;
+    if (!href) {
+      this.linkError.set(LINK_ERROR);
+      return;
+    }
+    const { from, to } = this.linkRange;
+    const chain = editor.chain().focus().setTextSelection({ from, to });
+    if (from !== to) chain.setLink({ href }).run();
+    else if (this.linkHasLink()) chain.extendMarkRange('link').setLink({ href }).run();
+    else {
+      chain
+        .insertContent({ type: 'text', text: href, marks: [{ type: 'link', attrs: { href } }] })
+        .unsetMark('link')
+        .run();
+    }
+    this.linkOpen.set(false);
+  }
+
+  protected removeLink(): void {
+    const editor = this.editor();
+    if (!editor) return;
+    editor.chain().focus().setTextSelection(this.linkRange).extendMarkRange('link').unsetLink().run();
+    this.linkOpen.set(false);
+  }
+
+  // ── Publishing ─────────────────────────────────────────────────────────
+
+  protected submit(): void {
+    if (!this.canSubmit()) return;
+    this.submitted.emit({ body: this.body(), requiresConfirmation: this.confirm() });
+  }
+
+  // ── `#` suggestions (ACA-003 FR .8) ─────────────────────────────────────
+
+  /** Where the list is open: the caret is inside a `#word` that Esc has not closed (see `findMention`). */
+  private findMatch(parent: PMNode, start: number, caret: number) {
+    const found = this.mentions() && parent.isTextblock
+      ? findMention(parent.textBetween(0, parent.content.size, undefined, '\n'), caret)
+      : null;
+    if (!found) {
+      this.dismissedAt = null;
+      return null;
+    }
+    if (start + found.start === this.dismissedAt) return null;
+    return {
+      range: { from: start + found.start, to: start + found.end },
+      query: found.query,
+      text: `#${found.query}`,
+    };
+  }
+
+  private openSuggestions(query: string, rect: (() => DOMRect | null) | null, pick: (option: MentionOption) => void): void {
+    const source = this.mentions();
+    if (!source) return;
+    this.suggest.set({ rect: rect ?? (() => null), pick });
+    if (query !== this.lastQuery) {
+      this.lastQuery = query;
+      source.search(query);
+    }
+    this.place();
+  }
+
+  private closeSuggestions(): void {
+    this.suggest.set(null);
+    if (this.lastQuery !== null) {
+      this.lastQuery = null;
+      this.mentions()?.search(null);
+    }
+  }
+
+  private onSuggestKey(event: KeyboardEvent, rangeFrom: number): boolean {
+    const source = this.mentions();
+    if (!this.suggestOpen() || !source || event.isComposing) return false;
+    // Esc: closed until the caret leaves this word. The plugin closes it when this returns false.
+    if (event.key === 'Escape') {
+      this.dismissedAt = rangeFrom;
+      return false;
+    }
+    const options = source.options();
+    // Nothing to move through or pick while loading or empty: the keys keep their usual meaning.
+    if (source.loading() || !options.length) return false;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      const from = this.active();
+      this.active.set(from < 0 ? (step > 0 ? 0 : options.length - 1) : (from + step + options.length) % options.length);
+      return true;
+    }
+    if ((event.key === 'Enter' || event.key === 'Tab') && this.active() >= 0 && !event.shiftKey) {
+      this.pick(options[this.active()]);
+      return true;
+    }
+    return false;
+  }
+
+  private pick(option: MentionOption): void {
+    this.suggest()?.pick(option);
+    this.active.set(-1);
+  }
+
+  private attach(): ComponentRef<MentionList> {
+    if (this.list && this.overlayRef) return this.list;
+    const overlayRef = this.overlay.create({
+      positionStrategy: this.overlay
+        .position()
+        .flexibleConnectedTo({ x: 0, y: 0 })
+        .withPositions([
+          { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 4 },
+          { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -4 },
+        ]),
+      scrollStrategy: this.overlay.scrollStrategies.reposition(),
+      width: Math.min(448, this.host.getBoundingClientRect().width || 448),
+      maxWidth: '100vw',
+      // In the top layer, so it also shows above a modal dialog.
+      usePopover: true,
+    });
+    const list = overlayRef.attach(new ComponentPortal(MentionList));
+    list.setInput('listboxId', this.listboxId);
+    list.instance.picked.subscribe((option) => this.pick(option));
+    this.overlayRef = overlayRef;
+    this.list = list;
+    return list;
+  }
+
+  /** Puts the list under the caret. */
+  private place(): void {
+    const rect = this.suggest()?.rect();
+    const strategy = this.overlayRef?.getConfig().positionStrategy as FlexibleConnectedPositionStrategy | undefined;
+    if (!rect || !strategy) return;
+    strategy.setOrigin({ x: rect.left, y: rect.bottom, width: 0, height: rect.height });
+    this.overlayRef?.updatePosition();
+  }
+
+  private detach(): void {
+    this.overlayRef?.dispose();
+    this.overlayRef = null;
+    this.list = null;
+  }
+}

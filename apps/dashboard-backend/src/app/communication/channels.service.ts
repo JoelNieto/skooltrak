@@ -1,6 +1,7 @@
 import { AuthUserContext } from '@/auth';
 import {
   ChannelDetail,
+  ChannelReach,
   ChannelPost,
   ChannelReceipt,
   ChannelReplyThread,
@@ -20,6 +21,7 @@ import { notifyConfirmationPost, notifyInBackground } from '../notifications/par
 import { teacherClassGroupWhere } from '../teachers/teacher-scope';
 import {
   audienceMembers,
+  channelStudentWhere,
   isClosed,
   MemberContext,
   memberCanReply,
@@ -415,10 +417,28 @@ export class ChannelsService {
         access.role === 'MEMBER' ? channelChildren(channel, access.ctx) : [],
       ),
       canReply,
+      reach: manager ? await this.reach(channel) : null,
       posts: posts.map((p) =>
         this.toPost(p, p.reads[0] ?? null, repliesBy.get(p.id) ?? 0, stats?.get(p.id) ?? null, mentioned.get(p.id)),
       ),
     };
+  }
+
+  /**
+   * COM-005 BR .4: accounts a post reaches, per side. Students with an account at the channel's level;
+   * parents with an account (one per parent row) of such students. A side the channel doesn't address is null.
+   */
+  private async reach(channel: ChannelRow): Promise<ChannelReach> {
+    const studentWhere = channelStudentWhere(channel);
+    const [students, parents] = await Promise.all([
+      channel.audienceStudents ? this.prisma.student.count({ where: { ...studentWhere, userId: { not: null } } }) : null,
+      channel.audienceParents
+        ? this.prisma.parent.count({
+            where: { organizationId: channel.organizationId, userId: { not: null }, students: { some: studentWhere } },
+          })
+        : null,
+    ]);
+    return { students, parents };
   }
 
   /** FR .8: opening a channel marks its posts read (members only). */

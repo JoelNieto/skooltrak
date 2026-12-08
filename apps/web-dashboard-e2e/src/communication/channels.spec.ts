@@ -74,7 +74,7 @@ test.describe('Channels', () => {
 
       await expect(page.getByRole('heading', { name: channelName })).toBeVisible();
       await page.getByRole('textbox', { name: 'Mensaje' }).fill(postBody);
-      await page.getByLabel('Requiere confirmación de lectura').check();
+      await page.getByLabel('Pedir confirmación de lectura').check();
       await page.getByRole('button', { name: 'Publicar' }).click();
 
       const post = page.getByRole('article').filter({ hasText: postBody });

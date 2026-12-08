@@ -381,7 +381,7 @@ test.describe('the course teacher @FR-ACA-001.27 @BR-ACA-001.19', () => {
     await page.goto(`/courses/${courseId}?canal=${ids[ANNOUNCEMENTS]}`);
     await expect(channelsTab(page)).toHaveAttribute('aria-selected', 'true');
     await page.getByRole('textbox', { name: 'Mensaje' }).fill(body);
-    await page.getByLabel('Requiere confirmación de lectura').check();
+    await page.getByLabel('Pedir confirmación de lectura').check();
     await page.getByRole('button', { name: 'Publicar' }).click();
 
     const post = page.getByRole('article').filter({ hasText: body });

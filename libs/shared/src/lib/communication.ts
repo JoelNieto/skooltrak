@@ -119,7 +119,27 @@ export interface ChannelPost {
 export interface ChannelDetail extends ChannelSummary {
   /** Whether the caller may reply (members) — always true for managers of an open channel. */
   canReply: boolean;
+  /** COM-005 BR .4: who a post reaches. Managers only (`null` for members). */
+  reach: ChannelReach | null;
   posts: ChannelPost[];
+}
+
+/**
+ * COM-005 BR .4: accounts a post reaches now. A side is `null` when the channel has no audience of
+ * that kind (`audienceStudents` / `audienceParents` off).
+ */
+export interface ChannelReach {
+  students: number | null;
+  parents: number | null;
+}
+
+/** COM-005 FR .6: "Llega a 31 estudiantes y 54 acudientes"; `null` when neither side has an audience. */
+export function reachText(reach: ChannelReach | null | undefined): string | null {
+  if (!reach) return null;
+  const parts: string[] = [];
+  if (reach.students !== null) parts.push(`${reach.students} ${reach.students === 1 ? 'estudiante' : 'estudiantes'}`);
+  if (reach.parents !== null) parts.push(`${reach.parents} ${reach.parents === 1 ? 'acudiente' : 'acudientes'}`);
+  return parts.length ? `Llega a ${parts.join(' y ')}` : null;
 }
 
 export interface ChannelReply {

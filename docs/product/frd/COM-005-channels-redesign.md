@@ -67,6 +67,8 @@ No new permission. Everything reuses COM-003's.
 - **FR-COM-005.16**: For managers each post has a footer with a *Leído* meter (`brand`) and, when it asks for confirmation, a *Confirmado* meter (`success`), each with *"{n} de {audience}"*; *"Ver quién falta ({n})"*, which opens the receipts list filtered to members who haven't read or confirmed; and the replies button: *"{n} conversaciones"* (`PRIVATE`) or *"{n} respuestas"* (`PUBLIC`), with *"{n} por responder"* for that post (BR .8). A post that asks for confirmation shows the *"Pide confirmación"* chip in its header.
 - **FR-COM-005.17**: For members, a post that asks for confirmation and isn't confirmed has a footer with *"{author} pide que confirmes que lo leíste."* and a full-width *Confirmar lectura* button on phones. Once confirmed it reads *"Confirmaste el {date}, {time}"* in `success`. Unread posts show *Nuevo*. In a `PRIVATE` channel, a member with replies sees *"Tu conversación con {author} ({n})"*.
 
+- **FR-COM-005.22**: *Miembros* opens the channel's members page (managers only): the students and parents with an account the channel reaches now, the same people as the reach counts (BR .4). Tabs *Todos*, *Estudiantes*, *Acudientes* with counts (a side the channel doesn't address has no tab), a search by name or child's name, and per row the member's name with *Estudiante · {group}* or *Acudiente de {children}*. The audience is still edited in *Configurar*. *(Added 2026-12-08, after the design was approved; no artboard.)*
+
 ### Home previews
 - **FR-COM-005.18**: The admin home's *"Lo último en canales"* (HOM-001 FR .36) shows the 3 latest posts of the channels the admin manages. Each row has the level tile, channel name, author and time, a two-line preview, the read meter *"{read} de {audience} leyeron"*, *"{confirmed} confirmaron"* when asked, and *"{n} por responder"* (BR .8). *Ver canales* leads to the list.
 - **FR-COM-005.19**: The student and parent homes show **"Avisos de la escuela"**. On the parent home it covers only the channels of the child chosen in the switcher (HOM-001 FR .18; BR .9). The newest post from the last 30 days that asks for confirmation and that the caller hasn't confirmed comes first, highlighted, with *"Necesita tu confirmación"*, its channel and time, the preview, and two actions: *Confirmar lectura* (confirms in place, COM-003 FR .8) and *Abrir el aviso*. Then the rest of the 5 latest posts, with an unread dot and a bolder channel name when unread. *Ver todos* leads to the list.
@@ -110,6 +112,7 @@ All under `/api/v1/communication`. Existing endpoints keep their permissions and
 | `GET channels` | List with reach, last post stats, tile data, `unconfirmedPosts` | `COMMUNICATION_VIEW` | .10–.12 |
 | `GET channels/attention?take=3` | **New.** *Esperan tu respuesta* + *Falta confirmar* for managers (members get empty lists) | `COMMUNICATION_CHANNELS` | .13 |
 | `GET channels/:id` | Detail with reach and per-post `toAnswer` | `COMMUNICATION_VIEW` | .15–.17 |
+| `GET channels/:id/members` | **New.** The students and parents with an account the channel reaches (managers of the channel) | `COMMUNICATION_CHANNELS` | .22 |
 | `GET channels/recent?take=&studentId=` | Gains `studentId` (BR .9) and manager stats | `COMMUNICATION_VIEW` | .18 .19 |
 | `POST channels/:id/posts/:postId/confirm` | Unchanged; now also called from home | `COMMUNICATION_VIEW` | .19 |
 
@@ -153,3 +156,4 @@ Events / side effects: none new. MOB-002 push and digest use `plainText()` (BR .
 | [COM-005-S07](../slices/COM-005-S07-family-home.md) | *Avisos de la escuela* on student and parent homes, confirm in place | .19 .20, BR .9 | Proposed |
 | [COM-005-S08](../slices/COM-005-S08-admin-home.md) | *Lo último en canales* on the admin home with reading figures | .18, BR .8 | Proposed |
 | [COM-005-S09](../slices/COM-005-S09-forms-editor.md) | `lib-text-editor` fixes and restyle for forms | .21 | Proposed |
+| [COM-005-S10](../slices/COM-005-S10-channel-members.md) | Channel members page | .22, BR .4 | In progress |

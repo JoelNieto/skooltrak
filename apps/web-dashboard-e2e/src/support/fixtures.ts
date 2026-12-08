@@ -62,6 +62,12 @@ export const data = {
     /** `teacher` is homeroom only; no course of theirs in this study plan. */
     homeroomOnly: '8°A E2E',
   },
+  /**
+   * An empty household of the organization (PPL-002 BR .4). Specs that create a student through the
+   * API send its id as `householdId`, so they neither share the related students' family nor leave a
+   * household behind.
+   */
+  spareHousehold: { name: 'Familia Reserva E2E', address: 'Calle 4', phone: '000-0000' },
   /** Enrolled in `related` and in `teacher`'s course (HOM-001-S01 attendance). */
   relatedStudents: ['Ana', 'Beto', 'Carla'],
   /**

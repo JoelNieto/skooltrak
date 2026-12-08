@@ -185,6 +185,7 @@ async function seedFixtures(databaseUrl: string) {
     const household = await prisma.household.create({
       data: { organizationId: org.id, name: 'Familia E2E', address: 'Calle 1', phone: '000-0000' },
     });
+    await prisma.household.create({ data: { organizationId: org.id, ...data.spareHousehold } });
     const relatedStudentIds: string[] = [];
     for (const [i, firstName] of data.relatedStudents.entries()) {
       const student = await prisma.student.create({
@@ -441,12 +442,18 @@ async function seedFixtures(databaseUrl: string) {
     }
 
     // ACA-003-S01: a student of the 8° group only (no course enrollment) who must not see the 7° assignments.
+    // Her own household (not the related students' family) and the next code after theirs.
+    const outsiderHousehold = await prisma.household.create({
+      data: { organizationId: org.id, name: `Familia ${personas.outsider.lastName}`, address: 'Calle 3', phone: '000-0000' },
+    });
     await prisma.student.create({
       data: {
         firstName: personas.outsider.firstName,
         middleName: '',
         fatherName: personas.outsider.lastName,
         motherName: '',
+        studentCode: `ALU-2026-${String(data.relatedStudents.length + 1).padStart(4, '0')}`,
+        householdId: outsiderHousehold.id,
         documentId: 'E2E-STU-OUT',
         organizationId: org.id,
         schoolId: school.id,
@@ -510,6 +517,9 @@ async function seedGuardian(
         currentYear: new Date().getFullYear(),
       },
     });
+    const household = await prisma.household.create({
+      data: { organizationId: organization.id, name: `Familia ${fx.lastName}`, address: 'Calle 2', phone: '000-0000' },
+    });
     const student = await prisma.student.create({
       data: {
         firstName: s.child,
@@ -517,6 +527,7 @@ async function seedGuardian(
         fatherName: fx.lastName,
         motherName: '',
         studentCode: 'ALU-2026-0001',
+        householdId: household.id,
         documentId: `E2E-${tag}-${i + 1}`,
         organizationId: organization.id,
         schoolId: school.id,

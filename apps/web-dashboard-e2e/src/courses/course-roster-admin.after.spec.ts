@@ -26,6 +26,16 @@ async function bearerFor(request: APIRequestContext, email: string): Promise<Bea
   return { Authorization: `Bearer ${((await res.json()) as { accessToken: string }).accessToken}` };
 }
 
+/** The seeded household that specs put the students they create into (PPL-002 BR .4). */
+async function spareHouseholdId(request: APIRequestContext, headers: Bearer) {
+  const list = (await (
+    await request.get('/api/v1/households', { headers, params: { search: data.spareHousehold.name } })
+  ).json()) as { id: string; name: string }[];
+  const household = list.find((h) => h.name === data.spareHousehold.name);
+  if (!household) throw new Error(`household "${data.spareHousehold.name}" not seeded`);
+  return household.id;
+}
+
 test.describe('Course roster managed by an admin @FR-ACA-001.19 @BR-ACA-001.15', () => {
   let admin: Bearer;
   let courseId: string;
@@ -72,7 +82,7 @@ test.describe('Course roster managed by an admin @FR-ACA-001.19 @BR-ACA-001.15',
         classGroupId: group.id,
         birthDate: '2012-05-01',
         gender: 'FEMALE',
-        address: 'Calle 1',
+        householdId: await spareHouseholdId(request, admin),
         phone: '000-0000',
         emergencyContacts: [{ name: 'Contacto E2E', phone: '6000-0000' }],
       },

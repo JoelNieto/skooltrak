@@ -103,7 +103,7 @@ test.describe('as the teacher', () => {
     const search = page.getByRole('searchbox', { name: 'Buscar miembro' });
 
     // a child's name finds the parent (it can also find the child, so the list may not shrink)
-    await search.fill(child);
+    await search.fill(child!);
     await expect(page).toHaveURL(/search=/);
     await expect(names.filter({ hasText: someone!.name })).toHaveCount(1);
 

@@ -55,6 +55,9 @@ export interface RecipientChoice {
 
 export type RecipientState = 'ready' | 'loading' | 'error';
 
+/** The sheet's two steps: choose the recipient, then write to them (COM-006 FR .13). */
+export type RecipientPhase = 'choose' | 'write';
+
 /** "Tomás Docente" matches "tomas", "MATEMÁTICAS" matches "matematicas". */
 export function foldText(text: string): string {
   return text
@@ -90,9 +93,21 @@ export const EMPTY_TEXT = 'Por ahora no hay docentes ni personal de la escuela a
  *   still in the new list (the same teacher teaches both children), else cleared; while the list
  *   is loading it is left alone.
  * - The footer button reads "Escribir a &lt;nombre&gt;" ("Escribir a la escuela") and is disabled until
- *   a choice, and `offline`, with the reason under it. Confirming closes the sheet and emits `confirm`;
- *   closing any other way emits nothing.
+ *   a choice, and `offline`, with the reason under it. Confirming emits `confirm` and leaves the sheet
+ *   open: the app decides (close and open a conversation, or switch to the `write` phase). Closing any
+ *   other way emits nothing.
  * - States: `loading` (skeleton rows), `error` ("Reintentar"), and an empty list.
+ *
+ * COM-006 FR .13, the `write` phase (the app sets `phase`; it owns it): the child pills and the list fold
+ * to one line, *Para · {avatar} {nombre} · Cambiar* (`changeRecipient`: the app sets `phase` back to
+ * `choose`; nothing typed is lost because the message fields are the app's). The app's message fields are
+ * projected with `uiRecipientMessage`, `error` shows above the button (`role="alert"`), and the footer
+ * button is **Enviar** (`send`), disabled by `sendDisabled` or `offline`, busy with `sending`:
+ *
+ *   <ui-recipient-sheet ... [phase]="phase()" [error]="failed()" [sendDisabled]="!valid()" [sending]="busy()"
+ *     (changeRecipient)="phase.set('choose')" (send)="submit()">
+ *     <div uiRecipientMessage>...Mensaje...</div>
+ *   </ui-recipient-sheet>
  */
 @Component({
   selector: 'ui-recipient-sheet',
@@ -100,132 +115,216 @@ export const EMPTY_TEXT = 'Por ahora no hay docentes ni personal de la escuela a
   host: { class: 'ui-recipient-sheet contents' },
   template: `
     <ui-sheet title="Nuevo mensaje" size="expandable" [(open)]="open" (closed)="closed.emit()">
-      @if (children().length > 1) {
-        <section class="px-4 pb-3" aria-labelledby="recipient-about">
-          <h3 id="recipient-about" class="pb-2 text-xs font-semibold text-ink-muted">Sobre</h3>
-          <div role="group" aria-labelledby="recipient-about" class="flex flex-wrap gap-2">
-            @for (c of children(); track c.id) {
-              <button
-                uiChip
-                class="min-h-11"
-                [pressed]="c.id === child()"
-                [attr.data-testid]="'about-' + c.id"
-                (click)="child.set(c.id)"
-              >
-                <ui-avatar class="[--ui-avatar-size:1.5rem]" [name]="c.name" [color]="color(c)" [size]="32" />
-                {{ firstName(c) }}
-              </button>
-            }
-          </div>
-          @if (detail(); as text) {
-            <p class="mt-2 text-sm wrap-anywhere text-ink-muted" data-testid="recipient-child-detail">{{ text }}</p>
-          }
-        </section>
-      }
-
-      @switch (state()) {
-        @case ('loading') {
-          <div class="flex flex-col gap-3 px-4 pb-6" role="status" aria-busy="true" aria-label="Cargando destinatarios">
-            @for (n of [1, 2, 3, 4]; track n) {
-              <div class="flex items-center gap-3" data-testid="recipient-skeleton">
-                <span uiSkeleton class="block size-11 rounded-full"></span>
-                <span class="flex flex-1 flex-col gap-2">
-                  <span uiSkeleton class="block h-4 w-2/3"></span>
-                  <span uiSkeleton class="block h-3 w-1/2"></span>
-                </span>
-              </div>
-            }
-          </div>
-        }
-        @case ('error') {
-          <div class="px-4 pb-6">
-            <div uiAlert tone="danger">
-              <ui-icon name="circle-alert" />
-              <span>No se pudieron cargar los destinatarios.</span>
-              <button uiButton variant="ghost" size="sm" type="button" (click)="retry.emit()">Reintentar</button>
-            </div>
-          </div>
-        }
-        @default {
-          @if (!recipients().length) {
-            <p class="px-4 pb-6 text-sm text-ink-muted" data-testid="recipient-empty">{{ emptyText }}</p>
+      @if (phase() === 'write') {
+        <div class="flex min-h-11 items-center gap-2 px-4 pb-2" data-testid="recipient-para">
+          <span class="text-xs font-semibold text-ink-muted">Para</span>
+          @if (chosen(); as r) {
+            <ui-avatar
+              [name]="r.name"
+              [src]="(r.kind === 'school' ? r.logoUrl : r.imageUrl) ?? undefined"
+              [color]="faceColor(r)"
+              [shape]="r.kind === 'school' ? 'square' : 'circle'"
+              [size]="32"
+            />
+            <span
+              class="min-w-0 flex-1 text-sm font-semibold wrap-anywhere text-ink-strong"
+              data-testid="recipient-para-name"
+            >
+              {{ r.kind === 'school' ? 'Personal de la escuela · ' + r.name : r.name }}
+            </span>
           } @else {
-            @if (searchable()) {
-              <div class="px-4 pb-2">
-                <input
-                  uiInput
-                  type="search"
-                  class="w-full"
-                  placeholder="Buscar docente o materia"
-                  aria-label="Buscar docente o materia"
-                  autocomplete="off"
-                  data-testid="recipient-search"
-                  [value]="query()"
-                  (input)="query.set($any($event.target).value)"
-                />
-              </div>
+            <span class="flex-1"></span>
+          }
+          <button
+            type="button"
+            class="inline-flex min-h-11 cursor-pointer items-center px-2 text-sm font-semibold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            data-testid="recipient-change"
+            (click)="changeRecipient.emit()"
+          >
+            Cambiar
+          </button>
+        </div>
+        <ng-content select="[uiRecipientMessage]" />
+      } @else {
+        @if (children().length > 1) {
+          <section class="px-4 pb-3" aria-labelledby="recipient-about">
+            <h3 id="recipient-about" class="pb-2 text-xs font-semibold text-ink-muted">Sobre</h3>
+            <div role="group" aria-labelledby="recipient-about" class="flex flex-wrap gap-2">
+              @for (c of children(); track c.id) {
+                <button
+                  uiChip
+                  class="min-h-11"
+                  [pressed]="c.id === child()"
+                  [attr.data-testid]="'about-' + c.id"
+                  (click)="child.set(c.id)"
+                >
+                  <ui-avatar class="[--ui-avatar-size:1.5rem]" [name]="c.name" [color]="color(c)" [size]="32" />
+                  {{ firstName(c) }}
+                </button>
+              }
+            </div>
+            @if (detail(); as text) {
+              <p class="mt-2 text-sm wrap-anywhere text-ink-muted" data-testid="recipient-child-detail">{{ text }}</p>
             }
-            @if (!teachers().length && !schools().length) {
-              <p class="px-4 pb-6 text-sm wrap-anywhere text-ink-muted" role="status" data-testid="recipient-none">
-                Sin resultados para «{{ query().trim() }}».
-              </p>
-            } @else {
-              <div uiOptionGroup aria-label="Destinatarios" class="pb-4">
-                @if (teachers().length) {
-                  <div class="px-4 pt-3 pb-1 text-xs font-semibold text-ink-muted wrap-anywhere" aria-hidden="true" data-testid="recipient-heading">
-                    {{ teachersHeading() }}
-                  </div>
-                  @for (r of teachers(); track r.id) {
-                    <ui-option-row
-                      mode="radio"
-                      [title]="r.name"
-                      [subtitle]="teachesText(r)"
-                      [detail]="hours(r)"
-                      [label]="rowLabel(r)"
-                      [selected]="pick() === r.id"
-                      (click)="pick.set(r.id)"
-                    >
-                      <ui-avatar uiOptionLead [name]="r.name" [src]="r.imageUrl ?? undefined" [color]="faceColor(r)" [size]="44" />
-                    </ui-option-row>
-                  }
-                }
-                @if (schools().length) {
-                  <div class="px-4 pt-3 pb-1 text-xs font-semibold text-ink-muted" aria-hidden="true" data-testid="recipient-heading">Escuela</div>
-                  @for (r of schools(); track r.id) {
-                    <ui-option-row
-                      mode="radio"
-                      [title]="'Personal de la escuela · ' + r.name"
-                      subtitle="Pagos, documentos, horarios, transporte…"
-                      [label]="'Personal de la escuela, ' + r.name + ', pagos, documentos, horarios, transporte'"
-                      [selected]="pick() === r.id"
-                      (click)="pick.set(r.id)"
-                    >
-                      <ui-avatar uiOptionLead shape="square" [name]="r.name" [src]="r.logoUrl ?? undefined" [color]="faceColor(r)" [size]="44" />
-                    </ui-option-row>
-                  }
-                }
+          </section>
+        }
+
+        @switch (state()) {
+          @case ('loading') {
+            <div
+              class="flex flex-col gap-3 px-4 pb-6"
+              role="status"
+              aria-busy="true"
+              aria-label="Cargando destinatarios"
+            >
+              @for (n of [1, 2, 3, 4]; track n) {
+                <div class="flex items-center gap-3" data-testid="recipient-skeleton">
+                  <span uiSkeleton class="block size-11 rounded-full"></span>
+                  <span class="flex flex-1 flex-col gap-2">
+                    <span uiSkeleton class="block h-4 w-2/3"></span>
+                    <span uiSkeleton class="block h-3 w-1/2"></span>
+                  </span>
+                </div>
+              }
+            </div>
+          }
+          @case ('error') {
+            <div class="px-4 pb-6">
+              <div uiAlert tone="danger">
+                <ui-icon name="circle-alert" />
+                <span>No se pudieron cargar los destinatarios.</span>
+                <button uiButton variant="ghost" size="sm" type="button" (click)="retry.emit()">Reintentar</button>
               </div>
+            </div>
+          }
+          @default {
+            @if (!recipients().length) {
+              <p class="px-4 pb-6 text-sm text-ink-muted" data-testid="recipient-empty">{{ emptyText }}</p>
+            } @else {
+              @if (searchable()) {
+                <div class="px-4 pb-2">
+                  <input
+                    uiInput
+                    type="search"
+                    class="w-full"
+                    placeholder="Buscar docente o materia"
+                    aria-label="Buscar docente o materia"
+                    autocomplete="off"
+                    data-testid="recipient-search"
+                    [value]="query()"
+                    (input)="query.set($any($event.target).value)"
+                  />
+                </div>
+              }
+              @if (!teachers().length && !schools().length) {
+                <p class="px-4 pb-6 text-sm wrap-anywhere text-ink-muted" role="status" data-testid="recipient-none">
+                  Sin resultados para «{{ query().trim() }}».
+                </p>
+              } @else {
+                <div uiOptionGroup aria-label="Destinatarios" class="pb-4">
+                  @if (teachers().length) {
+                    <div
+                      class="px-4 pt-3 pb-1 text-xs font-semibold text-ink-muted wrap-anywhere"
+                      aria-hidden="true"
+                      data-testid="recipient-heading"
+                    >
+                      {{ teachersHeading() }}
+                    </div>
+                    @for (r of teachers(); track r.id) {
+                      <ui-option-row
+                        mode="radio"
+                        [title]="r.name"
+                        [subtitle]="teachesText(r)"
+                        [detail]="hours(r)"
+                        [label]="rowLabel(r)"
+                        [selected]="pick() === r.id"
+                        (click)="pick.set(r.id)"
+                      >
+                        <ui-avatar
+                          uiOptionLead
+                          [name]="r.name"
+                          [src]="r.imageUrl ?? undefined"
+                          [color]="faceColor(r)"
+                          [size]="44"
+                        />
+                      </ui-option-row>
+                    }
+                  }
+                  @if (schools().length) {
+                    <div
+                      class="px-4 pt-3 pb-1 text-xs font-semibold text-ink-muted"
+                      aria-hidden="true"
+                      data-testid="recipient-heading"
+                    >
+                      Escuela
+                    </div>
+                    @for (r of schools(); track r.id) {
+                      <ui-option-row
+                        mode="radio"
+                        [title]="'Personal de la escuela · ' + r.name"
+                        subtitle="Pagos, documentos, horarios, transporte…"
+                        [label]="'Personal de la escuela, ' + r.name + ', pagos, documentos, horarios, transporte'"
+                        [selected]="pick() === r.id"
+                        (click)="pick.set(r.id)"
+                      >
+                        <ui-avatar
+                          uiOptionLead
+                          shape="square"
+                          [name]="r.name"
+                          [src]="r.logoUrl ?? undefined"
+                          [color]="faceColor(r)"
+                          [size]="44"
+                        />
+                      </ui-option-row>
+                    }
+                  }
+                </div>
+              }
             }
           }
         }
       }
 
       <div uiSheetFooter>
-        @if (offline()) {
-          <p class="pb-2 text-sm text-ink-muted" data-testid="recipient-offline">Sin conexión: podrás hacerlo cuando vuelvas a tener señal.</p>
+        @if (phase() === 'write' && error(); as message) {
+          <div uiAlert tone="danger" role="alert" class="mb-2" data-testid="recipient-error">
+            <ui-icon name="circle-alert" />
+            <span>{{ message }}</span>
+          </div>
         }
-        <button
-          uiButton
-          variant="primary"
-          size="lg"
-          type="button"
-          class="h-auto min-h-12 w-full py-2 whitespace-normal wrap-anywhere"
-          data-testid="recipient-confirm"
-          [disabled]="!chosen() || offline()"
-          (click)="confirmChoice()"
-        >
-          {{ buttonText() }}
-        </button>
+        @if (offline()) {
+          <p class="pb-2 text-sm text-ink-muted" data-testid="recipient-offline">
+            Sin conexión: podrás hacerlo cuando vuelvas a tener señal.
+          </p>
+        }
+        @if (phase() === 'write') {
+          <button
+            uiButton
+            variant="primary"
+            size="lg"
+            type="button"
+            class="h-auto min-h-12 w-full py-2"
+            data-testid="recipient-send"
+            [loading]="sending()"
+            [disabled]="sendDisabled() || sending() || offline()"
+            (click)="sendMessage()"
+          >
+            <ui-icon name="send" /> Enviar
+          </button>
+        } @else {
+          <button
+            uiButton
+            variant="primary"
+            size="lg"
+            type="button"
+            class="h-auto min-h-12 w-full py-2 whitespace-normal wrap-anywhere"
+            data-testid="recipient-confirm"
+            [disabled]="!chosen() || offline()"
+            (click)="confirmChoice()"
+          >
+            {{ buttonText() }}
+          </button>
+        }
       </div>
     </ui-sheet>
   `,
@@ -245,8 +344,20 @@ export class RecipientSheet {
   readonly offline = input(false);
   /** Whether the sheet is open; two-way bindable. */
   readonly open = model(false);
-  /** "Escribir a …": the child and the recipient. The sheet has closed. */
+  /** `choose`: child and recipient; `write`: the folded *Para* line and the app's message fields (COM-006 FR .13). The app owns it. */
+  readonly phase = input<RecipientPhase>('choose');
+  /** `write`: why the last send failed, above the button. */
+  readonly error = input<string | null>(null);
+  /** `write`: *Enviar* waits for the message to be valid. */
+  readonly sendDisabled = input(false);
+  /** `write`: *Enviar* is busy; sending twice is not possible. */
+  readonly sending = input(false);
+  /** "Escribir a …": the child and the recipient. The sheet stays open; the app decides what follows. */
   readonly confirm = output<RecipientChoice>();
+  /** `write`: *Cambiar*; the app sets `phase` back to `choose`. */
+  readonly changeRecipient = output<void>();
+  /** `write`: *Enviar*. */
+  readonly send = output<void>();
   /** "Reintentar" in the error state. */
   readonly retry = output<void>();
   /** The sheet shut, by whatever route. */
@@ -332,7 +443,11 @@ export class RecipientSheet {
   protected confirmChoice(): void {
     const recipient = this.chosen();
     if (!recipient || this.offline()) return;
-    this.open.set(false);
     this.confirm.emit({ childId: this.child(), recipient });
+  }
+
+  protected sendMessage(): void {
+    if (this.sendDisabled() || this.sending() || this.offline()) return;
+    this.send.emit();
   }
 }

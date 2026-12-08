@@ -1,4 +1,4 @@
-import { Component, input, signal } from '@angular/core';
+import { Component, input, linkedSignal, signal } from '@angular/core';
 import type { Meta, StoryObj } from '@storybook/angular';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
@@ -8,7 +8,14 @@ import {
   PHONE_PARAMETERS,
   withBrandingAndLargeText,
 } from '../stories/sheet-story-kit';
-import { RecipientChild, RecipientChoice, RecipientSheet, RecipientState, SheetRecipient } from './recipient-sheet';
+import {
+  RecipientChild,
+  RecipientChoice,
+  RecipientPhase,
+  RecipientSheet,
+  RecipientState,
+  SheetRecipient,
+} from './recipient-sheet';
 
 const SAN_AGUSTIN = { id: 'sa', name: 'Colegio San Agustín' };
 
@@ -62,10 +69,38 @@ const MANY: SheetRecipient[] = [
         [recipient]="preChosen()"
         [state]="state()"
         [offline]="offline()"
+        [phase]="phase()"
+        [error]="error()"
+        [sendDisabled]="!body().trim() || (kind() === 'school' && !subject().trim())"
         [(open)]="open"
-        (confirm)="confirmed.set($event)"
+        (confirm)="choose($event)"
+        (changeRecipient)="phase.set('choose')"
+        (send)="sent.set(sent() + 1); open.set(false)"
         (retry)="retries.set(retries() + 1)"
-      />
+      >
+        <div uiRecipientMessage class="flex flex-col gap-2 px-4 pb-4">
+          @if (kind() === 'school') {
+            <input
+              class="input w-full"
+              name="subject"
+              aria-label="Asunto"
+              [value]="subject()"
+              (input)="subject.set($any($event.target).value)"
+            />
+          }
+          <textarea
+            class="textarea w-full"
+            name="body"
+            rows="4"
+            aria-label="Mensaje"
+            [value]="body()"
+            (input)="body.set($any($event.target).value)"
+          ></textarea>
+          <p class="text-sm text-ink-muted">
+            {{ kind() === 'school' ? 'Te responde el personal de la escuela.' : 'Solo lo ven tú y el docente.' }}
+          </p>
+        </div>
+      </ui-recipient-sheet>
       <p class="text-sm text-ink-muted" data-testid="status">Enviado: {{ sent() }}</p>
       <p class="text-sm text-ink-muted" data-testid="confirmed">
         Escribir a: {{ confirmed() ? confirmed()!.childId + ' / ' + confirmed()!.recipient.id : 'nadie' }}
@@ -80,15 +115,33 @@ class RecipientDemo {
   readonly preChosen = input<string | null>(null);
   readonly state = input<RecipientState>('ready');
   readonly offline = input(false);
+  /** Starts in the write step (the app switches to it on confirming). */
+  readonly startPhase = input<RecipientPhase>('choose');
+  /** Confirming switches to the write step instead of closing the sheet. */
+  readonly writeOnConfirm = input(false);
+  readonly error = input<string | null>(null);
   readonly branding = input('');
   readonly largeText = input(false);
 
   protected readonly open = signal(false);
+  protected readonly phase = linkedSignal<RecipientPhase>(() => this.startPhase());
+  protected readonly body = signal('');
+  protected readonly subject = signal('');
+  protected readonly kind = linkedSignal<'teacher' | 'school'>(() =>
+    this.preChosen() === 'school-sa' ? 'school' : 'teacher',
+  );
   protected readonly childId = signal('s1');
   protected readonly confirmed = signal<RecipientChoice | null>(null);
   protected readonly retries = signal(0);
-  /** Nothing is ever sent from the sheet: only the composer sends. */
+  /** What *Enviar* was pressed for; the app would post it. */
   protected readonly sent = signal(0);
+
+  protected choose(choice: RecipientChoice): void {
+    this.confirmed.set(choice);
+    this.kind.set(choice.recipient.kind);
+    if (this.writeOnConfirm()) this.phase.set('write');
+    else this.open.set(false);
+  }
 
   protected current(): SheetRecipient[] {
     return this.childId() === 's2' && this.recipients() === TEACHERS ? MATEO_TEACHERS : this.recipients();
@@ -106,15 +159,28 @@ const meta: Meta<RecipientDemo> = {
     preChosen: { control: 'text', description: 'Id del destinatario elegido al abrir (la tarjeta del docente)' },
     state: { control: 'inline-radio', options: ['ready', 'loading', 'error'] },
     offline: { control: 'boolean', description: 'Sin conexión: el botón queda desactivado' },
+    startPhase: { control: 'inline-radio', options: ['choose', 'write'], description: 'Paso: elegir o escribir' },
+    writeOnConfirm: { control: 'boolean', description: 'Confirmar pasa a escribir en la hoja' },
+    error: { control: 'text', description: 'Por qué falló el envío, sobre el botón' },
   },
-  args: { children: KIDS, recipients: TEACHERS, preChosen: null, state: 'ready', offline: false, ...KIT_ARGS },
+  args: {
+    children: KIDS,
+    recipients: TEACHERS,
+    preChosen: null,
+    state: 'ready',
+    offline: false,
+    startPhase: 'choose',
+    writeOnConfirm: false,
+    error: null,
+    ...KIT_ARGS,
+  },
   globals: PHONE_GLOBALS,
   parameters: {
     ...PHONE_PARAMETERS,
     docs: {
       description: {
         component:
-          'La hoja "Nuevo mensaje": elegir hijo (Sobre), elegir a quién escribir (docentes y personal de la escuela) y tocar "Escribir a …". Presentacional: recibe los hijos, los destinatarios del hijo elegido y su estado; emite `childChange` y `confirm`. Con más de ocho destinatarios aparece la búsqueda. El mensaje se escribe en la pantalla completa que sigue, no aquí.',
+          'La hoja "Nuevo mensaje": elegir hijo (Sobre), elegir a quién escribir (docentes y personal de la escuela) y tocar "Escribir a …". Presentacional: recibe los hijos, los destinatarios del hijo elegido y su estado; emite `childChange` y `confirm` (la hoja no se cierra sola: la app decide). Con más de ocho destinatarios aparece la búsqueda. En el paso `write` (COM-006 FR .13) la lista se pliega en «Para · nombre · Cambiar», se proyectan los campos del mensaje con `uiRecipientMessage`, el error va sobre el botón y el botón es «Enviar».',
       },
     },
   },
@@ -360,5 +426,76 @@ export const LargeText: Story = {
     const { dialog } = await openSheet(canvasElement);
     await expect(within(dialog).getAllByRole('radio')).toHaveLength(3);
     await expect(confirmButton(dialog)).toBeVisible();
+  },
+};
+
+const sendButton = (dialog: HTMLElement) => within(dialog).getByTestId('recipient-send');
+
+/** FR .13: confirming a teacher folds the list to *Para · nombre · Cambiar* and shows the message box; Enviar waits for text. */
+export const Write: Story = {
+  args: { writeOnConfirm: true, preChosen: 'tomas' },
+  play: async ({ canvasElement }) => {
+    const { canvas, dialog } = await openSheet(canvasElement);
+    const d = within(dialog);
+    await userEvent.click(confirmButton(dialog));
+    await expect(d.queryAllByRole('radio')).toHaveLength(0);
+    await expect(d.getByTestId('recipient-para')).toHaveTextContent('Para');
+    await expect(d.getByTestId('recipient-para-name')).toHaveTextContent('Tomás Rodríguez');
+    await expect(d.getByRole('button', { name: 'Cambiar' })).toBeVisible();
+    await expect(sendButton(dialog)).toHaveTextContent('Enviar');
+    await expect(sendButton(dialog)).toBeDisabled();
+    await userEvent.type(d.getByRole('textbox', { name: 'Mensaje' }), 'Hola');
+    await expect(sendButton(dialog)).toBeEnabled();
+    // Cambiar returns to the list with the choice and the typed text kept.
+    await userEvent.click(d.getByRole('button', { name: 'Cambiar' }));
+    await expect(d.getByRole('radio', { name: /^Tomás/ })).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(confirmButton(dialog));
+    await expect(d.getByRole('textbox', { name: 'Mensaje' })).toHaveValue('Hola');
+    await userEvent.click(sendButton(dialog));
+    await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull());
+    await expect(canvas.getByTestId('status')).toHaveTextContent('Enviado: 1');
+  },
+};
+
+/** FR .13: for the school the app adds Asunto (and category pills) to its fields. */
+export const WriteSchool: Story = {
+  args: { writeOnConfirm: true, preChosen: 'school-sa' },
+  play: async ({ canvasElement }) => {
+    const { dialog } = await openSheet(canvasElement);
+    const d = within(dialog);
+    await userEvent.click(confirmButton(dialog));
+    await expect(d.getByTestId('recipient-para-name')).toHaveTextContent(
+      'Personal de la escuela · Colegio San Agustín',
+    );
+    await expect(d.getByText('Te responde el personal de la escuela.')).toBeVisible();
+    await userEvent.type(d.getByRole('textbox', { name: 'Mensaje' }), 'Hola');
+    await expect(sendButton(dialog)).toBeDisabled();
+    await userEvent.type(d.getByRole('textbox', { name: 'Asunto' }), 'Constancia');
+    await expect(sendButton(dialog)).toBeEnabled();
+  },
+};
+
+/** BR .7: a failed send keeps the sheet open, the text where it was and the reason above the button. */
+export const WriteError: Story = {
+  name: 'Write, error',
+  args: { startPhase: 'write', preChosen: 'tomas', error: 'Este docente no recibe mensajes nuevos de acudientes' },
+  play: async ({ canvasElement }) => {
+    const { dialog } = await openSheet(canvasElement);
+    await expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      'Este docente no recibe mensajes nuevos de acudientes',
+    );
+  },
+};
+
+/** FR-MOB-005.16: offline, Enviar is off and says why. */
+export const WriteOffline: Story = {
+  name: 'Write, offline',
+  args: { startPhase: 'write', preChosen: 'tomas', offline: true },
+  play: async ({ canvasElement }) => {
+    const { dialog } = await openSheet(canvasElement);
+    await expect(sendButton(dialog)).toBeDisabled();
+    await expect(within(dialog).getByTestId('recipient-offline')).toHaveTextContent(
+      'Sin conexión: podrás hacerlo cuando vuelvas a tener señal.',
+    );
   },
 };

@@ -26,6 +26,9 @@ const conversation = {
   staffLastReadAt: null,
   parentLastReadAt: null,
   lastMessageAt: new Date('2026-11-20T10:00:00Z'),
+  createdAt: new Date('2026-11-20T09:00:00Z'),
+  startedById: 'u-teacher',
+  kind: 'TEACHER',
   staffUser: person('u-teacher'),
   parentUser: person('u-parent'),
   student: { id: 'st-1', firstName: 'Ana', fatherName: 'Pérez' },
@@ -41,7 +44,11 @@ const reaches = (where: { AND?: Array<Record<string, unknown>> }, id: string) =>
 function setup(opts: { existing?: boolean } = {}) {
   const created: unknown[] = [];
   const prisma = {
-    teacher: { findFirst: jest.fn(async ({ where }) => (where.userId === 'u-teacher' ? { id: 'T1' } : null)) },
+    teacher: {
+      findFirst: jest.fn(async ({ where }) => (where.userId === 'u-teacher' ? { id: 'T1' } : null)),
+      findMany: jest.fn(async () => []),
+    },
+    course: { findMany: jest.fn(async () => []) },
     student: {
       findFirst: jest.fn(async ({ where }) => (['st-1', 'st-9'].includes(where.id) ? { id: where.id, parents: [{ id: 'p1' }] } : null)),
       count: jest.fn(async ({ where }) => (reaches(where, where.AND[0].id) ? 1 : 0)),

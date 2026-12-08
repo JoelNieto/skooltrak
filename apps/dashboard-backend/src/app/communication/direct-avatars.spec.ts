@@ -64,6 +64,7 @@ const baseConversation = (over: Record<string, unknown> = {}) => ({
   staffLastReadAt: null,
   parentLastReadAt: null,
   lastMessageAt: new Date('2026-12-01T10:00:00Z'),
+  createdAt: new Date('2026-12-01T09:00:00Z'),
   staffUser: person('u-teacher'),
   parentUser: person('u-parent'),
   school: null,
@@ -113,6 +114,7 @@ function setup(w: World) {
       count: jest.fn(async () => 1),
     },
     courseEnrollment: { findMany: jest.fn(async () => []) },
+    course: { findMany: jest.fn(async () => []) },
     directConversation: {
       findMany: jest.fn(async () => w.conversations),
       findFirst: jest.fn(async ({ where }) => {

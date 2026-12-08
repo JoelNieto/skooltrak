@@ -328,6 +328,12 @@ export interface DirectConversationSummary {
   /** True when the last message came from the counterpart. */
   lastFromCounterpart: boolean;
   unread: number;
+  /**
+   * COM-006 BR .5: who the counterpart is to the caller, plain text of at most 80 characters. A parent
+   * writing to a teacher: "Consejero/a de {grupo}" first, then the courses the teacher teaches the
+   * child; staff: "Acudiente · {escuela}"; a parent's inbox: the category. Null when there is none.
+   */
+  counterpartLabel: string | null;
 }
 
 export interface DirectMessage {
@@ -354,6 +360,14 @@ export interface DirectConversationDetail extends DirectConversationSummary {
   open: boolean;
   /** COM-004 FR .6: for a parent in a conversation with a teacher, the teacher's *horario de atención*. */
   officeHours: string | null;
+  /** COM-006 FR .7: who opened it. A parent's inbox conversation never says which handler (BR .2). */
+  startedBy: 'ME' | 'COUNTERPART';
+  /** COM-006 FR .7: when the conversation was created (ISO). */
+  startedAt: string;
+  /** COM-006 FR .7: every message of the conversation, not only the ones in `messages` (capped). */
+  messageCount: number;
+  /** COM-006 FR .7: for a teacher, the courses they teach the student; `[]` for everyone else. */
+  studentCourses: string[];
 }
 
 /** COM-004 FR .1: a teacher a parent may write to about one of their children. */

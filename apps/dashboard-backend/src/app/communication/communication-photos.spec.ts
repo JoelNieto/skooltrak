@@ -117,7 +117,7 @@ describe('direct payloads (FR-PPL-001.12)', () => {
   it('copies no raw picture, key or consent from a row into a conversation, its messages or its counterpart', async () => {
     const conversation = {
       id: 'D1', organizationId: 'org-1', kind: 'TEACHER', staffUserId: 'u-teacher', parentUserId: 'u-parent', studentId: 'st-1',
-      staffLastReadAt: null, parentLastReadAt: null, lastMessageAt: new Date(), school: null, category: null,
+      staffLastReadAt: null, parentLastReadAt: null, lastMessageAt: new Date(), createdAt: new Date(), school: null, category: null,
       staffUser: person('u-teacher'), parentUser: person('u-parent'), student: { id: 'st-1', firstName: 'Ana', fatherName: 'Pérez', ...LEAK }, messages: [],
     };
     const prisma = {
@@ -125,9 +125,11 @@ describe('direct payloads (FR-PPL-001.12)', () => {
       directMessage: {
         findMany: jest.fn(async () => [{ id: 'M1', body: 'Hola', senderId: 'u-teacher', createdAt: new Date(), sender: person('u-teacher') }]),
         count: jest.fn(async () => 0),
+        findFirst: jest.fn(async () => null),
       },
       directConversationReport: { count: jest.fn(async () => 0) },
-      teacher: { findFirst: jest.fn(async () => ({ officeHours: null })) },
+      teacher: { findFirst: jest.fn(async () => ({ officeHours: null })), findMany: jest.fn(async () => []) },
+      course: { findMany: jest.fn(async () => []) },
       student: { count: jest.fn(async () => 1) },
       parent: { count: jest.fn(async () => 1) },
     };

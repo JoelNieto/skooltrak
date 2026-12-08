@@ -34,6 +34,8 @@ import {
 } from './communication-access';
 import { normalizeOfficeHours, OFFICE_HOURS_LENGTH } from './office-hours';
 import { ensureInboxCategories } from './inbox-categories.service';
+import { clipLabel, guardianLabel, pairKey, TeacherPair, teacherLabels } from './direct-labels';
+import { ACTIVE_ENROLLMENT } from '../courses/course-roster';
 import {
   ReportDirectInput,
   ResolveDirectReportInput,
@@ -73,7 +75,17 @@ const CONVERSATION_INCLUDE = {
   school: { select: { id: true, name: true, logo: true, primaryColor: true } },
   category: { select: { name: true } },
   // `schoolId`: the school context of a mention in a conversation about a child (ACA-003 BR .6).
-  student: { select: { id: true, firstName: true, fatherName: true, schoolId: true } },
+  // COM-006 BR .5: the school's name labels a guardian for staff; the group and its homeroom teacher label a teacher for a parent.
+  student: {
+    select: {
+      id: true,
+      firstName: true,
+      fatherName: true,
+      schoolId: true,
+      school: { select: { name: true } },
+      classGroup: { select: { name: true, teacherId: true } },
+    },
+  },
   messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { body: true, senderId: true, createdAt: true } },
 } satisfies Prisma.DirectConversationInclude;
 
@@ -142,7 +154,9 @@ export class DirectService {
       studentIds: rows.flatMap((c) => (c.studentId ? [c.studentId] : [])),
       schools: rows.flatMap((c) => (c.school ? [c.school] : [])),
     });
-    return rows.map((c, i) => this.summary(c, me.userId, unread[i], book));
+    // COM-006 BR .5: the labels in a constant number of queries, not one set per row.
+    const labels = await this.labelsFor(me.userId, rows);
+    return rows.map((c, i) => this.summary(c, me.userId, unread[i], book, labels.get(c.id) ?? null));
   }
 
   /** FR .15. */
@@ -467,7 +481,7 @@ export class DirectService {
       studentIds: conversation.studentId ? [conversation.studentId] : [],
       schools: conversation.school ? [conversation.school] : [],
     });
-    const [openReports, open, officeHours] = await Promise.all([
+    const [openReports, open, officeHours, labels, messageCount, startedBy, studentCourses] = await Promise.all([
       this.prisma.directConversationReport.count({ where: { conversationId, resolvedAt: null } }),
       this.isOpen(conversation),
       // COM-004 FR .6: the parent sees the teacher's horario de atención.
@@ -479,13 +493,22 @@ export class DirectService {
             })
             .then((t) => t?.officeHours ?? null)
         : Promise.resolve(null),
+      this.labelsFor(me.userId, [conversation]),
+      // COM-006 FR .7: the real count; `messages` is capped.
+      this.prisma.directMessage.count({ where: { conversationId } }),
+      this.startedBy(conversation, me.userId, side),
+      this.studentCourses(me, conversation, side),
     ]);
     return {
-      ...this.summary(conversation, me.userId, 0, book),
+      ...this.summary(conversation, me.userId, 0, book, labels.get(conversation.id) ?? null),
       side,
       reported: openReports > 0,
       open,
       officeHours,
+      startedBy,
+      startedAt: conversation.createdAt.toISOString(),
+      messageCount,
+      studentCourses,
       messages: messages.reverse().map((m) => ({
         id: m.id,
         body: m.body,
@@ -768,7 +791,68 @@ export class DirectService {
     return this.faces ? this.faces.resolve(me, request) : Promise.resolve(EMPTY_FACES);
   }
 
-  private summary(c: ConversationRow, userId: string, unread: number, book: FaceBook): DirectConversationSummary {
+  /**
+   * COM-006 FR .7: who opened the conversation. A parent in an inbox conversation only learns whether it
+   * was them or the school (BR .2). Rows from before `startedById` fall back to the first message's sender.
+   */
+  private async startedBy(
+    c: { id: string; startedById: string | null },
+    userId: string,
+    side: 'STAFF' | 'PARENT',
+  ): Promise<'ME' | 'COUNTERPART'> {
+    let starter = c.startedById;
+    if (!starter) {
+      const first = await this.prisma.directMessage.findFirst({
+        where: { conversationId: c.id },
+        orderBy: { createdAt: 'asc' },
+        select: { senderId: true },
+      });
+      // Before COM-004 only staff started conversations, so with no message either, staff did.
+      if (!first) return side === 'STAFF' ? 'ME' : 'COUNTERPART';
+      starter = first.senderId;
+    }
+    return starter === userId ? 'ME' : 'COUNTERPART';
+  }
+
+  /** COM-006 FR .7: the courses the calling teacher teaches the conversation's student; `[]` for anyone else. */
+  private async studentCourses(
+    me: AuthUserContext,
+    c: { studentId: string | null; organizationId: string },
+    side: 'STAFF' | 'PARENT',
+  ): Promise<string[]> {
+    if (side !== 'STAFF' || roleOf(me) !== 'TEACHER' || !c.studentId) return [];
+    const courses = await this.prisma.course.findMany({
+      where: {
+        teacher: { userId: me.userId, organizationId: c.organizationId },
+        enrollments: { some: { ...ACTIVE_ENROLLMENT, studentId: c.studentId } },
+      },
+      orderBy: { name: 'asc' },
+      select: { name: true },
+    });
+    return courses.map((x) => x.name);
+  }
+
+  /**
+   * COM-006 BR .5: the counterpart's label for each row, in at most two queries however many rows.
+   * Staff see "Acudiente · {escuela}"; a parent sees the category of an inbox conversation, or what the
+   * teacher is to the child.
+   */
+  private async labelsFor(userId: string, rows: ConversationRow[]): Promise<Map<string, string | null>> {
+    const labels = new Map<string, string | null>();
+    const pairs: Array<TeacherPair & { id: string }> = [];
+    for (const c of rows) {
+      if (c.staffUserId === userId) labels.set(c.id, guardianLabel(c.student?.school?.name));
+      else if (c.kind === 'SCHOOL_INBOX') labels.set(c.id, c.category?.name ? clipLabel(c.category.name) : null);
+      else if (c.staffUserId && c.student) {
+        pairs.push({ id: c.id, teacherUserId: c.staffUserId, organizationId: c.organizationId, studentId: c.student.id, group: c.student.classGroup ?? null });
+      } else labels.set(c.id, null);
+    }
+    const byPair = await teacherLabels(this.prisma, pairs);
+    for (const p of pairs) labels.set(p.id, byPair.get(pairKey(p)) ?? null);
+    return labels;
+  }
+
+  private summary(c: ConversationRow, userId: string, unread: number, book: FaceBook, counterpartLabel: string | null): DirectConversationSummary {
     const counterpart = this.counterpartOf(c, userId);
     const last = c.messages[0];
     return {
@@ -788,6 +872,7 @@ export class DirectService {
       lastMessagePreview: last ? preview(last.body) : null,
       lastFromCounterpart: !!last && last.senderId !== userId,
       unread,
+      counterpartLabel,
     };
   }
 }

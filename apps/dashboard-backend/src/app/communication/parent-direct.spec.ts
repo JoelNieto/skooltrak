@@ -101,6 +101,7 @@ function setup() {
         { user: person('u-marta'), courses: [], classGroups: [{ name: '7°A' }] },
       ]),
     },
+    course: { findMany: jest.fn(async () => []) },
     directConversation: {
       findFirst: jest.fn(async ({ where }) => {
         if (where.OR) {
@@ -119,6 +120,7 @@ function setup() {
             staffUser: staffUserId ? person(staffUserId) : null,
             parentUser: person(c['parentUserId'] as string),
             student: null,
+            createdAt: new Date('2026-12-01T09:00:00Z'),
             school: c['schoolId'] ? { id: c['schoolId'], name: 'Colegio' } : null,
             messages: [],
           };
@@ -163,6 +165,7 @@ function setup() {
     },
     directMessage: {
       create: jest.fn((args) => args),
+      count: jest.fn(async ({ where }) => messages.filter((m) => m['conversationId'] === where.conversationId).length),
       findMany: jest.fn(async ({ where }) =>
         messages
           .filter((m) => m['conversationId'] === where.conversationId)

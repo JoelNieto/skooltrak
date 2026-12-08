@@ -34,7 +34,7 @@ async function phoneBearer(request: APIRequestContext, email: string) {
   return { Authorization: `Bearer ${((await res.json()) as { token: string }).token}` };
 }
 
-test('a handed-in assignment shows its course, due date, instructions and Ana’s submission @FR-MOB-003.15', async ({ page }) => {
+test('a handed-in assignment shows its course, due date, instructions and Ana’s submission @FR-MOB-003.15 @BR-COM-006.7', async ({ page }) => {
   await openWork(page, data.assignment.title);
 
   const page$ = page.getByTestId('assignment');
@@ -49,12 +49,14 @@ test('a handed-in assignment shows its course, due date, instructions and Ana’
   await expect(page.getByTestId('assignment-grade')).toContainText('Aparecerá cuando el docente la publique.');
   await expect(page$).toContainText(teacherName);
 
-  // Escribir: the composer on Ana and Tomás, about the assignment (nothing is sent). MOB-005-S03: the
-  // address still works; the recipient is in the bar instead of a list.
+  // Escribir: Mensajes' sheet opens on Ana and Tomás, straight to the message about the assignment
+  // (nothing is sent). COM-006 BR .7: /messages/new is retired; the link goes to Mensajes.
   await page.getByTestId('assignment-write').click();
-  await expect(page).toHaveURL(/\/messages\/new\?/);
-  await expect(page.getByRole('textbox', { name: /Mensaje/ })).toHaveValue(`Sobre la tarea «${data.assignment.title}»: `);
-  await expect(page.getByTestId('new-message').getByRole('heading', { level: 1 })).toHaveText(teacherName);
+  await expect(page).toHaveURL(/\/messages$/);
+  const sheet = page.getByRole('dialog', { name: 'Nuevo mensaje' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole('textbox', { name: /Mensaje/ })).toHaveValue(`Sobre la tarea «${data.assignment.title}»: `);
+  await expect(sheet.getByTestId('recipient-para-name')).toHaveText(teacherName);
 });
 
 test('an overdue assignment says how late it is; an in-class one has no submission @FR-MOB-003.15', async ({ page }) => {

@@ -1,6 +1,6 @@
-import { ChannelSummary, DirectConversationSummary } from '@/shared';
+import { ChannelSummary, dayLabel, DirectConversationSummary } from '@/shared';
 import { SchoolChoice } from '../core/my-schools';
-import { byDay, byLatest, channelRow, dayLabel, directRow, personInitials, rowCaption, rowSchool, shortWhen, teacherAvatar, threadRuns } from './message-rows';
+import { byDay, byLatest, channelRow, directRow, personInitials, rowCaption, rowSchool, teacherAvatar, threadRuns } from './message-rows';
 
 const school = (id: string, name: string, organizationId: string, childIds: string[] = []): SchoolChoice => ({
   id,
@@ -178,13 +178,6 @@ describe('times and days in Mensajes', () => {
   // Thursday, 3 December 2026, 15:00 local time.
   const now = new Date(2026, 11, 3, 15, 0);
   const at = (d: number, m = 11, y = 2026, h = 10, min = 24) => new Date(y, m, d, h, min).toISOString();
-
-  it('shortWhen: the time today, the weekday this week, then the date', () => {
-    expect(shortWhen(at(3), now)).toMatch(/^10:24/);
-    expect(shortWhen(at(1), now)).toBe('mar');
-    expect(shortWhen(at(12, 10), now)).toBe('12 nov');
-    expect(shortWhen(at(12, 10, 2025), now)).toBe('12 nov 2025');
-  });
 
   it('dayLabel and byDay: Hoy, Ayer, then the long date, oldest first', () => {
     expect(dayLabel(at(3), now)).toBe('Hoy');

@@ -1,5 +1,5 @@
 import { avatarColor, AvatarColor, AvatarShape } from '#/ui';
-import { CommPerson, DirectConversationSummary, DirectMessage, SCHOOL_STAFF } from '@/shared';
+import { CommPerson, dayLabel, DirectConversationSummary, DirectMessage, SCHOOL_STAFF } from '@/shared';
 
 /** What a `ui-avatar` needs for a person, a student or a school crest (COM-006 FR .1–.3). */
 export interface Face {
@@ -51,9 +51,33 @@ export interface ThreadItem {
   message: DirectMessage;
   /** The first message of a run from the other side: it carries their avatar and name (FR .1). */
   firstOfRun: boolean;
+  /** The last message of a run from the other side: the run's time goes under it. */
+  lastOfRun: boolean;
+  /** "Hoy", "Ayer" or the date, on the first message of each day (the separator above it); else null. */
+  dayLabel: string | null;
 }
 
-/** FR .1: the caller's own messages show no avatar; each run of the other side's messages shows it once, on the first. */
-export function threadRuns(messages: readonly DirectMessage[]): ThreadItem[] {
-  return messages.map((message, i) => ({ message, firstOfRun: !message.mine && (i === 0 || messages[i - 1].mine) }));
+const dayKey = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+};
+
+/**
+ * FR .1: the caller's own messages show no avatar; each run of the other side's messages shows it once, on
+ * the first. A new day starts a new run and carries its separator's label.
+ */
+export function threadRuns(messages: readonly DirectMessage[], now: Date = new Date()): ThreadItem[] {
+  return messages.map((message, i) => {
+    const prev = messages[i - 1];
+    const next = messages[i + 1];
+    const newDay = !prev || dayKey(prev.createdAt) !== dayKey(message.createdAt);
+    const sameRunAs = (other: DirectMessage | undefined, newer: DirectMessage) =>
+      !!other && !other.mine && dayKey(other.createdAt) === dayKey(newer.createdAt);
+    return {
+      message,
+      firstOfRun: !message.mine && (newDay || prev.mine),
+      lastOfRun: !message.mine && !(next && sameRunAs(next, message)),
+      dayLabel: newDay ? dayLabel(message.createdAt, now) : null,
+    };
+  });
 }

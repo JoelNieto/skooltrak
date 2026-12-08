@@ -118,6 +118,36 @@ describe('Direct avatars', () => {
     ]);
   });
 
+  it('lays the thread out as the design: day separators, own messages with the read receipt, the time under a run @FR-COM-006.1', async () => {
+    const day = (daysAgo: number, h: number) => {
+      const d = new Date();
+      d.setDate(d.getDate() - daysAgo);
+      d.setHours(h, 40, 0, 0);
+      return d.toISOString();
+    };
+    const c = summary();
+    const el = await render('TEACHER', [c], {
+      ...c,
+      side: 'STAFF',
+      reported: false,
+      open: true,
+      officeHours: null,
+      ...detailExtras,
+      messages: [
+        { ...message('m1', false), createdAt: day(1, 9) },
+        { ...message('m2', false), createdAt: day(1, 10) },
+        { ...message('m3', true), createdAt: day(0, 15), readByCounterpart: true },
+        { ...message('m4', false), createdAt: day(0, 16) },
+      ],
+    });
+    const thread = el.querySelector('lib-thread-scroll-pane') as HTMLElement;
+    expect([...thread.querySelectorAll('[data-testid=day-separator]')].map((p) => p.textContent?.trim())).toEqual(['Ayer', 'Hoy']);
+    const metas = [...thread.querySelectorAll('lib-message-bubble')].map((b) => b.querySelector('[data-testid=bubble-meta]')?.textContent?.replace(/\s+/g, ' ').trim() ?? null);
+    // Their run shows its time once, under the last message; own messages show theirs with the receipt.
+    expect(metas).toEqual([null, '10:40 a. m.', '3:40 p. m. · Leído', '4:40 p. m.']);
+    expect(thread.querySelector('lib-message-bubble svg')).toBeTruthy();
+  });
+
   it("draws the counterpart's photo, and falls back to initials when it fails to load @FR-COM-006.1 @FR-COM-006.4", async () => {
     const c = summary({ counterpart: teacher, student: null });
     const el = await render('PARENT', [c], { ...c, side: 'PARENT', reported: false, open: true, officeHours: null, ...detailExtras, messages: [message('m1', false, teacher)] });
@@ -149,7 +179,7 @@ describe('Direct list', () => {
   let http: HttpTestingController;
 
   const rowsOf = (el: Element) => [...el.querySelectorAll('aside ul a[uiPersonRow]')];
-  const names = (el: Element) => rowsOf(el).map((a) => a.querySelector('.font-medium .truncate')?.textContent?.trim());
+  const names = (el: Element) => rowsOf(el).map((a) => a.querySelector('.text-sm .truncate')?.textContent?.trim());
   const tick = async (fixture: ComponentFixture<unknown>) => {
     await new Promise((resolve) => setTimeout(resolve));
     fixture.detectChanges();
@@ -284,6 +314,12 @@ describe('Direct list', () => {
     expect(tab(el, 'Todas').textContent).toContain('3');
     expect(tab(el, 'Sin leer').textContent).toContain('2');
     expect(tab(el, 'Por responder').textContent).toContain('1');
+    // The count sits inline in the label, on the one row (the tablist is a single flex row).
+    expect(tab(el, 'Todas').textContent?.replace(/\s+/g, ' ').trim()).toBe('Todas · 3');
+    expect(tab(el, 'Sin leer').textContent?.replace(/\s+/g, ' ').trim()).toBe('Sin leer · 2');
+    expect(tab(el, 'Por responder').textContent?.replace(/\s+/g, ' ').trim()).toBe('Por responder · 1');
+    expect(tab(el, 'Sin leer').querySelector('.truncate')).toBeTruthy();
+    expect(el.querySelector('aside [role=tablist]')?.classList).toContain('ui-tab-list-fill');
 
     tab(el, 'Sin leer').click();
     await tick(fixture);
@@ -297,6 +333,26 @@ describe('Direct list', () => {
     await type(fixture, el, 'luis');
     expect(tab(el, 'Todas').textContent).toContain('3');
     expect(tab(el, 'Por responder').textContent).toContain('1');
+  });
+
+  it("shows each row's time short: the clock today, Ayer yesterday, never the long date @FR-COM-006.6", async () => {
+    const at = (daysAgo: number) => {
+      const d = new Date();
+      d.setDate(d.getDate() - daysAgo);
+      d.setHours(12, 0, 0, 0);
+      return d.toISOString();
+    };
+    const { el } = await render('TEACHER', [summary({ id: 'D1', lastMessageAt: at(1) }), summary({ id: 'D2', lastMessageAt: at(0) })]);
+    const times = rowsOf(el).map((a) => a.querySelector('.shrink-0.whitespace-nowrap')?.textContent?.trim());
+    expect(times[0]).toBe('Ayer');
+    expect(times[1]).toBe('12:00\u00a0p.\u00a0m.');
+  });
+
+  it('says Por responder on a row whose last message came from the other side and nothing is unread @FR-COM-006.6', async () => {
+    const { el } = await render('TEACHER', [summary({ id: 'D1', unread: 0, lastFromCounterpart: true }), summary({ id: 'D2', unread: 0, lastFromCounterpart: false })]);
+    const rows = rowsOf(el);
+    expect(rows[0].textContent).toContain('Por responder');
+    expect(rows[1].textContent).not.toContain('Por responder');
   });
 
   it('says what is empty: nothing unread, nothing to answer @FR-COM-006.6', async () => {

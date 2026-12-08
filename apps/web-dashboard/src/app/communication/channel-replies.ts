@@ -42,7 +42,7 @@ import { CommunicationApi } from './communication-api';
           @if (canReply() && (visibility() === 'PUBLIC' || !manager() || thread.member)) {
             <lib-composer
               size="reply"
-              class="block border-t border-line p-2"
+              class="block"
               [label]="manager() && thread.member ? 'Responder a ' + thread.member.name + '…' : 'Escribe una respuesta…'"
               [placeholder]="manager() && thread.member ? 'Responder a ' + thread.member.name + '…' : 'Escribe una respuesta…'"
               [audienceNote]="audienceNote(thread.member?.name)"
@@ -65,7 +65,7 @@ import { CommunicationApi } from './communication-api';
         <div class="rounded-lg border border-line bg-surface-0">
           <lib-composer
             size="reply"
-            class="block p-2"
+            class="block"
             label="Escribe una respuesta…"
             placeholder="Escribe una respuesta…"
             [audienceNote]="audienceNote(undefined)"

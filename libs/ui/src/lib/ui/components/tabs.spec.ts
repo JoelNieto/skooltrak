@@ -6,7 +6,7 @@ import { UiTab, UiTabContent, UiTabCount, UiTabList, UiTabListVariant, UiTabPane
   imports: [UiTabs, UiTabList, UiTab, UiTabPanel, UiTabContent],
   template: `
     <div uiTabs>
-      <div uiTabList [(selectedTab)]="tab" [variant]="variant()" aria-label="Secciones" class="mt-2">
+      <div uiTabList [(selectedTab)]="tab" [variant]="variant()" [fill]="fill()" aria-label="Secciones" class="mt-2">
         <button uiTab value="grades">Calificaciones</button>
         <button uiTab value="files">Archivos</button>
         <button uiTab value="audit" disabled>Auditoría</button>
@@ -26,6 +26,7 @@ import { UiTab, UiTabContent, UiTabCount, UiTabList, UiTabListVariant, UiTabPane
 class Host {
   tab = signal<string | undefined>('grades');
   variant = signal<UiTabListVariant>('box');
+  fill = signal(false);
 }
 
 function setup() {
@@ -67,6 +68,16 @@ describe('uiTabs', () => {
     const list = root.querySelector('[role="tablist"]') as HTMLElement;
     expect([...list.classList]).toEqual(expect.arrayContaining(['tabs-box', 'ui-tab-list-pill']));
     expect(list.classList).not.toContain('ui-tab-list-line');
+  });
+
+  it('fill makes the tabs share one full-width row, off by default', () => {
+    const { fixture, host, root } = setup();
+    const list = root.querySelector('[role="tablist"]') as HTMLElement;
+    expect(list.classList).not.toContain('ui-tab-list-fill');
+    host.variant.set('pill');
+    host.fill.set(true);
+    fixture.detectChanges();
+    expect(list.classList).toContain('ui-tab-list-fill');
   });
 
   it('only the selected panel is reachable; the others are inert', () => {

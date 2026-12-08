@@ -54,4 +54,17 @@ describe('direct faces', () => {
     ]);
     expect(threadRuns([])).toEqual([]);
   });
+
+  it('starts a new run and a separator on each day, and marks the last of a run @FR-COM-006.1', () => {
+    const now = new Date(2026, 11, 8, 12);
+    const at = (d: number, h: number) => new Date(2026, 11, d, h).toISOString();
+    const m = (id: string, mine: boolean, createdAt: string): DirectMessage => ({ ...msg(id, mine), createdAt });
+    const runs = threadRuns([m('a', false, at(7, 9)), m('b', false, at(7, 10)), m('c', false, at(8, 9)), m('d', true, at(8, 10))], now);
+    expect(runs.map((r) => [r.message.id, r.dayLabel, r.firstOfRun, r.lastOfRun])).toEqual([
+      ['a', 'Ayer', true, false],
+      ['b', null, false, true],
+      ['c', 'Hoy', true, true],
+      ['d', null, false, false],
+    ]);
+  });
 });

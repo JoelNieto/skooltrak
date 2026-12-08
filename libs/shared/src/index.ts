@@ -13,5 +13,6 @@ export * from './lib/parent-courses';
 export * from './lib/app-link';
 export * from './lib/parent-schedule';
 export * from './lib/app-notifications';
+export * from './lib/short-when';
 export * from './lib/message-mentions';
 export * from './lib/message-format';

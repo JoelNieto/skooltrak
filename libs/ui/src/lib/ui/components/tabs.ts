@@ -69,10 +69,17 @@ export type UiTabListVariant = 'box' | 'line' | 'pill';
     '[class.ui-tab-list-pill]': "variant() === 'pill'",
     '[class.tabs-border]': "variant() === 'line'",
     '[class.ui-tab-list-line]': "variant() === 'line'",
+    '[class.ui-tab-list-fill]': 'fill()',
   },
 })
 export class UiTabList {
   readonly variant = input<UiTabListVariant>('box');
+  /**
+   * The tabs share one row of the container's full width (a narrow list's filter): compact 32 px tabs
+   * that grow with their label and never wrap; put the label in a `<span class="truncate">` so a long
+   * one is cut with an ellipsis. Counts go inline in the label ("Sin leer · 2").
+   */
+  readonly fill = input(false, { transform: booleanAttribute });
 }
 
 /** One tab: `<button uiTab value="files">Archivos</button>`. `value` matches a uiTabPanel. */

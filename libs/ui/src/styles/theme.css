@@ -1089,6 +1089,22 @@ th.ui-num .ui-sort-button {
     --tab-p: 1rem;
   }
 }
+/* fill: one full-width row of compact tabs for a narrow list's filter; the selected tab is plain white. */
+.ui-tab-list.ui-tab-list-fill {
+  width: 100%;
+  gap: 0.25rem;
+  padding: 3px;
+  .ui-tab {
+    --tab-height: 2rem;
+    --tab-p: 0.5rem;
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 0.8125rem;
+  }
+  .ui-tab.tab-active {
+    box-shadow: none;
+  }
+}
 .ui-tab-count {
   font-size: 0.875rem;
   font-weight: 500;

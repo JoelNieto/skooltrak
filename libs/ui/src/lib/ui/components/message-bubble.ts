@@ -1,6 +1,7 @@
-import { Component, input } from '@angular/core';
+import { booleanAttribute, Component, input } from '@angular/core';
 import { MessageMention } from '@/shared';
 import { Badge, BadgeTone } from './badge';
+import { Icon } from './icon';
 import { MessageText } from './message-text';
 
 type Urgency = 'ROUTINE' | 'IMPORTANT' | 'EMERGENCY';
@@ -19,8 +20,43 @@ const URGENCY_LABEL: Record<Urgency, string> = {
 
 @Component({
   selector: 'lib-message-bubble',
-  imports: [Badge, MessageText],
+  imports: [Badge, Icon, MessageText],
   template: `
+    @if (chat()) {
+      @if (mine()) {
+        <!-- Own: right-aligned, at most 72 % wide; links stay readable on the primary fill. -->
+        <div class="ml-auto flex max-w-[72%] flex-col items-end gap-1">
+          <div
+            class="rounded-[18px_18px_4px_18px] bg-primary px-4 py-3 text-base leading-6 text-primary-content [&_a:not(.badge)]:text-primary-content"
+          >
+            <lib-message-text [body]="body()" [mentions]="mentions()" />
+          </div>
+          @if (sentAt() || read()) {
+            <p class="flex items-center gap-1 text-xs text-ink-muted" data-testid="bubble-meta">
+              {{ sentAt() }}
+              @if (read()) {
+                @if (sentAt()) {
+                  <span aria-hidden="true">·</span>
+                }
+                <span class="inline-flex items-center gap-0.5 text-success"><ui-icon name="check-check" /> Leído</span>
+              }
+            </p>
+          }
+        </div>
+      } @else {
+        <div class="flex min-w-0 flex-col items-start gap-1">
+          @if (senderName()) {
+            <p class="type-caption font-semibold text-ink-strong">{{ senderName() }}</p>
+          }
+          <div class="rounded-[4px_18px_18px_18px] border border-line bg-surface-1 px-4 py-3 text-base leading-6 text-ink-strong">
+            <lib-message-text [body]="body()" [mentions]="mentions()" />
+          </div>
+          @if (sentAt()) {
+            <p class="text-xs text-ink-muted" data-testid="bubble-meta">{{ sentAt() }}</p>
+          }
+        </div>
+      }
+    } @else {
     <div class="flex" [class.justify-end]="mine()">
       <div
         class="max-w-[80%] rounded-2xl px-3 py-2 type-body-lg"
@@ -40,6 +76,7 @@ const URGENCY_LABEL: Record<Urgency, string> = {
         </div>
       </div>
     </div>
+    }
   `,
 })
 export class MessageBubble {
@@ -50,6 +87,14 @@ export class MessageBubble {
   sentAt = input<string>();
   urgency = input<Urgency>('ROUTINE');
   mine = input<boolean>(false);
+  /**
+   * The conversation layout of the direct messages page (COM-006): own messages right-aligned on the
+   * primary colour with the read receipt under them (`read`), the other side's as white bubbles with
+   * their name above and the time under. `sentAt` is just the time then.
+   */
+  chat = input(false, { transform: booleanAttribute });
+  /** Chat layout, own messages: the other side has read it ("✓✓ Leído"). */
+  read = input(false);
 
   urgencyTone = () => URGENCY_TONE[this.urgency()];
   urgencyLabel = () => URGENCY_LABEL[this.urgency()];

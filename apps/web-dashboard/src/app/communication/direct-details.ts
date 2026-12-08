@@ -1,6 +1,5 @@
 import { Avatar, Badge, Button, Icon } from '#/ui';
-import { DirectConversationDetail, pluralEs } from '@/shared';
-import { DatePipe } from '@angular/common';
+import { dateText, DirectConversationDetail, pluralEs } from '@/shared';
 import { Component, computed, DestroyRef, inject, input, output, signal, Signal } from '@angular/core';
 import { counterpartFace, isSchoolStaff, studentChip, studentFace } from './direct-faces';
 
@@ -46,7 +45,7 @@ export function mediaQuery(query: string): Signal<boolean> {
  */
 @Component({
   selector: 'app-direct-details',
-  imports: [Avatar, Badge, Button, DatePipe, Icon],
+  imports: [Avatar, Badge, Button, Icon],
   template: `
     @let c = conversation();
     <div class="grid gap-4 p-4" data-testid="details-content">
@@ -83,7 +82,7 @@ export function mediaQuery(query: string): Signal<boolean> {
       <details open class="rounded-lg border border-line" data-testid="details-conversation">
         <summary class="cursor-pointer px-3 py-2 text-sm font-semibold text-ink-strong">Conversación</summary>
         <div class="grid gap-1 px-3 pb-3 text-sm text-ink-muted">
-          <p data-testid="started-by">{{ startedText() }} el {{ c.startedAt | date: 'mediumDate' }}</p>
+          <p data-testid="started-by">{{ startedText() }} el {{ startedOn() }}</p>
           <p data-testid="message-count">{{ messagesText() }}</p>
         </div>
       </details>
@@ -122,6 +121,7 @@ export class DirectDetails {
     const c = this.conversation();
     return c.side === 'PARENT' && c.kind !== 'SCHOOL_INBOX' && !!c.officeHours;
   });
+  protected readonly startedOn = computed(() => dateText(this.conversation().startedAt));
   protected readonly startedText = computed(() => {
     const c = this.conversation();
     if (c.startedBy === 'ME') return 'Iniciada por ti';

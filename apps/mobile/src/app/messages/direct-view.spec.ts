@@ -85,6 +85,24 @@ describe('DirectView (MOB-003-S03)', () => {
     await settle();
   }
 
+
+  /** ACA-003-S07: types a `#` in the message box and returns what the sheet asked the API. */
+  async function hashRequest(el: HTMLElement, selector: string, http: HttpTestingController): Promise<Record<string, string | null>> {
+    const field = el.querySelector<HTMLTextAreaElement>(selector);
+    if (!field) throw new Error('no message box');
+    field.focus();
+    field.value = 'Sobre #';
+    field.setSelectionRange(7, 7);
+    field.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+    await settle();
+    await new Promise((resolve) => setTimeout(resolve, 230));
+    const req = http.expectOne((r) => r.url === '/api/v1/assignments/mentionable');
+    const params = { studentId: req.request.params.get('studentId'), courseId: req.request.params.get('courseId'), schoolId: req.request.params.get('schoolId') };
+    req.flush([]);
+    await settle();
+    return params;
+  }
+
   const bubbles = (el: HTMLElement) => [...el.querySelectorAll('[data-message] .bubble')].map((b) => b.textContent?.trim());
 
   afterEach(() => http.verify());
@@ -246,5 +264,10 @@ describe('DirectView (MOB-003-S03)', () => {
       http.expectNone(URL);
       expect(bubbles(el)).toHaveLength(2);
     });
+  });
+
+  it('@FR-ACA-003.9 "#" in the box asks for the conversation’s child', async () => {
+    const el = await open(conversation());
+    expect(await hashRequest(el, 'mob-composer textarea', http)).toEqual({ studentId: 'ana', courseId: null, schoolId: null });
   });
 });

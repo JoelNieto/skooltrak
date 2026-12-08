@@ -17,16 +17,29 @@ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { catchError, debounce, distinctUntilChanged, map, Observable, of, startWith, switchMap, timer } from 'rxjs';
 import Auth from '../auth/auth';
+import { KEY_PATTERN } from '../assignments/assignment-key';
 import { NavPages } from './nav-pages';
 import { PaginatedResponse } from './pagination-meta';
 
 /** The kinds of record the palette searches, besides pages. */
-export type SearchKind = 'students' | 'courses' | 'groups';
+export type SearchKind = 'students' | 'courses' | 'assignments' | 'groups';
 type Kind = 'pages' | SearchKind;
 
-const TITLES: Record<Kind, string> = { pages: 'Páginas', students: 'Alumnos', courses: 'Cursos', groups: 'Grupos' };
-const ORDER: Kind[] = ['pages', 'students', 'courses', 'groups'];
-const ICONS: Record<SearchKind, UiIconName> = { students: 'users', courses: 'book-open', groups: 'users' };
+const TITLES: Record<Kind, string> = {
+  pages: 'Páginas',
+  students: 'Alumnos',
+  courses: 'Cursos',
+  assignments: 'Asignaciones',
+  groups: 'Grupos',
+};
+const ORDER: Kind[] = ['pages', 'students', 'courses', 'assignments', 'groups'];
+/** `assignments` is the icon of the sidebar's *Asignaciones* (see `nav-pages.ts`). */
+const ICONS: Record<SearchKind, UiIconName> = {
+  students: 'users',
+  courses: 'book-open',
+  assignments: 'bookmark',
+  groups: 'users',
+};
 
 /** `GET /api/v1/students` answers admins and teachers only (STAFF_ROLES); office staff get a 403. */
 const STUDENT_LIST_ROLES = ['ORG_ADMIN', 'ADMIN', 'SYSADMIN', 'TEACHER'];
@@ -59,6 +72,8 @@ type CourseItem = {
   studyPlan?: { name: string; shortName?: string | null } | null;
   teacher?: PersonName | null;
 };
+/** One row of `GET /api/v1/assignments/mentionable`. */
+type AssignmentItem = { id: string; key: string; title: string; courseName?: string | null };
 type GroupItem = { id: string; name: string; studyPlan?: { name: string } | null };
 
 export type PaletteOption = {
@@ -74,6 +89,13 @@ const IDLE: SearchState = { status: 'idle', options: [] };
 const LOADING: SearchState = { status: 'loading', options: [] };
 
 type PaletteGroup = { kind: Kind; title: string; options: PaletteOption[]; error: boolean };
+
+/** When the query is a whole key (`mat7-12`), the assignment with that key comes first; the rest keep their order. */
+function exactKeyFirst<T extends { key: string }>(items: T[], term: string): T[] {
+  if (!KEY_PATTERN.test(term)) return items;
+  const key = term.toUpperCase();
+  return [...items.filter((i) => i.key.toUpperCase() === key), ...items.filter((i) => i.key.toUpperCase() !== key)];
+}
 
 const personName = (p?: PersonName | null) => [p?.firstName, p?.fatherName].filter(Boolean).join(' ');
 
@@ -100,6 +122,8 @@ export class CommandPalette {
       kinds.push('students');
     }
     if (this.#auth.hasPermission('VIEW_COURSES')) kinds.push('courses');
+    // ACA-003 FR .5: office staff lack VIEW_ASSIGNMENTS, so they get no group and no request.
+    if (this.#auth.hasPermission('VIEW_ASSIGNMENTS')) kinds.push('assignments');
     if (this.#auth.hasPermission('VIEW_CLASS_GROUPS')) kinds.push('groups');
     return kinds;
   });
@@ -280,21 +304,36 @@ export class CommandPaletteDialog {
   );
   readonly #settled = toSignal(this.#term$, { initialValue: '' });
 
-  readonly #students = this.#search<StudentItem>('students', (s) => ({
+  readonly #students = this.#search<StudentItem>('students', this.#page<StudentItem>('students'), (s) => ({
     id: s.id,
     label: s.name || personName(s),
     context: s.classGroup?.name,
     icon: ICONS.students,
     link: ['/students', s.id],
   }));
-  readonly #courses = this.#search<CourseItem>('courses', (c) => ({
+  readonly #courses = this.#search<CourseItem>('courses', this.#page<CourseItem>('courses'), (c) => ({
     id: c.id,
     label: c.name,
     context: [c.studyPlan?.shortName || c.studyPlan?.name, personName(c.teacher)].filter(Boolean).join(' · '),
     icon: ICONS.courses,
     link: ['/courses', c.id],
   }));
-  readonly #groups = this.#search<GroupItem>('groups', (g) => ({
+  /** ACA-003 FR .5: `mentionable` answers a plain array, already limited to what the caller may see. */
+  readonly #assignments = this.#search<AssignmentItem>(
+    'assignments',
+    (term) =>
+      this.#http
+        .get<AssignmentItem[]>('/api/v1/assignments/mentionable', { params: { search: term } })
+        .pipe(map((items) => exactKeyFirst(items ?? [], term))),
+    (a) => ({
+      id: a.id,
+      label: a.title,
+      context: [a.key, a.courseName].filter(Boolean).join(' · '),
+      icon: ICONS.assignments,
+      link: ['/assignments', a.key],
+    }),
+  );
+  readonly #groups = this.#search<GroupItem>('groups', this.#page<GroupItem>('class-groups'), (g) => ({
     id: g.id,
     label: g.name,
     context: g.studyPlan?.name,
@@ -321,6 +360,7 @@ export class CommandPaletteDialog {
     const states: Record<SearchKind, SearchState> = {
       students: this.#students(),
       courses: this.#courses(),
+      assignments: this.#assignments(),
       groups: this.#groups(),
     };
     const groups: PaletteGroup[] = [];
@@ -344,7 +384,7 @@ export class CommandPaletteDialog {
     if (term.length < MIN_QUERY_LENGTH) return false;
     return (
       term !== this.#settled() ||
-      [this.#students(), this.#courses(), this.#groups()].some((s) => s.status === 'loading')
+      [this.#students(), this.#courses(), this.#assignments(), this.#groups()].some((s) => s.status === 'loading')
     );
   });
 
@@ -375,28 +415,37 @@ export class CommandPaletteDialog {
     return this.dialog().nativeElement;
   }
 
+  /** A paginated list endpoint (`{ data }`), asked for the first `RESULTS_PER_KIND` matches. */
+  #page<T>(path: string) {
+    return (term: string): Observable<T[]> =>
+      this.#http
+        .get<PaginatedResponse<T>>(`/api/v1/${path}`, { params: { search: term, pageSize: RESULTS_PER_KIND } })
+        .pipe(map((res) => res.data ?? []));
+  }
+
   /** One request per allowed endpoint; a failing one yields an `error` state without touching the others. */
-  #search<T>(kind: SearchKind, toOption: (item: T) => Omit<PaletteOption, 'id'> & { id: string }) {
-    const path = { students: 'students', courses: 'courses', groups: 'class-groups' }[kind];
+  #search<T>(
+    kind: SearchKind,
+    request: (term: string) => Observable<T[]>,
+    toOption: (item: T) => Omit<PaletteOption, 'id'> & { id: string },
+  ) {
     return toSignal(
       this.#term$.pipe(
         switchMap((term): Observable<SearchState> => {
           if (term.length < MIN_QUERY_LENGTH || !this.palette.kinds().includes(kind)) return of(IDLE);
-          return this.#http
-            .get<PaginatedResponse<T>>(`/api/v1/${path}`, { params: { search: term, pageSize: RESULTS_PER_KIND } })
-            .pipe(
-              map(
-                (res): SearchState => ({
-                  status: 'ok',
-                  options: (res.data ?? []).map((item) => {
-                    const option = toOption(item);
-                    return { ...option, id: `command-palette-${kind}-${option.id}` };
-                  }),
+          return request(term).pipe(
+            map(
+              (items): SearchState => ({
+                status: 'ok',
+                options: items.slice(0, RESULTS_PER_KIND).map((item) => {
+                  const option = toOption(item);
+                  return { ...option, id: `command-palette-${kind}-${option.id}` };
                 }),
-              ),
-              catchError(() => of<SearchState>({ status: 'error', options: [] })),
-              startWith(LOADING),
-            );
+              }),
+            ),
+            catchError(() => of<SearchState>({ status: 'error', options: [] })),
+            startWith(LOADING),
+          );
         }),
       ),
       { initialValue: IDLE, injector: this.#injector },

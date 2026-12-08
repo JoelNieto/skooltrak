@@ -51,10 +51,11 @@ export class AssignmentsController {
   @Get()
   @RequirePermissions(Perm.MANAGE_ASSIGNMENTS)
   @ApiOperation({ summary: "List the organization's assignments" })
-  findAll(@Req() req: AuthenticatedRequest) {
+  @ApiQuery({ name: 'search', required: false, description: 'Key prefix or title text, case-insensitive' })
+  findAll(@Req() req: AuthenticatedRequest, @Query('search') search?: string) {
     const organizationId = req.user?.organizationId;
     if (!organizationId) throw new ForbiddenException('Organization context required');
-    return this.assignmentsService.findAll(organizationId);
+    return this.assignmentsService.findAll(organizationId, search || undefined);
   }
 
   @Get('by-school')

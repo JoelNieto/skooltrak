@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | In build (S01 built, awaiting review; Q1, Q2 decided 2026-12-07; Q3–Q5 deferred) |
+| **Status** | In build (S01–S04 shipped in #200 on 2026-12-07; S05, S07 built, awaiting review; S06 deferred) |
 | **Context** | ACA — Academics (see [capabilities](../capabilities.md#aca-academics)); mentions render inside COM surfaces |
 | **Owner** | — |
-| **Last updated** | 2026-12-07 |
+| **Last updated** | 2026-12-08 |
 | **Related** | [COM-003](COM-003-channels-and-direct.md) (channels, replies, direct messages, assignment Q&A channels FR .17) · [COM-004](COM-004-parent-initiated-messages.md) (parent → teacher messages, school inbox) · [ACA-001](ACA-001-course-experience.md) (course page, *Asignaciones*) · [DSG-001](DSG-001-premium-visual-pass.md) FR .13 (⌘K palette) · [MOB-003](MOB-003-family-mobile-experience.md) S08 (assignment page in the app) · current code: `prisma/schema.prisma` `Assignment` (:632), `Course.code` (:422, `@@unique([schoolId, code])`); `apps/dashboard-backend/src/app/assignments/` (`assignment-access.service.ts` is the visibility rule); `apps/dashboard-backend/src/app/communication/` (`channels.service.ts`, `direct.service.ts`, `inbox.service.ts`); `apps/dashboard-backend/src/app/courses/course-code.ts`; receipt sequence pattern `finance/payments.service.ts:124` |
 
 ## 1. Problem & outcome
@@ -74,7 +74,7 @@ No new permission keys. A mention never shows anyone more than they can already 
 |---|---|---|---|
 | `GET /v1/assignments/:id` | Unchanged, plus `key` in the response | `VIEW_ASSIGNMENTS` | .2 |
 | `GET /v1/assignments/by-key/:key?schoolId=` | Resolve a key to the assignment (BR .6, .7) | `VIEW_ASSIGNMENTS` | .3 |
-| `GET /v1/assignments`, `by-school`, `by-course` | Add `key`; `search` also matches key | unchanged | .2, .4 |
+| `GET /v1/assignments`, `by-school`, `by-course` | Add `key`; `GET /v1/assignments` gains an optional `search` (key prefix or title) | unchanged | .2, .4 |
 | `GET /v1/assignments/mentionable?search=&courseId=&studentId=&schoolId=` | Up to 8 suggestions (BR .11) | `VIEW_ASSIGNMENTS` | .5, .8, .9 |
 | `POST` channel post / reply, direct and inbox send | Unchanged input; server resolves mentions (BR .8, .9) | unchanged | .6 |
 | `GET` channel posts / replies, direct and inbox messages | Each message adds `mentions: [{ key, assignmentId?, title?, courseName? }]` per reader (BR .10) | unchanged | .7 |
@@ -111,7 +111,7 @@ Events / side effects: none. A mention sends no notification of its own (it isn'
   
   *Recommendation: (a).*
 - [x] **Q2: Bare keys.** **Decided 2026-12-07: recognise both** (BR .8). Should a key typed without `#` (BR .8) become a mention, or only `#MAT7-12` and picks from the list? Recognising bare keys is friendlier for parents; false matches are unlikely because only real, visible keys resolve.
-- [ ] **Q3: "Mencionada en".** Keep FR .10 (backlinks for staff), or drop it? **Deferred** to S06.
+- [x] **Q3: "Mencionada en".** Keep FR .10 (backlinks for staff), or drop it? **Decided 2026-12-07: deferred.** Ship S01–S05 and S07 first, then revisit S06 once there's evidence teachers mention assignments often enough for back-links to pay off.
 - [ ] **Q4: Office staff.** The seeded `STAFF` role has no `VIEW_ASSIGNMENTS` (`prisma/scripts/seed-roles-permissions.ts:172`), so staff answering the inbox see mentions as plain keys (BR .10). Granting it would also open every assignment page to them. **Deferred:** S02 ships with plain keys for staff.
 - [ ] **Q5: Other entities.** Quizzes are the obvious next candidate (`Q-…`). **Deferred.**
 
@@ -120,10 +120,10 @@ Listed in build order.
 
 | Slice | Title | FRs | Status |
 |---|---|---|---|
-| [ACA-003-S01](../slices/ACA-003-S01-assignment-keys.md) | Every assignment has a key, shown in lists and on its page, and opens at `/assignments/{key}` | .1, .2, .3, BR .1–.7 | In progress: built, awaiting review |
-| [ACA-003-S02](../slices/ACA-003-S02-message-mentions.md) | Keys typed in web messages (channels, replies, direct, inbox) become mention chips, per reader | .6, .7, BR .8–.10, .12 | In progress: built, awaiting review |
-| [ACA-003-S03](../slices/ACA-003-S03-mention-suggestions.md) | `#` suggestion list in web composers | .8, BR .11 | In progress: built, awaiting review |
-| [ACA-003-S04](../slices/ACA-003-S04-mobile-mention-chips.md) | Mention chips in the mobile app open the assignment page | .7 (mobile) | In progress: built, awaiting review |
-| ACA-003-S05 | Find by key: *Asignaciones* search and ⌘K | .4, .5 | Proposed |
-| ACA-003-S06 | *Mencionada en* on the assignment page (staff) | .10 | Proposed (Q3) |
-| ACA-003-S07 | `#` suggestion sheet in the mobile composer | .9 | Proposed |
+| [ACA-003-S01](../slices/ACA-003-S01-assignment-keys.md) | Every assignment has a key, shown in lists and on its page, and opens at `/assignments/{key}` | .1, .2, .3, BR .1–.7 | Done (#200) |
+| [ACA-003-S02](../slices/ACA-003-S02-message-mentions.md) | Keys typed in web messages (channels, replies, direct, inbox) become mention chips, per reader | .6, .7, BR .8–.10, .12 | Done (#200) |
+| [ACA-003-S03](../slices/ACA-003-S03-mention-suggestions.md) | `#` suggestion list in web composers | .8, BR .11 | Done (#200) |
+| [ACA-003-S04](../slices/ACA-003-S04-mobile-mention-chips.md) | Mention chips in the mobile app open the assignment page | .7 (mobile) | Done (#200) |
+| [ACA-003-S05](../slices/ACA-003-S05-find-by-key.md) | Find by key: *Asignaciones* search and ⌘K | .4, .5 | Built, awaiting review |
+| ACA-003-S06 | *Mencionada en* on the assignment page (staff) | .10 | Deferred (Q3, 2026-12-07) |
+| [ACA-003-S07](../slices/ACA-003-S07-mobile-mention-sheet.md) | `#` suggestion sheet in the mobile composer | .9 | Built, awaiting review |

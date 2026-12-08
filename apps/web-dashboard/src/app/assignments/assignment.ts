@@ -19,12 +19,10 @@ import { RouterLink } from '@angular/router';
 import Auth from '../auth/auth';
 import Store from '../core/store';
 import { isValidId } from '../core/validators';
+import { KEY_PATTERN } from './assignment-key';
 import { assignmentTypeInfo, dueParts, dueState } from './assignment-meta';
 import AssignmentSubmissionForm from './assignment-submission-form';
 import AssignmentSubmissionsList from './assignment-submissions-list';
-
-/** What a route parameter must look like to be a key, not an id (ACA-003). */
-const KEY_PATTERN = /^[A-Za-z0-9]+-\d+$/;
 
 type AssignmentDetail = {
   id: string;

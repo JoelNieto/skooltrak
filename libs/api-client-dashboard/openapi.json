@@ -7524,7 +7524,17 @@
       },
       "get": {
         "operationId": "AssignmentsController_findAll",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Key prefix or title text, case-insensitive",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""

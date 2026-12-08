@@ -18,6 +18,7 @@ import { Router, RouterLink } from '@angular/router';
 import { catchError, firstValueFrom, forkJoin, map, of } from 'rxjs';
 import { Connectivity, OFFLINE_ACTION } from '../core/connectivity';
 import { Haptics } from '../core/haptics';
+import { MentionField } from './mention-field';
 import { personInitials, RowAvatar as Avatar } from './message-rows';
 import { RowAvatar } from './row-avatar';
 import { sendErrorText } from './send-error';
@@ -49,7 +50,7 @@ interface Context {
  */
 @Component({
   selector: 'mob-new-message',
-  imports: [Alert, Button, Chip, Icon, RouterLink, RowAvatar, Skeleton, ThreadBar, UiField, UiInput],
+  imports: [Alert, Button, Chip, Icon, MentionField, RouterLink, RowAvatar, Skeleton, ThreadBar, UiField, UiInput],
   template: `
     <div class="page" data-testid="new-message">
       <mob-thread-bar [heading]="heading()" [sub]="sub()">
@@ -104,6 +105,7 @@ interface Context {
                   rows="4"
                   maxlength="5000"
                   placeholder="Escribe tu mensaje…"
+                  [mobMention]="{ studentId: forChild() }"
                   [value]="body()"
                   (input)="body.set($any($event.target).value)"
                 ></textarea>

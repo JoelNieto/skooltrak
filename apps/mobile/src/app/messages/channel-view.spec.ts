@@ -141,6 +141,24 @@ describe('ChannelView (MOB-003-S02)', () => {
       return el;
     }
 
+
+      /** ACA-003-S07: types a `#` in the message box and returns what the sheet asked the API. */
+    async function hashRequest(el: HTMLElement, selector: string, http: HttpTestingController): Promise<Record<string, string | null>> {
+      const field = el.querySelector<HTMLTextAreaElement>(selector);
+      if (!field) throw new Error('no message box');
+      field.focus();
+      field.value = 'Sobre #';
+      field.setSelectionRange(7, 7);
+      field.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+      await settle();
+      await new Promise((resolve) => setTimeout(resolve, 230));
+      const req = http.expectOne((r) => r.url === '/api/v1/assignments/mentionable');
+      const params = { studentId: req.request.params.get('studentId'), courseId: req.request.params.get('courseId'), schoolId: req.request.params.get('schoolId') };
+      req.flush([]);
+      await settle();
+      return params;
+    }
+
     function type(el: HTMLElement, text: string): void {
       const field = el.querySelector<HTMLTextAreaElement>('mob-composer textarea');
       if (!field) throw new Error('no composer');
@@ -177,6 +195,15 @@ describe('ChannelView (MOB-003-S02)', () => {
       expect(el.querySelector('[data-reply="r1"]')?.textContent).toContain('Docente');
       expect(toggle(el)?.textContent?.trim()).toBe('2 respuestas · Responder');
       expect(el.querySelector<HTMLTextAreaElement>('mob-composer textarea')?.value).toBe('');
+    });
+
+    it('@FR-ACA-003.9 "#" in a reply asks for the channel’s course and school', async () => {
+      const el = await openWithReplies({ canReply: true, replyVisibility: 'PUBLIC', posts: post(1), courseId: 'course-1', schoolId: 'sch-1' });
+      toggle(el)?.click();
+      await settle();
+      http.expectOne(repliesUrl).flush([{ member: null, replies: [reply('r1', 't', 'Tomás Docente', 'Hola', true)] }]);
+      await settle();
+      expect(await hashRequest(el, 'mob-composer textarea', http)).toEqual({ studentId: null, courseId: 'course-1', schoolId: 'sch-1' });
     });
 
     it('@BR-MOB-003.9 a failed reply keeps the text and says so', async () => {

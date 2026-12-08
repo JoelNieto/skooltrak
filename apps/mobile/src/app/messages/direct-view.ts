@@ -12,13 +12,15 @@ import { firstValueFrom, tap } from 'rxjs';
 import { MySchools } from '../core/my-schools';
 import { Unread } from '../core/unread';
 import { Composer } from './composer';
+import { DirectDetailsSheet } from './direct-details-sheet';
 import { mentionLink } from './mention-link';
-import { byDay, clockTime, counterpartFace, Face, personFace, rowSchool, threadRuns } from './message-rows';
+import { byDay, clockTime, counterpartFace, Face, personFace, RowSchool, rowSchool, threadRuns } from './message-rows';
 import { RowAvatar } from './row-avatar';
 import { sendErrorText } from './send-error';
 import { ThreadBar } from './thread-bar';
 import { refreshable } from '../core/screen-refresh';
 import { Haptics } from '../core/haptics';
+import { Connectivity } from '../core/connectivity';
 
 /**
  * A direct conversation (FR-MOB-003.6; opening it marks it read on the server, FR .7). The guardian
@@ -30,7 +32,7 @@ import { Haptics } from '../core/haptics';
  */
 @Component({
   selector: 'mob-direct-view',
-  imports: [Alert, Badge, Button, Composer, Icon, MessageText, RowAvatar, Skeleton, ThreadBar],
+  imports: [Alert, Badge, Button, Composer, DirectDetailsSheet, Icon, MessageText, RowAvatar, Skeleton, ThreadBar],
   template: `
     <div class="page" data-testid="direct" [class.with-composer]="open()">
       @if (conversation.error()) {
@@ -41,7 +43,13 @@ import { Haptics } from '../core/haptics';
           <button uiButton variant="ghost" size="sm" type="button" (click)="conversation.reload()">Reintentar</button>
         </div>
       } @else if (conversation.value(); as c) {
-        <mob-thread-bar [heading]="c.counterpart.name" [sub]="about()">
+        <mob-thread-bar
+          [heading]="c.counterpart.name"
+          [sub]="about()"
+          [detailsOpen]="detailsOpen()"
+          detailsControls="direct-details"
+          (details)="detailsOpen.set(true)"
+        >
           <mob-row-avatar lead [avatar]="face().avatar" [imageUrl]="face().imageUrl" />
           @if (c.inboxStatus) {
             <span uiBadge tone="info" size="sm" class="bar-badge" data-testid="inbox-status">{{ status(c) }}</span>
@@ -100,6 +108,16 @@ import { Haptics } from '../core/haptics';
             <ui-icon name="info" /> Esta conversación está cerrada. Puedes leerla, pero ya no recibe mensajes.
           </p>
         }
+
+        <!-- COM-006 FR .14: Detalles in a sheet over the conversation; no route change (BR .4). -->
+        <mob-direct-details-sheet
+          id="direct-details"
+          [conversation]="c"
+          [school]="school()"
+          [offline]="connectivity.offline()"
+          [(open)]="detailsOpen"
+          (reported)="onReported(c.id)"
+        />
       } @else {
         <mob-thread-bar heading="Conversación" />
         <div class="mx skeletons" aria-busy="true" aria-label="Cargando conversación">
@@ -247,6 +265,7 @@ export class DirectView {
   readonly #haptics = inject(Haptics);
   readonly #unread = inject(Unread);
   readonly #schools = inject(MySchools);
+  protected readonly connectivity = inject(Connectivity);
 
   protected readonly mentionLink = mentionLink;
 
@@ -262,19 +281,34 @@ export class DirectView {
         .pipe(tap(() => void this.#unread.refresh())),
   });
 
-  /** BR-MOB-003.6: the subject, the child and the school, under the name. */
+  /** The conversation's school: its own, the child's, or the organization's only one (BR-MOB-003.6). */
+  protected readonly school = computed<RowSchool | null>(() => {
+    const c = this.conversation.error() ? undefined : this.conversation.value();
+    if (!c) return null;
+    return rowSchool(this.#schools.schools(), { organizationId: c.organizationId, schoolId: c.school?.id, studentId: c.student?.id });
+  });
+
+  /**
+   * BR-MOB-003.6, COM-006 FR .14: under the name, "Sobre {hijo} · {rol}" (the counterpart's label: *Consejero/a de
+   * 7.° A, Matemáticas*). Without a label, the subject, "Sobre {hijo} · {grupo}" and the school, as before.
+   */
   protected readonly about = computed(() => {
     const c = this.conversation.error() ? undefined : this.conversation.value();
     if (!c) return '';
-    const school = rowSchool(this.#schools.schools(), {
-      organizationId: c.organizationId,
-      schoolId: c.school?.id,
-      studentId: c.student?.id,
-    }).name;
+    const label = c.counterpartLabel?.trim();
+    if (label && c.kind !== 'SCHOOL_INBOX') return c.student ? `Sobre ${c.student.name} · ${label}` : label;
     // COM-006 FR .2: "Sobre Sofía Herrera · 6.° A" when the child's group is known.
     const child = c.student ? (c.student.group ? `Sobre ${c.student.name} · ${c.student.group}` : `Sobre ${c.student.name}`) : null;
-    return [c.subject, child, school].filter(Boolean).join(' · ');
+    return [c.subject, child, this.school()?.name].filter(Boolean).join(' · ');
   });
+
+  /** COM-006 FR .14: whether the *Detalles* sheet is open. */
+  protected readonly detailsOpen = signal(false);
+
+  /** The report was saved: the conversation shows as reported without another request (as the web's page does). */
+  protected onReported(id: string): void {
+    this.conversation.update((current) => (current && current.id === id ? { ...current, reported: true } : current));
+  }
 
   /** COM-006 FR .1, .3: the counterpart's photo and colour; for a parent's inbox conversation, the school's crest. */
   protected readonly face = computed<Face>(() => {

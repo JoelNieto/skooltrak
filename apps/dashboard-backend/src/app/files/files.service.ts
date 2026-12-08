@@ -51,24 +51,35 @@ export class FilesService {
     sharesClassGroups: { include: { classGroup: true } },
     sharesCourses: { include: { course: true } },
   };
-  private readonly s3Client: S3Client;
-  private readonly r2Bucket: string;
+  private storageClient?: { client: S3Client; bucket: string };
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
     @Inject(REQUEST) private readonly request: Request,
-  ) {
-    const endpoint = this.getRequiredConfig('CLOUDFLARE_R2_ENDPOINT');
-    const accessKeyId = this.getRequiredConfig('CLOUDFLARE_R2_ACCESS_KEY_ID');
-    const secretAccessKey = this.getRequiredConfig('CLOUDFLARE_R2_SECRET_ACCESS_KEY');
-    this.r2Bucket = this.getRequiredConfig('CLOUDFLARE_R2_BUCKET');
-    this.s3Client = new S3Client({
-      region: 'auto',
-      endpoint,
-      credentials: { accessKeyId, secretAccessKey },
-      forcePathStyle: true,
-    });
+  ) {}
+
+  /**
+   * The R2 client, built on first use: listing and sharing files never touch storage, so a missing
+   * R2 configuration must only fail the upload/download calls, not the whole service.
+   */
+  private get storage() {
+    if (!this.storageClient) {
+      const endpoint = this.getRequiredConfig('CLOUDFLARE_R2_ENDPOINT');
+      const accessKeyId = this.getRequiredConfig('CLOUDFLARE_R2_ACCESS_KEY_ID');
+      const secretAccessKey = this.getRequiredConfig('CLOUDFLARE_R2_SECRET_ACCESS_KEY');
+      const bucket = this.getRequiredConfig('CLOUDFLARE_R2_BUCKET');
+      this.storageClient = {
+        bucket,
+        client: new S3Client({
+          region: 'auto',
+          endpoint,
+          credentials: { accessKeyId, secretAccessKey },
+          forcePathStyle: true,
+        }),
+      };
+    }
+    return this.storageClient;
   }
 
   create(createFileInput: CreateFileInput) {
@@ -329,11 +340,11 @@ export class FilesService {
 
     const storageKey = this.buildStorageKey(input.courseId, input.fileName);
     const command = new PutObjectCommand({
-      Bucket: this.r2Bucket,
+      Bucket: this.storage.bucket,
       Key: storageKey,
       ContentType: input.mimeType,
     });
-    const uploadUrl = await getSignedUrl(this.s3Client, command, {
+    const uploadUrl = await getSignedUrl(this.storage.client, command, {
       expiresIn: 15 * 60,
     });
 
@@ -356,11 +367,11 @@ export class FilesService {
 
     const safeFileName = file.name.replace(/"/g, '');
     const command = new GetObjectCommand({
-      Bucket: this.r2Bucket,
+      Bucket: this.storage.bucket,
       Key: file.storageKey,
       ResponseContentDisposition: `attachment; filename="${safeFileName}"`,
     });
-    const downloadUrl = await getSignedUrl(this.s3Client, command, {
+    const downloadUrl = await getSignedUrl(this.storage.client, command, {
       expiresIn: 15 * 60,
     });
 

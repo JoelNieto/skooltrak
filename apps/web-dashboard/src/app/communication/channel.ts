@@ -15,7 +15,7 @@ import {
   Toast,
 } from '#/ui';
 import { CHANNEL_SCOPE_LABELS, ChannelDetail, ChannelPost, reachText } from '@/shared';
-import { DatePipe } from '@angular/common';
+import { DatePipe, DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -158,7 +158,7 @@ const REFRESH_MS = 30_000;
 
       <section aria-label="Publicaciones" class="grid gap-4">
         @for (p of c.posts; track p.id) {
-          <article uiCard [attr.aria-label]="'Publicación de ' + (p.author?.name ?? '—')">
+          <article uiCard [id]="'post-' + p.id" [attr.aria-label]="'Publicación de ' + (p.author?.name ?? '—')">
             <div uiCardBody class="grid gap-3">
               <header class="flex flex-wrap items-center gap-2 text-sm">
                 <span class="font-semibold text-ink-strong">{{ p.author?.name ?? '—' }}</span>
@@ -261,6 +261,7 @@ const REFRESH_MS = 30_000;
                     [canReply]="c.canReply"
                     [visibility]="c.replyVisibility"
                     [mentions]="mentions()"
+                    [focusMember]="post() === p.id ? (thread() ?? null) : null"
                     (changed)="detail.reload(); changed.emit()"
                   />
                 }
@@ -286,6 +287,7 @@ export default class Channel {
   #toast = inject(Toast);
   #auth = inject(Auth);
   #confirmation = inject(Confirmation);
+  #document = inject(DOCUMENT);
 
   /** Route param, or the host's chosen channel when embedded. */
   readonly id = input.required<string>();
@@ -295,6 +297,14 @@ export default class Channel {
   readonly read = output<void>();
   /** Fires after a reply is sent, so a host can refresh counts such as "por responder" (ACA-001 FR .28). */
   readonly changed = output<void>();
+  /**
+   * COM-005 FR .13 deep link (`?post=…&view=receipts&thread=…`, bound from the URL): open this post's
+   * replies, or its receipts with `view=receipts`, and scroll to it. `thread` is a member whose
+   * private conversation to scroll to.
+   */
+  readonly post = input<string>();
+  readonly view = input<string>();
+  readonly thread = input<string>();
 
   readonly scopeLabels = CHANNEL_SCOPE_LABELS;
   readonly draft = signal('');
@@ -331,6 +341,18 @@ export default class Channel {
       markedFor = c.id;
       this.unreadIds.set(new Set(c.posts.filter((p) => !p.readAt).map((p) => p.id)));
       if (c.unread > 0) void this.#api.markChannelRead(c.id).then(() => this.read.emit());
+    });
+    // COM-005 FR .13: arriving from the attention panel opens the post once, when it is there.
+    let openedFor: string | null = null;
+    effect(() => {
+      const c = this.detail.value();
+      const target = this.post();
+      if (!c || !target || openedFor === `${c.id}:${target}`) return;
+      const found = c.posts.find((p) => p.id === target);
+      if (!found) return;
+      openedFor = `${c.id}:${target}`;
+      (this.view() === 'receipts' && c.role === 'MANAGER' ? this.openReceipts : this.openReplies).set(target);
+      setTimeout(() => this.#document.getElementById(`post-${target}`)?.scrollIntoView?.({ block: 'center' }));
     });
     const timer = setInterval(() => this.detail.reload(), REFRESH_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));

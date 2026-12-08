@@ -97,6 +97,41 @@ export interface ChannelSummary extends ChannelSettings {
   children: { id: string; name: string }[];
 }
 
+/** COM-005 FR .13: a reply waiting for a manager's answer, in *Esperan tu respuesta*. */
+export interface ChannelToAnswerItem {
+  channelId: string;
+  channelName: string;
+  /** The post the reply is under. */
+  postId: string;
+  /** PRIVATE channels: the member whose conversation it is; null for public replies. */
+  threadUserId: string | null;
+  author: CommPerson | null;
+  /** The reply as plain text (COM-005 BR .2). */
+  preview: string;
+  /** ISO date of the reply. */
+  createdAt: string;
+}
+
+/** COM-005 FR .13: a post asking for confirmation that its audience hasn't all given, in *Falta confirmar*. */
+export interface ChannelUnconfirmedItem {
+  channelId: string;
+  channelName: string;
+  postId: string;
+  preview: string;
+  confirmed: number;
+  audience: number;
+  /** ISO date of the post. */
+  createdAt: string;
+}
+
+/** COM-005 FR .13: what needs a manager's attention across their channels (`GET channels/attention`). */
+export interface ChannelAttention {
+  /** The oldest waiting replies, oldest first; `total` counts them all (BR-COM-003.12). */
+  toAnswer: { total: number; items: ChannelToAnswerItem[] };
+  /** Newest first (BR-COM-005.6). */
+  unconfirmed: ChannelUnconfirmedItem[];
+}
+
 /** Read stats of a post, only for managers (FR-COM-003.9). */
 export interface ChannelPostStats {
   audience: number;

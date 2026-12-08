@@ -7929,6 +7929,36 @@
         ]
       }
     },
+    "/api/v1/communication/channels/attention": {
+      "get": {
+        "operationId": "CommunicationController_attention",
+        "parameters": [
+          {
+            "name": "take",
+            "required": false,
+            "in": "query",
+            "description": "Waiting replies to list, 1–10 (default 3)",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Replies waiting for an answer and posts to confirm, for managers (COM-005 FR .13)",
+        "tags": [
+          "communication"
+        ]
+      }
+    },
     "/api/v1/communication/channels/targets": {
       "get": {
         "operationId": "CommunicationController_targets",

@@ -37,6 +37,7 @@ export * from './classGroupsControllerCountOrderDirection';
 export * from './classGroupsControllerCountParams';
 export * from './classGroupsControllerFindAllOrderDirection';
 export * from './classGroupsControllerFindAllParams';
+export * from './communicationControllerAttentionParams';
 export * from './communicationControllerDirectSchoolsParams';
 export * from './communicationControllerDirectTeachersParams';
 export * from './communicationControllerRecentParams';

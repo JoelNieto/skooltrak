@@ -65,9 +65,11 @@ describe('Channel', () => {
     markChannelRead: vi.fn().mockResolvedValue({ marked: 1 }),
     refreshUnread: vi.fn(),
     createPost: vi.fn().mockResolvedValue({}),
+    replies: vi.fn().mockResolvedValue([]),
+    receipts: vi.fn().mockResolvedValue([]),
   };
 
-  async function setup(embedded: boolean) {
+  async function setup(embedded: boolean, link: Record<string, string> = {}) {
     await TestBed.configureTestingModule({
       imports: [Channel],
       providers: [
@@ -80,6 +82,7 @@ describe('Channel', () => {
     fixture = TestBed.createComponent(Channel);
     fixture.componentRef.setInput('id', 'general');
     fixture.componentRef.setInput('embedded', embedded);
+    for (const [name, value] of Object.entries(link)) fixture.componentRef.setInput(name, value);
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -153,6 +156,35 @@ describe('Channel', () => {
       'Se extiende MAT7-12 · Guía 4: fracciones y MAT7-13 hasta el viernes',
     );
     expect(el.querySelector('a[href="/assignments/MAT7-13"]')).toBeNull();
+  });
+
+  describe('deep link from the attention panel @FR-COM-005.13', () => {
+    it("opens the post's replies and scrolls to the post", async () => {
+      const scroll = vi.fn();
+      Element.prototype.scrollIntoView = scroll;
+      const el = await setup(false, { post: 'p1', thread: 'u-parent' });
+      expect(el.querySelector('app-channel-replies')).not.toBeNull();
+      expect(el.querySelector('app-channel-receipts')).toBeNull();
+      expect(api.replies).toHaveBeenCalledWith('general', 'p1');
+      await vi.waitFor(() => expect(scroll).toHaveBeenCalled());
+      expect(el.querySelector('#post-p1')).not.toBeNull();
+    });
+
+    it("opens a manager's receipts with view=receipts", async () => {
+      api.channel.mockResolvedValueOnce({
+        ...detail,
+        role: 'MANAGER',
+        posts: [{ ...detail.posts[0], requiresConfirmation: true, stats: { audience: 31, read: 24, confirmed: 18 } }],
+      });
+      const el = await setup(false, { post: 'p1', view: 'receipts' });
+      expect(el.querySelector('app-channel-receipts')).not.toBeNull();
+      expect(api.receipts).toHaveBeenCalledWith('general', 'p1');
+    });
+
+    it('ignores a post that is not in the channel', async () => {
+      const el = await setup(false, { post: 'nope' });
+      expect(el.querySelector('app-channel-replies')).toBeNull();
+    });
   });
 
   it('on its own page keeps the page header', async () => {

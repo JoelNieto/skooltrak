@@ -104,7 +104,7 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['chromium'],
       testMatch: /\.after\.spec\.ts$/,
-      testIgnore: [/\/mobile\//, /assignment-(channels|keys|mentions|suggestions)\.after\.spec\.ts$/, /(formatted-text|post-composer|reply-composer|channels-list)\.after\.spec\.ts$/, /finance-(payments|checkout|void)\.after\.spec\.ts$/],
+      testIgnore: [/\/mobile\//, /assignment-(channels|keys|mentions|suggestions)\.after\.spec\.ts$/, /(formatted-text|post-composer|reply-composer|channels-list|attention-panel)\.after\.spec\.ts$/, /finance-(payments|checkout|void)\.after\.spec\.ts$/],
     },
     // COM-003-S02 creates assignment Q&A channels on the teacher's course, which the course page's
     // Canales tab counts (ACA-001 FR .29); it runs once `after` is done so those counts stay stable.
@@ -177,6 +177,14 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['after-reply-composer'],
       testMatch: /channels-list\.after\.spec\.ts$/,
+    },
+    // COM-005-S05's attention-panel spec adds a waiting reply and an unconfirmed post to the teacher's panel,
+    // so it runs after the channels-list spec that lists the teacher's channels.
+    {
+      name: 'after-attention-panel',
+      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['after-channels-list'],
+      testMatch: /attention-panel\.after\.spec\.ts$/,
     },
     // ACA-003-S04: Paula's app shows the chips of a direct message the teacher writes to her. Paula's
     // messages are counted by the other mobile specs, so it runs after `mobile-after` and the

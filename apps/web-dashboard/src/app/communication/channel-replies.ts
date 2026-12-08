@@ -1,7 +1,7 @@
 import { Button, Composer, MentionSource, MessageBubble, Spinner, UiTable } from '#/ui';
 import { ChannelReceipt, ChannelReplyThread, ChannelReplyVisibilityKey } from '@/shared';
-import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, resource, signal } from '@angular/core';
+import { DatePipe, DOCUMENT } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, resource, signal } from '@angular/core';
 import Auth from '../auth/auth';
 import { errorMessage } from './channel-form';
 import { CommunicationApi } from './communication-api';
@@ -22,7 +22,7 @@ import { CommunicationApi } from './communication-api';
         <p class="text-xs text-ink-muted mb-2">Respuestas privadas: cada miembro solo ve su conversación contigo.</p>
       }
       @for (thread of visibleThreads(); track thread.member?.id ?? 'public') {
-        <div class="rounded-lg border border-line bg-surface-0 mb-3">
+        <div class="rounded-lg border border-line bg-surface-0 mb-3" [id]="'thread-' + (thread.member?.id ?? 'public')">
           @if (manager() && thread.member) {
             <p class="px-3 pt-2 type-label text-ink-strong">{{ thread.member.name }}</p>
           }
@@ -93,6 +93,8 @@ export class ChannelReplies {
   readonly visibility = input<ChannelReplyVisibilityKey>('PRIVATE');
   /** ACA-003 FR .8: the `#` list of the reply boxes; none when the caller can't view assignments. */
   readonly mentions = input<MentionSource | null>(null);
+  /** COM-005 FR .13: a member whose conversation to scroll to once the replies are in. */
+  readonly focusMember = input<string | null>(null);
   readonly changed = output<void>();
 
   readonly me = computed(() => this.#auth.user()?.userId ?? null);
@@ -101,6 +103,17 @@ export class ChannelReplies {
     params: () => ({ channel: this.channelId(), post: this.postId() }),
     loader: ({ params }): Promise<ChannelReplyThread[]> => this.#api.replies(params.channel, params.post),
   });
+
+  constructor() {
+    const document = inject(DOCUMENT);
+    let focused: string | null = null;
+    effect(() => {
+      const member = this.focusMember();
+      if (!member || focused === member || !this.threads.hasValue()) return;
+      focused = member;
+      setTimeout(() => document.getElementById(`thread-${member}`)?.scrollIntoView?.({ block: 'center' }));
+    });
+  }
 
   readonly visibleThreads = computed(() => (this.threads.value() ?? []).filter((t) => t.replies.length || t.member === null));
 

@@ -20,6 +20,16 @@ export interface ChannelFigures {
   reach: ChannelReach;
   lastPost: ChannelLastPost | null;
   unconfirmedPosts: number;
+  /** Those posts, newest first, with their figures (COM-005 FR .13). */
+  unconfirmed: UnconfirmedPostFigures[];
+}
+
+/** A post of the last 30 days that asks for confirmation and isn't confirmed by its whole audience. */
+export interface UnconfirmedPostFigures {
+  postId: string;
+  body: string;
+  createdAt: Date;
+  stats: ChannelPostStats;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -77,7 +87,7 @@ export async function managerFigures(
             requiresConfirmation: true,
             createdAt: { gte: since },
           },
-          select: { id: true, channelId: true },
+          select: { id: true, channelId: true, body: true, createdAt: true },
         })
       : Promise.resolve([]),
   ]);
@@ -101,8 +111,8 @@ export async function managerFigures(
     : [];
   const readsByPost = new Map<string, { userId: string; confirmedAt: Date | null }[]>();
   for (const r of reads) readsByPost.set(r.postId, [...(readsByPost.get(r.postId) ?? []), r]);
-  const askingByChannel = new Map<string, string[]>();
-  for (const p of askingPosts) askingByChannel.set(p.channelId, [...(askingByChannel.get(p.channelId) ?? []), p.id]);
+  const askingByChannel = new Map<string, typeof askingPosts>();
+  for (const p of askingPosts) askingByChannel.set(p.channelId, [...(askingByChannel.get(p.channelId) ?? []), p]);
 
   for (const c of channels) {
     const studentIds = c.audienceStudents
@@ -118,6 +128,10 @@ export async function managerFigures(
       return { audience: audience.size, read: mine.length, confirmed: mine.filter((r) => r.confirmedAt).length };
     };
 
+    const unconfirmed = (askingByChannel.get(c.id) ?? [])
+      .map((p) => ({ postId: p.id, body: p.body, createdAt: p.createdAt, stats: statsOf(p.id) }))
+      .filter((p) => p.stats.confirmed < p.stats.audience)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
     const last = lastPosts.get(c.id);
     figures.set(c.id, {
       reach: {
@@ -125,10 +139,8 @@ export async function managerFigures(
         parents: c.audienceParents ? parentIds.length : null,
       },
       lastPost: last ? { author: last.author, requiresConfirmation: last.requiresConfirmation, stats: statsOf(last.id) } : null,
-      unconfirmedPosts: (askingByChannel.get(c.id) ?? []).filter((id) => {
-        const stats = statsOf(id);
-        return stats.confirmed < stats.audience;
-      }).length,
+      unconfirmedPosts: unconfirmed.length,
+      unconfirmed,
     });
   }
   return figures;

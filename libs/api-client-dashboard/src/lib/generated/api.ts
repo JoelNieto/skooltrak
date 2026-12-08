@@ -53,6 +53,7 @@ import type {
   CheckoutStoreInput,
   ClassGroupsControllerCountParams,
   ClassGroupsControllerFindAllParams,
+  CommunicationControllerAttentionParams,
   CommunicationControllerDirectSchoolsParams,
   CommunicationControllerDirectTeachersParams,
   CommunicationControllerRecentParams,
@@ -7878,6 +7879,42 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
 
     return this.http.get<TData>(
       `/api/v1/communication/channels/recent`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
+    );
+  }
+
+/**
+ * @summary Replies waiting for an answer and posts to confirm, for managers (COM-005 FR .13)
+ */
+ communicationControllerAttention<TData = void>(params?: CommunicationControllerAttentionParams, options?: HttpClientBodyOptions): Observable<TData>;
+ communicationControllerAttention<TData = void>(params?: CommunicationControllerAttentionParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ communicationControllerAttention<TData = void>(params?: CommunicationControllerAttentionParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  communicationControllerAttention<TData = void>(
+    params?: CommunicationControllerAttentionParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/communication/channels/attention`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/communication/channels/attention`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/communication/channels/attention`,{
     ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
         params: filteredParams,}

@@ -5,7 +5,7 @@
 | **FRD** | [COM-005](../frd/COM-005-channels-redesign.md) |
 | **Implements** | FR-COM-005.13; BR-COM-005.6 |
 | **Status** | Proposed |
-| **Branch** | `feat/COM-005-S05-attention-panel` |
+| **Branch** | `claude/COM-005-S05-attention-panel` |
 | **Estimate** | 1.5 days |
 | **Design** | [Canales — rediseño, composer y vista en inicio](https://claude.ai/artifact/RpAfe8gMEHeKj3eN5mi1Ts) |
 

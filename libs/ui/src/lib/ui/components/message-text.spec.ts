@@ -63,8 +63,10 @@ describe('lib-message-text', () => {
 
   it('does not draw keys that are not in the mentions, inside a URL or glued to other letters', () => {
     const { root, links } = setup('MAT7-13 XMAT7-12 MAT7-12a https://x.test/MAT7-12', [FULL]);
-    expect(links).toHaveLength(0);
-    expect(root.textContent).toBe('MAT7-13 XMAT7-12 MAT7-12a https://x.test/MAT7-12');
+    // The URL is an ordinary link (it shows without its scheme), not a chip.
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['https://x.test/MAT7-12']);
+    expect(links[0].classList.contains('badge')).toBe(false);
+    expect(root.textContent).toBe('MAT7-13 XMAT7-12 MAT7-12a x.test/MAT7-12');
   });
 
   it('never interprets the body as HTML', () => {
@@ -81,6 +83,94 @@ describe('lib-message-text', () => {
 
   it('renders the plain body when there are no mentions at all', () => {
     expect(setup('Hola MAT7-12', undefined).root.textContent).toBe('Hola MAT7-12');
+  });
+
+  describe('formats (COM-005-S01)', () => {
+    const html = (root: HTMLElement) => root.innerHTML.replace(/<!--[\s\S]*?-->/g, '').replace(/ ng-reflect-[a-z-]+="[^"]*"/g, '');
+
+    it('draws bold and a bulleted list from the first scenario @FR-COM-005.1 @BR-COM-005.1', () => {
+      const { root } = setup('**Gira al Biomuseo**, viernes 12.\nTraer:\n- Permiso firmado\n- B/. 8.00');
+      expect(root.querySelector('strong')?.textContent).toBe('Gira al Biomuseo');
+      expect(root.querySelector('p')?.textContent).toBe('Gira al Biomuseo, viernes 12.\nTraer:');
+      const items = Array.from(root.querySelectorAll('ul > li')).map((li) => li.textContent);
+      expect(items).toEqual(['Permiso firmado', 'B/. 8.00']);
+      expect(root.querySelector('ul')?.classList.contains('list-disc')).toBe(true);
+    });
+
+    it('draws numbered lists from their first number @FR-COM-005.1', () => {
+      const { root } = setup('3. tres\n4. cuatro');
+      const list = root.querySelector('ol') as HTMLOListElement;
+      expect(list.getAttribute('start')).toBe('3');
+      expect(list.classList.contains('list-decimal')).toBe(true);
+      expect(Array.from(list.querySelectorAll('li')).map((li) => li.textContent)).toEqual(['tres', 'cuatro']);
+    });
+
+    it('draws italic, and both together @FR-COM-005.1', () => {
+      const { root } = setup('*hola* _tú_ ***todo***');
+      expect(Array.from(root.querySelectorAll('em')).map((e) => e.textContent)).toEqual(['hola', 'tú', 'todo']);
+      expect(root.querySelector('strong > em')?.textContent).toBe('todo');
+    });
+
+    it('shows unpaired markers and escapes as typed, hiding the backslashes @FR-COM-005.1 @BR-COM-005.1', () => {
+      const { root } = setup('2 * 3 * 4\n\\*no\\* es cursiva');
+      expect(root.textContent).toBe('2 * 3 * 4\n*no* es cursiva');
+      expect(root.querySelector('em, strong')).toBeNull();
+    });
+
+    it('draws safe links that open in a new tab, and a bare link without its scheme @FR-COM-005.1 @BR-COM-005.1', () => {
+      const { root, links } = setup('[Biomuseo](https://biomuseo.org) javascript:alert(1) https://example.com/x');
+      expect(links).toHaveLength(2);
+      expect(links[0].textContent).toBe('Biomuseo');
+      expect(links[0].getAttribute('href')).toBe('https://biomuseo.org');
+      expect(links[0].getAttribute('target')).toBe('_blank');
+      expect(links[0].getAttribute('rel')).toBe('noopener noreferrer');
+      expect(links[1].textContent).toBe('example.com/x');
+      expect(links[1].getAttribute('href')).toBe('https://example.com/x');
+      expect(root.textContent).toBe('Biomuseo javascript:alert(1) example.com/x');
+    });
+
+    it('never makes a link for other schemes @FR-COM-005.1 @BR-COM-005.1', () => {
+      const { root, links } = setup('[x](javascript:alert(1)) [y](data:text/html,hi) [z](/relativo)');
+      expect(links).toHaveLength(0);
+      expect(root.textContent).toBe('[x](javascript:alert(1)) [y](data:text/html,hi) [z](/relativo)');
+      expect(root.querySelector('[href]')).toBeNull();
+    });
+
+    it('a link inside bold is a bold link @FR-COM-005.1', () => {
+      const { links } = setup('**[Biomuseo](https://biomuseo.org)**');
+      expect(links[0].querySelector('strong')?.textContent).toBe('Biomuseo');
+    });
+
+    it('draws a chip inside bold text as just the chip @FR-COM-005.1', () => {
+      const { root, links } = setup('**Repasen** MAT7-12 y **MAT7-12 hoy**', [FULL]);
+      expect(root.querySelector('strong')?.textContent).toBe('Repasen');
+      expect(links.filter((a) => a.classList.contains('badge'))).toHaveLength(2);
+      expect(links[0].textContent?.trim()).toBe('MAT7-12 · Guía 4: fracciones');
+      expect(links[0].querySelector('strong')).toBeNull();
+      expect(root.textContent).toBe('Repasen MAT7-12 · Guía 4: fracciones y MAT7-12 · Guía 4: fracciones hoy');
+    });
+
+    it('chips inside a list item @FR-COM-005.1', () => {
+      const { root, links } = setup('- Hacer MAT7-12', [FULL]);
+      expect(links).toHaveLength(1);
+      expect(root.querySelector('li')?.textContent).toBe('Hacer MAT7-12 · Guía 4: fracciones');
+    });
+
+    it('HTML stays text and nothing is injected @FR-COM-005.1 @BR-COM-005.1', () => {
+      const { root } = setup('<b>hola</b> **x** <script>alert(1)</script> [a](https://x.org)');
+      expect(root.querySelector('b, script')).toBeNull();
+      expect(root.textContent).toBe('<b>hola</b> x <script>alert(1)</script> a');
+      expect(html(root)).toContain('&lt;b&gt;hola&lt;/b&gt;');
+    });
+
+    it('keeps whitespace and line breaks exactly, including blank lines @FR-COM-005.1', () => {
+      const { root } = setup('  a  **b**\n\n   c\t d  \n\n- uno');
+      expect(root.querySelector('p')?.textContent).toBe('  a  b\n\n   c\t d  \n\n');
+    });
+
+    it('has no markup for an empty body', () => {
+      expect(setup('').root.querySelector('p, ul, ol')).toBeNull();
+    });
   });
 
   describe('link builder (ACA-003-S04)', () => {

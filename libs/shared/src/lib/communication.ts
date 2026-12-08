@@ -3,6 +3,7 @@
  * There are exactly two ways to communicate: channels (one-to-many) and direct messages
  * (staff ↔ parent). Dates are ISO strings.
  */
+import { plainText } from './message-format';
 
 /** Every channel level. ASSIGNMENT channels are created with their assignment only (BR-COM-003.10). */
 export const CHANNEL_SCOPES = ['ORGANIZATION', 'SCHOOL', 'STUDY_PLAN', 'CLASS_GROUP', 'COURSE', 'ASSIGNMENT'] as const;
@@ -408,7 +409,11 @@ export function personName(u: { name?: string | null; firstName?: string | null;
   return u.name?.trim() || [u.firstName, u.lastName].filter(Boolean).join(' ').trim() || '—';
 }
 
+/**
+ * A message or post body as one line for lists and notifications: formatting markers removed first
+ * (COM-005 BR .2 `plainText`), then whitespace flattened and the text cut to `length`.
+ */
 export function preview(body: string, length = 120): string {
-  const flat = body.replace(/\s+/g, ' ').trim();
+  const flat = plainText(body).replace(/\s+/g, ' ').trim();
   return flat.length > length ? `${flat.slice(0, length - 1)}…` : flat;
 }

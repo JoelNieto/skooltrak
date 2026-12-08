@@ -72,6 +72,15 @@ describe('parent notifications', () => {
       });
     });
 
+    it('copies the message without formatting markers @BR-COM-005.2', async () => {
+      const d = db();
+      d.directConversation.findUnique.mockResolvedValue(conversation({ messages: [{ body: '**Mañana** traer:\n- [Permiso](https://x.org/p)' }] }));
+      await notifyDirectMessage(d as never, 'c1', 'u-tomas');
+      expect(d.notification.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ message: 'Sobre Ana Méndez: Mañana traer: Permiso' }),
+      });
+    });
+
     it('updates the unread one instead of piling up, and never names who answered the school inbox', async () => {
       const d = db();
       d.directConversation.findUnique.mockResolvedValue(conversation({ kind: 'SCHOOL_INBOX', student: null }));

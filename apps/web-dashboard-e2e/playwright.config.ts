@@ -104,7 +104,7 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['chromium'],
       testMatch: /\.after\.spec\.ts$/,
-      testIgnore: [/\/mobile\//, /assignment-(channels|keys|mentions|suggestions)\.after\.spec\.ts$/, /finance-(payments|checkout|void)\.after\.spec\.ts$/],
+      testIgnore: [/\/mobile\//, /assignment-(channels|keys|mentions|suggestions)\.after\.spec\.ts$/, /formatted-text\.after\.spec\.ts$/, /finance-(payments|checkout|void)\.after\.spec\.ts$/],
     },
     // COM-003-S02 creates assignment Q&A channels on the teacher's course, which the course page's
     // Canales tab counts (ACA-001 FR .29); it runs once `after` is done so those counts stay stable.
@@ -145,6 +145,14 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['after-assignments', 'mobile-after'],
       testMatch: /assignment-(mentions|suggestions)\.after\.spec\.ts$/,
+    },
+    // COM-005-S01's formatted-text spec creates a channel the student lists; it runs with the other
+    // specs that write messages.
+    {
+      name: 'after-formatted-text',
+      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['after-assignments'],
+      testMatch: /formatted-text\.after\.spec\.ts$/,
     },
     // ACA-003-S04: Paula's app shows the chips of a direct message the teacher writes to her. Paula's
     // messages are counted by the other mobile specs, so it runs after `mobile-after` and the

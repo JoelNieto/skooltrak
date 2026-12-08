@@ -1,4 +1,4 @@
-import { gradeText, ORG_PARAM, personName } from '@/shared';
+import { gradeText, ORG_PARAM, personName, plainText } from '@/shared';
 import { PrismaService } from '../prisma.service';
 import { audienceMembers, channelStudentWhere } from '../communication/channel-audience';
 
@@ -102,7 +102,7 @@ export async function notifyDirectMessage(db: Db, conversationId: string, sender
   const about = conversation.student ? `Sobre ${childName(conversation.student)}: ` : '';
   const content = {
     title: `Mensaje de ${from}`,
-    message: `${about}${snippet(conversation.messages[0]?.body ?? '')}`,
+    message: `${about}${snippet(plainText(conversation.messages[0]?.body ?? ''))}`,
     createdAt: new Date(),
   };
   if (last) {
@@ -178,7 +178,7 @@ export async function notifyConfirmationPost(db: Db, postId: string): Promise<nu
         recipientId: m.userId,
         type: PARENT_NOTIFICATION.CHANNEL_CONFIRMATION,
         title: `Confirma la lectura en «${channel.name}»`,
-        message: snippet(post.body),
+        message: snippet(plainText(post.body)),
         relatedId: post.id,
         organizationId: channel.organizationId,
         studentId: mine.length === 1 ? mine[0] : null,

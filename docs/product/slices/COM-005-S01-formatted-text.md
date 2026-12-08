@@ -4,8 +4,8 @@
 |---|---|
 | **FRD** | [COM-005](../frd/COM-005-channels-redesign.md) |
 | **Implements** | FR-COM-005.1 .2; BR-COM-005.1 .2 |
-| **Status** | Ready |
-| **Branch** | `feat/COM-005-S01-formatted-text` |
+| **Status** | Ready for review (#213) |
+| **Branch** | `claude/confident-hypatia-3e4gfo` |
 | **Estimate** | 2 days |
 | **Design** | [Canales — rediseño, composer y vista en inicio](https://claude.ai/artifact/RpAfe8gMEHeKj3eN5mi1Ts) |
 

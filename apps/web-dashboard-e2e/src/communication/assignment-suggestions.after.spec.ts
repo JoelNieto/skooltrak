@@ -103,8 +103,11 @@ test.describe('The teacher in a course channel @FR-ACA-003.8', () => {
 
     const rows = await names(options(page));
     expect(rows.length).toBeLessThanOrEqual(8);
-    // Rows show the key, the title and the course.
-    expect(rows).toContain(rowName(KEY, TITLE, COURSE));
+    // Rows show the key, the title and the course. Which 8 depends on how many assignments the course has by
+    // now (specs that run beside this project add some, dated later than the seeded one), so the seeded
+    // "Proyecto E2E" is looked up by its key and title in the next test, not expected among the first 8.
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) expect(row).toMatch(/^[A-Z0-9]+-\d+, .+, .+$/);
     // The channel's course comes first: no row of the other teacher's course before one of this course.
     const courseOf = (row: string) => row.split(', ').pop();
     const firstOther = rows.findIndex((r) => courseOf(r) !== COURSE);
@@ -161,6 +164,9 @@ test.describe('The teacher in a course channel @FR-ACA-003.8', () => {
     await expect(message).toHaveText('#proy');
 
     await message.fill('');
+    // `fill('')` is applied by the editor asynchronously. Typing "#" before it has processed the deletion
+    // reads as the same "#" Esc closed, and the list stays shut: wait until the editor shows its placeholder.
+    await expect(message.locator('p.is-editor-empty')).toHaveCount(1);
     await message.pressSequentially('#zzz');
     await expect(page.getByText(EMPTY)).toBeVisible();
     await message.press('Space');
@@ -192,9 +198,14 @@ test.describe('The parent writing to the teacher @FR-ACA-003.8', () => {
     await message.pressSequentially('#');
     await expect(options(page).first()).toBeVisible();
     const rows = await names(options(page));
-    expect(rows).toContain(rowName(KEY, TITLE, COURSE));
+    expect(rows.length).toBeGreaterThan(0);
     // "Tarea 8° E2E" is dated for 8°A only, a group of none of Paula's children.
     expect(rows.some((r) => r.startsWith(`${OTHER_KEY},`))).toBe(false);
+    // Her child's assignment is listed (searched by title: the first 8 of "#" depend on the course's newest ones).
+    await message.fill('');
+    await message.pressSequentially('#proyecto');
+    await expect(options(page).filter({ hasText: TITLE }).first()).toBeVisible();
+    expect(await names(options(page))).toContain(rowName(KEY, TITLE, COURSE));
     await message.fill('');
     await message.pressSequentially('#cie');
     await expect(page.getByText(EMPTY)).toBeVisible();

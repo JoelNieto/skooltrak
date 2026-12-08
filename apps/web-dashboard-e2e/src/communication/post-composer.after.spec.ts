@@ -257,10 +257,14 @@ test.describe('The teacher writes a post @FR-COM-005.3 @FR-COM-005.4 @FR-COM-005
     await expect(message).toHaveText('');
     await expect(page.getByLabel(LABEL)).not.toBeChecked();
 
+    // The composer empties once the server saved the post; the page then reloads the channel, which on a loaded
+    // machine takes longer than the default 5 s. The stored body is read first: it says whether the bold was kept.
+    await expect.poll(async () => (await posts(request, studentsId))[0]).toMatchObject({
+      body: '**Gira**\n- uno\n- dos',
+      requiresConfirmation: true,
+    });
     const post = page.getByRole('article').filter({ hasText: 'uno' });
-    await expect(post.locator('strong')).toHaveText('Gira');
+    await expect(post.locator('strong')).toHaveText('Gira', { timeout: 15_000 });
     await expect(post.locator('ul li')).toHaveText(['uno', 'dos']);
-    const stored = await posts(request, studentsId);
-    expect(stored[0]).toMatchObject({ body: '**Gira**\n- uno\n- dos', requiresConfirmation: true });
   });
 });

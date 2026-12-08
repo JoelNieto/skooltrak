@@ -77,7 +77,7 @@ test.describe('as the teacher', () => {
     await expect(anaRow(page).locator(`ui-avatar img[src="${PAULA_IMAGE}"]`)).toBeVisible();
 
     await anaRow(page).click();
-    await expect(page.getByRole('heading', { name: parentName })).toBeVisible();
+    await expect(page.locator('section header').getByRole('heading', { name: parentName })).toBeVisible();
     await expect(page.locator('header').locator(`ui-avatar img[src="${PAULA_IMAGE}"]`)).toBeVisible();
 
     // Each message is a row: [avatar or spacer] + bubble. The first of Paula's run has her avatar and name.

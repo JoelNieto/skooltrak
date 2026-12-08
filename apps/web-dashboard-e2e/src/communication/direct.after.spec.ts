@@ -35,7 +35,7 @@ test.describe('Direct messages', () => {
       await page.getByRole('searchbox', { name: 'Buscar estudiante o acudiente' }).fill('Beto');
       await page.getByRole('listitem').filter({ hasText: 'Beto' }).getByRole('button', { name: parentName }).click();
 
-      await expect(page.getByRole('heading', { name: parentName })).toBeVisible();
+      await expect(page.locator('section header').getByRole('heading', { name: parentName })).toBeVisible();
       await expect(page.getByText('Sobre Beto E2E').first()).toBeVisible();
       await page.getByRole('textbox', { name: 'Escribe un mensaje…' }).fill('Beto entregó un trabajo excelente hoy.');
       await page.getByRole('textbox', { name: 'Escribe un mensaje…' }).press('Enter');
@@ -75,7 +75,7 @@ test.describe('Direct messages', () => {
       await picker.getByRole('textbox', { name: 'Mensaje' }).fill('¿Beto puede entregar el proyecto el lunes?');
       await picker.getByRole('button', { name: 'Enviar' }).click();
 
-      await expect(page.getByRole('heading', { name: teacherName })).toBeVisible();
+      await expect(page.locator('section header').getByRole('heading', { name: teacherName })).toBeVisible();
       await expect(page.getByText('Sobre Beto E2E').first()).toBeVisible();
       await expect(page.getByRole('paragraph').filter({ hasText: '¿Beto puede entregar el proyecto el lunes?' })).toBeVisible();
       // Same teacher, parent and child: the teacher's conversation, not a second one.

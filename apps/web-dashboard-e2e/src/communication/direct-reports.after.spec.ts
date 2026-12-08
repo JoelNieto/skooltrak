@@ -60,6 +60,7 @@ test.describe('as the parent', () => {
 
   test('reports the conversation from Detalles, in a dialog on the same page @FR-COM-003.20 @FR-COM-006.7 @FR-COM-006.8 @FR-COM-006.11', async ({
     page,
+    request,
   }) => {
     await page.goto(`/communication/direct/${conversationId}`);
     await expect(page.getByRole('paragraph').filter({ hasText: MESSAGE })).toBeVisible();
@@ -71,7 +72,11 @@ test.describe('as the parent', () => {
     await expect(details).toHaveAttribute('aria-expanded', 'true');
     const panel = page.getByTestId('details-content');
     await expect(panel.getByTestId('started-by')).toContainText('Iniciada por');
-    await expect(panel.getByTestId('message-count')).toHaveText('1 mensaje');
+    // The conversation is shared with other specs, so the count comes from the API.
+    const detail = await request.get(`${API}/direct/${conversationId}`, { headers: await bearer(request, 'parent') });
+    expect(detail.ok(), await detail.text()).toBeTruthy();
+    const { messageCount } = (await detail.json()) as { messageCount: number };
+    await expect(panel.getByTestId('message-count')).toHaveText(`${messageCount} ${messageCount === 1 ? 'mensaje' : 'mensajes'}`);
 
     // Escape closes the dialog and focus goes back to the button that opened it.
     const open = page.getByRole('button', { name: 'Reportar conversación' });

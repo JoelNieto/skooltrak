@@ -135,7 +135,7 @@ test('the row falls back to initials, with no broken image, when the photo does 
   await expect(avatar.locator('img')).toHaveCount(0);
 });
 
-test('the bar shows the photo and "Sobre {student} · {group}", and the first message of a run carries the avatar @FR-COM-006.1 @FR-COM-006.2', async ({
+test('the bar shows the photo and "Sobre {student} · {label}", and the first message of a run carries the avatar @FR-COM-006.1 @FR-COM-006.2 @FR-COM-006.14', async ({
   page,
 }) => {
   const list = await mensajes(page);
@@ -143,7 +143,8 @@ test('the bar shows the photo and "Sobre {student} · {group}", and the first me
   const bar = page.locator('mob-thread-bar');
   await expect(bar.getByRole('heading', { name: teacherName })).toBeVisible();
   await expect(bar.locator(`mob-row-avatar img[src="${TOMAS_IMAGE}"]`)).toBeVisible();
-  await expect(bar).toContainText(`Sobre ${ana} · ${data.classGroups.related}`);
+  // COM-006 FR .14: the line carries the counterpart's label (Tomás teaches Ana the maths course).
+  await expect(bar).toContainText(`Sobre ${ana} · ${data.courses.teacherOwn.name}`);
 
   const thread = page.getByRole('log', { name: 'Mensajes' });
   const message = (text: string) => thread.locator('[data-message]').filter({ hasText: text });

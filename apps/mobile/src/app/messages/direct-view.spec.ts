@@ -221,6 +221,26 @@ describe('DirectView (MOB-003-S03)', () => {
       expect(bare.querySelector('mob-thread-bar .sub')?.textContent).not.toContain('6.° A');
     });
 
+    it('@FR-COM-006.14 the bar says "Sobre {student} · {label}" when the counterpart has a label', async () => {
+      const el = await open(conversation({ student: sofia, counterpartLabel: 'Consejero/a de 6.° A, Ciencias' }));
+      expect(el.querySelector('mob-thread-bar .sub')?.textContent?.trim()).toBe('Sobre Sofía Herrera · Consejero/a de 6.° A, Ciencias');
+      expect(el.querySelector('mob-thread-bar mob-row-avatar')).not.toBeNull();
+    });
+
+    it('@FR-COM-006.14 the school inbox keeps its subject and the category is not repeated in the line', async () => {
+      const el = await open(
+        conversation({
+          kind: 'SCHOOL_INBOX',
+          subject: 'Constancia de estudios',
+          counterpartLabel: 'Documentos',
+          counterpart: { id: 'school-staff', name: 'Personal de la escuela', imageUrl: null, color: null },
+          student: sofia,
+        }),
+      );
+      expect(el.querySelector('mob-thread-bar .sub')?.textContent).toContain('Constancia de estudios · Sobre Sofía Herrera · 6.° A');
+      expect(el.querySelector('mob-thread-bar .sub')?.textContent).not.toContain('Documentos');
+    });
+
     it('@FR-COM-006.3 a parent’s inbox conversation shows the school’s crest in the bar and on the other side’s messages', async () => {
       const el = await open(
         conversation({
@@ -340,6 +360,70 @@ describe('DirectView (MOB-003-S03)', () => {
       await settle();
       http.expectNone(URL);
       expect(bubbles(el)).toHaveLength(2);
+    });
+  });
+
+  describe('Detalles (COM-006 FR .14, BR .4, .6)', () => {
+    const bar = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('mob-thread-bar [data-testid="details-open"]');
+
+    it('the bar is a button with aria-haspopup, aria-expanded and aria-controls that opens the sheet', async () => {
+      const el = await open(conversation({ counterpartLabel: 'Matemáticas' }));
+      const button = bar(el);
+      expect(button).not.toBeNull();
+      expect(button?.getAttribute('aria-haspopup')).toBe('dialog');
+      expect(button?.getAttribute('aria-expanded')).toBe('false');
+      expect(button?.getAttribute('aria-controls')).toBe('direct-details');
+      expect(el.querySelector('#direct-details')).not.toBeNull();
+      // The title is still the page's heading, and the button names whom it is about.
+      expect(el.querySelector('mob-thread-bar h1')?.textContent?.trim()).toBe('Tomás Docente');
+      expect(button?.getAttribute('aria-label')).toBe('Detalles de Tomás Docente');
+      expect(el.querySelector('dialog[open]')).toBeNull();
+
+      button?.click();
+      await settle();
+      expect(bar(el)?.getAttribute('aria-expanded')).toBe('true');
+      const dialog = el.querySelector('dialog[open]');
+      expect(dialog?.textContent).toContain('Detalles');
+      expect(dialog?.querySelector('[data-testid="details-name"]')?.textContent?.trim()).toBe('Tomás Docente');
+      expect(dialog?.querySelector('[data-testid="counterpart-label"]')?.textContent?.trim()).toBe('Matemáticas');
+    });
+
+    it('Listo closes the sheet and the bar is collapsed again, with no request', async () => {
+      const el = await open(conversation());
+      bar(el)?.click();
+      await settle();
+      el.querySelector<HTMLButtonElement>('[data-testid="details-done"]')?.click();
+      await settle();
+      expect(bar(el)?.getAttribute('aria-expanded')).toBe('false');
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      expect(el.querySelector('dialog[open]')).toBeNull();
+    });
+
+    it('a report sent from the sheet marks the conversation as reported, without reading it again', async () => {
+      const el = await open(conversation());
+      bar(el)?.click();
+      await settle();
+      el.querySelector<HTMLButtonElement>('[data-testid="report-open"]')?.click();
+      await settle();
+      el.querySelector<HTMLButtonElement>('ui-option-row button[role="radio"]')?.click();
+      await settle();
+      el.querySelector<HTMLButtonElement>('[data-testid="report-send"]')?.click();
+      await settle();
+      const req = http.expectOne(`${URL}/report`);
+      expect(req.request.body).toEqual({ reason: 'Lenguaje inapropiado' });
+      req.flush({});
+      await settle();
+      http.expectNone(URL);
+      expect(el.querySelector('[data-testid="details-reported"]')?.textContent).toContain('Reportada');
+      expect(el.querySelector('[data-testid="report-open"]')).toBeNull();
+    });
+
+    it('a conversation that is already reported shows Reportada from the start', async () => {
+      const el = await open(conversation({ reported: true }));
+      bar(el)?.click();
+      await settle();
+      expect(el.querySelector('[data-testid="details-reported"]')).not.toBeNull();
+      expect(el.querySelector('[data-testid="report-open"]')).toBeNull();
     });
   });
 

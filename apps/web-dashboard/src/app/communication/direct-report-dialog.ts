@@ -1,20 +1,9 @@
 import { Alert, Button, OptionGroup, OptionRow, Sheet, SheetFooter, Toast, UiField, UiInput } from '#/ui';
+import { composeReason, OTHER_REASON, REPORT_REASONS, REPORT_TEXT_MAX } from '@/shared';
 import { Component, computed, inject, input, model, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { errorMessage } from './channel-form';
 import { CommunicationApi } from './communication-api';
-
-/** COM-006 FR .8: what the dialog offers; the chosen label is what the server stores (Q4). */
-export const REPORT_REASONS = ['Lenguaje inapropiado', 'Acoso o amenazas', 'Otro motivo'] as const;
-export const OTHER_REASON: (typeof REPORT_REASONS)[number] = 'Otro motivo';
-/** BR .6: the free text is at most this long, so the label and the text always fit the API's 1000. */
-export const REPORT_TEXT_MAX = 500;
-
-/** BR .6: `reason` is the option's label, followed by `": "` and the text when there is one. */
-export function composeReason(label: string, text: string): string {
-  const note = text.trim();
-  return note ? `${label}: ${note}` : label;
-}
 
 /**
  * COM-006 FR .8: *Reportar conversación* as a dialog (`ui-sheet`): "¿Qué pasó?", an optional "Cuéntanos

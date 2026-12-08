@@ -567,3 +567,15 @@ export function preview(body: string, length = 120): string {
   const flat = plainText(body).replace(/\s+/g, ' ').trim();
   return flat.length > length ? `${flat.slice(0, length - 1)}…` : flat;
 }
+
+/** COM-006 FR .8, .14: what the report form offers (web dialog and phone sheet); the chosen label is what the server stores (Q4). */
+export const REPORT_REASONS = ['Lenguaje inapropiado', 'Acoso o amenazas', 'Otro motivo'] as const;
+export const OTHER_REASON: (typeof REPORT_REASONS)[number] = 'Otro motivo';
+/** BR .6: the free text is at most this long, so the label and the text always fit the API's 1000. */
+export const REPORT_TEXT_MAX = 500;
+
+/** BR .6: `reason` is the option's label, followed by `": "` and the text when there is one. */
+export function composeReason(label: string, text: string): string {
+  const note = text.trim();
+  return note ? `${label}: ${note}` : label;
+}

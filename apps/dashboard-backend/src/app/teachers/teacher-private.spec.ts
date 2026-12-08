@@ -316,7 +316,7 @@ describe('the private routes', () => {
 
   it('pass the caller and the id of the URL to the service', async () => {
     const service = { findPrivate: jest.fn(async () => ({})), updatePrivate: jest.fn(async () => ({})) };
-    const c = new TeachersController(service as never, {} as never);
+    const c = new TeachersController(service as never, {} as never, {} as never);
     const req = { user: { userId: 'u', role: 'TEACHER', organizationId: 'org-1' } } as never;
     await c.findPrivate(req, 'T1');
     await c.updatePrivate(req, 'T1', { phoneNumber: '1' });

@@ -24,6 +24,8 @@ import { UpdateOwnTeacherInput } from './dto/update-own-teacher.input';
 import { UpdateTeacherInput } from './dto/update-teacher.input';
 import { UpdateTeacherPrivateInput } from './dto/update-teacher-private.input';
 import { UpdateTeacherEducationInput } from './dto/update-teacher-education.input';
+import { TeacherSummary } from './entities/teacher-summary.entity';
+import { TeacherSummaryService } from './teacher-summary.service';
 import { TEACHER_ORG_DENIED, TeachersService } from './teachers.service';
 
 function enrichTeacher(t: {
@@ -60,6 +62,7 @@ export class TeachersController {
   constructor(
     private readonly teachersService: TeachersService,
     private readonly prisma: PrismaService,
+    private readonly summaryService: TeacherSummaryService,
   ) {}
 
   @Post()
@@ -116,6 +119,15 @@ export class TeachersController {
     return enrichTeacher(await this.teachersService.findOwn(req.user, as === 'family' ? 'family' : undefined));
   }
 
+  @Get('me/summary')
+  // Like `GET me`: the lookup is by the caller's own userId, so no permission is needed.
+  @RequirePermissions()
+  @ApiOperation({ summary: "The caller's own load stats, as GET /teachers/:id/summary returns them; 404 without a teacher profile" })
+  async mySummary(@Req() req: AuthenticatedRequest): Promise<TeacherSummary> {
+    const { teacherId, organizationId } = await this.teachersService.summaryTargetOwn(req.user);
+    return this.summaryService.summary(teacherId, organizationId);
+  }
+
   @Patch('me')
   // The teacher edits themself with no permission: the lookup is by the caller's own userId.
   @RequirePermissions()
@@ -132,6 +144,16 @@ export class TeachersController {
   async findOne(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     // The service filters by the caller's row of the matrix (PPL-001 BR .1); this only shapes the result.
     return enrichTeacher(await this.teachersService.findProfile(req.user, id));
+  }
+
+  @Get(':id/summary')
+  @ApiOperation({
+    summary:
+      "The profile's four load stats: weekly class hours, active courses, distinct students and submissions to grade (a stat that can't be computed is null). Admins, MANAGE_TEACHERS holders and the teacher themself; colleagues and family get 403",
+  })
+  async summary(@Req() req: AuthenticatedRequest, @Param('id') id: string): Promise<TeacherSummary> {
+    const { teacherId, organizationId } = await this.teachersService.summaryTarget(req.user, id);
+    return this.summaryService.summary(teacherId, organizationId);
   }
 
   @Get(':id/private')

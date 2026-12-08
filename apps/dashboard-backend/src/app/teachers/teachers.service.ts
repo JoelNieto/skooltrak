@@ -465,6 +465,25 @@ export class TeachersService {
   }
 
   /**
+   * `GET /teachers/:id/summary` (PPL-003-S05): who may read the load stats and for which organization. Decided by
+   * the `stats` section, so it can't drift from the profile's flag: admins, `MANAGE_TEACHERS` holders and the
+   * teacher themself; colleagues and family get 403, another organization 403 (404 when the teacher is missing).
+   */
+  async summaryTarget(user: AuthUserContext | undefined, id: string) {
+    const { sections, organizationId } = await this.resolveAccess(user, id);
+    if (!sections.stats) throw new ForbiddenException(TEACHER_NO_ACCESS);
+    return { teacherId: id, organizationId };
+  }
+
+  /** `GET /teachers/me/summary`: the caller's own teacher record, whatever their role. 404 without one. */
+  async summaryTargetOwn(user: AuthUserContext | undefined) {
+    const organizationId = requireOrganization(user);
+    const teacher = await this.prisma.teacher.findFirst({ where: { userId: user!.userId, organizationId }, select: { id: true } });
+    if (!teacher) throw new NotFoundException(NO_OWN_TEACHER);
+    return { teacherId: teacher.id, organizationId };
+  }
+
+  /**
    * Throws 403 unless the caller may open this teacher's profile (matrix row plus, for a family
    * member, the relationship of BR .3). Returns the row and, for family, the links.
    */
@@ -594,7 +613,8 @@ export class TeachersService {
               }),
         },
       },
-      subjects: family ? { where: { id: { in: family.subjectIds } } } : true,
+      // The preview has no guardian to link subjects to, so it stands in with all of them (PPL-003-S05); the real family view keeps the children-only rule.
+      subjects: family && !options.preview ? { where: { id: { in: family.subjectIds } } } : true,
     } satisfies Prisma.TeacherSelect;
 
     const teacher = await this.prisma.teacher.findUnique({ where: { id }, select });

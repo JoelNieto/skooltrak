@@ -8,7 +8,7 @@ import {
   TeacherSections,
 } from './teacher-sections';
 
-const full: TeacherSections = { photo: 'edit', private: 'full', birthday: 'full', workEmail: true, courses: 'all', edit: 'full' };
+const full: TeacherSections = { photo: 'edit', private: 'full', birthday: 'full', workEmail: true, courses: 'all', edit: 'full', stats: true };
 
 describe('hiddenTeacherSectionCount', () => {
   it('is zero for a caller who sees everything', () => {
@@ -23,8 +23,8 @@ describe('hiddenTeacherSectionCount', () => {
   });
 
   it('counts a colleague without VIEW_STAFF_PRIVATE as one and a family member as three', () => {
-    expect(hiddenTeacherSectionCount({ photo: 'view', private: 'none', birthday: 'dayMonth', workEmail: true, courses: 'all', edit: 'none' })).toBe(1);
-    expect(hiddenTeacherSectionCount({ photo: 'view', private: 'none', birthday: 'none', workEmail: false, courses: 'family', edit: 'none' })).toBe(3);
+    expect(hiddenTeacherSectionCount({ photo: 'view', private: 'none', birthday: 'dayMonth', workEmail: true, courses: 'all', edit: 'none', stats: false })).toBe(1);
+    expect(hiddenTeacherSectionCount({ photo: 'view', private: 'none', birthday: 'none', workEmail: false, courses: 'family', edit: 'none', stats: false })).toBe(3);
   });
 });
 

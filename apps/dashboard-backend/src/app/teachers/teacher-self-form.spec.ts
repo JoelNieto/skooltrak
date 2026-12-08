@@ -235,7 +235,7 @@ describe('PATCH /teachers/me — the BR .2 whitelist', () => {
 
   it('goes through the controller to the service with the caller', async () => {
     const service = { updateOwn: jest.fn(async () => ({ id: 'T1', firstName: 'A', middleName: null, fatherName: 'B', motherName: null })) };
-    const c = new TeachersController(service as never, {} as never);
+    const c = new TeachersController(service as never, {} as never, {} as never);
     await c.updateMine({ user: teacher } as never, { bio: 'Hola' });
     expect(service.updateOwn).toHaveBeenCalledWith(teacher, { bio: 'Hola' });
   });
@@ -250,7 +250,7 @@ describe('GET /teachers/me?as=family — Ver como familia (PPL-003-S04 FR .8)', 
   it('is the family row of the profile: viewer family, sections of family, no edit', async () => {
     const { me } = await preview();
     expect(me.viewer).toBe('family');
-    expect(me.sections).toEqual({ photo: 'view', private: 'none', birthday: 'none', workEmail: false, courses: 'family', edit: 'none' });
+    expect(me.sections).toEqual({ photo: 'view', private: 'none', birthday: 'none', workEmail: false, courses: 'family', edit: 'none', stats: false });
   });
 
   it('is the same sections even for a MANAGE_TEACHERS holder who is the teacher', async () => {
@@ -283,12 +283,20 @@ describe('GET /teachers/me?as=family — Ver como familia (PPL-003-S04 FR .8)', 
     expect(me.courses).toEqual([]);
     expect(me.courseRows).toEqual([]);
     expect(me.classGroups).toEqual([]);
-    expect(me.subjects).toEqual([]);
+    // The preview has no guardian to link subjects to: all of the teacher's subjects stand in (PPL-003-S05).
+    expect(me.subjects).toEqual([{ id: 'S1', name: 'Matemáticas' }]);
     expect(JSON.stringify(me)).not.toContain('enrollments');
     // The teacher's courses are not even asked for as staff: the select is the family one, and no guardian is looked up.
     const select = prisma.teacher.findUnique.mock.calls[prisma.teacher.findUnique.mock.calls.length - 1][0].select as { courses: { select: Record<string, unknown> } };
     expect(select.courses.select).not.toHaveProperty('enrollments');
     expect(prisma.student.findMany).not.toHaveBeenCalled();
+  });
+
+  it('shows all of the teacher\'s subjects, not an empty family link', async () => {
+    const { me, prisma } = await preview();
+    expect(me.subjects).toEqual(T1.subjects);
+    const select = prisma.teacher.findUnique.mock.calls[prisma.teacher.findUnique.mock.calls.length - 1][0].select as { subjects: unknown };
+    expect(select.subjects).toBe(true);
   });
 
   it('is never logged as a sensitive read', async () => {

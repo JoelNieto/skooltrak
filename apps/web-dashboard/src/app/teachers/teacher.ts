@@ -7,6 +7,7 @@ import { hiddenSectionsMessage } from '../core/hidden-sections';
 import { PersonPhoto } from '../core/person-photo';
 import { ProfilePhotoEditor } from '../core/profile-photo-editor';
 import { isValidId } from '../core/validators';
+import { TeacherStats } from './teacher-stats';
 import { OWN_PROFILE_ROUTE, PREVIEW_BACK, PREVIEW_BANNER, PREVIEW_COURSES_NOTE } from './teacher-own';
 import {
   courseMeta,
@@ -22,13 +23,14 @@ import {
   TeacherCourseRow,
   TeacherEducationRow,
   TeacherProfile,
+  TeacherSummary,
   teacherSubline,
   viewerCrumb,
 } from './teacher-layout';
 import { formatBirthday, hiddenTeacherSectionCount, TeacherSections } from './teacher-sections';
 
 /** Fallback while the profile loads: nothing is shown that the server did not allow. */
-const NO_SECTIONS: TeacherSections = { photo: 'view', private: 'none', birthday: 'none', workEmail: false, courses: 'family', edit: 'none' };
+const NO_SECTIONS: TeacherSections = { photo: 'view', private: 'none', birthday: 'none', workEmail: false, courses: 'family', edit: 'none', stats: false };
 
 /**
  * The teacher profile (PPL-003-S02 FR .1, .2, .4–.7): a header card, the office-hours strip and two columns
@@ -38,7 +40,7 @@ const NO_SECTIONS: TeacherSections = { photo: 'view', private: 'none', birthday:
  */
 @Component({
   selector: 'app-teacher',
-  imports: [Avatar, Badge, Breadcrumbs, Button, Card, CardBody, DatePipe, EmptyState, Icon, Loader, PersonPhoto, ProfilePhotoEditor, RouterLink],
+  imports: [Avatar, Badge, Breadcrumbs, Button, Card, CardBody, DatePipe, EmptyState, Icon, Loader, PersonPhoto, ProfilePhotoEditor, RouterLink, TeacherStats],
   template: `@defer {
       @if (teacherResource.hasValue() && teacherResource.value()?.id) {
         @let teacher = teacherResource.value()!;
@@ -132,6 +134,13 @@ const NO_SECTIONS: TeacherSections = { photo: 'view', private: 'none', birthday:
               <ui-icon name="clock" class="text-lg text-action" />
               <p><strong class="font-semibold">Horario de atención:</strong> {{ teacher.officeHours }}</p>
             </div>
+          }
+
+          @if (sections.stats) {
+            <app-teacher-stats [summary]="summaryResource.hasValue() ? summaryResource.value() : undefined" />
+            @if (summaryResource.error()) {
+              <p class="text-sm text-danger" role="alert">No se pudieron cargar los indicadores.</p>
+            }
           }
 
           <div class="flex flex-wrap items-start gap-6">
@@ -345,6 +354,12 @@ export default class Teacher {
   public photoResource = httpResource<{ url: string }>(() => {
     const id = this.teacherResource.value()?.id;
     return id ? `/api/v1/teachers/${id}/photo` : undefined;
+  });
+
+  /** The load stats (PPL-003-S05): asked for only when the server's `sections.stats` says this row may read them. */
+  public summaryResource = httpResource<TeacherSummary>(() => {
+    const teacher = this.teacherResource.value();
+    return teacher?.id && teacher.sections?.stats ? `/api/v1/teachers/${teacher.id}/summary` : undefined;
   });
 
   public avatarUrl = computed(() => (this.photoResource.hasValue() ? this.photoResource.value().url || null : null));

@@ -260,12 +260,12 @@ describe('teacher profile — title, education and employee code (PPL-003-S03)',
 
 describe('teacher profile — sections map (FR .5)', () => {
   it.each([
-    ['admin', callers.admin, { photo: 'edit', private: 'full', birthday: 'full', workEmail: true, courses: 'all', edit: 'full' }],
-    ['self', callers.self, { photo: 'edit', private: 'full', birthday: 'full', workEmail: true, courses: 'all', edit: 'self' }],
-    ['colleague', callers.colleague, { photo: 'view', private: 'none', birthday: 'none', workEmail: true, courses: 'all', edit: 'none' }],
-    ['colleague with VIEW_STAFF_PRIVATE', callers.colleagueWithPrivate, { photo: 'view', private: 'full', birthday: 'full', workEmail: true, courses: 'all', edit: 'none' }],
-    ['guardian', callers.guardian, { photo: 'view', private: 'none', birthday: 'none', workEmail: false, courses: 'family', edit: 'none' }],
-    ['student', callers.student, { photo: 'view', private: 'none', birthday: 'none', workEmail: false, courses: 'family', edit: 'none' }],
+    ['admin', callers.admin, { photo: 'edit', private: 'full', birthday: 'full', workEmail: true, courses: 'all', edit: 'full', stats: true }],
+    ['self', callers.self, { photo: 'edit', private: 'full', birthday: 'full', workEmail: true, courses: 'all', edit: 'self', stats: true }],
+    ['colleague', callers.colleague, { photo: 'view', private: 'none', birthday: 'none', workEmail: true, courses: 'all', edit: 'none', stats: false }],
+    ['colleague with VIEW_STAFF_PRIVATE', callers.colleagueWithPrivate, { photo: 'view', private: 'full', birthday: 'full', workEmail: true, courses: 'all', edit: 'none', stats: false }],
+    ['guardian', callers.guardian, { photo: 'view', private: 'none', birthday: 'none', workEmail: false, courses: 'family', edit: 'none', stats: false }],
+    ['student', callers.student, { photo: 'view', private: 'none', birthday: 'none', workEmail: false, courses: 'family', edit: 'none', stats: false }],
   ])('%s', async (_row, caller, sections) => {
     expect((await profile(caller)).sections).toEqual(sections);
   });
@@ -274,6 +274,15 @@ describe('teacher profile — sections map (FR .5)', () => {
     expect(teacherSectionsFor('family', [Perm.VIEW_STAFF_PRIVATE]).private).toBe('none');
     expect(teacherSectionsFor('self', []).private).toBe('full');
     expect(teacherSectionsFor('admin', []).private).toBe('full');
+  });
+
+  it('gives the stats flag to admin, self and a MANAGE_TEACHERS holder, never to a plain colleague or family (PPL-003-S05)', () => {
+    expect(teacherSectionsFor('admin').stats).toBe(true);
+    expect(teacherSectionsFor('self', []).stats).toBe(true);
+    expect(teacherSectionsFor('colleague', [Perm.MANAGE_TEACHERS]).stats).toBe(true);
+    expect(teacherSectionsFor('colleague', [Perm.VIEW_STAFF_PRIVATE]).stats).toBe(false);
+    expect(teacherSectionsFor('colleague', []).stats).toBe(false);
+    expect(teacherSectionsFor('family', [Perm.MANAGE_TEACHERS]).stats).toBe(false);
   });
 
   it('opens the birthday to a colleague only as day and month, and only when shared; never to family', () => {
@@ -722,7 +731,7 @@ describe('guardians open their children\'s teachers (PPL-001 decision 2026-12-07
 
   it("a guardian opens their child's teacher: family fields only", async () => {
     const p = await profile(callers.guardian);
-    expect(p.sections).toEqual({ photo: 'view', private: 'none', birthday: 'none', workEmail: false, courses: 'family', edit: 'none' });
+    expect(p.sections).toEqual({ photo: 'view', private: 'none', birthday: 'none', workEmail: false, courses: 'family', edit: 'none', stats: false });
     for (const field of PRIVATE) expect(p).not.toHaveProperty(field);
     expect(p.user).not.toHaveProperty('email');
     expect(ids(p.courses)).toEqual(['K1']);

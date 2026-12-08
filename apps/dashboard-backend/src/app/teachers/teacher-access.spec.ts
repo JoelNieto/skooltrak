@@ -46,7 +46,7 @@ function controller() {
     update: jest.fn(async () => ({ id: 'T1', firstName: 'A', fatherName: 'B' })),
     remove: jest.fn(async () => ({})),
   };
-  return { service, controller: new TeachersController(service as never, prisma as never) };
+  return { service, controller: new TeachersController(service as never, prisma as never, {} as never) };
 }
 
 describe('Teacher access', () => {
@@ -55,7 +55,7 @@ describe('Teacher access', () => {
       if (user.userId !== 'u-teach') throw new NotFoundException('No tienes un perfil docente.');
       return { id: 'T1', firstName: 'A', middleName: null, fatherName: 'B', motherName: null };
     });
-    const c = new TeachersController({ findOwn } as never, {} as never);
+    const c = new TeachersController({ findOwn } as never, {} as never, {} as never);
     const as = (userId: string, role: string, organizationId = 'org-1') => ({ user: { userId, role, organizationId } }) as never;
     // The sidebar and the profile page read only `id`: it stays at the top level.
     await expect(c.findMine(as('u-teach', 'TEACHER'))).resolves.toMatchObject({ id: 'T1', name: 'A B' });
@@ -65,7 +65,7 @@ describe('Teacher access', () => {
 
   it("GET me?as=family asks the service for the family preview; any other value is a 400", async () => {
     const findOwn = jest.fn(async () => ({ id: 'T1', firstName: 'A', middleName: null, fatherName: 'B', motherName: null, coursesSample: true }));
-    const c = new TeachersController({ findOwn } as never, {} as never);
+    const c = new TeachersController({ findOwn } as never, {} as never, {} as never);
     const req = { user: { userId: 'u-teach', role: 'TEACHER', organizationId: 'org-1' } } as never;
     await expect(c.findMine(req, 'family')).resolves.toMatchObject({ coursesSample: true });
     expect(findOwn).toHaveBeenCalledWith(expect.anything(), 'family');

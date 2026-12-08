@@ -27,6 +27,8 @@ export interface TeacherSections {
    * fields, `TEACHER_SELF_FIELDS`) or `none`. The UI renders the form from this, not from roles.
    */
   edit: 'full' | 'self' | 'none';
+  /** The load stats row (PPL-003-S05): admins, `MANAGE_TEACHERS` holders and the teacher themself; never family. */
+  stats: boolean;
 }
 
 const ADMIN_ROLES = new Set(['ORG_ADMIN', 'ADMIN', 'SYSADMIN']);
@@ -42,9 +44,9 @@ export function teacherSectionsFor(row: TeacherRow, permissions: readonly string
   const manages = row === 'admin' || permissions.includes(Perm.MANAGE_TEACHERS);
   switch (row) {
     case 'admin':
-      return { photo: 'edit', private: 'full', birthday: 'full', workEmail: true, courses: 'all', edit: 'full' };
+      return { photo: 'edit', private: 'full', birthday: 'full', workEmail: true, courses: 'all', edit: 'full', stats: true };
     case 'self':
-      return { photo: 'edit', private: 'full', birthday: 'full', workEmail: true, courses: 'all', edit: manages ? 'full' : 'self' };
+      return { photo: 'edit', private: 'full', birthday: 'full', workEmail: true, courses: 'all', edit: manages ? 'full' : 'self', stats: true };
     case 'colleague': {
       const reads = permissions.includes(Perm.VIEW_STAFF_PRIVATE);
       return {
@@ -54,10 +56,11 @@ export function teacherSectionsFor(row: TeacherRow, permissions: readonly string
         workEmail: true,
         courses: 'all',
         edit: manages ? 'full' : 'none',
+        stats: manages,
       };
     }
     case 'family':
-      return { photo: 'view', private: 'none', birthday: 'none', workEmail: false, courses: 'family', edit: manages ? 'full' : 'none' };
+      return { photo: 'view', private: 'none', birthday: 'none', workEmail: false, courses: 'family', edit: manages ? 'full' : 'none', stats: false };
   }
 }
 

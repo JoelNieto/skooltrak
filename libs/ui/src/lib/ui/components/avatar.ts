@@ -52,8 +52,8 @@ export function avatarColor(color: string | null | undefined, seed: string): Ava
   return CHILD_COLORS[hash % n];
 }
 
-/** 20 is the corner avatar of a row (COM-006 §7). */
-export type AvatarSize = 20 | 32 | 40 | 44 | 48;
+/** 20 is the corner avatar of a row, 64 the large one of Detalles (COM-006 §7). */
+export type AvatarSize = 20 | 32 | 40 | 44 | 48 | 64;
 export type AvatarShape = 'circle' | 'square';
 
 /**
@@ -63,7 +63,7 @@ export type AvatarShape = 'circle' | 'square';
  *   <ui-avatar name="Sofía Herrera" color="teal" [size]="44" />
  *   <ui-avatar name="Colegio San Agustín" shape="square" icon="school" />
  *
- * Decorative: the row or button around it carries the name. Size is in px (20, 32, 40, 44, 48); for
+ * Decorative: the row or button around it carries the name. Size is in px (20, 32, 40, 44, 48, 64); for
  * another size set `--ui-avatar-size` on the host.
  */
 @Component({

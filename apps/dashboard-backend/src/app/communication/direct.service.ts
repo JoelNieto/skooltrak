@@ -194,10 +194,25 @@ export class DirectService {
         parents: { where: { userId: { not: null } }, select: { user: PERSON } },
       },
     });
-    return students.map((s) => ({
-      student: { id: s.id, name: `${s.firstName} ${s.fatherName}`.trim(), group: s.classGroup?.name ?? null },
-      parents: s.parents.flatMap((p) => (p.user ? [{ id: p.user.id, name: personName(p.user) }] : [])),
-    }));
+    // COM-006 BR .3, FR .10: one batch for every student and guardian of the response, however many
+    // rows. The student's photo follows BR .1 (staff see it only with consent, admins always).
+    const book = await this.resolveFaces(this.requireDirectUser(user), {
+      userIds: students.flatMap((s) => s.parents.flatMap((p) => (p.user ? [p.user.id] : []))),
+      studentIds: students.map((s) => s.id),
+    });
+    return students.map((s) => {
+      const face = book.student(s.id);
+      return {
+        student: {
+          id: s.id,
+          name: `${s.firstName} ${s.fatherName}`.trim(),
+          group: s.classGroup?.name ?? null,
+          imageUrl: face.imageUrl,
+          color: face.color,
+        },
+        parents: s.parents.flatMap((p) => (p.user ? [this.person(p.user, book)] : [])),
+      };
+    });
   }
 
   // ── Parent → teacher (COM-004) ──────────────────────────────────────────

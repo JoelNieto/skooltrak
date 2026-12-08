@@ -142,7 +142,7 @@ describe('Channels list (COM-005-S04)', () => {
   const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   const headings = (el: HTMLElement) => [...el.querySelectorAll('h2')].map(text);
   const tabs = (el: HTMLElement) => [...el.querySelectorAll('[role=tab]')] as HTMLElement[];
-  const rows = (el: HTMLElement) => [...el.querySelectorAll('main li a')] as HTMLElement[];
+  const rows = (el: HTMLElement) => [...el.querySelectorAll('[aria-label="Lista de canales"] li a')] as HTMLElement[];
   const rowNames = (el: HTMLElement) => rows(el).map((r) => text(r.querySelector('.type-label')));
   const choose = async (el: HTMLElement, name: RegExp) => {
     tabs(el).find((t) => name.test(text(t)))?.click();
@@ -438,13 +438,19 @@ describe('Channels list (COM-005-S04)', () => {
   describe('states @FR-COM-005.11', () => {
     it('shows skeleton rows while loading, then the list', async () => {
       const el = await setup(null);
-      expect(el.querySelector('main')?.getAttribute('aria-busy')).toBe('true');
-      expect(el.querySelectorAll('main [uiSkeleton], main .ui-skeleton').length).toBeGreaterThan(4);
+      expect(el.querySelector('[aria-label="Lista de canales"]')?.getAttribute('aria-busy')).toBe('true');
+      expect(el.querySelectorAll('[aria-label="Lista de canales"] [uiSkeleton], [aria-label="Lista de canales"] .ui-skeleton').length).toBeGreaterThan(4);
       expect(rows(el)).toHaveLength(0);
       await load(teacherList);
-      expect(el.querySelector('main')?.getAttribute('aria-busy')).toBe('false');
+      expect(el.querySelector('[aria-label="Lista de canales"]')?.getAttribute('aria-busy')).toBe('false');
       expect(el.querySelector('.ui-skeleton')).toBeNull();
       expect(rows(el)).toHaveLength(3);
+    });
+
+    it('leaves the one main landmark to the app shell', async () => {
+      const el = await setup(null);
+      await load(teacherList);
+      expect(el.querySelector('main')).toBeNull();
     });
 
     it('shows an error with "Reintentar", which asks again', async () => {

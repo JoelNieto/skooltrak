@@ -106,7 +106,7 @@ import {
       </div>
 
       <div class="flex flex-col gap-6 lg:flex-row lg:items-start">
-        <main class="flex min-w-0 flex-1 flex-col gap-6" [attr.aria-busy]="channels.isLoading()">
+        <div role="group" aria-label="Lista de canales" class="flex min-w-0 flex-1 flex-col gap-6" [attr.aria-busy]="channels.isLoading()">
           @if (channels.isLoading()) {
             <section class="overflow-hidden rounded-xl border border-line bg-surface-1" aria-label="Cargando canales">
               <ul class="divide-y divide-line">
@@ -213,7 +213,7 @@ import {
               </section>
             }
           }
-        </main>
+        </div>
         @if (showAttention()) {
           <!-- FR .13: below the list under 1024 px, beside it from there. -->
           <aside class="w-full lg:w-80 lg:shrink-0" aria-label="Por atender">

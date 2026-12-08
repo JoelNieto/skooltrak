@@ -108,7 +108,7 @@ test.describe('as the teacher', () => {
     await expect(answers.getByRole('link').first()).toContainText(expected.toAnswer.items[0].preview);
     await expect(answers.getByRole('link').first().locator('time')).toContainText(/^\s*hace\s/);
     // wide screens: the panel is on the right of the list
-    const list = await page.locator('main').boundingBox();
+    const list = await page.getByRole('group', { name: 'Lista de canales' }).boundingBox();
     const side = await panel(page).boundingBox();
     expect(side?.x).toBeGreaterThan((list?.x ?? 0) + (list?.width ?? 0) - 1);
   });

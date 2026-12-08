@@ -157,7 +157,7 @@ test.describe('teacher home', () => {
 
   test('has no channels card @FR-COM-005.20', async ({ page }) => {
     await page.goto('/home');
-    await expect(page.getByRole('heading', { name: new RegExp(`^Hola, ${personas.teacher.firstName}`) })).toBeVisible();
+    await expect(page.getByRole('heading', { name: new RegExp(`^(Buenos días|Buenas tardes|Buenas noches), ${personas.teacher.firstName}`) })).toBeVisible();
     await expect(page.getByRole('region', { name: CARD })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Canales', exact: true })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Lo último en canales' })).toHaveCount(0);

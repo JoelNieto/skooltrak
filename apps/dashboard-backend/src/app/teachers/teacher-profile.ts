@@ -27,6 +27,8 @@ export interface TeacherSections {
    * fields, `TEACHER_SELF_FIELDS`) or `none`. The UI renders the form from this, not from roles.
    */
   edit: 'full' | 'self' | 'none';
+  /** The load stats row (PPL-003-S05): admins, `MANAGE_TEACHERS` holders and the teacher themself; never family. */
+  stats: boolean;
 }
 
 const ADMIN_ROLES = new Set(['ORG_ADMIN', 'ADMIN', 'SYSADMIN']);
@@ -42,9 +44,9 @@ export function teacherSectionsFor(row: TeacherRow, permissions: readonly string
   const manages = row === 'admin' || permissions.includes(Perm.MANAGE_TEACHERS);
   switch (row) {
     case 'admin':
-      return { photo: 'edit', private: 'full', birthday: 'full', workEmail: true, courses: 'all', edit: 'full' };
+      return { photo: 'edit', private: 'full', birthday: 'full', workEmail: true, courses: 'all', edit: 'full', stats: true };
     case 'self':
-      return { photo: 'edit', private: 'full', birthday: 'full', workEmail: true, courses: 'all', edit: manages ? 'full' : 'self' };
+      return { photo: 'edit', private: 'full', birthday: 'full', workEmail: true, courses: 'all', edit: manages ? 'full' : 'self', stats: true };
     case 'colleague': {
       const reads = permissions.includes(Perm.VIEW_STAFF_PRIVATE);
       return {
@@ -54,10 +56,11 @@ export function teacherSectionsFor(row: TeacherRow, permissions: readonly string
         workEmail: true,
         courses: 'all',
         edit: manages ? 'full' : 'none',
+        stats: manages,
       };
     }
     case 'family':
-      return { photo: 'view', private: 'none', birthday: 'none', workEmail: false, courses: 'family', edit: manages ? 'full' : 'none' };
+      return { photo: 'view', private: 'none', birthday: 'none', workEmail: false, courses: 'family', edit: manages ? 'full' : 'none', stats: false };
   }
 }
 
@@ -94,6 +97,12 @@ export const TEACHER_SELF_PRIVATE_FIELDS = ['address', 'phoneNumber', 'personalE
 
 /** Refusal of a self-update that touches a field only Administración changes (BR .2). */
 export const TEACHER_LOCKED_FIELD = 'Este dato lo cambia Administración.';
+
+/**
+ * `PATCH /teachers/me` (PPL-003-S04) takes these five and nothing else; any other key is refused with `TEACHER_LOCKED_FIELD`.
+ * The rest of BR .2 has its own endpoints: the private record (`PUT …/private`), education (`PUT …/education`) and the photo.
+ */
+export const TEACHER_ME_FIELDS = ['title', 'bio', 'teacherSince', 'officeHours', 'acceptsParentMessages'] as const;
 
 /** The private fields only the teacher changes (BR-PPL-003.6): nobody else writes them, whatever their role or permissions. */
 export const TEACHER_ONLY_FIELDS = ['shareBirthday'] as const;

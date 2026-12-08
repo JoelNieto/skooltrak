@@ -35,7 +35,7 @@ import { form, FormField, required } from '@angular/forms/signals';
         <input uiInput type="date" [formField]="form.date" />
       </ui-field>
       <ui-field label="Comentarios" class="md:col-span-4">
-        <lib-text-editor [formField]="form.comments" [bordered]="true" />
+        <lib-text-editor [formField]="form.comments" [bordered]="true" placeholder="Comentarios para el estudiante" />
       </ui-field>
 
       <ui-choice label="Publicada" [field]="form.published">

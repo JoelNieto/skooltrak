@@ -2,6 +2,7 @@ import { FetchDataQueryDto } from '@/api-contracts';
 import { Injectable, Logger } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
+import { errorSummary } from '../error-summary';
 import { OnboardingStep } from '../onboarding-step';
 import { PrismaService } from '../prisma.service';
 import { sendUserInvitation } from '../resend.service';
@@ -74,10 +75,10 @@ export class UsersService {
           role: 'teacher',
           organizationName: organization?.name || 'Skooltrak',
         });
-        this.logger.log(`Welcome invitation sent to teacher: ${user.email}`);
+        this.logger.log(`Welcome invitation sent to user ${user.id}`);
       } catch (error) {
         // Log error but don't fail the creation
-        this.logger.error(`Failed to send welcome invitation to ${user.email}:`, error);
+        this.logger.error(`Failed to send welcome invitation to user ${user.id}: ${errorSummary(error)}`);
       }
     }
 

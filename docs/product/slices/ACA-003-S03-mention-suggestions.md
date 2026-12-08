@@ -4,8 +4,8 @@
 |---|---|
 | **FRD** | [ACA-003](../frd/ACA-003-assignment-keys-and-mentions.md) |
 | **Implements** | FR-ACA-003.8; BR-ACA-003.11 |
-| **Status** | In progress: built on branch `claude/inspiring-mendel-7zc8eb` (commit `feat(ACA-003-S03): # suggestions in web composers`), awaiting review |
-| **Branch** | `claude/inspiring-mendel-7zc8eb` (added to PR #200 with S01–S02) |
+| **Status** | Done: #200 (merged 2026-12-07) |
+| **Branch** | `claude/inspiring-mendel-7zc8eb` |
 | **Estimate** | 2 days |
 | **Depends on** | [ACA-003-S02](ACA-003-S02-message-mentions.md) (mentions resolve on send) |
 

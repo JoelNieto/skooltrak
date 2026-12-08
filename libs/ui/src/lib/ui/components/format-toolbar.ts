@@ -3,7 +3,18 @@ import { UiIconName } from '../icons/icons';
 import { Button } from './button';
 import { Icon } from './icon';
 
-export type FormatAction = 'bold' | 'italic' | 'bulletList' | 'orderedList' | 'link' | 'mention';
+export type FormatAction =
+  | 'bold'
+  | 'italic'
+  | 'strike'
+  | 'underline'
+  | 'bulletList'
+  | 'orderedList'
+  | 'link'
+  | 'mention'
+  | 'heading2'
+  | 'heading3'
+  | 'blockquote';
 /** Which toggles are on at the caret (`aria-pressed`). */
 export type FormatState = Partial<Record<FormatAction, boolean>>;
 
@@ -13,7 +24,8 @@ export function modifierKey(): string {
   return /mac|iphone|ipad|ipod/i.test(platform) ? '⌘' : 'Ctrl';
 }
 
-interface Tool {
+/** One button of the bar. */
+export interface FormatTool {
   action: FormatAction;
   label: string;
   icon: UiIconName;
@@ -22,7 +34,8 @@ interface Tool {
   toggle: boolean;
 }
 
-const TOOLS: Tool[][] = [
+/** The composer's buttons. */
+export const COMPOSER_TOOLS: FormatTool[][] = [
   [
     { action: 'bold', label: 'Negrita', icon: 'bold', key: 'B', toggle: true },
     { action: 'italic', label: 'Cursiva', icon: 'italic', key: 'I', toggle: true },
@@ -114,6 +127,8 @@ export class FormatToolbar {
   /** Accessible name of the toolbar. */
   readonly label = input('Formato');
   readonly pressed = input<FormatState>({});
+  /** The buttons, in groups (a separator between groups). Defaults to the composer's. */
+  readonly tools = input<FormatTool[][]>(COMPOSER_TOOLS);
   /** Shows *Asignación* (the app has a `MentionSource`). */
   readonly mention = input(false);
   readonly disabled = input(false);
@@ -121,18 +136,18 @@ export class FormatToolbar {
   readonly activated = output<FormatAction>();
 
   private readonly items = viewChildren('item', { read: ElementRef<HTMLButtonElement> });
-  private readonly stop = signal<FormatAction>('bold');
+  private readonly stop = signal<FormatAction | null>(null);
   private readonly mod = modifierKey();
 
   protected readonly groups = computed(() =>
-    TOOLS.map((group) => group.filter((tool) => tool.action !== 'mention' || this.mention())).filter((g) => g.length),
+    this.tools().map((group) => group.filter((tool) => tool.action !== 'mention' || this.mention())).filter((g) => g.length),
   );
 
-  protected isStop(tool: Tool): boolean {
-    return this.stop() === tool.action;
+  protected isStop(tool: FormatTool): boolean {
+    return (this.stop() ?? this.groups()[0]?.[0]?.action) === tool.action;
   }
 
-  protected title(tool: Tool): string {
+  protected title(tool: FormatTool): string {
     return tool.key ? `${tool.label} (${this.mod} + ${tool.key})` : tool.label;
   }
 

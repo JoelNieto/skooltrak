@@ -41,9 +41,24 @@ export class AssignmentsService {
     return assignment;
   }
 
-  findAll(organizationId: string) {
+  /**
+   * `search` (ACA-003 FR .4): the key starts with it or the title contains it, case-insensitively.
+   * A leading `#` is ignored, as in the composers.
+   */
+  findAll(organizationId: string, search?: string) {
+    const term = (search ?? '').trim().replace(/^#+/, '');
     return this.prisma.assignment.findMany({
-      where: { course: { organizationId } },
+      where: {
+        course: { organizationId },
+        ...(term
+          ? {
+              OR: [
+                { key: { startsWith: term, mode: 'insensitive' } },
+                { title: { contains: term, mode: 'insensitive' } },
+              ],
+            }
+          : {}),
+      },
       include: { course: true, teacher: true, dates: { include: { classGroup: true } } },
     });
   }

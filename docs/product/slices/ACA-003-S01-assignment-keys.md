@@ -4,8 +4,8 @@
 |---|---|
 | **FRD** | [ACA-003](../frd/ACA-003-assignment-keys-and-mentions.md) |
 | **Implements** | FR-ACA-003.1, .2, .3; BR-ACA-003.1–.7 |
-| **Status** | In progress: built on branch `claude/inspiring-mendel-7zc8eb` (commit `feat(ACA-003-S01): assignment keys`), awaiting review |
-| **Branch** | `feat/ACA-003-S01-assignment-keys` |
+| **Status** | Done: #200 (merged 2026-12-07) |
+| **Branch** | `claude/inspiring-mendel-7zc8eb` |
 | **Estimate** | 2–3 days |
 
 ## User-visible outcome

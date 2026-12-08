@@ -1,4 +1,5 @@
 import {
+  Alert,
   Badge,
   Breadcrumbs,
   Button,
@@ -28,6 +29,7 @@ import { addDays, endOfWeek, startOfWeek, subDays } from 'date-fns';
 import { map, of } from 'rxjs';
 import Auth from '../auth/auth';
 import Store from '../core/store';
+import { KEY_PATTERN } from './assignment-key';
 
 @Pipe({ name: 'stripHtml', standalone: true })
 export class StripHtmlPipe implements PipeTransform {
@@ -43,6 +45,7 @@ export class StripHtmlPipe implements PipeTransform {
 @Component({
   selector: 'app-assignments',
   imports: [
+    Alert,
     Badge,
     Breadcrumbs,
     Button,
@@ -97,9 +100,16 @@ export class StripHtmlPipe implements PipeTransform {
             <ui-icon name="calendar-check" class="text-base" /> Hoy
           </button>
         </div>
-        <ui-table-search [query]="query" placeholder="Buscar por título, curso o profesor" />
+        <ui-table-search [query]="query" placeholder="Buscar por título, clave, curso o profesor" />
         <ui-table-count [total]="view.total()" one="asignación" other="asignaciones" />
       </ui-table-toolbar>
+      @if (outsideWeekKey(); as key) {
+        <div uiAlert tone="info" class="mx-4 mb-3" data-testid="key-outside-week">
+          <ui-icon name="calendar-x" />
+          <span>{{ key }} no está en esta semana</span>
+          <a uiButton variant="ghost" size="sm" [routerLink]="['/assignments', key]">Abrir {{ key }}</a>
+        </div>
+      }
       <table uiTable [(sort)]="query.sort" [attr.aria-busy]="assignmentDatesResource.isLoading()">
         <thead>
           <tr>
@@ -246,9 +256,19 @@ export default class Assignments {
   });
   /** assignments with smooth loading: this week's rows stay while the next week loads. */
   protected readonly assignmentsList = listState(this.assignmentDatesResource);
+  /**
+   * ACA-003 FR .4: the search is a whole key (any case) that no row of the loaded week has: it is
+   * dated in another week, so offer to open it (S01's route resolves it). Upper case, as keys are stored.
+   */
+  protected readonly outsideWeekKey = computed(() => {
+    const term = this.query.term().trim();
+    if (this.assignmentsList.phase() !== 'ready' || !KEY_PATTERN.test(term)) return null;
+    const key = term.toUpperCase();
+    return this.assignmentsList.rows()?.some((r) => r.assignment.key.toUpperCase() === key) ? null : key;
+  });
   /** The week's assignments come in full; search, sort and pages apply here. */
   protected readonly view = clientRows(this.assignmentsList.rows, this.query, {
-    search: (r) => [r.assignment.title, r.assignment.course.name, teacherName(r.assignment.teacher), r.classGroup.name],
+    search: (r) => [r.assignment.title, r.assignment.key, r.assignment.course.name, teacherName(r.assignment.teacher), r.classGroup.name],
     sort: {
       title: (r) => r.assignment.title,
       date: (r) => r.date,

@@ -7,6 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { syncStudentPlan } from '../courses/course-roster';
+import { errorSummary } from '../error-summary';
 import { PrismaService } from '../prisma.service';
 import { OnboardingStep, sendUserInvitation } from '@/auth';
 import type { ImportEntityType } from '@generated/prisma';
@@ -525,7 +526,7 @@ export class ImportService {
         await this.setInvitationStatus(userId_, 'SENT');
       } catch (err) {
         await this.setInvitationStatus(userId_, 'FAILED', (err as Error).message);
-        this.logger.warn(`Failed to send invitation for imported student ${email}:`, err);
+        this.logger.warn(`Failed to send invitation for imported student ${createdStudent.id}: ${errorSummary(err)}`);
       }
     }
 
@@ -637,7 +638,7 @@ export class ImportService {
       });
     }
 
-    await this.prisma.teacher.create({
+    const createdTeacher = await this.prisma.teacher.create({
       data: {
         firstName,
         middleName: middleName,
@@ -663,7 +664,7 @@ export class ImportService {
         await this.setInvitationStatus(userId_, 'SENT');
       } catch (err) {
         await this.setInvitationStatus(userId_, 'FAILED', (err as Error).message);
-        this.logger.warn(`Failed to send invitation for imported teacher ${personalEmail}:`, err);
+        this.logger.warn(`Failed to send invitation for imported teacher ${createdTeacher.id}: ${errorSummary(err)}`);
       }
     }
 

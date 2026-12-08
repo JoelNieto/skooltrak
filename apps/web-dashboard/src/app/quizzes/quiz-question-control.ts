@@ -9,7 +9,7 @@ import QuestionOptionControl from './question-option-control';
   imports: [UiField, UiInput, UiSelect, Button, TextEditor, ReactiveFormsModule, QuestionOptionControl, Icon],
   template: `<form [formGroup]="question()" class="flex flex-col gap-6">
     <ui-field label="Pregunta">
-      <lib-text-editor id="question" name="question" formControlName="question" />
+      <lib-text-editor id="question" name="question" formControlName="question" placeholder="Escribe la pregunta" />
     </ui-field>
     <ui-field label="Tipo de Pregunta">
       <select uiSelect id="type" name="type" formControlName="type">

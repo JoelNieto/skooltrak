@@ -104,7 +104,7 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['chromium'],
       testMatch: /\.after\.spec\.ts$/,
-      testIgnore: [/\/mobile\//, /assignment-(channels|keys|mentions|suggestions)\.after\.spec\.ts$/, /(formatted-text|post-composer|reply-composer|channels-list|attention-panel|channel-page|family-channel-posts|admin-channel-posts)\.after\.spec\.ts$/, /finance-(payments|checkout|void)\.after\.spec\.ts$/],
+      testIgnore: [/\/mobile\//, /assignment-(channels|keys|mentions|suggestions)\.after\.spec\.ts$/, /(formatted-text|post-composer|reply-composer|channels-list|attention-panel|channel-page|family-channel-posts|admin-channel-posts|channel-members|forms-editor)\.after\.spec\.ts$/, /finance-(payments|checkout|void)\.after\.spec\.ts$/],
     },
     // COM-003-S02 creates assignment Q&A channels on the teacher's course, which the course page's
     // Canales tab counts (ACA-001 FR .29); it runs once `after` is done so those counts stay stable.
@@ -209,6 +209,21 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['after-family-channel-posts'],
       testMatch: /admin-channel-posts\.after\.spec\.ts$/,
+    },
+    // COM-005-S10's members spec creates a channel on the teacher's group; it runs once the channel-page spec is done.
+    {
+      name: 'after-channel-members',
+      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['after-channel-page'],
+      testMatch: /channel-members\.after\.spec\.ts$/,
+    },
+    // COM-005-S09's forms-editor spec publishes an assignment (and so its Q&A channel) on the teacher's
+    // course, so it runs once the specs that count those are done, at the end of the channel chain.
+    {
+      name: 'after-forms-editor',
+      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['after-channel-page'],
+      testMatch: /forms-editor\.after\.spec\.ts$/,
     },
     // ACA-003-S04: Paula's app shows the chips of a direct message the teacher writes to her. Paula's
     // messages are counted by the other mobile specs, so it runs after `mobile-after` and the

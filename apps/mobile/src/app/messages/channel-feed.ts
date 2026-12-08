@@ -125,6 +125,7 @@ const when = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', hou
                     </p>
                     <mob-composer
                       [(draft)]="replyDraft"
+                      [mentions]="{ courseId: c.courseId, schoolId: c.schoolId }"
                       [sending]="replySending()"
                       [failed]="replyFailed()"
                       label="Respuesta"

@@ -19,6 +19,7 @@ import { randomBytes, randomUUID } from 'crypto';
 import { Request } from 'express';
 import * as QRCode from 'qrcode';
 import { ACTIVE_ENROLLMENT, enrolledCourses, enrolledIn, syncStudentPlan } from '../courses/course-roster';
+import { errorSummary } from '../error-summary';
 import { PrismaService } from '../prisma.service';
 import { listProfileReads, recordProfileReads } from '../profile-access/profile-access-log';
 import { canManagePhotos, seesUnconsentedPhoto } from '../profile-photos/photo-permissions';
@@ -376,7 +377,7 @@ export class StudentsService {
               detail: `email=${email}`,
             },
           });
-          this.logger.log(`Welcome invitation sent to student: ${email}`);
+          this.logger.log(`Welcome invitation sent to student ${student.id}`);
         } catch (emailError) {
           // Record the failure so admins can see + retry; don't fail the creation.
           await this.prisma.invitationStatus.upsert({
@@ -392,7 +393,7 @@ export class StudentsService {
               detail: `create: ${(emailError as Error).message}`,
             },
           });
-          this.logger.error(`Failed to send welcome invitation to ${email}:`, emailError);
+          this.logger.error(`Failed to send welcome invitation to student ${student.id}: ${errorSummary(emailError)}`);
         }
       }
 
@@ -401,7 +402,7 @@ export class StudentsService {
       if (!callerIsAdmin) delete (student as { accommodations?: string }).accommodations;
       return student;
     } catch (error) {
-      this.logger.error('Prisma error creating student:', error);
+      this.logger.error(`Prisma error creating student: ${errorSummary(error)}`);
       throw error;
     }
   }
@@ -1293,7 +1294,7 @@ export class StudentsService {
     try {
       await this.authService.requestMagicLink(email);
     } catch (error) {
-      this.logger.warn(`Failed to send magic link to attached student ${email}:`, error);
+      this.logger.warn(`Failed to send magic link to attached student ${student.id}: ${errorSummary(error)}`);
     }
 
     return updated;

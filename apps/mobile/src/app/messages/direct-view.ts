@@ -77,6 +77,7 @@ import { Haptics } from '../core/haptics';
           <mob-composer
             pinned
             [(draft)]="draft"
+            [mentions]="{ studentId: c.student?.id }"
             [sending]="sending()"
             [failed]="failed()"
             [placeholder]="c.kind === 'SCHOOL_INBOX' ? 'Escribe a la escuela…' : 'Escribe un mensaje…'"

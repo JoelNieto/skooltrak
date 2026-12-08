@@ -4,8 +4,8 @@
 |---|---|
 | **FRD** | [ACA-003](../frd/ACA-003-assignment-keys-and-mentions.md) |
 | **Implements** | FR-ACA-003.6, .7 (web); BR-ACA-003.6, .8, .9, .10, .12 |
-| **Status** | In progress: built on branch `feat/ACA-003-S02-message-mentions` (commit `feat(ACA-003-S02): assignment mentions in web messages`), awaiting review |
-| **Branch** | `feat/ACA-003-S02-message-mentions` |
+| **Status** | Done: #200 (merged 2026-12-07) |
+| **Branch** | `claude/inspiring-mendel-7zc8eb` |
 | **Estimate** | 2–3 days |
 | **Depends on** | [ACA-003-S01](ACA-003-S01-assignment-keys.md) (keys, `resolveKey`) |
 

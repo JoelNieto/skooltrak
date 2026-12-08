@@ -542,8 +542,6 @@ model Student {
   classGroupId              String?
   birthDate                 DateTime
   gender                    Gender
-  /// Deprecated (PPL-002-S06): the address is the household's (BR .4); no longer read or written. Remove in a later migration.
-  address                   String                     @default("")
   /// The student's own phone (PPL-002 FR .8); the home phone is the household's.
   phone                     String?
   /// PPL-002 BR .4: every student belongs to exactly one household, which holds the family address and home phone.
@@ -552,16 +550,6 @@ model Student {
   enrollmentStatus          EnrollmentStatus           @default(ACTIVE)
   /// PPL-002 FR .12: learning supports (concrete classroom actions); admins write, teachers and guardians read.
   accommodations            String                     @default("")
-  /// Deprecated (PPL-002-S04): replaced by `health` (`StudentHealth` and its items); no longer read or written.
-  bloodType                 String                     @default("")
-  /// Deprecated (PPL-002-S04): see `bloodType`.
-  allergies                 String                     @default("")
-  /// Deprecated (PPL-002-S04): see `bloodType`.
-  medicalNotes              String                     @default("")
-  /// Deprecated (PPL-002 §5): replaced by `emergencyContacts`; no longer read or written. Remove in a later migration.
-  emergencyContactName      String                     @default("")
-  /// Deprecated (PPL-002 §5): see `emergencyContactName`.
-  emergencyContactPhone     String                     @default("")
   emergencyContacts         EmergencyContact[]
   health                    StudentHealth?
   courseEnrollments         CourseEnrollment[]

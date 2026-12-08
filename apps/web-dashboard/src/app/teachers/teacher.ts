@@ -7,6 +7,8 @@ import { hiddenSectionsMessage } from '../core/hidden-sections';
 import { PersonPhoto } from '../core/person-photo';
 import { ProfilePhotoEditor } from '../core/profile-photo-editor';
 import { isValidId } from '../core/validators';
+import { TeacherStats } from './teacher-stats';
+import { OWN_PROFILE_ROUTE, PREVIEW_BACK, PREVIEW_BANNER, PREVIEW_COURSES_NOTE } from './teacher-own';
 import {
   courseMeta,
   courseTitle,
@@ -21,13 +23,14 @@ import {
   TeacherCourseRow,
   TeacherEducationRow,
   TeacherProfile,
+  TeacherSummary,
   teacherSubline,
   viewerCrumb,
 } from './teacher-layout';
 import { formatBirthday, hiddenTeacherSectionCount, TeacherSections } from './teacher-sections';
 
 /** Fallback while the profile loads: nothing is shown that the server did not allow. */
-const NO_SECTIONS: TeacherSections = { photo: 'view', private: 'none', birthday: 'none', workEmail: false, courses: 'family', edit: 'none' };
+const NO_SECTIONS: TeacherSections = { photo: 'view', private: 'none', birthday: 'none', workEmail: false, courses: 'family', edit: 'none', stats: false };
 
 /**
  * The teacher profile (PPL-003-S02 FR .1, .2, .4–.7): a header card, the office-hours strip and two columns
@@ -37,13 +40,20 @@ const NO_SECTIONS: TeacherSections = { photo: 'view', private: 'none', birthday:
  */
 @Component({
   selector: 'app-teacher',
-  imports: [Avatar, Badge, Breadcrumbs, Button, Card, CardBody, DatePipe, EmptyState, Icon, Loader, PersonPhoto, ProfilePhotoEditor, RouterLink],
+  imports: [Avatar, Badge, Breadcrumbs, Button, Card, CardBody, DatePipe, EmptyState, Icon, Loader, PersonPhoto, ProfilePhotoEditor, RouterLink, TeacherStats],
   template: `@defer {
       @if (teacherResource.hasValue() && teacherResource.value()?.id) {
         @let teacher = teacherResource.value()!;
         @let sections = teacher.sections ?? noSections;
         @let crumb = crumbOf(teacher);
         <div class="mx-auto flex w-full max-w-[75rem] flex-col gap-6">
+          @if (preview()) {
+            <!-- FR .8: the profile exactly as a guardian receives it (GET /teachers/me?as=family). -->
+            <div role="status" class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-action-subtle px-4 py-3" data-testid="preview-banner">
+              <p class="flex items-center gap-2 text-sm font-semibold text-ink-strong"><ui-icon name="eye" class="text-lg text-action" /> {{ previewBanner }}</p>
+              <a uiButton variant="secondary" class="min-h-11" [routerLink]="backLink(teacher)" data-testid="preview-back">{{ previewBack }}</a>
+            </div>
+          }
           <ui-breadcrumbs [items]="[{ label: 'Inicio', link: '/' }, { label: crumb.label, link: crumb.link }, { label: teacher.name }]" />
 
           <section uiCard aria-labelledby="teacher-name" data-testid="teacher-header">
@@ -52,7 +62,7 @@ const NO_SECTIONS: TeacherSections = { photo: 'view', private: 'none', birthday:
                 <div class="flex w-37 shrink-0 flex-col items-center gap-2">
                   <div class="relative">
                     <app-person-photo size="xl" [url]="avatarUrl()" [name]="teacher.name" [initials]="teacher.initials" [color]="teacher.user?.color" />
-                    @if (sections.photo === 'edit') {
+                    @if (sections.photo === 'edit' && !preview()) {
                       <button
                         uiButton
                         variant="secondary"
@@ -102,7 +112,7 @@ const NO_SECTIONS: TeacherSections = { photo: 'view', private: 'none', birthday:
               </div>
             </div>
 
-            @if (sections.photo === 'edit' && editingPhoto()) {
+            @if (sections.photo === 'edit' && editingPhoto() && !preview()) {
               <div id="teacher-photo-panel" class="border-t border-line p-6">
                 <app-profile-photo-editor
                   kind="teachers"
@@ -114,7 +124,7 @@ const NO_SECTIONS: TeacherSections = { photo: 'view', private: 'none', birthday:
                 />
               </div>
             }
-            @if (hiddenMessage(); as message) {
+            @if (!preview() && hiddenMessage(); as message) {
               <p class="px-6 pb-4 text-xs text-ink-subtle" data-testid="hidden-sections">{{ message }}</p>
             }
           </section>
@@ -126,6 +136,13 @@ const NO_SECTIONS: TeacherSections = { photo: 'view', private: 'none', birthday:
             </div>
           }
 
+          @if (sections.stats) {
+            <app-teacher-stats [summary]="summaryResource.hasValue() ? summaryResource.value() : undefined" />
+            @if (summaryResource.error()) {
+              <p class="text-sm text-danger" role="alert">No se pudieron cargar los indicadores.</p>
+            }
+          }
+
           <div class="flex flex-wrap items-start gap-6">
             <div class="flex min-w-0 flex-[999_1_32rem] flex-col gap-6">
               <section uiCard aria-labelledby="about-title" data-testid="about">
@@ -133,13 +150,13 @@ const NO_SECTIONS: TeacherSections = { photo: 'view', private: 'none', birthday:
                   <div class="flex items-center justify-between gap-2">
                     <h2 id="about-title" class="text-base/7 font-semibold">Sobre mí</h2>
                     @if ((teacher.bio || teacher.education?.length) && teacher.viewer === 'self' && sections.edit !== 'none') {
-                      <a class="link link-primary inline-flex min-h-11 items-center text-sm" routerLink="edit">Editar</a>
+                      <a class="link link-primary inline-flex min-h-11 items-center text-sm" [routerLink]="ownProfileLink">Editar</a>
                     }
                   </div>
                   @if (teacher.bio) {
                     <p class="whitespace-pre-line text-sm/6 text-ink">{{ teacher.bio }}</p>
                   } @else if (teacher.viewer === 'self' && sections.edit !== 'none') {
-                    <a uiButton class="min-h-11 self-start" routerLink="edit"><ui-icon name="plus" /> Agregar</a>
+                    <a uiButton class="min-h-11 self-start" [routerLink]="ownProfileLink"><ui-icon name="plus" /> Agregar</a>
                   } @else if (!teacher.education?.length) {
                     <p class="text-sm text-ink-muted">Aún no ha escrito su presentación.</p>
                   }
@@ -190,12 +207,14 @@ const NO_SECTIONS: TeacherSections = { photo: 'view', private: 'none', birthday:
                       </li>
                     }
                   </ul>
-                  @if (!teacher.courseRows?.length && !teacher.classGroups?.length) {
+                  @if (teacher.coursesSample) {
+                    <p class="text-sm text-ink-muted" data-testid="courses-sample">{{ coursesNote }}</p>
+                  } @else if (!teacher.courseRows?.length && !teacher.classGroups?.length) {
                     <p class="text-sm text-ink-muted" data-testid="no-courses">
                       {{ sections.courses === 'family' ? 'No hay cursos compartidos.' : 'Aún no tiene cursos ni grupos asignados.' }}
                     </p>
                   }
-                  @if (sections.courses === 'family') {
+                  @if (sections.courses === 'family' && !teacher.coursesSample) {
                     <p class="text-xs text-ink-muted" data-testid="family-note">Solo ves los cursos que la docente da a tus hijos.</p>
                   }
                 </div>
@@ -314,26 +333,46 @@ const NO_SECTIONS: TeacherSections = { photo: 'view', private: 'none', birthday:
     }`,
 })
 export default class Teacher {
-  public id = input.required<string>();
+  public id = input<string>();
+  /** *Ver como familia* (`/profile/teacher/preview`, PPL-003-S04): the server's family view of the caller's own profile. Set by the route's `data`. */
+  public preview = input(false);
   protected readonly noSections = NO_SECTIONS;
+  protected readonly previewBanner = PREVIEW_BANNER;
+  protected readonly previewBack = PREVIEW_BACK;
+  protected readonly coursesNote = PREVIEW_COURSES_NOTE;
+  protected readonly ownProfileLink = OWN_PROFILE_ROUTE;
   public teacherResource = httpResource<TeacherProfile>(() => {
-    if (!isValidId(this.id())) {
+    if (this.preview()) return { url: '/api/v1/teachers/me', params: { as: 'family' } };
+    const id = this.id();
+    if (!id || !isValidId(id)) {
       return undefined;
     }
-    return { url: `/api/v1/teachers/${this.id()}` };
+    return { url: `/api/v1/teachers/${id}` };
   });
 
   /** The teacher's picture: the official photo, else the account image, else initials (PPL-001 FR .9). */
-  public photoResource = httpResource<{ url: string }>(() =>
-    this.teacherResource.value()?.id ? `/api/v1/teachers/${this.id()}/photo` : undefined,
-  );
+  public photoResource = httpResource<{ url: string }>(() => {
+    const id = this.teacherResource.value()?.id;
+    return id ? `/api/v1/teachers/${id}/photo` : undefined;
+  });
+
+  /** The load stats (PPL-003-S05): asked for only when the server's `sections.stats` says this row may read them. */
+  public summaryResource = httpResource<TeacherSummary>(() => {
+    const teacher = this.teacherResource.value();
+    return teacher?.id && teacher.sections?.stats ? `/api/v1/teachers/${teacher.id}/summary` : undefined;
+  });
 
   public avatarUrl = computed(() => (this.photoResource.hasValue() ? this.photoResource.value().url || null : null));
   public editingPhoto = signal(false);
   public forbidden = computed(() => (this.teacherResource.error() as { status?: number } | undefined)?.status === 403);
 
   crumbOf(teacher: TeacherProfile) {
-    return viewerCrumb(teacher.viewer);
+    return this.preview() ? { label: 'Mi perfil', link: OWN_PROFILE_ROUTE } : viewerCrumb(teacher.viewer);
+  }
+
+  /** *Volver a mi perfil*: the teacher's own profile page. */
+  backLink(teacher: TeacherProfile) {
+    return ['/teachers', teacher.id];
   }
 
   captionOf(teacher: TeacherProfile) {

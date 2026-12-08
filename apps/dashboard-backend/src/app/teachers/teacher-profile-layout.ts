@@ -8,7 +8,7 @@ import type { TeacherRow, TeacherSections } from './teacher-profile';
  * the course rows and the role summary. The server decides all three; the page renders them and derives no role.
  */
 
-export type TeacherActionId = 'edit' | 'edit-own' | 'message';
+export type TeacherActionId = 'edit' | 'edit-own' | 'message' | 'preview-family';
 
 /** A header button: an in-app route. The first action of the list is the primary one. */
 export interface TeacherAction {
@@ -31,26 +31,42 @@ export interface ActionFacts {
   sections: TeacherSections;
   user: AuthUserContext | undefined;
   acceptsParentMessages: boolean;
+  /** The caller is the teacher's own account (an admin who is the teacher matches row `admin` but is still the teacher). */
+  isTeacher?: boolean;
+  /**
+   * *Ver como familia* (PPL-003-S04): the actions a default guardian gets. The caller is the teacher, so the
+   * permission check reads a guardian's default permissions instead of the caller's.
+   */
+  previewAsFamily?: boolean;
 }
+
+/** The own-profile form (PPL-003-S04 FR .10). */
+export const OWN_PROFILE_LINK = '/profile/teacher';
+/** *Ver como familia* (PPL-003-S04 FR .8): renders `GET /teachers/me?as=family`. */
+export const FAMILY_PREVIEW_LINK = '/profile/teacher/preview';
 
 /**
  * Header actions of a row. Only actions whose target exists in the app today are sent:
- * - *Editar perfil* / *Editar mi perfil*: `/teachers/:id/edit`, for whoever `sections.edit` lets write.
+ * - *Editar perfil*: `/teachers/:id/edit`, for whoever `sections.edit` lets write; the teacher's own *Editar mi perfil*
+ *   goes to `/profile/teacher`.
+ * - *Ver como familia*: the teacher's own preview of the family view (S04).
  * - *Enviar mensaje*: the direct-messages page, where a guardian picks the child and the teacher (COM-004).
  *   Direct messages are staff to guardians, so a colleague or an admin has nobody to write to here; a student
  *   has no access to the page. Omitted for family when the teacher turned parent messages off.
  * Left out for lack of a target: *Ver horario* (schedules are only the caller's own), *Asignar cursos* (no
- * per-teacher assignment screen) and *Ver como familia* (PPL-003-S04).
+ * per-teacher assignment screen).
  */
 export function teacherActions(facts: ActionFacts): TeacherAction[] {
   const { teacherId, row, sections, user } = facts;
   const actions: TeacherAction[] = [];
   const edit = `/teachers/${teacherId}/edit`;
   if (sections.edit !== 'none') {
-    if (row === 'self') actions.push({ id: 'edit-own', label: 'Editar mi perfil', link: edit });
+    if (row === 'self') actions.push({ id: 'edit-own', label: 'Editar mi perfil', link: OWN_PROFILE_LINK });
     else actions.push({ id: 'edit', label: 'Editar perfil', link: edit });
   }
-  if (row === 'family' && facts.acceptsParentMessages && holds(user, Perm.COMMUNICATION_DIRECT)) {
+  if (row === 'self' || facts.isTeacher) actions.push({ id: 'preview-family', label: 'Ver como familia', link: FAMILY_PREVIEW_LINK });
+  const guardian = facts.previewAsFamily ? ({ role: 'PARENT', permissions: [...DEFAULT_ROLE_PERMISSIONS.PARENT] } as unknown as AuthUserContext) : user;
+  if (row === 'family' && facts.acceptsParentMessages && holds(guardian, Perm.COMMUNICATION_DIRECT)) {
     actions.push({ id: 'message', label: 'Enviar mensaje', link: '/communication/direct' });
   }
   return actions;

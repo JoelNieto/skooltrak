@@ -2,6 +2,8 @@ import { AuthUserContext } from '@/auth';
 import {
   ChannelAttention,
   ChannelDetail,
+  ChannelMember,
+  ChannelMembers,
   ChannelReach,
   ChannelPost,
   ChannelReceipt,
@@ -52,6 +54,7 @@ export const AUDIENCE_REQUIRED = 'El canal debe dirigirse a estudiantes, acudien
 export const ARCHIVED = 'El canal está archivado';
 export const REPLIES_DISABLED = 'No puedes responder en este canal';
 export const NO_CONFIRMATION = 'Esta publicación no requiere confirmación de lectura';
+export const MEMBERS_DENIED = 'No puedes ver los miembros de este canal';
 export const THREAD_REQUIRED = 'Indica a qué miembro respondes';
 
 const PERSON = { select: { id: true, name: true, firstName: true, lastName: true } } as const;
@@ -73,6 +76,8 @@ type ChannelRow = Prisma.ChannelGetPayload<{ include: typeof CHANNEL_INCLUDE }>;
 type Access =
   | { role: 'MANAGER'; channel: ChannelRow; staff: StaffCaller }
   | { role: 'MEMBER'; channel: ChannelRow; kinds: Set<MemberKind>; ctx: MemberContext };
+
+const PERSON_SELECT = { select: { name: true, firstName: true, lastName: true } } as const;
 
 const MAX_POSTS = 50;
 const MAX_RECENT = 20;
@@ -665,6 +670,60 @@ export class ChannelsService {
       posts: posts.map((p) =>
         this.toPost(p, p.reads[0] ?? null, repliesBy.get(p.id) ?? 0, stats?.get(p.id) ?? null, mentioned.get(p.id), waiting.get(p.id) ?? 0, conversations.get(p.id) ?? 0),
       ),
+    };
+  }
+
+  /**
+   * COM-005 FR .22: who the channel reaches now, for its managers, by the same rule as `reach` so the lists and the counts agree.
+   * Two queries; names and groups only (COM-003 §8).
+   */
+  async members(user: AuthUserContext | undefined, channelId: string): Promise<ChannelMembers> {
+    const me = requireUser(user);
+    const { role, channel } = await this.access(me, channelId);
+    if (role !== 'MANAGER') throw new ForbiddenException(MEMBERS_DENIED);
+    const studentWhere = channelStudentWhere(channel);
+    const byName = (a: ChannelMember, b: ChannelMember) => a.name.localeCompare(b.name, 'es');
+    const [students, parents] = await Promise.all([
+      channel.audienceStudents
+        ? this.prisma.student.findMany({
+            where: { ...studentWhere, userId: { not: null } },
+            select: { userId: true, user: PERSON_SELECT, classGroup: { select: { name: true } } },
+          })
+        : null,
+      channel.audienceParents
+        ? this.prisma.parent.findMany({
+            where: { organizationId: channel.organizationId, userId: { not: null }, students: { some: studentWhere } },
+            select: {
+              userId: true,
+              user: PERSON_SELECT,
+              students: { where: studentWhere, select: { id: true, firstName: true, fatherName: true } },
+            },
+          })
+        : null,
+    ]);
+    return {
+      channelId: channel.id,
+      channelName: channel.name,
+      students: students
+        ? students
+            .map((s): ChannelMember => ({ userId: s.userId ?? '', kind: 'STUDENT', name: personName(s.user), group: s.classGroup?.name ?? null, children: [] }))
+            .sort(byName)
+        : null,
+      parents: parents
+        ? parents
+            .map(
+              (p): ChannelMember => ({
+                userId: p.userId ?? '',
+                kind: 'PARENT',
+                name: personName(p.user),
+                group: null,
+                children: p.students
+                  .map((c) => ({ id: c.id, name: `${c.firstName} ${c.fatherName}`.trim() }))
+                  .sort((a, b) => a.name.localeCompare(b.name, 'es')),
+              }),
+            )
+            .sort(byName)
+        : null,
     };
   }
 

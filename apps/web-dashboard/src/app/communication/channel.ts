@@ -185,10 +185,10 @@ const REFRESH_MS = 30_000;
               </div>
               @if (manager()) {
                 <div class="flex flex-wrap gap-2">
-                  <button uiButton variant="secondary" size="sm" type="button" (click)="members()">
+                  <a uiButton variant="secondary" size="sm" [routerLink]="['/communication/channels', c.id, 'members']">
                     <ui-icon name="users-round" />
                     Miembros
-                  </button>
+                  </a>
                   <button uiButton variant="secondary" size="sm" type="button" (click)="edit()">
                     <ui-icon name="settings" />
                     Configurar
@@ -550,11 +550,6 @@ export default class Channel {
     }
     this.missingOnly.set(missingOnly);
     this.openReceipts.set(id);
-  }
-
-  /** FR-COM-005.15: *Miembros* — the channel's audience is edited with its settings. */
-  members() {
-    this.edit();
   }
 
   toggle(state: ReturnType<typeof signal<string | null>>, id: string) {

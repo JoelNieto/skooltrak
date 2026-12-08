@@ -35,6 +35,7 @@ import type {
   ApplyChangeRequestInput,
   AssignInboxInput,
   AssignmentSubmissionsControllerMyAssignmentSubmissionParams,
+  AssignmentsControllerFindAllParams,
   AssignmentsControllerFindAssignmentByCourseIdParams,
   AssignmentsControllerFindAssignmentBySchoolIdParams,
   AssignmentsControllerFindAssignmentDatesByCourseIdParams,
@@ -228,6 +229,7 @@ import type {
   TeacherHomeControllerWeekParams,
   TeachersControllerFindAllParams,
   TeachersControllerFindManyTeachersCountParams,
+  TeachersControllerFindMineParams,
   UpdateAssignmentInput,
   UpdateAttendanceRecordInput,
   UpdateCartItemInput,
@@ -243,6 +245,7 @@ import type {
   UpdateInboxCategoryInput,
   UpdateInboxConversationInput,
   UpdateOrganizationInput,
+  UpdateOwnTeacherInput,
   UpdateParentInput,
   UpdatePeriodInput,
   UpdatePermissionInput,
@@ -5062,16 +5065,89 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
   }
 
 /**
- * @summary The caller's own teacher id in their organization (404 when they have no teacher profile)
+ * @summary The caller's own teacher profile, as the `self` row of GET /teachers/:id returns it (`id` first, so callers that only need the id keep working); 404 when they have no teacher profile. `?as=family` returns the family view of this teacher (no private data, work email, employee code or roster; no courses, `coursesSample: true`), never logged as a sensitive read
  */
- teachersControllerFindMine<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
- teachersControllerFindMine<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- teachersControllerFindMine<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+ teachersControllerFindMine<TData = void>(params?: TeachersControllerFindMineParams, options?: HttpClientBodyOptions): Observable<TData>;
+ teachersControllerFindMine<TData = void>(params?: TeachersControllerFindMineParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ teachersControllerFindMine<TData = void>(params?: TeachersControllerFindMineParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   teachersControllerFindMine<TData = void>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    params?: TeachersControllerFindMineParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
     if (options?.observe === 'events') {
       return this.http.get<TData>(
       `/api/v1/teachers/me`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/teachers/me`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/teachers/me`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
+    );
+  }
+
+/**
+ * @summary Update the caller's own public profile: only title, bio, teacherSince, officeHours and acceptsParentMessages (BR-PPL-003.2). Any other field gets 403 'Este dato lo cambia Administración.', even unchanged; 404 without a teacher profile. Returns the updated own profile
+ */
+ teachersControllerUpdateMine<TData = void>(updateOwnTeacherInput: UpdateOwnTeacherInput, options?: HttpClientBodyOptions): Observable<TData>;
+ teachersControllerUpdateMine<TData = void>(updateOwnTeacherInput: UpdateOwnTeacherInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ teachersControllerUpdateMine<TData = void>(updateOwnTeacherInput: UpdateOwnTeacherInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  teachersControllerUpdateMine<TData = void>(
+    updateOwnTeacherInput: UpdateOwnTeacherInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.patch<TData>(
+      `/api/v1/teachers/me`,
+      updateOwnTeacherInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.patch<TData>(
+      `/api/v1/teachers/me`,
+      updateOwnTeacherInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.patch<TData>(
+      `/api/v1/teachers/me`,
+      updateOwnTeacherInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary The caller's own load stats, as GET /teachers/:id/summary returns them; 404 without a teacher profile
+ */
+ teachersControllerMySummary<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
+ teachersControllerMySummary<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ teachersControllerMySummary<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  teachersControllerMySummary<TData = void>(
+     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/teachers/me/summary`,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
       }
@@ -5080,7 +5156,7 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
 
     if (options?.observe === 'response') {
       return this.http.get<TData>(
-      `/api/v1/teachers/me`,{
+      `/api/v1/teachers/me/summary`,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
       }
@@ -5088,7 +5164,7 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
     }
 
     return this.http.get<TData>(
-      `/api/v1/teachers/me`,{
+      `/api/v1/teachers/me/summary`,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
@@ -5157,6 +5233,40 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
 
     return this.http.delete<TData>(
       `/api/v1/teachers/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary The profile's four load stats: weekly class hours, active courses, distinct students and submissions to grade (a stat that can't be computed is null). Admins, MANAGE_TEACHERS holders and the teacher themself; colleagues and family get 403
+ */
+ teachersControllerSummary<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ teachersControllerSummary<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ teachersControllerSummary<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  teachersControllerSummary<TData = void>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/teachers/${id}/summary`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/teachers/${id}/summary`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/teachers/${id}/summary`,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
@@ -7388,34 +7498,36 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
 /**
  * @summary List the organization's assignments
  */
- assignmentsControllerFindAll<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
- assignmentsControllerFindAll<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- assignmentsControllerFindAll<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+ assignmentsControllerFindAll<TData = void>(params?: AssignmentsControllerFindAllParams, options?: HttpClientBodyOptions): Observable<TData>;
+ assignmentsControllerFindAll<TData = void>(params?: AssignmentsControllerFindAllParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ assignmentsControllerFindAll<TData = void>(params?: AssignmentsControllerFindAllParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   assignmentsControllerFindAll<TData = void>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    params?: AssignmentsControllerFindAllParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
     if (options?.observe === 'events') {
       return this.http.get<TData>(
       `/api/v1/assignments`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
+        params: filteredParams,}
     );
     }
 
     if (options?.observe === 'response') {
       return this.http.get<TData>(
       `/api/v1/assignments`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
+        params: filteredParams,}
     );
     }
 
     return this.http.get<TData>(
       `/api/v1/assignments`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
-      }
+        params: filteredParams,}
     );
   }
 
@@ -8026,6 +8138,40 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
     return this.http.patch<TData>(
       `/api/v1/communication/channels/${id}`,
       updateChannelInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary The students and parents with an account a channel reaches, for its managers (COM-005 FR .22)
+ */
+ communicationControllerChannelMembers<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ communicationControllerChannelMembers<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ communicationControllerChannelMembers<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  communicationControllerChannelMembers<TData = void>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/communication/channels/${id}/members`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/communication/channels/${id}/members`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/communication/channels/${id}/members`,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

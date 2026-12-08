@@ -1,5 +1,5 @@
-import { Component, forwardRef, input, OnDestroy, ViewEncapsulation } from '@angular/core';
-import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
+import { Component, effect, forwardRef, input, OnDestroy, signal, ViewEncapsulation } from '@angular/core';
+import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { Editor } from '@tiptap/core';
 import Highlight from '@tiptap/extension-highlight';
 import { Table } from '@tiptap/extension-table';
@@ -14,12 +14,10 @@ import { EditorMenu } from './editor-menu';
 
 @Component({
   selector: 'lib-text-editor',
-  imports: [TiptapEditorDirective, EditorMenu, FormsModule],
-  template: `<div class="flex flex-col" [class]="bordered() ? 'textarea textarea-primary' : ''">
-    <div class="flex gap-2">
-      <lib-editor-menu [editor]="editor" />
-    </div>
-    <tiptap-editor class="min-h-40" [editor]="editor" [ngModel]="value" (ngModelChange)="changeValue($event)" />
+  imports: [TiptapEditorDirective, EditorMenu],
+  template: `<div class="lib-text-editor-box" [class.lib-text-editor-box--bordered]="bordered()" [class.lib-text-editor-box--disabled]="disabled()">
+    <lib-editor-menu class="lib-text-editor-bar" [editor]="editor" [disabled]="disabled()" />
+    <tiptap-editor class="lib-text-editor-content" [editor]="editor" />
   </div>`,
   providers: [
     {
@@ -30,10 +28,42 @@ import { EditorMenu } from './editor-menu';
   ],
   styles: `
     lib-text-editor {
+      display: block;
       width: 100%;
     }
     @reference "tailwindcss";
 
+    .lib-text-editor-box {
+      display: flex;
+      flex-direction: column;
+      font-family: var(--font-sans);
+      color: var(--ui-ink);
+    }
+    .lib-text-editor-box--bordered {
+      border: 1px solid var(--ui-line-control);
+      border-radius: var(--radius-box);
+      background: var(--ui-surface-1);
+      padding: 0.5rem 0.75rem;
+      transition: border-color 0.2s var(--ui-ease);
+    }
+    .lib-text-editor-box--bordered:focus-within {
+      border-color: var(--color-primary);
+      box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 20%, transparent);
+    }
+    .lib-text-editor-box--disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .lib-text-editor-bar {
+      display: block;
+      padding-bottom: 0.5rem;
+      margin-bottom: 0.5rem;
+      border-bottom: 1px solid var(--ui-line);
+    }
+    .lib-text-editor-content {
+      display: block;
+      min-height: 10rem;
+    }
     .ProseMirror p.is-editor-empty:first-child::before {
       @apply float-left pointer-events-none h-0;
       color: var(--ui-ink-subtle);
@@ -49,14 +79,18 @@ import { EditorMenu } from './editor-menu';
       list-style-type: decimal !important;
     }
     .tiptap {
-      font-family: 'Google Sans Text', sans-serif;
-      font-size: 0.85rem;
+      font-family: var(--font-sans);
+      font-size: 0.875rem;
+      outline: none;
     }
-    .tiptap > p > code {
+    .tiptap code {
       background-color: var(--ui-surface-2);
       color: var(--ui-ink);
     }
-
+    .tiptap mark {
+      background-color: var(--ui-action-subtle);
+      color: inherit;
+    }
     .tiptap h1 {
       @apply text-2xl font-bold;
     }
@@ -89,7 +123,7 @@ import { EditorMenu } from './editor-menu';
     .tiptap table td,
     .tiptap table th {
       min-width: 1em;
-      border: 1px solid oklch(0.7 0 0);
+      border: 1px solid var(--ui-line-strong);
       padding: 6px 8px;
       vertical-align: top;
       box-sizing: border-box;
@@ -98,7 +132,7 @@ import { EditorMenu } from './editor-menu';
     .tiptap table th {
       font-weight: bold;
       text-align: left;
-      background-color: oklch(0.95 0 0);
+      background-color: var(--ui-surface-2);
     }
     .tiptap table .selectedCell:after {
       z-index: 2;
@@ -108,7 +142,7 @@ import { EditorMenu } from './editor-menu';
       right: 0;
       top: 0;
       bottom: 0;
-      background: oklch(0.8 0.1 250 / 0.3);
+      background: color-mix(in oklab, var(--color-primary) 25%, transparent);
       pointer-events: none;
     }
     .tiptap table .column-resize-handle {
@@ -117,7 +151,7 @@ import { EditorMenu } from './editor-menu';
       top: 0;
       bottom: -2px;
       width: 4px;
-      background-color: oklch(0.6 0.15 250);
+      background-color: var(--color-primary);
       pointer-events: none;
     }
     .tiptap .tableWrapper {
@@ -128,36 +162,24 @@ import { EditorMenu } from './editor-menu';
   encapsulation: ViewEncapsulation.None,
 })
 export class TextEditor implements ControlValueAccessor, OnDestroy {
+  /** Draws the box (border, radius, focus ring) around the toolbar and the text. */
   bordered = input<boolean>();
-  value = '';
-  onChange: any = () => {
-    /* empty */
-  };
-  onTouched: any = () => {
-    /* empty */
-  };
-  disabled = false;
-  writeValue(value: string): void {
-    this.value = value;
-  }
-  registerOnChange(fn: any): void {
-    this.onChange = fn;
-  }
-  registerOnTouched(fn: any): void {
-    this.onTouched = fn;
-  }
-  setDisabledState?(isDisabled: boolean): void {
-    this.disabled = isDisabled;
-  }
+  /** Shown while the text is empty. */
+  placeholder = input('Escribe algo...');
+  protected readonly disabled = signal(false);
+
+  private onChange: (value: string) => void = () => undefined;
+  private onTouched: () => void = () => undefined;
 
   public editor = new Editor({
+    // Kept loaded (H1/H4/H5, highlight, code, tables) so HTML stored before the toolbar shrank still parses and shows.
     extensions: [
       StarterKit,
       TextAlign.configure({
         types: ['heading', 'paragraph'],
       }),
       Placeholder.configure({
-        placeholder: 'Escribe algo...',
+        placeholder: () => this.placeholder(),
       }),
       Highlight,
       Table.configure({
@@ -170,18 +192,36 @@ export class TextEditor implements ControlValueAccessor, OnDestroy {
     editorProps: {
       attributes: {
         class: 'p-2 focus:border-none outline-none',
-        spellcheck: 'false',
+        spellcheck: 'true',
+        lang: document.documentElement.lang || 'es',
       },
     },
+    onUpdate: ({ editor }) => this.onChange(editor.getHTML()),
+    onBlur: () => this.onTouched(),
   });
 
-  changeValue(value: string) {
-    if (!this.disabled) {
-      this.value = value;
-      this.onChange(value);
+  constructor() {
+    // A changed placeholder only shows once the decorations are recomputed.
+    effect(() => {
+      this.placeholder();
+      if (!this.editor.isDestroyed) this.editor.view.dispatch(this.editor.state.tr);
+    });
+  }
 
-      this.onTouched();
-    }
+  writeValue(value: string | null): void {
+    const html = value ?? '';
+    if (html === this.editor.getHTML()) return;
+    this.editor.commands.setContent(html, { emitUpdate: false });
+  }
+  registerOnChange(fn: (value: string) => void): void {
+    this.onChange = fn;
+  }
+  registerOnTouched(fn: () => void): void {
+    this.onTouched = fn;
+  }
+  setDisabledState(isDisabled: boolean): void {
+    this.disabled.set(isDisabled);
+    this.editor.setEditable(!isDisabled);
   }
 
   ngOnDestroy() {

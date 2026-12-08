@@ -141,14 +141,15 @@ test.describe('Teacher preferences', () => {
   test.describe('as the teacher', () => {
     test.use({ storageState: storageStatePath('teacher') });
 
+    // PPL-003-S04: Preferencias links to the teacher's own form, the one place that edits these values.
     test('sets office hours @FR-COM-004.6', async ({ page }) => {
       await page.goto('/communication/direct');
-      await page.getByRole('button', { name: 'Preferencias' }).click();
-      const form = page.getByRole('form', { name: 'Preferencias de mensajes' });
-      await expect(form.getByRole('checkbox', { name: /Recibir mensajes de acudientes/ })).toBeChecked();
-      await form.getByRole('textbox', { name: 'Horario de atención' }).fill(hours);
-      await form.getByRole('button', { name: 'Guardar' }).click();
-      await expect(form).toHaveCount(0);
+      await page.getByTestId('preferences-link').click();
+      await expect(page).toHaveURL(/\/profile\/teacher$/);
+      await expect(page.getByRole('checkbox', { name: /Las familias pueden iniciar conversaciones/ })).toBeChecked();
+      await page.getByRole('textbox', { name: 'Horario de atención' }).fill(hours);
+      await page.getByRole('button', { name: 'Guardar cambios' }).click();
+      await expect(page).toHaveURL(/\/teachers\//);
     });
   });
 
@@ -173,12 +174,10 @@ test.describe('Teacher preferences', () => {
     test.use({ storageState: storageStatePath('teacher') });
 
     test('turns parent messages off @FR-COM-004.5', async ({ page }) => {
-      await page.goto('/communication/direct');
-      await page.getByRole('button', { name: 'Preferencias' }).click();
-      const form = page.getByRole('form', { name: 'Preferencias de mensajes' });
-      await form.getByRole('checkbox', { name: /Recibir mensajes de acudientes/ }).uncheck();
-      await form.getByRole('button', { name: 'Guardar' }).click();
-      await expect(form).toHaveCount(0);
+      await page.goto('/profile/teacher');
+      await page.getByRole('checkbox', { name: /Las familias pueden iniciar conversaciones/ }).uncheck();
+      await page.getByRole('button', { name: 'Guardar cambios' }).click();
+      await expect(page).toHaveURL(/\/teachers\//);
     });
   });
 

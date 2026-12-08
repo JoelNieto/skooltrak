@@ -91,7 +91,10 @@ test.describe('as the teacher', () => {
     const members = (await (await request.get(`${API}/channels/${channelId}/members`, { headers: teacher })).json()) as Members;
     const someone = members.parents?.find((p) => p.children.length);
     test.skip(!someone, 'the group has no parent with an account');
-    const child = someone!.children[0].name;
+    // A child who is not a member too (a child who is would match their own row as well, and nothing narrows).
+    const students = new Set((members.students ?? []).map((s) => s.name));
+    const child = someone!.children.find((c) => !students.has(c.name))?.name;
+    test.skip(!child, 'every child of the parent is a member themselves');
 
     await page.goto(`/communication/channels/${channelId}/members`);
     const names = page.getByTestId('member-name');
@@ -100,7 +103,7 @@ test.describe('as the teacher', () => {
     const search = page.getByRole('searchbox', { name: 'Buscar miembro' });
 
     // a child's name finds the parent (it can also find the child, so the list may not shrink)
-    await search.fill(child);
+    await search.fill(child!);
     await expect(page).toHaveURL(/search=/);
     await expect(names.filter({ hasText: someone!.name })).toHaveCount(1);
 

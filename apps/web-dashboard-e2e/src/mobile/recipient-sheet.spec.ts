@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { data, personas } from '../support/fixtures';
+import { MIN_TAP_TARGET } from '../support/tap-target';
 import { aboutPill, openRecipientSheet, signIn } from './mobile-helpers';
 
 /**
@@ -36,7 +37,7 @@ test('Escribir opens a sheet "Nuevo mensaje" with a Sobre pill per child, starti
   await expect(aboutPill(sheet, beto)).toBeVisible();
   await expect(sheet.getByRole('group', { name: 'Sobre' }).getByRole('button', { pressed: true })).toHaveCount(1);
   for (const box of await Promise.all([aboutPill(sheet, ana).boundingBox(), aboutPill(sheet, beto).boundingBox()])) {
-    expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeGreaterThanOrEqual(MIN_TAP_TARGET);
   }
   // Under the pills: the chosen child's group and school.
   await expect(sheet.getByTestId('recipient-child-detail')).toContainText(data.classGroups.related);
@@ -52,7 +53,7 @@ test('the recipients are Docentes de the group, with what they teach, and one ch
 
   const tomas = sheet.getByRole('radio', { name: new RegExp(`^${teacherName}`) });
   await expect(tomas).toContainText(data.courses.teacherOwn.name);
-  expect((await tomas.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  expect((await tomas.boundingBox())?.height).toBeGreaterThanOrEqual(MIN_TAP_TARGET);
 
   const write = sheet.getByTestId('recipient-confirm');
   await expect(write).toBeDisabled();
@@ -60,7 +61,7 @@ test('the recipients are Docentes de the group, with what they teach, and one ch
   await expect(tomas).toHaveAttribute('aria-checked', 'true');
   await expect(write).toBeEnabled();
   await expect(write).toHaveText(`Escribir a ${teacherName}`);
-  expect((await write.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  expect((await write.boundingBox())?.height).toBeGreaterThanOrEqual(MIN_TAP_TARGET);
 
   // By keyboard too: Space chooses the row it is on.
   await tomas.focus();

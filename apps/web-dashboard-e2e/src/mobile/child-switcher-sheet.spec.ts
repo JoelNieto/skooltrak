@@ -1,5 +1,6 @@
 import { expect, Locator, test } from '@playwright/test';
 import { data, personas } from '../support/fixtures';
+import { MIN_TAP_TARGET } from '../support/tap-target';
 import { chooseChild, childPill, openChildSwitcher, signIn } from './mobile-helpers';
 
 /**
@@ -23,7 +24,7 @@ test('the header has one pill with the choice; it opens a sheet with Todos and e
   // One school: the header already names it, so there is no school line by the pill.
   await expect(page.getByTestId('child-detail')).toHaveCount(0);
   // The 44-point target of MOB-001-S06.
-  expect((await childPill(page).boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  expect((await childPill(page).boundingBox())?.height).toBeGreaterThanOrEqual(MIN_TAP_TARGET);
 
   const sheet = await openChildSwitcher(page);
   await expect(sheet.getByRole('heading', { name: 'Ver información de' })).toBeVisible();

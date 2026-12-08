@@ -66,20 +66,18 @@ async function clearDraft(message: Locator) {
   }).toPass();
 }
 
-/** Types a draft with formats: "Gira" in bold, then a bulleted list of two items. */
+/**
+ * Types a draft with formats: "Gira" in bold, then a bulleted list of two items. Bold is switched on
+ * before typing rather than applied to a selection: the editor reads a keyboard-made selection from the
+ * DOM a moment later, so a shortcut pressed right after it can still see the old caret under load.
+ */
 async function writeTrip(page: Page, message: Locator) {
-  await expect(message).toBeFocused();
+  const bold = toolbar(page).getByRole('button', { name: 'Negrita' });
+  await message.press(`${mod}+b`);
+  await expect(bold).toHaveAttribute('aria-pressed', 'true');
   await message.pressSequentially('Gira');
-  // Shift+Home is only worth a Ctrl+B once the browser really holds the selection (see `clearDraft`).
-  await expect(async () => {
-    await message.press('Shift+Home');
-    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('Gira');
-  }).toPass();
   await message.press(`${mod}+b`);
-  await expect(message.locator('strong')).toHaveText('Gira');
-  await message.press('ArrowRight');
-  await expect(toolbar(page).getByRole('button', { name: 'Negrita' })).toHaveAttribute('aria-pressed', 'true');
-  await message.press(`${mod}+b`);
+  await expect(bold).toHaveAttribute('aria-pressed', 'false');
   await message.press('Enter');
   await toolbar(page).getByRole('button', { name: 'Lista', exact: true }).click();
   await message.pressSequentially('uno');

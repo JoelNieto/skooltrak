@@ -34,7 +34,7 @@ const SCHOOL_PREFIX = 'school:';
  * MOB-005-S03, FR-MOB-005.10 to .16: *Escribir*, in Mensajes and on a course's teacher card. Wraps the
  * presentational `ui-recipient-sheet`: it loads the guardian's children and, per child, the teachers
  * who accept parent messages and the schools whose inbox has a handler (COM-004 FR .1, .7), keeps
- * them while the sheet is open (opening it again loads them afresh), and on *Escribir a …* closes
+ * them (opening it again shows them at once and refreshes them; a refresh that fails leaves them), and on *Escribir a …* closes
  * and opens the composer full screen (`/messages/new`, `NewMessage`). The sheet starts on
  * `forChild` (the teacher card's child), else on Inicio's remembered child, the default child or the
  * first; `toTeacher` pre-chooses that teacher. Offline, the lists come from what was saved
@@ -79,8 +79,14 @@ export class NewMessageSheet {
     stream: () => this.#http.get<ParentChildrenResponse>('/api/v1/home/parent/children'),
   });
 
-  /** The children, once loaded (`value()` throws while the resource is in error). */
-  readonly #loaded = computed(() => (this.children.hasValue() ? this.children.value() : undefined));
+  /**
+   * The children, once loaded (`value()` throws while the resource is in error). A failed reload keeps
+   * the last answer, so the sheet still opens from what was loaded (FR-MOB-005.16).
+   */
+  readonly #loaded = linkedSignal<ParentChildrenResponse | undefined, ParentChildrenResponse | undefined>({
+    source: () => (this.children.hasValue() ? this.children.value() : undefined),
+    computation: (value, previous) => value ?? previous?.value,
+  });
 
   protected readonly items = computed<RecipientChild[]>(() =>
     (this.#loaded()?.children ?? []).map((c, colorIndex) => ({
@@ -106,17 +112,16 @@ export class NewMessageSheet {
     },
   });
 
-  /** Cached per child while open; replaced by a fresh set the next time the sheet opens. */
-  readonly #lists = linkedSignal<boolean, Record<string, Loaded>>({
-    source: this.open,
-    computation: (open, previous) => (open ? {} : (previous?.value ?? {})),
-  });
+  /** Kept per child across openings: the sheet opens from it, then refreshes each child once per opening. */
+  readonly #lists = signal<Record<string, Loaded>>({});
+
+  /** The children whose lists were requested during this opening. */
+  readonly #refreshed = new Set<string>();
 
   protected readonly current = computed<Loaded>(() => this.#lists()[this.child()] ?? { state: 'loading', recipients: [] });
 
   protected readonly state = computed<RecipientState>(() => {
-    if (this.children.error()) return 'error';
-    if (!this.#loaded()) return 'loading';
+    if (!this.#loaded()) return this.children.error() ? 'error' : 'loading';
     return this.current().state;
   });
 
@@ -127,15 +132,20 @@ export class NewMessageSheet {
     });
     effect(() => {
       const id = this.child();
-      if (!this.open() || !id) return;
-      untracked(() => {
-        if (!this.#lists()[id]) this.#load(id);
-      });
+      if (!this.open()) {
+        this.#refreshed.clear();
+        return;
+      }
+      if (!id || this.#refreshed.has(id)) return;
+      this.#refreshed.add(id);
+      untracked(() => this.#load(id));
     });
   }
 
   #load(studentId: string): void {
-    this.#set(studentId, { state: 'loading', recipients: [] });
+    // What was loaded stays on screen while it refreshes, and when the refresh fails (offline).
+    const kept = this.#lists()[studentId];
+    if (kept?.state !== 'ready') this.#set(studentId, { state: 'loading', recipients: [] });
     const params = { studentId };
     forkJoin({
       teachers: this.#http.get<DirectTeacher[]>('/api/v1/communication/direct/teachers', { params }),
@@ -162,7 +172,9 @@ export class NewMessageSheet {
               ...schools.map<SheetRecipient>((s) => ({ id: SCHOOL_PREFIX + s.id, kind: 'school', name: s.name })),
             ],
           }),
-        error: () => this.#set(studentId, { state: 'error', recipients: [] }),
+        error: () => {
+          if (kept?.state !== 'ready') this.#set(studentId, { state: 'error', recipients: [] });
+        },
       });
   }
 

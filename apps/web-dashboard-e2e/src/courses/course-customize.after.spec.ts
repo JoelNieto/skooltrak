@@ -22,6 +22,8 @@ test.describe('Course customization @FR-ACA-001.3 @BR-ACA-001.12', () => {
   let teacher: Bearer;
   let courseId: string;
   let originalColor: string | null;
+  /** The color the course shows now (its default comes from a hash of its random id). */
+  let currentColor: string;
 
   test.beforeAll(async ({ request }) => {
     teacher = await bearerFor(request, personas.teacher.email);
@@ -34,6 +36,7 @@ test.describe('Course customization @FR-ACA-001.3 @BR-ACA-001.12', () => {
       colorIsDefault: boolean;
     };
     originalColor = course.colorIsDefault ? null : course.color;
+    currentColor = course.color;
   });
 
   test.afterAll(async ({ request }) => {
@@ -46,14 +49,16 @@ test.describe('Course customization @FR-ACA-001.3 @BR-ACA-001.12', () => {
     await page.goto(`/courses/${courseId}`);
     await page.getByRole('button', { name: 'Personalizar' }).click();
     const dialog = page.getByRole('dialog');
+    // Picking the color the course already shows saves nothing, so pick one that differs.
+    const pick = currentColor === 'GREEN' ? { key: 'ROSE', label: 'Rosa' } : { key: 'GREEN', label: 'Verde' };
     // The radio is visually hidden behind its swatch; people click the swatch.
     const saved = page.waitForResponse((r) => r.url().endsWith(`/courses/${courseId}/appearance`));
-    await dialog.getByTitle('Verde', { exact: true }).click();
+    await dialog.getByTitle(pick.label, { exact: true }).click();
     const res = await saved;
     expect(res.status(), await res.text()).toBe(200);
-    await expect(dialog.getByRole('radio', { name: 'Verde', exact: true })).toBeChecked();
+    await expect(dialog.getByRole('radio', { name: pick.label, exact: true })).toBeChecked();
     await dialog.getByRole('button', { name: 'Listo' }).click();
-    await expect(page.locator('ui-course-cover[data-color="GREEN"]').first()).toBeVisible();
+    await expect(page.locator(`ui-course-cover[data-color="${pick.key}"]`).first()).toBeVisible();
     await context.close();
   });
 

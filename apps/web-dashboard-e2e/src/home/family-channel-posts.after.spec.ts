@@ -37,7 +37,7 @@ async function bearer(request: APIRequestContext, persona: keyof typeof personas
 
 let teacher: Headers;
 let parent: Headers;
-let children: { studentId: string; firstName: string }[] = [];
+let children: { studentId: string; name: string }[] = [];
 let carlaId = '';
 let postId = '';
 
@@ -119,7 +119,7 @@ test.describe('parent home', () => {
     await page.goto('/home');
     await first;
     const second = asked(beto.studentId);
-    await page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(beto.firstName) }).click();
+    await page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(`^${beto.name}`) }).click();
     await second;
     await expect(page.getByRole('region', { name: CARD }).getByTestId('waiting-post')).toContainText(POST);
   });

@@ -73,7 +73,7 @@ test.describe('as the teacher', () => {
 
   test('Miembros opens the page with tab counts equal to the reach @FR-COM-005.22 @BR-COM-005.4', async ({ page }) => {
     await page.goto(`/communication/channels/${channelId}`);
-    await page.getByRole('link', { name: 'Miembros' }).click();
+    await page.getByTestId('channel-header').getByRole('link', { name: 'Miembros' }).click();
     await expect(page).toHaveURL(new RegExp(`/communication/channels/${channelId}/members`));
     await expect(page.getByRole('heading', { name: 'Miembros', level: 1 })).toBeVisible();
 

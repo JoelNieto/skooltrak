@@ -1,5 +1,6 @@
 import { APIRequestContext, expect, test } from '@playwright/test';
 import { data, E2E_PASSWORD, personas, storageStatePath } from '../support/fixtures';
+import { channelGroups } from '../support/channel-list';
 
 /**
  * COM-003 — the only two ways to communicate: channels and direct messages.
@@ -129,7 +130,7 @@ test.describe('Channels', () => {
     test('sees who confirmed and answers the parent in their private conversation @FR-COM-003.9 @FR-COM-003.10', async ({ page }) => {
       await page.goto('/communication/channels');
       // the attention panel (COM-005-S05) links to the same channel from the side
-      await page.locator('main').getByRole('link', { name: new RegExp(channelName) }).click();
+      await channelGroups(page).getByRole('link', { name: new RegExp(channelName) }).click();
       const post = page.getByRole('article').filter({ hasText: postBody });
       await expect(post).toContainText('Confirmado 1 de');
 

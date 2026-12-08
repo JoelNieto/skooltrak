@@ -1,5 +1,6 @@
 import { APIRequestContext, expect, test } from '@playwright/test';
 import { data, E2E_PASSWORD, personas, storageStatePath } from '../support/fixtures';
+import { channelGroups } from '../support/channel-list';
 
 /**
  * COM-003-S03: managers see how many replies are waiting for their answer (FR .19, BR .12).
@@ -126,7 +127,7 @@ test.describe('on the channels page', () => {
 
   test('the teacher sees "{n} por responder" on the channel @FR-COM-003.19', async ({ page }) => {
     await page.goto('/communication/channels');
-    const row = page.locator('main').getByRole('link', { name: new RegExp(PRIVATE) });
+    const row = channelGroups(page).getByRole('link', { name: new RegExp(PRIVATE) });
     await expect(row).toContainText('2 por responder');
   });
 });

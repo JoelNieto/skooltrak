@@ -1,5 +1,6 @@
 import { APIRequestContext, expect, test } from '@playwright/test';
 import { data, E2E_PASSWORD, personas, storageStatePath } from '../support/fixtures';
+import { channelGroups } from '../support/channel-list';
 
 /**
  * COM-005-S04: the channels list grouped by level, with search, filters and rich rows
@@ -101,8 +102,8 @@ test.beforeAll(async ({ request }) => {
   expect(key).toBeTruthy();
 });
 
-const headings = (page: import('@playwright/test').Page) => page.locator('main h2');
-const row = (page: import('@playwright/test').Page, name: string) => page.locator('main').getByRole('link').filter({ hasText: name });
+const headings = (page: import('@playwright/test').Page) => channelGroups(page).getByRole('heading', { level: 2 });
+const row = (page: import('@playwright/test').Page, name: string) => channelGroups(page).getByRole('link').filter({ hasText: name });
 
 test.describe('as the teacher', () => {
   test.use({ storageState: storageStatePath('teacher') });

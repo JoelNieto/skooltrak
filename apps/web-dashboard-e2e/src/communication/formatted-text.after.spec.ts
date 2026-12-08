@@ -1,5 +1,6 @@
 import { APIRequestContext, expect, test } from '@playwright/test';
 import { data, E2E_PASSWORD, personas, storageStatePath } from '../support/fixtures';
+import { channelGroups } from '../support/channel-list';
 
 /**
  * COM-005-S01: the formats of BR-COM-005.1 in a channel post, and previews without markers (BR-COM-005.2).
@@ -100,7 +101,7 @@ test.describe('Formatted posts @FR-COM-005.1 @FR-COM-005.2', () => {
 
     test('the channels list previews the post without markers @FR-COM-005.2 @BR-COM-005.2', async ({ page }) => {
       await page.goto('/communication/channels');
-      const row = page.locator('main').getByRole('link', { name: new RegExp(CHANNEL) });
+      const row = channelGroups(page).getByRole('link', { name: new RegExp(CHANNEL) });
       await expect(row).toContainText('Gira al Biomuseo, viernes 12. Traer: Permiso firmado B/. 8.00');
       await expect(row).not.toContainText('**');
     });

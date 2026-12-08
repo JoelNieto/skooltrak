@@ -1,5 +1,6 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 import { data, E2E_PASSWORD, personas, storageStatePath } from '../support/fixtures';
+import { channelGroups } from '../support/channel-list';
 
 /**
  * COM-005-S05: *Esperan tu respuesta* and *Falta confirmar* beside the channels list
@@ -119,7 +120,7 @@ test.describe('as the teacher', () => {
     await card(page, 'Esperan tu respuesta').getByRole('button', { name: `Ver las ${toAnswer.total}` }).click();
     await expect(page).toHaveURL(/filter=toAnswer/);
     await expect(page.getByRole('tab', { name: /^Por responder/ })).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator('main').getByRole('link').filter({ hasText: CHANNEL })).toBeVisible();
+    await expect(channelGroups(page).getByRole('link').filter({ hasText: CHANNEL })).toBeVisible();
   });
 
   test('a post that asks for confirmation shows under Falta confirmar @FR-COM-005.13 @BR-COM-005.6', async ({ page }) => {
@@ -153,7 +154,7 @@ test.describe('as the parent', () => {
     // Parents don't hold COMMUNICATION_CHANNELS (seed-roles-permissions.ts).
     expect((await request.get(`${API}/channels/attention`, { headers: parent })).status()).toBe(403);
     await page.goto('/communication/channels');
-    await expect(page.locator('main').getByRole('link').filter({ hasText: CHANNEL })).toBeVisible();
+    await expect(channelGroups(page).getByRole('link').filter({ hasText: CHANNEL })).toBeVisible();
     await expect(panel(page)).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Esperan tu respuesta' })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Falta confirmar' })).toHaveCount(0);

@@ -6,6 +6,7 @@
     "sourceMap": false,
     "module": "commonjs",
     "strict": true,
+    "lib": ["es2023", "dom"],
     "noImplicitOverride": true,
     "noPropertyAccessFromIndexSignature": true,
     "noImplicitReturns": true,

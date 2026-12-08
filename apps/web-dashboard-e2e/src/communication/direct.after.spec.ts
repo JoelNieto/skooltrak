@@ -35,7 +35,7 @@ test.describe('Direct messages', () => {
       await page.getByRole('searchbox', { name: 'Buscar estudiante o acudiente' }).fill('Beto');
       await page.getByRole('listitem').filter({ hasText: 'Beto' }).getByRole('button', { name: parentName }).click();
 
-      await expect(page.getByRole('heading', { name: parentName })).toBeVisible();
+      await expect(page.locator('section header').getByRole('heading', { name: parentName })).toBeVisible();
       await expect(page.getByText('Sobre Beto E2E').first()).toBeVisible();
       await page.getByRole('textbox', { name: 'Escribe un mensaje…' }).fill('Beto entregó un trabajo excelente hoy.');
       await page.getByRole('textbox', { name: 'Escribe un mensaje…' }).press('Enter');
@@ -75,7 +75,7 @@ test.describe('Direct messages', () => {
       await picker.getByRole('textbox', { name: 'Mensaje' }).fill('¿Beto puede entregar el proyecto el lunes?');
       await picker.getByRole('button', { name: 'Enviar' }).click();
 
-      await expect(page.getByRole('heading', { name: teacherName })).toBeVisible();
+      await expect(page.locator('section header').getByRole('heading', { name: teacherName })).toBeVisible();
       await expect(page.getByText('Sobre Beto E2E').first()).toBeVisible();
       await expect(page.getByRole('paragraph').filter({ hasText: '¿Beto puede entregar el proyecto el lunes?' })).toBeVisible();
       // Same teacher, parent and child: the teacher's conversation, not a second one.
@@ -141,15 +141,30 @@ test.describe('Teacher preferences', () => {
   test.describe('as the teacher', () => {
     test.use({ storageState: storageStatePath('teacher') });
 
-    // PPL-003-S04: Preferencias links to the teacher's own form, the one place that edits these values.
-    test('sets office hours @FR-COM-004.6', async ({ page }) => {
+    // COM-006 FR .9: Preferencias is a dialog on the page; the profile form keeps the same stored values (Q5).
+    test('sets office hours in the Preferencias dialog @FR-COM-004.6 @FR-COM-006.9 @FR-COM-006.11', async ({ page }) => {
       await page.goto('/communication/direct');
-      await page.getByTestId('preferences-link').click();
-      await expect(page).toHaveURL(/\/profile\/teacher$/);
-      await expect(page.getByRole('checkbox', { name: /Las familias pueden iniciar conversaciones/ })).toBeChecked();
-      await page.getByRole('textbox', { name: 'Horario de atención' }).fill(hours);
-      await page.getByRole('button', { name: 'Guardar cambios' }).click();
-      await expect(page).toHaveURL(/\/teachers\//);
+      const open = page.getByTestId('preferences-button');
+      await open.click();
+      const dialog = page.getByRole('dialog', { name: 'Preferencias' });
+      await expect(dialog.getByRole('checkbox', { name: /Recibir mensajes de acudientes/ })).toBeChecked();
+      await dialog.getByRole('textbox', { name: /Horario de atención/ }).fill(hours);
+      await dialog.getByRole('button', { name: 'Guardar', exact: true }).click();
+      await expect(dialog).toBeHidden();
+      // No navigation: still on Mensajes directos, and focus is back on the button.
+      await expect(page).toHaveURL(/\/communication\/direct$/);
+      await expect(open).toBeFocused();
+
+      // The value persisted; Escape closes without saving.
+      await open.click();
+      await expect(dialog.getByRole('textbox', { name: /Horario de atención/ })).toHaveValue(hours);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(open).toBeFocused();
+
+      // Q5: the teacher's own form shows the same value.
+      await page.goto('/profile/teacher');
+      await expect(page.getByRole('textbox', { name: 'Horario de atención' })).toHaveValue(hours);
     });
   });
 

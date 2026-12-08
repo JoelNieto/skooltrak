@@ -14,6 +14,8 @@ test.describe.configure({ mode: 'serial' });
 const API = '/api/v1/communication';
 const MESSAGE = 'Ana no entregó la tarea hoy. (S04)';
 const REASON = 'El tono del mensaje no me pareció adecuado. (S04)';
+// COM-006 BR .6: the dialog stores the option's label, then ": " and the text.
+const STORED_REASON = `Otro motivo: ${REASON}`;
 const RESOLUTION = 'Hablé con el docente y con la familia. (S04)';
 
 type Headers = Record<string, string>;
@@ -56,14 +58,46 @@ test('before any report, admins cannot open the conversation @BR-COM-003.9 @BR-C
 test.describe('as the parent', () => {
   test.use({ storageState: storageStatePath('parent') });
 
-  test('reports the conversation @FR-COM-003.20', async ({ page }) => {
+  test('reports the conversation from Detalles, in a dialog on the same page @FR-COM-003.20 @FR-COM-006.7 @FR-COM-006.8 @FR-COM-006.11', async ({
+    page,
+    request,
+  }) => {
     await page.goto(`/communication/direct/${conversationId}`);
     await expect(page.getByRole('paragraph').filter({ hasText: MESSAGE })).toBeVisible();
-    await page.getByRole('button', { name: 'Reportar conversación' }).click();
-    await page.getByRole('textbox', { name: 'Motivo del reporte' }).fill(REASON);
-    await page.getByRole('button', { name: 'Enviar reporte' }).click();
-    // exact: the success toast reads "Conversación reportada".
-    await expect(page.getByText('Reportada', { exact: true })).toBeVisible();
+
+    // Detalles: a panel from 1280 px (open to begin with), else opened with the button.
+    const details = page.getByTestId('details-toggle');
+    await expect(details).toBeVisible();
+    if ((await details.getAttribute('aria-expanded')) !== 'true') await details.click();
+    await expect(details).toHaveAttribute('aria-expanded', 'true');
+    const panel = page.getByTestId('details-content');
+    await expect(panel.getByTestId('started-by')).toContainText('Iniciada por');
+    // The conversation is shared with other specs, so the count comes from the API.
+    const detail = await request.get(`${API}/direct/${conversationId}`, { headers: await bearer(request, 'parent') });
+    expect(detail.ok(), await detail.text()).toBeTruthy();
+    const { messageCount } = (await detail.json()) as { messageCount: number };
+    await expect(panel.getByTestId('message-count')).toHaveText(`${messageCount} ${messageCount === 1 ? 'mensaje' : 'mensajes'}`);
+
+    // Escape closes the dialog and focus goes back to the button that opened it.
+    const open = page.getByRole('button', { name: 'Reportar conversación' });
+    await open.click();
+    const dialog = page.getByRole('dialog', { name: 'Reportar conversación' });
+    await expect(dialog.getByRole('button', { name: 'Enviar reporte' })).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(open).toBeFocused();
+
+    await open.click();
+    await dialog.getByRole('radio', { name: 'Otro motivo' }).click();
+    // Otro motivo needs the text.
+    await expect(dialog.getByRole('button', { name: 'Enviar reporte' })).toBeDisabled();
+    await dialog.getByRole('textbox', { name: 'Cuéntanos más' }).fill(REASON);
+    await dialog.getByRole('button', { name: 'Enviar reporte' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(new RegExp(`/communication/direct/${conversationId}$`));
+    // The header says Reportada and the report button is gone.
+    await expect(page.getByTestId('reported-badge')).toContainText('Reportada');
+    await expect(page.getByRole('button', { name: 'Reportar conversación' })).toHaveCount(0);
   });
 });
 
@@ -123,7 +157,7 @@ test.describe('as an admin', () => {
       reason: string;
       resolution: string | null;
     }[];
-    const report = reports.find((r) => r.reason === REASON);
+    const report = reports.find((r) => r.reason === STORED_REASON);
     expect(report?.resolution).toBe(RESOLUTION);
     expect(
       (

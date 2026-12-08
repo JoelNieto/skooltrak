@@ -93,6 +93,10 @@ describe('Avatar', () => {
     expect(el.querySelector('img')?.getAttribute('src')).toBe('/nueva.jpg');
   });
 
+  it('accepts the 64 px size of Detalles', () => {
+    expect(setup({ name: 'Marta Herrera', size: 64 }).style.getPropertyValue('--ui-avatar-px')).toBe('64px');
+  });
+
   it('accepts the 20 px corner size', () => {
     expect(setup({ name: 'Sofía Herrera', size: 20 }).style.getPropertyValue('--ui-avatar-px')).toBe('20px');
   });

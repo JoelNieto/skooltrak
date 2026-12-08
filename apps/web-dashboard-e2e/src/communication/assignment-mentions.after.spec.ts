@@ -78,7 +78,7 @@ test.describe('Parent → teacher direct message @FR-ACA-003.6 @FR-ACA-003.7', (
       await picker.getByRole('textbox', { name: 'Mensaje' }).fill(message);
       await picker.getByRole('button', { name: 'Enviar' }).click();
 
-      await expect(page.getByRole('heading', { name: teacherName })).toBeVisible();
+      await expect(page.locator('section header').getByRole('heading', { name: teacherName })).toBeVisible();
       // Paula may open the assignment of her child's course, so she gets the chip too.
       await expect(page.getByRole('link', { name: chipName })).toBeVisible();
 

@@ -19,7 +19,7 @@ const meta: Meta<Args> = {
     src: { control: 'text' },
     icon: { control: 'text' },
     color: { control: 'select', options: [undefined, ...CHILD_COLORS] },
-    size: { control: 'inline-radio', options: [20, 32, 40, 44, 48] },
+    size: { control: 'inline-radio', options: [20, 32, 40, 44, 48, 64] },
     shape: { control: 'inline-radio', options: ['circle', 'square'] },
   },
   args: { name: 'Sofía Herrera', color: 'teal', size: 44, shape: 'circle', ...KIT_ARGS },
@@ -29,7 +29,7 @@ const meta: Meta<Args> = {
     docs: {
       description: {
         component:
-          'Iniciales, foto o icono sobre un color, en círculo o cuadrado redondeado (20, 32, 40, 44, 48). Es decorativo: la fila o el botón que lo contiene lleva el nombre. Los colores siguen el orden de los hijos de la familia.',
+          'Iniciales, foto o icono sobre un color, en círculo o cuadrado redondeado (20, 32, 40, 44, 48, 64). Es decorativo: la fila o el botón que lo contiene lleva el nombre. Los colores siguen el orden de los hijos de la familia.',
       },
     },
   },
@@ -48,7 +48,7 @@ export const Playground: Story = {};
 export const InitialsInEachColour: Story = {
   name: 'Initials in each colour',
   render: () => ({
-    props: { colors: CHILD_COLORS, sizes: [20, 32, 40, 44, 48] },
+    props: { colors: CHILD_COLORS, sizes: [20, 32, 40, 44, 48, 64] },
     template: `
       <div class="flex flex-col gap-4 p-4">
         <div class="flex flex-wrap gap-3">

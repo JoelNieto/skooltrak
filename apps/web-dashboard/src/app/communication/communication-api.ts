@@ -11,6 +11,7 @@ import type {
   DirectConversationDetail,
   DirectRecipient,
   DirectInboxSchool,
+  DirectPreferences,
   DirectReport,
   DirectTeacher,
   InboxCategory,
@@ -246,6 +247,16 @@ export class CommunicationApi {
   /** COM-003 FR .20: a participant reports the conversation. */
   reportDirect(conversationId: string, reason: string) {
     return firstValueFrom(this.#http.post<DirectReport>(`${API}/direct/${conversationId}/report`, { reason }));
+  }
+
+  /** COM-004 FR .5, .6 (teachers): the caller's direct-message preferences, for the Preferencias dialog. */
+  directPreferences() {
+    return firstValueFrom(this.#http.get<DirectPreferences>(`${API}/direct/preferences`));
+  }
+
+  /** COM-004 FR .5, .6: switch parent-started messages on or off and set the horario de atención. */
+  updateDirectPreferences(preferences: Partial<DirectPreferences>) {
+    return firstValueFrom(this.#http.put<DirectPreferences>(`${API}/direct/preferences`, preferences));
   }
 
   /** COM-003 FR .20: an admin resolves a report with a note. */

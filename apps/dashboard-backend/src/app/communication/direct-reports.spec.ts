@@ -36,6 +36,7 @@ const conversation = {
   staffLastReadAt: null,
   parentLastReadAt: null,
   lastMessageAt: new Date('2026-11-25T09:00:00Z'),
+  createdAt: new Date('2026-11-25T08:00:00Z'),
   ...parties,
   messages: [],
 };
@@ -59,7 +60,8 @@ function setup(opts: { openReport?: boolean; report?: Record<string, unknown> | 
   const reports: unknown[] = [];
   const prisma = {
     // COM-004-S07: the parent's view looks up the teacher's office hours.
-    teacher: { findFirst: jest.fn(async () => null) },
+    teacher: { findFirst: jest.fn(async () => null), findMany: jest.fn(async () => []) },
+    course: { findMany: jest.fn(async () => []) },
     directConversation: {
       findFirst: jest.fn(async ({ where }) => {
         if (where.id !== 'D1') return null;
@@ -102,6 +104,8 @@ function setup(opts: { openReport?: boolean; report?: Record<string, unknown> | 
       findMany: jest.fn(async () => [
         { id: 'M1', body: 'Hola', senderId: 'u-teacher', sender: person('u-teacher'), createdAt: new Date() },
       ]),
+      count: jest.fn(async () => 1),
+      findFirst: jest.fn(async () => null),
     },
   };
   return { service: new DirectService(prisma as never, noMentions), prisma, accesses, reports };

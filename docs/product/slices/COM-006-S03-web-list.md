@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [COM-006](../frd/COM-006-direct-messages-redesign.md) |
 | **Implements** | FR-COM-006.5 .6; BR-COM-006.8 |
-| **Status** | In review |
+| **Status** | Done (#234) |
 | **Branch** | `claude/zealous-gates-xh7g8d` |
 | **Estimate** | 2–3 days |
 | **Design** | [Mensajes directos — rediseño](https://claude.ai/artifact/Q8aLXwDYM39A6w183AFVND), artboard 1 |

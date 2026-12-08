@@ -156,7 +156,7 @@ test.describe('as the parent', () => {
     await picker.getByRole('textbox', { name: 'Mensaje' }).fill(question);
     await picker.getByRole('button', { name: 'Enviar' }).click();
 
-    await expect(page.getByRole('heading', { name: `Personal de la escuela · ${data.school}` })).toBeVisible();
+    await expect(page.locator('section header').getByRole('heading', { name: `Personal de la escuela · ${data.school}` })).toBeVisible();
     await expect(page.getByText(subject).first()).toBeVisible();
     await expect(page.getByRole('paragraph').filter({ hasText: question })).toBeVisible();
   });

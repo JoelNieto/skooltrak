@@ -30,8 +30,11 @@ const summary = (over: Partial<DirectConversationSummary>): DirectConversationSu
   lastMessagePreview: 'Hola',
   lastFromCounterpart: true,
   unread: 0,
+  counterpartLabel: null,
   ...over,
 });
+/** The fields Detalles reads (COM-006 FR .7). */
+const detailExtras = { startedBy: 'ME' as const, startedAt: '2026-11-30T09:00:00Z', messageCount: 1, studentCourses: [] as string[] };
 const message = (id: string, mine: boolean, sender: CommPerson = mine ? teacher : parent) => ({
   id,
   body: `mensaje ${id}`,
@@ -92,6 +95,7 @@ describe('Direct avatars', () => {
       reported: false,
       open: true,
       officeHours: null,
+      ...detailExtras,
       messages: [message('m1', false), message('m2', false), message('m3', true), message('m4', false)],
     });
     const row = el.querySelector('aside ui-avatar-stack') as HTMLElement;
@@ -116,7 +120,7 @@ describe('Direct avatars', () => {
 
   it("draws the counterpart's photo, and falls back to initials when it fails to load @FR-COM-006.1 @FR-COM-006.4", async () => {
     const c = summary({ counterpart: teacher, student: null });
-    const el = await render('PARENT', [c], { ...c, side: 'PARENT', reported: false, open: true, officeHours: null, messages: [message('m1', false, teacher)] });
+    const el = await render('PARENT', [c], { ...c, side: 'PARENT', reported: false, open: true, officeHours: null, ...detailExtras, messages: [message('m1', false, teacher)] });
     const header = el.querySelector('header') as HTMLElement;
     expect(imgs(header)).toEqual(['https://cdn/tomas.png']);
     header.querySelector('ui-avatar img')?.dispatchEvent(new Event('error'));
@@ -130,7 +134,7 @@ describe('Direct avatars', () => {
 
   it("shows the school's crest, square, for a parent's inbox conversation, never a person @FR-COM-006.3", async () => {
     const c = summary({ kind: 'SCHOOL_INBOX', counterpart: SCHOOL_STAFF, school: crest, subject: 'Certificado', inboxStatus: 'RECEIVED', category: 'Documentos' });
-    const el = await render('PARENT', [c], { ...c, side: 'PARENT', reported: false, open: true, officeHours: null, messages: [message('m1', false, SCHOOL_STAFF)] });
+    const el = await render('PARENT', [c], { ...c, side: 'PARENT', reported: false, open: true, officeHours: null, ...detailExtras, messages: [message('m1', false, SCHOOL_STAFF)] });
     const rowMain = el.querySelector('aside ui-avatar-stack ui-avatar') as HTMLElement;
     expect(rowMain.classList).toContain('ui-avatar--square');
     expect(rowMain.querySelector('img')?.getAttribute('src')).toBe('https://cdn/logo.png');
@@ -352,7 +356,7 @@ describe('Direct list routing', () => {
       http.expectNone(API);
       expect(rows()).toBe(2);
       expect(harness.routeDebugElement?.componentInstance).toBe(page);
-      http.expectOne(`${API}/${id}`).flush({ ...a, id, side: 'STAFF', reported: false, open: true, officeHours: null, messages: [message('m1', false)] });
+      http.expectOne(`${API}/${id}`).flush({ ...a, id, side: 'STAFF', reported: false, open: true, officeHours: null, ...detailExtras, messages: [message('m1', false)] });
       await new Promise((resolve) => setTimeout(resolve));
       harness.detectChanges();
       // Opening marks it read: the page refreshes the list in the background, rows kept.

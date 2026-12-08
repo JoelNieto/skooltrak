@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [COM-005](../frd/COM-005-channels-redesign.md) |
 | **Implements** | FR-COM-005.22; BR-COM-005.4 |
-| **Status** | In progress |
+| **Status** | Ready for review (#222) |
 | **Branch** | `claude/COM-005-S10-channel-members` |
 | **Estimate** | 1.5 days |
 | **Design** | No artboard; follows the channel page header (artboard 2) and the list rows (artboard 1) of [Canales — rediseño, composer y vista en inicio](https://claude.ai/artifact/RpAfe8gMEHeKj3eN5mi1Ts) |

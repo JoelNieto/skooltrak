@@ -156,4 +156,4 @@ Events / side effects: none new. MOB-002 push and digest use `plainText()` (BR .
 | [COM-005-S07](../slices/COM-005-S07-family-home.md) | *Avisos de la escuela* on student and parent homes, confirm in place | .19 .20, BR .9 | Proposed |
 | [COM-005-S08](../slices/COM-005-S08-admin-home.md) | *Lo último en canales* on the admin home with reading figures | .18, BR .8 | Proposed |
 | [COM-005-S09](../slices/COM-005-S09-forms-editor.md) | `lib-text-editor` fixes and restyle for forms | .21 | Proposed |
-| [COM-005-S10](../slices/COM-005-S10-channel-members.md) | Channel members page | .22, BR .4 | In progress |
+| [COM-005-S10](../slices/COM-005-S10-channel-members.md) | Channel members page | .22, BR .4 | In review (#222) |

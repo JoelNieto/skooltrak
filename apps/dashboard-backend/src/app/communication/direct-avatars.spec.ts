@@ -303,3 +303,67 @@ describe('direct avatars: tenancy is unchanged', () => {
     expect(prisma.student.findMany).not.toHaveBeenCalled();
   });
 });
+
+describe("direct avatars: the sheet's teachers and school (COM-006 FR .1, .3, BR .3)", () => {
+  const teacherRow = (userId: string) => ({
+    user: person(userId),
+    courses: [{ name: 'Matemáticas' }],
+    classGroups: [],
+    officeHours: null,
+  });
+
+  /** The parent's lists: the same fake database, with the lookups `teachers()` and `inboxSchools()` add. */
+  function sheet(userIds: string[]) {
+    const w = world({
+      users: Object.fromEntries(userIds.map((id) => [id, { image: id === 'u-t0' ? 'https://cdn.example/t0.png' : null, color: 'hsl(210, 70%, 70%)' }])),
+      teacherPhotos: { 'u-t1': 'profile-photos/teachers/t-1/1.jpg' },
+    });
+    const s = setup(w);
+    const photos = s.prisma.teacher.findMany;
+    s.prisma.teacher.findMany = jest.fn(async (args: { where: { userId: { in?: string[]; not?: null } } }) =>
+      args.where.userId.in ? photos(args as never) : userIds.map(teacherRow),
+    ) as never;
+    Object.assign(s.prisma.student, {
+      findFirst: jest.fn(async () => ({ id: 'st-1', organizationId: 'org-1', classGroupId: null, schoolId: 'S1' })),
+    });
+    Object.assign(s.prisma, {
+      school: {
+        findFirst: jest.fn(async () => ({ id: 'S1', name: 'Colegio San Agustín', logo: 'logos/s1.png', primaryColor: '#123456' })),
+      },
+      schoolInboxCategory: { count: jest.fn(async () => 1), findMany: jest.fn(async () => [{ id: 'K1', name: 'Pagos' }]) },
+    });
+    return s;
+  }
+
+  it("gives each teacher the photo the parent may see, else their image, else initials on their colour", async () => {
+    const { service } = sheet(['u-t0', 'u-t1', 'u-t2']);
+    const rows = await service.teachers(parent, 'st-1');
+    expect(rows.map((r) => [r.userId, r.imageUrl, r.color])).toEqual([
+      ['u-t0', 'https://cdn.example/t0.png', 'hsl(210, 70%, 70%)'],
+      ['u-t1', 'signed:profile-photos/teachers/t-1/1.jpg', 'hsl(210, 70%, 70%)'],
+      ['u-t2', null, 'hsl(210, 70%, 70%)'],
+    ]);
+  });
+
+  it('resolves 1 teacher and 40 teachers with the same lookups, and sends no handler data', async () => {
+    const one = sheet(['u-t0']);
+    await one.service.teachers(parent, 'st-1');
+    const ids = Array.from({ length: 40 }, (_, i) => `u-t${i}`);
+    const many = sheet(ids);
+    const rows = await many.service.teachers(parent, 'st-1');
+    expect(rows).toHaveLength(40);
+    expect(many.calls['user.findMany']).toBe(1);
+    expect(many.calls['teacher.findMany']).toBe(one.calls['teacher.findMany']);
+    expect(many.prisma.user.findMany.mock.calls[0][0].where.id.in).toHaveLength(40);
+    expect(JSON.stringify(rows)).not.toContain('"profile-photos/');
+  });
+
+  it("gives the school's inbox its crest, signed, in one call, and no raw key", async () => {
+    const { service, calls } = sheet(['u-t0']);
+    const schools = await service.inboxSchools(parent, 'st-1');
+    expect(schools).toEqual([
+      { id: 'S1', name: 'Colegio San Agustín', logoUrl: 'signed:logos/s1.png', primaryColor: '#123456', categories: [{ id: 'K1', name: 'Pagos' }] },
+    ]);
+    expect(calls['user.findMany']).toBeUndefined();
+  });
+});

@@ -4,8 +4,8 @@
 |---|---|
 | **FRD** | [ACA-003](../frd/ACA-003-assignment-keys-and-mentions.md) |
 | **Implements** | FR-ACA-003.4, .5; BR-ACA-003.6, .7 |
-| **Status** | In progress: built, awaiting review |
-| **Branch** | `claude/inspiring-mendel-7zc8eb` (added to PR #200 with S01–S04) |
+| **Status** | In progress: built, awaiting review (missed #200, which merged at S04; to ship in a follow-up PR) |
+| **Branch** | `claude/inspiring-mendel-7zc8eb`  |
 | **Estimate** | 1 day |
 | **Depends on** | [ACA-003-S01](ACA-003-S01-assignment-keys.md) (by-key lookup) · [ACA-003-S03](ACA-003-S03-mention-suggestions.md) (`GET /assignments/mentionable`) · [DSG-001-S09](DSG-001-S09-command-palette.md) (⌘K) |
 

@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | In build (S01–S05 built, awaiting review; Q1, Q2 decided 2026-12-07; Q3–Q5 deferred) |
+| **Status** | In build (S01–S04 shipped in #200 on 2026-12-07; S05, S07 built, awaiting review; S06 deferred) |
 | **Context** | ACA — Academics (see [capabilities](../capabilities.md#aca-academics)); mentions render inside COM surfaces |
 | **Owner** | — |
-| **Last updated** | 2026-12-07 |
+| **Last updated** | 2026-12-08 |
 | **Related** | [COM-003](COM-003-channels-and-direct.md) (channels, replies, direct messages, assignment Q&A channels FR .17) · [COM-004](COM-004-parent-initiated-messages.md) (parent → teacher messages, school inbox) · [ACA-001](ACA-001-course-experience.md) (course page, *Asignaciones*) · [DSG-001](DSG-001-premium-visual-pass.md) FR .13 (⌘K palette) · [MOB-003](MOB-003-family-mobile-experience.md) S08 (assignment page in the app) · current code: `prisma/schema.prisma` `Assignment` (:632), `Course.code` (:422, `@@unique([schoolId, code])`); `apps/dashboard-backend/src/app/assignments/` (`assignment-access.service.ts` is the visibility rule); `apps/dashboard-backend/src/app/communication/` (`channels.service.ts`, `direct.service.ts`, `inbox.service.ts`); `apps/dashboard-backend/src/app/courses/course-code.ts`; receipt sequence pattern `finance/payments.service.ts:124` |
 
 ## 1. Problem & outcome
@@ -120,10 +120,10 @@ Listed in build order.
 
 | Slice | Title | FRs | Status |
 |---|---|---|---|
-| [ACA-003-S01](../slices/ACA-003-S01-assignment-keys.md) | Every assignment has a key, shown in lists and on its page, and opens at `/assignments/{key}` | .1, .2, .3, BR .1–.7 | In progress: built, awaiting review |
-| [ACA-003-S02](../slices/ACA-003-S02-message-mentions.md) | Keys typed in web messages (channels, replies, direct, inbox) become mention chips, per reader | .6, .7, BR .8–.10, .12 | In progress: built, awaiting review |
-| [ACA-003-S03](../slices/ACA-003-S03-mention-suggestions.md) | `#` suggestion list in web composers | .8, BR .11 | In progress: built, awaiting review |
-| [ACA-003-S04](../slices/ACA-003-S04-mobile-mention-chips.md) | Mention chips in the mobile app open the assignment page | .7 (mobile) | In progress: built, awaiting review |
-| [ACA-003-S05](../slices/ACA-003-S05-find-by-key.md) | Find by key: *Asignaciones* search and ⌘K | .4, .5 | In progress: built, awaiting review |
+| [ACA-003-S01](../slices/ACA-003-S01-assignment-keys.md) | Every assignment has a key, shown in lists and on its page, and opens at `/assignments/{key}` | .1, .2, .3, BR .1–.7 | Done (#200) |
+| [ACA-003-S02](../slices/ACA-003-S02-message-mentions.md) | Keys typed in web messages (channels, replies, direct, inbox) become mention chips, per reader | .6, .7, BR .8–.10, .12 | Done (#200) |
+| [ACA-003-S03](../slices/ACA-003-S03-mention-suggestions.md) | `#` suggestion list in web composers | .8, BR .11 | Done (#200) |
+| [ACA-003-S04](../slices/ACA-003-S04-mobile-mention-chips.md) | Mention chips in the mobile app open the assignment page | .7 (mobile) | Done (#200) |
+| [ACA-003-S05](../slices/ACA-003-S05-find-by-key.md) | Find by key: *Asignaciones* search and ⌘K | .4, .5 | Built, awaiting review |
 | ACA-003-S06 | *Mencionada en* on the assignment page (staff) | .10 | Deferred (Q3, 2026-12-07) |
-| [ACA-003-S07](../slices/ACA-003-S07-mobile-mention-sheet.md) | `#` suggestion sheet in the mobile composer | .9 | In progress: built, awaiting review |
+| [ACA-003-S07](../slices/ACA-003-S07-mobile-mention-sheet.md) | `#` suggestion sheet in the mobile composer | .9 | Built, awaiting review |

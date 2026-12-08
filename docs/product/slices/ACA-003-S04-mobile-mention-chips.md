@@ -4,8 +4,8 @@
 |---|---|
 | **FRD** | [ACA-003](../frd/ACA-003-assignment-keys-and-mentions.md) |
 | **Implements** | FR-ACA-003.7 (mobile); BR-ACA-003.10 |
-| **Status** | In progress: built, awaiting review |
-| **Branch** | `claude/inspiring-mendel-7zc8eb` (added to PR #200 with S01–S03) |
+| **Status** | Done: #200 (merged 2026-12-07) |
+| **Branch** | `claude/inspiring-mendel-7zc8eb` |
 | **Estimate** | 1–2 days |
 | **Depends on** | [ACA-003-S02](ACA-003-S02-message-mentions.md) (mentions per reader) · [MOB-003-S08](MOB-003-S08-tarea.md) (assignment page in the app) |
 

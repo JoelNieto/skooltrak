@@ -7,6 +7,8 @@ const DAY_MONTH_YEAR = new Intl.DateTimeFormat('es', { day: 'numeric', month: 's
 
 const LONG_DAY = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric', month: 'long' });
 
+const DATE = new Intl.DateTimeFormat('es', { dateStyle: 'medium' });
+
 const DAY = 86_400_000;
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 const clean = (s: string) => s.replace('.', '');
@@ -48,4 +50,9 @@ export function dayLabel(iso: string, now: Date = new Date()): string {
   if (days === 1) return 'Ayer';
   const label = LONG_DAY.format(new Date(iso));
   return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+/** "8 dic 2026": the full date in Spanish, as the phone's Detalles shows it. */
+export function dateText(iso: string): string {
+  return DATE.format(new Date(iso));
 }

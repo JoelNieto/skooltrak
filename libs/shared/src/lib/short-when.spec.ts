@@ -1,4 +1,4 @@
-import { dayLabel, shortWhen, timeText } from './short-when';
+import { dateText, dayLabel, shortWhen, timeText } from './short-when';
 
 describe('shortWhen', () => {
   const now = new Date(2026, 11, 8, 15, 0); // Tue 8 Dec 2026
@@ -46,5 +46,11 @@ describe('timeText', () => {
   it('says the clock time with a.\u00a0m. / p.\u00a0m.', () => {
     expect(timeText(new Date(2026, 11, 8, 15, 40).toISOString())).toBe('3:40\u00a0p.\u00a0m.');
     expect(timeText(new Date(2026, 11, 8, 0, 5).toISOString())).toBe('12:05\u00a0a.\u00a0m.');
+  });
+});
+
+describe('dateText', () => {
+  it('writes the date in Spanish', () => {
+    expect(dateText(new Date(2026, 11, 8, 12).toISOString())).toBe('8 dic 2026');
   });
 });

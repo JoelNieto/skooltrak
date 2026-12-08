@@ -231,7 +231,7 @@ describe('Direct Detalles, Reportar and Preferencias', () => {
       expect(text('[data-testid=details-about]')).toContain('Sofía Herrera');
       expect(text('[data-testid=details-about]')).toContain('6.° A');
       expect(text('[data-testid=student-courses]')).toBe('Tus cursos con Sofía Herrera: Ciencias, Matemáticas');
-      expect(text('[data-testid=started-by]')).toMatch(/^Iniciada por ti el /);
+      expect(text('[data-testid=started-by]')).toMatch(/^Iniciada por ti el \d{1,2} \p{L}+ 2026$/u);
       expect(text('[data-testid=message-count]')).toBe('12 mensajes');
       expect(q('[data-testid=details-office-hours]')).toBeNull();
       // The sections are native <details>, open to begin with.

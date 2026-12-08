@@ -84,7 +84,7 @@ const meta: Meta<Composer> = {
           'stored as the plain text `lib-message-text` reads (`**Gira**\\n- uno\\n- dos`). At rest it is one line; it expands',
           'on focus and while it holds a draft. The composer never clears itself: the parent sets `value` to `\'\'` once the',
           'server saved, so a failure keeps the draft. Ctrl/⌘ + Enter publishes. A footer slot (`composerFooterExtra`)',
-          'sits left of *Publicar*. `size="reply"` (COM-005 S03) is the box of replies, direct messages and the inbox: one rounded box that grows to 6 lines, *Aa* for the toolbar and a round *Enviar*. Enter sends on desktop; on touch only the button sends.',
+          'sits left of *Publicar*. `size="reply"` (COM-005 S03) is the box of replies, direct messages and the inbox: a padded wrapper (10 / 16 / 16, a hairline above it when something sits above) holding a round *Aa* button, a pill that grows to 6 lines and a round *Enviar*, 44 px each. The wrapper owns its padding: callers pass no padding or border classes. Enter sends on desktop; on touch only the button sends.',
         ].join('\n'),
       },
     },

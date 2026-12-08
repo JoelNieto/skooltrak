@@ -339,7 +339,7 @@ export function eventText(e: InboxEvent, parentId?: string): string {
             </p>
             <lib-composer
               size="reply"
-              class="block border-t border-line bg-surface-1 p-2"
+              class="block"
               label="Escribe un mensaje…"
               placeholder="Escribe un mensaje…"
               [maxLength]="5000"

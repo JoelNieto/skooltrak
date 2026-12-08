@@ -500,22 +500,33 @@ let nextId = 0;
       font-size: 0.75rem;
     }
 
-    /* Reply size: the host is only a wrapper; the rounded box is the row. */
+    /*
+     * Reply size: the host is only a padded wrapper (10 / 16 / 16) under a hairline when something sits
+     * above it; the pill is the field. The padding lives here, not in the callers' utility classes:
+     * unlayered component CSS beats Tailwind's layered utilities, so a caller's p-2 never applied.
+     */
     .lib-composer[data-size='reply'] {
       border: 0;
       border-radius: 0;
       background: transparent;
-      padding: 0;
+      padding: 0.625rem 1rem 1rem;
       box-shadow: none;
+    }
+    .lib-composer[data-size='reply']:not(:first-child) {
+      border-top: 1px solid var(--ui-line);
     }
     .lib-composer[data-size='reply']:focus-within {
       box-shadow: none;
     }
     .lib-composer-audience {
       margin: 0 0 0.375rem;
+      padding-left: 0.25rem;
       font-size: 0.75rem;
       line-height: 1rem;
       color: var(--ui-ink-muted);
+    }
+    .lib-composer[data-size='reply'] .lib-composer-note {
+      padding-left: 0.25rem;
     }
     .lib-composer-reply-tools {
       display: block;
@@ -523,25 +534,33 @@ let nextId = 0;
     }
     .lib-composer[data-size='reply'] .lib-composer-row {
       align-items: flex-end;
-      gap: 0.25rem;
-      border: 1px solid var(--ui-line-control);
-      border-radius: 1.5rem;
-      background: var(--ui-surface-1);
-      padding: 0.25rem;
-      transition: border-color 0.2s var(--ui-ease);
-    }
-    .lib-composer[data-size='reply'] .lib-composer-row:focus-within {
-      border-color: var(--color-primary);
-      box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 20%, transparent);
+      gap: 0.5rem;
     }
     .lib-composer[data-size='reply'] .lib-composer-field {
-      align-self: center;
+      min-height: 2.75rem;
+      border: 1px solid var(--ui-line-control);
+      border-radius: 1.375rem;
+      background: var(--ui-surface-1);
+      padding: 0 1rem;
+      transition: border-color 0.2s var(--ui-ease);
+    }
+    .lib-composer[data-size='reply'] .lib-composer-field:focus-within {
+      border-color: var(--color-primary);
+      box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 20%, transparent);
     }
     .lib-composer[data-size='reply'] .lib-composer-editor .ProseMirror {
       min-height: 1.5rem;
       max-height: 9rem;
       overflow-y: auto;
-      padding: 0.25rem 0.25rem;
+      padding: 0.625rem 0;
+      font-size: 0.9375rem;
+    }
+    .lib-composer[data-size='reply'] .lib-composer-aa,
+    .lib-composer[data-size='reply'] .lib-composer-send {
+      --size: 2.75rem;
+    }
+    .lib-composer[data-size='reply'] .lib-composer-aa:not([aria-pressed='true']) {
+      background-color: var(--ui-surface-2);
     }
     .lib-composer-aa,
     .lib-composer-send {

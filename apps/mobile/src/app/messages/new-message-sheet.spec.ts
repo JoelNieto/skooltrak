@@ -30,10 +30,10 @@ const children: ParentChildrenResponse = {
   ],
 };
 const teachers: DirectTeacher[] = [
-  { userId: 'tomas', name: 'Tomás Docente', courses: ['Matemáticas 7°'], homeroomOf: '7°A', officeHours: 'Martes 2:00 p. m.' },
-  { userId: 'olga', name: 'Olga Docente', courses: ['Ciencias 7°'], homeroomOf: null, officeHours: null },
+  { userId: 'tomas', name: 'Tomás Docente', courses: ['Matemáticas 7°'], homeroomOf: '7°A', officeHours: 'Martes 2:00 p. m.', imageUrl: 'https://cdn.test/tomas.jpg', color: 'hsl(210, 70%, 70%)' },
+  { userId: 'olga', name: 'Olga Docente', courses: ['Ciencias 7°'], homeroomOf: null, officeHours: null, imageUrl: null, color: 'hsl(10, 70%, 70%)' },
 ];
-const schools: DirectInboxSchool[] = [{ id: 'sch-1', name: 'Colegio E2E', categories: [{ id: 'k', name: 'Documentos' }] }];
+const schools: DirectInboxSchool[] = [{ id: 'sch-1', name: 'Colegio E2E', logoUrl: 'https://cdn.test/logo.png', primaryColor: '#123456', categories: [{ id: 'k', name: 'Documentos' }] }];
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -289,5 +289,34 @@ describe('NewMessageSheet (FR-MOB-005.10 to .16)', () => {
     schoolsFor('ana').flush(schools);
     await settle();
     expect(rows()).toHaveLength(3);
+  });
+
+  it('@FR-COM-006.1 shows the teacher’s photo, else initials on their colour, and falls back when the photo fails', async () => {
+    create();
+    await open();
+    const [tomas, olga] = rows();
+    expect(tomas.querySelector('ui-avatar img')?.getAttribute('src')).toBe('https://cdn.test/tomas.jpg');
+    expect(olga.querySelector('ui-avatar img')).toBeNull();
+    expect(olga.querySelector('ui-avatar')?.textContent?.trim()).toBe('OD');
+    // @FR-COM-006.4: a signed URL that no longer loads leaves the initials, without a broken image.
+    tomas.querySelector('ui-avatar img')?.dispatchEvent(new Event('error'));
+    await settle();
+    expect(tomas.querySelector('ui-avatar img')).toBeNull();
+    expect(tomas.querySelector('ui-avatar')?.textContent?.trim()).toBe('TD');
+  });
+
+  it('@FR-COM-006.3 shows the school’s crest: its logo, else its initials on its colour, in a square', async () => {
+    create();
+    await open();
+    const school = rows()[2].querySelector('ui-avatar') as HTMLElement;
+    expect(school.classList.contains('ui-avatar--square')).toBe(true);
+    expect(school.querySelector('img')?.getAttribute('src')).toBe('https://cdn.test/logo.png');
+    fixture.destroy();
+    TestBed.resetTestingModule();
+    create();
+    await open('ana', [{ ...schools[0], logoUrl: null }]);
+    const bare = rows()[2].querySelector('ui-avatar') as HTMLElement;
+    expect(bare.querySelector('img')).toBeNull();
+    expect(bare.textContent?.trim()).toBe('CE');
   });
 });

@@ -1,6 +1,6 @@
 import { Component, computed, input, linkedSignal, model, output } from '@angular/core';
 import { Alert } from '../components/alert';
-import { Avatar, childColor } from '../components/avatar';
+import { Avatar, avatarColor, childColor } from '../components/avatar';
 import { Button } from '../components/button';
 import { Chip } from '../components/chip';
 import { UiInput } from '../components/field';
@@ -37,6 +37,14 @@ export interface SheetRecipient {
   homeroomOf?: string | null;
   /** *Horario de atención*, informational. */
   officeHours?: string | null;
+  /** COM-006 FR .1: the teacher's photo; initials show without it, or when it fails to load. */
+  imageUrl?: string | null;
+  /** COM-006 BR .8: the teacher's `User.color` (an `hsl(…)` string), mapped to an avatar token. */
+  color?: string | null;
+  /** COM-006 FR .3: the school's logo, for a school recipient; its initials show without it. */
+  logoUrl?: string | null;
+  /** The school's colour (a hex), for its initials. */
+  primaryColor?: string | null;
 }
 
 /** What `confirm` emits: who to write to and about which child. */
@@ -177,7 +185,7 @@ export const EMPTY_TEXT = 'Por ahora no hay docentes ni personal de la escuela a
                       [selected]="pick() === r.id"
                       (click)="pick.set(r.id)"
                     >
-                      <ui-avatar uiOptionLead [name]="r.name" [size]="44" />
+                      <ui-avatar uiOptionLead [name]="r.name" [src]="r.imageUrl ?? undefined" [color]="faceColor(r)" [size]="44" />
                     </ui-option-row>
                   }
                 }
@@ -192,7 +200,7 @@ export const EMPTY_TEXT = 'Por ahora no hay docentes ni personal de la escuela a
                       [selected]="pick() === r.id"
                       (click)="pick.set(r.id)"
                     >
-                      <ui-avatar uiOptionLead shape="square" icon="school" [name]="r.name" [size]="44" />
+                      <ui-avatar uiOptionLead shape="square" [name]="r.name" [src]="r.logoUrl ?? undefined" [color]="faceColor(r)" [size]="44" />
                     </ui-option-row>
                   }
                 }
@@ -299,6 +307,11 @@ export class RecipientSheet {
 
   protected color(c: RecipientChild) {
     return childColor(c.colorIndex);
+  }
+
+  /** BR .8: initials sit on the person's, or the school's, colour token. */
+  protected faceColor(r: SheetRecipient) {
+    return avatarColor(r.kind === 'school' ? r.primaryColor : r.color, r.id);
   }
 
   protected firstName(c: RecipientChild): string {

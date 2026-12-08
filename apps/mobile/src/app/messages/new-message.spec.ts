@@ -16,12 +16,12 @@ const children: ParentChildrenResponse = {
 };
 
 const teachers: DirectTeacher[] = [
-  { userId: 'tomas', name: 'Tomás Docente', courses: ['Matemáticas 7°'], homeroomOf: '7°A', officeHours: 'Martes 2:00 p. m.' },
-  { userId: 'olga', name: 'Olga Docente', courses: ['Ciencias 7°'], homeroomOf: null, officeHours: null },
+  { userId: 'tomas', name: 'Tomás Docente', courses: ['Matemáticas 7°'], homeroomOf: '7°A', officeHours: 'Martes 2:00 p. m.', imageUrl: 'https://cdn.test/tomas.jpg', color: 'hsl(210, 70%, 70%)' },
+  { userId: 'olga', name: 'Olga Docente', courses: ['Ciencias 7°'], homeroomOf: null, officeHours: null, imageUrl: null, color: null },
 ];
 
 const schools: DirectInboxSchool[] = [
-  { id: 'sch-1', name: 'Colegio E2E', categories: [{ id: 'k-docs', name: 'Documentos' }, { id: 'k-pay', name: 'Pagos' }] },
+  { id: 'sch-1', name: 'Colegio E2E', logoUrl: null, primaryColor: null, categories: [{ id: 'k-docs', name: 'Documentos' }, { id: 'k-pay', name: 'Pagos' }] },
 ];
 
 const conversation = (patch: Partial<DirectConversationSummary>): DirectConversationSummary => ({
@@ -118,6 +118,7 @@ describe('NewMessage (MOB-005-S03)', () => {
     expect(el.querySelector('h1')?.textContent?.trim()).toBe('Tomás Docente');
     expect(el.querySelector('mob-thread-bar')?.textContent).toContain('Sobre Ana E2E');
     expect(el.querySelector('mob-row-avatar')?.textContent?.trim()).toBe('TD');
+    expect(el.querySelector('mob-row-avatar img')?.getAttribute('src')).toBe('https://cdn.test/tomas.jpg');
     expect(el.querySelector('[aria-label="Destinatarios"]')).toBeNull();
     expect(el.querySelector<HTMLTextAreaElement>('[name="body"]')?.value).toBe('');
     expect(el.textContent).toContain('Horario de atención: Martes 2:00 p. m.');

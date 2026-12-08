@@ -180,7 +180,7 @@ describe('CourseDetail (DSG-001-S05)', () => {
     }
     http
       .expectOne((r) => r.url === '/api/v1/communication/direct/teachers' && r.params.get('studentId') === 'ana')
-      .flush([{ userId: 'user-luis', name: 'Luis Herrera', courses: ['Matemáticas 7°'], homeroomOf: null, officeHours: null }]);
+      .flush([{ userId: 'user-luis', name: 'Luis Herrera', courses: ['Matemáticas 7°'], homeroomOf: null, officeHours: null, imageUrl: null, color: null }]);
     http.expectOne((r) => r.url === '/api/v1/communication/direct/schools' && r.params.get('studentId') === 'ana').flush([]);
     for (let i = 0; i < 3; i++) {
       fixture.detectChanges();

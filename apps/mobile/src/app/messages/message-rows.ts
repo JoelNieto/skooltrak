@@ -1,4 +1,4 @@
-import { ChannelSummary, DirectConversationSummary, PARENT_INBOX_STATUS_LABELS } from '@/shared';
+import { ChannelSummary, CommPerson, DirectConversationSummary, PARENT_INBOX_STATUS_LABELS } from '@/shared';
 import { SchoolChoice } from '../core/my-schools';
 
 /** Where a row belongs (BR-MOB-003.6): its school, or its organization when no school applies. */
@@ -21,14 +21,67 @@ export interface MessageRow {
   at: string | null;
   unread: number;
   school: RowSchool;
-  /** What the round avatar shows: a person's initials, or an icon for the school's staff or a channel. */
+  /** What the round avatar shows: a person's initials, the school's crest, or an icon for a channel. */
   avatar: RowAvatar;
+  /** A person's photo over their initials (COM-006 FR .1); null for channels, the inbox and without one. */
+  imageUrl: string | null;
+  /** COM-006 FR .2: the student a direct conversation is about, small on the avatar's corner. */
+  student: RowStudent | null;
   link: string[];
   /** Query parameters for `link`: a course's channel opens on the course's *Canal* tab. */
   query: Record<string, string> | null;
 }
 
-export type RowAvatar = { initials: string } | { icon: 'school' | 'users' | 'book-open' };
+/** The student on the corner of a row (COM-006 FR .2). */
+export interface RowStudent {
+  id: string;
+  name: string;
+  imageUrl: string | null;
+  color: string | null;
+}
+
+/**
+ * A person's initials (on their colour when `id` or `color` is given, COM-006 BR .8), the school's
+ * crest (COM-006 FR .3), or an icon for a channel.
+ */
+export type RowAvatar =
+  | { initials: string; id?: string; color?: string | null }
+  | { icon: 'school' | 'users' | 'book-open' }
+  | { crest: RowSchool };
+
+/** What a `mob-row-avatar` is given for someone: the avatar and its photo. */
+export interface Face {
+  avatar: RowAvatar;
+  imageUrl: string | null;
+}
+
+/** COM-006 FR .1: a person's photo, else their initials on their colour. */
+export function personFace(p: CommPerson): Face {
+  return { avatar: { initials: personInitials(p.name), id: p.id, color: p.color ?? null }, imageUrl: p.imageUrl ?? null };
+}
+
+/**
+ * COM-006 FR .1, .3: who a conversation is with. A parent's inbox conversation is with the school, so
+ * it shows the school's crest (its logo, else its initials on its colour), never a handler.
+ */
+export function counterpartFace(c: Pick<DirectConversationSummary, 'kind' | 'counterpart' | 'school'>): Face {
+  if (c.kind !== 'SCHOOL_INBOX') return personFace(c.counterpart);
+  const s = c.school;
+  return { avatar: s ? { crest: { id: s.id, name: s.name, logoUrl: s.logoUrl, primaryColor: s.primaryColor } } : { icon: 'school' }, imageUrl: null };
+}
+
+/** The student of a conversation, for the corner avatar. */
+export function rowStudent(s: DirectConversationSummary['student']): RowStudent | null {
+  return s ? { id: s.id, name: s.name, imageUrl: s.imageUrl ?? null, color: s.color ?? null } : null;
+}
+
+/**
+ * COM-006 FR .1: the first message of each run from the other side carries their avatar; the caller's
+ * own messages never do. Call it per day so a run starts again after a day separator.
+ */
+export function threadRuns<T extends { mine: boolean }>(items: readonly T[]): { message: T; firstOfRun: boolean }[] {
+  return items.map((message, i) => ({ message, firstOfRun: !message.mine && (i === 0 || items[i - 1].mine) }));
+}
 
 /**
  * The row's school: the channel's or conversation's own school; else the school of the child the
@@ -73,6 +126,8 @@ export function channelRow(c: ChannelSummary, schools: SchoolChoice[]): MessageR
     unread: c.unread,
     school: rowSchool(schools, { organizationId: c.organizationId, schoolId: c.schoolId }),
     avatar: inCourse ? { icon: 'book-open' } : { icon: 'users' },
+    imageUrl: null,
+    student: null,
     link: inCourse ? ['/courses', children[0].id, c.courseId as string] : ['/messages/channels', c.id],
     query: inCourse ? { tab: 'channel', channel: c.id } : null,
   };
@@ -82,6 +137,7 @@ export function directRow(d: DirectConversationSummary, schools: SchoolChoice[])
   const about = [d.subject, d.student ? `Sobre ${d.student.name}` : null, d.inboxStatus ? PARENT_INBOX_STATUS_LABELS[d.inboxStatus] : null]
     .filter(Boolean)
     .join(' · ');
+  const face = counterpartFace(d);
   return {
     kind: 'direct',
     id: d.id,
@@ -91,7 +147,9 @@ export function directRow(d: DirectConversationSummary, schools: SchoolChoice[])
     at: d.lastMessageAt,
     unread: d.unread,
     school: rowSchool(schools, { organizationId: d.organizationId, schoolId: d.school?.id, studentId: d.student?.id }),
-    avatar: d.kind === 'SCHOOL_INBOX' ? { icon: 'school' } : { initials: personInitials(d.counterpart.name) },
+    avatar: face.avatar,
+    imageUrl: face.imageUrl,
+    student: rowStudent(d.student),
     link: ['/messages/direct', d.id],
     query: null,
   };

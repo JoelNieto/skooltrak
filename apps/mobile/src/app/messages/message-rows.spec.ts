@@ -1,6 +1,6 @@
 import { ChannelSummary, DirectConversationSummary } from '@/shared';
 import { SchoolChoice } from '../core/my-schools';
-import { byDay, byLatest, channelRow, dayLabel, directRow, personInitials, rowCaption, rowSchool, shortWhen, teacherAvatar } from './message-rows';
+import { byDay, byLatest, channelRow, dayLabel, directRow, personInitials, rowCaption, rowSchool, shortWhen, teacherAvatar, threadRuns } from './message-rows';
 
 const school = (id: string, name: string, organizationId: string, childIds: string[] = []): SchoolChoice => ({
   id,
@@ -90,14 +90,67 @@ describe('message rows (FR-MOB-003.4)', () => {
     expect(teacherAvatar(null)).toEqual({ icon: 'school' });
   });
 
-  it('@FR-PPL-001.12 draws conversation avatars from the name alone, even if a payload carried an image', () => {
+  it('@FR-PPL-001.12 draws channel avatars from the kind alone, even if a payload carried an image', () => {
     const leaky = { ...channel, image: 'avatars/u/1.png', photoKey: 'profile-photos/students/s/1.jpg' } as unknown as ChannelSummary;
-    expect(Object.keys(channelRow(leaky, [north])).sort()).not.toEqual(expect.arrayContaining(['image']));
-    expect(channelRow(leaky, [north]).avatar).toEqual({ icon: 'users' });
-    const direct = { id: 'd1', organizationId: 'org-a', kind: 'TEACHER', counterpart: { id: 'u', name: 'Ana Pérez', image: 'avatars/u/1.png' }, unread: 0 } as unknown as DirectConversationSummary;
-    const row = directRow(direct, [north]);
-    expect(row.avatar).toEqual({ initials: 'AP' });
+    const row = channelRow(leaky, [north]);
+    expect(row.avatar).toEqual({ icon: 'users' });
+    expect(row.imageUrl).toBeNull();
+    expect(row.student).toBeNull();
     expect(JSON.stringify(row)).not.toContain('avatars/');
+  });
+
+  const sofia = { id: 'st1', name: 'Sofía Herrera', group: '6.° A', imageUrl: 'https://cdn.test/sofia.jpg', color: 'hsl(10, 70%, 70%)' };
+  const convo = (over: Partial<DirectConversationSummary> = {}) =>
+    ({
+      id: 'd1',
+      organizationId: 'org-a',
+      kind: 'TEACHER',
+      counterpart: { id: 'u1', name: 'Ana Pérez', imageUrl: 'https://cdn.test/ana.jpg', color: 'hsl(210, 70%, 70%)' },
+      student: sofia,
+      school: null,
+      unread: 0,
+      ...over,
+    }) as unknown as DirectConversationSummary;
+
+  it('@FR-COM-006.1 a direct row carries the counterpart’s photo and colour, and the student for the corner', () => {
+    const row = directRow(convo(), [north]);
+    expect(row.imageUrl).toBe('https://cdn.test/ana.jpg');
+    expect(row.avatar).toEqual({ initials: 'AP', id: 'u1', color: 'hsl(210, 70%, 70%)' });
+    expect(row.student).toEqual({ id: 'st1', name: 'Sofía Herrera', imageUrl: 'https://cdn.test/sofia.jpg', color: 'hsl(10, 70%, 70%)' });
+  });
+
+  it('@FR-COM-006.1 @FR-COM-006.2 without a photo, a colour or a student, the row has initials and no corner', () => {
+    const row = directRow(convo({ counterpart: { id: 'u1', name: 'Ana Pérez' }, student: null }), [north]);
+    expect(row.imageUrl).toBeNull();
+    expect(row.avatar).toEqual({ initials: 'AP', id: 'u1', color: null });
+    expect(row.student).toBeNull();
+  });
+
+  it('@FR-COM-006.3 a school inbox row shows the school’s crest, and no handler data', () => {
+    const inbox = convo({
+      kind: 'SCHOOL_INBOX',
+      counterpart: { id: 'school-staff', name: 'Personal de la escuela', imageUrl: null, color: null },
+      school: { id: 'north', name: 'Colegio Norte', logoUrl: 'https://cdn.test/logo.png', primaryColor: '#123456' },
+      subject: 'Certificado',
+    });
+    const row = directRow(inbox, [north]);
+    expect(row.avatar).toEqual({ crest: { id: 'north', name: 'Colegio Norte', logoUrl: 'https://cdn.test/logo.png', primaryColor: '#123456' } });
+    expect(row.imageUrl).toBeNull();
+    expect(row.student).not.toBeNull();
+    expect(directRow({ ...inbox, school: null }, [north]).avatar).toEqual({ icon: 'school' });
+  });
+
+  it('@FR-COM-006.1 threadRuns marks the first message of each run from the other side, never the caller’s', () => {
+    const m = (id: string, mine: boolean) => ({ id, mine });
+    const runs = threadRuns([m('a', false), m('b', false), m('c', true), m('d', false), m('e', true), m('f', true)]);
+    expect(runs.map((r) => [r.message.id, r.firstOfRun])).toEqual([
+      ['a', true],
+      ['b', false],
+      ['c', false],
+      ['d', true],
+      ['e', false],
+      ['f', false],
+    ]);
   });
 
   it('opens a course channel inside the child’s course, naming the child @BR-MOB-003.6', () => {

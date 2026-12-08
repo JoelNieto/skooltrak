@@ -73,7 +73,12 @@ type KindFilter = 'all' | 'channel' | 'direct';
             @for (row of visible(); track row.kind + row.id) {
               <li>
                 <a class="row" [class.unread]="row.unread > 0" [routerLink]="row.link" [queryParams]="row.query" [attr.data-kind]="row.kind">
-                  <mob-row-avatar [avatar]="row.avatar" [school]="row.school" />
+                  <mob-row-avatar
+                    [avatar]="row.avatar"
+                    [imageUrl]="row.imageUrl"
+                    [student]="row.student"
+                    [school]="row.school"
+                  />
                   <span class="main">
                     <span class="line">
                       <span class="row-title">{{ row.title }}</span>
@@ -204,8 +209,11 @@ type KindFilter = 'all' | 'channel' | 'direct';
     }
     .rows {
       margin: 0.25rem 1rem 0;
-      /* The avatar (2.5rem) after the row's padding and gap. */
-      --inset-divider-start: 4.25rem;
+      /* The avatar (3rem, COM-006 §7) after the row's padding and gap. */
+      --inset-divider-start: 4.75rem;
+    }
+    mob-row-avatar {
+      --avatar-size: 3rem;
     }
     .row {
       display: flex;

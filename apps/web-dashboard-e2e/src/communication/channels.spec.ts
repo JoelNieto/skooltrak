@@ -98,7 +98,7 @@ test.describe('Channels', () => {
       await expect(post.getByText(/Confirmaste la lectura/)).toBeVisible();
 
       await post.getByRole('button', { name: 'Responder' }).click();
-      await expect(post.getByText('Tu respuesta solo la ven los administradores del canal.')).toBeVisible();
+      await expect(post.getByText('Tu respuesta solo la ven los docentes del canal')).toBeVisible();
       await post.getByRole('textbox', { name: 'Escribe una respuesta…' }).fill('Enterada, gracias.');
       await post.getByRole('textbox', { name: 'Escribe una respuesta…' }).press('Enter');
       await expect(post.getByText('Enterada, gracias.')).toBeVisible();

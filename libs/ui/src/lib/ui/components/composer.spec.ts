@@ -1,7 +1,7 @@
-import { Component, signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { Component, signal, Type } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Editor } from '@tiptap/core';
-import { Composer, ComposerSubmit, normalizeLink } from './composer';
+import { Composer, COMPOSER_COARSE_POINTER, ComposerSubmit, normalizeLink } from './composer';
 import { MentionOption, MentionSource } from './mention-option';
 
 const OPTIONS: MentionOption[] = [
@@ -54,6 +54,34 @@ class Host {
   readonly sent: ComposerSubmit[] = [];
 }
 
+@Component({
+  imports: [Composer],
+  template: `
+    <lib-composer
+      size="reply"
+      label="Respuesta"
+      placeholder="Escribe una respuesta…"
+      [maxLength]="5000"
+      [mentions]="mentions()"
+      [audienceNote]="note()"
+      [busy]="busy()"
+      [error]="error()"
+      [disabled]="disabled()"
+      [(value)]="value"
+      (submitted)="sent.push($event)"
+    />
+  `,
+})
+class ReplyHost {
+  readonly value = signal('');
+  readonly note = signal<string | null>('Tu respuesta solo la ven los docentes del canal');
+  readonly mentions = signal<MentionSource | null>(null);
+  readonly busy = signal(false);
+  readonly error = signal<string | null>(null);
+  readonly disabled = signal(false);
+  readonly sent: ComposerSubmit[] = [];
+}
+
 /** A paste of rich text, as the browser delivers it (jsdom has no ClipboardEvent). */
 function paste(editor: Editor, html: string) {
   const event = new Event('paste', { bubbles: true, cancelable: true });
@@ -63,9 +91,12 @@ function paste(editor: Editor, html: string) {
   editor.view.dom.dispatchEvent(event);
 }
 
-async function setup() {
-  TestBed.configureTestingModule({ imports: [Host] });
-  const fixture = TestBed.createComponent(Host);
+async function setup(cmp: Type<unknown> = Host, coarse = false) {
+  TestBed.configureTestingModule({
+    imports: [cmp],
+    providers: [{ provide: COMPOSER_COARSE_POINTER, useValue: () => coarse }],
+  });
+  const fixture = TestBed.createComponent(cmp) as unknown as ComponentFixture<Host>;
   fixture.detectChanges();
   await fixture.whenStable();
   fixture.detectChanges();
@@ -607,5 +638,153 @@ describe('lib-composer (post)', () => {
       await settle();
       expect(document.querySelector('ui-mention-list')).toBeNull();
     });
+  });
+});
+
+describe('lib-composer (reply) @FR-COM-005.8', () => {
+  afterEach(() => document.querySelectorAll('.cdk-overlay-container, ui-mention-list').forEach((el) => el.remove()));
+
+  const setupReply = async (coarse = false) => {
+    const t = await setup(ReplyHost, coarse);
+    return { ...t, host: t.host as unknown as ReplyHost };
+  };
+  const type = async (t: Awaited<ReturnType<typeof setupReply>>, text: string) => {
+    await t.focus();
+    t.editor.commands.insertContent(text);
+    await t.settle();
+  };
+
+  it('is one rounded box: Aa, the textbox and a round Enviar; no initials, footer or preview', async () => {
+    const { root, q, button } = await setupReply();
+    expect((q('[role=textbox]') as HTMLElement).getAttribute('aria-label')).toBe('Respuesta');
+    expect(button('Formato').getAttribute('aria-pressed')).toBe('false');
+    expect(button('Enviar').classList.contains('btn-circle')).toBe(true);
+    expect(button('Enviar').querySelector('svg, ui-icon')).not.toBeNull();
+    expect(q('.lib-composer-initials')).toBeNull();
+    expect(q('.lib-composer-footer')).toBeNull();
+    expect(button('Vista previa')).toBeUndefined();
+    expect(q('[role=toolbar]')).toBeNull();
+    expect(root.textContent).not.toContain('Publicar');
+  });
+
+  it('Aa toggles the same format toolbar above the box', async () => {
+    const { q, button, settle } = await setupReply();
+    button('Formato').click();
+    await settle();
+    expect(button('Formato').getAttribute('aria-pressed')).toBe('true');
+    const toolbar = q('[role=toolbar]') as HTMLElement;
+    expect(toolbar).not.toBeNull();
+    expect(toolbar.compareDocumentPosition(q('.lib-composer-row') as HTMLElement) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    button('Formato').click();
+    await settle();
+    expect(q('[role=toolbar]')).toBeNull();
+  });
+
+  it('shows the audience note above the box', async () => {
+    const { q } = await setupReply();
+    expect(q('.lib-composer-audience')?.textContent).toContain('Tu respuesta solo la ven los docentes del canal');
+  });
+
+  it('Enter sends on desktop and Shift+Enter adds a line', async () => {
+    const t = await setupReply();
+    await type(t, 'Hola');
+    const shift = await t.key('Enter', { shiftKey: true });
+    expect(shift.defaultPrevented).toBe(true);
+    expect(t.host.sent).toEqual([]);
+    expect(t.editor.getText({ blockSeparator: '\n' })).toContain('\n');
+    t.editor.commands.insertContent('mundo');
+    await t.settle();
+    const enter = await t.key('Enter');
+    expect(enter.defaultPrevented).toBe(true);
+    expect(t.host.sent).toEqual([{ body: 'Hola\nmundo', requiresConfirmation: false }]);
+  });
+
+  it('Enter on an empty box sends nothing', async () => {
+    const t = await setupReply();
+    await t.focus();
+    await t.key('Enter');
+    expect(t.host.sent).toEqual([]);
+  });
+
+  it('Shift+Enter splits a list item; Enter in a list still sends', async () => {
+    const t = await setupReply();
+    await t.focus();
+    t.editor.chain().toggleBulletList().insertContent('uno').run();
+    await t.key('Enter', { shiftKey: true });
+    t.editor.commands.insertContent('dos');
+    await t.settle();
+    expect(t.host.value()).toBe('- uno\n- dos');
+    expect(t.host.sent).toEqual([]);
+    await t.key('Enter');
+    expect(t.host.sent).toHaveLength(1);
+  });
+
+  it('Enter adds a line on touch devices and only Enviar sends', async () => {
+    const t = await setupReply(true);
+    await type(t, 'Hola');
+    await t.key('Enter');
+    expect(t.host.sent).toEqual([]);
+    expect(t.editor.getJSON().content).toHaveLength(2);
+    t.editor.commands.insertContent('mundo');
+    await t.settle();
+    t.button('Enviar').click();
+    await t.settle();
+    expect(t.host.sent).toHaveLength(1);
+    expect(t.host.sent[0].body).toContain('Hola');
+    expect(t.host.sent[0].body).toContain('mundo');
+  });
+
+  it('Ctrl/⌘+Enter sends on touch too', async () => {
+    const t = await setupReply(true);
+    await type(t, 'Hola');
+    await t.key('Enter', { ctrlKey: true });
+    expect(t.host.sent).toEqual([{ body: 'Hola', requiresConfirmation: false }]);
+  });
+
+  it('Enviar is disabled while empty, busy or disabled, and shows loading while busy', async () => {
+    const t = await setupReply();
+    expect(t.button('Enviar').disabled).toBe(true);
+    await type(t, 'Hola');
+    expect(t.button('Enviar').disabled).toBe(false);
+    t.host.busy.set(true);
+    await t.settle();
+    expect(t.button('Enviar').disabled).toBe(true);
+    expect(t.button('Enviar').getAttribute('aria-busy')).toBe('true');
+    await t.key('Enter');
+    expect(t.host.sent).toEqual([]);
+  });
+
+  it('keeps the draft and shows the error until the parent clears the value', async () => {
+    const t = await setupReply();
+    await type(t, 'Hola');
+    await t.key('Enter');
+    expect(t.host.sent).toHaveLength(1);
+    expect(t.host.value()).toBe('Hola');
+    t.host.error.set('No se pudo enviar.');
+    await t.settle();
+    expect((t.q('[role=alert]') as HTMLElement).textContent).toContain('No se pudo enviar.');
+    expect(t.editor.getText()).toBe('Hola');
+    t.host.value.set('');
+    await t.settle();
+    expect(t.editor.getText()).toBe('');
+  });
+
+  it('counts replies against the limit the parent passes', async () => {
+    const t = await setupReply();
+    await type(t, 'x'.repeat(5001));
+    expect(t.q('.lib-composer-over')?.textContent).toContain('Quita 1 carácter para enviar');
+    expect(t.button('Enviar').disabled).toBe(true);
+  });
+
+  it('Enter picks the active # suggestion instead of sending', async () => {
+    const t = await setupReply();
+    const { source } = fakeSource();
+    t.host.mentions.set(source);
+    await t.settle();
+    await type(t, 'Mira #mat');
+    await t.key('ArrowDown');
+    await t.key('Enter');
+    expect(t.host.sent).toEqual([]);
+    expect(t.host.value()).toBe('Mira MAT7-12 ');
   });
 });

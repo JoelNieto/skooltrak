@@ -7,7 +7,7 @@ import {
   MessageBubble,
   PageHeader,
   Spinner,
-  ThreadComposer,
+  Composer,
   ThreadScrollPane,
   Toast,
   UiInput,
@@ -83,7 +83,7 @@ export function eventText(e: InboxEvent, parentId?: string): string {
     Spinner,
     EmptyState,
     MessageBubble,
-    ThreadComposer,
+    Composer,
     ThreadScrollPane,
     UiInput,
     UiSelect,
@@ -337,7 +337,18 @@ export function eventText(e: InboxEvent, parentId?: string): string {
             <p class="px-3 pt-2 text-xs text-ink-muted flex items-center gap-1">
               <ui-icon name="eye-off" /> El acudiente verá tu respuesta como «Personal de la escuela».
             </p>
-            <lib-thread-composer [disabled]="sending()" [mentions]="mentions()" (send)="send($event)" />
+            <lib-composer
+              size="reply"
+              class="block border-t border-line bg-surface-1 p-2"
+              label="Escribe un mensaje…"
+              placeholder="Escribe un mensaje…"
+              [maxLength]="5000"
+              [mentions]="mentions()"
+              [busy]="sending()"
+              [error]="sendError()"
+              [(value)]="replyDraft"
+              (submitted)="send($event.body)"
+            />
           }
         } @else {
           <div class="p-4">
@@ -366,6 +377,9 @@ export default class Inbox {
   readonly schoolId = signal('');
   readonly categoryId = signal('');
   readonly sending = signal(false);
+  /** The reply box: cleared only after the server saved; a failure keeps the draft and shows here. */
+  readonly replyDraft = signal('');
+  readonly sendError = signal<string | null>(null);
   readonly assigning = signal(false);
   readonly reassignTo = signal('');
 
@@ -518,12 +532,14 @@ export default class Inbox {
     const id = this.id();
     if (!id) return;
     this.sending.set(true);
+    this.sendError.set(null);
     try {
       await this.#api.sendInbox(id, body);
+      this.replyDraft.set('');
       this.conversation.reload();
       this.list.reload();
     } catch (e) {
-      this.#toast.showError(errorMessage(e));
+      this.sendError.set(errorMessage(e));
     } finally {
       this.sending.set(false);
     }

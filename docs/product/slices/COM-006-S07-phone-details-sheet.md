@@ -92,4 +92,4 @@ Scenario: already reported @FR-COM-006.14
 - [x] Tokens only; the bar button, the summaries, the report button and the footer buttons are at least 44 px; the error is `role="alert"`; the avatar is decorative
 - [x] No migration, no new endpoint; the photo guard spec (`communication-photos.spec.ts`) still passes
 - [x] FRD slice table and `capabilities.md` updated
-- [ ] Acceptance criteria pass in e2e (written, to be run)
+- [x] Acceptance criteria pass: unit specs and the full e2e suite (454 passed, 1 conditional skip)

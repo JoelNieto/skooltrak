@@ -156,13 +156,13 @@ test.describe('as the teacher', () => {
     await expect(group).toContainText(`Grupo · ${data.classGroups.related} · Estudiantes y acudientes · Responden acudientes, en privado`);
     await expect(group).toContainText(`Tú: ${PLAIN_POST}`);
     await expect(group).not.toContainText('**');
-    await expect(group).toContainText(/Leído 0 de \d+ · Confirmado 0/);
+    await expect(group).toContainText(/Leído 0 de \d+\s+·\s+Confirmado 0/);
     await expect(group.getByRole('progressbar')).toHaveCount(1);
     await expect(group).toContainText('Hoy,');
 
     await expect(row(page, COURSE)).toContainText('Responden estudiantes, en público');
     // the course's last post doesn't ask for confirmation: only the read figure
-    await expect(row(page, COURSE)).toContainText(/Leído 0 de \d+$/);
+    await expect(row(page, COURSE)).toContainText(/Leído 0 de \d+\s*$/);
   });
 
   test("an assignment's row shows its key in mono and when it closes @FR-COM-005.12 @BR-COM-005.10", async ({ page }) => {

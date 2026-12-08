@@ -1081,6 +1081,32 @@ th.ui-num .ui-sort-button {
     box-shadow: 0 0 0 1px var(--ui-line);
   }
 }
+/* pill: the box track with roomier tabs and counts, for list filters (COM-005 FR .11). */
+.ui-tab-list.ui-tab-list-pill {
+  gap: 0.25rem;
+  .ui-tab {
+    --tab-height: 2.25rem;
+    --tab-p: 1rem;
+  }
+}
+.ui-tab-count {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ui-ink-muted);
+}
+.ui-tab-count.ui-tab-count-new {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.375rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ui-new-content);
+  background-color: var(--ui-new);
+}
 .ui-tab-list.ui-tab-list-line {
   gap: 1rem;
   border-bottom: 1px solid var(--ui-line);

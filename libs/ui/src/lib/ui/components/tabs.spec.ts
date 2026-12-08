@@ -1,6 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { UiTab, UiTabContent, UiTabList, UiTabListVariant, UiTabPanel, UiTabs } from './tabs';
+import { UiTab, UiTabContent, UiTabCount, UiTabList, UiTabListVariant, UiTabPanel, UiTabs } from './tabs';
 
 @Component({
   imports: [UiTabs, UiTabList, UiTab, UiTabPanel, UiTabContent],
@@ -58,6 +58,15 @@ describe('uiTabs', () => {
     expect(list.classList).toContain('tabs-border');
     expect(list.classList).toContain('ui-tab-list-line');
     expect(list.classList).not.toContain('tabs-box');
+  });
+
+  it('switches to the pill style, which keeps the segmented track and adds its own modifier @FR-COM-005.11', () => {
+    const { fixture, host, root } = setup();
+    host.variant.set('pill');
+    fixture.detectChanges();
+    const list = root.querySelector('[role="tablist"]') as HTMLElement;
+    expect([...list.classList]).toEqual(expect.arrayContaining(['tabs-box', 'ui-tab-list-pill']));
+    expect(list.classList).not.toContain('ui-tab-list-line');
   });
 
   it('only the selected panel is reachable; the others are inert', () => {
@@ -128,5 +137,36 @@ describe('uiTabs', () => {
     tabs()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     fixture.detectChanges();
     expect(host.tab()).toBe('files');
+  });
+});
+
+@Component({
+  imports: [UiTabs, UiTabList, UiTab, UiTabCount],
+  template: `
+    <div uiTabs>
+      <div uiTabList variant="pill" [(selectedTab)]="filter" aria-label="Filtrar canales">
+        <button uiTab value="all">Todos <span uiTabCount>6</span></button>
+        <button uiTab value="toAnswer">Por responder <span uiTabCount tone="new">5</span></button>
+      </div>
+    </div>
+  `,
+})
+class PillHost {
+  filter = signal<string | undefined>('all');
+}
+
+describe('uiTabCount @FR-COM-005.11 @BR-COM-005.10', () => {
+  it('shows a count inside the tab, part of its accessible text, with the accent only on tone "new"', () => {
+    TestBed.configureTestingModule({ imports: [PillHost] });
+    const fixture = TestBed.createComponent(PillHost);
+    fixture.detectChanges();
+    const tabs = [...fixture.nativeElement.querySelectorAll('[role="tab"]')] as HTMLElement[];
+    expect(tabs.map((t) => t.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Todos 6', 'Por responder 5']);
+    const counts = [...fixture.nativeElement.querySelectorAll('.ui-tab-count')] as HTMLElement[];
+    expect(counts[0].classList).not.toContain('ui-tab-count-new');
+    expect(counts[1].classList).toContain('ui-tab-count-new');
+    tabs[1].click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.filter()).toBe('toAnswer');
   });
 });

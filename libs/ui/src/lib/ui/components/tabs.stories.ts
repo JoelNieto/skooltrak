@@ -3,7 +3,7 @@ import { moduleMetadata } from '@storybook/angular';
 import { expect, userEvent, within } from 'storybook/test';
 import { Badge } from './badge';
 import { Card, CardBody } from './card';
-import { UiTab, UiTabContent, UiTabList, UiTabListVariant, UiTabPanel, UiTabs } from './tabs';
+import { UiTab, UiTabContent, UiTabCount, UiTabList, UiTabListVariant, UiTabPanel, UiTabs } from './tabs';
 
 type TabsArgs = { variant: UiTabListVariant; selectionMode: 'follow' | 'explicit' };
 
@@ -11,10 +11,10 @@ const meta: Meta<TabsArgs> = {
   title: 'Primitives/Tabs',
   component: UiTabList,
   decorators: [
-    moduleMetadata({ imports: [UiTabs, UiTabList, UiTab, UiTabPanel, UiTabContent, Badge, Card, CardBody] }),
+    moduleMetadata({ imports: [UiTabs, UiTabList, UiTab, UiTabPanel, UiTabContent, UiTabCount, Badge, Card, CardBody] }),
   ],
   argTypes: {
-    variant: { control: 'inline-radio', options: ['box', 'line'] },
+    variant: { control: 'inline-radio', options: ['box', 'line', 'pill'] },
     selectionMode: { control: 'inline-radio', options: ['follow', 'explicit'] },
   },
   args: { variant: 'box', selectionMode: 'follow' },
@@ -66,3 +66,26 @@ export const Box: Story = {
 
 /** Underline: longer rows of tabs, or tabs inside a card. */
 export const Line: Story = { args: { variant: 'line' } };
+
+/** Pill filter with a count per tab (COM-005 FR .11): no panels, the page shows the list for the selected value. */
+export const PillWithCounts: Story = {
+  args: { variant: 'pill' },
+  render: (args) => ({
+    props: { ...args, filter: 'all' },
+    template: `
+      <div uiTabs>
+        <div uiTabList [(selectedTab)]="filter" variant="pill" aria-label="Filtrar canales">
+          <button uiTab value="all">Todos <span uiTabCount>6</span></button>
+          <button uiTab value="toAnswer">Por responder <span uiTabCount tone="new">5</span></button>
+          <button uiTab value="unconfirmed">Falta confirmar <span uiTabCount>2</span></button>
+          <button uiTab value="archived">Archivados <span uiTabCount>4</span></button>
+        </div>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('tab', { name: /Archivados/ }));
+    await expect(canvas.getByRole('tab', { name: 'Archivados 4' })).toHaveAttribute('aria-selected', 'true');
+  },
+};

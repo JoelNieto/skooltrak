@@ -3,6 +3,7 @@
  * There are exactly two ways to communicate: channels (one-to-many) and direct messages
  * (staff ↔ parent). Dates are ISO strings.
  */
+import { CourseColorKey } from './course-appearance';
 import { plainText } from './message-format';
 
 /** Every channel level. ASSIGNMENT channels are created with their assignment only (BR-COM-003.10). */
@@ -50,6 +51,8 @@ export interface ChannelSummary extends ChannelSettings {
   /** "6.° A", "Matemáticas 7", the school's name… */
   targetName: string;
   schoolId: string | null;
+  /** COM-005 BR .5: the school's name, for the list's meta line when the caller's channels span organizations. Null at organization level. */
+  schoolName: string | null;
   studyPlanId: string | null;
   classGroupId: string | null;
   courseId: string | null;
@@ -67,7 +70,26 @@ export interface ChannelSummary extends ChannelSettings {
   /** Managers: replies waiting for a manager's answer (BR-COM-003.12); always 0 for members. */
   toAnswer: number;
   lastPostAt: string | null;
+  /** The latest post as plain text (COM-005 BR .2). */
   lastPostPreview: string | null;
+  /** COM-005 FR .12: who wrote the latest post, for everyone (`lastPost` is manager-only). Null when none, or the author is gone. */
+  lastPostAuthor: CommPerson | null;
+  /**
+   * COM-005 FR .12: the latest post's author, whether it asks for confirmation and its read figures.
+   * Managers only (`null` for members, and for a channel without posts).
+   */
+  lastPost: ChannelLastPost | null;
+  /**
+   * COM-005 BR .6: managers: posts of the last 30 days that ask for confirmation and that their whole
+   * audience hasn't confirmed, in open channels. Always 0 for members and for closed channels.
+   */
+  unconfirmedPosts: number;
+  /** COM-005 BR .4: who a post reaches now. Managers only (`null` for members). */
+  reach: ChannelReach | null;
+  /** COM-005 BR .7: `COURSE` and `ASSIGNMENT` channels, the course's colour tag (ACA-001 BR .11); else null. */
+  courseColor: CourseColorKey | null;
+  /** COM-005 BR .7: `COURSE` and `ASSIGNMENT` channels, the course's icon (a `SUBJECT_ICONS` name); else null. */
+  courseIcon: string | null;
   /**
    * MOB-003 BR .6: the caller's children that put them in the audience, as a guardian (empty for
    * staff and students). A course's or assignment's channel opens inside that child's course.
@@ -80,6 +102,13 @@ export interface ChannelPostStats {
   audience: number;
   read: number;
   confirmed: number;
+}
+
+/** COM-005 FR .12: what the channels list shows of a channel's latest post, for managers. */
+export interface ChannelLastPost {
+  author: CommPerson | null;
+  requiresConfirmation: boolean;
+  stats: ChannelPostStats;
 }
 
 /**
@@ -119,8 +148,6 @@ export interface ChannelPost {
 export interface ChannelDetail extends ChannelSummary {
   /** Whether the caller may reply (members) — always true for managers of an open channel. */
   canReply: boolean;
-  /** COM-005 BR .4: who a post reaches. Managers only (`null` for members). */
-  reach: ChannelReach | null;
   posts: ChannelPost[];
 }
 

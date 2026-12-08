@@ -89,7 +89,7 @@ test.describe('Channels', () => {
     test('sees the channel, confirms reading and replies privately @FR-COM-003.7 @FR-COM-003.8 @FR-COM-003.10', async ({ page }) => {
       await page.goto('/communication/channels');
       const row = page.getByRole('link', { name: new RegExp(channelName) });
-      await expect(row.getByLabel('1 sin leer')).toBeVisible();
+      await expect(row.getByText('1 sin leer')).toBeVisible();
       await row.click();
 
       const post = page.getByRole('article').filter({ hasText: postBody });

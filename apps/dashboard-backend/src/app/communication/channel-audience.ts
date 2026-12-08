@@ -114,7 +114,7 @@ export interface MemberContext {
   asParent: StudentPlacement[];
 }
 
-const PLACEMENT_SELECT = {
+export const PLACEMENT_SELECT = {
   id: true,
   firstName: true,
   fatherName: true,
@@ -125,9 +125,9 @@ const PLACEMENT_SELECT = {
   courseEnrollments: { where: ACTIVE_ENROLLMENT, select: { courseId: true } },
 } satisfies Prisma.StudentSelect;
 
-type PlacementRow = Prisma.StudentGetPayload<{ select: typeof PLACEMENT_SELECT }>;
+export type PlacementRow = Prisma.StudentGetPayload<{ select: typeof PLACEMENT_SELECT }>;
 
-const toPlacement = (s: PlacementRow): StudentPlacement => ({
+export const toPlacement = (s: PlacementRow): StudentPlacement => ({
   studentId: s.id,
   studentName: `${s.firstName} ${s.fatherName}`.trim(),
   organizationId: s.organizationId,
@@ -170,7 +170,7 @@ export function memberChannelWhere(ctx: MemberContext): Prisma.ChannelWhereInput
   return or.length ? { OR: or } : null;
 }
 
-function placed(channel: AudienceChannel, p: StudentPlacement): boolean {
+export function placed(channel: AudienceChannel, p: StudentPlacement): boolean {
   if (channel.organizationId !== p.organizationId) return false;
   switch (channel.scope) {
     case 'ORGANIZATION':

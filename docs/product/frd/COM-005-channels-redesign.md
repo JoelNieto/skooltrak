@@ -95,7 +95,7 @@ No new permission. Everything reuses COM-003's.
 
 ## 5. Data
 - **No migration.** Formatting lives in the existing `body` text.
-- `ChannelSummary` gains, for managers (`null` for members): `audienceStudents`, `audienceParents` (counts, BR .4) and `lastPost: { author: CommPerson | null; requiresConfirmation: boolean; stats: ChannelPostStats } | null`; for everyone: `courseColor`, `courseIcon` (`COURSE` and `ASSIGNMENT`), and `unconfirmedPosts` (managers, BR .6). `lastPostPreview` becomes `plainText()` (BR .2).
+- `ChannelSummary` gains, for managers (`null` for members): `reach` (counts, BR .4; the same field as `ChannelDetail`) and `lastPost: { author: CommPerson | null; requiresConfirmation: boolean; stats: ChannelPostStats } | null`; for everyone: `lastPostAuthor` (FR .12), `courseColor`, `courseIcon` (`COURSE` and `ASSIGNMENT`), `schoolName` (BR .5, `null` for organization channels), and `unconfirmedPosts` (managers, `0` for members, BR .6). `lastPostPreview` becomes `plainText()` (BR .2).
 - `ChannelDetail` gains `reach: { students: number | null; parents: number | null } | null` for managers (`null` for members; a side is `null` when the channel has no audience of that kind, BR .4). It is not named `audienceStudents` / `audienceParents`: those are already the channel's on/off settings.
 - `ChannelPost` gains `toAnswer: number` (managers, BR .8).
 - `RecentChannelPost` gains `channelScope`, `courseColor`, `courseIcon`, `targetName`, and for managers `stats: ChannelPostStats` and `toAnswer`.

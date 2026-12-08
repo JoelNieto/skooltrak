@@ -6,7 +6,7 @@ import { HouseholdInput } from '../../households/dto/household.input';
 import { EmergencyContactInput } from './emergency-contact.input';
 type CreateStudentInputType = Omit<
   Prisma.StudentUncheckedCreateInput,
-  'userId' | 'parents' | 'studentCode' | 'address' | 'emergencyContacts' | 'householdId'
+  'userId' | 'parents' | 'studentCode' | 'emergencyContacts' | 'householdId'
 > & {
   email?: string;
   parentIds?: string[];

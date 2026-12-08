@@ -20,8 +20,6 @@ import { PrismaPg } from '@prisma/adapter-pg';
  *   household endpoints and the student profile select them for the rows that may read them.
  * - A student's emergency contacts are a relation (`emergencyContacts`), which a query returns only when
  *   it includes it: nothing includes it by default, and only the profile (sections allowing it) selects it.
- *   The old `emergencyContactName` / `emergencyContactPhone` columns stay omitted and unused until a later
- *   migration drops them (PPL-002 §5).
  *
  * Applied at runtime only: typing the client with it would ripple through every helper that takes
  * a plain `PrismaClient`. Result types therefore still list these fields; treat them as absent
@@ -34,13 +32,7 @@ export const OMITTED_BY_DEFAULT = {
     enrollmentCode: true,
     enrollmentCodeGeneratedAt: true,
     birthDate: true,
-    address: true,
     phone: true,
-    bloodType: true,
-    allergies: true,
-    medicalNotes: true,
-    emergencyContactName: true,
-    emergencyContactPhone: true,
   },
   // The family address and home phone of minors: only the household endpoints and the profile select them (PPL-002 BR .4).
   household: { address: true, phone: true },
@@ -49,11 +41,7 @@ export const OMITTED_BY_DEFAULT = {
 /** `omit` for a student profile: brings back the personal details omitted by default. */
 export const STUDENT_PERSONAL_DETAILS = {
   birthDate: false,
-  address: false,
   phone: false,
-  bloodType: false,
-  allergies: false,
-  medicalNotes: false,
 } as const;
 
 @Injectable()

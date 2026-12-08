@@ -75,8 +75,6 @@ export class Student
     classGroup: ClassGroup | null;
     birthDate: Date;
     gender: $Enums.Gender;
-    /** @deprecated The address is the household's (PPL-002 BR .4); no longer read or written. The column goes in a later migration. */
-    address: string;
     phone: string | null;
     householdId: string;
     /** The family's address and home phone with the siblings the caller may open; absent for rows without the household section (PPL-002 FR .9). */
@@ -86,21 +84,6 @@ export class Student
 
     /** Learning supports (PPL-002 FR .12); absent from responses for rows without `view` or `edit`. */
     accommodations: string;
-
-    /** @deprecated Replaced by the structured health record (`health`); no longer read or written. The column goes in a later migration (PPL-002-S04). */
-    bloodType: string;
-
-    /** @deprecated See `bloodType`. */
-    allergies: string;
-
-    /** @deprecated See `bloodType`. */
-    medicalNotes: string;
-
-    /** @deprecated Replaced by `emergencyContacts`; no longer read or written. The column goes in a later migration (PPL-002 §5). */
-    emergencyContactName: string;
-
-    /** @deprecated See `emergencyContactName`. */
-    emergencyContactPhone: string;
 
     /** Present when the caller's row reads emergency contacts (admin, staff, teacher, guardian); ordered by priority. */
     emergencyContacts?: EmergencyContact[];

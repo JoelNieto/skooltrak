@@ -24,19 +24,20 @@ export function replyAuthor(roleName: string | null | undefined, hasAuthor: bool
 }
 
 /**
- * BR-COM-003.12 (decided 2026-11-25): what is waiting for a manager's answer, per channel.
+ * BR-COM-003.12 (decided 2026-11-25): the replies waiting for a manager's answer.
  * - PRIVATE: each member conversation (a post's replies under one member) whose latest reply is the
- *   member's.
+ *   member's; its waiting reply is the first one the managers haven't answered.
  * - PUBLIC: each member reply newer than the latest manager reply in that post's thread.
- * `replies` must be oldest first. Any manager's reply answers it, not only the post's author.
+ * `replies` must be oldest first. Any manager's reply answers it, not only the post's author. The
+ * result keeps the replies' own fields (id, date…) and is ordered by the input order.
  */
-export function countToAnswer(
+export function waitingReplies<T extends ToAnswerReply>(
   channels: readonly { id: string; replyVisibility: ChannelReplyVisibility }[],
-  replies: readonly ToAnswerReply[],
-): Map<string, number> {
+  replies: readonly T[],
+): T[] {
   const visibility = new Map(channels.map((c) => [c.id, c.replyVisibility]));
-  const lastInConversation = new Map<string, ToAnswerReply>();
-  const waitingInThread = new Map<string, { channelId: string; count: number }>();
+  const inConversation = new Map<string, T | null>();
+  const inThread = new Map<string, T[]>();
 
   for (const r of replies) {
     const kind = visibility.get(r.channelId);
@@ -44,17 +45,24 @@ export function countToAnswer(
     if (kind === 'PRIVATE') {
       // Replies from before the channel turned PRIVATE have no thread: they belong to their author.
       const key = `${r.postId}:${r.threadUserId ?? r.authorId}`;
-      lastInConversation.set(key, r);
+      inConversation.set(key, r.author === 'MANAGER' ? null : (inConversation.get(key) ?? r));
     } else {
-      const thread = waitingInThread.get(r.postId) ?? { channelId: r.channelId, count: 0 };
-      thread.count = r.author === 'MANAGER' ? 0 : thread.count + 1;
-      waitingInThread.set(r.postId, thread);
+      inThread.set(r.postId, r.author === 'MANAGER' ? [] : [...(inThread.get(r.postId) ?? []), r]);
     }
   }
 
+  const waiting = new Set<T>();
+  for (const thread of inThread.values()) for (const r of thread) waiting.add(r);
+  for (const r of inConversation.values()) if (r) waiting.add(r);
+  return replies.filter((r) => waiting.has(r));
+}
+
+/** BR-COM-003.12: how many replies wait for a manager, per channel (see `waitingReplies`). */
+export function countToAnswer(
+  channels: readonly { id: string; replyVisibility: ChannelReplyVisibility }[],
+  replies: readonly ToAnswerReply[],
+): Map<string, number> {
   const result = new Map<string, number>();
-  const add = (channelId: string, n: number) => n && result.set(channelId, (result.get(channelId) ?? 0) + n);
-  for (const r of lastInConversation.values()) if (r.author === 'MEMBER') add(r.channelId, 1);
-  for (const t of waitingInThread.values()) add(t.channelId, t.count);
+  for (const r of waitingReplies(channels, replies)) result.set(r.channelId, (result.get(r.channelId) ?? 0) + 1);
   return result;
 }

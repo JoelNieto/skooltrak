@@ -102,7 +102,7 @@ test.beforeAll(async ({ request }) => {
 });
 
 const headings = (page: import('@playwright/test').Page) => page.locator('main h2');
-const row = (page: import('@playwright/test').Page, name: string) => page.getByRole('link').filter({ hasText: name });
+const row = (page: import('@playwright/test').Page, name: string) => page.locator('main').getByRole('link').filter({ hasText: name });
 
 test.describe('as the teacher', () => {
   test.use({ storageState: storageStatePath('teacher') });

@@ -1,4 +1,4 @@
-import { ChannelSummary } from '@/shared';
+import { ChannelAttention, ChannelSummary } from '@/shared';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -96,6 +96,9 @@ const assignment = ch({
 const archived = ch({ id: 'archived', name: '6.° A 2025', archived: true, lastPostAt: ago(24 * 90) });
 const teacherList = [archived, course, group, assignment];
 
+const ATTENTION = '/api/v1/communication/channels/attention?take=3';
+const EMPTY_ATTENTION: ChannelAttention = { toAnswer: { total: 0, items: [] }, unconfirmed: [] };
+
 describe('Channels list (COM-005-S04)', () => {
   let fixture: ComponentFixture<Channels>;
   let http: HttpTestingController;
@@ -113,8 +116,15 @@ describe('Channels list (COM-005-S04)', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  async function load(list: ChannelSummary[]) {
+  /**
+   * Flushes the list and, for managers, the attention panel's data (empty unless given; `null` leaves it
+   * pending). A pending request keeps the app unstable, so it is flushed before waiting.
+   */
+  async function load(list: ChannelSummary[], attention: ChannelAttention | null = EMPTY_ATTENTION) {
     http.expectOne('/api/v1/communication/channels').flush(list);
+    await tick();
+    if (!attention) return;
+    http.match(ATTENTION).forEach((r) => r.flush(attention));
     await settle();
   }
 
@@ -144,7 +154,11 @@ describe('Channels list (COM-005-S04)', () => {
     await settle();
   };
 
-  afterEach(() => http.verify());
+  // COM-005-S05: most tests don't care about the panel; answer what they left pending, empty.
+  afterEach(() => {
+    http.match(ATTENTION).forEach((r) => r.flush(EMPTY_ATTENTION));
+    http.verify();
+  });
 
   describe('as a teacher', () => {
     it('groups channels by level in order and keeps archived ones out @FR-COM-005.10 @BR-COM-005.5', async () => {
@@ -260,6 +274,122 @@ describe('Channels list (COM-005-S04)', () => {
       expect(router.url).toContain('filter=archived');
       await search('2025');
       expect(router.url).toContain('search=2025');
+    });
+  });
+
+  describe('attention panel @FR-COM-005.13', () => {
+    const waiting = (over: Partial<ChannelAttention['toAnswer']['items'][number]> = {}) => ({
+      channelId: 'group',
+      channelName: '6.° A',
+      postId: 'p1',
+      threadUserId: 'u-parent',
+      author: { id: 'u-parent', name: 'Mamá de Sofía R.' },
+      preview: '¿Hay que llevar almuerzo?',
+      createdAt: ago(3),
+      ...over,
+    });
+    const attention: ChannelAttention = {
+      toAnswer: {
+        total: 5,
+        items: [
+          waiting({ createdAt: ago(30), postId: 'p0', channelId: 'assignment', channelName: 'Guía 4', threadUserId: null }),
+          waiting(),
+        ],
+      },
+      unconfirmed: [
+        { channelId: 'group', channelName: '6.° A', postId: 'p9', preview: 'Gira al Biomuseo', confirmed: 18, audience: 31, createdAt: ago(72) },
+      ],
+    };
+    const panel = (el: HTMLElement) => el.querySelector('app-channels-attention') as HTMLElement | null;
+    const card = (el: HTMLElement, title: string) =>
+      [...el.querySelectorAll('app-channels-attention section')].find((s) => text(s.querySelector('h2')) === title) as HTMLElement | undefined;
+
+    it('lists the waiting replies and the posts to confirm beside the list', async () => {
+      const el = await setup(null);
+      await load(teacherList, attention);
+      expect(http.match(ATTENTION)).toHaveLength(0);
+      const answers = card(el, 'Esperan tu respuesta') as HTMLElement;
+      expect(text(answers)).toContain('6.° A');
+      expect(text(answers)).toContain('Mamá de Sofía R. ¿Hay que llevar almuerzo?');
+      expect(text(answers)).toContain('hace 3 h');
+      const unconfirmed = card(el, 'Falta confirmar') as HTMLElement;
+      expect(text(unconfirmed)).toContain('Gira al Biomuseo');
+      expect(text(unconfirmed)).toContain('18 de 31');
+      expect(text(unconfirmed)).toContain('Quien no confirme recibe un recordatorio por correo a las 24 horas.');
+      expect(unconfirmed.querySelector('progress')).not.toBeNull();
+    });
+
+    it('shows ages over 24 h in accent text, still in words @BR-COM-005.10', async () => {
+      const el = await setup(null);
+      await load(teacherList, attention);
+      const [old, recent] = [...(card(el, 'Esperan tu respuesta') as HTMLElement).querySelectorAll('time')];
+      expect(text(old)).toBe('hace 1 día');
+      expect(old.className).toContain('text-new-text');
+      expect(text(recent)).toBe('hace 3 h');
+      expect(recent.className).not.toContain('text-new-text');
+    });
+
+    it('"Ver las N" applies the Por responder filter @FR-COM-005.13', async () => {
+      const el = await setup(null);
+      await load(teacherList, attention);
+      const more = [...(card(el, 'Esperan tu respuesta') as HTMLElement).querySelectorAll('button')].find((b) => text(b) === 'Ver las 5');
+      expect(more).toBeDefined();
+      more?.click();
+      await settle();
+      expect(fixture.componentInstance.filter()).toBe('toAnswer');
+      expect(rowNames(el)).toEqual(['6.° A', 'Guía 4: fracciones']);
+    });
+
+    it('opens the channel at the post: its replies, and the member conversation when there is one', async () => {
+      const el = await setup(null);
+      await load(teacherList, attention);
+      const links = [...el.querySelectorAll('app-channels-attention a')] as HTMLAnchorElement[];
+      expect(links.map((a) => a.getAttribute('href'))).toEqual([
+        '/communication/channels/assignment?post=p0',
+        '/communication/channels/group?post=p1&thread=u-parent',
+        '/communication/channels/group?post=p9&view=receipts',
+      ]);
+    });
+
+    it('hides a card with nothing to show, and the whole panel when both are empty', async () => {
+      const el = await setup(null);
+      await load(teacherList, { toAnswer: { total: 0, items: [] }, unconfirmed: attention.unconfirmed });
+      expect(card(el, 'Esperan tu respuesta')).toBeUndefined();
+      expect(card(el, 'Falta confirmar')).toBeDefined();
+      fixture.destroy();
+      TestBed.resetTestingModule();
+      const empty = await setup(null);
+      await load(teacherList, EMPTY_ATTENTION);
+      expect(text(empty.querySelector('aside'))).toBe('');
+      expect(empty.querySelector('aside')).toBeNull();
+    });
+
+    it('shows skeleton lines while loading and hides quietly when it fails, without blocking the list', async () => {
+      const el = await setup(null);
+      await load(teacherList, null);
+      expect(panel(el)?.querySelector('[aria-busy=true]')).not.toBeNull();
+      http.expectOne(ATTENTION).flush('boom', { status: 500, statusText: 'Server Error' });
+      await tick();
+      expect(el.querySelector('aside')).toBeNull();
+      expect(text(el)).not.toContain('No se pudieron');
+      expect(rowNames(el)).toHaveLength(3);
+    });
+
+    it('is not asked for, nor shown, to people who manage nothing', async () => {
+      const el = await setup(null, { isParent: () => true, hasPermission: () => false });
+      await load([ch({ id: 'a', role: 'MEMBER', toAnswer: 0, lastPost: null, reach: null })]);
+      expect(http.match(ATTENTION)).toHaveLength(0);
+      expect(panel(el)).toBeNull();
+    });
+
+    it('asks again when the list reloads', async () => {
+      await setup(null);
+      await load(teacherList, attention);
+      fixture.componentInstance.channels.reload();
+      await tick();
+      http.expectOne('/api/v1/communication/channels').flush([...teacherList]);
+      await tick();
+      expect(http.match(ATTENTION)).toHaveLength(1);
     });
   });
 

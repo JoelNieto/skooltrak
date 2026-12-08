@@ -12,11 +12,12 @@ import {
   UiTableSearch,
   UiTabs,
 } from '#/ui';
-import { ChannelLastPost, ChannelSummary } from '@/shared';
+import { ChannelAttention, ChannelLastPost, ChannelSummary } from '@/shared';
 import { httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import Auth from '../auth/auth';
+import { ChannelsAttention } from './channels-attention';
 import {
   CHANNEL_FILTER_LABELS,
   ChannelFilter,
@@ -35,8 +36,8 @@ import {
 /**
  * COM-005 FR .10–.12: the caller's channels grouped by level, with search, the segmented filter and
  * rich rows (COM-003 FR .11 listed them by role before). Search and filter live in the URL
- * (`?search=mat&filter=archived`) like the other lists. The right of the page is left free for the
- * attention panel (COM-005-S05).
+ * (`?search=mat&filter=archived`) like the other lists. Managers also get the attention panel
+ * beside the list (FR .13), below it on narrow screens.
  */
 @Component({
   selector: 'app-channels',
@@ -45,6 +46,7 @@ import {
     PageHeader,
     RouterLink,
     Badge,
+    ChannelsAttention,
     ChannelTile,
     EmptyState,
     Meter,
@@ -103,9 +105,8 @@ import {
         </div>
       </div>
 
-      <!-- COM-005-S05's side panel goes in a sibling after <main>; the row wraps under the list below 1024 px. -->
-      <div class="flex flex-wrap items-start gap-6">
-        <main class="flex min-w-0 flex-[999_1_40rem] flex-col gap-6" [attr.aria-busy]="channels.isLoading()">
+      <div class="flex flex-col gap-6 lg:flex-row lg:items-start">
+        <main class="flex min-w-0 flex-1 flex-col gap-6" [attr.aria-busy]="channels.isLoading()">
           @if (channels.isLoading()) {
             <section class="overflow-hidden rounded-xl border border-line bg-surface-1" aria-label="Cargando canales">
               <ul class="divide-y divide-line">
@@ -213,6 +214,16 @@ import {
             }
           }
         </main>
+        @if (showAttention()) {
+          <!-- FR .13: below the list under 1024 px, beside it from there. -->
+          <aside class="w-full lg:w-80 lg:shrink-0" aria-label="Por atender">
+            <app-channels-attention
+              [data]="attentionData()"
+              [loading]="attentionLoading()"
+              (viewAll)="setFilter('toAnswer')"
+            />
+          </aside>
+        }
       </div>
     }
   `,
@@ -222,6 +233,15 @@ export default class Channels {
   #router = inject(Router);
 
   readonly channels = httpResource<ChannelSummary[]>(() => '/api/v1/communication/channels', { defaultValue: [] });
+  /** FR .13: only for people who manage a channel; an error just hides the panel. */
+  readonly attention = httpResource<ChannelAttention>(() => (this.manager() ? '/api/v1/communication/channels/attention?take=3' : undefined));
+  readonly attentionData = computed(() => (this.attention.hasValue() ? this.attention.value() : null));
+  readonly attentionLoading = computed(() => this.manager() && this.attention.isLoading() && !this.attention.hasValue());
+  /** No empty column: the aside is there while loading and when something needs attention. */
+  readonly showAttention = computed(() => {
+    const a = this.attentionData();
+    return this.attentionLoading() || (!!a && (a.toAnswer.items.length > 0 || a.unconfirmed.length > 0));
+  });
   readonly all = computed(() => (this.channels.hasValue() ? this.channels.value() : []));
   readonly canCreate = computed(() => this.#auth.hasPermission('COMMUNICATION_CHANNELS') && !this.#auth.isParent() && !this.#auth.isStudent());
 
@@ -272,6 +292,18 @@ export default class Channels {
         return 'Los canales archivados o cerrados están en «Archivados».';
     }
   });
+
+  constructor() {
+    // The panel follows the list: when the list reloads, so does it.
+    let seen: ChannelSummary[] | null = null;
+    effect(() => {
+      const list = this.channels.hasValue() ? this.channels.value() : null;
+      untracked(() => {
+        if (seen && list && list !== seen && this.manager()) this.attention.reload();
+        seen = list ?? seen;
+      });
+    });
+  }
 
   setFilter(value: string | undefined) {
     this.query.filters.filter.set(isChannelFilter(value) ? value : 'all');

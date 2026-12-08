@@ -126,7 +126,7 @@ test.describe('on the channels page', () => {
 
   test('the teacher sees "{n} por responder" on the channel @FR-COM-003.19', async ({ page }) => {
     await page.goto('/communication/channels');
-    const row = page.getByRole('link', { name: new RegExp(PRIVATE) });
+    const row = page.locator('main').getByRole('link', { name: new RegExp(PRIVATE) });
     await expect(row).toContainText('2 por responder');
   });
 });

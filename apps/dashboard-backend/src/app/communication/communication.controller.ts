@@ -1,5 +1,5 @@
 import { AuthenticatedRequest, BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
-import { CommunicationUnread, CREATABLE_CHANNEL_SCOPES, CreatableChannelScopeKey } from '@/shared';
+import { ChannelAttention, CommunicationUnread, CREATABLE_CHANNEL_SCOPES, CreatableChannelScopeKey } from '@/shared';
 import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { ChannelsService } from './channels.service';
@@ -57,6 +57,16 @@ export class CommunicationController {
   @ApiOperation({ summary: 'Latest channel posts for home pages (FR-COM-003.16)' })
   recent(@Req() req: AuthenticatedRequest, @Query('take') take?: string) {
     return this.channels.recent(req.user, take ? Number(take) : 5);
+  }
+
+  @Get('channels/attention')
+  @RequirePermissions(Perm.COMMUNICATION_CHANNELS)
+  @ApiQuery({ name: 'take', required: false, type: Number, description: 'Waiting replies to list, 1–10 (default 3)' })
+  @ApiOperation({ summary: 'Replies waiting for an answer and posts to confirm, for managers (COM-005 FR .13)' })
+  attention(@Req() req: AuthenticatedRequest, @Query('take') take?: string): Promise<ChannelAttention> {
+    const n = take === undefined || take === '' ? 3 : Number(take);
+    if (!Number.isInteger(n) || n < 1 || n > 10) throw new BadRequestException('take debe estar entre 1 y 10');
+    return this.channels.attention(req.user, n);
   }
 
   @Get('channels/targets')

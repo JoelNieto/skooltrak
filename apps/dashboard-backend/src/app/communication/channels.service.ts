@@ -1,5 +1,6 @@
 import { AuthUserContext } from '@/auth';
 import {
+  ChannelAttention,
   ChannelDetail,
   ChannelReach,
   ChannelPost,
@@ -37,7 +38,7 @@ import {
 import { CONFIRMATION_WINDOW_DAYS, ChannelFigures, LastPostRow, managerFigures } from './channel-figures';
 import { managedChannelWhere, requireStaff, requireUser, StaffCaller, staffCaller } from './communication-access';
 import { CreateChannelInput, CreateChannelPostInput, CreateChannelReplyInput, UpdateChannelInput } from './dto/communication.input';
-import { countToAnswer, replyAuthor } from './to-answer';
+import { countToAnswer, replyAuthor, waitingReplies } from './to-answer';
 
 export const CHANNEL_NOT_FOUND = 'Canal no encontrado';
 export const POST_NOT_FOUND = 'Publicación no encontrada';
@@ -72,6 +73,7 @@ type Access =
 
 const MAX_POSTS = 50;
 const MAX_RECENT = 20;
+const MAX_UNCONFIRMED = 5;
 
 function targetName(c: ChannelRow): string {
   switch (c.scope) {
@@ -163,6 +165,92 @@ export class ChannelsService {
         ),
       )
       .sort((a, b) => Number(a.archived) - Number(b.archived) || (b.lastPostAt ?? '').localeCompare(a.lastPostAt ?? ''));
+  }
+
+  /**
+   * COM-005 FR .13: *Esperan tu respuesta* and *Falta confirmar* across the open channels the caller
+   * manages. Members, and staff who manage nothing, get empty lists. Query count (after the caller's
+   * own context): 1 managed channels, 1 replies (light columns, every channel at once), 1 bodies and
+   * authors of the `take` oldest waiting replies, and `managerFigures`' 2–4; none per channel.
+   */
+  async attention(user: AuthUserContext | undefined, take = 3): Promise<ChannelAttention> {
+    const me = requireUser(user);
+    const empty: ChannelAttention = { toAnswer: { total: 0, items: [] }, unconfirmed: [] };
+    const staff = await staffCaller(this.prisma, me);
+    if (!staff) return empty;
+    const now = new Date();
+    const open = (await this.prisma.channel.findMany({ where: managedChannelWhere(staff), include: CHANNEL_INCLUDE })).filter(
+      (c) => !isClosed(c, now),
+    );
+    if (!open.length) return empty;
+    const names = new Map(open.map((c) => [c.id, c.name]));
+
+    const [rows, figures] = await Promise.all([
+      this.prisma.channelReply.findMany({
+        where: { deletedAt: null, post: { deletedAt: null, channelId: { in: open.map((c) => c.id) } } },
+        orderBy: { createdAt: 'asc' },
+        select: {
+          id: true,
+          postId: true,
+          authorId: true,
+          threadUserId: true,
+          createdAt: true,
+          post: { select: { channelId: true } },
+          author: { select: { role: { select: { name: true } } } },
+        },
+      }),
+      managerFigures(this.prisma, open, new Map(), now),
+    ]);
+
+    const waiting = waitingReplies(
+      open,
+      rows.map((r) => ({
+        id: r.id,
+        createdAt: r.createdAt,
+        channelId: r.post.channelId,
+        postId: r.postId,
+        threadUserId: r.threadUserId,
+        authorId: r.authorId,
+        author: replyAuthor(r.author?.role?.name, !!r.author),
+      })),
+    );
+    const oldest = waiting.slice(0, Math.max(1, take));
+    const details = oldest.length
+      ? await this.prisma.channelReply.findMany({
+          where: { id: { in: oldest.map((r) => r.id) } },
+          select: { id: true, body: true, author: PERSON },
+        })
+      : [];
+    const detail = new Map(details.map((d) => [d.id, d]));
+
+    const unconfirmed = open
+      .flatMap((c) => (figures.get(c.id)?.unconfirmed ?? []).map((p) => ({ c, p })))
+      .sort((a, b) => b.p.createdAt.getTime() - a.p.createdAt.getTime())
+      .slice(0, MAX_UNCONFIRMED);
+
+    return {
+      toAnswer: {
+        total: waiting.length,
+        items: oldest.map((r) => ({
+          channelId: r.channelId,
+          channelName: names.get(r.channelId) ?? '',
+          postId: r.postId,
+          threadUserId: r.threadUserId,
+          author: person(detail.get(r.id)?.author ?? null),
+          preview: preview(detail.get(r.id)?.body ?? '', 160),
+          createdAt: r.createdAt.toISOString(),
+        })),
+      },
+      unconfirmed: unconfirmed.map(({ c, p }) => ({
+        channelId: c.id,
+        channelName: c.name,
+        postId: p.postId,
+        preview: preview(p.body, 160),
+        confirmed: p.stats.confirmed,
+        audience: p.stats.audience,
+        createdAt: p.createdAt.toISOString(),
+      })),
+    };
   }
 
   /** FR-COM-003.16: the latest posts across the caller's channels, for home pages. */

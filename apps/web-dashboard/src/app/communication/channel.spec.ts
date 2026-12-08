@@ -13,6 +13,7 @@ const detail: ChannelDetail = {
   organizationId: 'org',
   targetName: 'Matemáticas 7°',
   schoolId: 's',
+  schoolName: 'Escuela',
   studyPlanId: null,
   classGroupId: null,
   courseId: 'math',
@@ -32,9 +33,14 @@ const detail: ChannelDetail = {
   toAnswer: 0,
   lastPostAt: '2026-11-20T10:00:00Z',
   lastPostPreview: 'Traigan compás',
+  lastPostAuthor: null,
+  lastPost: null,
+  unconfirmedPosts: 0,
+  reach: null,
+  courseColor: null,
+  courseIcon: null,
   children: [],
   canReply: true,
-  reach: null,
   posts: [
     {
       id: 'p1',

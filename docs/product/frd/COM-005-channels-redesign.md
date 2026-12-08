@@ -95,7 +95,7 @@ No new permission. Everything reuses COM-003's.
 
 ## 5. Data
 - **No migration.** Formatting lives in the existing `body` text.
-- `ChannelSummary` gains, for managers (`null` for members): `audienceStudents`, `audienceParents` (counts, BR .4) and `lastPost: { author: CommPerson | null; requiresConfirmation: boolean; stats: ChannelPostStats } | null`; for everyone: `courseColor`, `courseIcon` (`COURSE` and `ASSIGNMENT`), and `unconfirmedPosts` (managers, BR .6). `lastPostPreview` becomes `plainText()` (BR .2).
+- `ChannelSummary` gains, for managers (`null` for members): `reach` (counts, BR .4; the same field as `ChannelDetail`) and `lastPost: { author: CommPerson | null; requiresConfirmation: boolean; stats: ChannelPostStats } | null`; for everyone: `lastPostAuthor` (FR .12), `courseColor`, `courseIcon` (`COURSE` and `ASSIGNMENT`), `schoolName` (BR .5, `null` for organization channels), and `unconfirmedPosts` (managers, `0` for members, BR .6). `lastPostPreview` becomes `plainText()` (BR .2).
 - `ChannelDetail` gains `reach: { students: number | null; parents: number | null } | null` for managers (`null` for members; a side is `null` when the channel has no audience of that kind, BR .4). It is not named `audienceStudents` / `audienceParents`: those are already the channel's on/off settings.
 - `ChannelPost` gains `toAnswer: number` (managers, BR .8).
 - `RecentChannelPost` gains `channelScope`, `courseColor`, `courseIcon`, `targetName`, and for managers `stats: ChannelPostStats` and `toAnswer`.
@@ -145,9 +145,9 @@ Events / side effects: none new. MOB-002 push and digest use `plainText()` (BR .
 | Slice | Title | FRs | Status |
 |---|---|---|---|
 | [COM-005-S01](../slices/COM-005-S01-formatted-text.md) | Formatted text in messages (web + mobile) and plain previews | .1 .2, BR .1 .2 | Done (#213) |
-| [COM-005-S02](../slices/COM-005-S02-post-composer.md) | `lib-composer` for posts: toolbar, preview, reach, confirmation switch | .3–.7, BR .3 .4 | In review (#216) |
-| [COM-005-S03](../slices/COM-005-S03-reply-composer.md) | `lib-composer` for replies and direct messages, who-sees-this line | .8 .9, BR .3 | Proposed |
-| [COM-005-S04](../slices/COM-005-S04-channels-list.md) | Channels list grouped by level, search, filters, rich rows | .10–.12, BR .5–.7 .10 | Proposed |
+| [COM-005-S02](../slices/COM-005-S02-post-composer.md) | `lib-composer` for posts: toolbar, preview, reach, confirmation switch | .3–.7, BR .3 .4 | Done (#216) |
+| [COM-005-S03](../slices/COM-005-S03-reply-composer.md) | `lib-composer` for replies and direct messages, who-sees-this line | .8 .9, BR .3 | In review (#217; reaches main with #218) |
+| [COM-005-S04](../slices/COM-005-S04-channels-list.md) | Channels list grouped by level, search, filters, rich rows | .10–.12, BR .5–.7 .10 | In review (#218) |
 | [COM-005-S05](../slices/COM-005-S05-attention-panel.md) | *Esperan tu respuesta* and *Falta confirmar* panel | .13, BR .6 | Proposed |
 | [COM-005-S06](../slices/COM-005-S06-channel-page.md) | Channel page: rail, header, per-post meters and *por responder*, member footer | .14–.17, BR .7 .8 | Proposed |
 | [COM-005-S07](../slices/COM-005-S07-family-home.md) | *Avisos de la escuela* on student and parent homes, confirm in place | .19 .20, BR .9 | Proposed |

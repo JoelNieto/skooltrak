@@ -9,9 +9,11 @@ import {
   ChannelTarget,
   MessageMention,
   CreatableChannelScopeKey,
+  DEFAULT_SUBJECT_ICON,
   personName,
   preview,
   RecentChannelPost,
+  resolveCourseColor,
 } from '@/shared';
 import { Prisma } from '@generated/prisma';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
@@ -32,6 +34,7 @@ import {
   memberKinds,
   unreadChannelPostCount,
 } from './channel-audience';
+import { CONFIRMATION_WINDOW_DAYS, ChannelFigures, LastPostRow, managerFigures } from './channel-figures';
 import { managedChannelWhere, requireStaff, requireUser, StaffCaller, staffCaller } from './communication-access';
 import { CreateChannelInput, CreateChannelPostInput, CreateChannelReplyInput, UpdateChannelInput } from './dto/communication.input';
 import { countToAnswer, replyAuthor } from './to-answer';
@@ -54,7 +57,8 @@ const CHANNEL_INCLUDE = {
   school: { select: { name: true } },
   studyPlan: { select: { name: true } },
   classGroup: { select: { name: true } },
-  course: { select: { name: true } },
+  // BR-COM-005.7: COURSE and ASSIGNMENT tiles use the course's colour and icon.
+  course: { select: { name: true, color: true, icon: true, subject: { select: { icon: true } } } },
   // ASSIGNMENT channels (BR-COM-003.10): the groups that put students in the audience.
   assignment: { select: { key: true, title: true, dates: { select: { classGroupId: true } } } },
 } satisfies Prisma.ChannelInclude;
@@ -98,7 +102,12 @@ export class ChannelsService {
 
   // ── Listing ─────────────────────────────────────────────────────────────
 
-  /** FR .11: the channels the caller manages, then the ones they belong to, newest activity first. */
+  /**
+   * FR .11, COM-005 FR .10–.12: the channels the caller manages, then the ones they belong to, newest
+   * activity first. Query count (after the caller's own context): 1 for managed channels, 1 for member
+   * channels, 1 latest posts, 1 unread (members), 1 replies to answer (managers) and, for managers,
+   * `managerFigures`' 2–4 (see there). It does not grow with the number of channels.
+   */
   async list(user: AuthUserContext | undefined): Promise<ChannelSummary[]> {
     const me = requireUser(user);
     const [staff, ctx] = await Promise.all([staffCaller(this.prisma, me), memberContext(this.prisma, me.userId)]);
@@ -123,12 +132,23 @@ export class ChannelsService {
         where: { channelId: { in: ids }, deletedAt: null },
         orderBy: { createdAt: 'desc' },
         distinct: ['channelId'],
-        select: { channelId: true, body: true, createdAt: true },
+        select: { id: true, channelId: true, body: true, createdAt: true, requiresConfirmation: true, author: PERSON },
       }),
       memberIds.length ? this.unreadByChannel(me.userId, memberIds) : Promise.resolve(new Map<string, number>()),
       this.toAnswerByChannel(managed),
     ]);
     const last = new Map(lastPosts.map((p) => [p.channelId, p]));
+    // COM-005 FR .12: managers' reach, read figures and falta confirmar, batched for the whole page.
+    const figures = await managerFigures(
+      this.prisma,
+      managed,
+      new Map(
+        managed.flatMap((c): [string, LastPostRow][] => {
+          const p = last.get(c.id);
+          return p ? [[c.id, { id: p.id, requiresConfirmation: p.requiresConfirmation, author: person(p.author) }]] : [];
+        }),
+      ),
+    );
 
     return all
       .map((c) =>
@@ -139,6 +159,7 @@ export class ChannelsService {
           last.get(c.id),
           toAnswer.get(c.id),
           managedIds.has(c.id) ? [] : channelChildren(c, ctx),
+          figures.get(c.id),
         ),
       )
       .sort((a, b) => Number(a.archived) - Number(b.archived) || (b.lastPostAt ?? '').localeCompare(a.lastPostAt ?? ''));
@@ -266,7 +287,7 @@ export class ChannelsService {
       include: CHANNEL_INCLUDE,
     });
     console.log(`[Channels] channel ${channel.id} (${channel.scope}) created by user ${staff.userId}`);
-    return this.summary(channel, 'MANAGER', 0, undefined);
+    return this.summary(channel, 'MANAGER', 0, undefined, 0, [], { reach: await this.reach(channel) });
   }
 
   /** FR .5. Level and target never change. */
@@ -289,7 +310,7 @@ export class ChannelsService {
       },
       include: CHANNEL_INCLUDE,
     });
-    return this.summary(updated, 'MANAGER', 0, undefined);
+    return this.summary(updated, 'MANAGER', 0, undefined, 0, [], { reach: await this.reach(updated) });
   }
 
   /** FR .6. */
@@ -405,6 +426,26 @@ export class ChannelsService {
       );
     }
 
+    // The latest post by date: `posts` lists an assignment channel's pinned post first.
+    const latest = posts.reduce<(typeof posts)[number] | undefined>((a, p) => (!a || p.createdAt > a.createdAt ? p : a), undefined);
+    const since = Date.now() - CONFIRMATION_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+    const latestStats = latest ? stats?.get(latest.id) : undefined;
+    const figures: Partial<ChannelFigures> | undefined = manager
+      ? {
+          reach: await this.reach(channel),
+          lastPost:
+            latest && latestStats
+              ? { author: person(latest.author), requiresConfirmation: latest.requiresConfirmation, stats: latestStats }
+              : null,
+          // The posts loaded here (the newest 50) stand in for the 30-day query of the list.
+          unconfirmedPosts: isClosed(channel)
+            ? 0
+            : posts.filter((p) => {
+                const s = stats?.get(p.id);
+                return p.requiresConfirmation && p.createdAt.getTime() >= since && !!s && s.confirmed < s.audience;
+              }).length,
+        }
+      : undefined;
     const unread = manager ? 0 : posts.filter((p) => p.reads.length === 0 && p.authorId !== me.userId).length;
     const canReply = manager ? !isClosed(channel) : memberCanReply(channel, access.kinds);
     return {
@@ -412,12 +453,12 @@ export class ChannelsService {
         channel,
         access.role,
         unread,
-        posts[0],
+        latest,
         manager ? (await this.toAnswerByChannel([channel])).get(channel.id) : 0,
         access.role === 'MEMBER' ? channelChildren(channel, access.ctx) : [],
+        figures,
       ),
       canReply,
-      reach: manager ? await this.reach(channel) : null,
       posts: posts.map((p) =>
         this.toPost(p, p.reads[0] ?? null, repliesBy.get(p.id) ?? 0, stats?.get(p.id) ?? null, mentioned.get(p.id)),
       ),
@@ -425,7 +466,7 @@ export class ChannelsService {
   }
 
   /**
-   * COM-005 BR .4: accounts a post reaches, per side. Students with an account at the channel's level;
+   * COM-005 BR .4: accounts a post reaches, per side. For one channel; the list uses `managerFigures`. Students with an account at the channel's level;
    * parents with an account (one per parent row) of such students. A side the channel doesn't address is null.
    */
   private async reach(channel: ChannelRow): Promise<ChannelReach> {
@@ -573,16 +614,20 @@ export class ChannelsService {
     c: ChannelRow,
     role: 'MANAGER' | 'MEMBER',
     unread: number,
-    last: { body: string; createdAt: Date } | undefined,
+    last: { body: string; createdAt: Date; author?: { id: string; name: string | null; firstName: string; lastName: string } | null } | undefined,
     toAnswer = 0,
     children: { id: string; name: string }[] = [],
+    figures: Partial<ChannelFigures> = {},
   ): ChannelSummary {
+    const manager = role === 'MANAGER';
+    const withCourse = (c.scope === 'COURSE' || c.scope === 'ASSIGNMENT') && !!c.course && !!c.courseId;
     return {
       id: c.id,
       scope: c.scope,
       organizationId: c.organizationId,
       targetName: targetName(c),
       schoolId: c.schoolId,
+      schoolName: c.school?.name ?? null,
       studyPlanId: c.studyPlanId,
       classGroupId: c.classGroupId,
       courseId: c.courseId,
@@ -602,6 +647,12 @@ export class ChannelsService {
       toAnswer: role === 'MANAGER' ? toAnswer : 0,
       lastPostAt: last?.createdAt.toISOString() ?? null,
       lastPostPreview: last ? preview(last.body) : null,
+      lastPostAuthor: person(last?.author ?? null),
+      lastPost: manager ? (figures.lastPost ?? null) : null,
+      unconfirmedPosts: manager ? (figures.unconfirmedPosts ?? 0) : 0,
+      reach: manager ? (figures.reach ?? null) : null,
+      courseColor: withCourse ? resolveCourseColor(c.courseId as string, c.course?.color) : null,
+      courseIcon: withCourse ? (c.course?.icon ?? c.course?.subject.icon ?? DEFAULT_SUBJECT_ICON) : null,
       children,
     };
   }

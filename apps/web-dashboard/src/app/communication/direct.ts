@@ -9,7 +9,7 @@ import {
   MessageBubble,
   PageHeader,
   Spinner,
-  ThreadComposer,
+  Composer,
   ThreadScrollPane,
   Toast,
   UiInput,
@@ -60,7 +60,7 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
     EmptyState,
     MessageBubble,
     MentionTrigger,
-    ThreadComposer,
+    Composer,
     ThreadScrollPane,
     UiInput,
     UiSelect,
@@ -400,7 +400,18 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
                   <ui-icon name="clock" /> Horario de atención: {{ c.officeHours }}
                 </p>
               }
-              <lib-thread-composer [disabled]="sending()" [mentions]="mentions()" (send)="send($event)" />
+              <lib-composer
+              size="reply"
+              class="block border-t border-line bg-surface-1 p-2"
+              label="Escribe un mensaje…"
+              placeholder="Escribe un mensaje…"
+              [maxLength]="5000"
+              [mentions]="mentions()"
+              [busy]="sending()"
+              [error]="sendError()"
+              [(value)]="replyDraft"
+              (submitted)="send($event.body)"
+            />
             } @else {
               <!-- COM-004 FR .4, BR .11: closed when the teacher no longer teaches the child. -->
               <div class="p-3 border-t border-line">
@@ -455,6 +466,9 @@ export default class Direct {
   readonly query = signal('');
   readonly starting = signal(false);
   readonly sending = signal(false);
+  /** The reply box: cleared only after the server saved; a failure keeps the draft and shows here. */
+  readonly replyDraft = signal('');
+  readonly sendError = signal<string | null>(null);
   /** COM-003 FR .20. */
   readonly reporting = signal(false);
   readonly reportReason = signal('');
@@ -641,12 +655,14 @@ export default class Direct {
     const id = this.id();
     if (!id) return;
     this.sending.set(true);
+    this.sendError.set(null);
     try {
       await this.#api.sendDirect(id, body);
+      this.replyDraft.set('');
       this.conversation.reload();
       this.list.reload();
     } catch (e) {
-      this.#toast.showError(errorMessage(e));
+      this.sendError.set(errorMessage(e));
     } finally {
       this.sending.set(false);
     }

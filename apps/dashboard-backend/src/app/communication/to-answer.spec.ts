@@ -125,7 +125,7 @@ describe('GET channels: toAnswer @FR-COM-003.19', () => {
     school: { name: 'Escuela' },
     studyPlan: null,
     classGroup: null,
-    course: { name: 'Matemáticas' },
+    course: { name: 'Matemáticas', color: null, icon: null, subject: { icon: null } },
     assignment: null,
     ...over,
   });

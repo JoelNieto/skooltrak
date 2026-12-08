@@ -1,4 +1,4 @@
-import { Button, MentionSource, MessageBubble, Spinner, ThreadComposer, Toast, UiTable } from '#/ui';
+import { Button, Composer, MentionSource, MessageBubble, Spinner, UiTable } from '#/ui';
 import { ChannelReceipt, ChannelReplyThread, ChannelReplyVisibilityKey } from '@/shared';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, resource, signal } from '@angular/core';
@@ -13,15 +13,13 @@ import { CommunicationApi } from './communication-api';
 @Component({
   selector: 'app-channel-replies',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MessageBubble, ThreadComposer, Spinner, DatePipe],
+  imports: [MessageBubble, Composer, Spinner, DatePipe],
   template: `
     @if (threads.isLoading() && !threads.hasValue()) {
       <div class="flex justify-center py-4"><span uiSpinner size="sm"></span></div>
     } @else {
-      @if (visibility() === 'PRIVATE') {
-        <p class="text-xs text-ink-muted mb-2">
-          {{ manager() ? 'Respuestas privadas: cada miembro solo ve su conversación contigo.' : 'Tu respuesta solo la ven los administradores del canal.' }}
-        </p>
+      @if (visibility() === 'PRIVATE' && manager()) {
+        <p class="text-xs text-ink-muted mb-2">Respuestas privadas: cada miembro solo ve su conversación contigo.</p>
       }
       @for (thread of visibleThreads(); track thread.member?.id ?? 'public') {
         <div class="rounded-lg border border-line bg-surface-0 mb-3">
@@ -42,10 +40,19 @@ import { CommunicationApi } from './communication-api';
             }
           </div>
           @if (canReply() && (visibility() === 'PUBLIC' || !manager() || thread.member)) {
-            <lib-thread-composer
+            <lib-composer
+              size="reply"
+              class="block border-t border-line p-2"
+              [label]="manager() && thread.member ? 'Responder a ' + thread.member.name + '…' : 'Escribe una respuesta…'"
               [placeholder]="manager() && thread.member ? 'Responder a ' + thread.member.name + '…' : 'Escribe una respuesta…'"
+              [audienceNote]="audienceNote(thread.member?.name)"
+              [maxLength]="5000"
               [mentions]="mentions()"
-              (send)="send($event, manager() ? thread.member?.id : undefined)"
+              [busy]="busy()[key(thread.member?.id)] ?? false"
+              [error]="errors()[key(thread.member?.id)] ?? null"
+              [value]="drafts()[key(thread.member?.id)] ?? ''"
+              (valueChange)="setDraft(thread.member?.id, $event)"
+              (submitted)="send($event.body, manager() ? thread.member?.id : undefined, thread.member?.id)"
             />
           }
         </div>
@@ -56,7 +63,20 @@ import { CommunicationApi } from './communication-api';
       }
       @if (showStarter()) {
         <div class="rounded-lg border border-line bg-surface-0">
-          <lib-thread-composer placeholder="Escribe una respuesta…" [mentions]="mentions()" (send)="send($event)" />
+          <lib-composer
+            size="reply"
+            class="block p-2"
+            label="Escribe una respuesta…"
+            placeholder="Escribe una respuesta…"
+            [audienceNote]="audienceNote(undefined)"
+            [maxLength]="5000"
+            [mentions]="mentions()"
+            [busy]="busy()[key(undefined)] ?? false"
+            [error]="errors()[key(undefined)] ?? null"
+            [value]="drafts()[key(undefined)] ?? ''"
+            (valueChange)="setDraft(undefined, $event)"
+            (submitted)="send($event.body)"
+          />
         </div>
       }
     }
@@ -65,7 +85,6 @@ import { CommunicationApi } from './communication-api';
 export class ChannelReplies {
   #api = inject(CommunicationApi);
   #auth = inject(Auth);
-  #toast = inject(Toast);
 
   readonly channelId = input.required<string>();
   readonly postId = input.required<string>();
@@ -90,13 +109,40 @@ export class ChannelReplies {
     () => this.canReply() && !this.visibleThreads().length && (this.visibility() === 'PUBLIC' || !this.manager()),
   );
 
-  async send(body: string, threadUserId?: string) {
+  /** One draft, error and busy flag per conversation (a member's id, or `public`), kept until the server saved. */
+  readonly drafts = signal<Record<string, string>>({});
+  readonly errors = signal<Record<string, string | null>>({});
+  readonly busy = signal<Record<string, boolean>>({});
+
+  key(memberId: string | undefined): string {
+    return memberId ?? 'public';
+  }
+
+  setDraft(memberId: string | undefined, value: string) {
+    this.drafts.update((d) => ({ ...d, [this.key(memberId)]: value }));
+  }
+
+  /** COM-005 FR .9: who will see the reply. `member` is the name of the conversation's member, if any. */
+  audienceNote(member: string | undefined): string {
+    if (this.visibility() === 'PUBLIC') return 'Todos los miembros del canal ven tu respuesta';
+    if (this.manager() && member) return `Conversación privada con ${member} · solo la ven ${member} y los docentes del canal`;
+    return 'Tu respuesta solo la ven los docentes del canal';
+  }
+
+  /** Clears the draft only once the server saved the reply; a failure keeps it and shows the error in the box. */
+  async send(body: string, threadUserId?: string, memberId?: string) {
+    const key = this.key(memberId);
+    this.busy.update((b) => ({ ...b, [key]: true }));
+    this.errors.update((e) => ({ ...e, [key]: null }));
     try {
       await this.#api.reply(this.channelId(), this.postId(), body, threadUserId);
+      this.setDraft(memberId, '');
       this.threads.reload();
       this.changed.emit();
     } catch (e) {
-      this.#toast.showError(errorMessage(e));
+      this.errors.update((all) => ({ ...all, [key]: errorMessage(e) }));
+    } finally {
+      this.busy.update((b) => ({ ...b, [key]: false }));
     }
   }
 }

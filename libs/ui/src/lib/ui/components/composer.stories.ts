@@ -39,7 +39,8 @@ const meta: Meta<Composer> = {
   component: Composer,
   decorators: [moduleMetadata({ imports: [Composer] })],
   argTypes: {
-    size: { control: 'inline-radio', options: ['post'] },
+    size: { control: 'inline-radio', options: ['post', 'reply'] },
+    audienceNote: { control: 'text' },
     value: { control: 'text' },
     confirm: { control: 'boolean' },
     busy: { control: 'boolean' },
@@ -62,6 +63,7 @@ const meta: Meta<Composer> = {
     disabled: false,
     maxLength: 10_000,
     reach: null,
+    audienceNote: null,
   },
   render: (args) => ({
     props: { ...args, mentions: args['mentions'] },
@@ -70,7 +72,7 @@ const meta: Meta<Composer> = {
         <lib-composer
           [size]="size" [label]="label" [placeholder]="placeholder" [initials]="initials"
           [(value)]="value" [(confirm)]="confirm" [busy]="busy" [error]="error" [disabled]="disabled"
-          [maxLength]="maxLength" [reach]="reach" [mentions]="mentions"
+          [maxLength]="maxLength" [reach]="reach" [mentions]="mentions" [audienceNote]="audienceNote"
         />
       </div>`,
   }),
@@ -82,7 +84,7 @@ const meta: Meta<Composer> = {
           'stored as the plain text `lib-message-text` reads (`**Gira**\\n- uno\\n- dos`). At rest it is one line; it expands',
           'on focus and while it holds a draft. The composer never clears itself: the parent sets `value` to `\'\'` once the',
           'server saved, so a failure keeps the draft. Ctrl/⌘ + Enter publishes. A footer slot (`composerFooterExtra`)',
-          'sits left of *Publicar*. The reply size comes with COM-005-S03.',
+          'sits left of *Publicar*. `size="reply"` (COM-005 S03) is the box of replies, direct messages and the inbox: one rounded box that grows to 6 lines, *Aa* for the toolbar and a round *Enviar*. Enter sends on desktop; on touch only the button sends.',
         ].join('\n'),
       },
     },
@@ -174,6 +176,56 @@ export const FooterSlot: Story = {
         </lib-composer>
       </div>`,
   }),
+};
+
+const REPLY = { size: 'reply', label: 'Respuesta', placeholder: 'Escribe una respuesta…', maxLength: 5000 } as const;
+
+/** Reply size at rest: one rounded line with *Aa* and *Enviar*. */
+export const ReplyAtRest: Story = {
+  args: { ...REPLY },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('textbox', { name: 'Respuesta' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Formato' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(canvas.getByRole('button', { name: 'Enviar' })).toBeDisabled();
+  },
+};
+
+/** Reply with a multi-line draft: grows up to 6 lines, then scrolls. */
+export const ReplyWriting: Story = {
+  args: { ...REPLY, value: 'Gracias por avisar.\nLlevaré la **autorización** mañana.' },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('button', { name: 'Enviar' })).toBeEnabled();
+  },
+};
+
+/** *Aa* shows the same toolbar above the box. */
+export const ReplyToolbarOpen: Story = {
+  args: { ...REPLY, value: 'Gracias por avisar.' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Formato' }));
+    await expect(await canvas.findByRole('toolbar')).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Formato' })).toHaveAttribute('aria-pressed', 'true');
+  },
+};
+
+export const ReplySending: Story = {
+  args: { ...REPLY, value: 'Gracias por avisar.', busy: true },
+};
+
+/** The send failed: the draft stays and the error shows under the box. */
+export const ReplyWithError: Story = {
+  args: { ...REPLY, value: 'Gracias por avisar.', error: 'No se pudo enviar. Inténtalo de nuevo.' },
+};
+
+export const ReplyDisabled: Story = {
+  args: { ...REPLY, disabled: true },
+};
+
+/** FR-COM-005.9: who will see the reply, above the box. */
+export const ReplyWithAudienceNote: Story = {
+  args: { ...REPLY, audienceNote: 'Tu respuesta solo la ven los docentes del canal' },
 };
 
 export const Playground: Story = {};

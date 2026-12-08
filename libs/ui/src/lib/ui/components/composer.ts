@@ -11,6 +11,7 @@ import {
   ElementRef,
   inject,
   Injector,
+  InjectionToken,
   input,
   model,
   output,
@@ -38,8 +39,17 @@ import { MentionOption, MentionSource } from './mention-option';
 import { findMention } from './mention-trigger';
 import { MessageText } from './message-text';
 
-/** Where the composer is used. Only the post box (COM-005 S02) exists so far. */
-export type ComposerSize = 'post';
+/** Where the composer is used: the post box (COM-005 S02) or a reply / direct message (COM-005 S03). */
+export type ComposerSize = 'post' | 'reply';
+
+/**
+ * Is the main pointer a finger (`(pointer: coarse)`)? Read at each Enter, never at startup, so the answer
+ * follows the device. On touch Enter adds a line and only the button sends (BR-MOB-003.9). Tests replace it.
+ */
+export const COMPOSER_COARSE_POINTER = new InjectionToken<() => boolean>('COMPOSER_COARSE_POINTER', {
+  providedIn: 'root',
+  factory: () => () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches,
+});
 
 /** What `submitted` carries: the body as BR .1 text and whether readers must confirm they read it. */
 export interface ComposerSubmit {
@@ -122,6 +132,11 @@ let nextId = 0;
  * composer never clears itself: the parent clears `value` and `confirm` once the server saved the post, so
  * a failure keeps the draft and the switch and shows `error` above the footer.
  *
+ * `size="reply"` (COM-005 S03, replies, direct messages and the inbox) is one rounded box that grows to
+ * 6 lines, an *Aa* button that shows the toolbar above it and a round *Enviar* button; no initials, switch,
+ * reach or preview. Enter sends and Shift+Enter adds a line, except on touch devices (`(pointer: coarse)`)
+ * where Enter adds a line and only the button sends. `audienceNote` (or `[composerAbove]`) goes above the box.
+ *
  * The editor only knows the BR .1 subset: pasted HTML is reduced to bold, italic, lists and links.
  * Shortcuts: Ctrl/⌘ + B, I, K (link), Enter with Ctrl/⌘ publishes. The editor is a `textbox` that becomes
  * a `combobox` while the `#` list is open, like `uiMentionTrigger`.
@@ -140,7 +155,22 @@ let nextId = 0;
     '(focusout)': 'onFocusout($event)',
   },
   template: `
-    @if (expanded()) {
+    @if (size() === 'reply') {
+      <ng-content select="[composerAbove]" />
+      @if (audienceNote(); as note) {
+        <p class="lib-composer-audience">{{ note }}</p>
+      }
+      @if (formatOpen()) {
+        <lib-format-toolbar
+          class="lib-composer-reply-tools"
+          label="Formato del mensaje"
+          [pressed]="pressed()"
+          [mention]="!!mentions()"
+          [disabled]="disabled()"
+          (activated)="apply($event)"
+        />
+      }
+    } @else if (expanded()) {
       <div class="lib-composer-bar">
         <lib-format-toolbar
           label="Formato del mensaje"
@@ -193,7 +223,25 @@ let nextId = 0;
     }
 
     <div class="lib-composer-row">
-      <span class="lib-composer-initials" aria-hidden="true">{{ initials() }}</span>
+      @if (size() === 'reply') {
+        <button
+          type="button"
+          uiButton
+          variant="ghost"
+          size="sm"
+          iconOnly
+          class="lib-composer-aa"
+          aria-label="Formato"
+          title="Formato"
+          [attr.aria-pressed]="formatOpen()"
+          [disabled]="disabled()"
+          (click)="formatOpen.set(!formatOpen())"
+        >
+          <span aria-hidden="true">Aa</span>
+        </button>
+      } @else {
+        <span class="lib-composer-initials" aria-hidden="true">{{ initials() }}</span>
+      }
       <div class="lib-composer-field">
         <div #editorHost class="lib-composer-editor" [hidden]="previewing()"></div>
         @if (previewing()) {
@@ -206,9 +254,44 @@ let nextId = 0;
           </div>
         }
       </div>
+      @if (size() === 'reply') {
+        <button
+          type="button"
+          uiButton
+          variant="primary"
+          size="sm"
+          iconOnly
+          class="lib-composer-send"
+          aria-label="Enviar"
+          title="Enviar"
+          [loading]="busy()"
+          [disabled]="!canSubmit()"
+          (click)="submit()"
+        >
+          @if (!busy()) {
+            <ui-icon name="send" />
+          }
+        </button>
+      }
     </div>
 
-    @if (expanded()) {
+    @if (size() === 'reply') {
+      @if (mentions()?.hint; as hint) {
+        @if (hintShown()) {
+          <p class="lib-composer-note" [id]="hintId">{{ hint }}</p>
+        }
+      }
+      @if (showCounter()) {
+        <p class="lib-composer-note" [class.lib-composer-over]="over()" role="status">
+          {{ count() }} / {{ maxLength() }}@if (over()) {
+            · Quita {{ count() - maxLength() }} {{ count() - maxLength() === 1 ? 'carácter' : 'caracteres' }} para enviar
+          }
+        </p>
+      }
+      @if (error(); as message) {
+        <p class="lib-composer-error" role="alert"><ui-icon name="circle-alert" /> {{ message }}</p>
+      }
+    } @else if (expanded()) {
       @if (mentions()?.hint; as hint) {
         @if (!previewing()) {
           <p class="lib-composer-note" [id]="hintId">{{ hint }}</p>
@@ -416,10 +499,66 @@ let nextId = 0;
     .lib-composer-shortcut {
       font-size: 0.75rem;
     }
+
+    /* Reply size: the host is only a wrapper; the rounded box is the row. */
+    .lib-composer[data-size='reply'] {
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      padding: 0;
+      box-shadow: none;
+    }
+    .lib-composer[data-size='reply']:focus-within {
+      box-shadow: none;
+    }
+    .lib-composer-audience {
+      margin: 0 0 0.375rem;
+      font-size: 0.75rem;
+      line-height: 1rem;
+      color: var(--ui-ink-muted);
+    }
+    .lib-composer-reply-tools {
+      display: block;
+      margin-bottom: 0.375rem;
+    }
+    .lib-composer[data-size='reply'] .lib-composer-row {
+      align-items: flex-end;
+      gap: 0.25rem;
+      border: 1px solid var(--ui-line-control);
+      border-radius: 1.5rem;
+      background: var(--ui-surface-1);
+      padding: 0.25rem;
+      transition: border-color 0.2s var(--ui-ease);
+    }
+    .lib-composer[data-size='reply'] .lib-composer-row:focus-within {
+      border-color: var(--color-primary);
+      box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 20%, transparent);
+    }
+    .lib-composer[data-size='reply'] .lib-composer-field {
+      align-self: center;
+    }
+    .lib-composer[data-size='reply'] .lib-composer-editor .ProseMirror {
+      min-height: 1.5rem;
+      max-height: 9rem;
+      overflow-y: auto;
+      padding: 0.25rem 0.25rem;
+    }
+    .lib-composer-aa,
+    .lib-composer-send {
+      flex: none;
+    }
+    .lib-composer-aa {
+      color: var(--ui-ink-muted);
+      font-weight: 600;
+    }
+    .lib-composer-aa[aria-pressed='true'] {
+      background: var(--ui-action-subtle);
+      color: var(--ui-action);
+    }
   `,
 })
 export class Composer {
-  /** Where it is used; the reply size arrives with COM-005-S03. */
+  /** Where it is used: `post` (default) or `reply` (replies, direct messages, the inbox). */
   readonly size = input<ComposerSize>('post');
   /** The stored text (BR .1). Set it to load a draft, `''` to clear. */
   readonly value = model('');
@@ -442,6 +581,8 @@ export class Composer {
   /** "Llega a 31 estudiantes y 54 acudientes", already worded. */
   readonly reach = input<string | null | undefined>();
   readonly disabled = input(false, { transform: booleanAttribute });
+  /** Reply size: who will see the reply (FR-COM-005.9), shown above the box. */
+  readonly audienceNote = input<string | null | undefined>();
   /** Ctrl/⌘ + Enter or *Publicar*. The composer keeps its draft until the parent clears `value`. */
   readonly submitted = output<ComposerSubmit>();
 
@@ -451,6 +592,8 @@ export class Composer {
   private readonly listboxId = `lib-composer-list-${nextId++}`;
 
   protected readonly hasFocus = signal(false);
+  /** Reply size: the *Aa* button shows the format toolbar. */
+  protected readonly formatOpen = signal(false);
   protected readonly previewing = signal(false);
   protected readonly pressed = signal<FormatState>({});
   /** The editor's text now. */
@@ -462,6 +605,10 @@ export class Composer {
   protected readonly canSubmit = computed(() => !!this.body() && !this.over() && !this.busy() && !this.disabled());
   protected readonly expanded = computed(
     () => this.hasFocus() || !!this.body() || this.previewing() || this.linkOpen() || this.busy() || !!this.error(),
+  );
+
+  protected readonly hintShown = computed(() =>
+    this.size() === 'reply' || (this.expanded() && !this.previewing()),
   );
 
   protected readonly linkOpen = signal(false);
@@ -476,6 +623,7 @@ export class Composer {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly injector = inject(Injector);
   private readonly overlay = inject(Overlay);
+  private readonly coarsePointer = inject(COMPOSER_COARSE_POINTER);
   /** The text last loaded into or read from the editor, so `value` changes from outside are told apart. */
   private synced = '';
 
@@ -538,7 +686,7 @@ export class Composer {
         'aria-expanded': open ? 'true' : null,
         'aria-controls': open ? this.listboxId : null,
         'aria-activedescendant': open && active >= 0 ? mentionOptionId(this.listboxId, active) : null,
-        'aria-describedby': this.mentions()?.hint && this.expanded() ? this.hintId : null,
+        'aria-describedby': this.mentions()?.hint && this.hintShown() ? this.hintId : null,
         'aria-disabled': this.disabled() ? 'true' : null,
       };
       const dom = editor.view.dom;
@@ -659,14 +807,7 @@ export class Composer {
           spellcheck: 'true',
           lang: document.documentElement.lang || 'es',
         },
-        handleKeyDown: (_view, event) => {
-          if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing) {
-            event.preventDefault();
-            this.submit();
-            return true;
-          }
-          return false;
-        },
+        handleKeyDown: (_view, event) => this.onKeydown(event),
       },
       onUpdate: ({ editor: e }) => {
         const text = serializeDoc(e.getJSON());
@@ -680,6 +821,29 @@ export class Composer {
     this.text.set(serializeDoc(editor.getJSON()));
     this.refreshPressed(editor);
     this.editor.set(editor);
+  }
+
+  /** Ctrl/⌘ + Enter sends. Reply size: Enter sends on desktop; Shift+Enter splits a list item. */
+  private onKeydown(event: KeyboardEvent): boolean {
+    if (event.key !== 'Enter' || event.isComposing) return false;
+    if (event.ctrlKey || event.metaKey) {
+      event.preventDefault();
+      this.submit();
+      return true;
+    }
+    if (this.size() !== 'reply') return false;
+    if (event.shiftKey) {
+      const editor = this.editor();
+      if (!editor?.isActive('listItem')) return false;
+      event.preventDefault();
+      return editor.commands.splitListItem('listItem');
+    }
+    // An Enter that picks a `#` suggestion is not a send.
+    if (this.suggestOpen() && this.active() >= 0) return false;
+    if (this.coarsePointer()) return false;
+    event.preventDefault();
+    this.submit();
+    return true;
   }
 
   private refreshPressed(editor: Editor): void {

@@ -26,7 +26,20 @@ import { booleanAttribute, Directive, effect, inject, input } from '@angular/cor
  * leave instead).
  *
  * `variant`: `box` (default) is a pill-shaped segmented control for a few sections; `line`
- * underlines the active tab, for longer rows or tabs inside a card. Arrow keys move between tabs
+ * underlines the active tab, for longer rows or tabs inside a card; `pill` is the roomier segmented
+ * control that filters a list and shows how many items each filter holds (COM-005 FR .11), with
+ * `uiTabCount` inside each tab:
+ *
+ *   <div uiTabs>
+ *     <div uiTabList variant="pill" [(selectedTab)]="filter" aria-label="Filtrar canales">
+ *       <button uiTab value="all">Todos <span uiTabCount>6</span></button>
+ *       <button uiTab value="toAnswer">Por responder <span uiTabCount tone="new">5</span></button>
+ *     </div>
+ *   </div>
+ *
+ * A pill list used as a filter has no panels: the page shows the list for the selected value.
+ * The count reads as part of the tab's name ("Todos 6"); `tone="new"` (accent) is only for what is
+ * waiting for the user, so the count never carries meaning by colour alone. Arrow keys move between tabs
  * and select them (`selectionMode="explicit"` to select only on Enter/Space).
  */
 
@@ -38,7 +51,7 @@ import { booleanAttribute, Directive, effect, inject, input } from '@angular/cor
 })
 export class UiTabs {}
 
-export type UiTabListVariant = 'box' | 'line';
+export type UiTabListVariant = 'box' | 'line' | 'pill';
 
 /** The row of tabs: `<div uiTabList [(selectedTab)]="tab" aria-label="…">`. */
 @Directive({
@@ -52,7 +65,8 @@ export type UiTabListVariant = 'box' | 'line';
   ],
   host: {
     class: 'tabs ui-tab-list',
-    '[class.tabs-box]': "variant() === 'box'",
+    '[class.tabs-box]': "variant() !== 'line'",
+    '[class.ui-tab-list-pill]': "variant() === 'pill'",
     '[class.tabs-border]': "variant() === 'line'",
     '[class.ui-tab-list-line]': "variant() === 'line'",
   },
@@ -76,6 +90,20 @@ export class UiTabList {
 export class UiTab {
   protected readonly tab = inject(Tab);
   protected readonly isButton = this.tab.element.tagName === 'BUTTON';
+}
+
+export type UiTabCountTone = 'neutral' | 'new';
+
+/**
+ * A count inside a `pill` tab: `<span uiTabCount>5</span>`. `neutral` is quiet text; `new` is the
+ * accent chip for items waiting on the user (COM-005 BR .10).
+ */
+@Directive({
+  selector: '[uiTabCount]',
+  host: { class: 'ui-tab-count type-num', '[class.ui-tab-count-new]': "tone() === 'new'" },
+})
+export class UiTabCount {
+  readonly tone = input<UiTabCountTone>('neutral');
 }
 
 /** The content for one tab: `<div uiTabPanel value="files">`. Hidden and inert while inactive. */

@@ -45,7 +45,7 @@ async function courseId(request: APIRequestContext, headers: Bearer) {
 }
 
 /** A student's draft cell as the API has it now: ids and the `updatedAt` a save must carry. */
-async function draftCell(request: APIRequestContext, headers: Bearer, id: string, firstName = BETO) {
+async function draftCell(request: APIRequestContext, headers: Bearer, id: string, firstName: string = BETO) {
   const book = (await (await request.get(`/api/v1/gradebook/${id}`, { headers })).json()) as Book;
   const columns = book.buckets.flatMap((b) => b.columns);
   const index = columns.findIndex((c) => c.title === DRAFT);

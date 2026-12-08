@@ -441,17 +441,22 @@ async function seedFixtures(databaseUrl: string) {
     }
 
     // ACA-003-S01: a student of the 8° group only (no course enrollment) who must not see the 7° assignments.
+    const outsiderHousehold = await prisma.household.create({
+      data: { organizationId: org.id, name: 'Familia Fuera', address: 'Calle 1', phone: '000-0000' },
+    });
     await prisma.student.create({
       data: {
         firstName: personas.outsider.firstName,
         middleName: '',
         fatherName: personas.outsider.lastName,
         motherName: '',
+        studentCode: 'ALU-2026-0900', // clear of the related students' ALU-2026-0001..
         documentId: 'E2E-STU-OUT',
         organizationId: org.id,
         schoolId: school.id,
         classGroupId: homeroomOnlyGroup.id,
         userId: users.outsider.userId,
+        householdId: outsiderHousehold.id,
         birthDate: new Date('2012-05-01'),
         gender: 'MALE',
         phone: '000-0000',
@@ -510,6 +515,9 @@ async function seedGuardian(
         currentYear: new Date().getFullYear(),
       },
     });
+    const household = await prisma.household.create({
+      data: { organizationId: organization.id, name: `Familia ${fx.lastName}`, address: 'Calle 2', phone: '000-0000' },
+    });
     const student = await prisma.student.create({
       data: {
         firstName: s.child,
@@ -522,6 +530,7 @@ async function seedGuardian(
         schoolId: school.id,
         birthDate: new Date('2014-03-01'),
         gender: 'FEMALE',
+        householdId: household.id,
         phone: '000-0000',
       },
     });

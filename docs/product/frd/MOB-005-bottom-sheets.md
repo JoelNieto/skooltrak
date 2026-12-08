@@ -55,6 +55,7 @@ No new `Perm.*` key and no new endpoint: the sheets show the data the switcher a
   - a new teacher conversation: an empty composer; the conversation is created when the first message is sent, as today;
   - the school inbox: the composer asks for the category and the subject, as today (COM-004 FR .7, .16).
   Back from the composer returns to Mensajes, and anything typed but not sent is kept until the guardian leaves the composer, as today.
+  *Amended by [COM-006](COM-006-direct-messages-redesign.md) FR .13: a new conversation is written and sent inside the sheet; the full-screen composer is no longer used for it.*
 - **FR-MOB-005.16**: Without a connection, *Escribir* still opens the sheet from what was loaded, but the footer button is disabled with *"Sin conexión: podrás hacerlo cuando vuelvas a tener señal."* (BR-MOB-003.5, FR-MOB-003.11).
 
 ## 4. Business rules

@@ -10,12 +10,19 @@ import {
   MentionTrigger,
   MessageBubble,
   PageHeader,
+  Skeleton,
   Spinner,
   Composer,
   ThreadScrollPane,
   Toast,
   UiInput,
   UiSelect,
+  UiTab,
+  UiTabCount,
+  UiTabList,
+  UiTabs,
+  normalizeSearch,
+  PersonRow,
 } from '#/ui';
 import {
   DirectConversationDetail,
@@ -28,7 +35,7 @@ import {
 } from '@/shared';
 import { DatePipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, resource, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, linkedSignal, resource, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import Auth from '../auth/auth';
@@ -40,6 +47,33 @@ import { counterpartFace, senderFace, studentChip, studentFace, threadRuns } fro
 
 const API = '/api/v1/communication';
 const REFRESH_MS = 15_000;
+
+export const DIRECT_FILTERS = ['all', 'unread', 'toAnswer'] as const;
+export type DirectFilter = (typeof DIRECT_FILTERS)[number];
+const DIRECT_FILTER_LABELS: Record<DirectFilter, string> = { all: 'Todas', unread: 'Sin leer', toAnswer: 'Por responder' };
+const DIRECT_FILTER_EMPTY: Record<DirectFilter, string> = {
+  all: 'Aún no hay conversaciones.',
+  unread: 'Nada sin leer',
+  toAnswer: 'Nada por responder',
+};
+
+/** FR .6: Sin leer holds the conversations with unread messages; Por responder those whose last message came from the other side. */
+function inDirectFilter(c: DirectConversationSummary, f: DirectFilter): boolean {
+  if (f === 'unread') return c.unread > 0;
+  if (f === 'toAnswer') return c.lastFromCounterpart;
+  return true;
+}
+
+function directFilterCounts(rows: DirectConversationSummary[]): Record<DirectFilter, number> {
+  return { all: rows.length, unread: rows.filter((c) => inDirectFilter(c, 'unread')).length, toAnswer: rows.filter((c) => inDirectFilter(c, 'toAnswer')).length };
+}
+
+/** FR .6: the search looks in the person's name, the student's, the subject and the inbox category, ignoring case and accents. */
+function matchesDirectSearch(c: DirectConversationSummary, term: string): boolean {
+  const needle = normalizeSearch(term);
+  if (!needle) return true;
+  return [c.counterpart.name, c.student?.name, c.subject, c.category].some((text) => !!text && normalizeSearch(text).includes(needle));
+}
 
 /** `GET /api/v1/home/parent/children` (HOM-001 FR .18): the parent's linked children. */
 type ParentChildren = { defaultStudentId: string | null; children: { studentId: string; name: string }[] };
@@ -61,7 +95,13 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
     Badge,
     Button,
     Icon,
+    PersonRow,
+    Skeleton,
     Spinner,
+    UiTabs,
+    UiTabList,
+    UiTab,
+    UiTabCount,
     EmptyState,
     MessageBubble,
     MentionTrigger,
@@ -82,8 +122,13 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
       (action)="picking.set(true)"
     />
 
-    <div class="flex flex-col md:flex-row gap-4 md:h-[calc(100vh-12rem)]">
-      <aside class="md:w-80 shrink-0 border border-line rounded-lg flex flex-col bg-surface-1 min-h-0" aria-label="Conversaciones">
+    <div class="flex flex-col lg:flex-row gap-4 lg:h-[calc(100vh-12rem)]">
+      <!-- COM-006 FR .5: from 1024 px the list and the conversation sit side by side; below it they alternate on the same routes. -->
+      <aside
+        class="lg:w-80 shrink-0 border border-line rounded-lg flex-col bg-surface-1 min-h-0"
+        [class]="showConversation() ? 'hidden lg:flex' : 'flex'"
+        aria-label="Conversaciones"
+      >
         @if (isTeacher()) {
           <!-- COM-004 FR .5, .6: the office hours and the parent-messages switch are edited in one place, the teacher's own form (PPL-003 FR .11). -->
           <div class="p-2 border-b border-line flex justify-end">
@@ -92,17 +137,44 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
             </a>
           </div>
         }
-        @if (list.isLoading() && !list.hasValue()) {
-          <div class="flex justify-center py-8"><span uiSpinner></span></div>
-        } @else {
+        @if (rows(); as all) {
+          @if (all.length) {
+            <!-- COM-006 FR .6: search by person, student or subject, and the Todas · Sin leer · Por responder filter. -->
+            <div class="p-2 grid gap-2 border-b border-line">
+              <input
+                uiInput
+                type="search"
+                data-testid="direct-search"
+                [attr.aria-label]="searchLabel()"
+                [placeholder]="searchLabel()"
+                [ngModel]="search()"
+                (ngModelChange)="search.set($event)"
+              />
+              <div uiTabs class="overflow-x-auto">
+                <div uiTabList variant="pill" [selectedTab]="filter()" (selectedTabChange)="setFilter($event)" aria-label="Filtrar conversaciones">
+                  @for (f of filters; track f) {
+                    <button uiTab [value]="f">
+                      {{ filterLabels[f] }}
+                      <span uiTabCount [tone]="f !== 'all' && counts()[f] > 0 ? 'new' : 'neutral'">{{ counts()[f] }}</span>
+                    </button>
+                  }
+                </div>
+              </div>
+            </div>
+          }
           <ul class="flex-1 overflow-y-auto p-2 grid content-start gap-1">
-            @for (c of list.value() ?? []; track c.id) {
+            @for (c of visible(); track c.id) {
               <li>
                 <a
+                  uiPersonRow
                   [routerLink]="['/communication/direct', c.id]"
-                  class="flex items-start gap-2 rounded-lg px-3 py-2 transition-colors hover:bg-surface-2"
-                  [class.bg-action-subtle]="c.id === id()"
-                  [attr.aria-current]="c.id === id() ? 'page' : null"
+                  [selected]="c.id === id()"
+                  [name]="c.counterpart.name"
+                  [subtitle]="c.subject ? c.subject + (c.category ? ' · ' + c.category : '') : null"
+                  [detail]="c.student ? 'Sobre ' + c.student.name : null"
+                  [preview]="c.lastMessagePreview"
+                  [time]="c.lastMessageAt | date: 'short'"
+                  [unread]="c.unread"
                 >
                   <!-- COM-006 FR .1–.3: the counterpart's avatar (the crest for a parent's inbox row), the student on its corner. -->
                   <ui-avatar-stack>
@@ -113,42 +185,57 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
                       <ui-avatar corner [name]="sf.name" [src]="sf.src" [color]="sf.color" [size]="20" />
                     }
                   </ui-avatar-stack>
-                  <span class="min-w-0 flex-1">
-                    <span class="flex items-center gap-1 font-medium text-ink-strong truncate">
-                      @if (c.kind === 'SCHOOL_INBOX') {
-                        <ui-icon name="school" />
-                      }
-                      {{ c.counterpart.name }}
-                    </span>
-                    @if (c.subject) {
-                      <span class="block text-xs text-ink-strong truncate">
-                        {{ c.subject }}{{ c.category ? ' · ' + c.category : '' }}
-                      </span>
-                    }
-                    @if (c.inboxStatus) {
-                      <span uiBadge size="sm" [tone]="statusTone[c.inboxStatus]">{{ statusLabel[c.inboxStatus] }}</span>
-                    }
-                    @if (c.student) {
-                      <span class="block text-xs text-ink-muted truncate">Sobre {{ c.student.name }}</span>
-                    }
-                    <span class="block text-xs text-ink-muted truncate">{{ c.lastMessagePreview }}</span>
-                  </span>
-                  <span class="flex flex-col items-end gap-1 shrink-0">
-                    <span class="text-[11px] text-ink-muted">{{ c.lastMessageAt | date: 'short' }}</span>
-                    @if (c.unread > 0) {
-                      <span uiBadge tone="new" size="sm">{{ c.unread }}</span>
-                    }
-                  </span>
+                  @if (c.kind === 'SCHOOL_INBOX') {
+                    <ui-icon slot="accessory" name="school" />
+                  }
+                  @if (c.inboxStatus) {
+                    <span slot="status" uiBadge size="sm" [tone]="statusTone[c.inboxStatus]">{{ statusLabel[c.inboxStatus] }}</span>
+                  }
                 </a>
               </li>
             } @empty {
-              <li class="text-center text-sm text-ink-muted py-6">Aún no hay conversaciones.</li>
+              <li class="text-center text-sm text-ink-muted py-6" data-testid="direct-list-empty">{{ emptyText() }}</li>
+            }
+          </ul>
+        } @else if (list.error()) {
+          <div class="p-2">
+            <lib-empty-state
+              title="No se pudieron cargar las conversaciones"
+              description="Revisa tu conexión e inténtalo de nuevo."
+              icon="circle-alert"
+              color="warning"
+              actionLabel="Reintentar"
+              (action)="list.reload()"
+            />
+          </div>
+        } @else {
+          <ul class="flex-1 p-2 grid content-start gap-1" aria-label="Cargando conversaciones" aria-busy="true" data-testid="direct-list-skeleton">
+            @for (n of [1, 2, 3, 4, 5]; track n) {
+              <li class="flex items-start gap-2 px-3 py-2">
+                <span uiSkeleton class="block size-10 shrink-0 rounded-full"></span>
+                <span class="flex flex-1 flex-col gap-2">
+                  <span uiSkeleton class="block h-4 w-2/3 rounded"></span>
+                  <span uiSkeleton class="block h-3 w-1/2 rounded"></span>
+                  <span uiSkeleton class="block h-3 w-5/6 rounded"></span>
+                </span>
+              </li>
             }
           </ul>
         }
       </aside>
 
-      <section class="flex-1 border border-line rounded-lg flex flex-col bg-surface-1 min-w-0 min-h-96">
+      <section
+        class="flex-1 border border-line rounded-lg flex-col bg-surface-1 min-w-0 min-h-96"
+        [class]="showConversation() ? 'flex' : 'hidden lg:flex'"
+      >
+        @if (id() && !picking()) {
+          <!-- Below 1024 px the conversation replaces the list: a way back. -->
+          <div class="p-2 border-b border-line lg:hidden">
+            <a uiButton variant="ghost" size="sm" routerLink="/communication/direct" data-testid="back-to-list">
+              <ui-icon name="arrow-left" /> Conversaciones
+            </a>
+          </div>
+        }
         @if (picking() && isParent()) {
           <!-- COM-004 FR .1–.2: the parent picks a child, then one of the child's teachers, and writes. -->
           <div class="p-4 grid gap-4 content-start overflow-y-auto" data-testid="parent-new-message">
@@ -510,7 +597,41 @@ export default class Direct {
   readonly reportReason = signal('');
   readonly sendingReport = signal(false);
 
-  readonly list = httpResource<DirectConversationSummary[]>(() => `${API}/direct`, { defaultValue: [] });
+  /**
+   * The conversations. No `defaultValue`: without one the first load and a failed load are told apart
+   * from an empty inbox (COM-006 §7). Polling reloads keep the rows on screen.
+   */
+  readonly list = httpResource<DirectConversationSummary[]>(() => `${API}/direct`);
+  /** The last rows loaded, kept while a reload runs or fails; `null` until the first load. */
+  readonly rows = linkedSignal<DirectConversationSummary[] | undefined, DirectConversationSummary[] | null>({
+    source: () => (this.list.hasValue() ? this.list.value() : undefined),
+    computation: (loaded, previous) => loaded ?? previous?.value ?? null,
+  });
+
+  // ── COM-006-S03: search and filter the list (FR .6) ──
+  readonly search = signal('');
+  readonly filter = signal<DirectFilter>('all');
+  protected readonly filters = DIRECT_FILTERS;
+  protected readonly filterLabels = DIRECT_FILTER_LABELS;
+  /** The page shows one conversation at a time below 1024 px. */
+  protected readonly showConversation = computed(() => !!this.id() || this.picking());
+  protected readonly searchLabel = computed(() => (this.isStaff() ? 'Buscar acudiente o estudiante' : 'Buscar docente o asunto'));
+  /** Counts over the whole list; the search doesn't change them (as in the channels list). */
+  readonly counts = computed(() => directFilterCounts(this.rows() ?? []));
+  readonly visible = computed(() => {
+    const term = this.search().trim();
+    return (this.rows() ?? []).filter((c) => inDirectFilter(c, this.filter()) && matchesDirectSearch(c, term));
+  });
+  readonly emptyText = computed(() => {
+    const term = this.search().trim();
+    if (term) return `Ninguna conversación coincide con «${term}»`;
+    if (!(this.rows() ?? []).length) return 'Aún no hay conversaciones.';
+    return DIRECT_FILTER_EMPTY[this.filter()];
+  });
+
+  setFilter(value: string | undefined) {
+    if (value && (DIRECT_FILTERS as readonly string[]).includes(value)) this.filter.set(value as DirectFilter);
+  }
 
   readonly conversation = httpResource<DirectConversationDetail>(() => {
     const id = this.id();

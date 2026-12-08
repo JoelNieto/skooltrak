@@ -1,4 +1,5 @@
 import { Route } from '@angular/router';
+import { directMatcher } from './communication/direct-route';
 import {
   adminGuard,
   authGuard,
@@ -402,13 +403,9 @@ export const DASHBOARD_ROUTES: Route[] = [
         canActivate: [permissionGuard('COMMUNICATION_VIEW')],
         loadComponent: () => import('./communication/channel'),
       },
+      // COM-006 FR .5: one route for the list and a conversation, so choosing a row keeps the page (and its list) alive.
       {
-        path: 'communication/direct',
-        canActivate: [permissionGuard('COMMUNICATION_DIRECT')],
-        loadComponent: () => import('./communication/direct'),
-      },
-      {
-        path: 'communication/direct/:id',
+        matcher: directMatcher,
         canActivate: [permissionGuard('COMMUNICATION_DIRECT')],
         loadComponent: () => import('./communication/direct'),
       },

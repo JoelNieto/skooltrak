@@ -53,7 +53,25 @@ test.afterAll(async ({ request }) => {
 test.describe('as the teacher', () => {
   test.use({ storageState: storageStatePath('teacher') });
 
-  test("shows the parent's photo in the row, the header and the first message of each run @FR-COM-006.1", async ({ page }) => {
+  test("shows the parent's photo in the row, the header and the first message of each run @FR-COM-006.1", async ({ page, request }) => {
+    // Other specs add their own messages to Ana's conversation, so this one posts a known sequence
+    // (teacher, then two consecutive messages from Paula) and asserts on those bubbles.
+    const teacher = await bearer(request, 'teacher');
+    const parent = await bearer(request, 'parent');
+    const list = (await (await request.get(`${API}/direct`, { headers: teacher })).json()) as { id: string; student: { name: string } | null }[];
+    const id = list.find((c) => c.student?.name === 'Ana E2E')?.id ?? '';
+    expect(id).not.toBe('');
+    const tag = Date.now().toString(36);
+    const texts = { teacher: `Ana avanzó mucho. (S01 ${tag})`, first: `¿Hablamos del taller? (S01 ${tag})`, second: `Gracias de antemano. (S01 ${tag})` };
+    for (const [headers, body] of [
+      [teacher, texts.teacher],
+      [parent, texts.first],
+      [parent, texts.second],
+    ] as const) {
+      const res = await request.post(`${API}/direct/${id}/messages`, { headers, data: { body } });
+      expect(res.ok(), await res.text()).toBeTruthy();
+    }
+
     await servePhotos(page);
     await page.goto('/communication/direct');
     await expect(anaRow(page).locator(`ui-avatar img[src="${PAULA_IMAGE}"]`)).toBeVisible();
@@ -62,14 +80,30 @@ test.describe('as the teacher', () => {
     await expect(page.getByRole('heading', { name: parentName })).toBeVisible();
     await expect(page.locator('header').locator(`ui-avatar img[src="${PAULA_IMAGE}"]`)).toBeVisible();
 
-    // The parent's message carries her avatar and name; the teacher's own message has neither.
+    // Each message is a row: [avatar or spacer] + bubble. The first of Paula's run has her avatar and name.
     const thread = page.locator('lib-thread-scroll-pane');
-    await expect(thread.getByText('Buenos días, le escribo por el taller.')).toBeVisible();
-    const parentMessages = thread.locator('lib-message-bubble').filter({ hasText: parentName });
-    await expect(parentMessages).toHaveCount(1);
-    await expect(thread.locator('ui-avatar')).toHaveCount(1);
-    await expect(thread.locator('ui-avatar img')).toHaveAttribute('src', PAULA_IMAGE);
-    await expect(thread.locator('lib-message-bubble').filter({ hasText: 'Buenos días, le escribo por el taller.' }).locator('p.type-caption')).toHaveCount(0);
+    const row = (text: string) => thread.locator('div.items-start').filter({ has: page.locator('lib-message-bubble', { hasText: text }) });
+    await expect(row(texts.second)).toBeVisible();
+
+    const first = row(texts.first);
+    await expect(first.locator('ui-avatar')).toHaveCount(1);
+    await expect(first.locator('ui-avatar img')).toHaveAttribute('src', PAULA_IMAGE);
+    await expect(first.locator('lib-message-bubble p.type-caption')).toHaveText(parentName);
+
+    const second = row(texts.second);
+    await expect(second.locator('ui-avatar')).toHaveCount(0);
+    await expect(second.locator('lib-message-bubble p.type-caption')).toHaveCount(0);
+
+    const own = row(texts.teacher);
+    await expect(own.locator('ui-avatar')).toHaveCount(0);
+    await expect(own.locator('lib-message-bubble p.type-caption')).toHaveCount(0);
+
+    // Whatever else is in the thread: each run of Paula's messages is labelled once (an avatar and a name
+    // per run), and the teacher's own messages carry neither.
+    const names = thread.locator('lib-message-bubble p.type-caption');
+    await expect(thread.locator('ui-avatar')).toHaveCount(await names.count());
+    await expect(names.first()).toHaveText(parentName);
+    await expect(thread.locator('div.items-start').filter({ has: page.locator('div.justify-end') }).locator('ui-avatar, p.type-caption')).toHaveCount(0);
   });
 
   test('shows initials when the photo fails to load @FR-COM-006.1 @FR-COM-006.4', async ({ page }) => {

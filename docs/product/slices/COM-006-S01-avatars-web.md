@@ -61,14 +61,14 @@ Scenario: cross-tenant refusal unchanged
 - [x] `libs/shared` `communication.ts`: the new fields of FRD §5 (those used by this slice).
 - [x] OpenAPI → `bun run openapi` (ran; the responses are typed by the shared interfaces, so nothing was regenerated).
 - [x] Angular (`apps/web-dashboard/src/app/communication/direct.ts`): `ui-avatar` in rows (40, with a 20 px corner `ui-avatar` for the student), header (44) and thread (32, first message of a run); crest (`shape="square"`) for inbox rows seen by a parent.
-- [x] Tests (Playwright `@FR-COM-006.1`–`.3` written in `direct-avatars.after.spec.ts` and `school-inbox.after.spec.ts`, not yet run): Nest unit for BR .1 (each persona × consent), BR .2 (no handler data in parent payloads, list and detail), one batched query per kind (BR .3); Playwright `@FR-COM-006.1`–`.3` on the teacher and parent personas.
+- [x] Tests (Playwright `@FR-COM-006.1`–`.3` written in `direct-avatars.after.spec.ts` and `school-inbox.after.spec.ts`; they pass with the other direct-message e2e specs): Nest unit for BR .1 (each persona × consent), BR .2 (no handler data in parent payloads, list and detail), one batched query per kind (BR .3); Playwright `@FR-COM-006.1`–`.3` on the teacher and parent personas.
 
 ## Out of scope for this slice
 - The phone app (S02), search and filters (S03), *Detalles* and dialogs (S04, S05).
 - `GET direct/teachers` and `GET direct/recipients` avatars (with S05 and S06).
 
 ## Done checklist
-- [ ] Acceptance criteria pass
+- [x] Acceptance criteria pass
 - [x] Cross-tenant / wrong-role access refused (test)
 - [x] No handler photo or name in any parent payload (test)
 - [x] FRD slice table + `capabilities.md` updated

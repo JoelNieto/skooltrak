@@ -97,7 +97,7 @@ Scenario: every dialog closes and returns focus @FR-COM-006.11
 - A `reasonCode` column for report reasons (Q4): reasons stay text.
 
 ## Done checklist
-- [ ] Acceptance criteria pass: Jest and Vitest; the two Playwright specs in the full e2e suite
+- [x] Acceptance criteria pass: Jest and Vitest; the two Playwright specs in the full e2e suite (447 passed, 1 conditional skip)
 - [x] No migration, no new endpoint; labels computed in a constant number of queries
 - [x] Tokens only (`danger` for the report action); sections are `<details>`/`<summary>`; the Detalles button has `aria-expanded` and `aria-controls`
 - [x] FRD slice table + `capabilities.md` updated

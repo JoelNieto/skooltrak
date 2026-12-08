@@ -1,4 +1,4 @@
-import { ChannelSummary, CommPerson, DirectConversationSummary, PARENT_INBOX_STATUS_LABELS } from '@/shared';
+import { ChannelSummary, CommPerson, DirectConversationSummary, PARENT_INBOX_STATUS_LABELS, dayLabel } from '@/shared';
 import { SchoolChoice } from '../core/my-schools';
 
 /** Where a row belongs (BR-MOB-003.6): its school, or its organization when no school applies. */
@@ -185,33 +185,9 @@ export function personInitials(name: string): string {
 }
 
 const time = new Intl.DateTimeFormat('es', { hour: 'numeric', minute: '2-digit' });
-const weekday = new Intl.DateTimeFormat('es', { weekday: 'short' });
-const dayMonth = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' });
-const dayMonthYear = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', year: 'numeric' });
-const longDay = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric', month: 'long' });
 
 const DAY = 86_400_000;
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-const clean = (s: string) => s.replace('.', '');
-
-/** A row's time, as short as it can be: "10:24" today, "lun" this week, "12 nov", "12 nov 2025". */
-export function shortWhen(iso: string, now: Date): string {
-  const at = new Date(iso);
-  const days = Math.round((startOfDay(now) - startOfDay(at)) / DAY);
-  if (days <= 0) return time.format(at);
-  if (days < 7) return clean(weekday.format(at));
-  if (at.getFullYear() === now.getFullYear()) return clean(dayMonth.format(at));
-  return clean(dayMonthYear.format(at));
-}
-
-/** The label between days of a conversation: "Hoy", "Ayer", "lunes, 1 de diciembre". */
-export function dayLabel(iso: string, now: Date): string {
-  const days = Math.round((startOfDay(now) - startOfDay(new Date(iso))) / DAY);
-  if (days === 0) return 'Hoy';
-  if (days === 1) return 'Ayer';
-  const label = longDay.format(new Date(iso));
-  return label.charAt(0).toUpperCase() + label.slice(1);
-}
 
 /** A message's time within its day. */
 export function clockTime(iso: string): string {

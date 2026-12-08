@@ -67,6 +67,22 @@ export const Box: Story = {
 /** Underline: longer rows of tabs, or tabs inside a card. */
 export const Line: Story = { args: { variant: 'line' } };
 
+/** `fill`: a narrow list's filter on one row, counts inline in the label (COM-006 FR .6). */
+export const FillWithInlineCounts: Story = {
+  args: { variant: 'pill' },
+  render: () => ({
+    template: `
+      <div class="w-72" uiTabs>
+        <div uiTabList variant="pill" fill selectedTab="unread" aria-label="Filtrar conversaciones">
+          <button uiTab value="all"><span class="truncate">Todas · 3</span></button>
+          <button uiTab value="unread"><span class="truncate">Sin leer · 2</span></button>
+          <button uiTab value="toAnswer"><span class="truncate">Por responder · 1</span></button>
+        </div>
+      </div>
+    `,
+  }),
+};
+
 /** Pill filter with a count per tab (COM-005 FR .11): no panels, the page shows the list for the selected value. */
 export const PillWithCounts: Story = {
   args: { variant: 'pill' },

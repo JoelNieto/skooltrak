@@ -54,11 +54,29 @@ const footer = (page: Page) => page.locator('lib-composer .lib-composer-footer')
 const publish = (page: Page) => page.getByRole('button', { name: 'Publicar' });
 const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
 
+/**
+ * Replaces the editor's text. ProseMirror's focus handler re-applies its own (collapsed) selection 20 ms after the
+ * editor gains focus, which on a loaded machine lands after Playwright's select-all and turns the clear into a no-op.
+ * So the clear is retried until the editor is really empty.
+ */
+async function clearDraft(message: Locator) {
+  await expect(async () => {
+    await message.fill('');
+    await expect(message).toHaveText('', { timeout: 1000 });
+  }).toPass();
+}
+
 /** Types a draft with formats: "Gira" in bold, then a bulleted list of two items. */
 async function writeTrip(page: Page, message: Locator) {
+  await expect(message).toBeFocused();
   await message.pressSequentially('Gira');
-  await message.press('Shift+Home');
+  // Shift+Home is only worth a Ctrl+B once the browser really holds the selection (see `clearDraft`).
+  await expect(async () => {
+    await message.press('Shift+Home');
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('Gira');
+  }).toPass();
   await message.press(`${mod}+b`);
+  await expect(message.locator('strong')).toHaveText('Gira');
   await message.press('ArrowRight');
   await expect(toolbar(page).getByRole('button', { name: 'Negrita' })).toHaveAttribute('aria-pressed', 'true');
   await message.press(`${mod}+b`);
@@ -102,7 +120,7 @@ test.describe('The teacher writes a post @FR-COM-005.3 @FR-COM-005.4 @FR-COM-005
     await box(page).fill('Borrador sin enviar');
     await page.getByRole('heading', { name: STUDENTS_ONLY }).click();
     await expect(toolbar(page)).toBeVisible();
-    await box(page).fill('');
+    await clearDraft(box(page));
     await page.getByRole('heading', { name: STUDENTS_ONLY }).click();
     await expect(toolbar(page)).toHaveCount(0);
   });

@@ -23,6 +23,7 @@ import {
   UiTabs,
   normalizeSearch,
   PersonRow,
+  Sheet,
 } from '#/ui';
 import {
   DirectConversationDetail,
@@ -35,7 +36,7 @@ import {
 } from '@/shared';
 import { DatePipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, linkedSignal, resource, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, linkedSignal, resource, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import Auth from '../auth/auth';
@@ -43,7 +44,10 @@ import { errorMessage } from './channel-form';
 import { injectAssignmentMentions } from './assignment-mention-source';
 import { CommunicationApi } from './communication-api';
 import { ParentContext } from '../parent/parent-context.service';
+import { DirectDetails, mediaQuery, readDetailsOpen, writeDetailsOpen } from './direct-details';
 import { counterpartFace, senderFace, studentChip, studentFace, threadRuns } from './direct-faces';
+import { DirectPreferencesDialog } from './direct-preferences-dialog';
+import { DirectReportDialog } from './direct-report-dialog';
 
 const API = '/api/v1/communication';
 const REFRESH_MS = 15_000;
@@ -111,6 +115,10 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
     UiSelect,
     FormsModule,
     DatePipe,
+    Sheet,
+    DirectDetails,
+    DirectReportDialog,
+    DirectPreferencesDialog,
   ],
   template: `
     <lib-page-header
@@ -122,7 +130,7 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
       (action)="picking.set(true)"
     />
 
-    <div class="flex flex-col lg:flex-row gap-4 lg:h-[calc(100vh-12rem)]">
+    <div class="relative flex flex-col lg:flex-row gap-4 lg:h-[calc(100vh-12rem)]">
       <!-- COM-006 FR .5: from 1024 px the list and the conversation sit side by side; below it they alternate on the same routes. -->
       <aside
         class="lg:w-80 shrink-0 border border-line rounded-lg flex-col bg-surface-1 min-h-0"
@@ -130,11 +138,11 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
         aria-label="Conversaciones"
       >
         @if (isTeacher()) {
-          <!-- COM-004 FR .5, .6: the office hours and the parent-messages switch are edited in one place, the teacher's own form (PPL-003 FR .11). -->
+          <!-- COM-006 FR .9: the preferences open in a dialog; the profile form keeps the same fields (Q5). -->
           <div class="p-2 border-b border-line flex justify-end">
-            <a uiButton variant="ghost" size="sm" routerLink="/profile/teacher" data-testid="preferences-link">
+            <button uiButton variant="ghost" size="sm" type="button" data-testid="preferences-button" (click)="preferencesOpen.set(true)">
               <ui-icon name="settings" /> Preferencias
-            </a>
+            </button>
           </div>
         }
         @if (rows(); as all) {
@@ -457,37 +465,25 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
                   }
                   </div>
                 </div>
-                <!-- COM-003 FR .20: either participant can report it; admins may then review it. -->
-                @if (c.reported) {
-                  <span uiBadge tone="warning" size="sm"><ui-icon name="flag" /> Reportada</span>
-                } @else if (!reporting()) {
-                  <button uiButton variant="ghost" size="sm" type="button" (click)="reporting.set(true)">
-                    <ui-icon name="flag" /> Reportar conversación
+                <!-- COM-006 FR .7: Detalles opens the side panel (a sheet below 1024 px). -->
+                <div class="flex items-center gap-2">
+                  @if (c.reported) {
+                    <span uiBadge tone="warning" size="sm" data-testid="reported-badge"><ui-icon name="flag" /> Reportada</span>
+                  }
+                  <button
+                    uiButton
+                    variant="ghost"
+                    size="sm"
+                    type="button"
+                    data-testid="details-toggle"
+                    aria-controls="direct-details"
+                    [attr.aria-expanded]="detailsExpanded()"
+                    (click)="toggleDetails()"
+                  >
+                    <ui-icon name="info" /> Detalles
                   </button>
-                }
+                </div>
               </div>
-              @if (reporting() && !c.reported) {
-                <form class="mt-3 grid gap-2" (submit)="report($event)" aria-label="Reportar conversación">
-                  <p class="text-sm text-ink-muted">
-                    Los administradores de la escuela podrán leer esta conversación para revisarla.
-                  </p>
-                  <textarea
-                    uiInput
-                    rows="2"
-                    name="reason"
-                    aria-label="Motivo del reporte"
-                    placeholder="¿Por qué la reportas?"
-                    [ngModel]="reportReason()"
-                    (ngModelChange)="reportReason.set($event)"
-                  ></textarea>
-                  <div class="flex justify-end gap-2">
-                    <button uiButton variant="ghost" size="sm" type="button" (click)="reporting.set(false)">Cancelar</button>
-                    <button uiButton variant="primary" size="sm" type="submit" [disabled]="!reportReason().trim() || sendingReport()">
-                      Enviar reporte
-                    </button>
-                  </div>
-                </form>
-              }
             </header>
             <lib-thread-scroll-pane [itemCount]="c.messages.length" [lastIsMine]="lastIsMine()" [resetKey]="c.id">
               @for (item of runs(); track item.message.id) {
@@ -562,7 +558,49 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
           </div>
         }
       </section>
+
+      @if (!picking() && conversation.value(); as c) {
+        <!--
+          COM-006 FR .7: from 1024 px Detalles is a 300 px panel to the right of the thread. From 1280 px it
+          sits beside the thread; between 1024 and 1279 px (the thread would be squeezed under ~360 px) it
+          overlays the thread's right edge instead. Below 1024 px it is a sheet (below).
+        -->
+        @if (wide() && panelOpen()) {
+          <div
+            id="direct-details"
+            role="region"
+            aria-label="Detalles de la conversación"
+            data-testid="details-panel"
+            class="absolute inset-y-0 right-0 z-10 flex w-75 flex-col overflow-y-auto rounded-lg border border-line bg-surface-1 shadow-lg xl:static xl:z-auto xl:shrink-0 xl:shadow-none"
+          >
+            <div class="flex items-center justify-between gap-2 border-b border-line py-1 ps-4 pe-2">
+              <h2 class="type-label text-ink-strong">Detalles</h2>
+              <button uiButton variant="ghost" size="sm" type="button" iconOnly aria-label="Cerrar detalles" (click)="toggleDetails()">
+                <ui-icon name="x" />
+              </button>
+            </div>
+            <app-direct-details [conversation]="c" (report)="reportOpen.set(true)" />
+          </div>
+        }
+      }
     </div>
+
+    @if (!picking() && conversation.value(); as c) {
+      <!-- Below 1024 px: the same content in a sheet (BR .4); its content exists only while it is open, so ids and tests find one copy. -->
+      @if (!wide()) {
+        <ui-sheet title="Detalles" size="expandable" [open]="sheetOpen()" (closed)="sheetOpen.set(false)">
+          @if (sheetOpen()) {
+            <div id="direct-details" data-testid="details-sheet">
+              <app-direct-details [conversation]="c" (report)="reportOpen.set(true)" />
+            </div>
+          }
+        </ui-sheet>
+      }
+      <app-direct-report [conversationId]="c.id" [(open)]="reportOpen" (reported)="onReported()" (closed)="onReportClosed()" />
+    }
+    @if (isTeacher()) {
+      <app-direct-preferences [(open)]="preferencesOpen" />
+    }
   `,
 })
 export default class Direct {
@@ -592,10 +630,26 @@ export default class Direct {
   /** The reply box: cleared only after the server saved; a failure keeps the draft and shows here. */
   readonly replyDraft = signal('');
   readonly sendError = signal<string | null>(null);
-  /** COM-003 FR .20. */
-  readonly reporting = signal(false);
-  readonly reportReason = signal('');
-  readonly sendingReport = signal(false);
+  // ── COM-006-S04: Detalles, Reportar and Preferencias (FR .7–.9, .11) ──
+  readonly reportOpen = signal(false);
+  readonly preferencesOpen = signal(false);
+  /** From 1024 px Detalles is a panel; below it, a sheet. */
+  protected readonly wide = mediaQuery('(min-width: 1024px)');
+  /** From 1280 px the panel starts open when the user never chose (FR .7). */
+  readonly #xl = mediaQuery('(min-width: 1280px)');
+  /** What the user chose this visit; `null` until they do. */
+  readonly #panelChoice = signal<boolean | null>(null);
+  readonly #userId = computed(() => {
+    const u = this.#auth.user() as { id?: string; userId?: string } | null;
+    return u?.id ?? u?.userId ?? null;
+  });
+  /** The panel: this visit's choice, else the one stored for this user, else open from 1280 px. */
+  readonly panelOpen = computed(() => this.#panelChoice() ?? readDetailsOpen(this.#userId()) ?? this.#xl());
+  /** The sheet below 1024 px opens fresh each time; it is not remembered. */
+  readonly sheetOpen = signal(false);
+  #justReported = false;
+  readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
+  protected readonly detailsExpanded = computed(() => (this.wide() ? this.panelOpen() : this.sheetOpen()));
 
   /**
    * The conversations. No `defaultValue`: without one the first load and a failed load are told apart
@@ -795,24 +849,34 @@ export default class Direct {
     }
   }
 
-  /** COM-003 FR .20: report the open conversation. */
-  async report(event: Event) {
-    event.preventDefault();
-    const id = this.id();
-    const reason = this.reportReason().trim();
-    if (!id || !reason) return;
-    this.sendingReport.set(true);
-    try {
-      await this.#api.reportDirect(id, reason);
-      this.reporting.set(false);
-      this.reportReason.set('');
-      this.#toast.showSuccess('Conversación reportada');
-      this.conversation.reload();
-    } catch (e) {
-      this.#toast.showError(errorMessage(e));
-    } finally {
-      this.sendingReport.set(false);
+  toggleDetails() {
+    if (!this.wide()) {
+      this.sheetOpen.update((v) => !v);
+      return;
     }
+    const next = !this.panelOpen();
+    this.#panelChoice.set(next);
+    writeDetailsOpen(this.#userId(), next);
+  }
+
+  /** FR .8: the report is saved: the header shows *Reportada* and the report button goes. */
+  onReported() {
+    this.#justReported = true;
+    this.conversation.reload();
+  }
+
+  /**
+   * FR .11: focus returns to the control that opened the dialog. After a report that control (the report
+   * button) is gone, so focus goes to the Detalles button, or to the Detalles sheet's own close button.
+   */
+  onReportClosed() {
+    if (!this.#justReported) return;
+    this.#justReported = false;
+    const host = this.#host.nativeElement;
+    const target = this.wide()
+      ? host.querySelector<HTMLElement>('[data-testid=details-toggle]')
+      : host.querySelector<HTMLElement>('[data-testid=details-sheet]')?.closest('dialog')?.querySelector<HTMLElement>('button[aria-label="Cerrar"]');
+    target?.focus();
   }
 
   async send(body: string) {

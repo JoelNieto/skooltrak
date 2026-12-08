@@ -37,7 +37,7 @@ async function bearer(request: APIRequestContext, persona: keyof typeof personas
 
 let teacher: Headers;
 let parent: Headers;
-let children: { studentId: string; firstName: string }[] = [];
+let children: { studentId: string; name: string }[] = [];
 let carlaId = '';
 let postId = '';
 
@@ -119,7 +119,7 @@ test.describe('parent home', () => {
     await page.goto('/home');
     await first;
     const second = asked(beto.studentId);
-    await page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(beto.firstName) }).click();
+    await page.getByRole('group', { name: 'Elegir hijo' }).getByRole('button', { name: new RegExp(`^${beto.name}`) }).click();
     await second;
     await expect(page.getByRole('region', { name: CARD }).getByTestId('waiting-post')).toContainText(POST);
   });
@@ -157,7 +157,7 @@ test.describe('teacher home', () => {
 
   test('has no channels card @FR-COM-005.20', async ({ page }) => {
     await page.goto('/home');
-    await expect(page.getByRole('heading', { name: new RegExp(`^Hola, ${personas.teacher.firstName}`) })).toBeVisible();
+    await expect(page.getByRole('heading', { name: new RegExp(`^(Buenos días|Buenas tardes|Buenas noches), ${personas.teacher.firstName}`) })).toBeVisible();
     await expect(page.getByRole('region', { name: CARD })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Canales', exact: true })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Lo último en canales' })).toHaveCount(0);

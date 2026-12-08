@@ -54,11 +54,29 @@ const footer = (page: Page) => page.locator('lib-composer .lib-composer-footer')
 const publish = (page: Page) => page.getByRole('button', { name: 'Publicar' });
 const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
 
+/**
+ * Replaces the editor's text. ProseMirror's focus handler re-applies its own (collapsed) selection 20 ms after the
+ * editor gains focus, which on a loaded machine lands after Playwright's select-all and turns the clear into a no-op.
+ * So the clear is retried until the editor is really empty.
+ */
+async function clearDraft(message: Locator) {
+  await expect(async () => {
+    await message.fill('');
+    await expect(message).toHaveText('', { timeout: 1000 });
+  }).toPass();
+}
+
 /** Types a draft with formats: "Gira" in bold, then a bulleted list of two items. */
 async function writeTrip(page: Page, message: Locator) {
+  await expect(message).toBeFocused();
   await message.pressSequentially('Gira');
-  await message.press('Shift+Home');
+  // Shift+Home is only worth a Ctrl+B once the browser really holds the selection (see `clearDraft`).
+  await expect(async () => {
+    await message.press('Shift+Home');
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('Gira');
+  }).toPass();
   await message.press(`${mod}+b`);
+  await expect(message.locator('strong')).toHaveText('Gira');
   await message.press('ArrowRight');
   await expect(toolbar(page).getByRole('button', { name: 'Negrita' })).toHaveAttribute('aria-pressed', 'true');
   await message.press(`${mod}+b`);
@@ -102,7 +120,7 @@ test.describe('The teacher writes a post @FR-COM-005.3 @FR-COM-005.4 @FR-COM-005
     await box(page).fill('Borrador sin enviar');
     await page.getByRole('heading', { name: STUDENTS_ONLY }).click();
     await expect(toolbar(page)).toBeVisible();
-    await box(page).fill('');
+    await clearDraft(box(page));
     await page.getByRole('heading', { name: STUDENTS_ONLY }).click();
     await expect(toolbar(page)).toHaveCount(0);
   });
@@ -142,11 +160,22 @@ test.describe('The teacher writes a post @FR-COM-005.3 @FR-COM-005.4 @FR-COM-005
     await expect(open).toHaveAttribute('aria-expanded', 'true');
     await expect(open).toHaveAttribute('aria-autocomplete', 'list');
     await open.pressSequentially(KEY.toLowerCase());
-    await open.press('ArrowDown');
-    await expect(open).toHaveAttribute('aria-activedescendant', /.+/);
+    // Earlier specs add assignments to this course, so the prefix can match longer keys too ("-1", "-10").
+    // The list ignores arrows while it loads, so wait until it shows only rows for the typed query.
+    const rows = page.getByRole('listbox', { name: 'Sugerencias' }).getByRole('option');
+    await expect(page.getByRole('listbox', { name: 'Sugerencias' }).getByRole('option', { name: new RegExp(`^${KEY},`) })).toHaveCount(1);
+    // A row's accessible name is its aria-label ("KEY, title, course"), not its visible text.
+    const labels = () => rows.evaluateAll((els) => els.map((el) => (el.getAttribute('aria-label') ?? '').trim()));
+    await expect.poll(async () => (await labels()).every((n) => n.toUpperCase().startsWith(KEY))).toBe(true);
+    const names = await labels();
+    const index = names.findIndex((n) => n.trim().startsWith(`${KEY},`));
+    expect(index).toBeGreaterThanOrEqual(0);
+    for (let i = 0; i <= index; i++) await open.press('ArrowDown');
+    await expect(open).toHaveAttribute('aria-activedescendant', (await rows.nth(index).getAttribute('id')) ?? /.+/);
     await open.press('Enter');
     await expect(page.getByRole('listbox')).toHaveCount(0);
-    await expect(open).toContainText(KEY);
+    // Exactly KEY, not a longer key it is a prefix of (the trailing space is not compared).
+    await expect(open).toHaveText(KEY);
   });
 
   test('Vista previa shows the draft as members will see it, and goes back @FR-COM-005.5', async ({ page }) => {
@@ -228,10 +257,14 @@ test.describe('The teacher writes a post @FR-COM-005.3 @FR-COM-005.4 @FR-COM-005
     await expect(message).toHaveText('');
     await expect(page.getByLabel(LABEL)).not.toBeChecked();
 
+    // The composer empties once the server saved the post; the page then reloads the channel, which on a loaded
+    // machine takes longer than the default 5 s. The stored body is read first: it says whether the bold was kept.
+    await expect.poll(async () => (await posts(request, studentsId))[0]).toMatchObject({
+      body: '**Gira**\n- uno\n- dos',
+      requiresConfirmation: true,
+    });
     const post = page.getByRole('article').filter({ hasText: 'uno' });
-    await expect(post.locator('strong')).toHaveText('Gira');
+    await expect(post.locator('strong')).toHaveText('Gira', { timeout: 15_000 });
     await expect(post.locator('ul li')).toHaveText(['uno', 'dos']);
-    const stored = await posts(request, studentsId);
-    expect(stored[0]).toMatchObject({ body: '**Gira**\n- uno\n- dos', requiresConfirmation: true });
   });
 });

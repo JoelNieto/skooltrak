@@ -129,6 +129,10 @@ test.describe('The teacher in a course channel @FR-ACA-003.8', () => {
     const message = box(page, 'Mensaje');
     await message.pressSequentially('Para el viernes #proyecto');
     await expect(options(page).first()).toBeVisible();
+    // The list ignores arrows while it loads: wait until it shows only rows for "proyecto".
+    await expect
+      .poll(async () => (await names(options(page))).every((r) => r.toLowerCase().includes('proyecto')))
+      .toBe(true);
     const index = (await names(options(page))).indexOf(rowName(KEY, TITLE, COURSE));
     expect(index).toBeGreaterThanOrEqual(0);
     for (let i = 0; i <= index; i++) await message.press('ArrowDown');

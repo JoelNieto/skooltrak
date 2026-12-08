@@ -259,6 +259,41 @@ test.describe('as the parent, again', () => {
   });
 });
 
+test.describe('as the parent, seeing the crest', () => {
+  test.use({ storageState: storageStatePath('parent') });
+  const HANDLER_IMAGE = 'https://e2e.skooltrak.test/avatars/handler.png';
+
+  test('shows the school crest and no handler photo, colour or name @FR-COM-006.3 @BR-COM-006.2', async ({ page, request }) => {
+    // Sofía answered the question and now has a photo; the parent must not get it anywhere.
+    const staff = await bearer(request, 'staff');
+    const staffId = (JSON.parse(Buffer.from(staff.Authorization.split('.')[1], 'base64url').toString()) as { userId: string }).userId;
+    const set = (image: string) => request.patch('/api/v1/users', { headers: staff, data: { id: staffId, image } });
+    expect((await set(HANDLER_IMAGE)).ok()).toBeTruthy();
+    try {
+      await page.goto('/communication/direct');
+      const row = page.getByRole('complementary', { name: 'Conversaciones' }).getByRole('link', { name: new RegExp(subject) });
+      // The crest is a rounded square (initials of the school when it has no logo), never a person.
+      await expect(row.locator('ui-avatar.ui-avatar--square').first()).toBeVisible();
+      await row.click();
+      await expect(page.getByRole('paragraph').filter({ hasText: answer })).toBeVisible();
+      await expect(page.locator('lib-thread-scroll-pane ui-avatar.ui-avatar--square')).toHaveCount(1);
+
+      const parent = await bearer(request, 'parent');
+      const list = await (await request.get(`${API}/direct`, { headers: parent })).text();
+      const found = (JSON.parse(list) as { id: string; subject: string | null; counterpart: unknown }[]).find((c) => c.subject === subject);
+      const detail = await (await request.get(`${API}/direct/${found?.id}`, { headers: parent })).text();
+      for (const body of [list, detail]) {
+        expect(body).not.toContain('handler.png');
+        expect(body).not.toContain(personas.staff.firstName);
+        expect(body).not.toContain(staffId);
+      }
+      expect(found?.counterpart).toEqual({ id: 'school-staff', name: 'Personal de la escuela', imageUrl: null, color: null });
+    } finally {
+      await set('');
+    }
+  });
+});
+
 // ── COM-004-S03: take, assign and reassign ──────────────────────────────────
 const second = { subject: 'Horario de diciembre', body: '¿Cuál es el horario de la última semana de clases?' };
 const inviteeName = 'Marta Recepción';

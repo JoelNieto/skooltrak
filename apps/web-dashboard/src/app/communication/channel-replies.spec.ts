@@ -1,9 +1,9 @@
-import type { ChannelReplyThread, ChannelReplyVisibilityKey } from '@/shared';
+import type { ChannelReceipt, ChannelReplyThread, ChannelReplyVisibilityKey } from '@/shared';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import Auth from '../auth/auth';
-import { ChannelReplies } from './channel-replies';
+import { ChannelReceipts, ChannelReplies } from './channel-replies';
 import { CommunicationApi } from './communication-api';
 
 const reply = (id: string, body: string) => ({
@@ -90,5 +90,57 @@ describe('ChannelReplies', () => {
     await cmp.send('Hola');
     expect(cmp.drafts()['public']).toBe('');
     expect(cmp.errors()['public']).toBeNull();
+  });
+});
+
+/** COM-005 FR .16: the receipts list, opened on who is missing. */
+describe('ChannelReceipts', () => {
+  const person = (id: string, readAt: string | null, confirmedAt: string | null): ChannelReceipt => ({
+    user: { id, name: `Persona ${id}` },
+    kind: 'PARENT',
+    students: [],
+    readAt,
+    confirmedAt,
+  });
+  const receipts = [
+    person('a', '2026-11-20T10:00:00Z', '2026-11-20T10:05:00Z'),
+    person('b', '2026-11-20T10:00:00Z', null),
+    person('c', null, null),
+  ];
+  const api = { receipts: vi.fn().mockResolvedValue(receipts) };
+
+  async function setup(inputs: { requiresConfirmation: boolean; missingOnly?: boolean }) {
+    await TestBed.configureTestingModule({
+      imports: [ChannelReceipts],
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: CommunicationApi, useValue: api }],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(ChannelReceipts);
+    fixture.componentRef.setInput('channelId', 'c1');
+    fixture.componentRef.setInput('postId', 'p1');
+    fixture.componentRef.setInput('requiresConfirmation', inputs.requiresConfirmation);
+    if (inputs.missingOnly !== undefined) fixture.componentRef.setInput('missingOnly', inputs.missingOnly);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    return { fixture, el, names: () => [...el.querySelectorAll('tbody tr td:first-child .text-ink-strong')].map((n) => n.textContent) };
+  }
+
+  it('lists everyone by default, so the ?view=receipts link keeps working @FR-COM-005.16', async () => {
+    const { names } = await setup({ requiresConfirmation: true });
+    expect(names()).toEqual(['Persona a', 'Persona b', 'Persona c']);
+  });
+
+  it('opens on the members who have not confirmed, and goes back to everyone @FR-COM-005.16', async () => {
+    const { fixture, el, names } = await setup({ requiresConfirmation: true, missingOnly: true });
+    expect(names()).toEqual(['Persona b', 'Persona c']);
+    (el.querySelector('button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(names()).toEqual(['Persona a', 'Persona b', 'Persona c']);
+  });
+
+  it('opens on the members who have not read when the post asks for no confirmation @FR-COM-005.16', async () => {
+    const { names } = await setup({ requiresConfirmation: false, missingOnly: true });
+    expect(names()).toEqual(['Persona c']);
   });
 });

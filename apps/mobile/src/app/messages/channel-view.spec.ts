@@ -28,6 +28,8 @@ const detail = {
       readAt: null,
       confirmedAt: null,
       replyCount: 0,
+      toAnswer: 0,
+      conversations: 0,
       stats: null,
     },
   ],

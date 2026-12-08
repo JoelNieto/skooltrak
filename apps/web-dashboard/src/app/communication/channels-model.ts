@@ -1,4 +1,4 @@
-import { CHANNEL_SCOPE_LABELS, ChannelScopeKey, ChannelSummary } from '@/shared';
+import { CHANNEL_SCOPE_LABELS, ChannelPostStats, ChannelReach, ChannelScopeKey, ChannelSummary } from '@/shared';
 
 /** COM-005 BR .5: the list's groups, closest to the classroom first. */
 export const CHANNEL_GROUPS: { scope: ChannelScopeKey; title: string }[] = [
@@ -126,4 +126,23 @@ export function whenText(iso: string | null, now = new Date()): string {
 /** FR .12: "Cierra el 15 dic", for assignment channels still open. */
 export function closesText(c: ChannelSummary): string | null {
   return c.scope === 'ASSIGNMENT' && !c.archived && c.closesAt ? `Cierra el ${clean(MONTH_DAY.format(new Date(c.closesAt)))}` : null;
+}
+
+/** FR .15: "31 estudiantes · 54 acudientes" for managers; a side the channel doesn't address is left out. */
+export function reachChip(reach: ChannelReach | null | undefined): string | null {
+  if (!reach) return null;
+  const parts: string[] = [];
+  if (reach.students !== null) parts.push(`${reach.students} ${reach.students === 1 ? 'estudiante' : 'estudiantes'}`);
+  if (reach.parents !== null) parts.push(`${reach.parents} ${reach.parents === 1 ? 'acudiente' : 'acudientes'}`);
+  return parts.length ? parts.join(' · ') : null;
+}
+
+/** FR .16: members who haven't confirmed (the post asks for it) or haven't read it. */
+export const missingCount = (stats: ChannelPostStats, requiresConfirmation: boolean): number =>
+  Math.max(0, stats.audience - (requiresConfirmation ? stats.confirmed : stats.read));
+
+/** FR .16: "4 conversaciones" (PRIVATE) or "3 respuestas" (PUBLIC), for the managers' replies button. */
+export function managerRepliesLabel(visibility: 'PRIVATE' | 'PUBLIC', conversations: number, replies: number): string {
+  if (visibility === 'PRIVATE') return conversations === 1 ? '1 conversación' : `${conversations} conversaciones`;
+  return replies === 1 ? '1 respuesta' : `${replies} respuestas`;
 }

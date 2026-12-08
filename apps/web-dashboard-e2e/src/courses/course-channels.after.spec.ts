@@ -292,7 +292,7 @@ test.describe('inside the Canales tab @FR-ACA-001.26', () => {
     await expect(channelsTab(page)).toHaveAttribute('aria-selected', 'true');
     const post = page.getByRole('article').filter({ hasText: body });
     await post.getByRole('button', { name: 'Confirmar lectura' }).click();
-    await expect(post).toContainText('Confirmaste la lectura');
+    await expect(post).toContainText('Confirmaste el ');
     await expect(page).toHaveURL(new RegExp(`/courses/${courseId}`));
 
     const detail = (await (
@@ -385,8 +385,8 @@ test.describe('the course teacher @FR-ACA-001.27 @BR-ACA-001.19', () => {
     await page.getByRole('button', { name: 'Publicar' }).click();
 
     const post = page.getByRole('article').filter({ hasText: body });
-    await expect(post).toContainText(/Leído por 0 de \d+/);
-    await expect(post).toContainText(/Confirmado por 0 de \d+/);
+    await expect(post).toContainText(/Leído 0 de \d+/);
+    await expect(post).toContainText(/Confirmado 0 de \d+/);
     await post.getByRole('button', { name: 'Ver detalle' }).click();
     await expect(post.locator('app-channel-receipts')).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/courses/${courseId}`));

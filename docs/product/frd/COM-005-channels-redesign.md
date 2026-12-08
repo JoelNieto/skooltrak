@@ -97,7 +97,7 @@ No new permission. Everything reuses COM-003's.
 - **No migration.** Formatting lives in the existing `body` text.
 - `ChannelSummary` gains, for managers (`null` for members): `reach` (counts, BR .4; the same field as `ChannelDetail`) and `lastPost: { author: CommPerson | null; requiresConfirmation: boolean; stats: ChannelPostStats } | null`; for everyone: `lastPostAuthor` (FR .12), `courseColor`, `courseIcon` (`COURSE` and `ASSIGNMENT`), `schoolName` (BR .5, `null` for organization channels), and `unconfirmedPosts` (managers, `0` for members, BR .6). `lastPostPreview` becomes `plainText()` (BR .2).
 - `ChannelDetail` gains `reach: { students: number | null; parents: number | null } | null` for managers (`null` for members; a side is `null` when the channel has no audience of that kind, BR .4). It is not named `audienceStudents` / `audienceParents`: those are already the channel's on/off settings.
-- `ChannelPost` gains `toAnswer: number` (managers, BR .8).
+- `ChannelPost` gains `toAnswer: number` (managers, BR .8) and `conversations: number` (managers, `PRIVATE` channels: the member conversations under the post, for *"{n} conversaciones"*; `replyCount` counts every reply). Members get `0` for both.
 - `RecentChannelPost` gains `channelScope`, `courseColor`, `courseIcon`, `targetName`, and for managers `stats: ChannelPostStats` and `toAnswer`.
 - New read model `ChannelAttention` for the side panel: `{ toAnswer: { total, items: [{ channelId, channelName, postId, threadUserId, author, preview, createdAt }] }, unconfirmed: [{ channelId, channelName, postId, preview, confirmed, audience, createdAt }] }`.
 - Tenancy and performance: audience counts use the grouped audience query already used for read counts (COM-003 §8), one per page, not one per channel.
@@ -149,7 +149,7 @@ Events / side effects: none new. MOB-002 push and digest use `plainText()` (BR .
 | [COM-005-S03](../slices/COM-005-S03-reply-composer.md) | `lib-composer` for replies and direct messages, who-sees-this line | .8 .9, BR .3 | In review (#217; reaches main with #218) |
 | [COM-005-S04](../slices/COM-005-S04-channels-list.md) | Channels list grouped by level, search, filters, rich rows | .10–.12, BR .5–.7 .10 | In review (#218) |
 | [COM-005-S05](../slices/COM-005-S05-attention-panel.md) | *Esperan tu respuesta* and *Falta confirmar* panel | .13, BR .6 | In review (#219) |
-| [COM-005-S06](../slices/COM-005-S06-channel-page.md) | Channel page: rail, header, per-post meters and *por responder*, member footer | .14–.17, BR .7 .8 | Proposed |
+| [COM-005-S06](../slices/COM-005-S06-channel-page.md) | Channel page: rail, header, per-post meters and *por responder*, member footer | .14–.17, BR .7 .8 | In review (#220) |
 | [COM-005-S07](../slices/COM-005-S07-family-home.md) | *Avisos de la escuela* on student and parent homes, confirm in place | .19 .20, BR .9 | Proposed |
 | [COM-005-S08](../slices/COM-005-S08-admin-home.md) | *Lo último en canales* on the admin home with reading figures | .18, BR .8 | Proposed |
 | [COM-005-S09](../slices/COM-005-S09-forms-editor.md) | `lib-text-editor` fixes and restyle for forms | .21 | Proposed |

@@ -177,6 +177,10 @@ export interface ChannelPost {
   /** Replies the caller can see. */
   replyCount: number;
   stats: ChannelPostStats | null;
+  /** COM-005 BR .8: replies under this post waiting for a manager's answer; `0` for members. */
+  toAnswer: number;
+  /** COM-005 FR .16: member conversations under this post in a `PRIVATE` channel (managers); `0` otherwise. */
+  conversations: number;
   mentions?: MessageMention[];
 }
 

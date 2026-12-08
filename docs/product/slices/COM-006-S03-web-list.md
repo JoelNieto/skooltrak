@@ -69,7 +69,7 @@ Scenario: list states @FR-COM-006.6
 - Server-side search; the list is searched in the browser, over what `GET direct` returns.
 
 ## Done checklist
-- [ ] Acceptance criteria pass: Vitest and `direct-list.after.spec.ts` with the other direct-message e2e specs (to run)
+- [x] Acceptance criteria pass: Vitest, and `direct-list.after.spec.ts` in the full e2e suite (447 passed, 1 conditional skip)
 - [x] No list refetch on choosing a row (`direct.spec.ts`, "Direct list routing")
 - [x] Tokens only; search labelled; `aria-current` kept
 - [x] FRD slice table + `capabilities.md` updated

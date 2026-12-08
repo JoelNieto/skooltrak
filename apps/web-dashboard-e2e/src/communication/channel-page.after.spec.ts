@@ -87,7 +87,8 @@ test.describe('as the teacher, on a wide screen', () => {
     await expect(rail.getByRole('link', { name: 'Todos los canales' })).toHaveAttribute('href', '/communication/channels');
     const current = rail.getByRole('link', { name: new RegExp(CHANNEL) });
     await expect(current).toHaveAttribute('aria-current', 'page');
-    await expect(current).toContainText('1 por responder');
+    // The count is a badge named by its label (the text is just the number).
+    await expect(current.getByLabel('1 por responder')).toBeVisible();
     await expect(rail.locator('[aria-current="page"]')).toHaveCount(1);
   });
 
@@ -98,7 +99,7 @@ test.describe('as the teacher, on a wide screen', () => {
     await expect(header).toContainText(`Grupo · ${data.classGroups.related}`);
     await expect(header).toContainText(/\d+ estudiantes? · \d+ acudientes?/);
     await expect(header).toContainText('Responden acudientes, en privado');
-    await expect(header.getByRole('button', { name: 'Miembros' })).toBeVisible();
+    await expect(header.getByRole('link', { name: 'Miembros' })).toBeVisible();
     await expect(header.getByRole('button', { name: 'Configurar' })).toBeVisible();
   });
 

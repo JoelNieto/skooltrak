@@ -426,7 +426,7 @@ test.describe('the course teacher @FR-ACA-001.27 @BR-ACA-001.19', () => {
     await expect(row).toContainText('Preguntas al docente');
     await row.click();
     const post = page.getByRole('article').first();
-    await post.getByRole('button', { name: /Respuestas/ }).click();
+    await post.getByRole('button', { name: /^1 conversación/ }).click();
     await expect(post).toContainText(QUESTION);
     await expect(post).toContainText(data.relatedStudents[0]);
   });
@@ -459,7 +459,7 @@ test.describe('the course teacher @FR-ACA-001.27 @BR-ACA-001.19', () => {
 
     await row.click();
     const post = page.getByRole('article').first();
-    await post.getByRole('button', { name: /Respuestas/ }).click();
+    await post.getByRole('button', { name: /^1 conversación/ }).click();
     await post.getByRole('textbox', { name: /^Responder a / }).fill('Sí, es fracción mixta. (S20)');
     await post.getByRole('button', { name: 'Enviar' }).click();
 

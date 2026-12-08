@@ -38,6 +38,7 @@ import { RowAvatar as Face, RowSchool, RowStudent } from './message-rows';
   `,
   styles: `
     :host {
+      display: block;
       position: relative;
       flex: none;
       width: var(--avatar-size, 2.5rem);

@@ -98,4 +98,9 @@ describe('RowAvatar (FR-PPL-001.12, COM-006 FR .1-.4)', () => {
     const bare = render({ avatar: { crest: { ...crest, logoUrl: null } } }).nativeElement as HTMLElement;
     expect(bare.querySelector('mob-school-crest')?.textContent?.trim()).toBe('CN');
   });
+
+  it('has a block box, so its size holds outside a flex row (the thread’s avatar slot)', () => {
+    const el = render({ avatar: { initials: 'AP' } }).nativeElement as HTMLElement;
+    expect(getComputedStyle(el).display).toBe('block');
+  });
 });

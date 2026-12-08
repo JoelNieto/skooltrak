@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { Sheet, SheetFooter, SheetSize } from './sheet';
+import { Sheet, SheetFooter, SheetSize, SheetWidth } from './sheet';
 
 // jsdom has no modal <dialog>: a small stand-in with the same open / close / close-event contract.
 beforeAll(() => {
@@ -20,7 +20,7 @@ beforeAll(() => {
   imports: [Sheet, SheetFooter],
   template: `
     <button id="opener" (click)="open.set(true)">Abrir</button>
-    <ui-sheet title="Elegir hijo" [size]="size()" [(open)]="open" (closed)="closedCount = closedCount + 1">
+    <ui-sheet title="Elegir hijo" [size]="size()" [width]="width()" [(open)]="open" (closed)="closedCount = closedCount + 1">
       <p>Contenido</p>
       <div uiSheetFooter><button id="confirm">Confirmar</button></div>
     </ui-sheet>
@@ -28,6 +28,7 @@ beforeAll(() => {
 })
 class Host {
   size = signal<SheetSize>('fit');
+  width = signal<SheetWidth>('default');
   open = signal(false);
   closedCount = 0;
 }
@@ -68,6 +69,14 @@ async function setup(size: SheetSize = 'fit') {
 }
 
 describe('Sheet', () => {
+  it('is the default width unless asked to be wide (600 px dialog from 640 px)', async () => {
+    const { fixture, host, dialog } = await setup();
+    expect(dialog.getAttribute('data-width')).toBe('default');
+    host.width.set('wide');
+    fixture.detectChanges();
+    expect(dialog.getAttribute('data-width')).toBe('wide');
+  });
+
   afterEach(() => {
     vi.useRealTimers();
     document.body.style.overflow = '';

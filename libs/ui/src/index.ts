@@ -65,5 +65,6 @@ export * from './lib/ui/components/avatar-stack';
 export * from './lib/ui/components/option-row';
 export * from './lib/ui/components/selector-pill';
 export * from './lib/ui/components/sheet';
+export * from './lib/ui/components/step-disclosure';
 export * from './lib/ui/patterns/child-switcher-sheet';
 export * from './lib/ui/patterns/recipient-sheet';

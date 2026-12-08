@@ -64,6 +64,8 @@ test.describe('Homeroom teacher read-only course view @FR-ACA-001.18 @BR-ACA-001
         gender: 'MALE',
         address: 'Calle 1',
         phone: '000-0000',
+        // PPL-002 BR .4: every student has a household; this one is the student's own, so no seeded family changes.
+        household: { name: 'Familia E2E aparte', address: 'Calle 1' },
         emergencyContacts: [{ name: 'Contacto E2E', phone: '6000-0000' }],
       },
     });

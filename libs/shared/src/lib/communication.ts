@@ -199,6 +199,25 @@ export interface ChannelReach {
   parents: number | null;
 }
 
+/** COM-005 FR .22: one student or parent with an account that a channel reaches. */
+export interface ChannelMember {
+  userId: string;
+  kind: 'STUDENT' | 'PARENT';
+  name: string;
+  /** Students: their class group's name. */
+  group: string | null;
+  /** Parents: their children inside the channel's audience. */
+  children: { id: string; name: string }[];
+}
+
+/** COM-005 FR .22: a side is `null` when the channel doesn't address it (as in `ChannelReach`). */
+export interface ChannelMembers {
+  channelId: string;
+  channelName: string;
+  students: ChannelMember[] | null;
+  parents: ChannelMember[] | null;
+}
+
 /** COM-005 FR .6: "Llega a 31 estudiantes y 54 acudientes"; `null` when neither side has an audience. */
 export function reachText(reach: ChannelReach | null | undefined): string | null {
   if (!reach) return null;
@@ -250,7 +269,16 @@ export interface RecentChannelPost {
   createdAt: string;
   unread: boolean;
   requiresConfirmation: boolean;
+  /** Whether the caller has confirmed this post. */
   confirmed: boolean;
+  /** COM-005 FR .19: when the caller confirmed it (null when they haven't). */
+  confirmedAt: string | null;
+  /** COM-005 BR .7: the channel's tile; the course colour and icon only on COURSE and ASSIGNMENT channels. */
+  channelScope: ChannelScopeKey;
+  courseColor: CourseColorKey | null;
+  courseIcon: string | null;
+  /** The school, plan, group or course the channel is for. */
+  targetName: string;
 }
 
 /** COM-004: a conversation with one teacher or member of staff, or with a school's inbox. */

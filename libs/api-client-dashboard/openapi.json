@@ -8000,6 +8000,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "studentId",
+            "required": false,
+            "in": "query",
+            "description": "A linked child: only the channels that reach them (BR-COM-005.9)",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -8012,7 +8021,7 @@
             "bearer": []
           }
         ],
-        "summary": "Latest channel posts for home pages (FR-COM-003.16)",
+        "summary": "Latest channel posts for home pages (FR-COM-003.16, COM-005 FR .19)",
         "tags": [
           "communication"
         ]
@@ -8153,6 +8162,35 @@
           }
         ],
         "summary": "Edit a channel or archive it (FR-COM-003.5)",
+        "tags": [
+          "communication"
+        ]
+      }
+    },
+    "/api/v1/communication/channels/{id}/members": {
+      "get": {
+        "operationId": "CommunicationController_channelMembers",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The students and parents with an account a channel reaches, for its managers (COM-005 FR .22)",
         "tags": [
           "communication"
         ]

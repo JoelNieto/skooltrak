@@ -7959,7 +7959,7 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
   }
 
 /**
- * @summary Latest channel posts for home pages (FR-COM-003.16)
+ * @summary Latest channel posts for home pages (FR-COM-003.16, COM-005 FR .19)
  */
  communicationControllerRecent<TData = void>(params?: CommunicationControllerRecentParams, options?: HttpClientBodyOptions): Observable<TData>;
  communicationControllerRecent<TData = void>(params?: CommunicationControllerRecentParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
@@ -8135,6 +8135,40 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
     return this.http.patch<TData>(
       `/api/v1/communication/channels/${id}`,
       updateChannelInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary The students and parents with an account a channel reaches, for its managers (COM-005 FR .22)
+ */
+ communicationControllerChannelMembers<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ communicationControllerChannelMembers<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ communicationControllerChannelMembers<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  communicationControllerChannelMembers<TData = void>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/communication/channels/${id}/members`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/communication/channels/${id}/members`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/communication/channels/${id}/members`,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

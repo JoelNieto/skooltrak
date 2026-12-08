@@ -107,6 +107,12 @@ describe('TeacherHome "Tu día" (HOM-001-S13)', () => {
     await settle();
   }
 
+  it('has no channels card @FR-COM-005.20 @FR-HOM-001.42', async () => {
+    await load(today('10:50'));
+    expect(el().querySelector('app-recent-channel-posts')).toBeNull();
+    http.expectNone((r) => r.url.includes('/communication/channels/recent'));
+  });
+
   it('shows a skeleton while loading', () => {
     expect(card().getAttribute('aria-busy')).toBe('true');
     expect(card().querySelectorAll('[uiSkeleton], .ui-skeleton').length).toBeGreaterThan(0);

@@ -142,11 +142,23 @@ test.describe('The teacher writes a post @FR-COM-005.3 @FR-COM-005.4 @FR-COM-005
     await expect(open).toHaveAttribute('aria-expanded', 'true');
     await expect(open).toHaveAttribute('aria-autocomplete', 'list');
     await open.pressSequentially(KEY.toLowerCase());
-    await open.press('ArrowDown');
-    await expect(open).toHaveAttribute('aria-activedescendant', /.+/);
+    // Earlier specs add assignments to this course, so the prefix can match longer keys too ("-1", "-10").
+    // The list ignores arrows while it loads, so wait until it shows only rows for the typed query.
+    const rows = page.getByRole('listbox', { name: 'Sugerencias' }).getByRole('option');
+    const keyRow = rows.filter({ hasText: new RegExp(`^${KEY},`) });
+    await expect(keyRow).toHaveCount(1);
+    await expect
+      .poll(async () => (await rows.allInnerTexts()).every((r) => r.toUpperCase().startsWith(KEY)))
+      .toBe(true);
+    const names = await rows.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label') ?? el.textContent ?? ''));
+    const index = names.findIndex((n) => n.trim().startsWith(`${KEY},`));
+    expect(index).toBeGreaterThanOrEqual(0);
+    for (let i = 0; i <= index; i++) await open.press('ArrowDown');
+    await expect(open).toHaveAttribute('aria-activedescendant', (await rows.nth(index).getAttribute('id')) ?? /.+/);
     await open.press('Enter');
     await expect(page.getByRole('listbox')).toHaveCount(0);
-    await expect(open).toContainText(KEY);
+    // Exactly KEY, not a longer key it is a prefix of (the trailing space is not compared).
+    await expect(open).toHaveText(KEY);
   });
 
   test('Vista previa shows the draft as members will see it, and goes back @FR-COM-005.5', async ({ page }) => {

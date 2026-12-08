@@ -1,6 +1,7 @@
 import { APIRequestContext, expect, test } from '@playwright/test';
 import { E2E_API_PORT, E2E_MOBILE_PORT } from '../../scripts/e2e-env';
 import { data, E2E_PASSWORD, personas } from '../support/fixtures';
+import { MIN_TAP_TARGET } from '../support/tap-target';
 import { navigateInApp, signIn, transitionsDone } from './mobile-helpers';
 
 /**
@@ -73,7 +74,7 @@ test('Paula taps the chip in the teacher’s message and lands on Ana’s assign
     return { position: getComputedStyle(el).position, height: after.height, content: after.content };
   });
   expect(hit.position).toBe('relative');
-  expect(parseFloat(hit.height)).toBeGreaterThanOrEqual(44);
+  expect(parseFloat(hit.height)).toBeGreaterThanOrEqual(MIN_TAP_TARGET);
 
   // Offline the chip is still there, as last loaded (MOB-003-S06): leave and come back without a connection.
   const conversationUrl = new URL(page.url()).pathname;

@@ -1,6 +1,7 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 import { E2E_API_PORT } from '../../scripts/e2e-env';
 import { data, E2E_PASSWORD, personas } from '../support/fixtures';
+import { MIN_TAP_TARGET } from '../support/tap-target';
 import { signIn } from './mobile-helpers';
 
 /**
@@ -71,8 +72,8 @@ test('Paula types #, searches, picks the assignment, sends, and sees the chip @F
   await expect(row).toBeVisible();
   await expect(row).toContainText(`${KEY} · `);
   // MOB-001: a tap target of at least 44 points.
-  expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-  expect((await sheet.getByRole('button', { name: 'Cancelar' }).boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(MIN_TAP_TARGET);
+  expect((await sheet.getByRole('button', { name: 'Cancelar' }).boundingBox())?.height).toBeGreaterThanOrEqual(MIN_TAP_TARGET);
 
   await search.fill('proyecto');
   await expect(rows).toHaveCount(1);

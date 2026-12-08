@@ -611,6 +611,21 @@ describe('lib-composer (post)', () => {
       expect(editor.view.dom.hasAttribute('aria-expanded')).toBe(false);
     });
 
+    it('the arrow keys wait for the rows: they move nothing while the list loads, then highlight the first', async () => {
+      const { host, focus, settle, editor, key } = await setup();
+      const loading = signal(true);
+      host.mentions.set({ ...fakeSource().source, loading });
+      await focus();
+      editor.commands.insertContent('#mat');
+      await settle();
+      await key('ArrowDown');
+      expect(editor.view.dom.hasAttribute('aria-activedescendant')).toBe(false);
+      loading.set(false);
+      await settle();
+      await key('ArrowDown');
+      expect(editor.view.dom.getAttribute('aria-activedescendant')).toBe(rows()[0].id);
+    });
+
     it('Esc closes the list and leaves #mat as typed; # inside a word never opens it', async () => {
       const { host, focus, settle, editor, key } = await setup();
       host.mentions.set(fakeSource().source);

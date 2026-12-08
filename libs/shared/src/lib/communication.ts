@@ -31,6 +31,14 @@ export type ChannelRole = 'MANAGER' | 'MEMBER';
 export interface CommPerson {
   id: string;
   name: string;
+  /**
+   * COM-006 BR .1: a signed photo URL the caller may see; null when there is none or they may not
+   * (initials). Optional only because channels, the inbox and reports build `CommPerson`s that carry
+   * neither field (about 25 producers); direct conversations always set both.
+   */
+  imageUrl?: string | null;
+  /** COM-006 BR .8: the person's `User.color` (an `hsl(…)` string), mapped to an avatar token by the client; null when unset. */
+  color?: string | null;
 }
 
 export interface ChannelSettings {
@@ -293,7 +301,7 @@ export type DirectConversationKindKey = 'TEACHER' | 'SCHOOL_INBOX';
  * The handler's real name and id never reach the parent.
  */
 export const SCHOOL_STAFF_NAME = 'Personal de la escuela';
-export const SCHOOL_STAFF: CommPerson = { id: 'school-staff', name: SCHOOL_STAFF_NAME };
+export const SCHOOL_STAFF: CommPerson = { id: 'school-staff', name: SCHOOL_STAFF_NAME, imageUrl: null, color: null };
 
 export interface DirectConversationSummary {
   id: string;
@@ -311,8 +319,10 @@ export interface DirectConversationSummary {
   inboxStatus: ParentInboxStatusKey | null;
   /** COM-004 FR .8, SCHOOL_INBOX only: the category's name. */
   category: string | null;
-  school: { id: string; name: string } | null;
-  student: { id: string; name: string } | null;
+  /** COM-006 FR .3: `logoUrl` and `primaryColor` draw the crest a parent sees for the school inbox. */
+  school: { id: string; name: string; logoUrl: string | null; primaryColor: string | null } | null;
+  /** COM-006 FR .2: `group` is the student's current class group; the photo follows BR .1 (null without consent). */
+  student: { id: string; name: string; group: string | null; imageUrl: string | null; color: string | null } | null;
   lastMessageAt: string;
   lastMessagePreview: string | null;
   /** True when the last message came from the counterpart. */

@@ -22,7 +22,7 @@ function conversation(overrides: Partial<DirectConversationDetail> = {}): Direct
     inboxStatus: null,
     category: null,
     school: null,
-    student: { id: 'ana', name: 'Ana E2E' },
+    student: { id: 'ana', name: 'Ana E2E', group: null, imageUrl: null, color: null },
     lastMessageAt: '2026-12-01T10:00:00Z',
     lastMessagePreview: 'Buenos días',
     lastFromCounterpart: true,

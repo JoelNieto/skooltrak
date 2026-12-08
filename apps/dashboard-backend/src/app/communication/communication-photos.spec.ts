@@ -8,22 +8,36 @@ import { ChannelsService } from './channels.service';
 import { DirectService } from './direct.service';
 
 /**
- * PPL-001-S06 (FR .12): communication never carries a student's picture. Names and ids only; clients
- * get a picture, if the viewer may see it, from the resolving avatar endpoints (`AvatarService.getAvatarUrls`).
+ * PPL-001-S06 (FR .12), amended by COM-006 BR .1–.3: communication carries no picture except the direct
+ * messages' `imageUrl` (a signed URL the caller may see), resolved by one file, `direct-avatars.ts`
+ * (tested in `direct-avatars.spec.ts`). Channels, the inbox and every other file still carry names and ids only.
  */
 
 const STUDENT_PHOTO = 'profile-photos/students/st-1/100.jpg';
 const STUDENT_IMAGE = 'avatars/u-student/1.png';
 const LEAK = { image: STUDENT_IMAGE, photoKey: STUDENT_PHOTO, photoUpdatedAt: new Date() };
 
-describe('communication source (FR-PPL-001.12)', () => {
+/** The one communication file that may read or sign a picture (COM-006 BR .3). */
+const AVATAR_RESOLVER = 'direct-avatars.ts';
+
+describe('communication source (FR-PPL-001.12, BR-COM-006.3)', () => {
   const sources = readdirSync(__dirname)
     .filter((f) => f.endsWith('.ts') && !f.endsWith('.spec.ts'))
-    .map((f) => ({ f, text: readFileSync(join(__dirname, f), 'utf8') }));
+    // An import path may name the resolver; only code counts.
+    .map((f) => ({ f, text: readFileSync(join(__dirname, f), 'utf8').replace(/^import .*$/gm, '') }));
 
-  it('never reads, selects or signs an image, photo key or avatar', () => {
-    const offenders = sources.filter(({ text }) => /\b(image|photoKey|photoUpdatedAt|getSignedUrl|presign\w*|avatar\w*)\b/i.test(text)).map((s) => s.f);
+  it('never reads, selects or signs an image, photo key or avatar, except in the direct-messages resolver', () => {
+    const offenders = sources
+      .filter(({ f, text }) => f !== AVATAR_RESOLVER && /\b(image|photoKey|photoUpdatedAt|getSignedUrl|presign\w*|avatar\w*)\b/i.test(text))
+      .map((s) => s.f);
     expect(offenders).toEqual([]);
+  });
+
+  it('keeps the resolver as the single place that does', () => {
+    const resolver = sources.find((s) => s.f === AVATAR_RESOLVER);
+    expect(resolver?.text).toMatch(/photoKey/);
+    const users = sources.filter(({ f, text }) => f !== AVATAR_RESOLVER && /\bDirectAvatarsService\b/.test(text)).map((s) => s.f);
+    expect(users.sort()).toEqual(['communication.module.ts', 'direct.service.ts']);
   });
 
   it('never embeds a whole user or student row', () => {
@@ -99,7 +113,8 @@ describe('channel payloads (FR-PPL-001.12)', () => {
 });
 
 describe('direct payloads (FR-PPL-001.12)', () => {
-  it('carries no picture in a conversation, its messages or its counterpart', async () => {
+  // No resolver is wired, so nothing may reach the payload from the (leaky) rows: only the resolver adds `imageUrl`.
+  it('copies no raw picture, key or consent from a row into a conversation, its messages or its counterpart', async () => {
     const conversation = {
       id: 'D1', organizationId: 'org-1', kind: 'TEACHER', staffUserId: 'u-teacher', parentUserId: 'u-parent', studentId: 'st-1',
       staffLastReadAt: null, parentLastReadAt: null, lastMessageAt: new Date(), school: null, category: null,

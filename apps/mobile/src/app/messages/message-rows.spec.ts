@@ -113,7 +113,7 @@ describe('message rows (FR-MOB-003.4)', () => {
 
   it('labels a school inbox conversation with its subject and status', () => {
     const row = directRow(
-      { ...direct, kind: 'SCHOOL_INBOX', subject: 'Uniformes', inboxStatus: 'IN_PROGRESS', student: null, school: { id: 'south', name: 'Academia Sur' } },
+      { ...direct, kind: 'SCHOOL_INBOX', subject: 'Uniformes', inboxStatus: 'IN_PROGRESS', student: null, school: { id: 'south', name: 'Academia Sur', logoUrl: null, primaryColor: null } },
       [north, south],
     );
     expect(row.context).toBe('Uniformes · En atención');

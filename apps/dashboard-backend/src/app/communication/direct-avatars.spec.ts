@@ -1,0 +1,305 @@
+import { SCHOOL_STAFF } from '@/shared';
+import { NotFoundException } from '@nestjs/common';
+import { noMentions } from './test-mentions';
+
+jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
+
+import { StudentPhotoAccessService } from '../profile-photos/student-photo-access.service';
+import { colorFromId, DirectAvatarsService } from './direct-avatars';
+import { CONVERSATION_NOT_FOUND, DirectService } from './direct.service';
+
+/**
+ * COM-006-S01: avatars in direct messages. The resolver runs for real, over a fake database, with the
+ * real student-photo access rules; only signing is faked (`signed:<key>`).
+ */
+
+const user = (userId: string, role: string, organizationId: string | null = 'org-1') => ({ userId, role, organizationId }) as never;
+const parent = user('u-parent', 'PARENT', null);
+const teacher = user('u-teacher', 'TEACHER');
+const otherTeacher = user('u-other-teacher', 'TEACHER');
+const admin = user('u-admin', 'ORG_ADMIN');
+const foreignAdmin = user('u-foreign-admin', 'ORG_ADMIN', 'org-2');
+const foreignTeacher = user('u-foreign', 'TEACHER', 'org-2');
+
+const person = (id: string) => ({ id, name: id, firstName: id, lastName: '' });
+const PHOTO = 'profile-photos/students/st-1/1.jpg';
+
+interface World {
+  consent: 'GRANTED' | 'PENDING' | 'DENIED' | null;
+  studentPhoto: string | null;
+  users: Record<string, { image: string | null; color: string | null }>;
+  teacherPhotos: Record<string, string | null>;
+  conversations: Array<Record<string, unknown>>;
+  messages: Array<Record<string, unknown>>;
+}
+
+function world(overrides: Partial<World> = {}): World {
+  return {
+    consent: 'PENDING',
+    studentPhoto: PHOTO,
+    users: {
+      'u-teacher': { image: 'https://cdn.example/teacher.png', color: 'hsl(210, 70%, 70%)' },
+      'u-parent': { image: 'https://cdn.example/parent.png', color: 'hsl(10, 70%, 70%)' },
+      'u-handler': { image: 'https://cdn.example/handler.png', color: 'hsl(90, 70%, 70%)' },
+    },
+    teacherPhotos: { 'u-teacher': 'profile-photos/teachers/t-1/1.jpg' },
+    conversations: [],
+    messages: [],
+    ...overrides,
+  };
+}
+
+const baseConversation = (over: Record<string, unknown> = {}) => ({
+  id: 'D1',
+  organizationId: 'org-1',
+  kind: 'TEACHER',
+  staffUserId: 'u-teacher',
+  parentUserId: 'u-parent',
+  studentId: 'st-1',
+  schoolId: null,
+  subject: null,
+  status: 'OPEN',
+  assigneeUserId: null,
+  startedById: 'u-parent',
+  staffLastReadAt: null,
+  parentLastReadAt: null,
+  lastMessageAt: new Date('2026-12-01T10:00:00Z'),
+  staffUser: person('u-teacher'),
+  parentUser: person('u-parent'),
+  school: null,
+  category: null,
+  student: { id: 'st-1', firstName: 'Sofía', fatherName: 'Herrera', schoolId: 'S1' },
+  messages: [{ body: 'Hola', senderId: 'u-parent', createdAt: new Date('2026-12-01T10:00:00Z') }],
+  ...over,
+});
+
+function setup(w: World) {
+  const calls: Record<string, number> = {};
+  const count = (name: string) => (calls[name] = (calls[name] ?? 0) + 1);
+  const prisma = {
+    user: {
+      findMany: jest.fn(async ({ where }) => {
+        count('user.findMany');
+        return (where.id.in as string[]).filter((id) => w.users[id]).map((id) => ({ id, ...w.users[id] }));
+      }),
+    },
+    teacher: {
+      findMany: jest.fn(async ({ where }) => {
+        count('teacher.findMany');
+        return (where.userId.in as string[]).filter((id) => id in w.teacherPhotos).map((userId) => ({ userId, photoKey: w.teacherPhotos[userId] }));
+      }),
+      findFirst: jest.fn(async () => ({ id: 'T1', officeHours: null })),
+    },
+    student: {
+      // The resolver (select has photoKey) and the access rules (select has organizationId) share this table.
+      findMany: jest.fn(async ({ where, select }) => {
+        count('student.findMany');
+        const ids = where.id.in as string[];
+        return ids
+          .filter((id) => id === 'st-1')
+          .map((id) =>
+            select.photoKey
+              ? { id, photoKey: w.studentPhoto, classGroup: { name: '6.° A' }, user: null }
+              : {
+                  id,
+                  organizationId: 'org-1',
+                  userId: null,
+                  parents: select.parents.where.userId === 'u-parent' ? [{ id: 'p1' }] : [],
+                  classGroup: { teacher: { userId: 'u-teacher' } },
+                  photoConsent: w.consent ? { status: w.consent } : null,
+                },
+          );
+      }),
+      count: jest.fn(async () => 1),
+    },
+    courseEnrollment: { findMany: jest.fn(async () => []) },
+    directConversation: {
+      findMany: jest.fn(async () => w.conversations),
+      findFirst: jest.fn(async ({ where }) => {
+        const me = (where.OR as Array<Record<string, string>>).map((o) => Object.values(o)[0]);
+        return w.conversations.find((c) => c['id'] === where.id && (me.includes(c['staffUserId'] as string) || me.includes(c['parentUserId'] as string))) ?? null;
+      }),
+      update: jest.fn(async () => ({})),
+    },
+    directMessage: {
+      findMany: jest.fn(async () => w.messages),
+      count: jest.fn(async () => 0),
+    },
+    directConversationReport: { count: jest.fn(async () => 0) },
+    schoolInboxHandler: { count: jest.fn(async () => 1) },
+  };
+  const avatars = {
+    getPhotoUrl: jest.fn(async (key: string) => `signed:${key}`),
+    getAvatarUrl: jest.fn(async (key: string) => `signed:${key}`),
+  };
+  const storage = { url: jest.fn(async (key: string) => `signed:${key}`) };
+  const access = new StudentPhotoAccessService(prisma as never);
+  const faces = new DirectAvatarsService(prisma as never, avatars as never, access, storage as never);
+  const service = new DirectService(prisma as never, noMentions, undefined, faces);
+  return { service, faces, prisma, calls, avatars };
+}
+
+describe('direct avatars: the counterpart (BR-COM-006.1)', () => {
+  it("shows a teacher's signed official photo to the other participant, else their image, else initials", async () => {
+    const w = world({ conversations: [baseConversation()] });
+    const { service } = setup(w);
+    const [row] = await service.list(parent);
+    expect(row.counterpart).toEqual({ id: 'u-teacher', name: 'u-teacher', imageUrl: 'signed:profile-photos/teachers/t-1/1.jpg', color: 'hsl(210, 70%, 70%)' });
+
+    w.teacherPhotos = {};
+    expect((await service.list(parent))[0].counterpart.imageUrl).toBe('https://cdn.example/teacher.png');
+
+    w.users['u-teacher'] = { image: null, color: null };
+    expect((await service.list(parent))[0].counterpart).toMatchObject({ imageUrl: null, color: null });
+  });
+
+  it("shows a parent's image (a stored key is signed) or initials to the staff side", async () => {
+    const w = world({ conversations: [baseConversation()] });
+    const { service } = setup(w);
+    expect((await service.list(teacher))[0].counterpart).toMatchObject({ id: 'u-parent', imageUrl: 'https://cdn.example/parent.png', color: 'hsl(10, 70%, 70%)' });
+    w.users['u-parent'].image = 'avatars/u-parent/1.png';
+    expect((await service.list(teacher))[0].counterpart.imageUrl).toBe('signed:avatars/u-parent/1.png');
+    w.users['u-parent'].image = null;
+    expect((await service.list(teacher))[0].counterpart.imageUrl).toBeNull();
+  });
+
+  it('carries the sender picture on every message of the thread', async () => {
+    const w = world({
+      conversations: [baseConversation()],
+      messages: [{ id: 'M1', body: 'Hola', senderId: 'u-teacher', createdAt: new Date(), sender: person('u-teacher'), mentions: [] }],
+    });
+    const { service } = setup(w);
+    const detail = await service.get(parent, 'D1');
+    expect(detail.messages[0].sender).toMatchObject({ id: 'u-teacher', imageUrl: 'signed:profile-photos/teachers/t-1/1.jpg' });
+  });
+});
+
+describe("direct avatars: the student's photo follows consent (BR-COM-006.1, BR-PPL-001.8)", () => {
+  const studentFor = async (caller: never, w: World) => {
+    const { service } = setup(w);
+    return (await service.list(caller))[0].student;
+  };
+  const conv = () => [baseConversation({ staffUserId: 'u-teacher' })];
+
+  it("gives a guardian the photo whatever the consent, from any organization", async () => {
+    for (const consent of ['GRANTED', 'PENDING', 'DENIED', null] as const) {
+      expect((await studentFor(parent, world({ consent, conversations: conv() })))?.imageUrl).toBe(`signed:${PHOTO}`);
+    }
+  });
+
+  it("gives the organization's admin the photo whatever the consent, and an admin of another organization none", async () => {
+    const adminConv = [baseConversation({ staffUserId: 'u-admin', staffUser: person('u-admin') })];
+    expect((await studentFor(admin, world({ consent: 'DENIED', conversations: adminConv })))?.imageUrl).toBe(`signed:${PHOTO}`);
+    const foreign = [baseConversation({ staffUserId: 'u-foreign-admin', staffUser: person('u-foreign-admin') })];
+    expect((await studentFor(foreignAdmin, world({ consent: 'GRANTED', conversations: foreign })))?.imageUrl).toBeNull();
+  });
+
+  it("gives the student's teacher the photo only with consent Autorizado", async () => {
+    expect((await studentFor(teacher, world({ consent: 'GRANTED', conversations: conv() })))?.imageUrl).toBe(`signed:${PHOTO}`);
+    for (const consent of ['PENDING', 'DENIED', null] as const) {
+      expect((await studentFor(teacher, world({ consent, conversations: conv() })))?.imageUrl).toBeNull();
+    }
+  });
+
+  it('gives a teacher with no relationship to the student none, even with consent', async () => {
+    const other = [baseConversation({ staffUserId: 'u-other-teacher', staffUser: person('u-other-teacher') })];
+    expect((await studentFor(otherTeacher, world({ consent: 'GRANTED', conversations: other })))?.imageUrl).toBeNull();
+  });
+
+  it('sends no photo when the student has none, and a stable colour and the group either way', async () => {
+    const s = await studentFor(parent, world({ studentPhoto: null, conversations: conv() }));
+    expect(s).toEqual({ id: 'st-1', name: 'Sofía Herrera', group: '6.° A', imageUrl: null, color: colorFromId('st-1') });
+    expect(colorFromId('st-1')).toMatch(/^hsl\(\d+, 70%, 70%\)$/);
+  });
+
+  it('never puts the raw key in the payload', async () => {
+    const { service } = setup(world({ consent: 'GRANTED', conversations: conv() }));
+    const text = JSON.stringify(await service.list(teacher));
+    expect(text).not.toContain('"profile-photos/');
+  });
+});
+
+describe('direct avatars: the school inbox stays anonymous for parents (BR-COM-006.2)', () => {
+  const inbox = () =>
+    baseConversation({
+      kind: 'SCHOOL_INBOX',
+      staffUserId: null,
+      staffUser: null,
+      schoolId: 'S1',
+      subject: 'Certificado de notas',
+      assigneeUserId: 'u-handler',
+      school: { id: 'S1', name: 'Colegio San Agustín', logo: 'logos/s1.png', primaryColor: '#123456' },
+      category: { name: 'Documentos' },
+    });
+  const reply = { id: 'M2', body: 'Se lo enviamos mañana.', senderId: 'u-handler', createdAt: new Date(), sender: person('u-handler'), mentions: [] };
+  const own = { id: 'M1', body: 'Hola', senderId: 'u-parent', createdAt: new Date(), sender: person('u-parent'), mentions: [] };
+
+  it('lists the school, with its crest, and no handler', async () => {
+    const w = world({ conversations: [inbox()] });
+    const { service, prisma } = setup(w);
+    const [row] = await service.list(parent);
+    expect(row.counterpart).toEqual(SCHOOL_STAFF);
+    expect(row.school).toEqual({ id: 'S1', name: 'Colegio San Agustín', logoUrl: 'signed:logos/s1.png', primaryColor: '#123456' });
+    const text = JSON.stringify(row);
+    for (const leak of ['u-handler', 'handler.png', 'hsl(90']) expect(text).not.toContain(leak);
+    // Nobody but the parent's own side is even looked up.
+    expect(JSON.stringify(prisma.user.findMany.mock.calls)).not.toContain('u-handler');
+  });
+
+  it('opens it with the handler as the school: no id, name, image or colour', async () => {
+    // Newest first, as the query returns them.
+    const w = world({ conversations: [inbox()], messages: [reply, own] });
+    const { service, prisma } = setup(w);
+    const detail = await service.get(parent, 'D1');
+    expect(detail.counterpart).toEqual(SCHOOL_STAFF);
+    expect(detail.messages.map((m) => m.sender)).toEqual([expect.objectContaining({ id: 'u-parent', imageUrl: 'https://cdn.example/parent.png' }), SCHOOL_STAFF]);
+    const text = JSON.stringify(detail);
+    for (const leak of ['u-handler', 'handler.png', 'hsl(90']) expect(text).not.toContain(leak);
+    expect(JSON.stringify(prisma.user.findMany.mock.calls)).not.toContain('u-handler');
+    expect(detail.school?.logoUrl).toBe('signed:logos/s1.png');
+  });
+});
+
+describe('direct avatars: one batch per kind (BR-COM-006.3)', () => {
+  const many = (n: number) =>
+    Array.from({ length: n }, (_, i) =>
+      baseConversation({
+        id: `D${i}`,
+        parentUserId: `u-p${i}`,
+        parentUser: person(`u-p${i}`),
+        studentId: `st-${i}`,
+        student: { id: `st-${i}`, firstName: 'A', fatherName: `B${i}`, schoolId: 'S1' },
+        school: { id: 'S1', name: 'Colegio', logo: 'logos/s1.png', primaryColor: null },
+      }),
+    );
+
+  it('runs the same queries for 1 conversation and for 50, one per kind', async () => {
+    const one = setup(world({ conversations: many(1) }));
+    await one.service.list(teacher);
+    const fifty = setup(world({ conversations: many(50) }));
+    await fifty.service.list(teacher);
+    expect(fifty.calls['user.findMany']).toBe(1);
+    expect(fifty.calls['teacher.findMany']).toBe(1);
+    expect(fifty.calls['student.findMany']).toBe(one.calls['student.findMany']);
+    expect(fifty.prisma.courseEnrollment.findMany.mock.calls.length).toBe(one.prisma.courseEnrollment.findMany.mock.calls.length);
+    // Every student id and every user id of the page rides in that one query.
+    expect((fifty.prisma.user.findMany.mock.calls[0] as unknown[][])[0]).toMatchObject({ where: { id: { in: expect.arrayContaining(['u-p0', 'u-p49']) } } });
+    expect(fifty.prisma.user.findMany.mock.calls[0][0].where.id.in).toHaveLength(50);
+  });
+
+  it('asks for nothing when no conversation has a person, student or school', async () => {
+    const { service, calls } = setup(world({ conversations: [] }));
+    await service.list(teacher);
+    expect(calls).toEqual({});
+  });
+});
+
+describe('direct avatars: tenancy is unchanged', () => {
+  it('answers 404 to a teacher of another organization opening the conversation', async () => {
+    const { service, prisma } = setup(world({ conversations: [baseConversation()] }));
+    await expect(service.get(foreignTeacher, 'D1')).rejects.toThrow(new NotFoundException(CONVERSATION_NOT_FOUND));
+    // And nothing was resolved for them.
+    expect(prisma.user.findMany).not.toHaveBeenCalled();
+    expect(prisma.student.findMany).not.toHaveBeenCalled();
+  });
+});

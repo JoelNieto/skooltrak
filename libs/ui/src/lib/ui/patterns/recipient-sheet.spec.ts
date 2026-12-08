@@ -1,6 +1,15 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { foldText, RecipientChild, RecipientChoice, RecipientSheet, RecipientState, SheetRecipient, teachesText } from './recipient-sheet';
+import {
+  foldText,
+  RecipientChild,
+  RecipientChoice,
+  RecipientPhase,
+  RecipientSheet,
+  RecipientState,
+  SheetRecipient,
+  teachesText,
+} from './recipient-sheet';
 
 // jsdom has no modal <dialog>: a small stand-in with the same open / close / close-event contract.
 beforeAll(() => {
@@ -18,7 +27,14 @@ beforeAll(() => {
 const SA = { id: 'sa', name: 'Colegio San Agustín' };
 const SOFIA: RecipientChild = { id: 's1', name: 'Sofía Herrera', group: '4.° B', school: SA, colorIndex: 0 };
 const MATEO: RecipientChild = { id: 's2', name: 'Mateo Herrera', group: null, school: SA, colorIndex: 1 };
-const TOMAS: SheetRecipient = { id: 'tomas', kind: 'teacher', name: 'Tomás Docente', homeroomOf: '4.° B', courses: ['Matemáticas'], officeHours: 'Martes 2:00 p. m.' };
+const TOMAS: SheetRecipient = {
+  id: 'tomas',
+  kind: 'teacher',
+  name: 'Tomás Docente',
+  homeroomOf: '4.° B',
+  courses: ['Matemáticas'],
+  officeHours: 'Martes 2:00 p. m.',
+};
 const OLGA: SheetRecipient = { id: 'olga', kind: 'teacher', name: 'Olga Docente', courses: ['Ciencias'] };
 const SCHOOL: SheetRecipient = { id: 'school-sa', kind: 'school', name: 'Colegio San Agustín' };
 
@@ -32,10 +48,18 @@ const SCHOOL: SheetRecipient = { id: 'school-sa', kind: 'school', name: 'Colegio
       [recipient]="preChosen()"
       [state]="state()"
       [offline]="offline()"
+      [phase]="phase()"
+      [error]="error()"
+      [sendDisabled]="sendDisabled()"
+      [sending]="sending()"
       [(open)]="open"
       (confirm)="confirmed.push($event)"
       (retry)="retries = retries + 1"
-    />
+      (changeRecipient)="phase.set('choose')"
+      (send)="sent = sent + 1"
+    >
+      <div uiRecipientMessage data-testid="message-fields"><textarea name="body" aria-label="Mensaje"></textarea></div>
+    </ui-recipient-sheet>
   `,
 })
 class Host {
@@ -46,8 +70,13 @@ class Host {
   state = signal<RecipientState>('ready');
   offline = signal(false);
   open = signal(true);
+  phase = signal<RecipientPhase>('choose');
+  error = signal<string | null>(null);
+  sendDisabled = signal(false);
+  sending = signal(false);
   confirmed: RecipientChoice[] = [];
   retries = 0;
+  sent = 0;
 }
 
 function setup(configure?: (host: Host) => void) {
@@ -70,7 +99,12 @@ function setup(configure?: (host: Host) => void) {
 afterEach(() => vi.useRealTimers());
 
 const many = (n: number): SheetRecipient[] =>
-  Array.from({ length: n }, (_, i) => ({ id: `t${i}`, kind: 'teacher' as const, name: `Docente ${i}`, courses: [`Materia ${i}`] }));
+  Array.from({ length: n }, (_, i) => ({
+    id: `t${i}`,
+    kind: 'teacher' as const,
+    name: `Docente ${i}`,
+    courses: [`Materia ${i}`],
+  }));
 
 describe('RecipientSheet', () => {
   it('folds accents and case', () => {
@@ -83,7 +117,7 @@ describe('RecipientSheet', () => {
     expect(teachesText(OLGA)).toBe('Ciencias');
   });
 
-  it('@FR-COM-006.1 @FR-COM-006.3 draws a teacher\'s photo and the school\'s logo, else initials; a failed photo shows initials', () => {
+  it("@FR-COM-006.1 @FR-COM-006.3 draws a teacher's photo and the school's logo, else initials; a failed photo shows initials", () => {
     const { el, rows, fixture } = setup((h) =>
       h.recipients.set([
         { ...TOMAS, imageUrl: 'https://cdn.test/tomas.jpg' },
@@ -109,15 +143,21 @@ describe('RecipientSheet', () => {
     expect(el.querySelector('dialog')?.getAttribute('data-size')).toBe('expandable');
   });
 
-  it('shows Sobre with one pill per child and the chosen child\'s group and school, only with several', () => {
+  it("shows Sobre with one pill per child and the chosen child's group and school, only with several", () => {
     const { el, host, fixture } = setup();
     const pills = [...el.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')];
-    expect(pills.map((p) => p.textContent?.trim())).toEqual(['SH Sofía', 'MH Mateo'].map((t) => expect.stringContaining(t.split(' ')[1])));
+    expect(pills.map((p) => p.textContent?.trim())).toEqual(
+      ['SH Sofía', 'MH Mateo'].map((t) => expect.stringContaining(t.split(' ')[1])),
+    );
     expect(pills[0].getAttribute('aria-pressed')).toBe('true');
-    expect(el.querySelector('[data-testid="recipient-child-detail"]')?.textContent?.trim()).toBe('4.° B · Colegio San Agustín');
+    expect(el.querySelector('[data-testid="recipient-child-detail"]')?.textContent?.trim()).toBe(
+      '4.° B · Colegio San Agustín',
+    );
     host.child.set('s2');
     fixture.detectChanges();
-    expect(el.querySelector('[data-testid="recipient-child-detail"]')?.textContent?.trim()).toBe('Sin grupo · Colegio San Agustín');
+    expect(el.querySelector('[data-testid="recipient-child-detail"]')?.textContent?.trim()).toBe(
+      'Sin grupo · Colegio San Agustín',
+    );
     TestBed.resetTestingModule();
     const one = setup((h) => h.children.set([SOFIA]));
     expect(one.el.querySelector('button[aria-pressed]')).toBeNull();
@@ -169,14 +209,14 @@ describe('RecipientSheet', () => {
     expect(confirm().textContent?.trim()).toBe('Escribir a la escuela');
   });
 
-  it('confirming emits the child and the recipient and closes; closing otherwise emits nothing', async () => {
+  it('confirming emits the child and the recipient and leaves the sheet to the app; closing otherwise emits nothing', async () => {
     const a = setup();
     a.rows()[0].click();
     a.fixture.detectChanges();
     a.confirm().click();
     await a.settle();
     expect(a.host.confirmed).toEqual([{ childId: 's1', recipient: TOMAS }]);
-    expect(a.host.open()).toBe(false);
+    expect(a.host.open()).toBe(true);
     TestBed.resetTestingModule();
     const b = setup();
     b.rows()[0].click();
@@ -217,7 +257,7 @@ describe('RecipientSheet', () => {
     expect(confirm().textContent?.trim()).toBe('Escribir a Olga Docente');
   });
 
-  it('keeps the choice while the new child\'s list loads, then resolves it', () => {
+  it("keeps the choice while the new child's list loads, then resolves it", () => {
     const { rows, host, fixture, confirm } = setup();
     rows()[1].click(); // Olga
     fixture.detectChanges();
@@ -298,7 +338,9 @@ describe('RecipientSheet', () => {
       h.state.set('error');
       h.recipients.set([]);
     });
-    const retry = [...failed.el.querySelectorAll('button')].find((b) => b.textContent?.includes('Reintentar')) as HTMLButtonElement;
+    const retry = [...failed.el.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Reintentar'),
+    ) as HTMLButtonElement;
     retry.click();
     expect(failed.host.retries).toBe(1);
   });
@@ -309,5 +351,92 @@ describe('RecipientSheet', () => {
       'Por ahora no hay docentes ni personal de la escuela a quien escribir sobre este hijo.',
     );
     expect(confirm().disabled).toBe(true);
+  });
+
+  describe('write phase (COM-006 FR .13)', () => {
+    const para = (el: HTMLElement) => el.querySelector('[data-testid="recipient-para"]');
+    const send = (el: HTMLElement) =>
+      el.querySelector<HTMLButtonElement>('[data-testid="recipient-send"]') as HTMLButtonElement;
+
+    function write(configure?: (host: Host) => void) {
+      return setup((h) => {
+        h.preChosen.set('tomas');
+        h.phase.set('write');
+        configure?.(h);
+      });
+    }
+
+    it('@FR-COM-006.13 folds the list to "Para · avatar nombre · Cambiar" and shows the app\'s message fields', () => {
+      const { el, rows, confirm } = write();
+      expect(rows()).toHaveLength(0);
+      expect(el.querySelector('button[aria-pressed]')).toBeNull();
+      expect(confirm()).toBeNull();
+      expect(para(el)?.textContent).toContain('Para');
+      expect(el.querySelector('[data-testid="recipient-para-name"]')?.textContent?.trim()).toBe('Tomás Docente');
+      expect(para(el)?.querySelector('ui-avatar')?.textContent?.trim()).toBe('TD');
+      expect(el.querySelector('[data-testid="message-fields"] textarea')).not.toBeNull();
+    });
+
+    it('@FR-COM-006.13 the school is a square crest named "Personal de la escuela · …"', () => {
+      const { el } = setup((h) => {
+        h.preChosen.set('school-sa');
+        h.phase.set('write');
+      });
+      expect(para(el)?.querySelector('ui-avatar')?.classList.contains('ui-avatar--square')).toBe(true);
+      expect(el.querySelector('[data-testid="recipient-para-name"]')?.textContent?.trim()).toBe(
+        'Personal de la escuela · Colegio San Agustín',
+      );
+    });
+
+    it('@FR-COM-006.13 the footer is Enviar, disabled until the message is valid, and emits send', () => {
+      const { el, host, fixture } = write((h) => h.sendDisabled.set(true));
+      expect(send(el).textContent?.trim()).toBe('Enviar');
+      expect(send(el).disabled).toBe(true);
+      host.sendDisabled.set(false);
+      fixture.detectChanges();
+      send(el).click();
+      expect(host.sent).toBe(1);
+    });
+
+    it('@BR-COM-006.7 busy sending: Enviar is disabled and cannot send twice', () => {
+      const { el, host } = write((h) => h.sending.set(true));
+      expect(send(el).disabled).toBe(true);
+      expect(send(el).getAttribute('aria-busy')).toBe('true');
+      send(el).click();
+      expect(host.sent).toBe(0);
+    });
+
+    it('@BR-COM-006.7 shows the error as an alert above the button, and none in the choose phase', () => {
+      const { el, host, fixture } = write((h) => h.error.set('No se pudo enviar. Intenta de nuevo.'));
+      const alert = el.querySelector('[data-testid="recipient-error"]');
+      expect(alert?.getAttribute('role')).toBe('alert');
+      expect(alert?.textContent).toContain('No se pudo enviar. Intenta de nuevo.');
+      host.phase.set('choose');
+      fixture.detectChanges();
+      expect(el.querySelector('[data-testid="recipient-error"]')).toBeNull();
+    });
+
+    it('@FR-MOB-005.16 offline: Enviar is disabled with the reason', () => {
+      const { el } = write((h) => h.offline.set(true));
+      expect(send(el).disabled).toBe(true);
+      expect(el.querySelector('[data-testid="recipient-offline"]')?.textContent).toContain(
+        'Sin conexión: podrás hacerlo cuando vuelvas a tener señal.',
+      );
+    });
+
+    it('@FR-COM-006.13 Cambiar goes back to the list with the choice kept, and the typed text survives', () => {
+      const { el, host, fixture, rows, confirm } = write();
+      const box = el.querySelector('textarea') as HTMLTextAreaElement;
+      box.value = 'Hola profe';
+      (el.querySelector('[data-testid="recipient-change"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(host.phase()).toBe('choose');
+      expect(rows()).toHaveLength(3);
+      expect(rows()[0].getAttribute('aria-checked')).toBe('true');
+      expect(confirm().textContent?.trim()).toBe('Escribir a Tomás Docente');
+      host.phase.set('write');
+      fixture.detectChanges();
+      expect((el.querySelector('textarea') as HTMLTextAreaElement).value).toBe('Hola profe');
+    });
   });
 });

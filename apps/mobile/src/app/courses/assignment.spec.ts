@@ -87,7 +87,8 @@ describe('AssignmentPage (MOB-003-S08)', () => {
   it('@FR-MOB-003.15 Escribir opens Nuevo mensaje on the child and teacher, about the assignment', async () => {
     const el = await render(assignment());
     const href = el.querySelector('[data-testid="assignment-write"]')?.getAttribute('href') ?? '';
-    expect(href).toContain('/messages/new?');
+    expect(href).toMatch(/^\/messages\?/);
+    expect(href).toContain('escribir=1');
     expect(href).toContain('forChild=ana');
     expect(href).toContain('toTeacher=user-luis');
     expect(decodeURIComponent(href)).toContain('about=Taller de fracciones');

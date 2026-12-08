@@ -9,6 +9,8 @@
 | **Estimate** | 2 days |
 | **Depends on** | [MOB-005-S01](MOB-005-S01-sheet-primitives.md) (`ui-sheet`, `ui-option-row`, `ui-avatar`), [MOB-005-S02](MOB-005-S02-child-switcher-sheet.md) (the first `patterns/` component and the story kit) |
 
+> **Superseded by [COM-006-S06](COM-006-S06-phone-sheet-message.md):** the full-screen composer (`/messages/new`, `new-message.ts`) described below is retired; the first message is written in the sheet and the old address redirects to Mensajes. What follows is the history of this slice.
+
 ## User-visible outcome
 As Paula, I tap *Escribir* in Mensajes, or on a course's teacher card, and a sheet titled *"Nuevo mensaje"* opens. With two or more children it starts with **Sobre**: one pill per child, on the child Inicio last showed. Under it I see that child's teachers (what they teach, when they take visitors) and, if the school's inbox has a handler, *Personal de la escuela*. I pick one, the button reads *"Escribir a Tomás Docente"*, and a full-screen composer opens with them in its bar. From the teacher card the child and the teacher are already chosen, so it is one tap more.
 

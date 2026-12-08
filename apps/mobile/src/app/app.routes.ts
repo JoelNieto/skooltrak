@@ -1,4 +1,5 @@
-import { Route } from '@angular/router';
+import { inject } from '@angular/core';
+import { Route, Router } from '@angular/router';
 import {
   activeSchoolGuard,
   familyGuard,
@@ -95,9 +96,17 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./messages/messages').then((m) => m.Messages),
       },
       {
+        // COM-006 BR .7: the full-screen composer is retired. An old address (or MOB-003-S08's link) opens the
+        // sheet on Mensajes, carrying the child, the teacher and the note when they are in the query.
         path: 'messages/new',
-        title: 'Nuevo mensaje · Skooltrak',
-        loadComponent: () => import('./messages/new-message').then((m) => m.NewMessage),
+        redirectTo: ({ queryParams }) => {
+          const carried: Record<string, string> = { escribir: '1' };
+          for (const name of ['forChild', 'toTeacher', 'about']) {
+            const value = queryParams[name];
+            if (typeof value === 'string' && value) carried[name] = value;
+          }
+          return inject(Router).createUrlTree(['/messages'], { queryParams: carried });
+        },
       },
       {
         path: 'messages/channels/:id',

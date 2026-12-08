@@ -1,13 +1,14 @@
 import { expect, test } from '@playwright/test';
 import { data, personas } from '../support/fixtures';
 import { MIN_TAP_TARGET } from '../support/tap-target';
-import { aboutPill, openRecipientSheet, signIn } from './mobile-helpers';
+import { aboutPill, navigateInApp, openRecipientSheet, signIn } from './mobile-helpers';
 
 /**
- * MOB-005-S03: *Escribir* picks the child and the recipient in a sheet, then opens the composer.
+ * MOB-005-S03: *Escribir* picks the child and the recipient in a sheet; COM-006-S06: the first message
+ * is then written in the same sheet (the full-screen /messages/new composer is retired).
  * Paula has Ana and Beto in 7°A at Colegio E2E; Tomás teaches Ana and the office's inbox has a handler
- * once the *after* specs ran. Read-only: nothing is sent (the composers are opened, not submitted).
- * docs/product/slices/MOB-005-S03-recipient-sheet.md
+ * once the *after* specs ran. Read-only: nothing is sent (the sheet is filled in, not submitted).
+ * docs/product/slices/MOB-005-S03-recipient-sheet.md, docs/product/slices/COM-006-S06-phone-sheet-message.md
  */
 const ana = data.relatedStudents[0];
 const beto = data.relatedStudents[1];
@@ -110,7 +111,7 @@ test('closing the sheet by Cerrar, the backdrop or Escape sends and opens nothin
   await expect(page).toHaveURL(/\/messages$/);
 });
 
-test('the school opens the composer full screen with its category and subject, and back returns to Mensajes @FR-MOB-005.15', async ({
+test('the school is written to in the sheet, with its category and subject; Cambiar returns to the list @FR-MOB-005.15 @FR-COM-006.13 @BR-COM-006.7', async ({
   page,
 }) => {
   await mensajes(page);
@@ -122,18 +123,49 @@ test('the school opens the composer full screen with its category and subject, a
   await expect(office).toContainText('Pagos, documentos, horarios, transporte…');
   await office.click();
   await sheet.getByRole('button', { name: 'Escribir a la escuela' }).click();
-  await expect(sheet).toBeHidden();
 
-  await expect(page).toHaveURL(/\/messages\/new\?/);
-  await expect(page.getByTestId('new-message').getByRole('heading', { level: 1 })).toContainText('Personal de la escuela');
-  await expect(page.getByRole('group', { name: 'Categoría' })).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Asunto' })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Secciones' })).toHaveCount(0);
-  await page.getByRole('textbox', { name: 'Mensaje' }).fill('Texto sin enviar');
+  // Still the sheet, on Mensajes: the list folded to "Para · …", the message fields and Enviar.
+  await expect(sheet).toBeVisible();
+  await expect(page).toHaveURL(/\/messages$/);
+  await expect(sheet.getByTestId('recipient-para')).toContainText('Para');
+  await expect(sheet.getByTestId('recipient-para-name')).toContainText('Personal de la escuela');
+  await expect(sheet.getByRole('radio', { name: /^Personal de la escuela/ })).toHaveCount(0);
+  await expect(sheet.getByRole('radiogroup', { name: 'Categoría' })).toBeVisible();
+  await expect(sheet.getByRole('textbox', { name: 'Asunto' })).toBeVisible();
+  await expect(sheet.getByText('Te responde el personal de la escuela.')).toBeVisible();
+  const message = sheet.getByRole('textbox', { name: 'Mensaje' });
+  await message.fill('Texto sin enviar');
+  const send = sheet.getByTestId('recipient-send');
+  await expect(send).toHaveText('Enviar');
+  await expect(send).toBeDisabled(); // no category or subject yet
+  expect((await send.boundingBox())?.height).toBeGreaterThanOrEqual(MIN_TAP_TARGET);
+  await sheet.getByRole('radiogroup', { name: 'Categoría' }).getByRole('radio').first().click();
+  await sheet.getByRole('textbox', { name: 'Asunto' }).fill('Constancia de estudios');
+  await expect(send).toBeEnabled();
 
-  await page.getByRole('link', { name: 'Volver a Mensajes' }).click();
+  // Cambiar goes back to the list with the school chosen; writing again finds the text.
+  const change = sheet.getByRole('button', { name: 'Cambiar' });
+  expect((await change.boundingBox())?.height).toBeGreaterThanOrEqual(MIN_TAP_TARGET);
+  await change.click();
+  await expect(sheet.getByRole('radio', { name: /^Personal de la escuela/ })).toHaveAttribute('aria-checked', 'true');
+  await sheet.getByRole('button', { name: 'Escribir a la escuela' }).click();
+  await expect(message).toHaveValue('Texto sin enviar');
+  await expect(sheet.getByRole('textbox', { name: 'Asunto' })).toHaveValue('Constancia de estudios');
+  await expect(page).toHaveURL(/\/messages$/);
+});
+
+test('the retired /messages/new address opens Mensajes with the sheet @BR-COM-006.7', async ({ page }) => {
+  await mensajes(page);
+  await navigateInApp(page, '/messages/new');
+  const sheet = page.getByRole('dialog', { name: 'Nuevo mensaje' });
+  await expect(sheet).toBeVisible();
   await expect(page).toHaveURL(/\/messages$/);
   await expect(page.getByTestId('messages')).toBeVisible();
+  // The full-screen composer is gone: arriving there shows the recipient list in the sheet over
+  // Mensajes (the tab bar stays under it), with no message box until a recipient is chosen.
+  await expect(page.getByTestId('new-message')).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'Mensaje' })).toHaveCount(0);
+  await expect(sheet.getByTestId('recipient-confirm')).toBeDisabled();
 });
 
 test('without a connection the sheet still opens, with the button off and why @FR-MOB-005.16', async ({ page, context }) => {

@@ -135,7 +135,7 @@ import { refreshable } from '../core/screen-refresh';
               <span class="sub">¿Dudas sobre la tarea?</span>
             </span>
             @if (a.teacherUserId) {
-              <a uiButton variant="secondary" size="sm" routerLink="/messages/new" [queryParams]="writeParams()" data-testid="assignment-write">
+              <a uiButton variant="secondary" size="sm" routerLink="/messages" [queryParams]="writeParams()" data-testid="assignment-write">
                 <ui-icon name="message-circle" />
                 Escribir
               </a>
@@ -470,11 +470,11 @@ export class AssignmentPage {
     const score = this.#value()?.score;
     return score === null || score === undefined ? '—' : gradeText(score);
   });
-  /** *Escribir* opens Nuevo mensaje on this child and teacher, about this assignment (FR-MOB-003.14). */
+  /** *Escribir* opens Mensajes' Nuevo mensaje sheet on this child and teacher, about this assignment (FR-MOB-003.14, COM-006 FR .13). */
   protected readonly avatarOf = teacherAvatar;
   protected readonly writeParams = computed(() => {
     const a = this.#value();
-    return a ? { forChild: a.student.id, toTeacher: a.teacherUserId, about: a.title } : {};
+    return a ? { escribir: 1, forChild: a.student.id, toTeacher: a.teacherUserId, about: a.title } : {};
   });
 
   readonly #colorKey = computed(() => {

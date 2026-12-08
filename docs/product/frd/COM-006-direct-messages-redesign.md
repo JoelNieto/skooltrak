@@ -129,6 +129,6 @@ Events / side effects: none new.
 | [COM-006-S02](../slices/COM-006-S02-avatars-phone.md) | Avatars in the phone app (rows, bar, thread, recipient sheet) | .1–.4 .12, BR .3 | Done (#233) |
 | [COM-006-S03](../slices/COM-006-S03-web-list.md) | Web list search and *Todas · Sin leer · Por responder*; `ui-person-row` | .5 .6 | Done (#234) |
 | [COM-006-S04](../slices/COM-006-S04-web-details-dialogs.md) | Web *Detalles* side panel, *Reportar* dialog, *Preferencias* dialog | .7–.9 .11, BR .4–.6 | Done (#235) |
-| [COM-006-S05](../slices/COM-006-S05-web-new-message.md) | Web *Nuevo mensaje* dialog with folding steps (parent and staff); `ui-step-disclosure` | .10 .11, BR .4 | In review |
-| COM-006-S06 | Phone: first message written in the recipient sheet; `/messages/new` retired (amends FR-MOB-005.15) | .13, BR .7 | Proposed |
+| [COM-006-S05](../slices/COM-006-S05-web-new-message.md) | Web *Nuevo mensaje* dialog with folding steps (parent and staff); `ui-step-disclosure` | .10 .11, BR .4 | Done (#236) |
+| [COM-006-S06](../slices/COM-006-S06-phone-sheet-message.md) | Phone: first message written in the recipient sheet; `/messages/new` retired (amends FR-MOB-005.15) | .13, BR .7 | In review |
 | COM-006-S07 | Phone: *Detalles* sheet with *Reportar* inside | .14, BR .6 | Proposed |

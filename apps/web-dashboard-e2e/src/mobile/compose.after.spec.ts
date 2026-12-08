@@ -173,7 +173,7 @@ test('Paula replies under a channel post where parents may reply, and nowhere el
   await expect(quiet.getByRole('button', { name: /Responder/ })).toHaveCount(0);
 });
 
-test('Escribir: Paula picks Ana and one of her teachers in the sheet, and the conversation opens ready to write @FR-MOB-003.14 @FR-MOB-005.15', async ({
+test('Escribir: Paula picks Ana and one of her teachers in the sheet, and the conversation opens ready to write @FR-MOB-003.14 @FR-MOB-005.15 @FR-COM-006.13', async ({
   page,
 }) => {
   const message = '¿Podemos hablar del taller de Ana? (MOB-003-S03)';
@@ -195,7 +195,71 @@ test('Escribir: Paula picks Ana and one of her teachers in the sheet, and the co
   await expect(page.getByRole('log', { name: 'Mensajes' }).locator('[data-message]').last()).toContainText(message);
 });
 
-test('Escribir: Paula writes to the school’s office with a category and a subject @FR-MOB-003.14 @FR-MOB-005.15', async ({
+test('Escribir: Paula writes to Olga about Beto, a conversation that does not exist yet, inside the sheet @FR-COM-006.13 @BR-COM-006.7', async ({
+  page,
+  request,
+}) => {
+  // Tomás already talks with Paula about Beto in other specs, whatever the order. Olga teaches none of
+  // Paula's children and no spec writes to her about one, so she is the teacher with no conversation
+  // yet: she becomes the homeroom teacher of 7°A for this test (as in ASM-001-S08) and is cleared after.
+  const message = '¿Cómo va Beto en ciencias? (COM-006-S06)';
+  const olgaName = `${personas.otherTeacher.firstName} ${personas.otherTeacher.lastName}`;
+  const admin = await webBearer(request, 'admin');
+  const olga = await webBearer(request, 'otherTeacher');
+
+  const existing = (await (await request.get(`${COMM}/direct`, { headers: olga })).json()) as {
+    student: { name: string } | null;
+  }[];
+  expect(
+    existing.filter((c) => c.student?.name === `${data.relatedStudents[1]} E2E`),
+    `${olgaName} must have no conversation about ${data.relatedStudents[1]} before this test`,
+  ).toEqual([]);
+
+  const teachers = (await (
+    await request.get(`${API}/v1/teachers`, { headers: admin, params: { search: personas.otherTeacher.firstName, pageSize: 10 } })
+  ).json()) as { data: { id: string; firstName: string }[] };
+  const olgaId = teachers.data.find((t) => t.firstName === personas.otherTeacher.firstName)?.id;
+  expect(olgaId, `${olgaName} is a teacher`).toBeTruthy();
+  const groups = (await (await request.get(`${API}/v1/class-groups`, { headers: admin, params: { pageSize: 50 } })).json()) as {
+    data: { id: string; name: string }[];
+  };
+  const groupId = groups.data.find((g) => g.name === data.classGroups.related)?.id;
+  expect(groupId, `${data.classGroups.related} exists`).toBeTruthy();
+  const setHomeroom = (teacherId: string | null) =>
+    request.patch(`${API}/v1/class-groups`, { headers: admin, data: { id: groupId, teacherId } });
+
+  expect((await setHomeroom(olgaId as string)).ok()).toBeTruthy();
+  try {
+    await mensajes(page);
+    const sheet = await openRecipientSheet(page);
+    await aboutPill(sheet, data.relatedStudents[1]).click();
+    await sheet.getByRole('radio', { name: new RegExp(`^${olgaName}`) }).click();
+    await sheet.getByRole('button', { name: `Escribir a ${olgaName}` }).click();
+
+    // No conversation about Beto yet: the sheet stays, folded to "Para · Olga · Cambiar", with the box focused.
+    await expect(sheet).toBeVisible();
+    await expect(page).toHaveURL(/\/messages$/);
+    await expect(sheet.getByTestId('recipient-para-name')).toHaveText(olgaName);
+    await expect(sheet.getByText(`Solo lo ven tú y ${olgaName}.`)).toBeVisible();
+    const box = sheet.getByRole('textbox', { name: 'Mensaje' });
+    await expect(box).toBeFocused();
+    const send = sheet.getByTestId('recipient-send');
+    await expect(send).toBeDisabled();
+    await box.fill(message);
+    await send.click();
+
+    // The conversation is created, the sheet closes and the conversation opens with the message.
+    await expect(sheet).toBeHidden();
+    await expect(page).toHaveURL(/\/messages\/direct\/[^/]+$/);
+    const direct = page.getByTestId('direct');
+    await expect(direct).toContainText(olgaName);
+    await expect(page.getByRole('log', { name: 'Mensajes' }).locator('[data-message]').last()).toContainText(message);
+  } finally {
+    await setHomeroom(null);
+  }
+});
+
+test('Escribir: Paula writes to the school’s office with a category and a subject, inside the sheet @FR-MOB-003.14 @FR-COM-006.13 @BR-COM-006.7', async ({
   page,
 }) => {
   const subject = 'Constancia de estudios';
@@ -204,17 +268,17 @@ test('Escribir: Paula writes to the school’s office with a category and a subj
   await aboutPill(sheet, data.relatedStudents[0]).click();
   await sheet.getByRole('radio', { name: /^Personal de la escuela/ }).click();
   await sheet.getByRole('button', { name: 'Escribir a la escuela' }).click();
-  await expect(sheet).toBeHidden();
 
-  // The composer, full screen, with the school in its bar: category and subject as before.
-  await expect(page.getByTestId('new-message')).toBeVisible();
-  await page.getByRole('group', { name: 'Categoría' }).getByRole('button').first().click();
-  await page.getByRole('textbox', { name: 'Asunto' }).fill(subject);
-  await page
+  // The sheet folds to the school and asks for the category and the subject before the message.
+  await expect(sheet.getByTestId('recipient-para-name')).toContainText('Personal de la escuela');
+  await sheet.getByRole('radiogroup', { name: 'Categoría' }).getByRole('radio').first().click();
+  await sheet.getByRole('textbox', { name: 'Asunto' }).fill(subject);
+  await sheet
     .getByRole('textbox', { name: 'Mensaje' })
     .fill('¿Me pueden enviar una constancia de estudios de Ana? (MOB-003-S03)');
-  await page.getByRole('button', { name: 'Enviar' }).click();
+  await sheet.getByTestId('recipient-send').click();
 
+  await expect(sheet).toBeHidden();
   await expect(page).toHaveURL(/\/messages\/direct\/[^/]+$/);
   const direct = page.getByTestId('direct');
   await expect(direct.getByRole('heading', { name: 'Personal de la escuela' })).toBeVisible();

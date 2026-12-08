@@ -9,6 +9,8 @@
 | **Estimate** | 2–3 days |
 | **Design** | [Skooltrak Mobile — Parent App](https://claude.ai/artifact/KkYEPjQKBSjG2tAmTef6kP): *Conversation* (composer bar) and *Messages* (*Escribir*) |
 
+> **Superseded by [COM-006-S06](COM-006-S06-phone-sheet-message.md):** the full-screen composer (`/messages/new`, `new-message.ts`) described below is retired; the first message is written in the sheet and the old address redirects to Mensajes. What follows is the history of this slice.
+
 ## User-visible outcome
 "As a guardian I answer my child's teacher from the conversation, reply under a channel post when the channel allows it, and from Mensajes I press *Escribir*, pick my child and write to one of their teachers or to the school's office, as I can on the web."
 

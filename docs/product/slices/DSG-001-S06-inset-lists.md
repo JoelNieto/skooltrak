@@ -13,7 +13,7 @@
 "Lists in the app look like the ones on my iPhone: rounded groups sitting on the page, and each row tells me its status once, without a pile of coloured labels."
 
 ## Today (code)
-- **No shared list style.** Each screen declares its own full-bleed `.rows`/`.row` block (`margin-inline: -1rem`, `border-block` hairlines, `--ui-surface-1`): `courses/courses.ts`, `courses/course-detail.ts`, `assignments/tareas.ts`, `home/work-agenda.ts`, `home/attention-list.ts`, `home/child-detail.ts`, `schedule/schedule.ts`, `messages/messages.ts`, `notifications/notification-center.ts`, `messages/new-message.ts`, `account/account.ts` (`.screens`, `.facts`). The school picker (`schools/school-picker.ts`) is the only inset list, as separate cards per row.
+- **No shared list style.** Each screen declares its own full-bleed `.rows`/`.row` block (`margin-inline: -1rem`, `border-block` hairlines, `--ui-surface-1`): `courses/courses.ts`, `courses/course-detail.ts`, `assignments/tareas.ts`, `home/work-agenda.ts`, `home/attention-list.ts`, `home/child-detail.ts`, `schedule/schedule.ts`, `messages/messages.ts`, `notifications/notification-center.ts`, `messages/new-message.ts` (retired by COM-006-S06), `account/account.ts` (`.screens`, `.facts`). The school picker (`schools/school-picker.ts`) is the only inset list, as separate cards per row.
 - **Rows with more than one chip, or the wrong chip:**
   - Cursos (`courses.ts` `.row-badges`): "1 vencida" (danger) and "1 pendiente" (warning) side by side.
   - Inicio's work agenda (`work-agenda.ts`): the chip is the assignment **type** (Nuevo, Tarea, Examen, Proyecto, Quiz, Ensayo, from `assignmentTypeOf`), a kind, not a status. The status is the group heading ("Vencidas", "Hoy", …).

@@ -6,7 +6,7 @@
 | **Context** | MOB — Mobile app (see [capabilities](../capabilities.md#mob-mobile-app)) |
 | **Owner** | Joel |
 | **Last updated** | 2026-12-07 |
-| **Related** | [MOB-003](MOB-003-family-mobile-experience.md) (FR .2, .3, .8, .9, .14, .16, .18) · [COM-004](COM-004-parent-initiated-messages.md) · [DSG-001](DSG-001-premium-visual-pass.md) (FR .7, avatar switcher) · [MOB-001](MOB-001-mobile-app-foundation.md) (FR .21 haptics, S08 transitions) · `apps/mobile/src/app/home/child-switcher.ts` · `apps/mobile/src/app/messages/new-message.ts` · `libs/ui` (Storybook) · Design: [Skooltrak móvil — Bottom sheets](https://claude.ai/artifact/SrvirCmQ6MrKKPNzAHyYJq) (*Selector de hijo*, *Nuevo mensaje · destinatario*) |
+| **Related** | [MOB-003](MOB-003-family-mobile-experience.md) (FR .2, .3, .8, .9, .14, .16, .18) · [COM-004](COM-004-parent-initiated-messages.md) · [DSG-001](DSG-001-premium-visual-pass.md) (FR .7, avatar switcher) · [MOB-001](MOB-001-mobile-app-foundation.md) (FR .21 haptics, S08 transitions) · `apps/mobile/src/app/home/child-switcher.ts` · `apps/mobile/src/app/messages/new-message-sheet.ts` (the retired `new-message.ts` composer: see COM-006-S06) · `libs/ui` (Storybook) · Design: [Skooltrak móvil — Bottom sheets](https://claude.ai/artifact/SrvirCmQ6MrKKPNzAHyYJq) (*Selector de hijo*, *Nuevo mensaje · destinatario*) |
 
 ## 1. Problem & outcome
 Two choices in the family app are cramped today:
@@ -55,7 +55,7 @@ No new `Perm.*` key and no new endpoint: the sheets show the data the switcher a
   - a new teacher conversation: an empty composer; the conversation is created when the first message is sent, as today;
   - the school inbox: the composer asks for the category and the subject, as today (COM-004 FR .7, .16).
   Back from the composer returns to Mensajes, and anything typed but not sent is kept until the guardian leaves the composer, as today.
-  *Amended by [COM-006](COM-006-direct-messages-redesign.md) FR .13: a new conversation is written and sent inside the sheet; the full-screen composer is no longer used for it.*
+  *Amended by [COM-006](COM-006-direct-messages-redesign.md) FR .13 (S06): confirming no longer closes the sheet by itself. A teacher with a conversation about that child still closes it and opens that conversation; a new teacher conversation or the school folds the list to *Para · {nombre} · Cambiar* and the message (category and subject for the school) is written and sent inside the sheet. The full-screen composer is retired: `/messages/new` redirects to Mensajes with the sheet open, carrying `forChild`, `toTeacher` and `about`. What is typed and not sent is kept in memory per recipient until the app is closed (COM-006 BR .4, Q1), not only "until the guardian leaves the composer".*
 - **FR-MOB-005.16**: Without a connection, *Escribir* still opens the sheet from what was loaded, but the footer button is disabled with *"Sin conexión: podrás hacerlo cuando vuelvas a tener señal."* (BR-MOB-003.5, FR-MOB-003.11).
 
 ## 4. Business rules

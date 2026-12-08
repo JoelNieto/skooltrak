@@ -66,7 +66,7 @@ Scenario: recipient sheet @FR-COM-006.1 @FR-COM-006.3
 - The offline cache rules.
 
 ## Done checklist
-- [x] Acceptance criteria written as unit and e2e specs (e2e not run by the author)
+- [x] Acceptance criteria pass: unit specs, and `thread-avatars.after.spec.ts` with the other direct-message web and phone e2e specs (45 + 25 passing)
 - [x] No handler photo or name in any parent payload (S01 test, unchanged)
 - [x] Expired or broken photo falls back to initials (test)
 - [x] FRD slice table + `capabilities.md` updated

@@ -2,6 +2,8 @@
  * Ensure VIEW_STORE and MANAGE_STORE exist and assign to admin roles and VIEW_STORE to teacher/student/parent roles.
  *
  * Run with: bun run prisma/scripts/add-store-permissions.ts
+ *
+ * Note: seed-roles-permissions.ts now includes these grants (VIEW_STORE and MANAGE_STORE), so re-seeding keeps them; this script stays idempotent.
  */
 
 import 'dotenv/config';

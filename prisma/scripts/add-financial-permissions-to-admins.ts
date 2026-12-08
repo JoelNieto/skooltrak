@@ -3,6 +3,8 @@
  * (ORG_ADMIN, SYSADMIN, ADMIN).
  *
  * Run with: bun run prisma/scripts/add-financial-permissions-to-admins.ts
+ *
+ * Note: seed-roles-permissions.ts now includes these grants (VIEW_FINANCIALS and MANAGE_FINANCIALS), so re-seeding keeps them; this script stays idempotent.
  */
 
 import 'dotenv/config';

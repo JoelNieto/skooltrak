@@ -209,6 +209,40 @@ describe('NewMessageSheet (FR-MOB-005.10 to .16)', () => {
     expect(rows()).toHaveLength(1);
   });
 
+  it('@FR-MOB-005.16 opening it again offline keeps what was loaded', async () => {
+    create();
+    await open();
+    fixture.componentInstance.open.set(false);
+    await settle();
+    TestBed.inject(Connectivity).markOffline();
+    fixture.componentInstance.open.set(true);
+    await settle();
+    http.expectOne('/api/v1/home/parent/children').error(new ProgressEvent('error'));
+    await settle();
+    schoolsFor('ana').error(new ProgressEvent('error'));
+    teachersFor('ana').error(new ProgressEvent('error'));
+    await settle();
+    expect(el.textContent).not.toContain('No se pudieron cargar los destinatarios.');
+    expect(rows()).toHaveLength(3);
+    expect(el.querySelector('[data-testid="recipient-offline"]')).not.toBeNull();
+  });
+
+  it('@FR-MOB-005.16 opening it again online shows what was loaded while it refreshes', async () => {
+    create();
+    await open();
+    fixture.componentInstance.open.set(false);
+    await settle();
+    fixture.componentInstance.open.set(true);
+    await settle();
+    expect(rows()).toHaveLength(3);
+    http.expectOne('/api/v1/home/parent/children').flush(children);
+    await settle();
+    teachersFor('ana').flush(teachers);
+    schoolsFor('ana').flush(schools);
+    await settle();
+    expect(rows()).toHaveLength(3);
+  });
+
   it('@FR-MOB-005.16 offline it opens from what was saved, with the button off and the reason', async () => {
     create();
     TestBed.inject(Connectivity).markOffline();

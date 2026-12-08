@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Ready (Q1–Q5 decided 2026-12-08) |
+| **Status** | Done (S01–S07 merged, #232–#238) |
 | **Context** | COM — Communication (see [capabilities](../capabilities.md#com-communication)) |
 | **Owner** | Joel |
 | **Last updated** | 2026-12-08 |
@@ -131,4 +131,4 @@ Events / side effects: none new.
 | [COM-006-S04](../slices/COM-006-S04-web-details-dialogs.md) | Web *Detalles* side panel, *Reportar* dialog, *Preferencias* dialog | .7–.9 .11, BR .4–.6 | Done (#235) |
 | [COM-006-S05](../slices/COM-006-S05-web-new-message.md) | Web *Nuevo mensaje* dialog with folding steps (parent and staff); `ui-step-disclosure` | .10 .11, BR .4 | Done (#236) |
 | [COM-006-S06](../slices/COM-006-S06-phone-sheet-message.md) | Phone: first message written in the recipient sheet; `/messages/new` retired (amends FR-MOB-005.15) | .13, BR .7 | Done (#237) |
-| [COM-006-S07](../slices/COM-006-S07-phone-details-sheet.md) | Phone: *Detalles* sheet with *Reportar* inside | .14, BR .4 .6 | In review |
+| [COM-006-S07](../slices/COM-006-S07-phone-details-sheet.md) | Phone: *Detalles* sheet with *Reportar* inside | .14, BR .4 .6 | Done (#238) |

@@ -1,5 +1,6 @@
 import { AuthUserContext } from '@/auth';
 import {
+  CommPerson,
   DirectConversationDetail,
   DirectConversationSummary,
   DirectRecipient,
@@ -20,6 +21,7 @@ import { AssignmentMentionsService, MENTION_SELECT, mentionsCreate } from '../as
 import { PrismaService } from '../prisma.service';
 import { notifyDirectMessage, notifyInBackground } from '../notifications/parent-notifications';
 import { PushService } from '../push/push.service';
+import { DirectAvatarsService, EMPTY_FACES, FaceBook } from './direct-avatars';
 import {
   isAdminRole,
   NO_STUDENTS_DIRECT,
@@ -67,7 +69,8 @@ const MAX_RECIPIENTS = 30;
 const CONVERSATION_INCLUDE = {
   staffUser: PERSON,
   parentUser: PERSON,
-  school: { select: { id: true, name: true } },
+  // The crest a parent sees for the school inbox (COM-006 FR .3): its logo key is signed in the batch.
+  school: { select: { id: true, name: true, logo: true, primaryColor: true } },
   category: { select: { name: true } },
   // `schoolId`: the school context of a mention in a conversation about a child (ACA-003 BR .6).
   student: { select: { id: true, firstName: true, fatherName: true, schoolId: true } },
@@ -116,6 +119,8 @@ export class DirectService {
     private readonly mentions: AssignmentMentionsService,
     // MOB-002: optional so unit tests can build the service with Prisma alone.
     @Optional() private readonly push?: PushService,
+    // COM-006: optional like `push`, so a unit test can leave faces out (every picture is then null).
+    @Optional() private readonly faces?: DirectAvatarsService,
   ) {}
 
   /** FR .14: the caller's conversations, latest activity first. */
@@ -128,7 +133,16 @@ export class DirectService {
       include: CONVERSATION_INCLUDE,
     });
     const unread = await Promise.all(rows.map((c) => this.unreadIn(c, me.userId)));
-    return rows.map((c, i) => this.summary(c, me.userId, unread[i]));
+    // COM-006 BR .3: one batch for the whole page.
+    const book = await this.resolveFaces(me, {
+      userIds: rows.flatMap((c) => {
+        const other = this.counterpartOf(c, me.userId);
+        return other ? [other.id] : [];
+      }),
+      studentIds: rows.flatMap((c) => (c.studentId ? [c.studentId] : [])),
+      schools: rows.flatMap((c) => (c.school ? [c.school] : [])),
+    });
+    return rows.map((c, i) => this.summary(c, me.userId, unread[i], book));
   }
 
   /** FR .15. */
@@ -435,6 +449,17 @@ export class DirectService {
     });
     // ACA-003-S04: a parent's chips open the conversation's child first.
     const mentioned = await this.mentions.forReader(me, messages, { studentId: conversation.studentId });
+    // COM-006 BR .1–.3: one batch for the counterpart, the senders and the student. BR .2: a parent never
+    // asks for a school-inbox handler (their sender id is not even looked up).
+    const other = this.counterpartOf(conversation, me.userId);
+    const book = await this.resolveFaces(me, {
+      userIds: [
+        ...(other ? [other.id] : []),
+        ...messages.flatMap((m) => (m.sender && !(anonymise && m.senderId !== me.userId) ? [m.sender.id] : [])),
+      ],
+      studentIds: conversation.studentId ? [conversation.studentId] : [],
+      schools: conversation.school ? [conversation.school] : [],
+    });
     const [openReports, open, officeHours] = await Promise.all([
       this.prisma.directConversationReport.count({ where: { conversationId, resolvedAt: null } }),
       this.isOpen(conversation),
@@ -449,7 +474,7 @@ export class DirectService {
         : Promise.resolve(null),
     ]);
     return {
-      ...this.summary(conversation, me.userId, 0),
+      ...this.summary(conversation, me.userId, 0, book),
       side,
       reported: openReports > 0,
       open,
@@ -458,7 +483,7 @@ export class DirectService {
         id: m.id,
         body: m.body,
         mine: m.senderId === me.userId,
-        sender: anonymise && m.senderId !== me.userId ? SCHOOL_STAFF : m.sender ? { id: m.sender.id, name: personName(m.sender) } : null,
+        sender: anonymise && m.senderId !== me.userId ? SCHOOL_STAFF : m.sender ? this.person(m.sender, book) : null,
         createdAt: m.createdAt.toISOString(),
         readByCounterpart: m.senderId === me.userId && !!otherReadAt && otherReadAt >= m.createdAt,
         mentions: mentioned.get(m.id) ?? [],
@@ -710,20 +735,48 @@ export class DirectService {
     });
   }
 
-  private summary(c: ConversationRow, userId: string, unread: number): DirectConversationSummary {
-    const counterpart = c.staffUserId === userId ? c.parentUser : c.staffUser;
+  /**
+   * The other participant, or null when the caller sees the school instead (COM-004 BR .14, COM-006 BR .2):
+   * a parent's inbox conversation is never with a person, so no handler is read, named or pictured.
+   */
+  private counterpartOf(
+    c: { kind: string; staffUserId: string | null; staffUser: ConversationRow['staffUser']; parentUser: ConversationRow['parentUser'] },
+    userId: string,
+  ) {
+    if (c.staffUserId === userId) return c.parentUser;
+    return c.kind === 'SCHOOL_INBOX' ? null : c.staffUser;
+  }
+
+  private person(u: { id: string; name: string | null; firstName: string; lastName: string }, book: FaceBook): CommPerson {
+    const face = book.person(u.id);
+    return { id: u.id, name: personName(u), imageUrl: face.imageUrl, color: face.color };
+  }
+
+  private studentOf(s: { id: string; firstName: string; fatherName: string }, book: FaceBook) {
+    const face = book.student(s.id);
+    return { id: s.id, name: `${s.firstName} ${s.fatherName}`.trim(), group: face.group, imageUrl: face.imageUrl, color: face.color };
+  }
+
+  private resolveFaces(me: AuthUserContext, request: Parameters<DirectAvatarsService['resolve']>[1]): Promise<FaceBook> {
+    return this.faces ? this.faces.resolve(me, request) : Promise.resolve(EMPTY_FACES);
+  }
+
+  private summary(c: ConversationRow, userId: string, unread: number, book: FaceBook): DirectConversationSummary {
+    const counterpart = this.counterpartOf(c, userId);
     const last = c.messages[0];
     return {
       id: c.id,
       kind: c.kind,
       organizationId: c.organizationId,
       // COM-004 BR .14: a parent's inbox conversation is with the school, never with a person.
-      counterpart: counterpart ? { id: counterpart.id, name: personName(counterpart) } : SCHOOL_STAFF,
+      counterpart: counterpart ? this.person(counterpart, book) : SCHOOL_STAFF,
       subject: c.subject,
       inboxStatus: inboxStatusFor(c),
       category: c.category?.name ?? null,
-      school: c.school,
-      student: c.student ? { id: c.student.id, name: `${c.student.firstName} ${c.student.fatherName}`.trim() } : null,
+      school: c.school
+        ? { id: c.school.id, name: c.school.name, logoUrl: book.school(c.school.id).logoUrl, primaryColor: book.school(c.school.id).primaryColor }
+        : null,
+      student: c.student ? this.studentOf(c.student, book) : null,
       lastMessageAt: (last?.createdAt ?? c.lastMessageAt).toISOString(),
       lastMessagePreview: last ? preview(last.body) : null,
       lastFromCounterpart: !!last && last.senderId !== userId,

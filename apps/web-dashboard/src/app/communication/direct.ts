@@ -1,5 +1,7 @@
 import {
   Alert,
+  Avatar,
+  AvatarStack,
   Badge,
   BadgeTone,
   Button,
@@ -34,6 +36,7 @@ import { errorMessage } from './channel-form';
 import { injectAssignmentMentions } from './assignment-mention-source';
 import { CommunicationApi } from './communication-api';
 import { ParentContext } from '../parent/parent-context.service';
+import { counterpartFace, senderFace, studentChip, studentFace, threadRuns } from './direct-faces';
 
 const API = '/api/v1/communication';
 const REFRESH_MS = 15_000;
@@ -51,6 +54,8 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     Alert,
+    Avatar,
+    AvatarStack,
     PageHeader,
     RouterLink,
     Badge,
@@ -99,6 +104,15 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
                   [class.bg-action-subtle]="c.id === id()"
                   [attr.aria-current]="c.id === id() ? 'page' : null"
                 >
+                  <!-- COM-006 FR .1–.3: the counterpart's avatar (the crest for a parent's inbox row), the student on its corner. -->
+                  <ui-avatar-stack>
+                    @let face = rowFace(c);
+                    <ui-avatar [name]="face.name" [src]="face.src" [color]="face.color" [shape]="face.shape" [size]="40" />
+                    @if (c.student; as s) {
+                      @let sf = studentFaceOf(s);
+                      <ui-avatar corner [name]="sf.name" [src]="sf.src" [color]="sf.color" [size]="20" />
+                    }
+                  </ui-avatar-stack>
                   <span class="min-w-0 flex-1">
                     <span class="flex items-center gap-1 font-medium text-ink-strong truncate">
                       @if (c.kind === 'SCHOOL_INBOX') {
@@ -330,7 +344,10 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
           } @else if (conversation.value(); as c) {
             <header class="p-3 border-b border-line">
               <div class="flex flex-wrap items-start justify-between gap-2">
-                <div>
+                <div class="flex items-start gap-3 min-w-0">
+                  @let hf = rowFace(c);
+                  <ui-avatar [name]="hf.name" [src]="hf.src" [color]="hf.color" [shape]="hf.shape" [size]="44" />
+                  <div class="min-w-0">
                   <h2 class="font-semibold text-ink-strong">
                     {{ c.counterpart.name }}{{ c.kind === 'SCHOOL_INBOX' && c.school ? ' · ' + c.school.name : '' }}
                   </h2>
@@ -343,9 +360,15 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
                       {{ statusLabel[c.inboxStatus] }}
                     </span>
                   }
-                  @if (c.student) {
-                    <p class="text-sm text-ink-muted">Sobre {{ c.student.name }}</p>
+                  @if (c.student; as s) {
+                    <!-- COM-006 FR .2: the child the conversation is about, with their group. -->
+                    <p class="inline-flex items-center gap-1.5 text-sm text-ink-muted" data-testid="student-chip">
+                      @let sf = studentFaceOf(s);
+                      <ui-avatar [name]="sf.name" [src]="sf.src" [color]="sf.color" [size]="20" />
+                      {{ chip(s) }}
+                    </p>
                   }
+                  </div>
                 </div>
                 <!-- COM-003 FR .20: either participant can report it; admins may then review it. -->
                 @if (c.reported) {
@@ -380,14 +403,27 @@ type ParentChildren = { defaultStudentId: string | null; children: { studentId: 
               }
             </header>
             <lib-thread-scroll-pane [itemCount]="c.messages.length" [lastIsMine]="lastIsMine()" [resetKey]="c.id">
-              @for (m of c.messages; track m.id) {
-                <lib-message-bubble
-                  [body]="m.body"
-                  [mentions]="m.mentions"
-                  [senderName]="m.sender?.name ?? ''"
-                  [sentAt]="(m.createdAt | date: 'short') + (m.mine && m.readByCounterpart ? ' · Leído' : '')"
-                  [mine]="m.mine"
-                />
+              @for (item of runs(); track item.message.id) {
+                @let m = item.message;
+                <!-- COM-006 FR .1: the other side's avatar and name once per run; the caller's own messages have none. -->
+                <div class="flex items-start gap-2" [class.mt-2]="item.firstOfRun">
+                  @if (!m.mine) {
+                    @if (item.firstOfRun && m.sender; as sender) {
+                      @let sf = senderFaceOf(sender, c.school);
+                      <ui-avatar [name]="sf.name" [src]="sf.src" [color]="sf.color" [shape]="sf.shape" [size]="32" />
+                    } @else {
+                      <span class="size-8 shrink-0" aria-hidden="true"></span>
+                    }
+                  }
+                  <lib-message-bubble
+                    class="min-w-0 flex-1"
+                    [body]="m.body"
+                    [mentions]="m.mentions"
+                    [senderName]="item.firstOfRun ? (m.sender?.name ?? '') : ''"
+                    [sentAt]="(m.createdAt | date: 'short') + (m.mine && m.readByCounterpart ? ' · Leído' : '')"
+                    [mine]="m.mine"
+                  />
+                </div>
               } @empty {
                 <p class="text-sm text-ink-muted text-center py-6">
                   {{ c.side === 'STAFF' ? 'Escribe el primer mensaje.' : 'Sin mensajes todavía.' }}
@@ -480,6 +516,13 @@ export default class Direct {
     const id = this.id();
     return id ? `${API}/direct/${id}` : undefined;
   });
+
+  /** COM-006 FR .1: the thread's messages with the first of each run of the other side's. */
+  readonly runs = computed(() => threadRuns(this.conversation.value()?.messages ?? []));
+  protected readonly rowFace = counterpartFace;
+  protected readonly studentFaceOf = studentFace;
+  protected readonly senderFaceOf = senderFace;
+  protected readonly chip = studentChip;
 
   readonly lastIsMine = computed(() => {
     const messages = this.conversation.value()?.messages ?? [];

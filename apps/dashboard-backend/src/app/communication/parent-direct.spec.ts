@@ -420,7 +420,7 @@ describe('DirectService: parent writes to the school inbox (COM-004-S02)', () =>
     messages.push({ conversationId: id, senderId: 'u-staff', body: 'Se lo enviamos mañana.' });
     const detail = await service.get(paula, id);
     expect(detail.messages.map((m) => [m.body, m.sender, m.mine])).toEqual([
-      [ask.body, { id: 'u-parent', name: 'u-parent' }, true],
+      [ask.body, { id: 'u-parent', name: 'u-parent', imageUrl: null, color: null }, true],
       ['Se lo enviamos mañana.', SCHOOL_STAFF, false],
     ]);
     expect(JSON.stringify(detail)).not.toContain('u-staff');

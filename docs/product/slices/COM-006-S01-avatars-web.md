@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [COM-006](../frd/COM-006-direct-messages-redesign.md) |
 | **Implements** | FR-COM-006.1 .2 .3 .4; BR-COM-006.1 .2 .3 .8 |
-| **Status** | Ready |
+| **Status** | In review |
 | **Branch** | `feat/COM-006-S01-avatars-web` |
 | **Estimate** | 2–3 days |
 | **Design** | [Mensajes directos — rediseño](https://claude.ai/artifact/Q8aLXwDYM39A6w183AFVND), artboard 1 |
@@ -49,20 +49,26 @@ Scenario: cross-tenant refusal unchanged
   Then the API answers 404
 ```
 
+## Implementation notes
+- `CommPerson.imageUrl` / `color` are optional in `libs/shared` (about 25 producers in channels, the inbox and reports build one without them); direct conversations always set both.
+- Pictures resolve in one file, `direct-avatars.ts` (`DirectAvatarsService`): one query each for users, teachers and students per response, plus `StudentPhotoAccessService` for the student rules; the school's logo key is signed with the course-cover storage (the `SchoolsService` is request-scoped). `communication-photos.spec.ts` still bans pictures in every other communication file.
+- `ui-avatar` gains size 20 and retries a photo when `src` changes; `ui-avatar-stack` draws the corner avatar; `avatarColor()` maps an `hsl()` or hex colour to a `CHILD_COLORS` token.
+- Student photos need object storage, so the e2e stack (none) can only show their initials; the consent matrix is covered by `direct-avatars.spec.ts`.
+
 ## Layers touched
-- [ ] Prisma migration: none.
-- [ ] Nest (`apps/dashboard-backend/src/app/communication/`): resolve avatars in one batch per response (teachers' `photoKey` through the teacher-photos service, students through `StudentPhotosService.getPhotoUrls` rules, `User.image` / `User.color`); fill `CommPerson.imageUrl`/`color`, `student.group`/`imageUrl`/`color`, `school.logoUrl`/`primaryColor`; anonymise the inbox side for parents (BR .2). Permissions and tenant filters unchanged.
-- [ ] `libs/shared` `communication.ts`: the new fields of FRD §5 (those used by this slice).
-- [ ] OpenAPI → `bun run openapi`.
-- [ ] Angular (`apps/web-dashboard/src/app/communication/direct.ts`): `ui-avatar` in rows (40, with a 20 px corner `ui-avatar` for the student), header (44) and thread (32, first message of a run); crest (`shape="square"`) for inbox rows seen by a parent.
-- [ ] Tests: Nest unit for BR .1 (each persona × consent), BR .2 (no handler data in parent payloads, list and detail), one batched query per kind (BR .3); Playwright `@FR-COM-006.1`–`.3` on the teacher and parent personas.
+- [x] Prisma migration: none.
+- [x] Nest (`apps/dashboard-backend/src/app/communication/`): resolve avatars in one batch per response (teachers' `photoKey` through the teacher-photos service, students through `StudentPhotosService.getPhotoUrls` rules, `User.image` / `User.color`); fill `CommPerson.imageUrl`/`color`, `student.group`/`imageUrl`/`color`, `school.logoUrl`/`primaryColor`; anonymise the inbox side for parents (BR .2). Permissions and tenant filters unchanged.
+- [x] `libs/shared` `communication.ts`: the new fields of FRD §5 (those used by this slice).
+- [x] OpenAPI → `bun run openapi` (ran; the responses are typed by the shared interfaces, so nothing was regenerated).
+- [x] Angular (`apps/web-dashboard/src/app/communication/direct.ts`): `ui-avatar` in rows (40, with a 20 px corner `ui-avatar` for the student), header (44) and thread (32, first message of a run); crest (`shape="square"`) for inbox rows seen by a parent.
+- [x] Tests (Playwright `@FR-COM-006.1`–`.3` written in `direct-avatars.after.spec.ts` and `school-inbox.after.spec.ts`; they pass with the other direct-message e2e specs): Nest unit for BR .1 (each persona × consent), BR .2 (no handler data in parent payloads, list and detail), one batched query per kind (BR .3); Playwright `@FR-COM-006.1`–`.3` on the teacher and parent personas.
 
 ## Out of scope for this slice
 - The phone app (S02), search and filters (S03), *Detalles* and dialogs (S04, S05).
 - `GET direct/teachers` and `GET direct/recipients` avatars (with S05 and S06).
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test)
-- [ ] No handler photo or name in any parent payload (test)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Cross-tenant / wrong-role access refused (test)
+- [x] No handler photo or name in any parent payload (test)
+- [x] FRD slice table + `capabilities.md` updated

@@ -125,7 +125,7 @@ Events / side effects: none new.
 ## 11. Slices
 | Slice | Title | FRs | Status |
 |---|---|---|---|
-| [COM-006-S01](../slices/COM-006-S01-avatars-web.md) | Avatars in direct messages on the web (API fields, list, header, thread, corner student avatar, inbox crest) | .1–.4, BR .1–.3 .8 | Ready |
+| [COM-006-S01](../slices/COM-006-S01-avatars-web.md) | Avatars in direct messages on the web (API fields, list, header, thread, corner student avatar, inbox crest) | .1–.4, BR .1–.3 .8 | In review |
 | COM-006-S02 | Avatars in the phone app (rows, bar, thread, recipient sheet) | .1–.4 .12, BR .3 | Proposed |
 | COM-006-S03 | Web list search and *Todas · Sin leer · Por responder*; `ui-person-row` | .5 .6 | Proposed |
 | COM-006-S04 | Web *Detalles* side panel, *Reportar* dialog, *Preferencias* dialog | .7–.9 .11, BR .4–.6 | Proposed |

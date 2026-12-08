@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/angular';
 import { moduleMetadata } from '@storybook/angular';
 import { KIT_ARG_TYPES, KIT_ARGS, PHONE_GLOBALS, PHONE_PARAMETERS, withBrandingAndLargeText } from '../stories/sheet-story-kit';
 import { Avatar, CHILD_COLORS } from './avatar';
+import { AvatarStack } from './avatar-stack';
 
 type Args = Avatar & { branding: string; largeText: boolean };
 
@@ -11,14 +12,14 @@ const PHOTO =
 const meta: Meta<Args> = {
   title: 'Primitives/Avatar',
   component: Avatar,
-  decorators: [moduleMetadata({ imports: [Avatar] }), withBrandingAndLargeText],
+  decorators: [moduleMetadata({ imports: [Avatar, AvatarStack] }), withBrandingAndLargeText],
   argTypes: {
     ...KIT_ARG_TYPES,
     name: { control: 'text' },
     src: { control: 'text' },
     icon: { control: 'text' },
     color: { control: 'select', options: [undefined, ...CHILD_COLORS] },
-    size: { control: 'inline-radio', options: [32, 40, 44, 48] },
+    size: { control: 'inline-radio', options: [20, 32, 40, 44, 48] },
     shape: { control: 'inline-radio', options: ['circle', 'square'] },
   },
   args: { name: 'Sofía Herrera', color: 'teal', size: 44, shape: 'circle', ...KIT_ARGS },
@@ -28,7 +29,7 @@ const meta: Meta<Args> = {
     docs: {
       description: {
         component:
-          'Iniciales, foto o icono sobre un color, en círculo o cuadrado redondeado (32, 40, 44, 48). Es decorativo: la fila o el botón que lo contiene lleva el nombre. Los colores siguen el orden de los hijos de la familia.',
+          'Iniciales, foto o icono sobre un color, en círculo o cuadrado redondeado (20, 32, 40, 44, 48). Es decorativo: la fila o el botón que lo contiene lleva el nombre. Los colores siguen el orden de los hijos de la familia.',
       },
     },
   },
@@ -47,7 +48,7 @@ export const Playground: Story = {};
 export const InitialsInEachColour: Story = {
   name: 'Initials in each colour',
   render: () => ({
-    props: { colors: CHILD_COLORS, sizes: [32, 40, 44, 48] },
+    props: { colors: CHILD_COLORS, sizes: [20, 32, 40, 44, 48] },
     template: `
       <div class="flex flex-col gap-4 p-4">
         <div class="flex flex-wrap gap-3">
@@ -72,4 +73,22 @@ export const Icon: Story = {
 export const SquareCrest: Story = {
   name: 'Square crest',
   args: { shape: 'square', icon: 'school', name: 'Colegio San Agustín', color: 'indigo' },
+};
+
+/** COM-006 FR .2: a 20 px student avatar on the corner of a 40 px person avatar, with a 2 px surface ring. */
+export const CornerAvatar: Story = {
+  name: 'With a corner avatar',
+  render: () => ({
+    template: `
+      <div class="flex items-center gap-6 p-4">
+        <ui-avatar-stack>
+          <ui-avatar name="Marta Herrera" color="rose" [size]="40" />
+          <ui-avatar corner name="Sofía Herrera" color="teal" [size]="20" />
+        </ui-avatar-stack>
+        <ui-avatar-stack>
+          <ui-avatar name="Personal de la escuela" shape="square" icon="school" color="indigo" [size]="40" />
+          <ui-avatar corner name="Sofía Herrera" color="teal" [size]="20" />
+        </ui-avatar-stack>
+      </div>`,
+  }),
 };

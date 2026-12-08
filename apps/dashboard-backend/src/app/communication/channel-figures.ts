@@ -22,6 +22,8 @@ export interface ChannelFigures {
   unconfirmedPosts: number;
   /** Those posts, newest first, with their figures (COM-005 FR .13). */
   unconfirmed: UnconfirmedPostFigures[];
+  /** Figures of the extra posts asked for (COM-005 FR .18), by post id. */
+  postStats: Map<string, ChannelPostStats>;
 }
 
 /** A post of the last 30 days that asks for confirmation and isn't confirmed by its whole audience. */
@@ -52,6 +54,8 @@ export async function managerFigures(
   channels: FigureChannel[],
   lastPosts: Map<string, LastPostRow>,
   now = new Date(),
+  /** Further posts (by channel id) whose figures are wanted too, read in the same query. */
+  extraPosts: Map<string, string[]> = new Map(),
 ): Promise<Map<string, ChannelFigures>> {
   const figures = new Map<string, ChannelFigures>();
   if (!channels.length) return figures;
@@ -102,7 +106,7 @@ export async function managerFigures(
     placements: p.students.map(toPlacement),
   }));
 
-  const postIds = [...new Set([...[...lastPosts.values()].map((p) => p.id), ...askingPosts.map((p) => p.id)])];
+  const postIds = [...new Set([...[...lastPosts.values()].map((p) => p.id), ...[...extraPosts.values()].flat(), ...askingPosts.map((p) => p.id)])];
   const reads = postIds.length
     ? await prisma.channelPostRead.findMany({
         where: { postId: { in: postIds } },
@@ -141,6 +145,7 @@ export async function managerFigures(
       lastPost: last ? { author: last.author, requiresConfirmation: last.requiresConfirmation, stats: statsOf(last.id) } : null,
       unconfirmedPosts: unconfirmed.length,
       unconfirmed,
+      postStats: new Map((extraPosts.get(c.id) ?? []).map((id) => [id, statsOf(id)])),
     });
   }
   return figures;

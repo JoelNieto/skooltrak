@@ -391,7 +391,8 @@ describe('ChannelsService (COM-003)', () => {
   describe('plain previews (COM-005-S01)', () => {
     it('shows recent posts without formatting markers @FR-COM-005.2 @BR-COM-005.2', async () => {
       const { service, prisma } = setup({ manages: true });
-      const posts = prisma as unknown as { channelPost: { findMany: jest.Mock } };
+      const posts = prisma as unknown as { channelPost: { findMany: jest.Mock }; channel: { findMany: jest.Mock } };
+      posts.channel.findMany = jest.fn(async () => []); // which of the posts' channels the caller manages (S08)
       posts.channelPost.findMany = jest.fn(async () => [
         {
           id: 'P1',

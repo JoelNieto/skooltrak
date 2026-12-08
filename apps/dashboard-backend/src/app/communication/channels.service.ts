@@ -10,6 +10,7 @@ import {
   ChannelTarget,
   MessageMention,
   CourseColorKey,
+  ChannelPostStats,
   CreatableChannelScopeKey,
   DEFAULT_SUBJECT_ICON,
   personName,
@@ -320,6 +321,7 @@ export class ChannelsService {
           }),
     ]);
     const posts = pending && !latest.some((p) => p.id === pending.id) ? [...latest, pending] : latest;
+    const { stats, toAnswer } = staff ? await this.managerRecentFigures(staff, posts) : { stats: new Map(), toAnswer: new Map() };
     return posts.map((p) => {
       const tile = courseTile(p.channel);
       return {
@@ -337,8 +339,69 @@ export class ChannelsService {
         courseColor: tile?.color ?? null,
         courseIcon: tile?.icon ?? null,
         targetName: targetName(p.channel),
+        stats: stats.get(p.id) ?? null,
+        toAnswer: toAnswer.get(p.id) ?? 0,
       };
     });
+  }
+
+  /**
+   * COM-005 FR .18, BR .8: read figures and *por responder* for the recent posts that sit in channels
+   * the caller manages. Fixed queries: 1 which of the channels are managed, `managerFigures`' 2–4,
+   * 1 replies of those posts; none when no post is managed.
+   */
+  private async managerRecentFigures(
+    staff: StaffCaller,
+    posts: { id: string; channelId: string; channel: ChannelRow }[],
+  ): Promise<{ stats: Map<string, ChannelPostStats>; toAnswer: Map<string, number> }> {
+    const stats = new Map<string, ChannelPostStats>();
+    const toAnswer = new Map<string, number>();
+    if (!posts.length) return { stats, toAnswer };
+    const ids = [...new Set(posts.map((p) => p.channelId))];
+    const managedIds = new Set(
+      (
+        await this.prisma.channel.findMany({
+          where: { AND: [managedChannelWhere(staff), { id: { in: ids } }] },
+          select: { id: true },
+        })
+      ).map((c) => c.id),
+    );
+    const managedPosts = posts.filter((p) => managedIds.has(p.channelId));
+    if (!managedPosts.length) return { stats, toAnswer };
+    const channels = [...new Map(managedPosts.map((p) => [p.channelId, p.channel])).values()];
+    const byChannel = new Map<string, string[]>();
+    for (const p of managedPosts) byChannel.set(p.channelId, [...(byChannel.get(p.channelId) ?? []), p.id]);
+
+    const [figures, rows] = await Promise.all([
+      managerFigures(this.prisma, channels, new Map(), new Date(), byChannel),
+      this.prisma.channelReply.findMany({
+        where: { deletedAt: null, postId: { in: managedPosts.map((p) => p.id) } },
+        orderBy: { createdAt: 'asc' },
+        select: {
+          postId: true,
+          authorId: true,
+          threadUserId: true,
+          author: { select: { role: { select: { name: true } } } },
+        },
+      }),
+    ]);
+    for (const f of figures.values()) for (const [id, s] of f.postStats) stats.set(id, s);
+
+    const channelOf = new Map(managedPosts.map((p) => [p.id, p.channelId]));
+    const open = channels.filter((c) => !isClosed(c));
+    for (const r of waitingReplies(
+      open,
+      rows.map((r) => ({
+        channelId: channelOf.get(r.postId) as string,
+        postId: r.postId,
+        threadUserId: r.threadUserId,
+        authorId: r.authorId,
+        author: replyAuthor(r.author?.role?.name, !!r.author),
+      })),
+    )) {
+      toAnswer.set(r.postId, (toAnswer.get(r.postId) ?? 0) + 1);
+    }
+    return { stats, toAnswer };
   }
 
   /** FR .15: unread posts across the channels the caller belongs to. */

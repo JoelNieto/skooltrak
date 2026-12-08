@@ -24,6 +24,8 @@ const post = (id: string, over: Partial<RecentChannelPost> = {}): RecentChannelP
   courseColor: null,
   courseIcon: null,
   targetName: '6.° A',
+  stats: null,
+  toAnswer: 0,
   ...over,
 });
 
@@ -39,6 +41,9 @@ class ParentHost {
 
 @Component({ imports: [RecentChannelPosts], template: `<app-recent-channel-posts />` })
 class StudentHost {}
+
+@Component({ imports: [RecentChannelPosts], template: `<app-recent-channel-posts variant="manager" [take]="3" />` })
+class AdminHost {}
 
 describe('RecentChannelPosts, member variant (COM-005-S07)', () => {
   let http: HttpTestingController;
@@ -205,5 +210,113 @@ describe('RecentChannelPosts, member variant (COM-005-S07)', () => {
     await load([post('p1')]);
     expect(text()).toContain('Avisos de la escuela');
     expect(text()).toContain('6.° A');
+  });
+});
+
+describe('RecentChannelPosts, manager variant (COM-005-S08)', () => {
+  let http: HttpTestingController;
+  let fixture: ComponentFixture<unknown>;
+  const el = () => fixture.nativeElement as HTMLElement;
+  const text = (root: Element = el()) => root.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const rows = () => [...el().querySelectorAll('ul[aria-label="Últimas publicaciones"] li')];
+
+  async function settle() {
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+    fixture.detectChanges();
+  }
+  async function create() {
+    fixture = TestBed.createComponent(AdminHost);
+    fixture.detectChanges();
+    await settle();
+  }
+  const request = () => http.expectOne((r) => r.url.startsWith(URL) && new URLSearchParams(r.url.split('?')[1]).get('take') === '3');
+  async function load(posts: RecentChannelPost[]) {
+    request().flush(posts);
+    await settle();
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  it('asks for the 3 latest posts and shows the skeleton meanwhile', async () => {
+    await create();
+    expect(el().querySelector('[data-testid="posts-loading"]')).not.toBeNull();
+    expect(text()).toContain('Lo último en canales');
+    await load([]);
+  });
+
+  it('lists a row per post with tile, channel, author, time, preview and link @FR-COM-005.18', async () => {
+    await create();
+    await load([
+      post('p1', { stats: { audience: 640, read: 512, confirmed: 402 }, requiresConfirmation: true }),
+      post('p2', { channelId: 'ch-m7', channelName: 'Matemáticas 7', author: { id: 'u-l', name: 'Luis Pérez' }, stats: { audience: 58, read: 41, confirmed: 0 } }),
+    ]);
+    expect(rows()).toHaveLength(2);
+    const [first, second] = rows();
+    expect(first.querySelector('ui-channel-tile')).not.toBeNull();
+    expect(text(first)).toContain('6.° A');
+    expect(text(first)).toContain('Ana Pérez');
+    expect(text(first)).toContain('Gira al Biomuseo, viernes 12');
+    expect(first.querySelector('.line-clamp-2')).not.toBeNull();
+    expect(first.querySelector('a')?.getAttribute('href')).toBe('/communication/channels/ch-6a?post=p1');
+    expect(second.querySelector('a')?.getAttribute('href')).toBe('/communication/channels/ch-m7?post=p2');
+    expect(text(second)).toContain('Luis Pérez');
+  });
+
+  it('shows the read meter, and the confirmations only when the post asks for them @BR-COM-005.8', async () => {
+    await create();
+    await load([
+      post('p1', { stats: { audience: 640, read: 512, confirmed: 402 }, requiresConfirmation: true }),
+      post('p2', { stats: { audience: 58, read: 41, confirmed: 0 } }),
+    ]);
+    const [first, second] = rows();
+    expect(text(first)).toContain('512 de 640 leyeron');
+    const meter = first.querySelector('progress') as HTMLProgressElement;
+    expect([meter.value, meter.max]).toEqual([512, 640]);
+    expect(meter.className).toContain('progress-primary');
+    expect(first.querySelector('[data-testid="confirmed"]')?.textContent).toContain('402 confirmaron');
+    expect(first.querySelector('[data-testid="confirmed"]')?.className).toContain('text-success');
+    expect(text(second)).toContain('41 de 58 leyeron');
+    expect(second.querySelector('[data-testid="confirmed"]')).toBeNull();
+  });
+
+  it('shows "por responder" in accent only when there are replies waiting @BR-COM-005.10', async () => {
+    await create();
+    await load([
+      post('p1', { stats: { audience: 31, read: 24, confirmed: 18 }, toAnswer: 3 }),
+      post('p2', { stats: { audience: 58, read: 41, confirmed: 0 } }),
+    ]);
+    const [first, second] = rows();
+    expect(first.querySelector('[data-testid="to-answer"]')?.textContent).toContain('3 por responder');
+    expect(first.querySelector('[data-testid="to-answer"]')?.className).toContain('text-new-text');
+    expect(second.querySelector('[data-testid="to-answer"]')).toBeNull();
+    expect(text(second)).not.toContain('por responder');
+  });
+
+  it('links "Ver canales" to the list', async () => {
+    await create();
+    await load([post('p1')]);
+    const link = [...el().querySelectorAll('a')].find((a) => a.textContent?.includes('Ver canales'));
+    expect(link?.getAttribute('href')).toBe('/communication/channels');
+  });
+
+  it('says there are no posts yet', async () => {
+    await create();
+    await load([]);
+    expect(text()).toContain('Todavía no hay publicaciones en tus canales');
+  });
+
+  it('shows the error with "Reintentar", which loads again', async () => {
+    await create();
+    request().flush('boom', { status: 500, statusText: 'Server Error' });
+    await settle();
+    expect(text()).toContain('No pudimos cargar las publicaciones');
+    [...el().querySelectorAll('button')].find((b) => b.textContent?.includes('Reintentar'))?.click();
+    await settle();
+    await load([post('p1', { stats: { audience: 3, read: 1, confirmed: 0 } })]);
+    expect(rows()).toHaveLength(1);
   });
 });

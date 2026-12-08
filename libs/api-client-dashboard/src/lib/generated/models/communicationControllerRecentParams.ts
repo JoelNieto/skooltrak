@@ -8,4 +8,8 @@
 
 export type CommunicationControllerRecentParams = {
 take?: string;
+/**
+ * A linked child: only the channels that reach them (BR-COM-005.9)
+ */
+studentId?: string;
 };

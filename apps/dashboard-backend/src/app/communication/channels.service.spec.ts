@@ -301,6 +301,93 @@ describe('ChannelsService (COM-003)', () => {
     });
   });
 
+  describe('per-post por responder (COM-005-S06)', () => {
+    const post = (id: string) => ({
+      id,
+      body: id,
+      createdAt: new Date(),
+      requiresConfirmation: false,
+      pinned: false,
+      channelId: 'CH1',
+      authorId: 'u-teacher',
+      author: null,
+      reads: [],
+      mentions: [],
+    });
+    const reply = (postId: string, from: 'PARENT' | 'TEACHER', threadUserId: string | null, authorId = from === 'PARENT' ? 'u-parent' : 'u-teacher') => ({
+      postId,
+      authorId,
+      threadUserId,
+      author: { role: { name: from } },
+    });
+
+    function withReplies(opts: Parameters<typeof setup>[0], replies: ReturnType<typeof reply>[]) {
+      const ctx = setup(opts);
+      const p = ctx.prisma as unknown as {
+        channelPost: { findMany: jest.Mock };
+        channelPostRead: { groupBy: jest.Mock };
+        channelReply: { findMany: jest.Mock; groupBy: jest.Mock };
+      };
+      p.channelPost.findMany = jest.fn(async () => [post('P1'), post('P2')]);
+      p.channelPostRead.groupBy = jest.fn(async () => []);
+      p.channelReply.findMany = jest.fn(async () => replies);
+      return { ...ctx, replyQuery: p.channelReply.findMany };
+    }
+
+    it('PRIVATE: counts the post conversations whose latest reply is the member\'s @BR-COM-005.8', async () => {
+      const { service } = withReplies({ manages: true }, [
+        reply('P1', 'PARENT', 'u-parent'),
+        reply('P1', 'PARENT', 'u-other'),
+        reply('P1', 'TEACHER', 'u-other'),
+        reply('P2', 'PARENT', 'u-parent'),
+        reply('P2', 'PARENT', 'u-parent'),
+      ]);
+      const detail = await service.get(teacher, 'CH1');
+      expect(Object.fromEntries(detail.posts.map((p) => [p.id, p.toAnswer]))).toEqual({ P1: 1, P2: 1 });
+      // FR-COM-005.16: P1 has two member conversations, P2 one.
+      expect(Object.fromEntries(detail.posts.map((p) => [p.id, p.conversations]))).toEqual({ P1: 2, P2: 1 });
+    });
+
+    it('PUBLIC: counts member replies newer than the latest manager reply @BR-COM-005.8', async () => {
+      const { service } = withReplies({ manages: true, channel: channel({ replyVisibility: 'PUBLIC' }) }, [
+        reply('P1', 'PARENT', null),
+        reply('P1', 'TEACHER', null),
+        reply('P1', 'PARENT', null),
+        reply('P1', 'PARENT', null, 'u-parent2'),
+        reply('P2', 'PARENT', null),
+      ]);
+      const detail = await service.get(teacher, 'CH1');
+      expect(Object.fromEntries(detail.posts.map((p) => [p.id, p.toAnswer]))).toEqual({ P1: 2, P2: 1 });
+    });
+
+    it("sums to the channel's toAnswer, with one reply query for every post @BR-COM-005.8", async () => {
+      const { service, replyQuery } = withReplies({ manages: true }, [
+        reply('P1', 'PARENT', 'u-parent'),
+        reply('P2', 'PARENT', 'u-other'),
+      ]);
+      const detail = await service.get(teacher, 'CH1');
+      expect(detail.toAnswer).toBe(2);
+      expect(detail.posts.reduce((n, p) => n + p.toAnswer, 0)).toBe(detail.toAnswer);
+      expect(detail.posts.map((p) => p.conversations)).toEqual([1, 1]);
+      expect(replyQuery).toHaveBeenCalledTimes(1);
+    });
+
+    it('is 0 for members @BR-COM-005.8', async () => {
+      const { service } = withReplies({ manages: false }, [reply('P1', 'PARENT', 'u-parent')]);
+      const detail = await service.get(parent, 'CH1');
+      expect(detail.toAnswer).toBe(0);
+      expect(detail.posts.map((p) => p.toAnswer)).toEqual([0, 0]);
+      expect(detail.posts.map((p) => p.conversations)).toEqual([0, 0]);
+    });
+
+    it("refuses a manager of another organization @BR-COM-003.3", async () => {
+      const { service } = withReplies({ manages: false }, [reply('P1', 'PARENT', 'u-parent')]);
+      await expect(service.get(user('u-admin2', 'ORG_ADMIN', 'org-2'), 'CH1')).rejects.toThrow(
+        new NotFoundException(CHANNEL_NOT_FOUND),
+      );
+    });
+  });
+
   describe('plain previews (COM-005-S01)', () => {
     it('shows recent posts without formatting markers @FR-COM-005.2 @BR-COM-005.2', async () => {
       const { service, prisma } = setup({ manages: true });

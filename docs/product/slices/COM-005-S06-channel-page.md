@@ -4,8 +4,8 @@
 |---|---|
 | **FRD** | [COM-005](../frd/COM-005-channels-redesign.md) |
 | **Implements** | FR-COM-005.14 .15 .16 .17; BR-COM-005.7 .8 |
-| **Status** | Proposed |
-| **Branch** | `feat/COM-005-S06-channel-page` |
+| **Status** | Ready for review (#220) |
+| **Branch** | `claude/COM-005-S06-channel-page` |
 | **Estimate** | 3 days |
 | **Design** | [Canales — rediseño, composer y vista en inicio](https://claude.ai/artifact/RpAfe8gMEHeKj3eN5mi1Ts) |
 

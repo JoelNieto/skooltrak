@@ -393,6 +393,11 @@ export const DASHBOARD_ROUTES: Route[] = [
         loadComponent: () => import('./communication/channel-form'),
       },
       {
+        path: 'communication/channels/:id/members',
+        canActivate: [permissionGuard('COMMUNICATION_CHANNELS')],
+        loadComponent: () => import('./communication/channel-members'),
+      },
+      {
         path: 'communication/channels/:id',
         canActivate: [permissionGuard('COMMUNICATION_VIEW')],
         loadComponent: () => import('./communication/channel'),

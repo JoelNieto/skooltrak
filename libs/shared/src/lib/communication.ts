@@ -177,6 +177,10 @@ export interface ChannelPost {
   /** Replies the caller can see. */
   replyCount: number;
   stats: ChannelPostStats | null;
+  /** COM-005 BR .8: replies under this post waiting for a manager's answer; `0` for members. */
+  toAnswer: number;
+  /** COM-005 FR .16: member conversations under this post in a `PRIVATE` channel (managers); `0` otherwise. */
+  conversations: number;
   mentions?: MessageMention[];
 }
 
@@ -193,6 +197,25 @@ export interface ChannelDetail extends ChannelSummary {
 export interface ChannelReach {
   students: number | null;
   parents: number | null;
+}
+
+/** COM-005 FR .22: one student or parent with an account that a channel reaches. */
+export interface ChannelMember {
+  userId: string;
+  kind: 'STUDENT' | 'PARENT';
+  name: string;
+  /** Students: their class group's name. */
+  group: string | null;
+  /** Parents: their children inside the channel's audience. */
+  children: { id: string; name: string }[];
+}
+
+/** COM-005 FR .22: a side is `null` when the channel doesn't address it (as in `ChannelReach`). */
+export interface ChannelMembers {
+  channelId: string;
+  channelName: string;
+  students: ChannelMember[] | null;
+  parents: ChannelMember[] | null;
 }
 
 /** COM-005 FR .6: "Llega a 31 estudiantes y 54 acudientes"; `null` when neither side has an audience. */
@@ -246,7 +269,16 @@ export interface RecentChannelPost {
   createdAt: string;
   unread: boolean;
   requiresConfirmation: boolean;
+  /** Whether the caller has confirmed this post. */
   confirmed: boolean;
+  /** COM-005 FR .19: when the caller confirmed it (null when they haven't). */
+  confirmedAt: string | null;
+  /** COM-005 BR .7: the channel's tile; the course colour and icon only on COURSE and ASSIGNMENT channels. */
+  channelScope: ChannelScopeKey;
+  courseColor: CourseColorKey | null;
+  courseIcon: string | null;
+  /** The school, plan, group or course the channel is for. */
+  targetName: string;
 }
 
 /** COM-004: a conversation with one teacher or member of staff, or with a school's inbox. */

@@ -1,7 +1,7 @@
 import { Button, Composer, MentionSource, MessageBubble, Spinner, UiTable } from '#/ui';
 import { ChannelReceipt, ChannelReplyThread, ChannelReplyVisibilityKey } from '@/shared';
 import { DatePipe, DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, resource, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, output, resource, signal } from '@angular/core';
 import Auth from '../auth/auth';
 import { errorMessage } from './channel-form';
 import { CommunicationApi } from './communication-api';
@@ -220,8 +220,10 @@ export class ChannelReceipts {
   readonly channelId = input.required<string>();
   readonly postId = input.required<string>();
   readonly requiresConfirmation = input(false);
+  /** COM-005 FR .16: open on the members who haven't confirmed (or read); "Todos" goes back to everyone. */
+  readonly missingOnly = input(false);
 
-  readonly pendingOnly = signal(false);
+  readonly pendingOnly = linkedSignal(() => this.missingOnly());
 
   readonly receipts = resource({
     params: () => ({ channel: this.channelId(), post: this.postId() }),

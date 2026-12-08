@@ -24,7 +24,6 @@ import { RouterLink } from '@angular/router';
 import AttendanceForm from './attendance/attendance-form';
 import { CommandPalette } from './core/command-palette';
 import Store from './core/store';
-import { RecentChannelPosts } from './communication/recent-channel-posts';
 
 /** `GET /api/v1/home/teacher/today` (HOM-001 FR .6 .37 .38). */
 type TeacherSlotState = 'DONE' | 'NOW' | 'LATER' | 'MISSED' | 'PAST';
@@ -203,7 +202,6 @@ const longDate = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric'
     ChartPlaceholder,
     DayTrack,
     EmptyState,
-    RecentChannelPosts,
     RouterLink,
     Meter,
     Skeleton,
@@ -599,10 +597,6 @@ const longDate = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric'
           }
         </div>
       </section>
-    </div>
-
-    <div class="mt-6">
-      <app-recent-channel-posts />
     </div>
   `,
 })

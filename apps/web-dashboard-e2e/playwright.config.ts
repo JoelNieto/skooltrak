@@ -104,7 +104,7 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['chromium'],
       testMatch: /\.after\.spec\.ts$/,
-      testIgnore: [/\/mobile\//, /assignment-(channels|keys|mentions|suggestions)\.after\.spec\.ts$/, /(formatted-text|post-composer|reply-composer|channels-list|attention-panel)\.after\.spec\.ts$/, /finance-(payments|checkout|void)\.after\.spec\.ts$/],
+      testIgnore: [/\/mobile\//, /assignment-(channels|keys|mentions|suggestions)\.after\.spec\.ts$/, /(formatted-text|post-composer|reply-composer|channels-list|attention-panel|channel-page|family-channel-posts|channel-members)\.after\.spec\.ts$/, /finance-(payments|checkout|void)\.after\.spec\.ts$/],
     },
     // COM-003-S02 creates assignment Q&A channels on the teacher's course, which the course page's
     // Canales tab counts (ACA-001 FR .29); it runs once `after` is done so those counts stay stable.
@@ -185,6 +185,29 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['after-channels-list'],
       testMatch: /attention-panel\.after\.spec\.ts$/,
+    },
+    // COM-005-S06's channel-page spec adds a waiting reply to the teacher's channels, so it runs after the
+    // attention-panel spec, whose panel lists the oldest waiting replies.
+    {
+      name: 'after-channel-page',
+      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['after-attention-panel'],
+      testMatch: /channel-page\.after\.spec\.ts$/,
+    },
+    // COM-005-S07's family-home spec posts a confirmation in a group channel Paula's and Ana's homes list, so it
+    // runs after the channel-page spec, the last one that writes confirmation posts for them.
+    {
+      name: 'after-family-channel-posts',
+      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['after-channel-page'],
+      testMatch: /family-channel-posts\.after\.spec\.ts$/,
+    },
+    // COM-005-S10's members spec creates a channel on the teacher's group; it runs once the channel-page spec is done.
+    {
+      name: 'after-channel-members',
+      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['after-channel-page'],
+      testMatch: /channel-members\.after\.spec\.ts$/,
     },
     // ACA-003-S04: Paula's app shows the chips of a direct message the teacher writes to her. Paula's
     // messages are counted by the other mobile specs, so it runs after `mobile-after` and the

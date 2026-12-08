@@ -1,5 +1,5 @@
 import { AuthenticatedRequest, BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
-import { ChannelAttention, CommunicationUnread, CREATABLE_CHANNEL_SCOPES, CreatableChannelScopeKey } from '@/shared';
+import { ChannelAttention, ChannelMembers, CommunicationUnread, CREATABLE_CHANNEL_SCOPES, CreatableChannelScopeKey } from '@/shared';
 import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { ChannelsService } from './channels.service';
@@ -54,9 +54,10 @@ export class CommunicationController {
 
   @Get('channels/recent')
   @ApiQuery({ name: 'take', required: false })
-  @ApiOperation({ summary: 'Latest channel posts for home pages (FR-COM-003.16)' })
-  recent(@Req() req: AuthenticatedRequest, @Query('take') take?: string) {
-    return this.channels.recent(req.user, take ? Number(take) : 5);
+  @ApiQuery({ name: 'studentId', required: false, description: 'A linked child: only the channels that reach them (BR-COM-005.9)' })
+  @ApiOperation({ summary: 'Latest channel posts for home pages (FR-COM-003.16, COM-005 FR .19)' })
+  recent(@Req() req: AuthenticatedRequest, @Query('take') take?: string, @Query('studentId') studentId?: string) {
+    return this.channels.recent(req.user, take ? Number(take) : 5, studentId || undefined);
   }
 
   @Get('channels/attention')
@@ -90,6 +91,13 @@ export class CommunicationController {
   @ApiOperation({ summary: 'A channel with its latest posts (FR-COM-003.7, .9)' })
   getChannel(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     return this.channels.get(req.user, id);
+  }
+
+  @Get('channels/:id/members')
+  @RequirePermissions(Perm.COMMUNICATION_CHANNELS)
+  @ApiOperation({ summary: 'The students and parents with an account a channel reaches, for its managers (COM-005 FR .22)' })
+  channelMembers(@Req() req: AuthenticatedRequest, @Param('id') id: string): Promise<ChannelMembers> {
+    return this.channels.members(req.user, id);
   }
 
   @Patch('channels/:id')

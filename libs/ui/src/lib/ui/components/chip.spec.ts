@@ -27,6 +27,29 @@ function setup() {
   return { fixture, buttons };
 }
 
+@Component({
+  imports: [Chip],
+  template: `
+    <div role="radiogroup" aria-label="Categoría">
+      <button uiChip radio [pressed]="true">Pagos</button>
+      <button uiChip radio [pressed]="false">Otros</button>
+    </div>
+  `,
+})
+class RadioHost {}
+
+describe('uiChip radio', () => {
+  it('is a radio with aria-checked, never aria-pressed', () => {
+    TestBed.configureTestingModule({ imports: [RadioHost] });
+    const fixture = TestBed.createComponent(RadioHost);
+    fixture.detectChanges();
+    const radios = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')];
+    expect(radios.map((b) => b.getAttribute('role'))).toEqual(['radio', 'radio']);
+    expect(radios.map((b) => b.getAttribute('aria-checked'))).toEqual(['true', 'false']);
+    expect(radios[0].hasAttribute('aria-pressed')).toBe(false);
+  });
+});
+
 describe('uiChip', () => {
   it('is a plain button, not a submit button', () => {
     const { buttons } = setup();

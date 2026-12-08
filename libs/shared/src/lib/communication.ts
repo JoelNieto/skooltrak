@@ -421,7 +421,8 @@ export interface DirectReview {
 }
 
 export interface DirectRecipient {
-  student: { id: string; name: string; group: string | null };
+  /** COM-006 FR .10: `imageUrl` follows the student-photo rules (BR .1; null for staff without consent); `color` is always set. */
+  student: { id: string; name: string; group: string | null; imageUrl: string | null; color: string | null };
   parents: CommPerson[];
 }
 

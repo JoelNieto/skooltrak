@@ -125,6 +125,16 @@ describe('DirectService (COM-003)', () => {
     expect(detail.side).toBe('STAFF');
   });
 
+  it('appends the first message to the conversation it reopens, with one call @FR-COM-003.12 @FR-COM-006.10', async () => {
+    const { service, created, prisma } = setup({ existing: true });
+    const detail = await service.start(teacher, { parentUserId: 'u-parent', studentId: 'st-1', body: ' Hola de nuevo ' });
+    expect(created).toEqual([]);
+    expect(detail.id).toBe('D1');
+    expect(prisma.directMessage.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ conversationId: 'D1', senderId: 'u-teacher', body: 'Hola de nuevo' }),
+    });
+  });
+
   it('shows a conversation only to its two participants @BR-COM-003.9', async () => {
     const { service } = setup();
     await expect(service.get(parent, 'D1')).resolves.toEqual(expect.objectContaining({ side: 'PARENT' }));

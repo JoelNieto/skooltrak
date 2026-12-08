@@ -18,6 +18,8 @@ import {
 import { Icon } from './icon';
 
 export type SheetSize = 'fit' | 'expandable';
+/** `wide` is a 600 px dialog from 640 px up (COM-006 FR .10); the bottom sheet below 640 px is the same. */
+export type SheetWidth = 'default' | 'wide';
 
 let nextSheetId = 0;
 /** The sheet opens at this fraction of the screen when it is `expandable`. */
@@ -68,6 +70,7 @@ export class SheetFooter {}
       class="ui-sheet"
       [attr.aria-labelledby]="titleId"
       [attr.data-size]="size()"
+      [attr.data-width]="width()"
       (cancel)="onCancel($event)"
       (close)="onNativeClose()"
     >
@@ -243,6 +246,10 @@ export class SheetFooter {}
         border-radius: var(--radius-box);
         animation-name: ui-sheet-pop;
       }
+      dialog.ui-sheet[data-width='wide'] .ui-sheet__panel,
+      dialog.ui-sheet[data-width='wide'][data-size='expandable'] .ui-sheet__panel {
+        width: min(37.5rem, calc(100% - 2rem));
+      }
       .ui-sheet__panel--closing {
         animation-name: ui-sheet-pop-out !important;
       }
@@ -284,6 +291,8 @@ export class Sheet implements OnDestroy {
   readonly title = input.required<string>();
   /** `fit`: as tall as its content, at most 90 % of the screen. `expandable`: half the screen, draggable to full. */
   readonly size = input<SheetSize>('fit');
+  /** `wide`: a 600 px dialog (instead of 512 px) from 640 px up; the bottom sheet below is unchanged. */
+  readonly width = input<SheetWidth>('default');
   /** Whether the sheet is open; two-way bindable. */
   readonly open = model(false);
   /** Fires once the sheet has closed, by whatever route. */

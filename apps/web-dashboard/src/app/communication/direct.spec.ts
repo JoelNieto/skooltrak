@@ -2,7 +2,7 @@ import { CommPerson, DirectConversationDetail, DirectConversationSummary, SCHOOL
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import Auth from '../auth/auth';
 import { CommunicationApi } from './communication-api';
@@ -196,6 +196,51 @@ describe('Direct list', () => {
   const tab = (el: Element, label: string) => [...el.querySelectorAll('aside [role=tab]')].find((t) => t.textContent?.includes(label)) as HTMLElement;
 
   afterEach(() => TestBed.resetTestingModule());
+
+  describe('Nuevo mensaje (COM-006-S05)', () => {
+    // jsdom has no modal <dialog>: a stand-in with the same open / close contract.
+    beforeAll(() => {
+      const proto = HTMLDialogElement.prototype;
+      proto.showModal = function (this: HTMLDialogElement) {
+        this.setAttribute('open', '');
+      };
+      proto.close = function (this: HTMLDialogElement) {
+        this.removeAttribute('open');
+      };
+    });
+    const opener = (el: Element) => [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Nuevo mensaje') as HTMLButtonElement;
+
+    it('opens the dialog from the header button, without touching the conversation pane @FR-COM-006.10', async () => {
+      const { fixture, el } = await render('TEACHER');
+      expect(el.querySelector('[data-testid=staff-new-message]')).toBeNull();
+      expect(el.querySelector('section')?.textContent).toContain('Elige una conversación');
+      const cmp = fixture.componentInstance as unknown as { newMessageOpen: { (): boolean } };
+      opener(el).click();
+      fixture.detectChanges();
+      expect(cmp.newMessageOpen()).toBe(true);
+      expect(el.querySelector('section')?.textContent).toContain('Elige una conversación');
+      expect(el.querySelector('[data-testid=parent-new-message]')).toBeNull();
+    });
+
+    it('gives a parent the parent dialog', async () => {
+      const { fixture, el } = await render('PARENT');
+      opener(el).click();
+      fixture.detectChanges();
+      http.expectOne('/api/v1/home/parent/children').flush({ defaultStudentId: null, children: [] });
+      await tick(fixture);
+      expect(el.querySelector('[data-testid=parent-new-message]')).not.toBeNull();
+    });
+
+    it('reloads the list and opens the conversation that was started @FR-COM-006.10', async () => {
+      const { fixture, cmp } = await render('TEACHER');
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      cmp.onSent('D9');
+      await tick(fixture);
+      expect(navigate).toHaveBeenCalledWith(['/communication/direct', 'D9']);
+      http.expectOne(API).flush(list);
+    });
+  });
 
   it('labels the search for the staff and for the parent @FR-COM-006.6', async () => {
     const staff = await render('TEACHER');

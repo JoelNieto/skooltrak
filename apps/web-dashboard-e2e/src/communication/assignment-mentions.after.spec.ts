@@ -69,14 +69,15 @@ test.describe('Parent → teacher direct message @FR-ACA-003.6 @FR-ACA-003.7', (
     test('writes the key in lower case and the text is kept as written', async ({ page, request }) => {
       await page.goto('/communication/direct');
       await page.getByRole('button', { name: 'Nuevo mensaje' }).first().click();
-      const picker = page.getByTestId('parent-new-message');
+      const dialog = page.getByRole('dialog', { name: 'Nuevo mensaje' });
+      const picker = dialog.getByTestId('parent-new-message');
       await picker.getByRole('group', { name: 'Acudido' }).getByRole('button', { name: /Beto/ }).click();
       await picker
-        .getByRole('list', { name: 'Docentes' })
-        .getByRole('button', { name: new RegExp(teacherName) })
+        .getByRole('radiogroup', { name: /^Docentes/ })
+        .getByRole('radio', { name: new RegExp(teacherName) })
         .click();
       await picker.getByRole('textbox', { name: 'Mensaje' }).fill(message);
-      await picker.getByRole('button', { name: 'Enviar' }).click();
+      await dialog.getByRole('button', { name: 'Enviar' }).click();
 
       await expect(page.locator('section header').getByRole('heading', { name: teacherName })).toBeVisible();
       // Paula may open the assignment of her child's course, so she gets the chip too.

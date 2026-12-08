@@ -1,4 +1,4 @@
-import { Directive, input } from '@angular/core';
+import { booleanAttribute, Directive, input } from '@angular/core';
 
 export type ChipSize = 'sm' | 'md';
 export type ChipTone = 'neutral' | 'warning';
@@ -16,6 +16,9 @@ export type ChipTone = 'neutral' | 'warning';
  *     }
  *   </div>
  *
+ * With `radio`, the chip is one option of a single choice (`role="radio"`, `aria-checked`) and the row is a
+ * `role="radiogroup"`; use it where choosing one replaces another (the category of a message).
+ *
  * `uiChipCount` styles an optional count after the label.
  *
  * `size="sm"` is a compact chip (h-8) for secondary rows; `md` (default) is h-10. `tone="warning"`
@@ -28,7 +31,9 @@ export type ChipTone = 'neutral' | 'warning';
     type: 'button',
     class:
       'ui-chip inline-flex cursor-pointer items-center gap-1.5 rounded-full border text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50 [&.ui-chip--warning:not(.ui-chip--pressed)_.ui-chip__count]:text-warning [&.ui-chip--warning:not(.ui-chip--pressed)_.ui-chip__count]:opacity-100 [&.ui-chip--pressed_.ui-chip__count]:opacity-90',
-    '[attr.aria-pressed]': 'pressed()',
+    '[attr.role]': "radio() ? 'radio' : null",
+    '[attr.aria-pressed]': 'radio() ? null : pressed()',
+    '[attr.aria-checked]': 'radio() ? pressed() : null',
     '[class.ui-chip--pressed]': 'pressed()',
     '[class.border-action]': 'pressed()',
     '[class.bg-action]': 'pressed()',
@@ -50,6 +55,8 @@ export class Chip {
   readonly pressed = input(false);
   /** `md` (h-10, default) or the compact `sm` (h-8). */
   readonly size = input<ChipSize>('md');
+  /** Announce the chip as a radio of a group instead of a toggle button. */
+  readonly radio = input(false, { transform: booleanAttribute });
   /** `neutral` (default) or `warning`: a warning-token outline for choices that flag a gap. */
   readonly tone = input<ChipTone>('neutral');
 }

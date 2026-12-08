@@ -369,3 +369,62 @@ describe("direct avatars: the sheet's teachers and school (COM-006 FR .1, .3, BR
     expect(calls['user.findMany']).toBeUndefined();
   });
 });
+
+describe('direct avatars: the staff recipients (COM-006 FR .10, BR .1, .3)', () => {
+  const guardian = (id: string) => ({ user: person(id) });
+  const row = (n: number) => ({
+    id: n === 0 ? 'st-1' : `st-${n}`,
+    firstName: 'Sofía',
+    fatherName: `H${n}`,
+    classGroup: { name: '6.° A' },
+    parents: [guardian(`u-g${n}a`), guardian(`u-g${n}b`)],
+  });
+
+  /** The staff lookups of `recipients()` over the avatars fake: the caller's staff record and the matching students. */
+  function recipients(rows: ReturnType<typeof row>[], w: World = world()) {
+    const s = setup(w);
+    const photos = s.prisma.student.findMany;
+    Object.assign(s.prisma.student, {
+      findMany: jest.fn(async (args: { where: { id?: unknown }; select: Record<string, unknown> }) => (args.where.id ? photos(args as never) : rows)),
+    });
+    Object.assign(s.prisma.teacher, { findFirst: jest.fn(async () => ({ id: 'T1' })) });
+    for (const r of rows) w.users[`u-g${r.id.slice(3) || 0}a`] = { image: null, color: 'hsl(30, 70%, 70%)' };
+    return s;
+  }
+
+  it('gives the student a photo only to a teacher with consent, and an admin always; the colour either way', async () => {
+    const rows = [row(0)];
+    const withConsent = recipients(rows, world({ consent: 'GRANTED' }));
+    expect((await withConsent.service.recipients(teacher))[0].student).toEqual({
+      id: 'st-1', name: 'Sofía H0', group: '6.° A', imageUrl: `signed:${PHOTO}`, color: colorFromId('st-1'),
+    });
+    const noConsent = recipients(rows, world({ consent: 'PENDING' }));
+    const s = (await noConsent.service.recipients(teacher))[0].student;
+    expect(s.imageUrl).toBeNull();
+    expect(s.color).toBe(colorFromId('st-1'));
+    const asAdmin = recipients(rows, world({ consent: 'DENIED' }));
+    expect((await asAdmin.service.recipients(admin))[0].student.imageUrl).toBe(`signed:${PHOTO}`);
+  });
+
+  it('gives each guardian their image and colour, and never a raw key', async () => {
+    const w = world({ users: { 'u-g0a': { image: 'https://cdn.example/g.png', color: 'hsl(30, 70%, 70%)' } } });
+    const { service } = recipients([row(0)], w);
+    const [r] = await service.recipients(admin);
+    expect(r.parents).toEqual([
+      { id: 'u-g0a', name: 'u-g0a', imageUrl: 'https://cdn.example/g.png', color: 'hsl(30, 70%, 70%)' },
+      { id: 'u-g0b', name: 'u-g0b', imageUrl: null, color: null },
+    ]);
+    expect(JSON.stringify(r)).not.toContain('"profile-photos/');
+  });
+
+  it('resolves 1 and 30 students with the same lookups, the users in one query', async () => {
+    const one = recipients([row(0)]);
+    await one.service.recipients(teacher);
+    const many = recipients(Array.from({ length: 30 }, (_, i) => row(i)));
+    const out = await many.service.recipients(teacher);
+    expect(out).toHaveLength(30);
+    expect(many.calls['user.findMany']).toBe(1);
+    expect(many.prisma.user.findMany.mock.calls[0][0].where.id.in).toHaveLength(60);
+    expect(many.calls['teacher.findMany'] ?? 0).toBe(one.calls['teacher.findMany'] ?? 0);
+  });
+});

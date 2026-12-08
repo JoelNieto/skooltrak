@@ -32,13 +32,16 @@ test.describe('Direct messages', () => {
     test("starts a conversation with a student's parent @FR-COM-003.12 @FR-COM-003.13", async ({ page }) => {
       await page.goto('/communication/direct');
       await page.getByRole('button', { name: 'Nuevo mensaje' }).first().click();
-      await page.getByRole('searchbox', { name: 'Buscar estudiante o acudiente' }).fill('Beto');
-      await page.getByRole('listitem').filter({ hasText: 'Beto' }).getByRole('button', { name: parentName }).click();
+      // COM-006-S05: the new message is a dialog; staff now write the first message in it.
+      const dialog = page.getByRole('dialog', { name: 'Nuevo mensaje' });
+      await dialog.getByRole('searchbox', { name: 'Buscar estudiante o acudiente' }).fill('Beto');
+      await dialog.getByRole('listitem').filter({ hasText: 'Beto' }).getByRole('radio', { name: parentName }).click();
+      await dialog.getByRole('textbox', { name: 'Mensaje' }).fill('Beto entregó un trabajo excelente hoy.');
+      await dialog.getByRole('button', { name: 'Enviar' }).click();
 
+      await expect(dialog).toBeHidden();
       await expect(page.locator('section header').getByRole('heading', { name: parentName })).toBeVisible();
       await expect(page.getByText('Sobre Beto E2E').first()).toBeVisible();
-      await page.getByRole('textbox', { name: 'Escribe un mensaje…' }).fill('Beto entregó un trabajo excelente hoy.');
-      await page.getByRole('textbox', { name: 'Escribe un mensaje…' }).press('Enter');
       await expect(page.getByRole('paragraph').filter({ hasText: 'Beto entregó un trabajo excelente hoy.' })).toBeVisible();
     });
   });
@@ -62,18 +65,19 @@ test.describe('Direct messages', () => {
     test("writes to one of the child's teachers, reopening the conversation about the child @FR-COM-004.1 @FR-COM-004.2 @BR-COM-004.1 @BR-COM-004.3", async ({ page }) => {
       await page.goto('/communication/direct');
       await page.getByRole('button', { name: 'Nuevo mensaje' }).first().click();
-      const picker = page.getByTestId('parent-new-message');
+      const dialog = page.getByRole('dialog', { name: 'Nuevo mensaje' });
+      const picker = dialog.getByTestId('parent-new-message');
       await picker.getByRole('group', { name: 'Acudido' }).getByRole('button', { name: /Beto/ }).click();
 
-      const teachers = picker.getByRole('list', { name: 'Docentes' });
-      const tomas = teachers.getByRole('button', { name: new RegExp(teacherName) });
+      const teachers = picker.getByRole('radiogroup', { name: /^Docentes/ });
+      const tomas = teachers.getByRole('radio', { name: new RegExp(teacherName) });
       await expect(tomas).toContainText('Matemáticas 7° E2E');
       // Olga teaches 8°: not one of Beto's teachers.
-      await expect(teachers.getByRole('button', { name: new RegExp(otherTeacherName) })).toHaveCount(0);
+      await expect(teachers.getByRole('radio', { name: new RegExp(otherTeacherName) })).toHaveCount(0);
 
       await tomas.click();
       await picker.getByRole('textbox', { name: 'Mensaje' }).fill('¿Beto puede entregar el proyecto el lunes?');
-      await picker.getByRole('button', { name: 'Enviar' }).click();
+      await dialog.getByRole('button', { name: 'Enviar' }).click();
 
       await expect(page.locator('section header').getByRole('heading', { name: teacherName })).toBeVisible();
       await expect(page.getByText('Sobre Beto E2E').first()).toBeVisible();
@@ -81,6 +85,34 @@ test.describe('Direct messages', () => {
       // Same teacher, parent and child: the teacher's conversation, not a second one.
       await expect(page.getByRole('paragraph').filter({ hasText: 'Beto entregó un trabajo excelente hoy.' })).toBeVisible();
       await expect(page.getByRole('link', { name: /Sobre Beto E2E/ })).toHaveCount(1);
+    });
+    test('keeps the draft when the dialog closes and restores it for the same teacher; focus returns @FR-COM-006.10 @FR-COM-006.11 @BR-COM-006.4', async ({ page }) => {
+      await page.goto('/communication/direct');
+      const opener = page.getByRole('button', { name: 'Nuevo mensaje' }).first();
+      await opener.click();
+      const dialog = page.getByRole('dialog', { name: 'Nuevo mensaje' });
+      const pickTeacher = async () => {
+        await dialog.getByRole('group', { name: 'Acudido' }).getByRole('button', { name: /Beto/ }).click();
+        await dialog.getByRole('radio', { name: new RegExp(teacherName) }).click();
+      };
+      await pickTeacher();
+      const draft = 'Borrador: ¿puedo recoger a Beto temprano el viernes?';
+      await dialog.getByRole('textbox', { name: 'Mensaje' }).fill(draft);
+
+      // Closing keeps the text in memory, with no confirmation; the page and the address stay as they were.
+      const url = page.url();
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(opener).toBeFocused();
+      expect(page.url()).toBe(url);
+
+      await opener.click();
+      await expect(dialog.getByRole('textbox', { name: 'Mensaje' })).toBeHidden();
+      await pickTeacher();
+      await expect(dialog.getByRole('textbox', { name: 'Mensaje' })).toHaveValue(draft);
+      await dialog.getByRole('button', { name: 'Cancelar' }).click();
+      await expect(dialog).toBeHidden();
+      await expect(opener).toBeFocused();
     });
   });
 
@@ -177,10 +209,10 @@ test.describe('Teacher preferences', () => {
       await expect(page.getByTestId('office-hours')).toContainText(hours);
 
       await page.getByRole('button', { name: 'Nuevo mensaje' }).first().click();
-      const picker = page.getByTestId('parent-new-message');
+      const picker = page.getByRole('dialog', { name: 'Nuevo mensaje' }).getByTestId('parent-new-message');
       await picker.getByRole('group', { name: 'Acudido' }).getByRole('button', { name: /Beto/ }).click();
       await expect(
-        picker.getByRole('list', { name: 'Docentes' }).getByRole('button', { name: new RegExp(teacherName) }),
+        picker.getByRole('radiogroup', { name: /^Docentes/ }).getByRole('radio', { name: new RegExp(teacherName) }),
       ).toContainText(hours);
     });
   });

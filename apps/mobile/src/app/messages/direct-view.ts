@@ -13,7 +13,7 @@ import { MySchools } from '../core/my-schools';
 import { Unread } from '../core/unread';
 import { Composer } from './composer';
 import { mentionLink } from './mention-link';
-import { byDay, clockTime, personInitials, RowAvatar as Avatar, rowSchool } from './message-rows';
+import { byDay, clockTime, counterpartFace, Face, personFace, rowSchool, threadRuns } from './message-rows';
 import { RowAvatar } from './row-avatar';
 import { sendErrorText } from './send-error';
 import { ThreadBar } from './thread-bar';
@@ -42,7 +42,7 @@ import { Haptics } from '../core/haptics';
         </div>
       } @else if (conversation.value(); as c) {
         <mob-thread-bar [heading]="c.counterpart.name" [sub]="about()">
-          <mob-row-avatar lead [avatar]="avatar()" />
+          <mob-row-avatar lead [avatar]="face().avatar" [imageUrl]="face().imageUrl" />
           @if (c.inboxStatus) {
             <span uiBadge tone="info" size="sm" class="bar-badge" data-testid="inbox-status">{{ status(c) }}</span>
           }
@@ -54,17 +54,29 @@ import { Haptics } from '../core/haptics';
           }
           @for (day of days(); track day.key) {
             <p class="day">{{ day.label }}</p>
-            @for (m of day.items; track m.id) {
+            @for (r of day.items; track r.message.id) {
+              @let m = r.message;
               <div class="msg" [class.mine]="m.mine" data-message>
-                @if (!m.mine && m.sender && m.sender.name !== c.counterpart.name) {
-                  <span class="sender">{{ m.sender.name }}</span>
+                @if (!m.mine) {
+                  <!-- COM-006 FR .1: the first message of a run carries the avatar; the rest keep its place. -->
+                  <span class="lead">
+                    @if (r.firstOfRun) {
+                      @let who = faceOf(c, m);
+                      <mob-row-avatar class="thread-face" data-testid="thread-avatar" [avatar]="who.avatar" [imageUrl]="who.imageUrl" />
+                    }
+                  </span>
                 }
-                <lib-message-text class="bubble" [body]="m.body" [mentions]="m.mentions" [link]="mentionLink" chipClass="tap" />
-                <span class="stamp">
-                  {{ time(m.createdAt) }}
-                  @if (m.mine && m.readByCounterpart) {
-                    · <span class="read"><ui-icon name="check-check" /> Leído</span>
+                <span class="col">
+                  @if (r.firstOfRun) {
+                    <span class="sender" data-testid="thread-sender">{{ senderName(c, m) }}</span>
                   }
+                  <lib-message-text class="bubble" [body]="m.body" [mentions]="m.mentions" [link]="mentionLink" chipClass="tap" />
+                  <span class="stamp">
+                    {{ time(m.createdAt) }}
+                    @if (m.mine && m.readByCounterpart) {
+                      · <span class="read"><ui-icon name="check-check" /> Leído</span>
+                    }
+                  </span>
                 </span>
               </div>
             }
@@ -139,13 +151,29 @@ import { Haptics } from '../core/haptics';
     }
     .msg {
       display: flex;
-      flex-direction: column;
       align-items: flex-start;
-      gap: 0.125rem;
-      max-width: 82%;
+      gap: 0.5rem;
+      max-width: 90%;
     }
     .msg.mine {
       align-self: flex-end;
+    }
+    /* The avatar's place (32 px, COM-006 §7), kept by every message of a run so the bubbles line up. */
+    .lead {
+      flex: none;
+      width: 2rem;
+    }
+    .thread-face {
+      --avatar-size: 2rem;
+    }
+    .col {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.125rem;
+    }
+    .mine .col {
       align-items: flex-end;
     }
     .sender {
@@ -243,17 +271,35 @@ export class DirectView {
       schoolId: c.school?.id,
       studentId: c.student?.id,
     }).name;
-    return [c.subject, c.student ? `Sobre ${c.student.name}` : null, school].filter(Boolean).join(' · ');
+    // COM-006 FR .2: "Sobre Sofía Herrera · 6.° A" when the child's group is known.
+    const child = c.student ? (c.student.group ? `Sobre ${c.student.name} · ${c.student.group}` : `Sobre ${c.student.name}`) : null;
+    return [c.subject, child, school].filter(Boolean).join(' · ');
   });
 
-  protected readonly avatar = computed<Avatar>(() => {
+  /** COM-006 FR .1, .3: the counterpart's photo and colour; for a parent's inbox conversation, the school's crest. */
+  protected readonly face = computed<Face>(() => {
     const c = this.conversation.error() ? undefined : this.conversation.value();
-    return c?.kind === 'SCHOOL_INBOX' ? { icon: 'school' } : { initials: personInitials(c?.counterpart.name ?? '') };
+    return c ? counterpartFace(c) : { avatar: { initials: '' }, imageUrl: null };
   });
+
+  /** Who wrote a message of the other side: the person, or the school's crest for the inbox (BR .2). */
+  protected faceOf(c: DirectConversationDetail, m: DirectConversationDetail['messages'][number]): Face {
+    return c.kind !== 'SCHOOL_INBOX' && m.sender ? personFace(m.sender) : counterpartFace(c);
+  }
+
+  protected senderName(c: DirectConversationDetail, m: DirectConversationDetail['messages'][number]): string {
+    return c.kind !== 'SCHOOL_INBOX' && m.sender ? m.sender.name : c.counterpart.name;
+  }
 
   protected readonly open = computed(() => !this.conversation.error() && !!this.conversation.value()?.open);
 
-  protected readonly days = computed(() => byDay((this.conversation.error() ? undefined : this.conversation.value())?.messages ?? [], new Date()));
+  /** Days of messages; each day starts its runs again (COM-006 FR .1). */
+  protected readonly days = computed(() =>
+    byDay((this.conversation.error() ? undefined : this.conversation.value())?.messages ?? [], new Date()).map((d) => ({
+      ...d,
+      items: threadRuns(d.items),
+    })),
+  );
 
   protected readonly draft = signal('');
   protected readonly sending = signal(false);

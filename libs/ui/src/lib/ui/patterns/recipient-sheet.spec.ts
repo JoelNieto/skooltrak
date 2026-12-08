@@ -83,6 +83,26 @@ describe('RecipientSheet', () => {
     expect(teachesText(OLGA)).toBe('Ciencias');
   });
 
+  it('@FR-COM-006.1 @FR-COM-006.3 draws a teacher\'s photo and the school\'s logo, else initials; a failed photo shows initials', () => {
+    const { el, rows, fixture } = setup((h) =>
+      h.recipients.set([
+        { ...TOMAS, imageUrl: 'https://cdn.test/tomas.jpg' },
+        { ...OLGA, color: 'hsl(10, 70%, 70%)' },
+        { ...SCHOOL, logoUrl: 'https://cdn.test/logo.png', primaryColor: '#123456' },
+      ]),
+    );
+    const [tomas, olga, school] = rows();
+    expect(tomas.querySelector('ui-avatar img')?.getAttribute('src')).toBe('https://cdn.test/tomas.jpg');
+    expect(olga.querySelector('ui-avatar img')).toBeNull();
+    expect(olga.querySelector('ui-avatar')?.textContent?.trim()).toBe('OD');
+    expect(school.querySelector('ui-avatar')?.classList.contains('ui-avatar--square')).toBe(true);
+    expect(school.querySelector('ui-avatar img')?.getAttribute('src')).toBe('https://cdn.test/logo.png');
+    tomas.querySelector('ui-avatar img')?.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(el.querySelector('button[role="radio"] ui-avatar img[src="https://cdn.test/tomas.jpg"]')).toBeNull();
+    expect(rows()[0].querySelector('ui-avatar')?.textContent?.trim()).toBe('TD');
+  });
+
   it('is titled "Nuevo mensaje" and expandable', () => {
     const { el } = setup();
     expect(el.querySelector('h2')?.textContent).toContain('Nuevo mensaje');

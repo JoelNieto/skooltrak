@@ -30,7 +30,7 @@ describe('Messages: Escribir (FR-MOB-005.10)', () => {
     }
   }
 
-  async function render(inputs: Record<string, string> = {}): Promise<HTMLElement> {
+  async function render(inputs: Record<string, string> = {}, lists: { channels?: unknown[]; direct?: unknown[] } = {}): Promise<HTMLElement> {
     TestBed.configureTestingModule({
       imports: [Messages],
       providers: [
@@ -44,8 +44,8 @@ describe('Messages: Escribir (FR-MOB-005.10)', () => {
     fixture = TestBed.createComponent(Messages);
     for (const [name, value] of Object.entries(inputs)) fixture.componentRef.setInput(name, value);
     await settle();
-    http.expectOne('/api/v1/communication/channels').flush([]);
-    http.expectOne('/api/v1/communication/direct').flush([]);
+    http.expectOne('/api/v1/communication/channels').flush(lists.channels ?? []);
+    http.expectOne('/api/v1/communication/direct').flush(lists.direct ?? []);
     await settle();
     return fixture.nativeElement as HTMLElement;
   }
@@ -79,5 +79,40 @@ describe('Messages: Escribir (FR-MOB-005.10)', () => {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
+  });
+
+  it('@FR-COM-006.1 @FR-COM-006.2 @FR-COM-006.12 a direct row shows the photo and the student on its corner; a channel row keeps its tile', async () => {
+    const el = await render(
+      {},
+      {
+        channels: [
+          { id: 'c1', name: 'Anuncios', scope: 'SCHOOL', organizationId: 'org-a', schoolId: null, courseId: null, targetName: 'Todo el colegio', unread: 0, lastPostAt: '2026-12-01T09:00:00Z', lastPostPreview: 'Hola', children: [] },
+        ],
+        direct: [
+          {
+            id: 'd1',
+            kind: 'TEACHER',
+            organizationId: 'org-a',
+            counterpart: { id: 't', name: 'Tomás Docente', imageUrl: 'https://cdn.test/tomas.jpg', color: 'hsl(210, 70%, 70%)' },
+            subject: null,
+            inboxStatus: null,
+            category: null,
+            school: null,
+            student: { id: 'st1', name: 'Sofía Herrera', group: '6.° A', imageUrl: 'https://cdn.test/sofia.jpg', color: null },
+            lastMessageAt: '2026-12-01T10:00:00Z',
+            lastMessagePreview: 'Buenos días',
+            lastFromCounterpart: true,
+            unread: 1,
+          },
+        ],
+      },
+    );
+    const direct = el.querySelector('a[data-kind="direct"] mob-row-avatar') as HTMLElement;
+    expect(direct.querySelector('.face img')?.getAttribute('src')).toBe('https://cdn.test/tomas.jpg');
+    expect(direct.querySelector('ui-avatar.corner img')?.getAttribute('src')).toBe('https://cdn.test/sofia.jpg');
+    const channel = el.querySelector('a[data-kind="channel"] mob-row-avatar') as HTMLElement;
+    expect(channel.classList.contains('channel')).toBe(true);
+    expect(channel.querySelector('img')).toBeNull();
+    expect(channel.querySelector('ui-avatar')).toBeNull();
   });
 });

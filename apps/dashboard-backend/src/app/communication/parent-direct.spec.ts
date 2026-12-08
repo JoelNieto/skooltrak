@@ -216,8 +216,8 @@ describe('DirectService: parent writes to a teacher (COM-004-S01)', () => {
   it("lists the child's course teachers and homeroom teacher @FR-COM-004.1 @BR-COM-004.1", async () => {
     const { service, prisma } = setup();
     await expect(service.teachers(paula, 'st-1')).resolves.toEqual([
-      { userId: 'u-luis', name: 'u-luis', courses: ['Matemáticas'], homeroomOf: null, officeHours: null },
-      { userId: 'u-marta', name: 'u-marta', courses: [], homeroomOf: '7°A', officeHours: null },
+      { userId: 'u-luis', name: 'u-luis', courses: ['Matemáticas'], homeroomOf: null, officeHours: null, imageUrl: null, color: null },
+      { userId: 'u-marta', name: 'u-marta', courses: [], homeroomOf: '7°A', officeHours: null, imageUrl: null, color: null },
     ]);
     const [[{ where }]] = prisma.teacher.findMany.mock.calls as unknown as [[{ where: { OR: unknown[] } }]];
     expect(where).toMatchObject({ organizationId: 'org-1', userId: { not: null } });
@@ -357,6 +357,8 @@ describe('DirectService: parent writes to the school inbox (COM-004-S02)', () =>
       {
         id: 'S1',
         name: 'Colegio',
+        logoUrl: null,
+        primaryColor: null,
         categories: [
           { id: 'K1', name: 'Pagos' },
           { id: 'K2', name: 'Transporte' },

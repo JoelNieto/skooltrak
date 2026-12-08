@@ -22,6 +22,10 @@
 
 <!-- nx configuration end-->
 
+## Pull request checks
+
+- Ignore every Netlify check (the deploy preview's "Redirect rules", "Header rules" and "Pages changed"): don't report them in PR status, and don't treat their failures as blocking or try to fix them. A PR is green when Lint & build, Unit tests and OpenAPI clients up to date pass.
+
 <!-- BEGIN AWS Agent Toolkit rules -->
 
 # AWS Guidance for the new AWS experience

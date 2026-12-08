@@ -219,19 +219,24 @@ export class DirectService {
         officeHours: true,
       },
     });
-    return rows.flatMap((t) =>
-      t.user
-        ? [
-            {
-              userId: t.user.id,
-              name: personName(t.user),
-              courses: t.courses.map((c) => c.name),
-              homeroomOf: t.classGroups[0]?.name ?? null,
-              officeHours: t.officeHours ?? null,
-            },
-          ]
-        : [],
-    );
+    // COM-006 BR .3, FR .1: one batch for every teacher of the list. The family of the child may see
+    // the teacher's official photo (BR-PPL-001.3).
+    const book = await this.resolveFaces(parent, { userIds: rows.flatMap((t) => (t.user ? [t.user.id] : [])) });
+    return rows.flatMap((t) => {
+      if (!t.user) return [];
+      const face = book.person(t.user.id);
+      return [
+        {
+          userId: t.user.id,
+          name: personName(t.user),
+          courses: t.courses.map((c) => c.name),
+          homeroomOf: t.classGroups[0]?.name ?? null,
+          officeHours: t.officeHours ?? null,
+          imageUrl: face.imageUrl,
+          color: face.color,
+        },
+      ];
+    });
   }
 
   /**
@@ -320,9 +325,11 @@ export class DirectService {
     const student = await this.parentChild(parent.userId, studentId);
     const school = await this.prisma.school.findFirst({
       where: { id: student.schoolId, inboxHandlers: { some: {} } },
-      select: { id: true, name: true },
+      select: { id: true, name: true, logo: true, primaryColor: true },
     });
     if (!school) return [];
+    // COM-006 FR .3: the crest the sheet shows, resolved in one call.
+    const crest = (await this.resolveFaces(parent, { schools: [school] })).school(school.id);
     // COM-004 FR .7, .16: the parent picks one of the school's active categories.
     await ensureInboxCategories(this.prisma, school.id);
     const categories = await this.prisma.schoolInboxCategory.findMany({
@@ -330,7 +337,7 @@ export class DirectService {
       orderBy: [{ position: 'asc' }, { name: 'asc' }],
       select: { id: true, name: true },
     });
-    return [{ ...school, categories }];
+    return [{ id: school.id, name: school.name, logoUrl: crest.logoUrl, primaryColor: crest.primaryColor, categories }];
   }
 
   /**

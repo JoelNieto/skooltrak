@@ -19,7 +19,7 @@ import { catchError, firstValueFrom, forkJoin, map, of } from 'rxjs';
 import { Connectivity, OFFLINE_ACTION } from '../core/connectivity';
 import { Haptics } from '../core/haptics';
 import { MentionField } from './mention-field';
-import { personInitials, RowAvatar as Avatar } from './message-rows';
+import { personFace, RowAvatar as Avatar } from './message-rows';
 import { RowAvatar } from './row-avatar';
 import { sendErrorText } from './send-error';
 import { ThreadBar } from './thread-bar';
@@ -54,7 +54,7 @@ interface Context {
   template: `
     <div class="page" data-testid="new-message">
       <mob-thread-bar [heading]="heading()" [sub]="sub()">
-        <mob-row-avatar lead [avatar]="avatar()" />
+        <mob-row-avatar lead [avatar]="avatar()" [imageUrl]="photo()" />
       </mob-thread-bar>
 
       @if (context.error()) {
@@ -258,7 +258,14 @@ export class NewMessage {
   });
   protected readonly avatar = computed<Avatar>(() => {
     const to = this.to();
-    return to?.kind === 'teacher' ? { initials: personInitials(to.teacher.name) } : { icon: 'school' };
+    return to?.kind === 'teacher'
+      ? personFace({ id: to.teacher.userId, name: to.teacher.name, color: to.teacher.color }).avatar
+      : { icon: 'school' };
+  });
+  /** COM-006 FR .1: the teacher's photo, from the same list; initials without it. */
+  protected readonly photo = computed(() => {
+    const to = this.to();
+    return to?.kind === 'teacher' ? (to.teacher.imageUrl ?? null) : null;
   });
 
   protected readonly categoryId = signal('');

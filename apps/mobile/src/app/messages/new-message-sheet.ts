@@ -37,8 +37,10 @@ const SCHOOL_PREFIX = 'school:';
  * them (opening it again shows them at once and refreshes them; a refresh that fails leaves them), and on *Escribir a …* closes
  * and opens the composer full screen (`/messages/new`, `NewMessage`). The sheet starts on
  * `forChild` (the teacher card's child), else on Inicio's remembered child, the default child or the
- * first; `toTeacher` pre-chooses that teacher. Offline, the lists come from what was saved
- * (FR-MOB-003.11) and the button waits for a signal (FR-MOB-005.16).
+ * first; `toTeacher` pre-chooses that teacher. The teacher and school lists are not part of the offline
+ * cache (`offline.interceptor.ts` leaves them out): offline, the sheet shows only what it already
+ * loaded since the app started, and the button waits for a signal (FR-MOB-005.16). Their photos are
+ * signed URLs; one that no longer loads falls back to initials (COM-006 FR .4).
  */
 @Component({
   selector: 'mob-new-message-sheet',
@@ -167,9 +169,17 @@ export class NewMessageSheet {
                 courses: t.courses,
                 homeroomOf: t.homeroomOf,
                 officeHours: t.officeHours,
+                imageUrl: t.imageUrl ?? null,
+                color: t.color ?? null,
               })),
               // COM-004 FR .7, BR .4: offered only once the school has a handler (the API says so).
-              ...schools.map<SheetRecipient>((s) => ({ id: SCHOOL_PREFIX + s.id, kind: 'school', name: s.name })),
+              ...schools.map<SheetRecipient>((s) => ({
+                id: SCHOOL_PREFIX + s.id,
+                kind: 'school',
+                name: s.name,
+                logoUrl: s.logoUrl ?? null,
+                primaryColor: s.primaryColor ?? null,
+              })),
             ],
           }),
         error: () => {

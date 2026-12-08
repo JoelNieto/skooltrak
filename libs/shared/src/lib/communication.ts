@@ -366,6 +366,10 @@ export interface DirectTeacher {
   homeroomOf: string | null;
   /** COM-004 FR .6: the teacher's *horario de atención*, informational. */
   officeHours: string | null;
+  /** COM-006 FR .1: the teacher's photo (a signed URL the family may see), else null: initials show. */
+  imageUrl: string | null;
+  /** COM-006 BR .8: `User.color`, an `hsl(…)` string the client maps to an avatar token. */
+  color: string | null;
 }
 
 /** COM-004 FR .5, .6: a teacher's direct-message preferences. */
@@ -419,6 +423,9 @@ export const PARENT_INBOX_STATUS_LABELS: Record<ParentInboxStatusKey, string> = 
 export interface DirectInboxSchool {
   id: string;
   name: string;
+  /** COM-006 FR .3: the school's logo (a signed URL), else null: its initials show. */
+  logoUrl: string | null;
+  primaryColor: string | null;
   /** COM-004 FR .7, .16: the school's active categories, in order; the parent picks one. */
   categories: { id: string; name: string }[];
 }

@@ -183,6 +183,78 @@ describe('DirectView (MOB-003-S03)', () => {
     expect(el.querySelector('mob-composer textarea')?.getAttribute('placeholder')).toBe('Escribe a la escuela…');
   });
 
+  describe('avatars (COM-006 FR .1-.4)', () => {
+    const tomas = { id: 't', name: 'Tomás Docente', imageUrl: 'https://cdn.test/tomas.jpg', color: 'hsl(210, 70%, 70%)' };
+    const msg = (id: string, mine: boolean, at: string, sender: object | null = mine ? null : tomas) =>
+      ({ id, body: `Mensaje ${id}`, mine, sender, createdAt: at, readByCounterpart: false }) as never;
+    const sofia = { id: 'st1', name: 'Sofía Herrera', group: '6.° A', imageUrl: null, color: null };
+
+    it('@FR-COM-006.1 the bar shows the counterpart’s photo, else initials on their colour', async () => {
+      const el = await open(conversation({ counterpart: tomas }));
+      expect(el.querySelector('mob-thread-bar mob-row-avatar img')?.getAttribute('src')).toBe('https://cdn.test/tomas.jpg');
+      TestBed.resetTestingModule();
+      const bare = await open(conversation({ counterpart: { id: 't', name: 'Tomás Docente', imageUrl: null, color: 'hsl(10, 70%, 70%)' } }));
+      expect(bare.querySelector('mob-thread-bar mob-row-avatar img')).toBeNull();
+      expect(bare.querySelector('mob-thread-bar mob-row-avatar')?.textContent?.trim()).toBe('TD');
+      expect(bare.querySelector<HTMLElement>('mob-thread-bar mob-row-avatar .face')?.style.getPropertyValue('--face-bg')).toMatch(/^var\(--color-course-/);
+    });
+
+    it('@FR-COM-006.4 the bar falls back to initials when the photo no longer loads', async () => {
+      const el = await open(conversation({ counterpart: tomas }));
+      el.querySelector('mob-thread-bar mob-row-avatar img')?.dispatchEvent(new Event('error'));
+      await settle();
+      expect(el.querySelector('mob-thread-bar mob-row-avatar img')).toBeNull();
+      expect(el.querySelector('mob-thread-bar mob-row-avatar')?.textContent?.trim()).toBe('TD');
+    });
+
+    it('@FR-COM-006.2 the bar says "Sobre {student} · {group}", without the group when there is none', async () => {
+      const el = await open(conversation({ student: sofia }));
+      expect(el.querySelector('mob-thread-bar .sub')?.textContent).toContain('Sobre Sofía Herrera · 6.° A');
+      TestBed.resetTestingModule();
+      const bare = await open(conversation({ student: { ...sofia, group: null } }));
+      expect(bare.querySelector('mob-thread-bar .sub')?.textContent).toContain('Sobre Sofía Herrera');
+      expect(bare.querySelector('mob-thread-bar .sub')?.textContent).not.toContain('6.° A');
+    });
+
+    it('@FR-COM-006.3 a parent’s inbox conversation shows the school’s crest in the bar and on the other side’s messages', async () => {
+      const el = await open(
+        conversation({
+          kind: 'SCHOOL_INBOX',
+          counterpart: { id: 'school-staff', name: 'Personal de la escuela', imageUrl: null, color: null },
+          school: { id: 's1', name: 'Colegio Norte', logoUrl: 'https://cdn.test/logo.png', primaryColor: '#123456' },
+          messages: [msg('m1', false, '2026-12-01T10:00:00Z', { id: 'school-staff', name: 'Personal de la escuela' })],
+        }),
+      );
+      expect(el.querySelector('mob-thread-bar mob-school-crest img')?.getAttribute('src')).toBe('https://cdn.test/logo.png');
+      expect(el.querySelector('[data-testid="thread-avatar"] mob-school-crest')).not.toBeNull();
+      expect(el.querySelector('[data-testid="thread-sender"]')?.textContent?.trim()).toBe('Personal de la escuela');
+    });
+
+    it('@FR-COM-006.1 the first message of each run of the other side carries the avatar and name; her own none', async () => {
+      const el = await open(
+        conversation({
+          messages: [
+            msg('m1', false, '2026-12-01T10:00:00Z'),
+            msg('m2', false, '2026-12-01T10:01:00Z'),
+            msg('m3', true, '2026-12-01T10:02:00Z'),
+            msg('m4', false, '2026-12-01T10:03:00Z'),
+          ],
+        }),
+      );
+      const rows = [...el.querySelectorAll('[data-message]')];
+      expect(rows.map((r) => !!r.querySelector('[data-testid="thread-avatar"]'))).toEqual([true, false, false, true]);
+      expect(rows.map((r) => r.querySelector('[data-testid="thread-sender"]')?.textContent?.trim() ?? null)).toEqual(['Tomás Docente', null, null, 'Tomás Docente']);
+      // Later messages of the run keep the avatar's place, hers do not have one.
+      expect(rows.map((r) => !!r.querySelector('.lead'))).toEqual([true, true, false, true]);
+      expect(rows[0].querySelector('[data-testid="thread-avatar"] img')?.getAttribute('src')).toBe('https://cdn.test/tomas.jpg');
+    });
+
+    it('@FR-COM-006.1 a run starts again after a day separator', async () => {
+      const el = await open(conversation({ messages: [msg('m1', false, '2026-12-01T10:00:00Z'), msg('m2', false, '2026-12-02T10:00:00Z')] }));
+      expect([...el.querySelectorAll('[data-message]')].map((r) => !!r.querySelector('[data-testid="thread-avatar"]'))).toEqual([true, true]);
+    });
+  });
+
   describe('mention chips (ACA-003-S04)', () => {
     const FULL = {
       key: 'MAT7-12',

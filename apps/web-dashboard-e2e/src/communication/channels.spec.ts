@@ -78,8 +78,8 @@ test.describe('Channels', () => {
       await page.getByRole('button', { name: 'Publicar' }).click();
 
       const post = page.getByRole('article').filter({ hasText: postBody });
-      await expect(post).toContainText('Leído por 0 de');
-      await expect(post).toContainText('Confirmado por 0 de');
+      await expect(post).toContainText('Leído 0 de');
+      await expect(post).toContainText('Confirmado 0 de');
     });
   });
 
@@ -95,7 +95,7 @@ test.describe('Channels', () => {
       const post = page.getByRole('article').filter({ hasText: postBody });
       await expect(post.getByText('Nuevo')).toBeVisible();
       await post.getByRole('button', { name: 'Confirmar lectura' }).click();
-      await expect(post.getByText(/Confirmaste la lectura/)).toBeVisible();
+      await expect(post.getByText(/Confirmaste el /)).toBeVisible();
 
       await post.getByRole('button', { name: 'Responder' }).click();
       await expect(post.getByText('Tu respuesta solo la ven los docentes del canal')).toBeVisible();
@@ -131,12 +131,12 @@ test.describe('Channels', () => {
       // the attention panel (COM-005-S05) links to the same channel from the side
       await page.locator('main').getByRole('link', { name: new RegExp(channelName) }).click();
       const post = page.getByRole('article').filter({ hasText: postBody });
-      await expect(post).toContainText('Confirmado por 1 de');
+      await expect(post).toContainText('Confirmado 1 de');
 
       await post.getByRole('button', { name: 'Ver detalle' }).click();
       await expect(post.getByRole('row').filter({ hasText: parentName })).not.toContainText('—');
 
-      await post.getByRole('button', { name: /Respuestas \(1\)/ }).click();
+      await post.getByRole('button', { name: /1 conversación/ }).click();
       await expect(post.getByText('Enterada, gracias.')).toBeVisible();
       const composer = post.getByRole('textbox', { name: `Responder a ${parentName}…` });
       await composer.fill('Gracias a usted.');

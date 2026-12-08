@@ -61,7 +61,7 @@ let publicId = '';
 async function openReplies(page: Page, channelId: string, postBody: string) {
   await page.goto(`/communication/channels/${channelId}`);
   const post = page.getByRole('article').filter({ hasText: postBody });
-  await post.getByRole('button', { name: /^(Responder|Respuestas)/ }).click();
+  await post.getByRole('button', { name: /^(Responder|Respuestas|Sin respuestas|Tu conversación|\d+ (conversaci|respuesta))/ }).click();
   return post;
 }
 

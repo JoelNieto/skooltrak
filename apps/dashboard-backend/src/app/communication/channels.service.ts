@@ -535,6 +535,10 @@ export class ChannelsService {
         }
       : undefined;
     const unread = manager ? 0 : posts.filter((p) => p.reads.length === 0 && p.authorId !== me.userId).length;
+    // BR-COM-005.8: the channel's `toAnswer` is the sum of its posts', from the same single query.
+    const { waiting, conversations } = manager
+      ? await this.replyFiguresByPost(channel)
+      : { waiting: new Map<string, number>(), conversations: new Map<string, number>() };
     const canReply = manager ? !isClosed(channel) : memberCanReply(channel, access.kinds);
     return {
       ...this.summary(
@@ -542,13 +546,13 @@ export class ChannelsService {
         access.role,
         unread,
         latest,
-        manager ? (await this.toAnswerByChannel([channel])).get(channel.id) : 0,
+        [...waiting.values()].reduce((sum, n) => sum + n, 0),
         access.role === 'MEMBER' ? channelChildren(channel, access.ctx) : [],
         figures,
       ),
       canReply,
       posts: posts.map((p) =>
-        this.toPost(p, p.reads[0] ?? null, repliesBy.get(p.id) ?? 0, stats?.get(p.id) ?? null, mentioned.get(p.id)),
+        this.toPost(p, p.reads[0] ?? null, repliesBy.get(p.id) ?? 0, stats?.get(p.id) ?? null, mentioned.get(p.id), waiting.get(p.id) ?? 0, conversations.get(p.id) ?? 0),
       ),
     };
   }
@@ -758,6 +762,8 @@ export class ChannelsService {
     replyCount: number,
     stats: { audience: number; read: number; confirmed: number } | null,
     mentions: MessageMention[] = [],
+    toAnswer = 0,
+    conversations = 0,
   ): ChannelPost {
     return {
       id: p.id,
@@ -770,8 +776,47 @@ export class ChannelsService {
       confirmedAt: read?.confirmedAt?.toISOString() ?? null,
       replyCount,
       stats,
+      toAnswer,
+      conversations,
       mentions,
     };
+  }
+
+  /**
+   * For managers, per post of one channel: BR-COM-005.8's replies waiting for an answer (BR-COM-003.12
+   * applied to each post; none once the channel is closed) and, in a PRIVATE channel, the member
+   * conversations (FR-COM-005.16). One query for the channel's replies.
+   */
+  private async replyFiguresByPost(channel: ChannelRow): Promise<{ waiting: Map<string, number>; conversations: Map<string, number> }> {
+    const rows = await this.prisma.channelReply.findMany({
+      where: { deletedAt: null, post: { deletedAt: null, channelId: channel.id } },
+      orderBy: { createdAt: 'asc' },
+      select: {
+        postId: true,
+        authorId: true,
+        threadUserId: true,
+        author: { select: { role: { select: { name: true } } } },
+      },
+    });
+    const replies = rows.map((r) => ({
+      channelId: channel.id,
+      postId: r.postId,
+      threadUserId: r.threadUserId,
+      authorId: r.authorId,
+      author: replyAuthor(r.author?.role?.name, !!r.author),
+    }));
+    const waiting = new Map<string, number>();
+    if (!isClosed(channel)) {
+      for (const r of waitingReplies([channel], replies)) waiting.set(r.postId, (waiting.get(r.postId) ?? 0) + 1);
+    }
+    const members = new Map<string, Set<string>>();
+    if (channel.replyVisibility === 'PRIVATE') {
+      for (const r of replies) {
+        const member = r.threadUserId ?? (r.author === 'MEMBER' ? r.authorId : null);
+        if (member) members.set(r.postId, (members.get(r.postId) ?? new Set<string>()).add(member));
+      }
+    }
+    return { waiting, conversations: new Map([...members].map(([postId, set]) => [postId, set.size])) };
   }
 
   /**

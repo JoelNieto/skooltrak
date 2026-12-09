@@ -4,6 +4,13 @@ import { randomUUID } from 'crypto';
 import { appendFileSync, mkdirSync } from 'fs';
 import { dirname } from 'path';
 import { Resend } from 'resend';
+import {
+  gradePublishedEmail,
+  INVITATION_TTL_MS,
+  magicLinkEmail,
+  organizationInvitationEmail,
+  welcomeEmail,
+} from './email/templates';
 
 let resendClient: Resend | undefined;
 
@@ -35,14 +42,14 @@ const INVITED_ROLE_LABELS: Record<InvitedRole, string> = {
 /** The seeded role behind each invited role. */
 export const INVITED_ROLE_NAMES: Record<string, InvitedRole> = { TEACHER: 'teacher', STUDENT: 'student', STAFF: 'staff' };
 
-export async function sendEmail({ to, subject, html }: { to: string; subject: string; html: string }) {
+export async function sendEmail({ to, subject, html, text }: { to: string; subject: string; html: string; text?: string }) {
   const from = process.env['EMAIL_FROM'] || 'noreply@skooltrak.com';
 
   const filePath = emailFilePath();
   if (process.env['EMAIL_SENDER'] === 'file') {
     if (!filePath) throw new Error('EMAIL_SENDER=file requires EMAIL_FILE_PATH');
     mkdirSync(dirname(filePath), { recursive: true });
-    appendFileSync(filePath, `${JSON.stringify({ to, from, subject, html, sentAt: new Date().toISOString() })}\n`);
+    appendFileSync(filePath, `${JSON.stringify({ to, from, subject, html, text, sentAt: new Date().toISOString() })}\n`);
     return { data: { id: `file-${randomUUID()}` }, error: null };
   }
 
@@ -53,6 +60,7 @@ export async function sendEmail({ to, subject, html }: { to: string; subject: st
       to,
       subject,
       html,
+      ...(text ? { text } : {}),
     });
 
     // Resend reports API failures in `error` instead of throwing.
@@ -78,44 +86,8 @@ export async function sendWelcomeEmail({
   organizationName: string;
   resetPasswordUrl: string;
 }) {
-  const roleLabel = INVITED_ROLE_LABELS[role];
-  const subject = `Bienvenido a Skooltrak - Configura tu cuenta`;
-
-  const html = `
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta charset="utf-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    </head>
-    <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; margin: 0; padding: 0; background-color: #f4f4f5;">
-      <div style="max-width: 600px; margin: 0 auto; padding: 40px 20px;">
-        <div style="background-color: white; border-radius: 8px; padding: 40px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
-          <h1 style="color: #18181b; font-size: 24px; font-weight: 600; margin: 0 0 24px 0;">¡Bienvenido a Skooltrak!</h1>
-          <p style="color: #52525b; font-size: 16px; line-height: 24px; margin: 0 0 16px 0;">Hola ${name},</p>
-          <p style="color: #52525b; font-size: 16px; line-height: 24px; margin: 0 0 16px 0;">
-            Se ha creado una cuenta de ${roleLabel} para ti en <strong>${organizationName}</strong>.
-          </p>
-          <p style="color: #52525b; font-size: 16px; line-height: 24px; margin: 0 0 24px 0;">
-            Para comenzar a usar tu cuenta, necesitas establecer tu contraseña haciendo clic en el siguiente botón:
-          </p>
-          <a href="${resetPasswordUrl}" style="display: inline-block; padding: 12px 24px; background-color: #0ea5e9; color: white; text-decoration: none; border-radius: 6px; font-weight: 500;">
-            Configurar Contraseña
-          </a>
-          <p style="color: #71717a; font-size: 14px; line-height: 20px; margin: 24px 0 0 0;">
-            Este enlace expira en 24 horas. Si no solicitaste esta cuenta, puedes ignorar este correo.
-          </p>
-          <hr style="border: none; border-top: 1px solid #e4e4e7; margin: 24px 0;">
-          <p style="color: #a1a1aa; font-size: 12px; line-height: 18px; margin: 0;">
-            Este correo fue enviado por Skooltrak. Si tienes preguntas, contacta a tu administrador.
-          </p>
-        </div>
-      </div>
-    </body>
-    </html>
-  `;
-
-  return sendEmail({ to, subject, html });
+  const message = welcomeEmail({ name, roleLabel: INVITED_ROLE_LABELS[role], organizationName, link: resetPasswordUrl });
+  return sendEmail({ to, ...message });
 }
 
 /**
@@ -139,8 +111,8 @@ export async function sendUserInvitation({
   // Generate a unique token for password reset
   const token = randomUUID();
 
-  // Store the verification token (expires in 24 hours)
-  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  // Store the verification token (expires in 24 hours, as the email says)
+  const expiresAt = new Date(Date.now() + INVITATION_TTL_MS);
 
   await prisma.verification.create({
     data: {
@@ -175,46 +147,19 @@ export async function sendGradePublishedEmail({
   studentName,
   gradeTitle,
   courseName,
+  link,
+  schoolName,
 }: {
   to: string;
   studentName: string;
   gradeTitle: string;
   courseName: string;
+  /** Where the recipient sees the grade; the app's root when omitted. */
+  link?: string;
+  schoolName?: string | null;
 }) {
-  const subject = `Nueva calificación publicada - ${gradeTitle}`;
-
-  const html = `
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta charset="utf-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    </head>
-    <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; margin: 0; padding: 0; background-color: #f4f4f5;">
-      <div style="max-width: 600px; margin: 0 auto; padding: 40px 20px;">
-        <div style="background-color: white; border-radius: 8px; padding: 40px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
-          <h1 style="color: #18181b; font-size: 24px; font-weight: 600; margin: 0 0 24px 0;">Nueva calificación publicada</h1>
-          <p style="color: #52525b; font-size: 16px; line-height: 24px; margin: 0 0 16px 0;">
-            Se ha publicado una nueva calificación para <strong>${studentName}</strong>.
-          </p>
-          <p style="color: #52525b; font-size: 16px; line-height: 24px; margin: 0 0 16px 0;">
-            <strong>Curso:</strong> ${courseName}<br>
-            <strong>Calificación:</strong> ${gradeTitle}
-          </p>
-          <p style="color: #71717a; font-size: 14px; line-height: 20px; margin: 24px 0 0 0;">
-            Inicia sesión en la plataforma para ver los detalles completos del informe de calificaciones.
-          </p>
-          <hr style="border: none; border-top: 1px solid #e4e4e7; margin: 24px 0;">
-          <p style="color: #a1a1aa; font-size: 12px; line-height: 18px; margin: 0;">
-            Este correo fue enviado por Skooltrak.
-          </p>
-        </div>
-      </div>
-    </body>
-    </html>
-  `;
-
-  return sendEmail({ to, subject, html });
+  const message = gradePublishedEmail({ studentName, gradeTitle, courseName, link: link ?? buildAppLink('/'), schoolName });
+  return sendEmail({ to, ...message });
 }
 
 /**
@@ -225,55 +170,16 @@ export async function sendMagicLinkEmail({
   to,
   name,
   magicLinkUrl,
+  ttlMs,
 }: {
   to: string;
   name: string;
   magicLinkUrl: string;
+  /** How long the link lives; the email says so. */
+  ttlMs?: number;
 }) {
-  const subject = 'Tu enlace de acceso a Skooltrak';
-
-  const html = `
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta charset="utf-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    </head>
-    <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; margin: 0; padding: 0; background-color: #f4f4f5;">
-      <div style="max-width: 600px; margin: 0 auto; padding: 40px 20px;">
-        <div style="background-color: white; border-radius: 8px; padding: 40px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
-          <h1 style="color: #18181b; font-size: 24px; font-weight: 600; margin: 0 0 24px 0;">Enlace de acceso</h1>
-          <p style="color: #52525b; font-size: 16px; line-height: 24px; margin: 0 0 16px 0;">Hola ${name},</p>
-          <p style="color: #52525b; font-size: 16px; line-height: 24px; margin: 0 0 24px 0;">
-            Haz clic en el botón para iniciar sesión sin contraseña. Este enlace funciona una sola vez y expira pronto.
-          </p>
-          <a href="${magicLinkUrl}" style="display: inline-block; padding: 12px 24px; background-color: #0ea5e9; color: white; text-decoration: none; border-radius: 6px; font-weight: 500;">
-            Iniciar sesión
-          </a>
-          <p style="color: #71717a; font-size: 14px; line-height: 20px; margin: 24px 0 0 0;">
-            Si no solicitaste este enlace, puedes ignorar el correo. Nadie más podrá usarlo.
-          </p>
-          <hr style="border: none; border-top: 1px solid #e4e4e7; margin: 24px 0;">
-          <p style="color: #a1a1aa; font-size: 12px; line-height: 18px; margin: 0;">
-            Este correo fue enviado por Skooltrak.
-          </p>
-        </div>
-      </div>
-    </body>
-    </html>
-  `;
-
-  return sendEmail({ to, subject, html });
-}
-
-/** Escape text interpolated into email HTML (names and org names are admin-entered). */
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+  const message = magicLinkEmail({ name, link: magicLinkUrl, ttlMs });
+  return sendEmail({ to, ...message });
 }
 
 /**
@@ -293,41 +199,6 @@ export async function sendOrganizationInvitationEmail({
   link: string;
   expiresAt: Date;
 }) {
-  const org = escapeHtml(organizationName);
-  const name = escapeHtml(firstName);
-  const expires = new Intl.DateTimeFormat('es-PA', { weekday: 'long', day: 'numeric', month: 'long' }).format(expiresAt);
-  const subject = `Te invitamos a administrar ${organizationName} en Skooltrak`;
-
-  const html = `
-    <!DOCTYPE html>
-    <html lang="es">
-    <head>
-      <meta charset="utf-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    </head>
-    <body style="font-family: Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; margin: 0; padding: 0; background-color: #E9EDF6;">
-      <div style="max-width: 600px; margin: 0 auto; padding: 32px 16px;">
-        <div style="background-color: #FFFFFF; border: 1px solid #DCE2EF; border-radius: 16px; padding: 40px;">
-          <p style="margin: 0 0 24px 0; font-size: 18px; letter-spacing: 0.02em; color: #0B1530;"><strong>SKOOL</strong>TRAK</p>
-          <h1 style="margin: 0 0 16px 0; font-size: 26px; line-height: 32px; color: #0B1530;">Hola ${name}, tu escuela ya tiene un lugar en Skooltrak</h1>
-          <p style="margin: 0 0 24px 0; font-size: 17px; line-height: 27px; color: #26314F;">
-            Te invitamos a administrar <strong>${org}</strong>. Con el enlace crearás tu acceso y configurarás tu primera escuela: grados, planes de estudio, cursos y grupos. Toma unos 15 minutos.
-          </p>
-          <a href="${link}" style="display: inline-block; padding: 14px 28px; background-color: #1D4ED8; color: #FFFFFF; text-decoration: none; border-radius: 999px; font-size: 16px; font-weight: 600;">Aceptar invitación</a>
-          <div style="margin: 24px 0; padding: 16px; background-color: #F4F6FB; border-radius: 8px; font-size: 14px; line-height: 20px; color: #26314F;">
-            El enlace es personal y vence el <strong>${expires}</strong>.<br>Si vence, pide uno nuevo a quien te invitó.
-          </div>
-          <p style="margin: 0 0 4px 0; font-size: 13px; color: #475069;">¿El botón no funciona? Copia este enlace:</p>
-          <p style="margin: 0 0 24px 0; font-family: 'Geist Mono', monospace; font-size: 12px; color: #26314F; word-break: break-all;">${link}</p>
-          <hr style="border: none; border-top: 1px solid #DCE2EF; margin: 24px 0;">
-          <p style="margin: 0; font-size: 12px; line-height: 18px; color: #475069;">
-            Recibiste este correo porque el equipo de Skooltrak registró tu institución. Si no esperabas esta invitación, ignórala: nadie podrá entrar sin el enlace.
-          </p>
-        </div>
-      </div>
-    </body>
-    </html>
-  `;
-
-  return sendEmail({ to, subject, html });
+  const message = organizationInvitationEmail({ firstName, organizationName, link, expiresAt });
+  return sendEmail({ to, ...message });
 }

@@ -1,5 +1,8 @@
 jest.mock('@/auth', () => ({ sendGradePublishedEmail: jest.fn() }));
-jest.mock('@/shared', () => ({ TransformDateToNoon: () => () => undefined }));
+jest.mock('@/shared', () => ({
+  TransformDateToNoon: () => () => undefined,
+  buildAppLink: (path: string, o?: { organizationId?: string }) => `https://app.test${path}${o?.organizationId ? `?org=${o.organizationId}` : ''}`,
+}));
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 
 import { sendGradePublishedEmail } from '@/auth';
@@ -96,7 +99,7 @@ describe('GradesService', () => {
         grade: {
           findUnique: jest.fn().mockResolvedValue({
             title: 'Quiz 1',
-            course: { name: 'Matemática' },
+            course: { name: 'Matemática', organizationId: 'org-1', organization: { name: 'Colegio San Andrés' } },
             studentGrades: [
               {
                 student: {
@@ -122,6 +125,38 @@ describe('GradesService', () => {
       } finally {
         error.mockRestore();
       }
+    });
+  });
+
+  describe('notifyPublished links', () => {
+    it('sends the student to their grade report and each guardian to the progress page, with the school name', async () => {
+      jest.mocked(sendGradePublishedEmail).mockReset().mockResolvedValue(undefined as never);
+      const prisma = {
+        grade: {
+          findUnique: jest.fn().mockResolvedValue({
+            title: 'Quiz 1',
+            course: { name: 'Matemática', organizationId: 'org-1', organization: { name: 'Colegio San Andrés' } },
+            studentGrades: [
+              {
+                student: {
+                  id: 'S1',
+                  firstName: 'Ana',
+                  fatherName: 'Pérez',
+                  user: { email: 'ana@school.test' },
+                  parents: [{ id: 'P1', email: 'madre@family.test' }],
+                },
+              },
+            ],
+          }),
+        },
+      };
+      await new GradesService(prisma as never).notifyPublished('GR1');
+      expect(sendGradePublishedEmail).toHaveBeenCalledWith(
+        expect.objectContaining({ to: 'ana@school.test', link: 'https://app.test/students/S1/grade-report?org=org-1', schoolName: 'Colegio San Andrés' }),
+      );
+      expect(sendGradePublishedEmail).toHaveBeenCalledWith(
+        expect.objectContaining({ to: 'madre@family.test', link: 'https://app.test/parent/progress?org=org-1', schoolName: 'Colegio San Andrés' }),
+      );
     });
   });
 });

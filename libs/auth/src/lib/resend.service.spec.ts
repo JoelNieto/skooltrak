@@ -14,7 +14,7 @@ vi.mock('resend', () => ({
     }
   },
 }));
-vi.mock('@/shared', () => ({ buildAppLink: vi.fn() }));
+vi.mock('@/shared', () => ({ buildAppLink: vi.fn(), appBaseUrl: () => 'http://localhost:4200' }));
 vi.mock('@generated/prisma', () => ({ PrismaClient: class {} }));
 
 import { sendEmail } from './resend.service';
@@ -60,6 +60,16 @@ describe('sendEmail', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it('file mode records the plain-text part next to the HTML', async () => {
+    const file = join(dir, 'emails.jsonl');
+    process.env['EMAIL_SENDER'] = 'file';
+    process.env['EMAIL_FILE_PATH'] = file;
+
+    await sendEmail({ ...message, text: 'Hola' });
+
+    expect(JSON.parse(readFileSync(file, 'utf8').trim())).toMatchObject({ html: '<p>Hola</p>', text: 'Hola' });
+  });
+
   it('file mode without EMAIL_FILE_PATH fails instead of falling back to Resend', async () => {
     process.env['EMAIL_SENDER'] = 'file';
     delete process.env['EMAIL_FILE_PATH'];
@@ -79,5 +89,15 @@ describe('sendEmail', () => {
     expect(ResendCtor).toHaveBeenCalledWith('re_test');
     expect(send).toHaveBeenCalledWith(expect.objectContaining(message));
     expect(result.data?.id).toBe('abc');
+  });
+
+  it('passes the plain-text part to Resend', async () => {
+    delete process.env['EMAIL_SENDER'];
+    process.env['RESEND_API_KEY'] = 're_test';
+    send.mockResolvedValue({ data: { id: 'abc' }, error: null });
+
+    await sendEmail({ ...message, text: 'Hola' });
+
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ ...message, text: 'Hola' }));
   });
 });

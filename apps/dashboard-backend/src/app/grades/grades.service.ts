@@ -1,5 +1,5 @@
 import { sendGradePublishedEmail } from '@/auth';
-import { courseAverage } from '@/shared';
+import { buildAppLink, courseAverage } from '@/shared';
 import { errorSummary } from '../error-summary';
 import { ConflictException, Injectable } from '@nestjs/common';
 import { Prisma } from '@generated/prisma';
@@ -162,7 +162,7 @@ export class GradesService {
     const grade = await this.prisma.grade.findUnique({
       where: { id: gradeId },
       include: {
-        course: true,
+        course: { include: { organization: { select: { name: true } } } },
         studentGrades: {
           include: {
             student: {
@@ -180,6 +180,10 @@ export class GradesService {
 
     const courseName = grade.course.name;
     const gradeTitle = grade.title;
+    const schoolName = grade.course.organization.name;
+    const organizationId = grade.course.organizationId;
+    // Families have no per-grade page: a student opens their grade report, a guardian their children's progress.
+    const parentLink = buildAppLink('/parent/progress', { organizationId });
 
     const emailsSent = new Set<string>();
 
@@ -202,6 +206,8 @@ export class GradesService {
             studentName,
             gradeTitle,
             courseName,
+            link: buildAppLink(`/students/${student.id}/grade-report`, { organizationId }),
+            schoolName,
           });
           emailsSent.add(student.user.email);
         } catch (error) {
@@ -219,6 +225,8 @@ export class GradesService {
               studentName,
               gradeTitle,
               courseName,
+              link: parentLink,
+              schoolName,
             });
             emailsSent.add(parent.email);
           } catch (error) {

@@ -5,6 +5,7 @@ import * as bcrypt from 'bcrypt';
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { bearer, magicLink, organization } from 'better-auth/plugins';
+import { memberInvitationEmail, RESET_PASSWORD_TTL_S, resetPasswordEmail, verifyEmailEmail } from './email/templates';
 import { sendEmail } from './resend.service';
 
 function createOpenApiAuthStub(): ReturnType<typeof betterAuth> {
@@ -48,6 +49,8 @@ function createProductionAuth() {
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,
+      // better-auth's default, stated so the reset email's "1 hora" has one source.
+      resetPasswordTokenExpiresIn: RESET_PASSWORD_TTL_S,
       password: {
         verify: async ({ password, hash }) => bcrypt.compare(password, hash),
         hash: async (password) => bcrypt.hash(password, 10),
@@ -59,29 +62,7 @@ function createProductionAuth() {
         try {
           await sendEmail({
             to: user.email,
-            subject: 'Restablecer contraseña - Skooltrak',
-            html: `
-            <!DOCTYPE html>
-            <html>
-            <head>
-              <meta charset="utf-8">
-              <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            </head>
-            <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; margin: 0; padding: 0; background-color: #f4f4f5;">
-              <div style="max-width: 600px; margin: 0 auto; padding: 40px 20px;">
-                <div style="background-color: white; border-radius: 8px; padding: 40px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
-                  <h1 style="color: #18181b; font-size: 24px; font-weight: 600; margin: 0 0 24px 0;">Restablecer Contraseña</h1>
-                  <p style="color: #52525b; font-size: 16px; line-height: 24px; margin: 0 0 16px 0;">Hola ${user.name || ''},</p>
-                  <p style="color: #52525b; font-size: 16px; line-height: 24px; margin: 0 0 24px 0;">Has solicitado restablecer tu contraseña. Haz clic en el botón de abajo para establecer una nueva:</p>
-                  <a href="${url}" style="display: inline-block; padding: 12px 24px; background-color: #0ea5e9; color: white; text-decoration: none; border-radius: 6px; font-weight: 500;">
-                    Restablecer Contraseña
-                  </a>
-                  <p style="color: #71717a; font-size: 14px; line-height: 20px; margin: 24px 0 0 0;">Este enlace expira en 1 hora. Si no solicitaste esto, puedes ignorar este correo.</p>
-                </div>
-              </div>
-            </body>
-            </html>
-          `,
+            ...resetPasswordEmail({ name: user.name, link: url }),
           });
           console.log('[Better Auth] Password reset email sent successfully');
         } catch (error) {
@@ -95,29 +76,7 @@ function createProductionAuth() {
         try {
           await sendEmail({
             to: user.email,
-            subject: 'Verifica tu correo - Skooltrak',
-            html: `
-            <!DOCTYPE html>
-            <html>
-            <head>
-              <meta charset="utf-8">
-              <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            </head>
-            <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; margin: 0; padding: 0; background-color: #f4f4f5;">
-              <div style="max-width: 600px; margin: 0 auto; padding: 40px 20px;">
-                <div style="background-color: white; border-radius: 8px; padding: 40px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
-                  <h1 style="color: #18181b; font-size: 24px; font-weight: 600; margin: 0 0 24px 0;">Verifica tu Correo</h1>
-                  <p style="color: #52525b; font-size: 16px; line-height: 24px; margin: 0 0 16px 0;">Hola ${user.name || ''},</p>
-                  <p style="color: #52525b; font-size: 16px; line-height: 24px; margin: 0 0 24px 0;">Por favor verifica tu correo electrónico haciendo clic en el botón de abajo:</p>
-                  <a href="${url}" style="display: inline-block; padding: 12px 24px; background-color: #0ea5e9; color: white; text-decoration: none; border-radius: 6px; font-weight: 500;">
-                    Verificar Correo
-                  </a>
-                  <p style="color: #71717a; font-size: 14px; line-height: 20px; margin: 24px 0 0 0;">Si no creaste una cuenta, puedes ignorar este correo.</p>
-                </div>
-              </div>
-            </body>
-            </html>
-          `,
+            ...verifyEmailEmail({ name: user.name, link: url }),
           });
           console.log('[Better Auth] Verification email sent successfully');
         } catch (error) {
@@ -161,31 +120,12 @@ function createProductionAuth() {
           try {
             await sendEmail({
               to: data.email,
-              subject: `Has sido invitado a ${data.organization.name} - Skooltrak`,
-              html: `
-              <!DOCTYPE html>
-              <html>
-              <head>
-                <meta charset="utf-8">
-                <meta name="viewport" content="width=device-width, initial-scale=1.0">
-              </head>
-              <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; margin: 0; padding: 0; background-color: #f4f4f5;">
-                <div style="max-width: 600px; margin: 0 auto; padding: 40px 20px;">
-                  <div style="background-color: white; border-radius: 8px; padding: 40px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
-                    <h1 style="color: #18181b; font-size: 24px; font-weight: 600; margin: 0 0 24px 0;">¡Has sido invitado!</h1>
-                    <p style="color: #52525b; font-size: 16px; line-height: 24px; margin: 0 0 16px 0;">
-                      <strong>${data.inviter.user.name}</strong> te ha invitado a unirte a <strong>${data.organization.name}</strong> en Skooltrak.
-                    </p>
-                    <p style="color: #52525b; font-size: 16px; line-height: 24px; margin: 0 0 24px 0;">Haz clic en el botón de abajo para aceptar la invitación:</p>
-                    <a href="${inviteLink}" style="display: inline-block; padding: 12px 24px; background-color: #0ea5e9; color: white; text-decoration: none; border-radius: 6px; font-weight: 500;">
-                      Aceptar Invitación
-                    </a>
-                    <p style="color: #71717a; font-size: 14px; line-height: 20px; margin: 24px 0 0 0;">Esta invitación expira en 48 horas.</p>
-                  </div>
-                </div>
-              </body>
-              </html>
-            `,
+              ...memberInvitationEmail({
+                inviterName: data.inviter.user.name,
+                organizationName: data.organization.name,
+                link: inviteLink,
+                expiresAt: data.invitation?.expiresAt ? new Date(data.invitation.expiresAt) : null,
+              }),
             });
             console.log('[Better Auth] Invitation email sent successfully');
           } catch (error) {

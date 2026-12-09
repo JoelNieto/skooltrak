@@ -1,4 +1,4 @@
-import { AuthUserContext, sendEmail } from '@/auth';
+import { accountDeletedEmail, accountDeletionRequestedEmail, AuthUserContext, sendEmail } from '@/auth';
 import { AccountDeletionRequestView } from '@/shared';
 import { ForbiddenException, Injectable, Logger, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
@@ -14,7 +14,6 @@ export const DELETED_USER_NAME = 'Usuario eliminado';
 
 const DAY = 86_400_000;
 const longDate = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Panama' });
-const escape = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string);
 
 /**
  * MOB-001-S04: a guardian's account deletion (FR-MOB-001.11, BR .7–.10). Requesting records it, due
@@ -64,7 +63,7 @@ export class AccountDeletionService {
       });
       if (account) {
         await this.#notifyAdmins(`${account.firstName} ${account.lastName}`.trim(), account.email, request.dueAt, request.id);
-        void this.#email(account.email, 'Recibimos tu solicitud para eliminar tu cuenta', requestedHtml(account.firstName, request.dueAt));
+        void this.#email(account.email, accountDeletionRequestedEmail({ firstName: account.firstName, dueAt: request.dueAt, deletedUserName: DELETED_USER_NAME }));
       }
     }
     return view(request);
@@ -142,7 +141,7 @@ export class AccountDeletionService {
       }),
       this.prisma.accountDeletionRequest.update({ where: { id: requestId }, data: { status: 'DONE', resolvedAt: now } }),
     ]);
-    if (account) void this.#email(account.email, 'Tu cuenta de Skooltrak fue eliminada', deletedHtml(account.firstName));
+    if (account) void this.#email(account.email, accountDeletedEmail({ firstName: account.firstName }));
   }
 
   /** BR .7: every platform admin hears of a new request. */
@@ -160,9 +159,9 @@ export class AccountDeletionService {
     });
   }
 
-  async #email(to: string, subject: string, html: string): Promise<void> {
+  async #email(to: string, message: { subject: string; html: string; text: string }): Promise<void> {
     try {
-      await sendEmail({ to, subject, html });
+      await sendEmail({ to, ...message });
     } catch {
       // Logged by `sendEmail` without personal data; the request stands either way.
     }
@@ -176,17 +175,4 @@ function requireUser(user: AuthUserContext | undefined): AuthUserContext {
 
 function view(r: { requestedAt: Date; dueAt: Date }): AccountDeletionRequestView {
   return { requestedAt: r.requestedAt.toISOString(), dueAt: r.dueAt.toISOString() };
-}
-
-function requestedHtml(firstName: string, dueAt: Date): string {
-  return `<p>Hola, ${escape(firstName)}:</p>
-<p>Recibimos tu solicitud para eliminar tu cuenta de Skooltrak. Cerramos tu sesión en la app.</p>
-<p>Tu cuenta se eliminará el <strong>${longDate.format(dueAt)}</strong>. Ese día borraremos tu acceso y tus datos personales; tus mensajes quedarán en el historial del colegio como «${DELETED_USER_NAME}». Los registros que el colegio tiene sobre tus hijos no cambian.</p>
-<p>¿Cambiaste de opinión? Inicia sesión en la app antes de esa fecha y elige «Conservar mi cuenta».</p>`;
-}
-
-function deletedHtml(firstName: string): string {
-  return `<p>Hola, ${escape(firstName)}:</p>
-<p>Eliminamos tu cuenta de Skooltrak, como pediste. Ya no puedes iniciar sesión con ella.</p>
-<p>Los registros que el colegio tiene sobre tus hijos no cambian. Si necesitas una cuenta de nuevo, pídesela al colegio.</p>`;
 }

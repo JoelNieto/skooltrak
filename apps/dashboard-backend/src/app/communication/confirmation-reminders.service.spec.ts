@@ -1,5 +1,8 @@
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
-jest.mock('@/auth', () => ({ sendEmail: jest.fn() }));
+jest.mock('@/auth', () => ({
+  ...jest.requireActual('@/auth'),
+  sendEmail: jest.fn(),
+}));
 
 import {
   ConfirmationRemindersService,
@@ -120,18 +123,20 @@ describe('Confirmation reminders (COM-003-S05)', () => {
   });
 
   it('names the channel and the date, links to it, escapes them, and never copies the post (§8)', () => {
-    const { subject, html } = reminderEmail({
-      name: 'Paula <A>',
+    const { subject, html, text } = reminderEmail({
+      name: '<b>Paula</b> Díaz',
       channel: 'Avisos <7°A>',
       publishedAt: new Date('2026-11-25T12:00:00Z'),
       url: 'https://app.example/communication/channels/CH1',
       timeZone: 'UTC',
     });
     expect(subject).toBe('Confirma la lectura en «Avisos <7°A>»');
-    expect(html).toContain('Hola Paula &lt;A&gt;,');
+    expect(html).toContain('Hola &lt;b&gt;Paula&lt;/b&gt;,');
+    expect(html).not.toContain('<b>');
+    expect(text).toContain('https://app.example/communication/channels/CH1');
     expect(html).toContain('«Avisos &lt;7°A&gt;»');
     expect(html).toContain('25 de noviembre de 2026');
     expect(html).toContain('href="https://app.example/communication/channels/CH1"');
-    expect(html).not.toContain('<A>');
+    expect(html).not.toContain('<7°A>');
   });
 });

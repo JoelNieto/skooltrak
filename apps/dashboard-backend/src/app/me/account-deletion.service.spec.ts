@@ -2,7 +2,7 @@ import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { AccountDeletionService, DELETED_USER_NAME, NO_PENDING_REQUEST, ONLY_GUARDIANS } from './account-deletion.service';
 
 const sendEmail = jest.fn(async () => ({}));
-jest.mock('@/auth', () => ({ sendEmail: (...args: unknown[]) => sendEmail(...(args as [])) }));
+jest.mock('@/auth', () => ({ ...jest.requireActual('@/auth'), sendEmail: (...args: unknown[]) => sendEmail(...(args as [])) }));
 
 const NOW = new Date('2026-12-03T15:00:00Z');
 const paula = { userId: 'u-paula', organizationId: 'org-1', role: 'PARENT' };
@@ -52,7 +52,7 @@ describe('AccountDeletionService (MOB-001-S04)', () => {
       data: [expect.objectContaining({ recipientId: 'u-admin', type: 'ACCOUNT_DELETION_REQUEST', relatedId: 'req-1' })],
     });
     expect(sendEmail).toHaveBeenCalledWith(
-      expect.objectContaining({ to: 'paula@familia.test', subject: 'Recibimos tu solicitud para eliminar tu cuenta' }),
+      expect.objectContaining({ to: 'paula@familia.test', subject: expect.stringMatching(/^Tu cuenta de Skooltrak se eliminará el /), text: expect.stringContaining('Conservar mi cuenta') }),
     );
   });
 
@@ -111,7 +111,7 @@ describe('AccountDeletionService (MOB-001-S04)', () => {
       }),
     });
     expect(prisma.accountDeletionRequest.update).toHaveBeenCalledWith({ where: { id: 'req-1' }, data: { status: 'DONE', resolvedAt: NOW } });
-    expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ to: 'paula@familia.test', subject: 'Tu cuenta de Skooltrak fue eliminada' }));
+    expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ to: 'paula@familia.test', subject: 'Eliminamos tu cuenta de Skooltrak' }));
   });
 
   it('@BR-MOB-001.10 a failed deletion stays pending for the next run', async () => {

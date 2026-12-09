@@ -21,6 +21,7 @@ import { RequestJoinSchoolInput } from './dto/request-join-school.input';
 import { SignUpInput } from './dto/sign-up.input';
 import { PrismaService } from './prisma.service';
 import { AuthTokenService } from './auth-token.service';
+import { MAGIC_LINK_TTL_MS, SIGNUP_VERIFICATION_TTL_MS, signUpVerificationEmail } from './email/templates';
 import { INVITED_ROLE_NAMES, InvitedRole, sendEmail, sendMagicLinkEmail, sendUserInvitation } from './resend.service';
 
 /** Enrollment codes older than this are considered expired and must be regenerated. */
@@ -200,7 +201,7 @@ export class AuthService {
 
     // Generate a random token
     const token = randomUUID();
-    const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+    const expiresAt = new Date(Date.now() + SIGNUP_VERIFICATION_TTL_MS);
 
     // Clean up any previous verifications for this email
     await this.prisma.verification.deleteMany({
@@ -223,35 +224,7 @@ export class AuthService {
     // Send email via Resend
     await sendEmail({
       to: email,
-      subject: 'Verifica tu correo - Skooltrak',
-      html: `
-        <!DOCTYPE html>
-        <html>
-        <head>
-          <meta charset="utf-8">
-          <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        </head>
-        <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; margin: 0; padding: 0; background-color: #f4f4f5;">
-          <div style="max-width: 600px; margin: 0 auto; padding: 40px 20px;">
-            <div style="background-color: white; border-radius: 8px; padding: 40px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
-              <h1 style="color: #18181b; font-size: 24px; font-weight: 600; margin: 0 0 24px 0;">Verifica tu Correo</h1>
-              <p style="color: #52525b; font-size: 16px; line-height: 24px; margin: 0 0 16px 0;">
-                Has solicitado crear una cuenta en Skooltrak.
-              </p>
-              <p style="color: #52525b; font-size: 16px; line-height: 24px; margin: 0 0 24px 0;">
-                Haz clic en el botón de abajo para verificar tu correo y continuar con el registro:
-              </p>
-              <a href="${verificationUrl}" style="display: inline-block; padding: 12px 24px; background-color: #0ea5e9; color: white; text-decoration: none; border-radius: 6px; font-weight: 500;">
-                Verificar Correo y Registrarse
-              </a>
-              <p style="color: #71717a; font-size: 14px; line-height: 20px; margin: 24px 0 0 0;">
-                Este enlace expira en 1 hora. Si no solicitaste una cuenta, puedes ignorar este correo.
-              </p>
-            </div>
-          </div>
-        </body>
-        </html>
-      `,
+      ...signUpVerificationEmail({ link: verificationUrl }),
     });
 
     return true;
@@ -1627,7 +1600,7 @@ export class AuthService {
 
     const { raw } = await this.authTokens.issue({
       type: 'MAGIC_LINK',
-      ttlMs: 15 * 60 * 1000,
+      ttlMs: MAGIC_LINK_TTL_MS,
       userId: user.id,
       metadata: { email: user.email },
     });
@@ -1639,6 +1612,7 @@ export class AuthService {
         to: user.email,
         name: `${user.firstName} ${user.lastName}`,
         magicLinkUrl: url,
+        ttlMs: MAGIC_LINK_TTL_MS,
       });
       await this.audit({ action: 'MAGIC_LINK_ISSUED', userId: user.id, detail: `email=${user.email}`, ip });
     } catch (error) {

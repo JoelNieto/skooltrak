@@ -40,7 +40,8 @@ export class CartService {
     });
   }
 
-  readonly lines = computed(() => this.cart.value() ?? []);
+  /** `value()` throws while the resource is in error (a store that is off answers 404), so read it only with a value. */
+  readonly lines = computed(() => (this.cart.hasValue() ? (this.cart.value() ?? []) : []));
 
   readonly itemCount = computed(() => {
     const lines = this.lines();

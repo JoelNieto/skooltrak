@@ -13,6 +13,7 @@ import { UpdateCartItemInput } from './dto/update-cart-item.input';
 import { UpdateStoreCategoryInput } from './dto/update-store-category.input';
 import { UpdateStoreOrderStatusInput } from './dto/update-store-order-status.input';
 import { UpdateStoreProductInput } from './dto/update-store-product.input';
+import { assertStoreAvailable, StoreCaller } from './store-access';
 
 const variantOrder = { sortOrder: 'asc' as const };
 
@@ -46,11 +47,15 @@ export class StoreService {
   ) {}
 
   private get ctx() {
-    return this.request.user as {
+    return this.request.user as StoreCaller & {
       organizationId: string | null;
       userId: string;
-      permissions?: string[];
     };
+  }
+
+  /** BR-STO-001.2: 404 for a store families can't see, 409 for writes to a paused one. */
+  private assertAvailable(schoolId: string, write = false) {
+    return assertStoreAvailable(this.prisma, this.ctx, schoolId, { write });
   }
 
   private get orgId(): string {
@@ -127,7 +132,8 @@ export class StoreService {
     return true;
   }
 
-  storeCategories(schoolId: string) {
+  async storeCategories(schoolId: string) {
+    await this.assertAvailable(schoolId);
     return this.prisma.storeCategory.findMany({
       where: {
         schoolId,
@@ -149,7 +155,8 @@ export class StoreService {
   }
 
   // --- Products ---
-  storeProducts(schoolId: string, search?: string | null, categoryId?: string | null) {
+  async storeProducts(schoolId: string, search?: string | null, categoryId?: string | null) {
+    await this.assertAvailable(schoolId);
     return this.prisma.storeProduct.findMany({
       where: {
         schoolId,
@@ -180,6 +187,7 @@ export class StoreService {
       },
       include: productInclude,
     });
+    if (p) await this.assertAvailable(p.schoolId);
     return p;
   }
 
@@ -294,7 +302,7 @@ export class StoreService {
 
   // --- Cart ---
   async myCart(schoolId: string) {
-    await this.ensureSchoolInOrg(schoolId);
+    await this.assertAvailable(schoolId);
     const userId = this.ctx.userId;
     return this.prisma.storeCartItem.findMany({
       where: {
@@ -322,6 +330,7 @@ export class StoreService {
     if (!variant.product.active) {
       throw new ForbiddenException('Producto no disponible.');
     }
+    await this.assertAvailable(variant.product.schoolId, true);
     const available = variant.stock;
     const userId = this.ctx.userId;
     const existing = await this.prisma.storeCartItem.findUnique({
@@ -351,6 +360,7 @@ export class StoreService {
     });
     if (!row) throw new NotFoundException('Ítem no encontrado.');
     await this.ensureProductInOrg(row.variant.productId);
+    await this.assertAvailable(row.variant.product.schoolId, true);
     if (input.quantity > row.variant.stock) {
       throw new ForbiddenException('Stock insuficiente.');
     }
@@ -365,14 +375,16 @@ export class StoreService {
     const userId = this.ctx.userId;
     const row = await this.prisma.storeCartItem.findFirst({
       where: { id: cartItemId, userId },
+      include: { variant: { select: { product: { select: { schoolId: true } } } } },
     });
     if (!row) throw new NotFoundException('Ítem no encontrado.');
+    await this.assertAvailable(row.variant.product.schoolId);
     await this.prisma.storeCartItem.delete({ where: { id: cartItemId } });
     return true;
   }
 
   async clearCart(schoolId: string) {
-    await this.ensureSchoolInOrg(schoolId);
+    await this.assertAvailable(schoolId);
     const userId = this.ctx.userId;
     await this.prisma.storeCartItem.deleteMany({
       where: { userId, variant: { product: { schoolId } } },
@@ -382,7 +394,7 @@ export class StoreService {
 
   // --- Orders ---
   async checkout(input: CheckoutStoreInput) {
-    await this.ensureSchoolInOrg(input.schoolId);
+    await this.assertAvailable(input.schoolId, true);
     const userId = this.ctx.userId;
     const items = await this.prisma.storeCartItem.findMany({
       where: { userId, variant: { product: { schoolId: input.schoolId } } },
@@ -445,6 +457,7 @@ export class StoreService {
     if (order.userId !== this.ctx.userId) {
       throw new ForbiddenException('No autorizado.');
     }
+    await this.assertAvailable(order.schoolId);
     const success = input.simulateSuccess !== false;
     if (!success) {
       return this.prisma.storeOrder.update({

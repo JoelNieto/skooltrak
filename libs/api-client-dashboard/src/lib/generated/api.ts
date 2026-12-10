@@ -50,6 +50,7 @@ import type {
   BulkCreateStudyPlansInput,
   ChangeRequestView,
   ChangeRequestsControllerListParams,
+  ChangeStoreStatusInput,
   CheckoutInput,
   CheckoutStoreInput,
   ClassGroupsControllerCountParams,
@@ -195,6 +196,7 @@ import type {
   SchoolsControllerGetSchoolLogoDownloadUrlParams,
   SendDirectMessageInput,
   SetPhotoInput,
+  SetStoreEnabledInput,
   ShareFileInput,
   SignUpInput,
   StartDirectInput,
@@ -209,6 +211,8 @@ import type {
   StoreControllerStoreProductsParams,
   StorePublicControllerPublicStoreCategoriesParams,
   StorePublicControllerPublicStoreProductsParams,
+  StoreSchoolStatus,
+  StoreSchoolSummary,
   StudentGradesControllerAverageCourseScoreForStudentParams,
   StudentGradesControllerFindByCourseIdParams,
   StudentHealthInput,
@@ -15274,6 +15278,122 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
 
     return this.http.get<TData>(
       `/api/v1/store/public/products/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Schools of the organization with their store status
+ */
+ storeManageControllerSchools<TData = StoreSchoolSummary[]>( options?: HttpClientBodyOptions): Observable<TData>;
+ storeManageControllerSchools<TData = StoreSchoolSummary[]>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ storeManageControllerSchools<TData = StoreSchoolSummary[]>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  storeManageControllerSchools<TData = StoreSchoolSummary[]>(
+     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/store/manage/schools`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/store/manage/schools`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/store/manage/schools`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Switch a school store on (draft) or off
+ */
+ storeManageControllerSetEnabled<TData = StoreSchoolStatus>(schoolId: string,
+    setStoreEnabledInput: SetStoreEnabledInput, options?: HttpClientBodyOptions): Observable<TData>;
+ storeManageControllerSetEnabled<TData = StoreSchoolStatus>(schoolId: string,
+    setStoreEnabledInput: SetStoreEnabledInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ storeManageControllerSetEnabled<TData = StoreSchoolStatus>(schoolId: string,
+    setStoreEnabledInput: SetStoreEnabledInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  storeManageControllerSetEnabled<TData = StoreSchoolStatus>(
+    schoolId: string,
+    setStoreEnabledInput: SetStoreEnabledInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(
+      `/api/v1/store/manage/schools/${schoolId}/enabled`,
+      setStoreEnabledInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(
+      `/api/v1/store/manage/schools/${schoolId}/enabled`,
+      setStoreEnabledInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.put<TData>(
+      `/api/v1/store/manage/schools/${schoolId}/enabled`,
+      setStoreEnabledInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Change a school store status (draft to open)
+ */
+ storeManageControllerChangeStatus<TData = StoreSchoolStatus>(schoolId: string,
+    changeStoreStatusInput: ChangeStoreStatusInput, options?: HttpClientBodyOptions): Observable<TData>;
+ storeManageControllerChangeStatus<TData = StoreSchoolStatus>(schoolId: string,
+    changeStoreStatusInput: ChangeStoreStatusInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ storeManageControllerChangeStatus<TData = StoreSchoolStatus>(schoolId: string,
+    changeStoreStatusInput: ChangeStoreStatusInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  storeManageControllerChangeStatus<TData = StoreSchoolStatus>(
+    schoolId: string,
+    changeStoreStatusInput: ChangeStoreStatusInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/store/manage/schools/${schoolId}/status`,
+      changeStoreStatusInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/store/manage/schools/${schoolId}/status`,
+      changeStoreStatusInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/store/manage/schools/${schoolId}/status`,
+      changeStoreStatusInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

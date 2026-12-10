@@ -109,7 +109,7 @@ Code: `finance` (REST `/v1/finance`); routes `/financial-module` (staff), `/pare
 | Offline payments (Transferencia/ACH, Yappy) and receipts | Live (S03) | [FIN-001](frd/FIN-001-financing-module.md) |
 | Family checkout (mock card) | Live (S04) | [FIN-001](frd/FIN-001-financing-module.md) |
 | Void payments and cancel charges | In review (S05) | [FIN-001](frd/FIN-001-financing-module.md) |
-| Saldo a favor, discounts & scholarships, late fees, store orders in ledger, reminders, morosidad | Planned (S06–S12) | [FIN-001](frd/FIN-001-financing-module.md) |
+| Saldo a favor, discounts & scholarships, late fees, reminders, morosidad | Planned (S06–S12; store orders in the ledger moved to STO-001-S09) | [FIN-001](frd/FIN-001-financing-module.md) |
 | Legacy charges, payment registration, study-plan tuition and enrolment costs, student balance | Removed (FIN-001-S01) | — |
 
 ## STO: School Store
@@ -117,9 +117,14 @@ Code: `store`; routes `/store`, `/store/:schoolSlug`
 
 | Capability | Status | FRD |
 |---|---|---|
-| Public catalogue (categories, products, variants) | Live | — |
-| Cart & orders | Live | — |
-| Store admin (products, order status) | Live | — |
+| Public catalogue (categories, products, variants) | Live (redesign planned: STO-001-S07) | [STO-001](frd/STO-001-school-store-revamp.md) |
+| Cart & orders | Live (redesign planned: STO-001-S07, S08) | [STO-001](frd/STO-001-school-store-revamp.md) |
+| Store admin (products, order status) | Live (redesign planned: STO-001-S04, S05) | [STO-001](frd/STO-001-school-store-revamp.md) |
+| Store switch per school (Tiendas page, on/off, families only see open stores) | In review (S01) | [STO-001](frd/STO-001-school-store-revamp.md) |
+| Activation assistant, draft/open/pause, settings and link | Planned (S02) | [STO-001](frd/STO-001-school-store-revamp.md) |
+| Store managers per school (`OPERATE_STORE`) | Planned (S03) | [STO-001](frd/STO-001-school-store-revamp.md) |
+| Buy for a child, classroom delivery or pickup with a code, charge to the family account, digital tickets | Planned (S08–S10) | [STO-001](frd/STO-001-school-store-revamp.md) |
+| Store in the family app | Planned (S11–S12) | [STO-001](frd/STO-001-school-store-revamp.md) |
 
 ## HOM: Home dashboards
 Read-only views that combine data from the other contexts into one home per persona. HOM owns no data of its own.

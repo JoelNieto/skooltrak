@@ -3,6 +3,9 @@ import { computed, effect, inject, Service, signal } from '@angular/core';
 import { Prisma } from '@generated/prisma';
 import Auth from '../auth/auth';
 
+/** STO-001: a school's store; no store at all counts as `OFF`. */
+export type StoreStatus = 'OFF' | 'DRAFT' | 'OPEN' | 'PAUSED';
+
 type BaseSchool = Prisma.SchoolGetPayload<{ include: undefined }>;
 
 export type CurrentSchool = Omit<
@@ -11,6 +14,8 @@ export type CurrentSchool = Omit<
 > & {
   /** May be missing from some client-constructed objects until synced from API */
   slug?: string | null;
+  /** STO-001: the school's store status; absent until the school list loads (read as OFF). */
+  storeStatus?: StoreStatus;
   logoUrl?: string | null;
   primaryColor?: string | null;
   secondaryColor?: string | null;

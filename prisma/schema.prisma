@@ -323,6 +323,8 @@ model School {
   storeCategories          StoreCategory[]
   storeProducts            StoreProduct[]
   storeOrders              StoreOrder[]
+  /// STO-001: no row means the store is OFF.
+  storeSettings            StoreSettings?
   importJobs               ImportJob[]
   periods                  Period[]
   habitMetrics             HabitMetric[]
@@ -2195,6 +2197,26 @@ model StudentHabitEvaluation {
   @@unique([habitEvaluationId, studentId])
   @@index([studentId])
   @@map("student_habit_evaluations")
+}
+
+/// STO-001: a school's store status. No `StoreSettings` row counts as OFF.
+enum StoreStatus {
+  OFF
+  DRAFT
+  OPEN
+  PAUSED
+}
+
+/// STO-001: one row per school that has (or had) a store.
+model StoreSettings {
+  id        String      @id @default(cuid())
+  schoolId  String      @unique
+  school    School      @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  status    StoreStatus @default(DRAFT)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@map("store_settings")
 }
 
 enum StoreOrderStatus {

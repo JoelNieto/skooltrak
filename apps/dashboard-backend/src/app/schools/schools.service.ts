@@ -19,6 +19,9 @@ export function assertValidTimezone(timezone: string | undefined | null) {
   }
 }
 
+/** Link segments a school can't take: `/store/manage` is the Tiendas page (STO-001), beside `/store/:schoolSlug`. */
+export const RESERVED_SLUGS: ReadonlySet<string> = new Set(['manage']);
+
 @Injectable({ scope: Scope.REQUEST })
 export class SchoolsService {
   private readonly s3Client: S3Client;
@@ -54,6 +57,11 @@ export class SchoolsService {
     let candidate = normalized;
     let n = 0;
     while (true) {
+      if (RESERVED_SLUGS.has(candidate)) {
+        n += 1;
+        candidate = `${normalized}-${n}`;
+        continue;
+      }
       const existing = await this.prisma.school.findFirst({
         where: {
           slug: candidate,
@@ -75,7 +83,8 @@ export class SchoolsService {
     const { slug: inputSlug, ...rest } = createSchoolInput;
     assertValidTimezone(rest.timezone);
     const slug =
-      inputSlug?.trim() || (await this.ensureUniqueSlug(createSchoolInput.shortName || createSchoolInput.name));
+      (inputSlug?.trim() && !RESERVED_SLUGS.has(inputSlug.trim().toLowerCase()) ? inputSlug.trim() : '') ||
+      (await this.ensureUniqueSlug(createSchoolInput.shortName || createSchoolInput.name));
 
     return this.prisma.school.create({
       data: {
@@ -89,7 +98,17 @@ export class SchoolsService {
   findAll() {
     const req = this.request;
     const { organizationId } = req.user as { organizationId: string };
-    return this.prisma.school.findMany({ where: { organizationId } });
+    return this.prisma.school
+      .findMany({
+        where: { organizationId },
+        include: { storeSettings: { select: { status: true } } },
+        // Oldest first, so the first school of an organization stays its first (the sidebar picks it).
+        orderBy: { createdAt: 'asc' },
+      })
+      .then((schools) =>
+        // STO-001: the store status rides on the school so the sidebar knows whether to show Tienda.
+        schools.map(({ storeSettings, ...school }) => ({ ...school, storeStatus: storeSettings?.status ?? 'OFF' })),
+      );
   }
 
   findOne(id: string) {

@@ -12,6 +12,7 @@ import {
   teacherGuard,
 } from './auth/auth.guard';
 import { STORE_ROUTES } from './store/store.routes';
+import { manageStoreGuard } from './store/guards/manage-store.guard';
 import { unsavedChangesGuard } from './gradebook/unsaved-changes';
 import { studentFormLeaveGuard } from './students/student-form-leave';
 import { teacherFormLeaveGuard } from './teachers/teacher-form-leave';
@@ -141,6 +142,12 @@ export const DASHBOARD_ROUTES: Route[] = [
             path: '',
             pathMatch: 'full',
             loadComponent: () => import('./store/pages/school-picker-standalone'),
+          },
+          // Before ':schoolSlug': "manage" is a reserved school link (STO-001-S01).
+          {
+            path: 'manage',
+            canActivate: [manageStoreGuard],
+            loadComponent: () => import('./store/manage/stores-page'),
           },
           {
             path: ':schoolSlug',

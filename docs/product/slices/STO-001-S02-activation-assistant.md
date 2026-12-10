@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.4, .5 (steps 1, 2 and 4), .6, .7 (without managers), .20 (pause banner and disabled buying only) · BR-STO-001.4, .5, .6 (without the reopen notification) |
-| **Status** | In progress |
+| **Status** | In review |
 | **Branch** | `feat/STO-001-S02-activation-assistant` |
 | **Estimate** | 3 days |
 
@@ -109,5 +109,5 @@ Unit tests cover the rest:
 
 ## Done checklist
 - [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Cross-tenant / wrong-role access refused (test)
+- [x] FRD slice table + `capabilities.md` updated

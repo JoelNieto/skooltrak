@@ -6,6 +6,8 @@ import { data, E2E_PASSWORD, personas, storageStatePath } from '../support/fixtu
  * switch, and families only see a store that is open.
  * docs/product/slices/STO-001-S01-store-switch-per-school.md
  *
+ * S02 moved opening out of the row; `store-activation.after.spec.ts` covers the assistant and runs after this file.
+ *
  * Serial: the specs switch the stores of "Colegio E2E" and its annex, and `afterAll` puts both back
  * (the main store open, the annex off), so nothing else sees the change.
  */
@@ -75,14 +77,17 @@ test.describe('Tiendas (admin)', () => {
     await expect(toggleOf(page, annex)).not.toBeChecked();
   });
 
-  test('switching a store on makes it a draft, and Abrir opens it @FR-STO-001.2', async ({ page }) => {
+  test('switching a store on starts the assistant and leaves a draft @FR-STO-001.2', async ({ page }) => {
     await page.goto('/store/manage');
-    await toggleOf(page, annex).check();
+    await toggleOf(page, annex).click();
+    // Opening happens in the assistant or in Configuración, so the row has no Abrir button (STO-001-S02).
+    await expect(page).toHaveURL(/\/store\/manage\/[^/]+\/activar$/);
+    await expect(page.getByTestId('step-title')).toHaveText('Nombre y enlace');
+
+    await page.goto('/store/manage');
     const row = rowOf(page, annex);
     await expect(row.getByTestId('store-status')).toHaveText('Borrador');
-
-    await row.getByRole('button', { name: 'Abrir' }).click();
-    await expect(row.getByTestId('store-status')).toHaveText('Abierta');
+    await expect(row.getByRole('button', { name: 'Abrir' })).toHaveCount(0);
     await expect(row).toContainText(`skooltrak.com/store/${data.store.annex.slug}`);
 
     // Back to off: it has no open orders, so no question is asked.

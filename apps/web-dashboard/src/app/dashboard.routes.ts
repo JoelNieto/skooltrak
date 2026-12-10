@@ -147,7 +147,17 @@ export const DASHBOARD_ROUTES: Route[] = [
           {
             path: 'manage',
             canActivate: [manageStoreGuard],
-            loadComponent: () => import('./store/manage/stores-page'),
+            children: [
+              { path: '', pathMatch: 'full', loadComponent: () => import('./store/manage/stores-page') },
+              {
+                path: ':schoolId',
+                children: [
+                  { path: '', pathMatch: 'full', loadComponent: () => import('./store/manage/store-manage-entry') },
+                  { path: 'activar', loadComponent: () => import('./store/manage/store-activation-page') },
+                  { path: 'configuracion', loadComponent: () => import('./store/manage/store-settings-page') },
+                ],
+              },
+            ],
           },
           {
             path: ':schoolSlug',

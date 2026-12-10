@@ -2,7 +2,7 @@ import { Confirmation, Toast } from '#/ui';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { StoreSchoolRow } from '../store-api.service';
 import StoresPage from './stores-page';
@@ -17,6 +17,7 @@ describe('StoresPage (STO-001-S01)', () => {
       logoUrl: null,
       slug: 'colegio-e2e',
       status: 'OPEN',
+      reopensAt: null,
       ordersThisMonth: 3,
       openOrders: 2,
     },
@@ -27,6 +28,7 @@ describe('StoresPage (STO-001-S01)', () => {
       logoUrl: null,
       slug: 'anexo',
       status: 'OFF',
+      reopensAt: null,
       ordersThisMonth: 0,
       openOrders: 0,
     },
@@ -37,6 +39,18 @@ describe('StoresPage (STO-001-S01)', () => {
       logoUrl: null,
       slug: 'borrador',
       status: 'DRAFT',
+      reopensAt: null,
+      ordersThisMonth: 0,
+      openOrders: 0,
+    },
+    {
+      schoolId: 's4',
+      name: 'Colegio Pausa',
+      shortName: 'CP',
+      logoUrl: null,
+      slug: 'pausa',
+      status: 'PAUSED',
+      reopensAt: '2027-01-08T05:00:00.000Z',
       ordersThisMonth: 0,
       openOrders: 0,
     },
@@ -88,10 +102,22 @@ describe('StoresPage (STO-001-S01)', () => {
 
     const draft = rowOf(el, 'Colegio Borrador');
     expect(draft.querySelector('[data-testid="store-status"]')?.textContent?.trim()).toBe('Borrador');
-    expect(draft.textContent).toContain('Abrir');
+    // Opening happens in the assistant or in Configuración, not from the row (STO-001-S02).
+    expect(Array.from(draft.querySelectorAll('button')).some((b) => b.textContent?.trim() === 'Abrir')).toBe(false);
+
+    const paused = rowOf(el, 'Colegio Pausa');
+    expect(paused.querySelector('[data-testid="store-status"]')?.textContent?.trim()).toMatch(
+      /^En pausa · hasta 8 ene/,
+    );
   });
 
-  it('switches a store on without asking', async () => {
+  it('links the school name to its store page', async () => {
+    const el = await render();
+    const link = rowOf(el, 'Colegio Borrador').querySelector('a') as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe('/store/manage/s3');
+  });
+
+  it('switches a store on without asking and goes to the assistant', async () => {
     const el = await render();
     const toggle = rowOf(el, 'Colegio E2E Anexo').querySelector('input[role="switch"]') as HTMLInputElement;
     toggle.checked = true;
@@ -100,6 +126,9 @@ describe('StoresPage (STO-001-S01)', () => {
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual({ enabled: true });
     expect(confirm).not.toHaveBeenCalled();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    req.flush({ schoolId: 's2', status: 'DRAFT' });
+    expect(navigate).toHaveBeenCalledWith(['/store/manage', 's2', 'activar']);
   });
 
   it('asks before switching off a store with open orders, and keeps it on when cancelled', async () => {
@@ -129,16 +158,5 @@ describe('StoresPage (STO-001-S01)', () => {
     toggle.dispatchEvent(new Event('change'));
     const req = http.expectOne('/api/v1/store/manage/schools/s1/enabled');
     expect(req.request.body).toEqual({ enabled: false });
-  });
-
-  it('opens a draft store with Abrir', async () => {
-    const el = await render();
-    const button = Array.from(rowOf(el, 'Colegio Borrador').querySelectorAll('button')).find(
-      (b) => b.textContent?.trim() === 'Abrir',
-    ) as HTMLButtonElement;
-    button.click();
-    const req = http.expectOne('/api/v1/store/manage/schools/s3/status');
-    expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ status: 'OPEN' });
   });
 });

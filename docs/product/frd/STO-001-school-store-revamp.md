@@ -175,7 +175,7 @@ Components: `libs/ui` primitives only (cards, pill badges, switch, segmented con
 ## 11. Slices
 | Slice | Title | FRs | Status |
 |---|---|---|---|
-| [STO-001-S01](../slices/STO-001-S01-store-switch-per-school.md) | Store switch per school: Tiendas page, on/off, families only see open stores | .1 .2 .3 · BR .1 .2 .3 .7 | In progress |
+| [STO-001-S01](../slices/STO-001-S01-store-switch-per-school.md) | Store switch per school: Tiendas page, on/off, families only see open stores | .1 .2 .3 · BR .1 .2 .3 .7 | In review |
 | STO-001-S02 | Activation assistant, draft/open/pause, Configuración, link editor | .4 .5 .6 .7 · BR .4 .5 .6 | Proposed |
 | STO-001-S03 | Store managers per school (`OPERATE_STORE`, `StoreManager`) | .8 · BR .8 | Proposed |
 | STO-001-S04 | Orders board, status rules, order numbers, ready/cancel notifications, Resumen | .9 .10 .11 · BR .9 .10 .16 .18 | Proposed |

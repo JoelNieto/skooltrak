@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.1, .2, .3 · BR-STO-001.1, .2, .3, .7 |
-| **Status** | In progress |
+| **Status** | In review |
 | **Branch** | `feat/STO-001-S01-store-switch-per-school` |
 | **Estimate** | 2–3 days |
 
@@ -80,5 +80,5 @@ Unit tests cover the rest: `DRAFT`/`OFF` catalog, cart and checkout answer `404 
 
 ## Done checklist
 - [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Cross-tenant / wrong-role access refused (test)
+- [x] FRD slice table + `capabilities.md` updated

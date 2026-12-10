@@ -1,4 +1,5 @@
 import { Organization } from '@/auth';
+import { $Enums } from '@generated/prisma';
 export class School {
     id: string;
     organization: Organization;
@@ -8,6 +9,8 @@ export class School {
     shortName: string;
     logo: string;
     logoUrl?: string;
+    /** Store status of the school (STO-001); only the school list fills it. */
+    storeStatus?: $Enums.StoreStatus;
     address: string;
     city: string;
     state: string;

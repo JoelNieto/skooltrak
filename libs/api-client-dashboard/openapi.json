@@ -15146,6 +15146,128 @@
         ]
       }
     },
+    "/api/v1/store/manage/schools": {
+      "get": {
+        "operationId": "StoreManageController_schools",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StoreSchoolSummary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Schools of the organization with their store status",
+        "tags": [
+          "store"
+        ]
+      }
+    },
+    "/api/v1/store/manage/schools/{schoolId}/enabled": {
+      "put": {
+        "operationId": "StoreManageController_setEnabled",
+        "parameters": [
+          {
+            "name": "schoolId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetStoreEnabledInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreSchoolStatus"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Switch a school store on (draft) or off",
+        "tags": [
+          "store"
+        ]
+      }
+    },
+    "/api/v1/store/manage/schools/{schoolId}/status": {
+      "post": {
+        "operationId": "StoreManageController_changeStatus",
+        "parameters": [
+          {
+            "name": "schoolId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeStoreStatusInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreSchoolStatus"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change a school store status (draft to open)",
+        "tags": [
+          "store"
+        ]
+      }
+    },
     "/api/v1/imports/dry-run": {
       "post": {
         "operationId": "ImportsController_dryRun",
@@ -16632,6 +16754,22 @@
         "properties": {}
       },
       "UpdateStoreOrderStatusInput": {
+        "type": "object",
+        "properties": {}
+      },
+      "StoreSchoolSummary": {
+        "type": "object",
+        "properties": {}
+      },
+      "SetStoreEnabledInput": {
+        "type": "object",
+        "properties": {}
+      },
+      "StoreSchoolStatus": {
+        "type": "object",
+        "properties": {}
+      },
+      "ChangeStoreStatusInput": {
         "type": "object",
         "properties": {}
       }

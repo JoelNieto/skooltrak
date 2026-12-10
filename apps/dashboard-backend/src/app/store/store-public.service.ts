@@ -1,6 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { REQUEST } from '@nestjs/core';
+import { Request } from 'express';
 import { PrismaService } from '../prisma.service';
 import { SchoolsService } from '../schools/schools.service';
+import { assertStoreAvailable, STORE_UNAVAILABLE, StoreCaller, visibleStoreStatuses } from './store-access';
 
 const productInclude = {
   category: true,
@@ -12,11 +15,27 @@ export class StorePublicService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly schoolsService: SchoolsService,
+    @Inject(REQUEST) private readonly request: Request,
   ) {}
 
+  private get caller(): StoreCaller | undefined {
+    return this.request.user as StoreCaller | undefined;
+  }
+
+  private get orgId(): string {
+    const id = this.caller?.organizationId;
+    if (!id) throw new ForbiddenException('Organización requerida.');
+    return id;
+  }
+
+  /** BR-STO-001.3: the caller's organization's OPEN/PAUSED stores, plus DRAFT ones for admins. */
   async publicSchoolsDirectory() {
     const rows = await this.prisma.school.findMany({
-      where: { slug: { not: null } },
+      where: {
+        organizationId: this.orgId,
+        slug: { not: null },
+        storeSettings: { is: { status: { in: visibleStoreStatuses(this.caller) } } },
+      },
       select: { id: true, name: true, slug: true, currencyCode: true, logo: true },
       orderBy: { name: 'asc' },
     });
@@ -36,7 +55,11 @@ export class StorePublicService {
 
   async schoolBySlug(slug: string) {
     const school = await this.prisma.school.findFirst({
-      where: { slug },
+      where: {
+        slug,
+        organizationId: this.orgId,
+        storeSettings: { is: { status: { in: visibleStoreStatuses(this.caller) } } },
+      },
       select: {
         id: true,
         name: true,
@@ -46,7 +69,7 @@ export class StorePublicService {
       },
     });
     if (!school?.slug) {
-      throw new NotFoundException('Escuela no encontrada.');
+      throw new NotFoundException(STORE_UNAVAILABLE);
     }
     const logoUrl = school.logo?.trim() ? await this.schoolsService.getLogoUrl(school.logo) : null;
     return {
@@ -58,7 +81,8 @@ export class StorePublicService {
     };
   }
 
-  publicStoreCategories(schoolId: string) {
+  async publicStoreCategories(schoolId: string) {
+    await assertStoreAvailable(this.prisma, this.caller, schoolId);
     return this.prisma.storeCategory.findMany({
       where: {
         schoolId,
@@ -68,7 +92,8 @@ export class StorePublicService {
     });
   }
 
-  publicStoreProducts(schoolId: string, search?: string | null, categoryId?: string | null) {
+  async publicStoreProducts(schoolId: string, search?: string | null, categoryId?: string | null) {
+    await assertStoreAvailable(this.prisma, this.caller, schoolId);
     return this.prisma.storeProduct.findMany({
       where: {
         schoolId,
@@ -97,6 +122,8 @@ export class StorePublicService {
       },
       include: productInclude,
     });
-    return p ?? null;
+    if (!p) return null;
+    await assertStoreAvailable(this.prisma, this.caller, p.schoolId);
+    return p;
   }
 }

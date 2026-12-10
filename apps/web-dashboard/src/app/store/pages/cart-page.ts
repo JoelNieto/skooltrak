@@ -4,6 +4,7 @@ import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CartLine, CartService } from '../cart.service';
 import { StoreApiService } from '../store-api.service';
+import { Storefront } from '../storefront.service';
 
 @Component({
   selector: 'app-cart-page',
@@ -86,7 +87,11 @@ import { StoreApiService } from '../store-api.service';
         <button uiButton size="sm" type="button" (click)="clear()">Vaciar carrito</button>
         <div class="text-right">
           <p class="text-lg font-semibold">Total: {{ formatPrice(total()) }}</p>
-          <a uiButton variant="primary" [routerLink]="['..', 'checkout']" class="mt-2">Proceder al pago</a>
+          @if (paused()) {
+            <button uiButton variant="primary" type="button" class="mt-2" disabled>Proceder al pago</button>
+          } @else {
+            <a uiButton variant="primary" [routerLink]="['..', 'checkout']" class="mt-2">Proceder al pago</a>
+          }
         </div>
       </div>
     }
@@ -97,6 +102,7 @@ export default class CartPage {
   private readonly cart = inject(CartService);
   private readonly api = inject(StoreApiService);
   private readonly toast = inject(Toast);
+  protected readonly paused = inject(Storefront).paused;
 
   protected lines = () => this.cart.lines();
   protected total = () => this.cart.subtotal();

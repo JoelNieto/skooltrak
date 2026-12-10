@@ -12,7 +12,11 @@ export class StoreSchoolSummary {
 
   slug: string | null;
 
+  /** The effective status (BR-STO-001.6): a paused store past its return date reads OPEN. */
   status: $Enums.StoreStatus;
+
+  /** Return date of a paused store. */
+  reopensAt: Date | null;
 
   ordersThisMonth: number;
 
@@ -23,4 +27,45 @@ export class StoreSchoolStatus {
   schoolId: string;
 
   status: $Enums.StoreStatus;
+
+  reopensAt?: Date | null;
+}
+
+/** FR-STO-001.5 / .7: everything the assistant and Configuración show for one store. */
+export class StoreSettingsView {
+  schoolId: string;
+
+  /** The school's own name, for headings. */
+  schoolName: string;
+
+  status: $Enums.StoreStatus;
+
+  name: string;
+
+  description: string | null;
+
+  slug: string | null;
+
+  pickupEnabled: boolean;
+
+  pickupLocation: string | null;
+
+  pickupHours: string | null;
+
+  cardEnabled: boolean;
+
+  pauseMessage: string | null;
+
+  reopensAt: Date | null;
+
+  openedAt: Date | null;
+
+  /** BR-STO-001.5: what a DRAFT store still needs before it can open, in Spanish (empty when it can). */
+  missing: string[];
+}
+
+export class SlugAvailability {
+  available: boolean;
+
+  reason?: 'INVALID' | 'TAKEN';
 }

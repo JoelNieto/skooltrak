@@ -2209,12 +2209,23 @@ enum StoreStatus {
 
 /// STO-001: one row per school that has (or had) a store.
 model StoreSettings {
-  id        String      @id @default(cuid())
-  schoolId  String      @unique
-  school    School      @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  status    StoreStatus @default(DRAFT)
-  createdAt DateTime    @default(now())
-  updatedAt DateTime    @updatedAt
+  id             String      @id @default(cuid())
+  schoolId       String      @unique
+  school         School      @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  status         StoreStatus @default(DRAFT)
+  /// Name families see on the store (STO-001-S02).
+  name           String      @default("")
+  description    String?
+  pickupEnabled  Boolean     @default(true)
+  pickupLocation String?
+  pickupHours    String?
+  cardEnabled    Boolean     @default(true)
+  /// Shown to families while PAUSED; `reopensAt` is local midnight of the return day.
+  pauseMessage   String?
+  reopensAt      DateTime?
+  openedAt       DateTime?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
 
   @@map("store_settings")
 }

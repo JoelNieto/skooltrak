@@ -6,4 +6,8 @@
  * OpenAPI spec version: 1.0
  */
 
-export interface ChangeStoreStatusInput { [key: string]: unknown }
+export interface ChangeStoreStatusInput {
+  /** @maxLength 280 */
+  pauseMessage?: string;
+  reopensAt?: string;
+}

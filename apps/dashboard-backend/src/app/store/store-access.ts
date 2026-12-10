@@ -18,6 +18,21 @@ export type StoreCaller = {
   permissions?: string[];
 };
 
+/**
+ * BR-STO-001.6: a PAUSED store whose return date (`reopensAt`, local midnight of that day) has come counts as
+ * OPEN. The row itself is rewritten on the store's next write (`StoreManageService`).
+ */
+export function effectiveStoreStatus(
+  settings: { status: $Enums.StoreStatus; reopensAt?: Date | null } | null | undefined,
+  now: Date = new Date(),
+): $Enums.StoreStatus {
+  if (!settings) return 'OFF';
+  if (settings.status === 'PAUSED' && settings.reopensAt && settings.reopensAt.getTime() <= now.getTime()) {
+    return 'OPEN';
+  }
+  return settings.status;
+}
+
 const ADMIN_ROLES = new Set(['ORG_ADMIN', 'ADMIN', 'SYSADMIN']);
 
 /** Admins (and anyone holding MANAGE_STORE) preview a store that families can't see yet. */
@@ -43,10 +58,10 @@ export async function storeStatusInOrg(
   if (!user?.organizationId) throw new ForbiddenException('Organización requerida.');
   const school = await prisma.school.findFirst({
     where: { id: schoolId, organizationId: user.organizationId },
-    select: { storeSettings: { select: { status: true } } },
+    select: { storeSettings: { select: { status: true, reopensAt: true } } },
   });
   if (!school) throw new ForbiddenException(STORE_SCHOOL_DENIED);
-  return school.storeSettings?.status ?? 'OFF';
+  return effectiveStoreStatus(school.storeSettings);
 }
 
 /**

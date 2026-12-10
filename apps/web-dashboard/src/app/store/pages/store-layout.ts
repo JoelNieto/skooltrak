@@ -7,11 +7,24 @@ import { CartService } from '../cart.service';
 import { StoreApiService } from '../store-api.service';
 import StoreThemeToggle from '../store-theme-toggle';
 import { StoreThemeService } from '../store-theme.service';
-import { Badge, BreadcrumbItem, Breadcrumbs, Button, EmptyState, Icon, UiRowAction, UiRowActions } from '#/ui';
+import { Alert, Badge, BreadcrumbItem, Breadcrumbs, Button, EmptyState, Icon, UiRowAction, UiRowActions } from '#/ui';
+import { reopenDay } from '../store-format';
+import { Storefront } from '../storefront.service';
 
 @Component({
   selector: 'app-store-layout',
-  imports: [Breadcrumbs, Badge, Button, EmptyState, RouterOutlet, RouterLink, StoreThemeToggle, Icon, UiRowActions],
+  imports: [
+    Alert,
+    Breadcrumbs,
+    Badge,
+    Button,
+    EmptyState,
+    RouterOutlet,
+    RouterLink,
+    StoreThemeToggle,
+    Icon,
+    UiRowActions,
+  ],
   template: `
     <div class="layout-padding pb-10">
       <ui-breadcrumbs class="mb-4" [items]="breadcrumbs()" />
@@ -40,9 +53,16 @@ import { Badge, BreadcrumbItem, Breadcrumbs, Button, EmptyState, Icon, UiRowActi
             }
             <div class="min-w-0">
               <h1 class="truncate text-2xl font-semibold text-ink-strong">
-                {{ schoolName() ?? 'Tienda escolar' }}
+                {{ storeName() ?? schoolName() ?? 'Tienda escolar' }}
               </h1>
-              <p class="text-sm text-ink-muted">Tienda escolar</p>
+              @if (info()?.description) {
+                <p class="text-sm text-ink-muted" data-testid="store-description">{{ info()!.description }}</p>
+              } @else {
+                <p class="text-sm text-ink-muted">Tienda escolar</p>
+              }
+              @if (pickup(); as pickup) {
+                <p class="text-sm text-ink-muted" data-testid="store-pickup">{{ pickup }}</p>
+              }
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2" data-testid="store-header">
@@ -61,6 +81,28 @@ import { Badge, BreadcrumbItem, Breadcrumbs, Button, EmptyState, Icon, UiRowActi
             }
           </div>
         </div>
+        @if (info()?.status === 'PAUSED') {
+          <div uiAlert tone="warning" class="mb-6" data-testid="store-paused">
+            <ui-icon name="hourglass" />
+            <div>
+              <p class="font-medium">
+                @if (info()!.reopensAt) {
+                  En pausa hasta el {{ reopenDay(info()!.reopensAt!) }}
+                } @else {
+                  En pausa
+                }
+              </p>
+              @if (info()!.pauseMessage) {
+                <p>{{ info()!.pauseMessage }}</p>
+              }
+            </div>
+          </div>
+        } @else if (info()?.status === 'DRAFT') {
+          <div uiAlert tone="info" class="mb-6" data-testid="store-draft">
+            <ui-icon name="info" />
+            <span>Borrador · las familias aún no la ven</span>
+          </div>
+        }
         <router-outlet />
       }
     </div>
@@ -82,6 +124,15 @@ export default class StoreLayout {
   }
 
   private readonly api = inject(StoreApiService);
+  private readonly storefront = inject(Storefront);
+  protected readonly info = this.storefront.info;
+  protected readonly reopenDay = reopenDay;
+  protected readonly storeName = computed(() => this.info()?.name ?? null);
+  protected readonly pickup = computed(() => {
+    const i = this.info();
+    if (!i?.pickupLocation) return null;
+    return `Retiro en ${i.pickupLocation}${i.pickupHours ? ` · ${i.pickupHours}` : ''}`;
+  });
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly schoolContext = inject(SchoolContext);
@@ -106,10 +157,12 @@ export default class StoreLayout {
           this.api.publicSchoolBySlug(slug).pipe(
             map((school) => {
               this.unavailable.set(false);
+              this.storefront.info.set(school?.store ?? null);
               return school;
             }),
             catchError(() => {
               this.unavailable.set(true);
+              this.storefront.info.set(null);
               return of(null);
             }),
           ),

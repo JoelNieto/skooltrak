@@ -15262,7 +15262,131 @@
             "bearer": []
           }
         ],
-        "summary": "Change a school store status (draft to open)",
+        "summary": "Open, pause or resume a school store",
+        "tags": [
+          "store"
+        ]
+      }
+    },
+    "/api/v1/store/manage/schools/{schoolId}/settings": {
+      "get": {
+        "operationId": "StoreManageController_settings",
+        "parameters": [
+          {
+            "name": "schoolId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreSettingsView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Settings of a school store, with what it still needs to open",
+        "tags": [
+          "store"
+        ]
+      },
+      "patch": {
+        "operationId": "StoreManageController_updateSettings",
+        "parameters": [
+          {
+            "name": "schoolId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStoreSettingsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreSettingsView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Save the name, description, pickup and link of a school store",
+        "tags": [
+          "store"
+        ]
+      }
+    },
+    "/api/v1/store/manage/slug-availability": {
+      "get": {
+        "operationId": "StoreManageController_slugAvailability",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "schoolId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlugAvailability"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Is a store link available for a school?",
         "tags": [
           "store"
         ]
@@ -16770,6 +16894,48 @@
         "properties": {}
       },
       "ChangeStoreStatusInput": {
+        "type": "object",
+        "properties": {
+          "pauseMessage": {
+            "type": "string",
+            "maxLength": 280
+          },
+          "reopensAt": {
+            "type": "string",
+            "example": "2027-01-08"
+          }
+        }
+      },
+      "StoreSettingsView": {
+        "type": "object",
+        "properties": {}
+      },
+      "UpdateStoreSettingsInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "pickupLocation": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "pickupHours": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "slug": {
+            "type": "string",
+            "maxLength": 60
+          }
+        }
+      },
+      "SlugAvailability": {
         "type": "object",
         "properties": {}
       }

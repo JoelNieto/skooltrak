@@ -30,11 +30,51 @@ type Status = 'DRAFT' | 'OPEN' | 'PAUSED' | 'OFF';
 // Org 1: SCH-OPEN (open store), SCH-OFF (no row), SCH-DRAFT, SCH-PAUSED. Org 2: SCH-OTHER (open store).
 function world() {
   const schools = [
-    { id: 'SCH-OPEN', organizationId: 'org-1', slug: 'abierta', name: 'Abierta', shortName: 'AB', logo: '', status: 'OPEN' as Status | null },
-    { id: 'SCH-OFF', organizationId: 'org-1', slug: 'apagada', name: 'Apagada', shortName: 'AP', logo: '', status: null as Status | null },
-    { id: 'SCH-DRAFT', organizationId: 'org-1', slug: 'borrador', name: 'Borrador', shortName: 'BO', logo: '', status: 'DRAFT' as Status | null },
-    { id: 'SCH-PAUSED', organizationId: 'org-1', slug: 'pausa', name: 'Pausa', shortName: 'PA', logo: '', status: 'PAUSED' as Status | null },
-    { id: 'SCH-OTHER', organizationId: 'org-2', slug: 'otra', name: 'Otra', shortName: 'OT', logo: '', status: 'OPEN' as Status | null },
+    {
+      id: 'SCH-OPEN',
+      organizationId: 'org-1',
+      slug: 'abierta',
+      name: 'Abierta',
+      shortName: 'AB',
+      logo: '',
+      status: 'OPEN' as Status | null,
+    },
+    {
+      id: 'SCH-OFF',
+      organizationId: 'org-1',
+      slug: 'apagada',
+      name: 'Apagada',
+      shortName: 'AP',
+      logo: '',
+      status: null as Status | null,
+    },
+    {
+      id: 'SCH-DRAFT',
+      organizationId: 'org-1',
+      slug: 'borrador',
+      name: 'Borrador',
+      shortName: 'BO',
+      logo: '',
+      status: 'DRAFT' as Status | null,
+    },
+    {
+      id: 'SCH-PAUSED',
+      organizationId: 'org-1',
+      slug: 'pausa',
+      name: 'Pausa',
+      shortName: 'PA',
+      logo: '',
+      status: 'PAUSED' as Status | null,
+    },
+    {
+      id: 'SCH-OTHER',
+      organizationId: 'org-2',
+      slug: 'otra',
+      name: 'Otra',
+      shortName: 'OT',
+      logo: '',
+      status: 'OPEN' as Status | null,
+    },
   ];
   const orders = [
     { id: 'O1', schoolId: 'SCH-OPEN', userId: 'u-parent', status: 'PENDING', createdAt: new Date() },
@@ -44,10 +84,17 @@ function world() {
   const products = [
     { id: 'P-OFF', schoolId: 'SCH-OFF', active: true, name: 'Polo' },
     { id: 'P-OPEN', schoolId: 'SCH-OPEN', active: true, name: 'Polo' },
+    { id: 'P-DRAFT', schoolId: 'SCH-DRAFT', active: true, name: 'Polo' },
   ];
   const variants = [
     { id: 'V-OFF', stock: 5, label: 'M', productId: 'P-OFF', product: { ...products[0], variants: [] } },
-    { id: 'V-PAUSED', stock: 5, label: 'M', productId: 'P-PAUSED', product: { id: 'P-PAUSED', schoolId: 'SCH-PAUSED', active: true, name: 'Polo', variants: [] } },
+    {
+      id: 'V-PAUSED',
+      stock: 5,
+      label: 'M',
+      productId: 'P-PAUSED',
+      product: { id: 'P-PAUSED', schoolId: 'SCH-PAUSED', active: true, name: 'Polo', variants: [] },
+    },
     { id: 'V-OPEN', stock: 5, label: 'M', productId: 'P-OPEN', product: { ...products[1], variants: [] } },
   ];
   const settings: Record<string, Status> = {};
@@ -106,6 +153,7 @@ function world() {
     storeProduct: {
       findMany: jest.fn(async ({ where }: any) => products.filter((p) => p.schoolId === where.schoolId)),
       findFirst: jest.fn(async ({ where }: any) => products.find((p) => p.id === where.id) ?? null),
+      count: jest.fn(async ({ where }: any) => products.filter((p) => p.schoolId === where.schoolId).length),
       delete: jest.fn(),
       deleteMany: jest.fn(),
     },
@@ -196,7 +244,7 @@ describe('Switching a store on and off (FR-STO-001.2, BR-STO-001.7)', () => {
     const { service, settings } = manage(otherAdmin);
     await expect(service.setEnabled('SCH-OFF', true)).rejects.toBeInstanceOf(ForbiddenException);
     await expect(service.setEnabled('SCH-OPEN', false)).rejects.toBeInstanceOf(ForbiddenException);
-    await expect(service.changeStatus('SCH-DRAFT', 'OPEN')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.changeStatus('SCH-DRAFT', { status: 'OPEN' })).rejects.toBeInstanceOf(ForbiddenException);
     expect(settings['SCH-OFF']).toBeUndefined();
     expect(settings['SCH-OPEN']).toBe('OPEN');
     expect(settings['SCH-DRAFT']).toBe('DRAFT');
@@ -206,21 +254,23 @@ describe('Switching a store on and off (FR-STO-001.2, BR-STO-001.7)', () => {
 describe('Store status changes (BR-STO-001.1)', () => {
   it('opens a DRAFT store', async () => {
     const { service, settings } = manage(admin);
-    await expect(service.changeStatus('SCH-DRAFT', 'OPEN')).resolves.toEqual({ schoolId: 'SCH-DRAFT', status: 'OPEN' });
+    await expect(service.changeStatus('SCH-DRAFT', { status: 'OPEN' })).resolves.toMatchObject({
+      schoolId: 'SCH-DRAFT',
+      status: 'OPEN',
+    });
     expect(settings['SCH-DRAFT']).toBe('OPEN');
   });
 
   it.each([
     ['SCH-OFF', 'OPEN'],
     ['SCH-OPEN', 'OPEN'],
-    ['SCH-OPEN', 'PAUSED'],
     ['SCH-OPEN', 'DRAFT'],
     ['SCH-DRAFT', 'PAUSED'],
     ['SCH-DRAFT', 'OFF'],
-    ['SCH-PAUSED', 'OPEN'],
+    ['SCH-PAUSED', 'PAUSED'],
   ])('%s to %s answers 409 "Cambio de estado no permitido."', async (schoolId, target) => {
     const { service } = manage(admin);
-    await expect(service.changeStatus(schoolId, target as Status)).rejects.toThrow(
+    await expect(service.changeStatus(schoolId, { status: target as Status })).rejects.toThrow(
       new ConflictException('Cambio de estado no permitido.'),
     );
   });
@@ -315,7 +365,7 @@ describe('Store directory and link lookup (BR-STO-001.3)', () => {
     expect(rows.map((r) => r.slug).sort()).toEqual(['abierta', 'pausa']);
   });
 
-  it('an admin also sees DRAFT stores, never another organization\'s', async () => {
+  it("an admin also sees DRAFT stores, never another organization's", async () => {
     const { service } = directory(admin);
     const rows = await service.publicSchoolsDirectory();
     expect(rows.map((r) => r.slug).sort()).toEqual(['abierta', 'borrador', 'pausa']);
@@ -331,7 +381,7 @@ describe('Store directory and link lookup (BR-STO-001.3)', () => {
     await expect(service.schoolBySlug(slug)).rejects.toThrow(new NotFoundException('Tienda no disponible.'));
   });
 
-  it('a draft store is found by an admin, but another organization\'s link is not', async () => {
+  it("a draft store is found by an admin, but another organization's link is not", async () => {
     const { service } = directory(admin);
     await expect(service.schoolBySlug('borrador')).resolves.toMatchObject({ id: 'SCH-DRAFT' });
     await expect(service.schoolBySlug('otra')).rejects.toBeInstanceOf(NotFoundException);

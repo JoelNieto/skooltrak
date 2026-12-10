@@ -1,0 +1,355 @@
+import {
+  Alert,
+  Badge,
+  BadgeTone,
+  Button,
+  Card,
+  CardBody,
+  CardTitle,
+  Confirmation,
+  Icon,
+  Modal,
+  PageHeader,
+  Toast,
+  UiField,
+  UiInput,
+} from '#/ui';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import type { StoreStatus } from '../../core/store';
+import { StoreApiService, StoreSettingsView } from '../store-api.service';
+import { reopenDay, STORE_STATUS_LABEL } from '../store-format';
+import { PauseStoreDialog, PauseStoreResult } from './pause-store-dialog';
+import { LinkState, StoreLinkField } from './store-link-field';
+
+const STATUS_TONE: Record<StoreStatus, BadgeTone> = {
+  OFF: 'neutral',
+  DRAFT: 'warning',
+  OPEN: 'success',
+  PAUSED: 'info',
+};
+
+/**
+ * Configuración of one store (STO-001-S02, FR .6 and .7): name and link, pickup and payment, the
+ * status with *Abrir tienda* / *Pausar* / *Reanudar*, *Ver como familia* and *Apagar tienda*.
+ */
+@Component({
+  selector: 'app-store-settings-page',
+  imports: [
+    Alert,
+    Badge,
+    Button,
+    Card,
+    CardBody,
+    CardTitle,
+    FormsModule,
+    Icon,
+    PageHeader,
+    RouterLink,
+    StoreLinkField,
+    UiField,
+    UiInput,
+  ],
+  template: `
+    <div class="layout-padding pb-10">
+      <lib-page-header
+        title="Configuración"
+        [subtitle]="view()?.schoolName ?? ''"
+        [breadcrumbs]="[
+          { label: 'Inicio', link: '/' },
+          { label: 'Tiendas', link: '/store/manage' },
+          { label: 'Configuración' },
+        ]"
+      />
+      @if (view(); as v) {
+        <div class="mx-auto flex max-w-2xl flex-col gap-6">
+          <section uiCard>
+            <div uiCardBody class="gap-4">
+              <h2 uiCardTitle>Estado</h2>
+              <div class="flex flex-wrap items-center gap-3">
+                <span uiBadge [tone]="tone(v.status)" data-testid="store-status">{{ statusText(v) }}</span>
+                @if (v.status === 'PAUSED' && v.pauseMessage) {
+                  <span class="text-sm text-ink-muted">{{ v.pauseMessage }}</span>
+                }
+              </div>
+              @if (v.status === 'DRAFT' && v.missing.length) {
+                <div uiAlert tone="warning" data-testid="open-missing">
+                  <ui-icon name="circle-alert" />
+                  <span>Falta: {{ v.missing.join(', ') }}</span>
+                </div>
+              }
+              <div class="flex flex-wrap gap-2">
+                @switch (v.status) {
+                  @case ('DRAFT') {
+                    <button
+                      uiButton
+                      variant="primary"
+                      type="button"
+                      [disabled]="busy() || v.missing.length > 0"
+                      (click)="open()"
+                    >
+                      Abrir tienda
+                    </button>
+                  }
+                  @case ('OPEN') {
+                    <button uiButton variant="secondary" type="button" [disabled]="busy()" (click)="pause()">
+                      Pausar
+                    </button>
+                  }
+                  @case ('PAUSED') {
+                    <button uiButton variant="primary" type="button" [disabled]="busy()" (click)="resume()">
+                      Reanudar
+                    </button>
+                  }
+                }
+                @if (v.slug) {
+                  <a uiButton variant="ghost" [routerLink]="['/store', v.slug]">Ver como familia</a>
+                }
+              </div>
+            </div>
+          </section>
+
+          <section uiCard>
+            <div uiCardBody class="gap-4">
+              <h2 uiCardTitle>Nombre y enlace</h2>
+              <ui-field label="Nombre de la tienda">
+                <input uiInput data-testid="store-name" [ngModel]="name()" (ngModelChange)="name.set($event)" />
+              </ui-field>
+              <app-store-link-field [schoolId]="v.schoolId" [(slug)]="slug" [(state)]="linkState" />
+              <ui-field label="Descripción corta" optional>
+                <textarea
+                  uiInput
+                  rows="2"
+                  maxlength="500"
+                  [ngModel]="description()"
+                  (ngModelChange)="description.set($event)"
+                ></textarea>
+              </ui-field>
+            </div>
+          </section>
+
+          <section uiCard>
+            <div uiCardBody class="gap-4">
+              <h2 uiCardTitle>Entrega y pago</h2>
+              <ui-field label="Lugar de retiro">
+                <input
+                  uiInput
+                  data-testid="pickup-location"
+                  [ngModel]="pickupLocation()"
+                  (ngModelChange)="pickupLocation.set($event)"
+                />
+              </ui-field>
+              <ui-field label="Horario de retiro">
+                <input
+                  uiInput
+                  data-testid="pickup-hours"
+                  [ngModel]="pickupHours()"
+                  (ngModelChange)="pickupHours.set($event)"
+                />
+              </ui-field>
+              <p class="text-sm text-ink-muted">Las familias pagan con tarjeta al hacer el pedido.</p>
+            </div>
+          </section>
+
+          <div class="flex justify-end">
+            <button
+              uiButton
+              variant="primary"
+              type="button"
+              [disabled]="!canSave()"
+              [loading]="saving()"
+              (click)="save()"
+            >
+              Guardar cambios
+            </button>
+          </div>
+
+          <section uiCard>
+            <div uiCardBody class="gap-3">
+              <h2 uiCardTitle>Apagar tienda</h2>
+              <p class="text-sm text-ink-muted">
+                Las familias dejan de verla. Tus productos y pedidos se conservan por si la enciendes de nuevo.
+              </p>
+              <button uiButton variant="danger" type="button" class="self-start" (click)="turnOff()">
+                Apagar tienda
+              </button>
+            </div>
+          </section>
+        </div>
+      }
+    </div>
+  `,
+})
+export default class StoreSettingsPage {
+  readonly #api = inject(StoreApiService);
+  readonly #router = inject(Router);
+  readonly #toast = inject(Toast);
+  readonly #modal = inject(Modal);
+  readonly #confirmation = inject(Confirmation);
+
+  readonly schoolId = input.required<string>();
+
+  protected readonly view = signal<StoreSettingsView | null>(null);
+  protected readonly busy = signal(false);
+  protected readonly saving = signal(false);
+
+  protected readonly name = signal('');
+  protected readonly slug = signal('');
+  protected readonly linkState = signal<LinkState>('idle');
+  protected readonly description = signal('');
+  protected readonly pickupLocation = signal('');
+  protected readonly pickupHours = signal('');
+
+  protected readonly loaded = rxResource({
+    params: () => ({ id: this.schoolId() }),
+    stream: ({ params }) => this.#api.storeSettings(params.id),
+  });
+
+  protected readonly dirty = computed(() => {
+    const v = this.view();
+    if (!v) return false;
+    return (
+      this.name().trim() !== v.name ||
+      this.slug().trim() !== (v.slug ?? '') ||
+      this.description().trim() !== (v.description ?? '') ||
+      this.pickupLocation().trim() !== (v.pickupLocation ?? '') ||
+      this.pickupHours().trim() !== (v.pickupHours ?? '')
+    );
+  });
+
+  protected readonly canSave = computed(() => {
+    if (!this.dirty() || this.saving() || !this.name().trim()) return false;
+    const typed = this.slug().trim();
+    return !typed || this.linkState() === 'available';
+  });
+
+  constructor() {
+    effect(() => {
+      const v = this.loaded.hasValue() ? this.loaded.value() : null;
+      if (!v || this.view()) return;
+      if (v.status === 'OFF') {
+        void this.#router.navigate(['/store/manage', v.schoolId], { replaceUrl: true });
+        return;
+      }
+      this.apply(v);
+    });
+  }
+
+  protected tone(status: StoreStatus): BadgeTone {
+    return STATUS_TONE[status];
+  }
+
+  protected statusText(v: StoreSettingsView): string {
+    const label = STORE_STATUS_LABEL[v.status];
+    return v.status === 'PAUSED' && v.reopensAt ? `${label} · hasta ${reopenDay(v.reopensAt)}` : label;
+  }
+
+  protected save(): void {
+    this.saving.set(true);
+    const slug = this.slug().trim();
+    this.#api
+      .updateStoreSettings(this.schoolId(), {
+        name: this.name().trim(),
+        description: this.description(),
+        pickupLocation: this.pickupLocation(),
+        pickupHours: this.pickupHours(),
+        ...(slug ? { slug } : {}),
+      })
+      .subscribe({
+        next: (view) => {
+          this.apply(view);
+          this.saving.set(false);
+          this.#toast.showSuccess('Cambios guardados.');
+        },
+        error: (e) => {
+          this.saving.set(false);
+          this.#toast.showError(e?.error?.message ?? 'No pudimos guardar.');
+        },
+      });
+  }
+
+  protected open(): void {
+    this.change('OPEN', {}, 'La tienda está abierta.');
+  }
+
+  protected resume(): void {
+    this.change('OPEN', {}, 'La tienda se reanudó.');
+  }
+
+  protected pause(): void {
+    const ref = this.#modal.open<PauseStoreResult | undefined, PauseStoreDialog>(PauseStoreDialog, {
+      title: 'Pausar tienda',
+      size: 'small',
+    });
+    ref.closed.subscribe((result) => {
+      if (result) this.change('PAUSED', result, 'La tienda está en pausa.');
+    });
+  }
+
+  protected turnOff(): void {
+    const v = this.view();
+    if (!v) return;
+    this.#confirmation
+      .confirm({
+        title: `¿Apagar la tienda de ${v.schoolName}?`,
+        message:
+          'Las familias dejarán de verla en la web y en la app. Los pedidos abiertos siguen en el back office para entregarlos.',
+        cancelText: 'Cancelar',
+        confirmText: 'Apagar tienda',
+      })
+      .subscribe((confirmed) => {
+        if (!confirmed) return;
+        this.#api.setStoreEnabled(v.schoolId, false).subscribe({
+          next: () => {
+            this.#toast.showSuccess(`Tienda de ${v.schoolName} apagada.`);
+            void this.#router.navigate(['/store/manage']);
+          },
+          error: () => this.#toast.showError('No pudimos apagar la tienda.'),
+        });
+      });
+  }
+
+  private change(status: StoreStatus, extra: PauseStoreResult | Record<string, never>, success: string): void {
+    this.busy.set(true);
+    this.#api.changeStoreStatus(this.schoolId(), status, extra).subscribe({
+      next: () => {
+        this.#api.storeSettings(this.schoolId()).subscribe({
+          next: (view) => {
+            this.view.update((cur) => (cur ? { ...cur, ...pickStatus(view) } : view));
+            this.busy.set(false);
+            this.#toast.showSuccess(success);
+          },
+          error: () => this.busy.set(false),
+        });
+      },
+      error: (e) => {
+        this.busy.set(false);
+        this.#toast.showError(e?.error?.message ?? 'No pudimos cambiar el estado.');
+      },
+    });
+  }
+
+  private apply(v: StoreSettingsView): void {
+    this.view.set(v);
+    this.name.set(v.name);
+    this.slug.set(v.slug ?? '');
+    this.description.set(v.description ?? '');
+    this.pickupLocation.set(v.pickupLocation ?? '');
+    this.pickupHours.set(v.pickupHours ?? '');
+  }
+}
+
+/** The status part of a settings view, so a status change doesn't overwrite what is being typed. */
+function pickStatus(
+  v: StoreSettingsView,
+): Pick<StoreSettingsView, 'status' | 'pauseMessage' | 'reopensAt' | 'openedAt' | 'missing'> {
+  return {
+    status: v.status,
+    pauseMessage: v.pauseMessage,
+    reopensAt: v.reopensAt,
+    openedAt: v.openedAt,
+    missing: v.missing,
+  };
+}

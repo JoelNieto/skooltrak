@@ -7,6 +7,7 @@ import { RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { CartService } from '../cart.service';
 import { StoreApiService } from '../store-api.service';
+import { Storefront } from '../storefront.service';
 
 @Component({
   selector: 'app-product-detail',
@@ -56,7 +57,9 @@ import { StoreApiService } from '../store-api.service';
             <div uiBadge tone="danger">Sin stock en la talla seleccionada</div>
           } @else {
             <div class="flex flex-wrap gap-2 mt-4">
-              <button uiButton variant="primary" type="button" (click)="add(1)">Agregar al carrito</button>
+              <button uiButton variant="primary" type="button" [disabled]="paused()" (click)="add(1)">
+                Agregar al carrito
+              </button>
             </div>
           }
         </div>
@@ -70,6 +73,7 @@ export default class ProductDetail {
   private readonly school = inject(SchoolContext);
   private readonly cart = inject(CartService);
   private readonly toast = inject(Toast);
+  protected readonly paused = inject(Storefront).paused;
 
   protected selectedVariantId = signal<string | null>(null);
 

@@ -14,16 +14,10 @@ import {
 } from '#/ui';
 import { Component, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import type { StoreStatus } from '../../core/store';
 import { StoreApiService, StoreSchoolRow } from '../store-api.service';
-
-const STATUS_LABEL: Record<StoreStatus, string> = {
-  OFF: 'Apagada',
-  DRAFT: 'Borrador',
-  OPEN: 'Abierta',
-  PAUSED: 'En pausa',
-};
+import { reopenDay, STORE_STATUS_LABEL } from '../store-format';
 
 const STATUS_TONE: Record<StoreStatus, BadgeTone> = {
   OFF: 'neutral',
@@ -80,7 +74,11 @@ const STATUS_TONE: Record<StoreStatus, BadgeTone> = {
                 <tr data-testid="store-row">
                   <td>
                     <div class="flex flex-col">
-                      <span class="font-medium text-ink-strong">{{ row.name }}</span>
+                      <a
+                        class="font-medium text-ink-strong hover:underline"
+                        [routerLink]="['/store/manage', row.schoolId]"
+                        >{{ row.name }}</a
+                      >
                       @if (row.slug && row.status !== 'OFF') {
                         <span class="text-sm text-ink-muted">skooltrak.com/store/{{ row.slug }}</span>
                       } @else {
@@ -89,7 +87,7 @@ const STATUS_TONE: Record<StoreStatus, BadgeTone> = {
                     </div>
                   </td>
                   <td>
-                    <span uiBadge [tone]="tone(row.status)" data-testid="store-status">{{ label(row.status) }}</span>
+                    <span uiBadge [tone]="tone(row.status)" data-testid="store-status">{{ label(row) }}</span>
                   </td>
                   <td uiNum>{{ row.ordersThisMonth }}</td>
                   <td>
@@ -103,9 +101,7 @@ const STATUS_TONE: Record<StoreStatus, BadgeTone> = {
                     />
                   </td>
                   <td class="text-end">
-                    @if (row.status === 'DRAFT') {
-                      <button uiButton size="sm" variant="primary" type="button" (click)="open(row)">Abrir</button>
-                    } @else if ((row.status === 'OPEN' || row.status === 'PAUSED') && row.slug) {
+                    @if ((row.status === 'OPEN' || row.status === 'PAUSED') && row.slug) {
                       <a uiButton size="sm" variant="secondary" [routerLink]="['/store', row.slug, 'admin']"
                         >Administrar</a
                       >
@@ -125,14 +121,16 @@ const STATUS_TONE: Record<StoreStatus, BadgeTone> = {
 export default class StoresPage {
   readonly #api = inject(StoreApiService);
   readonly #confirmation = inject(Confirmation);
+  readonly #router = inject(Router);
   readonly #toast = inject(Toast);
 
   protected readonly month = new Intl.DateTimeFormat('es', { month: 'long' }).format(new Date());
 
   protected readonly schools = rxResource({ stream: () => this.#api.manageStoreSchools() });
 
-  protected label(status: StoreStatus): string {
-    return STATUS_LABEL[status];
+  protected label(row: StoreSchoolRow): string {
+    const label = STORE_STATUS_LABEL[row.status];
+    return row.status === 'PAUSED' && row.reopensAt ? `${label} · hasta ${reopenDay(row.reopensAt)}` : label;
   }
 
   protected tone(status: StoreStatus): BadgeTone {
@@ -160,23 +158,15 @@ export default class StoresPage {
     this.setEnabled(row, enabled);
   }
 
-  protected open(row: StoreSchoolRow): void {
-    this.#api.changeStoreStatus(row.schoolId, 'OPEN').subscribe({
-      next: () => {
-        this.#toast.showSuccess(`La tienda de ${row.name} está abierta.`);
-        this.schools.reload();
-      },
-      error: () => {
-        this.#toast.showError('No pudimos abrir la tienda.');
-        this.schools.reload();
-      },
-    });
-  }
-
   private setEnabled(row: StoreSchoolRow, enabled: boolean): void {
     this.#api.setStoreEnabled(row.schoolId, enabled).subscribe({
       next: () => {
-        this.#toast.showSuccess(enabled ? `Tienda de ${row.name} encendida.` : `Tienda de ${row.name} apagada.`);
+        if (enabled) {
+          // FR-STO-001.5: switching a store on goes straight to the assistant.
+          void this.#router.navigate(['/store/manage', row.schoolId, 'activar']);
+          return;
+        }
+        this.#toast.showSuccess(`Tienda de ${row.name} apagada.`);
         this.schools.reload();
       },
       error: () => {

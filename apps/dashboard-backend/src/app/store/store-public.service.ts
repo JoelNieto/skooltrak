@@ -1,9 +1,16 @@
+import { $Enums } from '@generated/prisma';
 import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { REQUEST } from '@nestjs/core';
 import { Request } from 'express';
 import { PrismaService } from '../prisma.service';
 import { SchoolsService } from '../schools/schools.service';
-import { assertStoreAvailable, STORE_UNAVAILABLE, StoreCaller, visibleStoreStatuses } from './store-access';
+import {
+  assertStoreAvailable,
+  effectiveStoreStatus,
+  STORE_UNAVAILABLE,
+  StoreCaller,
+  visibleStoreStatuses,
+} from './store-access';
 
 const productInclude = {
   category: true,
@@ -39,9 +46,7 @@ export class StorePublicService {
       select: { id: true, name: true, slug: true, currencyCode: true, logo: true },
       orderBy: { name: 'asc' },
     });
-    const filtered = rows.filter(
-      (r): r is typeof r & { slug: string } => r.slug != null && r.slug.length > 0,
-    );
+    const filtered = rows.filter((r): r is typeof r & { slug: string } => r.slug != null && r.slug.length > 0);
     return Promise.all(
       filtered.map(async (r) => ({
         id: r.id,
@@ -66,6 +71,7 @@ export class StorePublicService {
         slug: true,
         currencyCode: true,
         logo: true,
+        storeSettings: true,
       },
     });
     if (!school?.slug) {
@@ -78,6 +84,33 @@ export class StorePublicService {
       slug: school.slug,
       currencyCode: school.currencyCode,
       logoUrl,
+      store: this.storefront(school.storeSettings),
+    };
+  }
+
+  /** What the storefront shows of the store itself: its name, pickup and, while paused, the message (S02). */
+  private storefront(
+    settings: {
+      status: $Enums.StoreStatus;
+      name: string;
+      description: string | null;
+      pickupEnabled: boolean;
+      pickupLocation: string | null;
+      pickupHours: string | null;
+      pauseMessage: string | null;
+      reopensAt: Date | null;
+    } | null,
+  ) {
+    const status = effectiveStoreStatus(settings);
+    const paused = status === 'PAUSED';
+    return {
+      status,
+      name: settings?.name?.trim() || null,
+      description: settings?.description ?? null,
+      pickupLocation: settings?.pickupEnabled ? (settings.pickupLocation ?? null) : null,
+      pickupHours: settings?.pickupEnabled ? (settings.pickupHours ?? null) : null,
+      pauseMessage: paused ? (settings?.pauseMessage ?? null) : null,
+      reopensAt: paused ? (settings?.reopensAt ?? null) : null,
     };
   }
 

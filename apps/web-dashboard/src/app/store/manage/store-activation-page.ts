@@ -1,0 +1,260 @@
+import { Alert, Button, Card, CardBody, Icon, PageHeader, Toast, UiField, UiInput } from '#/ui';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { StoreApiService, StoreSettingsPatch, StoreSettingsView } from '../store-api.service';
+import { LinkState, StoreLinkField } from './store-link-field';
+
+/**
+ * The activation assistant (STO-001-S02, FR .5): *Nombre y enlace*, *Entrega y pago* and
+ * *Productos y apertura*. Each *Siguiente* saves what the step asked, so leaving halfway loses nothing.
+ * The progress dots follow `onboarding/setup-wizard.ts`.
+ */
+@Component({
+  selector: 'app-store-activation-page',
+  imports: [Alert, Button, Card, CardBody, FormsModule, Icon, PageHeader, RouterLink, StoreLinkField, UiField, UiInput],
+  template: `
+    <div class="layout-padding pb-10">
+      <lib-page-header
+        title="Activar tienda"
+        [subtitle]="view()?.schoolName ?? ''"
+        [breadcrumbs]="[
+          { label: 'Inicio', link: '/' },
+          { label: 'Tiendas', link: '/store/manage' },
+          { label: 'Activar tienda' },
+        ]"
+      />
+      @if (view(); as v) {
+        <div class="mx-auto max-w-xl">
+          <div class="mb-4 flex items-center justify-between">
+            <h2 class="text-lg font-semibold text-ink-strong" data-testid="step-title">{{ titles[step() - 1] }}</h2>
+            <div class="flex items-center gap-3">
+              <span class="text-sm text-ink-muted">Paso {{ step() }} de {{ titles.length }}</span>
+              <div class="flex gap-2" aria-hidden="true">
+                @for (n of steps; track n) {
+                  <div
+                    class="h-2.5 w-2.5 rounded-full transition-colors duration-300"
+                    [class.bg-primary]="n <= step()"
+                    [class.bg-surface-2]="n > step()"
+                  ></div>
+                }
+              </div>
+            </div>
+          </div>
+          <div uiCard>
+            <div uiCardBody class="gap-4">
+              @switch (step()) {
+                @case (1) {
+                  <ui-field label="Nombre de la tienda">
+                    <input uiInput data-testid="store-name" [ngModel]="name()" (ngModelChange)="name.set($event)" />
+                  </ui-field>
+                  <app-store-link-field [schoolId]="v.schoolId" [(slug)]="slug" [(state)]="linkState" />
+                  <ui-field label="Descripción corta" optional>
+                    <textarea
+                      uiInput
+                      rows="2"
+                      maxlength="500"
+                      [ngModel]="description()"
+                      (ngModelChange)="description.set($event)"
+                    ></textarea>
+                  </ui-field>
+                }
+                @case (2) {
+                  <p class="text-sm text-ink-muted">
+                    Las familias retiran sus pedidos en el colegio. Dinos dónde y a qué hora.
+                  </p>
+                  <ui-field label="Lugar de retiro">
+                    <input
+                      uiInput
+                      data-testid="pickup-location"
+                      [ngModel]="pickupLocation()"
+                      (ngModelChange)="pickupLocation.set($event)"
+                    />
+                  </ui-field>
+                  <ui-field label="Horario de retiro">
+                    <input
+                      uiInput
+                      data-testid="pickup-hours"
+                      [ngModel]="pickupHours()"
+                      (ngModelChange)="pickupHours.set($event)"
+                    />
+                  </ui-field>
+                  <div uiAlert tone="info">
+                    <ui-icon name="info" />
+                    <span>Las familias pagan con tarjeta al hacer el pedido.</span>
+                  </div>
+                }
+                @case (3) {
+                  <p class="text-sm text-ink-muted">
+                    Tu tienda empieza vacía. Agrega productos desde su administración y ábrela cuando esté lista.
+                  </p>
+                  @if (v.slug) {
+                    <a
+                      uiButton
+                      variant="secondary"
+                      class="self-start"
+                      [routerLink]="['/store', v.slug, 'admin', 'products']"
+                    >
+                      Agregar productos
+                    </a>
+                  }
+                  @if (v.missing.length) {
+                    <div uiAlert tone="warning" data-testid="open-missing">
+                      <ui-icon name="circle-alert" />
+                      <span>Falta: {{ v.missing.join(', ') }}</span>
+                    </div>
+                  }
+                }
+              }
+            </div>
+          </div>
+          <div class="mt-4 flex items-center justify-between">
+            <div>
+              @if (step() > 1) {
+                <button uiButton variant="ghost" type="button" (click)="back()">
+                  <ui-icon name="arrow-left" class="text-xl" />
+                  Anterior
+                </button>
+              }
+            </div>
+            <div class="flex items-center gap-2">
+              @if (step() < titles.length) {
+                <button
+                  uiButton
+                  variant="primary"
+                  type="button"
+                  [disabled]="!canNext()"
+                  [loading]="saving()"
+                  (click)="next()"
+                >
+                  Siguiente
+                </button>
+              } @else {
+                <button uiButton variant="secondary" type="button" [disabled]="saving()" (click)="saveDraft()">
+                  Guardar como borrador
+                </button>
+                <button
+                  uiButton
+                  variant="primary"
+                  type="button"
+                  [disabled]="saving() || v.missing.length > 0"
+                  (click)="openNow()"
+                >
+                  Abrir ahora
+                </button>
+              }
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  `,
+})
+export default class StoreActivationPage {
+  readonly #api = inject(StoreApiService);
+  readonly #router = inject(Router);
+  readonly #toast = inject(Toast);
+
+  readonly schoolId = input.required<string>();
+
+  protected readonly titles = ['Nombre y enlace', 'Entrega y pago', 'Productos y apertura'];
+  protected readonly steps = [1, 2, 3];
+  protected readonly step = signal(1);
+  protected readonly saving = signal(false);
+
+  protected readonly name = signal('');
+  protected readonly slug = signal('');
+  protected readonly linkState = signal<LinkState>('idle');
+  protected readonly description = signal('');
+  protected readonly pickupLocation = signal('');
+  protected readonly pickupHours = signal('');
+
+  /** The settings as last saved: the assistant opens with them and each *Siguiente* replaces them. */
+  protected readonly view = signal<StoreSettingsView | null>(null);
+
+  protected readonly canNext = computed(() => {
+    if (this.step() !== 1) return true;
+    if (!this.name().trim()) return false;
+    const typed = this.slug().trim();
+    // A link that is empty is allowed (the store can be a draft without one); a typed one must be free.
+    return !typed || this.linkState() === 'available';
+  });
+
+  protected readonly loaded = rxResource({
+    params: () => ({ id: this.schoolId() }),
+    stream: ({ params }) => this.#api.storeSettings(params.id),
+  });
+
+  constructor() {
+    effect(() => {
+      const v = this.loaded.hasValue() ? this.loaded.value() : null;
+      if (!v || this.view()) return;
+      if (v.status === 'OFF') {
+        // Nothing to assist: the store is off.
+        void this.#router.navigate(['/store/manage', v.schoolId], { replaceUrl: true });
+        return;
+      }
+      this.view.set(v);
+      this.name.set(v.name);
+      this.slug.set(v.slug ?? '');
+      this.description.set(v.description ?? '');
+      this.pickupLocation.set(v.pickupLocation ?? '');
+      this.pickupHours.set(v.pickupHours ?? '');
+    });
+  }
+
+  protected back(): void {
+    this.step.update((n) => Math.max(1, n - 1));
+  }
+
+  protected next(): void {
+    this.save(this.patchFor(this.step()), () => this.step.update((n) => n + 1));
+  }
+
+  protected saveDraft(): void {
+    this.#toast.showSuccess('Guardada como borrador.');
+    void this.#router.navigate(['/store/manage']);
+  }
+
+  protected openNow(): void {
+    this.saving.set(true);
+    this.#api.changeStoreStatus(this.schoolId(), 'OPEN').subscribe({
+      next: () => {
+        this.#toast.showSuccess('La tienda está abierta.');
+        void this.#router.navigate(['/store/manage', this.schoolId(), 'configuracion']);
+      },
+      error: (e) => {
+        this.saving.set(false);
+        this.#toast.showError(e?.error?.message ?? 'No pudimos abrir la tienda.');
+      },
+    });
+  }
+
+  private patchFor(step: number): StoreSettingsPatch {
+    if (step === 1) {
+      const slug = this.slug().trim();
+      return {
+        name: this.name().trim(),
+        description: this.description(),
+        ...(slug ? { slug } : {}),
+      };
+    }
+    return { pickupLocation: this.pickupLocation(), pickupHours: this.pickupHours() };
+  }
+
+  private save(patch: StoreSettingsPatch, then: () => void): void {
+    this.saving.set(true);
+    this.#api.updateStoreSettings(this.schoolId(), patch).subscribe({
+      next: (view) => {
+        this.view.set(view);
+        this.saving.set(false);
+        then();
+      },
+      error: (e) => {
+        this.saving.set(false);
+        this.#toast.showError(e?.error?.message ?? 'No pudimos guardar.');
+      },
+    });
+  }
+}

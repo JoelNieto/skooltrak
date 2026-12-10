@@ -11,9 +11,36 @@ export type StoreSchoolRow = {
   logoUrl: string | null;
   slug: string | null;
   status: StoreStatus;
+  /** Return date of a paused store (ISO instant). */
+  reopensAt: string | null;
   ordersThisMonth: number;
   openOrders: number;
 };
+
+/** Settings of one store (STO-001-S02), as `GET /api/v1/store/manage/schools/:id/settings` answers. */
+export type StoreSettingsView = {
+  schoolId: string;
+  schoolName: string;
+  status: StoreStatus;
+  name: string;
+  description: string | null;
+  slug: string | null;
+  pickupEnabled: boolean;
+  pickupLocation: string | null;
+  pickupHours: string | null;
+  cardEnabled: boolean;
+  pauseMessage: string | null;
+  reopensAt: string | null;
+  openedAt: string | null;
+  /** What a draft store still needs before it can open (BR-STO-001.5), in Spanish. */
+  missing: string[];
+};
+
+export type StoreSettingsPatch = Partial<
+  Pick<StoreSettingsView, 'name' | 'description' | 'pickupLocation' | 'pickupHours' | 'slug'>
+>;
+
+export type SlugAvailability = { available: boolean; reason?: 'INVALID' | 'TAKEN' };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = any;
@@ -172,10 +199,31 @@ export class StoreApiService {
     );
   }
 
-  changeStoreStatus(schoolId: string, status: StoreStatus): Observable<{ schoolId: string; status: StoreStatus }> {
-    return this.http.post<{ schoolId: string; status: StoreStatus }>(
+  changeStoreStatus(
+    schoolId: string,
+    status: StoreStatus,
+    extra: { pauseMessage?: string; reopensAt?: string } = {},
+  ): Observable<{ schoolId: string; status: StoreStatus; reopensAt?: string | null }> {
+    return this.http.post<{ schoolId: string; status: StoreStatus; reopensAt?: string | null }>(
       `/api/v1/store/manage/schools/${encodeURIComponent(schoolId)}/status`,
-      { status },
+      { status, ...extra },
     );
+  }
+
+  storeSettings(schoolId: string): Observable<StoreSettingsView> {
+    return this.http.get<StoreSettingsView>(`/api/v1/store/manage/schools/${encodeURIComponent(schoolId)}/settings`);
+  }
+
+  updateStoreSettings(schoolId: string, patch: StoreSettingsPatch): Observable<StoreSettingsView> {
+    return this.http.patch<StoreSettingsView>(
+      `/api/v1/store/manage/schools/${encodeURIComponent(schoolId)}/settings`,
+      patch,
+    );
+  }
+
+  slugAvailability(schoolId: string, slug: string): Observable<SlugAvailability> {
+    return this.http.get<SlugAvailability>('/api/v1/store/manage/slug-availability', {
+      params: new HttpParams().set('schoolId', schoolId).set('slug', slug),
+    });
   }
 }

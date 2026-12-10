@@ -168,6 +168,18 @@ export const data = {
     sysadmin: { email: 'sysadmin.e2e@skooltrak.test', firstName: 'Sara', lastName: 'Plataforma' },
   },
   /**
+   * STO-001-S01. "Colegio E2E" has an OPEN store at `slug`, one active product with stock and one
+   * open order placed by `parent`. `annex` is a second school of the same organization with no store
+   * (Apagada); it has no students, so no other spec's counts move. The specs switch these stores
+   * (one only at a time, `store-switch.spec.ts` runs serially and puts them back).
+   */
+  store: {
+    slug: 'colegio-e2e',
+    product: { name: 'Polo E2E', price: 12.5, size: 'M', stock: 10 },
+    openOrder: { quantity: 1 },
+    annex: { name: 'Colegio E2E Anexo', shortName: 'E2EA', slug: 'colegio-e2e-anexo' },
+  },
+  /**
    * MOB-001-S02: a guardian with one child in each of two other organizations, so the mobile school
    * picker has two schools. Kept apart from the main organization so no other spec's counts change.
    * `parent` (Paula) has both children in one school, so she never sees the picker.

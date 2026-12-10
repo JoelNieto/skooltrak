@@ -1,6 +1,19 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import type { Observable } from 'rxjs';
+import type { StoreStatus } from '../core/store';
+
+/** One row of Tiendas (STO-001-S01), as `GET /api/v1/store/manage/schools` answers. */
+export type StoreSchoolRow = {
+  schoolId: string;
+  name: string;
+  shortName: string;
+  logoUrl: string | null;
+  slug: string | null;
+  status: StoreStatus;
+  ordersThisMonth: number;
+  openOrders: number;
+};
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = any;
@@ -146,5 +159,23 @@ export class StoreApiService {
 
   updateStoreOrderStatus(input: Record<string, unknown>): Observable<Json> {
     return this.http.patch<Json>('/api/v1/store/admin/orders/status', input);
+  }
+
+  manageStoreSchools(): Observable<StoreSchoolRow[]> {
+    return this.http.get<StoreSchoolRow[]>('/api/v1/store/manage/schools');
+  }
+
+  setStoreEnabled(schoolId: string, enabled: boolean): Observable<{ schoolId: string; status: StoreStatus }> {
+    return this.http.put<{ schoolId: string; status: StoreStatus }>(
+      `/api/v1/store/manage/schools/${encodeURIComponent(schoolId)}/enabled`,
+      { enabled },
+    );
+  }
+
+  changeStoreStatus(schoolId: string, status: StoreStatus): Observable<{ schoolId: string; status: StoreStatus }> {
+    return this.http.post<{ schoolId: string; status: StoreStatus }>(
+      `/api/v1/store/manage/schools/${encodeURIComponent(schoolId)}/status`,
+      { status },
+    );
   }
 }

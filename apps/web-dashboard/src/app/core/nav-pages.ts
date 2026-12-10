@@ -43,8 +43,19 @@ export class NavPages {
   /** COM-003 FR .15: unread channel posts and direct messages. */
   readonly #unread = inject(CommunicationApi).unread;
 
+  /** STO-001-S01 FR .3: families only see the store of a school whose store is open or paused. */
+  readonly #storeVisible = computed(() => {
+    const status = this.#store.currentSchool()?.storeStatus;
+    return status === 'OPEN' || status === 'PAUSED';
+  });
+
   readonly #cartCount = rxResource({
-    params: () => ({ schoolId: this.#store.currentSchool()?.id ?? '' }),
+    params: () => ({
+      schoolId:
+        this.#storeVisible() && !this.#auth.hasPermission('MANAGE_STORE')
+          ? (this.#store.currentSchool()?.id ?? '')
+          : '',
+    }),
     stream: ({ params }) => {
       if (!params.schoolId) {
         return of(0);
@@ -64,16 +75,10 @@ export class NavPages {
       (this.#auth.hasPermission('VIEW_FINANCIALS') && !this.#auth.isParent() && !this.#auth.isStudent()),
   );
 
-  /** Shell hosts the store at `/store` (directory) and `/store/:slug` (catalog). */
+  /** Shell hosts the store at `/store` (directory) and `/store/:slug` (catalog); `/store/manage` is Tiendas. */
   readonly #storeLink = computed((): string[] => {
     const slug = this.#store.currentSchool()?.slug;
     return slug ? ['/store', slug] : ['/store'];
-  });
-
-  /** Store back-office (products, categories, orders) — same remote as catalog, `/store/:slug/admin`. */
-  readonly #storeAdminLink = computed((): string[] => {
-    const slug = this.#store.currentSchool()?.slug;
-    return slug ? ['/store', slug, 'admin'] : ['/store'];
   });
 
   readonly sections = computed((): NavSection[] => {
@@ -93,10 +98,12 @@ export class NavPages {
       ...(can('VIEW_TEACHERS') ? [{ label: 'Docentes', icon: 'school', link: 'teachers' } as NavItem] : []),
       ...(can('VIEW_ASSIGNMENTS') ? [{ label: 'Asignaciones', icon: 'bookmark', link: 'assignments' } as NavItem] : []),
       ...(can('VIEW_CLASS_GROUPS') ? [{ label: 'Grupos', icon: 'users', link: 'groups' } as NavItem] : []),
-      { label: 'Tienda', icon: 'store', link: this.#storeLink(), count: cart, tone: 'action' },
-      ...(can('MANAGE_STORE') && this.#store.currentSchool()?.slug
-        ? [{ label: 'Administrar tienda', icon: 'archive', link: this.#storeAdminLink() } as NavItem]
-        : []),
+      // Admins reach every school's store from Tiendas (STO-001-S01); families only where it is open.
+      ...(can('MANAGE_STORE')
+        ? [{ label: 'Tienda', icon: 'store', link: ['/store', 'manage'] } as NavItem]
+        : this.#storeVisible()
+          ? [{ label: 'Tienda', icon: 'store', link: this.#storeLink(), count: cart, tone: 'action' } as NavItem]
+          : []),
       ...(can('COMMUNICATION_VIEW')
         ? [
             {

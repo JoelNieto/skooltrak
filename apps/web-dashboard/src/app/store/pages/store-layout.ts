@@ -1,55 +1,68 @@
 import { SchoolContext } from '#/shared';
 import { Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { catchError, distinctUntilChanged, filter, map, of, switchMap } from 'rxjs';
 import { CartService } from '../cart.service';
 import { StoreApiService } from '../store-api.service';
 import StoreThemeToggle from '../store-theme-toggle';
 import { StoreThemeService } from '../store-theme.service';
-import { Badge, BreadcrumbItem, Breadcrumbs, Button, Icon, UiRowAction, UiRowActions } from '#/ui';
+import { Badge, BreadcrumbItem, Breadcrumbs, Button, EmptyState, Icon, UiRowAction, UiRowActions } from '#/ui';
 
 @Component({
   selector: 'app-store-layout',
-  imports: [Breadcrumbs, Badge, Button, RouterOutlet, RouterLink, StoreThemeToggle, Icon, UiRowActions],
+  imports: [Breadcrumbs, Badge, Button, EmptyState, RouterOutlet, RouterLink, StoreThemeToggle, Icon, UiRowActions],
   template: `
     <div class="layout-padding pb-10">
       <ui-breadcrumbs class="mb-4" [items]="breadcrumbs()" />
-      <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <div class="flex min-w-0 flex-1 items-center gap-3">
-          @if (schoolLogoUrl()) {
-            <img
-              [src]="schoolLogoUrl()!"
-              [alt]="schoolName() ?? 'Escuela'"
-              class="h-12 w-12 shrink-0 rounded-lg border border-line bg-surface-0 object-contain"
-            />
-          } @else {
-            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-action-subtle text-primary">
-              <ui-icon name="building-2" class="text-2xl" />
+      @if (showUnavailable()) {
+        <!-- STO-001-S01 FR .3: the link of a store that is off, in draft or not the caller's. -->
+        <lib-empty-state
+          data-testid="store-unavailable"
+          icon="store"
+          color="neutral"
+          title="Esta tienda no está disponible."
+          description="Si crees que es un error, consulta con el colegio."
+        />
+      } @else {
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+          <div class="flex min-w-0 flex-1 items-center gap-3">
+            @if (schoolLogoUrl()) {
+              <img
+                [src]="schoolLogoUrl()!"
+                [alt]="schoolName() ?? 'Escuela'"
+                class="h-12 w-12 shrink-0 rounded-lg border border-line bg-surface-0 object-contain"
+              />
+            } @else {
+              <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-action-subtle text-primary">
+                <ui-icon name="building-2" class="text-2xl" />
+              </div>
+            }
+            <div class="min-w-0">
+              <h1 class="truncate text-2xl font-semibold text-ink-strong">
+                {{ schoolName() ?? 'Tienda escolar' }}
+              </h1>
+              <p class="text-sm text-ink-muted">Tienda escolar</p>
             </div>
-          }
-          <div class="min-w-0">
-            <h1 class="truncate text-2xl font-semibold text-ink-strong">
-              {{ schoolName() ?? 'Tienda escolar' }}
-            </h1>
-            <p class="text-sm text-ink-muted">Tienda escolar</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2" data-testid="store-header">
+            <app-store-theme-toggle />
+            @if (canManage()) {
+              <ui-row-actions [actions]="manageActions" triggerText="Más acciones" (action)="onMenuAction($event)" />
+            }
+            @if (!unavailable()) {
+              <a uiButton variant="primary" routerLink="cart" class="gap-1">
+                <ui-icon name="shopping-cart" class="text-lg" />
+                Carrito
+                @if (cartCount() > 0) {
+                  <span uiBadge>{{ cartCount() }}</span>
+                }
+              </a>
+            }
           </div>
         </div>
-        <div class="flex flex-wrap items-center gap-2" data-testid="store-header">
-          <app-store-theme-toggle />
-          @if (canManage()) {
-            <ui-row-actions [actions]="manageActions" triggerText="Más acciones" (action)="onMenuAction($event)" />
-          }
-          <a uiButton variant="primary" routerLink="cart" class="gap-1">
-            <ui-icon name="shopping-cart" class="text-lg" />
-            Carrito
-            @if (cartCount() > 0) {
-              <span uiBadge>{{ cartCount() }}</span>
-            }
-          </a>
-        </div>
-      </div>
-      <router-outlet />
+        <router-outlet />
+      }
     </div>
   `,
 })
@@ -89,7 +102,18 @@ export default class StoreLayout {
         map((pm) => pm.get('schoolSlug')),
         filter((s): s is string => !!s),
         distinctUntilChanged(),
-        switchMap((slug) => this.api.publicSchoolBySlug(slug)),
+        switchMap((slug) =>
+          this.api.publicSchoolBySlug(slug).pipe(
+            map((school) => {
+              this.unavailable.set(false);
+              return school;
+            }),
+            catchError(() => {
+              this.unavailable.set(true);
+              return of(null);
+            }),
+          ),
+        ),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((school) => {
@@ -110,6 +134,17 @@ export default class StoreLayout {
       });
   }
 
+  /** The link doesn't resolve to a store this user may see (off, in draft, or another organization's). */
+  protected readonly unavailable = signal(false);
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((e) => e instanceof NavigationEnd),
+      map(() => this.router.url),
+    ),
+    { initialValue: this.router.url },
+  );
+  /** Orders stay reachable whatever the store's status (BR-STO-001.2), so only the other pages give way. */
+  protected readonly showUnavailable = computed(() => this.unavailable() && !/\/orders(\/|\?|$)/.test(this.url()));
   protected readonly schoolName = signal<string | null>(null);
   protected readonly schoolLogoUrl = signal<string | null>(null);
 

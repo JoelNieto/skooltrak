@@ -99,7 +99,12 @@ export class SchoolsService {
     const req = this.request;
     const { organizationId } = req.user as { organizationId: string };
     return this.prisma.school
-      .findMany({ where: { organizationId }, include: { storeSettings: { select: { status: true } } } })
+      .findMany({
+        where: { organizationId },
+        include: { storeSettings: { select: { status: true } } },
+        // Oldest first, so the first school of an organization stays its first (the sidebar picks it).
+        orderBy: { createdAt: 'asc' },
+      })
       .then((schools) =>
         // STO-001: the store status rides on the school so the sidebar knows whether to show Tienda.
         schools.map(({ storeSettings, ...school }) => ({ ...school, storeStatus: storeSettings?.status ?? 'OFF' })),

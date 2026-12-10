@@ -40,6 +40,7 @@ async function seedFixtures(databaseUrl: string) {
       data: {
         organizationId: org.id,
         name: data.school,
+        slug: data.store.slug,
         shortName: 'E2E',
         logo: '',
         address: 'Calle 1',
@@ -463,6 +464,27 @@ async function seedFixtures(databaseUrl: string) {
       },
     });
 
+    await seedStore(prisma, school.id, users.parent.userId);
+    // Last of the main organization's schools, so `GET /api/v1/schools` still lists "Colegio E2E" first.
+    await prisma.school.create({
+      data: {
+        organizationId: org.id,
+        name: data.store.annex.name,
+        shortName: data.store.annex.shortName,
+        slug: data.store.annex.slug,
+        logo: '',
+        address: 'Calle 3',
+        city: 'Ciudad',
+        state: 'Estado',
+        zip: '0000',
+        country: 'PA',
+        email: 'anexo@skooltrak.test',
+        phone: '000-0000',
+        website: 'https://skooltrak.test',
+        currentYear: new Date().getFullYear(),
+      },
+    });
+
     await seedOrgInvitation(prisma, passwordHash, roleId);
     await seedGuardian(prisma, passwordHash, roleId, data.multiSchoolGuardian, 'MOB');
     await seedGuardian(prisma, passwordHash, roleId, data.leavingGuardian, 'DEL');
@@ -471,6 +493,41 @@ async function seedFixtures(databaseUrl: string) {
   } finally {
     await prisma.$disconnect();
   }
+}
+
+/** STO-001-S01: an open store with one product and one open order of the guardian. */
+async function seedStore(prisma: PrismaClient, schoolId: string, parentUserId: string) {
+  const { product, openOrder } = data.store;
+  await prisma.storeSettings.create({ data: { schoolId, status: 'OPEN' } });
+  const created = await prisma.storeProduct.create({
+    data: {
+      schoolId,
+      name: product.name,
+      price: product.price,
+      variants: { create: [{ label: product.size, stock: product.stock, sortOrder: 0 }] },
+    },
+    include: { variants: true },
+  });
+  const variant = created.variants[0];
+  await prisma.storeOrder.create({
+    data: {
+      schoolId,
+      userId: parentUserId,
+      total: product.price * openOrder.quantity,
+      status: 'PENDING',
+      items: {
+        create: [
+          {
+            productId: created.id,
+            variantId: variant.id,
+            variantLabel: variant.label,
+            quantity: openOrder.quantity,
+            unitPrice: product.price,
+          },
+        ],
+      },
+    },
+  });
 }
 
 type GuardianFixture = {

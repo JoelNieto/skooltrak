@@ -17,6 +17,14 @@
 - `PAUSED` exists in the enum but can't be set until S02. In this slice, turning a store on goes to `DRAFT`, and a `DRAFT` store is opened by an admin with an *Abrir* button on its *Tiendas* row (the assistant replaces this in S02).
 - The admin sidebar *Tienda* item goes to `/store/manage` (*Tiendas*). The per-school back office stays at `/store/:slug/admin` until S04/S05 move it to `/store/manage/:schoolId/…`.
 - The buyer *Tienda* item shows only when the current school's store is `OPEN` (or `PAUSED`). The current-school payload gains `storeStatus`.
+- Built as decided, plus these calls taken while building:
+  - `storeStatus` rides on `GET /v1/schools` (the list the sidebar loads and the current school comes from), which now answers oldest school first so the first school of an organization stays the first.
+  - The store's `public` endpoints (directory, by-link, catalog) are no longer anonymous: BR .3 needs the caller's organization, and only the signed-in dashboard uses them. A link that doesn't resolve answers `404 Tienda no disponible.` (it was `Escuela no encontrada.`).
+  - A school of another organization answers `403` on the buyer endpoints too (before, the catalog answered an empty list), as `ensureSchoolInOrg` does.
+  - The link `manage` is reserved (`RESERVED_SLUGS` in the schools service): a school asking for it gets `manage-1`.
+  - The sidebar keeps one *Tienda* item: admins (`MANAGE_STORE`) go to `/store/manage`; the per-school back office is reached from the *Administrar* button on the row. The separate *Administrar tienda* item is gone. The cart count is only fetched where the store is visible to the family.
+  - The store layout shows *"Esta tienda no está disponible."* when the link doesn't resolve, except under `orders`, which stay reachable whatever the store's status (BR .2).
+  - The statuses `OFF` and `PAUSED` stay settable only through the switch (`OFF`) and, from S02, pause; `POST …/status` accepts `DRAFT → OPEN` only.
 
 ## Acceptance criteria
 ```gherkin
@@ -57,13 +65,13 @@ And an admin of another organization gets 403 switching a store of "Colegio E2E"
 Unit tests cover the rest: `DRAFT`/`OFF` catalog, cart and checkout answer `404 Tienda no disponible.` for buyers and work for admins (preview); the directory and by-link lookup only return the caller's organization's `OPEN`/`PAUSED` stores; switching off keeps products and orders, and switching on again returns `DRAFT`; invalid transitions answer `409 Cambio de estado no permitido.`
 
 ## Layers touched
-- [ ] Prisma migration: `StoreStatus` enum, `store_settings` (`schoolId`, `status`, timestamps), data migration (Q1: slug + active product → `OPEN`).
-- [ ] Nest `store`: `StoreManageController` with `GET manage/schools` and `PUT manage/schools/:schoolId/enabled` (+ `POST …/status` for *Abrir* only), `@RequirePermissions(MANAGE_STORE)`, org filter. Store-status check on every buyer endpoint (BR .2). `StorePublicService` scoped to the caller's organization and to visible stores (BR .3). Order reads ignore the store's status.
-- [ ] Current-school payload: `storeStatus`.
-- [ ] OpenAPI → `bun run openapi`.
-- [ ] Angular: `/store/manage` *Tiendas* page (table, `role="switch"`, confirmation dialog, *Abrir* on draft rows). `nav-pages.ts` shows buyer *Tienda* only for `OPEN`/`PAUSED`, and points admin *Tienda* to `/store/manage`. The catalog route shows *"Esta tienda no está disponible."* on 404.
-- [ ] e2e data: give "Colegio E2E" a slug, an open store, one product and one open order by the guardian, and add a second school of the same organization, "Colegio E2E Anexo", without a store (check it doesn't change other specs' counts), in `fixtures.ts` + `prepare-db.ts`.
-- [ ] Tests: Nest unit (BR .1–.3, .7, cross-tenant refusal), Playwright `apps/web-dashboard-e2e/src/store/store-switch.spec.ts` tagged `@FR-STO-001.1`–`.3`.
+- [x] Prisma migration: `StoreStatus` enum, `store_settings` (`schoolId`, `status`, timestamps), data migration (Q1: slug + active product → `OPEN`).
+- [x] Nest `store`: `StoreManageController` with `GET manage/schools` and `PUT manage/schools/:schoolId/enabled` (+ `POST …/status` for *Abrir* only), `@RequirePermissions(MANAGE_STORE)`, org filter. Store-status check on every buyer endpoint (BR .2). `StorePublicService` scoped to the caller's organization and to visible stores (BR .3). Order reads ignore the store's status.
+- [x] Current-school payload: `storeStatus`.
+- [x] OpenAPI → `bun run openapi`.
+- [x] Angular: `/store/manage` *Tiendas* page (table, `role="switch"`, confirmation dialog, *Abrir* on draft rows). `nav-pages.ts` shows buyer *Tienda* only for `OPEN`/`PAUSED`, and points admin *Tienda* to `/store/manage`. The catalog route shows *"Esta tienda no está disponible."* on 404.
+- [x] e2e data: give "Colegio E2E" a slug, an open store, one product and one open order by the guardian, and add a second school of the same organization, "Colegio E2E Anexo", without a store (check it doesn't change other specs' counts), in `fixtures.ts` + `prepare-db.ts`.
+- [x] Tests: Nest unit (BR .1–.3, .7, cross-tenant refusal), Playwright `apps/web-dashboard-e2e/src/store/store-switch.spec.ts` tagged `@FR-STO-001.1`–`.3`.
 
 ## Out of scope for this slice
 - The activation assistant, the empty state, pause, settings and the link editor (S02).

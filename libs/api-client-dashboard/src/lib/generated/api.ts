@@ -199,6 +199,7 @@ import type {
   SetStoreEnabledInput,
   ShareFileInput,
   SignUpInput,
+  SlugAvailability,
   StartDirectInput,
   StartInboxInput,
   StartTeacherDirectInput,
@@ -209,10 +210,12 @@ import type {
   StoreControllerStoreOrdersAdminParams,
   StoreControllerStoreProductsAdminParams,
   StoreControllerStoreProductsParams,
+  StoreManageControllerSlugAvailabilityParams,
   StorePublicControllerPublicStoreCategoriesParams,
   StorePublicControllerPublicStoreProductsParams,
   StoreSchoolStatus,
   StoreSchoolSummary,
+  StoreSettingsView,
   StudentGradesControllerAverageCourseScoreForStudentParams,
   StudentGradesControllerFindByCourseIdParams,
   StudentHealthInput,
@@ -262,6 +265,7 @@ import type {
   UpdateStoreCategoryInput,
   UpdateStoreOrderStatusInput,
   UpdateStoreProductInput,
+  UpdateStoreSettingsInput,
   UpdateStudentGradeInput,
   UpdateStudentInput,
   UpdateStudyPlanInput,
@@ -15360,7 +15364,7 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
   }
 
 /**
- * @summary Change a school store status (draft to open)
+ * @summary Open, pause or resume a school store
  */
  storeManageControllerChangeStatus<TData = StoreSchoolStatus>(schoolId: string,
     changeStoreStatusInput: ChangeStoreStatusInput, options?: HttpClientBodyOptions): Observable<TData>;
@@ -15397,6 +15401,117 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
+    );
+  }
+
+/**
+ * @summary Settings of a school store, with what it still needs to open
+ */
+ storeManageControllerSettings<TData = StoreSettingsView>(schoolId: string, options?: HttpClientBodyOptions): Observable<TData>;
+ storeManageControllerSettings<TData = StoreSettingsView>(schoolId: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ storeManageControllerSettings<TData = StoreSettingsView>(schoolId: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  storeManageControllerSettings<TData = StoreSettingsView>(
+    schoolId: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/store/manage/schools/${schoolId}/settings`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/store/manage/schools/${schoolId}/settings`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/store/manage/schools/${schoolId}/settings`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Save the name, description, pickup and link of a school store
+ */
+ storeManageControllerUpdateSettings<TData = StoreSettingsView>(schoolId: string,
+    updateStoreSettingsInput: UpdateStoreSettingsInput, options?: HttpClientBodyOptions): Observable<TData>;
+ storeManageControllerUpdateSettings<TData = StoreSettingsView>(schoolId: string,
+    updateStoreSettingsInput: UpdateStoreSettingsInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ storeManageControllerUpdateSettings<TData = StoreSettingsView>(schoolId: string,
+    updateStoreSettingsInput: UpdateStoreSettingsInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  storeManageControllerUpdateSettings<TData = StoreSettingsView>(
+    schoolId: string,
+    updateStoreSettingsInput: UpdateStoreSettingsInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.patch<TData>(
+      `/api/v1/store/manage/schools/${schoolId}/settings`,
+      updateStoreSettingsInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.patch<TData>(
+      `/api/v1/store/manage/schools/${schoolId}/settings`,
+      updateStoreSettingsInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.patch<TData>(
+      `/api/v1/store/manage/schools/${schoolId}/settings`,
+      updateStoreSettingsInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Is a store link available for a school?
+ */
+ storeManageControllerSlugAvailability<TData = SlugAvailability>(params: StoreManageControllerSlugAvailabilityParams, options?: HttpClientBodyOptions): Observable<TData>;
+ storeManageControllerSlugAvailability<TData = SlugAvailability>(params: StoreManageControllerSlugAvailabilityParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ storeManageControllerSlugAvailability<TData = SlugAvailability>(params: StoreManageControllerSlugAvailabilityParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  storeManageControllerSlugAvailability<TData = SlugAvailability>(
+    params: StoreManageControllerSlugAvailabilityParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/store/manage/slug-availability`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/store/manage/slug-availability`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/store/manage/slug-availability`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
     );
   }
 

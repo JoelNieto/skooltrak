@@ -72,7 +72,7 @@ New permission: **`Perm.OPERATE_STORE`**, "Run the school stores you manage: pro
 - **BR-STO-001.2**: The buyer endpoints (catalog, product, cart, checkout, payment) answer `404 Tienda no disponible.` for a school whose store is `OFF` or `DRAFT`, unless the caller is an admin or a manager of that school (preview). When it is `PAUSED`, the catalog is readable, but adding to the cart and checking out answer `409 La tienda está en pausa.` *Mis pedidos* and order detail work whatever the store's status, so families keep seeing open orders after a store is paused or turned off.
 - **BR-STO-001.3**: The store directory and the by-link lookup only return schools of the **caller's organization** whose store is `OPEN` or `PAUSED`, plus `DRAFT` stores for admins and the school's managers. Any other link answers `404 Tienda no disponible.`
 - **BR-STO-001.4**: A store link (`School.slug`) is 3–40 characters from `a–z`, `0–9` and `-`, starting and ending with a letter or digit, and unique across the platform. A taken link gives `409 Ese enlace ya está en uso.` and an invalid one gives `400 Enlace no válido.` After a change, the old link answers 404.
-- **BR-STO-001.5**: A store opens (`DRAFT → OPEN`) only when it has at least one visible product with stock, at least one delivery method and at least one payment method. Otherwise: `409 Para abrir la tienda falta: {lista}` (*un producto visible con inventario*, *una forma de entrega*, *una forma de pago*). The assistant can always finish as `DRAFT`.
+- **BR-STO-001.5**: A store opens (`DRAFT → OPEN`) only when it has a link (`School.slug`), at least one visible product with stock, at least one delivery method and at least one payment method. Otherwise: `409 Para abrir la tienda falta: {lista}` (*un enlace para la tienda*, *un producto visible con inventario*, *una forma de entrega*, *una forma de pago*). The assistant can always finish as `DRAFT`. *(Link added 2026-12-09 in S02: a store switched on for a school without a slug can't be reached.)*
 - **BR-STO-001.6**: A `PAUSED` store whose `reopensAt` has passed (school time zone) counts as `OPEN` for reads and checkout. It is stored as `OPEN` on its next write. When it reopens, *Avisarme cuando abra* subscribers get one notification. Pausing with *Cancelarlos y avisar* cancels every order still *Nuevo* or *Preparando*, as in BR .10.
 - **BR-STO-001.7**: Turning a store off keeps its products, categories, orders, charges and settings, and turning it back on returns it to `DRAFT` with all of them. Open orders stay in the back office for admins and managers until they are delivered or cancelled.
 - **BR-STO-001.8**: A store manager is a `StoreManager` row (`schoolId`, `userId`) for a member of the same organization whose role is `STAFF` or `TEACHER`. Anyone else gives `400 Solo personal o docentes pueden ser encargados.` A caller with `OPERATE_STORE` but no row for that school gets `403 No eres encargado de esta tienda.` on every back-office endpoint of that school. Managers can't change the managers list (`403`). Admins (`MANAGE_STORE`) need no row.
@@ -176,14 +176,14 @@ Components: `libs/ui` primitives only (cards, pill badges, switch, segmented con
 | Slice | Title | FRs | Status |
 |---|---|---|---|
 | [STO-001-S01](../slices/STO-001-S01-store-switch-per-school.md) | Store switch per school: Tiendas page, on/off, families only see open stores | .1 .2 .3 · BR .1 .2 .3 .7 | In review |
-| STO-001-S02 | Activation assistant, draft/open/pause, Configuración, link editor | .4 .5 .6 .7 · BR .4 .5 .6 | Proposed |
+| [STO-001-S02](../slices/STO-001-S02-activation-assistant.md) | Activation assistant, draft/open/pause, Configuración, link editor | .4 .5 .6 .7 (.20 banner) · BR .4 .5 .6 | Ready |
 | STO-001-S03 | Store managers per school (`OPERATE_STORE`, `StoreManager`) | .8 · BR .8 | Proposed |
 | STO-001-S04 | Orders board, status rules, order numbers, ready/cancel notifications, Resumen | .9 .10 .11 · BR .9 .10 .16 .18 | Proposed |
 | STO-001-S05 | Products and inventory redesign (table, stock per size, visibility, editor) | .12 .13 · BR .11 .18 .20 | Proposed |
 | STO-001-S06 | Uniforms and supplies starter template | .14 · BR .20 | Proposed |
 | STO-001-S07 | Web storefront redesign: catalog, product, cart, Mis pedidos, paused store | .15 .19 .20 · BR .11 .12 .19 | Proposed |
-| STO-001-S08 | Buy for a child, delivery per child (classroom/pickup), pickup code | .16 .17 · BR .12 .13 .16 | Proposed |
-| STO-001-S09 | Charge to the family account (replaces FIN-001-S10) | .18 .21 · BR .14 .15 .10 | Proposed |
+| STO-001-S08 | Buy for a child, delivery per child (classroom/pickup, with its switch in Entrega y pago), pickup code | .16 .17 · BR .12 .13 .16 | Proposed |
+| STO-001-S09 | Charge to the family account, with its switch in Entrega y pago (replaces FIN-001-S10) | .18 .21 · BR .14 .15 .10 | Proposed |
 | STO-001-S10 | Digital products and ticket codes | .22 · BR .17 | Proposed |
 | STO-001-S11 | Mobile: store home, product page, Mis pedidos (read) | .23 (browse) | Proposed |
 | STO-001-S12 | Mobile: cart, checkout, confirmation | .23 (buy) | Proposed |

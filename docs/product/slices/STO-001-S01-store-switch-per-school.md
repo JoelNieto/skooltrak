@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.1, .2, .3 · BR-STO-001.1, .2, .3, .7 |
-| **Status** | Proposed (blocked by STO-001 Q1: how today's stores migrate) |
+| **Status** | In progress |
 | **Branch** | `feat/STO-001-S01-store-switch-per-school` |
 | **Estimate** | 2–3 days |
 
@@ -13,7 +13,7 @@
 
 ## Decisions taken in this slice
 - New enum `StoreStatus { OFF DRAFT OPEN PAUSED }` and a `StoreSettings` table with only `schoolId @unique`, `status` and timestamps. The other settings fields arrive in S02. No row means `OFF`.
-- Migration of existing data follows the answer to Q1. The proposal: a school with a `slug` and at least one active product gets a row with `OPEN`, every other school gets nothing.
+- Data migration (Q1, decided 2026-12-09): a school with a `slug` and at least one active product gets a row with `OPEN`; every other school gets nothing (`OFF`).
 - `PAUSED` exists in the enum but can't be set until S02. In this slice, turning a store on goes to `DRAFT`, and a `DRAFT` store is opened by an admin with an *Abrir* button on its *Tiendas* row (the assistant replaces this in S02).
 - The admin sidebar *Tienda* item goes to `/store/manage` (*Tiendas*). The per-school back office stays at `/store/:slug/admin` until S04/S05 move it to `/store/manage/:schoolId/…`.
 - The buyer *Tienda* item shows only when the current school's store is `OPEN` (or `PAUSED`). The current-school payload gains `storeStatus`.
@@ -57,7 +57,7 @@ And an admin of another organization gets 403 switching a store of "Colegio E2E"
 Unit tests cover the rest: `DRAFT`/`OFF` catalog, cart and checkout answer `404 Tienda no disponible.` for buyers and work for admins (preview); the directory and by-link lookup only return the caller's organization's `OPEN`/`PAUSED` stores; switching off keeps products and orders, and switching on again returns `DRAFT`; invalid transitions answer `409 Cambio de estado no permitido.`
 
 ## Layers touched
-- [ ] Prisma migration: `StoreStatus` enum, `store_settings` (`schoolId`, `status`, timestamps), data migration per Q1.
+- [ ] Prisma migration: `StoreStatus` enum, `store_settings` (`schoolId`, `status`, timestamps), data migration (Q1: slug + active product → `OPEN`).
 - [ ] Nest `store`: `StoreManageController` with `GET manage/schools` and `PUT manage/schools/:schoolId/enabled` (+ `POST …/status` for *Abrir* only), `@RequirePermissions(MANAGE_STORE)`, org filter. Store-status check on every buyer endpoint (BR .2). `StorePublicService` scoped to the caller's organization and to visible stores (BR .3). Order reads ignore the store's status.
 - [ ] Current-school payload: `storeStatus`.
 - [ ] OpenAPI → `bun run openapi`.

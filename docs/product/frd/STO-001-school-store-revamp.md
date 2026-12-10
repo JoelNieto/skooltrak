@@ -99,7 +99,7 @@ New permission: **`Perm.OPERATE_STORE`**, "Run the school stores you manage: pro
 - `StoreOrder` (new fields): `number Int` (`@@unique([schoolId, number])`), `studentId?`, `classGroupName?` (snapshot), `deliveryMethod StoreDeliveryMethod { PICKUP CLASSROOM DIGITAL }`, `paymentMethod StorePaymentMethod { FAMILY_ACCOUNT CARD COUNTER }`, `pickupCode String?`, `readyAt?`, `deliveredAt?`, `deliveredById?`, `cancelledAt?`, `cancelledById?`, `cancelReason?`.
 - **New** `StoreTicket`: `schoolId`, `orderItemId`, `code`, `createdAt`, `@@unique([schoolId, code])`.
 - `Charge` (FIN): `storeOrderId? @unique`, linking a `STORE_ORDER` charge to its order (FIN-001 §5 already plans it). `ChargeSource.STORE_ORDER` already exists.
-- **Migration of today's stores (proposal, Q1):** each school with a `slug` and at least one active product gets `StoreSettings` with `status OPEN`, `name "Tienda {shortName}"`, pickup and card enabled, and the family account off until S09. Every other school has no row (`OFF`). Existing orders get numbers in creation order, `deliveryMethod PICKUP`, `paymentMethod CARD`.
+- **Migration of today's stores (Q1, decided):** each school with a `slug` and at least one active product gets `StoreSettings` with `status OPEN`, `name "Tienda {shortName}"`, pickup and card enabled, and the family account off until S09. Every other school has no row (`OFF`). Existing orders get numbers in creation order, `deliveryMethod PICKUP`, `paymentMethod CARD`.
 - Tenancy: every read and write filters on `school.organizationId = caller's organizationId`. Manager endpoints also require a `StoreManager` row for that school unless the caller has `MANAGE_STORE` (BR .8). Buyer reads of orders are restricted to `userId = caller`.
 - Audit: status changes of the store and of orders record who and when (`openedAt`, `readyAt`, `deliveredById`, `cancelledById`, `cancelReason`). Charges are audited by FIN.
 
@@ -167,7 +167,7 @@ Components: `libs/ui` primitives only (cards, pill badges, switch, segmented con
 - [x] **Q-B**: Where does charging store orders to the family account live? **In STO-001 (FR .21, slice S09). FIN-001-S10 points here.** *(decided 2026-12-09)*
 - [x] **Q-C**: Which new ideas are in? **Buying for a child + classroom delivery, pickup code + digital items, the starter template. Per-level visibility is out.** *(decided 2026-12-09)*
 - [x] **Q-D**: Who buys? **Guardians (for a child) and teachers/staff (for themselves). Students browse only.** *(decided 2026-12-09)*
-- [ ] **Q1**: Migration of today's stores. Should schools that already have a slug and active products open automatically as `OPEN` (proposal in §5), or start as `DRAFT` so each school confirms? *Blocks S01.*
+- [x] **Q1**: Migration of today's stores. **Schools that already have a slug and at least one active product stay open (`OPEN`); every other school starts `OFF`.** *(decided 2026-12-09)*
 - [ ] **Q2**: Which stores does a guardian with children in two organizations see? Proposal: the active organization's only (FR .23), as for messages in the web app. *Blocks S11.*
 - [ ] **Q3**: Confirm the success metric. *(Can be deferred.)*
 - [ ] **Q4**: Is the uniforms and supplies template the same for every school (proposal), or set per organization by the platform admin? *Blocks S06.*
@@ -175,7 +175,7 @@ Components: `libs/ui` primitives only (cards, pill badges, switch, segmented con
 ## 11. Slices
 | Slice | Title | FRs | Status |
 |---|---|---|---|
-| [STO-001-S01](../slices/STO-001-S01-store-switch-per-school.md) | Store switch per school: Tiendas page, on/off, families only see open stores | .1 .2 .3 · BR .1 .2 .3 .7 | Proposed |
+| [STO-001-S01](../slices/STO-001-S01-store-switch-per-school.md) | Store switch per school: Tiendas page, on/off, families only see open stores | .1 .2 .3 · BR .1 .2 .3 .7 | In progress |
 | STO-001-S02 | Activation assistant, draft/open/pause, Configuración, link editor | .4 .5 .6 .7 · BR .4 .5 .6 | Proposed |
 | STO-001-S03 | Store managers per school (`OPERATE_STORE`, `StoreManager`) | .8 · BR .8 | Proposed |
 | STO-001-S04 | Orders board, status rules, order numbers, ready/cancel notifications, Resumen | .9 .10 .11 · BR .9 .10 .16 .18 | Proposed |

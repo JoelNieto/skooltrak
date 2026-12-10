@@ -181,6 +181,6 @@ States everywhere: empty ("No hay cargos pendientes"), loading (`lib-loader`), e
 | FIN-001-S07 | Account detail actions: move student, ledger tab | .3 | Proposed |
 | FIN-001-S08 | Discounts & scholarships | .9 .10 .11 | Proposed |
 | FIN-001-S09 | Late fees (settings + daily job) | .18 .19 | Proposed |
-| FIN-001-S10 | Store orders into the family ledger | .20 | Proposed |
+| FIN-001-S10 | Store orders into the family ledger | .20 | Moved to [STO-001-S09](STO-001-school-store-revamp.md) (decided 2026-12-09) |
 | FIN-001-S11 | Due-soon / overdue reminders | .21 | Proposed |
 | FIN-001-S12 | Resumen KPIs + morosidad report & CSV | .22 .23 | Proposed |

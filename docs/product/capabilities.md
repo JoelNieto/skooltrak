@@ -119,7 +119,7 @@ Code: `store`; routes `/store`, `/store/:schoolSlug`
 |---|---|---|
 | Public catalogue (categories, products, variants) | Live (redesign planned: STO-001-S07) | [STO-001](frd/STO-001-school-store-revamp.md) |
 | Cart & orders | Live (redesign planned: STO-001-S07, S08) | [STO-001](frd/STO-001-school-store-revamp.md) |
-| Store admin (products, order status) | Live (redesign planned: STO-001-S04 orders board, ready to build; S05 products; S13 Resumen) | [STO-001](frd/STO-001-school-store-revamp.md) |
+| Store admin (products, order status) | Live (redesign planned: STO-001-S04 orders board in review; S05 products; S13 Resumen) | [STO-001](frd/STO-001-school-store-revamp.md) |
 | Store switch per school (Tiendas page, on/off, families only see open stores) | Shipped (S01) | [STO-001](frd/STO-001-school-store-revamp.md) |
 | Activation assistant, draft/open/pause, settings and link | Shipped (S02) | [STO-001](frd/STO-001-school-store-revamp.md) |
 | Store managers per school (`OPERATE_STORE`) | Shipped (S03) | [STO-001](frd/STO-001-school-store-revamp.md) |

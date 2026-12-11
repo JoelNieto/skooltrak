@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.10 (board, detail, move forward, undo, cancel), .11 (ready and cancelled notifications; new order gains the number) · BR .9, .10 (stock back, reason, card refund mark), .16 (order number and pickup code), .11 (guarded stock at checkout, part) |
-| **Status** | Ready |
+| **Status** | In review |
 | **Branch** | `feat/STO-001-S04-orders-board` |
 | **Estimate** | 3 days |
 
@@ -85,6 +85,20 @@
 
   The full redesign of these pages stays in S07.
 
+Built as decided, plus these calls taken while building:
+- **Migration `20261224120000_sto001_order_numbers_and_status`**: hand-written, with the backfill in the slice (numbers per school in creation order, random 4-digit codes, `StoreSettings.orderSequence` = highest number, an `OFF` row for a school with orders and no row). `number` and `pickupCode` are added nullable, filled, then set `NOT NULL`. Checked by reading against the schema (`migrate diff` needs a shadow database, which wasn't allowed); not applied to any database. The two new foreign keys (`deliveredById`, `cancelledById`) are `ON DELETE SET NULL`.
+- **Transitions live in `store/store-orders.ts`** as pure functions (`orderActions`, `resolveTransition`, `stageWhere`, `moveStock`), so the unit tests cover the table without a database. The status change is an `updateMany` guarded by the status that was read, so two managers acting on one order get a `409` for the loser. Either *Nuevo* status as the target of an undo is accepted; the paid state decides whether it lands on `CONFIRMED` or `PENDING`.
+- **Responses carry more than the slice lists**: every order endpoint adds `numberLabel` (`T-0007`), `buyer {id, name}`, `deliveredByName`, `cancelledByName`, `currencyCode` and `pickup {enabled, location, hours}`; for the back office also `actions {forward, undo, cancel}` so the UI never repeats the table. The board list adds `currencyCode` next to `{ items, total }`. A missing or unknown `stage` defaults to `NEW` or answers `400 Etapa no válida.`; access is checked first.
+- **The buyer's own view masks the code even for a manager who is also the buyer** (the view is decided by "is this my order", not by role). Others' orders always go through `assertCanOperate` and show the code.
+- **`q` by buyer name filters in memory** (the database has no `unaccent`): the stage's newest 2,000 orders are read with a light select and matched with accents folded; the number match (`T-0007`, `0007`, `7`) is exact. Without `q` the page is a plain `skip`/`take` with `count`.
+- **Guarded stock**: `moveStock('take')` runs first inside the checkout's transaction, and the pre-check stays as an early `409` with the same message. A checkout in a school with no `StoreSettings` row inserts an `OFF` row (`sto_{schoolId}`) before taking its number, so the sequence always has a row to lock.
+- **Paying never regresses an order**: `processPayment` sets `CONFIRMED` only on a `PENDING` order and answers `409` for a cancelled one (cancelled orders are final, and a late payment would have reopened them).
+- **The side panel is `ui-sheet`** (`width="wide"`, expandable on phones): `libs/ui` has no drawer. The cancel dialog is a `Modal` over it. The panel reloads the order and the columns after each action, including after a refused one.
+- **Back office**: `app-store-office-tabs` (Pedidos · Productos · Configuración) sits on the board and on Configuración. *Productos* waits for the store's link. The `/store/:slug/admin` shell now links *Pedidos* and *Configuración* to the new pages, and `/store/:slug/admin/orders` redirects to the board of the current school (or to Tiendas when there is none). Both S03 landings reach `pedidos` through the store entry page.
+- **Buyer pages**: Mis pedidos also shows the pickup code next to a `READY` order and its number column; the status filter offers *Nuevo* once (it matches both statuses).
+- **Email**: `storeOrderReadyEmail` and `storeOrderCancelledEmail` in `libs/auth`, sent through `sendEmail` from the notification helper; a failing email or push is swallowed on its own and never blocks the row or the status change.
+- **e2e**: `after-store-orders` also puts Sofía back as no manager. The cancel runs on an order the spec places itself (a cancelled order is final, so T-0002 stays *Nuevo* for what follows). `secondOrder` has quantity 2. The *403 on the annex status change* is covered by the unit tests: the annex has no orders to point at, so the e2e checks the annex list only.
+
 ## Acceptance criteria
 ```gherkin
 @FR-STO-001.10
@@ -150,30 +164,30 @@ Unit tests cover the rest:
 - **List:** the four stages, `q` by number and by buyer name (accents ignored), paging with `total`, `DELIVERED_TODAY` cut at the school's midnight.
 
 ## Layers touched
-- [ ] Prisma migration `…_sto001_order_numbers_and_status`:
+- [x] Prisma migration `…_sto001_order_numbers_and_status`:
   - `StoreOrder` gains the number, pickup code, delivery and payment method, the `ready`/`delivered`/`cancelled` stamps and the board index;
   - `StoreSettings.orderSequence`;
   - backfill of existing orders and of each school's sequence.
-- [ ] Nest `store`:
+- [x] Nest `store`:
   - the transition map and cancel helper (stock back, reason, `REFUNDED`);
   - the guarded stock decrement and number/pickup code at checkout;
   - `GET admin/orders` with stages, search and paging;
   - `PATCH admin/orders/status` with `reason`;
   - `assertCanOperate` on the order detail;
   - pickup code hidden from the buyer until `READY`.
-- [ ] Notifications: `STORE_ORDER_READY` and `STORE_ORDER_CANCELLED` (row, push, email), and the number in `STORE_ORDER_NEW`. Store email templates in `libs/auth`.
-- [ ] OpenAPI → `bun run openapi`.
-- [ ] Angular:
+- [x] Notifications: `STORE_ORDER_READY` and `STORE_ORDER_CANCELLED` (row, push, email), and the number in `STORE_ORDER_NEW`. Store email templates in `libs/auth`.
+- [x] OpenAPI → `bun run openapi`.
+- [x] Angular:
   - the `pedidos` route, the board, the side panel and the cancel dialog;
   - the back-office tab bar;
   - the landing on Pedidos and the redirect from `/store/:slug/admin/orders`, with `orders-admin.ts` removed;
   - buyer pages showing the number, Spanish statuses, the pickup code and the cancel reason.
-- [ ] e2e:
+- [x] e2e:
   - `prepare-db.ts` and `fixtures.ts` give the seeded order number 1 and a pickup code, add a second open order (`store.secondOrder`), and set `orderSequence` to 2;
   - `store-switch.spec.ts` keeps `openOrders` right with the second order;
   - `store-managers.after.spec.ts` follows the board instead of the old orders page;
   - new `store-orders.after.spec.ts` runs in a project `after-store-orders` that depends on `after-store-managers`. Its `afterAll` leaves both orders as the next specs expect.
-- [ ] Tests: Nest unit (BR .9, .10, .16, .11 part, access, notifications, list), Angular specs for the board, panel and cancel dialog, and Playwright tagged `@FR-STO-001.10` and `.11`.
+- [x] Tests: Nest unit (BR .9, .10, .16, .11 part, access, notifications, list), Angular specs for the board, panel and cancel dialog, and Playwright tagged `@FR-STO-001.10` and `.11`.
 
 ## Out of scope for this slice
 - *Resumen* and its landing (new **S13**).
@@ -182,6 +196,6 @@ Unit tests cover the rest:
 - Real-time updates of the board. It refreshes on each action and when the page regains focus.
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Cross-tenant / wrong-role access refused (test)
+- [x] FRD slice table + `capabilities.md` updated

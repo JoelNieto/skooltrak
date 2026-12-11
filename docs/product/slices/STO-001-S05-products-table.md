@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.12 · BR .20, .11 (hidden product or category not buyable; 409 instead of 403 in the cart), .18 (`firstVisibleAt` for the *Nuevo* badge, stock words) |
-| **Status** | Ready |
+| **Status** | In review |
 | **Branch** | `feat/STO-001-S05-products-table` |
 | **Estimate** | 2–3 days |
 
@@ -51,6 +51,28 @@
   *Nueva categoría* adds one at the end. The endpoints are today's, with `sortOrder` written by the arrows.
 - **Access.** Every products and categories endpoint already goes through `assertCanOperate` (S03). The new page shows *"No tienes acceso a esta tienda."* on `403`, like the other back-office pages. A store that is `OFF` sends you to S01's empty state, as Resumen does.
 - **Hiding the last visible product of an open store** is allowed. BR .5 only applies when opening. Resumen's low-stock list and the storefront's empty catalog cover it.
+
+Built as decided, plus these calls taken while building:
+- **Migration `20261225120000_sto001_product_first_visible`.** Adds `store_products."firstVisibleAt" TIMESTAMP(3)` and backfills it to `createdAt` where `active`. Written by hand, not applied.
+- **Backend.**
+  - `StoreService` has one visible rule, `visibleProductWhere` (`active` and a category that is none or active), used by `storeProducts` and `storeProduct`. Search moved into an `AND` so it doesn't clash with that `OR`. `isBuyable` is the same rule for a loaded row.
+  - The public catalog (`store-public.service.ts`: `GET store/public/products` and `/:id`) uses the same rule. `visibleProductWhere` and `isBuyable` live in `store-visibility.ts`, shared by `StoreService`, `StorePublicService`, `missingToOpen` and the S13 summary's low-stock query. A product of a hidden category is left out of the list and answers not found by id, like an inactive one. `publicStoreCategories` already left out hidden categories.
+  - BR .20 uses `price > 0`, on create (visible, the default) and on update when `active: true` is sent, with the price sent or the one stored. Saving a hidden product with price 0 works; changing the price of an already visible product to 0 is not refused here (the editor of S14 is the place).
+  - `firstVisibleAt` is stamped once: on creation when visible, and on the first update with `active: true` while it is null.
+  - `GET admin/products` returns `StoreProductAdminRow` (`StoreProduct` plus `hasOrders` and `visible`), declared with `@ApiOkResponse`. `hasOrders` comes from `_count.orderItems`.
+  - Checkout also refuses a line of a hidden category (`409 Stock insuficiente para: …`, the S04 message), so a cart filled before the category was hidden can't be paid.
+  - Updating a product with an empty `variants` array answers 400 (it was 403).
+- **`currencyCode` in the settings view.** `GET manage/schools/:id/settings` now says the school's currency, because the page is keyed by `schoolId` and the school context may be another school. Prices use `formatMoney` (`es-MX`), so a USD school reads *"USD 12.50"*, not *"$12.50"*.
+- **The filter is a `uiTabList variant="pill"`, not `ui-selector-pill`.** `ui-selector-pill` is a dropdown trigger; the pill tab list is the segmented control with counts that `libs/ui` documents for filtering a list.
+- **URL state is `?ver=&search=`**, not `?q=`: `tableQuery({ url: true })` owns the `search` name. The table has no sort and no pages (one request, grouped), so only search and the filter are used.
+- **Groups.** A category with no product left after the filter or the search is not shown. *Sin categoría* is shown only when it has products.
+- **Row menu.** *Eliminar* is hidden when `hasOrders` (*Ocultar* is there as for any visible product), so the *409* message of the first acceptance scenario is exercised through the API in e2e, and in the page only if orders arrive after the list loaded (the toast shows it and the list reloads).
+- **Pages and sheet.** `store-products-page.ts` (route `productos`) and `store-categories-sheet.ts`. The arrows renumber the whole list (`sortOrder = index`) and `PATCH` only the categories whose number changes, so categories that all have `sortOrder` 0 (as before this slice) still move. The sheet opens from `?categorias=1`, which the redirect of `/store/:slug/admin/categories` adds; the page removes it from the URL.
+- **Redirects and links.** `/store/:slug/admin/products` and `/categories` redirect (current school id) to the new page. The *Productos* tab no longer needs the store link (its `slug` input is gone); Resumen's *Ver productos* and S02's *Agregar productos* point to `/store/manage/:schoolId/productos`. The old shell `store-admin.ts` keeps *Productos*, *Pedidos* and *Configuración* links and the editor routes.
+- **The old editor loads from the admin list.** `product-form.ts` read the product from the catalog endpoint, which now (BR .11) leaves out hidden products and those of a hidden category, so *Editar* on a hidden product opened an empty form. It reads `GET admin/products` instead. Nothing else of the editor changed (S14).
+- **Icon.** `shopping-bag` was not in the `libs/ui` icon set; it is added.
+- **e2e seed.** Categories *Uniformes* (0: Polo E2E, Gorra E2E) and *Útiles* (1: Medias E2E); *Bufanda E2E* has none; *Medias E2E* is hidden, price 0, 20 units (never low or sold out, so Resumen's list is unchanged). Because *Medias E2E* is also hidden, *Ocultos* lists *Medias E2E* and *Bufanda E2E* in the e2e, and the scenario's *"only Bufanda E2E"* holds for *Sin inventario* with *Gorra E2E*.
+- **`store-products.after.spec.ts`** (project `after-store-products`, after `after-store-summary`, excluded from `after`) makes Sofía a manager and resets Polo E2E M to 3 units in `beforeAll`; `afterAll` restores the categories' order and visibility, hides *Medias E2E* and removes Sofía. The *Ver productos* link of Resumen is only rendered when `lowStockMore` is true, which the seed never reaches, so it is covered by the Angular spec.
 
 ## Acceptance criteria
 ```gherkin
@@ -106,30 +128,31 @@ Unit tests cover the rest:
 - **Access:** a manager of school A gets `403` on the products and categories of school B; an admin of another organization gets `403`.
 
 ## Layers touched
-- [ ] Prisma migration `…_sto001_product_first_visible`: `StoreProduct.firstVisibleAt` and its backfill.
-- [ ] Nest `store`:
+- [x] Prisma migration `…_sto001_product_first_visible`: `StoreProduct.firstVisibleAt` and its backfill.
+- [x] Nest `store`:
   - BR .20 on create and update; `firstVisibleAt` writes;
   - BR .11 category check in the catalog and the cart, with 409s;
   - delete refused with orders;
   - `hasOrders` and `visible` in the admin list.
-- [ ] OpenAPI → `bun run openapi`.
-- [ ] Angular:
+- [x] OpenAPI → `bun run openapi`.
+- [x] Angular:
   - `/store/manage/:schoolId/productos` (`store-products-page.ts`) with groups, chips, the switch, filters, search and the row menu;
   - the *Categorías* sheet with arrows, rename, switch and delete;
   - the tab and Resumen links; redirects from the old products and categories routes; `products-admin.ts` and `categories-admin.ts` removed.
-- [ ] e2e:
+- [x] e2e:
   - `prepare-db.ts` and `fixtures.ts` put *Polo E2E* in *Uniformes* and add an *Útiles* category after it, plus a hidden *Medias E2E* with no price;
   - new `store-products.after.spec.ts` in a project `after-store-products` that depends on `after-store-summary`. Its `afterAll` restores the categories' order and visibility and hides *Medias E2E* again;
   - the S13 spec's *Ver productos* follows the new link.
-- [ ] Tests: Nest unit (above), Angular specs for the table, the filters, the switch reverting on 400 and the categories sheet, and Playwright tagged `@FR-STO-001.12`.
+- [x] Tests: Nest unit (above), Angular specs for the table, the filters, the switch reverting on 400 and the categories sheet, and Playwright tagged `@FR-STO-001.12`.
 
 ## Out of scope for this slice
 - The product editor: size presets, +/- stock, photo upload, side panel (**S14**). Rules for deleting a size that is in open orders or carts come with it.
 - The digital flag and event date (**S10**).
 - The *Nuevo*, *Pocas unidades* and *Agotado* badges in the catalog (**S07**).
 - Reordering products inside a category (FR .12 only orders categories).
+- Drag-and-drop reordering of categories. S05 uses up/down arrows. A `libs/ui` drag-and-drop list is planned in `.kilo/plans/ui-sortable-list.md`, and categories are its first adopter.
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Cross-tenant / wrong-role access refused (test)
+- [x] FRD slice table + `capabilities.md` updated

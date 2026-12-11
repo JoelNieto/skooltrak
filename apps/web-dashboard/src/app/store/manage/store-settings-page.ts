@@ -7,22 +7,26 @@ import {
   CardBody,
   CardTitle,
   Confirmation,
+  EmptyState,
   Icon,
   Modal,
   PageHeader,
   Toast,
   UiField,
   UiInput,
+  UiToggle,
 } from '#/ui';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import Auth from '../../auth/auth';
 import type { StoreStatus } from '../../core/store';
 import { StoreApiService, StoreSettingsView } from '../store-api.service';
 import { reopenDay, STORE_STATUS_LABEL } from '../store-format';
 import { PauseStoreDialog, PauseStoreResult } from './pause-store-dialog';
 import { LinkState, StoreLinkField } from './store-link-field';
+import { StoreManagersField } from './store-managers-field';
 
 const STATUS_TONE: Record<StoreStatus, BadgeTone> = {
   OFF: 'neutral',
@@ -44,13 +48,16 @@ const STATUS_TONE: Record<StoreStatus, BadgeTone> = {
     Card,
     CardBody,
     CardTitle,
+    EmptyState,
     FormsModule,
     Icon,
     PageHeader,
     RouterLink,
     StoreLinkField,
+    StoreManagersField,
     UiField,
     UiInput,
+    UiToggle,
   ],
   template: `
     <div class="layout-padding pb-10">
@@ -63,7 +70,16 @@ const STATUS_TONE: Record<StoreStatus, BadgeTone> = {
           { label: 'Configuración' },
         ]"
       />
-      @if (view(); as v) {
+      @if (denied()) {
+        <!-- STO-001-S03 BR .8 / FRD §7: a manager of another school. -->
+        <lib-empty-state
+          data-testid="store-denied"
+          icon="store"
+          color="neutral"
+          title="No tienes acceso a esta tienda."
+          description="Vuelve a Tiendas y elige uno de tus colegios."
+        />
+      } @else if (view(); as v) {
         <div class="mx-auto flex max-w-2xl flex-col gap-6">
           <section uiCard>
             <div uiCardBody class="gap-4">
@@ -153,6 +169,24 @@ const STATUS_TONE: Record<StoreStatus, BadgeTone> = {
             </div>
           </section>
 
+          <section uiCard>
+            <div uiCardBody class="gap-4">
+              <h2 uiCardTitle>Encargados</h2>
+              <app-store-managers-field [schoolId]="v.schoolId" [editable]="isAdmin()" />
+              <label class="flex items-center gap-3 text-sm text-ink-strong">
+                <input
+                  type="checkbox"
+                  uiToggle
+                  role="switch"
+                  data-testid="notify-managers"
+                  [checked]="notifyManagers()"
+                  (change)="notifyManagers.set($any($event.target).checked)"
+                />
+                Avisar a los encargados de cada pedido nuevo
+              </label>
+            </div>
+          </section>
+
           <div class="flex justify-end">
             <button
               uiButton
@@ -166,17 +200,19 @@ const STATUS_TONE: Record<StoreStatus, BadgeTone> = {
             </button>
           </div>
 
-          <section uiCard>
-            <div uiCardBody class="gap-3">
-              <h2 uiCardTitle>Apagar tienda</h2>
-              <p class="text-sm text-ink-muted">
-                Las familias dejan de verla. Tus productos y pedidos se conservan por si la enciendes de nuevo.
-              </p>
-              <button uiButton variant="danger" type="button" class="self-start" (click)="turnOff()">
-                Apagar tienda
-              </button>
-            </div>
-          </section>
+          @if (isAdmin()) {
+            <section uiCard>
+              <div uiCardBody class="gap-3">
+                <h2 uiCardTitle>Apagar tienda</h2>
+                <p class="text-sm text-ink-muted">
+                  Las familias dejan de verla. Tus productos y pedidos se conservan por si la enciendes de nuevo.
+                </p>
+                <button uiButton variant="danger" type="button" class="self-start" (click)="turnOff()">
+                  Apagar tienda
+                </button>
+              </div>
+            </section>
+          }
         </div>
       }
     </div>
@@ -188,6 +224,7 @@ export default class StoreSettingsPage {
   readonly #toast = inject(Toast);
   readonly #modal = inject(Modal);
   readonly #confirmation = inject(Confirmation);
+  readonly #auth = inject(Auth);
 
   readonly schoolId = input.required<string>();
 
@@ -201,11 +238,18 @@ export default class StoreSettingsPage {
   protected readonly description = signal('');
   protected readonly pickupLocation = signal('');
   protected readonly pickupHours = signal('');
+  protected readonly notifyManagers = signal(true);
+
+  /** Only the administration chooses the managers and turns the store off (BR-STO-001.1, .8). */
+  protected readonly isAdmin = computed(() => this.#auth.hasPermission('MANAGE_STORE'));
 
   protected readonly loaded = rxResource({
     params: () => ({ id: this.schoolId() }),
     stream: ({ params }) => this.#api.storeSettings(params.id),
   });
+
+  /** A 403 from the server: the school isn't one the caller manages (BR-STO-001.8). */
+  protected readonly denied = computed(() => (this.loaded.error() as { status?: number } | undefined)?.status === 403);
 
   protected readonly dirty = computed(() => {
     const v = this.view();
@@ -215,7 +259,8 @@ export default class StoreSettingsPage {
       this.slug().trim() !== (v.slug ?? '') ||
       this.description().trim() !== (v.description ?? '') ||
       this.pickupLocation().trim() !== (v.pickupLocation ?? '') ||
-      this.pickupHours().trim() !== (v.pickupHours ?? '')
+      this.pickupHours().trim() !== (v.pickupHours ?? '') ||
+      this.notifyManagers() !== v.notifyManagers
     );
   });
 
@@ -255,6 +300,7 @@ export default class StoreSettingsPage {
         description: this.description(),
         pickupLocation: this.pickupLocation(),
         pickupHours: this.pickupHours(),
+        notifyManagers: this.notifyManagers(),
         ...(slug ? { slug } : {}),
       })
       .subscribe({
@@ -338,6 +384,7 @@ export default class StoreSettingsPage {
     this.description.set(v.description ?? '');
     this.pickupLocation.set(v.pickupLocation ?? '');
     this.pickupHours.set(v.pickupHours ?? '');
+    this.notifyManagers.set(v.notifyManagers);
   }
 }
 

@@ -1,19 +1,34 @@
-import { Alert, Button, Card, CardBody, Icon, PageHeader, Toast, UiField, UiInput } from '#/ui';
+import { Alert, Button, Card, CardBody, Icon, PageHeader, Toast, UiField, UiInput, UiToggle } from '#/ui';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { StoreApiService, StoreSettingsPatch, StoreSettingsView } from '../store-api.service';
 import { LinkState, StoreLinkField } from './store-link-field';
+import { StoreManagersField } from './store-managers-field';
 
 /**
- * The activation assistant (STO-001-S02, FR .5): *Nombre y enlace*, *Entrega y pago* and
+ * The activation assistant (STO-001-S02, FR .5): *Nombre y enlace*, *Entrega y pago*, *Encargados* (S03) and
  * *Productos y apertura*. Each *Siguiente* saves what the step asked, so leaving halfway loses nothing.
  * The progress dots follow `onboarding/setup-wizard.ts`.
  */
 @Component({
   selector: 'app-store-activation-page',
-  imports: [Alert, Button, Card, CardBody, FormsModule, Icon, PageHeader, RouterLink, StoreLinkField, UiField, UiInput],
+  imports: [
+    Alert,
+    Button,
+    Card,
+    CardBody,
+    FormsModule,
+    Icon,
+    PageHeader,
+    RouterLink,
+    StoreLinkField,
+    StoreManagersField,
+    UiField,
+    UiInput,
+    UiToggle,
+  ],
   template: `
     <div class="layout-padding pb-10">
       <lib-page-header
@@ -87,6 +102,24 @@ import { LinkState, StoreLinkField } from './store-link-field';
                 }
                 @case (3) {
                   <p class="text-sm text-ink-muted">
+                    Elige quién maneja esta tienda: personal de la escuela y docentes. Verán la tienda en su menú, con
+                    los pedidos nuevos. La administración siempre puede manejarla.
+                  </p>
+                  <app-store-managers-field [schoolId]="v.schoolId" [editable]="true" />
+                  <label class="flex items-center gap-3 text-sm text-ink-strong">
+                    <input
+                      type="checkbox"
+                      uiToggle
+                      role="switch"
+                      data-testid="notify-managers"
+                      [checked]="notifyManagers()"
+                      (change)="notifyManagers.set($any($event.target).checked)"
+                    />
+                    Avisar a los encargados de cada pedido nuevo
+                  </label>
+                }
+                @case (4) {
+                  <p class="text-sm text-ink-muted">
                     Tu tienda empieza vacía. Agrega productos desde su administración y ábrela cuando esté lista.
                   </p>
                   @if (v.slug) {
@@ -158,8 +191,8 @@ export default class StoreActivationPage {
 
   readonly schoolId = input.required<string>();
 
-  protected readonly titles = ['Nombre y enlace', 'Entrega y pago', 'Productos y apertura'];
-  protected readonly steps = [1, 2, 3];
+  protected readonly titles = ['Nombre y enlace', 'Entrega y pago', 'Encargados', 'Productos y apertura'];
+  protected readonly steps = [1, 2, 3, 4];
   protected readonly step = signal(1);
   protected readonly saving = signal(false);
 
@@ -169,6 +202,7 @@ export default class StoreActivationPage {
   protected readonly description = signal('');
   protected readonly pickupLocation = signal('');
   protected readonly pickupHours = signal('');
+  protected readonly notifyManagers = signal(true);
 
   /** The settings as last saved: the assistant opens with them and each *Siguiente* replaces them. */
   protected readonly view = signal<StoreSettingsView | null>(null);
@@ -201,6 +235,7 @@ export default class StoreActivationPage {
       this.description.set(v.description ?? '');
       this.pickupLocation.set(v.pickupLocation ?? '');
       this.pickupHours.set(v.pickupHours ?? '');
+      this.notifyManagers.set(v.notifyManagers);
     });
   }
 
@@ -240,6 +275,7 @@ export default class StoreActivationPage {
         ...(slug ? { slug } : {}),
       };
     }
+    if (step === 3) return { notifyManagers: this.notifyManagers() };
     return { pickupLocation: this.pickupLocation(), pickupHours: this.pickupHours() };
   }
 

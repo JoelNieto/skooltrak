@@ -12,9 +12,10 @@ import {
   UiTableSkeleton,
   UiToggle,
 } from '#/ui';
-import { Component, inject } from '@angular/core';
+import { Component, computed, effect, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
+import Auth from '../../auth/auth';
 import type { StoreStatus } from '../../core/store';
 import { StoreApiService, StoreSchoolRow } from '../store-api.service';
 import { reopenDay, STORE_STATUS_LABEL } from '../store-format';
@@ -57,16 +58,19 @@ const STATUS_TONE: Record<StoreStatus, BadgeTone> = {
             <tr>
               <th>Colegio</th>
               <th>Estado</th>
+              <th>Encargados</th>
               <th uiNum>Pedidos · {{ month }}</th>
-              <th>Encendida</th>
+              @if (isAdmin()) {
+                <th>Encendida</th>
+              }
               <th><span class="sr-only">Acciones</span></th>
             </tr>
           </thead>
           @if (schools.isLoading() && !schools.hasValue()) {
-            <tbody uiTableSkeleton [columns]="5"></tbody>
+            <tbody uiTableSkeleton [columns]="columns()"></tbody>
           } @else if (schools.error()) {
             <tbody>
-              <tr uiTableError [columns]="5" (retry)="schools.reload()"></tr>
+              <tr uiTableError [columns]="columns()" (retry)="schools.reload()"></tr>
             </tbody>
           } @else {
             <tbody>
@@ -89,17 +93,22 @@ const STATUS_TONE: Record<StoreStatus, BadgeTone> = {
                   <td>
                     <span uiBadge [tone]="tone(row.status)" data-testid="store-status">{{ label(row) }}</span>
                   </td>
-                  <td uiNum>{{ row.ordersThisMonth }}</td>
-                  <td>
-                    <input
-                      type="checkbox"
-                      uiToggle
-                      role="switch"
-                      [checked]="row.status !== 'OFF'"
-                      [attr.aria-label]="'Encendida: ' + row.name"
-                      (change)="toggle(row, $event)"
-                    />
+                  <td data-testid="store-managers-cell">
+                    {{ row.managers.length ? row.managers.join(', ') : '—' }}
                   </td>
+                  <td uiNum>{{ row.ordersThisMonth }}</td>
+                  @if (isAdmin()) {
+                    <td>
+                      <input
+                        type="checkbox"
+                        uiToggle
+                        role="switch"
+                        [checked]="row.status !== 'OFF'"
+                        [attr.aria-label]="'Encendida: ' + row.name"
+                        (change)="toggle(row, $event)"
+                      />
+                    </td>
+                  }
                   <td class="text-end">
                     @if ((row.status === 'OPEN' || row.status === 'PAUSED') && row.slug) {
                       <a uiButton size="sm" variant="secondary" [routerLink]="['/store', row.slug, 'admin']"
@@ -109,7 +118,7 @@ const STATUS_TONE: Record<StoreStatus, BadgeTone> = {
                   </td>
                 </tr>
               } @empty {
-                <tr uiTableEmpty [columns]="5" title="Aún no hay colegios" icon="school"></tr>
+                <tr uiTableEmpty [columns]="columns()" title="Aún no hay colegios" icon="school"></tr>
               }
             </tbody>
           }
@@ -123,10 +132,25 @@ export default class StoresPage {
   readonly #confirmation = inject(Confirmation);
   readonly #router = inject(Router);
   readonly #toast = inject(Toast);
+  readonly #auth = inject(Auth);
+
+  /** Managers have no on/off switch (BR-STO-001.1); the page title stays *Tiendas*. */
+  protected readonly isAdmin = computed(() => this.#auth.hasPermission('MANAGE_STORE'));
+  protected readonly columns = computed(() => (this.isAdmin() ? 6 : 5));
 
   protected readonly month = new Intl.DateTimeFormat('es', { month: 'long' }).format(new Date());
 
   protected readonly schools = rxResource({ stream: () => this.#api.manageStoreSchools() });
+
+  constructor() {
+    // STO-001-S03: a manager of exactly one store lands on its Configuración (S04 changes this to Resumen).
+    effect(() => {
+      const rows = this.schools.hasValue() ? this.schools.value() : null;
+      if (!this.isAdmin() && rows?.length === 1) {
+        void this.#router.navigate(['/store/manage', rows[0].schoolId], { replaceUrl: true });
+      }
+    });
+  }
 
   protected label(row: StoreSchoolRow): string {
     const label = STORE_STATUS_LABEL[row.status];

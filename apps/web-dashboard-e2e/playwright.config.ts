@@ -104,7 +104,7 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['chromium'],
       testMatch: /\.after\.spec\.ts$/,
-      testIgnore: [/\/mobile\//, /assignment-(channels|keys|mentions|suggestions)\.after\.spec\.ts$/, /(formatted-text|post-composer|reply-composer|channels-list|attention-panel|channel-page|family-channel-posts|admin-channel-posts|channel-members|forms-editor)\.after\.spec\.ts$/, /finance-(payments|checkout|void)\.after\.spec\.ts$/, /store-managers\.after\.spec\.ts$/],
+      testIgnore: [/\/mobile\//, /assignment-(channels|keys|mentions|suggestions)\.after\.spec\.ts$/, /(formatted-text|post-composer|reply-composer|channels-list|attention-panel|channel-page|family-channel-posts|admin-channel-posts|channel-members|forms-editor)\.after\.spec\.ts$/, /finance-(payments|checkout|void)\.after\.spec\.ts$/, /store-(managers|orders)\.after\.spec\.ts$/],
     },
     // STO-001-S03 adds managers to "Colegio E2E" and a parent order there, so it runs once `after` is done:
     // `store-activation.after.spec.ts` (STO-001-S02, in `after`) renames, pauses and resets the same store, and
@@ -114,6 +114,14 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['after'],
       testMatch: /store-managers\.after\.spec\.ts$/,
+    },
+    // STO-001-S04 works the orders of "Colegio E2E" (moves, cancels one it places itself) and makes Sofía a manager
+    // again, so it runs once the managers spec is done and puts T-0001 and T-0002 back to Nuevo in `afterAll`.
+    {
+      name: 'after-store-orders',
+      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['after-store-managers'],
+      testMatch: /store-orders\.after\.spec\.ts$/,
     },
     // COM-003-S02 creates assignment Q&A channels on the teacher's course, which the course page's
     // Canales tab counts (ACA-001 FR .29); it runs once `after` is done so those counts stay stable.

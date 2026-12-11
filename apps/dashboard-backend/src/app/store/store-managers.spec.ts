@@ -56,7 +56,17 @@ function world() {
     { id: 'O3', schoolId: 'SCH-A', status: 'READY' },
     { id: 'O4', schoolId: 'SCH-B', status: 'PENDING' },
     { id: 'O5', schoolId: 'SCH-X', status: 'PENDING' },
-  ];
+  ].map((o, i) => ({
+    ...o,
+    number: i + 1,
+    pickupCode: '1234',
+    userId: 'u-parent',
+    paymentStatus: 'PENDING',
+    paymentMethod: 'CARD',
+    deliveredAt: null,
+    items: [],
+    school: { timezone: 'America/Panama' },
+  }));
   const products = [
     { id: 'P-A', schoolId: 'SCH-A' },
     { id: 'P-B', schoolId: 'SCH-B' },
@@ -88,7 +98,7 @@ function world() {
       return true;
     });
 
-  const prisma = {
+  const prisma: any = {
     school: {
       count: jest.fn(async ({ where }: any) => schoolMatches(where).length),
       findFirst: jest.fn(async ({ where }: any): Promise<any> => {
@@ -161,7 +171,9 @@ function world() {
       }),
       findMany: jest.fn(async () => []),
       update: jest.fn(async ({ data }: any) => data),
+      updateMany: jest.fn(async () => ({ count: 1 })),
     },
+    $transaction: jest.fn(async (fn: any) => fn(prisma)),
     storeProduct: {
       count: jest.fn(async () => 1),
       findFirst: jest.fn(async ({ where }: any) => {
@@ -452,6 +464,7 @@ describe('New-order notification (FR-STO-001.11)', () => {
       storeOrder: {
         findUnique: jest.fn(async () => ({
           id: 'O9',
+          number: 9,
           total: 25.5,
           items: [{ quantity: 2 }, { quantity: 1 }],
           school: {
@@ -477,7 +490,7 @@ describe('New-order notification (FR-STO-001.11)', () => {
       recipientId: 'u-staff',
       type: 'STORE_ORDER_NEW',
       title: 'Pedido nuevo en Tienda del Colegio E2E',
-      message: '3 artículos · $25.50',
+      message: 'T-0009 · 3 artículos · $25.50',
       relatedId: 'O9',
       organizationId: 'org-1',
     });
@@ -507,7 +520,9 @@ describe('New-order notification (FR-STO-001.11)', () => {
         ]),
         deleteMany: jest.fn(),
       },
-      storeProductVariant: { update: jest.fn() },
+      storeProductVariant: { updateMany: jest.fn(async () => ({ count: 1 })) },
+      $executeRaw: jest.fn(async () => 1),
+      $queryRaw: jest.fn(async () => [{ orderSequence: 1 }]),
       storeOrder: {
         create: jest.fn(async () => created),
         findUnique: jest.fn(async () => {
@@ -517,7 +532,7 @@ describe('New-order notification (FR-STO-001.11)', () => {
       $transaction: jest.fn(async (fn: any) => fn(prisma)),
     };
     const service = new StoreService(prisma as never, request(parent));
-    await expect(service.checkout({ schoolId: 'SCH-A' } as never)).resolves.toBe(created);
+    await expect(service.checkout({ schoolId: 'SCH-A' } as never)).resolves.toMatchObject({ id: 'O9' });
     expect(prisma.storeOrder.findUnique).toHaveBeenCalled();
   });
 });

@@ -5,7 +5,12 @@
  * REST API for dashboard, shell, and store clients
  * OpenAPI spec version: 1.0
  */
+import type { StoreControllerStoreOrdersAdminStage } from './storeControllerStoreOrdersAdminStage';
 
 export type StoreControllerStoreOrdersAdminParams = {
 schoolId: string;
+q?: string;
+skip?: number;
+take?: number;
+stage: StoreControllerStoreOrdersAdminStage;
 };

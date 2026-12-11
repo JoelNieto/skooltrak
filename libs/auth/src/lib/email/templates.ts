@@ -243,3 +243,60 @@ export function accountDeletedEmail(i: { firstName: string }): RenderedEmail {
     reason: 'Este es el último correo que enviaremos a esta cuenta.',
   });
 }
+
+/** STO-001-S04: the buyer's order is ready, with the pickup code. */
+export function storeOrderReadyEmail(i: {
+  buyerName: string;
+  orderNumber: string;
+  storeName: string;
+  /** "Biblioteca · 7:30 a 9:00", or null when the store has no place set. */
+  pickup: string | null;
+  pickupCode: string;
+  link: string;
+  schoolName?: string | null;
+}): RenderedEmail {
+  return renderEmail({
+    subject: `Tu pedido ${i.orderNumber} está listo`,
+    preheader: `Código de retiro: ${i.pickupCode}.`,
+    badge: 'Pedido listo',
+    heading: `Tu pedido ${i.orderNumber} está listo`,
+    paragraphs: [
+      `Hola ${firstName(i.buyerName)}, tu pedido en ${i.storeName} ya se puede retirar. Muestra el código de retiro en la tienda.`,
+    ],
+    details: [
+      ['Pedido', i.orderNumber],
+      ['Código de retiro', i.pickupCode],
+      ['Retiro', i.pickup ?? 'En la tienda'],
+    ],
+    cta: { label: 'Ver mi pedido', url: i.link },
+    school: i.schoolName,
+    reason: `Recibiste este correo porque hiciste un pedido en ${i.storeName}.`,
+  });
+}
+
+/** STO-001-S04: the school cancelled the buyer's order; the reason is the manager's. */
+export function storeOrderCancelledEmail(i: {
+  buyerName: string;
+  orderNumber: string;
+  storeName: string;
+  reason: string;
+  link: string;
+  schoolName?: string | null;
+}): RenderedEmail {
+  return renderEmail({
+    subject: `Pedido ${i.orderNumber} cancelado`,
+    preheader: `Motivo: ${i.reason}`,
+    badge: 'Pedido cancelado',
+    heading: `Cancelamos tu pedido ${i.orderNumber}`,
+    paragraphs: [
+      `Hola ${firstName(i.buyerName)}, ${i.storeName} canceló tu pedido. Los artículos volvieron al inventario de la tienda.`,
+    ],
+    details: [
+      ['Pedido', i.orderNumber],
+      ['Motivo', i.reason],
+    ],
+    cta: { label: 'Ver mi pedido', url: i.link },
+    school: i.schoolName,
+    reason: `Recibiste este correo porque hiciste un pedido en ${i.storeName}.`,
+  });
+}

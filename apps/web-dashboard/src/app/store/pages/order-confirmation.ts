@@ -15,7 +15,7 @@ import { Button, Icon } from '#/ui';
       <h1 class="text-2xl font-bold">¡Pedido confirmado!</h1>
       @if (order.value(); as o) {
         <p class="text-ink">
-          Número de pedido: <strong>{{ o.id }}</strong>
+          Número de pedido: <strong data-testid="order-number">{{ o.numberLabel }}</strong>
         </p>
         <p class="text-lg font-semibold">Total: {{ formatPrice(o.total) }}</p>
         <a uiButton variant="primary" [routerLink]="['..', 'orders']">Ver mis pedidos</a>

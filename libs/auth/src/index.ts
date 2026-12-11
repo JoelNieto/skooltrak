@@ -22,4 +22,10 @@ export * from './lib/users/entities/user.entity';
 export { escapeHtml } from './lib/email/html';
 export { renderEmail } from './lib/email/render-email';
 export type { EmailContent, RenderedEmail } from './lib/email/render-email';
-export { accountDeletedEmail, accountDeletionRequestedEmail, confirmationReminderEmail } from './lib/email/templates';
+export {
+  accountDeletedEmail,
+  accountDeletionRequestedEmail,
+  confirmationReminderEmail,
+  storeOrderCancelledEmail,
+  storeOrderReadyEmail,
+} from './lib/email/templates';

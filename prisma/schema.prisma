@@ -126,6 +126,8 @@ model User {
   inboxHandlersAdded     SchoolInboxHandler[]       @relation("InboxHandlerAddedBy")
   storeManagerOf         StoreManager[]             @relation("StoreManager")
   storeManagersAdded     StoreManager[]             @relation("StoreManagerAddedBy")
+  storeOrdersDelivered   StoreOrder[]               @relation("StoreOrderDeliveredBy")
+  storeOrdersCancelled   StoreOrder[]               @relation("StoreOrderCancelledBy")
   channelPostReminders   ChannelPostReminder[]
   directMessages         DirectMessage[]
   deletionRequests       AccountDeletionRequest[]
@@ -2226,6 +2228,8 @@ model StoreSettings {
   cardEnabled    Boolean     @default(true)
   /// STO-001-S03: each new order notifies the store's managers.
   notifyManagers Boolean     @default(true)
+  /// STO-001-S04 BR .16: last order number taken in this school (`T-0007`); checkout increments it.
+  orderSequence  Int         @default(0)
   /// Shown to families while PAUSED; `reopensAt` is local midnight of the return day.
   pauseMessage   String?
   reopensAt      DateTime?
@@ -2336,21 +2340,51 @@ model StoreCartItem {
   @@map("store_cart_items")
 }
 
-model StoreOrder {
-  id            String             @id @default(cuid())
-  schoolId      String
-  school        School             @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  userId        String
-  user          User               @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  total         Decimal            @db.Decimal(12, 2)
-  status        StoreOrderStatus   @default(PENDING)
-  paymentStatus StorePaymentStatus @default(PENDING)
-  notes         String?
-  createdAt     DateTime           @default(now())
-  updatedAt     DateTime           @updatedAt
-  items         StoreOrderItem[]
+/// STO-001-S04: how the family gets the order. Only PICKUP is offered until S08.
+enum StoreDeliveryMethod {
+  PICKUP
+  CLASSROOM
+  DIGITAL
+}
 
+/// STO-001-S04: how the family pays. Only CARD is offered until S09.
+enum StorePaymentMethod {
+  FAMILY_ACCOUNT
+  CARD
+  COUNTER
+}
+
+model StoreOrder {
+  id             String              @id @default(cuid())
+  schoolId       String
+  school         School              @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  /// STO-001-S04 BR .16: consecutive per school, shown as `T-0007`.
+  number         Int
+  /// STO-001-S04 BR .16: 4 digits the buyer shows at the counter once the order is READY.
+  pickupCode     String
+  userId         String
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  total          Decimal             @db.Decimal(12, 2)
+  status         StoreOrderStatus    @default(PENDING)
+  paymentStatus  StorePaymentStatus  @default(PENDING)
+  deliveryMethod StoreDeliveryMethod @default(PICKUP)
+  paymentMethod  StorePaymentMethod  @default(CARD)
+  notes          String?
+  readyAt        DateTime?
+  deliveredAt    DateTime?
+  deliveredById  String?
+  deliveredBy    User?               @relation("StoreOrderDeliveredBy", fields: [deliveredById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  cancelledAt    DateTime?
+  cancelledById  String?
+  cancelledBy    User?               @relation("StoreOrderCancelledBy", fields: [cancelledById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  cancelReason   String?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  items          StoreOrderItem[]
+
+  @@unique([schoolId, number])
   @@index([schoolId, createdAt])
+  @@index([schoolId, status, createdAt])
   @@index([userId, createdAt])
   @@map("store_orders")
 }

@@ -136,7 +136,9 @@ test.describe('A manager runs her store', () => {
       await expect(link).toContainText(String(badge.newOrders));
       await link.click();
 
-      // One store: Tienda opens its Configuración.
+      // One store: Tienda opens its Pedidos (STO-001-S04; S13 moves this to Resumen). Configuración is a tab away.
+      await expect(page).toHaveURL(/\/store\/manage\/[^/]+\/pedidos$/);
+      await page.getByTestId('tab-configuracion').click();
       await expect(page).toHaveURL(/\/store\/manage\/[^/]+\/configuracion$/);
       await expect(page.getByTestId('store-status')).toHaveText('Abierta');
       await expect(page.getByRole('button', { name: 'Apagar tienda' })).toHaveCount(0);
@@ -145,9 +147,9 @@ test.describe('A manager runs her store', () => {
       await expect(page.getByTestId('store-manager-select')).toHaveCount(0);
       await expect(page.getByTestId('notify-managers')).toBeChecked();
 
-      // The parent's open order shows under Pedidos in the back office.
-      await page.goto(`/store/${data.store.slug}/admin/orders`);
-      await expect(page.getByRole('cell', { name: 'PENDING' }).first()).toBeVisible();
+      // The parent's open orders show under Nuevos on the Pedidos board.
+      await page.getByTestId('tab-pedidos').click();
+      await expect(page.getByTestId('column-NEW').getByTestId('order-card').first()).toBeVisible();
 
       // She pauses the store and resumes it.
       await page.goto(`/store/manage/${await schoolRowId(request)}/configuracion`);
@@ -217,8 +219,10 @@ test.describe('The new-order notification', () => {
     };
     expect(list.notifications.length).toBeGreaterThanOrEqual(1);
     expect(list.notifications[0].title).toBe(`Pedido nuevo en ${storeName}`);
-    // No child's name (FRD §8): the count of articles and the total only.
-    expect(list.notifications[0].message).toBe(`1 artículo · $${data.store.product.price.toFixed(2)}`);
+    // No child's name (FRD §8): the order number, the count of articles and the total only.
+    expect(list.notifications[0].message).toMatch(
+      new RegExp(`^T-\\d{4} · 1 artículo · \\$${data.store.product.price.toFixed(2).replace('.', '\\.')}$`),
+    );
   });
 });
 

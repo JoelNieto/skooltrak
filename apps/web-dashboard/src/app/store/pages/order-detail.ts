@@ -5,6 +5,13 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { StoreApiService } from '../store-api.service';
+import {
+  formatMoney,
+  ORDER_STATUS_LABEL,
+  PAYMENT_STATUS_LABEL,
+  StoreOrderStatusValue,
+  StorePaymentStatusValue,
+} from '../store-format';
 import { Alert, Badge, Button, UiTable } from '#/ui';
 
 @Component({
@@ -19,12 +26,23 @@ import { Alert, Badge, Button, UiTable } from '#/ui';
     } @else {
       @let o = order.value()!;
       <div class="space-y-4">
-        <h2 class="text-xl font-semibold">Pedido {{ o.id }}</h2>
+        <h2 class="text-xl font-semibold" data-testid="order-number">Pedido {{ o.numberLabel }}</h2>
         <p class="text-sm text-ink-muted">{{ o.createdAt | date: 'medium' }}</p>
         <div class="flex flex-wrap gap-2">
-          <span uiBadge>Estado: {{ o.status }}</span>
-          <span uiBadge>Pago: {{ o.paymentStatus }}</span>
+          <span uiBadge data-testid="order-status">Estado: {{ statusText(o.status) }}</span>
+          <span uiBadge data-testid="order-payment">Pago: {{ paymentText(o.paymentStatus) }}</span>
         </div>
+        @if (o.status === 'READY' && o.pickupCode) {
+          <div uiAlert tone="success" data-testid="pickup-code">
+            <div>
+              <p class="text-sm">Muestra este código en la tienda</p>
+              <p class="type-num text-2xl font-bold tracking-widest">{{ o.pickupCode }}</p>
+            </div>
+          </div>
+        }
+        @if (o.status === 'CANCELLED' && o.cancelReason) {
+          <div uiAlert tone="danger" data-testid="cancel-reason">Motivo de la cancelación: {{ o.cancelReason }}</div>
+        }
         <table uiTable class="border border-line rounded-box">
           <thead>
             <tr>
@@ -62,11 +80,11 @@ export default class OrderDetail {
     stream: ({ params }) => this.api.storeOrder(params.id).pipe(map((o) => o ?? null)),
   });
 
+  protected statusText = (s: StoreOrderStatusValue) => ORDER_STATUS_LABEL[s];
+  protected paymentText = (s: StorePaymentStatusValue) => PAYMENT_STATUS_LABEL[s];
+
   protected formatPrice(price: unknown): string {
-    return new Intl.NumberFormat('es-MX', {
-      style: 'currency',
-      currency: this.school.currencyCode(),
-    }).format(Number(price));
+    return formatMoney(price, this.school.currencyCode());
   }
 
   protected itemLineTotal(it: { quantity?: number | null; unitPrice?: unknown }): number {

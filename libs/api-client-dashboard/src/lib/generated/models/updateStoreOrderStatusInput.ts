@@ -6,4 +6,6 @@
  * OpenAPI spec version: 1.0
  */
 
-export interface UpdateStoreOrderStatusInput { [key: string]: unknown }
+export interface UpdateStoreOrderStatusInput {
+  reason?: string;
+}

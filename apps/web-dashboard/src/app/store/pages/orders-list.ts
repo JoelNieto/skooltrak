@@ -7,6 +7,15 @@ import { RouterLink } from '@angular/router';
 import { map, of } from 'rxjs';
 import { StoreApiService } from '../store-api.service';
 import {
+  formatMoney,
+  ORDER_STATUS_LABEL,
+  ORDER_STATUS_TONE,
+  PAYMENT_STATUS_LABEL,
+  PAYMENT_STATUS_TONE,
+  StoreOrderStatusValue,
+  StorePaymentStatusValue,
+} from '../store-format';
+import {
   Alert,
   Button,
   UiField,
@@ -16,6 +25,7 @@ import {
   UiPaginator,
   UiSelect,
   UiSortHeader,
+  UiStatus,
   UiTable,
   UiTableCount,
   UiTableEmpty,
@@ -44,6 +54,7 @@ import {
     UiPaginator,
     UiSelect,
     UiSortHeader,
+    UiStatus,
     UiTable,
     UiTableCount,
     UiTableEmpty,
@@ -65,7 +76,7 @@ import {
               <select uiSelect [(ngModel)]="query.filters.status">
                 <option value="">Todos</option>
                 @for (s of statuses; track s) {
-                  <option [value]="s">{{ s }}</option>
+                  <option [value]="s">{{ statusText(s) }}</option>
                 }
               </select>
             </ui-field>
@@ -73,7 +84,7 @@ import {
           <ui-table-count [total]="view.total()" one="pedido" other="pedidos" />
           @if (query.activeFilters()) {
             <ng-container uiToolbarChips>
-              <ui-filter-chip [label]="'Estado: ' + query.filters.status()" (remove)="query.filters.status.set('')" />
+              <ui-filter-chip [label]="'Estado: ' + statusText(query.filters.status())" (remove)="query.filters.status.set('')" />
               <button uiButton variant="ghost" size="sm" type="button" (click)="query.clear()">Limpiar filtros</button>
             </ng-container>
           }
@@ -81,6 +92,7 @@ import {
         <table uiTable [(sort)]="query.sort" [attr.aria-busy]="orders.isLoading()">
           <thead>
             <tr>
+              <th uiSortHeader="number">Pedido</th>
               <th uiSortHeader="createdAt">Fecha</th>
               <th uiSortHeader="status">Estado</th>
               <th uiSortHeader="paymentStatus">Pago</th>
@@ -90,20 +102,28 @@ import {
           </thead>
           @switch (ordersList.phase()) {
             @case ('skeleton') {
-              <tbody uiTableSkeleton [rows]="query.pageSize()" [columns]="5"></tbody>
+              <tbody uiTableSkeleton [rows]="query.pageSize()" [columns]="6"></tbody>
             }
             @case ('error') {
               <tbody>
-                <tr uiTableError [columns]="5" (retry)="orders.reload()"></tr>
+                <tr uiTableError [columns]="6" (retry)="orders.reload()"></tr>
               </tbody>
             }
             @case ('ready') {
               <tbody>
                 @for (o of view.rows(); track o.id) {
                   <tr>
+                    <td class="type-num font-semibold">{{ o.numberLabel }}</td>
                     <td>{{ o.createdAt | date: 'short' }}</td>
-                    <td>{{ o.status }}</td>
-                    <td>{{ o.paymentStatus }}</td>
+                    <td>
+                      <span uiStatus [tone]="statusTone(o.status)">{{ statusText(o.status) }}</span>
+                      @if (o.pickupCode) {
+                        <span class="ml-2 text-xs text-ink-muted">Código {{ o.pickupCode }}</span>
+                      }
+                    </td>
+                    <td>
+                      <span uiStatus [tone]="paymentTone(o.paymentStatus)">{{ paymentText(o.paymentStatus) }}</span>
+                    </td>
                     <td uiNum>{{ formatPrice(o.total) }}</td>
                     <td>
                       <a [routerLink]="[o.id]" class="link link-primary">Detalle</a>
@@ -111,11 +131,11 @@ import {
                   </tr>
                 } @empty {
                   @if (query.filtered()) {
-                    <tr uiTableNoResults [columns]="5" (clear)="query.clear()"></tr>
+                    <tr uiTableNoResults [columns]="6" (clear)="query.clear()"></tr>
                   } @else {
                     <tr
                       uiTableEmpty
-                      [columns]="5"
+                      [columns]="6"
                       icon="shopping-cart"
                       title="Aún no tienes pedidos"
                       description="Tus compras en la tienda aparecerán aquí."
@@ -148,7 +168,8 @@ export default class OrdersList {
   /** orders with smooth loading. */
   protected readonly ordersList = listState(this.orders);
 
-  protected readonly statuses = ['PENDING', 'CONFIRMED', 'PROCESSING', 'READY', 'DELIVERED', 'CANCELLED'];
+  /** *Nuevo* is both PENDING and CONFIRMED, so the filter offers it once. */
+  protected readonly statuses: StoreOrderStatusValue[] = ['PENDING', 'PROCESSING', 'READY', 'DELIVERED', 'CANCELLED'];
   /** Newest first. The orders come in full; search, filters, sort and pages apply here. */
   protected readonly query = tableQuery({
     sort: { active: 'createdAt', direction: 'desc' },
@@ -156,18 +177,22 @@ export default class OrdersList {
   });
   protected readonly view = clientRows(this.ordersList.rows, this.query, {
     sort: {
+      number: (o) => Number(o.number),
       createdAt: (o) => o.createdAt as string | undefined,
       total: (o) => Number(o.total),
       status: (o) => o.status as string | undefined,
       paymentStatus: (o) => o.paymentStatus as string | undefined,
     },
-    filter: (o, f) => !f.status || o.status === f.status,
+    filter: (o, f) =>
+      !f.status || o.status === f.status || (f.status === 'PENDING' && o.status === 'CONFIRMED'),
   });
 
+  protected statusText = (s: StoreOrderStatusValue | string) => ORDER_STATUS_LABEL[s as StoreOrderStatusValue] ?? s;
+  protected statusTone = (s: StoreOrderStatusValue) => ORDER_STATUS_TONE[s];
+  protected paymentText = (s: StorePaymentStatusValue) => PAYMENT_STATUS_LABEL[s];
+  protected paymentTone = (s: StorePaymentStatusValue) => PAYMENT_STATUS_TONE[s];
+
   protected formatPrice(price: unknown): string {
-    return new Intl.NumberFormat('es-MX', {
-      style: 'currency',
-      currency: this.school.currencyCode(),
-    }).format(Number(price));
+    return formatMoney(price, this.school.currencyCode());
   }
 }

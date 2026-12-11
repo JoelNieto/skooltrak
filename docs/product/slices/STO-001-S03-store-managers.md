@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.5 (step *Encargados*), .7 (managers list and new-order notification), .8, .11 (new order, in-app only) · BR-STO-001.1 (manager transitions), .8, .18 (sidebar badge) |
-| **Status** | In review |
+| **Status** | Done |
 | **Branch** | `feat/STO-001-S03-store-managers` |
 | **Estimate** | 3 days |
 

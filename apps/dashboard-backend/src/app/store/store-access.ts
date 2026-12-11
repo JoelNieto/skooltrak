@@ -7,6 +7,11 @@ export const STORE_UNAVAILABLE = 'Tienda no disponible.';
 export const STORE_PAUSED = 'La tienda está en pausa.';
 export const STORE_TRANSITION_DENIED = 'Cambio de estado no permitido.';
 export const STORE_SCHOOL_DENIED = 'Escuela no encontrada o sin acceso.';
+/** STO-001-S03 BR .1 / .8. */
+export const STORE_NOT_MANAGER = 'No eres encargado de esta tienda.';
+export const STORE_ADMINS_ONLY_SWITCH = 'Solo la administración puede encender o apagar la tienda.';
+export const STORE_ADMINS_ONLY_MANAGERS = 'Solo la administración puede cambiar los encargados.';
+export const STORE_MANAGER_ROLES = ['STAFF', 'TEACHER'];
 
 /** Orders that still need work from the school (BR-STO-001.2: they outlive a store that is switched off). */
 export const OPEN_ORDER_STATUSES: $Enums.StoreOrderStatus[] = ['PENDING', 'CONFIRMED', 'PROCESSING', 'READY'];
@@ -39,6 +44,36 @@ const ADMIN_ROLES = new Set(['ORG_ADMIN', 'ADMIN', 'SYSADMIN']);
 export function canPreviewStore(user: StoreCaller | undefined): boolean {
   if (!user) return false;
   return ADMIN_ROLES.has((user.role ?? '').toUpperCase()) || !!user.permissions?.includes('MANAGE_STORE');
+}
+
+/** STO-001-S03: the store's administration (MANAGE_STORE): switches stores on and off, chooses the managers. */
+export const isStoreAdmin = canPreviewStore;
+
+/** STO-001-S03 BR .8: is the caller a manager of this school (a `StoreManager` row)? */
+export async function isStoreManagerOf(
+  prisma: PrismaService,
+  user: StoreCaller | undefined,
+  schoolId: string,
+): Promise<boolean> {
+  if (!user?.userId) return false;
+  return (await prisma.storeManager.count({ where: { schoolId, userId: user.userId } })) > 0;
+}
+
+/**
+ * STO-001-S03 BR .8: the one check behind every back-office endpoint. 403 for a school of another organization;
+ * admins pass; a caller with OPERATE_STORE needs a `StoreManager` row for that school (403 otherwise).
+ */
+export async function assertCanOperate(
+  prisma: PrismaService,
+  user: StoreCaller | undefined,
+  schoolId: string,
+): Promise<void> {
+  if (!user?.organizationId) throw new ForbiddenException('Organización requerida.');
+  const school = await prisma.school.count({ where: { id: schoolId, organizationId: user.organizationId } });
+  if (!school) throw new ForbiddenException(STORE_SCHOOL_DENIED);
+  if (isStoreAdmin(user)) return;
+  if (user.permissions?.includes('OPERATE_STORE') && (await isStoreManagerOf(prisma, user, schoolId))) return;
+  throw new ForbiddenException(STORE_NOT_MANAGER);
 }
 
 /** Store statuses a caller may see: OPEN and PAUSED for everyone, plus DRAFT for admins (BR-STO-001.3). */
@@ -75,7 +110,11 @@ export async function assertStoreAvailable(
   options: { write?: boolean } = {},
 ): Promise<$Enums.StoreStatus> {
   const status = await storeStatusInOrg(prisma, user, schoolId);
-  if ((status === 'OFF' || status === 'DRAFT') && !canPreviewStore(user)) {
+  if (
+    (status === 'OFF' || status === 'DRAFT') &&
+    !canPreviewStore(user) &&
+    !(await isStoreManagerOf(prisma, user, schoolId))
+  ) {
     throw new NotFoundException(STORE_UNAVAILABLE);
   }
   if (options.write && status === 'PAUSED') {

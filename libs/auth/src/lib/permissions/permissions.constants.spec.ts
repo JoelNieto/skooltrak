@@ -55,4 +55,13 @@ describe('DEFAULT_ROLE_PERMISSIONS vs the seed script', () => {
     for (const role of ['TEACHER', 'STUDENT', 'PARENT']) expect(roles[role]).toContain('VIEW_STORE');
     for (const role of ['TEACHER', 'STUDENT', 'PARENT', 'STAFF']) expect(roles[role]).not.toContain('MANAGE_STORE');
   });
+
+  it('STO-001-S03: STAFF and TEACHER can operate a store they manage, STAFF can browse it, buyers cannot operate', () => {
+    for (const role of ['TEACHER', 'STAFF']) expect(roles[role]).toContain('OPERATE_STORE');
+    expect(roles['STAFF']).toContain('VIEW_STORE');
+    expect(roles['ORG_ADMIN']).toContain('OPERATE_STORE');
+    for (const role of ['STUDENT', 'PARENT']) expect(roles[role]).not.toContain('OPERATE_STORE');
+    expect(DEFAULT_ROLE_PERMISSIONS[DefaultRole.STAFF]).toContain('OPERATE_STORE');
+    expect(DEFAULT_ROLE_PERMISSIONS[DefaultRole.STAFF]).not.toContain('MANAGE_STORE');
+  });
 });

@@ -104,6 +104,8 @@ function world() {
     if (where.id && where.id !== s.id) return false;
     if (where.organizationId && where.organizationId !== s.organizationId) return false;
     if (where.slug && typeof where.slug === 'string' && where.slug !== s.slug) return false;
+    // STO-001-S03: the OR of "visible status" and "draft of a school I manage" (these fixtures have no managers).
+    if (where.OR) return where.OR.some((alt: Record<string, any>) => !alt.storeManagers && matchesSchool(s, alt));
     const allowed: Status[] | undefined = where.storeSettings?.is?.status?.in;
     if (allowed && !(settings[s.id] && allowed.includes(settings[s.id]))) return false;
     return true;
@@ -111,6 +113,7 @@ function world() {
   const withSettings = (s: (typeof schools)[number]) => ({
     ...s,
     storeSettings: settings[s.id] ? { status: settings[s.id] } : null,
+    storeManagers: [],
   });
 
   const prisma = {
@@ -120,7 +123,9 @@ function world() {
         return s ? withSettings(s) : null;
       }),
       findMany: jest.fn(async ({ where }: any) => schools.filter((x) => matchesSchool(x, where)).map(withSettings)),
+      count: jest.fn(async ({ where }: any) => schools.filter((x) => matchesSchool(x, where)).length),
     },
+    storeManager: { count: jest.fn(async () => 0) },
     storeSettings: {
       upsert: jest.fn(async ({ where, create, update }: any) => {
         settings[where.schoolId] = settings[where.schoolId] ? update.status : create.status;

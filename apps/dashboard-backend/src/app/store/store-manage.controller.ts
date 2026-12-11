@@ -1,25 +1,35 @@
 import { BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { AddStoreManagerInput } from './dto/add-store-manager.input';
 import { ChangeStoreStatusInput } from './dto/change-store-status.input';
 import { SetStoreEnabledInput } from './dto/set-store-enabled.input';
 import { UpdateStoreSettingsInput } from './dto/update-store-settings.input';
 import {
   SlugAvailability,
+  StoreBadge,
+  StoreManagerPerson,
   StoreSchoolStatus,
   StoreSchoolSummary,
   StoreSettingsView,
 } from './entities/store-school-summary.entity';
 import { StoreManageService } from './store-manage.service';
+import { StoreManagersService } from './store-managers.service';
 
-/** Tiendas: every school of the organization with its store, and the on/off switch (STO-001-S01). */
+/**
+ * Tiendas: the schools with their store, the on/off switch (STO-001-S01), the settings (S02) and the managers (S03).
+ * MANAGE_STORE or OPERATE_STORE gets in; the service decides per school (BR-STO-001.8).
+ */
 @ApiTags('store')
 @ApiBearerAuth()
 @UseGuards(BetterAuthGuard, PermissionsGuard)
-@RequirePermissions(Perm.MANAGE_STORE)
+@RequirePermissions(Perm.MANAGE_STORE, Perm.OPERATE_STORE)
 @Controller('v1/store/manage')
 export class StoreManageController {
-  constructor(private readonly manage: StoreManageService) {}
+  constructor(
+    private readonly manage: StoreManageService,
+    private readonly managers: StoreManagersService,
+  ) {}
 
   @Get('schools')
   @ApiOperation({ summary: 'Schools of the organization with their store status' })
@@ -28,8 +38,15 @@ export class StoreManageController {
     return this.manage.listSchools();
   }
 
+  @Get('badge')
+  @ApiOperation({ summary: 'Stores the caller manages and their new orders, for the sidebar' })
+  @ApiOkResponse({ type: StoreBadge })
+  badge() {
+    return this.managers.badge();
+  }
+
   @Put('schools/:schoolId/enabled')
-  @ApiOperation({ summary: 'Switch a school store on (draft) or off' })
+  @ApiOperation({ summary: 'Switch a school store on (draft) or off (administration only)' })
   @ApiOkResponse({ type: StoreSchoolStatus })
   setEnabled(@Param('schoolId') schoolId: string, @Body() input: SetStoreEnabledInput) {
     return this.manage.setEnabled(schoolId, input.enabled);
@@ -64,5 +81,33 @@ export class StoreManageController {
   @ApiOkResponse({ type: SlugAvailability })
   slugAvailability(@Query('slug') slug: string, @Query('schoolId') schoolId: string) {
     return this.manage.slugAvailability(schoolId, slug ?? '');
+  }
+
+  @Get('schools/:schoolId/managers')
+  @ApiOperation({ summary: "A school store's managers" })
+  @ApiOkResponse({ type: [StoreManagerPerson] })
+  managersOf(@Param('schoolId') schoolId: string) {
+    return this.managers.list(schoolId);
+  }
+
+  @Get('schools/:schoolId/managers/candidates')
+  @ApiOperation({ summary: 'Staff and teachers who could manage the store (administration only)' })
+  @ApiOkResponse({ type: [StoreManagerPerson] })
+  managerCandidates(@Param('schoolId') schoolId: string) {
+    return this.managers.candidates(schoolId);
+  }
+
+  @Post('schools/:schoolId/managers')
+  @ApiOperation({ summary: 'Add a manager to the store (administration only)' })
+  @ApiOkResponse({ type: [StoreManagerPerson] })
+  addManager(@Param('schoolId') schoolId: string, @Body() input: AddStoreManagerInput) {
+    return this.managers.add(schoolId, input.userId);
+  }
+
+  @Delete('schools/:schoolId/managers/:userId')
+  @ApiOperation({ summary: 'Remove a manager from the store (administration only)' })
+  @ApiOkResponse({ type: [StoreManagerPerson] })
+  removeManager(@Param('schoolId') schoolId: string, @Param('userId') userId: string) {
+    return this.managers.remove(schoolId, userId);
   }
 }

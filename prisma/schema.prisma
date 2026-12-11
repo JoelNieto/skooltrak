@@ -124,6 +124,8 @@ model User {
   inboxReads             DirectInboxRead[]
   inboxCategoriesDefault SchoolInboxCategory[]      @relation("InboxCategoryAssignee")
   inboxHandlersAdded     SchoolInboxHandler[]       @relation("InboxHandlerAddedBy")
+  storeManagerOf         StoreManager[]             @relation("StoreManager")
+  storeManagersAdded     StoreManager[]             @relation("StoreManagerAddedBy")
   channelPostReminders   ChannelPostReminder[]
   directMessages         DirectMessage[]
   deletionRequests       AccountDeletionRequest[]
@@ -333,6 +335,8 @@ model School {
   inboxHandlers            SchoolInboxHandler[]
   inboxConversations       DirectConversation[]
   inboxCategories          SchoolInboxCategory[]
+  /// STO-001-S03: who runs this school's store.
+  storeManagers            StoreManager[]
 
   @@map("schools")
 }
@@ -2220,6 +2224,8 @@ model StoreSettings {
   pickupLocation String?
   pickupHours    String?
   cardEnabled    Boolean     @default(true)
+  /// STO-001-S03: each new order notifies the store's managers.
+  notifyManagers Boolean     @default(true)
   /// Shown to families while PAUSED; `reopensAt` is local midnight of the return day.
   pauseMessage   String?
   reopensAt      DateTime?
@@ -2228,6 +2234,22 @@ model StoreSettings {
   updatedAt      DateTime    @updatedAt
 
   @@map("store_settings")
+}
+
+/// STO-001-S03 BR .8: a staff member or teacher who runs a school's store. Admins need no row.
+model StoreManager {
+  id        String   @id @default(cuid())
+  schoolId  String
+  school    School   @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  userId    String
+  user      User     @relation("StoreManager", fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  addedById String?
+  addedBy   User?    @relation("StoreManagerAddedBy", fields: [addedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([schoolId, userId])
+  @@index([userId])
+  @@map("store_managers")
 }
 
 enum StoreOrderStatus {

@@ -2,14 +2,18 @@ import { $Enums, Prisma } from '@generated/prisma';
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Scope } from '@nestjs/common';
 import { REQUEST } from '@nestjs/core';
 import { Request } from 'express';
+import { personName } from '@/shared';
 import { PrismaService } from '../prisma.service';
 import { localMidnight, schoolLocalTime, utcDate } from '../home/home-time';
 import { RESERVED_SLUGS, SchoolsService } from '../schools/schools.service';
 import { ChangeStoreStatusInput } from './dto/change-store-status.input';
 import { UpdateStoreSettingsInput } from './dto/update-store-settings.input';
 import {
+  assertCanOperate,
   effectiveStoreStatus,
+  isStoreAdmin,
   OPEN_ORDER_STATUSES,
+  STORE_ADMINS_ONLY_SWITCH,
   STORE_SCHOOL_DENIED,
   STORE_TRANSITION_DENIED,
   StoreCaller,
@@ -38,6 +42,15 @@ export class StoreManageService {
     @Inject(REQUEST) private readonly request: Request,
   ) {}
 
+  private get caller(): StoreCaller {
+    return this.request.user as StoreCaller;
+  }
+
+  /** BR-STO-001.8: the caller administers the store, or manages this school (403). */
+  private operate(schoolId: string) {
+    return assertCanOperate(this.prisma, this.caller, schoolId);
+  }
+
   private get orgId(): string {
     const id = (this.request.user as StoreCaller | undefined)?.organizationId;
     if (!id) throw new ForbiddenException('Organización requerida.');
@@ -62,7 +75,11 @@ export class StoreManageService {
 
   async listSchools() {
     const schools = await this.prisma.school.findMany({
-      where: { organizationId: this.orgId },
+      where: {
+        organizationId: this.orgId,
+        // Managers only see the schools they manage (FR-STO-001.8).
+        ...(isStoreAdmin(this.caller) ? {} : { storeManagers: { some: { userId: this.caller.userId } } }),
+      },
       select: {
         id: true,
         name: true,
@@ -70,6 +87,10 @@ export class StoreManageService {
         logo: true,
         slug: true,
         storeSettings: { select: { status: true, reopensAt: true } },
+        storeManagers: {
+          orderBy: { createdAt: 'asc' },
+          select: { user: { select: { name: true, firstName: true, lastName: true } } },
+        },
       },
       orderBy: { name: 'asc' },
     });
@@ -103,6 +124,7 @@ export class StoreManageService {
           reopensAt: status === 'PAUSED' ? (s.storeSettings?.reopensAt ?? null) : null,
           ordersThisMonth: monthBySchool.get(s.id) ?? 0,
           openOrders: openBySchool.get(s.id) ?? 0,
+          managers: s.storeManagers.map((m) => personName(m.user)),
         };
       }),
     );
@@ -114,6 +136,8 @@ export class StoreManageService {
    */
   async setEnabled(schoolId: string, enabled: boolean) {
     const school = await this.ensureSchoolInOrg(schoolId);
+    // BR-STO-001.1: only the administration turns a store on or off.
+    if (!isStoreAdmin(this.caller)) throw new ForbiddenException(STORE_ADMINS_ONLY_SWITCH);
     const current = effectiveStoreStatus(school.storeSettings);
     if (enabled) {
       if (current !== 'OFF') return { schoolId, status: current };
@@ -139,6 +163,7 @@ export class StoreManageService {
 
   /** FR-STO-001.5 / .7: the store's settings, with what BR-STO-001.5 still asks before it can open. */
   async getSettings(schoolId: string) {
+    await this.operate(schoolId);
     const school = await this.ensureSchoolInOrg(schoolId);
     return this.view(school);
   }
@@ -158,6 +183,7 @@ export class StoreManageService {
       pickupLocation: settings?.pickupLocation ?? null,
       pickupHours: settings?.pickupHours ?? null,
       cardEnabled: settings?.cardEnabled ?? true,
+      notifyManagers: settings?.notifyManagers ?? true,
       pauseMessage: paused ? (settings?.pauseMessage ?? null) : null,
       reopensAt: paused ? (settings?.reopensAt ?? null) : null,
       openedAt: settings?.openedAt ?? null,
@@ -189,6 +215,7 @@ export class StoreManageService {
 
   /** BR-STO-001.4: is `slug` a link this school may take? Its own current link counts as available. */
   async slugAvailability(schoolId: string, slug: string) {
+    await this.operate(schoolId);
     const school = await this.ensureSchoolInOrg(schoolId);
     return this.checkSlug(school.id, slug);
   }
@@ -209,6 +236,7 @@ export class StoreManageService {
 
   /** FR-STO-001.5 / .7: saves the name, description, pickup and link. Only a store that is on has settings. */
   async updateSettings(schoolId: string, input: UpdateStoreSettingsInput) {
+    await this.operate(schoolId);
     const school = await this.ensureSchoolInOrg(schoolId);
     if (!school.storeSettings || school.storeSettings.status === 'OFF') {
       throw new ConflictException(STORE_OFF);
@@ -222,6 +250,7 @@ export class StoreManageService {
     if (input.description !== undefined) data.description = input.description.trim() || null;
     if (input.pickupLocation !== undefined) data.pickupLocation = input.pickupLocation.trim() || null;
     if (input.pickupHours !== undefined) data.pickupHours = input.pickupHours.trim() || null;
+    if (input.notifyManagers !== undefined) data.notifyManagers = input.notifyManagers;
 
     let slug: string | undefined;
     if (input.slug !== undefined) {
@@ -256,6 +285,7 @@ export class StoreManageService {
    * an optional return day) and PAUSED to OPEN. Pausing always keeps open orders in this slice.
    */
   async changeStatus(schoolId: string, input: ChangeStoreStatusInput) {
+    await this.operate(schoolId);
     const school = await this.ensureSchoolInOrg(schoolId);
     const target = input.status;
     const current = effectiveStoreStatus(school.storeSettings);

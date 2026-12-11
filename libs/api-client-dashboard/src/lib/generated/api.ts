@@ -28,6 +28,7 @@ import {
 import type {
   AcceptOrgInvitationInput,
   AddInboxHandlerInput,
+  AddStoreManagerInput,
   AddToCartInput,
   AdminHomeControllerAttentionParams,
   AdminHomeControllerKpisParams,
@@ -203,6 +204,7 @@ import type {
   StartDirectInput,
   StartInboxInput,
   StartTeacherDirectInput,
+  StoreBadge,
   StoreControllerMyStoreCartParams,
   StoreControllerMyStoreOrdersParams,
   StoreControllerStoreCategoriesAdminParams,
@@ -211,6 +213,7 @@ import type {
   StoreControllerStoreProductsAdminParams,
   StoreControllerStoreProductsParams,
   StoreManageControllerSlugAvailabilityParams,
+  StoreManagerPerson,
   StorePublicControllerPublicStoreCategoriesParams,
   StorePublicControllerPublicStoreProductsParams,
   StoreSchoolStatus,
@@ -15323,7 +15326,41 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
   }
 
 /**
- * @summary Switch a school store on (draft) or off
+ * @summary Stores the caller manages and their new orders, for the sidebar
+ */
+ storeManageControllerBadge<TData = StoreBadge>( options?: HttpClientBodyOptions): Observable<TData>;
+ storeManageControllerBadge<TData = StoreBadge>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ storeManageControllerBadge<TData = StoreBadge>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  storeManageControllerBadge<TData = StoreBadge>(
+     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/store/manage/badge`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/store/manage/badge`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/store/manage/badge`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Switch a school store on (draft) or off (administration only)
  */
  storeManageControllerSetEnabled<TData = StoreSchoolStatus>(schoolId: string,
     setStoreEnabledInput: SetStoreEnabledInput, options?: HttpClientBodyOptions): Observable<TData>;
@@ -15512,6 +15549,153 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
     ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
         params: filteredParams,}
+    );
+  }
+
+/**
+ * @summary A school store's managers
+ */
+ storeManageControllerManagersOf<TData = StoreManagerPerson[]>(schoolId: string, options?: HttpClientBodyOptions): Observable<TData>;
+ storeManageControllerManagersOf<TData = StoreManagerPerson[]>(schoolId: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ storeManageControllerManagersOf<TData = StoreManagerPerson[]>(schoolId: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  storeManageControllerManagersOf<TData = StoreManagerPerson[]>(
+    schoolId: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/store/manage/schools/${schoolId}/managers`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/store/manage/schools/${schoolId}/managers`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/store/manage/schools/${schoolId}/managers`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Add a manager to the store (administration only)
+ */
+ storeManageControllerAddManager<TData = StoreManagerPerson[]>(schoolId: string,
+    addStoreManagerInput: AddStoreManagerInput, options?: HttpClientBodyOptions): Observable<TData>;
+ storeManageControllerAddManager<TData = StoreManagerPerson[]>(schoolId: string,
+    addStoreManagerInput: AddStoreManagerInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ storeManageControllerAddManager<TData = StoreManagerPerson[]>(schoolId: string,
+    addStoreManagerInput: AddStoreManagerInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  storeManageControllerAddManager<TData = StoreManagerPerson[]>(
+    schoolId: string,
+    addStoreManagerInput: AddStoreManagerInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/store/manage/schools/${schoolId}/managers`,
+      addStoreManagerInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/store/manage/schools/${schoolId}/managers`,
+      addStoreManagerInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/store/manage/schools/${schoolId}/managers`,
+      addStoreManagerInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Staff and teachers who could manage the store (administration only)
+ */
+ storeManageControllerManagerCandidates<TData = StoreManagerPerson[]>(schoolId: string, options?: HttpClientBodyOptions): Observable<TData>;
+ storeManageControllerManagerCandidates<TData = StoreManagerPerson[]>(schoolId: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ storeManageControllerManagerCandidates<TData = StoreManagerPerson[]>(schoolId: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  storeManageControllerManagerCandidates<TData = StoreManagerPerson[]>(
+    schoolId: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/store/manage/schools/${schoolId}/managers/candidates`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/store/manage/schools/${schoolId}/managers/candidates`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/store/manage/schools/${schoolId}/managers/candidates`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Remove a manager from the store (administration only)
+ */
+ storeManageControllerRemoveManager<TData = StoreManagerPerson[]>(schoolId: string,
+    userId: string, options?: HttpClientBodyOptions): Observable<TData>;
+ storeManageControllerRemoveManager<TData = StoreManagerPerson[]>(schoolId: string,
+    userId: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ storeManageControllerRemoveManager<TData = StoreManagerPerson[]>(schoolId: string,
+    userId: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  storeManageControllerRemoveManager<TData = StoreManagerPerson[]>(
+    schoolId: string,
+    userId: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(
+      `/api/v1/store/manage/schools/${schoolId}/managers/${userId}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(
+      `/api/v1/store/manage/schools/${schoolId}/managers/${userId}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.delete<TData>(
+      `/api/v1/store/manage/schools/${schoolId}/managers/${userId}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
     );
   }
 

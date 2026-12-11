@@ -231,6 +231,7 @@ export * from './storePublicControllerPublicStoreProductsParams';
 export * from './storeSchoolStatus';
 export * from './storeSchoolSummary';
 export * from './storeSettingsView';
+export * from './storeSummary';
 export * from './studentGradesControllerAverageCourseScoreForStudentParams';
 export * from './studentGradesControllerFindByCourseIdParams';
 export * from './studentHealthInput';

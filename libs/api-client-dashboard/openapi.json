@@ -15333,6 +15333,42 @@
         ]
       }
     },
+    "/api/v1/store/manage/schools/{schoolId}/summary": {
+      "get": {
+        "operationId": "StoreManageController_summary",
+        "parameters": [
+          {
+            "name": "schoolId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreSummary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Resumen of a school store: tiles, oldest open orders, low stock and best sellers",
+        "tags": [
+          "store"
+        ]
+      }
+    },
     "/api/v1/store/manage/schools/{schoolId}/settings": {
       "get": {
         "operationId": "StoreManageController_settings",
@@ -17150,6 +17186,10 @@
             "example": "2027-01-08"
           }
         }
+      },
+      "StoreSummary": {
+        "type": "object",
+        "properties": {}
       },
       "StoreSettingsView": {
         "type": "object",

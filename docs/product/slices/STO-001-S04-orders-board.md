@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.10 (board, detail, move forward, undo, cancel), .11 (ready and cancelled notifications; new order gains the number) · BR .9, .10 (stock back, reason, card refund mark), .16 (order number and pickup code), .11 (guarded stock at checkout, part) |
-| **Status** | In review |
+| **Status** | Done |
 | **Branch** | `feat/STO-001-S04-orders-board` |
 | **Estimate** | 3 days |
 

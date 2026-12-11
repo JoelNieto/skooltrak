@@ -178,13 +178,13 @@ Components: `libs/ui` primitives only (cards, pill badges, switch, segmented con
 | [STO-001-S01](../slices/STO-001-S01-store-switch-per-school.md) | Store switch per school: Tiendas page, on/off, families only see open stores | .1 .2 .3 · BR .1 .2 .3 .7 | Done |
 | [STO-001-S02](../slices/STO-001-S02-activation-assistant.md) | Activation assistant, draft/open/pause, Configuración, link editor | .4 .5 .6 .7 (.20 banner) · BR .4 .5 .6 | Done |
 | [STO-001-S03](../slices/STO-001-S03-store-managers.md) | Store managers per school (`OPERATE_STORE`, `StoreManager`), Encargados step, new-order notification and badge | .8 (.5 .7 .11 parts) · BR .1 .8 .18 | Done |
-| [STO-001-S04](../slices/STO-001-S04-orders-board.md) | Orders board, status rules with undo, cancel with stock back, order numbers and pickup code, ready/cancel notifications (Resumen moved to S13; child, group and printing to S08) | .10 .11 · BR .9 .10 .16 (.11 part) | In review |
+| [STO-001-S04](../slices/STO-001-S04-orders-board.md) | Orders board, status rules with undo, cancel with stock back, order numbers and pickup code, ready/cancel notifications (Resumen moved to S13; child, group and printing to S08) | .10 .11 · BR .9 .10 .16 (.11 part) | Done |
 | STO-001-S05 | Products and inventory redesign (table, stock per size, visibility, editor) | .12 .13 · BR .11 .18 .20 | Proposed |
 | STO-001-S06 | Uniforms and supplies starter template | .14 · BR .20 | Proposed |
 | STO-001-S07 | Web storefront redesign: catalog, product, cart, Mis pedidos, paused store | .15 .19 .20 · BR .11 .12 .19 | Proposed |
 | STO-001-S08 | Buy for a child, delivery per child (classroom/pickup, with its switch in Entrega y pago), pickup code | .16 .17 · BR .12 .13 .16 | Proposed |
-| STO-001-S09 | Charge to the family account, with its switch in Entrega y pago (replaces FIN-001-S10) | .18 .21 · BR .14 .15 .10 | Proposed |
+| STO-001-S09 | Charge to the family account, with its switch in Entrega y pago (replaces FIN-001-S10), and the Resumen tile for the amount owed (from S13) | .18 .21 (.9 part) · BR .14 .15 .10 | Proposed |
 | STO-001-S10 | Digital products and ticket codes | .22 · BR .17 | Proposed |
 | STO-001-S11 | Mobile: store home, product page, Mis pedidos (read) | .23 (browse) | Proposed |
 | STO-001-S12 | Mobile: cart, checkout, confirmation | .23 (buy) | Proposed |
-| STO-001-S13 | Resumen: KPIs, oldest open orders with a one-step action, low stock, best sellers; managers land on it (split from S04 on 2026-12-10; built right after S04; family-account amount once S09 ships) | .9 · BR .18 | Proposed |
+| [STO-001-S13](../slices/STO-001-S13-resumen.md) | Resumen: KPIs, oldest open orders with a one-step action, low stock, best sellers; stores land on it (split from S04 on 2026-12-10; built right after S04; family-account amount moves to S09) | .9 · BR .18 | Ready |

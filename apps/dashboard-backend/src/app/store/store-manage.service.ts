@@ -32,6 +32,7 @@ import {
   SLUG_TAKEN,
   STORE_OFF,
 } from './store-settings';
+import { schoolStoreRange } from './store-summary';
 
 /** FR-STO-001.1 / .2: which schools of the organization have a store, and switching it on or off. */
 @Injectable({ scope: Scope.REQUEST })
@@ -86,6 +87,7 @@ export class StoreManageService {
         shortName: true,
         logo: true,
         slug: true,
+        timezone: true,
         storeSettings: { select: { status: true, reopensAt: true } },
         storeManagers: {
           orderBy: { createdAt: 'asc' },
@@ -96,11 +98,15 @@ export class StoreManageService {
     });
     const schoolIds = schools.map((s) => s.id);
     const now = new Date();
-    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    // STO-001-S13: each school's own month, the one Resumen counts.
+    const monthOr = schools.map((s) => ({
+      schoolId: s.id,
+      createdAt: { gte: schoolStoreRange(now, s.timezone).monthStart },
+    }));
     const [month, open] = await Promise.all([
       this.prisma.storeOrder.groupBy({
         by: ['schoolId'],
-        where: { schoolId: { in: schoolIds }, createdAt: { gte: monthStart }, status: { not: 'CANCELLED' } },
+        where: { OR: monthOr, status: { not: 'CANCELLED' } },
         _count: { _all: true },
       }),
       this.prisma.storeOrder.groupBy({

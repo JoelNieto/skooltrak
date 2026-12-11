@@ -138,11 +138,15 @@ function world() {
     },
     storeOrder: {
       groupBy: jest.fn(async ({ where }: any) => {
-        const monthStart = where.createdAt?.gte as Date | undefined;
         const counts = new Map<string, number>();
         for (const o of orders) {
-          if (!where.schoolId.in.includes(o.schoolId)) continue;
-          if (monthStart && o.createdAt < monthStart) continue;
+          // STO-001-S13: the month is each school's own, so the filter is an OR of (school, month start).
+          if (where.OR) {
+            const hit = where.OR.some(
+              (alt: any) => alt.schoolId === o.schoolId && (!alt.createdAt || o.createdAt >= alt.createdAt.gte),
+            );
+            if (!hit) continue;
+          } else if (!where.schoolId.in.includes(o.schoolId)) continue;
           if (where.status?.not && o.status === where.status.not) continue;
           if (where.status?.in && !where.status.in.includes(o.status)) continue;
           counts.set(o.schoolId, (counts.get(o.schoolId) ?? 0) + 1);

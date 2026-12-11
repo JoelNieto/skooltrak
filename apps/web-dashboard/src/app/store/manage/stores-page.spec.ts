@@ -137,7 +137,7 @@ describe('StoresPage (STO-001-S01)', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it('sends a manager of exactly one store to its Configuración (STO-001-S03)', async () => {
+  it('sends a manager of exactly one store through the entry, which lands on Resumen (STO-001-S03, S13)', async () => {
     await render([rows[0]], false);
     expect(navigate).toHaveBeenCalledWith(['/store/manage', 's1'], { replaceUrl: true });
   });

@@ -135,10 +135,12 @@ async function parentNotifications(request: APIRequestContext, type: string) {
 }
 
 test.describe('The board', () => {
-  test('Sofía lands on Pedidos with both orders under Nuevos; search finds T-0002 @FR-STO-001.10', async ({ browser }) => {
+  test('Sofía opens Pedidos from Resumen with both orders under Nuevos; search finds T-0002 @FR-STO-001.10', async ({ browser }) => {
     await asSofia(browser, async (page) => {
       await page.goto('/home');
       await page.getByRole('navigation').getByRole('link', { name: /^Tienda/ }).click();
+      await expect(page).toHaveURL(/\/store\/manage\/[^/]+\/resumen$/);
+      await page.getByTestId('tab-pedidos').click();
       await expect(page).toHaveURL(/\/store\/manage\/[^/]+\/pedidos$/);
 
       for (const [n, total] of [

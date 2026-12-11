@@ -219,6 +219,7 @@ import type {
   StoreSchoolStatus,
   StoreSchoolSummary,
   StoreSettingsView,
+  StoreSummary,
   StudentGradesControllerAverageCourseScoreForStudentParams,
   StudentGradesControllerFindByCourseIdParams,
   StudentHealthInput,
@@ -15435,6 +15436,40 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
     return this.http.post<TData>(
       `/api/v1/store/manage/schools/${schoolId}/status`,
       changeStoreStatusInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Resumen of a school store: tiles, oldest open orders, low stock and best sellers
+ */
+ storeManageControllerSummary<TData = StoreSummary>(schoolId: string, options?: HttpClientBodyOptions): Observable<TData>;
+ storeManageControllerSummary<TData = StoreSummary>(schoolId: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ storeManageControllerSummary<TData = StoreSummary>(schoolId: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  storeManageControllerSummary<TData = StoreSummary>(
+    schoolId: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/store/manage/schools/${schoolId}/summary`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/store/manage/schools/${schoolId}/summary`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/store/manage/schools/${schoolId}/summary`,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

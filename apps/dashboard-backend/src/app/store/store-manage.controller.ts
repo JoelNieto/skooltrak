@@ -13,8 +13,10 @@ import {
   StoreSchoolSummary,
   StoreSettingsView,
 } from './entities/store-school-summary.entity';
+import { StoreSummary } from './entities/store-summary.entity';
 import { StoreManageService } from './store-manage.service';
 import { StoreManagersService } from './store-managers.service';
+import { StoreSummaryService } from './store-summary.service';
 
 /**
  * Tiendas: the schools with their store, the on/off switch (STO-001-S01), the settings (S02) and the managers (S03).
@@ -29,6 +31,7 @@ export class StoreManageController {
   constructor(
     private readonly manage: StoreManageService,
     private readonly managers: StoreManagersService,
+    private readonly summaryService: StoreSummaryService,
   ) {}
 
   @Get('schools')
@@ -58,6 +61,13 @@ export class StoreManageController {
   @ApiOkResponse({ type: StoreSchoolStatus })
   changeStatus(@Param('schoolId') schoolId: string, @Body() input: ChangeStoreStatusInput) {
     return this.manage.changeStatus(schoolId, input);
+  }
+
+  @Get('schools/:schoolId/summary')
+  @ApiOperation({ summary: 'Resumen of a school store: tiles, oldest open orders, low stock and best sellers' })
+  @ApiOkResponse({ type: StoreSummary })
+  summary(@Param('schoolId') schoolId: string) {
+    return this.summaryService.summary(schoolId);
   }
 
   @Get('schools/:schoolId/settings')

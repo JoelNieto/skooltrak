@@ -101,6 +101,40 @@ export type StoreOrderDetail = {
   }[];
 };
 
+/** One of the oldest open orders of Resumen, with its next steps (STO-001-S13). */
+export type StoreSummaryOrder = {
+  id: string;
+  number: number;
+  numberLabel: string;
+  buyer: { id: string; name: string };
+  total: number;
+  status: StoreOrderStatusValue;
+  paymentStatus: StorePaymentStatusValue;
+  createdAt: string;
+  actions: { forward: StoreOrderStatusValue | null; undo: StoreOrderStatusValue | null; cancel: boolean };
+};
+
+/** `GET /api/v1/store/manage/schools/:id/summary` (STO-001-S13 FR .9). */
+export type StoreSummary = {
+  schoolId: string;
+  schoolName: string;
+  status: StoreStatus;
+  currencyCode: string | null;
+  tiles: {
+    toPrepare: number;
+    newSinceYesterday: number;
+    ready: number;
+    deliveredToday: number;
+    salesTotal: number;
+    salesOrders: number;
+    salesPaid: number;
+  };
+  oldestOpen: StoreSummaryOrder[];
+  lowStock: { productId: string; productName: string; variantLabel: string; stock: number }[];
+  lowStockMore: boolean;
+  bestSellers: { productId: string; productName: string; units: number; amount: number }[];
+};
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = any;
 
@@ -272,6 +306,10 @@ export class StoreApiService {
       `/api/v1/store/manage/schools/${encodeURIComponent(schoolId)}/status`,
       { status, ...extra },
     );
+  }
+
+  storeSummary(schoolId: string): Observable<StoreSummary> {
+    return this.http.get<StoreSummary>(`/api/v1/store/manage/schools/${encodeURIComponent(schoolId)}/summary`);
   }
 
   storeSettings(schoolId: string): Observable<StoreSettingsView> {

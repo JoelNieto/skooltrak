@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.1, .2, .3 · BR-STO-001.1, .2, .3, .7 |
-| **Status** | In review |
+| **Status** | Done |
 | **Branch** | `feat/STO-001-S01-store-switch-per-school` |
 | **Estimate** | 2–3 days |
 

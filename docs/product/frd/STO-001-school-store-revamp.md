@@ -5,7 +5,7 @@
 | **Status** | Draft |
 | **Context** | STO — School Store (see [capabilities](../capabilities.md#sto-school-store)) |
 | **Owner** | Joel |
-| **Last updated** | 2026-12-09 |
+| **Last updated** | 2026-12-10 |
 | **Related** | Design: [Skooltrak · Tienda escolar (rediseño)](https://claude.ai/artifact/UrG9VGCHEBea15zqWFn9vB) · [FIN-001](FIN-001-financing-module.md) (takes over FR-FIN-001.20 / FIN-001-S10, store orders in the family ledger) · [MOB-003](MOB-003-family-mobile-experience.md) (family app) · [COM-004](COM-004-parent-initiated-messages.md) (per-school handler pattern) · code: `apps/dashboard-backend/src/app/store/`, `apps/web-dashboard/src/app/store/` · outdated plan: `.cursor/plans/school_online_store_db85cb35.plan.md` (GraphQL / `web-store` remote; superseded by this FRD) |
 
 ## 1. Problem & outcome
@@ -175,10 +175,10 @@ Components: `libs/ui` primitives only (cards, pill badges, switch, segmented con
 ## 11. Slices
 | Slice | Title | FRs | Status |
 |---|---|---|---|
-| [STO-001-S01](../slices/STO-001-S01-store-switch-per-school.md) | Store switch per school: Tiendas page, on/off, families only see open stores | .1 .2 .3 · BR .1 .2 .3 .7 | In review |
-| [STO-001-S02](../slices/STO-001-S02-activation-assistant.md) | Activation assistant, draft/open/pause, Configuración, link editor | .4 .5 .6 .7 (.20 banner) · BR .4 .5 .6 | In review |
-| [STO-001-S03](../slices/STO-001-S03-store-managers.md) | Store managers per school (`OPERATE_STORE`, `StoreManager`), Encargados step, new-order notification and badge | .8 (.5 .7 .11 parts) · BR .1 .8 .18 | In review |
-| STO-001-S04 | Orders board, status rules, order numbers, ready/cancel notifications, Resumen | .9 .10 .11 · BR .9 .10 .16 .18 | Proposed |
+| [STO-001-S01](../slices/STO-001-S01-store-switch-per-school.md) | Store switch per school: Tiendas page, on/off, families only see open stores | .1 .2 .3 · BR .1 .2 .3 .7 | Done |
+| [STO-001-S02](../slices/STO-001-S02-activation-assistant.md) | Activation assistant, draft/open/pause, Configuración, link editor | .4 .5 .6 .7 (.20 banner) · BR .4 .5 .6 | Done |
+| [STO-001-S03](../slices/STO-001-S03-store-managers.md) | Store managers per school (`OPERATE_STORE`, `StoreManager`), Encargados step, new-order notification and badge | .8 (.5 .7 .11 parts) · BR .1 .8 .18 | Done |
+| [STO-001-S04](../slices/STO-001-S04-orders-board.md) | Orders board, status rules with undo, cancel with stock back, order numbers and pickup code, ready/cancel notifications (Resumen moved to S13; child, group and printing to S08) | .10 .11 · BR .9 .10 .16 (.11 part) | Ready |
 | STO-001-S05 | Products and inventory redesign (table, stock per size, visibility, editor) | .12 .13 · BR .11 .18 .20 | Proposed |
 | STO-001-S06 | Uniforms and supplies starter template | .14 · BR .20 | Proposed |
 | STO-001-S07 | Web storefront redesign: catalog, product, cart, Mis pedidos, paused store | .15 .19 .20 · BR .11 .12 .19 | Proposed |
@@ -187,3 +187,4 @@ Components: `libs/ui` primitives only (cards, pill badges, switch, segmented con
 | STO-001-S10 | Digital products and ticket codes | .22 · BR .17 | Proposed |
 | STO-001-S11 | Mobile: store home, product page, Mis pedidos (read) | .23 (browse) | Proposed |
 | STO-001-S12 | Mobile: cart, checkout, confirmation | .23 (buy) | Proposed |
+| STO-001-S13 | Resumen: KPIs, oldest open orders with a one-step action, low stock, best sellers; managers land on it (split from S04 on 2026-12-10; built right after S04; family-account amount once S09 ships) | .9 · BR .18 | Proposed |

@@ -177,12 +177,18 @@ export const data = {
    * T-0001 is the oldest. That is 4 open orders. `annex` is a second school of the same organization with no store
    * (Apagada); it has no students, so no other spec's counts move. The specs switch these stores
    * (one only at a time, `store-switch.spec.ts` runs serially and puts them back).
+   *
+   * STO-001-S05: two categories, `categories.uniformes` (sort order 0: Polo E2E and Gorra E2E) and
+   * `categories.utiles` (sort order 1: Medias E2E), both visible. `hidden` (Bufanda E2E) has no category.
+   * `unpriced` (Medias E2E) is hidden, has no price (0) and 20 units, so it is never low on stock or sold out.
    */
   store: {
     slug: 'colegio-e2e',
+    categories: { uniformes: 'Uniformes', utiles: 'Útiles' },
     product: { name: 'Polo E2E', price: 12.5, size: 'M', stock: 3 },
     gorra: { name: 'Gorra E2E', price: 8, size: 'Única', stock: 0 },
     hidden: { name: 'Bufanda E2E', price: 6, size: 'Única', stock: 0 },
+    unpriced: { name: 'Medias E2E', price: 0, size: 'Única', stock: 20 },
     openOrder: { quantity: 1, number: 1, pickupCode: '4821' },
     secondOrder: { quantity: 2, number: 2, pickupCode: '7306' },
     preparingOrder: { quantity: 1, number: 3, pickupCode: '1157' },

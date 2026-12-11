@@ -202,7 +202,7 @@ describe('StoreSummaryPage (STO-001-S13)', () => {
 
   it('offers Ver productos when more sizes are running low', async () => {
     const f = await render(summary({ lowStockMore: true }));
-    expect(q(f, 'see-products')?.getAttribute('href')).toBe('/store/colegio-e2e/admin/products');
+    expect(q(f, 'see-products')?.getAttribute('href')).toBe('/store/manage/s1/productos');
   });
 
   it('lists the best sellers with units and amount', async () => {

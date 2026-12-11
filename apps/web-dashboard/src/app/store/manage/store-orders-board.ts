@@ -48,11 +48,7 @@ const COLUMNS: Column[] = [
           description="Vuelve a Tiendas y elige uno de tus colegios."
         />
       } @else {
-        <app-store-office-tabs
-          [schoolId]="schoolId()"
-          [slug]="settings.hasValue() ? settings.value().slug : null"
-          current="pedidos"
-        />
+        <app-store-office-tabs [schoolId]="schoolId()" current="pedidos" />
         <div class="mb-4 max-w-sm">
           <input
             uiInput
@@ -94,7 +90,7 @@ export default class StoreOrdersBoard {
   protected readonly tick = signal(0);
   protected readonly selectedId = signal<string | null>(null);
 
-  /** For the school's name and the store link of *Productos*; 403 means this isn't the caller's school. */
+  /** For the school's name; 403 means this isn't the caller's school. */
   protected readonly settings = rxResource({
     params: () => ({ id: this.schoolId() }),
     stream: ({ params }) => this.#api.storeSettings(params.id),

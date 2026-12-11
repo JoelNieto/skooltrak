@@ -500,30 +500,53 @@ async function seedFixtures(databaseUrl: string) {
  * T-0002, Nuevo) and since S13 Gorra E2E (0 units), a hidden product (inactive, 0 units) and four more orders of
  * this month: T-0003 Preparando, T-0004 Listo, T-0005 Entregado (today, paid) and T-0006 Cancelado. They are created
  * in number order, so T-0001 is the oldest; the school's order sequence is at 6. Stock isn't moved by the seed.
+ * Since S05 there are two categories: Uniformes (0: Polo and Gorra) and Útiles (1: Medias E2E, hidden, no price, 20
+ * units); Bufanda E2E has none.
  */
 async function seedStore(prisma: PrismaClient, schoolId: string, parentUserId: string) {
-  const { product, gorra, hidden, openOrder, secondOrder, preparingOrder, readyOrder, deliveredOrder, cancelledOrder } =
-    data.store;
+  const {
+    product,
+    gorra,
+    hidden,
+    unpriced,
+    categories,
+    openOrder,
+    secondOrder,
+    preparingOrder,
+    readyOrder,
+    deliveredOrder,
+    cancelledOrder,
+  } = data.store;
   await prisma.storeSettings.create({ data: { schoolId, status: 'OPEN', orderSequence: data.store.orderSequence } });
+  const uniformes = await prisma.storeCategory.create({
+    data: { schoolId, name: categories.uniformes, sortOrder: 0 },
+  });
+  const utiles = await prisma.storeCategory.create({ data: { schoolId, name: categories.utiles, sortOrder: 1 } });
+  const seededAt = new Date();
   const created = await prisma.storeProduct.create({
     data: {
       schoolId,
+      categoryId: uniformes.id,
       name: product.name,
       price: product.price,
+      firstVisibleAt: seededAt,
       variants: { create: [{ label: product.size, stock: product.stock, sortOrder: 0 }] },
     },
     include: { variants: true },
   });
   for (const extra of [
-    { ...gorra, active: true },
-    { ...hidden, active: false },
+    { ...gorra, active: true, categoryId: uniformes.id },
+    { ...hidden, active: false, categoryId: null },
+    { ...unpriced, active: false, categoryId: utiles.id },
   ]) {
     await prisma.storeProduct.create({
       data: {
         schoolId,
+        categoryId: extra.categoryId,
         name: extra.name,
         price: extra.price,
         active: extra.active,
+        firstVisibleAt: extra.active ? seededAt : null,
         variants: { create: [{ label: extra.size, stock: extra.stock, sortOrder: 0 }] },
       },
     });

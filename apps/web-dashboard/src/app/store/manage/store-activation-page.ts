@@ -122,16 +122,9 @@ import { StoreManagersField } from './store-managers-field';
                   <p class="text-sm text-ink-muted">
                     Tu tienda empieza vacía. Agrega productos desde su administración y ábrela cuando esté lista.
                   </p>
-                  @if (v.slug) {
-                    <a
-                      uiButton
-                      variant="secondary"
-                      class="self-start"
-                      [routerLink]="['/store', v.slug, 'admin', 'products']"
-                    >
-                      Agregar productos
-                    </a>
-                  }
+                  <a uiButton variant="secondary" class="self-start" [routerLink]="['/store/manage', v.schoolId, 'productos']">
+                    Agregar productos
+                  </a>
                   @if (v.missing.length) {
                     <div uiAlert tone="warning" data-testid="open-missing">
                       <ui-icon name="circle-alert" />

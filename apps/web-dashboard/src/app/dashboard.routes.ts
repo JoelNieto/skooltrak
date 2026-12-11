@@ -156,6 +156,7 @@ export const DASHBOARD_ROUTES: Route[] = [
                   { path: 'activar', loadComponent: () => import('./store/manage/store-activation-page') },
                   { path: 'resumen', loadComponent: () => import('./store/manage/store-summary-page') },
                   { path: 'pedidos', loadComponent: () => import('./store/manage/store-orders-board') },
+                  { path: 'productos', loadComponent: () => import('./store/manage/store-products-page') },
                   { path: 'configuracion', loadComponent: () => import('./store/manage/store-settings-page') },
                 ],
               },

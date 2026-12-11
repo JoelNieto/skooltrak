@@ -158,11 +158,14 @@ export default class ProductForm {
     },
   });
 
+  /** From the admin list: the catalog endpoint leaves out hidden products and those of a hidden category. */
   private product = rxResource({
-    params: () => ({ id: this.id() }),
+    params: () => ({ id: this.id(), schoolId: this.school.currentSchoolId() }),
     stream: ({ params }) => {
-      if (!params.id) return of(null);
-      return this.api.storeProduct(params.id).pipe(map((p) => p ?? null));
+      if (!params.id || !params.schoolId) return of(null);
+      return this.api
+        .storeProductsAdmin(params.schoolId)
+        .pipe(map((rows) => rows.find((p) => p.id === params.id) ?? null));
     },
   });
 

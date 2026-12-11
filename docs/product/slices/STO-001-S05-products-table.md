@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.12 · BR .20, .11 (hidden product or category not buyable; 409 instead of 403 in the cart), .18 (`firstVisibleAt` for the *Nuevo* badge, stock words) |
-| **Status** | In review |
+| **Status** | Done |
 | **Branch** | `feat/STO-001-S05-products-table` |
 | **Estimate** | 2–3 days |
 

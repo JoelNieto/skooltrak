@@ -1,9 +1,11 @@
 import { $Enums, Prisma } from '@generated/prisma';
-import { ForbiddenException, Injectable, NotFoundException, Scope } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, NotFoundException, Optional, Scope } from '@nestjs/common';
 import { REQUEST } from '@nestjs/core';
 import { Inject } from '@nestjs/common';
 import { Request } from 'express';
+import { notifyStoreOrderNew } from '../notifications/store-notifications';
 import { PrismaService } from '../prisma.service';
+import { PushService } from '../push/push.service';
 import { AddToCartInput } from './dto/add-to-cart.input';
 import { CheckoutStoreInput } from './dto/checkout-store.input';
 import { CreateStoreCategoryInput } from './dto/create-store-category.input';
@@ -13,7 +15,7 @@ import { UpdateCartItemInput } from './dto/update-cart-item.input';
 import { UpdateStoreCategoryInput } from './dto/update-store-category.input';
 import { UpdateStoreOrderStatusInput } from './dto/update-store-order-status.input';
 import { UpdateStoreProductInput } from './dto/update-store-product.input';
-import { assertStoreAvailable, StoreCaller } from './store-access';
+import { assertCanOperate, assertStoreAvailable, StoreCaller } from './store-access';
 
 const variantOrder = { sortOrder: 'asc' as const };
 
@@ -41,10 +43,18 @@ const orderInclude = {
 
 @Injectable({ scope: Scope.REQUEST })
 export class StoreService {
+  private readonly logger = new Logger(StoreService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     @Inject(REQUEST) private readonly request: Request,
+    @Optional() private readonly push?: PushService,
   ) {}
+
+  /** STO-001-S03 BR .8: admins, or a manager of that school; 403 otherwise. */
+  private operate(schoolId: string) {
+    return assertCanOperate(this.prisma, this.ctx, schoolId);
+  }
 
   private get ctx() {
     return this.request.user as StoreCaller & {
@@ -66,17 +76,6 @@ export class StoreService {
     return id;
   }
 
-  private async ensureSchoolInOrg(schoolId: string) {
-    const school = await this.prisma.school.findFirst({
-      where: { id: schoolId, organizationId: this.orgId },
-      select: { id: true },
-    });
-    if (!school) {
-      throw new ForbiddenException('Escuela no encontrada o sin acceso.');
-    }
-    return school;
-  }
-
   private async ensureProductInOrg(productId: string) {
     const product = await this.prisma.storeProduct.findFirst({
       where: {
@@ -93,7 +92,7 @@ export class StoreService {
 
   // --- Categories (admin) ---
   async createCategory(input: CreateStoreCategoryInput) {
-    await this.ensureSchoolInOrg(input.schoolId);
+    await this.operate(input.schoolId);
     return this.prisma.storeCategory.create({
       data: {
         schoolId: input.schoolId,
@@ -112,6 +111,7 @@ export class StoreService {
       },
     });
     if (!existing) throw new NotFoundException('Categoría no encontrada.');
+    await this.operate(existing.schoolId);
     return this.prisma.storeCategory.update({
       where: { id: input.id },
       data: {
@@ -128,6 +128,7 @@ export class StoreService {
       where: { id, school: { organizationId: this.orgId } },
     });
     if (!existing) throw new NotFoundException('Categoría no encontrada.');
+    await this.operate(existing.schoolId);
     await this.prisma.storeCategory.delete({ where: { id } });
     return true;
   }
@@ -144,7 +145,8 @@ export class StoreService {
     });
   }
 
-  storeCategoriesAdmin(schoolId: string) {
+  async storeCategoriesAdmin(schoolId: string) {
+    await this.operate(schoolId);
     return this.prisma.storeCategory.findMany({
       where: {
         schoolId,
@@ -191,7 +193,8 @@ export class StoreService {
     return p;
   }
 
-  storeProductsAdmin(schoolId: string) {
+  async storeProductsAdmin(schoolId: string) {
+    await this.operate(schoolId);
     return this.prisma.storeProduct.findMany({
       where: {
         schoolId,
@@ -203,7 +206,7 @@ export class StoreService {
   }
 
   async createProduct(input: CreateStoreProductInput) {
-    await this.ensureSchoolInOrg(input.schoolId);
+    await this.operate(input.schoolId);
     if (input.categoryId) {
       const cat = await this.prisma.storeCategory.findFirst({
         where: { id: input.categoryId, schoolId: input.schoolId },
@@ -237,6 +240,7 @@ export class StoreService {
       include: { variants: true },
     });
     if (!existing) throw new NotFoundException('Producto no encontrado.');
+    await this.operate(existing.schoolId);
     if (input.categoryId !== undefined && input.categoryId !== null) {
       const cat = await this.prisma.storeCategory.findFirst({
         where: { id: input.categoryId, schoolId: existing.schoolId },
@@ -296,6 +300,7 @@ export class StoreService {
       where: { id, school: { organizationId: this.orgId } },
     });
     if (!existing) throw new NotFoundException('Producto no encontrado.');
+    await this.operate(existing.schoolId);
     await this.prisma.storeProduct.delete({ where: { id } });
     return true;
   }
@@ -442,7 +447,17 @@ export class StoreService {
       });
       return created;
     });
+    await this.notifyNewOrder(order.id);
     return order;
+  }
+
+  /** STO-001-S03 FR .11: tell the store's managers. A failure is logged and never fails the checkout. */
+  private async notifyNewOrder(orderId: string): Promise<void> {
+    try {
+      await notifyStoreOrderNew(this.prisma as never, orderId, this.push);
+    } catch (error) {
+      this.logger.error(`Order ${orderId}: manager notification failed: ${(error as Error).message}`);
+    }
   }
 
   async processPayment(input: ProcessStorePaymentInput) {
@@ -505,7 +520,8 @@ export class StoreService {
     return order;
   }
 
-  storeOrdersAdmin(schoolId: string) {
+  async storeOrdersAdmin(schoolId: string) {
+    await this.operate(schoolId);
     return this.prisma.storeOrder.findMany({
       where: {
         schoolId,
@@ -524,6 +540,7 @@ export class StoreService {
       },
     });
     if (!order) throw new NotFoundException('Pedido no encontrado.');
+    await this.operate(order.schoolId);
     return this.prisma.storeOrder.update({
       where: { id: input.orderId },
       data: { status: input.status },

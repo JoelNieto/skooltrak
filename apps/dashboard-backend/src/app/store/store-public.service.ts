@@ -1,4 +1,4 @@
-import { $Enums } from '@generated/prisma';
+import { $Enums, Prisma } from '@generated/prisma';
 import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { REQUEST } from '@nestjs/core';
 import { Request } from 'express';
@@ -7,6 +7,8 @@ import { SchoolsService } from '../schools/schools.service';
 import {
   assertStoreAvailable,
   effectiveStoreStatus,
+  isStoreAdmin,
+  isStoreManagerOf,
   STORE_UNAVAILABLE,
   StoreCaller,
   visibleStoreStatuses,
@@ -35,13 +37,27 @@ export class StorePublicService {
     return id;
   }
 
-  /** BR-STO-001.3: the caller's organization's OPEN/PAUSED stores, plus DRAFT ones for admins. */
+  /** BR-STO-001.3: OPEN/PAUSED stores, plus DRAFT ones for admins and for the school's managers (S03). */
+  private visibleStore(): Prisma.SchoolWhereInput {
+    const statuses = visibleStoreStatuses(this.caller);
+    const userId = this.caller?.userId;
+    return {
+      OR: [
+        { storeSettings: { is: { status: { in: statuses } } } },
+        ...(userId && !statuses.includes('DRAFT')
+          ? [{ storeSettings: { is: { status: 'DRAFT' as const } }, storeManagers: { some: { userId } } }]
+          : []),
+      ],
+    };
+  }
+
+  /** BR-STO-001.3: the caller's organization's OPEN/PAUSED stores, plus DRAFT ones for admins and managers. */
   async publicSchoolsDirectory() {
     const rows = await this.prisma.school.findMany({
       where: {
         organizationId: this.orgId,
         slug: { not: null },
-        storeSettings: { is: { status: { in: visibleStoreStatuses(this.caller) } } },
+        ...this.visibleStore(),
       },
       select: { id: true, name: true, slug: true, currencyCode: true, logo: true },
       orderBy: { name: 'asc' },
@@ -63,7 +79,7 @@ export class StorePublicService {
       where: {
         slug,
         organizationId: this.orgId,
-        storeSettings: { is: { status: { in: visibleStoreStatuses(this.caller) } } },
+        ...this.visibleStore(),
       },
       select: {
         id: true,
@@ -85,6 +101,8 @@ export class StorePublicService {
       currencyCode: school.currencyCode,
       logoUrl,
       store: this.storefront(school.storeSettings),
+      // STO-001-S03: the storefront shows *Administrar tienda* to admins and to the school's managers.
+      canOperate: isStoreAdmin(this.caller) || (await isStoreManagerOf(this.prisma, this.caller, school.id)),
     };
   }
 

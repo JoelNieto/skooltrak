@@ -2,7 +2,7 @@ import { BadgeTone, UiIconName } from '#/ui';
 import { HttpClient } from '@angular/common/http';
 import { computed, inject, Injectable } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { map, of, switchMap, timer } from 'rxjs';
+import { catchError, map, of, switchMap, timer } from 'rxjs';
 import { ADMIN_NAV } from '../admin/admin-nav';
 import Auth from '../auth/auth';
 import { CommunicationApi } from '../communication/communication-api';
@@ -28,6 +28,30 @@ export type NavPage = {
   /** The section it lives in, to tell apart "Cursos" in the menu from "Cursos" in Administración. */
   context?: string;
 };
+
+/** STO-001-S03 BR .18: what `GET /api/v1/store/manage/badge` answers. */
+export type StoreBadge = { schools: number; newOrders: number };
+
+/**
+ * STO-001-S03: the *Tienda* item. Admins (`MANAGE_STORE`) and managers (`OPERATE_STORE` with at least one store)
+ * go to Tiendas with the count of new orders; everyone else gets the buyer item while the school's store is on.
+ */
+export function storeNavItem(input: {
+  canManage: boolean;
+  canOperate: boolean;
+  badge: StoreBadge | undefined;
+  storeVisible: boolean;
+  buyerLink: string[];
+  cart: number;
+}): NavItem | null {
+  const manager = input.canOperate && (input.badge?.schools ?? 0) > 0;
+  if (input.canManage || manager) {
+    return { label: 'Tienda', icon: 'store', link: ['/store', 'manage'], count: input.badge?.newOrders, tone: 'new' };
+  }
+  return input.storeVisible
+    ? { label: 'Tienda', icon: 'store', link: input.buyerLink, count: input.cart, tone: 'action' }
+    : null;
+}
 
 /**
  * The pages the signed-in user may open: one list behind both the sidebar and the command palette
@@ -68,6 +92,19 @@ export class NavPages {
     },
   });
 
+  /** STO-001-S03 BR .18: the stores the caller manages and their new orders (admins and managers only). */
+  readonly #storeBadge = rxResource({
+    params: () => ({ enabled: this.#auth.hasPermission('MANAGE_STORE') || this.#auth.hasPermission('OPERATE_STORE') }),
+    stream: ({ params }) =>
+      params.enabled
+        ? timer(0, 120000).pipe(
+            switchMap(() =>
+              this.#http.get<StoreBadge>('/api/v1/store/manage/badge').pipe(catchError(() => of(undefined))),
+            ),
+          )
+        : of(undefined),
+  });
+
   /** Finance staff: admins, or staff holding VIEW_FINANCIALS (parents see their own account instead). */
   readonly #isFinanceStaff = computed(
     () =>
@@ -98,12 +135,17 @@ export class NavPages {
       ...(can('VIEW_TEACHERS') ? [{ label: 'Docentes', icon: 'school', link: 'teachers' } as NavItem] : []),
       ...(can('VIEW_ASSIGNMENTS') ? [{ label: 'Asignaciones', icon: 'bookmark', link: 'assignments' } as NavItem] : []),
       ...(can('VIEW_CLASS_GROUPS') ? [{ label: 'Grupos', icon: 'users', link: 'groups' } as NavItem] : []),
-      // Admins reach every school's store from Tiendas (STO-001-S01); families only where it is open.
-      ...(can('MANAGE_STORE')
-        ? [{ label: 'Tienda', icon: 'store', link: ['/store', 'manage'] } as NavItem]
-        : this.#storeVisible()
-          ? [{ label: 'Tienda', icon: 'store', link: this.#storeLink(), count: cart, tone: 'action' } as NavItem]
-          : []),
+      // Admins and managers reach their stores from Tiendas (STO-001-S01, S03); families only where it is open.
+      ...[
+        storeNavItem({
+          canManage: can('MANAGE_STORE'),
+          canOperate: can('OPERATE_STORE'),
+          badge: this.#storeBadge.hasValue() ? this.#storeBadge.value() : undefined,
+          storeVisible: this.#storeVisible(),
+          buyerLink: this.#storeLink(),
+          cart,
+        }),
+      ].filter((i): i is NavItem => !!i),
       ...(can('COMMUNICATION_VIEW')
         ? [
             {

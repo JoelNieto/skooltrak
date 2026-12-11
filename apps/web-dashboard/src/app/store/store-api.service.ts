@@ -15,7 +15,12 @@ export type StoreSchoolRow = {
   reopensAt: string | null;
   ordersThisMonth: number;
   openOrders: number;
+  /** Names of the store's managers (STO-001-S03). */
+  managers: string[];
 };
+
+/** A person who manages (or could manage) a store (STO-001-S03). `email` only comes for admins. */
+export type StoreManagerPerson = { userId: string; name: string; email: string | null; role: string | null };
 
 /** Settings of one store (STO-001-S02), as `GET /api/v1/store/manage/schools/:id/settings` answers. */
 export type StoreSettingsView = {
@@ -29,6 +34,8 @@ export type StoreSettingsView = {
   pickupLocation: string | null;
   pickupHours: string | null;
   cardEnabled: boolean;
+  /** Each new order notifies the managers (STO-001-S03). */
+  notifyManagers: boolean;
   pauseMessage: string | null;
   reopensAt: string | null;
   openedAt: string | null;
@@ -37,7 +44,7 @@ export type StoreSettingsView = {
 };
 
 export type StoreSettingsPatch = Partial<
-  Pick<StoreSettingsView, 'name' | 'description' | 'pickupLocation' | 'pickupHours' | 'slug'>
+  Pick<StoreSettingsView, 'name' | 'description' | 'pickupLocation' | 'pickupHours' | 'slug' | 'notifyManagers'>
 >;
 
 export type SlugAvailability = { available: boolean; reason?: 'INVALID' | 'TAKEN' };
@@ -226,4 +233,23 @@ export class StoreApiService {
       params: new HttpParams().set('schoolId', schoolId).set('slug', slug),
     });
   }
+
+  /** STO-001-S03: the managers of a store, the people who could be added (admins) and the changes (admins). */
+  storeManagers(schoolId: string): Observable<StoreManagerPerson[]> {
+    return this.http.get<StoreManagerPerson[]>(managersUrl(schoolId));
+  }
+
+  storeManagerCandidates(schoolId: string): Observable<StoreManagerPerson[]> {
+    return this.http.get<StoreManagerPerson[]>(`${managersUrl(schoolId)}/candidates`);
+  }
+
+  addStoreManager(schoolId: string, userId: string): Observable<StoreManagerPerson[]> {
+    return this.http.post<StoreManagerPerson[]>(managersUrl(schoolId), { userId });
+  }
+
+  removeStoreManager(schoolId: string, userId: string): Observable<StoreManagerPerson[]> {
+    return this.http.delete<StoreManagerPerson[]>(`${managersUrl(schoolId)}/${encodeURIComponent(userId)}`);
+  }
 }
+
+const managersUrl = (schoolId: string) => `/api/v1/store/manage/schools/${encodeURIComponent(schoolId)}/managers`;

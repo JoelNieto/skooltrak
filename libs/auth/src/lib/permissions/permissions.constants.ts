@@ -73,6 +73,8 @@ export enum Perm {
   // School store
   MANAGE_STORE = 'MANAGE_STORE',
   VIEW_STORE = 'VIEW_STORE',
+  /** STO-001-S03: run the stores one manages (needs a StoreManager row). */
+  OPERATE_STORE = 'OPERATE_STORE',
 
   // Roles & Permissions management
   MANAGE_ROLES = 'MANAGE_ROLES',
@@ -134,6 +136,7 @@ export const PERMISSION_DESCRIPTIONS: Record<Perm, string> = {
   [Perm.PAY_FINANCIALS]: 'Pay family account charges online',
   [Perm.MANAGE_STORE]: 'Manage school store products, categories, and orders',
   [Perm.VIEW_STORE]: 'Browse the school store and place orders',
+  [Perm.OPERATE_STORE]: 'Run the school stores one manages: products, stock and orders',
   [Perm.MANAGE_ROLES]: 'Create, update, and delete roles',
   [Perm.MANAGE_PERMISSIONS]: 'Manage permission assignments',
   [Perm.COMMUNICATION_VIEW]: 'Read channels and reply where allowed',
@@ -198,6 +201,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<DefaultRole, Perm[]> = {
     Perm.MANAGE_FILES,
     Perm.MANAGE_QUIZZES,
     Perm.VIEW_STORE,
+    Perm.OPERATE_STORE,
     Perm.COMMUNICATION_VIEW,
     Perm.COMMUNICATION_CHANNELS,
     Perm.COMMUNICATION_DIRECT,
@@ -208,6 +212,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<DefaultRole, Perm[]> = {
     Perm.VIEW_STUDENTS,
     Perm.VIEW_PARENTS,
     Perm.VIEW_CLASS_GROUPS,
+    Perm.VIEW_STORE,
+    Perm.OPERATE_STORE,
     Perm.COMMUNICATION_VIEW,
     Perm.COMMUNICATION_DIRECT,
     Perm.COMMUNICATION_INBOX,

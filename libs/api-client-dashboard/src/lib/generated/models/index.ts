@@ -8,6 +8,7 @@
 
 export * from './acceptOrgInvitationInput';
 export * from './addInboxHandlerInput';
+export * from './addStoreManagerInput';
 export * from './addToCartInput';
 export * from './adminHomeControllerAttentionParams';
 export * from './adminHomeControllerKpisParams';
@@ -214,6 +215,7 @@ export * from './slugAvailability';
 export * from './startDirectInput';
 export * from './startInboxInput';
 export * from './startTeacherDirectInput';
+export * from './storeBadge';
 export * from './storeControllerMyStoreCartParams';
 export * from './storeControllerMyStoreOrdersParams';
 export * from './storeControllerStoreCategoriesAdminParams';
@@ -222,6 +224,7 @@ export * from './storeControllerStoreOrdersAdminParams';
 export * from './storeControllerStoreProductsAdminParams';
 export * from './storeControllerStoreProductsParams';
 export * from './storeManageControllerSlugAvailabilityParams';
+export * from './storeManagerPerson';
 export * from './storePublicControllerPublicStoreCategoriesParams';
 export * from './storePublicControllerPublicStoreProductsParams';
 export * from './storeSchoolStatus';

@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
 
 /** FR-STO-001.5 / .7: the editable settings of a store. Only the fields sent change; blank text clears it. */
 export class UpdateStoreSettingsInput {
@@ -33,4 +33,10 @@ export class UpdateStoreSettingsInput {
   @IsString()
   @MaxLength(60)
   slug?: string;
+
+  /** STO-001-S03: notify the managers of each new order. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  notifyManagers?: boolean;
 }

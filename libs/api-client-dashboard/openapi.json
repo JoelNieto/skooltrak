@@ -15176,6 +15176,33 @@
         ]
       }
     },
+    "/api/v1/store/manage/badge": {
+      "get": {
+        "operationId": "StoreManageController_badge",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreBadge"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Stores the caller manages and their new orders, for the sidebar",
+        "tags": [
+          "store"
+        ]
+      }
+    },
     "/api/v1/store/manage/schools/{schoolId}/enabled": {
       "put": {
         "operationId": "StoreManageController_setEnabled",
@@ -15216,7 +15243,7 @@
             "bearer": []
           }
         ],
-        "summary": "Switch a school store on (draft) or off",
+        "summary": "Switch a school store on (draft) or off (administration only)",
         "tags": [
           "store"
         ]
@@ -15387,6 +15414,178 @@
           }
         ],
         "summary": "Is a store link available for a school?",
+        "tags": [
+          "store"
+        ]
+      }
+    },
+    "/api/v1/store/manage/schools/{schoolId}/managers": {
+      "get": {
+        "operationId": "StoreManageController_managersOf",
+        "parameters": [
+          {
+            "name": "schoolId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StoreManagerPerson"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A school store's managers",
+        "tags": [
+          "store"
+        ]
+      },
+      "post": {
+        "operationId": "StoreManageController_addManager",
+        "parameters": [
+          {
+            "name": "schoolId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddStoreManagerInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StoreManagerPerson"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a manager to the store (administration only)",
+        "tags": [
+          "store"
+        ]
+      }
+    },
+    "/api/v1/store/manage/schools/{schoolId}/managers/candidates": {
+      "get": {
+        "operationId": "StoreManageController_managerCandidates",
+        "parameters": [
+          {
+            "name": "schoolId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StoreManagerPerson"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Staff and teachers who could manage the store (administration only)",
+        "tags": [
+          "store"
+        ]
+      }
+    },
+    "/api/v1/store/manage/schools/{schoolId}/managers/{userId}": {
+      "delete": {
+        "operationId": "StoreManageController_removeManager",
+        "parameters": [
+          {
+            "name": "schoolId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StoreManagerPerson"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a manager from the store (administration only)",
         "tags": [
           "store"
         ]
@@ -16885,6 +17084,10 @@
         "type": "object",
         "properties": {}
       },
+      "StoreBadge": {
+        "type": "object",
+        "properties": {}
+      },
       "SetStoreEnabledInput": {
         "type": "object",
         "properties": {}
@@ -16932,12 +17135,30 @@
           "slug": {
             "type": "string",
             "maxLength": 60
+          },
+          "notifyManagers": {
+            "type": "boolean"
           }
         }
       },
       "SlugAvailability": {
         "type": "object",
         "properties": {}
+      },
+      "StoreManagerPerson": {
+        "type": "object",
+        "properties": {}
+      },
+      "AddStoreManagerInput": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId"
+        ]
       }
     }
   }

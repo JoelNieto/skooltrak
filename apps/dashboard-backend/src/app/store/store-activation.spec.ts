@@ -92,7 +92,7 @@ function world() {
     stocks: number[];
   };
   const products: Product[] = [{ id: 'P-DRAFT', schoolId: 'SCH-DRAFT', active: true, category: null, stocks: [0, 3] }];
-  const school = (s: (typeof schools)[number]) => ({ ...s, storeSettings: settings[s.id] ?? null });
+  const school = (s: (typeof schools)[number]) => ({ ...s, storeSettings: settings[s.id] ?? null, storeManagers: [] });
 
   const prisma = {
     school: {
@@ -111,10 +111,15 @@ function world() {
       findMany: jest.fn(async ({ where }: any) =>
         schools.filter((x) => x.organizationId === where.organizationId).map(school),
       ),
+      count: jest.fn(
+        async ({ where }: any) =>
+          schools.filter((x) => x.id === where.id && x.organizationId === where.organizationId).length,
+      ),
       update: jest.fn(async ({ where, data }: any) => {
         Object.assign(schools.find((x) => x.id === where.id)!, data);
       }),
     },
+    storeManager: { count: jest.fn(async () => 0) },
     storeSettings: {
       upsert: jest.fn(async ({ where, create, update }: any) => {
         settings[where.schoolId] = settings[where.schoolId]

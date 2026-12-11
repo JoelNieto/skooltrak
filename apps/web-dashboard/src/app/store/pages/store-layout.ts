@@ -67,7 +67,7 @@ import { Storefront } from '../storefront.service';
           </div>
           <div class="flex flex-wrap items-center gap-2" data-testid="store-header">
             <app-store-theme-toggle />
-            @if (canManage()) {
+            @if (canManage() || storefront.canOperate()) {
               <ui-row-actions [actions]="manageActions" triggerText="Más acciones" (action)="onMenuAction($event)" />
             }
             @if (!unavailable()) {
@@ -124,7 +124,7 @@ export default class StoreLayout {
   }
 
   private readonly api = inject(StoreApiService);
-  private readonly storefront = inject(Storefront);
+  protected readonly storefront = inject(Storefront);
   protected readonly info = this.storefront.info;
   protected readonly reopenDay = reopenDay;
   protected readonly storeName = computed(() => this.info()?.name ?? null);
@@ -158,11 +158,13 @@ export default class StoreLayout {
             map((school) => {
               this.unavailable.set(false);
               this.storefront.info.set(school?.store ?? null);
+              this.storefront.canOperate.set(!!school?.canOperate);
               return school;
             }),
             catchError(() => {
               this.unavailable.set(true);
               this.storefront.info.set(null);
+              this.storefront.canOperate.set(false);
               return of(null);
             }),
           ),

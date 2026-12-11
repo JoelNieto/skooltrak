@@ -108,70 +108,70 @@ export class StoreController {
   }
 
   @Get('admin/categories')
-  @RequirePermissions(Perm.MANAGE_STORE)
+  @RequirePermissions(Perm.MANAGE_STORE, Perm.OPERATE_STORE)
   @ApiOperation({ summary: 'Admin categories' })
   storeCategoriesAdmin(@Query('schoolId') schoolId: string) {
     return this.storeService.storeCategoriesAdmin(schoolId);
   }
 
   @Post('admin/categories')
-  @RequirePermissions(Perm.MANAGE_STORE)
+  @RequirePermissions(Perm.MANAGE_STORE, Perm.OPERATE_STORE)
   @ApiOperation({ summary: 'Create category' })
   createStoreCategory(@Body() input: CreateStoreCategoryInput) {
     return this.storeService.createCategory(input);
   }
 
   @Patch('admin/categories')
-  @RequirePermissions(Perm.MANAGE_STORE)
+  @RequirePermissions(Perm.MANAGE_STORE, Perm.OPERATE_STORE)
   @ApiOperation({ summary: 'Update category' })
   updateStoreCategory(@Body() input: UpdateStoreCategoryInput) {
     return this.storeService.updateCategory(input);
   }
 
   @Delete('admin/categories/:id')
-  @RequirePermissions(Perm.MANAGE_STORE)
+  @RequirePermissions(Perm.MANAGE_STORE, Perm.OPERATE_STORE)
   @ApiOperation({ summary: 'Delete category' })
   deleteStoreCategory(@Param('id') id: string) {
     return this.storeService.deleteCategory(id);
   }
 
   @Get('admin/products')
-  @RequirePermissions(Perm.MANAGE_STORE)
+  @RequirePermissions(Perm.MANAGE_STORE, Perm.OPERATE_STORE)
   @ApiOperation({ summary: 'Admin products' })
   storeProductsAdmin(@Query('schoolId') schoolId: string) {
     return this.storeService.storeProductsAdmin(schoolId);
   }
 
   @Post('admin/products')
-  @RequirePermissions(Perm.MANAGE_STORE)
+  @RequirePermissions(Perm.MANAGE_STORE, Perm.OPERATE_STORE)
   @ApiOperation({ summary: 'Create product' })
   createStoreProduct(@Body() input: CreateStoreProductInput) {
     return this.storeService.createProduct(input);
   }
 
   @Patch('admin/products')
-  @RequirePermissions(Perm.MANAGE_STORE)
+  @RequirePermissions(Perm.MANAGE_STORE, Perm.OPERATE_STORE)
   @ApiOperation({ summary: 'Update product' })
   updateStoreProduct(@Body() input: UpdateStoreProductInput) {
     return this.storeService.updateProduct(input);
   }
 
   @Delete('admin/products/:id')
-  @RequirePermissions(Perm.MANAGE_STORE)
+  @RequirePermissions(Perm.MANAGE_STORE, Perm.OPERATE_STORE)
   @ApiOperation({ summary: 'Delete product' })
   deleteStoreProduct(@Param('id') id: string) {
     return this.storeService.deleteProduct(id);
   }
 
   @Get('admin/orders')
-  @RequirePermissions(Perm.MANAGE_STORE)
+  @RequirePermissions(Perm.MANAGE_STORE, Perm.OPERATE_STORE)
   @ApiOperation({ summary: 'Admin orders' })
   storeOrdersAdmin(@Query('schoolId') schoolId: string) {
     return this.storeService.storeOrdersAdmin(schoolId);
   }
 
   @Patch('admin/orders/status')
-  @RequirePermissions(Perm.MANAGE_STORE)
+  @RequirePermissions(Perm.MANAGE_STORE, Perm.OPERATE_STORE)
   @ApiOperation({ summary: 'Update order status' })
   updateStoreOrderStatus(@Body() input: UpdateStoreOrderStatusInput) {
     return this.storeService.updateOrderStatus(input);

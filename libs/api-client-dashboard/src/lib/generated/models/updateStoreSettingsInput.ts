@@ -17,4 +17,5 @@ export interface UpdateStoreSettingsInput {
   pickupHours?: string;
   /** @maxLength 60 */
   slug?: string;
+  notifyManagers?: boolean;
 }

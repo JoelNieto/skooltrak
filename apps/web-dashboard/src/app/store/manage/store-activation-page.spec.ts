@@ -6,7 +6,7 @@ import { provideRouter, Router } from '@angular/router';
 import { StoreSettingsView } from '../store-api.service';
 import StoreActivationPage from './store-activation-page';
 
-/** STO-001-S02 FR .5: the three-step activation assistant, saved on each Siguiente. */
+/** STO-001-S02 FR .5: the four-step activation assistant, saved on each Siguiente. */
 describe('StoreActivationPage (STO-001-S02)', () => {
   // These specs wait out a 300 ms debounce, so they get more room on a loaded machine.
   vi.setConfig({ testTimeout: 15_000 });
@@ -21,6 +21,7 @@ describe('StoreActivationPage (STO-001-S02)', () => {
     pickupLocation: null,
     pickupHours: null,
     cardEnabled: true,
+    notifyManagers: true,
     pauseMessage: null,
     reopensAt: null,
     openedAt: null,
@@ -45,6 +46,19 @@ describe('StoreActivationPage (STO-001-S02)', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     return fixture;
+  }
+
+  const sofia = { userId: 'u1', name: 'Sofía Secretaría', email: null, role: 'STAFF' };
+  const tomas = { userId: 'u2', name: 'Tomás Docente', email: 'tomas@x.test', role: 'TEACHER' };
+  /** The Encargados step asks for the managers and the people who could be added. */
+  async function flushManagers(fixture: Awaited<ReturnType<typeof render>>) {
+    for (let i = 0; i < 4; i++) {
+      fixture.detectChanges();
+      await new Promise((resolve) => setTimeout(resolve));
+      http.match((r) => r.url.endsWith('/managers')).forEach((r) => r.flush([sofia]));
+      http.match((r) => r.url.endsWith('/managers/candidates')).forEach((r) => r.flush([tomas]));
+    }
+    fixture.detectChanges();
   }
 
   const text = (el: HTMLElement) => el.textContent?.replace(/\s+/g, ' ') ?? '';
@@ -74,7 +88,7 @@ describe('StoreActivationPage (STO-001-S02)', () => {
     fixture.detectChanges();
   }
 
-  it('walks the three steps, checking the link live and saving on each Siguiente', async () => {
+  it('walks the four steps, checking the link live and saving on each Siguiente', async () => {
     const fixture = await render();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('[data-testid="step-title"]')?.textContent).toContain('Nombre y enlace');
@@ -109,6 +123,25 @@ describe('StoreActivationPage (STO-001-S02)', () => {
     second.flush({ ...view, slug: 'tienda-anexo', pickupLocation: 'Kiosco del patio', pickupHours: '7:00 a 12:00' });
     fixture.detectChanges();
 
+    // STO-001-S03: Encargados, with the picker, the list and the notification switch.
+    expect(el.querySelector('[data-testid="step-title"]')?.textContent).toContain('Encargados');
+    await flushManagers(fixture);
+    expect(text(el)).toContain('Sofía Secretaría');
+    expect(text(el)).toContain('Avisar a los encargados de cada pedido nuevo');
+    const optionText = Array.from(el.querySelectorAll('[data-testid="store-manager-select"] option')).map(
+      (o) => o.textContent,
+    );
+    expect(optionText.join('|')).toContain('Tomás Docente');
+    const notify = el.querySelector('[data-testid="notify-managers"]') as HTMLInputElement;
+    notify.checked = false;
+    notify.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    button(el, 'Siguiente').click();
+    const third = http.expectOne('/api/v1/store/manage/schools/s2/settings');
+    expect(third.request.body).toEqual({ notifyManagers: false });
+    third.flush({ ...view, slug: 'tienda-anexo', notifyManagers: false });
+    fixture.detectChanges();
+
     expect(el.querySelector('[data-testid="step-title"]')?.textContent).toContain('Productos y apertura');
     expect(button(el, 'Abrir ahora').disabled).toBe(true);
     expect(text(el)).toContain('Falta: un producto visible con inventario');
@@ -132,6 +165,10 @@ describe('StoreActivationPage (STO-001-S02)', () => {
     button(el, 'Siguiente').click();
     http.expectOne('/api/v1/store/manage/schools/s2/settings').flush({ ...view, missing: [] });
     fixture.detectChanges();
+    button(el, 'Siguiente').click();
+    http.expectOne('/api/v1/store/manage/schools/s2/settings').flush({ ...view, missing: [] });
+    fixture.detectChanges();
+    await flushManagers(fixture);
     button(el, 'Siguiente').click();
     http.expectOne('/api/v1/store/manage/schools/s2/settings').flush({ ...view, missing: [] });
     fixture.detectChanges();

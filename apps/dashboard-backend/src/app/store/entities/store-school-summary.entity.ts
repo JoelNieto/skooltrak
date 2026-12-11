@@ -21,6 +21,9 @@ export class StoreSchoolSummary {
   ordersThisMonth: number;
 
   openOrders: number;
+
+  /** STO-001-S03: names of the school's managers. */
+  managers: string[];
 }
 
 export class StoreSchoolStatus {
@@ -54,6 +57,9 @@ export class StoreSettingsView {
 
   cardEnabled: boolean;
 
+  /** STO-001-S03: each new order notifies the managers. */
+  notifyManagers: boolean;
+
   pauseMessage: string | null;
 
   reopensAt: Date | null;
@@ -68,4 +74,24 @@ export class SlugAvailability {
   available: boolean;
 
   reason?: 'INVALID' | 'TAKEN';
+}
+
+/** STO-001-S03: a person who manages (or could manage) a school's store. `email` only for the administration. */
+export class StoreManagerPerson {
+  userId: string;
+
+  name: string;
+
+  email: string | null;
+
+  role: string | null;
+}
+
+/** STO-001-S03 BR .18: the sidebar's *Tienda* item for admins and managers. */
+export class StoreBadge {
+  /** Stores the caller manages (every school of the organization for admins). */
+  schools: number;
+
+  /** Orders still *Nuevo* (`PENDING` or `CONFIRMED`) in those stores. */
+  newOrders: number;
 }

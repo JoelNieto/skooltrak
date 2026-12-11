@@ -106,6 +106,10 @@ test.describe('Activating a store (admin)', () => {
     await page.getByTestId('pickup-hours').fill('7:00 a 12:00');
     await page.getByRole('button', { name: 'Siguiente' }).click();
 
+    // STO-001-S03: the step between delivery and opening.
+    await expect(page.getByTestId('step-title')).toHaveText('Encargados');
+    await page.getByRole('button', { name: 'Siguiente' }).click();
+
     await expect(page.getByTestId('step-title')).toHaveText('Productos y apertura');
     await expect(page.getByRole('button', { name: 'Abrir ahora' })).toBeDisabled();
     await expect(page.getByTestId('open-missing')).toContainText('Falta: un producto visible con inventario');

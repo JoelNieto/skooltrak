@@ -17,8 +17,10 @@ export const manageStoreGuard: CanActivateFn = () => {
         const roleName = u?.role?.name;
         const perms = u?.role?.permissions?.map((p) => p.descriptiveId) ?? [];
         // Match dashboard Auth.hasPermission('MANAGE_STORE'): explicit perm or org/school admin role.
+        // STO-001-S03: OPERATE_STORE gets in too; the server decides per school (BR-STO-001.8).
         const canManage =
           perms.includes('MANAGE_STORE') ||
+          perms.includes('OPERATE_STORE') ||
           roleName === 'ADMIN' ||
           roleName === 'ORG_ADMIN';
         if (canManage) {

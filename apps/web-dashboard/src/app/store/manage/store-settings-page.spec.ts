@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of, Subject } from 'rxjs';
+import Auth from '../../auth/auth';
 import { StoreSettingsView } from '../store-api.service';
 import StoreSettingsPage from './store-settings-page';
 
@@ -22,18 +23,22 @@ describe('StoreSettingsPage (STO-001-S02)', () => {
     pickupLocation: null,
     pickupHours: null,
     cardEnabled: true,
+    notifyManagers: true,
     pauseMessage: null,
     reopensAt: null,
     openedAt: null,
     missing: [],
   };
+  const managers = [{ userId: 'u1', name: 'Sofía Secretaría', email: null, role: 'STAFF' }];
+  const candidates = [{ userId: 'u2', name: 'Tomás Docente', email: 'tomas@x.test', role: 'TEACHER' }];
   const confirm = vi.fn();
   const openModal = vi.fn();
   let http: HttpTestingController;
 
-  async function render(view: StoreSettingsView) {
+  async function render(view: StoreSettingsView, admin = true) {
     TestBed.configureTestingModule({
       providers: [
+        { provide: Auth, useValue: { hasPermission: (p: string) => admin || p !== 'MANAGE_STORE' } },
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
@@ -47,6 +52,13 @@ describe('StoreSettingsPage (STO-001-S02)', () => {
     fixture.componentRef.setInput('schoolId', 's1');
     fixture.detectChanges();
     http.expectOne('/api/v1/store/manage/schools/s1/settings').flush(view);
+    // STO-001-S03: once the page has its view, Encargados asks for the managers (and, for admins, the candidates).
+    for (let i = 0; i < 4; i++) {
+      fixture.detectChanges();
+      await new Promise((resolve) => setTimeout(resolve));
+      http.match((r) => r.url.endsWith('/managers')).forEach((r) => r.flush(managers));
+      http.match((r) => r.url.endsWith('/managers/candidates')).forEach((r) => r.flush(candidates));
+    }
     await fixture.whenStable();
     fixture.detectChanges();
     return fixture;
@@ -173,5 +185,63 @@ describe('StoreSettingsPage (STO-001-S02)', () => {
     expect(req.request.body).toEqual({ enabled: false });
     req.flush({ schoolId: 's1', status: 'OFF' });
     expect(navigate).toHaveBeenCalledWith(['/store/manage']);
+  });
+
+  // STO-001-S03: Encargados, read-only for managers, and the notification switch.
+  it('an admin edits the Encargados and can turn the store off', async () => {
+    const el = (await render(base)).nativeElement as HTMLElement;
+    expect(text(el)).toContain('Sofía Secretaría');
+    expect(el.querySelector('[aria-label="Quitar a Sofía Secretaría"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="store-manager-select"]')).not.toBeNull();
+    expect(button(el, 'Apagar tienda')).toBeDefined();
+  });
+
+  it('a manager sees the list read-only, no Apagar tienda, but can switch the notification', async () => {
+    const fixture = await render(base, false);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(text(el)).toContain('Sofía Secretaría');
+    expect(el.querySelector('[aria-label="Quitar a Sofía Secretaría"]')).toBeNull();
+    expect(el.querySelector('[data-testid="store-manager-select"]')).toBeNull();
+    expect(button(el, 'Apagar tienda')).toBeUndefined();
+    expect(button(el, 'Pausar')).toBeDefined();
+
+    const notify = el.querySelector('[data-testid="notify-managers"]') as HTMLInputElement;
+    expect(notify.checked).toBe(true);
+    notify.checked = false;
+    notify.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    http.match((r) => r.url === '/api/v1/store/manage/slug-availability').forEach((r) => r.flush({ available: true }));
+    fixture.detectChanges();
+    button(el, 'Guardar cambios')!.click();
+    const req = http.expectOne('/api/v1/store/manage/schools/s1/settings');
+    expect(req.request.body).toMatchObject({ notifyManagers: false });
+    req.flush({ ...base, notifyManagers: false });
+  });
+
+  it('shows "No tienes acceso a esta tienda." on a 403', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: Auth, useValue: { hasPermission: () => false } },
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: Confirmation, useValue: { confirm } },
+        { provide: Modal, useValue: { open: openModal } },
+        { provide: Toast, useValue: { showSuccess: vi.fn(), showError: vi.fn() } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(StoreSettingsPage);
+    fixture.componentRef.setInput('schoolId', 's2');
+    fixture.detectChanges();
+    http
+      .expectOne('/api/v1/store/manage/schools/s2/settings')
+      .flush({ message: 'No eres encargado de esta tienda.' }, { status: 403, statusText: 'Forbidden' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="store-denied"]')?.textContent).toContain(
+      'No tienes acceso a esta tienda.',
+    );
   });
 });

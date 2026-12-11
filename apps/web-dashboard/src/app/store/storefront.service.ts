@@ -15,6 +15,8 @@ export type StorefrontInfo = {
 @Service()
 export class Storefront {
   readonly info = signal<StorefrontInfo | null>(null);
+  /** STO-001-S03: the caller administers this store or manages its school (the by-link lookup's `canOperate`). */
+  readonly canOperate = signal(false);
   /** Adding to the cart and checking out are disabled while the store is paused (FR-STO-001.20). */
   readonly paused = computed(() => this.info()?.status === 'PAUSED');
 }

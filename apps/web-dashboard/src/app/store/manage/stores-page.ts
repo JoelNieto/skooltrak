@@ -143,7 +143,7 @@ export default class StoresPage {
   protected readonly schools = rxResource({ stream: () => this.#api.manageStoreSchools() });
 
   constructor() {
-    // STO-001-S03: a manager of exactly one store lands on its Configuración (S04 changes this to Resumen).
+    // STO-001-S03: a manager of exactly one store lands on its Pedidos (S13 changes this to Resumen).
     effect(() => {
       const rows = this.schools.hasValue() ? this.schools.value() : null;
       if (!this.isAdmin() && rows?.length === 1) {

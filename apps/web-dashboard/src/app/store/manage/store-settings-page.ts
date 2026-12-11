@@ -27,6 +27,7 @@ import { reopenDay, STORE_STATUS_LABEL } from '../store-format';
 import { PauseStoreDialog, PauseStoreResult } from './pause-store-dialog';
 import { LinkState, StoreLinkField } from './store-link-field';
 import { StoreManagersField } from './store-managers-field';
+import { StoreOfficeTabs } from './store-office-tabs';
 
 const STATUS_TONE: Record<StoreStatus, BadgeTone> = {
   OFF: 'neutral',
@@ -55,6 +56,7 @@ const STATUS_TONE: Record<StoreStatus, BadgeTone> = {
     RouterLink,
     StoreLinkField,
     StoreManagersField,
+    StoreOfficeTabs,
     UiField,
     UiInput,
     UiToggle,
@@ -80,6 +82,7 @@ const STATUS_TONE: Record<StoreStatus, BadgeTone> = {
           description="Vuelve a Tiendas y elige uno de tus colegios."
         />
       } @else if (view(); as v) {
+        <app-store-office-tabs [schoolId]="v.schoolId" [slug]="v.slug" current="configuracion" />
         <div class="mx-auto flex max-w-2xl flex-col gap-6">
           <section uiCard>
             <div uiCardBody class="gap-4">

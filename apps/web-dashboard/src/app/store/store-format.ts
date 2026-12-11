@@ -11,3 +11,74 @@ export const STORE_STATUS_LABEL: Record<StoreStatus, string> = {
   OPEN: 'Abierta',
   PAUSED: 'En pausa',
 };
+
+/** The statuses an order moves through (STO-001-S04 BR .9). */
+export type StoreOrderStatusValue = 'PENDING' | 'CONFIRMED' | 'PROCESSING' | 'READY' | 'DELIVERED' | 'CANCELLED';
+export type StorePaymentStatusValue = 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED';
+
+/** *Nuevo* covers both `PENDING` and `CONFIRMED`. */
+export const ORDER_STATUS_LABEL: Record<StoreOrderStatusValue, string> = {
+  PENDING: 'Nuevo',
+  CONFIRMED: 'Nuevo',
+  PROCESSING: 'Preparando',
+  READY: 'Listo para retirar',
+  DELIVERED: 'Entregado',
+  CANCELLED: 'Cancelado',
+};
+
+export const PAYMENT_STATUS_LABEL: Record<StorePaymentStatusValue, string> = {
+  PENDING: 'Pendiente',
+  PAID: 'Pagado',
+  FAILED: 'Fallido',
+  REFUNDED: 'Reembolsado',
+};
+
+export type StatusToneName = 'neutral' | 'action' | 'info' | 'success' | 'warning' | 'danger';
+
+export const ORDER_STATUS_TONE: Record<StoreOrderStatusValue, StatusToneName> = {
+  PENDING: 'action',
+  CONFIRMED: 'action',
+  PROCESSING: 'info',
+  READY: 'success',
+  DELIVERED: 'neutral',
+  CANCELLED: 'danger',
+};
+
+export const PAYMENT_STATUS_TONE: Record<StorePaymentStatusValue, StatusToneName> = {
+  PENDING: 'warning',
+  PAID: 'success',
+  FAILED: 'danger',
+  REFUNDED: 'neutral',
+};
+
+/** The forward step's button, by the status it moves to. */
+export const FORWARD_LABEL: Partial<Record<StoreOrderStatusValue, string>> = {
+  PROCESSING: 'Empezar a preparar',
+  READY: 'Marcar listo',
+  DELIVERED: 'Marcar entregado',
+};
+
+/** "T-0007" (`T-12345` past 9999), the same as the API's `numberLabel`. */
+export function orderNumberLabel(n: number): string {
+  return `T-${String(n).padStart(4, '0')}`;
+}
+
+/** "1 artículo", "3 artículos". */
+export function articlesText(n: number): string {
+  return `${n} ${n === 1 ? 'artículo' : 'artículos'}`;
+}
+
+/** "hace 2 h": how long ago an instant was (STO-001-S04 board cards). */
+export function timeSince(from: string | Date, now: Date = new Date()): string {
+  const minutes = Math.max(0, Math.floor((now.getTime() - new Date(from).getTime()) / 60_000));
+  if (minutes < 1) return 'hace un momento';
+  if (minutes < 60) return `hace ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `hace ${hours} h`;
+  return `hace ${Math.floor(hours / 24)} d`;
+}
+
+/** An amount in the school's currency. */
+export function formatMoney(amount: unknown, currencyCode: string | null | undefined): string {
+  return new Intl.NumberFormat('es-MX', { style: 'currency', currency: currencyCode || 'USD' }).format(Number(amount));
+}

@@ -2,6 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import type { Observable } from 'rxjs';
 import type { StoreStatus } from '../core/store';
+import type { StoreOrderStatusValue, StorePaymentStatusValue } from './store-format';
 
 /** One row of Tiendas (STO-001-S01), as `GET /api/v1/store/manage/schools` answers. */
 export type StoreSchoolRow = {
@@ -48,6 +49,57 @@ export type StoreSettingsPatch = Partial<
 >;
 
 export type SlugAvailability = { available: boolean; reason?: 'INVALID' | 'TAKEN' };
+
+/** The four columns of the orders board (STO-001-S04). */
+export type StoreOrderStage = 'NEW' | 'PREPARING' | 'READY' | 'DELIVERED_TODAY';
+
+/** One card of the board, as `GET /api/v1/store/admin/orders` answers. */
+export type StoreBoardOrder = {
+  id: string;
+  number: number;
+  numberLabel: string;
+  buyer: { id: string; name: string };
+  itemCount: number;
+  total: string | number;
+  status: StoreOrderStatusValue;
+  paymentStatus: StorePaymentStatusValue;
+  createdAt: string;
+  readyAt: string | null;
+  deliveredAt: string | null;
+};
+
+export type StoreBoardPage = { items: StoreBoardOrder[]; total: number; currencyCode: string | null };
+
+/** An order as `GET /api/v1/store/orders/:id` answers (the buyer's view hides the pickup code until READY). */
+export type StoreOrderDetail = {
+  id: string;
+  number: number;
+  numberLabel: string;
+  status: StoreOrderStatusValue;
+  paymentStatus: StorePaymentStatusValue;
+  total: string | number;
+  notes: string | null;
+  createdAt: string;
+  readyAt: string | null;
+  deliveredAt: string | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+  pickupCode: string | null;
+  buyer: { id: string; name: string } | null;
+  deliveredByName: string | null;
+  cancelledByName: string | null;
+  currencyCode: string | null;
+  pickup: { enabled: boolean; location: string | null; hours: string | null } | null;
+  /** The next steps; only for the school's back office. */
+  actions: { forward: StoreOrderStatusValue | null; undo: StoreOrderStatusValue | null; cancel: boolean } | null;
+  items: {
+    id: string;
+    quantity: number;
+    unitPrice: string | number;
+    variantLabel: string | null;
+    product?: { name: string } | null;
+  }[];
+};
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = any;
@@ -133,14 +185,15 @@ export class StoreApiService {
     });
   }
 
-  storeOrder(id: string): Observable<Json> {
-    return this.http.get<Json>(`/api/v1/store/orders/${encodeURIComponent(id)}`);
+  storeOrder(id: string): Observable<StoreOrderDetail> {
+    return this.http.get<StoreOrderDetail>(`/api/v1/store/orders/${encodeURIComponent(id)}`);
   }
 
-  storeOrdersAdmin(schoolId: string): Observable<Json[]> {
-    return this.http.get<Json[]>('/api/v1/store/admin/orders', {
-      params: new HttpParams().set('schoolId', schoolId),
-    });
+  /** One column of the orders board, 50 at a time (STO-001-S04). */
+  storeOrdersBoard(schoolId: string, stage: StoreOrderStage, q = '', skip = 0): Observable<StoreBoardPage> {
+    let params = new HttpParams().set('schoolId', schoolId).set('stage', stage).set('skip', skip);
+    if (q.trim()) params = params.set('q', q.trim());
+    return this.http.get<StoreBoardPage>('/api/v1/store/admin/orders', { params });
   }
 
   addToStoreCart(input: Record<string, unknown>): Observable<Json> {
@@ -191,8 +244,12 @@ export class StoreApiService {
     return this.http.delete<Json>(`/api/v1/store/admin/products/${encodeURIComponent(id)}`);
   }
 
-  updateStoreOrderStatus(input: Record<string, unknown>): Observable<Json> {
-    return this.http.patch<Json>('/api/v1/store/admin/orders/status', input);
+  updateStoreOrderStatus(input: {
+    orderId: string;
+    status: StoreOrderStatusValue;
+    reason?: string;
+  }): Observable<StoreOrderDetail> {
+    return this.http.patch<StoreOrderDetail>('/api/v1/store/admin/orders/status', input);
   }
 
   manageStoreSchools(): Observable<StoreSchoolRow[]> {

@@ -1,4 +1,6 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
+import { SchoolContext } from '#/shared';
 import { manageStoreGuard } from './guards/manage-store.guard';
 
 export const STORE_ROUTES: Routes = [
@@ -23,7 +25,15 @@ export const STORE_ROUTES: Routes = [
           { path: 'products/new', loadComponent: () => import('./admin/product-form') },
           { path: 'products/:id/edit', loadComponent: () => import('./admin/product-form') },
           { path: 'categories', loadComponent: () => import('./admin/categories-admin') },
-          { path: 'orders', loadComponent: () => import('./admin/orders-admin') },
+          {
+            // STO-001-S04: the orders board lives in the store's back office, keyed by school.
+            path: 'orders',
+            pathMatch: 'full',
+            redirectTo: () => {
+              const schoolId = inject(SchoolContext).currentSchoolId();
+              return inject(Router).parseUrl(schoolId ? `/store/manage/${schoolId}/pedidos` : '/store/manage');
+            },
+          },
         ],
       },
     ],

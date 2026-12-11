@@ -495,10 +495,13 @@ async function seedFixtures(databaseUrl: string) {
   }
 }
 
-/** STO-001-S01: an open store with one product and one open order of the guardian. */
+/**
+ * STO-001-S01: an open store with one product and, since S04, two open orders of the guardian: T-0001 and
+ * T-0002, each with its pickup code. The school's order sequence is already at 2.
+ */
 async function seedStore(prisma: PrismaClient, schoolId: string, parentUserId: string) {
-  const { product, openOrder } = data.store;
-  await prisma.storeSettings.create({ data: { schoolId, status: 'OPEN' } });
+  const { product, openOrder, secondOrder } = data.store;
+  await prisma.storeSettings.create({ data: { schoolId, status: 'OPEN', orderSequence: 2 } });
   const created = await prisma.storeProduct.create({
     data: {
       schoolId,
@@ -509,25 +512,29 @@ async function seedStore(prisma: PrismaClient, schoolId: string, parentUserId: s
     include: { variants: true },
   });
   const variant = created.variants[0];
-  await prisma.storeOrder.create({
-    data: {
-      schoolId,
-      userId: parentUserId,
-      total: product.price * openOrder.quantity,
-      status: 'PENDING',
-      items: {
-        create: [
-          {
-            productId: created.id,
-            variantId: variant.id,
-            variantLabel: variant.label,
-            quantity: openOrder.quantity,
-            unitPrice: product.price,
-          },
-        ],
+  for (const order of [openOrder, secondOrder]) {
+    await prisma.storeOrder.create({
+      data: {
+        schoolId,
+        userId: parentUserId,
+        number: order.number,
+        pickupCode: order.pickupCode,
+        total: product.price * order.quantity,
+        status: 'PENDING',
+        items: {
+          create: [
+            {
+              productId: created.id,
+              variantId: variant.id,
+              variantLabel: variant.label,
+              quantity: order.quantity,
+              unitPrice: product.price,
+            },
+          ],
+        },
       },
-    },
-  });
+    });
+  }
 }
 
 type GuardianFixture = {

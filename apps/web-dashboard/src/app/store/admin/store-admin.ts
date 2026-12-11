@@ -29,7 +29,10 @@ import { StoreApiService } from '../store-api.service';
             <a routerLink="categories" routerLinkActive="bg-primary text-primary-content">Categorías</a>
           </li>
           <li>
-            <a routerLink="orders" routerLinkActive="bg-primary text-primary-content">Pedidos</a>
+            <a [routerLink]="['/store/manage', schoolId(), 'pedidos']">Pedidos</a>
+          </li>
+          <li>
+            <a [routerLink]="['/store/manage', schoolId(), 'configuracion']">Configuración</a>
           </li>
         </ul>
       </div>
@@ -46,6 +49,8 @@ export default class StoreAdmin {
     params: () => ({ id: this.#school.currentSchoolId() }),
     stream: ({ params }) => (params.id ? this.#api.storeManagers(params.id) : of(null)),
   });
+
+  protected readonly schoolId = computed(() => this.#school.currentSchoolId() ?? '');
 
   protected readonly denied = computed(() => (this.access.error() as { status?: number } | undefined)?.status === 403);
 }

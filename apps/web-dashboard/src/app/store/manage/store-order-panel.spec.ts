@@ -1,0 +1,160 @@
+import { Modal, Toast } from '#/ui';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { Subject } from 'rxjs';
+import { StoreOrderDetail } from '../store-api.service';
+import { StoreOrderPanel } from './store-order-panel';
+
+/** STO-001-S04 FR .10: the side panel of an order, with its one forward step, Deshacer and Cancelar pedido. */
+describe('StoreOrderPanel (STO-001-S04)', () => {
+  // jsdom has no modal <dialog>: a stand-in for the sheet.
+  beforeAll(() => {
+    const proto = HTMLDialogElement.prototype;
+    proto.showModal = function (this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    };
+    proto.close = function (this: HTMLDialogElement) {
+      this.removeAttribute('open');
+    };
+  });
+  const order: StoreOrderDetail = {
+    id: 'o1',
+    number: 7,
+    numberLabel: 'T-0007',
+    status: 'PROCESSING',
+    paymentStatus: 'PAID',
+    total: 20,
+    notes: 'Para Mateo',
+    createdAt: '2026-12-10T14:00:00.000Z',
+    readyAt: null,
+    deliveredAt: null,
+    cancelledAt: null,
+    cancelReason: null,
+    pickupCode: '4821',
+    buyer: { id: 'u1', name: 'Ángela Pérez' },
+    deliveredByName: null,
+    cancelledByName: null,
+    currencyCode: 'USD',
+    pickup: { enabled: true, location: 'Biblioteca', hours: '7:30 a 9:00' },
+    actions: { forward: 'READY', undo: 'CONFIRMED', cancel: true },
+    items: [{ id: 'i1', quantity: 2, unitPrice: 10, variantLabel: 'M', product: { name: 'Polo' } }],
+  };
+  const openModal = vi.fn();
+  const showError = vi.fn();
+  let http: HttpTestingController;
+
+  async function render(detail: StoreOrderDetail = order) {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: Modal, useValue: { open: openModal } },
+        { provide: Toast, useValue: { showSuccess: vi.fn(), showError } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(StoreOrderPanel);
+    const changed = vi.fn();
+    fixture.componentInstance.changed.subscribe(changed);
+    fixture.componentRef.setInput('orderId', 'o1');
+    fixture.detectChanges();
+    http.expectOne('/api/v1/store/orders/o1').flush(detail);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return { fixture, el: fixture.nativeElement as HTMLElement, changed };
+  }
+
+  /** Lets the resource's reload effect run, so its request exists. */
+  async function settle(fixture: { detectChanges(): void; whenStable(): Promise<unknown> }) {
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+  }
+
+  const byId = (el: HTMLElement, id: string) => el.querySelector(`[data-testid="${id}"]`) as HTMLElement | null;
+
+  beforeEach(() => {
+    openModal.mockReset();
+    showError.mockReset();
+  });
+  afterEach(() => http.verify());
+
+  it('shows the lines, delivery, payment, note, pickup code and history', async () => {
+    const { el } = await render();
+    expect(byId(el, 'panel-buyer')?.textContent).toContain('Ángela Pérez');
+    expect(byId(el, 'panel-delivery')?.textContent).toBe('Retiro en la tienda · Biblioteca · 7:30 a 9:00');
+    expect(byId(el, 'panel-payment')?.textContent).toContain('Pagado');
+    expect(byId(el, 'panel-status')?.textContent).toContain('Preparando');
+    expect(byId(el, 'panel-notes')?.textContent).toContain('Para Mateo');
+    expect(byId(el, 'panel-code')?.textContent).toContain('4821');
+    expect(el.textContent).toContain('Polo');
+    expect(byId(el, 'panel-history')?.textContent).toContain('Recibido');
+  });
+
+  it('offers the forward step, Deshacer and Cancelar pedido, and moves forward with the API', async () => {
+    const { fixture, el, changed } = await render();
+    expect(byId(el, 'action-forward')?.textContent?.trim()).toBe('Marcar listo');
+    expect(byId(el, 'action-undo')?.textContent?.trim()).toBe('Deshacer');
+    expect(byId(el, 'action-cancel')?.textContent?.trim()).toBe('Cancelar pedido');
+    byId(el, 'action-forward')!.click();
+    const req = http.expectOne('/api/v1/store/admin/orders/status');
+    expect(req.request.body).toEqual({ orderId: 'o1', status: 'READY' });
+    req.flush({ ...order, status: 'READY' });
+    await settle(fixture);
+    http.expectOne('/api/v1/store/orders/o1').flush({ ...order, status: 'READY', actions: null });
+    expect(changed).toHaveBeenCalled();
+  });
+
+  it('undo sends the status the API offered', async () => {
+    const { fixture, el } = await render();
+    byId(el, 'action-undo')!.click();
+    const req = http.expectOne('/api/v1/store/admin/orders/status');
+    expect(req.request.body).toEqual({ orderId: 'o1', status: 'CONFIRMED' });
+    req.flush({});
+    await settle(fixture);
+    http.expectOne('/api/v1/store/orders/o1').flush(order);
+  });
+
+  it('cancels with the reason from the dialog, and nothing when the dialog is dismissed', async () => {
+    const closed = new Subject<string | undefined>();
+    openModal.mockReturnValue({ closed });
+    const { fixture, el } = await render();
+    byId(el, 'action-cancel')!.click();
+    expect(openModal.mock.calls[0][1].data).toEqual({ numberLabel: 'T-0007', buyer: 'Ángela Pérez' });
+    closed.next(undefined);
+    http.expectNone('/api/v1/store/admin/orders/status');
+    closed.next('Talla equivocada');
+    const req = http.expectOne('/api/v1/store/admin/orders/status');
+    expect(req.request.body).toEqual({ orderId: 'o1', status: 'CANCELLED', reason: 'Talla equivocada' });
+    req.flush({});
+    await settle(fixture);
+    http.expectOne('/api/v1/store/orders/o1').flush(order);
+  });
+
+  it("shows the API's message when the step is refused", async () => {
+    const { fixture, el } = await render();
+    byId(el, 'action-forward')!.click();
+    http
+      .expectOne('/api/v1/store/admin/orders/status')
+      .flush({ message: 'Cambio de estado no permitido.' }, { status: 409, statusText: 'Conflict' });
+    await settle(fixture);
+    http.expectOne('/api/v1/store/orders/o1').flush(order);
+    expect(showError).toHaveBeenCalledWith('Cambio de estado no permitido.');
+  });
+
+  it('a delivered order past its day has no actions; the history says who and when', async () => {
+    const { el } = await render({
+      ...order,
+      status: 'DELIVERED',
+      deliveredAt: '2026-12-01T14:00:00.000Z',
+      deliveredByName: 'Sofía Secretaría',
+      actions: { forward: null, undo: null, cancel: false },
+    });
+    expect(byId(el, 'action-forward')).toBeNull();
+    expect(byId(el, 'action-undo')).toBeNull();
+    expect(byId(el, 'action-cancel')).toBeNull();
+    expect(byId(el, 'panel-history')?.textContent).toContain('Entregado');
+    expect(byId(el, 'panel-history')?.textContent).toContain('Sofía Secretaría');
+  });
+});

@@ -7,7 +7,7 @@ import { StoreApiService } from '../store-api.service';
 
 /**
  * `/store/manage/:schoolId` (STO-001-S02, FR .4): a store that is off shows the empty state with
- * *Activar tienda*; any other store goes straight to its Configuración (until S04 adds Resumen).
+ * *Activar tienda*; any other store goes straight to its Pedidos (until S13 adds Resumen).
  */
 @Component({
   selector: 'app-store-manage-entry',
@@ -72,11 +72,11 @@ export default class StoreManageEntry {
   );
 
   constructor() {
-    // A store that is on has no empty state: go to its Configuración.
+    // A store that is on has no empty state: go to its Pedidos (S13 moves this to Resumen).
     effect(() => {
       const value = this.settings.hasValue() ? this.settings.value() : null;
       if (value && value.status !== 'OFF') {
-        void this.#router.navigate(['/store/manage', this.schoolId(), 'configuracion'], { replaceUrl: true });
+        void this.#router.navigate(['/store/manage', this.schoolId(), 'pedidos'], { replaceUrl: true });
       }
     });
   }

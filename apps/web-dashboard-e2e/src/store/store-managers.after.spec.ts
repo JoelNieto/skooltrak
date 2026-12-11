@@ -136,8 +136,8 @@ test.describe('A manager runs her store', () => {
       await expect(link).toContainText(String(badge.newOrders));
       await link.click();
 
-      // One store: Tienda opens its Pedidos (STO-001-S04; S13 moves this to Resumen). Configuración is a tab away.
-      await expect(page).toHaveURL(/\/store\/manage\/[^/]+\/pedidos$/);
+      // One store: Tienda opens its Resumen (STO-001-S13). Configuración and Pedidos are a tab away.
+      await expect(page).toHaveURL(/\/store\/manage\/[^/]+\/resumen$/);
       await page.getByTestId('tab-configuracion').click();
       await expect(page).toHaveURL(/\/store\/manage\/[^/]+\/configuracion$/);
       await expect(page.getByTestId('store-status')).toHaveText('Abierta');

@@ -168,17 +168,28 @@ export const data = {
     sysadmin: { email: 'sysadmin.e2e@skooltrak.test', firstName: 'Sara', lastName: 'Plataforma' },
   },
   /**
-   * STO-001-S01. "Colegio E2E" has an OPEN store at `slug`, one active product with stock and, since
-   * STO-001-S04, two open orders placed by `parent`: T-0001 (`openOrder`) and T-0002 (`secondOrder`), each
-   * with a pickup code, and the school's `orderSequence` at 2. `annex` is a second school of the same organization with no store
+   * STO-001-S01. "Colegio E2E" has an OPEN store at `slug`. Products: `product` (Polo E2E, size M with 3 units: low
+   * stock, STO-001-S13 BR .18), `gorra` (Gorra E2E, size Única, 0 units: Agotado) and `hidden` (inactive, 0 units:
+   * never listed). Orders placed by `parent`, each with Polo E2E and a pickup code (the school's `orderSequence`
+   * is at 6): since STO-001-S04 T-0001 (`openOrder`) and T-0002 (`secondOrder`), both Nuevo; since STO-001-S13
+   * T-0003 Preparando (`preparingOrder`), T-0004 Listo (`readyOrder`), T-0005 Entregado at seed time
+   * (`deliveredOrder`, paid) and T-0006 Cancelado (`cancelledOrder`), all created this month in that order, so
+   * T-0001 is the oldest. That is 4 open orders. `annex` is a second school of the same organization with no store
    * (Apagada); it has no students, so no other spec's counts move. The specs switch these stores
    * (one only at a time, `store-switch.spec.ts` runs serially and puts them back).
    */
   store: {
     slug: 'colegio-e2e',
-    product: { name: 'Polo E2E', price: 12.5, size: 'M', stock: 10 },
+    product: { name: 'Polo E2E', price: 12.5, size: 'M', stock: 3 },
+    gorra: { name: 'Gorra E2E', price: 8, size: 'Única', stock: 0 },
+    hidden: { name: 'Bufanda E2E', price: 6, size: 'Única', stock: 0 },
     openOrder: { quantity: 1, number: 1, pickupCode: '4821' },
     secondOrder: { quantity: 2, number: 2, pickupCode: '7306' },
+    preparingOrder: { quantity: 1, number: 3, pickupCode: '1157' },
+    readyOrder: { quantity: 1, number: 4, pickupCode: '2290' },
+    deliveredOrder: { quantity: 1, number: 5, pickupCode: '3348' },
+    cancelledOrder: { quantity: 1, number: 6, pickupCode: '9061', reason: 'Talla equivocada' },
+    orderSequence: 6,
     annex: { name: 'Colegio E2E Anexo', shortName: 'E2EA', slug: 'colegio-e2e-anexo' },
   },
   /**

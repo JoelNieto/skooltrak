@@ -10,7 +10,7 @@ import * as bcrypt from 'bcrypt';
 import { execFileSync } from 'child_process';
 import { createHash, randomUUID } from 'crypto';
 import { resolve } from 'path';
-import { PrismaClient } from '@generated/prisma';
+import { Prisma, PrismaClient } from '@generated/prisma';
 import { data, E2E_PASSWORD, personas } from '../src/support/fixtures';
 import { assertE2eDatabase, e2eDatabaseUrl } from './e2e-env';
 
@@ -496,12 +496,15 @@ async function seedFixtures(databaseUrl: string) {
 }
 
 /**
- * STO-001-S01: an open store with one product and, since S04, two open orders of the guardian: T-0001 and
- * T-0002, each with its pickup code. The school's order sequence is already at 2.
+ * STO-001-S01: an open store with Polo E2E (size M, 3 units), since S04 two open orders of the guardian (T-0001 and
+ * T-0002, Nuevo) and since S13 Gorra E2E (0 units), a hidden product (inactive, 0 units) and four more orders of
+ * this month: T-0003 Preparando, T-0004 Listo, T-0005 Entregado (today, paid) and T-0006 Cancelado. They are created
+ * in number order, so T-0001 is the oldest; the school's order sequence is at 6. Stock isn't moved by the seed.
  */
 async function seedStore(prisma: PrismaClient, schoolId: string, parentUserId: string) {
-  const { product, openOrder, secondOrder } = data.store;
-  await prisma.storeSettings.create({ data: { schoolId, status: 'OPEN', orderSequence: 2 } });
+  const { product, gorra, hidden, openOrder, secondOrder, preparingOrder, readyOrder, deliveredOrder, cancelledOrder } =
+    data.store;
+  await prisma.storeSettings.create({ data: { schoolId, status: 'OPEN', orderSequence: data.store.orderSequence } });
   const created = await prisma.storeProduct.create({
     data: {
       schoolId,
@@ -511,16 +514,45 @@ async function seedStore(prisma: PrismaClient, schoolId: string, parentUserId: s
     },
     include: { variants: true },
   });
+  for (const extra of [
+    { ...gorra, active: true },
+    { ...hidden, active: false },
+  ]) {
+    await prisma.storeProduct.create({
+      data: {
+        schoolId,
+        name: extra.name,
+        price: extra.price,
+        active: extra.active,
+        variants: { create: [{ label: extra.size, stock: extra.stock, sortOrder: 0 }] },
+      },
+    });
+  }
   const variant = created.variants[0];
-  for (const order of [openOrder, secondOrder]) {
+  const now = new Date();
+  const orders = [
+    { order: openOrder, status: 'PENDING' },
+    { order: secondOrder, status: 'PENDING' },
+    { order: preparingOrder, status: 'PROCESSING' },
+    { order: readyOrder, status: 'READY', readyAt: now },
+    { order: deliveredOrder, status: 'DELIVERED', paymentStatus: 'PAID', readyAt: now, deliveredAt: now },
+    { order: cancelledOrder, status: 'CANCELLED', cancelledAt: now, cancelReason: cancelledOrder.reason },
+  ] satisfies ({ order: { quantity: number; number: number; pickupCode: string } } & Partial<
+    Pick<
+      Prisma.StoreOrderUncheckedCreateInput,
+      'status' | 'paymentStatus' | 'readyAt' | 'deliveredAt' | 'cancelledAt' | 'cancelReason'
+    >
+  >)[];
+  // One at a time, so the creation times follow the order numbers (T-0001 is the oldest open order).
+  for (const { order, ...fields } of orders) {
     await prisma.storeOrder.create({
       data: {
+        ...fields,
         schoolId,
         userId: parentUserId,
         number: order.number,
         pickupCode: order.pickupCode,
         total: product.price * order.quantity,
-        status: 'PENDING',
         items: {
           create: [
             {

@@ -68,14 +68,19 @@ export function articlesText(n: number): string {
   return `${n} ${n === 1 ? 'artículo' : 'artículos'}`;
 }
 
-/** "hace 2 h": how long ago an instant was (STO-001-S04 board cards). */
-export function timeSince(from: string | Date, now: Date = new Date()): string {
+/**
+ * "hace 2 h": how long ago an instant was (STO-001-S04 board cards). `long` spells the days out ("hace 3 días"),
+ * as Resumen's oldest open orders do (STO-001-S13).
+ */
+export function timeSince(from: string | Date, now: Date = new Date(), long = false): string {
   const minutes = Math.max(0, Math.floor((now.getTime() - new Date(from).getTime()) / 60_000));
   if (minutes < 1) return 'hace un momento';
   if (minutes < 60) return `hace ${minutes} min`;
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `hace ${hours} h`;
-  return `hace ${Math.floor(hours / 24)} d`;
+  const days = Math.floor(hours / 24);
+  if (!long) return `hace ${days} d`;
+  return `hace ${days} ${days === 1 ? 'día' : 'días'}`;
 }
 
 /** An amount in the school's currency. */

@@ -101,7 +101,7 @@ test.describe('Tiendas (admin)', () => {
     await toggleOf(page, main).click();
 
     const dialog = page.getByRole('dialog').filter({ hasText: `¿Apagar la tienda de ${main}?` });
-    await expect(dialog).toContainText('2 pedidos abiertos siguen en el back office');
+    await expect(dialog).toContainText('4 pedidos abiertos siguen en el back office');
     await expect(dialog).toContainText('Las familias dejarán de verla en la web y en la app.');
 
     await dialog.getByRole('button', { name: 'Cancelar' }).click();
@@ -142,10 +142,11 @@ test.describe('A store that is off (guardian)', () => {
     const res = await request.get(`/api/v1/store/orders?schoolId=${schoolId}`, { headers });
     expect(res.status()).toBe(200);
     const orders = (await res.json()) as { id: string; status: string }[];
-    expect(orders).toHaveLength(2);
+    expect(orders).toHaveLength(6);
 
-    // Newest first: the second seeded order is T-0002.
-    await page.goto(`/store/${data.store.slug}/orders/${orders[0].id}`);
+    // Newest first: the newest of the open ones is the second seeded order, T-0002 (STO-001-S13 added four more).
+    const open = orders.find((o) => o.status === 'PENDING')!;
+    await page.goto(`/store/${data.store.slug}/orders/${open.id}`);
     await expect(page.getByText(data.store.product.name)).toBeVisible();
     await expect(page.getByTestId('store-unavailable')).toHaveCount(0);
   });
@@ -158,7 +159,7 @@ test.describe('A store that is off (guardian)', () => {
     // The products and the order are still there (BR-STO-001.7), but the store is a draft until opened.
     expect((await storeRows(request, headers)).find((r) => r.name === main)).toMatchObject({
       status: 'DRAFT',
-      openOrders: 2,
+      openOrders: 4,
     });
     await page.goto(`/store/${data.store.slug}`);
     await expect(page.getByTestId('store-unavailable')).toBeVisible();

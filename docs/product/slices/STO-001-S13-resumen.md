@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.9 (all but the family-account amount) · BR .18 (low stock) · FRD §7 (managers land on Resumen) |
-| **Status** | In review |
+| **Status** | Done |
 | **Branch** | `feat/STO-001-S13-resumen` |
 | **Estimate** | 2–3 days |
 

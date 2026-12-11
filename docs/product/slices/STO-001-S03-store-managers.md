@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.5 (step *Encargados*), .7 (managers list and new-order notification), .8, .11 (new order, in-app only) · BR-STO-001.1 (manager transitions), .8, .18 (sidebar badge) |
-| **Status** | In progress |
+| **Status** | In review |
 | **Branch** | `feat/STO-001-S03-store-managers` |
 | **Estimate** | 3 days |
 
@@ -34,6 +34,18 @@
   - it follows `change-request-notifications.ts`: a helper wrapped in try/catch, so a failed notification never fails a checkout.
 
   Admins aren't notified (they have the badge). Email arrives with S04's ready/cancelled notifications, so the store's email layout is built once.
+
+Built as decided, plus these calls taken while building:
+- **Migration `20261223120000_sto001_store_managers`**: adds `store_settings.notifyManagers` (default `true`) and `store_managers` with its two indexes and three foreign keys. Not applied to `skooltrak-dev`.
+- **`assertCanOperate` lives in `store-access.ts`** next to `canPreviewStore` and takes the caller's `userId`. It checks the school's organization first (403 `Escuela no encontrada o sin acceso.`), so an admin of another organization is refused before any role logic. `isStoreAdmin` is `canPreviewStore` (admin role or `MANAGE_STORE`).
+- **`PermissionsGuard` is any-of**, so `@RequirePermissions(MANAGE_STORE, OPERATE_STORE)` lets both in at the door and the service decides per school. `enabled` and the managers writes use the same decorator and refuse in the service with the specific messages. `GET …/managers/candidates` is admin-only as well.
+- **Managers `GET` hides emails** from managers (`email: null`); admins get them. Names come with the role (*Docente* / *Personal de la escuela*) in the picker.
+- **A manager previews a draft store** (BR .2 and .3): `assertStoreAvailable`, the by-link lookup and the store directory let the school's managers through while the store is `DRAFT`. Without it *Ver como familia* and *Ver tienda* would be dead ends for the people who open it.
+- **`GET manage/schools` answers `200 []` to a teacher who manages nothing** (it is scoped, not per school), while settings, status, managers, products, categories and orders answer `403`.
+- **The new-order notification is `notifications/store-notifications.ts`** (`STORE_ORDER_NEW`), called from `checkout` after the transaction through a try/catch. It links to `/store/manage`. The push uses `routine` urgency and carries the same title and body; `PushService.sendToUser` only delivers to guardians today (MOB-002), so for managers it is a no-op until push opens to staff. It doesn't skip a manager who is also the buyer.
+- **Sidebar**: `storeNavItem` (exported from `nav-pages.ts`) holds the BR .18 logic and is unit tested; the badge request runs only for callers with `MANAGE_STORE` or `OPERATE_STORE`. Admins now also see the new-orders count on *Tienda*.
+- **A back-office `403` shows *"No tienes acceso a esta tienda."*** in Configuración, in the store entry page and in the `/store/:slug/admin` shell (which probes the managers list).
+- **e2e**: `store-managers.after.spec.ts` runs in its own project `after-store-managers` (depends on `after`, excluded from it), because `store-activation.after.spec.ts` lives in `after`. The activation spec gained the *Encargados* step. The spec sets the store name and `notifyManagers` itself and restores `Tienda {shortName}` at the end.
 
 ## Acceptance criteria
 ```gherkin
@@ -80,27 +92,27 @@ Unit tests cover the rest:
 - **Permissions:** `permissions.constants.spec.ts` covers `OPERATE_STORE` on `STAFF` and `TEACHER`, and `VIEW_STORE` on `STAFF`. `MANAGE_STORE` stays off `STAFF`.
 
 ## Layers touched
-- [ ] Prisma migration: `store_managers`, `store_settings.notifyManagers`.
-- [ ] Permissions: `OPERATE_STORE` in the constants, the seed and its spec. `VIEW_STORE` on `STAFF`.
-- [ ] Nest `store`:
+- [x] Prisma migration: `store_managers`, `store_settings.notifyManagers`.
+- [x] Permissions: `OPERATE_STORE` in the constants, the seed and its spec. `VIEW_STORE` on `STAFF`.
+- [x] Nest `store`:
   - `GET/POST/DELETE manage/schools/:schoolId/managers` (+ `…/managers/candidates`) and `GET manage/badge`;
   - `assertCanOperate` on every back-office route; `MANAGE_STORE`-only on `enabled` and on managers writes;
   - `GET manage/schools` scoped to managers, with `managers`;
   - `notifyManagers` in settings, `canOperate` on the by-link lookup;
   - the new-order notification after checkout.
-- [ ] OpenAPI → `bun run openapi`.
-- [ ] Angular:
+- [x] OpenAPI → `bun run openapi`.
+- [x] Angular:
   - the assistant's step *Encargados*, the Configuración section *Encargados*, the managers column on Tiendas, and read-only views for managers;
   - `nav-pages.ts` badge and manager *Tienda*, `manageStoreGuard` (`OPERATE_STORE`), the storefront *Administrar tienda* for managers;
   - *"No tienes acceso a esta tienda."* on a back-office `403`.
-- [ ] e2e: `store-managers.after.spec.ts`, chained after `store-activation.after.spec.ts` so the store specs never interleave. It uses the `staff` and `teacher` personas, with no new fixture data. Managers are added through the UI or API in the spec, and removed in `afterAll`.
-- [ ] Tests: Nest unit (BR .1, .8, badge, notification, cross-tenant), the permissions spec, Angular specs for the Encargados pieces and the nav logic, and Playwright tagged `@FR-STO-001.8` and `.11`.
+- [x] e2e: `store-managers.after.spec.ts`, chained after `store-activation.after.spec.ts` so the store specs never interleave. It uses the `staff` and `teacher` personas, with no new fixture data. Managers are added through the UI or API in the spec, and removed in `afterAll`.
+- [x] Tests: Nest unit (BR .1, .8, badge, notification, cross-tenant), the permissions spec, Angular specs for the Encargados pieces and the nav logic, and Playwright tagged `@FR-STO-001.8` and `.11`.
 
 ## Out of scope for this slice
 - *Resumen* as the managers' landing page, and email for store notifications (S04).
 - The orders board, status rules and order notifications other than *new order* (S04).
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Cross-tenant / wrong-role access refused (test)
+- [x] FRD slice table + `capabilities.md` updated

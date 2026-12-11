@@ -49,6 +49,9 @@ export class StoreSettingsView {
 
   slug: string | null;
 
+  /** STO-001-S05: the school's currency, for the prices of the products table. */
+  currencyCode: string | null;
+
   pickupEnabled: boolean;
 
   pickupLocation: string | null;

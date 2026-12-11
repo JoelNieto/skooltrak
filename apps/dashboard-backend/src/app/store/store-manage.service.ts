@@ -33,6 +33,7 @@ import {
   STORE_OFF,
 } from './store-settings';
 import { schoolStoreRange } from './store-summary';
+import { visibleProductWhere } from './store-visibility';
 
 /** FR-STO-001.1 / .2: which schools of the organization have a store, and switching it on or off. */
 @Injectable({ scope: Scope.REQUEST })
@@ -67,6 +68,7 @@ export class StoreManageService {
         shortName: true,
         slug: true,
         timezone: true,
+        currencyCode: true,
         storeSettings: true,
       },
     });
@@ -185,6 +187,7 @@ export class StoreManageService {
       name: settings?.name?.trim() ? settings.name : defaultStoreName(school),
       description: settings?.description ?? null,
       slug: school.slug,
+      currencyCode: school.currencyCode ?? null,
       pickupEnabled: settings?.pickupEnabled ?? true,
       pickupLocation: settings?.pickupLocation ?? null,
       pickupHours: settings?.pickupHours ?? null,
@@ -208,8 +211,7 @@ export class StoreManageService {
     const visible = await this.prisma.storeProduct.count({
       where: {
         schoolId: school.id,
-        active: true,
-        OR: [{ categoryId: null }, { category: { is: { active: true } } }],
+        ...visibleProductWhere,
         variants: { some: { stock: { gt: 0 } } },
       },
     });

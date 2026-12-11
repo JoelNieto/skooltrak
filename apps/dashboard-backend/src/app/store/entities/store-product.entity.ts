@@ -21,9 +21,21 @@ export class StoreProduct {
 
     active: boolean;
 
+    /** STO-001-S05 BR .18: the first time the product became visible; null if it never was. */
+    firstVisibleAt: Date | null;
+
     variants: StoreProductVariant[];
 
     createdAt: Date;
 
     updatedAt: Date;
+}
+
+/** STO-001-S05 FR .12: a product of the admin table. */
+export class StoreProductAdminRow extends StoreProduct {
+  /** Has order lines, so it can be hidden but not deleted. */
+  hasOrders: boolean;
+
+  /** A buyer can see it: it is active and its category is none or active. */
+  visible: boolean;
 }

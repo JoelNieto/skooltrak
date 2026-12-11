@@ -29,6 +29,7 @@ import {
   resolveTransition,
   stageWhere,
 } from './store-orders';
+import { isBuyable, visibleProductWhere } from './store-visibility';
 
 const variantOrder = { sortOrder: 'asc' as const };
 
@@ -44,6 +45,9 @@ const cartInclude = {
     },
   },
 } as const;
+
+const PRICE_FIRST = 'Pon un precio antes de mostrar el producto.';
+const NOT_AVAILABLE = 'Producto no disponible.';
 
 const PERSON = { select: { id: true, name: true, firstName: true, lastName: true } } as const;
 
@@ -214,14 +218,18 @@ export class StoreService {
       where: {
         schoolId,
         school: { organizationId: this.orgId },
-        active: true,
+        ...visibleProductWhere,
         ...(categoryId ? { categoryId } : {}),
         ...(search
           ? {
-              OR: [
-                { name: { contains: search, mode: 'insensitive' } },
-                { description: { contains: search, mode: 'insensitive' } },
-                { variants: { some: { label: { contains: search, mode: 'insensitive' } } } },
+              AND: [
+                {
+                  OR: [
+                    { name: { contains: search, mode: 'insensitive' } },
+                    { description: { contains: search, mode: 'insensitive' } },
+                    { variants: { some: { label: { contains: search, mode: 'insensitive' } } } },
+                  ],
+                },
               ],
             }
           : {}),
@@ -236,7 +244,7 @@ export class StoreService {
       where: {
         id,
         school: { organizationId: this.orgId },
-        active: true,
+        ...visibleProductWhere,
       },
       include: productInclude,
     });
@@ -246,14 +254,19 @@ export class StoreService {
 
   async storeProductsAdmin(schoolId: string) {
     await this.operate(schoolId);
-    return this.prisma.storeProduct.findMany({
+    const rows = await this.prisma.storeProduct.findMany({
       where: {
         schoolId,
         school: { organizationId: this.orgId },
       },
-      include: productInclude,
+      include: { ...productInclude, _count: { select: { orderItems: true } } },
       orderBy: { name: 'asc' },
     });
+    return rows.map(({ _count, ...product }) => ({
+      ...product,
+      hasOrders: _count.orderItems > 0,
+      visible: isBuyable(product),
+    }));
   }
 
   async createProduct(input: CreateStoreProductInput) {
@@ -264,6 +277,9 @@ export class StoreService {
       });
       if (!cat) throw new ForbiddenException('Categoría inválida para esta escuela.');
     }
+    const active = input.active ?? true;
+    // BR .20: a product with no price can be saved hidden, never shown.
+    if (active && !(input.price > 0)) throw new BadRequestException(PRICE_FIRST);
     return this.prisma.storeProduct.create({
       data: {
         schoolId: input.schoolId,
@@ -272,7 +288,8 @@ export class StoreService {
         description: input.description ?? null,
         price: new Prisma.Decimal(input.price),
         imageUrl: input.imageUrl ?? null,
-        active: input.active ?? true,
+        active,
+        firstVisibleAt: active ? new Date() : null,
         variants: {
           create: input.variants.map((v, i) => ({
             label: v.label.trim(),
@@ -298,9 +315,12 @@ export class StoreService {
       });
       if (!cat) throw new ForbiddenException('Categoría inválida.');
     }
+    // BR .20: showing a product needs a price (the one sent, or the one it has).
+    const price = input.price !== undefined ? input.price : Number(existing.price);
+    if (input.active === true && !(price > 0)) throw new BadRequestException(PRICE_FIRST);
     if (input.variants !== undefined) {
       if (input.variants.length < 1) {
-        throw new ForbiddenException('Debe haber al menos una talla o variante con stock.');
+        throw new BadRequestException('Debe haber al menos una talla o variante con stock.');
       }
       await this.prisma.$transaction(async (tx) => {
         const incomingIds = new Set(input.variants!.filter((v) => v.id).map((v) => v.id!));
@@ -340,6 +360,8 @@ export class StoreService {
         ...(input.price !== undefined ? { price: new Prisma.Decimal(input.price) } : {}),
         ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
         ...(input.active !== undefined ? { active: input.active } : {}),
+        // BR .18: stamped the first time it becomes visible, never reset by hiding it again.
+        ...(input.active === true && !existing.firstVisibleAt ? { firstVisibleAt: new Date() } : {}),
         ...(input.categoryId !== undefined ? { categoryId: input.categoryId } : {}),
       },
       include: productInclude,
@@ -352,6 +374,10 @@ export class StoreService {
     });
     if (!existing) throw new NotFoundException('Producto no encontrado.');
     await this.operate(existing.schoolId);
+    const orders = await this.prisma.storeOrderItem.count({ where: { productId: id } });
+    if (orders > 0) {
+      throw new ConflictException('Este producto tiene pedidos; ocúltalo en lugar de borrarlo.');
+    }
     await this.prisma.storeProduct.delete({ where: { id } });
     return true;
   }
@@ -383,8 +409,8 @@ export class StoreService {
     if (!variant) {
       throw new NotFoundException('Variante no encontrada.');
     }
-    if (!variant.product.active) {
-      throw new ForbiddenException('Producto no disponible.');
+    if (!isBuyable(variant.product)) {
+      throw new ConflictException(NOT_AVAILABLE);
     }
     await this.assertAvailable(variant.product.schoolId, true);
     const available = variant.stock;
@@ -394,7 +420,7 @@ export class StoreService {
     });
     const nextQty = (existing?.quantity ?? 0) + input.quantity;
     if (nextQty > available) {
-      throw new ForbiddenException('Stock insuficiente.');
+      throw new ConflictException(`Stock insuficiente para: ${variant.product.name} (${variant.label})`);
     }
     return this.prisma.storeCartItem.upsert({
       where: { userId_variantId: { userId, variantId: variant.id } },
@@ -415,10 +441,13 @@ export class StoreService {
       include: { variant: { include: { product: true } } },
     });
     if (!row) throw new NotFoundException('Ítem no encontrado.');
-    await this.ensureProductInOrg(row.variant.productId);
+    const product = await this.ensureProductInOrg(row.variant.productId);
     await this.assertAvailable(row.variant.product.schoolId, true);
+    if (!isBuyable(product)) {
+      throw new ConflictException(NOT_AVAILABLE);
+    }
     if (input.quantity > row.variant.stock) {
-      throw new ForbiddenException('Stock insuficiente.');
+      throw new ConflictException(`Stock insuficiente para: ${product.name} (${row.variant.label})`);
     }
     return this.prisma.storeCartItem.update({
       where: { id: input.cartItemId },
@@ -454,14 +483,14 @@ export class StoreService {
     const userId = this.ctx.userId;
     const items = await this.prisma.storeCartItem.findMany({
       where: { userId, variant: { product: { schoolId: input.schoolId } } },
-      include: { variant: { include: { product: true } } },
+      include: { variant: { include: { product: { include: { category: true } } } } },
     });
     if (!items.length) {
       throw new ForbiddenException('El carrito está vacío.');
     }
     let total = new Prisma.Decimal(0);
     for (const line of items) {
-      if (!line.variant.product.active || line.quantity > line.variant.stock) {
+      if (!isBuyable(line.variant.product) || line.quantity > line.variant.stock) {
         throw new ConflictException(`Stock insuficiente para: ${line.variant.product.name} (${line.variant.label})`);
       }
       total = total.add(new Prisma.Decimal(line.variant.product.price).mul(line.quantity));

@@ -214,6 +214,7 @@ import type {
   StoreControllerStoreProductsParams,
   StoreManageControllerSlugAvailabilityParams,
   StoreManagerPerson,
+  StoreProductAdminRow,
   StorePublicControllerPublicStoreCategoriesParams,
   StorePublicControllerPublicStoreProductsParams,
   StoreSchoolStatus,
@@ -14904,10 +14905,10 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
 /**
  * @summary Admin products
  */
- storeControllerStoreProductsAdmin<TData = void>(params: StoreControllerStoreProductsAdminParams, options?: HttpClientBodyOptions): Observable<TData>;
- storeControllerStoreProductsAdmin<TData = void>(params: StoreControllerStoreProductsAdminParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- storeControllerStoreProductsAdmin<TData = void>(params: StoreControllerStoreProductsAdminParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  storeControllerStoreProductsAdmin<TData = void>(
+ storeControllerStoreProductsAdmin<TData = StoreProductAdminRow[]>(params: StoreControllerStoreProductsAdminParams, options?: HttpClientBodyOptions): Observable<TData>;
+ storeControllerStoreProductsAdmin<TData = StoreProductAdminRow[]>(params: StoreControllerStoreProductsAdminParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ storeControllerStoreProductsAdmin<TData = StoreProductAdminRow[]>(params: StoreControllerStoreProductsAdminParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  storeControllerStoreProductsAdmin<TData = StoreProductAdminRow[]>(
     params: StoreControllerStoreProductsAdminParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
 

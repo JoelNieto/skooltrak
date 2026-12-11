@@ -187,4 +187,4 @@ Components: `libs/ui` primitives only (cards, pill badges, switch, segmented con
 | STO-001-S10 | Digital products and ticket codes | .22 · BR .17 | Proposed |
 | STO-001-S11 | Mobile: store home, product page, Mis pedidos (read) | .23 (browse) | Proposed |
 | STO-001-S12 | Mobile: cart, checkout, confirmation | .23 (buy) | Proposed |
-| [STO-001-S13](../slices/STO-001-S13-resumen.md) | Resumen: KPIs, oldest open orders with a one-step action, low stock, best sellers; stores land on it (split from S04 on 2026-12-10; built right after S04; family-account amount moves to S09) | .9 · BR .18 | Ready |
+| [STO-001-S13](../slices/STO-001-S13-resumen.md) | Resumen: KPIs, oldest open orders with a one-step action, low stock, best sellers; stores land on it (split from S04 on 2026-12-10; built right after S04; family-account amount moves to S09) | .9 · BR .18 | In review |

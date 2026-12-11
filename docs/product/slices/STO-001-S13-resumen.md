@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.9 (all but the family-account amount) · BR .18 (low stock) · FRD §7 (managers land on Resumen) |
-| **Status** | Ready |
+| **Status** | In review |
 | **Branch** | `feat/STO-001-S13-resumen` |
 | **Estimate** | 2–3 days |
 
@@ -64,6 +64,20 @@
   - A draft store shows S02's *Borrador* banner above the tiles.
 - **Performance (FRD §8).** All the counts in one request come from a few indexed queries on `[schoolId, status, createdAt]` (S04's index). There are no N+1 queries per product or order.
 
+Built as decided, plus these calls taken while building:
+- **Backend files.** `store-summary.ts` holds the pure parts (`schoolStoreRange` for the school's month, today and yesterday; `rankLowStock`), `store-summary.service.ts` the request-scoped service, and `entities/store-summary.entity.ts` the response shape. `StoreManageController` gets `GET schools/:schoolId/summary` and the module registers the service. The access check runs first (`assertCanOperate`, so `403` before anything), then the `OFF` check (`409`).
+- **The response is `{ schoolId, schoolName, status, currencyCode, tiles, oldestOpen, lowStock, lowStockMore, bestSellers }`.** `tiles` has `toPrepare`, `newSinceYesterday`, `ready`, `deliveredToday`, `salesTotal`, `salesOrders`, `salesPaid`. Money is a `number` (not a Decimal string). `schoolName` and `status` are extra: the page needs the *Borrador* banner and the heading.
+- **Queries: eight in one `Promise.all`.** A `groupBy` on `status` over the open statuses (gives *Por preparar* and *Listos*), a count of *Nuevo* since yesterday, a count of *Entregados hoy*, an `aggregate` (sum and count) and a count of `PAID` for Ventas, the 5 oldest open orders, the low-stock variants and the best-sellers `$queryRaw`. All the order queries sit on `[schoolId, status, createdAt]`.
+- **Low stock is ranked in memory.** The database returns every size with 0-5 units of a visible product (a handful per store); `rankLowStock` sorts them (*Agotado*, then fewest units, then product name, then size) and cuts 8. The `lowStockMore` flag drives *Ver productos*.
+- **Best sellers tie-break** by amount, then product name. The raw SQL joins `store_products` for the name and counts lines whose `variantId` is null.
+- **`listSchools` counts per school.** Each school's month is its own, so the `groupBy` filters with an `OR` of `{ schoolId, createdAt >= that school's month start }`. `store-switch.spec.ts`'s fake of that `groupBy` follows.
+- **The page reads two endpoints**: the summary and `storeSettings` (for the store link of *Productos* and *Ver productos*, and the school's name while the summary loads). A `403` on either shows *"No tienes acceso a esta tienda."*. A `409` (or settings saying `OFF`) sends the manager to `/store/manage/:schoolId`, the store entry, which already shows S01's *"Abre la tienda de ..."* empty state, so the empty state isn't built twice.
+- **Tiles**: *Por preparar*, *Listos* and *Entregados hoy* are links (`<a>` around `lib-stat-card`) to Pedidos; *Ventas* is a plain block. The singular reads *"1 nuevo desde ayer"* and *"1 pedido · 1 pagado"*.
+- **Row age says *"hace 3 días"*.** `timeSince` got a `long` flag for it; the board keeps *"hace 3 d"*. Low-stock rows use `uiStatus` (a dot plus the word *Agotado* or *Poco inventario*) next to the units text.
+- **The order panel is reused as is** (`app-store-order-panel`): opening it from a number, and a change inside it reloads the summary.
+- **e2e seed.** *Polo E2E* M has 3 units; *Gorra E2E* (Única, 0) and *Bufanda E2E* (inactive, 0) are new. T-0003 *Preparando*, T-0004 *Listo*, T-0005 *Entregado* (today, paid) and T-0006 *Cancelado* are the parent's, each with one Polo E2E, created in number order, so T-0001 is the oldest open order; `orderSequence` is 6. That makes 4 open orders (the *"4 pedidos abiertos"* of `store-switch.spec.ts`, which also picks the open order by status instead of position). Specs that land on Resumen: `store-managers.after.spec.ts` and `store-orders.after.spec.ts` (which then opens Pedidos by its tab).
+- **`store-summary.after.spec.ts` resets what earlier specs left.** The managers and orders specs place orders of their own, so `beforeAll` cancels every order beyond number 6 (stock goes back) and sets Polo E2E M to 3 units through the products API; `afterAll` puts T-0001 back to *Nuevo* and removes Sofía as a manager. The checks therefore match the acceptance numbers: 3, 1, 5 orders and 1.
+
 ## Acceptance criteria
 ```gherkin
 @FR-STO-001.9
@@ -118,19 +132,19 @@ Unit tests cover the rest:
   - a buyer without `MANAGE_STORE`/`OPERATE_STORE` gets `403`.
 
 ## Layers touched
-- [ ] Nest `store`: `store-summary.service.ts` (tiles, oldest open with `actions`, low stock, best sellers), `GET manage/schools/:schoolId/summary`, and the school-month alignment in `listSchools`. No migration.
-- [ ] OpenAPI → `bun run openapi`.
-- [ ] Angular:
+- [x] Nest `store`: `store-summary.service.ts` (tiles, oldest open with `actions`, low stock, best sellers), `GET manage/schools/:schoolId/summary`, and the school-month alignment in `listSchools`. No migration.
+- [x] OpenAPI → `bun run openapi`.
+- [x] Angular:
   - the `resumen` route and page (`store-summary-page.ts`) with four `lib-stat-card`s and three lists;
   - the row action reusing `updateStoreOrderStatus`, and clicking a number opening S04's order panel;
   - the tabs with Resumen, and the landing on `resumen`;
   - `stores-page.spec.ts`: the stale test name fixed.
-- [ ] e2e:
+- [x] e2e:
   - `prepare-db.ts` and `fixtures.ts` add a second product *Gorra E2E* (size Única, 0 units) and a hidden product with 0 units, and set *Polo E2E* M to stock 3;
   - they add orders for this month in *Preparando*, *Listo*, *Entregado* (today) and *Cancelado*, keeping T-0001 and T-0002 *Nuevo*, and set `orderSequence` to match;
   - the open-order counts in `store-switch.spec.ts` and the landing in `store-managers.after.spec.ts` and `store-orders.after.spec.ts` follow;
   - new `store-summary.after.spec.ts` runs in a project `after-store-summary` that depends on `after-store-orders`.
-- [ ] Tests: Nest unit (above), Angular specs for the summary page (tiles, empty states, row action, 403), and Playwright tagged `@FR-STO-001.9`.
+- [x] Tests: Nest unit (above), Angular specs for the summary page (tiles, empty states, row action, 403), and Playwright tagged `@FR-STO-001.9`.
 
 ## Out of scope for this slice
 - The family-account amount and its Finanzas link (**S09**).
@@ -139,6 +153,6 @@ Unit tests cover the rest:
 - The *Nuevo* product badge and low-stock badges in the catalog (**S05**, **S07**).
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Cross-tenant / wrong-role access refused (test)
+- [x] FRD slice table + `capabilities.md` updated

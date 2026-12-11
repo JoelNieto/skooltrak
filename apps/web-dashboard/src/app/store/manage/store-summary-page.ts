@@ -59,11 +59,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
           description="Vuelve a Tiendas y elige uno de tus colegios."
         />
       } @else {
-        <app-store-office-tabs
-          [schoolId]="schoolId()"
-          [slug]="settings.hasValue() ? settings.value().slug : null"
-          current="resumen"
-        />
+        <app-store-office-tabs [schoolId]="schoolId()" current="resumen" />
         @if (summary.error()) {
           <div uiAlert tone="danger" data-testid="summary-error">
             <ui-icon name="circle-alert" />
@@ -174,9 +170,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
                   </ul>
                   @if (s.lowStockMore) {
                     <div class="px-4 py-3">
-                      @if (productsLink(); as link) {
-                        <a class="link text-sm font-medium" [routerLink]="link" data-testid="see-products">Ver productos</a>
-                      }
+                      <a class="link text-sm font-medium" [routerLink]="productsLink()" data-testid="see-products">Ver productos</a>
                     </div>
                   }
                 } @else {
@@ -240,7 +234,7 @@ export default class StoreSummaryPage {
     stream: ({ params }) => this.#api.storeSummary(params.id),
   });
 
-  /** For the store link of *Productos* and the school's name; a 403 means this isn't the caller's school. */
+  /** For the school's name; a 403 means this isn't the caller's school. */
   protected readonly settings = rxResource({
     params: () => ({ id: this.schoolId() }),
     stream: ({ params }) => this.#api.storeSettings(params.id),
@@ -251,11 +245,7 @@ export default class StoreSummaryPage {
     () => this.statusOf(this.summary.error()) === 403 || this.statusOf(this.settings.error()) === 403,
   );
   protected readonly ordersLink = computed(() => ['/store/manage', this.schoolId(), 'pedidos']);
-  /** *Ver productos* opens today's products page until S05 redesigns it. */
-  protected readonly productsLink = computed(() => {
-    const slug = this.settings.hasValue() ? this.settings.value().slug : null;
-    return slug ? ['/store', slug, 'admin', 'products'] : null;
-  });
+  protected readonly productsLink = computed(() => ['/store/manage', this.schoolId(), 'productos']);
 
   constructor() {
     // A store that is off has no Resumen: the entry shows the "abre la tienda" empty state (S01).

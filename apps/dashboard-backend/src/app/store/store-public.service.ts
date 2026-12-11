@@ -13,6 +13,7 @@ import {
   StoreCaller,
   visibleStoreStatuses,
 } from './store-access';
+import { visibleProductWhere } from './store-visibility';
 
 const productInclude = {
   category: true,
@@ -148,14 +149,18 @@ export class StorePublicService {
     return this.prisma.storeProduct.findMany({
       where: {
         schoolId,
-        active: true,
+        ...visibleProductWhere,
         ...(categoryId ? { categoryId } : {}),
         ...(search
           ? {
-              OR: [
-                { name: { contains: search, mode: 'insensitive' } },
-                { description: { contains: search, mode: 'insensitive' } },
-                { variants: { some: { label: { contains: search, mode: 'insensitive' } } } },
+              AND: [
+                {
+                  OR: [
+                    { name: { contains: search, mode: 'insensitive' } },
+                    { description: { contains: search, mode: 'insensitive' } },
+                    { variants: { some: { label: { contains: search, mode: 'insensitive' } } } },
+                  ],
+                },
               ],
             }
           : {}),
@@ -169,7 +174,7 @@ export class StorePublicService {
     const p = await this.prisma.storeProduct.findFirst({
       where: {
         id,
-        active: true,
+        ...visibleProductWhere,
       },
       include: productInclude,
     });

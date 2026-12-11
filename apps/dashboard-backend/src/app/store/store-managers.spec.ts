@@ -186,6 +186,7 @@ function world() {
       update: jest.fn(async () => ({})),
       delete: jest.fn(async () => ({})),
     },
+    storeOrderItem: { count: jest.fn(async () => 0) },
     storeCategory: {
       findFirst: jest.fn(async ({ where }: any) => {
         const c = categories.find((x) => x.id === where.id);

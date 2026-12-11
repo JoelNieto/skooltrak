@@ -119,7 +119,7 @@ Code: `store`; routes `/store`, `/store/:schoolSlug`
 |---|---|---|
 | Public catalogue (categories, products, variants) | Live (redesign planned: STO-001-S07) | [STO-001](frd/STO-001-school-store-revamp.md) |
 | Cart & orders | Live (redesign planned: STO-001-S07, S08) | [STO-001](frd/STO-001-school-store-revamp.md) |
-| Store admin (products, order status) | Live (redesign planned: STO-001-S04 orders board shipped; S13 Resumen in review; S05 products) | [STO-001](frd/STO-001-school-store-revamp.md) |
+| Store admin (products, order status) | Live (redesign planned: STO-001-S04 orders board and S13 Resumen shipped; S05 products table in review; S14 product editor) | [STO-001](frd/STO-001-school-store-revamp.md) |
 | Store switch per school (Tiendas page, on/off, families only see open stores) | Shipped (S01) | [STO-001](frd/STO-001-school-store-revamp.md) |
 | Activation assistant, draft/open/pause, settings and link | Shipped (S02) | [STO-001](frd/STO-001-school-store-revamp.md) |
 | Store managers per school (`OPERATE_STORE`) | Shipped (S03) | [STO-001](frd/STO-001-school-store-revamp.md) |
@@ -159,6 +159,7 @@ Code: `libs/ui` (`styles/theme.css`, components), `libs/shared/src/lib/school-co
 | Capability | Status | FRD |
 |---|---|---|
 | Tokens (surfaces, ink, lines, action, status, course colours), type scale, dark theme, contrast floors | Live | — |
+| Drag-and-drop reordering (`ui-sortable-list` on `@angular/cdk/drag-drop`, keyboard and touch), for store categories, product sizes, emergency contacts and health items | Planned (plan: `.kilo/plans/ui-sortable-list.md`) | — |
 | A more premium look: own palette, tabular numbers, sentence-case labels, school colour ramps, quieter family-app rows, avatar switcher, summary course header, inset grouped lists, web tables, page headers, ⌘K | Partial (done: S01 tuned palette and numbers that line up, S02 school colours as a ramp, S03 quiet Inicio alerts with child avatars, S04 choose a child by avatar, S05 a course page that summarises, S06 inset grouped lists, one chip per row, S07 web tables, S08 page headers; in progress: S09 ⌘K command palette, from the 2026-12-05 design review) | [DSG-001](frd/DSG-001-premium-visual-pass.md) |
 
 ## PLT: Platform Administration

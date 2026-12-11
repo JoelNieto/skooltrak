@@ -82,7 +82,7 @@ const STATUS_TONE: Record<StoreStatus, BadgeTone> = {
           description="Vuelve a Tiendas y elige uno de tus colegios."
         />
       } @else if (view(); as v) {
-        <app-store-office-tabs [schoolId]="v.schoolId" [slug]="v.slug" current="configuracion" />
+        <app-store-office-tabs [schoolId]="v.schoolId" current="configuracion" />
         <div class="mx-auto flex max-w-2xl flex-col gap-6">
           <section uiCard>
             <div uiCardBody class="gap-4">

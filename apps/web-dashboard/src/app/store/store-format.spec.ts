@@ -1,9 +1,12 @@
 import {
   articlesText,
   formatMoney,
+  isSoldOut,
+  matchesProductFilter,
   ORDER_STATUS_LABEL,
   orderNumberLabel,
   PAYMENT_STATUS_LABEL,
+  stockLevel,
   timeSince,
 } from './store-format';
 
@@ -37,5 +40,30 @@ describe('store-format orders (STO-001-S04)', () => {
 
   it("formats money in the school's currency", () => {
     expect(formatMoney(12.5, 'USD')).toContain('12.50');
+  });
+});
+
+/** STO-001-S05 FR .12 / BR .18: the stock words and the filters of the products table. */
+describe('store-format products (STO-001-S05)', () => {
+  it('says Agotado at 0, Poco inventario from 1 to 5 and nothing above', () => {
+    expect([0, 1, 5, 6, 40].map(stockLevel)).toEqual(['out', 'low', 'low', 'ok', 'ok']);
+  });
+
+  it('calls a product sold out only when every size is at 0', () => {
+    expect(isSoldOut([{ stock: 0 }, { stock: 0 }])).toBe(true);
+    expect(isSoldOut([{ stock: 0 }, { stock: 1 }])).toBe(false);
+    expect(isSoldOut([])).toBe(false);
+  });
+
+  it('filters by what a buyer can see and by sold out', () => {
+    const polo = { visible: true, variants: [{ stock: 3 }] };
+    const gorra = { visible: true, variants: [{ stock: 0 }] };
+    const bufanda = { visible: false, variants: [{ stock: 0 }] };
+    const pick = (f: Parameters<typeof matchesProductFilter>[1]) =>
+      [polo, gorra, bufanda].filter((p) => matchesProductFilter(p, f));
+    expect(pick('todos')).toEqual([polo, gorra, bufanda]);
+    expect(pick('visibles')).toEqual([polo, gorra]);
+    expect(pick('ocultos')).toEqual([bufanda]);
+    expect(pick('sin-inventario')).toEqual([gorra, bufanda]);
   });
 });

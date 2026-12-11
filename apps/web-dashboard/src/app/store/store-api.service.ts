@@ -31,6 +31,8 @@ export type StoreSettingsView = {
   name: string;
   description: string | null;
   slug: string | null;
+  /** The school's currency (STO-001-S05, for prices). */
+  currencyCode: string | null;
   pickupEnabled: boolean;
   pickupLocation: string | null;
   pickupHours: string | null;
@@ -135,6 +137,35 @@ export type StoreSummary = {
   bestSellers: { productId: string; productName: string; units: number; amount: number }[];
 };
 
+/** A category as `GET /api/v1/store/admin/categories` answers (STO-001-S05). */
+export type StoreCategoryRow = {
+  id: string;
+  schoolId: string;
+  name: string;
+  description: string | null;
+  sortOrder: number;
+  active: boolean;
+};
+
+/** A product of the admin table, as `GET /api/v1/store/admin/products` answers (STO-001-S05 FR .12). */
+export type StoreProductRow = {
+  id: string;
+  schoolId: string;
+  categoryId: string | null;
+  category: StoreCategoryRow | null;
+  name: string;
+  description: string | null;
+  price: string | number;
+  imageUrl: string | null;
+  active: boolean;
+  firstVisibleAt: string | null;
+  variants: { id: string; label: string; stock: number; sortOrder: number }[];
+  /** Has order lines: it can be hidden, not deleted. */
+  hasOrders: boolean;
+  /** A buyer can see it: it is active and its category is none or active. */
+  visible: boolean;
+};
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = any;
 
@@ -184,8 +215,8 @@ export class StoreApiService {
     });
   }
 
-  storeCategoriesAdmin(schoolId: string): Observable<Json[]> {
-    return this.http.get<Json[]>('/api/v1/store/admin/categories', {
+  storeCategoriesAdmin(schoolId: string): Observable<StoreCategoryRow[]> {
+    return this.http.get<StoreCategoryRow[]>('/api/v1/store/admin/categories', {
       params: new HttpParams().set('schoolId', schoolId),
     });
   }
@@ -197,8 +228,8 @@ export class StoreApiService {
     return this.http.get<Json[]>('/api/v1/store/products', { params: p });
   }
 
-  storeProductsAdmin(schoolId: string): Observable<Json[]> {
-    return this.http.get<Json[]>('/api/v1/store/admin/products', {
+  storeProductsAdmin(schoolId: string): Observable<StoreProductRow[]> {
+    return this.http.get<StoreProductRow[]>('/api/v1/store/admin/products', {
       params: new HttpParams().set('schoolId', schoolId),
     });
   }

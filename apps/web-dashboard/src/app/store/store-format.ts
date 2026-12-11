@@ -87,3 +87,41 @@ export function timeSince(from: string | Date, now: Date = new Date(), long = fa
 export function formatMoney(amount: unknown, currencyCode: string | null | undefined): string {
   return new Intl.NumberFormat('es-MX', { style: 'currency', currency: currencyCode || 'USD' }).format(Number(amount));
 }
+
+/** BR .18: a size with this many units or fewer is *Poco inventario* (the summary's rule). */
+export const LOW_STOCK_MAX = 5;
+
+export type StockLevel = 'out' | 'low' | 'ok';
+
+/** *Agotado* at 0, *Poco inventario* at 1 to 5. */
+export function stockLevel(stock: number): StockLevel {
+  if (stock <= 0) return 'out';
+  return stock <= LOW_STOCK_MAX ? 'low' : 'ok';
+}
+
+/** *Sin inventario* (BR .18): the product has sizes and every one of them is at 0. */
+export function isSoldOut(variants: readonly { stock: number }[]): boolean {
+  return variants.length > 0 && variants.every((v) => v.stock <= 0);
+}
+
+/** The filters of the products table (FR .12), in the URL as `?ver=`. */
+export type ProductFilter = 'todos' | 'visibles' | 'ocultos' | 'sin-inventario';
+
+export const PRODUCT_FILTERS: readonly ProductFilter[] = ['todos', 'visibles', 'ocultos', 'sin-inventario'];
+
+/** *Visibles* is what a buyer can see (`visible`); *Ocultos* is the rest. */
+export function matchesProductFilter(
+  product: { visible: boolean; variants: readonly { stock: number }[] },
+  filter: ProductFilter,
+): boolean {
+  switch (filter) {
+    case 'visibles':
+      return product.visible;
+    case 'ocultos':
+      return !product.visible;
+    case 'sin-inventario':
+      return isSoldOut(product.variants);
+    default:
+      return true;
+  }
+}

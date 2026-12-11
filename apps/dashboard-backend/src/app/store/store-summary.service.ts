@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma.service';
 import { assertCanOperate, effectiveStoreStatus, OPEN_ORDER_STATUSES, STORE_SCHOOL_DENIED, StoreCaller } from './store-access';
 import { formatOrderNumber, NEW_STATUSES, orderActions } from './store-orders';
 import { STORE_OFF } from './store-settings';
+import { visibleProductWhere } from './store-visibility';
 import {
   BEST_SELLER_ROWS,
   LOW_STOCK_MAX,
@@ -81,8 +82,7 @@ export class StoreSummaryService {
           stock: { gte: 0, lte: LOW_STOCK_MAX },
           product: {
             schoolId,
-            active: true,
-            OR: [{ categoryId: null }, { category: { is: { active: true } } }],
+            ...visibleProductWhere,
           },
         },
         select: { label: true, stock: true, product: { select: { id: true, name: true } } },

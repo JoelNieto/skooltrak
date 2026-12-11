@@ -14861,7 +14861,17 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StoreProductAdminRow"
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -17139,6 +17149,10 @@
         "properties": {}
       },
       "UpdateStoreCategoryInput": {
+        "type": "object",
+        "properties": {}
+      },
+      "StoreProductAdminRow": {
         "type": "object",
         "properties": {}
       },

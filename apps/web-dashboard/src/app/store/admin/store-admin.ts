@@ -2,13 +2,14 @@ import { SchoolContext } from '#/shared';
 import { EmptyState } from '#/ui';
 import { Component, computed, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { RouterLink, RouterOutlet } from '@angular/router';
 import { of } from 'rxjs';
 import { StoreApiService } from '../store-api.service';
 
+/** The shell of the product editor (`products/new`, `products/:id/edit`) until STO-001-S14 moves it to the back office. */
 @Component({
   selector: 'app-store-admin',
-  imports: [EmptyState, RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [EmptyState, RouterOutlet, RouterLink],
   template: `
     @if (denied()) {
       <!-- STO-001-S03 BR .8 / FRD §7: the caller doesn't manage this school. -->
@@ -23,10 +24,7 @@ import { StoreApiService } from '../store-api.service';
       <div class="border-b border-line mb-4">
         <ul class="menu menu-horizontal flex-wrap gap-1">
           <li>
-            <a routerLink="products" routerLinkActive="bg-primary text-primary-content">Productos</a>
-          </li>
-          <li>
-            <a routerLink="categories" routerLinkActive="bg-primary text-primary-content">Categorías</a>
+            <a [routerLink]="['/store/manage', schoolId(), 'productos']">Productos</a>
           </li>
           <li>
             <a [routerLink]="['/store/manage', schoolId(), 'pedidos']">Pedidos</a>

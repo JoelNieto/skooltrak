@@ -1,0 +1,689 @@
+// The `@/auth` barrel pulls in better-auth's ESM build, which this Jest setup can't parse; serve the guards,
+// the Perm enum and the store email templates from source (as store-managers.spec does).
+jest.mock('@thallesp/nestjs-better-auth', () => ({ Session: () => () => undefined }));
+jest.mock('../../../../../libs/auth/src/lib/prisma.service', () => ({ PrismaService: class {} }));
+jest.mock('@/auth', () => ({
+  ...jest.requireActual('../../../../../libs/auth/src/lib/auth.guard'),
+  ...jest.requireActual('../../../../../libs/auth/src/lib/permissions/permissions.constants'),
+  ...jest.requireActual('../../../../../libs/auth/src/lib/email/templates'),
+  sendEmail: jest.fn(async () => undefined),
+}));
+jest.mock('@/api-contracts', () => ({ FetchDataQueryDto: class {} }));
+jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
+jest.mock('../schools/schools.service', () => ({ SchoolsService: class {}, RESERVED_SLUGS: new Set(['manage']) }));
+
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
+import { notifyStoreOrderCancelled, notifyStoreOrderReady } from '../notifications/store-notifications';
+import {
+  formatOrderNumber,
+  moveStock,
+  orderActions,
+  parseOrderNumberQuery,
+  resolveTransition,
+  sameSchoolDay,
+} from './store-orders';
+import { StoreService } from './store.service';
+
+/**
+ * STO-001-S04: order numbers, status rules, cancel, guarded stock, the board list and the buyer's notifications.
+ * docs/product/slices/STO-001-S04-orders-board.md
+ */
+
+const DENIED = 'Cambio de estado no permitido.';
+const NOW = new Date('2026-12-10T15:00:00.000Z');
+const base = { paymentStatus: 'PENDING' as const, paymentMethod: 'CARD' as const, deliveredAt: null as Date | null };
+const ctx = { now: NOW, timezone: 'America/Panama', userId: 'u-staff' };
+
+describe('Transitions (BR-STO-001.9)', () => {
+  const statuses = ['PENDING', 'CONFIRMED', 'PROCESSING', 'READY', 'DELIVERED', 'CANCELLED'] as const;
+  const allowed: Record<string, string[]> = {
+    PENDING: ['PROCESSING', 'CANCELLED'],
+    CONFIRMED: ['PROCESSING', 'CANCELLED'],
+    PROCESSING: ['READY', 'PENDING', 'CANCELLED'],
+    READY: ['DELIVERED', 'PROCESSING', 'CANCELLED'],
+    DELIVERED: ['READY'],
+    CANCELLED: [],
+  };
+
+  it.each(statuses.flatMap((from) => statuses.map((to) => [from, to] as const)))('%s -> %s', (from, to) => {
+    const order = { ...base, status: from, deliveredAt: from === 'DELIVERED' ? NOW : null };
+    const ok = allowed[from].includes(to) || (from === 'PROCESSING' && to === 'CONFIRMED');
+    const run = () => resolveTransition(order, to, { ...ctx, reason: 'Talla equivocada' });
+    if (ok) expect(run).not.toThrow();
+    else expect(run).toThrow(new ConflictException(DENIED));
+  });
+
+  it('undo from PROCESSING goes back to CONFIRMED when paid and PENDING when not, whichever Nuevo status is asked', () => {
+    const paid = { ...base, status: 'PROCESSING' as const, paymentStatus: 'PAID' as const };
+    expect(resolveTransition(paid, 'PENDING', ctx).patch.status).toBe('CONFIRMED');
+    expect(resolveTransition(paid, 'CONFIRMED', ctx).patch.status).toBe('CONFIRMED');
+    const unpaid = { ...base, status: 'PROCESSING' as const };
+    expect(resolveTransition(unpaid, 'CONFIRMED', ctx).patch.status).toBe('PENDING');
+  });
+
+  it('stamps the step and clears what an undo undoes', () => {
+    const ready = resolveTransition({ ...base, status: 'PROCESSING' }, 'READY', ctx);
+    expect(ready.patch).toEqual({ status: 'READY', readyAt: NOW });
+    const delivered = resolveTransition({ ...base, status: 'READY' }, 'DELIVERED', ctx);
+    expect(delivered.patch).toEqual({ status: 'DELIVERED', deliveredAt: NOW, deliveredById: 'u-staff' });
+    const undoDelivered = resolveTransition({ ...base, status: 'DELIVERED', deliveredAt: NOW }, 'READY', ctx);
+    expect(undoDelivered.patch).toEqual({ status: 'READY', deliveredAt: null, deliveredById: null });
+    const undoReady = resolveTransition({ ...base, status: 'READY' }, 'PROCESSING', ctx);
+    expect(undoReady.patch).toEqual({ status: 'PROCESSING', readyAt: null });
+  });
+
+  it('undoing a delivery works only on the school day it happened, in the school time zone', () => {
+    // 2026-12-10 23:30 in Panama (UTC-5) is already 12-11 04:30 UTC.
+    const deliveredAt = new Date('2026-12-11T04:30:00.000Z');
+    const order = { ...base, status: 'DELIVERED' as const, deliveredAt };
+    const sameDayPanama = new Date('2026-12-11T09:00:00.000Z'); // 04:00 12-11 in Panama: next school day
+    const stillDayPanama = new Date('2026-12-11T04:59:00.000Z'); // 23:59 12-10 in Panama
+    expect(sameSchoolDay(deliveredAt, stillDayPanama, 'America/Panama')).toBe(true);
+    expect(orderActions(order, stillDayPanama, 'America/Panama').undo).toBe('READY');
+    expect(orderActions(order, sameDayPanama, 'America/Panama').undo).toBeNull();
+    expect(() => resolveTransition(order, 'READY', { ...ctx, now: sameDayPanama })).toThrow(DENIED);
+    // The same two instants fall on the same day in Tokyo (UTC+9): 13:30 and 18:00 on 12-11.
+    expect(orderActions(order, sameDayPanama, 'Asia/Tokyo').undo).toBe('READY');
+    expect(orderActions(order, new Date('2026-12-11T15:30:00.000Z'), 'Asia/Tokyo').undo).toBeNull();
+  });
+
+  it('DELIVERED (after its day) and CANCELLED are final', () => {
+    const old = { ...base, status: 'DELIVERED' as const, deliveredAt: new Date('2026-12-01T12:00:00Z') };
+    expect(orderActions(old, NOW, 'America/Panama')).toEqual({ forward: null, undo: null, cancel: false });
+    expect(orderActions({ ...base, status: 'CANCELLED' }, NOW, 'America/Panama')).toEqual({
+      forward: null,
+      undo: null,
+      cancel: false,
+    });
+  });
+});
+
+describe('Cancel (BR-STO-001.10)', () => {
+  it('needs a reason of 3 to 300 characters (400)', () => {
+    const order = { ...base, status: 'PENDING' as const };
+    for (const reason of [undefined, '', '  ', 'ab', 'x'.repeat(301)]) {
+      expect(() => resolveTransition(order, 'CANCELLED', { ...ctx, reason })).toThrow(
+        new BadRequestException('Escribe el motivo de la cancelación.'),
+      );
+    }
+    expect(resolveTransition(order, 'CANCELLED', { ...ctx, reason: ' Talla equivocada ' }).patch).toMatchObject({
+      status: 'CANCELLED',
+      cancelReason: 'Talla equivocada',
+      cancelledAt: NOW,
+      cancelledById: 'u-staff',
+    });
+  });
+
+  it('marks a paid card order REFUNDED, and leaves an unpaid one alone', () => {
+    const paid = { ...base, status: 'CONFIRMED' as const, paymentStatus: 'PAID' as const };
+    expect(resolveTransition(paid, 'CANCELLED', { ...ctx, reason: 'Sin stock' }).patch.paymentStatus).toBe('REFUNDED');
+    const unpaid = { ...base, status: 'PENDING' as const };
+    expect(resolveTransition(unpaid, 'CANCELLED', { ...ctx, reason: 'Sin stock' }).patch.paymentStatus).toBeUndefined();
+  });
+
+  it('DELIVERED and CANCELLED orders cannot be cancelled (409)', () => {
+    for (const status of ['DELIVERED', 'CANCELLED'] as const) {
+      expect(() =>
+        resolveTransition({ ...base, status, deliveredAt: NOW }, 'CANCELLED', { ...ctx, reason: 'Sin stock' }),
+      ).toThrow(new ConflictException(DENIED));
+    }
+  });
+});
+
+describe('Order number and search helpers (BR-STO-001.16)', () => {
+  it('formats T-0001 to T-9999 and then T-10000', () => {
+    expect(formatOrderNumber(1)).toBe('T-0001');
+    expect(formatOrderNumber(7)).toBe('T-0007');
+    expect(formatOrderNumber(9999)).toBe('T-9999');
+    expect(formatOrderNumber(10000)).toBe('T-10000');
+    expect(formatOrderNumber(12345)).toBe('T-12345');
+  });
+
+  it('reads T-0007, 0007 and 7 as number 7, and a name as no number', () => {
+    expect(parseOrderNumberQuery('T-0007')).toBe(7);
+    expect(parseOrderNumberQuery('t0007')).toBe(7);
+    expect(parseOrderNumberQuery('0007')).toBe(7);
+    expect(parseOrderNumberQuery(' 7 ')).toBe(7);
+    expect(parseOrderNumberQuery('Ana')).toBeNull();
+  });
+});
+
+describe('Guarded stock (BR-STO-001.10, .11)', () => {
+  function stockTx(stock: Record<string, number>) {
+    return {
+      storeProductVariant: {
+        updateMany: jest.fn(async ({ where, data }: any) => {
+          if (!(where.id in stock)) return { count: 0 };
+          if (where.stock?.gte !== undefined && stock[where.id] < where.stock.gte) return { count: 0 };
+          const d = data.stock;
+          stock[where.id] += d.increment ?? -d.decrement;
+          return { count: 1 };
+        }),
+      },
+    };
+  }
+
+  it('give returns every line and skips a line whose variant was deleted', async () => {
+    const stock = { V1: 4, V2: 0 };
+    const tx = stockTx(stock);
+    await moveStock(tx as never, 'give', [
+      { variantId: 'V1', quantity: 2 },
+      { variantId: null, quantity: 5 },
+      { variantId: 'V2', quantity: 1 },
+    ]);
+    expect(stock).toEqual({ V1: 6, V2: 1 });
+    expect(tx.storeProductVariant.updateMany).toHaveBeenCalledTimes(2);
+  });
+
+  it('take refuses what is not there with 409 naming the product, and never goes below zero', async () => {
+    const stock = { V1: 1 };
+    const tx = stockTx(stock);
+    await moveStock(tx as never, 'take', [{ variantId: 'V1', quantity: 1, label: 'Polo (M)' }]);
+    await expect(moveStock(tx as never, 'take', [{ variantId: 'V1', quantity: 1, label: 'Polo (M)' }])).rejects.toThrow(
+      new ConflictException('Stock insuficiente para: Polo (M)'),
+    );
+    expect(stock.V1).toBe(0);
+  });
+});
+
+// --- The service, over an in-memory stand-in for the Prisma calls it makes ---
+
+type Order = {
+  id: string;
+  schoolId: string;
+  number: number;
+  pickupCode: string;
+  userId: string;
+  total: number;
+  status: string;
+  paymentStatus: string;
+  paymentMethod: string;
+  deliveryMethod: string;
+  notes: string | null;
+  createdAt: Date;
+  readyAt: Date | null;
+  deliveredAt: Date | null;
+  deliveredById: string | null;
+  cancelledAt: Date | null;
+  cancelledById: string | null;
+  cancelReason: string | null;
+  items: { id: string; variantId: string | null; variantLabel: string; quantity: number; productId: string }[];
+};
+
+const people: Record<string, { id: string; name: string | null; firstName: string; lastName: string; email: string }> = {
+  'u-parent': { id: 'u-parent', name: 'Ángela Pérez', firstName: 'Ángela', lastName: 'Pérez', email: 'angela@x.test' },
+  'u-other': { id: 'u-other', name: 'Bruno Díaz', firstName: 'Bruno', lastName: 'Díaz', email: 'bruno@x.test' },
+  'u-staff': { id: 'u-staff', name: 'Sofía Secretaría', firstName: 'Sofía', lastName: 'S', email: 's@x.test' },
+};
+
+function world() {
+  const schools: Record<string, any> = {
+    'SCH-A': {
+      id: 'SCH-A',
+      organizationId: 'org-1',
+      name: 'Colegio A',
+      slug: 'a',
+      timezone: 'America/Panama',
+      currencyCode: 'USD',
+      storeSettings: {
+        status: 'OPEN',
+        reopensAt: null,
+        name: 'Tienda A',
+        pickupEnabled: true,
+        pickupLocation: 'Biblioteca',
+        pickupHours: '7:30 a 9:00',
+      },
+    },
+    'SCH-B': {
+      id: 'SCH-B',
+      organizationId: 'org-1',
+      name: 'Colegio B',
+      slug: 'b',
+      timezone: 'America/Panama',
+      currencyCode: 'USD',
+      storeSettings: { status: 'OPEN', reopensAt: null, name: 'Tienda B', pickupEnabled: true },
+    },
+    'SCH-X': {
+      id: 'SCH-X',
+      organizationId: 'org-2',
+      name: 'Otro',
+      slug: 'x',
+      timezone: 'America/Panama',
+      currencyCode: 'USD',
+      storeSettings: { status: 'OPEN', reopensAt: null, name: 'Tienda X', pickupEnabled: true },
+    },
+  };
+  const sequence: Record<string, number> = { 'SCH-A': 0, 'SCH-B': 0, 'SCH-X': 0 };
+  const managers = [{ schoolId: 'SCH-A', userId: 'u-staff' }];
+  const stock: Record<string, number> = { V1: 4, V2: 1 };
+  const variants: Record<string, any> = {
+    V1: { id: 'V1', productId: 'P1', label: 'M', get stock() { return stock.V1; }, product: { id: 'P1', name: 'Polo', active: true, price: 10, schoolId: 'SCH-A' } },
+    V2: { id: 'V2', productId: 'P1', label: 'L', get stock() { return stock.V2; }, product: { id: 'P1', name: 'Polo', active: true, price: 10, schoolId: 'SCH-A' } },
+  };
+  const carts: Record<string, { variantId: string; quantity: number }[]> = { 'u-parent': [], 'u-other': [] };
+  const orders: Order[] = [];
+  const notifications: any[] = [];
+  let n = 0;
+  const add = (o: Partial<Order> & { schoolId: string; number: number }): Order => {
+    const row: Order = {
+      id: `O${++n}`,
+      pickupCode: '4821',
+      userId: 'u-parent',
+      total: 25,
+      status: 'PENDING',
+      paymentStatus: 'PENDING',
+      paymentMethod: 'CARD',
+      deliveryMethod: 'PICKUP',
+      notes: null,
+      createdAt: new Date(NOW.getTime() - n * 60_000),
+      readyAt: null,
+      deliveredAt: null,
+      deliveredById: null,
+      cancelledAt: null,
+      cancelledById: null,
+      cancelReason: null,
+      items: [{ id: `I${n}`, variantId: 'V1', variantLabel: 'M', quantity: 2, productId: 'P1' }],
+      ...o,
+    };
+    orders.push(row);
+    sequence[row.schoolId] = Math.max(sequence[row.schoolId], row.number);
+    return row;
+  };
+  const shape = (o: Order) => ({
+    ...o,
+    user: people[o.userId],
+    deliveredBy: o.deliveredById ? people[o.deliveredById] : null,
+    cancelledBy: o.cancelledById ? people[o.cancelledById] : null,
+    school: schools[o.schoolId],
+  });
+  const matches = (o: Order, where: any): boolean => {
+    if (where.id && where.id !== o.id) return false;
+    if (where.schoolId && where.schoolId !== o.schoolId) return false;
+    if (where.userId && where.userId !== o.userId) return false;
+    if (where.school?.organizationId && schools[o.schoolId].organizationId !== where.school.organizationId) return false;
+    if (typeof where.status === 'string' && where.status !== o.status) return false;
+    if (where.status?.in && !where.status.in.includes(o.status)) return false;
+    if (where.deliveredAt?.gte && !(o.deliveredAt && o.deliveredAt >= where.deliveredAt.gte)) return false;
+    return true;
+  };
+  const sorted = (rows: Order[]) => [...rows].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+
+  const prisma: any = {
+    school: {
+      count: jest.fn(async ({ where }: any) =>
+        Object.values(schools).filter((s) => s.id === where.id && s.organizationId === where.organizationId).length,
+      ),
+      findFirst: jest.fn(async ({ where }: any) => {
+        const s = schools[where.id];
+        return s && s.organizationId === where.organizationId ? s : null;
+      }),
+    },
+    storeManager: {
+      count: jest.fn(async ({ where }: any) =>
+        managers.filter((m) => m.schoolId === where.schoolId && m.userId === where.userId).length,
+      ),
+    },
+    storeCartItem: {
+      findMany: jest.fn(async ({ where }: any) =>
+        (carts[where.userId] ?? []).map((c) => ({ ...c, variant: variants[c.variantId] })),
+      ),
+      deleteMany: jest.fn(async ({ where }: any) => {
+        carts[where.userId] = [];
+      }),
+    },
+    storeProductVariant: {
+      updateMany: jest.fn(async ({ where, data }: any) => {
+        if (!(where.id in stock)) return { count: 0 };
+        if (where.stock?.gte !== undefined && stock[where.id] < where.stock.gte) return { count: 0 };
+        stock[where.id] += data.stock.increment ?? -data.stock.decrement;
+        return { count: 1 };
+      }),
+    },
+    storeOrder: {
+      create: jest.fn(async ({ data }: any) => {
+        const row = add({
+          schoolId: data.schoolId,
+          number: data.number,
+          pickupCode: data.pickupCode,
+          userId: data.userId,
+          total: Number(data.total),
+          items: data.items.create.map((i: any, k: number) => ({ id: `C${k}`, ...i })),
+        });
+        return shape(row);
+      }),
+      findFirst: jest.fn(async ({ where, include }: any) => {
+        const o = orders.find((x) => matches(x, where));
+        return o ? (include?.user ? shape(o) : { ...o, school: schools[o.schoolId] }) : null;
+      }),
+      findMany: jest.fn(async ({ where, skip = 0, take }: any) =>
+        sorted(orders.filter((o) => matches(o, where)))
+          .slice(skip, take === undefined ? undefined : skip + take)
+          .map(shape),
+      ),
+      count: jest.fn(async ({ where }: any) => orders.filter((o) => matches(o, where)).length),
+      updateMany: jest.fn(async ({ where, data }: any) => {
+        const hit = orders.filter((o) => matches(o, where));
+        for (const o of hit) Object.assign(o, data);
+        return { count: hit.length };
+      }),
+      findUnique: jest.fn(async ({ where }: any) => {
+        const o = orders.find((x) => x.id === where.id);
+        if (!o) return null;
+        return { ...shape(o), total: o.total, items: o.items.map((i) => ({ quantity: i.quantity })) };
+      }),
+    },
+    notification: { create: jest.fn(async ({ data }: any) => notifications.push(data)) },
+    $transaction: jest.fn(async (fn: any) => fn(prisma)),
+    $executeRaw: jest.fn(async () => 1),
+    $queryRaw: jest.fn(async (_s: TemplateStringsArray, ...values: any[]) => {
+      const schoolId = values[values.length - 1];
+      sequence[schoolId] += 1;
+      return [{ orderSequence: sequence[schoolId] }];
+    }),
+  };
+  return { prisma, orders, add, stock, carts, notifications, managers, sequence, variants };
+}
+
+const request = (user: unknown) => ({ user }) as never;
+const admin = { userId: 'u-admin', organizationId: 'org-1', role: 'ORG_ADMIN', permissions: [] as string[] };
+const otherAdmin = { userId: 'u-admin2', organizationId: 'org-2', role: 'ORG_ADMIN', permissions: [] as string[] };
+const sofia = { userId: 'u-staff', organizationId: 'org-1', role: 'STAFF', permissions: ['VIEW_STORE', 'OPERATE_STORE'] };
+const parent = { userId: 'u-parent', organizationId: 'org-1', role: 'PARENT', permissions: ['VIEW_STORE'] };
+const other = { userId: 'u-other', organizationId: 'org-1', role: 'PARENT', permissions: ['VIEW_STORE'] };
+
+function setup(user: unknown) {
+  const w = world();
+  const push = { sendToUser: jest.fn(async () => undefined) };
+  return { ...w, push, service: new StoreService(w.prisma as never, request(user), push as never) };
+}
+
+describe('Checkout numbers, pickup code and guarded stock (BR-STO-001.11, .16)', () => {
+  it('two checkouts at once in one school get consecutive numbers, and each school numbers on its own', async () => {
+    const w = setup(parent);
+    w.carts['u-parent'] = [{ variantId: 'V1', quantity: 1 }];
+    const first = await w.service.checkout({ schoolId: 'SCH-A' } as never);
+    w.carts['u-parent'] = [{ variantId: 'V1', quantity: 1 }];
+    const second = await w.service.checkout({ schoolId: 'SCH-A' } as never);
+    expect([first.number, second.number]).toEqual([1, 2]);
+    expect(second.numberLabel).toBe('T-0002');
+    // Another school keeps its own sequence.
+    w.carts['u-parent'] = [{ variantId: 'V1', quantity: 1 }];
+    w.variants['V1'].product.schoolId = 'SCH-B';
+    const b = await w.service.checkout({ schoolId: 'SCH-B' } as never);
+    expect(b.number).toBe(1);
+    expect(w.stock.V1).toBe(1);
+  });
+
+  it('gives every order a 4-digit pickup code, hidden from the buyer until READY', async () => {
+    const w = setup(parent);
+    w.carts['u-parent'] = [{ variantId: 'V1', quantity: 1 }];
+    const order = await w.service.checkout({ schoolId: 'SCH-A' } as never);
+    expect(w.orders[0].pickupCode).toMatch(/^\d{4}$/);
+    expect(order.pickupCode).toBeNull();
+  });
+
+  it('the last unit bought twice at once: one passes, the other gets 409 and stock stays at 0', async () => {
+    const w = setup(parent);
+    w.carts['u-parent'] = [{ variantId: 'V2', quantity: 1 }];
+    w.carts['u-other'] = [{ variantId: 'V2', quantity: 1 }];
+    const buyer2 = new StoreService(w.prisma as never, request(other));
+    const results = await Promise.allSettled([
+      w.service.checkout({ schoolId: 'SCH-A' } as never),
+      buyer2.checkout({ schoolId: 'SCH-A' } as never),
+    ]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const failed = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+    expect(failed.reason).toBeInstanceOf(ConflictException);
+    expect(failed.reason.message).toBe('Stock insuficiente para: Polo (L)');
+    expect(w.stock.V2).toBe(0);
+  });
+
+  it('the pre-check also answers 409 (it was 403)', async () => {
+    const w = setup(parent);
+    w.carts['u-parent'] = [{ variantId: 'V2', quantity: 3 }];
+    await expect(w.service.checkout({ schoolId: 'SCH-A' } as never)).rejects.toBeInstanceOf(ConflictException);
+  });
+});
+
+describe('Pickup code visibility and order access (BR-STO-001.16, .8)', () => {
+  it('the buyer sees the code only while READY; managers and admins always', async () => {
+    const w = setup(parent);
+    const o = w.add({ schoolId: 'SCH-A', number: 1, status: 'PENDING' });
+    await expect(w.service.storeOrder(o.id)).resolves.toMatchObject({ pickupCode: null, numberLabel: 'T-0001' });
+    o.status = 'READY';
+    await expect(w.service.storeOrder(o.id)).resolves.toMatchObject({ pickupCode: '4821' });
+    const [mine] = await w.service.myOrders('SCH-A');
+    expect(mine.pickupCode).toBe('4821');
+    o.status = 'DELIVERED';
+    await expect(w.service.storeOrder(o.id)).resolves.toMatchObject({ pickupCode: null });
+    o.status = 'CANCELLED';
+    expect((await w.service.myOrders('SCH-A'))[0].pickupCode).toBeNull();
+
+    for (const user of [sofia, admin]) {
+      const s = new StoreService(w.prisma as never, request(user));
+      for (const status of ['PENDING', 'DELIVERED']) {
+        o.status = status;
+        await expect(s.storeOrder(o.id)).resolves.toMatchObject({ pickupCode: '4821', buyer: { name: 'Ángela Pérez' } });
+      }
+    }
+  });
+
+  it("a manager reads the school's orders; school B, another organization and other buyers are refused (403)", async () => {
+    const w = setup(sofia);
+    const a = w.add({ schoolId: 'SCH-A', number: 1 });
+    const b = w.add({ schoolId: 'SCH-B', number: 1 });
+    await expect(w.service.storeOrder(a.id)).resolves.toMatchObject({ id: a.id });
+    await expect(w.service.storeOrder(b.id)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(w.service.storeOrdersAdmin('SCH-B', 'NEW')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(w.service.updateOrderStatus({ orderId: b.id, status: 'PROCESSING' } as never)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    const outsider = new StoreService(w.prisma as never, request(otherAdmin));
+    await expect(outsider.storeOrdersAdmin('SCH-A', 'NEW')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(outsider.updateOrderStatus({ orderId: a.id, status: 'PROCESSING' } as never)).rejects.toThrow();
+    const stranger = new StoreService(w.prisma as never, request(other));
+    await expect(stranger.storeOrder(a.id)).rejects.toBeInstanceOf(ForbiddenException);
+    const buyer = new StoreService(w.prisma as never, request(parent));
+    await expect(buyer.storeOrder(a.id)).resolves.toMatchObject({ id: a.id });
+  });
+});
+
+describe('Board list (FR-STO-001.10)', () => {
+  it('splits the four stages and leaves cancelled orders off', async () => {
+    const w = setup(sofia);
+    w.add({ schoolId: 'SCH-A', number: 1, status: 'PENDING' });
+    w.add({ schoolId: 'SCH-A', number: 2, status: 'CONFIRMED' });
+    w.add({ schoolId: 'SCH-A', number: 3, status: 'PROCESSING' });
+    w.add({ schoolId: 'SCH-A', number: 4, status: 'READY', readyAt: NOW });
+    w.add({ schoolId: 'SCH-A', number: 5, status: 'DELIVERED', deliveredAt: new Date() });
+    w.add({ schoolId: 'SCH-A', number: 6, status: 'DELIVERED', deliveredAt: new Date(Date.now() - 3 * 86_400_000) });
+    w.add({ schoolId: 'SCH-A', number: 7, status: 'CANCELLED' });
+    const numbers = async (stage: any) => (await w.service.storeOrdersAdmin('SCH-A', stage)).items.map((i) => i.number).sort();
+    expect(await numbers('NEW')).toEqual([1, 2]);
+    expect(await numbers('PREPARING')).toEqual([3]);
+    expect(await numbers('READY')).toEqual([4]);
+    expect(await numbers('DELIVERED_TODAY')).toEqual([5]);
+  });
+
+  it('each card carries the number, the buyer, the article count and the total', async () => {
+    const w = setup(sofia);
+    w.add({ schoolId: 'SCH-A', number: 7 });
+    const { items, total } = await w.service.storeOrdersAdmin('SCH-A', 'NEW');
+    expect(total).toBe(1);
+    expect(items[0]).toMatchObject({
+      numberLabel: 'T-0007',
+      buyer: { id: 'u-parent', name: 'Ángela Pérez' },
+      itemCount: 2,
+      status: 'PENDING',
+    });
+  });
+
+  it('q finds by number in any form and by buyer name ignoring case and accents', async () => {
+    const w = setup(sofia);
+    w.add({ schoolId: 'SCH-A', number: 1 });
+    w.add({ schoolId: 'SCH-A', number: 2, userId: 'u-other' });
+    const find = async (q: string) => (await w.service.storeOrdersAdmin('SCH-A', 'NEW', q)).items.map((i) => i.number);
+    expect(await find('0002')).toEqual([2]);
+    expect(await find('T-0001')).toEqual([1]);
+    expect(await find('2')).toEqual([2]);
+    expect(await find('angela')).toEqual([1]);
+    expect(await find('BRUNO diaz')).toEqual([2]);
+    expect(await find('zzz')).toEqual([]);
+  });
+
+  it('pages 50 at a time with the total', async () => {
+    const w = setup(sofia);
+    for (let i = 1; i <= 55; i++) w.add({ schoolId: 'SCH-A', number: i });
+    const first = await w.service.storeOrdersAdmin('SCH-A', 'NEW');
+    expect(first.items).toHaveLength(50);
+    expect(first.total).toBe(55);
+    const next = await w.service.storeOrdersAdmin('SCH-A', 'NEW', undefined, 50);
+    expect(next.items).toHaveLength(5);
+    const searched = await w.service.storeOrdersAdmin('SCH-A', 'NEW', 'angela', 50);
+    expect(searched).toMatchObject({ total: 55 });
+    expect(searched.items).toHaveLength(5);
+  });
+
+  it('refuses an unknown stage with 400', async () => {
+    const w = setup(sofia);
+    await expect(w.service.storeOrdersAdmin('SCH-A', 'ALL' as never)).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+describe('Status change through the service (BR-STO-001.9, .10; FR .10, .11)', () => {
+  it('moves forward, notifies the buyer when READY, and undoes', async () => {
+    const w = setup(sofia);
+    const o = w.add({ schoolId: 'SCH-A', number: 7, status: 'PROCESSING' });
+    const ready = await w.service.updateOrderStatus({ orderId: o.id, status: 'READY' } as never);
+    expect(ready).toMatchObject({ status: 'READY', pickupCode: '4821', actions: { forward: 'DELIVERED' } });
+    expect(o.readyAt).toBeInstanceOf(Date);
+    await new Promise((r) => setImmediate(r));
+    expect(w.notifications).toHaveLength(1);
+    expect(w.notifications[0]).toMatchObject({
+      recipientId: 'u-parent',
+      type: 'STORE_ORDER_READY',
+      title: 'Tu pedido T-0007 está listo',
+      message: 'Retíralo en Biblioteca · 7:30 a 9:00. Código de retiro: 4821',
+      relatedId: o.id,
+    });
+    expect(w.push.sendToUser).toHaveBeenCalledWith('u-parent', expect.objectContaining({ urgency: 'ROUTINE' }));
+    await w.service.updateOrderStatus({ orderId: o.id, status: 'PROCESSING' } as never);
+    expect(o).toMatchObject({ status: 'PROCESSING', readyAt: null });
+  });
+
+  it('answers 409 for a step the table refuses', async () => {
+    const w = setup(sofia);
+    const o = w.add({ schoolId: 'SCH-A', number: 1, status: 'DELIVERED', deliveredAt: new Date(Date.now() - 3 * 86_400_000) });
+    await expect(w.service.updateOrderStatus({ orderId: o.id, status: 'PROCESSING' } as never)).rejects.toThrow(
+      new ConflictException(DENIED),
+    );
+    await expect(w.service.updateOrderStatus({ orderId: o.id, status: 'READY' } as never)).rejects.toThrow(DENIED);
+  });
+
+  it('a stale status (someone else moved it first) answers 409 and changes nothing', async () => {
+    const w = setup(sofia);
+    const o = w.add({ schoolId: 'SCH-A', number: 1, status: 'PENDING' });
+    w.prisma.storeOrder.updateMany.mockImplementationOnce(async () => ({ count: 0 }));
+    await expect(w.service.updateOrderStatus({ orderId: o.id, status: 'PROCESSING' } as never)).rejects.toThrow(DENIED);
+  });
+
+  it('cancel needs the reason, returns the stock of every line, refunds a paid card order and notifies the buyer', async () => {
+    const w = setup(sofia);
+    const o = w.add({
+      schoolId: 'SCH-A',
+      number: 2,
+      status: 'CONFIRMED',
+      paymentStatus: 'PAID',
+      items: [
+        { id: 'I1', variantId: 'V1', variantLabel: 'M', quantity: 2, productId: 'P1' },
+        { id: 'I2', variantId: null, variantLabel: 'XL', quantity: 3, productId: 'P1' },
+      ],
+    });
+    await expect(w.service.updateOrderStatus({ orderId: o.id, status: 'CANCELLED' } as never)).rejects.toThrow(
+      new BadRequestException('Escribe el motivo de la cancelación.'),
+    );
+    expect(w.stock.V1).toBe(4);
+    const done = await w.service.updateOrderStatus({
+      orderId: o.id,
+      status: 'CANCELLED',
+      reason: 'Talla equivocada',
+    } as never);
+    expect(done).toMatchObject({
+      status: 'CANCELLED',
+      paymentStatus: 'REFUNDED',
+      cancelReason: 'Talla equivocada',
+      cancelledByName: 'Sofía Secretaría',
+      pickupCode: '4821',
+    });
+    expect(w.stock.V1).toBe(6);
+    expect(w.notifications[0]).toMatchObject({
+      type: 'STORE_ORDER_CANCELLED',
+      title: 'Pedido T-0002 cancelado',
+      message: 'Motivo: Talla equivocada. El inventario volvió a la tienda.',
+    });
+    await expect(
+      w.service.updateOrderStatus({ orderId: o.id, status: 'CANCELLED', reason: 'Otra vez' } as never),
+    ).rejects.toThrow(DENIED);
+  });
+
+  it('a failing notification never fails the status change', async () => {
+    const w = setup(sofia);
+    const o = w.add({ schoolId: 'SCH-A', number: 1, status: 'PROCESSING' });
+    w.prisma.storeOrder.findUnique.mockImplementationOnce(async () => {
+      throw new Error('db down');
+    });
+    await expect(w.service.updateOrderStatus({ orderId: o.id, status: 'READY' } as never)).resolves.toMatchObject({
+      status: 'READY',
+    });
+  });
+
+  it('paying never moves an order the school already worked on, and a cancelled one stays cancelled', async () => {
+    const w = setup(parent);
+    const o = w.add({ schoolId: 'SCH-A', number: 1, status: 'CANCELLED' });
+    w.prisma.storeOrder.update = jest.fn(async ({ data }: any) => ({ ...shapeFor(o), ...data }));
+    function shapeFor(x: Order) {
+      return { ...x, user: people[x.userId], school: { timezone: null, currencyCode: null, storeSettings: null } };
+    }
+    await expect(w.service.processPayment({ orderId: o.id } as never)).rejects.toThrow(DENIED);
+    o.status = 'PROCESSING';
+    await w.service.processPayment({ orderId: o.id } as never);
+    expect(w.prisma.storeOrder.update.mock.calls[0][0].data).toEqual({ paymentStatus: 'PAID' });
+  });
+});
+
+describe('Buyer notifications (FR-STO-001.11)', () => {
+  it('ready and cancelled create one row, one push and one email for the buyer', async () => {
+    const w = setup(sofia);
+    const o = w.add({ schoolId: 'SCH-A', number: 1, status: 'READY', cancelReason: 'Talla equivocada' });
+    const email = jest.fn(async (_m: any) => undefined);
+    const push = { sendToUser: jest.fn(async () => undefined) };
+    await expect(notifyStoreOrderReady(w.prisma as never, o.id, { push, email })).resolves.toBe(true);
+    await expect(notifyStoreOrderCancelled(w.prisma as never, o.id, { push, email })).resolves.toBe(true);
+    expect(w.notifications.map((n) => n.type)).toEqual(['STORE_ORDER_READY', 'STORE_ORDER_CANCELLED']);
+    expect(push.sendToUser).toHaveBeenCalledTimes(2);
+    expect(email).toHaveBeenCalledTimes(2);
+    expect(email.mock.calls[0][0]).toMatchObject({ to: 'angela@x.test', subject: 'Tu pedido T-0001 está listo' });
+    expect((email.mock.calls[0][0] as any).html).toContain('4821');
+    expect(email.mock.calls[1][0]).toMatchObject({ subject: 'Pedido T-0001 cancelado' });
+  });
+
+  it('says "en la tienda" when the store has no place, and survives a failing email or push', async () => {
+    const w = setup(sofia);
+    const o = w.add({ schoolId: 'SCH-B', number: 1, status: 'READY' });
+    const email = jest.fn(async () => {
+      throw new Error('resend down');
+    });
+    const push = {
+      sendToUser: jest.fn(async () => {
+        throw new Error('fcm down');
+      }),
+    };
+    await expect(notifyStoreOrderReady(w.prisma as never, o.id, { push, email })).resolves.toBe(true);
+    expect(w.notifications[0].message).toBe('Retíralo en la tienda. Código de retiro: 4821');
+  });
+
+  it('does nothing for an order that no longer exists', async () => {
+    const w = setup(sofia);
+    await expect(notifyStoreOrderReady(w.prisma as never, 'nope')).resolves.toBe(false);
+  });
+});

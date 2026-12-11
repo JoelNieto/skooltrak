@@ -221,6 +221,7 @@ export * from './storeControllerMyStoreOrdersParams';
 export * from './storeControllerStoreCategoriesAdminParams';
 export * from './storeControllerStoreCategoriesParams';
 export * from './storeControllerStoreOrdersAdminParams';
+export * from './storeControllerStoreOrdersAdminStage';
 export * from './storeControllerStoreProductsAdminParams';
 export * from './storeControllerStoreProductsParams';
 export * from './storeManageControllerSlugAvailabilityParams';

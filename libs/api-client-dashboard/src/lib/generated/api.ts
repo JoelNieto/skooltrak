@@ -15045,7 +15045,7 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
   }
 
 /**
- * @summary Admin orders
+ * @summary Orders board: one stage, 50 per page
  */
  storeControllerStoreOrdersAdmin<TData = void>(params: StoreControllerStoreOrdersAdminParams, options?: HttpClientBodyOptions): Observable<TData>;
  storeControllerStoreOrdersAdmin<TData = void>(params: StoreControllerStoreOrdersAdminParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;

@@ -1,6 +1,6 @@
 import { BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { AddToCartInput } from './dto/add-to-cart.input';
 import { CheckoutStoreInput } from './dto/checkout-store.input';
 import { CreateStoreCategoryInput } from './dto/create-store-category.input';
@@ -10,6 +10,7 @@ import { UpdateCartItemInput } from './dto/update-cart-item.input';
 import { UpdateStoreCategoryInput } from './dto/update-store-category.input';
 import { UpdateStoreOrderStatusInput } from './dto/update-store-order-status.input';
 import { UpdateStoreProductInput } from './dto/update-store-product.input';
+import { BOARD_STAGES, BoardStage } from './store-orders';
 import { StoreService } from './store.service';
 
 @ApiTags('store')
@@ -165,9 +166,19 @@ export class StoreController {
 
   @Get('admin/orders')
   @RequirePermissions(Perm.MANAGE_STORE, Perm.OPERATE_STORE)
-  @ApiOperation({ summary: 'Admin orders' })
-  storeOrdersAdmin(@Query('schoolId') schoolId: string) {
-    return this.storeService.storeOrdersAdmin(schoolId);
+  @ApiOperation({ summary: 'Orders board: one stage, 50 per page' })
+  @ApiQuery({ name: 'stage', enum: BOARD_STAGES })
+  @ApiQuery({ name: 'q', required: false })
+  @ApiQuery({ name: 'skip', required: false, type: Number })
+  @ApiQuery({ name: 'take', required: false, type: Number })
+  storeOrdersAdmin(
+    @Query('schoolId') schoolId: string,
+    @Query('stage') stage: BoardStage,
+    @Query('q') q?: string,
+    @Query('skip') skip?: string,
+    @Query('take') take?: string,
+  ) {
+    return this.storeService.storeOrdersAdmin(schoolId, stage, q, Number(skip) || 0, Number(take) || undefined);
   }
 
   @Patch('admin/orders/status')

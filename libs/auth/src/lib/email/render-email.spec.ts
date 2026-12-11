@@ -11,6 +11,8 @@ import {
   accountDeletedEmail,
   accountDeletionRequestedEmail,
   gradePublishedEmail,
+  storeOrderCancelledEmail,
+  storeOrderReadyEmail,
   magicLinkEmail,
   memberInvitationEmail,
   resetPasswordEmail,
@@ -152,5 +154,32 @@ describe('templates', () => {
     expect(m.html).toContain('«Conservar mi cuenta»');
     expect(m.html).not.toContain('class="btn-a"');
     expect(accountDeletedEmail({ firstName: 'María' }).html).not.toContain('class="btn-a"');
+  });
+
+  it('store order emails carry the number, the pickup code or the reason, and escape names', () => {
+    const ready = storeOrderReadyEmail({
+      buyerName: 'Ana <b>',
+      orderNumber: 'T-0007',
+      storeName: 'Tienda Colegio',
+      pickup: 'Biblioteca · 7:30 a 9:00',
+      pickupCode: '4821',
+      link: LINK,
+      schoolName: 'Colegio San Andrés',
+    });
+    expect(ready.subject).toBe('Tu pedido T-0007 está listo');
+    expect(ready.html).toContain('4821');
+    expect(ready.html).toContain('Biblioteca');
+    expect(ready.html).toContain('Ver mi pedido');
+    expect(ready.html).not.toContain('<b>');
+
+    const cancelled = storeOrderCancelledEmail({
+      buyerName: 'Ana',
+      orderNumber: 'T-0007',
+      storeName: 'Tienda Colegio',
+      reason: 'Talla equivocada',
+      link: LINK,
+    });
+    expect(cancelled.subject).toBe('Pedido T-0007 cancelado');
+    expect(cancelled.html).toContain('Talla equivocada');
   });
 });

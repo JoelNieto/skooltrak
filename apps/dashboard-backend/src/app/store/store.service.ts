@@ -1,9 +1,11 @@
 import { $Enums, Prisma } from '@generated/prisma';
-import { ForbiddenException, Injectable, Logger, NotFoundException, Optional, Scope } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional, Scope } from '@nestjs/common';
 import { REQUEST } from '@nestjs/core';
 import { Inject } from '@nestjs/common';
 import { Request } from 'express';
-import { notifyStoreOrderNew } from '../notifications/store-notifications';
+import { personName } from '@/shared';
+import { schoolLocalTime } from '../home/home-time';
+import { notifyStoreOrderCancelled, notifyStoreOrderNew, notifyStoreOrderReady } from '../notifications/store-notifications';
 import { PrismaService } from '../prisma.service';
 import { PushService } from '../push/push.service';
 import { AddToCartInput } from './dto/add-to-cart.input';
@@ -15,7 +17,18 @@ import { UpdateCartItemInput } from './dto/update-cart-item.input';
 import { UpdateStoreCategoryInput } from './dto/update-store-category.input';
 import { UpdateStoreOrderStatusInput } from './dto/update-store-order-status.input';
 import { UpdateStoreProductInput } from './dto/update-store-product.input';
-import { assertCanOperate, assertStoreAvailable, StoreCaller } from './store-access';
+import { assertCanOperate, assertStoreAvailable, STORE_TRANSITION_DENIED, StoreCaller } from './store-access';
+import {
+  BOARD_STAGES,
+  BoardStage,
+  formatOrderNumber,
+  moveStock,
+  newPickupCode,
+  orderActions,
+  parseOrderNumberQuery,
+  resolveTransition,
+  stageWhere,
+} from './store-orders';
 
 const variantOrder = { sortOrder: 'asc' as const };
 
@@ -32,6 +45,8 @@ const cartInclude = {
   },
 } as const;
 
+const PERSON = { select: { id: true, name: true, firstName: true, lastName: true } } as const;
+
 const orderInclude = {
   items: {
     include: {
@@ -39,7 +54,43 @@ const orderInclude = {
       variant: true,
     },
   },
+  user: PERSON,
+  deliveredBy: PERSON,
+  cancelledBy: PERSON,
+  school: {
+    select: {
+      timezone: true,
+      currencyCode: true,
+      storeSettings: { select: { pickupEnabled: true, pickupLocation: true, pickupHours: true } },
+    },
+  },
 } as const;
+
+/** Orders per page of a board column (FRD §8). */
+export const BOARD_PAGE_SIZE = 50;
+/** The most orders `q` looks through when it matches by buyer name (accents are folded in memory). */
+const SEARCH_CANDIDATES = 2000;
+
+const fold = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .trim();
+
+export type BoardOrder = {
+  id: string;
+  number: number;
+  numberLabel: string;
+  buyer: { id: string; name: string };
+  itemCount: number;
+  total: Prisma.Decimal;
+  status: $Enums.StoreOrderStatus;
+  paymentStatus: $Enums.StorePaymentStatus;
+  createdAt: Date;
+  readyAt: Date | null;
+  deliveredAt: Date | null;
+};
 
 @Injectable({ scope: Scope.REQUEST })
 export class StoreService {
@@ -411,14 +462,27 @@ export class StoreService {
     let total = new Prisma.Decimal(0);
     for (const line of items) {
       if (!line.variant.product.active || line.quantity > line.variant.stock) {
-        throw new ForbiddenException(`Stock insuficiente para: ${line.variant.product.name} (${line.variant.label})`);
+        throw new ConflictException(`Stock insuficiente para: ${line.variant.product.name} (${line.variant.label})`);
       }
       total = total.add(new Prisma.Decimal(line.variant.product.price).mul(line.quantity));
     }
     const order = await this.prisma.$transaction(async (tx) => {
+      // BR .11: the guarded decrement is the real check; the pre-check above only fails early.
+      await moveStock(
+        tx,
+        'take',
+        items.map((line) => ({
+          variantId: line.variantId,
+          quantity: line.quantity,
+          label: `${line.variant.product.name} (${line.variant.label})`,
+        })),
+      );
+      const number = await this.nextOrderNumber(tx, input.schoolId);
       const created = await tx.storeOrder.create({
         data: {
           schoolId: input.schoolId,
+          number,
+          pickupCode: newPickupCode(),
           userId,
           total,
           status: $Enums.StoreOrderStatus.PENDING,
@@ -436,19 +500,51 @@ export class StoreService {
         },
         include: orderInclude,
       });
-      for (const line of items) {
-        await tx.storeProductVariant.update({
-          where: { id: line.variantId },
-          data: { stock: { decrement: line.quantity } },
-        });
-      }
       await tx.storeCartItem.deleteMany({
         where: { userId, variant: { product: { schoolId: input.schoolId } } },
       });
       return created;
     });
     await this.notifyNewOrder(order.id);
-    return order;
+    return this.present(order, { operator: false });
+  }
+
+  /**
+   * BR .16: the next number of the school, taken inside the checkout's transaction the way finance receipts are.
+   * The sequence row is the school's lock; a school with no settings row gets an OFF one to hold it.
+   */
+  private async nextOrderNumber(tx: Prisma.TransactionClient, schoolId: string): Promise<number> {
+    await tx.$executeRaw`INSERT INTO "store_settings" ("id", "schoolId", "status", "updatedAt")
+      VALUES (${`sto_${schoolId}`}, ${schoolId}, 'OFF', now()) ON CONFLICT ("schoolId") DO NOTHING`;
+    const [{ orderSequence }] = await tx.$queryRaw<{ orderSequence: number }[]>`UPDATE "store_settings"
+      SET "orderSequence" = "orderSequence" + 1, "updatedAt" = now() WHERE "schoolId" = ${schoolId} RETURNING "orderSequence"`;
+    return orderSequence;
+  }
+
+  /**
+   * What the API shows of an order: its number, the buyer, and the pickup code (BR .16): the buyer gets it only
+   * while the order is READY; managers and admins always (`operator`). Operators also get the allowed actions.
+   */
+  private present<T extends OrderRow>(order: T, view: { operator: boolean }) {
+    const { school, user, deliveredBy, cancelledBy, ...rest } = order;
+    const code = view.operator || order.status === 'READY' ? order.pickupCode : null;
+    return {
+      ...rest,
+      numberLabel: order.number == null ? null : formatOrderNumber(order.number),
+      pickupCode: code ?? null,
+      buyer: user ? { id: user.id, name: personName(user) } : null,
+      deliveredByName: deliveredBy ? personName(deliveredBy) : null,
+      cancelledByName: cancelledBy ? personName(cancelledBy) : null,
+      currencyCode: school?.currencyCode ?? null,
+      pickup: school?.storeSettings
+        ? {
+            enabled: school.storeSettings.pickupEnabled,
+            location: school.storeSettings.pickupLocation,
+            hours: school.storeSettings.pickupHours,
+          }
+        : null,
+      actions: view.operator ? orderActions(order, new Date(), school?.timezone) : null,
+    };
   }
 
   /** STO-001-S03 FR .11: tell the store's managers. A failure is logged and never fails the checkout. */
@@ -473,28 +569,32 @@ export class StoreService {
       throw new ForbiddenException('No autorizado.');
     }
     await this.assertAvailable(order.schoolId);
+    if (order.status === 'CANCELLED') throw new ConflictException(STORE_TRANSITION_DENIED);
     const success = input.simulateSuccess !== false;
     if (!success) {
-      return this.prisma.storeOrder.update({
+      const failed = await this.prisma.storeOrder.update({
         where: { id: order.id },
         data: {
           paymentStatus: $Enums.StorePaymentStatus.FAILED,
         },
         include: orderInclude,
       });
+      return this.present(failed, { operator: false });
     }
-    return this.prisma.storeOrder.update({
+    const paid = await this.prisma.storeOrder.update({
       where: { id: order.id },
       data: {
         paymentStatus: $Enums.StorePaymentStatus.PAID,
-        status: $Enums.StoreOrderStatus.CONFIRMED,
+        // Only a new order becomes CONFIRMED; paying never moves one the school has already worked on.
+        ...(order.status === 'PENDING' ? { status: $Enums.StoreOrderStatus.CONFIRMED } : {}),
       },
       include: orderInclude,
     });
+    return this.present(paid, { operator: false });
   }
 
-  myOrders(schoolId: string) {
-    return this.prisma.storeOrder.findMany({
+  async myOrders(schoolId: string) {
+    const orders = await this.prisma.storeOrder.findMany({
       where: {
         schoolId,
         userId: this.ctx.userId,
@@ -503,8 +603,10 @@ export class StoreService {
       include: orderInclude,
       orderBy: { createdAt: 'desc' },
     });
+    return orders.map((o) => this.present(o, { operator: false }));
   }
 
+  /** The buyer reads their own order; anyone else needs back-office access to its school (BR .8, S04). */
   async storeOrder(id: string) {
     const order = await this.prisma.storeOrder.findFirst({
       where: {
@@ -514,37 +616,138 @@ export class StoreService {
       include: orderInclude,
     });
     if (!order) throw new NotFoundException('Pedido no encontrado.');
-    if (order.userId !== this.ctx.userId && !this.ctx.permissions?.includes('MANAGE_STORE')) {
-      throw new ForbiddenException('No autorizado.');
-    }
-    return order;
+    const own = order.userId === this.ctx.userId;
+    if (!own) await this.operate(order.schoolId);
+    return this.present(order, { operator: !own });
   }
 
-  async storeOrdersAdmin(schoolId: string) {
+  /**
+   * FR .10: one column of the orders board, newest first, 50 at a time. `q` matches the number (`T-0007`,
+   * `0007`, `7`) or the buyer's name, case- and accent-insensitive. Cancelled orders aren't on the board.
+   */
+  async storeOrdersAdmin(schoolId: string, stage: BoardStage = 'NEW', q?: string, skip = 0, take = BOARD_PAGE_SIZE) {
     await this.operate(schoolId);
-    return this.prisma.storeOrder.findMany({
-      where: {
-        schoolId,
-        school: { organizationId: this.orgId },
-      },
-      include: orderInclude,
-      orderBy: { createdAt: 'desc' },
+    if (!BOARD_STAGES.includes(stage)) throw new BadRequestException('Etapa no válida.');
+    const school = await this.prisma.school.findFirst({
+      where: { id: schoolId, organizationId: this.orgId },
+      select: { timezone: true, currencyCode: true },
     });
+    const where: Prisma.StoreOrderWhereInput = {
+      schoolId,
+      ...stageWhere(stage, new Date(), school?.timezone),
+    };
+    const pageSize = Math.min(Math.max(Math.trunc(take) || BOARD_PAGE_SIZE, 1), BOARD_PAGE_SIZE);
+    const offset = Math.max(Math.trunc(skip) || 0, 0);
+    const orderBy = [{ createdAt: 'desc' as const }, { number: 'desc' as const }];
+    const select = {
+      id: true,
+      number: true,
+      total: true,
+      status: true,
+      paymentStatus: true,
+      createdAt: true,
+      readyAt: true,
+      deliveredAt: true,
+      user: PERSON,
+      items: { select: { quantity: true } },
+    } satisfies Prisma.StoreOrderSelect;
+
+    const term = (q ?? '').trim();
+    let rows: Prisma.StoreOrderGetPayload<{ select: typeof select }>[];
+    let total: number;
+    if (term) {
+      const wanted = parseOrderNumberQuery(term);
+      const needle = fold(term);
+      const candidates = await this.prisma.storeOrder.findMany({
+        where,
+        select,
+        orderBy,
+        take: SEARCH_CANDIDATES,
+      });
+      const matches = candidates.filter(
+        (o) => (wanted !== null && o.number === wanted) || fold(personName(o.user)).includes(needle),
+      );
+      total = matches.length;
+      rows = matches.slice(offset, offset + pageSize);
+    } else {
+      [rows, total] = await Promise.all([
+        this.prisma.storeOrder.findMany({ where, select, orderBy, skip: offset, take: pageSize }),
+        this.prisma.storeOrder.count({ where }),
+      ]);
+    }
+    const items: BoardOrder[] = rows.map((o) => ({
+      id: o.id,
+      number: o.number,
+      numberLabel: formatOrderNumber(o.number),
+      buyer: { id: o.user.id, name: personName(o.user) },
+      itemCount: o.items.reduce((sum, i) => sum + i.quantity, 0),
+      total: o.total,
+      status: o.status,
+      paymentStatus: o.paymentStatus,
+      createdAt: o.createdAt,
+      readyAt: o.readyAt,
+      deliveredAt: o.deliveredAt,
+    }));
+    return { items, total, currencyCode: school?.currencyCode ?? null };
   }
 
+  /**
+   * BR .9 / .10: moves an order one step along the transitions table, or cancels it with a reason (stock back,
+   * paid card orders marked refunded). 403 outside the school's back office, 409 for a step the table refuses.
+   */
   async updateOrderStatus(input: UpdateStoreOrderStatusInput) {
     const order = await this.prisma.storeOrder.findFirst({
       where: {
         id: input.orderId,
         school: { organizationId: this.orgId },
       },
+      include: { items: true, school: { select: { timezone: true } } },
     });
     if (!order) throw new NotFoundException('Pedido no encontrado.');
     await this.operate(order.schoolId);
-    return this.prisma.storeOrder.update({
-      where: { id: input.orderId },
-      data: { status: input.status },
-      include: orderInclude,
+    const transition = resolveTransition(order, input.status, {
+      now: new Date(),
+      timezone: order.school.timezone,
+      userId: this.ctx.userId,
+      reason: input.reason,
     });
+    await this.prisma.$transaction(async (tx) => {
+      // Two managers acting on the same order: the one that still finds the status it read wins.
+      const { count } = await tx.storeOrder.updateMany({
+        where: { id: order.id, status: order.status },
+        data: transition.patch,
+      });
+      if (count === 0) throw new ConflictException(STORE_TRANSITION_DENIED);
+      if (transition.kind === 'cancel') await moveStock(tx, 'give', order.items);
+    });
+    if (transition.patch.status === 'READY') await this.notifyBuyer(order.id, 'ready');
+    if (transition.kind === 'cancel') await this.notifyBuyer(order.id, 'cancelled');
+    return this.storeOrder(order.id);
+  }
+
+  /** FR .11: a failed notification, push or email is logged and never fails the status change. */
+  private async notifyBuyer(orderId: string, kind: 'ready' | 'cancelled'): Promise<void> {
+    try {
+      const notify = kind === 'ready' ? notifyStoreOrderReady : notifyStoreOrderCancelled;
+      await notify(this.prisma as never, orderId, { push: this.push });
+    } catch (error) {
+      this.logger.error(`Order ${orderId}: ${kind} notification failed: ${(error as Error).message}`);
+    }
   }
 }
+
+type OrderRow = {
+  number: number;
+  pickupCode: string;
+  status: $Enums.StoreOrderStatus;
+  paymentStatus: $Enums.StorePaymentStatus;
+  deliveredAt: Date | null;
+  user?: { id: string; name: string | null; firstName: string; lastName: string } | null;
+  deliveredBy?: { name: string | null; firstName: string; lastName: string } | null;
+  cancelledBy?: { name: string | null; firstName: string; lastName: string } | null;
+  school?: {
+    timezone: string | null;
+    currencyCode: string | null;
+    storeSettings: { pickupEnabled: boolean; pickupLocation: string | null; pickupHours: string | null } | null;
+  } | null;
+};

@@ -14971,6 +14971,44 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "skip",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "take",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "stage",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "NEW",
+                "PREPARING",
+                "READY",
+                "DELIVERED_TODAY"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -14983,7 +15021,7 @@
             "bearer": []
           }
         ],
-        "summary": "Admin orders",
+        "summary": "Orders board: one stage, 50 per page",
         "tags": [
           "store"
         ]
@@ -17078,7 +17116,11 @@
       },
       "UpdateStoreOrderStatusInput": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
       },
       "StoreSchoolSummary": {
         "type": "object",

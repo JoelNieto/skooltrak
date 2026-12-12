@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.13 (the photo) · FRD §7 (*"Product photos keep the single imageUrl upload"*: one photo per product) |
-| **Status** | Ready |
+| **Status** | In review |
 | **Branch** | `feat/STO-001-S15-product-photo` |
 | **Estimate** | 3 days |
 
@@ -20,7 +20,7 @@
 - **A file storage driver for e2e (decided 2026-12-12).** The local `.env` has real Cloudflare R2 keys and the e2e API reads it, so an e2e upload would write to the real bucket. The course-cover e2e skips its success path for that reason.
   - S15 adds `STORAGE_DRIVER=file` with `STORAGE_FILE_PATH`, like `PUSH_SENDER=file` and `EMAIL_SENDER=file`:
     - photos are written under that folder;
-    - their links point to `GET /api/v1/store/product-photos/*key`, a signed-in route that serves the file. It only exists when the file driver is on, and refuses any key outside `store-products/` or containing `..`.
+    - their links point to `GET /api/v1/store/product-photos/*key`, a route that serves the file behind a signed link (`exp` + `sig`), not a session. It only exists when the file driver is on, and refuses any key outside `store-products/` or containing `..`.
   - `playwright.config.ts` sets `STORAGE_DRIVER=file` and `STORAGE_FILE_PATH=dist/.playwright/e2e-storage` for the e2e API, so e2e proves the whole flow.
   - Without the flag, nothing changes: R2 as today. With neither R2 keys nor the flag, an upload answers `503 El almacenamiento de fotos no está configurado.`
   - The driver serves store product photos in S15. Course covers can switch to it later; they are not part of this slice.
@@ -107,22 +107,34 @@ Unit tests cover the rest:
   - the route doesn't exist without the flag.
 - **Access:** a manager of school A gets `403` on school B's photo endpoints; an admin of another organization gets `403`; an unknown product gives `404`.
 
+## Built as decided, plus these calls taken while building:
+- **Constructor wiring.** `StoreProductPhotoStorage` is an `@Optional()` last constructor argument of `StoreService` and `StorePublicService`, so the older specs build them unchanged; Nest always injects it. With none, a stored key reads as `null` and an upload answers `503`.
+- **`hasPhoto`** is true when there is a key or any non-empty legacy `imageUrl` (even a `javascript:` one, which reads as `null`), so *Quitar foto* can always clear it. `imageKey` never leaves the API.
+- **Remove on a product with no photo** answers `200` with the product and writes nothing.
+- **The file driver wins over R2.** With `STORAGE_DRIVER=file` and `STORAGE_FILE_PATH` set, no R2 client is created, so e2e can't reach a real bucket even with keys in `.env`.
+- **The serve route** is `GET /api/v1/store/product-photos/*key` in `StoreProductPhotoFilesController`, always registered but answering `404` unless the file driver is on (the flag is read through `ConfigService`, which is not ready when the module decorator runs). It is hidden from OpenAPI and has no auth guard: it is signed like an R2 presigned link, not signed-in (an `<img>` can't send the bearer header). `url(key)` returns `?exp=<now + 1 h>&sig=<HMAC-SHA256 of "<key>:<exp>">`, keyed by `STORAGE_FILE_SECRET` or, without it, `BETTER_AUTH_SECRET`; a missing, expired or tampered signature gives `404`, compared with `timingSafeEqual`. Keys outside `store-products/`, with `..`, or leaving the folder give `404`.
+- **Order items** carry the photo link too (the mapper runs in `present`, which is now async), as do cart lines returned by add and update.
+- **After the first save** of a new product the editor navigates to the product's own page (`replaceUrl`); saving an existing product still returns to Productos, as in S14. The S14 e2e that created a product now expects that URL.
+- **One shared tile.** `StoreProductPhoto` (`store/store-product-photo.ts`) is the photo-or-placeholder used by the catalog, the product page, the Productos thumbnail and the editor preview; a new link resets its `(error)` state. The catalog and product page used the `archive` icon before; they now use `shopping-bag` as decided.
+- **Toasts** also confirm *Foto guardada* and *Foto quitada*.
+- **e2e.** `E2E_STORAGE_PATH` in `scripts/e2e-env.ts`; fixtures `polo.jpg` and `polo-2.png` under `src/support/files/`; the renamed text file and the 3 MB image are built in the spec.
+
 ## Layers touched
-- [ ] Prisma migration `…_sto001_product_photo`: `StoreProduct.imageKey`.
-- [ ] Nest `store`:
+- [x] Prisma migration `…_sto001_product_photo`: `StoreProduct.imageKey`.
+- [x] Nest `store`:
   - `StoreProductPhotoStorage` (R2 and file drivers), the upload and delete endpoints with type, bytes and size checks;
   - the photo-link mapper on every product read, `hasPhoto`, cleanup on product delete;
   - the file-driver serve route;
   - `imageUrl` removed from the create and update DTOs.
-- [ ] OpenAPI → `bun run openapi`.
-- [ ] Angular:
+- [x] OpenAPI → `bun run openapi`.
+- [x] Angular:
   - the editor's *Foto* section (upload, change, remove, browser checks, the not-saved-yet note, staying on the product after its first save);
   - the placeholder tile with an `(error)` fallback in the catalog, product page, Productos thumbnail and editor.
-- [ ] e2e:
+- [x] e2e:
   - `playwright.config.ts` sets `STORAGE_DRIVER=file` and `STORAGE_FILE_PATH` for the e2e API;
   - small fixture images (`polo.jpg`, `polo-2.png`, a renamed text file, a 3 MB JPEG generated in the spec) under `apps/web-dashboard-e2e/src/support/files/`;
   - new `store-photos.after.spec.ts` in a project `after-store-photos` that depends on `after-store-editor`. Its `afterAll` removes the photo from *Polo E2E*.
-- [ ] Tests: Nest unit (above), Angular specs for the *Foto* section and the placeholder fallback, and Playwright tagged `@FR-STO-001.13`.
+- [x] Tests: Nest unit (above), Angular specs for the *Foto* section and the placeholder fallback, and Playwright tagged `@FR-STO-001.13`.
 
 ## Out of scope for this slice
 - Cropping, resizing, pixel limits and several photos per product (FRD §9).
@@ -131,6 +143,6 @@ Unit tests cover the rest:
 - The mobile store (S11–S12) will use the same `imageUrl` link.
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Cross-tenant / wrong-role access refused (test)
+- [x] FRD slice table + `capabilities.md` updated

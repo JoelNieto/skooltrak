@@ -188,5 +188,5 @@ Components: `libs/ui` primitives only (cards, pill badges, switch, segmented con
 | STO-001-S11 | Mobile: store home, product page, Mis pedidos (read) | .23 (browse) | Proposed |
 | STO-001-S12 | Mobile: cart, checkout, confirmation | .23 (buy) | Proposed |
 | [STO-001-S13](../slices/STO-001-S13-resumen.md) | Resumen: KPIs, oldest open orders with a one-step action, low stock, best sellers; stores land on it (split from S04 on 2026-12-10; built right after S04; family-account amount moves to S09) | .9 · BR .18 | Done |
-| [STO-001-S14](../slices/STO-001-S14-product-editor.md) | Product editor: size presets, +/- stock saved as changes, sizes in open orders can't be removed, side panel (total stock, sold this year, in open orders), price rule on edits (photo upload moved to S15; split from S05 on 2026-12-10) | .13 · BR .18 .20 | Ready |
+| [STO-001-S14](../slices/STO-001-S14-product-editor.md) | Product editor: size presets, +/- stock saved as changes, sizes in open orders can't be removed, side panel (total stock, sold this year, in open orders), price rule on edits (photo upload moved to S15; split from S05 on 2026-12-10) | .13 · BR .18 .20 | In review |
 | STO-001-S15 | Product photo upload: one JPEG/PNG/WebP up to 2 MB per product, signed links in the catalog and back office (split from S14 on 2026-12-10; built right after S14) | .13 (photo) | Proposed |

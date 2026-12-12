@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.13 (all but the photo upload, S15, and the digital flag and event date, S10) · BR .20 (also on price changes), .18 (stock words in the editor) |
-| **Status** | Ready |
+| **Status** | In review |
 | **Branch** | `feat/STO-001-S14-product-editor` |
 | **Estimate** | 2–3 days |
 
@@ -66,6 +66,32 @@
   That leaves nothing under `/store/:slug/admin`. Its last pages redirect, and `store-admin.ts` and `product-form.ts` are removed. *Guardar* returns to Productos with a toast (*"Producto guardado"*). *Cancelar* returns without saving; it asks *"¿Descartar los cambios?"* when the form has changes.
 - **Access.** Every endpoint stays behind `assertCanOperate` on the product's school (S03). The page shows *"No tienes acceso a esta tienda."* on `403`. A product of another school answers `403`, and an unknown product `404 Producto no encontrado.`
 
+Built as decided, plus these calls taken while building:
+- **Legacy `/store/:schoolSlug/admin/*` redirects resolve the school from the URL.** `products`, `products/new`, `products/:id/edit`, `categories` and `orders` use a `canActivate` guard (`legacyAdminRedirect` in `store.routes.ts`) that looks the store up by `:schoolSlug` (`GET store/public/schools/by-slug/:slug`) and returns a UrlTree to `/store/manage/{schoolId}/…`; a failed lookup lands on `/store/manage`. The old sync `redirectTo` read `SchoolContext`, which is empty on a fresh page load, so a single-store manager ended on Resumen.
+- **No migration.** Everything uses the existing columns, the `@@unique([productId, label])` index and the cascades.
+- **The endpoint stays `PATCH admin/products` with the id in the body**, as the other store endpoints are, not `PATCH admin/products/:id`. The stats endpoint is `GET admin/products/:id/stats`.
+- **Backend.**
+  - `updateProduct` checks name, price and size shape before writing, then does the size changes and the product update in one `$transaction`; a refused guard rolls back everything. Size sync is `syncSizes` in `store.service.ts`.
+  - An existing size is one update with `where: { id, productId, stock >= -delta }` (only for a negative delta) that also writes `label` and `sortOrder`, so stock and label can't half-apply. A refused guard re-reads the size and answers `409 La talla {talla} solo tiene {n} unidades; recarga para ver el inventario actual.`
+  - Renamed sizes are first parked on a throwaway label (`~{id}`) so two sizes can swap names in one save without the unique index failing.
+  - `sortOrder` is the one sent or, if missing, the row's position. The editor always sends the position.
+  - A new size also answers `400` if it carries a `stockDelta`, and a missing `stock` on a new size is 0. A blank label answers `400 Escribe el nombre de cada talla.`
+  - The same size checks (at least one, no blank label, no duplicate) run on `createProduct`; its `ArrayMinSize` message is *Agrega al menos una talla.* `name` is trimmed on create and update.
+  - BR .20 on update runs when `price` or `active` is in the payload, using the other one as stored. Editing only the name of a product that was already visible with no price (data from before S05) is not refused.
+  - The *409* for a size in open orders counts **orders** (distinct), not units. The row text and the side panel count **units** (*"{n} en pedidos abiertos"*, as the slice says), so a size with 2 units in one order reads *"2 en pedidos abiertos"* in the row and *"1 pedidos abiertos"* in the 409.
+  - `schoolStoreRange` also returns `yearStart` (1 January at the school's local midnight). `GET admin/products/:id/stats` answers `404` for a product that isn't in the caller's organization and `403` for one of another school of it, like `deleteProduct`. `StoreProductStats` is the response class; as with the other store entities the generated model is an open object, so the page types the answer itself in `store-api.service.ts`.
+- **The editor.** `store-product-editor-page.ts` (routes `productos/nuevo` and `productos/:productId`) with the pure helpers (presets, duplicate check, payload) in `store-product-sizes.ts`. It reads the product from `GET admin/products` (there is no admin get-by-id), plus the categories, the settings (school name and currency) and, for an existing product, the stats.
+  - *Agregar tallas* is three buttons (one per preset) next to *Agregar talla*, not a menu.
+  - The stock field applies on every keystroke, ignores an empty field until blur, and snaps back to the stored number on blur.
+  - The change (*"+3"*, *"−2"*) shows for existing sizes only; a new size just shows its stock.
+  - The remove button of a size in open orders is disabled with the label *"No se puede quitar la talla M: 2 en pedidos abiertos"*. If the stats fail to load, nothing is blocked in the page and the API's 409 shows in the toast.
+  - Name, price (0 or more), at least one size, blank labels and duplicates are checked in the page (duplicates as you type, the rest after the first *Guardar*). A price of 0 on a visible product is not checked in the page: the API's BR .20 message shows in a toast, as the slice's scenario expects.
+  - A new product starts visible, as the old form did.
+  - *Cancelar* asks *"¿Descartar los cambios?"* only when the form differs from what was loaded. Leaving by the tabs or the browser back button does not ask.
+  - *Guardar* shows the API's message in a toast on error and stays on the page.
+- **Links and routes.** *Nuevo producto* no longer needs the store link and *Editar* is never disabled. `/store/:slug/admin/products/new` and `…/:id/edit` redirect (current school) to the new routes; `/store/:slug/admin` keeps only redirects, so its `manageStoreGuard` is dropped (the target routes have it).
+- **e2e.** `store-editor.after.spec.ts` (project `after-store-editor`, after `after-store-products`, excluded from `after`) covers the seven scenarios, the discard prompt and the old links. Its first scenario's order of events is the slice's; the concurrent sale places a parent order through the API and cancels it in a `finally`. The side panel is checked against `GET admin/products/:id/stats` rather than fixed numbers, because other store specs place and cancel orders. `store-summary.after` and `store-products.after` reset Polo E2E M with a `stockDelta` from the stock they just read.
+
 ## Acceptance criteria
 ```gherkin
 @FR-STO-001.13
@@ -123,25 +149,25 @@ Unit tests cover the rest:
   - `403` for another school's product, `404` for an unknown one.
 
 ## Layers touched
-- [ ] Nest `store`:
+- [x] Nest `store`:
   - `updateProduct` in one transaction with `stockDelta` for existing sizes;
   - duplicate, empty and open-order checks on sizes;
   - BR .20 on price changes, and `name` required;
   - `GET admin/products/:id/stats`.
 
   No migration.
-- [ ] OpenAPI → `bun run openapi`.
-- [ ] Angular:
+- [x] OpenAPI → `bun run openapi`.
+- [x] Angular:
   - `store-product-editor-page.ts` at `productos/nuevo` and `productos/:productId`, with:
     - the presets, the size rows with −/+, stock words and open-order counts;
     - the up/down arrows;
     - the visible switch, the URL field with preview, the side panel, and the discard prompt;
   - links from the Productos page;
   - redirects for the old editor routes; `store-admin.ts` and `product-form.ts` removed.
-- [ ] e2e:
+- [x] e2e:
   - the stock helpers in `store-summary.after.spec.ts` and `store-products.after.spec.ts` send deltas;
   - new `store-editor.after.spec.ts` in a project `after-store-editor` that depends on `after-store-products`. Its `afterAll` deletes *Camiseta deportiva E2E*, removes the added sizes from *Polo E2E*, and puts Polo's price and M stock back.
-- [ ] Tests: Nest unit (above), Angular specs for the editor (presets, −/+, duplicate check, blocked remove, BR .20 toast, discard prompt), and Playwright tagged `@FR-STO-001.13`.
+- [x] Tests: Nest unit (above), Angular specs for the editor (presets, −/+, duplicate check, blocked remove, BR .20 toast, discard prompt), and Playwright tagged `@FR-STO-001.13`.
 
 ## Out of scope for this slice
 - Uploading the photo (**S15**).
@@ -151,6 +177,6 @@ Unit tests cover the rest:
 - A stock history or audit of who changed stock.
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Cross-tenant / wrong-role access refused (test)
+- [x] FRD slice table + `capabilities.md` updated

@@ -98,3 +98,12 @@ export class StoreBadge {
   /** Orders still *Nuevo* (`PENDING` or `CONFIRMED`) in those stores. */
   newOrders: number;
 }
+
+/** STO-001-S06: what the starter template did. */
+export class StoreTemplateResult {
+  /** Products created. */
+  created: number;
+
+  /** Template products the store already had. */
+  skipped: number;
+}

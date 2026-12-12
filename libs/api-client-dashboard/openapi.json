@@ -15581,6 +15581,42 @@
         ]
       }
     },
+    "/api/v1/store/manage/schools/{schoolId}/template": {
+      "post": {
+        "operationId": "StoreManageController_applyTemplate",
+        "parameters": [
+          {
+            "name": "schoolId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreTemplateResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add the uniforms and supplies starter template, hidden and without price (administration only)",
+        "tags": [
+          "store"
+        ]
+      }
+    },
     "/api/v1/store/manage/slug-availability": {
       "get": {
         "operationId": "StoreManageController_slugAvailability",
@@ -17362,6 +17398,10 @@
             "type": "boolean"
           }
         }
+      },
+      "StoreTemplateResult": {
+        "type": "object",
+        "properties": {}
       },
       "SlugAvailability": {
         "type": "object",

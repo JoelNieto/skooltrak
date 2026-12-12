@@ -7,11 +7,12 @@ import { RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { CartService } from '../cart.service';
 import { StoreApiService } from '../store-api.service';
+import { StoreProductPhoto } from '../store-product-photo';
 import { Storefront } from '../storefront.service';
 
 @Component({
   selector: 'app-product-detail',
-  imports: [Alert, Badge, UiSelect, Button, RouterLink, FormsModule, UiField, Icon],
+  imports: [Alert, Badge, UiSelect, Button, RouterLink, FormsModule, UiField, Icon, StoreProductPhoto],
   template: `
     <a uiButton variant="ghost" size="sm" routerLink="../.." class="gap-1 mb-4">
       <ui-icon name="arrow-left" />
@@ -25,13 +26,7 @@ import { Storefront } from '../storefront.service';
       @let p = product.value()!;
       <div class="grid gap-8 lg:grid-cols-2">
         <figure class="rounded-box bg-surface-0 aspect-square overflow-hidden">
-          @if (p.imageUrl) {
-            <img [src]="p.imageUrl" [alt]="p.name" class="h-full w-full object-cover" />
-          } @else {
-            <div class="flex h-full items-center justify-center text-ink-subtle">
-              <ui-icon name="archive" class="text-8xl" />
-            </div>
-          }
+          <app-store-product-photo [src]="p.imageUrl" [alt]="p.name" iconClass="text-8xl" />
         </figure>
         <div class="space-y-4">
           <h1 class="text-3xl font-bold">{{ p.name }}</h1>

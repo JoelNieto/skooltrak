@@ -9,6 +9,7 @@ import {
   Icon,
   PageHeader,
   Skeleton,
+  Spinner,
   Toast,
   UiField,
   UiInput,
@@ -23,6 +24,7 @@ import { Router } from '@angular/router';
 import { of } from 'rxjs';
 import { StoreApiService, StoreProductRow } from '../store-api.service';
 import { stockLevel } from '../store-format';
+import { StoreProductPhoto } from '../store-product-photo';
 import { StoreOfficeTabs } from './store-office-tabs';
 import {
   appendPreset,
@@ -36,10 +38,14 @@ import {
 } from './store-product-sizes';
 
 const NAME_REQUIRED = 'Escribe el nombre del producto.';
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
+const PHOTO_INVALID = 'Sube una foto JPG, PNG o WebP.';
+const PHOTO_TOO_BIG = 'La foto pesa más de 2 MB.';
 
 /**
  * `/store/manage/:schoolId/productos/nuevo` and `…/productos/:productId` (STO-001-S14, FR .13): one page to create or
- * edit a product: name, description, category, price, visibility, image URL and its sizes. Sizes come from presets
+ * edit a product: name, description, category, price, visibility, its photo (STO-001-S15: upload, change, remove) and its sizes. Sizes come from presets
  * that append or one by one; each has − and + controls, the stock word of BR .18 and, if open orders need it, the
  * count and no remove button. Stock is saved as a change from what the page loaded, so a sale made meanwhile
  * isn't erased. A side panel shows the totals from `GET admin/products/:id/stats`.
@@ -57,7 +63,9 @@ const NAME_REQUIRED = 'Escribe el nombre del producto.';
     Icon,
     PageHeader,
     Skeleton,
+    Spinner,
     StoreOfficeTabs,
+    StoreProductPhoto,
     UiField,
     UiInput,
     UiSelect,
@@ -177,30 +185,66 @@ const NAME_REQUIRED = 'Escribe el nombre del producto.';
 
               <section uiCard>
                 <div uiCardBody class="gap-4">
-                  <h2 uiCardTitle>Imagen</h2>
-                  <ui-field label="URL de la imagen" optional>
-                    <input
-                      uiInput
-                      maxlength="2000"
-                      placeholder="https://…"
-                      data-testid="product-image-input"
-                      [ngModel]="imageUrl()"
-                      [ngModelOptions]="{ standalone: true }"
-                      (ngModelChange)="setImageUrl($event)"
-                    />
-                  </ui-field>
-                  @if (imageUrl().trim()) {
-                    @if (imageFailed()) {
-                      <p class="text-sm text-ink-muted" data-testid="image-failed">No pudimos cargar la imagen.</p>
-                    } @else {
-                      <img
-                        class="size-32 rounded-md border border-line object-cover"
-                        alt="Vista previa de la imagen del producto"
-                        data-testid="image-preview"
-                        [src]="imageUrl().trim()"
-                        (error)="imageFailed.set(true)"
-                      />
-                    }
+                  <h2 uiCardTitle>Foto</h2>
+                  @if (productId()) {
+                    <div class="flex flex-wrap items-start gap-4">
+                      <div
+                        class="relative aspect-4/3 w-48 overflow-hidden rounded-md border border-line"
+                        data-testid="photo-preview"
+                      >
+                        <app-store-product-photo [src]="photoUrl()" alt="Foto del producto" iconClass="text-5xl" />
+                        @if (photoBusy()) {
+                          <div
+                            class="absolute inset-0 flex items-center justify-center bg-surface-0/70"
+                            data-testid="photo-spinner"
+                            aria-busy="true"
+                          >
+                            <span uiSpinner label="Subiendo foto"></span>
+                          </div>
+                        }
+                      </div>
+                      <div class="flex flex-col gap-2">
+                        <p class="text-xs text-ink-muted">JPG, PNG o WebP, hasta 2 MB.</p>
+                        <div class="flex flex-wrap gap-2">
+                          <label
+                            uiButton
+                            variant="secondary"
+                            size="sm"
+                            class="cursor-pointer"
+                            [class.opacity-50]="photoBusy()"
+                          >
+                            <ui-icon name="upload" />
+                            {{ hasPhoto() ? 'Cambiar foto' : 'Subir foto' }}
+                            <input
+                              type="file"
+                              class="sr-only"
+                              accept="image/jpeg,image/png,image/webp"
+                              data-testid="photo-input"
+                              aria-label="Elegir foto del producto"
+                              [disabled]="photoBusy()"
+                              (change)="uploadPhoto($event)"
+                            />
+                          </label>
+                          @if (hasPhoto()) {
+                            <button
+                              uiButton
+                              variant="ghost"
+                              size="sm"
+                              type="button"
+                              data-testid="photo-remove"
+                              [disabled]="photoBusy()"
+                              (click)="removePhoto()"
+                            >
+                              Quitar foto
+                            </button>
+                          }
+                        </div>
+                      </div>
+                    </div>
+                  } @else {
+                    <p class="text-sm text-ink-muted" data-testid="photo-save-first">
+                      Guarda el producto para subir una foto.
+                    </p>
                   }
                 </div>
               </section>
@@ -445,10 +489,12 @@ export default class StoreProductEditorPage {
   protected readonly description = signal('');
   protected readonly categoryId = signal('');
   protected readonly price = signal<number | null>(0);
-  protected readonly imageUrl = signal('');
+  /** The link of the product's photo, and whether there is a photo (or old link) to remove (STO-001-S15). */
+  protected readonly photoUrl = signal<string | null>(null);
+  protected readonly hasPhoto = signal(false);
+  protected readonly photoBusy = signal(false);
   protected readonly active = signal(true);
   protected readonly rows = signal<SizeRow[]>([]);
-  protected readonly imageFailed = signal(false);
   protected readonly saving = signal(false);
   /** Errors of the form show once the manager tried to save. */
   private readonly submitted = signal(false);
@@ -545,7 +591,8 @@ export default class StoreProductEditorPage {
     this.description.set(p?.description ?? '');
     this.categoryId.set(p?.categoryId ?? '');
     this.price.set(p ? Number(p.price) : 0);
-    this.imageUrl.set(p?.imageUrl ?? '');
+    this.photoUrl.set(p?.imageUrl ?? null);
+    this.hasPhoto.set(p?.hasPhoto ?? false);
     this.active.set(p?.active ?? true);
     this.rows.set(
       (p?.variants ?? [])
@@ -563,7 +610,6 @@ export default class StoreProductEditorPage {
       this.description(),
       this.categoryId(),
       this.price(),
-      this.imageUrl(),
       this.active(),
       this.rows().map((r) => [r.id ?? null, r.label, r.stock]),
     ]);
@@ -575,9 +621,44 @@ export default class StoreProductEditorPage {
     this.settings.reload();
   }
 
-  protected setImageUrl(url: string): void {
-    this.imageUrl.set(url);
-    this.imageFailed.set(false);
+  // --- Photo (STO-001-S15) ---
+
+  protected uploadPhoto(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    const id = this.productId();
+    if (!file || !id || this.photoBusy()) return;
+    if (!PHOTO_TYPES.includes(file.type)) return void this.#toast.showError(PHOTO_INVALID);
+    if (file.size > PHOTO_MAX_BYTES) return void this.#toast.showError(PHOTO_TOO_BIG);
+    this.photoBusy.set(true);
+    this.#api.uploadStoreProductPhoto(id, file).subscribe({
+      next: (p) => this.photoDone(p, 'Foto guardada'),
+      error: (e) => this.photoFailed(e, 'No pudimos subir la foto.'),
+    });
+  }
+
+  protected removePhoto(): void {
+    const id = this.productId();
+    if (!id || this.photoBusy()) return;
+    this.photoBusy.set(true);
+    this.#api.removeStoreProductPhoto(id).subscribe({
+      next: (p) => this.photoDone(p, 'Foto quitada'),
+      error: (e) => this.photoFailed(e, 'No pudimos quitar la foto.'),
+    });
+  }
+
+  private photoDone(p: StoreProductRow, message: string): void {
+    this.photoUrl.set(p.imageUrl);
+    this.hasPhoto.set(p.hasPhoto);
+    this.photoBusy.set(false);
+    this.#toast.showSuccess(message);
+  }
+
+  private photoFailed(e: { error?: { message?: string | string[] } }, fallback: string): void {
+    this.photoBusy.set(false);
+    const message = e?.error?.message;
+    this.#toast.showError((Array.isArray(message) ? message.join(' ') : message) || fallback);
   }
 
   // --- Size rows ---
@@ -684,21 +765,21 @@ export default class StoreProductEditorPage {
       variants: sizesPayload(this.rows()),
     };
     const category = this.categoryId();
-    const image = this.imageUrl().trim();
     const request = id
-      ? this.#api.updateStoreProduct({ id, ...base, categoryId: category || null, imageUrl: image || null })
+      ? this.#api.updateStoreProduct({ id, ...base, categoryId: category || null })
       : this.#api.createStoreProduct({
           schoolId: this.schoolId(),
           ...base,
           categoryId: category || undefined,
-          imageUrl: image || undefined,
         });
     this.saving.set(true);
     request.subscribe({
-      next: () => {
+      next: (saved: { id?: string }) => {
         this.saving.set(false);
         this.#toast.showSuccess('Producto guardado');
-        this.leave();
+        // STO-001-S15: a new product opens on its own page so its photo can be added; an edit goes back to the list.
+        if (id || !saved?.id) this.leave();
+        else void this.#router.navigate(['/store/manage', this.schoolId(), 'productos', saved.id], { replaceUrl: true });
       },
       error: (e: { error?: { message?: string | string[] }; message?: string }) => {
         this.saving.set(false);

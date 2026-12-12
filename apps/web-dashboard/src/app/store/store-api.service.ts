@@ -156,7 +156,10 @@ export type StoreProductRow = {
   name: string;
   description: string | null;
   price: string | number;
+  /** The link to show: the uploaded photo's signed link or a legacy http(s) link; null for neither (STO-001-S15). */
   imageUrl: string | null;
+  /** There is a photo (or a legacy link) to remove. */
+  hasPhoto: boolean;
   active: boolean;
   firstVisibleAt: string | null;
   variants: { id: string; label: string; stock: number; sortOrder: number }[];
@@ -316,6 +319,17 @@ export class StoreApiService {
 
   updateStoreProduct(input: Record<string, unknown>): Observable<Json> {
     return this.http.patch<Json>('/api/v1/store/admin/products', input);
+  }
+
+  /** STO-001-S15: sets the product's photo (multipart, field `file`). */
+  uploadStoreProductPhoto(id: string, file: File): Observable<StoreProductRow> {
+    const form = new FormData();
+    form.append('file', file);
+    return this.http.post<StoreProductRow>(`/api/v1/store/admin/products/${encodeURIComponent(id)}/photo`, form);
+  }
+
+  removeStoreProductPhoto(id: string): Observable<StoreProductRow> {
+    return this.http.delete<StoreProductRow>(`/api/v1/store/admin/products/${encodeURIComponent(id)}/photo`);
   }
 
   deleteStoreProduct(id: string): Observable<Json> {

@@ -10,6 +10,8 @@ export const E2E_MOBILE_PORT = 4400;
 export const E2E_PUSH_FILE = resolve(__dirname, '../../../dist/.playwright/e2e-pushes.jsonl');
 /** The e2e API writes each email to this file instead of sending it (EMAIL_SENDER=file). */
 export const E2E_EMAIL_FILE = resolve(__dirname, '../../../dist/.playwright/e2e-emails.jsonl');
+/** STO-001-S15: the e2e API writes product photos under this folder instead of the real bucket (STORAGE_DRIVER=file). */
+export const E2E_STORAGE_PATH = resolve(__dirname, '../../../dist/.playwright/e2e-storage');
 
 const E2E_DB_MARKER = 'e2e';
 

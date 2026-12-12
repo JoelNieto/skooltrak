@@ -24,6 +24,7 @@ describe('StoreProductEditorPage (STO-001-S14)', () => {
     description: null,
     price: '12.50',
     imageUrl: null,
+    hasPhoto: false,
     active: true,
     firstVisibleAt: null,
     variants: [
@@ -191,7 +192,6 @@ describe('StoreProductEditorPage (STO-001-S14)', () => {
       price: 12.5,
       active: true,
       categoryId: 'c1',
-      imageUrl: null,
       variants: [
         { id: 'v-m', label: 'M', sortOrder: 0, stockDelta: 2 },
         { id: 'v-l', label: 'L', sortOrder: 1, stockDelta: 0 },
@@ -199,6 +199,7 @@ describe('StoreProductEditorPage (STO-001-S14)', () => {
       ],
     });
     expect(req.request.body.variants[0].stock).toBeUndefined();
+    expect(req.request.body).not.toHaveProperty('imageUrl');
     req.flush({});
     await settle(f);
     expect(toast.showSuccess).toHaveBeenCalledWith('Producto guardado');
@@ -225,7 +226,11 @@ describe('StoreProductEditorPage (STO-001-S14)', () => {
         { label: 'XL', sortOrder: 3, stock: 0 },
       ],
     });
-    req.flush({});
+    expect(req.request.body).not.toHaveProperty('imageUrl');
+    req.flush({ id: 'p-new' });
+    await settle(f);
+    // STO-001-S15: a new product opens on its own page so its photo can be added.
+    expect(navigate).toHaveBeenCalledWith(['/store/manage', 's1', 'productos', 'p-new'], { replaceUrl: true });
   });
 
   it('a name is required and no request is sent without one', async () => {
@@ -265,11 +270,69 @@ describe('StoreProductEditorPage (STO-001-S14)', () => {
     expect(navigate).toHaveBeenCalledWith(['/store/manage', 's1', 'productos']);
   });
 
-  it('previews the image URL', async () => {
-    const f = await render({ productId: 'p1' });
-    expect(q(f, 'image-preview')).toBeNull();
-    await type(f, q(f, 'product-image-input')!, 'https://example.com/polo.png');
-    expect(q(f, 'image-preview')?.getAttribute('src')).toBe('https://example.com/polo.png');
+  describe('Foto (STO-001-S15)', () => {
+    const PHOTO_URL = `${BASE}/admin/products/p1/photo`;
+    const pick = async (f: Fixture, file: File) => {
+      const input = q(f, 'photo-input') as HTMLInputElement;
+      Object.defineProperty(input, 'files', { value: [file], configurable: true });
+      input.dispatchEvent(new Event('change'));
+      await settle(f);
+    };
+    const jpg = (size = 10, type = 'image/jpeg') => new File([new Uint8Array(size)], 'polo.jpg', { type });
+
+    it('a new product says to save first and offers no upload', async () => {
+      const f = await render();
+      expect(text(q(f, 'photo-save-first'))).toBe('Guarda el producto para subir una foto.');
+      expect(q(f, 'photo-input')).toBeNull();
+    });
+
+    it('shows the placeholder and Subir foto with no photo, with the accepted types', async () => {
+      const f = await render({ productId: 'p1' });
+      expect(q(f, 'photo-placeholder')).not.toBeNull();
+      expect(q(f, 'photo-remove')).toBeNull();
+      expect(f.nativeElement.textContent).toContain('Subir foto');
+      expect(q(f, 'photo-input')?.getAttribute('accept')).toBe('image/jpeg,image/png,image/webp');
+    });
+
+    it('uploads, shows the photo as Cambiar foto with Quitar foto, and removes it', async () => {
+      const f = await render({ productId: 'p1' });
+      await pick(f, jpg());
+      const up = http.expectOne((r) => r.method === 'POST' && r.url === PHOTO_URL);
+      expect(up.request.body.get('file').name).toBe('polo.jpg');
+      expect(q(f, 'photo-spinner')).not.toBeNull();
+      expect((q(f, 'photo-input') as HTMLInputElement).disabled).toBe(true);
+      up.flush({ ...polo, imageUrl: 'https://r2.test/a.jpg', hasPhoto: true });
+      await settle(f);
+      expect(q(f, 'product-photo')?.getAttribute('src')).toBe('https://r2.test/a.jpg');
+      expect(f.nativeElement.textContent).toContain('Cambiar foto');
+      expect(q(f, 'photo-remove')).not.toBeNull();
+
+      await click(f, q(f, 'photo-remove')!);
+      http.expectOne((r) => r.method === 'DELETE' && r.url === PHOTO_URL).flush({ ...polo, imageUrl: null, hasPhoto: false });
+      await settle(f);
+      expect(q(f, 'photo-placeholder')).not.toBeNull();
+      expect(q(f, 'photo-remove')).toBeNull();
+    });
+
+    it('checks type and size in the browser with the same messages, and sends nothing', async () => {
+      const f = await render({ productId: 'p1' });
+      await pick(f, jpg(10, 'text/plain'));
+      expect(toast.showError).toHaveBeenLastCalledWith('Sube una foto JPG, PNG o WebP.');
+      await pick(f, jpg(3 * 1024 * 1024));
+      expect(toast.showError).toHaveBeenLastCalledWith('La foto pesa más de 2 MB.');
+      http.expectNone(PHOTO_URL);
+    });
+
+    it("shows the API's message in a toast when the upload is refused", async () => {
+      const f = await render({ productId: 'p1' });
+      await pick(f, jpg());
+      http
+        .expectOne(PHOTO_URL)
+        .flush({ message: 'Sube una foto JPG, PNG o WebP.' }, { status: 400, statusText: 'Bad Request' });
+      await settle(f);
+      expect(toast.showError).toHaveBeenLastCalledWith('Sube una foto JPG, PNG o WebP.');
+      expect((q(f, 'photo-input') as HTMLInputElement).disabled).toBe(false);
+    });
   });
 
   it('shows the no-access message on 403', async () => {

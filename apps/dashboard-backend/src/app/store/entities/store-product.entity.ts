@@ -39,3 +39,18 @@ export class StoreProductAdminRow extends StoreProduct {
   /** A buyer can see it: it is active and its category is none or active. */
   visible: boolean;
 }
+
+/** STO-001-S14 FR .13: what the editor's side panel shows. */
+export class StoreProductStats {
+  /** Sum of the stock of every size. */
+  totalStock: number;
+
+  /** Units in orders that aren't cancelled, placed this calendar year in the school's time zone. */
+  soldThisYear: number;
+
+  /** Units in Nuevo, Preparando and Listo orders. */
+  inOpenOrders: number;
+
+  /** Units in open orders per size (by variant id). */
+  openBySize: Record<string, number>;
+}

@@ -24,6 +24,7 @@ export class CreateStoreProductInput {
   categoryId?: string;
 
     @IsString()
+  @IsNotEmpty({ message: 'Escribe el nombre del producto.' })
   @MaxLength(300)
   name: string;
 
@@ -46,7 +47,7 @@ export class CreateStoreProductInput {
   active?: boolean;
 
     @IsArray()
-  @ArrayMinSize(1)
+  @ArrayMinSize(1, { message: 'Agrega al menos una talla.' })
   @ValidateNested({ each: true })
   @Type(() => CreateStoreProductVariantInput)
   variants: CreateStoreProductVariantInput[];

@@ -227,6 +227,7 @@ export * from './storeControllerStoreProductsParams';
 export * from './storeManageControllerSlugAvailabilityParams';
 export * from './storeManagerPerson';
 export * from './storeProductAdminRow';
+export * from './storeProductStats';
 export * from './storePublicControllerPublicStoreCategoriesParams';
 export * from './storePublicControllerPublicStoreProductsParams';
 export * from './storeSchoolStatus';

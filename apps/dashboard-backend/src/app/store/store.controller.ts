@@ -10,7 +10,7 @@ import { UpdateCartItemInput } from './dto/update-cart-item.input';
 import { UpdateStoreCategoryInput } from './dto/update-store-category.input';
 import { UpdateStoreOrderStatusInput } from './dto/update-store-order-status.input';
 import { UpdateStoreProductInput } from './dto/update-store-product.input';
-import { StoreProductAdminRow } from './entities/store-product.entity';
+import { StoreProductAdminRow, StoreProductStats } from './entities/store-product.entity';
 import { BOARD_STAGES, BoardStage } from './store-orders';
 import { StoreService } from './store.service';
 
@@ -157,6 +157,14 @@ export class StoreController {
   @ApiOperation({ summary: 'Update product' })
   updateStoreProduct(@Body() input: UpdateStoreProductInput) {
     return this.storeService.updateProduct(input);
+  }
+
+  @Get('admin/products/:id/stats')
+  @RequirePermissions(Perm.MANAGE_STORE, Perm.OPERATE_STORE)
+  @ApiOperation({ summary: 'Product stats for the editor side panel' })
+  @ApiOkResponse({ type: StoreProductStats })
+  storeProductStats(@Param('id') id: string) {
+    return this.storeService.productStats(id);
   }
 
   @Delete('admin/products/:id')

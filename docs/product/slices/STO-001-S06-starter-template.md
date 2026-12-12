@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.14 · BR-STO-001.20 (template products start hidden with no price) |
-| **Status** | Ready |
+| **Status** | In review |
 | **Branch** | `feat/STO-001-S06-starter-template` |
 | **Estimate** | 2–3 days |
 
@@ -88,19 +88,30 @@ Unit tests cover the rest:
 - **Shared list:** the template's size lists and the editor presets come from it.
 
 ## Layers touched
-- [ ] Shared constant in `libs/shared` (or the closest shared lib the frontend and backend both import): the size presets and the template list. The S14 editor (`store-product-sizes.ts`) reads its presets from it.
-- [ ] Nest `store`: `POST manage/schools/:schoolId/template` in `store-manage.controller.ts` and the service method (admin-only, name matching, one `$transaction`, `{created, skipped}`).
-- [ ] OpenAPI: `bun run openapi`.
-- [ ] Angular:
+- [x] Shared constant in `libs/shared` (or the closest shared lib the frontend and backend both import): the size presets and the template list. The S14 editor (`store-product-sizes.ts`) reads its presets from it.
+- [x] Nest `store`: `POST manage/schools/:schoolId/template` in `store-manage.controller.ts` and the service method (admin-only, name matching, one `$transaction`, `{created, skipped}`).
+- [x] OpenAPI: `bun run openapi`.
+- [x] Angular:
   - the template card in assistant step 4 (`store-activation-page.ts`), with its settings reload;
   - the *Usar la plantilla* button on the empty *Productos* page (`store-products-page.ts`), shown to admins only;
   - the `store-api.service.ts` method;
   - the specs.
-- [ ] e2e: new `store-template.after.spec.ts` in a project `after-store-template` that depends on `after-store-photos`, with `store-template` added to the `after` project's ignore list.
+- [x] e2e: new `store-template.after.spec.ts` in a project `after-store-template` that depends on `after-store-photos`, with `store-template` added to the `after` project's ignore list.
   - It uses "Colegio E2E Anexo".
   - Its `afterAll` deletes the template products and categories it created there and puts the annex store back as it found it, so a rerun of the activation spec still finds it empty.
   - The "Colegio E2E" check goes through the API and deletes what it created afterwards.
-- [ ] Tests: Nest unit (above), Angular specs for both entry points and for admin-only visibility, and Playwright tagged `@FR-STO-001.14`.
+- [x] Tests: Nest unit (above), Angular specs for both entry points and for admin-only visibility, and Playwright tagged `@FR-STO-001.14`.
+
+Built as decided, plus these calls taken while building:
+- **Shared list in `libs/shared/src/lib/store-template.ts`.** It holds `SIZE_PRESETS`, `STORE_TEMPLATE` (categories, product names and sizes) and `templateKey` (trim, case and accent folding). `store-product-sizes.ts` re-exports `SIZE_PRESETS` from `#/shared`, so the editor and the template read the same labels.
+- **404 for a school of another organization.** `ensureSchoolInOrg` answers 403 (`STORE_SCHOOL_DENIED`), so the template checks the school itself and throws `404` with the same text, as the slice decides. The check runs before the admin check, so a manager of another organization also gets 404.
+- **Categories are created only when needed.** If every product of *Uniformes* or *Útiles* already exists, that category is not created empty. When two existing categories match a name, the first by order is used.
+- **Product order is creation order.** Products have no `sortOrder`, so the template creates them one after another in its order; the admin table lists each category by name.
+- **Admin on the frontend** is `Auth.hasPermission('MANAGE_STORE')`, as Tiendas and Configuración do. `templateToast` (in `store-format.ts`) builds the three toast texts for both entry points.
+- **Empty *Productos* button** sits under the empty state in its own row, because `lib-empty-state` has one action without a disabled state and `libs/ui` was left untouched.
+- **Step 4** replaces its settings from a fresh `GET settings` after the template call, and the button stays disabled until that answers.
+- **e2e:** Sofía is added to the annex by the spec and removed in `afterAll` unless she already managed it. The spec deletes by id only what was not there at `beforeAll`.
+- **No new migration, permission or schema change.** `bun run openapi` regenerated `libs/api-client-dashboard`.
 
 ## Out of scope for this slice
 - Per-organization templates and a platform-admin editor (Q4 option b).
@@ -109,6 +120,6 @@ Unit tests cover the rest:
 - Splitting *Útiles básicos* into individual supplies. Schools can rename it or add their own.
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Cross-tenant / wrong-role access refused (test)
+- [x] FRD slice table + `capabilities.md` updated

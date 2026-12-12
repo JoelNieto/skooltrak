@@ -1,6 +1,7 @@
 import { BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards, UseInterceptors, UploadedFile } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { AddToCartInput } from './dto/add-to-cart.input';
 import { CheckoutStoreInput } from './dto/checkout-store.input';
 import { CreateStoreCategoryInput } from './dto/create-store-category.input';
@@ -12,6 +13,7 @@ import { UpdateStoreOrderStatusInput } from './dto/update-store-order-status.inp
 import { UpdateStoreProductInput } from './dto/update-store-product.input';
 import { StoreProductAdminRow, StoreProductStats } from './entities/store-product.entity';
 import { BOARD_STAGES, BoardStage } from './store-orders';
+import { UploadedPhoto } from './store-product-photo';
 import { StoreService } from './store.service';
 
 @ApiTags('store')
@@ -165,6 +167,26 @@ export class StoreController {
   @ApiOkResponse({ type: StoreProductStats })
   storeProductStats(@Param('id') id: string) {
     return this.storeService.productStats(id);
+  }
+
+  @Post('admin/products/:id/photo')
+  @RequirePermissions(Perm.MANAGE_STORE, Perm.OPERATE_STORE)
+  // The 2 MB rule answers 400 in the service; this only stops absurd uploads early.
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024, files: 1 } }))
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } } })
+  @ApiOperation({ summary: "Upload the product's photo: JPEG, PNG or WebP, at most 2 MB (FR-STO-001.13)" })
+  @ApiOkResponse({ type: StoreProductAdminRow })
+  uploadStoreProductPhoto(@Param('id') id: string, @UploadedFile() file?: UploadedPhoto) {
+    return this.storeService.uploadProductPhoto(id, file);
+  }
+
+  @Delete('admin/products/:id/photo')
+  @RequirePermissions(Perm.MANAGE_STORE, Perm.OPERATE_STORE)
+  @ApiOperation({ summary: "Remove the product's photo (FR-STO-001.13)" })
+  @ApiOkResponse({ type: StoreProductAdminRow })
+  removeStoreProductPhoto(@Param('id') id: string) {
+    return this.storeService.removeProductPhoto(id);
   }
 
   @Delete('admin/products/:id')

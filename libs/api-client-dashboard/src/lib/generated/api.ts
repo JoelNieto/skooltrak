@@ -212,6 +212,7 @@ import type {
   StoreControllerStoreOrdersAdminParams,
   StoreControllerStoreProductsAdminParams,
   StoreControllerStoreProductsParams,
+  StoreControllerUploadStoreProductPhotoBody,
   StoreManageControllerSlugAvailabilityParams,
   StoreManagerPerson,
   StoreProductAdminRow,
@@ -15041,6 +15042,85 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
 
     return this.http.get<TData>(
       `/api/v1/store/admin/products/${id}/stats`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Upload the product's photo: JPEG, PNG or WebP, at most 2 MB (FR-STO-001.13)
+ */
+ storeControllerUploadStoreProductPhoto<TData = StoreProductAdminRow>(id: string,
+    storeControllerUploadStoreProductPhotoBody: StoreControllerUploadStoreProductPhotoBody, options?: HttpClientBodyOptions): Observable<TData>;
+ storeControllerUploadStoreProductPhoto<TData = StoreProductAdminRow>(id: string,
+    storeControllerUploadStoreProductPhotoBody: StoreControllerUploadStoreProductPhotoBody, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ storeControllerUploadStoreProductPhoto<TData = StoreProductAdminRow>(id: string,
+    storeControllerUploadStoreProductPhotoBody: StoreControllerUploadStoreProductPhotoBody, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  storeControllerUploadStoreProductPhoto<TData = StoreProductAdminRow>(
+    id: string,
+    storeControllerUploadStoreProductPhotoBody: StoreControllerUploadStoreProductPhotoBody, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {const formData = new FormData();
+if(storeControllerUploadStoreProductPhotoBody.file !== undefined) {
+ formData.append(`file`, storeControllerUploadStoreProductPhotoBody.file);
+ }
+
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/store/admin/products/${id}/photo`,
+      formData,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/store/admin/products/${id}/photo`,
+      formData,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/store/admin/products/${id}/photo`,
+      formData,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Remove the product's photo (FR-STO-001.13)
+ */
+ storeControllerRemoveStoreProductPhoto<TData = StoreProductAdminRow>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ storeControllerRemoveStoreProductPhoto<TData = StoreProductAdminRow>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ storeControllerRemoveStoreProductPhoto<TData = StoreProductAdminRow>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  storeControllerRemoveStoreProductPhoto<TData = StoreProductAdminRow>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(
+      `/api/v1/store/admin/products/${id}/photo`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(
+      `/api/v1/store/admin/products/${id}/photo`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.delete<TData>(
+      `/api/v1/store/admin/products/${id}/photo`,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

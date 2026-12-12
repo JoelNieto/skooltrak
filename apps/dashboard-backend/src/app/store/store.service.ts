@@ -1,5 +1,5 @@
 import { $Enums, Prisma } from '@generated/prisma';
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional, Scope } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional, Scope, ServiceUnavailableException } from '@nestjs/common';
 import { REQUEST } from '@nestjs/core';
 import { Inject } from '@nestjs/common';
 import { Request } from 'express';
@@ -18,6 +18,8 @@ import { UpdateStoreCategoryInput } from './dto/update-store-category.input';
 import { UpdateStoreOrderStatusInput } from './dto/update-store-order-status.input';
 import { UpdateStoreProductInput } from './dto/update-store-product.input';
 import { assertCanOperate, assertStoreAvailable, OPEN_ORDER_STATUSES, STORE_TRANSITION_DENIED, StoreCaller } from './store-access';
+import { PHOTO_KEY_PREFIX, PHOTO_STORAGE_UNAVAILABLE, StoreProductPhotoStorage } from './store-product-photo-storage';
+import { checkPhoto, UploadedPhoto, withPhotoLink } from './store-product-photo';
 import { schoolStoreRange } from './store-summary';
 import {
   BOARD_STAGES,
@@ -31,6 +33,7 @@ import {
   stageWhere,
 } from './store-orders';
 import { isBuyable, visibleProductWhere } from './store-visibility';
+import { randomUUID } from 'node:crypto';
 
 const variantOrder = { sortOrder: 'asc' as const };
 
@@ -133,7 +136,21 @@ export class StoreService {
     private readonly prisma: PrismaService,
     @Inject(REQUEST) private readonly request: Request,
     @Optional() private readonly push?: PushService,
+    @Optional() private readonly photos?: StoreProductPhotoStorage,
   ) {}
+
+  /** STO-001-S15: every product read goes through the one photo-link rule. */
+  private withPhoto<T extends { imageUrl: string | null; imageKey?: string | null }>(product: T) {
+    return withPhotoLink(this.photos, product);
+  }
+
+  /** A cart line with the photo link of its product. */
+  private async cartLine<T extends { variant: { product: { imageUrl: string | null; imageKey?: string | null } } }>(
+    line: T,
+  ) {
+    if (!line.variant?.product) return line;
+    return { ...line, variant: { ...line.variant, product: await this.withPhoto(line.variant.product) } };
+  }
 
   /** STO-001-S03 BR .8: admins, or a manager of that school; 403 otherwise. */
   private operate(schoolId: string) {
@@ -243,7 +260,7 @@ export class StoreService {
   // --- Products ---
   async storeProducts(schoolId: string, search?: string | null, categoryId?: string | null) {
     await this.assertAvailable(schoolId);
-    return this.prisma.storeProduct.findMany({
+    const rows = await this.prisma.storeProduct.findMany({
       where: {
         schoolId,
         school: { organizationId: this.orgId },
@@ -266,6 +283,7 @@ export class StoreService {
       include: productInclude,
       orderBy: { name: 'asc' },
     });
+    return Promise.all(rows.map((p) => this.withPhoto(p)));
   }
 
   async storeProduct(id: string) {
@@ -277,8 +295,9 @@ export class StoreService {
       },
       include: productInclude,
     });
-    if (p) await this.assertAvailable(p.schoolId);
-    return p;
+    if (!p) return p;
+    await this.assertAvailable(p.schoolId);
+    return this.withPhoto(p);
   }
 
   async storeProductsAdmin(schoolId: string) {
@@ -291,11 +310,13 @@ export class StoreService {
       include: { ...productInclude, _count: { select: { orderItems: true } } },
       orderBy: { name: 'asc' },
     });
-    return rows.map(({ _count, ...product }) => ({
-      ...product,
-      hasOrders: _count.orderItems > 0,
-      visible: isBuyable(product),
-    }));
+    return Promise.all(
+      rows.map(async ({ _count, ...product }) => ({
+        ...(await this.withPhoto(product)),
+        hasOrders: _count.orderItems > 0,
+        visible: isBuyable(product),
+      })),
+    );
   }
 
   async createProduct(input: CreateStoreProductInput) {
@@ -311,14 +332,13 @@ export class StoreService {
     // BR .20: a product with no price can be saved hidden, never shown.
     if (active && !(input.price > 0)) throw new BadRequestException(PRICE_FIRST);
     const sizes = checkSizes(input.variants);
-    return this.prisma.storeProduct.create({
+    const created = await this.prisma.storeProduct.create({
       data: {
         schoolId: input.schoolId,
         categoryId: input.categoryId ?? null,
         name: input.name.trim(),
         description: input.description ?? null,
         price: new Prisma.Decimal(input.price),
-        imageUrl: input.imageUrl ?? null,
         active,
         firstVisibleAt: active ? new Date() : null,
         variants: {
@@ -327,6 +347,7 @@ export class StoreService {
       },
       include: productInclude,
     });
+    return this.withPhoto(created);
   }
 
   async updateProduct(input: UpdateStoreProductInput) {
@@ -351,7 +372,7 @@ export class StoreService {
     const sizes = input.variants !== undefined ? checkSizes(input.variants) : null;
 
     // STO-001-S14: the product's fields and every size change are one transaction; a refused guard saves nothing.
-    return this.prisma.$transaction(async (tx) => {
+    const updated = await this.prisma.$transaction(async (tx) => {
       if (sizes) await this.syncSizes(tx, input.id, sizes);
       return tx.storeProduct.update({
         where: { id: input.id },
@@ -359,7 +380,6 @@ export class StoreService {
           ...(input.name !== undefined ? { name: input.name.trim() } : {}),
           ...(input.description !== undefined ? { description: input.description } : {}),
           ...(input.price !== undefined ? { price: new Prisma.Decimal(input.price) } : {}),
-          ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
           ...(input.active !== undefined ? { active: input.active } : {}),
           // BR .18: stamped the first time it becomes visible, never reset by hiding it again.
           ...(input.active === true && !existing.firstVisibleAt ? { firstVisibleAt: new Date() } : {}),
@@ -368,6 +388,7 @@ export class StoreService {
         include: productInclude,
       });
     });
+    return this.withPhoto(updated);
   }
 
   /**
@@ -487,14 +508,61 @@ export class StoreService {
       throw new ConflictException('Este producto tiene pedidos; ocúltalo en lugar de borrarlo.');
     }
     await this.prisma.storeProduct.delete({ where: { id } });
+    if (existing.imageKey) await this.photos?.remove(existing.imageKey);
     return true;
+  }
+
+  /**
+   * STO-001-S15 FR .13: sets the product's one photo (replacing a previous photo or legacy link). 404 for an unknown
+   * product, 403 outside the school's back office, 400 for a file that isn't a JPEG, PNG or WebP of at most 2 MB,
+   * 503 with no storage. Stores the new object, sets the key, clears the legacy link, then removes the old object.
+   */
+  async uploadProductPhoto(id: string, file: UploadedPhoto | undefined) {
+    const existing = await this.productOfOrg(id);
+    await this.operate(existing.schoolId);
+    const ext = checkPhoto(file);
+    if (!this.photos) throw new ServiceUnavailableException(PHOTO_STORAGE_UNAVAILABLE);
+    const key = `${PHOTO_KEY_PREFIX}${id}/${randomUUID()}.${ext}`;
+    await this.photos.put(key, (file as UploadedPhoto).buffer, (file as UploadedPhoto).mimetype);
+    const updated = await this.prisma.storeProduct.update({
+      where: { id },
+      data: { imageKey: key, imageUrl: null },
+      include: productInclude,
+    });
+    if (existing.imageKey) await this.photos.remove(existing.imageKey);
+    return this.withPhoto(updated);
+  }
+
+  /** STO-001-S15: clears the photo and the legacy link, and removes the object (best effort). */
+  async removeProductPhoto(id: string) {
+    const existing = await this.productOfOrg(id);
+    await this.operate(existing.schoolId);
+    const updated =
+      existing.imageKey || existing.imageUrl
+        ? await this.prisma.storeProduct.update({
+            where: { id },
+            data: { imageKey: null, imageUrl: null },
+            include: productInclude,
+          })
+        : existing;
+    if (existing.imageKey) await this.photos?.remove(existing.imageKey);
+    return this.withPhoto(updated);
+  }
+
+  private async productOfOrg(id: string) {
+    const product = await this.prisma.storeProduct.findFirst({
+      where: { id, school: { organizationId: this.orgId } },
+      include: productInclude,
+    });
+    if (!product) throw new NotFoundException('Producto no encontrado.');
+    return product;
   }
 
   // --- Cart ---
   async myCart(schoolId: string) {
     await this.assertAvailable(schoolId);
     const userId = this.ctx.userId;
-    return this.prisma.storeCartItem.findMany({
+    const lines = await this.prisma.storeCartItem.findMany({
       where: {
         userId,
         variant: { product: { schoolId } },
@@ -502,6 +570,7 @@ export class StoreService {
       include: cartInclude,
       orderBy: { createdAt: 'asc' },
     });
+    return Promise.all(lines.map((line) => this.cartLine(line)));
   }
 
   async addToCart(input: AddToCartInput) {
@@ -530,7 +599,7 @@ export class StoreService {
     if (nextQty > available) {
       throw new ConflictException(`Stock insuficiente para: ${variant.product.name} (${variant.label})`);
     }
-    return this.prisma.storeCartItem.upsert({
+    const line = await this.prisma.storeCartItem.upsert({
       where: { userId_variantId: { userId, variantId: variant.id } },
       create: {
         userId,
@@ -540,6 +609,7 @@ export class StoreService {
       update: { quantity: nextQty },
       include: cartInclude,
     });
+    return this.cartLine(line);
   }
 
   async updateCartItem(input: UpdateCartItemInput) {
@@ -557,11 +627,12 @@ export class StoreService {
     if (input.quantity > row.variant.stock) {
       throw new ConflictException(`Stock insuficiente para: ${product.name} (${row.variant.label})`);
     }
-    return this.prisma.storeCartItem.update({
+    const line = await this.prisma.storeCartItem.update({
       where: { id: input.cartItemId },
       data: { quantity: input.quantity },
       include: cartInclude,
     });
+    return this.cartLine(line);
   }
 
   async removeFromCart(cartItemId: string) {
@@ -662,11 +733,15 @@ export class StoreService {
    * What the API shows of an order: its number, the buyer, and the pickup code (BR .16): the buyer gets it only
    * while the order is READY; managers and admins always (`operator`). Operators also get the allowed actions.
    */
-  private present<T extends OrderRow>(order: T, view: { operator: boolean }) {
+  private async present<T extends OrderRow>(order: T, view: { operator: boolean }) {
     const { school, user, deliveredBy, cancelledBy, ...rest } = order;
     const code = view.operator || order.status === 'READY' ? order.pickupCode : null;
+    const items = await Promise.all(
+      (rest.items ?? []).map(async (item) => (item.product ? { ...item, product: await this.withPhoto(item.product) } : item)),
+    );
     return {
       ...rest,
+      items,
       numberLabel: order.number == null ? null : formatOrderNumber(order.number),
       pickupCode: code ?? null,
       buyer: user ? { id: user.id, name: personName(user) } : null,
@@ -740,7 +815,7 @@ export class StoreService {
       include: orderInclude,
       orderBy: { createdAt: 'desc' },
     });
-    return orders.map((o) => this.present(o, { operator: false }));
+    return Promise.all(orders.map((o) => this.present(o, { operator: false })));
   }
 
   /** The buyer reads their own order; anyone else needs back-office access to its school (BR .8, S04). */
@@ -874,6 +949,7 @@ export class StoreService {
 }
 
 type OrderRow = {
+  items: { product?: { imageUrl: string | null; imageKey?: string | null } | null }[];
   number: number;
   pickupCode: string;
   status: $Enums.StoreOrderStatus;

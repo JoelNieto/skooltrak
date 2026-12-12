@@ -14977,6 +14977,92 @@
         ]
       }
     },
+    "/api/v1/store/admin/products/{id}/photo": {
+      "post": {
+        "operationId": "StoreController_uploadStoreProductPhoto",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreProductAdminRow"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Upload the product's photo: JPEG, PNG or WebP, at most 2 MB (FR-STO-001.13)",
+        "tags": [
+          "store"
+        ]
+      },
+      "delete": {
+        "operationId": "StoreController_removeStoreProductPhoto",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreProductAdminRow"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove the product's photo (FR-STO-001.13)",
+        "tags": [
+          "store"
+        ]
+      }
+    },
     "/api/v1/store/admin/products/{id}": {
       "delete": {
         "operationId": "StoreController_deleteStoreProduct",

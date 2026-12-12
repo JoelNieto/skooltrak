@@ -38,11 +38,6 @@ export class UpdateStoreProductInput {
   price?: number;
 
     @IsOptional()
-  @IsString()
-  @MaxLength(2000)
-  imageUrl?: string | null;
-
-    @IsOptional()
   @IsBoolean()
   active?: boolean;
 

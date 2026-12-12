@@ -6,14 +6,16 @@ import { StoreManageService } from './store-manage.service';
 import { StoreManagersService } from './store-managers.service';
 import { StoreSummaryService } from './store-summary.service';
 import { StorePublicController } from './store-public.controller';
+import { StoreProductPhotoFilesController } from './store-product-photo-files.controller';
+import { StoreProductPhotoStorage } from './store-product-photo-storage';
 import { StoreController } from './store.controller';
 import { StorePublicService } from './store-public.service';
 import { StoreService } from './store.service';
 
 @Module({
-  controllers: [StoreController, StorePublicController, StoreManageController],
+  controllers: [StoreController, StorePublicController, StoreManageController, StoreProductPhotoFilesController],
   imports: [PrismaModule, SchoolsModule],
-  providers: [StoreService, StorePublicService, StoreManageService, StoreManagersService, StoreSummaryService],
+  providers: [StoreService, StorePublicService, StoreManageService, StoreManagersService, StoreSummaryService, StoreProductPhotoStorage],
   exports: [StoreService, StorePublicService],
 })
 export class StoreModule {}

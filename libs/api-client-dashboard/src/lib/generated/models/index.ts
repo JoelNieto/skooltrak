@@ -224,6 +224,7 @@ export * from './storeControllerStoreOrdersAdminParams';
 export * from './storeControllerStoreOrdersAdminStage';
 export * from './storeControllerStoreProductsAdminParams';
 export * from './storeControllerStoreProductsParams';
+export * from './storeControllerUploadStoreProductPhotoBody';
 export * from './storeManageControllerSlugAvailabilityParams';
 export * from './storeManagerPerson';
 export * from './storeProductAdminRow';

@@ -1,5 +1,5 @@
 import { $Enums, Prisma } from '@generated/prisma';
-import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { REQUEST } from '@nestjs/core';
 import { Request } from 'express';
 import { PrismaService } from '../prisma.service';
@@ -13,6 +13,8 @@ import {
   StoreCaller,
   visibleStoreStatuses,
 } from './store-access';
+import { withPhotoLink } from './store-product-photo';
+import { StoreProductPhotoStorage } from './store-product-photo-storage';
 import { visibleProductWhere } from './store-visibility';
 
 const productInclude = {
@@ -26,6 +28,7 @@ export class StorePublicService {
     private readonly prisma: PrismaService,
     private readonly schoolsService: SchoolsService,
     @Inject(REQUEST) private readonly request: Request,
+    @Optional() private readonly photos?: StoreProductPhotoStorage,
   ) {}
 
   private get caller(): StoreCaller | undefined {
@@ -146,7 +149,7 @@ export class StorePublicService {
 
   async publicStoreProducts(schoolId: string, search?: string | null, categoryId?: string | null) {
     await assertStoreAvailable(this.prisma, this.caller, schoolId);
-    return this.prisma.storeProduct.findMany({
+    const rows = await this.prisma.storeProduct.findMany({
       where: {
         schoolId,
         ...visibleProductWhere,
@@ -168,6 +171,7 @@ export class StorePublicService {
       include: productInclude,
       orderBy: { name: 'asc' },
     });
+    return Promise.all(rows.map((p) => withPhotoLink(this.photos, p)));
   }
 
   async publicStoreProduct(id: string) {
@@ -180,6 +184,6 @@ export class StorePublicService {
     });
     if (!p) return null;
     await assertStoreAvailable(this.prisma, this.caller, p.schoolId);
-    return p;
+    return withPhotoLink(this.photos, p);
   }
 }

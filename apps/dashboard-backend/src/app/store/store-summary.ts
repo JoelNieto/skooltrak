@@ -7,13 +7,15 @@ export const OLDEST_OPEN_ROWS = 5;
 export const BEST_SELLER_ROWS = 5;
 
 /**
- * The school's calendar for the store (FRD §6): when this month and today started, and yesterday's local
+ * The school's calendar for the store (FRD §6): when this month, this year and today started, and yesterday's local
  * midnight, as UTC instants. The same month `listSchools` counts.
  */
 export function schoolStoreRange(now: Date, timezone: string | null | undefined) {
   const today = schoolLocalTime(now, timezone).date;
   return {
     monthStart: localMidnight(`${today.slice(0, 7)}-01`, timezone),
+    /** STO-001-S14: 1 January of the school's calendar year, at local midnight. */
+    yearStart: localMidnight(`${today.slice(0, 4)}-01-01`, timezone),
     todayStart: localMidnight(today, timezone),
     yesterdayStart: localMidnight(addDays(today, -1), timezone),
   };

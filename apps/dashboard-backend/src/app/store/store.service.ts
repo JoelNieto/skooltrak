@@ -17,7 +17,8 @@ import { UpdateCartItemInput } from './dto/update-cart-item.input';
 import { UpdateStoreCategoryInput } from './dto/update-store-category.input';
 import { UpdateStoreOrderStatusInput } from './dto/update-store-order-status.input';
 import { UpdateStoreProductInput } from './dto/update-store-product.input';
-import { assertCanOperate, assertStoreAvailable, STORE_TRANSITION_DENIED, StoreCaller } from './store-access';
+import { assertCanOperate, assertStoreAvailable, OPEN_ORDER_STATUSES, STORE_TRANSITION_DENIED, StoreCaller } from './store-access';
+import { schoolStoreRange } from './store-summary';
 import {
   BOARD_STAGES,
   BoardStage,
@@ -48,6 +49,34 @@ const cartInclude = {
 
 const PRICE_FIRST = 'Pon un precio antes de mostrar el producto.';
 const NOT_AVAILABLE = 'Producto no disponible.';
+const NAME_REQUIRED = 'Escribe el nombre del producto.';
+
+type SizeInput = { id?: string; label: string; stock?: number; stockDelta?: number; sortOrder?: number };
+type CheckedSize = Omit<SizeInput, 'sortOrder'> & { sortOrder: number };
+
+/**
+ * STO-001-S14: the shape rules of a size list, before anything is written: at least one size, a label on each,
+ * labels unique per product ignoring case and surrounding spaces, and stock sent the right way (a delta for an
+ * existing size, a starting amount for a new one). Returns the sizes with trimmed labels and a `sortOrder`.
+ */
+function checkSizes(sizes: SizeInput[]): CheckedSize[] {
+  if (sizes.length < 1) throw new BadRequestException('Agrega al menos una talla.');
+  const seen = new Set<string>();
+  return sizes.map((v, i) => {
+    const label = v.label.trim();
+    if (!label) throw new BadRequestException('Escribe el nombre de cada talla.');
+    const key = label.toLowerCase();
+    if (seen.has(key)) throw new BadRequestException(`Ya existe la talla ${label}.`);
+    seen.add(key);
+    if (v.id && v.stock !== undefined) {
+      throw new BadRequestException(`La talla ${label} ya existe: envía el cambio de stock (stockDelta), no el total.`);
+    }
+    if (!v.id && v.stockDelta !== undefined) {
+      throw new BadRequestException(`La talla ${label} es nueva: envía su stock inicial (stock), no un cambio.`);
+    }
+    return { ...v, label, sortOrder: v.sortOrder ?? i };
+  });
+}
 
 const PERSON = { select: { id: true, name: true, firstName: true, lastName: true } } as const;
 
@@ -277,25 +306,23 @@ export class StoreService {
       });
       if (!cat) throw new ForbiddenException('Categoría inválida para esta escuela.');
     }
+    if (!input.name.trim()) throw new BadRequestException(NAME_REQUIRED);
     const active = input.active ?? true;
     // BR .20: a product with no price can be saved hidden, never shown.
     if (active && !(input.price > 0)) throw new BadRequestException(PRICE_FIRST);
+    const sizes = checkSizes(input.variants);
     return this.prisma.storeProduct.create({
       data: {
         schoolId: input.schoolId,
         categoryId: input.categoryId ?? null,
-        name: input.name,
+        name: input.name.trim(),
         description: input.description ?? null,
         price: new Prisma.Decimal(input.price),
         imageUrl: input.imageUrl ?? null,
         active,
         firstVisibleAt: active ? new Date() : null,
         variants: {
-          create: input.variants.map((v, i) => ({
-            label: v.label.trim(),
-            stock: v.stock,
-            sortOrder: v.sortOrder ?? i,
-          })),
+          create: sizes.map((v) => ({ label: v.label, stock: v.stock ?? 0, sortOrder: v.sortOrder })),
         },
       },
       include: productInclude,
@@ -305,67 +332,148 @@ export class StoreService {
   async updateProduct(input: UpdateStoreProductInput) {
     const existing = await this.prisma.storeProduct.findFirst({
       where: { id: input.id, school: { organizationId: this.orgId } },
-      include: { variants: true },
     });
     if (!existing) throw new NotFoundException('Producto no encontrado.');
     await this.operate(existing.schoolId);
+    if (input.name !== undefined && !input.name.trim()) throw new BadRequestException(NAME_REQUIRED);
     if (input.categoryId !== undefined && input.categoryId !== null) {
       const cat = await this.prisma.storeCategory.findFirst({
         where: { id: input.categoryId, schoolId: existing.schoolId },
       });
       if (!cat) throw new ForbiddenException('Categoría inválida.');
     }
-    // BR .20: showing a product needs a price (the one sent, or the one it has).
-    const price = input.price !== undefined ? input.price : Number(existing.price);
-    if (input.active === true && !(price > 0)) throw new BadRequestException(PRICE_FIRST);
-    if (input.variants !== undefined) {
-      if (input.variants.length < 1) {
-        throw new BadRequestException('Debe haber al menos una talla o variante con stock.');
+    // BR .20: a product that is, or becomes, visible needs a price (the one sent, or the one it has).
+    if (input.price !== undefined || input.active !== undefined) {
+      const price = input.price !== undefined ? input.price : Number(existing.price);
+      const active = input.active !== undefined ? input.active : existing.active;
+      if (active && !(price > 0)) throw new BadRequestException(PRICE_FIRST);
+    }
+    const sizes = input.variants !== undefined ? checkSizes(input.variants) : null;
+
+    // STO-001-S14: the product's fields and every size change are one transaction; a refused guard saves nothing.
+    return this.prisma.$transaction(async (tx) => {
+      if (sizes) await this.syncSizes(tx, input.id, sizes);
+      return tx.storeProduct.update({
+        where: { id: input.id },
+        data: {
+          ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+          ...(input.description !== undefined ? { description: input.description } : {}),
+          ...(input.price !== undefined ? { price: new Prisma.Decimal(input.price) } : {}),
+          ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
+          ...(input.active !== undefined ? { active: input.active } : {}),
+          // BR .18: stamped the first time it becomes visible, never reset by hiding it again.
+          ...(input.active === true && !existing.firstVisibleAt ? { firstVisibleAt: new Date() } : {}),
+          ...(input.categoryId !== undefined ? { categoryId: input.categoryId } : {}),
+        },
+        include: productInclude,
+      });
+    });
+  }
+
+  /**
+   * Applies the sizes of an edit inside the caller's transaction: removes the ones left out (409 if an open
+   * order still needs one), moves stock of the existing ones by their delta with the `moveStock` guard, and
+   * adds the new ones.
+   */
+  private async syncSizes(tx: Prisma.TransactionClient, productId: string, sizes: CheckedSize[]) {
+    const current = await tx.storeProductVariant.findMany({ where: { productId } });
+    const byId = new Map(current.map((v) => [v.id, v]));
+    const keep = new Set<string>();
+    for (const s of sizes) {
+      if (!s.id) continue;
+      if (!byId.has(s.id)) throw new ForbiddenException('Variante inválida.');
+      keep.add(s.id);
+    }
+
+    const removed = current.filter((v) => !keep.has(v.id));
+    if (removed.length) {
+      const lines = await tx.storeOrderItem.findMany({
+        where: { variantId: { in: removed.map((v) => v.id) }, order: { status: { in: OPEN_ORDER_STATUSES } } },
+        select: { variantId: true, orderId: true },
+      });
+      for (const v of removed) {
+        const open = new Set(lines.filter((l) => l.variantId === v.id).map((l) => l.orderId)).size;
+        if (open > 0) {
+          throw new ConflictException(
+            `La talla ${v.label} está en ${open} pedidos abiertos; entrégalos o cancélalos antes de quitarla.`,
+          );
+        }
       }
-      await this.prisma.$transaction(async (tx) => {
-        const incomingIds = new Set(input.variants!.filter((v) => v.id).map((v) => v.id!));
-        const toDelete = existing.variants.filter((v) => !incomingIds.has(v.id)).map((v) => v.id);
-        if (toDelete.length) {
-          await tx.storeProductVariant.deleteMany({
-            where: { id: { in: toDelete }, productId: input.id },
-          });
-        }
-        let i = 0;
-        for (const v of input.variants!) {
-          const label = v.label.trim();
-          const sortOrder = v.sortOrder ?? i;
-          i += 1;
-          if (v.id) {
-            const row = await tx.storeProductVariant.findFirst({
-              where: { id: v.id, productId: input.id },
-            });
-            if (!row) throw new ForbiddenException('Variante inválida.');
-            await tx.storeProductVariant.update({
-              where: { id: v.id },
-              data: { label, stock: v.stock, sortOrder },
-            });
-          } else {
-            await tx.storeProductVariant.create({
-              data: { productId: input.id, label, stock: v.stock, sortOrder },
-            });
-          }
-        }
+      // Cart lines cascade; delivered and cancelled order lines keep `variantLabel` (variantId is set null).
+      await tx.storeProductVariant.deleteMany({ where: { id: { in: removed.map((v) => v.id) }, productId } });
+    }
+
+    // Park renamed sizes on a throwaway label so two sizes can swap names without hitting the unique index.
+    const renamed = sizes.filter((s) => s.id && byId.get(s.id)!.label !== s.label);
+    for (const s of renamed) {
+      await tx.storeProductVariant.updateMany({ where: { id: s.id, productId }, data: { label: `~${s.id}` } });
+    }
+
+    for (const s of sizes) {
+      if (!s.id) continue;
+      const delta = s.stockDelta ?? 0;
+      const { count } = await tx.storeProductVariant.updateMany({
+        where: { id: s.id, productId, ...(delta < 0 ? { stock: { gte: -delta } } : {}) },
+        data: {
+          label: s.label,
+          sortOrder: s.sortOrder,
+          ...(delta !== 0 ? { stock: { increment: delta } } : {}),
+        },
+      });
+      if (count === 0) {
+        const now = await tx.storeProductVariant.findFirst({ where: { id: s.id, productId } });
+        if (!now) throw new ForbiddenException('Variante inválida.');
+        throw new ConflictException(
+          `La talla ${s.label} solo tiene ${now.stock} unidades; recarga para ver el inventario actual.`,
+        );
+      }
+    }
+
+    for (const s of sizes) {
+      if (s.id) continue;
+      await tx.storeProductVariant.create({
+        data: { productId, label: s.label, stock: s.stock ?? 0, sortOrder: s.sortOrder },
       });
     }
-    return this.prisma.storeProduct.update({
-      where: { id: input.id },
-      data: {
-        ...(input.name !== undefined ? { name: input.name } : {}),
-        ...(input.description !== undefined ? { description: input.description } : {}),
-        ...(input.price !== undefined ? { price: new Prisma.Decimal(input.price) } : {}),
-        ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
-        ...(input.active !== undefined ? { active: input.active } : {}),
-        // BR .18: stamped the first time it becomes visible, never reset by hiding it again.
-        ...(input.active === true && !existing.firstVisibleAt ? { firstVisibleAt: new Date() } : {}),
-        ...(input.categoryId !== undefined ? { categoryId: input.categoryId } : {}),
+  }
+
+  /** STO-001-S14 FR .13: the editor's side panel. 403 for another school's product, 404 for an unknown one. */
+  async productStats(id: string) {
+    const product = await this.prisma.storeProduct.findFirst({
+      where: { id, school: { organizationId: this.orgId } },
+      select: {
+        schoolId: true,
+        school: { select: { timezone: true } },
+        variants: { select: { stock: true } },
       },
-      include: productInclude,
     });
+    if (!product) throw new NotFoundException('Producto no encontrado.');
+    await this.operate(product.schoolId);
+    const { yearStart } = schoolStoreRange(new Date(), product.school.timezone);
+    const [sold, open] = await Promise.all([
+      this.prisma.storeOrderItem.aggregate({
+        where: { productId: id, order: { createdAt: { gte: yearStart }, status: { not: 'CANCELLED' } } },
+        _sum: { quantity: true },
+      }),
+      this.prisma.storeOrderItem.groupBy({
+        by: ['variantId'],
+        where: { productId: id, order: { status: { in: OPEN_ORDER_STATUSES } } },
+        _sum: { quantity: true },
+      }),
+    ]);
+    const openBySize: Record<string, number> = {};
+    let inOpenOrders = 0;
+    for (const row of open) {
+      const units = row._sum.quantity ?? 0;
+      inOpenOrders += units;
+      if (row.variantId) openBySize[row.variantId] = units;
+    }
+    return {
+      totalStock: product.variants.reduce((sum, v) => sum + v.stock, 0),
+      soldThisYear: sold._sum.quantity ?? 0,
+      inOpenOrders,
+      openBySize,
+    };
   }
 
   async deleteProduct(id: string) {

@@ -23,6 +23,7 @@ export class UpdateStoreProductInput {
 
     @IsOptional()
   @IsString()
+  @IsNotEmpty({ message: 'Escribe el nombre del producto.' })
   @MaxLength(300)
   name?: string;
 

@@ -42,8 +42,8 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
  * `/store/manage/:schoolId/productos` (STO-001-S05, FR .12): every product of one store under its category, with the
  * price, the stock of each size (*Agotado* and *Poco inventario* marked, BR .18), a *Visible* switch (BR .11, .20)
  * and a row menu. *Todos · Visibles · Ocultos · Sin inventario* and a search keep their state in the URL
- * (`?ver=&search=`); the *Categorías* sheet orders, renames, hides and deletes categories. The editor stays at
- * `/store/:slug/admin/products/…` until S14.
+ * (`?ver=&search=`); the *Categorías* sheet orders, renames, hides and deletes categories. *Nuevo producto* and
+ * *Editar* open the editor at `productos/nuevo` and `productos/:productId` (STO-001-S14).
  */
 @Component({
   selector: 'app-store-products-page',
@@ -108,17 +108,15 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
                 <ui-icon name="tag" />
                 Categorías
               </button>
-              @if (slug(); as slug) {
-                <a
-                  uiButton
-                  variant="primary"
-                  data-testid="new-product"
-                  [routerLink]="['/store', slug, 'admin', 'products', 'new']"
-                >
-                  <ui-icon name="plus" />
-                  Nuevo producto
-                </a>
-              }
+              <a
+                uiButton
+                variant="primary"
+                data-testid="new-product"
+                [routerLink]="['/store/manage', schoolId(), 'productos', 'nuevo']"
+              >
+                <ui-icon name="plus" />
+                Nuevo producto
+              </a>
             </div>
           </div>
           <div uiTabs class="mb-4">
@@ -308,7 +306,6 @@ export default class StoreProductsPage {
       this.statusOf(this.categories.error()) === 403 ||
       this.statusOf(this.settings.error()) === 403,
   );
-  protected readonly slug = computed(() => (this.settings.hasValue() ? this.settings.value().slug : null));
   protected readonly categoryList = computed(() => (this.categories.hasValue() ? this.categories.value() : []));
   private readonly all = computed(() => (this.products.hasValue() ? this.products.value() : []));
 
@@ -387,14 +384,12 @@ export default class StoreProductsPage {
 
   /** Editar, Ocultar or Mostrar and, for a product with no orders, Eliminar (one with orders is hidden instead). */
   protected rowActions(p: StoreProductRow): UiRowAction[] {
-    const slug = this.slug();
     return [
       {
         id: 'edit',
         label: 'Editar',
         icon: 'pencil',
-        disabled: !slug,
-        link: slug ? ['/store', slug, 'admin', 'products', p.id, 'edit'] : undefined,
+        link: ['/store/manage', this.schoolId(), 'productos', p.id],
       },
       { id: 'toggle', label: p.active ? 'Ocultar' : 'Mostrar', icon: p.active ? 'eye-off' : 'eye' },
       { id: 'delete', label: 'Eliminar', icon: 'trash-2', tone: 'danger', hidden: p.hasOrders },

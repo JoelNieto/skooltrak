@@ -14941,6 +14941,42 @@
         ]
       }
     },
+    "/api/v1/store/admin/products/{id}/stats": {
+      "get": {
+        "operationId": "StoreController_storeProductStats",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreProductStats"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Product stats for the editor side panel",
+        "tags": [
+          "store"
+        ]
+      }
+    },
     "/api/v1/store/admin/products/{id}": {
       "delete": {
         "operationId": "StoreController_deleteStoreProduct",
@@ -17161,6 +17197,10 @@
         "properties": {}
       },
       "UpdateStoreProductInput": {
+        "type": "object",
+        "properties": {}
+      },
+      "StoreProductStats": {
         "type": "object",
         "properties": {}
       },

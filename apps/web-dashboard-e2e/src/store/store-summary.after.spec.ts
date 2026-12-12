@@ -76,12 +76,18 @@ test.beforeAll(async ({ playwright }) => {
   const products = (await (await request.get(`/api/v1/store/admin/products?schoolId=${schoolId}`, { headers: admin })).json()) as {
     id: string;
     name: string;
-    variants: { id: string; label: string }[];
+    variants: { id: string; label: string; stock: number }[];
   }[];
   const polo = products.find((p) => p.name === product.name)!;
+  // STO-001-S14: stock is saved as a change from what was just read, not as a total.
   const res = await request.patch('/api/v1/store/admin/products', {
     headers: admin,
-    data: { id: polo.id, variants: [{ id: polo.variants[0].id, label: polo.variants[0].label, stock: product.stock }] },
+    data: {
+      id: polo.id,
+      variants: [
+        { id: polo.variants[0].id, label: polo.variants[0].label, stockDelta: product.stock - polo.variants[0].stock },
+      ],
+    },
   });
   expect(res.ok()).toBeTruthy();
   await request.dispose();

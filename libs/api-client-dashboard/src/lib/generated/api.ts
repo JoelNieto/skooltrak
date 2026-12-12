@@ -215,6 +215,7 @@ import type {
   StoreManageControllerSlugAvailabilityParams,
   StoreManagerPerson,
   StoreProductAdminRow,
+  StoreProductStats,
   StorePublicControllerPublicStoreCategoriesParams,
   StorePublicControllerPublicStoreProductsParams,
   StoreSchoolStatus,
@@ -15006,6 +15007,40 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
     return this.http.patch<TData>(
       `/api/v1/store/admin/products`,
       updateStoreProductInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Product stats for the editor side panel
+ */
+ storeControllerStoreProductStats<TData = StoreProductStats>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ storeControllerStoreProductStats<TData = StoreProductStats>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ storeControllerStoreProductStats<TData = StoreProductStats>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  storeControllerStoreProductStats<TData = StoreProductStats>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/store/admin/products/${id}/stats`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/store/admin/products/${id}/stats`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/store/admin/products/${id}/stats`,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

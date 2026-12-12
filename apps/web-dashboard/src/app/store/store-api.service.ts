@@ -166,6 +166,15 @@ export type StoreProductRow = {
   visible: boolean;
 };
 
+/** `GET /api/v1/store/admin/products/:id/stats`: the editor's side panel (STO-001-S14 FR .13). */
+export type StoreProductStats = {
+  totalStock: number;
+  soldThisYear: number;
+  inOpenOrders: number;
+  /** Units in open orders per size, by variant id. */
+  openBySize: Record<string, number>;
+};
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = any;
 
@@ -232,6 +241,10 @@ export class StoreApiService {
     return this.http.get<StoreProductRow[]>('/api/v1/store/admin/products', {
       params: new HttpParams().set('schoolId', schoolId),
     });
+  }
+
+  storeProductStats(id: string): Observable<StoreProductStats> {
+    return this.http.get<StoreProductStats>(`/api/v1/store/admin/products/${encodeURIComponent(id)}/stats`);
   }
 
   storeProduct(id: string): Observable<Json> {

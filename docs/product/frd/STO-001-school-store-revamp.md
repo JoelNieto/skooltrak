@@ -179,7 +179,7 @@ Components: `libs/ui` primitives only (cards, pill badges, switch, segmented con
 | [STO-001-S02](../slices/STO-001-S02-activation-assistant.md) | Activation assistant, draft/open/pause, Configuración, link editor | .4 .5 .6 .7 (.20 banner) · BR .4 .5 .6 | Done |
 | [STO-001-S03](../slices/STO-001-S03-store-managers.md) | Store managers per school (`OPERATE_STORE`, `StoreManager`), Encargados step, new-order notification and badge | .8 (.5 .7 .11 parts) · BR .1 .8 .18 | Done |
 | [STO-001-S04](../slices/STO-001-S04-orders-board.md) | Orders board, status rules with undo, cancel with stock back, order numbers and pickup code, ready/cancel notifications (Resumen moved to S13; child, group and printing to S08) | .10 .11 · BR .9 .10 .16 (.11 part) | Done |
-| [STO-001-S05](../slices/STO-001-S05-products-table.md) | Products table: by category, stock per size, Visible switch, filters, categories order and visibility (editor moved to S14, digital flag to S10) | .12 · BR .11 .18 .20 | In review |
+| [STO-001-S05](../slices/STO-001-S05-products-table.md) | Products table: by category, stock per size, Visible switch, filters, categories order and visibility (editor moved to S14, digital flag to S10) | .12 · BR .11 .18 .20 | Done |
 | STO-001-S06 | Uniforms and supplies starter template | .14 · BR .20 | Proposed |
 | STO-001-S07 | Web storefront redesign: catalog, product, cart, Mis pedidos, paused store | .15 .19 .20 · BR .11 .12 .19 | Proposed |
 | STO-001-S08 | Buy for a child, delivery per child (classroom/pickup, with its switch in Entrega y pago), pickup code | .16 .17 · BR .12 .13 .16 | Proposed |
@@ -188,4 +188,5 @@ Components: `libs/ui` primitives only (cards, pill badges, switch, segmented con
 | STO-001-S11 | Mobile: store home, product page, Mis pedidos (read) | .23 (browse) | Proposed |
 | STO-001-S12 | Mobile: cart, checkout, confirmation | .23 (buy) | Proposed |
 | [STO-001-S13](../slices/STO-001-S13-resumen.md) | Resumen: KPIs, oldest open orders with a one-step action, low stock, best sellers; stores land on it (split from S04 on 2026-12-10; built right after S04; family-account amount moves to S09) | .9 · BR .18 | Done |
-| STO-001-S14 | Product editor: size presets, +/- stock, one photo upload, side panel (total stock, sold this year, in open orders), rules for deleting a size in open orders (split from S05 on 2026-12-10; built right after S05) | .13 · BR .18 | Proposed |
+| [STO-001-S14](../slices/STO-001-S14-product-editor.md) | Product editor: size presets, +/- stock saved as changes, sizes in open orders can't be removed, side panel (total stock, sold this year, in open orders), price rule on edits (photo upload moved to S15; split from S05 on 2026-12-10) | .13 · BR .18 .20 | In review |
+| STO-001-S15 | Product photo upload: one JPEG/PNG/WebP up to 2 MB per product, signed links in the catalog and back office (split from S14 on 2026-12-10; built right after S14) | .13 (photo) | Proposed |

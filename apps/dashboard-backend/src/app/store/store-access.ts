@@ -11,6 +11,8 @@ export const STORE_SCHOOL_DENIED = 'Escuela no encontrada o sin acceso.';
 export const STORE_NOT_MANAGER = 'No eres encargado de esta tienda.';
 export const STORE_ADMINS_ONLY_SWITCH = 'Solo la administración puede encender o apagar la tienda.';
 export const STORE_ADMINS_ONLY_MANAGERS = 'Solo la administración puede cambiar los encargados.';
+/** STO-001-S06 FR .14. */
+export const STORE_ADMINS_ONLY_TEMPLATE = 'Solo la administración puede usar la plantilla.';
 export const STORE_MANAGER_ROLES = ['STAFF', 'TEACHER'];
 
 /** Orders that still need work from the school (BR-STO-001.2: they outlive a store that is switched off). */

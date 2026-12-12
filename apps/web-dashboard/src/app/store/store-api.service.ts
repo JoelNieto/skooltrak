@@ -50,6 +50,9 @@ export type StoreSettingsPatch = Partial<
   Pick<StoreSettingsView, 'name' | 'description' | 'pickupLocation' | 'pickupHours' | 'slug' | 'notifyManagers'>
 >;
 
+/** What the starter template did (STO-001-S06): products created and template products the store already had. */
+export type StoreTemplateResult = { created: number; skipped: number };
+
 export type SlugAvailability = { available: boolean; reason?: 'INVALID' | 'TAKEN' };
 
 /** The four columns of the orders board (STO-001-S04). */
@@ -363,6 +366,14 @@ export class StoreApiService {
     return this.http.post<{ schoolId: string; status: StoreStatus; reopensAt?: string | null }>(
       `/api/v1/store/manage/schools/${encodeURIComponent(schoolId)}/status`,
       { status, ...extra },
+    );
+  }
+
+  /** FR-STO-001.14: adds the uniforms and supplies template, hidden and without price (administration only). */
+  applyStoreTemplate(schoolId: string): Observable<StoreTemplateResult> {
+    return this.http.post<StoreTemplateResult>(
+      `/api/v1/store/manage/schools/${encodeURIComponent(schoolId)}/template`,
+      {},
     );
   }
 

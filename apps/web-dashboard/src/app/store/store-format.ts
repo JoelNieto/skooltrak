@@ -5,6 +5,12 @@ export function reopenDay(reopensAt: string | Date): string {
   return new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' }).format(new Date(reopensAt)).replace('.', '');
 }
 
+/** The toast after the starter template (STO-001-S06 FR .14). */
+export function templateToast(r: { created: number; skipped: number }): string {
+  if (r.created === 0) return 'Tu tienda ya tiene todos los productos de la plantilla.';
+  return `Se agregaron ${r.created} productos de la plantilla.${r.skipped ? ` ${r.skipped} ya existían.` : ''}`;
+}
+
 export const STORE_STATUS_LABEL: Record<StoreStatus, string> = {
   OFF: 'Apagada',
   DRAFT: 'Borrador',

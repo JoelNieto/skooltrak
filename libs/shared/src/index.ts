@@ -16,3 +16,4 @@ export * from './lib/app-notifications';
 export * from './lib/short-when';
 export * from './lib/message-mentions';
 export * from './lib/message-format';
+export * from './lib/store-template';

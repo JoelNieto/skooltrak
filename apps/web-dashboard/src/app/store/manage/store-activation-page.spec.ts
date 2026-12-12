@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import Auth from '../../auth/auth';
 import { StoreSettingsView } from '../store-api.service';
 import StoreActivationPage from './store-activation-page';
 
@@ -29,12 +30,13 @@ describe('StoreActivationPage (STO-001-S02)', () => {
   };
   let http: HttpTestingController;
 
-  async function render() {
+  async function render(admin = true) {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
+        { provide: Auth, useValue: { hasPermission: (p: string) => admin || p !== 'MANAGE_STORE' } },
         { provide: Toast, useValue: { showSuccess: vi.fn(), showError: vi.fn() } },
       ],
     });
@@ -183,5 +185,79 @@ describe('StoreActivationPage (STO-001-S02)', () => {
 
     button(el, 'Guardar como borrador').click();
     expect(navigate).toHaveBeenCalledWith(['/store/manage']);
+  });
+
+  /** Walks to step 4 (Productos y apertura). */
+  async function toStep4(fixture: Awaited<ReturnType<typeof render>>) {
+    const el = fixture.nativeElement as HTMLElement;
+    await debounce();
+    http.expectOne((r) => r.params.get('slug') === 'colegio-e2e-anexo').flush({ available: true });
+    fixture.detectChanges();
+    for (const step of [1, 2, 3]) {
+      if (step === 3) await flushManagers(fixture);
+      button(el, 'Siguiente').click();
+      http.expectOne('/api/v1/store/manage/schools/s2/settings').flush(view);
+      fixture.detectChanges();
+    }
+  }
+
+  it('offers the starter template in step 4 and reloads the settings after using it (FR .14)', async () => {
+    const fixture = await render();
+    const el = fixture.nativeElement as HTMLElement;
+    const toast = TestBed.inject(Toast) as unknown as { showSuccess: ReturnType<typeof vi.fn> };
+    await toStep4(fixture);
+    expect(text(el)).toContain('Empieza con la plantilla de uniformes y útiles');
+    expect(text(el)).toContain('Polo de diario');
+    expect(text(el)).toContain('Útiles básicos');
+    expect(text(el)).toContain('ocultos y sin precio');
+
+    button(el, 'Usar la plantilla').click();
+    fixture.detectChanges();
+    const post = http.expectOne('/api/v1/store/manage/schools/s2/template');
+    expect(post.request.method).toBe('POST');
+    expect(button(el, 'Usar la plantilla').disabled).toBe(true);
+    post.flush({ created: 8, skipped: 0 });
+    expect(toast.showSuccess).toHaveBeenCalledWith('Se agregaron 8 productos de la plantilla.');
+    http.expectOne('/api/v1/store/manage/schools/s2/settings').flush({ ...view, name: 'Recargada' });
+    fixture.detectChanges();
+    expect(button(el, 'Usar la plantilla').disabled).toBe(false);
+    expect(text(el)).toContain('Falta: un producto visible con inventario');
+  });
+
+  it('says what was skipped, and when everything already existed', async () => {
+    const fixture = await render();
+    const el = fixture.nativeElement as HTMLElement;
+    const toast = TestBed.inject(Toast) as unknown as { showSuccess: ReturnType<typeof vi.fn> };
+    await toStep4(fixture);
+    button(el, 'Usar la plantilla').click();
+    http.expectOne('/api/v1/store/manage/schools/s2/template').flush({ created: 5, skipped: 3 });
+    http.expectOne('/api/v1/store/manage/schools/s2/settings').flush(view);
+    expect(toast.showSuccess).toHaveBeenLastCalledWith('Se agregaron 5 productos de la plantilla. 3 ya existían.');
+    fixture.detectChanges();
+    button(el, 'Usar la plantilla').click();
+    http.expectOne('/api/v1/store/manage/schools/s2/template').flush({ created: 0, skipped: 8 });
+    http.expectOne('/api/v1/store/manage/schools/s2/settings').flush(view);
+    expect(toast.showSuccess).toHaveBeenLastCalledWith('Tu tienda ya tiene todos los productos de la plantilla.');
+  });
+
+  it('shows the API message when the template fails', async () => {
+    const fixture = await render();
+    const el = fixture.nativeElement as HTMLElement;
+    const toast = TestBed.inject(Toast) as unknown as { showError: ReturnType<typeof vi.fn> };
+    await toStep4(fixture);
+    button(el, 'Usar la plantilla').click();
+    http
+      .expectOne('/api/v1/store/manage/schools/s2/template')
+      .flush({ message: 'Solo la administración puede usar la plantilla.' }, { status: 403, statusText: 'Forbidden' });
+    expect(toast.showError).toHaveBeenCalledWith('Solo la administración puede usar la plantilla.');
+    fixture.detectChanges();
+    expect(button(el, 'Usar la plantilla').disabled).toBe(false);
+  });
+
+  it('does not offer the template to a store manager', async () => {
+    const fixture = await render(false);
+    await toStep4(fixture);
+    expect(text(fixture.nativeElement)).not.toContain('plantilla');
+    expect(text(fixture.nativeElement)).toContain('Agregar productos');
   });
 });

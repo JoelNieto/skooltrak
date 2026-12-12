@@ -170,7 +170,7 @@ Components: `libs/ui` primitives only (cards, pill badges, switch, segmented con
 - [x] **Q1**: Migration of today's stores. **Schools that already have a slug and at least one active product stay open (`OPEN`); every other school starts `OFF`.** *(decided 2026-12-09)*
 - [ ] **Q2**: Which stores does a guardian with children in two organizations see? Proposal: the active organization's only (FR .23), as for messages in the web app. *Blocks S11.*
 - [ ] **Q3**: Confirm the success metric. *(Can be deferred.)*
-- [ ] **Q4**: Is the uniforms and supplies template the same for every school (proposal), or set per organization by the platform admin? *Blocks S06.*
+- [x] **Q4**: Is the uniforms and supplies template the same for every school, or set per organization by the platform admin? **The same for every school; per-organization templates can be a later slice.** *(decided 2026-12-12)*
 
 ## 11. Slices
 | Slice | Title | FRs | Status |
@@ -180,7 +180,7 @@ Components: `libs/ui` primitives only (cards, pill badges, switch, segmented con
 | [STO-001-S03](../slices/STO-001-S03-store-managers.md) | Store managers per school (`OPERATE_STORE`, `StoreManager`), Encargados step, new-order notification and badge | .8 (.5 .7 .11 parts) · BR .1 .8 .18 | Done |
 | [STO-001-S04](../slices/STO-001-S04-orders-board.md) | Orders board, status rules with undo, cancel with stock back, order numbers and pickup code, ready/cancel notifications (Resumen moved to S13; child, group and printing to S08) | .10 .11 · BR .9 .10 .16 (.11 part) | Done |
 | [STO-001-S05](../slices/STO-001-S05-products-table.md) | Products table: by category, stock per size, Visible switch, filters, categories order and visibility (editor moved to S14, digital flag to S10) | .12 · BR .11 .18 .20 | Done |
-| STO-001-S06 | Uniforms and supplies starter template | .14 · BR .20 | Proposed |
+| [STO-001-S06](../slices/STO-001-S06-starter-template.md) | Uniforms and supplies starter template: same for every school, skips existing names, offered in assistant step 4 and on an empty Productos page | .14 · BR .20 | In review |
 | STO-001-S07 | Web storefront redesign: catalog, product, cart, Mis pedidos, paused store | .15 .19 .20 · BR .11 .12 .19 | Proposed |
 | STO-001-S08 | Buy for a child, delivery per child (classroom/pickup, with its switch in Entrega y pago), pickup code | .16 .17 · BR .12 .13 .16 | Proposed |
 | STO-001-S09 | Charge to the family account, with its switch in Entrega y pago (replaces FIN-001-S10), and the Resumen tile for the amount owed (from S13) | .18 .21 (.9 part) · BR .14 .15 .10 | Proposed |
@@ -189,4 +189,4 @@ Components: `libs/ui` primitives only (cards, pill badges, switch, segmented con
 | STO-001-S12 | Mobile: cart, checkout, confirmation | .23 (buy) | Proposed |
 | [STO-001-S13](../slices/STO-001-S13-resumen.md) | Resumen: KPIs, oldest open orders with a one-step action, low stock, best sellers; stores land on it (split from S04 on 2026-12-10; built right after S04; family-account amount moves to S09) | .9 · BR .18 | Done |
 | [STO-001-S14](../slices/STO-001-S14-product-editor.md) | Product editor: size presets, +/- stock saved as changes, sizes in open orders can't be removed, side panel (total stock, sold this year, in open orders), price rule on edits (photo upload moved to S15; split from S05 on 2026-12-10) | .13 · BR .18 .20 | Done |
-| [STO-001-S15](../slices/STO-001-S15-product-photo.md) | Product photo upload: one JPEG/PNG/WebP up to 2 MB per product, signed links in the catalog and back office, placeholder, link field removed, file storage driver for e2e (split from S14 on 2026-12-10) | .13 (photo) | In review |
+| [STO-001-S15](../slices/STO-001-S15-product-photo.md) | Product photo upload: one JPEG/PNG/WebP up to 2 MB per product, signed links in the catalog and back office, placeholder, link field removed, file storage driver for e2e (split from S14 on 2026-12-10) | .13 (photo) | Done |

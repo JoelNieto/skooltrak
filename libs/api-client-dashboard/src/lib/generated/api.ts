@@ -223,6 +223,7 @@ import type {
   StoreSchoolSummary,
   StoreSettingsView,
   StoreSummary,
+  StoreTemplateResult,
   StudentGradesControllerAverageCourseScoreForStudentParams,
   StudentGradesControllerFindByCourseIdParams,
   StudentHealthInput,
@@ -15661,6 +15662,40 @@ if(storeControllerUploadStoreProductPhotoBody.file !== undefined) {
     return this.http.patch<TData>(
       `/api/v1/store/manage/schools/${schoolId}/settings`,
       updateStoreSettingsInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Add the uniforms and supplies starter template, hidden and without price (administration only)
+ */
+ storeManageControllerApplyTemplate<TData = StoreTemplateResult>(schoolId: string, options?: HttpClientBodyOptions): Observable<TData>;
+ storeManageControllerApplyTemplate<TData = StoreTemplateResult>(schoolId: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ storeManageControllerApplyTemplate<TData = StoreTemplateResult>(schoolId: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  storeManageControllerApplyTemplate<TData = StoreTemplateResult>(
+    schoolId: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/store/manage/schools/${schoolId}/template`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/store/manage/schools/${schoolId}/template`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/store/manage/schools/${schoolId}/template`,undefined,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

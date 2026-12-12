@@ -12,14 +12,8 @@ export type SizeRow = {
 /** Labels are compared ignoring case and surrounding spaces, the way the API does. */
 export const sizeKey = (label: string): string => label.trim().toLowerCase();
 
-export type SizePreset = { id: string; label: string; sizes: readonly string[] };
-
-/** The presets of *Agregar tallas* (FR .13): they add what the product doesn't have, with stock 0. */
-export const SIZE_PRESETS: readonly SizePreset[] = [
-  { id: 'uniforme', label: 'Tallas de uniforme (4–16)', sizes: ['4', '6', '8', '10', '12', '14', '16'] },
-  { id: 'slml', label: 'S · M · L · XL', sizes: ['S', 'M', 'L', 'XL'] },
-  { id: 'unica', label: 'Única', sizes: ['Única'] },
-];
+/** The presets of *Agregar tallas* (FR .13) live in `libs/shared`, next to the starter template's sizes (S06). */
+export { SIZE_PRESETS, type SizePreset } from '#/shared';
 
 /** Appends the sizes of a preset that the rows don't already have; never replaces or duplicates one. */
 export function appendPreset(rows: readonly SizeRow[], sizes: readonly string[], firstKey: number): SizeRow[] {

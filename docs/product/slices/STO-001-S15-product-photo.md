@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.13 (the photo) · FRD §7 (*"Product photos keep the single imageUrl upload"*: one photo per product) |
-| **Status** | In review |
+| **Status** | Done |
 | **Branch** | `feat/STO-001-S15-product-photo` |
 | **Estimate** | 3 days |
 

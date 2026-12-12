@@ -1,8 +1,16 @@
 import { $Enums, Prisma } from '@generated/prisma';
-import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Scope } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  Scope,
+} from '@nestjs/common';
 import { REQUEST } from '@nestjs/core';
 import { Request } from 'express';
-import { personName } from '@/shared';
+import { personName, STORE_TEMPLATE, templateKey } from '@/shared';
 import { PrismaService } from '../prisma.service';
 import { localMidnight, schoolLocalTime, utcDate } from '../home/home-time';
 import { RESERVED_SLUGS, SchoolsService } from '../schools/schools.service';
@@ -14,6 +22,7 @@ import {
   isStoreAdmin,
   OPEN_ORDER_STATUSES,
   STORE_ADMINS_ONLY_SWITCH,
+  STORE_ADMINS_ONLY_TEMPLATE,
   STORE_SCHOOL_DENIED,
   STORE_TRANSITION_DENIED,
   StoreCaller,
@@ -167,6 +176,62 @@ export class StoreManageService {
       data: { status: 'OFF', pauseMessage: null, reopensAt: null },
     });
     return { schoolId, status: 'OFF' as $Enums.StoreStatus };
+  }
+
+  /**
+   * FR-STO-001.14 / BR .20: adds the starter template's products, hidden, with price 0 and 0 units per size.
+   * Names are matched trimmed and ignoring case and accents: a product the store already has (in any category,
+   * hidden or not) is skipped and left untouched, an existing category is reused as it is. One transaction.
+   */
+  async applyTemplate(schoolId: string): Promise<{ created: number; skipped: number }> {
+    const inOrg = await this.prisma.school.count({ where: { id: schoolId, organizationId: this.orgId } });
+    if (!inOrg) throw new NotFoundException(STORE_SCHOOL_DENIED);
+    if (!isStoreAdmin(this.caller)) throw new ForbiddenException(STORE_ADMINS_ONLY_TEMPLATE);
+    return this.prisma.$transaction(async (tx) => {
+      const categories = await tx.storeCategory.findMany({
+        where: { schoolId },
+        select: { id: true, name: true, sortOrder: true },
+        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+      });
+      const existing = await tx.storeProduct.findMany({ where: { schoolId }, select: { name: true } });
+      const have = new Set(existing.map((p) => templateKey(p.name)));
+      const categoryIds = new Map<string, string>();
+      for (const c of categories) if (!categoryIds.has(templateKey(c.name))) categoryIds.set(templateKey(c.name), c.id);
+      let nextOrder = categories.reduce((max, c) => Math.max(max, c.sortOrder), -1) + 1;
+      let created = 0;
+      let skipped = 0;
+      for (const category of STORE_TEMPLATE) {
+        let categoryId = categoryIds.get(templateKey(category.name));
+        for (const product of category.products) {
+          if (have.has(templateKey(product.name))) {
+            skipped++;
+            continue;
+          }
+          if (!categoryId) {
+            categoryId = (
+              await tx.storeCategory.create({
+                data: { schoolId, name: category.name, sortOrder: nextOrder++ },
+                select: { id: true },
+              })
+            ).id;
+            categoryIds.set(templateKey(category.name), categoryId);
+          }
+          await tx.storeProduct.create({
+            data: {
+              schoolId,
+              categoryId,
+              name: product.name,
+              price: new Prisma.Decimal(0),
+              active: false,
+              variants: { create: product.sizes.map((label, i) => ({ label, stock: 0, sortOrder: i })) },
+            },
+          });
+          have.add(templateKey(product.name));
+          created++;
+        }
+      }
+      return { created, skipped };
+    });
   }
 
   /** FR-STO-001.5 / .7: the store's settings, with what BR-STO-001.5 still asks before it can open. */

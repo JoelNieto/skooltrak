@@ -1,6 +1,6 @@
 import { BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { AddStoreManagerInput } from './dto/add-store-manager.input';
 import { ChangeStoreStatusInput } from './dto/change-store-status.input';
 import { SetStoreEnabledInput } from './dto/set-store-enabled.input';
@@ -12,6 +12,7 @@ import {
   StoreSchoolStatus,
   StoreSchoolSummary,
   StoreSettingsView,
+  StoreTemplateResult,
 } from './entities/store-school-summary.entity';
 import { StoreSummary } from './entities/store-summary.entity';
 import { StoreManageService } from './store-manage.service';
@@ -82,6 +83,13 @@ export class StoreManageController {
   @ApiOkResponse({ type: StoreSettingsView })
   updateSettings(@Param('schoolId') schoolId: string, @Body() input: UpdateStoreSettingsInput) {
     return this.manage.updateSettings(schoolId, input);
+  }
+
+  @Post('schools/:schoolId/template')
+  @ApiOperation({ summary: 'Add the uniforms and supplies starter template, hidden and without price (administration only)' })
+  @ApiCreatedResponse({ type: StoreTemplateResult })
+  applyTemplate(@Param('schoolId') schoolId: string) {
+    return this.manage.applyTemplate(schoolId);
   }
 
   @Get('slug-availability')

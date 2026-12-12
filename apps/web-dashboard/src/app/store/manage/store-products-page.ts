@@ -22,6 +22,7 @@ import {
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import Auth from '../../auth/auth';
 import { StoreApiService, StoreCategoryRow, StoreProductRow } from '../store-api.service';
 import {
   formatMoney,
@@ -30,6 +31,7 @@ import {
   PRODUCT_FILTERS,
   ProductFilter,
   stockLevel,
+  templateToast,
 } from '../store-format';
 import { StoreCategoriesSheet } from './store-categories-sheet';
 import { StoreProductPhoto } from '../store-product-photo';
@@ -229,6 +231,22 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
                 title="Aún no hay productos"
                 description="Agrega el primero para que las familias puedan comprarlo."
               />
+              @if (isAdmin()) {
+                <div class="mt-3 flex justify-center">
+                  <button
+                    uiButton
+                    variant="secondary"
+                    size="sm"
+                    type="button"
+                    data-testid="use-template"
+                    [disabled]="applyingTemplate()"
+                    [loading]="applyingTemplate()"
+                    (click)="useTemplate()"
+                  >
+                    Usar la plantilla
+                  </button>
+                </div>
+              }
             } @else {
               <lib-empty-state
                 data-testid="products-no-results"
@@ -259,6 +277,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 })
 export default class StoreProductsPage {
   readonly #api = inject(StoreApiService);
+  readonly #auth = inject(Auth);
   readonly #confirmation = inject(Confirmation);
   readonly #route = inject(ActivatedRoute);
   readonly #router = inject(Router);
@@ -275,6 +294,9 @@ export default class StoreProductsPage {
   ];
   protected readonly categoriesOpen = signal(false);
   protected readonly busyId = signal<string | null>(null);
+  protected readonly applyingTemplate = signal(false);
+  /** Only the administration uses the starter template (FR .14). */
+  protected readonly isAdmin = computed(() => this.#auth.hasPermission('MANAGE_STORE'));
 
   /** Search and filter live in the URL: `?ver=&search=`. The list has no sort or pages (one request, grouped). */
   protected readonly query = tableQuery({
@@ -367,6 +389,21 @@ export default class StoreProductsPage {
 
   protected setVer(tab: string | undefined): void {
     if (tab) this.query.filters.ver.set(tab);
+  }
+
+  protected useTemplate(): void {
+    this.applyingTemplate.set(true);
+    this.#api.applyStoreTemplate(this.schoolId()).subscribe({
+      next: (result) => {
+        this.applyingTemplate.set(false);
+        this.#toast.showSuccess(templateToast(result));
+        this.reload();
+      },
+      error: (e) => {
+        this.applyingTemplate.set(false);
+        this.#toast.showError(e?.error?.message ?? 'No pudimos agregar la plantilla.');
+      },
+    });
   }
 
   protected reload(): void {

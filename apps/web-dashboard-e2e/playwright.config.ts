@@ -3,7 +3,7 @@ import { nxE2EPreset } from '@nx/playwright/preset';
 import { workspaceRoot } from '@nx/devkit';
 import { mkdirSync } from 'fs';
 import { dirname } from 'path';
-import { E2E_API_PORT, E2E_MOBILE_PORT, E2E_EMAIL_FILE, E2E_PUSH_FILE, E2E_WEB_PORT, e2eDatabaseUrl } from './scripts/e2e-env';
+import { E2E_API_PORT, E2E_MOBILE_PORT, E2E_EMAIL_FILE, E2E_PUSH_FILE, E2E_STORAGE_PATH, E2E_WEB_PORT, e2eDatabaseUrl } from './scripts/e2e-env';
 
 mkdirSync(dirname(E2E_PUSH_FILE), { recursive: true });
 mkdirSync(dirname(E2E_EMAIL_FILE), { recursive: true });
@@ -51,6 +51,9 @@ export default defineConfig({
             EMAIL_SENDER: 'file',
             EMAIL_FILE_PATH: E2E_EMAIL_FILE,
             RESEND_API_KEY: '',
+            // STO-001-S15: product photos go to a folder (served by the API), never to the real R2 bucket from `.env`.
+            STORAGE_DRIVER: 'file',
+            STORAGE_FILE_PATH: E2E_STORAGE_PATH,
           },
         },
         {
@@ -104,7 +107,7 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['chromium'],
       testMatch: /\.after\.spec\.ts$/,
-      testIgnore: [/\/mobile\//, /assignment-(channels|keys|mentions|suggestions)\.after\.spec\.ts$/, /(formatted-text|post-composer|reply-composer|channels-list|attention-panel|channel-page|family-channel-posts|admin-channel-posts|channel-members|forms-editor)\.after\.spec\.ts$/, /finance-(payments|checkout|void)\.after\.spec\.ts$/, /store-(managers|orders|summary|products|editor)\.after\.spec\.ts$/],
+      testIgnore: [/\/mobile\//, /assignment-(channels|keys|mentions|suggestions)\.after\.spec\.ts$/, /(formatted-text|post-composer|reply-composer|channels-list|attention-panel|channel-page|family-channel-posts|admin-channel-posts|channel-members|forms-editor)\.after\.spec\.ts$/, /finance-(payments|checkout|void)\.after\.spec\.ts$/, /store-(managers|orders|summary|products|editor|photos)\.after\.spec\.ts$/],
     },
     // STO-001-S03 adds managers to "Colegio E2E" and a parent order there, so it runs once `after` is done:
     // `store-activation.after.spec.ts` (STO-001-S02, in `after`) renames, pauses and resets the same store, and
@@ -146,6 +149,14 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['after-store-products'],
       testMatch: /store-editor\.after\.spec\.ts$/,
+    },
+    // STO-001-S15 uploads, changes and removes the photo of Polo E2E (files go to dist/.playwright/e2e-storage) and
+    // puts it back to none in `afterAll`, so it runs after the editor spec.
+    {
+      name: 'after-store-photos',
+      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['after-store-editor'],
+      testMatch: /store-photos\.after\.spec\.ts$/,
     },
     // COM-003-S02 creates assignment Q&A channels on the teacher's course, which the course page's
     // Canales tab counts (ACA-001 FR .29); it runs once `after` is done so those counts stay stable.

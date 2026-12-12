@@ -38,6 +38,7 @@ describe('StoreProductsPage (STO-001-S05)', () => {
     description: null,
     price: 10,
     imageUrl: null,
+    hasPhoto: false,
     active: true,
     firstVisibleAt: null,
     variants: [{ id: `${over.id}-v`, label: 'U', stock: 20, sortOrder: 0 }],

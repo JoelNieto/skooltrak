@@ -137,7 +137,10 @@ test.describe('The product editor of Colegio E2E', () => {
       await page.getByTestId('save-product').click();
 
       await expect(page.getByText('Producto guardado')).toBeVisible();
-      await expect(page).toHaveURL(new RegExp(`/store/manage/${schoolId}/productos$`));
+      // STO-001-S15: a new product opens on its own page so its photo can be added.
+      await expect(page).toHaveURL(new RegExp(`/store/manage/${schoolId}/productos/[^/]+$`));
+      await expect(page).not.toHaveURL(/\/nuevo$/);
+      await page.goto(`/store/manage/${schoolId}/productos`);
       const chips = rowOf(page, camiseta.name).getByTestId('stock-chip');
       await expect(chips).toHaveText(['S · Agotado', 'M · 4 · Poco inventario', 'L · Agotado', 'XL · Agotado']);
     });

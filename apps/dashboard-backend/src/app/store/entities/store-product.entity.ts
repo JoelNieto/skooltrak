@@ -17,7 +17,11 @@ export class StoreProduct {
 
     price: Prisma.Decimal;
 
+    /** The link to show: the signed link of the uploaded photo, or a legacy http(s) link; null for neither (S15). */
     imageUrl: string | null;
+
+    /** There is a photo or a legacy link to remove (the editor offers *Quitar foto*). */
+    hasPhoto: boolean;
 
     active: boolean;
 

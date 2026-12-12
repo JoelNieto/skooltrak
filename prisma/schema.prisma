@@ -2297,7 +2297,10 @@ model StoreProduct {
   name           String
   description    String?
   price          Decimal               @db.Decimal(12, 2)
+  /// Legacy pasted link: still shown (http/https) until a photo is uploaded. STO-001-S15.
   imageUrl       String?
+  /// STO-001-S15: the uploaded photo's object key (store-products/{id}/{uuid}.ext).
+  imageKey       String?
   active         Boolean               @default(true)
   /// STO-001-S05 BR .18: the first time the product became visible; drives the *Nuevo* badge. Never reset by hiding.
   firstVisibleAt DateTime?

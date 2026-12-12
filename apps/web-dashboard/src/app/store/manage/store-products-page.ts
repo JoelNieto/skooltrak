@@ -32,6 +32,7 @@ import {
   stockLevel,
 } from '../store-format';
 import { StoreCategoriesSheet } from './store-categories-sheet';
+import { StoreProductPhoto } from '../store-product-photo';
 import { StoreOfficeTabs } from './store-office-tabs';
 
 type Group = { id: string | null; name: string; hidden: boolean; products: StoreProductRow[] };
@@ -57,6 +58,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
     Skeleton,
     StoreCategoriesSheet,
     StoreOfficeTabs,
+    StoreProductPhoto,
     UiRowActions,
     UiStatus,
     UiTab,
@@ -156,11 +158,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
                     <span
                       class="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md bg-surface-2 text-xl text-ink-muted"
                     >
-                      @if (p.imageUrl) {
-                        <img class="size-full object-cover" alt="" [src]="p.imageUrl" />
-                      } @else {
-                        <ui-icon name="shopping-bag" />
-                      }
+                      <app-store-product-photo [src]="p.imageUrl" iconClass="text-xl" />
                     </span>
                     <div class="flex min-w-0 flex-1 basis-48 flex-col gap-1">
                       <span class="truncate font-medium text-ink-strong" data-testid="product-name">{{ p.name }}</span>

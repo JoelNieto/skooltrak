@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.13 (all but the photo upload, S15, and the digital flag and event date, S10) · BR .20 (also on price changes), .18 (stock words in the editor) |
-| **Status** | In review |
+| **Status** | Done |
 | **Branch** | `feat/STO-001-S14-product-editor` |
 | **Estimate** | 2–3 days |
 

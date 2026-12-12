@@ -1,14 +1,27 @@
 import { inject } from '@angular/core';
-import { Router, Routes } from '@angular/router';
-import { SchoolContext } from '#/shared';
-import { manageStoreGuard } from './guards/manage-store.guard';
+import { CanActivateFn, Params, Router, Routes } from '@angular/router';
+import { catchError, map, of } from 'rxjs';
+import { StoreApiService } from './store-api.service';
 
-/** `/store/manage/:schoolId/productos` for the current school; `categories` opens the *Categorías* sheet there. */
-function productsTableUrl(categories = false) {
-  const schoolId = inject(SchoolContext).currentSchoolId();
-  const router = inject(Router);
-  if (!schoolId) return router.parseUrl('/store/manage');
-  return router.parseUrl(`/store/manage/${schoolId}/productos${categories ? '?categorias=1' : ''}`);
+/**
+ * Sends a legacy `/store/:schoolSlug/admin/*` link to the store's back office. The school comes from the
+ * `:schoolSlug` param (a fresh page load has no `SchoolContext` yet); a failed lookup lands on `/store/manage`.
+ */
+export function legacyAdminRedirect(target: (params: Params) => string): CanActivateFn {
+  return (route) => {
+    const router = inject(Router);
+    const slug = route.paramMap.get('schoolSlug') ?? route.parent?.paramMap.get('schoolSlug');
+    const fallback = router.parseUrl('/store/manage');
+    if (!slug) return fallback;
+    return inject(StoreApiService)
+      .publicSchoolBySlug(slug)
+      .pipe(
+        map((school) =>
+          school?.id ? router.parseUrl(`/store/manage/${encodeURIComponent(school.id)}/${target(route.params)}`) : fallback,
+        ),
+        catchError(() => of(fallback)),
+      );
+  };
 }
 
 export const STORE_ROUTES: Routes = [
@@ -25,24 +38,21 @@ export const STORE_ROUTES: Routes = [
       { path: 'orders/:id', loadComponent: () => import('./pages/order-detail') },
       {
         path: 'admin',
-        canActivate: [manageStoreGuard],
-        loadComponent: () => import('./admin/store-admin'),
+        // STO-001-S14: the old admin shell is gone; every page under it redirects to the store's back office.
         children: [
           { path: '', pathMatch: 'full', redirectTo: 'products' },
           // STO-001-S05: the products table lives in the store's back office, keyed by school.
-          { path: 'products', pathMatch: 'full', redirectTo: () => productsTableUrl() },
-          { path: 'products/new', loadComponent: () => import('./admin/product-form') },
-          { path: 'products/:id/edit', loadComponent: () => import('./admin/product-form') },
-          { path: 'categories', pathMatch: 'full', redirectTo: () => productsTableUrl(true) },
+          { path: 'products', pathMatch: 'full', canActivate: [legacyAdminRedirect(() => 'productos')], children: [] },
+          { path: 'products/new', pathMatch: 'full', canActivate: [legacyAdminRedirect(() => 'productos/nuevo')], children: [] },
           {
-            // STO-001-S04: the orders board lives in the store's back office, keyed by school.
-            path: 'orders',
+            path: 'products/:id/edit',
             pathMatch: 'full',
-            redirectTo: () => {
-              const schoolId = inject(SchoolContext).currentSchoolId();
-              return inject(Router).parseUrl(schoolId ? `/store/manage/${schoolId}/pedidos` : '/store/manage');
-            },
+            canActivate: [legacyAdminRedirect((p) => `productos/${encodeURIComponent(p['id'])}`)],
+            children: [],
           },
+          { path: 'categories', pathMatch: 'full', canActivate: [legacyAdminRedirect(() => 'productos?categorias=1')], children: [] },
+          // STO-001-S04: the orders board lives in the store's back office, keyed by school.
+          { path: 'orders', pathMatch: 'full', canActivate: [legacyAdminRedirect(() => 'pedidos')], children: [] },
         ],
       },
     ],

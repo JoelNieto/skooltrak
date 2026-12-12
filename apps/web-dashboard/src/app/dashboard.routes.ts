@@ -156,7 +156,13 @@ export const DASHBOARD_ROUTES: Route[] = [
                   { path: 'activar', loadComponent: () => import('./store/manage/store-activation-page') },
                   { path: 'resumen', loadComponent: () => import('./store/manage/store-summary-page') },
                   { path: 'pedidos', loadComponent: () => import('./store/manage/store-orders-board') },
-                  { path: 'productos', loadComponent: () => import('./store/manage/store-products-page') },
+                  { path: 'productos', pathMatch: 'full', loadComponent: () => import('./store/manage/store-products-page') },
+                  // STO-001-S14: "nuevo" before ":productId".
+                  { path: 'productos/nuevo', loadComponent: () => import('./store/manage/store-product-editor-page') },
+                  {
+                    path: 'productos/:productId',
+                    loadComponent: () => import('./store/manage/store-product-editor-page'),
+                  },
                   { path: 'configuracion', loadComponent: () => import('./store/manage/store-settings-page') },
                 ],
               },

@@ -296,9 +296,16 @@ describe('StoreProductsPage (STO-001-S05)', () => {
     http.expectOne(`${BASE}/admin/products?schoolId=s1`).flush(products);
   });
 
-  it('links Nuevo producto to the editor of the store', async () => {
-    const f = await render();
-    expect(q(f, 'new-product')?.getAttribute('href')).toBe('/store/colegio-e2e/admin/products/new');
+  it('links Nuevo producto and Editar to the editor in the back office, with or without a store link', async () => {
+    const f = await render({ settings: { ...settings, slug: null } });
+    expect(q(f, 'new-product')?.getAttribute('href')).toBe('/store/manage/s1/productos/nuevo');
+    const edit = f.debugElement
+      .queryAll((d) => d.name === 'ui-row-actions')[0]
+      .componentInstance.actions() as { id: string; link?: string[]; disabled?: boolean }[];
+    expect(edit.find((a) => a.id === 'edit')).toMatchObject({
+      link: ['/store/manage', 's1', 'productos', 'p1'],
+    });
+    expect(edit.find((a) => a.id === 'edit')?.disabled).toBeFalsy();
   });
 
   it('opens the Categorías sheet from its button', async () => {

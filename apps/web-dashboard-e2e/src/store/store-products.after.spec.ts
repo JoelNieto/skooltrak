@@ -24,7 +24,7 @@ type Product = {
   active: boolean;
   hasOrders: boolean;
   visible: boolean;
-  variants: { id: string; label: string }[];
+  variants: { id: string; label: string; stock: number }[];
 };
 type Category = { id: string; name: string; sortOrder: number; active: boolean };
 
@@ -70,9 +70,15 @@ test.beforeAll(async ({ playwright }) => {
   await addSofia(request, admin, schoolId);
   // Other store specs place orders: Polo E2E M goes back to the units the seed gives it.
   const polo = (await productsOf(request, admin, schoolId)).find((p) => p.name === product.name)!;
+  // STO-001-S14: stock is saved as a change from what was just read, not as a total.
   const res = await request.patch('/api/v1/store/admin/products', {
     headers: admin,
-    data: { id: polo.id, variants: [{ id: polo.variants[0].id, label: polo.variants[0].label, stock: product.stock }] },
+    data: {
+      id: polo.id,
+      variants: [
+        { id: polo.variants[0].id, label: polo.variants[0].label, stockDelta: product.stock - polo.variants[0].stock },
+      ],
+    },
   });
   expect(res.ok()).toBeTruthy();
   await request.dispose();

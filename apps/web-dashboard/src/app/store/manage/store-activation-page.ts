@@ -1,9 +1,12 @@
 import { Alert, Button, Card, CardBody, Icon, PageHeader, Toast, UiField, UiInput, UiToggle } from '#/ui';
+import { STORE_TEMPLATE, STORE_TEMPLATE_PRODUCT_COUNT } from '#/shared';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import Auth from '../../auth/auth';
 import { StoreApiService, StoreSettingsPatch, StoreSettingsView } from '../store-api.service';
+import { templateToast } from '../store-format';
 import { LinkState, StoreLinkField } from './store-link-field';
 import { StoreManagersField } from './store-managers-field';
 
@@ -125,6 +128,32 @@ import { StoreManagersField } from './store-managers-field';
                   <a uiButton variant="secondary" class="self-start" [routerLink]="['/store/manage', v.schoolId, 'productos']">
                     Agregar productos
                   </a>
+                  @if (isAdmin()) {
+                    <div
+                      class="flex flex-col gap-2 rounded-lg border border-line-strong bg-surface-2/50 p-4"
+                      data-testid="template-card"
+                    >
+                      <div class="flex flex-col gap-2">
+                        <h3 class="font-medium text-ink-strong">Empieza con la plantilla de uniformes y útiles</h3>
+                        <p class="text-sm text-ink-muted">
+                          Crea {{ templateCount }} productos: {{ templateNames }}. Quedan ocultos y sin precio, para
+                          que solo agregues precios, inventario y fotos.
+                        </p>
+                        <button
+                          uiButton
+                          variant="secondary"
+                          type="button"
+                          class="self-start"
+                          data-testid="use-template"
+                          [disabled]="applyingTemplate()"
+                          [loading]="applyingTemplate()"
+                          (click)="useTemplate()"
+                        >
+                          Usar la plantilla
+                        </button>
+                      </div>
+                    </div>
+                  }
                   @if (v.missing.length) {
                     <div uiAlert tone="warning" data-testid="open-missing">
                       <ui-icon name="circle-alert" />
@@ -180,6 +209,7 @@ import { StoreManagersField } from './store-managers-field';
 export default class StoreActivationPage {
   readonly #api = inject(StoreApiService);
   readonly #router = inject(Router);
+  readonly #auth = inject(Auth);
   readonly #toast = inject(Toast);
 
   readonly schoolId = input.required<string>();
@@ -188,6 +218,12 @@ export default class StoreActivationPage {
   protected readonly steps = [1, 2, 3, 4];
   protected readonly step = signal(1);
   protected readonly saving = signal(false);
+  protected readonly applyingTemplate = signal(false);
+
+  /** Only the administration uses the template (FR .14). */
+  protected readonly isAdmin = computed(() => this.#auth.hasPermission('MANAGE_STORE'));
+  protected readonly templateCount = STORE_TEMPLATE_PRODUCT_COUNT;
+  protected readonly templateNames = STORE_TEMPLATE.flatMap((c) => c.products.map((p) => p.name)).join(', ');
 
   protected readonly name = signal('');
   protected readonly slug = signal('');
@@ -238,6 +274,27 @@ export default class StoreActivationPage {
 
   protected next(): void {
     this.save(this.patchFor(this.step()), () => this.step.update((n) => n + 1));
+  }
+
+  /** FR .14: adds the starter products, then reloads the settings so *Falta: …* stays right. */
+  protected useTemplate(): void {
+    this.applyingTemplate.set(true);
+    this.#api.applyStoreTemplate(this.schoolId()).subscribe({
+      next: (result) => {
+        this.#toast.showSuccess(templateToast(result));
+        this.#api.storeSettings(this.schoolId()).subscribe({
+          next: (view) => {
+            this.view.set(view);
+            this.applyingTemplate.set(false);
+          },
+          error: () => this.applyingTemplate.set(false),
+        });
+      },
+      error: (e) => {
+        this.applyingTemplate.set(false);
+        this.#toast.showError(e?.error?.message ?? 'No pudimos agregar la plantilla.');
+      },
+    });
   }
 
   protected saveDraft(): void {

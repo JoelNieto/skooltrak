@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
+import Auth from '../../auth/auth';
 import { StoreCategoryRow, StoreProductRow } from '../store-api.service';
 import StoreProductsPage from './store-products-page';
 
@@ -82,13 +83,16 @@ describe('StoreProductsPage (STO-001-S05)', () => {
 
   type Fixture = ReturnType<typeof TestBed.createComponent<StoreProductsPage>>;
 
-  async function render(options: { rows?: StoreProductRow[]; denied?: boolean; settings?: object; url?: string } = {}) {
+  async function render(
+    options: { rows?: StoreProductRow[]; denied?: boolean; settings?: object; url?: string; admin?: boolean } = {},
+  ) {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([{ path: '**', children: [] }]),
         { provide: Modal, useValue: { open: vi.fn() } },
+        { provide: Auth, useValue: { hasPermission: () => options.admin ?? true } },
         { provide: Toast, useValue: toast },
         { provide: Confirmation, useValue: { confirm } },
       ],
@@ -220,6 +224,41 @@ describe('StoreProductsPage (STO-001-S05)', () => {
   it('shows the empty state with no products', async () => {
     const f = await render({ rows: [] });
     expect(q(f, 'products-empty')).not.toBeNull();
+  });
+
+  it('offers the template on the empty state to admins, and reloads the table after using it (FR .14)', async () => {
+    const f = await render({ rows: [] });
+    const button = () => q(f, 'use-template') as HTMLButtonElement;
+    expect(text(button())).toBe('Usar la plantilla');
+    button().click();
+    await settle(f);
+    const post = http.expectOne(`${BASE}/manage/schools/s1/template`);
+    expect(post.request.method).toBe('POST');
+    expect(button().disabled).toBe(true);
+    post.flush({ created: 8, skipped: 0 });
+    expect(toast.showSuccess).toHaveBeenCalledWith('Se agregaron 8 productos de la plantilla.');
+    await settle(f);
+    http.expectOne(`${BASE}/admin/products?schoolId=s1`).flush(products);
+    http.expectOne(`${BASE}/admin/categories?schoolId=s1`).flush(categories);
+    await settle(f);
+    expect(q(f, 'products-empty')).toBeNull();
+  });
+
+  it('shows the API message when the template fails, and enables the button again', async () => {
+    const f = await render({ rows: [] });
+    (q(f, 'use-template') as HTMLButtonElement).click();
+    http
+      .expectOne(`${BASE}/manage/schools/s1/template`)
+      .flush({ message: 'Solo la administración puede usar la plantilla.' }, { status: 403, statusText: 'Forbidden' });
+    await settle(f);
+    expect(toast.showError).toHaveBeenCalledWith('Solo la administración puede usar la plantilla.');
+    expect((q(f, 'use-template') as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('does not show the template button to a store manager', async () => {
+    const f = await render({ rows: [], admin: false });
+    expect(q(f, 'products-empty')).not.toBeNull();
+    expect(q(f, 'use-template')).toBeNull();
   });
 
   it('shows no results when the search matches none', async () => {

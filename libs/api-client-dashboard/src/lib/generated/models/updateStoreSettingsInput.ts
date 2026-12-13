@@ -19,4 +19,5 @@ export interface UpdateStoreSettingsInput {
   slug?: string;
   notifyManagers?: boolean;
   useSchoolBranding?: boolean;
+  cardEnabled?: boolean;
 }

@@ -282,6 +282,14 @@ describe('Store settings (FR-STO-001.5 / .7)', () => {
     expect(settings['SCH-OPEN'].description).toBeNull();
   });
 
+  it('turns card payments off and on (STO-001-S16 BR .14)', async () => {
+    const { service, settings } = manage();
+    await service.updateSettings('SCH-OPEN', { cardEnabled: false });
+    expect(settings['SCH-OPEN'].cardEnabled).toBe(false);
+    await service.updateSettings('SCH-OPEN', { cardEnabled: true });
+    expect(settings['SCH-OPEN'].cardEnabled).toBe(true);
+  });
+
   it('refuses an empty name with 400 and a store that is off with 409', async () => {
     const { service } = manage();
     await expect(service.updateSettings('SCH-OPEN', { name: '  ' })).rejects.toBeInstanceOf(BadRequestException);

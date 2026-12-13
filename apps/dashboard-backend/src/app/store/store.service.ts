@@ -5,7 +5,7 @@ import { Inject } from '@nestjs/common';
 import { Request } from 'express';
 import { personName } from '@/shared';
 import { schoolLocalTime } from '../home/home-time';
-import { notifyStoreOrderCancelled, notifyStoreOrderNew, notifyStoreOrderReady } from '../notifications/store-notifications';
+import { notifyStoreOrderCancelled, notifyStoreOrderCancelledByBuyer, notifyStoreOrderNew, notifyStoreOrderReady } from '../notifications/store-notifications';
 import { PrismaService } from '../prisma.service';
 import { PushService } from '../push/push.service';
 import { AddToCartInput } from './dto/add-to-cart.input';
@@ -22,6 +22,8 @@ import {
   assertCanOperate,
   assertStoreAvailable,
   OPEN_ORDER_STATUSES,
+  paymentMethodsFor,
+  STORE_NO_PAYMENT_METHOD,
   STORE_ORDER_NOT_PAYABLE,
   STORE_REOPEN_NOT_PAUSED,
   STORE_SCHOOL_DENIED,
@@ -39,6 +41,7 @@ import {
   newPickupCode,
   orderActions,
   parseOrderNumberQuery,
+  resolveBuyerCancel,
   resolveTransition,
   stageWhere,
 } from './store-orders';
@@ -59,6 +62,9 @@ const cartInclude = {
     },
   },
 } as const;
+
+/** STO-001-S16: the family's note for the store (new checkouts only). */
+const NOTE_MAX = 300;
 
 const PRICE_FIRST = 'Pon un precio antes de mostrar el producto.';
 const NOT_AVAILABLE = 'Producto no disponible.';
@@ -697,9 +703,30 @@ export class StoreService {
   }
 
   // --- Orders ---
+  /** BR .14: the payment methods this caller is offered in the school's store (card follows the store's switch). */
+  private async offeredMethods(schoolId: string) {
+    const school = await this.prisma.school.findFirst({
+      where: { id: schoolId, organizationId: this.orgId },
+      select: { storeSettings: { select: { cardEnabled: true } } },
+    });
+    return paymentMethodsFor(this.ctx, school?.storeSettings?.cardEnabled ?? true);
+  }
+
+  async checkoutOptions(schoolId: string) {
+    assertCanBuy(this.ctx);
+    await this.assertAvailable(schoolId);
+    return { methods: await this.offeredMethods(schoolId) };
+  }
+
   async checkout(input: CheckoutStoreInput) {
     assertCanBuy(this.ctx);
     await this.assertAvailable(input.schoolId, true);
+    const paymentMethod = input.paymentMethod;
+    if (!paymentMethod || !(await this.offeredMethods(input.schoolId)).includes(paymentMethod)) {
+      throw new ConflictException(STORE_NO_PAYMENT_METHOD);
+    }
+    const notes = (input.notes ?? '').trim();
+    if (notes.length > NOTE_MAX) throw new BadRequestException(`La nota admite hasta ${NOTE_MAX} caracteres.`);
     const userId = this.ctx.userId;
     const items = await this.prisma.storeCartItem.findMany({
       where: { userId, variant: { product: { schoolId: input.schoolId } } },
@@ -736,7 +763,8 @@ export class StoreService {
           total,
           status: $Enums.StoreOrderStatus.PENDING,
           paymentStatus: $Enums.StorePaymentStatus.PENDING,
-          notes: input.notes ?? null,
+          paymentMethod,
+          notes: notes || null,
           items: {
             create: items.map((line) => ({
               productId: line.variant.productId,
@@ -984,6 +1012,36 @@ export class StoreService {
     });
     if (transition.patch.status === 'READY') await this.notifyBuyer(order.id, 'ready');
     if (transition.kind === 'cancel') await this.notifyBuyer(order.id, 'cancelled');
+    return this.storeOrder(order.id);
+  }
+
+  /**
+   * STO-001-S16 BR .10: the buyer cancels their own order while it is Nuevo: no reason, stock back, a paid card
+   * order REFUNDED (mock). Works on a paused store (BR .2 blocks only the cart and checkout). Someone else's
+   * order is a 404; managers are told in-app when their new-order notices are on.
+   */
+  async cancelMyOrder(id: string) {
+    assertCanBuy(this.ctx);
+    const order = await this.prisma.storeOrder.findFirst({
+      where: { id, school: { organizationId: this.orgId } },
+      include: { items: true },
+    });
+    if (!order || order.userId !== this.ctx.userId) throw new NotFoundException('Pedido no encontrado.');
+    const transition = resolveBuyerCancel(order, { now: new Date(), userId: this.ctx.userId });
+    await this.prisma.$transaction(async (tx) => {
+      // A manager moving the order at the same time wins: the guard still finds the status that was read.
+      const { count } = await tx.storeOrder.updateMany({
+        where: { id: order.id, status: order.status },
+        data: transition.patch,
+      });
+      if (count === 0) throw new ConflictException(STORE_TRANSITION_DENIED);
+      await moveStock(tx, 'give', order.items);
+    });
+    try {
+      await notifyStoreOrderCancelledByBuyer(this.prisma as never, order.id);
+    } catch (error) {
+      this.logger.error(`Order ${order.id}: manager cancel notice failed: ${(error as Error).message}`);
+    }
     return this.storeOrder(order.id);
   }
 

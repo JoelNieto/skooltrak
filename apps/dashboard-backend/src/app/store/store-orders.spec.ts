@@ -12,8 +12,12 @@ jest.mock('@/api-contracts', () => ({ FetchDataQueryDto: class {} }));
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 jest.mock('../schools/schools.service', () => ({ SchoolsService: class {}, RESERVED_SLUGS: new Set(['manage']) }));
 
-import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
-import { notifyStoreOrderCancelled, notifyStoreOrderReady } from '../notifications/store-notifications';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  notifyStoreOrderCancelled,
+  notifyStoreOrderCancelledByBuyer,
+  notifyStoreOrderReady,
+} from '../notifications/store-notifications';
 import {
   formatOrderNumber,
   moveStock,
@@ -232,6 +236,8 @@ function world() {
         pickupEnabled: true,
         pickupLocation: 'Biblioteca',
         pickupHours: '7:30 a 9:00',
+        cardEnabled: true,
+        notifyManagers: true,
       },
     },
     'SCH-B': {
@@ -346,6 +352,8 @@ function world() {
           number: data.number,
           pickupCode: data.pickupCode,
           userId: data.userId,
+          paymentMethod: data.paymentMethod,
+          notes: data.notes,
           total: Number(data.total),
           items: data.items.create.map((i: any, k: number) => ({ id: `C${k}`, ...i })),
         });
@@ -369,7 +377,8 @@ function world() {
       findUnique: jest.fn(async ({ where }: any) => {
         const o = orders.find((x) => x.id === where.id);
         if (!o) return null;
-        return { ...shape(o), total: o.total, items: o.items.map((i) => ({ quantity: i.quantity })) };
+        const school = { ...schools[o.schoolId], storeManagers: managers.filter((m) => m.schoolId === o.schoolId) };
+        return { ...shape(o), school, total: o.total, items: o.items.map((i) => ({ quantity: i.quantity })) };
       }),
     },
     notification: { create: jest.fn(async ({ data }: any) => notifications.push(data)) },
@@ -388,6 +397,8 @@ const request = (user: unknown) => ({ user }) as never;
 const admin = { userId: 'u-admin', organizationId: 'org-1', role: 'ORG_ADMIN', permissions: [] as string[] };
 const otherAdmin = { userId: 'u-admin2', organizationId: 'org-2', role: 'ORG_ADMIN', permissions: [] as string[] };
 const sofia = { userId: 'u-staff', organizationId: 'org-1', role: 'STAFF', permissions: ['VIEW_STORE', 'OPERATE_STORE'] };
+const teacherUser = { userId: 'u-teacher', organizationId: 'org-1', role: 'TEACHER', permissions: ['VIEW_STORE'] };
+const studentUser = { userId: 'u-student', organizationId: 'org-1', role: 'STUDENT', permissions: ['VIEW_STORE'] };
 const parent = { userId: 'u-parent', organizationId: 'org-1', role: 'PARENT', permissions: ['VIEW_STORE'] };
 const other = { userId: 'u-other', organizationId: 'org-1', role: 'PARENT', permissions: ['VIEW_STORE'] };
 
@@ -401,15 +412,15 @@ describe('Checkout numbers, pickup code and guarded stock (BR-STO-001.11, .16)',
   it('two checkouts at once in one school get consecutive numbers, and each school numbers on its own', async () => {
     const w = setup(parent);
     w.carts['u-parent'] = [{ variantId: 'V1', quantity: 1 }];
-    const first = await w.service.checkout({ schoolId: 'SCH-A' } as never);
+    const first = await w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD' } as never);
     w.carts['u-parent'] = [{ variantId: 'V1', quantity: 1 }];
-    const second = await w.service.checkout({ schoolId: 'SCH-A' } as never);
+    const second = await w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD' } as never);
     expect([first.number, second.number]).toEqual([1, 2]);
     expect(second.numberLabel).toBe('T-0002');
     // Another school keeps its own sequence.
     w.carts['u-parent'] = [{ variantId: 'V1', quantity: 1 }];
     w.variants['V1'].product.schoolId = 'SCH-B';
-    const b = await w.service.checkout({ schoolId: 'SCH-B' } as never);
+    const b = await w.service.checkout({ schoolId: 'SCH-B', paymentMethod: 'CARD' } as never);
     expect(b.number).toBe(1);
     expect(w.stock.V1).toBe(1);
   });
@@ -417,7 +428,7 @@ describe('Checkout numbers, pickup code and guarded stock (BR-STO-001.11, .16)',
   it('gives every order a 4-digit pickup code, hidden from the buyer until READY', async () => {
     const w = setup(parent);
     w.carts['u-parent'] = [{ variantId: 'V1', quantity: 1 }];
-    const order = await w.service.checkout({ schoolId: 'SCH-A' } as never);
+    const order = await w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD' } as never);
     expect(w.orders[0].pickupCode).toMatch(/^\d{4}$/);
     expect(order.pickupCode).toBeNull();
   });
@@ -428,8 +439,8 @@ describe('Checkout numbers, pickup code and guarded stock (BR-STO-001.11, .16)',
     w.carts['u-other'] = [{ variantId: 'V2', quantity: 1 }];
     const buyer2 = new StoreService(w.prisma as never, request(other));
     const results = await Promise.allSettled([
-      w.service.checkout({ schoolId: 'SCH-A' } as never),
-      buyer2.checkout({ schoolId: 'SCH-A' } as never),
+      w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD' } as never),
+      buyer2.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD' } as never),
     ]);
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     const failed = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
@@ -441,7 +452,7 @@ describe('Checkout numbers, pickup code and guarded stock (BR-STO-001.11, .16)',
   it('the pre-check also answers 409 (it was 403)', async () => {
     const w = setup(parent);
     w.carts['u-parent'] = [{ variantId: 'V2', quantity: 3 }];
-    await expect(w.service.checkout({ schoolId: 'SCH-A' } as never)).rejects.toBeInstanceOf(ConflictException);
+    await expect(w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD' } as never)).rejects.toBeInstanceOf(ConflictException);
   });
 });
 
@@ -685,5 +696,173 @@ describe('Buyer notifications (FR-STO-001.11)', () => {
   it('does nothing for an order that no longer exists', async () => {
     const w = setup(sofia);
     await expect(notifyStoreOrderReady(w.prisma as never, 'nope')).resolves.toBe(false);
+  });
+});
+
+describe('Payment methods and the note (BR-STO-001.14; S16)', () => {
+  const NO_METHOD = 'No hay un método de pago disponible para ti en esta tienda.';
+  const cardOff = (w: ReturnType<typeof setup>) => {
+    w.prisma.school.findFirst.mockImplementation(async ({ where }: any) => ({
+      ...(where.id === 'SCH-A' ? { storeSettings: { status: 'OPEN', reopensAt: null, cardEnabled: false } } : null),
+    }));
+  };
+
+  it.each([
+    ['a guardian with card on', parent, true, ['CARD']],
+    ['a guardian with card off', parent, false, ['COUNTER']],
+    ['a teacher with card on', teacherUser, true, ['CARD', 'COUNTER']],
+    ['a teacher with card off', teacherUser, false, ['COUNTER']],
+    ['staff with card on', sofia, true, ['CARD', 'COUNTER']],
+    ['staff with card off', sofia, false, ['COUNTER']],
+  ])('offers %s: %j', async (_name, user, card, methods) => {
+    const w = setup(user);
+    if (!card) cardOff(w);
+    await expect(w.service.checkoutOptions('SCH-A')).resolves.toEqual({ methods });
+  });
+
+  it('a student gets 403 on the options and on checkout', async () => {
+    const w = setup(studentUser);
+    await expect(w.service.checkoutOptions('SCH-A')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD' } as never)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+  });
+
+  it('refuses a method that is not offered, and a body without one (409), and takes no stock', async () => {
+    const w = setup(parent);
+    w.carts['u-parent'] = [{ variantId: 'V1', quantity: 1 }];
+    await expect(w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'COUNTER' } as never)).rejects.toThrow(
+      new ConflictException(NO_METHOD),
+    );
+    await expect(w.service.checkout({ schoolId: 'SCH-A' } as never)).rejects.toThrow(new ConflictException(NO_METHOD));
+    await expect(w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'FAMILY_ACCOUNT' } as never)).rejects.toThrow(
+      NO_METHOD,
+    );
+    expect(w.stock.V1).toBe(4);
+    expect(w.orders).toHaveLength(0);
+    cardOff(w);
+    await expect(w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD' } as never)).rejects.toThrow(NO_METHOD);
+  });
+
+  it('creates the order with the chosen method', async () => {
+    const w = setup(teacherUser);
+    w.carts['u-teacher'] = [{ variantId: 'V1', quantity: 1 }];
+    const order = await w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'COUNTER' } as never);
+    expect(order).toMatchObject({ paymentMethod: 'COUNTER', paymentStatus: 'PENDING', status: 'PENDING' });
+  });
+
+  it('keeps the note trimmed up to 300 characters, empty as null, and refuses a longer one (400)', async () => {
+    const w = setup(parent);
+    const place = async (notes?: string) => {
+      w.carts['u-parent'] = [{ variantId: 'V1', quantity: 1 }];
+      return w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD', notes } as never);
+    };
+    await expect(place('  Talla para 4.º grado  ')).resolves.toMatchObject({ notes: 'Talla para 4.º grado' });
+    await expect(place('   ')).resolves.toMatchObject({ notes: null });
+    await expect(place(undefined)).resolves.toMatchObject({ notes: null });
+    await expect(place(` ${'x'.repeat(300)} `)).resolves.toMatchObject({ notes: 'x'.repeat(300) });
+    await expect(place('x'.repeat(301))).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('delivering a pay-at-pickup order marks it paid, and undoing the delivery puts it back to PENDING', () => {
+    const counter = { ...base, paymentMethod: 'COUNTER' as const, status: 'READY' as const };
+    const delivered = resolveTransition(counter, 'DELIVERED', ctx);
+    expect(delivered.patch).toEqual({ status: 'DELIVERED', deliveredAt: NOW, deliveredById: 'u-staff', paymentStatus: 'PAID' });
+    const undone = resolveTransition(
+      { ...counter, status: 'DELIVERED', paymentStatus: 'PAID', deliveredAt: NOW },
+      'READY',
+      ctx,
+    );
+    expect(undone.patch).toEqual({ status: 'READY', deliveredAt: null, deliveredById: null, paymentStatus: 'PENDING' });
+    // A card order's payment is untouched by delivery.
+    expect(resolveTransition({ ...base, status: 'READY' }, 'DELIVERED', ctx).patch.paymentStatus).toBeUndefined();
+  });
+});
+
+describe('Buyer cancel (BR-STO-001.10; S16)', () => {
+  it.each(['PENDING', 'CONFIRMED'])('cancels a %s order: stock back, no reason, buyer stamped', async (status) => {
+    const w = setup(parent);
+    const o = w.add({ schoolId: 'SCH-A', number: 3, status });
+    const done = await w.service.cancelMyOrder(o.id);
+    expect(done).toMatchObject({ status: 'CANCELLED', cancelledById: 'u-parent', paymentStatus: 'PENDING' });
+    expect(o.cancelledAt).toBeInstanceOf(Date);
+    expect(w.stock.V1).toBe(6);
+  });
+
+  it('marks a paid card order REFUNDED', async () => {
+    const w = setup(parent);
+    const o = w.add({ schoolId: 'SCH-A', number: 3, status: 'CONFIRMED', paymentStatus: 'PAID' });
+    await expect(w.service.cancelMyOrder(o.id)).resolves.toMatchObject({ paymentStatus: 'REFUNDED' });
+  });
+
+  it.each([
+    ['PROCESSING', 'El pedido ya está en preparación.'],
+    ['READY', 'El pedido ya está en preparación.'],
+    ['DELIVERED', DENIED],
+    ['CANCELLED', DENIED],
+  ])('refuses a %s order with 409 "%s" and leaves the stock', async (status, message) => {
+    const w = setup(parent);
+    const o = w.add({ schoolId: 'SCH-A', number: 3, status });
+    await expect(w.service.cancelMyOrder(o.id)).rejects.toThrow(new ConflictException(message));
+    expect(w.stock.V1).toBe(4);
+    expect(o.status).toBe(status);
+  });
+
+  it("another buyer's order and an unknown one are 404; a student is 403", async () => {
+    const w = setup(parent);
+    const mine = w.add({ schoolId: 'SCH-A', number: 3, userId: 'u-other' });
+    await expect(w.service.cancelMyOrder(mine.id)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(w.service.cancelMyOrder('nope')).rejects.toBeInstanceOf(NotFoundException);
+    const s = setup(studentUser);
+    const o = s.add({ schoolId: 'SCH-A', number: 1, userId: 'u-student' });
+    await expect(s.service.cancelMyOrder(o.id)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('works while the store is paused', async () => {
+    const w = setup(parent);
+    const o = w.add({ schoolId: 'SCH-A', number: 3 });
+    w.prisma.school.findFirst.mockImplementation(async () => ({ storeSettings: { status: 'PAUSED', reopensAt: null } }));
+    await expect(w.service.cancelMyOrder(o.id)).resolves.toMatchObject({ status: 'CANCELLED' });
+  });
+
+  it('a concurrent status change wins: the guarded update finds nothing and the stock stays', async () => {
+    const w = setup(parent);
+    const o = w.add({ schoolId: 'SCH-A', number: 3 });
+    w.prisma.storeOrder.updateMany.mockImplementationOnce(async () => ({ count: 0 }));
+    await expect(w.service.cancelMyOrder(o.id)).rejects.toThrow(new ConflictException(DENIED));
+    expect(w.stock.V1).toBe(4);
+  });
+
+  it('tells the store managers in-app only when notifyManagers is on, and not the buyer', async () => {
+    const w = setup(parent);
+    const o = w.add({ schoolId: 'SCH-A', number: 12 });
+    await w.service.cancelMyOrder(o.id);
+    expect(w.notifications).toEqual([
+      expect.objectContaining({
+        recipientId: 'u-staff',
+        type: 'STORE_ORDER_CANCELLED_BY_BUYER',
+        message: 'La familia canceló el pedido T-0012.',
+        relatedId: o.id,
+      }),
+    ]);
+    expect(w.push.sendToUser).not.toHaveBeenCalled();
+
+    const quiet = setup(parent);
+    quiet.prisma.storeOrder.findUnique.mockImplementationOnce(async () => ({
+      id: 'O1',
+      number: 1,
+      school: { organizationId: 'org-1', storeSettings: { name: 'T', notifyManagers: false }, storeManagers: [{ userId: 'u-staff' }] },
+    }));
+    await expect(notifyStoreOrderCancelledByBuyer(quiet.prisma as never, 'O1')).resolves.toBe(0);
+    expect(quiet.notifications).toHaveLength(0);
+  });
+
+  it('a failing manager notice never fails the cancel', async () => {
+    const w = setup(parent);
+    const o = w.add({ schoolId: 'SCH-A', number: 3 });
+    w.prisma.storeOrder.findUnique.mockImplementationOnce(async () => {
+      throw new Error('db down');
+    });
+    await expect(w.service.cancelMyOrder(o.id)).resolves.toMatchObject({ status: 'CANCELLED' });
   });
 });

@@ -14537,6 +14537,35 @@
         ]
       }
     },
+    "/api/v1/store/orders/{id}/cancel": {
+      "post": {
+        "operationId": "StoreController_cancelMyStoreOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cancel my own order while it is new (no reason)",
+        "tags": [
+          "store"
+        ]
+      }
+    },
     "/api/v1/store/orders/{id}": {
       "get": {
         "operationId": "StoreController_storeOrder",
@@ -14697,6 +14726,42 @@
           }
         ],
         "summary": "Clear cart",
+        "tags": [
+          "store"
+        ]
+      }
+    },
+    "/api/v1/store/checkout/options": {
+      "get": {
+        "operationId": "StoreController_storeCheckoutOptions",
+        "parameters": [
+          {
+            "name": "schoolId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreCheckoutOptions"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Payment methods offered to me in this store",
         "tags": [
           "store"
         ]
@@ -17448,9 +17513,42 @@
         "type": "object",
         "properties": {}
       },
+      "StorePaymentMethod": {
+        "type": "string",
+        "enum": [
+          "FAMILY_ACCOUNT",
+          "CARD",
+          "COUNTER"
+        ]
+      },
+      "StoreCheckoutOptions": {
+        "type": "object",
+        "properties": {
+          "methods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StorePaymentMethod"
+            }
+          }
+        },
+        "required": [
+          "methods"
+        ]
+      },
       "CheckoutStoreInput": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "notes": {
+            "type": "string"
+          },
+          "paymentMethod": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StorePaymentMethod"
+              }
+            ]
+          }
+        }
       },
       "ProcessStorePaymentInput": {
         "type": "object",
@@ -17556,6 +17654,9 @@
             "type": "boolean"
           },
           "useSchoolBranding": {
+            "type": "boolean"
+          },
+          "cardEnabled": {
             "type": "boolean"
           }
         }

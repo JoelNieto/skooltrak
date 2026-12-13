@@ -45,4 +45,10 @@ export class UpdateStoreSettingsInput {
   @IsOptional()
   @IsBoolean()
   useSchoolBranding?: boolean;
+
+  /** STO-001-S16 BR .14: card payments on or off; off leaves pay at pickup (and the family account, S09). */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  cardEnabled?: boolean;
 }

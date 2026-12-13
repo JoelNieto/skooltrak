@@ -206,10 +206,12 @@ import type {
   StartInboxInput,
   StartTeacherDirectInput,
   StoreBadge,
+  StoreCheckoutOptions,
   StoreControllerMyStoreCartParams,
   StoreControllerMyStoreOrdersParams,
   StoreControllerStoreCategoriesAdminParams,
   StoreControllerStoreCategoriesParams,
+  StoreControllerStoreCheckoutOptionsParams,
   StoreControllerStoreOrdersAdminParams,
   StoreControllerStoreProductsAdminParams,
   StoreControllerStoreProductsParams,
@@ -14514,6 +14516,40 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
   }
 
 /**
+ * @summary Cancel my own order while it is new (no reason)
+ */
+ storeControllerCancelMyStoreOrder<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ storeControllerCancelMyStoreOrder<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ storeControllerCancelMyStoreOrder<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  storeControllerCancelMyStoreOrder<TData = void>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/store/orders/${id}/cancel`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/store/orders/${id}/cancel`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/store/orders/${id}/cancel`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
  * @summary Order by id
  */
  storeControllerStoreOrder<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
@@ -14720,6 +14756,42 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
+    );
+  }
+
+/**
+ * @summary Payment methods offered to me in this store
+ */
+ storeControllerStoreCheckoutOptions<TData = StoreCheckoutOptions>(params: StoreControllerStoreCheckoutOptionsParams, options?: HttpClientBodyOptions): Observable<TData>;
+ storeControllerStoreCheckoutOptions<TData = StoreCheckoutOptions>(params: StoreControllerStoreCheckoutOptionsParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ storeControllerStoreCheckoutOptions<TData = StoreCheckoutOptions>(params: StoreControllerStoreCheckoutOptionsParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  storeControllerStoreCheckoutOptions<TData = StoreCheckoutOptions>(
+    params: StoreControllerStoreCheckoutOptionsParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/store/checkout/options`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/store/checkout/options`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/store/checkout/options`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
     );
   }
 

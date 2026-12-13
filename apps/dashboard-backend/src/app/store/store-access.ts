@@ -18,6 +18,9 @@ export const STORE_STUDENTS_CANT_BUY = 'Los estudiantes no pueden comprar en la 
 export const STORE_REOPEN_NOT_PAUSED = 'La tienda no está en pausa.';
 export const STORE_ORDER_NOT_PAYABLE = 'Este pedido no se puede pagar.';
 export const STORE_MANAGER_ROLES = ['STAFF', 'TEACHER'];
+/** STO-001-S16 BR .14 / .10. */
+export const STORE_NO_PAYMENT_METHOD = 'No hay un método de pago disponible para ti en esta tienda.';
+export const STORE_ORDER_IN_PREPARATION = 'El pedido ya está en preparación.';
 
 /** Orders that still need work from the school (BR-STO-001.2: they outlive a store that is switched off). */
 export const OPEN_ORDER_STATUSES: $Enums.StoreOrderStatus[] = ['PENDING', 'CONFIRMED', 'PROCESSING', 'READY'];
@@ -54,6 +57,18 @@ export function isStudentCaller(user: StoreCaller | undefined): boolean {
 /** STO-001-S07 BR .12: students browse but never buy (403). */
 export function assertCanBuy(user: StoreCaller | undefined): void {
   if (isStudentCaller(user)) throw new ForbiddenException(STORE_STUDENTS_CANT_BUY);
+}
+
+/**
+ * STO-001-S16 BR .14: the payment methods offered to the caller, in order. Card when the store has it on; pay at
+ * pickup always for teachers and staff, and for guardians only when card is off. (S09 adds the family account.)
+ */
+export function paymentMethodsFor(user: StoreCaller | undefined, cardEnabled: boolean): $Enums.StorePaymentMethod[] {
+  const methods: $Enums.StorePaymentMethod[] = [];
+  if (cardEnabled) methods.push('CARD');
+  const guardian = (user?.role ?? '').toUpperCase() === 'PARENT';
+  if (!guardian || !cardEnabled) methods.push('COUNTER');
+  return methods;
 }
 
 /** Admins (and anyone holding MANAGE_STORE) preview a store that families can't see yet. */

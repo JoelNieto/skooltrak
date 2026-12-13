@@ -12,6 +12,7 @@ import { UpdateStoreCategoryInput } from './dto/update-store-category.input';
 import { UpdateStoreOrderStatusInput } from './dto/update-store-order-status.input';
 import { UpdateStoreProductInput } from './dto/update-store-product.input';
 import { StoreProductAdminRow, StoreProductStats } from './entities/store-product.entity';
+import { StoreCheckoutOptions } from './entities/store-checkout-options.entity';
 import { StoreReopenState } from './entities/store-school-summary.entity';
 import { BOARD_STAGES, BoardStage } from './store-orders';
 import { UploadedPhoto } from './store-product-photo';
@@ -56,6 +57,13 @@ export class StoreController {
     return this.storeService.myOrders(schoolId);
   }
 
+  @Post('orders/:id/cancel')
+  @RequirePermissions(Perm.VIEW_STORE)
+  @ApiOperation({ summary: 'Cancel my own order while it is new (no reason)' })
+  cancelMyStoreOrder(@Param('id') id: string) {
+    return this.storeService.cancelMyOrder(id);
+  }
+
   @Get('orders/:id')
   @RequirePermissions(Perm.VIEW_STORE)
   @ApiOperation({ summary: 'Order by id' })
@@ -96,6 +104,14 @@ export class StoreController {
   @ApiOperation({ summary: 'Clear cart' })
   clearStoreCart(@Body() body: { schoolId: string }) {
     return this.storeService.clearCart(body.schoolId);
+  }
+
+  @Get('checkout/options')
+  @RequirePermissions(Perm.VIEW_STORE)
+  @ApiOperation({ summary: 'Payment methods offered to me in this store' })
+  @ApiOkResponse({ type: StoreCheckoutOptions })
+  storeCheckoutOptions(@Query('schoolId') schoolId: string) {
+    return this.storeService.checkoutOptions(schoolId);
   }
 
   @Post('checkout')

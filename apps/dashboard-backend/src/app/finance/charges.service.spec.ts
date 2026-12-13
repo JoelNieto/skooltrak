@@ -119,7 +119,9 @@ describe('ChargesService.searchStudents (FIN-001-S02 pickers)', () => {
 });
 
 describe('ChargesService.cancel (FR-FIN-001.8)', () => {
-  function cancelSetup(o: { cancelledAt?: Date | null; activeAllocations?: number; organizationId?: string } = {}) {
+  function cancelSetup(
+    o: { cancelledAt?: Date | null; activeAllocations?: number; organizationId?: string; order?: { status: string } } = {},
+  ) {
     const writes: { op: string; args: { where?: unknown; data?: unknown } }[] = [];
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue([]),
@@ -129,6 +131,7 @@ describe('ChargesService.cancel (FR-FIN-001.8)', () => {
           schoolId: 'SCH1',
           description: 'Matrícula',
           cancelledAt: o.cancelledAt ?? null,
+          storeOrderId: o.order ? 'ORD-1' : null,
           _count: { allocations: o.activeAllocations ?? 0 },
         }),
         update: jest.fn().mockImplementation((args) => {
@@ -136,6 +139,11 @@ describe('ChargesService.cancel (FR-FIN-001.8)', () => {
           return Promise.resolve({ id: 'ch-1', cancelledAt: args.data.cancelledAt, cancelReason: args.data.cancelReason });
         }),
       },
+      storeOrder: {
+        findUnique: jest.fn().mockResolvedValue({ status: o.order?.status, items: [{ variantId: 'V1', quantity: 2 }, { variantId: null, quantity: 1 }] }),
+        updateMany: jest.fn().mockImplementation((args) => (writes.push({ op: 'order.cancel', args }), Promise.resolve({ count: 1 }))),
+      },
+      storeProductVariant: { updateMany: jest.fn().mockImplementation((args) => (writes.push({ op: 'stock', args }), Promise.resolve({ count: 1 }))) },
       financeAuditLog: { create: jest.fn().mockImplementation((args) => (writes.push({ op: 'audit', args }), Promise.resolve({}))) },
     };
     const prisma = { $transaction: jest.fn().mockImplementation((fn) => fn(tx)) };
@@ -163,5 +171,66 @@ describe('ChargesService.cancel (FR-FIN-001.8)', () => {
     );
     await expect(cancelSetup().service.cancel(admin, 'org-1', 'ch-1', ' ')).rejects.toThrow(new BadRequestException(CANCEL_REASON_REQUIRED));
     await expect(cancelSetup({ organizationId: 'org-2' }).service.cancel(admin, 'org-1', 'ch-1', 'x')).rejects.toThrow(NotFoundException);
+  });
+});
+
+describe('ChargesService.cancel, store charges (STO-001-S09 BR .10)', () => {
+  function storeSetup(order: { status: string }, extra: { activeAllocations?: number } = {}) {
+    const writes: { op: string; args: { where?: unknown; data?: unknown } }[] = [];
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      charge: {
+        findUnique: jest.fn().mockResolvedValue({
+          organizationId: 'org-1',
+          schoolId: 'SCH1',
+          description: 'Tienda · T-0001 · Ana Pérez',
+          cancelledAt: null,
+          storeOrderId: 'ORD-1',
+          _count: { allocations: extra.activeAllocations ?? 0 },
+        }),
+        update: jest.fn().mockImplementation((args) => {
+          writes.push({ op: 'charge.update', args });
+          return Promise.resolve({ id: 'ch-1', cancelledAt: args.data.cancelledAt, cancelReason: args.data.cancelReason });
+        }),
+      },
+      storeOrder: {
+        findUnique: jest.fn().mockResolvedValue({ status: order.status, items: [{ variantId: 'V1', quantity: 2 }, { variantId: null, quantity: 1 }] }),
+        updateMany: jest.fn().mockImplementation((args) => (writes.push({ op: 'order.cancel', args }), Promise.resolve({ count: 1 }))),
+      },
+      storeProductVariant: { updateMany: jest.fn().mockImplementation((args) => (writes.push({ op: 'stock', args }), Promise.resolve({ count: 1 }))) },
+      financeAuditLog: { create: jest.fn().mockResolvedValue({}) },
+    };
+    const prisma = { $transaction: jest.fn().mockImplementation((fn) => fn(tx)) };
+    return { service: new ChargesService(prisma as never, {} as never), writes };
+  }
+
+  it('cancels the order with the finance reason and puts its stock back', async () => {
+    const { service, writes } = storeSetup({ status: 'PENDING' });
+    await service.cancel(admin, 'org-1', 'ch-1', 'Error');
+    expect(writes.find((w) => w.op === 'order.cancel')?.args).toMatchObject({
+      where: { id: 'ORD-1', status: 'PENDING' },
+      data: { status: 'CANCELLED', cancelledById: 'u-admin', cancelReason: 'Cargo anulado en Finanzas' },
+    });
+    expect(writes.filter((w) => w.op === 'stock').map((w) => w.args)).toEqual([
+      { where: { id: 'V1' }, data: { stock: { increment: 2 } } },
+    ]);
+  });
+
+  it('refuses when the order was already delivered, and cancels nothing', async () => {
+    const { service, writes } = storeSetup({ status: 'DELIVERED' });
+    await expect(service.cancel(admin, 'org-1', 'ch-1', 'Error')).rejects.toThrow(new ConflictException('El pedido de este cargo ya fue entregado.'));
+    expect(writes).toEqual([]);
+  });
+
+  it('leaves an order that is already cancelled alone', async () => {
+    const { service, writes } = storeSetup({ status: 'CANCELLED' });
+    await service.cancel(admin, 'org-1', 'ch-1', 'Error');
+    expect(writes.some((w) => w.op === 'order.cancel' || w.op === 'stock')).toBe(false);
+  });
+
+  it('a charge with a payment applied keeps its order', async () => {
+    const { service, writes } = storeSetup({ status: 'PENDING' }, { activeAllocations: 1 });
+    await expect(service.cancel(admin, 'org-1', 'ch-1', 'Error')).rejects.toThrow(new ConflictException(CHARGE_HAS_PAYMENTS));
+    expect(writes).toEqual([]);
   });
 });

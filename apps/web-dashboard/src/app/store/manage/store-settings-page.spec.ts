@@ -24,6 +24,7 @@ describe('StoreSettingsPage (STO-001-S02)', () => {
     pickupLocation: null,
     pickupHours: null,
     cardEnabled: true,
+    chargeToAccountEnabled: false,
     notifyManagers: true,
     useSchoolBranding: true,
     pauseMessage: null,
@@ -96,6 +97,24 @@ describe('StoreSettingsPage (STO-001-S02)', () => {
     expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toMatchObject({ pickupEnabled: false, classroomDeliveryEnabled: true });
     req.flush({ ...base, pickupEnabled: false, classroomDeliveryEnabled: true });
+  });
+
+  it('the family-account switch saves, with its help text (STO-001-S09)', async () => {
+    const fixture = await render(base);
+    const el = fixture.nativeElement as HTMLElement;
+    const toggle = el.querySelector('[data-testid="charge-to-account-enabled"]') as HTMLInputElement;
+    expect(toggle.checked).toBe(false);
+    expect(text(el)).toContain('Cargar a la cuenta familiar');
+    expect(text(el)).toContain('Las familias con cuenta en el colegio pagan después desde su estado de cuenta.');
+    toggle.click();
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    http.match((r) => r.url === '/api/v1/store/manage/slug-availability').forEach((r) => r.flush({ available: true }));
+    fixture.detectChanges();
+    button(el, 'Guardar cambios')!.click();
+    const req = http.expectOne('/api/v1/store/manage/schools/s1/settings');
+    expect(req.request.body).toMatchObject({ chargeToAccountEnabled: true });
+    req.flush({ ...base, chargeToAccountEnabled: true });
   });
 
   it('an open store offers Pausar and Ver como familia, not Abrir tienda or Reanudar', async () => {

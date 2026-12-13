@@ -1,10 +1,12 @@
 import { AuthUserContext } from '@/auth';
-import { ChargeSource, EnrollmentStatus } from '@generated/prisma';
+import { ChargeSource, EnrollmentStatus, Prisma } from '@generated/prisma';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { AccountsService } from './accounts.service';
 import { CreateChargeInput, CreateChargeResult } from './dto/create-charge.input';
 import { FinanceStudentHit } from './entities/finance.entity';
+import { moveStock } from '../store/store-orders';
+import { ORDER_CANCEL_REASON_FINANCE, STORE_ORDER_DELIVERED } from './store-charges';
 
 export const CHARGE_TARGET_REQUIRED = 'Indica un estudiante o un grupo, no ambos';
 export const STUDENT_NOT_IN_SCHOOL = 'El estudiante no pertenece a esta escuela';
@@ -162,12 +164,15 @@ export class ChargesService {
           schoolId: true,
           description: true,
           cancelledAt: true,
+          storeOrderId: true,
           _count: { select: { allocations: { where: { reversedAt: null } } } },
         },
       });
       if (!charge || charge.organizationId !== organizationId) throw new NotFoundException('Cargo no encontrado');
       if (charge.cancelledAt) throw new ConflictException(CHARGE_ALREADY_CANCELLED);
       if (charge._count.allocations > 0) throw new ConflictException(CHARGE_HAS_PAYMENTS);
+      // STO-001-S09: a store charge takes its order with it (stock back); a delivered order keeps its charge.
+      if (charge.storeOrderId) await this.cancelOrderOf(tx, charge.storeOrderId, user?.userId ?? null);
       const updated = await tx.charge.update({
         where: { id: chargeId },
         data: { cancelledAt: new Date(), cancelledById: user?.userId ?? null, cancelReason: reason },
@@ -186,5 +191,21 @@ export class ChargesService {
       });
       return { id: updated.id, cancelledAt: updated.cancelledAt!.toISOString(), cancelReason: updated.cancelReason! };
     });
+  }
+
+  /** STO-001-S09: cancels the store order of a cancelled charge, with the stock back. 409 once it was delivered. */
+  private async cancelOrderOf(tx: Prisma.TransactionClient, orderId: string, userId: string | null): Promise<void> {
+    const order = await tx.storeOrder.findUnique({
+      where: { id: orderId },
+      select: { status: true, items: { select: { variantId: true, quantity: true } } },
+    });
+    if (!order || order.status === 'CANCELLED') return;
+    if (order.status === 'DELIVERED') throw new ConflictException(STORE_ORDER_DELIVERED);
+    const { count } = await tx.storeOrder.updateMany({
+      where: { id: orderId, status: order.status },
+      data: { status: 'CANCELLED', cancelledAt: new Date(), cancelledById: userId, cancelReason: ORDER_CANCEL_REASON_FINANCE },
+    });
+    if (count === 0) throw new ConflictException(STORE_ORDER_DELIVERED);
+    await moveStock(tx, 'give', order.items);
   }
 }

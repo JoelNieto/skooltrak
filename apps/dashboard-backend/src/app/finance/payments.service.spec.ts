@@ -65,7 +65,7 @@ const receiptRow = {
   ],
 };
 
-function setup(o: { taken?: boolean; account?: unknown } = {}) {
+function setup(o: { taken?: boolean; account?: unknown; store?: boolean } = {}) {
   const writes: { op: string; args: unknown }[] = [];
   const log = (op: string) => jest.fn().mockImplementation((args) => (writes.push({ op, args }), Promise.resolve({ id: 'pay-1' })));
   const tx = {
@@ -76,11 +76,12 @@ function setup(o: { taken?: boolean; account?: unknown } = {}) {
     payment: { findFirst: jest.fn().mockResolvedValue(o.taken ? { id: 'old' } : null), create: log('payment.create') },
     charge: {
       findMany: jest.fn().mockResolvedValue([
-        { id: 'matricula', accountId: 'A1', netAmount: d(150), paidAmount: d(0), dueDate: new Date('2026-11-16T00:00:00Z'), cancelledAt: null },
+        { id: 'matricula', accountId: 'A1', netAmount: d(150), paidAmount: d(0), dueDate: new Date('2026-11-16T00:00:00Z'), cancelledAt: null, storeOrderId: o.store ? 'ORD-1' : null },
         { id: 'marzo', accountId: 'A1', netAmount: d(285), paidAmount: d(0), dueDate: new Date('2027-03-05T00:00:00Z'), cancelledAt: null },
       ]),
       update: log('charge.update'),
     },
+    storeOrder: { updateMany: log('storeOrder.updateMany') },
     creditEntry: { create: log('creditEntry.create') },
     familyAccount: { update: log('familyAccount.update') },
     financeAuditLog: { create: log('audit') },
@@ -204,8 +205,42 @@ describe('PaymentsService.receipt (FR-FIN-001.15)', () => {
   });
 });
 
+describe('PaymentsService.register, store charges (STO-001-S09 BR .15)', () => {
+  it('marks the store order PAID once its charge is fully paid, and leaves the others alone', async () => {
+    const { service, tx, writes } = setup({ store: true });
+    // The charge reads fully paid after the allocation.
+    tx.charge.findMany.mockResolvedValueOnce([
+      { id: 'matricula', accountId: 'A1', netAmount: d(150), paidAmount: d(0), dueDate: new Date('2026-11-16T00:00:00Z'), cancelledAt: null },
+      { id: 'marzo', accountId: 'A1', netAmount: d(285), paidAmount: d(0), dueDate: new Date('2027-03-05T00:00:00Z'), cancelledAt: null },
+    ]);
+    tx.charge.findMany.mockResolvedValueOnce([{ storeOrderId: 'ORD-1', netAmount: d(150), paidAmount: d(150), cancelledAt: null }]);
+    await service.register(admin, 'org-1', input);
+    const updates = writes.filter((w) => w.op === 'storeOrder.updateMany').map((w) => w.args);
+    expect(updates).toEqual([
+      { where: { id: 'ORD-1', paymentMethod: 'FAMILY_ACCOUNT', status: { not: 'CANCELLED' } }, data: { paymentStatus: 'PAID' } },
+    ]);
+  });
+
+  it('keeps the store order PENDING on a partial payment', async () => {
+    const { service, tx, writes } = setup({ store: true });
+    tx.charge.findMany.mockResolvedValueOnce([
+      { id: 'matricula', accountId: 'A1', netAmount: d(150), paidAmount: d(0), dueDate: new Date('2026-11-16T00:00:00Z'), cancelledAt: null },
+      { id: 'marzo', accountId: 'A1', netAmount: d(285), paidAmount: d(0), dueDate: new Date('2027-03-05T00:00:00Z'), cancelledAt: null },
+    ]);
+    tx.charge.findMany.mockResolvedValueOnce([{ storeOrderId: 'ORD-1', netAmount: d(150), paidAmount: d(50), cancelledAt: null }]);
+    await service.register(admin, 'org-1', input);
+    expect(writes.find((w) => w.op === 'storeOrder.updateMany')?.args).toMatchObject({ data: { paymentStatus: 'PENDING' } });
+  });
+
+  it('touches no order for charges that have none', async () => {
+    const { service, writes } = setup();
+    await service.register(admin, 'org-1', input);
+    expect(writes.some((w) => w.op === 'storeOrder.updateMany')).toBe(false);
+  });
+});
+
 describe('PaymentsService.voidPayment (FR-FIN-001.16)', () => {
-  function voidSetup(o: { status?: string; method?: string; creditBalance?: number; credit?: number } = {}) {
+  function voidSetup(o: { status?: string; method?: string; creditBalance?: number; credit?: number; store?: boolean; storePaid?: number } = {}) {
     const writes: { op: string; args: unknown }[] = [];
     const log = (op: string) => jest.fn().mockImplementation((args) => (writes.push({ op, args }), Promise.resolve({})));
     const tx = {
@@ -230,7 +265,13 @@ describe('PaymentsService.voidPayment (FR-FIN-001.16)', () => {
         update: log('payment.update'),
       },
       paymentAllocation: { updateMany: log('allocations.reverse') },
-      charge: { update: log('charge.update') },
+      charge: {
+        update: log('charge.update'),
+        findMany: jest.fn().mockResolvedValue(
+          o.store ? [{ storeOrderId: 'ORD-1', netAmount: d(150), paidAmount: d(o.storePaid ?? 0), cancelledAt: null }] : [],
+        ),
+      },
+      storeOrder: { updateMany: log('storeOrder.updateMany') },
       creditEntry: { create: log('creditEntry.create') },
       familyAccount: { update: log('familyAccount.update') },
       financeAuditLog: { create: log('audit') },
@@ -267,6 +308,15 @@ describe('PaymentsService.voidPayment (FR-FIN-001.16)', () => {
     // The receipt keeps its lines and says who voided it.
     expect(receipt).toMatchObject({ status: 'VOIDED', voidedBy: 'Admin E2E', voidReason: 'Duplicado' });
     expect(receipt.lines).toHaveLength(2);
+  });
+
+  it('puts the store order back to PENDING when the voided payment leaves its charge unpaid (STO-001-S09 BR .15)', async () => {
+    const { service, writes } = voidSetup({ store: true, storePaid: 0 });
+    await service.voidPayment(admin, 'org-1', 'pay-1', 'Duplicado');
+    expect(writes.find((w) => w.op === 'storeOrder.updateMany')?.args).toEqual({
+      where: { id: 'ORD-1', paymentMethod: 'FAMILY_ACCOUNT', status: { not: 'CANCELLED' } },
+      data: { paymentStatus: 'PENDING' },
+    });
   });
 
   it('records a mock refund for card payments', async () => {

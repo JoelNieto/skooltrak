@@ -231,6 +231,7 @@ function world() {
       slug: 'a',
       timezone: 'America/Panama',
       currencyCode: 'USD',
+      currentYear: 2026,
       storeSettings: {
         status: 'OPEN',
         reopensAt: null,
@@ -280,6 +281,8 @@ function world() {
   ];
   const orders: Order[] = [];
   const notifications: any[] = [];
+  // STO-001-S09: the finance side of the family account (charges and their payments).
+  const charges: any[] = [];
   let n = 0;
   const add = (o: Partial<Order> & { schoolId: string; number: number }): Order => {
     const row: Order = {
@@ -347,7 +350,31 @@ function world() {
         const s = schools[where.id];
         return s && s.organizationId === where.organizationId ? s : null;
       }),
+      findFirstOrThrow: jest.fn(async ({ where }: any) => {
+        const s = schools[where.id];
+        if (!s || s.organizationId !== where.organizationId) throw new Error('no school');
+        return s;
+      }),
     },
+    charge: {
+      create: jest.fn(async ({ data }: any) => {
+        const row = { id: `CH${charges.length + 1}`, allocations: 0, cancelledAt: null, cancelReason: null, ...data };
+        charges.push(row);
+        return { id: row.id };
+      }),
+      findUnique: jest.fn(async ({ where }: any) => charges.find((c) => c.storeOrderId === where.storeOrderId) ?? null),
+      findUniqueOrThrow: jest.fn(async ({ where }: any) => {
+        const c = charges.find((x) => x.id === where.id);
+        return { ...c, _count: { allocations: c.allocations } };
+      }),
+      update: jest.fn(async ({ where, data }: any) => Object.assign(charges.find((c) => c.id === where.id), data)),
+    },
+    familyAccount: {
+      findFirst: jest.fn(async ({ where }: any) =>
+        where.organizationId === 'org-1' && where.schoolId === 'SCH-A' && ['A-FAM', 'A-OTHER'].includes(where.id) ? { id: where.id } : null,
+      ),
+    },
+    financeAuditLog: { create: jest.fn(async () => ({})) },
     storeManager: {
       count: jest.fn(async ({ where }: any) =>
         managers.filter((m) => m.schoolId === where.schoolId && m.userId === where.userId).length,
@@ -436,7 +463,7 @@ function world() {
       return [{ orderSequence: sequence[schoolId] }];
     }),
   };
-  return { prisma, orders, add, stock, carts, notifications, managers, sequence, variants, students };
+  return { prisma, orders, add, stock, carts, notifications, managers, sequence, variants, students, charges, schools };
 }
 
 const request = (user: unknown) => ({ user }) as never;
@@ -1123,5 +1150,168 @@ describe('Buyer cancel (BR-STO-001.10; S16)', () => {
       throw new Error('db down');
     });
     await expect(w.service.cancelMyOrder(o.id)).resolves.toMatchObject({ status: 'CANCELLED' });
+  });
+});
+
+
+/** STO-001-S09: charge to the family account. */
+describe('Charge to the family account (BR-STO-001.14, .15, .10; S09)', () => {
+  const FAMILY = { chargeToAccountEnabled: true };
+  const withFamily = (user: unknown, accounts: Record<string, string> = { 'S-ANA': 'A-FAM', 'S-BETO': 'A-FAM' }) => {
+    const w = setup(user);
+    w.schools['SCH-A'].storeSettings = { ...w.schools['SCH-A'].storeSettings, ...FAMILY };
+    w.students.push({
+      id: 'S-BETO',
+      firstName: 'Beto',
+      fatherName: 'Pérez',
+      schoolId: 'SCH-A',
+      enrollmentStatus: 'ACTIVE',
+      classGroupId: 'G1',
+      classGroup: { name: '7°A' },
+      parentUserIds: ['u-parent'],
+    });
+    const finance = { accountsOf: jest.fn(async (_s: string, ids: string[]) => new Map(ids.filter((i) => accounts[i]).map((i) => [i, accounts[i]]))) };
+    const service = new StoreService(w.prisma as never, request(user), w.push as never, undefined, finance as never);
+    return { ...w, service, finance };
+  };
+  const bothChildren = [
+    { studentId: 'S-ANA', method: 'PICKUP' },
+    { studentId: 'S-BETO', method: 'PICKUP' },
+  ];
+  const cartBoth = (w: { carts: Record<string, any[]> }) => {
+    w.carts['u-parent'] = [
+      { variantId: 'V1', quantity: 1, studentId: 'S-ANA' },
+      { variantId: 'V1', quantity: 2, studentId: 'S-BETO' },
+    ];
+  };
+
+  it('offers the family account first to a guardian when every child of the cart has an account', async () => {
+    const w = withFamily(parent);
+    cartBoth(w);
+    await expect(w.service.checkoutOptions('SCH-A')).resolves.toMatchObject({
+      methods: ['FAMILY_ACCOUNT', 'CARD'],
+      familyAccountUnavailable: null,
+    });
+    expect(w.finance.accountsOf).toHaveBeenCalledWith('SCH-A', ['S-ANA', 'S-BETO']);
+  });
+
+  it('does not offer it when a child has no account, and names the child', async () => {
+    const w = withFamily(parent, { 'S-ANA': 'A-FAM' });
+    cartBoth(w);
+    await expect(w.service.checkoutOptions('SCH-A')).resolves.toMatchObject({
+      methods: ['CARD'],
+      familyAccountUnavailable: 'Cuenta familiar no está disponible: Beto Pérez no tiene cuenta en este colegio.',
+    });
+    // And checkout answers 409 with the same reason, taking no stock.
+    await expect(w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'FAMILY_ACCOUNT', deliveries: bothChildren } as never)).rejects.toThrow(
+      new ConflictException('Cuenta familiar no está disponible: Beto Pérez no tiene cuenta en este colegio.'),
+    );
+    expect(w.stock.V1).toBe(4);
+    expect(w.charges).toHaveLength(0);
+  });
+
+  it('is off by default, and never offered to teachers or staff', async () => {
+    const off = setup(parent);
+    off.carts['u-parent'] = [{ variantId: 'V1', quantity: 1, studentId: 'S-ANA' }];
+    await expect(off.service.checkoutOptions('SCH-A')).resolves.toMatchObject({ methods: ['CARD'], familyAccountUnavailable: null });
+    for (const user of [teacherUser, sofia]) {
+      const w = withFamily(user);
+      const options = await w.service.checkoutOptions('SCH-A');
+      expect(options.methods).not.toContain('FAMILY_ACCOUNT');
+      expect(options.methods).toContain('COUNTER');
+    }
+  });
+
+  it('offers pay at pickup to a guardian only when neither card nor the family account applies', async () => {
+    const w = withFamily(parent);
+    w.schools['SCH-A'].storeSettings.cardEnabled = false;
+    cartBoth(w);
+    await expect(w.service.checkoutOptions('SCH-A')).resolves.toMatchObject({ methods: ['FAMILY_ACCOUNT'] });
+    const missing = withFamily(parent, {});
+    missing.schools['SCH-A'].storeSettings.cardEnabled = false;
+    cartBoth(missing);
+    await expect(missing.service.checkoutOptions('SCH-A')).resolves.toMatchObject({ methods: ['COUNTER'] });
+  });
+
+  it('creates one charge per order on the child account, in the checkout transaction', async () => {
+    const w = withFamily(parent, { 'S-ANA': 'A-FAM', 'S-BETO': 'A-OTHER' });
+    cartBoth(w);
+    const { orders } = await w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'FAMILY_ACCOUNT', deliveries: bothChildren } as never);
+    expect(orders.map((o) => [o.numberLabel, o.paymentMethod, o.paymentStatus])).toEqual([
+      ['T-0001', 'FAMILY_ACCOUNT', 'PENDING'],
+      ['T-0002', 'FAMILY_ACCOUNT', 'PENDING'],
+    ]);
+    expect(w.charges).toEqual([
+      expect.objectContaining({
+        organizationId: 'org-1',
+        schoolId: 'SCH-A',
+        accountId: 'A-FAM',
+        studentId: null,
+        source: 'STORE_ORDER',
+        description: 'Tienda · T-0001 · Ana Pérez',
+        grossAmount: 10,
+        netAmount: 10,
+        year: 2026,
+        storeOrderId: orders[0].id,
+        createdById: 'u-parent',
+      }),
+      expect.objectContaining({ accountId: 'A-OTHER', description: 'Tienda · T-0002 · Beto Pérez', netAmount: 20, storeOrderId: orders[1].id }),
+    ]);
+    expect(w.charges[0].dueDate.toISOString().slice(0, 10)).toBe(new Date(orders[0].createdAt).toLocaleDateString('en-CA', { timeZone: 'America/Panama' }));
+    expect(w.stock.V1).toBe(1);
+  });
+
+  it('a stock failure creates no charge', async () => {
+    const w = withFamily(parent);
+    w.carts['u-parent'] = [
+      { variantId: 'V1', quantity: 3, studentId: 'S-ANA' },
+      { variantId: 'V1', quantity: 3, studentId: 'S-BETO' },
+    ];
+    await expect(w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'FAMILY_ACCOUNT', deliveries: bothChildren } as never)).rejects.toBeInstanceOf(ConflictException);
+    expect(w.charges).toHaveLength(0);
+    expect(w.orders).toHaveLength(0);
+  });
+
+  it("a charge can't land on another organization's account", async () => {
+    const w = withFamily(parent, { 'S-ANA': 'A-FOREIGN' });
+    w.carts['u-parent'] = [{ variantId: 'V1', quantity: 1, studentId: 'S-ANA' }];
+    await expect(
+      w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'FAMILY_ACCOUNT', deliveries: toAna } as never),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(w.charges).toHaveLength(0);
+  });
+
+  const placed = async (w: ReturnType<typeof withFamily>) => {
+    cartBoth(w);
+    const { orders } = await w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'FAMILY_ACCOUNT', deliveries: bothChildren } as never);
+    return orders;
+  };
+
+  it('the buyer cancelling a Nuevo order cancels its unpaid charge and puts the stock back', async () => {
+    const w = withFamily(parent);
+    const [ana] = await placed(w);
+    await w.service.cancelMyOrder(ana.id);
+    expect(w.charges[0]).toMatchObject({ cancelledAt: expect.any(Date), cancelledById: 'u-parent', cancelReason: 'Pedido cancelado por la familia' });
+    expect(w.charges[1].cancelledAt).toBeNull();
+    expect(w.stock.V1).toBe(2);
+  });
+
+  it('a manager cancelling carries the reason to the charge; a paid charge refuses with 409', async () => {
+    const w = withFamily(parent);
+    const [ana, beto] = await placed(w);
+    const manager = new StoreService(w.prisma as never, request(admin));
+    await manager.updateOrderStatus({ orderId: beto.id, status: 'CANCELLED', reason: 'Sin stock real' } as never);
+    expect(w.charges[1]).toMatchObject({ cancelReason: 'Sin stock real', cancelledById: 'u-admin' });
+
+    w.charges[0].allocations = 1;
+    await expect(manager.updateOrderStatus({ orderId: ana.id, status: 'CANCELLED', reason: 'Sin stock real' } as never)).rejects.toThrow(
+      new ConflictException('No se puede cancelar: el cargo ya fue pagado.'),
+    );
+    expect(w.charges[0].cancelledAt).toBeNull();
+  });
+
+  it('an unpaid family-account order is delivered normally and stays PENDING', () => {
+    const order = { ...base, paymentMethod: 'FAMILY_ACCOUNT' as const, status: 'READY' as const };
+    expect(resolveTransition(order, 'DELIVERED', ctx).patch).toEqual({ status: 'DELIVERED', deliveredAt: NOW, deliveredById: 'u-staff' });
   });
 });

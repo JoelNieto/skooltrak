@@ -81,19 +81,33 @@ export function canPayOrder(o: BuyerOrderPayment): boolean {
   );
 }
 
+/** STO-001-S09: an order charged to the family account that still owes: the buyer pays it in Estado de cuenta. */
+export function isChargedToAccount(o: BuyerOrderPayment): boolean {
+  return o.paymentMethod === 'FAMILY_ACCOUNT' && o.paymentStatus === 'PENDING' && o.status !== 'CANCELLED';
+}
+
+/** Where the family pays what the store charged to its account (STO-001-S09). */
+export const FAMILY_ACCOUNT_STATEMENT_LINK = '/parent/finances';
+
 /** The buyer's wording for the payment of an order (STO-001-S16 FR .19). */
 export function buyerPaymentText(o: BuyerOrderPayment): string {
   if (o.paymentStatus === 'PAID') return 'Pagado';
   if (o.paymentStatus === 'REFUNDED') return 'Reembolsado';
   if (o.status === 'CANCELLED') return 'Sin cobro';
+  if (isChargedToAccount(o)) return 'Cargado a tu cuenta familiar';
   if (o.paymentMethod === 'COUNTER') return 'Pagas al retirar';
   return 'Pago pendiente';
+}
+
+/** The back office's wording for the payment of an order; a family-account order that owes reads as its charge (STO-001-S09). */
+export function managerPaymentText(o: BuyerOrderPayment): string {
+  return isChargedToAccount(o) ? 'Cargo pendiente en cuenta familiar' : PAYMENT_STATUS_LABEL[o.paymentStatus];
 }
 
 export function buyerPaymentTone(o: BuyerOrderPayment): StatusToneName {
   if (o.paymentStatus === 'PAID') return 'success';
   if (o.paymentStatus === 'REFUNDED' || o.status === 'CANCELLED') return 'neutral';
-  if (o.paymentMethod === 'COUNTER') return 'info';
+  if (o.paymentMethod === 'COUNTER' || isChargedToAccount(o)) return 'info';
   return 'warning';
 }
 

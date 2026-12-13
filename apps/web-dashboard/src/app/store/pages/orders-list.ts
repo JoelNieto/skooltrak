@@ -10,6 +10,8 @@ import {
   buyerStatusText,
   buyerPaymentTone,
   canPayOrder,
+  FAMILY_ACCOUNT_STATEMENT_LINK,
+  isChargedToAccount,
   deliveryText,
   formatMoney,
   isOpenOrder,
@@ -134,6 +136,9 @@ type OrdersTab = 'open' | 'past';
                             Pagar
                           </button>
                         }
+                        @if (charged(o)) {
+                          <a [routerLink]="statementLink" class="link link-primary" data-testid="view-statement">Ver estado de cuenta</a>
+                        }
                         <a [routerLink]="[o.id]" class="link link-primary">Detalle</a>
                       </div>
                     </td>
@@ -213,6 +218,8 @@ export default class OrdersList {
   protected paymentText = buyerPaymentText;
   protected paymentTone = buyerPaymentTone;
   protected canPay = canPayOrder;
+  protected charged = isChargedToAccount;
+  protected readonly statementLink = FAMILY_ACCOUNT_STATEMENT_LINK;
 
   /** The same mock payment as the checkout (BR .19 is enforced by the API). */
   protected pay(order: StoreOrderDetail) {

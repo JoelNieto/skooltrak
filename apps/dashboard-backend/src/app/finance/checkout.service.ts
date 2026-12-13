@@ -10,6 +10,7 @@ import { CheckoutResult } from './entities/payments.entity';
 import { ACCOUNT_DENIED } from './finance-access';
 import { PAYMENT_PROVIDER, PaymentProvider } from './payment-provider';
 import { PaymentsService } from './payments.service';
+import { syncStoreOrderPayment } from './store-charges';
 
 export const CARD_EXPIRED = 'La tarjeta está vencida';
 export const IDEMPOTENCY_KEY_TAKEN = 'Este intento de pago ya fue usado';
@@ -142,6 +143,7 @@ export class CheckoutService {
         for (const l of lines) {
           await tx.charge.update({ where: { id: l.chargeId }, data: { paidAmount: { increment: fromCents(l.amount) } } });
         }
+        await syncStoreOrderPayment(tx, chargeIds);
         await audit('PAYMENT_CREATE', {
           accountId: account.id,
           method: PaymentMethod.CARD,

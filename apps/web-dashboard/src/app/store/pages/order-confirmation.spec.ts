@@ -25,6 +25,13 @@ describe('OrderConfirmation (STO-001-S16)', () => {
     expect(nextSteps({ paymentMethod: 'CARD', paymentStatus: 'PENDING', pickup: null })).toEqual([]);
   });
 
+  it('tells a family-account order was charged and where to pay it (STO-001-S09)', () => {
+    expect(nextSteps({ paymentMethod: 'FAMILY_ACCOUNT', paymentStatus: 'PENDING', pickup, deliveryMethod: 'CLASSROOM' })).toEqual([
+      'Lo entregamos en su salón cuando esté listo.',
+      'Se cargó a tu cuenta familiar. Puedes pagarlo desde Estado de cuenta.',
+    ]);
+  });
+
   it('a classroom order is delivered in the classroom, not picked up', () => {
     expect(nextSteps({ paymentMethod: 'CARD', paymentStatus: 'PAID', pickup, deliveryMethod: 'CLASSROOM' })).toEqual([
       'Lo entregamos en su salón cuando esté listo.',

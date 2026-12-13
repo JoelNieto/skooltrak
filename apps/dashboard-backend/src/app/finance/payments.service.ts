@@ -10,6 +10,7 @@ import { FinancePaymentList, FinancePaymentSummary, PaymentReceipt } from './ent
 import { ACCOUNT_DENIED, FINANCE_DENIED, isFinanceStaff } from './finance-access';
 import { AllocationError, planAllocation, receiptNumber } from './payment-allocation';
 import { PAYMENT_PROVIDER, PaymentProvider } from './payment-provider';
+import { syncStoreOrderPayment } from './store-charges';
 
 export const REFERENCE_TAKEN = 'Referencia ya registrada';
 export const REFERENCE_REQUIRED = 'La referencia es obligatoria';
@@ -175,6 +176,7 @@ export class PaymentsService {
       for (const a of plan.allocations) {
         await tx.charge.update({ where: { id: a.chargeId }, data: { paidAmount: { increment: fromCents(a.amount) } } });
       }
+      await syncStoreOrderPayment(tx, plan.allocations.map((a) => a.chargeId));
       if (plan.credit > 0) {
         await tx.creditEntry.create({
           data: {
@@ -269,6 +271,7 @@ export class PaymentsService {
       for (const a of payment.allocations) {
         await tx.charge.update({ where: { id: a.chargeId }, data: { paidAmount: { decrement: fromCents(cents(a.amount)) } } });
       }
+      await syncStoreOrderPayment(tx, chargeIds);
       if (credit > 0) {
         await tx.creditEntry.create({
           data: {

@@ -24,6 +24,7 @@ describe('Checkout (STO-001-S16, S08)', () => {
   const beto = { id: 'beto', firstName: 'Beto', classGroupName: '7°A E2E', deliveryMethods: ['CLASSROOM', 'PICKUP'] };
   const options = (over: Record<string, unknown> = {}) => ({
     methods: ['CARD'],
+    familyAccountUnavailable: null,
     children: [ana],
     canBuyForMe: false,
     selfDeliveryMethods: [],
@@ -112,6 +113,31 @@ describe('Checkout (STO-001-S16, S08)', () => {
     expect(el.querySelector('[data-testid="method-COUNTER"]')?.textContent).toContain('Pagar al retirar');
     expect(label(el)).toContain('Confirmar pedido · USD 20.00');
     expect(el.querySelector('[data-testid="simulate-fail"]')).toBeNull();
+  });
+
+  it('offers "Cargar a mi cuenta familiar" first and chosen, and confirms with "Confirmar pedido" (STO-001-S09)', async () => {
+    const { fixture, el } = await render({ methods: ['FAMILY_ACCOUNT', 'CARD'] });
+    const methods = Array.from(el.querySelectorAll('[data-testid^="method-"]')).map((m) => m.getAttribute('data-testid'));
+    expect(methods).toEqual(['method-FAMILY_ACCOUNT', 'method-CARD']);
+    expect(el.querySelector('[data-testid="method-FAMILY_ACCOUNT"]')?.textContent).toContain('Cargar a mi cuenta familiar');
+    expect(el.querySelector('[data-testid="method-FAMILY_ACCOUNT"]')?.textContent).toContain('Se carga a tu cuenta familiar.');
+    expect((el.querySelector('[data-testid="method-FAMILY_ACCOUNT"] input') as HTMLInputElement).checked).toBe(true);
+    expect(label(el)).toContain('Confirmar pedido · USD 20.00');
+    expect(el.querySelector('[data-testid="simulate-fail"]')).toBeNull();
+    submit(el).click();
+    const checkout = http.expectOne('/api/v1/store/checkout');
+    expect(checkout.request.body).toMatchObject({ paymentMethod: 'FAMILY_ACCOUNT' });
+    checkout.flush({ orders: [{ id: 'o7' }] });
+    await settle(fixture);
+    http.expectNone('/api/v1/store/payments/process');
+    expect(navigate.mock.calls[0][1]).toMatchObject({ queryParams: { ids: 'o7' } });
+  });
+
+  it('says why the family account is not offered when a child has no account', async () => {
+    const reason = 'Cuenta familiar no está disponible: Beto Pérez no tiene cuenta en este colegio.';
+    const { el } = await render({ familyAccountUnavailable: reason });
+    expect(el.querySelector('[data-testid="checkout-family-unavailable"]')?.textContent).toContain(reason);
+    expect(el.querySelector('[data-testid="method-FAMILY_ACCOUNT"]')).toBeNull();
   });
 
   it('a teacher chooses between the two, and the button follows the choice', async () => {

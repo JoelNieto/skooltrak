@@ -2,12 +2,14 @@ import {
   articlesText,
   buyerPaymentText,
   canPayOrder,
+  isChargedToAccount,
   isNewOrder,
   isOpenOrder,
   formatMoney,
   isSoldOut,
   itemLineText,
   labelForText,
+  managerPaymentText,
   matchesProductFilter,
   ORDER_STATUS_LABEL,
   orderNumberLabel,
@@ -86,6 +88,21 @@ describe('store-format buyer orders (STO-001-S16)', () => {
     expect(buyerPaymentText(o({ paymentMethod: 'COUNTER' }))).toBe('Pagas al retirar');
     expect(buyerPaymentText(o({ paymentStatus: 'REFUNDED', status: 'CANCELLED' }))).toBe('Reembolsado');
     expect(buyerPaymentText(o({ status: 'CANCELLED' }))).toBe('Sin cobro');
+  });
+
+  it('words a family-account order as its charge until it is paid (STO-001-S09)', () => {
+    const family = (over: Record<string, unknown> = {}) => o({ paymentMethod: 'FAMILY_ACCOUNT', ...over });
+    expect(buyerPaymentText(family())).toBe('Cargado a tu cuenta familiar');
+    expect(buyerPaymentText(family({ paymentStatus: 'PAID' }))).toBe('Pagado');
+    expect(buyerPaymentText(family({ status: 'CANCELLED' }))).toBe('Sin cobro');
+    expect(isChargedToAccount(family())).toBe(true);
+    expect(isChargedToAccount(family({ paymentStatus: 'PAID' }))).toBe(false);
+    expect(isChargedToAccount(o({}))).toBe(false);
+    // Never Pagar: the family pays it in Estado de cuenta.
+    expect(canPayOrder(family())).toBe(false);
+    expect(managerPaymentText(family())).toBe('Cargo pendiente en cuenta familiar');
+    expect(managerPaymentText(family({ paymentStatus: 'PAID' }))).toBe('Pagado');
+    expect(managerPaymentText(o({}))).toBe('Pendiente');
   });
 
   it('offers Pagar only to an unpaid card order that is neither cancelled nor delivered', () => {

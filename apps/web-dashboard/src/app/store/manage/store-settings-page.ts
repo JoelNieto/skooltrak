@@ -192,6 +192,20 @@ const STATUS_TONE: Record<StoreStatus, BadgeTone> = {
                   />
                 </ui-field>
               }
+              <label class="flex items-start gap-3 text-sm text-ink-strong">
+                <input
+                  type="checkbox"
+                  uiToggle
+                  role="switch"
+                  data-testid="charge-to-account-enabled"
+                  [checked]="chargeToAccountEnabled()"
+                  (change)="chargeToAccountEnabled.set($any($event.target).checked)"
+                />
+                <span>
+                  <span class="block">Cargar a la cuenta familiar</span>
+                  <span class="block text-xs text-ink-muted">Las familias con cuenta en el colegio pagan después desde su estado de cuenta.</span>
+                </span>
+              </label>
               <p class="text-sm text-ink-muted">Las familias pagan con tarjeta al hacer el pedido.</p>
             </div>
           </section>
@@ -278,6 +292,7 @@ export default class StoreSettingsPage {
   protected readonly pickupHours = signal('');
   protected readonly pickupEnabled = signal(true);
   protected readonly classroomDeliveryEnabled = signal(false);
+  protected readonly chargeToAccountEnabled = signal(false);
   protected readonly notifyManagers = signal(true);
   protected readonly useSchoolBranding = signal(true);
 
@@ -303,6 +318,7 @@ export default class StoreSettingsPage {
       this.pickupHours().trim() !== (v.pickupHours ?? '') ||
       this.pickupEnabled() !== v.pickupEnabled ||
       this.classroomDeliveryEnabled() !== v.classroomDeliveryEnabled ||
+      this.chargeToAccountEnabled() !== (v.chargeToAccountEnabled ?? false) ||
       this.notifyManagers() !== v.notifyManagers ||
       this.useSchoolBranding() !== v.useSchoolBranding
     );
@@ -346,6 +362,7 @@ export default class StoreSettingsPage {
         pickupHours: this.pickupHours(),
         pickupEnabled: this.pickupEnabled(),
         classroomDeliveryEnabled: this.classroomDeliveryEnabled(),
+        chargeToAccountEnabled: this.chargeToAccountEnabled(),
         notifyManagers: this.notifyManagers(),
         useSchoolBranding: this.useSchoolBranding(),
         ...(slug ? { slug } : {}),
@@ -433,6 +450,7 @@ export default class StoreSettingsPage {
     this.pickupHours.set(v.pickupHours ?? '');
     this.pickupEnabled.set(v.pickupEnabled);
     this.classroomDeliveryEnabled.set(v.classroomDeliveryEnabled);
+    this.chargeToAccountEnabled.set(v.chargeToAccountEnabled ?? false);
     this.notifyManagers.set(v.notifyManagers);
     this.useSchoolBranding.set(v.useSchoolBranding);
   }

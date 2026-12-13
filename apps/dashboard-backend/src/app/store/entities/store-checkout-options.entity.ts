@@ -23,6 +23,10 @@ export class StoreCheckoutOptions {
   @ApiProperty({ enum: $Enums.StorePaymentMethod, enumName: 'StorePaymentMethod', isArray: true })
   methods: $Enums.StorePaymentMethod[];
 
+  /** STO-001-S09 BR .14: why the family account isn't offered, when the store has it on and a child of the cart has no account. */
+  @ApiProperty({ type: String, nullable: true })
+  familyAccountUnavailable: string | null;
+
   /** BR .12: the caller's children who are linked, in this school and actively enrolled (the "Comprando para" chips). */
   @ApiProperty({ type: [StoreCheckoutChild] })
   children: StoreCheckoutChild[];

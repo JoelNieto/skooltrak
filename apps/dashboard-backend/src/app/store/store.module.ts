@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { FinanceModule } from '../finance/finance.module';
 import { PrismaModule } from '../prisma.module';
 import { SchoolsModule } from '../schools/schools.module';
 import { StoreManageController } from './store-manage.controller';
@@ -15,7 +16,7 @@ import { StoreService } from './store.service';
 
 @Module({
   controllers: [StoreController, StorePublicController, StoreManageController, StoreProductPhotoFilesController],
-  imports: [PrismaModule, SchoolsModule],
+  imports: [PrismaModule, SchoolsModule, FinanceModule],
   providers: [StoreService, StorePublicService, StoreManageService, StoreManagersService, StoreSummaryService, StoreProductPhotoStorage, StoreReopenService],
   exports: [StoreService, StorePublicService],
 })

@@ -80,6 +80,22 @@ describe('OrdersList (STO-001-S16)', () => {
     expect(byNumber('T-0001')).toContain('Retiro en la tienda');
   });
 
+  it('an unpaid family-account order reads "Cargado a tu cuenta familiar" with Ver estado de cuenta, never Pagar (S09)', async () => {
+    const { el } = await render([
+      order({ id: 'g', number: 7, numberLabel: 'T-0007', status: 'PENDING', paymentStatus: 'PENDING', paymentMethod: 'FAMILY_ACCOUNT' }),
+      order({ id: 'h', number: 8, numberLabel: 'T-0008', status: 'CONFIRMED', paymentStatus: 'PAID', paymentMethod: 'FAMILY_ACCOUNT' }),
+    ]);
+    const unpaid = rowsOf(el).find((r) => r.includes('T-0007')) ?? '';
+    expect(unpaid).toContain('Cargado a tu cuenta familiar');
+    expect(unpaid).toContain('Ver estado de cuenta');
+    expect(unpaid).not.toContain('Pagar');
+    const paid = rowsOf(el).find((r) => r.includes('T-0008')) ?? '';
+    expect(paid).toContain('Pagado');
+    expect(paid).not.toContain('Ver estado de cuenta');
+    expect(el.querySelectorAll('[data-testid="view-statement"]')).toHaveLength(1);
+    expect(el.querySelector('[data-testid="view-statement"]')?.getAttribute('href')).toBe('/parent/finances');
+  });
+
   it('shows the pickup code of a Listo order with the instruction', async () => {
     const { el } = await render();
     const ready = rowsOf(el).find((r) => r.includes('T-0004')) ?? '';

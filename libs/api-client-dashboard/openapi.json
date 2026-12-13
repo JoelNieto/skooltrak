@@ -17689,6 +17689,10 @@
               "$ref": "#/components/schemas/StorePaymentMethod"
             }
           },
+          "familyAccountUnavailable": {
+            "type": "string",
+            "nullable": true
+          },
           "children": {
             "type": "array",
             "items": {
@@ -17715,6 +17719,7 @@
         },
         "required": [
           "methods",
+          "familyAccountUnavailable",
           "children",
           "canBuyForMe",
           "selfDeliveryMethods",
@@ -17876,6 +17881,9 @@
             "type": "boolean"
           },
           "cardEnabled": {
+            "type": "boolean"
+          },
+          "chargeToAccountEnabled": {
             "type": "boolean"
           },
           "pickupEnabled": {

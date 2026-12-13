@@ -92,7 +92,8 @@ export function resolveTransition(
       cancelledById: ctx.userId,
       cancelReason: reason,
     };
-    // BR .10: a paid card order is marked refunded (mock). Other charges wait for S09.
+    // BR .10: a paid card order is marked refunded (mock). A family-account order's charge is cancelled (or blocks
+    // the cancel when paid) by the caller, in the same transaction (S09).
     if (order.paymentStatus === 'PAID' && (order.paymentMethod ?? 'CARD') === 'CARD') patch.paymentStatus = 'REFUNDED';
     return { kind: 'cancel', patch };
   }

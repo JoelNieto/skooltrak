@@ -9,6 +9,8 @@ import {
   buyerPaymentText,
   buyerStatusText,
   canPayOrder,
+  FAMILY_ACCOUNT_STATEMENT_LINK,
+  isChargedToAccount,
   deliveryText,
   formatMoney,
   orderForText,
@@ -43,8 +45,11 @@ import { Alert, Badge, Button, Confirmation, Toast, UiTable } from '#/ui';
         @if (failedNotice() && canPay(o)) {
           <div uiAlert tone="warning" data-testid="payment-failed">{{ failedText }}</div>
         }
-        @if (canPay(o) || canCancel(o)) {
+        @if (canPay(o) || charged(o) || canCancel(o)) {
           <div class="flex flex-wrap gap-2">
+            @if (charged(o)) {
+              <a uiButton variant="primary" [routerLink]="statementLink" data-testid="view-statement">Ver estado de cuenta</a>
+            }
             @if (canPay(o)) {
               <button
                 uiButton
@@ -136,6 +141,8 @@ export default class OrderDetail {
   protected deliveryLabel = deliveryText;
   protected paymentText = buyerPaymentText;
   protected canPay = canPayOrder;
+  protected charged = isChargedToAccount;
+  protected readonly statementLink = FAMILY_ACCOUNT_STATEMENT_LINK;
   protected canCancel = (o: { status: StoreOrderStatusValue }) => isNewOrder(o.status);
   protected methodText = (m: keyof typeof PAYMENT_METHOD_LABEL) => PAYMENT_METHOD_LABEL[m] ?? m;
 

@@ -103,6 +103,9 @@ export const NOTE_MAX = 300;
                   No hay un método de pago disponible para ti en esta tienda.
                 </div>
               }
+              @if (familyUnavailable()) {
+                <p class="text-sm text-ink-muted" data-testid="checkout-family-unavailable">{{ familyUnavailable() }}</p>
+              }
               @for (m of methods(); track m) {
                 <label
                   class="flex cursor-pointer items-start gap-3 rounded-box border border-line p-3 has-checked:border-action has-checked:bg-action-subtle"
@@ -176,6 +179,7 @@ export default class Checkout {
         : of({
             methods: [],
             children: [],
+            familyAccountUnavailable: null,
             canBuyForMe: false,
             selfDeliveryMethods: [],
             pickupLocation: null,
@@ -245,7 +249,13 @@ export default class Checkout {
     return this.method() === 'CARD' ? `Pagar ${total}` : `Confirmar pedido · ${total}`;
   });
 
-  protected methodLabel = (m: StorePaymentMethodValue) => PAYMENT_METHOD_LABEL[m];
+  /** S09 BR .14: why the family account isn't offered, when the store has it and a child of the cart has no account. */
+  protected readonly familyUnavailable = computed(() =>
+    this.options.hasValue() ? (this.options.value().familyAccountUnavailable ?? null) : null,
+  );
+
+  protected methodLabel = (m: StorePaymentMethodValue) =>
+    m === 'FAMILY_ACCOUNT' ? 'Cargar a mi cuenta familiar' : PAYMENT_METHOD_LABEL[m];
   protected methodHint = (m: StorePaymentMethodValue) => PAYMENT_METHOD_HINT[m];
 
   protected formatPrice(n: number): string {

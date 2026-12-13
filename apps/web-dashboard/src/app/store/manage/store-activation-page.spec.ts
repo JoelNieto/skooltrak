@@ -23,6 +23,7 @@ describe('StoreActivationPage (STO-001-S02)', () => {
     pickupLocation: null,
     pickupHours: null,
     cardEnabled: true,
+    chargeToAccountEnabled: false,
     notifyManagers: true,
     useSchoolBranding: true,
     pauseMessage: null,
@@ -133,10 +134,16 @@ describe('StoreActivationPage (STO-001-S02)', () => {
 
     type(el, '[data-testid="pickup-location"]', 'Kiosco del patio');
     type(el, '[data-testid="pickup-hours"]', '7:00 a 12:00');
+    // STO-001-S09: the family-account switch is off by default, with its help text.
+    const family = el.querySelector('[data-testid="charge-to-account-enabled"]') as HTMLInputElement;
+    expect(family.checked).toBe(false);
+    expect(text(el)).toContain('Las familias con cuenta en el colegio pagan después desde su estado de cuenta.');
+    family.checked = true;
+    family.dispatchEvent(new Event('change'));
     fixture.detectChanges();
     button(el, 'Siguiente').click();
     const second = http.expectOne('/api/v1/store/manage/schools/s2/settings');
-    expect(second.request.body).toEqual({ pickupLocation: 'Kiosco del patio', pickupHours: '7:00 a 12:00', pickupEnabled: true, classroomDeliveryEnabled: false });
+    expect(second.request.body).toEqual({ pickupLocation: 'Kiosco del patio', pickupHours: '7:00 a 12:00', pickupEnabled: true, classroomDeliveryEnabled: false, chargeToAccountEnabled: true });
     second.flush({ ...view, slug: 'tienda-anexo', pickupLocation: 'Kiosco del patio', pickupHours: '7:00 a 12:00' });
     fixture.detectChanges();
 

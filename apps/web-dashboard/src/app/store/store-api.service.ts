@@ -39,6 +39,8 @@ export type StoreSettingsView = {
   pickupLocation: string | null;
   pickupHours: string | null;
   cardEnabled: boolean;
+  /** STO-001-S09: guardians with a family account can charge the order to it. */
+  chargeToAccountEnabled: boolean;
   /** Each new order notifies the managers (STO-001-S03). */
   notifyManagers: boolean;
   /** STO-001-S07: the storefront header shows the school's logo and colour. */
@@ -51,7 +53,7 @@ export type StoreSettingsView = {
 };
 
 export type StoreSettingsPatch = Partial<
-  Pick<StoreSettingsView, 'name' | 'description' | 'pickupLocation' | 'pickupHours' | 'slug' | 'notifyManagers' | 'useSchoolBranding' | 'pickupEnabled' | 'classroomDeliveryEnabled'>
+  Pick<StoreSettingsView, 'name' | 'description' | 'pickupLocation' | 'pickupHours' | 'slug' | 'notifyManagers' | 'useSchoolBranding' | 'pickupEnabled' | 'classroomDeliveryEnabled' | 'chargeToAccountEnabled'>
 >;
 
 /** What the starter template did (STO-001-S06): products created and template products the store already had. */
@@ -234,6 +236,8 @@ export type StoreChild = {
 /** `GET /api/v1/store/checkout/options`: payment, the children (the "Comprando para" chips) and "Para mí". */
 export type StoreCheckoutOptionsView = {
   methods: StorePaymentMethodValue[];
+  /** STO-001-S09 BR .14: why the family account isn't offered, when the store has it on. */
+  familyAccountUnavailable: string | null;
   children: StoreChild[];
   canBuyForMe: boolean;
   selfDeliveryMethods: StoreDeliveryMethodValue[];

@@ -108,6 +108,16 @@ describe('StoreOrderPanel (STO-001-S04)', () => {
     expect(byId(el, 'action-forward')?.textContent?.trim()).toBe('Marcar entregado en el salón');
   });
 
+  it('words an unpaid family-account order as its pending charge, and Pagado once paid (S09)', async () => {
+    const unpaid = await render({ ...order, paymentMethod: 'FAMILY_ACCOUNT', paymentStatus: 'PENDING' });
+    expect(byId(unpaid.el, 'panel-payment')?.textContent).toContain('Cargo pendiente en cuenta familiar');
+    expect(byId(unpaid.el, 'panel-method')?.textContent).toContain('Cuenta familiar');
+    http.verify();
+    TestBed.resetTestingModule();
+    const paid = await render({ ...order, paymentMethod: 'FAMILY_ACCOUNT', paymentStatus: 'PAID' });
+    expect(byId(paid.el, 'panel-payment')?.textContent).toContain('Pagado');
+  });
+
   it('own purchase and an order from before S08 read differently in "Para" (S17)', async () => {
     const own = await render({ ...order, forSelf: true });
     expect(byId(own.el, 'panel-for')?.textContent).toBe('Para sí');

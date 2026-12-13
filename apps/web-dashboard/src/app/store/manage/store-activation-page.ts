@@ -133,6 +133,20 @@ import { StoreManagersField } from './store-managers-field';
                       />
                     </ui-field>
                   }
+                  <label class="flex items-start gap-3 text-sm text-ink-strong">
+                    <input
+                      type="checkbox"
+                      uiToggle
+                      role="switch"
+                      data-testid="charge-to-account-enabled"
+                      [checked]="chargeToAccountEnabled()"
+                      (change)="chargeToAccountEnabled.set($any($event.target).checked)"
+                    />
+                    <span>
+                      <span class="block">Cargar a la cuenta familiar</span>
+                      <span class="block text-xs text-ink-muted">Las familias con cuenta en el colegio pagan después desde su estado de cuenta.</span>
+                    </span>
+                  </label>
                   <div uiAlert tone="info">
                     <ui-icon name="info" />
                     <span>Las familias pagan con tarjeta al hacer el pedido.</span>
@@ -268,6 +282,7 @@ export default class StoreActivationPage {
   protected readonly pickupHours = signal('');
   protected readonly pickupEnabled = signal(true);
   protected readonly classroomDeliveryEnabled = signal(false);
+  protected readonly chargeToAccountEnabled = signal(false);
   protected readonly notifyManagers = signal(true);
   protected readonly useSchoolBranding = signal(true);
 
@@ -304,6 +319,7 @@ export default class StoreActivationPage {
       this.pickupHours.set(v.pickupHours ?? '');
       this.pickupEnabled.set(v.pickupEnabled);
       this.classroomDeliveryEnabled.set(v.classroomDeliveryEnabled);
+      this.chargeToAccountEnabled.set(v.chargeToAccountEnabled ?? false);
       this.notifyManagers.set(v.notifyManagers);
       this.useSchoolBranding.set(v.useSchoolBranding);
     });
@@ -373,6 +389,7 @@ export default class StoreActivationPage {
       pickupHours: this.pickupHours(),
       pickupEnabled: this.pickupEnabled(),
       classroomDeliveryEnabled: this.classroomDeliveryEnabled(),
+      chargeToAccountEnabled: this.chargeToAccountEnabled(),
     };
   }
 

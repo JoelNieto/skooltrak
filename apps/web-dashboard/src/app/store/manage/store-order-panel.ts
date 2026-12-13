@@ -11,8 +11,8 @@ import {
   forwardLabelFor,
   ORDER_STATUS_LABEL,
   ORDER_STATUS_TONE,
+  managerPaymentText,
   PAYMENT_METHOD_LABEL,
-  PAYMENT_STATUS_LABEL,
   PAYMENT_STATUS_TONE,
   StoreOrderStatusValue,
 } from '../store-format';
@@ -199,7 +199,7 @@ export class StoreOrderPanel {
 
   protected statusText = (o: StoreOrderDetail) => ORDER_STATUS_LABEL[o.status];
   protected statusTone = (o: StoreOrderDetail) => ORDER_STATUS_TONE[o.status];
-  protected paymentText = (o: StoreOrderDetail) => PAYMENT_STATUS_LABEL[o.paymentStatus];
+  protected paymentText = managerPaymentText;
   protected paymentTone = (o: StoreOrderDetail) => PAYMENT_STATUS_TONE[o.paymentStatus];
   protected forwardLabel = (status: StoreOrderStatusValue, o: StoreOrderDetail) =>
     forwardLabelFor(status, o.deliveryMethod);

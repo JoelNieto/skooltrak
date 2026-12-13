@@ -5,7 +5,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { StoreApiService, StoreOrderDetail } from '../store-api.service';
-import { deliveryText, formatMoney, orderForText, PAYMENT_METHOD_LABEL } from '../store-format';
+import { deliveryText, FAMILY_ACCOUNT_STATEMENT_LINK, formatMoney, orderForText, PAYMENT_METHOD_LABEL } from '../store-format';
 
 /**
  * STO-001-S16 FR .18 / STO-001-S08: what happens next, from how each order is delivered and how it is paid.
@@ -22,7 +22,8 @@ export function nextSteps(
     const hours = o.pickup.hours?.trim();
     steps.push(`Te avisaremos cuando esté listo para retirar en ${place}${hours ? ` (${hours})` : ''}.`);
   }
-  if (o.paymentMethod === 'COUNTER') steps.push('Pagas al retirarlo.');
+  if (o.paymentMethod === 'FAMILY_ACCOUNT') steps.push('Se cargó a tu cuenta familiar. Puedes pagarlo desde Estado de cuenta.');
+  else if (o.paymentMethod === 'COUNTER') steps.push('Pagas al retirarlo.');
   else if (o.paymentMethod === 'CARD' && o.paymentStatus === 'PAID') steps.push('Pagado con tarjeta.');
   return steps;
 }
@@ -52,7 +53,10 @@ export function nextSteps(
             }
           </div>
           <div class="flex flex-col items-center gap-2">
-            <a uiButton variant="primary" [routerLink]="['..', 'orders']">Ver mis pedidos</a>
+            @if (charged()) {
+              <a uiButton variant="primary" [routerLink]="statementLink" data-testid="view-statement">Ver estado de cuenta</a>
+            }
+            <a uiButton [variant]="charged() ? 'ghost' : 'primary'" [routerLink]="['..', 'orders']">Ver mis pedidos</a>
             <a uiButton variant="ghost" size="sm" [routerLink]="['..']">Seguir comprando</a>
           </div>
         }
@@ -78,6 +82,9 @@ export default class OrderConfirmation {
 
   /** The steps of every order, without repeating the same sentence. */
   protected readonly steps = computed(() => [...new Set((this.orders() ?? []).flatMap((o) => nextSteps(o)))]);
+
+  protected readonly statementLink = FAMILY_ACCOUNT_STATEMENT_LINK;
+  protected readonly charged = computed(() => (this.orders() ?? []).some((o) => o.paymentMethod === 'FAMILY_ACCOUNT'));
 
   protected methodLabel = (m: StoreOrderDetail['paymentMethod']) => PAYMENT_METHOD_LABEL[m] ?? m;
   protected forLabel = orderForText;

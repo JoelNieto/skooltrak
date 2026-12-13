@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.21 · FR-STO-001.18 (the family-account method) · BR-STO-001.14 · BR-STO-001.15 · BR-STO-001.10 (charge on cancel) · BR-STO-001.5 (a payment method to open). Takes over FR-FIN-001.20 / FIN-001-S10. |
-| **Status** | In review |
+| **Status** | Done |
 | **Branch** | `feat/STO-001-S09-family-account` |
 | **Estimate** | 3 days |
 

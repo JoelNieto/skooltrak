@@ -4,7 +4,7 @@ import { REQUEST } from '@nestjs/core';
 import { Request } from 'express';
 import { personName } from '@/shared';
 import { PrismaService } from '../prisma.service';
-import { assertCanOperate, effectiveStoreStatus, OPEN_ORDER_STATUSES, STORE_SCHOOL_DENIED, StoreCaller } from './store-access';
+import { assertCanOperate, effectiveStoreStatus, isStoreAdmin, OPEN_ORDER_STATUSES, STORE_SCHOOL_DENIED, StoreCaller } from './store-access';
 import { formatOrderNumber, NEW_STATUSES, orderActions } from './store-orders';
 import { STORE_OFF } from './store-settings';
 import { visibleProductWhere } from './store-visibility';
@@ -16,6 +16,7 @@ import {
   schoolStoreRange,
 } from './store-summary';
 
+type OwedRow = { owed: Prisma.Decimal | number | string | null; orders: number | bigint };
 type BestSellerRow = { productId: string; productName: string; units: number | bigint; amount: Prisma.Decimal | number | string };
 
 /** STO-001-S13 FR .9: the Resumen of one store, in one request of a few indexed queries. */
@@ -49,7 +50,7 @@ export class StoreSummaryService {
       status: { not: 'CANCELLED' },
     };
 
-    const [byStatus, readyClassroom, newSinceYesterday, deliveredToday, sales, salesPaid, oldest, lowRows, best] = await Promise.all([
+    const [byStatus, readyClassroom, newSinceYesterday, deliveredToday, sales, salesPaid, oldest, lowRows, best, owed] = await Promise.all([
       this.prisma.storeOrder.groupBy({
         by: ['status'],
         where: { schoolId, status: { in: OPEN_ORDER_STATUSES } },
@@ -89,6 +90,7 @@ export class StoreSummaryService {
         select: { label: true, stock: true, product: { select: { id: true, name: true } } },
       }),
       this.bestSellers(schoolId, monthStart),
+      isStoreAdmin(this.caller) ? this.owed(schoolId) : Promise.resolve(null),
     ]);
 
     const count = (...wanted: string[]) =>
@@ -116,7 +118,9 @@ export class StoreSummaryService {
         salesTotal: Number(sales._sum.total ?? 0),
         salesOrders: sales._count._all,
         salesPaid,
+        owed,
       },
+      familyAccountEnabled: school.storeSettings?.chargeToAccountEnabled ?? false,
       oldestOpen: oldest.map((o) => ({
         id: o.id,
         number: o.number,
@@ -132,6 +136,19 @@ export class StoreSummaryService {
       lowStockMore: low.more,
       bestSellers: best,
     };
+  }
+
+  /**
+   * STO-001-S19 FR .9: what families still owe on this school's store-order charges that aren't cancelled
+   * (netAmount - paidAmount) and how many of them have something left. Raw SQL: Prisma can't subtract columns.
+   */
+  private async owed(schoolId: string) {
+    const [row] = await this.prisma.$queryRaw<OwedRow[]>`
+      SELECT COALESCE(SUM(c."netAmount" - c."paidAmount"), 0) AS "owed", COUNT(*)::int AS "orders"
+      FROM "charges" c
+      WHERE c."schoolId" = ${schoolId} AND c."source" = 'STORE_ORDER' AND c."cancelledAt" IS NULL
+        AND c."netAmount" > c."paidAmount"`;
+    return { total: Number(row?.owed ?? 0), orders: Number(row?.orders ?? 0) };
   }
 
   /** Top products by units this month in orders that aren't cancelled. Raw SQL: `groupBy` can't multiply. */

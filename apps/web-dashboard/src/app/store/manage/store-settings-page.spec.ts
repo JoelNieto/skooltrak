@@ -117,6 +117,31 @@ describe('StoreSettingsPage (STO-001-S02)', () => {
     req.flush({ ...base, chargeToAccountEnabled: true });
   });
 
+  it('the card switch reads and writes cardEnabled, and the note shows when card and family account are both off (S19)', async () => {
+    const fixture = await render(base);
+    const el = fixture.nativeElement as HTMLElement;
+    const card = el.querySelector('[data-testid="card-enabled"]') as HTMLInputElement;
+    expect(card.checked).toBe(true);
+    expect(text(el)).toContain('Pagos con tarjeta');
+    expect(text(el)).toContain('Pago en línea al hacer el pedido.');
+    expect(el.querySelector('[data-testid="no-online-payment"]')).toBeNull();
+    card.click();
+    fixture.detectChanges();
+    expect(text(el)).toContain('Sin tarjeta ni cuenta familiar, las familias pagarán al retirar.');
+    (el.querySelector('[data-testid="charge-to-account-enabled"]') as HTMLInputElement).click();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="no-online-payment"]')).toBeNull();
+    (el.querySelector('[data-testid="charge-to-account-enabled"]') as HTMLInputElement).click();
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    http.match((r) => r.url === '/api/v1/store/manage/slug-availability').forEach((r) => r.flush({ available: true }));
+    fixture.detectChanges();
+    button(el, 'Guardar cambios')!.click();
+    const req = http.expectOne('/api/v1/store/manage/schools/s1/settings');
+    expect(req.request.body).toMatchObject({ cardEnabled: false, chargeToAccountEnabled: false });
+    req.flush({ ...base, cardEnabled: false });
+  });
+
   it('an open store offers Pausar and Ver como familia, not Abrir tienda or Reanudar', async () => {
     const el = (await render(base)).nativeElement as HTMLElement;
     expect(el.querySelector('[data-testid="store-status"]')?.textContent?.trim()).toBe('Abierta');

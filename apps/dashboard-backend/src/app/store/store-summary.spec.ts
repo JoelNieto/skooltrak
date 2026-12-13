@@ -80,6 +80,7 @@ function world(timezone = 'America/Panama') {
     P4: { id: 'P4', schoolId: 'SCH-A', name: 'Suéter', active: true, category: { active: false } },
     P5: { id: 'P5', schoolId: 'SCH-A', name: 'Agenda', active: true, category: { active: true } },
   };
+  const charges: { schoolId: string; source: string; cancelledAt: Date | null; netAmount: number; paidAmount: number }[] = [];
   const variants: any[] = [];
   const addVariant = (productId: string, label: string, stock: number) =>
     variants.push({ id: `V-${productId}-${label}`, productId, label, stock });
@@ -148,7 +149,14 @@ function world(timezone = 'America/Panama') {
     },
     // The SQL: per product, units and Σ quantity × unit price over this school's orders from the month start that
     // aren't cancelled, whatever happened to the variant; top 5 by units.
-    $queryRaw: jest.fn(async (_sql: TemplateStringsArray, schoolId: string, monthStart: Date, limit: number) => {
+    $queryRaw: jest.fn(async (sql: TemplateStringsArray, schoolId: string, monthStart: Date, limit: number) => {
+      // The owed aggregate (S19): this school's STORE_ORDER charges, not cancelled, with something left.
+      if (sql.join('?').includes('"charges"')) {
+        const open = charges.filter(
+          (c) => c.schoolId === schoolId && c.source === 'STORE_ORDER' && !c.cancelledAt && c.netAmount > c.paidAmount,
+        );
+        return [{ owed: String(open.reduce((sum, c) => sum + c.netAmount - c.paidAmount, 0)), orders: open.length }];
+      }
       const by = new Map<string, { units: number; amount: number }>();
       for (const o of orders) {
         if (o.schoolId !== schoolId || o.createdAt < monthStart || o.status === 'CANCELLED') continue;
@@ -163,7 +171,7 @@ function world(timezone = 'America/Panama') {
         .map(([productId, v]) => ({ productId, productName: products[productId].name, units: v.units, amount: String(v.amount) }));
     }),
   };
-  return { prisma, schools, orders, add, products, addVariant };
+  return { prisma, schools, orders, add, products, addVariant, charges };
 }
 
 const request = (user: unknown) => ({ user }) as never;
@@ -287,6 +295,7 @@ describe('Tiles and Ventas (FR-STO-001.9)', () => {
       salesTotal: 0,
       salesOrders: 0,
       salesPaid: 0,
+      owed: { total: 0, orders: 0 },
     });
     expect(s.oldestOpen).toEqual([]);
     expect(s.lowStock).toEqual([]);
@@ -319,6 +328,49 @@ describe('Tiles and Ventas (FR-STO-001.9)', () => {
     const s = await summaryOf(w, admin);
     expect(row.ordersThisMonth).toBe(s.tiles.salesOrders);
     expect(row.ordersThisMonth).toBe(5);
+  });
+});
+
+describe('Por cobrar en cuentas familiares (FR-STO-001.9, S19)', () => {
+  const charge = (w: ReturnType<typeof world>, c: Partial<(typeof w.charges)[number]> = {}) =>
+    w.charges.push({ schoolId: 'SCH-A', source: 'STORE_ORDER', cancelledAt: null, netAmount: 25, paidAmount: 0, ...c });
+
+  it('sums what is left of this school\'s store-order charges and counts them', async () => {
+    const w = world();
+    charge(w);
+    charge(w, { netAmount: 40, paidAmount: 15 }); // partly paid: 25 left
+    charge(w, { netAmount: 30, paidAmount: 30 }); // paid: nothing left, not counted
+    const s = await summaryOf(w, admin);
+    expect(s.tiles.owed).toEqual({ total: 50, orders: 2 });
+  });
+
+  it('leaves out cancelled charges, other sources and another school\'s charges', async () => {
+    const w = world();
+    charge(w);
+    charge(w, { cancelledAt: new Date(NOW) });
+    charge(w, { source: 'FEE' });
+    charge(w, { schoolId: 'SCH-B' });
+    const s = await summaryOf(w, admin);
+    expect(s.tiles.owed).toEqual({ total: 25, orders: 1 });
+  });
+
+  it('is null for a manager, and the aggregate is not even queried', async () => {
+    const w = world();
+    charge(w);
+    const s = await summaryOf(w, sofia);
+    expect(s.tiles.owed).toBeNull();
+    expect(w.prisma.$queryRaw.mock.calls.some((c: any[]) => c[0].join('?').includes('"charges"'))).toBe(false);
+  });
+
+  it('sends familyAccountEnabled for the hiding rule', async () => {
+    const w = world();
+    expect((await summaryOf(w, admin)).familyAccountEnabled).toBe(false);
+    w.schools['SCH-A'].storeSettings.chargeToAccountEnabled = true;
+    expect((await summaryOf(w, admin)).familyAccountEnabled).toBe(true);
+  });
+
+  it('refuses another organization\'s admin', async () => {
+    await expect(summaryOf(world(), otherAdmin)).rejects.toBeInstanceOf(ForbiddenException);
   });
 });
 
@@ -402,7 +454,7 @@ describe('Best sellers', () => {
 
   it('asks the database once, grouped by product, for non-cancelled orders of the school from the month start', async () => {
     const w = world();
-    await summaryOf(w, admin);
+    await summaryOf(w, sofia);
     expect(w.prisma.$queryRaw).toHaveBeenCalledTimes(1);
     const [sql, schoolId, monthStart, limit] = w.prisma.$queryRaw.mock.calls[0];
     const text = sql.join('?');

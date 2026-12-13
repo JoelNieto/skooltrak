@@ -28,7 +28,8 @@ describe('StoreSummaryPage (STO-001-S13)', () => {
     schoolName: 'Colegio E2E',
     status: 'OPEN',
     currencyCode: 'USD',
-    tiles: { toPrepare: 3, newSinceYesterday: 2, ready: 1, readyClassroom: 0, deliveredToday: 1, salesTotal: 125, salesOrders: 5, salesPaid: 3 },
+    familyAccountEnabled: true,
+    tiles: { toPrepare: 3, newSinceYesterday: 2, ready: 1, readyClassroom: 0, deliveredToday: 1, salesTotal: 125, salesOrders: 5, salesPaid: 3, owed: { total: 25, orders: 1 } },
     oldestOpen: [
       {
         id: 'o1',
@@ -141,6 +142,32 @@ describe('StoreSummaryPage (STO-001-S13)', () => {
       expect(q(f, id)?.getAttribute('href')).toBe('/store/manage/s1/pedidos');
     }
     expect(q(f, 'tile-sales')?.tagName).toBe('DIV');
+  });
+
+  it('shows Por cobrar en cuentas familiares after Ventas, linking to Finanzas (S19)', async () => {
+    const f = await render();
+    const tile = q(f, 'tile-owed');
+    expect(text(tile)).toContain('Por cobrar en cuentas familiares');
+    expect(text(tile)).toMatch(/25\.00/);
+    expect(text(tile)).toContain('1 pedido');
+    expect(tile?.getAttribute('href')).toBe('/financial-module/accounts');
+  });
+
+  it('has no owed tile for a manager, whose API sends null (S19)', async () => {
+    const f = await render(summary({ tiles: { ...summary().tiles, owed: null } }));
+    expect(q(f, 'tile-owed')).toBeNull();
+  });
+
+  it('hides the owed tile with the family account off and nothing owed (S19)', async () => {
+    const f = await render(
+      summary({ familyAccountEnabled: false, tiles: { ...summary().tiles, owed: { total: 0, orders: 0 } } }),
+    );
+    expect(q(f, 'tile-owed')).toBeNull();
+  });
+
+  it('shows the owed tile at zero while the family account is on (S19)', async () => {
+    const f = await render(summary({ tiles: { ...summary().tiles, owed: { total: 0, orders: 0 } } }));
+    expect(text(q(f, 'tile-owed'))).toContain('0 pedidos');
   });
 
   it('says how many of the Listos go to classrooms (S17)', async () => {

@@ -53,7 +53,7 @@ export type StoreSettingsView = {
 };
 
 export type StoreSettingsPatch = Partial<
-  Pick<StoreSettingsView, 'name' | 'description' | 'pickupLocation' | 'pickupHours' | 'slug' | 'notifyManagers' | 'useSchoolBranding' | 'pickupEnabled' | 'classroomDeliveryEnabled' | 'chargeToAccountEnabled'>
+  Pick<StoreSettingsView, 'name' | 'description' | 'pickupLocation' | 'pickupHours' | 'slug' | 'notifyManagers' | 'useSchoolBranding' | 'pickupEnabled' | 'classroomDeliveryEnabled' | 'chargeToAccountEnabled' | 'cardEnabled'>
 >;
 
 /** What the starter template did (STO-001-S06): products created and template products the store already had. */
@@ -167,6 +167,8 @@ export type StoreSummary = {
   schoolName: string;
   status: StoreStatus;
   currencyCode: string | null;
+  /** Whether the store charges to the family account (STO-001-S19). */
+  familyAccountEnabled: boolean;
   tiles: {
     toPrepare: number;
     newSinceYesterday: number;
@@ -177,6 +179,8 @@ export type StoreSummary = {
     salesTotal: number;
     salesOrders: number;
     salesPaid: number;
+    /** What families still owe on store orders charged to their accounts; null for managers (STO-001-S19). */
+    owed: { total: number; orders: number } | null;
   };
   oldestOpen: StoreSummaryOrder[];
   lowStock: { productId: string; productName: string; variantLabel: string; stock: number }[];

@@ -142,6 +142,19 @@ const fold = (text: string) =>
     .toLowerCase()
     .trim();
 
+/** FR .10: a board `q` hits the order number, the buyer's name or the child's name (shared with the classroom list, S18). */
+function matchesBoardQuery(
+  o: { number: number; user: Parameters<typeof personName>[0]; student: { firstName: string; fatherName: string } | null },
+  wanted: number | null,
+  needle: string,
+): boolean {
+  return (
+    (wanted !== null && o.number === wanted) ||
+    fold(personName(o.user)).includes(needle) ||
+    (!!o.student && fold(`${o.student.firstName} ${o.student.fatherName}`).includes(needle))
+  );
+}
+
 export type BoardOrder = {
   id: string;
   number: number;
@@ -1130,12 +1143,7 @@ export class StoreService {
         orderBy,
         take: SEARCH_CANDIDATES,
       });
-      const matches = candidates.filter(
-        (o) =>
-          (wanted !== null && o.number === wanted) ||
-          fold(personName(o.user)).includes(needle) ||
-          (!!o.student && fold(`${o.student.firstName} ${o.student.fatherName}`).includes(needle)),
-      );
+      const matches = candidates.filter((o) => matchesBoardQuery(o, wanted, needle));
       total = matches.length;
       rows = matches.slice(offset, offset + pageSize);
     } else {
@@ -1173,6 +1181,69 @@ export class StoreService {
       deliveredAt: o.deliveredAt,
     }));
     return { items, total, currencyCode: school?.currencyCode ?? null };
+  }
+
+  /**
+   * FR .10 (STO-001-S18): the classroom delivery list. `READY` + `CLASSROOM` orders of the school, narrowed by the
+   * board's group and search, grouped by group name and sorted by the child's surname then first name. No row cap.
+   */
+  async classroomList(schoolId: string, group?: string, q?: string) {
+    await this.operate(schoolId);
+    const groupName = (group ?? '').trim();
+    const rows = await this.prisma.storeOrder.findMany({
+      where: {
+        schoolId,
+        status: 'READY',
+        deliveryMethod: 'CLASSROOM',
+        classGroupName: groupName ? groupName : { not: null },
+      },
+      select: {
+        id: true,
+        number: true,
+        notes: true,
+        classGroupName: true,
+        student: { select: { id: true, firstName: true, fatherName: true } },
+        user: PERSON,
+        items: { select: { quantity: true, variantLabel: true, product: { select: { name: true } } } },
+      },
+    });
+    const term = (q ?? '').trim();
+    const wanted = term ? parseOrderNumberQuery(term) : null;
+    const needle = fold(term);
+    const kept = term ? rows.filter((o) => matchesBoardQuery(o, wanted, needle)) : rows;
+    const collator = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
+    const byGroup = new Map<string, typeof kept>();
+    for (const o of kept) {
+      if (!o.classGroupName) continue;
+      byGroup.set(o.classGroupName, [...(byGroup.get(o.classGroupName) ?? []), o]);
+    }
+    const groups = [...byGroup.keys()]
+      .sort(collator.compare)
+      .map((name) => ({
+        name,
+        orders: byGroup
+          .get(name)!
+          .sort(
+            (a, b) =>
+              collator.compare(a.student?.fatherName ?? '', b.student?.fatherName ?? '') ||
+              collator.compare(a.student?.firstName ?? '', b.student?.firstName ?? '') ||
+              a.number - b.number,
+          )
+          .map((o) => ({
+            id: o.id,
+            number: o.number,
+            numberLabel: formatOrderNumber(o.number),
+            childFirstName: o.student?.firstName ?? '',
+            childLastName: o.student?.fatherName ?? '',
+            items: o.items.map((i) => ({
+              quantity: i.quantity,
+              productName: i.product?.name ?? '',
+              variantLabel: i.variantLabel,
+            })),
+            notes: o.notes,
+          })),
+      }));
+    return { groups, total: kept.length };
   }
 
   /** Whether the user has a guardian profile in the organization (what separates "Para sí" from a pre-S08 parent order). */

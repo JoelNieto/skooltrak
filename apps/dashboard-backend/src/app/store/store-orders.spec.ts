@@ -720,6 +720,80 @@ describe('Board list (FR-STO-001.10)', () => {
   });
 });
 
+describe('Classroom delivery list (FR-STO-001.10, STO-001-S18)', () => {
+  const line = (name: string, label: string | null, quantity: number) => ({
+    id: `L-${name}`,
+    variantId: null,
+    variantLabel: label,
+    quantity,
+    productId: 'P1',
+    product: { name },
+  });
+  const ready = { status: 'READY', readyAt: NOW, deliveryMethod: 'CLASSROOM' } as const;
+  const fill = () => {
+    const w = setup(sofia);
+    w.add({ schoolId: 'SCH-A', number: 1, ...ready, studentId: 'S-ANA', classGroupName: '7°A', notes: 'Sin bolsa', items: [line('Polo', 'M', 2), line('Gorra', null, 1)] as never });
+    w.add({ schoolId: 'SCH-A', number: 2, ...ready, studentId: 'S-CARLA', userId: 'u-other', classGroupName: '7°A', items: [line('Polo', 'L', 1)] as never });
+    w.add({ schoolId: 'SCH-A', number: 3, ...ready, studentId: 'S-ANA', classGroupName: '6°B', items: [line('Polo', 'M', 1)] as never });
+    // Left out: pickup, not ready, another school, no group.
+    w.add({ schoolId: 'SCH-A', number: 4, status: 'READY', readyAt: NOW, deliveryMethod: 'PICKUP', studentId: 'S-ANA', classGroupName: '7°A' });
+    w.add({ schoolId: 'SCH-A', number: 5, status: 'PROCESSING', deliveryMethod: 'CLASSROOM', studentId: 'S-ANA', classGroupName: '7°A' });
+    w.add({ schoolId: 'SCH-B', number: 1, ...ready, studentId: 'S-ANA', classGroupName: '7°A' });
+    w.add({ schoolId: 'SCH-A', number: 6, ...ready, classGroupName: null });
+    return w;
+  };
+
+  it('holds only READY classroom orders of the school, by group name, then surname and first name', async () => {
+    const w = fill();
+    const list = await w.service.classroomList('SCH-A');
+    expect(list.total).toBe(3);
+    expect(list.groups.map((g) => g.name)).toEqual(['6°B', '7°A']);
+    expect(list.groups[1].orders.map((o) => o.childLastName)).toEqual(['Díaz', 'Pérez']);
+    expect(list.groups[1].orders[1]).toMatchObject({
+      numberLabel: 'T-0001',
+      childFirstName: 'Ana',
+      notes: 'Sin bolsa',
+      items: [
+        { quantity: 2, productName: 'Polo', variantLabel: 'M' },
+        { quantity: 1, productName: 'Gorra', variantLabel: null },
+      ],
+    });
+  });
+
+  it('sorts by first name when surnames match', async () => {
+    const w = fill();
+    w.add({ schoolId: 'SCH-A', number: 7, ...ready, studentId: 'S-ANA', classGroupName: '7°A' });
+    const [, g7] = (await w.service.classroomList('SCH-A')).groups;
+    expect(g7.orders.map((o) => o.number)).toEqual([2, 1, 7]);
+  });
+
+  it('narrows by group and by search (number, buyer, child; accents folded)', async () => {
+    const w = fill();
+    expect((await w.service.classroomList('SCH-A', '6°B')).groups.map((g) => g.name)).toEqual(['6°B']);
+    expect((await w.service.classroomList('SCH-A', '8°A')).groups).toEqual([]);
+    const names = async (q: string, g?: string) =>
+      (await w.service.classroomList('SCH-A', g, q)).groups.flatMap((x) => x.orders.map((o) => o.number));
+    expect(await names('carla')).toEqual([2]);
+    expect((await names('PEREZ')).sort()).toEqual([1, 3]);
+    expect(await names('0002')).toEqual([2]);
+    expect(await names('bruno')).toEqual([2]);
+    expect(await names('perez', '7°A')).toEqual([1]);
+  });
+
+  it('has no row cap', async () => {
+    const w = setup(sofia);
+    for (let i = 1; i <= 120; i++) w.add({ schoolId: 'SCH-A', number: i, ...ready, studentId: 'S-ANA', classGroupName: '7°A' });
+    expect((await w.service.classroomList('SCH-A')).groups[0].orders).toHaveLength(120);
+  });
+
+  it('refuses another school, another organization and a buyer (403)', async () => {
+    const w = fill();
+    await expect(w.service.classroomList('SCH-B')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(new StoreService(w.prisma as never, request(otherAdmin)).classroomList('SCH-A')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(new StoreService(w.prisma as never, request(parent)).classroomList('SCH-A')).rejects.toBeInstanceOf(ForbiddenException);
+  });
+});
+
 describe('Status change through the service (BR-STO-001.9, .10; FR .10, .11)', () => {
   it('moves forward, notifies the buyer when READY, and undoes', async () => {
     const w = setup(sofia);

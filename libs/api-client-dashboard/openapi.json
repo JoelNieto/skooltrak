@@ -15383,6 +15383,58 @@
         ]
       }
     },
+    "/api/v1/store/admin/orders/classroom-list": {
+      "get": {
+        "operationId": "StoreController_classroomList",
+        "parameters": [
+          {
+            "name": "schoolId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "group",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreClassroomList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Classroom delivery list: ready classroom orders by group (FR-STO-001.10, S18)",
+        "tags": [
+          "store"
+        ]
+      }
+    },
     "/api/v1/store/admin/orders/status": {
       "patch": {
         "operationId": "StoreController_updateStoreOrderStatus",
@@ -17742,6 +17794,10 @@
         "properties": {}
       },
       "StoreProductStats": {
+        "type": "object",
+        "properties": {}
+      },
+      "StoreClassroomList": {
         "type": "object",
         "properties": {}
       },

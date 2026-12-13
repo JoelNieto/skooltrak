@@ -207,6 +207,8 @@ import type {
   StartTeacherDirectInput,
   StoreBadge,
   StoreCheckoutOptions,
+  StoreClassroomList,
+  StoreControllerClassroomListParams,
   StoreControllerMyStoreCartParams,
   StoreControllerMyStoreOrdersParams,
   StoreControllerStoreCategoriesAdminParams,
@@ -15405,6 +15407,42 @@ if(storeControllerUploadStoreProductPhotoBody.file !== undefined) {
 
     return this.http.get<TData>(
       `/api/v1/store/admin/orders/groups`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
+    );
+  }
+
+/**
+ * @summary Classroom delivery list: ready classroom orders by group (FR-STO-001.10, S18)
+ */
+ storeControllerClassroomList<TData = StoreClassroomList>(params: StoreControllerClassroomListParams, options?: HttpClientBodyOptions): Observable<TData>;
+ storeControllerClassroomList<TData = StoreClassroomList>(params: StoreControllerClassroomListParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ storeControllerClassroomList<TData = StoreClassroomList>(params: StoreControllerClassroomListParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  storeControllerClassroomList<TData = StoreClassroomList>(
+    params: StoreControllerClassroomListParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/store/admin/orders/classroom-list`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/store/admin/orders/classroom-list`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/store/admin/orders/classroom-list`,{
     ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
         params: filteredParams,}

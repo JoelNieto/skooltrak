@@ -16,10 +16,10 @@ function world() {
     { id: 'C-OK', schoolId: 'SCH-A', name: 'Libros', active: true },
   ];
   const products: Row[] = [
-    { id: 'P-POLO', schoolId: 'SCH-A', categoryId: 'C-U', name: 'Polo E2E', active: true },
-    { id: 'P-BOOK', schoolId: 'SCH-A', categoryId: 'C-OK', name: 'Libro', active: true },
-    { id: 'P-FREE', schoolId: 'SCH-A', categoryId: null, name: 'Gorra', active: true },
-    { id: 'P-OFF', schoolId: 'SCH-A', categoryId: null, name: 'Bufanda', active: false },
+    { id: 'P-POLO', schoolId: 'SCH-A', categoryId: 'C-U', name: 'Polo E2E', active: true, variants: [] },
+    { id: 'P-BOOK', schoolId: 'SCH-A', categoryId: 'C-OK', name: 'Libro', active: true, variants: [] },
+    { id: 'P-FREE', schoolId: 'SCH-A', categoryId: null, name: 'Gorra', active: true, variants: [] },
+    { id: 'P-OFF', schoolId: 'SCH-A', categoryId: null, name: 'Bufanda', active: false, variants: [] },
   ];
   // Just enough of Prisma's where to run the visible rule.
   const matches = (p: Row, where: Row): boolean =>

@@ -13,6 +13,7 @@ import {
   gradePublishedEmail,
   storeOrderCancelledEmail,
   storeOrderReadyEmail,
+  storeReopenedEmail,
   magicLinkEmail,
   memberInvitationEmail,
   resetPasswordEmail,
@@ -181,5 +182,12 @@ describe('templates', () => {
     });
     expect(cancelled.subject).toBe('Pedido T-0007 cancelado');
     expect(cancelled.html).toContain('Talla equivocada');
+  });
+
+  it('store reopened email names the store, escapes names and links to it', () => {
+    const m = storeReopenedEmail({ buyerName: 'Ana <b>', storeName: 'Tienda Colegio', link: LINK, schoolName: 'Colegio' });
+    expect(m.subject).toBe('La tienda Tienda Colegio ya abrió');
+    expect(m.html).toContain('Ir a la tienda');
+    expect(m.html).not.toContain('<b>');
   });
 });

@@ -153,6 +153,7 @@ import type {
   InboxControllerListParams,
   InviteStaffInput,
   LinkChildInput,
+  MeSchool,
   MentionableAssignment,
   MyChangeRequestsView,
   NotificationsControllerListParams,
@@ -219,6 +220,7 @@ import type {
   StoreProductStats,
   StorePublicControllerPublicStoreCategoriesParams,
   StorePublicControllerPublicStoreProductsParams,
+  StoreReopenState,
   StoreSchoolStatus,
   StoreSchoolSummary,
   StoreSettingsView,
@@ -2757,6 +2759,40 @@ export class SkooltrakDashboardAPIService {
 
     return this.http.delete<TData>(
       `/api/v1/me/devices/${token}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary The schools of the caller's organization (sidebar), for any signed-in user
+ */
+ meControllerSchools<TData = MeSchool[]>( options?: HttpClientBodyOptions): Observable<TData>;
+ meControllerSchools<TData = MeSchool[]>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ meControllerSchools<TData = MeSchool[]>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  meControllerSchools<TData = MeSchool[]>(
+     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/me/schools`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/me/schools`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/me/schools`,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
@@ -14755,6 +14791,74 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
     return this.http.post<TData>(
       `/api/v1/store/payments/process`,
       processStorePaymentInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Ask to be told when the paused store opens again (not for students)
+ */
+ storeControllerSubscribeStoreReopen<TData = StoreReopenState>(schoolId: string, options?: HttpClientBodyOptions): Observable<TData>;
+ storeControllerSubscribeStoreReopen<TData = StoreReopenState>(schoolId: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ storeControllerSubscribeStoreReopen<TData = StoreReopenState>(schoolId: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  storeControllerSubscribeStoreReopen<TData = StoreReopenState>(
+    schoolId: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/store/schools/${schoolId}/reopen-subscription`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/store/schools/${schoolId}/reopen-subscription`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/store/schools/${schoolId}/reopen-subscription`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Cancel the notice for when the paused store opens
+ */
+ storeControllerUnsubscribeStoreReopen<TData = StoreReopenState>(schoolId: string, options?: HttpClientBodyOptions): Observable<TData>;
+ storeControllerUnsubscribeStoreReopen<TData = StoreReopenState>(schoolId: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ storeControllerUnsubscribeStoreReopen<TData = StoreReopenState>(schoolId: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  storeControllerUnsubscribeStoreReopen<TData = StoreReopenState>(
+    schoolId: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(
+      `/api/v1/store/schools/${schoolId}/reopen-subscription`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(
+      `/api/v1/store/schools/${schoolId}/reopen-subscription`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.delete<TData>(
+      `/api/v1/store/schools/${schoolId}/reopen-subscription`,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

@@ -17,7 +17,17 @@ import { UpdateCartItemInput } from './dto/update-cart-item.input';
 import { UpdateStoreCategoryInput } from './dto/update-store-category.input';
 import { UpdateStoreOrderStatusInput } from './dto/update-store-order-status.input';
 import { UpdateStoreProductInput } from './dto/update-store-product.input';
-import { assertCanOperate, assertStoreAvailable, OPEN_ORDER_STATUSES, STORE_TRANSITION_DENIED, StoreCaller } from './store-access';
+import {
+  assertCanBuy,
+  assertCanOperate,
+  assertStoreAvailable,
+  OPEN_ORDER_STATUSES,
+  STORE_ORDER_NOT_PAYABLE,
+  STORE_REOPEN_NOT_PAUSED,
+  STORE_SCHOOL_DENIED,
+  STORE_TRANSITION_DENIED,
+  StoreCaller,
+} from './store-access';
 import { PHOTO_KEY_PREFIX, PHOTO_STORAGE_UNAVAILABLE, StoreProductPhotoStorage } from './store-product-photo-storage';
 import { checkPhoto, UploadedPhoto, withPhotoLink } from './store-product-photo';
 import { schoolStoreRange } from './store-summary';
@@ -574,6 +584,7 @@ export class StoreService {
   }
 
   async addToCart(input: AddToCartInput) {
+    assertCanBuy(this.ctx);
     const variant = await this.prisma.storeProductVariant.findFirst({
       where: {
         id: input.variantId,
@@ -613,6 +624,7 @@ export class StoreService {
   }
 
   async updateCartItem(input: UpdateCartItemInput) {
+    assertCanBuy(this.ctx);
     const userId = this.ctx.userId;
     const row = await this.prisma.storeCartItem.findFirst({
       where: { id: input.cartItemId, userId },
@@ -656,8 +668,37 @@ export class StoreService {
     return true;
   }
 
+  // --- Avisarme cuando abra (STO-001-S07 BR .6) ---
+  /** A school of the caller's organization (404 otherwise), with a store they may see (OFF/DRAFT: 404). */
+  private async reopenSchool(schoolId: string) {
+    assertCanBuy(this.ctx);
+    const inOrg = await this.prisma.school.count({ where: { id: schoolId, organizationId: this.orgId } });
+    if (!inOrg) throw new NotFoundException(STORE_SCHOOL_DENIED);
+    return assertStoreAvailable(this.prisma, this.ctx, schoolId);
+  }
+
+  /** Asks to be told when the paused store opens. Twice keeps one subscription; only while paused (409). */
+  async subscribeReopen(schoolId: string) {
+    const status = await this.reopenSchool(schoolId);
+    if (status !== 'PAUSED') throw new ConflictException(STORE_REOPEN_NOT_PAUSED);
+    const userId = this.ctx.userId;
+    await this.prisma.storeReopenSubscription.upsert({
+      where: { schoolId_userId: { schoolId, userId } },
+      create: { schoolId, userId },
+      update: {},
+    });
+    return { subscribed: true };
+  }
+
+  async unsubscribeReopen(schoolId: string) {
+    await this.reopenSchool(schoolId);
+    await this.prisma.storeReopenSubscription.deleteMany({ where: { schoolId, userId: this.ctx.userId } });
+    return { subscribed: false };
+  }
+
   // --- Orders ---
   async checkout(input: CheckoutStoreInput) {
+    assertCanBuy(this.ctx);
     await this.assertAvailable(input.schoolId, true);
     const userId = this.ctx.userId;
     const items = await this.prisma.storeCartItem.findMany({
@@ -769,6 +810,7 @@ export class StoreService {
   }
 
   async processPayment(input: ProcessStorePaymentInput) {
+    assertCanBuy(this.ctx);
     const order = await this.prisma.storeOrder.findFirst({
       where: {
         id: input.orderId,
@@ -781,7 +823,15 @@ export class StoreService {
       throw new ForbiddenException('No autorizado.');
     }
     await this.assertAvailable(order.schoolId);
-    if (order.status === 'CANCELLED') throw new ConflictException(STORE_TRANSITION_DENIED);
+    // BR .19: only the caller's own card order that is still unpaid and neither cancelled nor delivered.
+    if (
+      order.paymentMethod !== 'CARD' ||
+      (order.paymentStatus !== 'PENDING' && order.paymentStatus !== 'FAILED') ||
+      order.status === 'CANCELLED' ||
+      order.status === 'DELIVERED'
+    ) {
+      throw new ConflictException(STORE_ORDER_NOT_PAYABLE);
+    }
     const success = input.simulateSuccess !== false;
     if (!success) {
       const failed = await this.prisma.storeOrder.update({

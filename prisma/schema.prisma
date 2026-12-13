@@ -126,6 +126,7 @@ model User {
   inboxHandlersAdded     SchoolInboxHandler[]       @relation("InboxHandlerAddedBy")
   storeManagerOf         StoreManager[]             @relation("StoreManager")
   storeManagersAdded     StoreManager[]             @relation("StoreManagerAddedBy")
+  storeReopens           StoreReopenSubscription[]  @relation("StoreReopenSubscription")
   storeOrdersDelivered   StoreOrder[]               @relation("StoreOrderDeliveredBy")
   storeOrdersCancelled   StoreOrder[]               @relation("StoreOrderCancelledBy")
   channelPostReminders   ChannelPostReminder[]
@@ -339,6 +340,7 @@ model School {
   inboxCategories          SchoolInboxCategory[]
   /// STO-001-S03: who runs this school's store.
   storeManagers            StoreManager[]
+  storeReopens             StoreReopenSubscription[]
 
   @@map("schools")
 }
@@ -2215,29 +2217,45 @@ enum StoreStatus {
 
 /// STO-001: one row per school that has (or had) a store.
 model StoreSettings {
-  id             String      @id @default(cuid())
-  schoolId       String      @unique
-  school         School      @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  status         StoreStatus @default(DRAFT)
+  id                String      @id @default(cuid())
+  schoolId          String      @unique
+  school            School      @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  status            StoreStatus @default(DRAFT)
   /// Name families see on the store (STO-001-S02).
-  name           String      @default("")
-  description    String?
-  pickupEnabled  Boolean     @default(true)
-  pickupLocation String?
-  pickupHours    String?
-  cardEnabled    Boolean     @default(true)
+  name              String      @default("")
+  description       String?
+  pickupEnabled     Boolean     @default(true)
+  pickupLocation    String?
+  pickupHours       String?
+  cardEnabled       Boolean     @default(true)
   /// STO-001-S03: each new order notifies the store's managers.
-  notifyManagers Boolean     @default(true)
+  notifyManagers    Boolean     @default(true)
+  /// STO-001-S07: the header shows the school's logo and colour; off, a neutral store icon.
+  useSchoolBranding Boolean     @default(true)
   /// STO-001-S04 BR .16: last order number taken in this school (`T-0007`); checkout increments it.
-  orderSequence  Int         @default(0)
+  orderSequence     Int         @default(0)
   /// Shown to families while PAUSED; `reopensAt` is local midnight of the return day.
-  pauseMessage   String?
-  reopensAt      DateTime?
-  openedAt       DateTime?
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
+  pauseMessage      String?
+  reopensAt         DateTime?
+  openedAt          DateTime?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
 
   @@map("store_settings")
+}
+
+/// STO-001-S07 BR .6: someone who asked to be told when a paused store opens again. Deleted once notified.
+model StoreReopenSubscription {
+  id        String   @id @default(cuid())
+  schoolId  String
+  school    School   @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  userId    String
+  user      User     @relation("StoreReopenSubscription", fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([schoolId, userId])
+  @@index([userId])
+  @@map("store_reopen_subscriptions")
 }
 
 /// STO-001-S03 BR .8: a staff member or teacher who runs a school's store. Admins need no row.

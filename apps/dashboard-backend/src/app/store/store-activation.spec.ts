@@ -120,6 +120,7 @@ function world() {
       }),
     },
     storeManager: { count: jest.fn(async () => 0) },
+    storeReopenSubscription: { count: jest.fn(async () => 0), findMany: jest.fn(async () => []) },
     storeSettings: {
       upsert: jest.fn(async ({ where, create, update }: any) => {
         settings[where.schoolId] = settings[where.schoolId]

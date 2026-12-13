@@ -13,6 +13,10 @@ export const STORE_ADMINS_ONLY_SWITCH = 'Solo la administración puede encender 
 export const STORE_ADMINS_ONLY_MANAGERS = 'Solo la administración puede cambiar los encargados.';
 /** STO-001-S06 FR .14. */
 export const STORE_ADMINS_ONLY_TEMPLATE = 'Solo la administración puede usar la plantilla.';
+/** STO-001-S07 BR .12. */
+export const STORE_STUDENTS_CANT_BUY = 'Los estudiantes no pueden comprar en la tienda.';
+export const STORE_REOPEN_NOT_PAUSED = 'La tienda no está en pausa.';
+export const STORE_ORDER_NOT_PAYABLE = 'Este pedido no se puede pagar.';
 export const STORE_MANAGER_ROLES = ['STAFF', 'TEACHER'];
 
 /** Orders that still need work from the school (BR-STO-001.2: they outlive a store that is switched off). */
@@ -41,6 +45,16 @@ export function effectiveStoreStatus(
 }
 
 const ADMIN_ROLES = new Set(['ORG_ADMIN', 'ADMIN', 'SYSADMIN']);
+
+/** STO-001-S07 BR .12: a user whose only role in the organization is student. */
+export function isStudentCaller(user: StoreCaller | undefined): boolean {
+  return (user?.role ?? '').toUpperCase() === 'STUDENT';
+}
+
+/** STO-001-S07 BR .12: students browse but never buy (403). */
+export function assertCanBuy(user: StoreCaller | undefined): void {
+  if (isStudentCaller(user)) throw new ForbiddenException(STORE_STUDENTS_CANT_BUY);
+}
 
 /** Admins (and anyone holding MANAGE_STORE) preview a store that families can't see yet. */
 export function canPreviewStore(user: StoreCaller | undefined): boolean {

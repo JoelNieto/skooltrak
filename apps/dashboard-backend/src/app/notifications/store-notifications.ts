@@ -1,4 +1,4 @@
-import { sendEmail, storeOrderCancelledEmail, storeOrderReadyEmail } from '@/auth';
+import { sendEmail, storeOrderCancelledEmail, storeOrderReadyEmail, storeReopenedEmail } from '@/auth';
 import { buildAppLink, personName } from '@/shared';
 import { formatOrderNumber } from '../store/store-orders';
 import { PrismaService } from '../prisma.service';
@@ -222,4 +222,83 @@ export function notifyStoreOrderCancelled(db: Db, orderId: string, deps: BuyerDe
     },
     deps,
   );
+}
+
+/** STO-001-S07 BR .6: a paused store opened again; sent once to each subscriber. */
+export const STORE_REOPENED = 'STORE_REOPENED';
+
+type ReopenDb = Pick<PrismaService, 'notification' | 'school' | 'storeReopenSubscription'>;
+
+/**
+ * STO-001-S07 BR .6: tells everyone who asked to be told that the store opened (in-app, push and email), then
+ * the subscriptions are gone, so a later pause needs a new one. The subscriptions are deleted first: a failure
+ * afterwards never sends a second notice. Push and email fail on their own and never undo the in-app notice;
+ * one subscriber failing never stops the others. Returns how many subscribers were notified in-app.
+ */
+export async function notifyStoreReopened(db: ReopenDb, schoolId: string, deps: BuyerDeps = {}): Promise<number> {
+  const subscriptions = await db.storeReopenSubscription.findMany({
+    where: { schoolId },
+    select: {
+      id: true,
+      user: { select: { id: true, email: true, name: true, firstName: true, lastName: true } },
+    },
+  });
+  if (subscriptions.length === 0) return 0;
+  await db.storeReopenSubscription.deleteMany({ where: { id: { in: subscriptions.map((s) => s.id) } } });
+  const school = await db.school.findUnique({
+    where: { id: schoolId },
+    select: { name: true, slug: true, organizationId: true, storeSettings: { select: { name: true } } },
+  });
+  if (!school) return 0;
+  const store = school.storeSettings?.name.trim() || school.name;
+  const title = `La tienda ${store} ya abrió`;
+  const message = 'Ya puedes hacer tu pedido.';
+  const path = school.slug ? `/store/${school.slug}` : '/store';
+  const link = notificationLink(path, school.organizationId);
+  let notified = 0;
+  for (const { user } of subscriptions) {
+    try {
+      await db.notification.create({
+        data: {
+          recipientId: user.id,
+          type: STORE_REOPENED,
+          title,
+          message,
+          relatedId: schoolId,
+          organizationId: school.organizationId,
+          link,
+        },
+      });
+      notified++;
+    } catch {
+      continue;
+    }
+    void deps.push
+      ?.sendToUser(user.id, {
+        title,
+        body: message,
+        urgency: 'ROUTINE',
+        data: {
+          type: STORE_REOPENED,
+          entityId: schoolId,
+          organizationId: school.organizationId,
+          deepLink: buildAppLink(path, { organizationId: school.organizationId }),
+        },
+      })
+      ?.catch(() => undefined);
+    if (user.email) {
+      try {
+        const mail = storeReopenedEmail({
+          buyerName: personName(user),
+          storeName: store,
+          link: buildAppLink(path, { organizationId: school.organizationId }),
+          schoolName: school.name,
+        });
+        await (deps.email ?? sendEmail)({ to: user.email, ...mail });
+      } catch {
+        // The notification stands; `sendEmail` has already logged without personal data.
+      }
+    }
+  }
+  return notified;
 }

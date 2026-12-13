@@ -82,9 +82,9 @@ function world() {
     { id: 'O3', schoolId: 'SCH-OFF', userId: 'u-parent', status: 'READY', createdAt: new Date('2020-01-01') },
   ];
   const products = [
-    { id: 'P-OFF', schoolId: 'SCH-OFF', active: true, name: 'Polo' },
-    { id: 'P-OPEN', schoolId: 'SCH-OPEN', active: true, name: 'Polo' },
-    { id: 'P-DRAFT', schoolId: 'SCH-DRAFT', active: true, name: 'Polo' },
+    { id: 'P-OFF', schoolId: 'SCH-OFF', active: true, name: 'Polo', variants: [] },
+    { id: 'P-OPEN', schoolId: 'SCH-OPEN', active: true, name: 'Polo', variants: [] },
+    { id: 'P-DRAFT', schoolId: 'SCH-DRAFT', active: true, name: 'Polo', variants: [] },
   ];
   const variants = [
     { id: 'V-OFF', stock: 5, label: 'M', productId: 'P-OFF', product: { ...products[0], variants: [] } },
@@ -126,6 +126,7 @@ function world() {
       count: jest.fn(async ({ where }: any) => schools.filter((x) => matchesSchool(x, where)).length),
     },
     storeManager: { count: jest.fn(async () => 0) },
+    storeReopenSubscription: { count: jest.fn(async () => 0), findMany: jest.fn(async () => []) },
     storeSettings: {
       upsert: jest.fn(async ({ where, create, update }: any) => {
         settings[where.schoolId] = settings[where.schoolId] ? update.status : create.status;

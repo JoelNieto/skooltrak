@@ -2008,6 +2008,36 @@
         ]
       }
     },
+    "/api/v1/me/schools": {
+      "get": {
+        "operationId": "MeController_schools",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MeSchool"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The schools of the caller's organization (sidebar), for any signed-in user",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/api/v1/me/organizations": {
       "get": {
         "operationId": "MeController_organizations",
@@ -14732,6 +14762,76 @@
         ]
       }
     },
+    "/api/v1/store/schools/{schoolId}/reopen-subscription": {
+      "post": {
+        "operationId": "StoreController_subscribeStoreReopen",
+        "parameters": [
+          {
+            "name": "schoolId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreReopenState"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ask to be told when the paused store opens again (not for students)",
+        "tags": [
+          "store"
+        ]
+      },
+      "delete": {
+        "operationId": "StoreController_unsubscribeStoreReopen",
+        "parameters": [
+          {
+            "name": "schoolId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreReopenState"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cancel the notice for when the paused store opens",
+        "tags": [
+          "store"
+        ]
+      }
+    },
     "/api/v1/store/admin/categories": {
       "get": {
         "operationId": "StoreController_storeCategoriesAdmin",
@@ -16589,6 +16689,60 @@
         "type": "object",
         "properties": {}
       },
+      "MeSchool": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "shortName": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string",
+            "nullable": true
+          },
+          "logo": {
+            "type": "string",
+            "nullable": true
+          },
+          "logoUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "city": {
+            "type": "string",
+            "nullable": true
+          },
+          "primaryColor": {
+            "type": "string",
+            "nullable": true
+          },
+          "storeStatus": {
+            "type": "string",
+            "enum": [
+              "OFF",
+              "DRAFT",
+              "OPEN",
+              "PAUSED"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "shortName",
+          "slug",
+          "logo",
+          "logoUrl",
+          "city",
+          "primaryColor",
+          "storeStatus"
+        ]
+      },
       "CreateSchoolInput": {
         "type": "object",
         "properties": {}
@@ -17302,6 +17456,10 @@
         "type": "object",
         "properties": {}
       },
+      "StoreReopenState": {
+        "type": "object",
+        "properties": {}
+      },
       "CreateStoreCategoryInput": {
         "type": "object",
         "properties": {}
@@ -17395,6 +17553,9 @@
             "maxLength": 60
           },
           "notifyManagers": {
+            "type": "boolean"
+          },
+          "useSchoolBranding": {
             "type": "boolean"
           }
         }

@@ -1,5 +1,14 @@
 import { $Enums } from '@generated/prisma';
 
+/** STO-001-S19 FR .9: the unpaid part of this school's non-cancelled STORE_ORDER charges. */
+export class StoreSummaryOwed {
+  /** Sum of netAmount - paidAmount. */
+  total: number;
+
+  /** Charges with something still owed. */
+  orders: number;
+}
+
 /** STO-001-S13 FR .9: one tile's count. */
 export class StoreSummaryTiles {
   /** Orders in *Nuevo* (`PENDING`, `CONFIRMED`) plus *Preparando* (`PROCESSING`). */
@@ -25,6 +34,9 @@ export class StoreSummaryTiles {
 
   /** Of those, the ones with `paymentStatus` PAID. */
   salesPaid: number;
+
+  /** STO-001-S19: what families still owe on store orders charged to their accounts; null for managers (admins only). */
+  owed: StoreSummaryOwed | null;
 }
 
 /** One of the oldest open orders, with its one forward step. */
@@ -78,6 +90,9 @@ export class StoreSummary {
   status: $Enums.StoreStatus;
 
   currencyCode: string | null;
+
+  /** Whether the store charges to the family account (the owed tile hides when off and nothing is owed). */
+  familyAccountEnabled: boolean;
 
   tiles: StoreSummaryTiles;
 

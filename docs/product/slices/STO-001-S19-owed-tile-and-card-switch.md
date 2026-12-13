@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.9 (the amount owed in family accounts, admins only, linking to Finanzas) · FR-STO-001.5 / BR-STO-001.14 (the *Tarjeta* switch in *Entrega y pago*) |
-| **Status** | In review |
+| **Status** | Done |
 | **Branch** | `feat/STO-001-S19-owed-tile-and-card-switch` |
 | **Estimate** | 1 day |
 

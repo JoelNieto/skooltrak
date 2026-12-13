@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.18 (without buying for a child, delivery per child and the family account) · FR-STO-001.19 (without the child column and ticket codes) · BR-STO-001.10 (buyer cancel) · BR-STO-001.14 (card and pay at pickup) |
-| **Status** | Ready |
+| **Status** | In review |
 | **Branch** | `feat/STO-001-S16-cart-and-orders` |
 | **Estimate** | 3 days |
 
@@ -132,15 +132,15 @@ Unit tests cover the rest:
 - **Note:** 300 characters, trimmed, empty becomes null.
 
 ## Layers touched
-- [ ] Nest `store`:
+- [x] Nest `store`:
   - `GET checkout/options`;
   - `paymentMethod` on checkout, with BR .14;
   - `COUNTER` paid on delivery and reset on undo;
   - `POST orders/:id/cancel`;
   - the buyer-cancel manager notification;
   - the note limit.
-- [ ] OpenAPI: `bun run openapi`.
-- [ ] Angular (`store/pages`):
+- [x] OpenAPI: `bun run openapi`.
+- [x] Angular (`store/pages`):
   - the cart page restyle (lines, sizes, quantity, total, *Continuar*);
   - checkout with summary, note, methods and one button;
   - the confirmation;
@@ -148,19 +148,35 @@ Unit tests cover the rest:
   - the order page with note, method, *Pagar* and *Cancelar pedido*;
   - the `store-api.service.ts` calls;
   - specs.
-- [ ] e2e: new `store-cart.after.spec.ts` in a project `after-store-cart` that depends on `after-store-storefront`, with `cart` added to the `after` project's ignore list.
+- [x] e2e: new `store-cart.after.spec.ts` in a project `after-store-cart` that depends on `after-store-storefront`, with `cart` added to the `after` project's ignore list.
   - It places its own orders through the UI and cancels or delivers them.
   - Its `afterAll` puts card back on, restores the store's stock with deltas, and empties the cart.
-- [ ] Tests: Nest unit (above), Angular specs for every page, and Playwright tagged `@FR-STO-001.18`, `@FR-STO-001.19`, `@BR-STO-001.10` and `@BR-STO-001.14`.
+- [x] Tests: Nest unit (above), Angular specs for every page, and Playwright tagged `@FR-STO-001.18`, `@FR-STO-001.19`, `@BR-STO-001.10` and `@BR-STO-001.14`.
 
 ## Out of scope for this slice
 - **S08:** buying for a child, the *Para* grouping, delivery per child, classroom delivery, and several orders per checkout.
 - **S09 and S10:** *Cargar a mi cuenta familiar* and its charge; digital items and ticket codes.
 - A real card provider, and a buyer's cancel reason.
+- A *Tarjeta* switch in *Configuración* → *Entrega y pago*: S16 makes `cardEnabled` settable through `PATCH manage/schools/:id/settings` only, and the switch comes later (decided 2026-12-13).
 - Orders across schools or organizations (FRD Q2).
 - The mobile store (S11–S12).
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Cross-tenant / wrong-role access refused (test)
+- [x] FRD slice table + `capabilities.md` updated
+
+### Built as decided, plus these calls taken while building:
+- **`cardEnabled` is now editable.** Nothing in the API could change it (the store's card switch was only read), so `PATCH manage/schools/:id/settings` takes `cardEnabled` (`UpdateStoreSettingsInput`, no UI yet). The e2e needs it to turn card off, and the opening rule (BR .5, a form of payment) is untouched.
+- **Guardian means role `PARENT`.** `paymentMethodsFor(user, cardEnabled)` in `store-access.ts` gives card when it is on and pay at pickup to everyone who isn't a `PARENT`, or to a `PARENT` when card is off. Admins and any other non-student role are treated like teachers and staff.
+- **`paymentMethod` is optional in the DTO** so that a body without one answers the `409 No hay un método de pago…` the slice asks for, not a `400`. The options endpoint returns `{ methods }` (`StoreCheckoutOptions`) and answers like checkout for a student (`403`) and a store that isn't visible (`404`); a paused store still answers it.
+- **Note.** The DTO only caps `notes` at 1000 characters; the service trims it and refuses more than 300 with `400 La nota admite hasta 300 caracteres.`, so a note with spaces around 300 characters still passes. Empty becomes `null`.
+- **Buyer cancel** is `resolveBuyerCancel` in `store-orders.ts` (pure, like `resolveTransition`). It skips the store-availability check (it works while paused or off) and looks the order up by id and buyer: someone else's order is `404 Pedido no encontrado.`. The manager notice is `notifyStoreOrderCancelledByBuyer`: in-app only, to the store's `StoreManager` rows (admins aren't notified, as with new orders), under `notifyManagers`; its failure is logged and never fails the cancel.
+- **`COUNTER` payment** is in `resolveTransition`: delivering sets `paymentStatus PAID` and undoing the delivery sets `PENDING`, in the same guarded update.
+- **Manager panel** (`store-order-panel.ts`) showed *Tarjeta* for every order; it now shows the order's method (`data-testid="panel-method"`), because pay-at-pickup orders exist.
+- **Failed payment.** The checkout sends the buyer to `orders/:id?pago=fallido`; the order page shows *"El pago no se completó…"* (`data-testid="payment-failed"`) while the order is still unpaid. If the second call itself errors (network), the buyer lands there too, with the order unpaid. The *Simular pago fallido* switch (a toggle) shows only for card.
+- **Cart page** is a list of lines with a summary card (*Continuar*, *Seguir comprando*, *Vaciar carrito*) instead of a table; the button is disabled while the store is paused, as before.
+- **Payment wording** for the buyer lives in `store-format.ts` (`buyerPaymentText`, `canPayOrder`, `isOpenOrder`): a cancelled order that was never charged reads *Sin cobro*. *Pagar* in Mis pedidos and on the order page runs the same mock with success.
+- **Mis pedidos** drops the status filter and search for the two tabs (pill tabs with counts, no panels); sorting and client paging stay. The *Entrega* column always reads *Retiro en la tienda* until S08.
+- **Existing e2e specs** that placed orders through the API (`store-orders`, `store-managers`, `store-editor`) now send `paymentMethod: 'CARD'`, since a body without one is refused.
+- **No migration.** `bun run openapi` regenerated the dashboard client (`CheckoutStoreInput`, `StoreCheckoutOptions`, `StorePaymentMethod`, `cardEnabled`); the web app keeps using `StoreApiService` for the store calls, as before.

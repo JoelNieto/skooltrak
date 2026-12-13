@@ -156,12 +156,10 @@ function world() {
         return { ...v, product: withRels(p) };
       }),
     },
+    student: { findMany: jest.fn(async () => [{ id: 'S1', firstName: 'Ana', fatherName: 'P', classGroupId: null, classGroup: null }]) },
     storeCartItem: {
-      findUnique: jest.fn(
-        async ({ where }: any) =>
-          carts.find(
-            (c) => c.userId === where.userId_variantId.userId && c.variantId === where.userId_variantId.variantId,
-          ) ?? null,
+      findMany: jest.fn(async ({ where }: any) =>
+        carts.filter((c) => c.userId === where.userId && c.variantId === where.variantId).map((c) => ({ studentId: null, ...c })),
       ),
       findFirst: jest.fn(async ({ where }: any) => {
         const row = carts.find((c) => c.id === where.id && c.userId === where.userId);
@@ -169,8 +167,9 @@ function world() {
         const v = variants.find((x) => x.id === row.variantId)!;
         return { ...row, variant: { ...v, product: products.find((p) => p.id === v.productId) } };
       }),
-      upsert: jest.fn(async ({ create, update }: any) => ({ ...create, ...update })),
+      create: jest.fn(async ({ data }: any) => data),
       update: jest.fn(async ({ data }: any) => data),
+      delete: jest.fn(async () => undefined),
     },
     $transaction: jest.fn(async (fn: any) => fn(prisma)),
   };
@@ -274,7 +273,7 @@ describe('Hidden products and categories (BR-STO-001.11)', () => {
   it('adding to the cart a hidden product or a product of a hidden category answers 409', async () => {
     const { service } = setup(parent);
     for (const variantId of ['V-HID', 'V-CAT']) {
-      const err = await service.addToCart({ variantId, quantity: 1 } as never).catch((e) => e);
+      const err = await service.addToCart({ variantId, quantity: 1, studentId: 'S1' } as never).catch((e) => e);
       expect(err).toBeInstanceOf(ConflictException);
       expect(err.message).toBe('Producto no disponible.');
     }
@@ -291,13 +290,13 @@ describe('Hidden products and categories (BR-STO-001.11)', () => {
 
   it('too little stock answers 409 with the product and size, in the cart add and update', async () => {
     const { service } = setup(parent);
-    await expect(service.addToCart({ variantId: 'V-POLO-M', quantity: 3 } as never)).rejects.toThrow(
+    await expect(service.addToCart({ variantId: 'V-POLO-M', quantity: 3, studentId: 'S1' } as never)).rejects.toThrow(
       new ConflictException('Stock insuficiente para: Polo (M)'),
     );
     await expect(service.updateCartItem({ cartItemId: 'CI-1', quantity: 4 } as never)).rejects.toThrow(
       new ConflictException('Stock insuficiente para: Polo (M)'),
     );
-    await expect(service.addToCart({ variantId: 'V-POLO-M', quantity: 2 } as never)).resolves.toBeDefined();
+    await expect(service.addToCart({ variantId: 'V-POLO-M', quantity: 2, studentId: 'S1' } as never)).resolves.toBeDefined();
   });
 });
 

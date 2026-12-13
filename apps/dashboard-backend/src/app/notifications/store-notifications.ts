@@ -140,6 +140,9 @@ const BUYER_ORDER = {
   id: true,
   number: true,
   pickupCode: true,
+  deliveryMethod: true,
+  classGroupName: true,
+  student: { select: { firstName: true } },
   cancelReason: true,
   user: { select: { id: true, email: true, name: true, firstName: true, lastName: true } },
   school: {
@@ -214,7 +217,7 @@ function buyerLink(order: { id: string; school: { slug: string | null; organizat
   return buildAppLink(path, { organizationId: order.school.organizationId });
 }
 
-/** STO-001-S04 FR .11: tells the buyer the order is ready for pickup, with the code. */
+/** STO-001-S04 FR .11: tells the buyer the order is ready for pickup, with the code (S08: or going to the classroom). */
 export function notifyStoreOrderReady(db: Db, orderId: string, deps: BuyerDeps = {}): Promise<boolean> {
   return notifyBuyer(
     db,
@@ -222,9 +225,26 @@ export function notifyStoreOrderReady(db: Db, orderId: string, deps: BuyerDeps =
     STORE_ORDER_READY,
     (order, store) => {
       const label = formatOrderNumber(order.number);
+      const title = `Tu pedido ${label} está listo`;
+      if (order.deliveryMethod === 'CLASSROOM') {
+        // S08 FR .11: it goes to the child's classroom; there is no pickup code for the buyer.
+        const child = order.student?.firstName ?? 'tu hijo';
+        const group = order.classGroupName ?? '';
+        const message = `El pedido ${label} de ${child} va a su salón${group ? ` (${group})` : ''}.`;
+        const mail = storeOrderReadyEmail({
+          buyerName: personName(order.user),
+          orderNumber: label,
+          storeName: store,
+          pickup: null,
+          pickupCode: order.pickupCode,
+          classroom: { child, group: group || null },
+          link: buyerLink(order),
+          schoolName: order.school.name,
+        });
+        return { title, message, email: mail };
+      }
       const settings = order.school.storeSettings;
       const place = [settings?.pickupLocation?.trim(), settings?.pickupHours?.trim()].filter(Boolean).join(' · ');
-      const title = `Tu pedido ${label} está listo`;
       const message = `${place ? `Retíralo en ${place}` : 'Retíralo en la tienda'}. Código de retiro: ${order.pickupCode}`;
       const mail = storeOrderReadyEmail({
         buyerName: personName(order.user),

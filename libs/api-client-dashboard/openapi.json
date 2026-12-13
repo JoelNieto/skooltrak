@@ -17507,11 +17507,24 @@
       },
       "AddToCartInput": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "studentId": {
+            "type": "string",
+            "nullable": true
+          }
+        }
       },
       "UpdateCartItemInput": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "quantity": {
+            "type": "number"
+          },
+          "studentId": {
+            "type": "string",
+            "nullable": true
+          }
+        }
       },
       "StorePaymentMethod": {
         "type": "string",
@@ -17519,6 +17532,41 @@
           "FAMILY_ACCOUNT",
           "CARD",
           "COUNTER"
+        ]
+      },
+      "StoreDeliveryMethod": {
+        "type": "string",
+        "enum": [
+          "PICKUP",
+          "CLASSROOM",
+          "DIGITAL"
+        ]
+      },
+      "StoreCheckoutChild": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "classGroupName": {
+            "type": "string",
+            "nullable": true
+          },
+          "deliveryMethods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoreDeliveryMethod"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "firstName",
+          "classGroupName",
+          "deliveryMethods"
         ]
       },
       "StoreCheckoutOptions": {
@@ -17529,10 +17577,57 @@
             "items": {
               "$ref": "#/components/schemas/StorePaymentMethod"
             }
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoreCheckoutChild"
+            }
+          },
+          "canBuyForMe": {
+            "type": "boolean"
+          },
+          "selfDeliveryMethods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoreDeliveryMethod"
+            }
+          },
+          "pickupLocation": {
+            "type": "string",
+            "nullable": true
+          },
+          "pickupHours": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
-          "methods"
+          "methods",
+          "children",
+          "canBuyForMe",
+          "selfDeliveryMethods",
+          "pickupLocation",
+          "pickupHours"
+        ]
+      },
+      "CheckoutDeliveryInput": {
+        "type": "object",
+        "properties": {
+          "studentId": {
+            "type": "string",
+            "nullable": true
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "PICKUP",
+              "CLASSROOM"
+            ]
+          }
+        },
+        "required": [
+          "method"
         ]
       },
       "CheckoutStoreInput": {
@@ -17547,8 +17642,17 @@
                 "$ref": "#/components/schemas/StorePaymentMethod"
               }
             ]
+          },
+          "deliveries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckoutDeliveryInput"
+            }
           }
-        }
+        },
+        "required": [
+          "deliveries"
+        ]
       },
       "ProcessStorePaymentInput": {
         "type": "object",
@@ -17657,6 +17761,12 @@
             "type": "boolean"
           },
           "cardEnabled": {
+            "type": "boolean"
+          },
+          "pickupEnabled": {
+            "type": "boolean"
+          },
+          "classroomDeliveryEnabled": {
             "type": "boolean"
           }
         }

@@ -203,6 +203,8 @@ type Order = {
   paymentStatus: string;
   paymentMethod: string;
   deliveryMethod: string;
+  studentId: string | null;
+  classGroupName: string | null;
   notes: string | null;
   createdAt: Date;
   readyAt: Date | null;
@@ -266,7 +268,16 @@ function world() {
     V1: { id: 'V1', productId: 'P1', label: 'M', get stock() { return stock.V1; }, product: { id: 'P1', name: 'Polo', active: true, price: 10, schoolId: 'SCH-A' } },
     V2: { id: 'V2', productId: 'P1', label: 'L', get stock() { return stock.V2; }, product: { id: 'P1', name: 'Polo', active: true, price: 10, schoolId: 'SCH-A' } },
   };
-  const carts: Record<string, { variantId: string; quantity: number }[]> = { 'u-parent': [], 'u-other': [] };
+  const carts: Record<string, { variantId: string; quantity: number; studentId?: string | null }[]> = {
+    'u-parent': [],
+    'u-other': [],
+    'u-teacher': [],
+  };
+  // STO-001-S08 BR .12: Ana is Ángela's, in SCH-A; Carla is Bruno's.
+  const students = [
+    { id: 'S-ANA', firstName: 'Ana', fatherName: 'Pérez', schoolId: 'SCH-A', enrollmentStatus: 'ACTIVE', classGroupId: 'G1', classGroup: { name: '7°A' }, parentUserIds: ['u-parent'] },
+    { id: 'S-CARLA', firstName: 'Carla', fatherName: 'Díaz', schoolId: 'SCH-A', enrollmentStatus: 'ACTIVE', classGroupId: 'G1', classGroup: { name: '7°A' }, parentUserIds: ['u-other'] },
+  ];
   const orders: Order[] = [];
   const notifications: any[] = [];
   let n = 0;
@@ -280,6 +291,8 @@ function world() {
       paymentStatus: 'PENDING',
       paymentMethod: 'CARD',
       deliveryMethod: 'PICKUP',
+      studentId: null,
+      classGroupName: null,
       notes: null,
       createdAt: new Date(NOW.getTime() - n * 60_000),
       readyAt: null,
@@ -298,12 +311,14 @@ function world() {
   const shape = (o: Order) => ({
     ...o,
     user: people[o.userId],
+    student: o.studentId ? { id: o.studentId, firstName: students.find((x) => x.id === o.studentId)?.firstName ?? '' } : null,
     deliveredBy: o.deliveredById ? people[o.deliveredById] : null,
     cancelledBy: o.cancelledById ? people[o.cancelledById] : null,
     school: schools[o.schoolId],
   });
   const matches = (o: Order, where: any): boolean => {
-    if (where.id && where.id !== o.id) return false;
+    if (typeof where.id === 'string' && where.id !== o.id) return false;
+    if (where.id?.in && !where.id.in.includes(o.id)) return false;
     if (where.schoolId && where.schoolId !== o.schoolId) return false;
     if (where.userId && where.userId !== o.userId) return false;
     if (where.school?.organizationId && schools[o.schoolId].organizationId !== where.school.organizationId) return false;
@@ -329,9 +344,19 @@ function world() {
         managers.filter((m) => m.schoolId === where.schoolId && m.userId === where.userId).length,
       ),
     },
+    student: {
+      findMany: jest.fn(async ({ where }: any) =>
+        students.filter(
+          (st) =>
+            st.schoolId === where.schoolId &&
+            st.enrollmentStatus === where.enrollmentStatus &&
+            st.parentUserIds.includes(where.parents.some.userId),
+        ),
+      ),
+    },
     storeCartItem: {
       findMany: jest.fn(async ({ where }: any) =>
-        (carts[where.userId] ?? []).map((c) => ({ ...c, variant: variants[c.variantId] })),
+        (carts[where.userId] ?? []).map((c) => ({ ...c, studentId: c.studentId ?? null, variant: variants[c.variantId] })),
       ),
       deleteMany: jest.fn(async ({ where }: any) => {
         carts[where.userId] = [];
@@ -352,6 +377,9 @@ function world() {
           number: data.number,
           pickupCode: data.pickupCode,
           userId: data.userId,
+          studentId: data.studentId ?? null,
+          deliveryMethod: data.deliveryMethod,
+          classGroupName: data.classGroupName ?? null,
           paymentMethod: data.paymentMethod,
           notes: data.notes,
           total: Number(data.total),
@@ -390,7 +418,7 @@ function world() {
       return [{ orderSequence: sequence[schoolId] }];
     }),
   };
-  return { prisma, orders, add, stock, carts, notifications, managers, sequence, variants };
+  return { prisma, orders, add, stock, carts, notifications, managers, sequence, variants, students };
 }
 
 const request = (user: unknown) => ({ user }) as never;
@@ -408,39 +436,47 @@ function setup(user: unknown) {
   return { ...w, push, service: new StoreService(w.prisma as never, request(user), push as never) };
 }
 
+const toAna = [{ studentId: 'S-ANA', method: 'PICKUP' }];
+const toCarla = [{ studentId: 'S-CARLA', method: 'PICKUP' }];
+
 describe('Checkout numbers, pickup code and guarded stock (BR-STO-001.11, .16)', () => {
   it('two checkouts at once in one school get consecutive numbers, and each school numbers on its own', async () => {
     const w = setup(parent);
-    w.carts['u-parent'] = [{ variantId: 'V1', quantity: 1 }];
-    const first = await w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD' } as never);
-    w.carts['u-parent'] = [{ variantId: 'V1', quantity: 1 }];
-    const second = await w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD' } as never);
-    expect([first.number, second.number]).toEqual([1, 2]);
-    expect(second.numberLabel).toBe('T-0002');
+    w.carts['u-parent'] = [{ variantId: 'V1', quantity: 1, studentId: 'S-ANA' }];
+    const first = await w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD', deliveries: toAna } as never);
+    w.carts['u-parent'] = [{ variantId: 'V1', quantity: 1, studentId: 'S-ANA' }];
+    const second = await w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD', deliveries: toAna } as never);
+    expect([first.orders[0].number, second.orders[0].number]).toEqual([1, 2]);
+    expect(second.orders[0].numberLabel).toBe('T-0002');
     // Another school keeps its own sequence.
-    w.carts['u-parent'] = [{ variantId: 'V1', quantity: 1 }];
+    w.students.push({ ...w.students[0], id: 'S-ANA-B', schoolId: 'SCH-B' });
+    w.carts['u-parent'] = [{ variantId: 'V1', quantity: 1, studentId: 'S-ANA-B' }];
     w.variants['V1'].product.schoolId = 'SCH-B';
-    const b = await w.service.checkout({ schoolId: 'SCH-B', paymentMethod: 'CARD' } as never);
-    expect(b.number).toBe(1);
+    const b = await w.service.checkout({
+      schoolId: 'SCH-B',
+      paymentMethod: 'CARD',
+      deliveries: [{ studentId: 'S-ANA-B', method: 'PICKUP' }],
+    } as never);
+    expect(b.orders[0].number).toBe(1);
     expect(w.stock.V1).toBe(1);
   });
 
   it('gives every order a 4-digit pickup code, hidden from the buyer until READY', async () => {
     const w = setup(parent);
-    w.carts['u-parent'] = [{ variantId: 'V1', quantity: 1 }];
-    const order = await w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD' } as never);
+    w.carts['u-parent'] = [{ variantId: 'V1', quantity: 1, studentId: 'S-ANA' }];
+    const order = await w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD', deliveries: toAna } as never);
     expect(w.orders[0].pickupCode).toMatch(/^\d{4}$/);
-    expect(order.pickupCode).toBeNull();
+    expect(order.orders[0].pickupCode).toBeNull();
   });
 
   it('the last unit bought twice at once: one passes, the other gets 409 and stock stays at 0', async () => {
     const w = setup(parent);
-    w.carts['u-parent'] = [{ variantId: 'V2', quantity: 1 }];
-    w.carts['u-other'] = [{ variantId: 'V2', quantity: 1 }];
+    w.carts['u-parent'] = [{ variantId: 'V2', quantity: 1, studentId: 'S-ANA' }];
+    w.carts['u-other'] = [{ variantId: 'V2', quantity: 1, studentId: 'S-CARLA' }];
     const buyer2 = new StoreService(w.prisma as never, request(other));
     const results = await Promise.allSettled([
-      w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD' } as never),
-      buyer2.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD' } as never),
+      w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD', deliveries: toAna } as never),
+      buyer2.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD', deliveries: toCarla } as never),
     ]);
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     const failed = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
@@ -451,12 +487,36 @@ describe('Checkout numbers, pickup code and guarded stock (BR-STO-001.11, .16)',
 
   it('the pre-check also answers 409 (it was 403)', async () => {
     const w = setup(parent);
-    w.carts['u-parent'] = [{ variantId: 'V2', quantity: 3 }];
-    await expect(w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD' } as never)).rejects.toBeInstanceOf(ConflictException);
+    w.carts['u-parent'] = [{ variantId: 'V2', quantity: 3, studentId: 'S-ANA' }];
+    await expect(w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD', deliveries: toAna } as never)).rejects.toBeInstanceOf(ConflictException);
   });
 });
 
 describe('Pickup code visibility and order access (BR-STO-001.16, .8)', () => {
+  it('a guardian\'s order without a child is not "Mí" (forSelf false), a teacher\'s own order is', async () => {
+    const w = setup(parent);
+    const o = w.add({ schoolId: 'SCH-A', number: 1, status: 'PENDING' });
+    await expect(w.service.storeOrder(o.id)).resolves.toMatchObject({ studentName: null, forSelf: false });
+    const w2 = setup(teacherUser);
+    w2.add({ schoolId: 'SCH-A', number: 1, status: 'PENDING', userId: 'u-teacher' });
+    await expect(w2.service.myOrders('SCH-A')).resolves.toMatchObject([{ studentName: null, forSelf: true }]);
+  });
+
+  it('a classroom order never shows its code to the buyer (S08), but the back office still sees it', async () => {
+    const w = setup(parent);
+    const o = w.add({ schoolId: 'SCH-A', number: 1, status: 'READY', deliveryMethod: 'CLASSROOM', studentId: 'S-ANA', classGroupName: '7°A' });
+    await expect(w.service.storeOrder(o.id)).resolves.toMatchObject({
+      pickupCode: null,
+      studentName: 'Ana',
+      classGroupName: '7°A',
+      deliveryMethod: 'CLASSROOM',
+    });
+    const [mine] = await w.service.myOrders('SCH-A');
+    expect(mine.pickupCode).toBeNull();
+    const back = new StoreService(w.prisma as never, request(sofia));
+    await expect(back.storeOrder(o.id)).resolves.toMatchObject({ pickupCode: '4821' });
+  });
+
   it('the buyer sees the code only while READY; managers and admins always', async () => {
     const w = setup(parent);
     const o = w.add({ schoolId: 'SCH-A', number: 1, status: 'PENDING' });
@@ -655,9 +715,9 @@ describe('Status change through the service (BR-STO-001.9, .10; FR .10, .11)', (
     function shapeFor(x: Order) {
       return { ...x, user: people[x.userId], school: { timezone: null, currencyCode: null, storeSettings: null } };
     }
-    await expect(w.service.processPayment({ orderId: o.id } as never)).rejects.toThrow('Este pedido no se puede pagar.');
+    await expect(w.service.processPayment({ orderIds: [o.id] } as never)).rejects.toThrow('Este pedido no se puede pagar.');
     o.status = 'PROCESSING';
-    await w.service.processPayment({ orderId: o.id } as never);
+    await w.service.processPayment({ orderIds: [o.id] } as never);
     expect(w.prisma.storeOrder.update.mock.calls[0][0].data).toEqual({ paymentStatus: 'PAID' });
   });
 });
@@ -693,6 +753,31 @@ describe('Buyer notifications (FR-STO-001.11)', () => {
     expect(w.notifications[0].message).toBe('Retíralo en la tienda. Código de retiro: 4821');
   });
 
+  it('a classroom order says it goes to the classroom, with no pickup code (S08 FR .11)', async () => {
+    const w = setup(sofia);
+    const o = w.add({
+      schoolId: 'SCH-A',
+      number: 12,
+      status: 'READY',
+      deliveryMethod: 'CLASSROOM',
+      studentId: 'S-ANA',
+      classGroupName: '7°A E2E',
+    });
+    const email = jest.fn(async (_m: any) => undefined);
+    const push = { sendToUser: jest.fn(async () => undefined) };
+    await expect(notifyStoreOrderReady(w.prisma as never, o.id, { push, email })).resolves.toBe(true);
+    expect(w.notifications[0]).toMatchObject({
+      type: 'STORE_ORDER_READY',
+      message: 'El pedido T-0012 de Ana va a su salón (7°A E2E).',
+    });
+    expect(w.notifications[0].message).not.toContain('4821');
+    expect(push.sendToUser.mock.calls[0]).toBeDefined();
+    const sent = email.mock.calls[0][0] as any;
+    expect(sent.subject).toBe('El pedido T-0012 de Ana va a su salón');
+    expect(sent.html).toContain('7°A E2E');
+    expect(sent.html).not.toContain('4821');
+  });
+
   it('does nothing for an order that no longer exists', async () => {
     const w = setup(sofia);
     await expect(notifyStoreOrderReady(w.prisma as never, 'nope')).resolves.toBe(false);
@@ -717,7 +802,7 @@ describe('Payment methods and the note (BR-STO-001.14; S16)', () => {
   ])('offers %s: %j', async (_name, user, card, methods) => {
     const w = setup(user);
     if (!card) cardOff(w);
-    await expect(w.service.checkoutOptions('SCH-A')).resolves.toEqual({ methods });
+    await expect(w.service.checkoutOptions('SCH-A')).resolves.toMatchObject({ methods });
   });
 
   it('a student gets 403 on the options and on checkout', async () => {
@@ -730,7 +815,7 @@ describe('Payment methods and the note (BR-STO-001.14; S16)', () => {
 
   it('refuses a method that is not offered, and a body without one (409), and takes no stock', async () => {
     const w = setup(parent);
-    w.carts['u-parent'] = [{ variantId: 'V1', quantity: 1 }];
+    w.carts['u-parent'] = [{ variantId: 'V1', quantity: 1, studentId: 'S-ANA' }];
     await expect(w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'COUNTER' } as never)).rejects.toThrow(
       new ConflictException(NO_METHOD),
     );
@@ -747,20 +832,21 @@ describe('Payment methods and the note (BR-STO-001.14; S16)', () => {
   it('creates the order with the chosen method', async () => {
     const w = setup(teacherUser);
     w.carts['u-teacher'] = [{ variantId: 'V1', quantity: 1 }];
-    const order = await w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'COUNTER' } as never);
-    expect(order).toMatchObject({ paymentMethod: 'COUNTER', paymentStatus: 'PENDING', status: 'PENDING' });
+    const order = await w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'COUNTER', deliveries: [{ studentId: null, method: 'PICKUP' }] } as never);
+    expect(order.orders[0]).toMatchObject({ paymentMethod: 'COUNTER', paymentStatus: 'PENDING', status: 'PENDING' });
   });
 
   it('keeps the note trimmed up to 300 characters, empty as null, and refuses a longer one (400)', async () => {
     const w = setup(parent);
     const place = async (notes?: string) => {
-      w.carts['u-parent'] = [{ variantId: 'V1', quantity: 1 }];
-      return w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD', notes } as never);
+      w.carts['u-parent'] = [{ variantId: 'V1', quantity: 1, studentId: 'S-ANA' }];
+      return w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD', notes, deliveries: toAna } as never);
     };
-    await expect(place('  Talla para 4.º grado  ')).resolves.toMatchObject({ notes: 'Talla para 4.º grado' });
-    await expect(place('   ')).resolves.toMatchObject({ notes: null });
-    await expect(place(undefined)).resolves.toMatchObject({ notes: null });
-    await expect(place(` ${'x'.repeat(300)} `)).resolves.toMatchObject({ notes: 'x'.repeat(300) });
+    const noteOf = async (notes?: string) => (await place(notes)).orders[0].notes;
+    await expect(noteOf('  Talla para 4.º grado  ')).resolves.toBe('Talla para 4.º grado');
+    await expect(noteOf('   ')).resolves.toBeNull();
+    await expect(noteOf(undefined)).resolves.toBeNull();
+    await expect(noteOf(` ${'x'.repeat(300)} `)).resolves.toBe('x'.repeat(300));
     await expect(place('x'.repeat(301))).rejects.toBeInstanceOf(BadRequestException);
   });
 

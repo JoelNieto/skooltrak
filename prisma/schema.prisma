@@ -582,6 +582,8 @@ model Student {
   photoConsent              StudentPhotoConsent?
   photoProposals            StudentPhotoProposal[]
   changeRequests            StudentChangeRequest[]
+  storeCartItems            StoreCartItem[]
+  storeOrders               StoreOrder[]
 
   @@unique([organizationId, studentCode])
   @@index([householdId])
@@ -2217,29 +2219,31 @@ enum StoreStatus {
 
 /// STO-001: one row per school that has (or had) a store.
 model StoreSettings {
-  id                String      @id @default(cuid())
-  schoolId          String      @unique
-  school            School      @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  status            StoreStatus @default(DRAFT)
+  id                       String      @id @default(cuid())
+  schoolId                 String      @unique
+  school                   School      @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  status                   StoreStatus @default(DRAFT)
   /// Name families see on the store (STO-001-S02).
-  name              String      @default("")
-  description       String?
-  pickupEnabled     Boolean     @default(true)
-  pickupLocation    String?
-  pickupHours       String?
-  cardEnabled       Boolean     @default(true)
+  name                     String      @default("")
+  description              String?
+  pickupEnabled            Boolean     @default(true)
+  pickupLocation           String?
+  pickupHours              String?
+  /// STO-001-S08 BR .13: deliver orders to the child's classroom (off until the school turns it on).
+  classroomDeliveryEnabled Boolean     @default(false)
+  cardEnabled              Boolean     @default(true)
   /// STO-001-S03: each new order notifies the store's managers.
-  notifyManagers    Boolean     @default(true)
+  notifyManagers           Boolean     @default(true)
   /// STO-001-S07: the header shows the school's logo and colour; off, a neutral store icon.
-  useSchoolBranding Boolean     @default(true)
+  useSchoolBranding        Boolean     @default(true)
   /// STO-001-S04 BR .16: last order number taken in this school (`T-0007`); checkout increments it.
-  orderSequence     Int         @default(0)
+  orderSequence            Int         @default(0)
   /// Shown to families while PAUSED; `reopensAt` is local midnight of the return day.
-  pauseMessage      String?
-  reopensAt         DateTime?
-  openedAt          DateTime?
-  createdAt         DateTime    @default(now())
-  updatedAt         DateTime    @updatedAt
+  pauseMessage             String?
+  reopensAt                DateTime?
+  openedAt                 DateTime?
+  createdAt                DateTime    @default(now())
+  updatedAt                DateTime    @updatedAt
 
   @@map("store_settings")
 }
@@ -2354,16 +2358,21 @@ model StoreCartItem {
   user      User                @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   variantId String
   variant   StoreProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  /// STO-001-S08 BR .12: who the line is for; null is "Para mí" (teachers and staff).
+  studentId String?
+  student   Student?            @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   quantity  Int                 @default(1)
   createdAt DateTime            @default(now())
   updatedAt DateTime            @updatedAt
 
-  @@unique([userId, variantId])
+  // Unique on (userId, variantId, studentId) when there is a child, and on (userId, variantId) when there isn't:
+  // both are partial unique indexes written in the migration SQL (Prisma can't declare them).
   @@index([userId])
+  @@index([studentId])
   @@map("store_cart_items")
 }
 
-/// STO-001-S04: how the family gets the order. Only PICKUP is offered until S08.
+/// STO-001-S04: how the family gets the order (PICKUP or, from S08, CLASSROOM).
 enum StoreDeliveryMethod {
   PICKUP
   CLASSROOM
@@ -2392,6 +2401,11 @@ model StoreOrder {
   paymentStatus  StorePaymentStatus  @default(PENDING)
   deliveryMethod StoreDeliveryMethod @default(PICKUP)
   paymentMethod  StorePaymentMethod  @default(CARD)
+  /// STO-001-S08 BR .16: the child the order is for (null: "Para mí"), kept when the student is deleted.
+  studentId      String?
+  student        Student?            @relation(fields: [studentId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  /// STO-001-S08: the child's class group when the order was placed, for classroom delivery.
+  classGroupName String?
   notes          String?
   readyAt        DateTime?
   deliveredAt    DateTime?

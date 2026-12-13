@@ -252,9 +252,31 @@ export function storeOrderReadyEmail(i: {
   /** "Biblioteca · 7:30 a 9:00", or null when the store has no place set. */
   pickup: string | null;
   pickupCode: string;
+  /** STO-001-S08: a classroom order goes to the child's class; the email has no pickup code. */
+  classroom?: { child: string; group: string | null };
   link: string;
   schoolName?: string | null;
 }): RenderedEmail {
+  if (i.classroom) {
+    const { child, group } = i.classroom;
+    return renderEmail({
+      subject: `El pedido ${i.orderNumber} de ${child} va a su salón`,
+      preheader: `Lo entregamos en su salón${group ? ` (${group})` : ''}.`,
+      badge: 'Pedido listo',
+      heading: `El pedido ${i.orderNumber} va a su salón`,
+      paragraphs: [
+        `Hola ${firstName(i.buyerName)}, el pedido de ${child} en ${i.storeName} ya está listo y va a su salón${group ? ` (${group})` : ''}. No necesitas retirarlo.`,
+      ],
+      details: [
+        ['Pedido', i.orderNumber],
+        ['Para', child],
+        ['Entrega', group ? `En su salón · ${group}` : 'En su salón'],
+      ],
+      cta: { label: 'Ver mi pedido', url: i.link },
+      school: i.schoolName,
+      reason: `Recibiste este correo porque hiciste un pedido en ${i.storeName}.`,
+    });
+  }
   return renderEmail({
     subject: `Tu pedido ${i.orderNumber} está listo`,
     preheader: `Código de retiro: ${i.pickupCode}.`,

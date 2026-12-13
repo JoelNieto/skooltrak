@@ -124,6 +124,7 @@ export class StorePublicService {
       name: string;
       description: string | null;
       pickupEnabled: boolean;
+      classroomDeliveryEnabled: boolean;
       pickupLocation: string | null;
       pickupHours: string | null;
       cardEnabled: boolean;
@@ -139,6 +140,7 @@ export class StorePublicService {
       name: settings?.name?.trim() || null,
       description: settings?.description ?? null,
       pickupEnabled: settings?.pickupEnabled ?? true,
+      classroomDeliveryEnabled: settings?.classroomDeliveryEnabled ?? false,
       cardEnabled: settings?.cardEnabled ?? true,
       useSchoolBranding: settings?.useSchoolBranding ?? true,
       pickupLocation: settings?.pickupEnabled ? (settings.pickupLocation ?? null) : null,

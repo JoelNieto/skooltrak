@@ -20,4 +20,6 @@ export interface UpdateStoreSettingsInput {
   notifyManagers?: boolean;
   useSchoolBranding?: boolean;
   cardEnabled?: boolean;
+  pickupEnabled?: boolean;
+  classroomDeliveryEnabled?: boolean;
 }

@@ -6,4 +6,7 @@
  * OpenAPI spec version: 1.0
  */
 
-export interface AddToCartInput { [key: string]: unknown }
+export interface AddToCartInput {
+  /** @nullable */
+  studentId?: string | null;
+}

@@ -153,7 +153,8 @@ function world() {
           : null,
       ),
     },
-    storeCartItem: { findUnique: jest.fn(async () => null), upsert: jest.fn(async () => ({ id: 'CI1' })) },
+    student: { findMany: jest.fn(async () => [{ id: 'S1', firstName: 'Ana', fatherName: 'P', classGroupId: null, classGroup: null }]) },
+    storeCartItem: { findMany: jest.fn(async () => []), create: jest.fn(async () => ({ id: 'CI1' })), update: jest.fn() },
   };
   return { prisma, settings, schools, products };
 }
@@ -457,7 +458,7 @@ describe('A pause that ended reopens by itself (BR-STO-001.6)', () => {
   it('the cart accepts it, the by-link lookup says open, and the directory still lists it', async () => {
     const w = world();
     const shop = new StoreService(w.prisma as never, request(parent));
-    await expect(shop.addToCart({ variantId: 'V-PAUSED', quantity: 1 } as never)).resolves.toEqual({ id: 'CI1' });
+    await expect(shop.addToCart({ variantId: 'V-PAUSED', quantity: 1, studentId: 'S1' } as never)).resolves.toEqual({ id: 'CI1' });
     const pub = new StorePublicService(w.prisma as never, logos as never, request(parent));
     await expect(pub.schoolBySlug('pausa')).resolves.toMatchObject({
       store: { status: 'OPEN', pauseMessage: null, reopensAt: null },
@@ -502,7 +503,7 @@ describe('Storefront data on the by-link lookup (FR-STO-001.7 / .20)', () => {
   it('a paused store can still be read but not bought from', async () => {
     const w = world();
     const shop = new StoreService(w.prisma as never, request(parent));
-    await expect(shop.addToCart({ variantId: 'V-PAUSED', quantity: 1 } as never)).resolves.toBeDefined();
+    await expect(shop.addToCart({ variantId: 'V-PAUSED', quantity: 1, studentId: 'S1' } as never)).resolves.toBeDefined();
     w.settings['SCH-PAUSED'].reopensAt = new Date(Date.now() + day);
     await expect(shop.addToCart({ variantId: 'V-PAUSED', quantity: 1 } as never)).rejects.toThrow(
       new ConflictException('La tienda está en pausa.'),

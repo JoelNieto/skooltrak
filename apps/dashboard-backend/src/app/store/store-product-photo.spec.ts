@@ -199,14 +199,14 @@ function world() {
     },
     storeCategory: { findFirst: jest.fn(async () => null) },
     storeOrderItem: { count: jest.fn(async () => 0) },
+    student: { findMany: jest.fn(async () => [{ id: 'S1', firstName: 'Ana', fatherName: 'P', classGroupId: null, classGroup: null }]) },
     storeCartItem: {
       findMany: jest.fn(async () => cartLines()),
       findFirst: jest.fn(async () => ({
         id: 'CI-1',
         variant: { productId: 'P-KEY', stock: 9, product: { schoolId: 'SCH-A' } },
       })),
-      findUnique: jest.fn(async () => null),
-      upsert: jest.fn(async () => cartLines()[0]),
+      create: jest.fn(async () => cartLines()[0]),
       update: jest.fn(async () => cartLines()[0]),
     },
     storeProductVariant: {
@@ -354,7 +354,7 @@ describe('Every read goes through the mapper', () => {
       (await service.storeProduct('P-KEY')) as Row,
       ...(await adminSvc.storeProductsAdmin('SCH-A')),
       ...(await service.myCart('SCH-A')).map((l) => l.variant.product),
-      (await service.addToCart({ variantId: 'V1', quantity: 1 } as never)).variant.product,
+      (await service.addToCart({ variantId: 'V1', quantity: 1, studentId: 'S1' } as never)).variant.product,
       (await service.updateCartItem({ cartItemId: 'CI-1', quantity: 1 } as never)).variant.product,
       ...(await service.myOrders('SCH-A')).flatMap((o) => o.items.map((i) => i.product)),
       (await service.storeOrder('O-1')).items[0].product,

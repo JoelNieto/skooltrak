@@ -329,7 +329,7 @@ describe('Students do not buy (BR-STO-001.12)', () => {
     ['addToCart', (s: StoreService) => s.addToCart({ variantId: 'V1', quantity: 1 } as never)],
     ['updateCartItem', (s: StoreService) => s.updateCartItem({ cartItemId: 'C1', quantity: 1 } as never)],
     ['checkout', (s: StoreService) => s.checkout({ schoolId: 'SCH-A' } as never)],
-    ['processPayment', (s: StoreService) => s.processPayment({ orderId: 'O1' } as never)],
+    ['processPayment', (s: StoreService) => s.processPayment({ orderIds: ['O1'] } as never)],
     ['subscribeReopen', (s: StoreService) => s.subscribeReopen('SCH-A')],
   ])('%s answers 403 for a student', async (_name, run) => {
     await expect(run(service(student))).rejects.toThrow(new ForbiddenException(STUDENT_MSG));
@@ -358,14 +358,17 @@ describe('Card payment guard (BR-STO-001.19)', () => {
   function pay(row: Row, user: unknown = parent) {
     const prisma: any = {
       storeOrder: {
-        findFirst: jest.fn(async () => row),
+        findMany: jest.fn(async () => [row]),
         update: jest.fn(async ({ data }: any) => ({ ...row, ...data, school: null, user: null })),
       },
+      $transaction: jest.fn(async (fn: any) => fn(prisma)),
       school: {
         findFirst: jest.fn(async () => ({ storeSettings: { status: 'OPEN', reopensAt: null } })),
       },
     };
-    return new StoreService(prisma, request(user)).processPayment({ orderId: 'O1' } as never);
+    return new StoreService(prisma, request(user))
+      .processPayment({ orderIds: ['O1'] } as never)
+      .then((r) => r.orders[0]);
   }
 
   it.each([

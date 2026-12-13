@@ -4,6 +4,7 @@ import { Component, computed, effect, inject, input, signal } from '@angular/cor
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { map } from 'rxjs';
+import { BuyingFor } from '../buying-for.service';
 import { CartService } from '../cart.service';
 import { StoreApiService } from '../store-api.service';
 import { formatMoney, LOW_STOCK_MAX } from '../store-format';
@@ -124,6 +125,7 @@ export default class ProductDetail {
   private readonly cart = inject(CartService);
   private readonly toast = inject(Toast);
   private readonly storefront = inject(Storefront);
+  private readonly buyingFor = inject(BuyingFor);
   protected readonly paused = this.storefront.paused;
   protected readonly canBuy = this.storefront.canBuy;
 
@@ -192,7 +194,8 @@ export default class ProductDetail {
     if (!vid || this.adding()) return;
     this.errorMessage.set(null);
     this.adding.set(true);
-    this.api.addToStoreCart({ variantId: vid, quantity: qty }).subscribe({
+    // STO-001-S08: for the child chosen in the header (null: "Para mí", for teachers and staff).
+    this.api.addToStoreCart({ variantId: vid, quantity: qty, studentId: this.buyingFor.studentId() }).subscribe({
       next: () => {
         this.adding.set(false);
         this.toast.showSuccess('Añadido al carrito');

@@ -29,6 +29,7 @@ describe('ProductDetail (STO-001-S07)', () => {
     name: 'Tienda',
     description: null,
     pickupEnabled: true,
+    classroomDeliveryEnabled: false,
     cardEnabled: true,
     useSchoolBranding: true,
     reopenSubscribed: false,
@@ -98,7 +99,7 @@ describe('ProductDetail (STO-001-S07)', () => {
     f.detectChanges();
     q(f, 'add-to-cart')!.click();
     const req = http.expectOne('/api/v1/store/cart/items');
-    expect(req.request.body).toEqual({ variantId: 'vm', quantity: 2 });
+    expect(req.request.body).toEqual({ variantId: 'vm', quantity: 2, studentId: null });
     req.flush({});
     expect(toast.showSuccess).toHaveBeenCalled();
   });

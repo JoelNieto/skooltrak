@@ -1,5 +1,6 @@
 import { APIRequestContext, Browser, expect, Page, test } from '@playwright/test';
 import { data, E2E_PASSWORD, personas, storageStatePath } from '../support/fixtures';
+import { placeOrderFor } from '../support/store-child';
 
 /**
  * STO-001-S03 — store managers per school: the admin chooses them, they get the store in their sidebar with the
@@ -203,15 +204,7 @@ test.describe('The new-order notification', () => {
       await request.get(`/api/v1/store/public/products?schoolId=${schoolId}`, { headers: parent })
     ).json()) as { name: string; variants: { id: string; label: string }[] }[];
     const variant = products.find((p) => p.name === data.store.product.name)!.variants[0];
-    expect(
-      (
-        await request.post('/api/v1/store/cart/items', {
-          headers: parent,
-          data: { variantId: variant.id, quantity: 1 },
-        })
-      ).ok(),
-    ).toBeTruthy();
-    expect((await request.post('/api/v1/store/checkout', { headers: parent, data: { schoolId, paymentMethod: 'CARD' } })).ok()).toBeTruthy();
+    await placeOrderFor(request, parent, { schoolId, variantId: variant.id });
 
     const headers = await bearerFor(request, personas.staff.email);
     const list = (await (await request.get('/api/v1/notifications?type=STORE_ORDER_NEW', { headers })).json()) as {

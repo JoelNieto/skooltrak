@@ -33,7 +33,7 @@ export const STORE_ROUTES: Routes = [
       { path: 'product/:id', loadComponent: () => import('./pages/product-detail') },
       { path: 'cart', loadComponent: () => import('./pages/cart-page') },
       { path: 'checkout', loadComponent: () => import('./pages/checkout') },
-      { path: 'order-confirmation/:id', loadComponent: () => import('./pages/order-confirmation') },
+      { path: 'order-confirmation', loadComponent: () => import('./pages/order-confirmation') },
       { path: 'orders', loadComponent: () => import('./pages/orders-list') },
       { path: 'orders/:id', loadComponent: () => import('./pages/order-detail') },
       {

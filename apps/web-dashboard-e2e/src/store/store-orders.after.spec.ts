@@ -2,6 +2,7 @@ import { APIRequestContext, Browser, expect, Page, test } from '@playwright/test
 import { existsSync, readFileSync } from 'fs';
 import { E2E_EMAIL_FILE } from '../../scripts/e2e-env';
 import { data, E2E_PASSWORD, personas, storageStatePath } from '../support/fixtures';
+import { placeOrderFor } from '../support/store-child';
 
 /**
  * STO-001-S04 — the orders board: a manager works the store's orders, moves them one step, undoes, cancels with a
@@ -230,12 +231,7 @@ test.describe('The board', () => {
     ).find((p) => p.name === data.store.product.name)!.variants[0].id;
 
     const before = await stockOf();
-    expect(
-      (await request.post('/api/v1/store/cart/items', { headers: parent, data: { variantId, quantity: 2 } })).ok(),
-    ).toBeTruthy();
-    const placed = await request.post('/api/v1/store/checkout', { headers: parent, data: { schoolId, paymentMethod: 'CARD' } });
-    expect(placed.ok()).toBeTruthy();
-    const { numberLabel } = (await placed.json()) as { numberLabel: string };
+    const [{ numberLabel }] = await placeOrderFor(request, parent, { schoolId, variantId, quantity: 2 });
     expect(await stockOf()).toBe(before - 2);
 
     await asSofia(browser, async (page) => {

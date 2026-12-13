@@ -7,10 +7,12 @@ import { filter, map, switchMap } from 'rxjs';
 import { StoreApiService } from '../store-api.service';
 import {
   buyerPaymentText,
+  buyerStatusText,
   canPayOrder,
+  deliveryText,
   formatMoney,
+  orderForText,
   isNewOrder,
-  ORDER_STATUS_LABEL,
   PAYMENT_FAILED_TEXT,
   PAYMENT_METHOD_LABEL,
   StoreOrderStatusValue,
@@ -32,7 +34,9 @@ import { Alert, Badge, Button, Confirmation, Toast, UiTable } from '#/ui';
         <h2 class="text-xl font-semibold" data-testid="order-number">Pedido {{ o.numberLabel }}</h2>
         <p class="text-sm text-ink-muted">{{ o.createdAt | date: 'medium' }}</p>
         <div class="flex flex-wrap gap-2">
-          <span uiBadge data-testid="order-status">Estado: {{ statusText(o.status) }}</span>
+          <span uiBadge data-testid="order-status">Estado: {{ statusText(o) }}</span>
+          <span uiBadge data-testid="order-for">{{ forLabel(o) }}</span>
+          <span uiBadge data-testid="order-delivery">Entrega: {{ deliveryLabel(o) }}</span>
           <span uiBadge data-testid="order-method">Método: {{ methodText(o.paymentMethod) }}</span>
           <span uiBadge data-testid="order-payment">Pago: {{ paymentText(o) }}</span>
         </div>
@@ -72,7 +76,7 @@ import { Alert, Badge, Button, Confirmation, Toast, UiTable } from '#/ui';
         @if (o.notes) {
           <p class="text-sm" data-testid="order-notes"><span class="text-ink-muted">Tu nota para la tienda:</span> {{ o.notes }}</p>
         }
-        @if (o.status === 'READY' && o.pickupCode) {
+        @if (o.status === 'READY' && o.pickupCode && o.deliveryMethod !== 'CLASSROOM') {
           <div uiAlert tone="success" data-testid="pickup-code">
             <div>
               <p class="text-sm">Muestra este código en la tienda</p>
@@ -127,7 +131,9 @@ export default class OrderDetail {
     stream: ({ params }) => this.api.storeOrder(params.id).pipe(map((o) => o ?? null)),
   });
 
-  protected statusText = (s: StoreOrderStatusValue) => ORDER_STATUS_LABEL[s];
+  protected statusText = buyerStatusText;
+  protected forLabel = orderForText;
+  protected deliveryLabel = deliveryText;
   protected paymentText = buyerPaymentText;
   protected canPay = canPayOrder;
   protected canCancel = (o: { status: StoreOrderStatusValue }) => isNewOrder(o.status);
@@ -136,7 +142,7 @@ export default class OrderDetail {
   /** The same mock payment as the checkout (BR .19 is enforced by the API). */
   protected pay(id: string) {
     this.busy.set('pay');
-    this.api.processStorePayment({ orderId: id, simulateSuccess: true }).subscribe({
+    this.api.processStorePayment({ orderIds: [id], simulateSuccess: true }).subscribe({
       next: () => {
         this.busy.set(null);
         this.failedNotice.set(false);

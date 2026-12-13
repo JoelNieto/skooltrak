@@ -1,5 +1,6 @@
 import { APIRequestContext, Browser, expect, Page, test } from '@playwright/test';
 import { data, E2E_PASSWORD, personas, storageStatePath } from '../support/fixtures';
+import { placeOrderFor } from '../support/store-child';
 
 /**
  * STO-001-S14 — The product editor: create a product with a preset, add sizes to an existing one, change stock
@@ -185,10 +186,7 @@ test.describe('The product editor of Colegio E2E', () => {
         await expect(sizeRow(page, 'M').getByTestId('size-stock')).toHaveValue(String(product.stock));
 
         // Meanwhile the parent buys 1.
-        expect((await request.post('/api/v1/store/cart/items', { headers: parent, data: { variantId: m.id, quantity: 1 } })).ok()).toBeTruthy();
-        const placed = await request.post('/api/v1/store/checkout', { headers: parent, data: { schoolId, paymentMethod: 'CARD' } });
-        expect(placed.ok()).toBeTruthy();
-        orderId = ((await placed.json()) as { id: string }).id;
+        orderId = (await placeOrderFor(request, parent, { schoolId, variantId: m.id }))[0].id;
 
         const plus = sizeRow(page, 'M').getByRole('button', { name: 'Sumar uno a la talla M' });
         await plus.click();

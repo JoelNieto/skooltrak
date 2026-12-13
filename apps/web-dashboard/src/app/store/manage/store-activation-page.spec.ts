@@ -19,6 +19,7 @@ describe('StoreActivationPage (STO-001-S02)', () => {
     description: null,
     slug: 'colegio-e2e-anexo',
     pickupEnabled: true,
+    classroomDeliveryEnabled: false,
     pickupLocation: null,
     pickupHours: null,
     cardEnabled: true,
@@ -135,7 +136,7 @@ describe('StoreActivationPage (STO-001-S02)', () => {
     fixture.detectChanges();
     button(el, 'Siguiente').click();
     const second = http.expectOne('/api/v1/store/manage/schools/s2/settings');
-    expect(second.request.body).toEqual({ pickupLocation: 'Kiosco del patio', pickupHours: '7:00 a 12:00' });
+    expect(second.request.body).toEqual({ pickupLocation: 'Kiosco del patio', pickupHours: '7:00 a 12:00', pickupEnabled: true, classroomDeliveryEnabled: false });
     second.flush({ ...view, slug: 'tienda-anexo', pickupLocation: 'Kiosco del patio', pickupHours: '7:00 a 12:00' });
     fixture.detectChanges();
 

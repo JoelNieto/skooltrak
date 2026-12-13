@@ -5,9 +5,17 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { of } from 'rxjs';
-import { CartService } from '../cart.service';
-import { StoreApiService } from '../store-api.service';
-import { formatMoney, PAYMENT_METHOD_HINT, PAYMENT_METHOD_LABEL, StorePaymentMethodValue } from '../store-format';
+import { FOR_ME } from '../buying-for.service';
+import { CartLine, CartService } from '../cart.service';
+import { StoreApiService, StoreCheckoutOptionsView } from '../store-api.service';
+import {
+  formatMoney,
+  forText,
+  PAYMENT_METHOD_HINT,
+  PAYMENT_METHOD_LABEL,
+  StoreDeliveryMethodValue,
+  StorePaymentMethodValue,
+} from '../store-format';
 import { Storefront } from '../storefront.service';
 
 /** The family's note for the store (STO-001-S16): at most this many characters. */
@@ -35,7 +43,7 @@ export const NOTE_MAX = 300;
               @for (line of cart.lines(); track line.id) {
                 <li class="flex justify-between gap-2">
                   <span>
-                    {{ line.product?.name }}
+                    {{ line.variant?.product?.name }}
                     @if (line.variant?.label) {
                       <span class="text-ink-muted"> (Talla {{ line.variant?.label }})</span>
                     }
@@ -49,13 +57,33 @@ export const NOTE_MAX = 300;
               <span>Total</span>
               <span class="type-num" data-testid="checkout-total">{{ formatPrice(cart.subtotal()) }}</span>
             </p>
-            @if (pickupText(); as place) {
-              <p class="text-sm text-ink-muted" data-testid="checkout-pickup">Retiro en {{ place }}</p>
-            }
           </div>
         </section>
         <section uiCard>
           <div uiCardBody class="gap-4">
+            @for (g of deliveries(); track g.key) {
+              <fieldset class="space-y-2" [attr.aria-label]="'Entrega ' + g.title" data-testid="checkout-delivery">
+                <legend class="text-sm font-semibold mb-2" data-testid="checkout-delivery-title">{{ g.title }}</legend>
+                @for (m of g.methods; track m) {
+                  <label
+                    class="flex cursor-pointer items-start gap-3 rounded-box border border-line p-3 has-checked:border-action has-checked:bg-action-subtle"
+                    [attr.data-testid]="'delivery-' + g.key + '-' + m"
+                  >
+                    <input
+                      uiRadio
+                      type="radio"
+                      [name]="'delivery-' + g.key"
+                      [value]="m"
+                      [checked]="g.method === m"
+                      (change)="pickDelivery(g.key, m)"
+                    />
+                    <span class="font-medium">{{ g.labels[m] }}</span>
+                  </label>
+                } @empty {
+                  <div uiAlert tone="warning" data-testid="checkout-blocked">{{ g.blocked }}</div>
+                }
+              </fieldset>
+            }
             <ui-field label="Nota para la tienda" [optional]="true" [hint]="note().length + ' / ' + noteMax">
               <textarea
                 uiInput
@@ -101,7 +129,7 @@ export const NOTE_MAX = 300;
               type="button"
               data-testid="checkout-submit"
               [loading]="paying()"
-              [disabled]="paying() || !method()"
+              [disabled]="paying() || !method() || blocked() || !options.hasValue()"
               (click)="submit()"
             >
               {{ submitLabel() }}
@@ -140,12 +168,70 @@ export default class Checkout {
   protected readonly chosen = signal<StorePaymentMethodValue | null>(null);
 
   /** BR .14: what the store offers this caller; the API decides. */
-  protected readonly options = rxResource({
+  protected readonly options = rxResource<StoreCheckoutOptionsView, { schoolId: string | null }>({
     params: () => ({ schoolId: this.school.currentSchoolId() }),
     stream: ({ params }) =>
-      params.schoolId ? this.api.storeCheckoutOptions(params.schoolId) : of({ methods: [] as StorePaymentMethodValue[] }),
+      params.schoolId
+        ? this.api.storeCheckoutOptions(params.schoolId)
+        : of({
+            methods: [],
+            children: [],
+            canBuyForMe: false,
+            selfDeliveryMethods: [],
+            pickupLocation: null,
+            pickupHours: null,
+          } as StoreCheckoutOptionsView),
   });
   protected readonly methods = computed(() => (this.options.hasValue() ? (this.options.value().methods ?? []) : []));
+
+  /** The delivery picked for each child ("me" for "Para mí"); the default is classroom when offered, else pickup. */
+  protected readonly picked = signal<Record<string, StoreDeliveryMethodValue>>({});
+
+  /**
+   * STO-001-S08 FR .17 / BR .13: one delivery choice per child in the cart (and "Para mí"), among the methods the
+   * store offers that child. No method at all blocks the checkout until those lines are removed.
+   */
+  protected readonly deliveries = computed(() => {
+    const options = this.options.hasValue() ? this.options.value() : null;
+    const picked = this.picked();
+    const place = [options?.pickupLocation?.trim(), options?.pickupHours?.trim() ? `(${options.pickupHours.trim()})` : '']
+      .filter(Boolean)
+      .join(' ');
+    const groups = new Map<string, { name: string | null; lines: CartLine[] }>();
+    for (const line of this.cart.lines()) {
+      const key = line.studentId ?? FOR_ME;
+      const group = groups.get(key) ?? { name: line.student?.firstName ?? null, lines: [] };
+      group.lines.push(line);
+      groups.set(key, group);
+    }
+    return [...groups.entries()]
+      .sort(([a, ga], [b, gb]) => (a === FOR_ME ? 1 : b === FOR_ME ? -1 : (ga.name ?? '').localeCompare(gb.name ?? '')))
+      .map(([key, group]) => {
+        const child = options?.children.find((c) => c.id === key);
+        const offered = key === FOR_ME ? (options?.selfDeliveryMethods ?? []) : (child?.deliveryMethods ?? []);
+        const methods = offered.filter((m): m is 'CLASSROOM' | 'PICKUP' => m === 'CLASSROOM' || m === 'PICKUP');
+        const method = picked[key] && methods.includes(picked[key] as 'CLASSROOM' | 'PICKUP') ? picked[key] : (methods[0] ?? null);
+        return {
+          key,
+          studentId: key === FOR_ME ? null : key,
+          title: forText(group.name),
+          methods,
+          method,
+          labels: {
+            CLASSROOM: `En su salón · ${child?.classGroupName ?? ''}`,
+            PICKUP: `Retiro en la tienda${place ? ` · ${place}` : ''}`,
+            DIGITAL: '',
+          } as Record<StoreDeliveryMethodValue, string>,
+          blocked: `Retiro en la tienda no está disponible para ${key === FOR_ME ? 'ti' : (group.name ?? 'este estudiante')}`,
+        };
+      });
+  });
+  /** Some child has no way to receive the order: quit those lines to go on. */
+  protected readonly blocked = computed(() => this.deliveries().some((g) => !g.methods.length));
+
+  protected pickDelivery(key: string, method: StoreDeliveryMethodValue) {
+    this.picked.update((p) => ({ ...p, [key]: method }));
+  }
   /** The method picked, or the first one offered. */
   protected readonly method = computed(() => {
     const offered = this.methods();
@@ -159,15 +245,6 @@ export default class Checkout {
     return this.method() === 'CARD' ? `Pagar ${total}` : `Confirmar pedido · ${total}`;
   });
 
-  /** "Biblioteca (7:30 a 9:00)", only while the store has pickup on. */
-  protected readonly pickupText = computed(() => {
-    const info = this.storefront.info();
-    if (!info?.pickupEnabled) return null;
-    const place = info.pickupLocation?.trim() || 'la tienda';
-    const hours = info.pickupHours?.trim();
-    return hours ? `${place} (${hours})` : place;
-  });
-
   protected methodLabel = (m: StorePaymentMethodValue) => PAYMENT_METHOD_LABEL[m];
   protected methodHint = (m: StorePaymentMethodValue) => PAYMENT_METHOD_HINT[m];
 
@@ -175,48 +252,55 @@ export default class Checkout {
     return formatMoney(n, this.school.currencyCode());
   }
 
-  protected lineSubtotal(line: { quantity?: number | null; product?: { price?: unknown } | null }): number {
-    return Number(line.product?.price ?? 0) * (line.quantity ?? 0);
+  protected lineSubtotal(line: CartLine): number {
+    return Number(line.variant?.product?.price ?? 0) * (line.quantity ?? 0);
   }
 
   protected submit() {
     const schoolId = this.school.currentSchoolId();
     const paymentMethod = this.method();
-    if (!schoolId || !paymentMethod || this.paying()) return;
+    if (!schoolId || !paymentMethod || this.paying() || this.blocked()) return;
     this.paying.set(true);
-    this.api.checkoutStore({ schoolId, paymentMethod, notes: this.note().trim() }).subscribe({
-      next: (order) => {
-        const orderId = (order as { id?: string })?.id;
-        if (!orderId) {
+    const deliveries = this.deliveries().map((g) => ({ studentId: g.studentId, method: g.method }));
+    this.api.checkoutStore({ schoolId, paymentMethod, notes: this.note().trim(), deliveries }).subscribe({
+      next: (res) => {
+        const orderIds = ((res as { orders?: { id: string }[] })?.orders ?? []).map((o) => o.id);
+        if (!orderIds.length) {
           this.paying.set(false);
           return;
         }
         this.cart.invalidate();
-        if (paymentMethod !== 'CARD') return this.done(orderId);
-        this.api.processStorePayment({ orderId, simulateSuccess: !this.simulateFail }).subscribe({
+        if (paymentMethod !== 'CARD') return this.done(orderIds);
+        // One payment for all the orders: all are paid or none.
+        this.api.processStorePayment({ orderIds, simulateSuccess: !this.simulateFail }).subscribe({
           next: (paid) => {
-            if ((paid as { paymentStatus?: string })?.paymentStatus === 'FAILED') this.unpaid(orderId);
-            else this.done(orderId);
+            const failed = ((paid as { orders?: { paymentStatus?: string }[] })?.orders ?? []).some((o) => o.paymentStatus === 'FAILED');
+            if (failed) this.unpaid(orderIds);
+            else this.done(orderIds);
           },
-          // The order exists and stays unpaid: the buyer finishes from its page.
-          error: () => this.unpaid(orderId),
+          // The orders exist and stay unpaid: the buyer finishes from Mis pedidos.
+          error: () => this.unpaid(orderIds),
         });
       },
-      error: (e: Error) => {
+      error: (e: { error?: { message?: string }; message: string }) => {
         this.paying.set(false);
-        this.toast.showError(e.message);
+        this.toast.showError(e?.error?.message ?? e.message);
       },
     });
   }
 
-  private done(orderId: string) {
+  private done(orderIds: string[]) {
     this.paying.set(false);
-    void this.router.navigate(['../order-confirmation', orderId], { relativeTo: this.route });
+    void this.router.navigate(['../order-confirmation'], { relativeTo: this.route, queryParams: { ids: orderIds.join(',') } });
   }
 
-  /** The card payment didn't go through: the order is *Nuevo* and unpaid; its page says so and offers *Pagar*. */
-  private unpaid(orderId: string) {
+  /** The card payment didn't go through: the orders are *Nuevo* and unpaid; their page says so and offers *Pagar*. */
+  private unpaid(orderIds: string[]) {
     this.paying.set(false);
-    void this.router.navigate(['../orders', orderId], { relativeTo: this.route, queryParams: { pago: 'fallido' } });
+    if (orderIds.length === 1) {
+      void this.router.navigate(['../orders', orderIds[0]], { relativeTo: this.route, queryParams: { pago: 'fallido' } });
+    } else {
+      void this.router.navigate(['../orders'], { relativeTo: this.route });
+    }
   }
 }

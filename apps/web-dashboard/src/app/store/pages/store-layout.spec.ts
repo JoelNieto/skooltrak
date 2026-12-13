@@ -26,7 +26,11 @@ describe('StoreLayout (STO-001-S07)', () => {
     reopensAt: null,
   };
 
-  const flushCart = () => http.match((r) => r.url === '/api/v1/store/cart').forEach((r) => r.flush([]));
+  let options: Record<string, unknown> = { methods: ['CARD'], children: [], canBuyForMe: false, selfDeliveryMethods: [] };
+  const flushCart = () => {
+    http.match((r) => r.url === '/api/v1/store/cart').forEach((r) => r.flush([]));
+    http.match((r) => r.url === '/api/v1/store/checkout/options').forEach((r) => r.flush(options));
+  };
 
   async function render(over: { store?: Record<string, unknown>; canBuy?: boolean } = {}) {
     TestBed.configureTestingModule({
@@ -66,10 +70,43 @@ describe('StoreLayout (STO-001-S07)', () => {
 
   beforeEach(() => {
     toast.showError.mockReset();
+    options = { methods: ['CARD'], children: [], canBuyForMe: false, selfDeliveryMethods: [] };
+    sessionStorage.clear();
   });
   afterEach(() => {
     flushCart();
     http.verify();
+  });
+
+  const kid = (id: string, firstName: string) => ({ id, firstName, classGroupName: '7°A', deliveryMethods: ['PICKUP'] });
+
+  it('a guardian with two children sees Comprando para with the first one chosen, and can switch (S08)', async () => {
+    options = { ...options, children: [kid('ana', 'Ana'), kid('beto', 'Beto')] };
+    const f = await render();
+    expect(q(f, 'buying-for')?.textContent).toContain('Comprando para:');
+    expect(q(f, 'buying-for-Ana')?.getAttribute('aria-checked')).toBe('true');
+    q(f, 'buying-for-Beto')?.click();
+    f.detectChanges();
+    expect(q(f, 'buying-for-Beto')?.getAttribute('aria-checked')).toBe('true');
+    expect(sessionStorage.getItem('store-buying-for:s1')).toBe('beto');
+  });
+
+  it('a guardian with one child sees Comprando para Ana and no choice (S08)', async () => {
+    options = { ...options, children: [kid('ana', 'Ana')] };
+    const f = await render();
+    expect(q(f, 'buying-for')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Comprando para Ana');
+    expect(el(f).querySelectorAll('[data-testid^="buying-for-"]')).toHaveLength(0);
+  });
+
+  it('teachers and staff see no Comprando para (S08)', async () => {
+    options = { ...options, canBuyForMe: true, selfDeliveryMethods: ['PICKUP'] };
+    const f = await render();
+    expect(q(f, 'buying-for')).toBeNull();
+  });
+
+  it('shows En su salón in the header when the store delivers to classrooms (S08)', async () => {
+    const f = await render({ store: { classroomDeliveryEnabled: true } });
+    expect(q(f, 'store-classroom')?.textContent?.trim()).toBe('En su salón');
   });
 
   it('says how the family gets the order and pays, with the school logo', async () => {

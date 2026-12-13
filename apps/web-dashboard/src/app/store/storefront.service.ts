@@ -8,6 +8,8 @@ export type StorefrontInfo = {
   description: string | null;
   /** STO-001-S07: how the family gets the order and pays (the header's line). */
   pickupEnabled: boolean;
+  /** STO-001-S08: orders can go to the child's classroom ("En su salón"). */
+  classroomDeliveryEnabled: boolean;
   cardEnabled: boolean;
   /** The header shows the school's logo and colour (off: a store icon and neutral accents). */
   useSchoolBranding: boolean;

@@ -6,9 +6,16 @@ import { StoreApiService } from './store-api.service';
 
 export type CartLine = {
   id?: string;
+  /** STO-001-S08: the child the line is for; null is "Para mí". */
+  studentId?: string | null;
+  student?: { id: string; firstName: string } | null;
   quantity?: number | null;
-  product?: { name?: string; price?: number | string | null } | null;
-  variant?: { label?: string | null; stock?: number | null } | null;
+  /** The API nests the product under the variant (`line.variant.product`). */
+  variant?: {
+    label?: string | null;
+    stock?: number | null;
+    product?: { name?: string; price?: number | string | null; imageUrl?: string | null } | null;
+  } | null;
 };
 
 @Service()
@@ -51,7 +58,7 @@ export class CartService {
   readonly subtotal = computed(() => {
     const lines = this.lines();
     return lines.reduce((sum, l) => {
-      const price = Number(l.product?.price ?? 0);
+      const price = Number(l.variant?.product?.price ?? 0);
       return sum + price * (l.quantity ?? 0);
     }, 0);
   });

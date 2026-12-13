@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.9 (the amount owed in family accounts, admins only, linking to Finanzas) · FR-STO-001.5 / BR-STO-001.14 (the *Tarjeta* switch in *Entrega y pago*) |
-| **Status** | Ready |
+| **Status** | In review |
 | **Branch** | `feat/STO-001-S19-owed-tile-and-card-switch` |
 | **Estimate** | 1 day |
 
@@ -59,19 +59,28 @@ Unit tests cover the rest:
 - **The switch:** reads and writes `cardEnabled`, and the note shows when both are off.
 
 ## Layers touched
-- [ ] Nest `store`:
+- [x] Nest `store`:
   - the owed aggregate in `StoreSummaryService`, admin-only;
   - `familyAccountEnabled` in the summary for the hiding rule;
   - specs.
-- [ ] OpenAPI: `bun run openapi`.
-- [ ] Angular `store/manage`:
+- [x] OpenAPI: `bun run openapi`.
+- [x] Angular `store/manage`:
   - the tile in `store-summary-page.ts`;
   - the *Pagos con tarjeta* switch and its note in `store-settings-page.ts` and assistant step 2;
   - specs.
-- [ ] e2e:
+- [x] e2e:
   - a new `store-owed.after.spec.ts` in a project `after-store-owed` that depends on `after-store-family`, with `owed` added to the `after` project's ignore list;
   - it creates its own family-account orders and pays one through the front desk, then restores the switches and cancels what's open.
-- [ ] Tests: Nest unit, Angular specs, and Playwright tagged `@FR-STO-001.9`, `@FR-STO-001.5` and `@BR-STO-001.14`.
+- [x] Tests: Nest unit, Angular specs, and Playwright tagged `@FR-STO-001.9`, `@FR-STO-001.5` and `@BR-STO-001.14`.
+
+## Built as decided, plus these calls taken while building:
+- The aggregate counts only charges with something still owed (`netAmount > paidAmount`), so a fully paid charge adds nothing to the sum or to "{n} pedidos".
+- The API sends the owed figure as `tiles.owed` (`{ total, orders }`, `null` for managers) and `familyAccountEnabled` at the top level of the summary.
+- The tile links to `/financial-module/accounts`, the real Cuentas list (`/financial-module` is only the shell).
+- The tile's subline reads "1 pedido" / "{n} pedidos" (the Gherkin's "1 pedidos" is the wording of the example, not of the singular).
+- With the switch on, the tile shows at zero as "0 pedidos"; with it off, it stays only while something is still owed.
+- In the assistant the both-off note is the info alert that replaced the old "pagan con tarjeta" line; in *Configuración* it is a plain line under the switches.
+- The e2e reads the owed amount from the summary API before and after Paula's orders, because `store-family` leaves a delivered, unpaid order owing on the same account; the amounts come from the product price read from the API.
 
 ## Out of scope for this slice
 - A store filter in Finanzas.
@@ -79,6 +88,6 @@ Unit tests cover the rest:
 - The mobile store (S11, S12), and digital items (S10).
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Cross-tenant / wrong-role access refused (test)
+- [x] FRD slice table + `capabilities.md` updated

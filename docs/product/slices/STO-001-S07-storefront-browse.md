@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.15 · FR-STO-001.20 (with *Avisarme cuando abra*) · BR-STO-001.6 (the reopen notification) · BR .12 (students can't buy) · BR .18 (badges) · BR .19 |
-| **Status** | In review |
+| **Status** | Done |
 | **Branch** | `feat/STO-001-S07-storefront-browse` |
 | **Estimate** | 3 days |
 

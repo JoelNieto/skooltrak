@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.21 · FR-STO-001.18 (the family-account method) · BR-STO-001.14 · BR-STO-001.15 · BR-STO-001.10 (charge on cancel) · BR-STO-001.5 (a payment method to open). Takes over FR-FIN-001.20 / FIN-001-S10. |
-| **Status** | Ready |
+| **Status** | In review |
 | **Branch** | `feat/STO-001-S09-family-account` |
 | **Estimate** | 3 days |
 
@@ -111,30 +111,41 @@ Unit tests cover the rest:
 - **Access:** a charge for another organization's account is impossible.
 
 ## Layers touched
-- [ ] Prisma migration `…_sto001_family_account`.
-- [ ] Nest `finance`:
+- [x] Prisma migration `…_sto001_family_account`.
+- [x] Nest `finance`:
   - a transaction-aware store-charge helper, exported from `FinanceModule`;
   - the payment-status update in `PaymentsService.register`, `CheckoutService.checkout` and `voidPayment`;
   - `ChargesService.cancel` cancelling the linked order.
-- [ ] Nest `store`:
+- [x] Nest `store`:
   - `paymentMethodsFor` with the family-account rule;
   - `checkout/options` reading the cart;
   - checkout creating charges;
   - cancels through the charge;
   - the settings switch and BR .5;
   - the panel payment text.
-- [ ] OpenAPI: `bun run openapi`.
-- [ ] Angular:
+- [x] OpenAPI: `bun run openapi`.
+- [x] Angular:
   - the switch in assistant step 2 and in *Configuración*;
   - the checkout method card, the unavailability note and the order;
   - the confirmation copy and link;
   - *Mis pedidos* and order page status with *Ver estado de cuenta*;
   - the panel payment row;
   - specs.
-- [ ] e2e:
+- [x] e2e:
   - a new `store-family.after.spec.ts` in a project `after-store-family` that depends on `after-store-print` **and** `after-void`, so it runs after the finance specs whose balances and receipt numbers it would shift, with `family` added to the `after` project's ignore list;
   - it turns the switch on and off, pays through the front-desk API and voids, cancels what's open, and restores stock.
-- [ ] Tests: Nest unit (above), Angular specs, and Playwright tagged `@FR-STO-001.21` and `@BR-STO-001.14`, `.15`, `.10`, `.5`.
+- [x] Tests: Nest unit (above), Angular specs, and Playwright tagged `@FR-STO-001.21` and `@BR-STO-001.14`, `.15`, `.10`, `.5`.
+
+## Built as decided, plus these calls taken while building:
+- **Helpers.** `finance/store-charges.ts` holds the three pieces as plain functions that take the transaction: `createStoreCharge`, `syncStoreOrderPayment` and `cancelChargeOfOrder`. `StoreChargesService` (exported from `FinanceModule`) only syncs the school's accounts and reads each child's account. `StoreModule` imports `FinanceModule`; finance never imports the store module, so there is no cycle (finance does import `moveStock` from the store's `store-orders.ts` for the stock return).
+- **Account check.** `createStoreCharge` re-reads the account by id, school and organization, so a charge can't land on another organization's account.
+- **Options without a cart.** An empty cart offers the family account when the switch is on (no child lacks an account). The unavailability reason travels as `familyAccountUnavailable` on `checkout/options`, and checkout answers `409` with that same text when the family method is chosen anyway.
+- **Order payment status** is only touched for orders paid by `FAMILY_ACCOUNT` that aren't cancelled. Paying a family order doesn't move it from *Nuevo* (a card payment confirms it; this one doesn't).
+- **Cancel reasons.** A manager's reason goes to the charge. The buyer gives none, so the charge reads *"Pedido cancelado por la familia"*.
+- **Finanzas cancel** is silent for the buyer: no notification is sent for the order's cancel, as the slice adds none.
+- **Due date** is the school-local day of the order.
+- **Copy.** The method card reads *Cargar a mi cuenta familiar* in checkout only; the order and panel keep the label *Cuenta familiar*. *Ver estado de cuenta* also shows on the confirmation. The board column keeps *Pendiente*; only the panel reads *Cargo pendiente en cuenta familiar*.
+- **e2e.** `store-family.after.spec.ts` also covers the Finanzas charge cancel, the delivered-order refusal (409), and delivering an unpaid family order. It drives the front desk through `POST finance/payments` and the void endpoint.
 
 ## Out of scope for this slice
 - **S19:** the *Resumen* tile for what families owe, and the *Tarjeta* switch in the UI.
@@ -142,6 +153,6 @@ Unit tests cover the rest:
 - The mobile store (S11, S12).
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Cross-tenant / wrong-role access refused (test)
+- [x] FRD slice table + `capabilities.md` updated

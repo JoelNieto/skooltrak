@@ -36,6 +36,7 @@ type Row = {
   pickupLocation: string | null;
   pickupHours: string | null;
   cardEnabled: boolean;
+  chargeToAccountEnabled?: boolean;
   pauseMessage: string | null;
   reopensAt: Date | null;
   openedAt: Date | null;
@@ -291,6 +292,15 @@ describe('Store settings (FR-STO-001.5 / .7)', () => {
     expect(settings['SCH-OPEN'].cardEnabled).toBe(true);
   });
 
+  it('turns the family account on and off (STO-001-S09), off by default', async () => {
+    const { service, settings } = manage();
+    await expect(service.getSettings('SCH-OPEN')).resolves.toMatchObject({ chargeToAccountEnabled: false });
+    await service.updateSettings('SCH-OPEN', { chargeToAccountEnabled: true });
+    expect(settings['SCH-OPEN'].chargeToAccountEnabled).toBe(true);
+    await service.updateSettings('SCH-OPEN', { chargeToAccountEnabled: false });
+    expect(settings['SCH-OPEN'].chargeToAccountEnabled).toBe(false);
+  });
+
   it('refuses an empty name with 400 and a store that is off with 409', async () => {
     const { service } = manage();
     await expect(service.updateSettings('SCH-OPEN', { name: '  ' })).rejects.toBeInstanceOf(BadRequestException);
@@ -346,6 +356,13 @@ describe('Opening a store (BR-STO-001.5)', () => {
     await expect(service.getSettings('SCH-DRAFT')).resolves.toMatchObject({
       missing: ['una forma de entrega', 'una forma de pago'],
     });
+  });
+
+  it('counts the family account as a payment method when card is off (STO-001-S09 BR .5)', async () => {
+    const { service, settings } = manage();
+    settings['SCH-DRAFT'].cardEnabled = false;
+    settings['SCH-DRAFT'].chargeToAccountEnabled = true;
+    await expect(service.getSettings('SCH-DRAFT')).resolves.toMatchObject({ missing: [], chargeToAccountEnabled: true });
   });
 
   it.each([

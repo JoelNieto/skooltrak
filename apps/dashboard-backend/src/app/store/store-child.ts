@@ -76,3 +76,7 @@ export function childDeliveryMethods(
 export function selfDeliveryMethods(settings: DeliverySettings): $Enums.StoreDeliveryMethod[] {
   return settings.pickupEnabled ? ['PICKUP'] : [];
 }
+
+/** STO-001-S09 BR .14: why the family account isn't offered: the first child of the cart with no account in this school. */
+export const noFamilyAccountFor = (name: string) =>
+  `Cuenta familiar no está disponible: ${name} no tiene cuenta en este colegio.`;

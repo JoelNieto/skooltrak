@@ -1738,6 +1738,9 @@ model Charge {
   creditEntries  CreditEntry[]
   dueDate        DateTime            @db.Date
   createdById    String?
+  /// STO-001-S09: the store order this STORE_ORDER charge bills (one charge per order).
+  storeOrderId   String?             @unique
+  storeOrder     StoreOrder?         @relation(fields: [storeOrderId], references: [id], onDelete: SetNull, onUpdate: Cascade)
   cancelledAt    DateTime?
   cancelledById  String?
   cancelReason   String?
@@ -2232,6 +2235,8 @@ model StoreSettings {
   /// STO-001-S08 BR .13: deliver orders to the child's classroom (off until the school turns it on).
   classroomDeliveryEnabled Boolean     @default(false)
   cardEnabled              Boolean     @default(true)
+  /// STO-001-S09 BR .14: guardians with a family account in the school can charge the order to it (off until the school turns it on).
+  chargeToAccountEnabled   Boolean     @default(false)
   /// STO-001-S03: each new order notifies the store's managers.
   notifyManagers           Boolean     @default(true)
   /// STO-001-S07: the header shows the school's logo and colour; off, a neutral store icon.
@@ -2418,6 +2423,8 @@ model StoreOrder {
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
   items          StoreOrderItem[]
+  /// STO-001-S09: the family-account charge of this order, when it was charged to the account.
+  charge         Charge?
 
   @@unique([schoolId, number])
   @@index([schoolId, createdAt])

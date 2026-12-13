@@ -45,6 +45,7 @@ function setup(o: { existing?: { id: string; payerUserId: string; status: string
       ]),
       update: log('charge.update'),
     },
+    storeOrder: { updateMany: log('storeOrder.updateMany') },
     financeAuditLog: { create: log('audit') },
   };
   const prisma = {
@@ -70,7 +71,7 @@ function setup(o: { existing?: { id: string; payerUserId: string; status: string
   const provider = new MockCardProvider();
   const charge = jest.spyOn(provider, 'charge');
   const service = new CheckoutService(prisma as never, receipts as never, provider, clock);
-  return { service, writes, charge, receipts };
+  return { service, writes, charge, receipts, tx };
 }
 
 const input = (last4 = '4242', lines = [{ chargeId: 'marzo', amount: 100 }]) => ({
@@ -99,6 +100,20 @@ describe('CheckoutService (FR-FIN-001.13)', () => {
     });
     expect(writes.find((w) => w.op === 'charge.update')?.args).toEqual({ where: { id: 'marzo' }, data: { paidAmount: { increment: 100 } } });
     expect(writes.find((w) => w.op === 'audit')?.args).toMatchObject({ data: { action: 'PAYMENT_CREATE' } });
+  });
+
+  it("marks a store order PAID when the family pays its charge by card (STO-001-S09 BR .15)", async () => {
+    const { service, writes, tx } = setup();
+    tx.charge.findMany
+      .mockResolvedValueOnce([
+        { id: 'marzo', accountId: 'A1', netAmount: d(100), paidAmount: d(0), dueDate: new Date('2026-11-29T00:00:00Z'), cancelledAt: null },
+      ])
+      .mockResolvedValueOnce([{ storeOrderId: 'ORD-1', netAmount: d(100), paidAmount: d(100), cancelledAt: null }]);
+    await service.checkout(parent, input());
+    expect(writes.find((w) => w.op === 'storeOrder.updateMany')?.args).toEqual({
+      where: { id: 'ORD-1', paymentMethod: 'FAMILY_ACCOUNT', status: { not: 'CANCELLED' } },
+      data: { paymentStatus: 'PAID' },
+    });
   });
 
   it('records a decline with no allocation and no receipt number (BR-FIN-001.12)', async () => {

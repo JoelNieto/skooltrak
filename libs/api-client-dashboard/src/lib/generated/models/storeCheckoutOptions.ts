@@ -11,6 +11,8 @@ import type { StorePaymentMethod } from './storePaymentMethod';
 
 export interface StoreCheckoutOptions {
   methods: StorePaymentMethod[];
+  /** @nullable */
+  familyAccountUnavailable: string | null;
   children: StoreCheckoutChild[];
   canBuyForMe: boolean;
   selfDeliveryMethods: StoreDeliveryMethod[];

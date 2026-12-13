@@ -52,6 +52,12 @@ export class UpdateStoreSettingsInput {
   @IsBoolean()
   cardEnabled?: boolean;
 
+  /** STO-001-S09 BR .14: guardians with a family account can charge the order to it. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  chargeToAccountEnabled?: boolean;
+
   /** STO-001-S08: pickup at the store on or off (BR .5 needs pickup or classroom). */
   @ApiPropertyOptional()
   @IsOptional()

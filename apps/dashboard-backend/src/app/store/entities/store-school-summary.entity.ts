@@ -60,6 +60,9 @@ export class StoreSettingsView {
 
   cardEnabled: boolean;
 
+  /** STO-001-S09: guardians with a family account can charge the order to it. */
+  chargeToAccountEnabled: boolean;
+
   /** STO-001-S03: each new order notifies the managers. */
   notifyManagers: boolean;
 

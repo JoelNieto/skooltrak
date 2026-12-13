@@ -265,6 +265,7 @@ export class StoreManageService {
       pickupLocation: settings?.pickupLocation ?? null,
       pickupHours: settings?.pickupHours ?? null,
       cardEnabled: settings?.cardEnabled ?? true,
+      chargeToAccountEnabled: settings?.chargeToAccountEnabled ?? false,
       notifyManagers: settings?.notifyManagers ?? true,
       useSchoolBranding: settings?.useSchoolBranding ?? true,
       pauseMessage: paused ? (settings?.pauseMessage ?? null) : null,
@@ -278,7 +279,12 @@ export class StoreManageService {
   private async missingToOpen(school: {
     id: string;
     slug: string | null;
-    storeSettings: { pickupEnabled: boolean; classroomDeliveryEnabled: boolean; cardEnabled: boolean } | null;
+    storeSettings: {
+      pickupEnabled: boolean;
+      classroomDeliveryEnabled: boolean;
+      cardEnabled: boolean;
+      chargeToAccountEnabled: boolean;
+    } | null;
   }): Promise<string[]> {
     const missing: string[] = [];
     if (!school.slug) missing.push(MISSING_LINK);
@@ -294,7 +300,10 @@ export class StoreManageService {
     if (!(school.storeSettings?.pickupEnabled ?? true) && !school.storeSettings?.classroomDeliveryEnabled) {
       missing.push(MISSING_DELIVERY);
     }
-    if (!(school.storeSettings?.cardEnabled ?? true)) missing.push(MISSING_PAYMENT);
+    // S09: card or the family account is a payment method.
+    if (!(school.storeSettings?.cardEnabled ?? true) && !school.storeSettings?.chargeToAccountEnabled) {
+      missing.push(MISSING_PAYMENT);
+    }
     return missing;
   }
 
@@ -338,6 +347,7 @@ export class StoreManageService {
     if (input.notifyManagers !== undefined) data.notifyManagers = input.notifyManagers;
     if (input.useSchoolBranding !== undefined) data.useSchoolBranding = input.useSchoolBranding;
     if (input.cardEnabled !== undefined) data.cardEnabled = input.cardEnabled;
+    if (input.chargeToAccountEnabled !== undefined) data.chargeToAccountEnabled = input.chargeToAccountEnabled;
     if (input.pickupEnabled !== undefined) data.pickupEnabled = input.pickupEnabled;
     if (input.classroomDeliveryEnabled !== undefined) data.classroomDeliveryEnabled = input.classroomDeliveryEnabled;
 

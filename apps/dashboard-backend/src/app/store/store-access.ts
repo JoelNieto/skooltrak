@@ -59,15 +59,27 @@ export function assertCanBuy(user: StoreCaller | undefined): void {
   if (isStudentCaller(user)) throw new ForbiddenException(STORE_STUDENTS_CANT_BUY);
 }
 
+/** STO-001-S09 BR .14: guardians (and only they) can charge an order to a family account. */
+export function isGuardianCaller(user: StoreCaller | undefined): boolean {
+  return (user?.role ?? '').toUpperCase() === 'PARENT';
+}
+
 /**
- * STO-001-S16 BR .14: the payment methods offered to the caller, in order. Card when the store has it on; pay at
- * pickup always for teachers and staff, and for guardians only when card is off. (S09 adds the family account.)
+ * STO-001-S16 / S09 BR .14: the payment methods offered to the caller, in order. The family account first, for a
+ * guardian when `familyAccount` says the store has it on and every child in the cart has an account; then card when
+ * the store has it on; pay at pickup always for teachers and staff, and for guardians only when neither card nor the
+ * family account is available to them.
  */
-export function paymentMethodsFor(user: StoreCaller | undefined, cardEnabled: boolean): $Enums.StorePaymentMethod[] {
+export function paymentMethodsFor(
+  user: StoreCaller | undefined,
+  cardEnabled: boolean,
+  familyAccount = false,
+): $Enums.StorePaymentMethod[] {
   const methods: $Enums.StorePaymentMethod[] = [];
+  const family = familyAccount && isGuardianCaller(user);
+  if (family) methods.push('FAMILY_ACCOUNT');
   if (cardEnabled) methods.push('CARD');
-  const guardian = (user?.role ?? '').toUpperCase() === 'PARENT';
-  if (!guardian || !cardEnabled) methods.push('COUNTER');
+  if (!isGuardianCaller(user) || (!cardEnabled && !family)) methods.push('COUNTER');
   return methods;
 }
 

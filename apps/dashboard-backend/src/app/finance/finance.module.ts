@@ -9,6 +9,7 @@ import { GenerationService } from './generation.service';
 import { CheckoutService } from './checkout.service';
 import { MockCardProvider, PAYMENT_PROVIDER } from './payment-provider';
 import { PaymentsService } from './payments.service';
+import { StoreChargesService } from './store-charges.service';
 
 @Module({
   imports: [PrismaModule],
@@ -20,9 +21,10 @@ import { PaymentsService } from './payments.service';
     GenerationService,
     PaymentsService,
     CheckoutService,
+    StoreChargesService,
     { provide: PAYMENT_PROVIDER, useClass: MockCardProvider },
     { provide: CLOCK, useValue: systemClock },
   ],
-  exports: [AccountsService],
+  exports: [AccountsService, StoreChargesService],
 })
 export class FinanceModule {}

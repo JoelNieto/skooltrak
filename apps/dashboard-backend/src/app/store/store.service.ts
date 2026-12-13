@@ -6,6 +6,8 @@ import { Request } from 'express';
 import { personName } from '@/shared';
 import { schoolLocalTime } from '../home/home-time';
 import { notifyStoreOrderCancelled, notifyStoreOrderCancelledByBuyer, notifyStoreOrderNew, notifyStoreOrderReady } from '../notifications/store-notifications';
+import { cancelChargeOfOrder, CHARGE_CANCEL_REASON_BUYER, createStoreCharge } from '../finance/store-charges';
+import { StoreChargesService } from '../finance/store-charges.service';
 import { PrismaService } from '../prisma.service';
 import { PushService } from '../push/push.service';
 import { AddToCartInput } from './dto/add-to-cart.input';
@@ -21,6 +23,7 @@ import {
   assertCanBuy,
   assertCanOperate,
   assertStoreAvailable,
+  isGuardianCaller,
   OPEN_ORDER_STATUSES,
   paymentMethodsFor,
   STORE_NO_PAYMENT_METHOD,
@@ -51,6 +54,7 @@ import {
   canBuyForSelf,
   childDeliveryMethods,
   noDeliveryFor,
+  noFamilyAccountFor,
   selfDeliveryMethods,
   STORE_NO_DELIVERY_FOR_ME,
   STORE_NOT_YOUR_CHILD,
@@ -184,6 +188,7 @@ export class StoreService {
     @Inject(REQUEST) private readonly request: Request,
     @Optional() private readonly push?: PushService,
     @Optional() private readonly photos?: StoreProductPhotoStorage,
+    @Optional() private readonly finance?: StoreChargesService,
   ) {}
 
   /** STO-001-S15: every product read goes through the one photo-link rule. */
@@ -763,6 +768,7 @@ export class StoreService {
         storeSettings: {
           select: {
             cardEnabled: true,
+            chargeToAccountEnabled: true,
             pickupEnabled: true,
             classroomDeliveryEnabled: true,
             pickupLocation: true,
@@ -774,6 +780,7 @@ export class StoreService {
     const settings = school?.storeSettings;
     return {
       cardEnabled: settings?.cardEnabled ?? true,
+      chargeToAccountEnabled: settings?.chargeToAccountEnabled ?? false,
       pickupEnabled: settings?.pickupEnabled ?? true,
       classroomDeliveryEnabled: settings?.classroomDeliveryEnabled ?? false,
       pickupLocation: settings?.pickupLocation ?? null,
@@ -781,9 +788,36 @@ export class StoreService {
     };
   }
 
-  /** BR .14: the payment methods this caller is offered in the school's store (card follows the store's switch). */
-  private async offeredMethods(schoolId: string) {
-    return paymentMethodsFor(this.ctx, (await this.checkoutSettings(schoolId)).cardEnabled);
+  /**
+   * BR .14 (S09): the payment methods this caller is offered, and why the family account isn't when the store has it
+   * on. The family account needs a guardian and an account in this school for every child in the cart (mixed
+   * children: one method covers the whole checkout), so the cart decides. Syncs the school's accounts first.
+   */
+  private async offeredMethods(schoolId: string, settings: Awaited<ReturnType<StoreService['checkoutSettings']>>) {
+    let family = false;
+    let familyUnavailable: string | null = null;
+    let accounts = new Map<string, string>();
+    if (settings.chargeToAccountEnabled && isGuardianCaller(this.ctx)) {
+      const cart = await this.prisma.storeCartItem.findMany({
+        where: { userId: this.ctx.userId, studentId: { not: null }, variant: { product: { schoolId } } },
+        select: { studentId: true },
+      });
+      const ids = [...new Set(cart.map((line) => line.studentId as string))];
+      accounts = (await this.finance?.accountsOf(schoolId, ids)) ?? new Map();
+      const missing = ids.filter((id) => !accounts.has(id));
+      if (missing.length) {
+        const children = await buyableChildren(this.prisma, this.ctx.userId, schoolId);
+        const child = children.find((c) => c.id === missing[0]);
+        familyUnavailable = noFamilyAccountFor(child ? `${child.firstName} ${child.fatherName}`.trim() : 'Un estudiante');
+      } else {
+        family = true;
+      }
+    }
+    return {
+      methods: paymentMethodsFor(this.ctx, settings.cardEnabled, family),
+      familyUnavailable,
+      accounts,
+    };
   }
 
   /**
@@ -795,8 +829,10 @@ export class StoreService {
     await this.assertAvailable(schoolId);
     const settings = await this.checkoutSettings(schoolId);
     const children = await buyableChildren(this.prisma, this.ctx.userId, schoolId);
+    const offered = await this.offeredMethods(schoolId, settings);
     return {
-      methods: paymentMethodsFor(this.ctx, settings.cardEnabled),
+      methods: offered.methods,
+      familyAccountUnavailable: offered.familyUnavailable,
       children: children.map((c) => ({
         id: c.id,
         firstName: c.firstName,
@@ -820,8 +856,11 @@ export class StoreService {
     await this.assertAvailable(input.schoolId, true);
     const settings = await this.checkoutSettings(input.schoolId);
     const paymentMethod = input.paymentMethod;
-    if (!paymentMethod || !paymentMethodsFor(this.ctx, settings.cardEnabled).includes(paymentMethod)) {
-      throw new ConflictException(STORE_NO_PAYMENT_METHOD);
+    const offered = await this.offeredMethods(input.schoolId, settings);
+    if (!paymentMethod || !offered.methods.includes(paymentMethod)) {
+      throw new ConflictException(
+        paymentMethod === 'FAMILY_ACCOUNT' && offered.familyUnavailable ? offered.familyUnavailable : STORE_NO_PAYMENT_METHOD,
+      );
     }
     const notes = (input.notes ?? '').trim();
     if (notes.length > NOTE_MAX) throw new BadRequestException(`La nota admite hasta ${NOTE_MAX} caracteres.`);
@@ -881,6 +920,14 @@ export class StoreService {
         classGroupName: child?.classGroup?.name ?? null,
       };
     });
+    // BR .15: each child's order is charged to that child's account; both are read before the transaction.
+    const family =
+      paymentMethod === 'FAMILY_ACCOUNT'
+        ? await this.prisma.school.findFirstOrThrow({
+            where: { id: input.schoolId, organizationId: this.orgId },
+            select: { id: true, organizationId: true, currentYear: true, timezone: true },
+          })
+        : null;
     const orders = await this.prisma.$transaction(async (tx) => {
       // BR .11: the guarded decrement is the real check; the pre-check above only fails early.
       await moveStock(
@@ -927,6 +974,24 @@ export class StoreService {
             include: orderInclude,
           }),
         );
+        if (family) {
+          const order = created[created.length - 1];
+          const child = plan.studentId ? children.get(plan.studentId) : null;
+          const accountId = plan.studentId ? offered.accounts.get(plan.studentId) : null;
+          if (!child || !accountId) throw new ConflictException(STORE_NO_PAYMENT_METHOD);
+          await createStoreCharge(tx, {
+            organizationId: family.organizationId,
+            schoolId: family.id,
+            accountId,
+            orderId: order.id,
+            orderLabel: formatOrderNumber(order.number),
+            childName: `${child.firstName} ${child.fatherName}`.trim(),
+            total: order.total,
+            year: family.currentYear,
+            dueDate: new Date(`${schoolLocalTime(order.createdAt, family.timezone).date}T00:00:00.000Z`),
+            createdById: userId,
+          });
+        }
       }
       await tx.storeCartItem.deleteMany({
         where: { userId, variant: { product: { schoolId: input.schoolId } } },
@@ -1289,7 +1354,13 @@ export class StoreService {
         data: transition.patch,
       });
       if (count === 0) throw new ConflictException(STORE_TRANSITION_DENIED);
-      if (transition.kind === 'cancel') await moveStock(tx, 'give', order.items);
+      if (transition.kind === 'cancel') {
+        await moveStock(tx, 'give', order.items);
+        // S09 BR .10 / .15: the unpaid charge goes with the order; a paid one blocks the cancel (409).
+        if (order.paymentMethod === 'FAMILY_ACCOUNT') {
+          await cancelChargeOfOrder(tx, order.id, transition.patch.cancelReason as string, this.ctx.userId);
+        }
+      }
     });
     if (transition.patch.status === 'READY') await this.notifyBuyer(order.id, 'ready');
     if (transition.kind === 'cancel') await this.notifyBuyer(order.id, 'cancelled');
@@ -1317,6 +1388,9 @@ export class StoreService {
       });
       if (count === 0) throw new ConflictException(STORE_TRANSITION_DENIED);
       await moveStock(tx, 'give', order.items);
+      if (order.paymentMethod === 'FAMILY_ACCOUNT') {
+        await cancelChargeOfOrder(tx, order.id, CHARGE_CANCEL_REASON_BUYER, this.ctx.userId);
+      }
     });
     try {
       await notifyStoreOrderCancelledByBuyer(this.prisma as never, order.id);

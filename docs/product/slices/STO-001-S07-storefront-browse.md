@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.15 · FR-STO-001.20 (with *Avisarme cuando abra*) · BR-STO-001.6 (the reopen notification) · BR .12 (students can't buy) · BR .18 (badges) · BR .19 |
-| **Status** | Ready |
+| **Status** | In review |
 | **Branch** | `feat/STO-001-S07-storefront-browse` |
 | **Estimate** | 3 days |
 
@@ -140,16 +140,16 @@ Unit tests cover the rest:
 - **`useSchoolBranding`:** reads and writes through settings.
 
 ## Layers touched
-- [ ] Prisma migration `…_sto001_storefront`: `StoreReopenSubscription`, `NotificationType.STORE_REOPENED`, `StoreSettings.useSchoolBranding`.
-- [ ] Nest `store`:
+- [x] Prisma migration `…_sto001_storefront`: `StoreReopenSubscription`, `NotificationType.STORE_REOPENED`, `StoreSettings.useSchoolBranding`.
+- [x] Nest `store`:
   - catalog flags in `store-public.service.ts`;
   - the by-link lookup carries `reopenSubscribed`, `cardEnabled` and `useSchoolBranding`;
   - reopen-subscription endpoints, the notifier on resume, and the hourly reopen job;
   - the BR .12 student guard on buyer writes and the BR .19 guard in `processPayment`;
   - `useSchoolBranding` in settings.
-- [ ] Notifications: a `STORE_REOPENED` composer and email template, next to the S04 order ones.
-- [ ] OpenAPI: `bun run openapi`.
-- [ ] Angular (`store/pages`, `store-layout.ts`):
+- [x] Notifications: a `STORE_REOPENED` composer and email template, next to the S04 order ones.
+- [x] OpenAPI: `bun run openapi`.
+- [x] Angular (`store/pages`, `store-layout.ts`):
   - the header line and branding;
   - catalog cards with one badge, the size range and the empty state;
   - the product page with size chips, the stock note, the quantity and API errors;
@@ -158,11 +158,29 @@ Unit tests cover the rest:
   - buying hidden for students;
   - the branding switch in assistant step 1 and in *Configuración*;
   - specs.
-- [ ] e2e: new `store-storefront.after.spec.ts` in a project `after-store-storefront` that depends on `after-store-template`, with `storefront` added to the `after` project's ignore list.
+- [x] e2e: new `store-storefront.after.spec.ts` in a project `after-store-storefront` that depends on `after-store-template`, with `storefront` added to the `after` project's ignore list.
   - It pauses and resumes "Colegio E2E", and its `afterAll` leaves it open.
   - It reads the in-app notification through the API and the push and email through their e2e files.
   - It empties the parent's cart afterwards.
-- [ ] Tests: Nest unit (above), Angular specs (badges, stock note, quantity cap, paused state, *Avisarme*, student view), and Playwright tagged `@FR-STO-001.15`, `@FR-STO-001.20`, `@BR-STO-001.12` and `@BR-STO-001.19`.
+- [x] Tests: Nest unit (above), Angular specs (badges, stock note, quantity cap, paused state, *Avisarme*, student view), and Playwright tagged `@FR-STO-001.15`, `@FR-STO-001.20`, `@BR-STO-001.12` and `@BR-STO-001.19`.
+
+
+### Built as decided, plus these calls taken while building:
+- **`NotificationType` is not an enum.** `Notification.type` is a plain string column, so `STORE_REOPENED` is a constant in `store-notifications.ts` and the migration has no `ALTER TYPE`.
+- **Migration** `20261227120000_sto001_storefront` is hand-written and not applied to any database. The relation on `User` is `StoreReopenSubscription` / on `School` `storeReopens`.
+- **`canBuy` on the by-link lookup.** The storefront learns that the caller is a student from a top-level `canBuy` (false for role `STUDENT`), next to `canOperate`. The by-link `store` object also carries `pickupEnabled`, `cardEnabled`, `useSchoolBranding` and `reopenSubscribed`.
+- **Subscription endpoints return `{ subscribed }`** (`StoreReopenState`). A school of another organization answers `404 Escuela no encontrada o sin acceso.`; a store that is off or in draft answers `404` for callers who can't preview it.
+- **Hourly job** (`StoreReopenService`): it stores `OPEN` the paused stores past `reopensAt` and also notifies subscribers of stores that are already `OPEN` (a write may have reopened them first, BR .6), so no subscriber is left waiting. Subscriptions are deleted before the notices go out, so a failure never sends a second one.
+- **Store name in the notice** is what families see: the store name, or the school name when it has none.
+- **BR .19 refuses** an order that is not `CARD`, is paid or refunded (`PENDING` and `FAILED` can still be paid), is cancelled or is delivered, all with `409 Este pedido no se puede pagar.` (the cancelled case used to answer `Cambio de estado no permitido.`).
+- **Neutral accents** (`useSchoolBranding` off): the storefront wrapper gets `data-store-brand="off"`, and `styles.css` puts the platform's default action colour back inside it.
+- **Header line** is two spans on one row (pickup, card) with a gap instead of a separator, so *"Retiro en {lugar} · {horario}"* stays one text. Pickup on with no place or hours reads *"Retiro en la escuela"*.
+- **Catalog empty state** uses the empty-state component for a store without products; a search or category with no match keeps a plain *"No hay productos que coincidan."*
+- **Price** on the catalog and product page now goes through `formatMoney` (school currency).
+- **The student's cart page** is not blocked: only the cart button, *Agregar al carrito* and *Avisarme cuando abra* are hidden; the API refuses their writes.
+- **Pre-existing bug fixed here: the parent's sidebar lost *Tienda*.** `Store.currentSchool` was never cleared, so after signing out and in as another user in the same tab the new user kept the previous user's school, and its `storeStatus` was a snapshot that never refreshed. Now `Store` clears the school when the user signs out or changes, the sidebar's school list is keyed on the user id (a school missing from the new list falls back to its first), a reload keeps the selection and refreshes `storeStatus`, and the list reloads when the tab becomes visible again (`visibilitychange`).
+- **e2e BR .19** pays the parent's T-0005 (delivered, paid) and T-0006 (cancelled) instead of T-0001: the seed creates T-0001 as an unpaid card order, which is payable. The e2e reads Polo E2E's stock first, gives "Colegio E2E" a pickup place (the seed has none) and restores it.
+- **The sidebar's school list comes from `GET /api/v1/me/schools`** (any signed-in user; id, name, shortName, slug, city, logo, logoUrl, primaryColor, storeStatus; own organization only), because parents lack `VIEW_SCHOOLS`, got a 403 on `/api/v1/schools` and never saw *Tienda* (pre-existing since S01).
 
 ## Out of scope for this slice
 - **S16:** the cart redesign, the checkout shell (payment choice and note), the confirmation, and *Mis pedidos* (*En curso* / *Anteriores*, cancelling while *Nuevo*).
@@ -171,6 +189,6 @@ Unit tests cover the rest:
 - The mobile store (S11–S12).
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Cross-tenant / wrong-role access refused (test)
+- [x] FRD slice table + `capabilities.md` updated

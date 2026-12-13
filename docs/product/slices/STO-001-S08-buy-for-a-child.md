@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.16 · FR-STO-001.17 · FR-STO-001.18 (several orders) · FR-STO-001.19 (the child) · FR-STO-001.11 (classroom ready notice) · BR-STO-001.5 (pickup or classroom) · BR-STO-001.12 (guardian ↔ child) · BR-STO-001.13 · BR-STO-001.16 (one order per child) |
-| **Status** | Ready |
+| **Status** | In review |
 | **Branch** | `feat/STO-001-S08-buy-for-a-child` |
 | **Estimate** | 3 days |
 
@@ -149,8 +149,8 @@ Unit tests cover the rest:
 - **Migration:** guardian lines without a child are deleted.
 
 ## Layers touched
-- [ ] Prisma migration `…_sto001_child_orders`, with the partial unique index in raw SQL.
-- [ ] Nest `store`:
+- [x] Prisma migration `…_sto001_child_orders`, with the partial unique index in raw SQL.
+- [x] Nest `store`:
   - children in `checkout/options`;
   - the BR .12 child check on cart writes and checkout;
   - cart `studentId` and moving a line;
@@ -159,9 +159,9 @@ Unit tests cover the rest:
   - `present()` hiding the code on classroom orders;
   - `classroomDeliveryEnabled` and `pickupEnabled` in settings;
   - BR .5.
-- [ ] Notifications and `libs/auth`: the classroom ready wording and email variant.
-- [ ] OpenAPI: `bun run openapi`.
-- [ ] Angular:
+- [x] Notifications and `libs/auth`: the classroom ready wording and email variant.
+- [x] OpenAPI: `bun run openapi`.
+- [x] Angular:
   - the *Comprando para* chips and their session choice;
   - add to cart for the child;
   - the cart grouped by *Para*, with the move select;
@@ -170,11 +170,11 @@ Unit tests cover the rest:
   - the *Mis pedidos* and order page *Para* and *Entrega* columns;
   - the pickup and classroom switches in assistant step 2 and in *Configuración*;
   - specs.
-- [ ] e2e:
+- [x] e2e:
   - a new `store-child.after.spec.ts` in a project `after-store-child` that depends on `after-store-cart`, with `child` added to the `after` project's ignore list;
   - `store-cart.after`, `store-storefront.after` and `store-activation.after` updated to the new cart and checkout shape;
   - a seeded linked child without a class group, if the negative case needs one.
-- [ ] Tests: Nest unit (above), Angular specs, and Playwright tagged `@FR-STO-001.16`, `@FR-STO-001.17`, `@FR-STO-001.19` and `@BR-STO-001.12`.
+- [x] Tests: Nest unit (above), Angular specs, and Playwright tagged `@FR-STO-001.16`, `@FR-STO-001.17`, `@FR-STO-001.19` and `@BR-STO-001.12`.
 
 ## Out of scope for this slice
 - **S17:**
@@ -185,6 +185,23 @@ Unit tests cover the rest:
 - Filtering the catalog by the child's level (FRD §7).
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Cross-tenant / wrong-role access refused (test)
+- [x] FRD slice table + `capabilities.md` updated
+
+### Built as decided, plus these calls taken while building:
+- **Own child query, not `parent-home.service`.** `linkedChildOrThrow` answers 403 with another message and has no school or status filter, so `store-child.ts` has its own `buyableChildren` (linked, this store's school, `ACTIVE`) and `assertBuyerFor` (always `400` with the slice's message). It also holds the delivery rules (`childDeliveryMethods`, `selfDeliveryMethods`).
+- **Guardian means role `PARENT`.** "Para mí" is allowed for any other role (teacher, staff, admin); a `PARENT` without a child is `400`. A teacher who is also linked to children gets the chips and "Para mí", and may add a child only when linked to them.
+- **Migration.** `20261228120000_sto001_child_orders` deletes cart lines of every user linked as a guardian (`parents.userId`) and drops `store_cart_items_userId_variantId_key`. The two partial unique indexes (`…_user_variant_student_key` where the child is set, `…_user_variant_nostudent_key` where it isn't) exist only in the SQL, as in `ppl002_change_requests`. `prisma migrate diff` between the old and new schema gives exactly the other statements; Prisma doesn't know the partial indexes, so a future `migrate dev` against a database that has them may propose to drop them (as it would for the PPL-002 one). Not applied to any database.
+- **Checkout options** also return, per child, `deliveryMethods` (classroom first) and, for the caller, `canBuyForMe`, `selfDeliveryMethods`, `pickupLocation` and `pickupHours`, so the checkout page needs no other call. A child's delivery that isn't offered, or a missing, repeated or foreign `deliveries` entry, is `409`/`400` before anything is written.
+- **Payment.** `POST payments/process` takes `orderIds` (replacing `orderId`) and answers `{ orders }`; a simulated failure marks all of them `FAILED` (shown as *Pago pendiente*), and the buyer pays them one by one from *Mis pedidos*. Checkout answers `{ orders }` too.
+- **Cart move.** `PATCH cart/items` takes `{ cartItemId, quantity?, studentId? }`; `studentId: null` moves a line to "Para mí" (teachers and staff). A line is found with `findMany` on user and size and matched on the child in memory; the partial index backs it up.
+- **Storefront.** `BuyingFor` (`buying-for.service.ts`) loads the checkout options for the chips and keeps the choice in session storage per school; the header also says *En su salón* when the store has classroom delivery on. The cart and checkout read the same options.
+- **Confirmation.** The route is `order-confirmation?ids=o1,o2`; a classroom order's next step is *"Lo entregamos en su salón cuando esté listo."* A classroom order that is *Listo* reads *Va a su salón* for the buyer in *Mis pedidos* and the order page, with no code.
+- **Cart shape fix.** The cart API nests the product under the variant (`line.variant.product`), but the web cart read `line.product`, so the cart and checkout showed no name and 0.00. Pre-existing since the cart page was written; found in the S08 preview. `CartLine`, the cart page, checkout and `CartService.subtotal` read the real shape; the unit fixtures use it, and the cart e2e asserts the name and a total of price × quantity.
+- **Failed card payment** with several orders goes to *Mis pedidos*; with one order it still goes to its page with `?pago=fallido`.
+- **Notices.** The classroom ready notice and `storeOrderReadyEmail` (new `classroom` input, no pickup code) are in `store-notifications.ts` and `libs/auth`.
+- **No migration test.** The deletion of guardian lines is plain SQL and has no unit test; the new e2e doesn't cover it either.
+- **"Mí" only for a non-guardian.** The order the API shows carries `forSelf` (no child, not the back office, and the caller isn't a `PARENT`). *Mis pedidos*, the order page and the confirmation show the child, *Mí* / *Para mí* when `forSelf`, and *—* for a guardian's order without a child (`orderForText` in `store-format.ts`).
+- **e2e.** `store-child.after.spec.ts` (project `after-store-child`, after `after-store-cart`) covers the Gherkin; it uses the seeded Ana, Beto and Carla and needs no new seed. The negative "child without a group" case is covered by unit tests only, so no extra student was seeded. `support/store-child.ts` holds the helpers the other store specs use to place an order for Ana; `store-cart`, `store-storefront`, `store-orders`, `store-managers` and `store-editor` use the new shapes.
+

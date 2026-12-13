@@ -1,6 +1,7 @@
 import {
   Button,
   EmptyState,
+  Icon,
   PageHeader,
   tableQuery,
   UiField,
@@ -13,6 +14,7 @@ import {
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { StoreApiService, StoreOrderStage } from '../store-api.service';
 import { StoreOfficeTabs } from './store-office-tabs';
 import { StoreOrderPanel } from './store-order-panel';
@@ -47,7 +49,9 @@ const COLUMNS: Column[] = [
     Button,
     EmptyState,
     FormsModule,
+    Icon,
     PageHeader,
+    RouterLink,
     StoreOfficeTabs,
     StoreOrderPanel,
     StoreOrdersColumn,
@@ -111,6 +115,16 @@ const COLUMNS: Column[] = [
               </select>
             </ui-field>
           </ui-filter-menu>
+          <a
+            uiButton
+            variant="secondary"
+            size="sm"
+            data-testid="print-classroom-list"
+            [routerLink]="['/store/manage', schoolId(), 'pedidos', 'imprimir']"
+            [queryParams]="printParams()"
+          >
+            <ui-icon name="printer" /> Imprimir entregas en salones
+          </a>
           @if (activeFilters()) {
             <ng-container uiToolbarChips>
               @if (query.filters.entrega()) {
@@ -141,7 +155,7 @@ const COLUMNS: Column[] = [
             />
           }
         </div>
-        <app-store-order-panel [orderId]="selectedId()" (closed)="selectedId.set(null)" (changed)="refresh()" />
+        <app-store-order-panel [orderId]="selectedId()" [schoolId]="schoolId()" (closed)="selectedId.set(null)" (changed)="refresh()" />
       }
     </div>
   `,
@@ -166,6 +180,11 @@ export default class StoreOrdersBoard {
   protected readonly activeFilters = computed(
     () => (this.query.filters.entrega() ? 1 : 0) + (this.query.filters.grupo() ? 1 : 0),
   );
+  /** The print page takes the group and the search; the delivery filter doesn't apply (the list is always classroom). */
+  protected readonly printParams = computed(() => ({
+    ...(this.query.filters.grupo() ? { grupo: this.query.filters.grupo() } : {}),
+    ...(this.q() ? { q: this.q() } : {}),
+  }));
   protected readonly tick = signal(0);
   protected readonly selectedId = signal<string | null>(null);
 

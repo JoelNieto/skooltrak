@@ -107,7 +107,7 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['chromium'],
       testMatch: /\.after\.spec\.ts$/,
-      testIgnore: [/\/mobile\//, /assignment-(channels|keys|mentions|suggestions)\.after\.spec\.ts$/, /(formatted-text|post-composer|reply-composer|channels-list|attention-panel|channel-page|family-channel-posts|admin-channel-posts|channel-members|forms-editor)\.after\.spec\.ts$/, /finance-(payments|checkout|void)\.after\.spec\.ts$/, /store-(managers|orders|summary|products|editor|photos|template|storefront|cart|child|board)\.after\.spec\.ts$/],
+      testIgnore: [/\/mobile\//, /assignment-(channels|keys|mentions|suggestions)\.after\.spec\.ts$/, /(formatted-text|post-composer|reply-composer|channels-list|attention-panel|channel-page|family-channel-posts|admin-channel-posts|channel-members|forms-editor)\.after\.spec\.ts$/, /finance-(payments|checkout|void)\.after\.spec\.ts$/, /store-(managers|orders|summary|products|editor|photos|template|storefront|cart|child|board|print)\.after\.spec\.ts$/],
     },
     // STO-001-S03 adds managers to "Colegio E2E" and a parent order there, so it runs once `after` is done:
     // `store-activation.after.spec.ts` (STO-001-S02, in `after`) renames, pauses and resets the same store, and
@@ -200,6 +200,15 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['after-store-child'],
       testMatch: /store-board\.after\.spec\.ts$/,
+    },
+    // STO-001-S18 places its own orders (Ana by classroom, Beto by pickup), moves them to Listo and prints the
+    // classroom list and the labels; it cancels them in `afterAll`, which also puts classroom delivery and the stock
+    // back, so it runs after the board spec.
+    {
+      name: 'after-store-print',
+      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['after-store-board'],
+      testMatch: /store-print\.after\.spec\.ts$/,
     },
     // COM-003-S02 creates assignment Q&A channels on the teacher's course, which the course page's
     // Canales tab counts (ACA-001 FR .29); it runs once `after` is done so those counts stay stable.

@@ -155,7 +155,16 @@ export const DASHBOARD_ROUTES: Route[] = [
                   { path: '', pathMatch: 'full', loadComponent: () => import('./store/manage/store-manage-entry') },
                   { path: 'activar', loadComponent: () => import('./store/manage/store-activation-page') },
                   { path: 'resumen', loadComponent: () => import('./store/manage/store-summary-page') },
-                  { path: 'pedidos', loadComponent: () => import('./store/manage/store-orders-board') },
+                  { path: 'pedidos', pathMatch: 'full', loadComponent: () => import('./store/manage/store-orders-board') },
+                  // STO-001-S18: printing. "imprimir" is a literal segment, matched before ":orderId".
+                  {
+                    path: 'pedidos/imprimir',
+                    loadComponent: () => import('./store/manage/store-classroom-print-page'),
+                  },
+                  {
+                    path: 'pedidos/:orderId/etiqueta',
+                    loadComponent: () => import('./store/manage/store-order-label-page'),
+                  },
                   { path: 'productos', pathMatch: 'full', loadComponent: () => import('./store/manage/store-products-page') },
                   // STO-001-S14: "nuevo" before ":productId".
                   { path: 'productos/nuevo', loadComponent: () => import('./store/manage/store-product-editor-page') },

@@ -224,3 +224,24 @@ export function orderForText(o: { studentName?: string | null; forSelf?: boolean
 export function buyerStatusText(o: { status: StoreOrderStatusValue; deliveryMethod?: StoreDeliveryMethodValue | null }): string {
   return o.status === 'READY' && o.deliveryMethod === 'CLASSROOM' ? 'Va a su salón' : ORDER_STATUS_LABEL[o.status];
 }
+
+/** "2 × Polo E2E (M)": one article line on the printed delivery list and label (STO-001-S18). */
+export function itemLineText(i: { quantity: number; productName?: string | null; variantLabel?: string | null }): string {
+  const size = i.variantLabel ? ` (${i.variantLabel})` : '';
+  return `${i.quantity} × ${i.productName ?? ''}${size}`;
+}
+
+/**
+ * Who a label is for (STO-001-S18): "Para Ana · 7°A", "Para sí · Buyer" for an own purchase, or the buyer
+ * for an order from before S08 (a guardian's order without a child).
+ */
+export function labelForText(o: {
+  studentName?: string | null;
+  classGroupName?: string | null;
+  forSelf?: boolean;
+  buyer?: { name: string } | null;
+}): string {
+  const buyer = o.buyer?.name ?? '';
+  if (o.studentName) return o.classGroupName ? `Para ${o.studentName} · ${o.classGroupName}` : `Para ${o.studentName}`;
+  return o.forSelf ? `Para sí · ${buyer}` : buyer;
+}

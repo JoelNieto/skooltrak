@@ -74,6 +74,12 @@
     size: letter;
     margin: 0.35in;
   }
+  /* A multi-page printout (STO-001-S18): the shell's fixed height and scroll would cut it to one page. */
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+  }
   #sidebar,
   #sidebar-overlay,
   #sidebar-toggle,

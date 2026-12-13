@@ -15,6 +15,14 @@ export class StoreOrder {
 
     paymentStatus: $Enums.StorePaymentStatus;
 
+    /** STO-001-S08 BR .16: the child the order is for; null is "Para mí". */
+    studentId: string | null;
+
+    deliveryMethod: $Enums.StoreDeliveryMethod;
+
+    /** The child's class group when the order was placed (classroom delivery). */
+    classGroupName: string | null;
+
     notes: string | null;
 
     createdAt: Date;

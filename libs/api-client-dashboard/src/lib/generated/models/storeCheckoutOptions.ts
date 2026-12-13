@@ -5,8 +5,17 @@
  * REST API for dashboard, shell, and store clients
  * OpenAPI spec version: 1.0
  */
+import type { StoreCheckoutChild } from './storeCheckoutChild';
+import type { StoreDeliveryMethod } from './storeDeliveryMethod';
 import type { StorePaymentMethod } from './storePaymentMethod';
 
 export interface StoreCheckoutOptions {
   methods: StorePaymentMethod[];
+  children: StoreCheckoutChild[];
+  canBuyForMe: boolean;
+  selfDeliveryMethods: StoreDeliveryMethod[];
+  /** @nullable */
+  pickupLocation: string | null;
+  /** @nullable */
+  pickupHours: string | null;
 }

@@ -7,11 +7,12 @@ import { map, of } from 'rxjs';
 import { StoreApiService, StoreOrderDetail } from '../store-api.service';
 import {
   buyerPaymentText,
+  buyerStatusText,
   buyerPaymentTone,
   canPayOrder,
+  deliveryText,
   formatMoney,
   isOpenOrder,
-  ORDER_STATUS_LABEL,
   ORDER_STATUS_TONE,
   StoreOrderStatusValue,
 } from '../store-format';
@@ -81,6 +82,7 @@ type OrdersTab = 'open' | 'past';
             <tr>
               <th uiSortHeader="number">Pedido</th>
               <th uiSortHeader="createdAt">Fecha</th>
+              <th>Para</th>
               <th uiSortHeader="status">Estado</th>
               <th>Entrega</th>
               <th uiSortHeader="paymentStatus">Pago</th>
@@ -90,11 +92,11 @@ type OrdersTab = 'open' | 'past';
           </thead>
           @switch (ordersList.phase()) {
             @case ('skeleton') {
-              <tbody uiTableSkeleton [rows]="query.pageSize()" [columns]="7"></tbody>
+              <tbody uiTableSkeleton [rows]="query.pageSize()" [columns]="8"></tbody>
             }
             @case ('error') {
               <tbody>
-                <tr uiTableError [columns]="7" (retry)="orders.reload()"></tr>
+                <tr uiTableError [columns]="8" (retry)="orders.reload()"></tr>
               </tbody>
             }
             @case ('ready') {
@@ -103,14 +105,15 @@ type OrdersTab = 'open' | 'past';
                   <tr [attr.data-testid]="'order-row'">
                     <td class="type-num font-semibold">{{ o.numberLabel }}</td>
                     <td>{{ o.createdAt | date: 'short' }}</td>
+                    <td data-testid="order-for">{{ forName(o) }}</td>
                     <td>
-                      <span uiStatus [tone]="statusTone(o.status)">{{ statusText(o.status) }}</span>
-                      @if (o.status === 'READY' && o.pickupCode) {
+                      <span uiStatus [tone]="statusTone(o.status)">{{ statusText(o) }}</span>
+                      @if (o.status === 'READY' && o.pickupCode && o.deliveryMethod !== 'CLASSROOM') {
                         <p class="mt-1 text-xs text-ink-muted">Muestra este código en la tienda</p>
                         <p class="type-num font-semibold" data-testid="pickup-code">Código {{ o.pickupCode }}</p>
                       }
                     </td>
-                    <td>Retiro en la tienda</td>
+                    <td data-testid="order-delivery">{{ deliveryLabel(o) }}</td>
                     <td>
                       <span uiStatus [tone]="paymentTone(o)">{{ paymentText(o) }}</span>
                     </td>
@@ -138,7 +141,7 @@ type OrdersTab = 'open' | 'past';
                 } @empty {
                   <tr
                     uiTableEmpty
-                    [columns]="7"
+                    [columns]="8"
                     icon="shopping-cart"
                     [title]="emptyText()"
                     description="Tus compras en la tienda aparecerán aquí."
@@ -202,7 +205,10 @@ export default class OrdersList {
     this.query.page.set(1);
   }
 
-  protected statusText = (s: StoreOrderStatusValue) => ORDER_STATUS_LABEL[s];
+  protected statusText = buyerStatusText;
+  /** "Ana", "Mí" for the caller's own orders (teachers and staff), "—" for a guardian's order without a child. */
+  protected forName = (o: StoreOrderDetail) => o.studentName ?? (o.forSelf === false ? '—' : 'Mí');
+  protected deliveryLabel = deliveryText;
   protected statusTone = (s: StoreOrderStatusValue) => ORDER_STATUS_TONE[s];
   protected paymentText = buyerPaymentText;
   protected paymentTone = buyerPaymentTone;
@@ -211,7 +217,7 @@ export default class OrdersList {
   /** The same mock payment as the checkout (BR .19 is enforced by the API). */
   protected pay(order: StoreOrderDetail) {
     this.payingId.set(order.id);
-    this.api.processStorePayment({ orderId: order.id, simulateSuccess: true }).subscribe({
+    this.api.processStorePayment({ orderIds: [order.id], simulateSuccess: true }).subscribe({
       next: () => {
         this.payingId.set(null);
         this.toast.showSuccess('¡Pago exitoso!');

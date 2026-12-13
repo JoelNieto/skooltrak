@@ -61,6 +61,16 @@ describe('OrdersList (STO-001-S16)', () => {
     expect(el.querySelector('[data-testid="tab-past"]')?.textContent).toContain('2');
   });
 
+  it('the for column: a child, "Mí" for a teacher\'s own order, "—" for a guardian\'s order without a child', async () => {
+    const { el } = await render([
+      order({ id: 'a', studentName: 'Ana', forSelf: false }),
+      order({ id: 'b', studentName: null, forSelf: true }),
+      order({ id: 'c', studentName: null, forSelf: false }),
+    ]);
+    const cells = Array.from(el.querySelectorAll('[data-testid="order-for"]')).map((c) => c.textContent?.trim());
+    expect(cells.sort()).toEqual(['Ana', 'Mí', '—'].sort());
+  });
+
   it('words the payment: Pagado, Pago pendiente, Pagas al retirar', async () => {
     const { el } = await render();
     const byNumber = (n: string) => rowsOf(el).find((r) => r.includes(n)) ?? '';
@@ -112,7 +122,7 @@ describe('OrdersList (STO-001-S16)', () => {
     const { fixture, el } = await render();
     (el.querySelector('[data-testid="pay-order"]') as HTMLButtonElement).click();
     const payment = http.expectOne('/api/v1/store/payments/process');
-    expect(payment.request.body).toEqual({ orderId: 'b', simulateSuccess: true });
+    expect(payment.request.body).toEqual({ orderIds: ['b'], simulateSuccess: true });
     payment.flush({ id: 'b', paymentStatus: 'PAID' });
     await new Promise((resolve) => setTimeout(resolve));
     fixture.detectChanges();

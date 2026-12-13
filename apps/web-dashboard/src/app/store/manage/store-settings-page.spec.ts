@@ -20,6 +20,7 @@ describe('StoreSettingsPage (STO-001-S02)', () => {
     description: null,
     slug: 'colegio-e2e',
     pickupEnabled: true,
+    classroomDeliveryEnabled: false,
     pickupLocation: null,
     pickupHours: null,
     cardEnabled: true,
@@ -76,6 +77,26 @@ describe('StoreSettingsPage (STO-001-S02)', () => {
     openModal.mockReset();
   });
   afterEach(() => http.verify());
+
+  it('the pickup and classroom switches save, and the place and hours show only while pickup is on (S08)', async () => {
+    const fixture = await render(base);
+    const el = fixture.nativeElement as HTMLElement;
+    const toggle = (id: string) => el.querySelector(`[data-testid="${id}"]`) as HTMLInputElement;
+    expect(toggle('pickup-location')).not.toBeNull();
+    toggle('pickup-enabled').click();
+    toggle('classroom-delivery-enabled').click();
+    fixture.detectChanges();
+    expect(toggle('pickup-location')).toBeNull();
+    expect(toggle('pickup-hours')).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    http.match((r) => r.url === '/api/v1/store/manage/slug-availability').forEach((r) => r.flush({ available: true }));
+    fixture.detectChanges();
+    button(el, 'Guardar cambios')!.click();
+    const req = http.expectOne('/api/v1/store/manage/schools/s1/settings');
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toMatchObject({ pickupEnabled: false, classroomDeliveryEnabled: true });
+    req.flush({ ...base, pickupEnabled: false, classroomDeliveryEnabled: true });
+  });
 
   it('an open store offers Pausar and Ver como familia, not Abrir tienda or Reanudar', async () => {
     const el = (await render(base)).nativeElement as HTMLElement;

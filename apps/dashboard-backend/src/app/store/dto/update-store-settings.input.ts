@@ -51,4 +51,16 @@ export class UpdateStoreSettingsInput {
   @IsOptional()
   @IsBoolean()
   cardEnabled?: boolean;
+
+  /** STO-001-S08: pickup at the store on or off (BR .5 needs pickup or classroom). */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  pickupEnabled?: boolean;
+
+  /** STO-001-S08 BR .13: deliver to the child's classroom on or off (off by default). */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  classroomDeliveryEnabled?: boolean;
 }

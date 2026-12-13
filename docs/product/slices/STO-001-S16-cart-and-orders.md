@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.18 (without buying for a child, delivery per child and the family account) · FR-STO-001.19 (without the child column and ticket codes) · BR-STO-001.10 (buyer cancel) · BR-STO-001.14 (card and pay at pickup) |
-| **Status** | In review |
+| **Status** | Done |
 | **Branch** | `feat/STO-001-S16-cart-and-orders` |
 | **Estimate** | 3 days |
 

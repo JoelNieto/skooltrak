@@ -3,11 +3,12 @@ import { Component, computed, DestroyRef, effect, inject, signal } from '@angula
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { catchError, distinctUntilChanged, filter, map, of, switchMap } from 'rxjs';
+import { BuyingFor } from '../buying-for.service';
 import { CartService } from '../cart.service';
 import { StoreApiService } from '../store-api.service';
 import StoreThemeToggle from '../store-theme-toggle';
 import { StoreThemeService } from '../store-theme.service';
-import { Alert, Badge, BreadcrumbItem, Breadcrumbs, Button, EmptyState, Icon, Toast, UiRowAction, UiRowActions } from '#/ui';
+import { Alert, Badge, BreadcrumbItem, Breadcrumbs, Button, Chip, EmptyState, Icon, Toast, UiRowAction, UiRowActions } from '#/ui';
 import { reopenDay } from '../store-format';
 import { Storefront } from '../storefront.service';
 
@@ -18,6 +19,7 @@ import { Storefront } from '../storefront.service';
     Breadcrumbs,
     Badge,
     Button,
+    Chip,
     EmptyState,
     RouterOutlet,
     RouterLink,
@@ -64,10 +66,13 @@ import { Storefront } from '../storefront.service';
               } @else {
                 <p class="text-sm text-ink-muted">Tienda escolar</p>
               }
-              @if (pickup() || info()?.cardEnabled) {
+              @if (pickup() || info()?.classroomDeliveryEnabled || info()?.cardEnabled) {
                 <p class="flex flex-wrap gap-x-4 text-sm text-ink-muted" data-testid="store-how">
                   @if (pickup(); as pickup) {
                     <span data-testid="store-pickup">{{ pickup }}</span>
+                  }
+                  @if (info()?.classroomDeliveryEnabled) {
+                    <span data-testid="store-classroom">En su salón</span>
                   }
                   @if (info()?.cardEnabled) {
                     <span data-testid="store-card">Pago con tarjeta</span>
@@ -92,6 +97,30 @@ import { Storefront } from '../storefront.service';
             }
           </div>
         </div>
+        @if (!unavailable() && storefront.canBuy() && buyingFor.visible()) {
+          <!-- STO-001-S08 FR .16: who the guardian is buying for; a single child has no choice. -->
+          <div class="mb-6 flex flex-wrap items-center gap-2" data-testid="buying-for">
+            @if (buyingFor.choices().length === 1) {
+              <span class="text-sm font-medium text-ink-strong">Comprando para {{ buyingFor.choices()[0].label }}</span>
+            } @else {
+              <span class="text-sm font-medium text-ink-strong" id="buying-for-label">Comprando para:</span>
+              <div role="radiogroup" aria-labelledby="buying-for-label" class="flex flex-wrap gap-2">
+                @for (c of buyingFor.choices(); track c.id) {
+                  <button
+                    uiChip
+                    radio
+                    type="button"
+                    [pressed]="buyingFor.choice() === c.id"
+                    [attr.data-testid]="'buying-for-' + c.label"
+                    (click)="buyingFor.choose(c.id)"
+                  >
+                    {{ c.label }}
+                  </button>
+                }
+              </div>
+            }
+          </div>
+        }
         @if (info()?.status === 'PAUSED') {
           <div uiAlert tone="warning" class="mb-6" data-testid="store-paused">
             <ui-icon name="hourglass" />
@@ -167,6 +196,7 @@ export default class StoreLayout {
 
   private readonly api = inject(StoreApiService);
   protected readonly storefront = inject(Storefront);
+  protected readonly buyingFor = inject(BuyingFor);
   protected readonly info = this.storefront.info;
   protected readonly reopenDay = reopenDay;
   protected readonly storeName = computed(() => this.info()?.name ?? null);

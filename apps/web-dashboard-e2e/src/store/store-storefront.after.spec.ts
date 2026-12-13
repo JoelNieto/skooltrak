@@ -306,14 +306,14 @@ test.describe('Who can buy', () => {
     // T-0005 is delivered and paid, T-0006 is cancelled: neither can be paid again.
     for (const label of ['T-0005', 'T-0006']) {
       const order = orders.find((o) => o.numberLabel === label)!;
-      const res = await request.post('/api/v1/store/payments/process', { headers: parent, data: { orderId: order.id } });
+      const res = await request.post('/api/v1/store/payments/process', { headers: parent, data: { orderIds: [order.id] } });
       expect(res.status()).toBe(409);
       expect((await res.json()).message).toBe('Este pedido no se puede pagar.');
     }
     // Another user's order keeps 403.
     const other = await bearerFor(request, personas.teacher.email);
     const mine = orders.find((o) => o.numberLabel === 'T-0005')!;
-    const denied = await request.post('/api/v1/store/payments/process', { headers: other, data: { orderId: mine.id } });
+    const denied = await request.post('/api/v1/store/payments/process', { headers: other, data: { orderIds: [mine.id] } });
     expect(denied.status()).toBe(403);
   });
 });

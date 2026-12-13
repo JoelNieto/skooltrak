@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import type { Observable } from 'rxjs';
 import type { StoreStatus } from '../core/store';
-import type { StoreOrderStatusValue, StorePaymentMethodValue, StorePaymentStatusValue } from './store-format';
+import type { StoreDeliveryMethodValue, StoreOrderStatusValue, StorePaymentMethodValue, StorePaymentStatusValue } from './store-format';
 
 /** One row of Tiendas (STO-001-S01), as `GET /api/v1/store/manage/schools` answers. */
 export type StoreSchoolRow = {
@@ -34,6 +34,8 @@ export type StoreSettingsView = {
   /** The school's currency (STO-001-S05, for prices). */
   currencyCode: string | null;
   pickupEnabled: boolean;
+  /** STO-001-S08 BR .13: deliver to the child's classroom. */
+  classroomDeliveryEnabled: boolean;
   pickupLocation: string | null;
   pickupHours: string | null;
   cardEnabled: boolean;
@@ -49,7 +51,7 @@ export type StoreSettingsView = {
 };
 
 export type StoreSettingsPatch = Partial<
-  Pick<StoreSettingsView, 'name' | 'description' | 'pickupLocation' | 'pickupHours' | 'slug' | 'notifyManagers' | 'useSchoolBranding'>
+  Pick<StoreSettingsView, 'name' | 'description' | 'pickupLocation' | 'pickupHours' | 'slug' | 'notifyManagers' | 'useSchoolBranding' | 'pickupEnabled' | 'classroomDeliveryEnabled'>
 >;
 
 /** What the starter template did (STO-001-S06): products created and template products the store already had. */
@@ -86,6 +88,13 @@ export type StoreOrderDetail = {
   paymentStatus: StorePaymentStatusValue;
   /** STO-001-S16: how the buyer pays. */
   paymentMethod: StorePaymentMethodValue;
+  /** STO-001-S08: how it is delivered, the child it is for (null: "Para mí") and their class group at the time. */
+  deliveryMethod: StoreDeliveryMethodValue;
+  studentId: string | null;
+  studentName: string | null;
+  /** The caller's own purchase as a non-guardian ("Mí"); false for a guardian's order without a child ("—"). */
+  forSelf?: boolean;
+  classGroupName: string | null;
   total: string | number;
   notes: string | null;
   createdAt: string;
@@ -184,6 +193,27 @@ export type StoreProductStats = {
   /** Units in open orders per size, by variant id. */
   openBySize: Record<string, number>;
 };
+
+/** A child the caller can buy for (STO-001-S08 BR .12) and how the store can deliver their order (BR .13). */
+export type StoreChild = {
+  id: string;
+  firstName: string;
+  classGroupName: string | null;
+  deliveryMethods: StoreDeliveryMethodValue[];
+};
+
+/** `GET /api/v1/store/checkout/options`: payment, the children (the "Comprando para" chips) and "Para mí". */
+export type StoreCheckoutOptionsView = {
+  methods: StorePaymentMethodValue[];
+  children: StoreChild[];
+  canBuyForMe: boolean;
+  selfDeliveryMethods: StoreDeliveryMethodValue[];
+  pickupLocation: string | null;
+  pickupHours: string | null;
+};
+
+/** One order per child; what checkout answers. */
+export type StoreCheckoutDelivery = { studentId: string | null; method: StoreDeliveryMethodValue };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = any;
@@ -315,8 +345,8 @@ export class StoreApiService {
   }
 
   /** STO-001-S16 BR .14: the payment methods offered to the caller in this store, in order. */
-  storeCheckoutOptions(schoolId: string): Observable<{ methods: StorePaymentMethodValue[] }> {
-    return this.http.get<{ methods: StorePaymentMethodValue[] }>('/api/v1/store/checkout/options', {
+  storeCheckoutOptions(schoolId: string): Observable<StoreCheckoutOptionsView> {
+    return this.http.get<StoreCheckoutOptionsView>('/api/v1/store/checkout/options', {
       params: new HttpParams().set('schoolId', schoolId),
     });
   }

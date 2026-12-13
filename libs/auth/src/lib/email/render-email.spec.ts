@@ -184,6 +184,24 @@ describe('templates', () => {
     expect(cancelled.html).toContain('Talla equivocada');
   });
 
+  it('store order ready email, classroom variant: names the child and group, no pickup code', () => {
+    const ready = storeOrderReadyEmail({
+      buyerName: 'Paula',
+      orderNumber: 'T-0012',
+      storeName: 'Tienda Colegio',
+      pickup: null,
+      pickupCode: '4821',
+      classroom: { child: 'Ana <b>', group: '7°A E2E' },
+      link: LINK,
+    });
+    expect(ready.subject).toBe('El pedido T-0012 de Ana <b> va a su salón');
+    expect(ready.html).toContain('7°A E2E');
+    expect(ready.html).toContain('Ver mi pedido');
+    expect(ready.html).not.toContain('4821');
+    expect(ready.html).not.toContain('Código de retiro');
+    expect(ready.html).not.toContain('<b>');
+  });
+
   it('store reopened email names the store, escapes names and links to it', () => {
     const m = storeReopenedEmail({ buyerName: 'Ana <b>', storeName: 'Tienda Colegio', link: LINK, schoolName: 'Colegio' });
     expect(m.subject).toBe('La tienda Tienda Colegio ya abrió');

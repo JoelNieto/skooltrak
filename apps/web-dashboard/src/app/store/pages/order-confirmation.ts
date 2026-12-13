@@ -3,14 +3,21 @@ import { Button, Icon } from '#/ui';
 import { Component, computed, inject, input } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { map } from 'rxjs';
+import { forkJoin, of } from 'rxjs';
 import { StoreApiService, StoreOrderDetail } from '../store-api.service';
-import { formatMoney, PAYMENT_METHOD_LABEL } from '../store-format';
+import { deliveryText, formatMoney, orderForText, PAYMENT_METHOD_LABEL } from '../store-format';
 
-/** STO-001-S16 FR .18: what happens next, from the order's pickup place and how it is paid. */
-export function nextSteps(o: Pick<StoreOrderDetail, 'paymentMethod' | 'paymentStatus' | 'pickup'>): string[] {
+/**
+ * STO-001-S16 FR .18 / STO-001-S08: what happens next, from how each order is delivered and how it is paid.
+ * A classroom order goes to the child's class; a pickup order is told when it is ready, at the pickup place.
+ */
+export function nextSteps(
+  o: Pick<StoreOrderDetail, 'paymentMethod' | 'paymentStatus' | 'pickup'> & Partial<Pick<StoreOrderDetail, 'deliveryMethod'>>,
+): string[] {
   const steps: string[] = [];
-  if (o.pickup?.enabled) {
+  if (o.deliveryMethod === 'CLASSROOM') {
+    steps.push('Lo entregamos en su salón cuando esté listo.');
+  } else if (o.pickup?.enabled) {
     const place = o.pickup.location?.trim() || 'la tienda';
     const hours = o.pickup.hours?.trim();
     steps.push(`Te avisaremos cuando esté listo para retirar en ${place}${hours ? ` (${hours})` : ''}.`);
@@ -27,43 +34,54 @@ export function nextSteps(o: Pick<StoreOrderDetail, 'paymentMethod' | 'paymentSt
     <div class="max-w-lg mx-auto text-center space-y-4 py-8">
       <ui-icon name="circle-check" class="text-6xl text-success" />
       <h1 class="text-2xl font-bold">¡Pedido recibido!</h1>
-      @if (order.value(); as o) {
-        <p class="text-ink">
-          Número de pedido: <strong data-testid="order-number">{{ o.numberLabel }}</strong>
-        </p>
-        <p class="text-lg font-semibold">Total: {{ formatPrice(o.total) }}</p>
-        <p class="text-sm text-ink-muted" data-testid="order-method">Método de pago: {{ methodLabel(o.paymentMethod) }}</p>
-        <div class="space-y-1" data-testid="next-steps">
-          @for (step of steps(); track step) {
-            <p>{{ step }}</p>
-          }
-        </div>
-        <div class="flex flex-col items-center gap-2">
-          <a uiButton variant="primary" [routerLink]="['../..', 'orders']">Ver mis pedidos</a>
-          <a uiButton variant="ghost" size="sm" [routerLink]="['../..']">Seguir comprando</a>
-        </div>
-      } @else if (order.isLoading()) {
+      @if (orders(); as list) {
+        @if (list.length) {
+          <ul class="space-y-1" data-testid="order-rows">
+            @for (o of list; track o.id) {
+              <li class="text-ink" data-testid="order-row">
+                <strong data-testid="order-number">{{ o.numberLabel }}</strong>
+                · {{ forLabel(o) }} · {{ deliveryLabel(o) }} · {{ formatPrice(o.total) }}
+              </li>
+            }
+          </ul>
+          <p class="text-lg font-semibold" data-testid="order-total">Total: {{ formatPrice(total()) }}</p>
+          <p class="text-sm text-ink-muted" data-testid="order-method">Método de pago: {{ methodLabel(list[0].paymentMethod) }}</p>
+          <div class="space-y-1" data-testid="next-steps">
+            @for (step of steps(); track step) {
+              <p>{{ step }}</p>
+            }
+          </div>
+          <div class="flex flex-col items-center gap-2">
+            <a uiButton variant="primary" [routerLink]="['..', 'orders']">Ver mis pedidos</a>
+            <a uiButton variant="ghost" size="sm" [routerLink]="['..']">Seguir comprando</a>
+          </div>
+        }
+      } @else if (loading.isLoading()) {
         <p>Cargando…</p>
       }
     </div>
   `,
 })
 export default class OrderConfirmation {
-  readonly id = input.required<string>();
+  /** `?ids=o1,o2`: the orders of the checkout (STO-001-S08: one per child). */
+  readonly ids = input<string | undefined>();
   private readonly api = inject(StoreApiService);
   private readonly school = inject(SchoolContext);
 
-  protected order = rxResource({
-    params: () => ({ id: this.id() }),
-    stream: ({ params }) => this.api.storeOrder(params.id).pipe(map((o) => o ?? null)),
+  protected loading = rxResource({
+    params: () => ({ ids: (this.ids() ?? '').split(',').filter(Boolean) }),
+    stream: ({ params }) => (params.ids.length ? forkJoin(params.ids.map((id) => this.api.storeOrder(id))) : of([] as StoreOrderDetail[])),
   });
 
-  protected readonly steps = computed(() => {
-    const o = this.order.hasValue() ? this.order.value() : null;
-    return o ? nextSteps(o) : [];
-  });
+  protected readonly orders = computed(() => (this.loading.hasValue() ? (this.loading.value() ?? []) : null));
+  protected readonly total = computed(() => (this.orders() ?? []).reduce((sum, o) => sum + Number(o.total), 0));
+
+  /** The steps of every order, without repeating the same sentence. */
+  protected readonly steps = computed(() => [...new Set((this.orders() ?? []).flatMap((o) => nextSteps(o)))]);
 
   protected methodLabel = (m: StoreOrderDetail['paymentMethod']) => PAYMENT_METHOD_LABEL[m] ?? m;
+  protected forLabel = orderForText;
+  protected deliveryLabel = (o: StoreOrderDetail) => deliveryText(o);
 
   protected formatPrice(price: unknown): string {
     return formatMoney(price, this.school.currencyCode());

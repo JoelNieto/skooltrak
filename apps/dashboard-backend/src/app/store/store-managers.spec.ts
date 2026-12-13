@@ -509,12 +509,14 @@ describe('New-order notification (FR-STO-001.11)', () => {
   });
 
   it("a failing notification doesn't fail the checkout", async () => {
-    const created = { id: 'O9', items: [] };
+    const created = { id: 'O9', items: [], pickupCode: '1234', status: 'PENDING', deliveryMethod: 'PICKUP' };
     const prisma = {
       school: { findFirst: jest.fn(async () => ({ storeSettings: { status: 'OPEN', reopensAt: null } })) },
+      student: { findMany: jest.fn(async () => [{ id: 'S1', firstName: 'Ana', fatherName: 'P', classGroupId: null, classGroup: null }]) },
       storeCartItem: {
         findMany: jest.fn(async () => [
           {
+            studentId: 'S1',
             variantId: 'V1',
             quantity: 1,
             variant: { productId: 'P', label: 'M', stock: 3, product: { active: true, name: 'Polo', price: 10 } },
@@ -534,7 +536,7 @@ describe('New-order notification (FR-STO-001.11)', () => {
       $transaction: jest.fn(async (fn: any) => fn(prisma)),
     };
     const service = new StoreService(prisma as never, request(parent));
-    await expect(service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD' } as never)).resolves.toMatchObject({ id: 'O9' });
+    await expect(service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD', deliveries: [{ studentId: 'S1', method: 'PICKUP' }] } as never)).resolves.toMatchObject({ orders: [{ id: 'O9' }] });
     expect(prisma.storeOrder.findUnique).toHaveBeenCalled();
   });
 });

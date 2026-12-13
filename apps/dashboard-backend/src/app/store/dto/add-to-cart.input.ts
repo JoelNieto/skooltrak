@@ -1,11 +1,18 @@
-import { IsInt, IsNotEmpty, IsString, Min } from 'class-validator';
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsInt, IsNotEmpty, IsOptional, IsString, Min } from 'class-validator';
 
 export class AddToCartInput {
-    @IsString()
+  @IsString()
   @IsNotEmpty()
   variantId: string;
 
-    @IsInt()
+  @IsInt()
   @Min(1)
   quantity: number;
+
+  /** STO-001-S08 BR .12: the child it is for. A guardian always sends one; teachers and staff leave it out. */
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsString()
+  studentId?: string | null;
 }

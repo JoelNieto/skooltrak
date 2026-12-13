@@ -191,7 +191,7 @@ Unit tests cover the rest:
 
 ## Out of scope for this slice
 - *Resumen* and its landing (new **S13**).
-- Child, group and classroom delivery on the board, the delivery-method and group filters, and the printed delivery list and order label (**S08**).
+- Child, group and classroom delivery on the board, the delivery-method and group filters, and the printed delivery list and order label (**S08**, moved to **S17** on 2026-12-13).
 - The buyer's cancel while *Nuevo* (FR .19, **S07**). Family-account charges, `COUNTER` paid on delivery, and cancelling an order whose charge is paid (**S09**).
 - Real-time updates of the board. It refreshes on each action and when the page regains focus.
 

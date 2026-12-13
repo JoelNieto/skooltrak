@@ -45,6 +45,16 @@ import {
   resolveTransition,
   stageWhere,
 } from './store-orders';
+import {
+  assertBuyerFor,
+  buyableChildren,
+  canBuyForSelf,
+  childDeliveryMethods,
+  noDeliveryFor,
+  selfDeliveryMethods,
+  STORE_NO_DELIVERY_FOR_ME,
+  STORE_NOT_YOUR_CHILD,
+} from './store-child';
 import { isBuyable, visibleProductWhere } from './store-visibility';
 import { randomUUID } from 'node:crypto';
 
@@ -61,6 +71,7 @@ const cartInclude = {
       product: { include: productInclude },
     },
   },
+  student: { select: { id: true, firstName: true } },
 } as const;
 
 /** STO-001-S16: the family's note for the store (new checkouts only). */
@@ -107,6 +118,7 @@ const orderInclude = {
     },
   },
   user: PERSON,
+  student: { select: { id: true, firstName: true } },
   deliveredBy: PERSON,
   cancelledBy: PERSON,
   school: {
@@ -607,28 +619,37 @@ export class StoreService {
       throw new ConflictException(NOT_AVAILABLE);
     }
     await this.assertAvailable(variant.product.schoolId, true);
-    const available = variant.stock;
+    // BR .12: a guardian's line always has a child of theirs in this school; "Para mí" is for teachers and staff.
+    const studentId = input.studentId ?? null;
+    await assertBuyerFor(this.prisma, this.ctx, variant.product.schoolId, studentId);
     const userId = this.ctx.userId;
-    const existing = await this.prisma.storeCartItem.findUnique({
-      where: { userId_variantId: { userId, variantId: variant.id } },
+    const lines = await this.prisma.storeCartItem.findMany({
+      where: { userId, variantId: variant.id },
+      select: { id: true, quantity: true, studentId: true },
     });
-    const nextQty = (existing?.quantity ?? 0) + input.quantity;
-    if (nextQty > available) {
+    const existing = lines.find((l) => l.studentId === studentId);
+    // Stock counts every one of the user's lines for the size, whoever they are for.
+    const inCart = lines.reduce((sum, l) => sum + l.quantity, 0);
+    if (inCart + input.quantity > variant.stock) {
       throw new ConflictException(`Stock insuficiente para: ${variant.product.name} (${variant.label})`);
     }
-    const line = await this.prisma.storeCartItem.upsert({
-      where: { userId_variantId: { userId, variantId: variant.id } },
-      create: {
-        userId,
-        variantId: variant.id,
-        quantity: input.quantity,
-      },
-      update: { quantity: nextQty },
-      include: cartInclude,
-    });
+    const line = existing
+      ? await this.prisma.storeCartItem.update({
+          where: { id: existing.id },
+          data: { quantity: existing.quantity + input.quantity },
+          include: cartInclude,
+        })
+      : await this.prisma.storeCartItem.create({
+          data: { userId, variantId: variant.id, studentId, quantity: input.quantity },
+          include: cartInclude,
+        });
     return this.cartLine(line);
   }
 
+  /**
+   * Changes a line's quantity, or moves it to another child (or "Para mí"). Moving onto a line of the same size
+   * and child merges them; stock is checked against everything the user has of that size.
+   */
   async updateCartItem(input: UpdateCartItemInput) {
     assertCanBuy(this.ctx);
     const userId = this.ctx.userId;
@@ -642,13 +663,25 @@ export class StoreService {
     if (!isBuyable(product)) {
       throw new ConflictException(NOT_AVAILABLE);
     }
-    if (input.quantity > row.variant.stock) {
+    const target = input.studentId === undefined ? row.studentId : input.studentId;
+    if (input.studentId !== undefined) await assertBuyerFor(this.prisma, this.ctx, product.schoolId, target);
+    const lines = await this.prisma.storeCartItem.findMany({
+      where: { userId, variantId: row.variantId },
+      select: { id: true, quantity: true, studentId: true },
+    });
+    const merge = lines.find((l) => l.id !== row.id && l.studentId === target);
+    const quantity = (input.quantity ?? row.quantity) + (merge?.quantity ?? 0);
+    const others = lines.filter((l) => l.id !== row.id && l.id !== merge?.id).reduce((sum, l) => sum + l.quantity, 0);
+    if (others + quantity > row.variant.stock) {
       throw new ConflictException(`Stock insuficiente para: ${product.name} (${row.variant.label})`);
     }
-    const line = await this.prisma.storeCartItem.update({
-      where: { id: input.cartItemId },
-      data: { quantity: input.quantity },
-      include: cartInclude,
+    const line = await this.prisma.$transaction(async (tx) => {
+      if (merge) await tx.storeCartItem.delete({ where: { id: merge.id } });
+      return tx.storeCartItem.update({
+        where: { id: row.id },
+        data: { quantity, studentId: target },
+        include: cartInclude,
+      });
     });
     return this.cartLine(line);
   }
@@ -703,26 +736,72 @@ export class StoreService {
   }
 
   // --- Orders ---
-  /** BR .14: the payment methods this caller is offered in the school's store (card follows the store's switch). */
-  private async offeredMethods(schoolId: string) {
+  /** What the store offers at checkout: payment (BR .14) and delivery (BR .13) switches and the pickup place. */
+  private async checkoutSettings(schoolId: string) {
     const school = await this.prisma.school.findFirst({
       where: { id: schoolId, organizationId: this.orgId },
-      select: { storeSettings: { select: { cardEnabled: true } } },
+      select: {
+        storeSettings: {
+          select: {
+            cardEnabled: true,
+            pickupEnabled: true,
+            classroomDeliveryEnabled: true,
+            pickupLocation: true,
+            pickupHours: true,
+          },
+        },
+      },
     });
-    return paymentMethodsFor(this.ctx, school?.storeSettings?.cardEnabled ?? true);
+    const settings = school?.storeSettings;
+    return {
+      cardEnabled: settings?.cardEnabled ?? true,
+      pickupEnabled: settings?.pickupEnabled ?? true,
+      classroomDeliveryEnabled: settings?.classroomDeliveryEnabled ?? false,
+      pickupLocation: settings?.pickupLocation ?? null,
+      pickupHours: settings?.pickupHours ?? null,
+    };
   }
 
+  /** BR .14: the payment methods this caller is offered in the school's store (card follows the store's switch). */
+  private async offeredMethods(schoolId: string) {
+    return paymentMethodsFor(this.ctx, (await this.checkoutSettings(schoolId)).cardEnabled);
+  }
+
+  /**
+   * BR .14 / BR .12 / BR .13: the payment methods, the children the caller can buy for (the chips) and the delivery
+   * each one is offered.
+   */
   async checkoutOptions(schoolId: string) {
     assertCanBuy(this.ctx);
     await this.assertAvailable(schoolId);
-    return { methods: await this.offeredMethods(schoolId) };
+    const settings = await this.checkoutSettings(schoolId);
+    const children = await buyableChildren(this.prisma, this.ctx.userId, schoolId);
+    return {
+      methods: paymentMethodsFor(this.ctx, settings.cardEnabled),
+      children: children.map((c) => ({
+        id: c.id,
+        firstName: c.firstName,
+        classGroupName: c.classGroup?.name ?? null,
+        deliveryMethods: childDeliveryMethods(settings, c),
+      })),
+      canBuyForMe: canBuyForSelf(this.ctx),
+      selfDeliveryMethods: canBuyForSelf(this.ctx) ? selfDeliveryMethods(settings) : [],
+      pickupLocation: settings.pickupEnabled ? settings.pickupLocation : null,
+      pickupHours: settings.pickupEnabled ? settings.pickupHours : null,
+    };
   }
 
+  /**
+   * BR .16: one order per child in the cart, plus one for "Para mí", in one transaction: each with its own number and
+   * pickup code, its child, its delivery and (classroom) the class group's name at that moment. One payment method
+   * and one note for all of them. Answers `{ orders }`, ordered by child name with "Para mí" last.
+   */
   async checkout(input: CheckoutStoreInput) {
     assertCanBuy(this.ctx);
     await this.assertAvailable(input.schoolId, true);
+    const settings = await this.checkoutSettings(input.schoolId);
     const paymentMethod = input.paymentMethod;
-    if (!paymentMethod || !(await this.offeredMethods(input.schoolId)).includes(paymentMethod)) {
+    if (!paymentMethod || !paymentMethodsFor(this.ctx, settings.cardEnabled).includes(paymentMethod)) {
       throw new ConflictException(STORE_NO_PAYMENT_METHOD);
     }
     const notes = (input.notes ?? '').trim();
@@ -731,18 +810,58 @@ export class StoreService {
     const items = await this.prisma.storeCartItem.findMany({
       where: { userId, variant: { product: { schoolId: input.schoolId } } },
       include: { variant: { include: { product: { include: { category: true } } } } },
+      orderBy: { createdAt: 'asc' },
     });
     if (!items.length) {
       throw new ForbiddenException('El carrito está vacío.');
     }
-    let total = new Prisma.Decimal(0);
+    // BR .12 again: a child can change between adding to the cart and paying.
+    const children = new Map((await buyableChildren(this.prisma, userId, input.schoolId)).map((c) => [c.id, c]));
     for (const line of items) {
-      if (!isBuyable(line.variant.product) || line.quantity > line.variant.stock) {
+      if (line.studentId ? !children.has(line.studentId) : !canBuyForSelf(this.ctx)) {
+        throw new BadRequestException(STORE_NOT_YOUR_CHILD);
+      }
+    }
+    // Stock across all the lines of a size.
+    const wanted = new Map<string, number>();
+    for (const line of items) wanted.set(line.variantId, (wanted.get(line.variantId) ?? 0) + line.quantity);
+    for (const line of items) {
+      if (!isBuyable(line.variant.product) || (wanted.get(line.variantId) ?? 0) > line.variant.stock) {
         throw new ConflictException(`Stock insuficiente para: ${line.variant.product.name} (${line.variant.label})`);
       }
-      total = total.add(new Prisma.Decimal(line.variant.product.price).mul(line.quantity));
     }
-    const order = await this.prisma.$transaction(async (tx) => {
+    // One order per child (and "Para mí"): children by first name, "Para mí" last.
+    const groups = new Map<string | null, typeof items>();
+    for (const line of items) groups.set(line.studentId, [...(groups.get(line.studentId) ?? []), line]);
+    const keys = [...groups.keys()].sort((a, b) => {
+      if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1;
+      return (children.get(a)?.firstName ?? '').localeCompare(children.get(b)?.firstName ?? '');
+    });
+    const chosen = new Map<string | null, string>();
+    for (const d of input.deliveries ?? []) {
+      const key = d.studentId ?? null;
+      if (chosen.has(key) || !groups.has(key)) {
+        throw new BadRequestException('La entrega no corresponde a ningún pedido del carrito.');
+      }
+      chosen.set(key, d.method);
+    }
+    const plans = keys.map((key) => {
+      const child = key ? children.get(key) : null;
+      const offered = child ? childDeliveryMethods(settings, child) : selfDeliveryMethods(settings);
+      const method = chosen.get(key);
+      if (!offered.length) throw new ConflictException(child ? noDeliveryFor(child.firstName) : STORE_NO_DELIVERY_FOR_ME);
+      if (!method) throw new BadRequestException('Elige cómo recibir cada pedido.');
+      if (!offered.includes(method as $Enums.StoreDeliveryMethod)) {
+        throw new ConflictException(child ? noDeliveryFor(child.firstName) : STORE_NO_DELIVERY_FOR_ME);
+      }
+      return {
+        studentId: key,
+        lines: groups.get(key) ?? [],
+        deliveryMethod: method as $Enums.StoreDeliveryMethod,
+        classGroupName: method === 'CLASSROOM' ? (child?.classGroup?.name ?? null) : null,
+      };
+    });
+    const orders = await this.prisma.$transaction(async (tx) => {
       // BR .11: the guarded decrement is the real check; the pre-check above only fails early.
       await moveStock(
         tx,
@@ -753,37 +872,49 @@ export class StoreService {
           label: `${line.variant.product.name} (${line.variant.label})`,
         })),
       );
-      const number = await this.nextOrderNumber(tx, input.schoolId);
-      const created = await tx.storeOrder.create({
-        data: {
-          schoolId: input.schoolId,
-          number,
-          pickupCode: newPickupCode(),
-          userId,
-          total,
-          status: $Enums.StoreOrderStatus.PENDING,
-          paymentStatus: $Enums.StorePaymentStatus.PENDING,
-          paymentMethod,
-          notes: notes || null,
-          items: {
-            create: items.map((line) => ({
-              productId: line.variant.productId,
-              variantId: line.variantId,
-              variantLabel: line.variant.label,
-              quantity: line.quantity,
-              unitPrice: line.variant.product.price,
-            })),
-          },
-        },
-        include: orderInclude,
-      });
+      const created = [];
+      for (const plan of plans) {
+        const total = plan.lines.reduce(
+          (sum, line) => sum.add(new Prisma.Decimal(line.variant.product.price).mul(line.quantity)),
+          new Prisma.Decimal(0),
+        );
+        const number = await this.nextOrderNumber(tx, input.schoolId);
+        created.push(
+          await tx.storeOrder.create({
+            data: {
+              schoolId: input.schoolId,
+              number,
+              pickupCode: newPickupCode(),
+              userId,
+              studentId: plan.studentId,
+              deliveryMethod: plan.deliveryMethod,
+              classGroupName: plan.classGroupName,
+              total,
+              status: $Enums.StoreOrderStatus.PENDING,
+              paymentStatus: $Enums.StorePaymentStatus.PENDING,
+              paymentMethod,
+              notes: notes || null,
+              items: {
+                create: plan.lines.map((line) => ({
+                  productId: line.variant.productId,
+                  variantId: line.variantId,
+                  variantLabel: line.variant.label,
+                  quantity: line.quantity,
+                  unitPrice: line.variant.product.price,
+                })),
+              },
+            },
+            include: orderInclude,
+          }),
+        );
+      }
       await tx.storeCartItem.deleteMany({
         where: { userId, variant: { product: { schoolId: input.schoolId } } },
       });
       return created;
     });
-    await this.notifyNewOrder(order.id);
-    return this.present(order, { operator: false });
+    for (const order of orders) await this.notifyNewOrder(order.id);
+    return { orders: await Promise.all(orders.map((order) => this.present(order, { operator: false }))) };
   }
 
   /**
@@ -803,8 +934,10 @@ export class StoreService {
    * while the order is READY; managers and admins always (`operator`). Operators also get the allowed actions.
    */
   private async present<T extends OrderRow>(order: T, view: { operator: boolean }) {
-    const { school, user, deliveredBy, cancelledBy, ...rest } = order;
-    const code = view.operator || order.status === 'READY' ? order.pickupCode : null;
+    const { school, user, student, deliveredBy, cancelledBy, ...rest } = order;
+    // BR .16: the buyer sees the code only on a READY pickup order; a classroom order has none for them.
+    const code =
+      view.operator || (order.status === 'READY' && order.deliveryMethod !== 'CLASSROOM') ? order.pickupCode : null;
     const items = await Promise.all(
       (rest.items ?? []).map(async (item) => (item.product ? { ...item, product: await this.withPhoto(item.product) } : item)),
     );
@@ -813,6 +946,9 @@ export class StoreService {
       items,
       numberLabel: order.number == null ? null : formatOrderNumber(order.number),
       pickupCode: code ?? null,
+      studentName: student?.firstName ?? null,
+      // The buyer's own purchase as a non-guardian (teacher, staff): "Mí". A guardian's order without a child has none.
+      forSelf: !view.operator && !student && canBuyForSelf(this.ctx),
       buyer: user ? { id: user.id, name: personName(user) } : null,
       deliveredByName: deliveredBy ? personName(deliveredBy) : null,
       cancelledByName: cancelledBy ? personName(cancelledBy) : null,
@@ -837,50 +973,61 @@ export class StoreService {
     }
   }
 
+  /**
+   * One mock payment for the orders of one checkout (STO-001-S08): BR .19 is checked on each, and the payment applies
+   * to all of them or to none. Answers `{ orders }`.
+   */
   async processPayment(input: ProcessStorePaymentInput) {
     assertCanBuy(this.ctx);
-    const order = await this.prisma.storeOrder.findFirst({
+    const ids = [...new Set(input.orderIds ?? [])];
+    if (!ids.length) throw new BadRequestException('Elige los pedidos a pagar.');
+    const found = await this.prisma.storeOrder.findMany({
       where: {
-        id: input.orderId,
+        id: { in: ids },
         school: { organizationId: this.orgId },
       },
       include: { items: true },
     });
-    if (!order) throw new NotFoundException('Pedido no encontrado.');
-    if (order.userId !== this.ctx.userId) {
-      throw new ForbiddenException('No autorizado.');
+    if (found.length !== ids.length) throw new NotFoundException('Pedido no encontrado.');
+    for (const order of found) {
+      if (order.userId !== this.ctx.userId) {
+        throw new ForbiddenException('No autorizado.');
+      }
     }
-    await this.assertAvailable(order.schoolId);
-    // BR .19: only the caller's own card order that is still unpaid and neither cancelled nor delivered.
-    if (
-      order.paymentMethod !== 'CARD' ||
-      (order.paymentStatus !== 'PENDING' && order.paymentStatus !== 'FAILED') ||
-      order.status === 'CANCELLED' ||
-      order.status === 'DELIVERED'
-    ) {
-      throw new ConflictException(STORE_ORDER_NOT_PAYABLE);
+    for (const schoolId of new Set(found.map((o) => o.schoolId))) await this.assertAvailable(schoolId);
+    // BR .19: only the caller's own card orders that are still unpaid and neither cancelled nor delivered.
+    for (const order of found) {
+      if (
+        order.paymentMethod !== 'CARD' ||
+        (order.paymentStatus !== 'PENDING' && order.paymentStatus !== 'FAILED') ||
+        order.status === 'CANCELLED' ||
+        order.status === 'DELIVERED'
+      ) {
+        throw new ConflictException(STORE_ORDER_NOT_PAYABLE);
+      }
     }
     const success = input.simulateSuccess !== false;
-    if (!success) {
-      const failed = await this.prisma.storeOrder.update({
-        where: { id: order.id },
-        data: {
-          paymentStatus: $Enums.StorePaymentStatus.FAILED,
-        },
-        include: orderInclude,
-      });
-      return this.present(failed, { operator: false });
-    }
-    const paid = await this.prisma.storeOrder.update({
-      where: { id: order.id },
-      data: {
-        paymentStatus: $Enums.StorePaymentStatus.PAID,
-        // Only a new order becomes CONFIRMED; paying never moves one the school has already worked on.
-        ...(order.status === 'PENDING' ? { status: $Enums.StoreOrderStatus.CONFIRMED } : {}),
-      },
-      include: orderInclude,
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const rows = [];
+      for (const order of found) {
+        rows.push(
+          await tx.storeOrder.update({
+            where: { id: order.id },
+            data: success
+              ? {
+                  paymentStatus: $Enums.StorePaymentStatus.PAID,
+                  // Only a new order becomes CONFIRMED; paying never moves one the school has already worked on.
+                  ...(order.status === 'PENDING' ? { status: $Enums.StoreOrderStatus.CONFIRMED } : {}),
+                }
+              : { paymentStatus: $Enums.StorePaymentStatus.FAILED },
+            include: orderInclude,
+          }),
+        );
+      }
+      return rows;
     });
-    return this.present(paid, { operator: false });
+    updated.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+    return { orders: await Promise.all(updated.map((order) => this.present(order, { operator: false }))) };
   }
 
   async myOrders(schoolId: string) {
@@ -1062,7 +1209,9 @@ type OrderRow = {
   pickupCode: string;
   status: $Enums.StoreOrderStatus;
   paymentStatus: $Enums.StorePaymentStatus;
+  deliveryMethod: $Enums.StoreDeliveryMethod;
   deliveredAt: Date | null;
+  student?: { id: string; firstName: string } | null;
   user?: { id: string; name: string | null; firstName: string; lastName: string } | null;
   deliveredBy?: { name: string | null; firstName: string; lastName: string } | null;
   cancelledBy?: { name: string | null; firstName: string; lastName: string } | null;

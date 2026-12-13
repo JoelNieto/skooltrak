@@ -191,3 +191,27 @@ export function matchesProductFilter(
       return true;
   }
 }
+
+/** How an order reaches the family (STO-001-S08 BR .13). */
+export type StoreDeliveryMethodValue = 'PICKUP' | 'CLASSROOM' | 'DIGITAL';
+
+/** "En su salón · 7°A" or "Retiro en la tienda": what the buyer reads for an order's delivery. */
+export function deliveryText(o: { deliveryMethod?: StoreDeliveryMethodValue | null; classGroupName?: string | null }): string {
+  if (o.deliveryMethod === 'CLASSROOM') return o.classGroupName ? `En su salón · ${o.classGroupName}` : 'En su salón';
+  return 'Retiro en la tienda';
+}
+
+/** "Para Ana", or "Para mí" for the caller's own lines (teachers and staff). */
+export function forText(studentName: string | null | undefined): string {
+  return studentName ? `Para ${studentName}` : 'Para mí';
+}
+
+/** The order's "for" in the buyer's pages: "Para Ana", "Para mí" (own purchase), "—" (a guardian's order without a child). */
+export function orderForText(o: { studentName?: string | null; forSelf?: boolean }): string {
+  return o.studentName ? `Para ${o.studentName}` : o.forSelf === false ? '—' : 'Para mí';
+}
+
+/** The buyer's status wording: a classroom order that is *Listo* "Va a su salón" (it has no pickup to wait for). */
+export function buyerStatusText(o: { status: StoreOrderStatusValue; deliveryMethod?: StoreDeliveryMethodValue | null }): string {
+  return o.status === 'READY' && o.deliveryMethod === 'CLASSROOM' ? 'Va a su salón' : ORDER_STATUS_LABEL[o.status];
+}

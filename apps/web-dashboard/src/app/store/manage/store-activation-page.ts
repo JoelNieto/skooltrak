@@ -91,24 +91,48 @@ import { StoreManagersField } from './store-managers-field';
                 }
                 @case (2) {
                   <p class="text-sm text-ink-muted">
-                    Las familias retiran sus pedidos en el colegio. Dinos dónde y a qué hora.
+                    Elige cómo reciben las familias sus pedidos: en la tienda, en el salón de cada hijo, o las dos. Si hay retiro, dinos dónde y a qué hora.
                   </p>
-                  <ui-field label="Lugar de retiro">
+                  <label class="flex items-center gap-3 text-sm text-ink-strong">
                     <input
-                      uiInput
-                      data-testid="pickup-location"
-                      [ngModel]="pickupLocation()"
-                      (ngModelChange)="pickupLocation.set($event)"
+                      type="checkbox"
+                      uiToggle
+                      role="switch"
+                      data-testid="pickup-enabled"
+                      [checked]="pickupEnabled()"
+                      (change)="pickupEnabled.set($any($event.target).checked)"
                     />
-                  </ui-field>
-                  <ui-field label="Horario de retiro">
+                    Retiro en la tienda
+                  </label>
+                  <label class="flex items-center gap-3 text-sm text-ink-strong">
                     <input
-                      uiInput
-                      data-testid="pickup-hours"
-                      [ngModel]="pickupHours()"
-                      (ngModelChange)="pickupHours.set($event)"
+                      type="checkbox"
+                      uiToggle
+                      role="switch"
+                      data-testid="classroom-delivery-enabled"
+                      [checked]="classroomDeliveryEnabled()"
+                      (change)="classroomDeliveryEnabled.set($any($event.target).checked)"
                     />
-                  </ui-field>
+                    Entrega en el salón
+                  </label>
+                  @if (pickupEnabled()) {
+                    <ui-field label="Lugar de retiro">
+                      <input
+                        uiInput
+                        data-testid="pickup-location"
+                        [ngModel]="pickupLocation()"
+                        (ngModelChange)="pickupLocation.set($event)"
+                      />
+                    </ui-field>
+                    <ui-field label="Horario de retiro">
+                      <input
+                        uiInput
+                        data-testid="pickup-hours"
+                        [ngModel]="pickupHours()"
+                        (ngModelChange)="pickupHours.set($event)"
+                      />
+                    </ui-field>
+                  }
                   <div uiAlert tone="info">
                     <ui-icon name="info" />
                     <span>Las familias pagan con tarjeta al hacer el pedido.</span>
@@ -242,6 +266,8 @@ export default class StoreActivationPage {
   protected readonly description = signal('');
   protected readonly pickupLocation = signal('');
   protected readonly pickupHours = signal('');
+  protected readonly pickupEnabled = signal(true);
+  protected readonly classroomDeliveryEnabled = signal(false);
   protected readonly notifyManagers = signal(true);
   protected readonly useSchoolBranding = signal(true);
 
@@ -276,6 +302,8 @@ export default class StoreActivationPage {
       this.description.set(v.description ?? '');
       this.pickupLocation.set(v.pickupLocation ?? '');
       this.pickupHours.set(v.pickupHours ?? '');
+      this.pickupEnabled.set(v.pickupEnabled);
+      this.classroomDeliveryEnabled.set(v.classroomDeliveryEnabled);
       this.notifyManagers.set(v.notifyManagers);
       this.useSchoolBranding.set(v.useSchoolBranding);
     });
@@ -340,7 +368,12 @@ export default class StoreActivationPage {
       };
     }
     if (step === 3) return { notifyManagers: this.notifyManagers() };
-    return { pickupLocation: this.pickupLocation(), pickupHours: this.pickupHours() };
+    return {
+      pickupLocation: this.pickupLocation(),
+      pickupHours: this.pickupHours(),
+      pickupEnabled: this.pickupEnabled(),
+      classroomDeliveryEnabled: this.classroomDeliveryEnabled(),
+    };
   }
 
   private save(patch: StoreSettingsPatch, then: () => void): void {

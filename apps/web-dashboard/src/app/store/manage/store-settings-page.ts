@@ -152,22 +152,46 @@ const STATUS_TONE: Record<StoreStatus, BadgeTone> = {
           <section uiCard>
             <div uiCardBody class="gap-4">
               <h2 uiCardTitle>Entrega y pago</h2>
-              <ui-field label="Lugar de retiro">
+              <label class="flex items-center gap-3 text-sm text-ink-strong">
                 <input
-                  uiInput
-                  data-testid="pickup-location"
-                  [ngModel]="pickupLocation()"
-                  (ngModelChange)="pickupLocation.set($event)"
+                  type="checkbox"
+                  uiToggle
+                  role="switch"
+                  data-testid="pickup-enabled"
+                  [checked]="pickupEnabled()"
+                  (change)="pickupEnabled.set($any($event.target).checked)"
                 />
-              </ui-field>
-              <ui-field label="Horario de retiro">
+                Retiro en la tienda
+              </label>
+              <label class="flex items-center gap-3 text-sm text-ink-strong">
                 <input
-                  uiInput
-                  data-testid="pickup-hours"
-                  [ngModel]="pickupHours()"
-                  (ngModelChange)="pickupHours.set($event)"
+                  type="checkbox"
+                  uiToggle
+                  role="switch"
+                  data-testid="classroom-delivery-enabled"
+                  [checked]="classroomDeliveryEnabled()"
+                  (change)="classroomDeliveryEnabled.set($any($event.target).checked)"
                 />
-              </ui-field>
+                Entrega en el salón
+              </label>
+              @if (pickupEnabled()) {
+                <ui-field label="Lugar de retiro">
+                  <input
+                    uiInput
+                    data-testid="pickup-location"
+                    [ngModel]="pickupLocation()"
+                    (ngModelChange)="pickupLocation.set($event)"
+                  />
+                </ui-field>
+                <ui-field label="Horario de retiro">
+                  <input
+                    uiInput
+                    data-testid="pickup-hours"
+                    [ngModel]="pickupHours()"
+                    (ngModelChange)="pickupHours.set($event)"
+                  />
+                </ui-field>
+              }
               <p class="text-sm text-ink-muted">Las familias pagan con tarjeta al hacer el pedido.</p>
             </div>
           </section>
@@ -252,6 +276,8 @@ export default class StoreSettingsPage {
   protected readonly description = signal('');
   protected readonly pickupLocation = signal('');
   protected readonly pickupHours = signal('');
+  protected readonly pickupEnabled = signal(true);
+  protected readonly classroomDeliveryEnabled = signal(false);
   protected readonly notifyManagers = signal(true);
   protected readonly useSchoolBranding = signal(true);
 
@@ -275,6 +301,8 @@ export default class StoreSettingsPage {
       this.description().trim() !== (v.description ?? '') ||
       this.pickupLocation().trim() !== (v.pickupLocation ?? '') ||
       this.pickupHours().trim() !== (v.pickupHours ?? '') ||
+      this.pickupEnabled() !== v.pickupEnabled ||
+      this.classroomDeliveryEnabled() !== v.classroomDeliveryEnabled ||
       this.notifyManagers() !== v.notifyManagers ||
       this.useSchoolBranding() !== v.useSchoolBranding
     );
@@ -316,6 +344,8 @@ export default class StoreSettingsPage {
         description: this.description(),
         pickupLocation: this.pickupLocation(),
         pickupHours: this.pickupHours(),
+        pickupEnabled: this.pickupEnabled(),
+        classroomDeliveryEnabled: this.classroomDeliveryEnabled(),
         notifyManagers: this.notifyManagers(),
         useSchoolBranding: this.useSchoolBranding(),
         ...(slug ? { slug } : {}),
@@ -401,6 +431,8 @@ export default class StoreSettingsPage {
     this.description.set(v.description ?? '');
     this.pickupLocation.set(v.pickupLocation ?? '');
     this.pickupHours.set(v.pickupHours ?? '');
+    this.pickupEnabled.set(v.pickupEnabled);
+    this.classroomDeliveryEnabled.set(v.classroomDeliveryEnabled);
     this.notifyManagers.set(v.notifyManagers);
     this.useSchoolBranding.set(v.useSchoolBranding);
   }

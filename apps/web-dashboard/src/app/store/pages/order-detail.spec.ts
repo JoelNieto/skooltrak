@@ -65,6 +65,14 @@ describe('OrderDetail (STO-001-S16)', () => {
     expect(q(el, 'cancel-order')).not.toBeNull();
   });
 
+  it('says who it is for: a child, Para mí for an own purchase, — for a guardian without a child', async () => {
+    expect(q((await render({ studentName: 'Ana', forSelf: false })).el, 'order-for')?.textContent).toContain('Para Ana');
+    TestBed.resetTestingModule();
+    expect(q((await render({ studentName: null, forSelf: true })).el, 'order-for')?.textContent).toContain('Para mí');
+    TestBed.resetTestingModule();
+    expect(q((await render({ studentName: null, forSelf: false })).el, 'order-for')?.textContent?.trim()).toBe('—');
+  });
+
   it('after a failed payment says so, until it is paid', async () => {
     const { el } = await render({ paymentStatus: 'FAILED' }, { pago: 'fallido' });
     expect(q(el, 'payment-failed')?.textContent).toContain(
@@ -94,7 +102,7 @@ describe('OrderDetail (STO-001-S16)', () => {
     const { fixture, el } = await render({});
     q(el, 'pay-order')!.click();
     const payment = http.expectOne('/api/v1/store/payments/process');
-    expect(payment.request.body).toEqual({ orderId: 'o1', simulateSuccess: true });
+    expect(payment.request.body).toEqual({ orderIds: ['o1'], simulateSuccess: true });
     payment.flush({});
     await settle(fixture);
     http.expectOne('/api/v1/store/orders/o1').flush({ ...base, status: 'CONFIRMED', paymentStatus: 'PAID' });

@@ -1,5 +1,6 @@
 import { APIRequestContext, Browser, expect, Page, test } from '@playwright/test';
 import { data, E2E_PASSWORD, personas, storageStatePath } from '../support/fixtures';
+import { childId } from '../support/store-child';
 
 /**
  * STO-001-S16 — cart, checkout, confirmation and Mis pedidos: the buyer chooses how to pay (card, or pay at pickup),
@@ -26,7 +27,7 @@ const FAILED = 'El pago no se completó. Puedes intentarlo de nuevo desde tu ped
 
 type Headers = Record<string, string>;
 type Size = { id: string; label: string; stock: number };
-type Product = { id: string; name: string; variants: Size[] };
+type Product = { id: string; name: string; price: number | string; variants: Size[] };
 type Settings = { cardEnabled: boolean; notifyManagers: boolean; pickupLocation: string | null; pickupHours: string | null };
 type Order = { id: string; numberLabel: string; status: string; paymentStatus: string; paymentMethod: string; notes: string | null };
 
@@ -34,9 +35,10 @@ const world: {
   schoolId: string;
   before: Settings;
   stockBefore: number;
+  price: number;
   sofiaAdded: boolean;
   placed: string[];
-} = { schoolId: '', before: { cardEnabled: true, notifyManagers: true, pickupLocation: null, pickupHours: null }, stockBefore: 0, sofiaAdded: false, placed: [] };
+} = { schoolId: '', before: { cardEnabled: true, notifyManagers: true, pickupLocation: null, pickupHours: null }, stockBefore: 0, price: 0, sofiaAdded: false, placed: [] };
 
 async function bearerFor(request: APIRequestContext, email: string): Promise<Headers> {
   const res = await request.post('/api/v1/auth/login', { data: { email, password: E2E_PASSWORD } });
@@ -121,6 +123,11 @@ async function toCheckout(page: Page) {
   await expect(page.getByText('Añadido al carrito')).toBeVisible();
   await page.goto(`/store/${slug}/cart`);
   await expect(page.getByTestId('cart-line')).toHaveCount(1);
+  // The product's name and price come from `line.variant.product`: a read of the wrong place shows no name and 0.00.
+  await expect(page.getByTestId('cart-line')).toContainText(polo.name);
+  expect(world.price).toBeGreaterThan(0);
+  await expect(page.getByTestId('cart-total')).toContainText(world.price.toFixed(2));
+  await expect(page.getByTestId('cart-total')).not.toContainText(/(^|[^\d])0\.00/);
   await page.getByTestId('cart-continue').click();
   await expect(page).toHaveURL(new RegExp(`/store/${slug}/checkout$`));
 }
@@ -156,6 +163,7 @@ test.beforeAll(async ({ playwright }) => {
 
   // The spec needs a unit or two: top up when the stock is lower, and put it back as a change in `afterAll`.
   world.stockBefore = await stockOf(request, admin);
+  world.price = Number((await poloOf(request, admin)).price);
   if (world.stockBefore < 2) await moveStock(request, admin, 2 - world.stockBefore);
   await clearCart(request, await bearerFor(request, personas.parent.email));
   await clearCart(request, await bearerFor(request, personas.teacher.email));
@@ -209,7 +217,10 @@ test.describe('Card checkout and Mis pedidos', () => {
 
     await as(browser, 'parent', async (page) => {
       await toCheckout(page);
-      await expect(page.getByTestId('checkout-pickup')).toContainText(`${PICKUP.pickupLocation} (${PICKUP.pickupHours})`);
+      await expect(page.getByTestId('checkout-delivery-title')).toContainText('Para Ana');
+      await expect(page.locator('[data-testid^="delivery-"][data-testid$="-PICKUP"]')).toContainText(
+        `${PICKUP.pickupLocation} (${PICKUP.pickupHours})`,
+      );
       await expect(page.getByTestId('method-CARD')).toBeVisible();
       await expect(page.getByTestId('method-COUNTER')).toHaveCount(0);
       await page.getByTestId('checkout-note').fill(NOTE);
@@ -228,6 +239,7 @@ test.describe('Card checkout and Mis pedidos', () => {
       await expect(row).toContainText('Nuevo');
       await expect(row).toContainText('Pagado');
       await expect(row).toContainText('Retiro en la tienda');
+      await expect(row.getByTestId('order-for')).toHaveText('Ana');
     });
 
     expect(await stockOf(request, admin)).toBe(stockBefore - 1);
@@ -338,9 +350,13 @@ test.describe('Pay at pickup (card off)', () => {
 
     // Card is off: a checkout asking for it is refused and takes no stock.
     const variantId = (await poloOf(request, admin)).variants[0].id;
-    await request.post('/api/v1/store/cart/items', { headers: parent, data: { variantId, quantity: 1 } });
+    const ana = await childId(request, parent, world.schoolId);
+    await request.post('/api/v1/store/cart/items', { headers: parent, data: { variantId, quantity: 1, studentId: ana } });
     const stockBefore = await stockOf(request, admin);
-    const refused = await request.post('/api/v1/store/checkout', { headers: parent, data: { schoolId: world.schoolId, paymentMethod: 'CARD' } });
+    const refused = await request.post('/api/v1/store/checkout', {
+      headers: parent,
+      data: { schoolId: world.schoolId, paymentMethod: 'CARD', deliveries: [{ studentId: ana, method: 'PICKUP' }] },
+    });
     expect(refused.status()).toBe(409);
     expect(await refused.text()).toContain(NO_METHOD);
     expect(await stockOf(request, admin)).toBe(stockBefore);

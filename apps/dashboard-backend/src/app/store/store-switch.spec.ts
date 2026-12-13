@@ -170,10 +170,11 @@ function world() {
     storeProductVariant: {
       findFirst: jest.fn(async ({ where }: any) => variants.find((v) => v.id === where.id) ?? null),
     },
+    student: { findMany: jest.fn(async () => [{ id: 'S1', firstName: 'Ana', fatherName: 'P', classGroupId: null, classGroup: null }]) },
     storeCartItem: {
       findMany: jest.fn(async () => []),
-      findUnique: jest.fn(async () => null),
-      upsert: jest.fn(async () => ({ id: 'CI1' })),
+      create: jest.fn(async () => ({ id: 'CI1' })),
+      update: jest.fn(async () => ({ id: 'CI1' })),
     },
   };
   return { prisma, settings };
@@ -344,7 +345,7 @@ describe('Buyer endpoints follow the store status (BR-STO-001.2)', () => {
   it('an OPEN store works for a guardian', async () => {
     const { service } = shop(parent);
     await expect(service.storeCategories('SCH-OPEN')).resolves.toEqual([{ id: 'C1' }]);
-    await expect(service.addToCart({ variantId: 'V-OPEN', quantity: 1 } as never)).resolves.toEqual({ id: 'CI1' });
+    await expect(service.addToCart({ variantId: 'V-OPEN', quantity: 1, studentId: 'S1' } as never)).resolves.toEqual({ id: 'CI1' });
   });
 
   it('a PAUSED store can be read, but adding to the cart and checking out answer 409', async () => {

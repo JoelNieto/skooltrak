@@ -261,6 +261,7 @@ export class StoreManageService {
       slug: school.slug,
       currencyCode: school.currencyCode ?? null,
       pickupEnabled: settings?.pickupEnabled ?? true,
+      classroomDeliveryEnabled: settings?.classroomDeliveryEnabled ?? false,
       pickupLocation: settings?.pickupLocation ?? null,
       pickupHours: settings?.pickupHours ?? null,
       cardEnabled: settings?.cardEnabled ?? true,
@@ -273,11 +274,11 @@ export class StoreManageService {
     };
   }
 
-  /** BR-STO-001.5: a link, a visible product with stock, a delivery method and a payment method. */
+  /** BR-STO-001.5: a link, a visible product with stock, a delivery method (pickup or classroom) and a payment method. */
   private async missingToOpen(school: {
     id: string;
     slug: string | null;
-    storeSettings: { pickupEnabled: boolean; cardEnabled: boolean } | null;
+    storeSettings: { pickupEnabled: boolean; classroomDeliveryEnabled: boolean; cardEnabled: boolean } | null;
   }): Promise<string[]> {
     const missing: string[] = [];
     if (!school.slug) missing.push(MISSING_LINK);
@@ -289,7 +290,10 @@ export class StoreManageService {
       },
     });
     if (visible === 0) missing.push(MISSING_PRODUCT);
-    if (!(school.storeSettings?.pickupEnabled ?? true)) missing.push(MISSING_DELIVERY);
+    // S08: a delivery method is pickup or classroom.
+    if (!(school.storeSettings?.pickupEnabled ?? true) && !school.storeSettings?.classroomDeliveryEnabled) {
+      missing.push(MISSING_DELIVERY);
+    }
     if (!(school.storeSettings?.cardEnabled ?? true)) missing.push(MISSING_PAYMENT);
     return missing;
   }
@@ -334,6 +338,8 @@ export class StoreManageService {
     if (input.notifyManagers !== undefined) data.notifyManagers = input.notifyManagers;
     if (input.useSchoolBranding !== undefined) data.useSchoolBranding = input.useSchoolBranding;
     if (input.cardEnabled !== undefined) data.cardEnabled = input.cardEnabled;
+    if (input.pickupEnabled !== undefined) data.pickupEnabled = input.pickupEnabled;
+    if (input.classroomDeliveryEnabled !== undefined) data.classroomDeliveryEnabled = input.classroomDeliveryEnabled;
 
     let slug: string | undefined;
     if (input.slug !== undefined) {

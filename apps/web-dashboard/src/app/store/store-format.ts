@@ -39,6 +39,66 @@ export const PAYMENT_STATUS_LABEL: Record<StorePaymentStatusValue, string> = {
   REFUNDED: 'Reembolsado',
 };
 
+/** How an order is paid (STO-001-S16 BR .14). */
+export type StorePaymentMethodValue = 'FAMILY_ACCOUNT' | 'CARD' | 'COUNTER';
+
+export const PAYMENT_METHOD_LABEL: Record<StorePaymentMethodValue, string> = {
+  FAMILY_ACCOUNT: 'Cuenta familiar',
+  CARD: 'Tarjeta',
+  COUNTER: 'Pagar al retirar',
+};
+
+/** What the buyer is told about each method on the checkout page. */
+export const PAYMENT_METHOD_HINT: Record<StorePaymentMethodValue, string> = {
+  FAMILY_ACCOUNT: 'Se carga a tu cuenta familiar.',
+  CARD: 'Pagas ahora con tu tarjeta.',
+  COUNTER: 'Pagas cuando retires tu pedido.',
+};
+
+type BuyerOrderPayment = {
+  status: StoreOrderStatusValue;
+  paymentStatus: StorePaymentStatusValue;
+  paymentMethod?: StorePaymentMethodValue | null;
+};
+
+/** *Nuevo* (BR .9): the only statuses the buyer may cancel from. */
+export function isNewOrder(status: StoreOrderStatusValue): boolean {
+  return status === 'PENDING' || status === 'CONFIRMED';
+}
+
+/** *En curso* in Mis pedidos: the school still has work to do (`OPEN_ORDER_STATUSES` of the API). */
+export function isOpenOrder(status: StoreOrderStatusValue): boolean {
+  return isNewOrder(status) || status === 'PROCESSING' || status === 'READY';
+}
+
+/** STO-001-S16: a card order that is still unpaid, and neither cancelled nor delivered, shows *Pagar* (BR .19). */
+export function canPayOrder(o: BuyerOrderPayment): boolean {
+  return (
+    (o.paymentMethod ?? 'CARD') === 'CARD' &&
+    (o.paymentStatus === 'PENDING' || o.paymentStatus === 'FAILED') &&
+    o.status !== 'CANCELLED' &&
+    o.status !== 'DELIVERED'
+  );
+}
+
+/** The buyer's wording for the payment of an order (STO-001-S16 FR .19). */
+export function buyerPaymentText(o: BuyerOrderPayment): string {
+  if (o.paymentStatus === 'PAID') return 'Pagado';
+  if (o.paymentStatus === 'REFUNDED') return 'Reembolsado';
+  if (o.status === 'CANCELLED') return 'Sin cobro';
+  if (o.paymentMethod === 'COUNTER') return 'Pagas al retirar';
+  return 'Pago pendiente';
+}
+
+export function buyerPaymentTone(o: BuyerOrderPayment): StatusToneName {
+  if (o.paymentStatus === 'PAID') return 'success';
+  if (o.paymentStatus === 'REFUNDED' || o.status === 'CANCELLED') return 'neutral';
+  if (o.paymentMethod === 'COUNTER') return 'info';
+  return 'warning';
+}
+
+export const PAYMENT_FAILED_TEXT = 'El pago no se completó. Puedes intentarlo de nuevo desde tu pedido.';
+
 export type StatusToneName = 'neutral' | 'action' | 'info' | 'success' | 'warning' | 'danger';
 
 export const ORDER_STATUS_TONE: Record<StoreOrderStatusValue, StatusToneName> = {

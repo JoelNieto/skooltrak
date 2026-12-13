@@ -1,18 +1,21 @@
 import { SchoolContext } from '#/shared';
 import { DatePipe } from '@angular/common';
-import { Component, inject, input } from '@angular/core';
+import { Component, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
-import { map } from 'rxjs';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { filter, map, switchMap } from 'rxjs';
 import { StoreApiService } from '../store-api.service';
 import {
+  buyerPaymentText,
+  canPayOrder,
   formatMoney,
+  isNewOrder,
   ORDER_STATUS_LABEL,
-  PAYMENT_STATUS_LABEL,
+  PAYMENT_FAILED_TEXT,
+  PAYMENT_METHOD_LABEL,
   StoreOrderStatusValue,
-  StorePaymentStatusValue,
 } from '../store-format';
-import { Alert, Badge, Button, UiTable } from '#/ui';
+import { Alert, Badge, Button, Confirmation, Toast, UiTable } from '#/ui';
 
 @Component({
   selector: 'app-order-detail',
@@ -30,8 +33,45 @@ import { Alert, Badge, Button, UiTable } from '#/ui';
         <p class="text-sm text-ink-muted">{{ o.createdAt | date: 'medium' }}</p>
         <div class="flex flex-wrap gap-2">
           <span uiBadge data-testid="order-status">Estado: {{ statusText(o.status) }}</span>
-          <span uiBadge data-testid="order-payment">Pago: {{ paymentText(o.paymentStatus) }}</span>
+          <span uiBadge data-testid="order-method">Método: {{ methodText(o.paymentMethod) }}</span>
+          <span uiBadge data-testid="order-payment">Pago: {{ paymentText(o) }}</span>
         </div>
+        @if (failedNotice() && canPay(o)) {
+          <div uiAlert tone="warning" data-testid="payment-failed">{{ failedText }}</div>
+        }
+        @if (canPay(o) || canCancel(o)) {
+          <div class="flex flex-wrap gap-2">
+            @if (canPay(o)) {
+              <button
+                uiButton
+                variant="primary"
+                type="button"
+                data-testid="pay-order"
+                [loading]="busy() === 'pay'"
+                [disabled]="busy() !== null"
+                (click)="pay(o.id)"
+              >
+                Pagar
+              </button>
+            }
+            @if (canCancel(o)) {
+              <button
+                uiButton
+                variant="ghost"
+                type="button"
+                data-testid="cancel-order"
+                [loading]="busy() === 'cancel'"
+                [disabled]="busy() !== null"
+                (click)="cancel(o.id, o.numberLabel)"
+              >
+                Cancelar pedido
+              </button>
+            }
+          </div>
+        }
+        @if (o.notes) {
+          <p class="text-sm" data-testid="order-notes"><span class="text-ink-muted">Tu nota para la tienda:</span> {{ o.notes }}</p>
+        }
         @if (o.status === 'READY' && o.pickupCode) {
           <div uiAlert tone="success" data-testid="pickup-code">
             <div>
@@ -74,6 +114,13 @@ export default class OrderDetail {
   readonly id = input.required<string>();
   private readonly api = inject(StoreApiService);
   private readonly school = inject(SchoolContext);
+  private readonly toast = inject(Toast);
+  private readonly confirmation = inject(Confirmation);
+
+  /** The checkout sends a buyer here with `?pago=fallido` when the card payment didn't go through. */
+  protected readonly failedNotice = signal(inject(ActivatedRoute).snapshot.queryParamMap.get('pago') === 'fallido');
+  protected readonly failedText = PAYMENT_FAILED_TEXT;
+  protected readonly busy = signal<'pay' | 'cancel' | null>(null);
 
   protected order = rxResource({
     params: () => ({ id: this.id() }),
@@ -81,7 +128,57 @@ export default class OrderDetail {
   });
 
   protected statusText = (s: StoreOrderStatusValue) => ORDER_STATUS_LABEL[s];
-  protected paymentText = (s: StorePaymentStatusValue) => PAYMENT_STATUS_LABEL[s];
+  protected paymentText = buyerPaymentText;
+  protected canPay = canPayOrder;
+  protected canCancel = (o: { status: StoreOrderStatusValue }) => isNewOrder(o.status);
+  protected methodText = (m: keyof typeof PAYMENT_METHOD_LABEL) => PAYMENT_METHOD_LABEL[m] ?? m;
+
+  /** The same mock payment as the checkout (BR .19 is enforced by the API). */
+  protected pay(id: string) {
+    this.busy.set('pay');
+    this.api.processStorePayment({ orderId: id, simulateSuccess: true }).subscribe({
+      next: () => {
+        this.busy.set(null);
+        this.failedNotice.set(false);
+        this.toast.showSuccess('¡Pago exitoso!');
+        this.order.reload();
+      },
+      error: (e: Error) => {
+        this.busy.set(null);
+        this.toast.showError(e.message);
+      },
+    });
+  }
+
+  /** BR .10: asks first, then cancels while the order is *Nuevo*; the API puts the stock back. */
+  protected cancel(id: string, numberLabel: string) {
+    this.confirmation
+      .confirm({
+        title: 'Cancelar pedido',
+        message: `¿Cancelar el pedido ${numberLabel}?`,
+        confirmText: 'Cancelar pedido',
+        cancelText: 'Volver',
+      })
+      .pipe(
+        filter((ok) => ok === true),
+        switchMap(() => {
+          this.busy.set('cancel');
+          return this.api.cancelMyStoreOrder(id);
+        }),
+      )
+      .subscribe({
+        next: () => {
+          this.busy.set(null);
+          this.toast.showSuccess('Pedido cancelado.');
+          this.order.reload();
+        },
+        error: (e: Error) => {
+          this.busy.set(null);
+          this.toast.showError(e.message);
+          this.order.reload();
+        },
+      });
+  }
 
   protected formatPrice(price: unknown): string {
     return formatMoney(price, this.school.currencyCode());

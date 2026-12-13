@@ -1,146 +1,148 @@
 import { SchoolContext } from '#/shared';
 import { DatePipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { map, of } from 'rxjs';
-import { StoreApiService } from '../store-api.service';
+import { StoreApiService, StoreOrderDetail } from '../store-api.service';
 import {
+  buyerPaymentText,
+  buyerPaymentTone,
+  canPayOrder,
   formatMoney,
+  isOpenOrder,
   ORDER_STATUS_LABEL,
   ORDER_STATUS_TONE,
-  PAYMENT_STATUS_LABEL,
-  PAYMENT_STATUS_TONE,
   StoreOrderStatusValue,
-  StorePaymentStatusValue,
 } from '../store-format';
 import {
   Alert,
   Button,
-  UiField,
-  UiFilterChip,
-  UiFilterMenu,
+  Toast,
   UiNum,
   UiPaginator,
-  UiSelect,
   UiSortHeader,
   UiStatus,
+  UiTab,
+  UiTabCount,
+  UiTabList,
   UiTable,
-  UiTableCount,
   UiTableEmpty,
   UiTableError,
-  UiTableNoResults,
   UiTablePanel,
   UiTableSkeleton,
-  UiTableToolbar,
+  UiTabs,
   clientRows,
   listState,
   tableQuery,
 } from '#/ui';
 
+type OrdersTab = 'open' | 'past';
+
+/**
+ * STO-001-S16 FR .19: the buyer's orders of the current school's store, *En curso* apart from *Anteriores*, with
+ * the payment wording, the pickup code of a ready order and *Pagar* for a card order that is still unpaid.
+ */
 @Component({
   selector: 'app-orders-list',
   imports: [
     Alert,
     Button,
     DatePipe,
-    FormsModule,
     RouterLink,
-    UiField,
-    UiFilterChip,
-    UiFilterMenu,
     UiNum,
     UiPaginator,
-    UiSelect,
     UiSortHeader,
     UiStatus,
+    UiTab,
+    UiTabCount,
+    UiTabList,
     UiTable,
-    UiTableCount,
     UiTableEmpty,
     UiTableError,
-    UiTableNoResults,
     UiTablePanel,
     UiTableSkeleton,
-    UiTableToolbar,
+    UiTabs,
   ],
   template: `
     <h2 class="text-xl font-semibold mb-4">Mis pedidos</h2>
     @if (!school.currentSchoolId()) {
       <div uiAlert tone="warning">Selecciona una escuela.</div>
     } @else {
+      <div uiTabs class="mb-3">
+        <div uiTabList variant="pill" [selectedTab]="tab()" (selectedTabChange)="selectTab($event)" aria-label="Pedidos">
+          <button uiTab value="open" data-testid="tab-open">En curso <span uiTabCount>{{ counts().open }}</span></button>
+          <button uiTab value="past" data-testid="tab-past">Anteriores <span uiTabCount>{{ counts().past }}</span></button>
+        </div>
+      </div>
       <ui-table-panel>
-        <ui-table-toolbar label="Filtrar pedidos">
-          <ui-filter-menu [activeCount]="query.activeFilters()" (clear)="query.clearFilters()">
-            <ui-field label="Estado">
-              <select uiSelect [(ngModel)]="query.filters.status">
-                <option value="">Todos</option>
-                @for (s of statuses; track s) {
-                  <option [value]="s">{{ statusText(s) }}</option>
-                }
-              </select>
-            </ui-field>
-          </ui-filter-menu>
-          <ui-table-count [total]="view.total()" one="pedido" other="pedidos" />
-          @if (query.activeFilters()) {
-            <ng-container uiToolbarChips>
-              <ui-filter-chip [label]="'Estado: ' + statusText(query.filters.status())" (remove)="query.filters.status.set('')" />
-              <button uiButton variant="ghost" size="sm" type="button" (click)="query.clear()">Limpiar filtros</button>
-            </ng-container>
-          }
-        </ui-table-toolbar>
         <table uiTable [(sort)]="query.sort" [attr.aria-busy]="orders.isLoading()">
           <thead>
             <tr>
               <th uiSortHeader="number">Pedido</th>
               <th uiSortHeader="createdAt">Fecha</th>
               <th uiSortHeader="status">Estado</th>
+              <th>Entrega</th>
               <th uiSortHeader="paymentStatus">Pago</th>
               <th uiSortHeader="total" uiNum>Total</th>
-              <th><span class="sr-only">Detalle</span></th>
+              <th><span class="sr-only">Acciones</span></th>
             </tr>
           </thead>
           @switch (ordersList.phase()) {
             @case ('skeleton') {
-              <tbody uiTableSkeleton [rows]="query.pageSize()" [columns]="6"></tbody>
+              <tbody uiTableSkeleton [rows]="query.pageSize()" [columns]="7"></tbody>
             }
             @case ('error') {
               <tbody>
-                <tr uiTableError [columns]="6" (retry)="orders.reload()"></tr>
+                <tr uiTableError [columns]="7" (retry)="orders.reload()"></tr>
               </tbody>
             }
             @case ('ready') {
               <tbody>
                 @for (o of view.rows(); track o.id) {
-                  <tr>
+                  <tr [attr.data-testid]="'order-row'">
                     <td class="type-num font-semibold">{{ o.numberLabel }}</td>
                     <td>{{ o.createdAt | date: 'short' }}</td>
                     <td>
                       <span uiStatus [tone]="statusTone(o.status)">{{ statusText(o.status) }}</span>
-                      @if (o.pickupCode) {
-                        <span class="ml-2 text-xs text-ink-muted">Código {{ o.pickupCode }}</span>
+                      @if (o.status === 'READY' && o.pickupCode) {
+                        <p class="mt-1 text-xs text-ink-muted">Muestra este código en la tienda</p>
+                        <p class="type-num font-semibold" data-testid="pickup-code">Código {{ o.pickupCode }}</p>
                       }
                     </td>
+                    <td>Retiro en la tienda</td>
                     <td>
-                      <span uiStatus [tone]="paymentTone(o.paymentStatus)">{{ paymentText(o.paymentStatus) }}</span>
+                      <span uiStatus [tone]="paymentTone(o)">{{ paymentText(o) }}</span>
                     </td>
                     <td uiNum>{{ formatPrice(o.total) }}</td>
                     <td>
-                      <a [routerLink]="[o.id]" class="link link-primary">Detalle</a>
+                      <div class="flex items-center justify-end gap-2">
+                        @if (canPay(o)) {
+                          <button
+                            uiButton
+                            variant="primary"
+                            size="sm"
+                            type="button"
+                            data-testid="pay-order"
+                            [loading]="payingId() === o.id"
+                            [disabled]="payingId() !== null"
+                            (click)="pay(o)"
+                          >
+                            Pagar
+                          </button>
+                        }
+                        <a [routerLink]="[o.id]" class="link link-primary">Detalle</a>
+                      </div>
                     </td>
                   </tr>
                 } @empty {
-                  @if (query.filtered()) {
-                    <tr uiTableNoResults [columns]="6" (clear)="query.clear()"></tr>
-                  } @else {
-                    <tr
-                      uiTableEmpty
-                      [columns]="6"
-                      icon="shopping-cart"
-                      title="Aún no tienes pedidos"
-                      description="Tus compras en la tienda aparecerán aquí."
-                    ></tr>
-                  }
+                  <tr
+                    uiTableEmpty
+                    [columns]="7"
+                    icon="shopping-cart"
+                    [title]="emptyText()"
+                    description="Tus compras en la tienda aparecerán aquí."
+                  ></tr>
                 }
               </tbody>
             }
@@ -154,12 +156,13 @@ import {
 export default class OrdersList {
   protected readonly school = inject(SchoolContext);
   private readonly api = inject(StoreApiService);
+  private readonly toast = inject(Toast);
 
   protected orders = rxResource({
     params: () => ({ schoolId: this.school.currentSchoolId() }),
     stream: ({ params }) => {
       if (!params.schoolId) {
-        return of([]);
+        return of([] as StoreOrderDetail[]);
       }
       return this.api.myStoreOrders(params.schoolId).pipe(map((rows) => (Array.isArray(rows) ? rows : [])));
     },
@@ -168,29 +171,58 @@ export default class OrdersList {
   /** orders with smooth loading. */
   protected readonly ordersList = listState(this.orders);
 
-  /** *Nuevo* is both PENDING and CONFIRMED, so the filter offers it once. */
-  protected readonly statuses: StoreOrderStatusValue[] = ['PENDING', 'PROCESSING', 'READY', 'DELIVERED', 'CANCELLED'];
-  /** Newest first. The orders come in full; search, filters, sort and pages apply here. */
-  protected readonly query = tableQuery({
-    sort: { active: 'createdAt', direction: 'desc' },
-    filters: { status: '' },
-  });
+  protected readonly tab = signal<OrdersTab>('open');
+  protected readonly payingId = signal<string | null>(null);
+
+  /** Newest first. The orders come in full; sort and pages apply here, and the tab picks the rows. */
+  protected readonly query = tableQuery({ sort: { active: 'createdAt', direction: 'desc' } });
   protected readonly view = clientRows(this.ordersList.rows, this.query, {
     sort: {
       number: (o) => Number(o.number),
-      createdAt: (o) => o.createdAt as string | undefined,
+      createdAt: (o) => o.createdAt,
       total: (o) => Number(o.total),
-      status: (o) => o.status as string | undefined,
-      paymentStatus: (o) => o.paymentStatus as string | undefined,
+      status: (o) => o.status,
+      paymentStatus: (o) => o.paymentStatus,
     },
-    filter: (o, f) =>
-      !f.status || o.status === f.status || (f.status === 'PENDING' && o.status === 'CONFIRMED'),
+    filter: (o) => isOpenOrder(o.status) === (this.tab() === 'open'),
   });
 
-  protected statusText = (s: StoreOrderStatusValue | string) => ORDER_STATUS_LABEL[s as StoreOrderStatusValue] ?? s;
+  protected readonly counts = computed(() => {
+    const rows = this.ordersList.rows() ?? [];
+    const open = rows.filter((o) => isOpenOrder(o.status)).length;
+    return { open, past: rows.length - open };
+  });
+
+  protected readonly emptyText = computed(() =>
+    this.tab() === 'open' ? 'No tienes pedidos en curso.' : 'Aún no tienes pedidos anteriores.',
+  );
+
+  protected selectTab(value: string | undefined) {
+    this.tab.set(value === 'past' ? 'past' : 'open');
+    this.query.page.set(1);
+  }
+
+  protected statusText = (s: StoreOrderStatusValue) => ORDER_STATUS_LABEL[s];
   protected statusTone = (s: StoreOrderStatusValue) => ORDER_STATUS_TONE[s];
-  protected paymentText = (s: StorePaymentStatusValue) => PAYMENT_STATUS_LABEL[s];
-  protected paymentTone = (s: StorePaymentStatusValue) => PAYMENT_STATUS_TONE[s];
+  protected paymentText = buyerPaymentText;
+  protected paymentTone = buyerPaymentTone;
+  protected canPay = canPayOrder;
+
+  /** The same mock payment as the checkout (BR .19 is enforced by the API). */
+  protected pay(order: StoreOrderDetail) {
+    this.payingId.set(order.id);
+    this.api.processStorePayment({ orderId: order.id, simulateSuccess: true }).subscribe({
+      next: () => {
+        this.payingId.set(null);
+        this.toast.showSuccess('¡Pago exitoso!');
+        this.orders.reload();
+      },
+      error: (e: Error) => {
+        this.payingId.set(null);
+        this.toast.showError(e.message);
+      },
+    });
+  }
 
   protected formatPrice(price: unknown): string {
     return formatMoney(price, this.school.currencyCode());

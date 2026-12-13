@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import type { Observable } from 'rxjs';
 import type { StoreStatus } from '../core/store';
-import type { StoreOrderStatusValue, StorePaymentStatusValue } from './store-format';
+import type { StoreOrderStatusValue, StorePaymentMethodValue, StorePaymentStatusValue } from './store-format';
 
 /** One row of Tiendas (STO-001-S01), as `GET /api/v1/store/manage/schools` answers. */
 export type StoreSchoolRow = {
@@ -84,6 +84,8 @@ export type StoreOrderDetail = {
   numberLabel: string;
   status: StoreOrderStatusValue;
   paymentStatus: StorePaymentStatusValue;
+  /** STO-001-S16: how the buyer pays. */
+  paymentMethod: StorePaymentMethodValue;
   total: string | number;
   notes: string | null;
   createdAt: string;
@@ -265,8 +267,8 @@ export class StoreApiService {
     });
   }
 
-  myStoreOrders(schoolId: string): Observable<Json[]> {
-    return this.http.get<Json[]>('/api/v1/store/orders', {
+  myStoreOrders(schoolId: string): Observable<StoreOrderDetail[]> {
+    return this.http.get<StoreOrderDetail[]>('/api/v1/store/orders', {
       params: new HttpParams().set('schoolId', schoolId),
     });
   }
@@ -310,6 +312,18 @@ export class StoreApiService {
     return this.http.delete<{ subscribed: boolean }>(
       `/api/v1/store/schools/${encodeURIComponent(schoolId)}/reopen-subscription`,
     );
+  }
+
+  /** STO-001-S16 BR .14: the payment methods offered to the caller in this store, in order. */
+  storeCheckoutOptions(schoolId: string): Observable<{ methods: StorePaymentMethodValue[] }> {
+    return this.http.get<{ methods: StorePaymentMethodValue[] }>('/api/v1/store/checkout/options', {
+      params: new HttpParams().set('schoolId', schoolId),
+    });
+  }
+
+  /** STO-001-S16 BR .10: the buyer cancels their own order while it is *Nuevo*. */
+  cancelMyStoreOrder(id: string): Observable<StoreOrderDetail> {
+    return this.http.post<StoreOrderDetail>(`/api/v1/store/orders/${encodeURIComponent(id)}/cancel`, {});
   }
 
   checkoutStore(input: Record<string, unknown>): Observable<Json> {

@@ -211,7 +211,7 @@ test.describe('The new-order notification', () => {
         })
       ).ok(),
     ).toBeTruthy();
-    expect((await request.post('/api/v1/store/checkout', { headers: parent, data: { schoolId } })).ok()).toBeTruthy();
+    expect((await request.post('/api/v1/store/checkout', { headers: parent, data: { schoolId, paymentMethod: 'CARD' } })).ok()).toBeTruthy();
 
     const headers = await bearerFor(request, personas.staff.email);
     const list = (await (await request.get('/api/v1/notifications?type=STORE_ORDER_NEW', { headers })).json()) as {

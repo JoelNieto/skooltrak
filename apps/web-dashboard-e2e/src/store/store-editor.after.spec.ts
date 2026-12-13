@@ -186,7 +186,7 @@ test.describe('The product editor of Colegio E2E', () => {
 
         // Meanwhile the parent buys 1.
         expect((await request.post('/api/v1/store/cart/items', { headers: parent, data: { variantId: m.id, quantity: 1 } })).ok()).toBeTruthy();
-        const placed = await request.post('/api/v1/store/checkout', { headers: parent, data: { schoolId } });
+        const placed = await request.post('/api/v1/store/checkout', { headers: parent, data: { schoolId, paymentMethod: 'CARD' } });
         expect(placed.ok()).toBeTruthy();
         orderId = ((await placed.json()) as { id: string }).id;
 

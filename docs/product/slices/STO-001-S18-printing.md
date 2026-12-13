@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.10 (print the classroom delivery list grouped by group, and an order label) · BR-STO-001.16 (managers see the pickup code) |
-| **Status** | In review |
+| **Status** | Done |
 | **Branch** | `feat/STO-001-S18-printing` |
 | **Estimate** | 2 days |
 

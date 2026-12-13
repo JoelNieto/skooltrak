@@ -187,6 +187,17 @@ const STATUS_TONE: Record<StoreStatus, BadgeTone> = {
                 />
                 Avisar a los encargados de cada pedido nuevo
               </label>
+              <label class="flex items-center gap-3 text-sm text-ink-strong">
+                <input
+                  type="checkbox"
+                  uiToggle
+                  role="switch"
+                  data-testid="use-school-branding"
+                  [checked]="useSchoolBranding()"
+                  (change)="useSchoolBranding.set($any($event.target).checked)"
+                />
+                Usar el logo y el color de la escuela
+              </label>
             </div>
           </section>
 
@@ -242,6 +253,7 @@ export default class StoreSettingsPage {
   protected readonly pickupLocation = signal('');
   protected readonly pickupHours = signal('');
   protected readonly notifyManagers = signal(true);
+  protected readonly useSchoolBranding = signal(true);
 
   /** Only the administration chooses the managers and turns the store off (BR-STO-001.1, .8). */
   protected readonly isAdmin = computed(() => this.#auth.hasPermission('MANAGE_STORE'));
@@ -263,7 +275,8 @@ export default class StoreSettingsPage {
       this.description().trim() !== (v.description ?? '') ||
       this.pickupLocation().trim() !== (v.pickupLocation ?? '') ||
       this.pickupHours().trim() !== (v.pickupHours ?? '') ||
-      this.notifyManagers() !== v.notifyManagers
+      this.notifyManagers() !== v.notifyManagers ||
+      this.useSchoolBranding() !== v.useSchoolBranding
     );
   });
 
@@ -304,6 +317,7 @@ export default class StoreSettingsPage {
         pickupLocation: this.pickupLocation(),
         pickupHours: this.pickupHours(),
         notifyManagers: this.notifyManagers(),
+        useSchoolBranding: this.useSchoolBranding(),
         ...(slug ? { slug } : {}),
       })
       .subscribe({
@@ -388,6 +402,7 @@ export default class StoreSettingsPage {
     this.pickupLocation.set(v.pickupLocation ?? '');
     this.pickupHours.set(v.pickupHours ?? '');
     this.notifyManagers.set(v.notifyManagers);
+    this.useSchoolBranding.set(v.useSchoolBranding);
   }
 }
 

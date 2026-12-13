@@ -32,6 +32,26 @@
   }
 }
 
+/* STO-001-S07: a store with "Usar el logo y el color de la escuela" off keeps the platform's neutral accent
+ * inside the storefront instead of the school's colour. */
+[data-store-brand='off'] {
+  --color-primary: var(--ui-action-default);
+  --color-primary-content: #ffffff;
+  --ui-action: var(--ui-action-default);
+  --ui-action-content: #ffffff;
+  --ui-action-subtle: color-mix(in oklab, var(--ui-action-default) var(--ui-action-subtle-amount), var(--ui-surface-1));
+}
+:root[data-theme='dark'] [data-store-brand='off'] {
+  --color-primary-content: #0b1530;
+  --ui-action-content: #0b1530;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) [data-store-brand='off'] {
+    --color-primary-content: #0b1530;
+    --ui-action-content: #0b1530;
+  }
+}
+
 /* The sidebar's school header: a tint of the school's own colour behind its crest. */
 .app-school-band {
   background-color: color-mix(in oklab, var(--app-school) 10%, var(--ui-surface-1));

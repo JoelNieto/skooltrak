@@ -39,6 +39,8 @@ export type StoreSettingsView = {
   cardEnabled: boolean;
   /** Each new order notifies the managers (STO-001-S03). */
   notifyManagers: boolean;
+  /** STO-001-S07: the storefront header shows the school's logo and colour. */
+  useSchoolBranding: boolean;
   pauseMessage: string | null;
   reopensAt: string | null;
   openedAt: string | null;
@@ -47,7 +49,7 @@ export type StoreSettingsView = {
 };
 
 export type StoreSettingsPatch = Partial<
-  Pick<StoreSettingsView, 'name' | 'description' | 'pickupLocation' | 'pickupHours' | 'slug' | 'notifyManagers'>
+  Pick<StoreSettingsView, 'name' | 'description' | 'pickupLocation' | 'pickupHours' | 'slug' | 'notifyManagers' | 'useSchoolBranding'>
 >;
 
 /** What the starter template did (STO-001-S06): products created and template products the store already had. */
@@ -294,6 +296,20 @@ export class StoreApiService {
 
   clearStoreCart(schoolId: string): Observable<Json> {
     return this.http.post<Json>('/api/v1/store/cart/clear', { schoolId });
+  }
+
+  /** STO-001-S07: *Avisarme cuando abra* (only while the store is paused). */
+  subscribeStoreReopen(schoolId: string): Observable<{ subscribed: boolean }> {
+    return this.http.post<{ subscribed: boolean }>(
+      `/api/v1/store/schools/${encodeURIComponent(schoolId)}/reopen-subscription`,
+      {},
+    );
+  }
+
+  unsubscribeStoreReopen(schoolId: string): Observable<{ subscribed: boolean }> {
+    return this.http.delete<{ subscribed: boolean }>(
+      `/api/v1/store/schools/${encodeURIComponent(schoolId)}/reopen-subscription`,
+    );
   }
 
   checkoutStore(input: Record<string, unknown>): Observable<Json> {

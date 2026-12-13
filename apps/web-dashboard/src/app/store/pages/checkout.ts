@@ -1,10 +1,11 @@
 import { SchoolContext } from '#/shared';
 import { Alert, Button, Card, CardBody, Toast, UiCheckbox, UiChoice, UiField, UiInput } from '#/ui';
-import { Component, inject, signal } from '@angular/core';
+import { Component, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { CartService } from '../cart.service';
 import { StoreApiService } from '../store-api.service';
+import { Storefront } from '../storefront.service';
 
 @Component({
   selector: 'app-checkout',
@@ -66,6 +67,14 @@ export default class Checkout {
   private readonly toast = inject(Toast);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly storefront = inject(Storefront);
+
+  constructor() {
+    // STO-001-S07 FR .20: no checkout while the store is paused; the cart explains why.
+    effect(() => {
+      if (this.storefront.paused()) void this.router.navigate(['../cart'], { relativeTo: this.route, replaceUrl: true });
+    });
+  }
 
   protected cardName = 'Demo Usuario';
   protected cardLast4 = '4242';

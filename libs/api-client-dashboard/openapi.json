@@ -15294,6 +15294,26 @@
             }
           },
           {
+            "name": "delivery",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "CLASSROOM",
+                "PICKUP"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "group",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "stage",
             "required": true,
             "in": "query",
@@ -15319,6 +15339,45 @@
           }
         ],
         "summary": "Orders board: one stage, 50 per page",
+        "tags": [
+          "store"
+        ]
+      }
+    },
+    "/api/v1/store/admin/orders/groups": {
+      "get": {
+        "operationId": "StoreController_storeOrderGroups",
+        "parameters": [
+          {
+            "name": "schoolId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Group names in this store's orders, for the board filter (FR-STO-001.10)",
         "tags": [
           "store"
         ]

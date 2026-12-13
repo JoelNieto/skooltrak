@@ -49,12 +49,13 @@ export class StoreSummaryService {
       status: { not: 'CANCELLED' },
     };
 
-    const [byStatus, newSinceYesterday, deliveredToday, sales, salesPaid, oldest, lowRows, best] = await Promise.all([
+    const [byStatus, readyClassroom, newSinceYesterday, deliveredToday, sales, salesPaid, oldest, lowRows, best] = await Promise.all([
       this.prisma.storeOrder.groupBy({
         by: ['status'],
         where: { schoolId, status: { in: OPEN_ORDER_STATUSES } },
         _count: { _all: true },
       }),
+      this.prisma.storeOrder.count({ where: { schoolId, status: 'READY', deliveryMethod: 'CLASSROOM' } }),
       this.prisma.storeOrder.count({
         where: { schoolId, status: { in: NEW_STATUSES }, createdAt: { gte: yesterdayStart } },
       }),
@@ -110,6 +111,7 @@ export class StoreSummaryService {
         toPrepare: count(...NEW_STATUSES, 'PROCESSING'),
         newSinceYesterday,
         ready: count('READY'),
+        readyClassroom,
         deliveredToday,
         salesTotal: Number(sales._sum.total ?? 0),
         salesOrders: sales._count._all,

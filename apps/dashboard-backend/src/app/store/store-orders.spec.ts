@@ -311,7 +311,13 @@ function world() {
   const shape = (o: Order) => ({
     ...o,
     user: people[o.userId],
-    student: o.studentId ? { id: o.studentId, firstName: students.find((x) => x.id === o.studentId)?.firstName ?? '' } : null,
+    student: o.studentId
+      ? {
+          id: o.studentId,
+          firstName: students.find((x) => x.id === o.studentId)?.firstName ?? '',
+          fatherName: students.find((x) => x.id === o.studentId)?.fatherName ?? '',
+        }
+      : null,
     deliveredBy: o.deliveredById ? people[o.deliveredById] : null,
     cancelledBy: o.cancelledById ? people[o.cancelledById] : null,
     school: schools[o.schoolId],
@@ -324,6 +330,9 @@ function world() {
     if (where.school?.organizationId && schools[o.schoolId].organizationId !== where.school.organizationId) return false;
     if (typeof where.status === 'string' && where.status !== o.status) return false;
     if (where.status?.in && !where.status.in.includes(o.status)) return false;
+    if (where.deliveryMethod && where.deliveryMethod !== o.deliveryMethod) return false;
+    if (typeof where.classGroupName === 'string' && where.classGroupName !== o.classGroupName) return false;
+    if (where.classGroupName?.not === null && o.classGroupName === null) return false;
     if (where.deliveredAt?.gte && !(o.deliveredAt && o.deliveredAt >= where.deliveredAt.gte)) return false;
     return true;
   };
@@ -352,6 +361,15 @@ function world() {
             st.enrollmentStatus === where.enrollmentStatus &&
             st.parentUserIds.includes(where.parents.some.userId),
         ),
+      ),
+    },
+    parent: {
+      count: jest.fn(async ({ where }: any) => (students.some((st) => st.parentUserIds.includes(where.userId)) ? 1 : 0)),
+      findMany: jest.fn(async ({ where }: any) =>
+        students
+          .flatMap((st) => st.parentUserIds)
+          .filter((id, i, all) => all.indexOf(id) === i && where.userId.in.includes(id))
+          .map((userId) => ({ userId })),
       ),
     },
     storeCartItem: {
@@ -391,11 +409,11 @@ function world() {
         const o = orders.find((x) => matches(x, where));
         return o ? (include?.user ? shape(o) : { ...o, school: schools[o.schoolId] }) : null;
       }),
-      findMany: jest.fn(async ({ where, skip = 0, take }: any) =>
-        sorted(orders.filter((o) => matches(o, where)))
-          .slice(skip, take === undefined ? undefined : skip + take)
-          .map(shape),
-      ),
+      findMany: jest.fn(async ({ where, skip = 0, take, distinct }: any) => {
+        let rows = sorted(orders.filter((o) => matches(o, where)));
+        if (distinct) rows = rows.filter((o, i) => rows.findIndex((x) => x.classGroupName === o.classGroupName) === i);
+        return rows.slice(skip, take === undefined ? undefined : skip + take).map(shape);
+      }),
       count: jest.fn(async ({ where }: any) => orders.filter((o) => matches(o, where)).length),
       updateMany: jest.fn(async ({ where, data }: any) => {
         const hit = orders.filter((o) => matches(o, where));
@@ -500,6 +518,16 @@ describe('Pickup code visibility and order access (BR-STO-001.16, .8)', () => {
     const w2 = setup(teacherUser);
     w2.add({ schoolId: 'SCH-A', number: 1, status: 'PENDING', userId: 'u-teacher' });
     await expect(w2.service.myOrders('SCH-A')).resolves.toMatchObject([{ studentName: null, forSelf: true }]);
+  });
+
+  it('the back office reads the own-purchase flag: a teacher\'s order is "Para sí", a pre-S08 parent order is not', async () => {
+    const w = setup(sofia);
+    const teacher = w.add({ schoolId: 'SCH-A', number: 1, userId: 'u-staff' });
+    const old = w.add({ schoolId: 'SCH-A', number: 2, userId: 'u-parent' });
+    const ana = w.add({ schoolId: 'SCH-A', number: 3, userId: 'u-parent', studentId: 'S-ANA' });
+    await expect(w.service.storeOrder(teacher.id)).resolves.toMatchObject({ forSelf: true, studentLastName: null });
+    await expect(w.service.storeOrder(old.id)).resolves.toMatchObject({ forSelf: false });
+    await expect(w.service.storeOrder(ana.id)).resolves.toMatchObject({ forSelf: false, studentName: 'Ana', studentLastName: 'Pérez' });
   });
 
   it('a classroom order never shows its code to the buyer (S08), but the back office still sees it', async () => {
@@ -613,6 +641,77 @@ describe('Board list (FR-STO-001.10)', () => {
     const searched = await w.service.storeOrdersAdmin('SCH-A', 'NEW', 'angela', 50);
     expect(searched).toMatchObject({ total: 55 });
     expect(searched.items).toHaveLength(5);
+  });
+
+  it('cards carry the child, the group snapshot, the delivery and the own-purchase flag', async () => {
+    const w = setup(sofia);
+    w.add({ schoolId: 'SCH-A', number: 1, studentId: 'S-ANA', deliveryMethod: 'CLASSROOM', classGroupName: '7°A' });
+    w.add({ schoolId: 'SCH-A', number: 2, userId: 'u-parent' });
+    w.add({ schoolId: 'SCH-A', number: 3, userId: 'u-staff' });
+    const { items } = await w.service.storeOrdersAdmin('SCH-A', 'NEW');
+    const by = (n: number) => items.find((i) => i.number === n);
+    expect(by(1)).toMatchObject({
+      child: { id: 'S-ANA', firstName: 'Ana', lastName: 'Pérez' },
+      classGroupName: '7°A',
+      deliveryMethod: 'CLASSROOM',
+      forSelf: false,
+    });
+    // A parent's order from before S08 has no child and isn't an own purchase; a staff member's is.
+    expect(by(2)).toMatchObject({ child: null, forSelf: false });
+    expect(by(3)).toMatchObject({ child: null, forSelf: true });
+  });
+
+  describe('delivery and group filters, search by child (FR .10)', () => {
+    const fill = () => {
+      const w = setup(sofia);
+      w.add({ schoolId: 'SCH-A', number: 1, studentId: 'S-ANA', deliveryMethod: 'CLASSROOM', classGroupName: '7°A' });
+      w.add({ schoolId: 'SCH-A', number: 2, studentId: 'S-CARLA', userId: 'u-other', classGroupName: '7°A' });
+      w.add({ schoolId: 'SCH-A', number: 3 });
+      w.add({ schoolId: 'SCH-A', number: 4, status: 'READY', readyAt: NOW, studentId: 'S-ANA', deliveryMethod: 'CLASSROOM', classGroupName: '7°A' });
+      w.add({ schoolId: 'SCH-B', number: 1, classGroupName: '9°Z' });
+      return w;
+    };
+    const numbers = async (w: ReturnType<typeof fill>, stage: any, q?: string, filters?: any) =>
+      (await w.service.storeOrdersAdmin('SCH-A', stage, q, 0, 50, filters)).items.map((i) => i.number).sort();
+
+    it('delivery and group apply to each stage, its total and the search', async () => {
+      const w = fill();
+      expect(await numbers(w, 'NEW', undefined, { delivery: 'CLASSROOM' })).toEqual([1]);
+      expect(await numbers(w, 'NEW', undefined, { delivery: 'PICKUP' })).toEqual([2, 3]);
+      expect(await numbers(w, 'NEW', undefined, { group: '7°A' })).toEqual([1, 2]);
+      expect(await numbers(w, 'NEW', undefined, { delivery: 'PICKUP', group: '7°A' })).toEqual([2]);
+      expect(await numbers(w, 'READY', undefined, { delivery: 'CLASSROOM' })).toEqual([4]);
+      expect(await numbers(w, 'READY', undefined, { delivery: 'PICKUP' })).toEqual([]);
+      const filtered = await w.service.storeOrdersAdmin('SCH-A', 'NEW', undefined, 0, 50, { delivery: 'PICKUP' });
+      expect(filtered.total).toBe(2);
+      expect(await numbers(w, 'NEW', 'ana', { group: '7°A' })).toEqual([1]);
+      expect((await w.service.storeOrdersAdmin('SCH-A', 'NEW', 'ana', 0, 50, { group: '7°A' })).total).toBe(1);
+    });
+
+    it('a group of another school matches nothing; a wrong delivery is 400', async () => {
+      const w = fill();
+      expect(await numbers(w, 'NEW', undefined, { group: '9°Z' })).toEqual([]);
+      await expect(w.service.storeOrdersAdmin('SCH-A', 'NEW', undefined, 0, 50, { delivery: 'DRONE' })).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+    });
+
+    it("q matches the child's first or last name, ignoring case and accents", async () => {
+      const w = fill();
+      expect(await numbers(w, 'NEW', 'ANA')).toEqual([1]);
+      expect(await numbers(w, 'NEW', 'carla')).toEqual([2]);
+      expect(await numbers(w, 'NEW', 'diaz')).toEqual([2]);
+      expect(await numbers(w, 'NEW', 'perez')).toEqual([1, 3]);
+    });
+
+    it('the group list comes from this school\'s snapshots, in name order, and is operator-only for that school', async () => {
+      const w = fill();
+      w.add({ schoolId: 'SCH-A', number: 5, classGroupName: '6°B' });
+      await expect(w.service.storeOrderGroups('SCH-A')).resolves.toEqual(['6°B', '7°A']);
+      await expect(w.service.storeOrderGroups('SCH-B')).rejects.toBeInstanceOf(ForbiddenException);
+      const outsider = new StoreService(w.prisma as never, request(otherAdmin));
+      await expect(outsider.storeOrderGroups('SCH-A')).rejects.toBeInstanceOf(ForbiddenException);
+    });
   });
 
   it('refuses an unknown stage with 400', async () => {

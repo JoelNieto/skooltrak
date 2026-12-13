@@ -227,6 +227,8 @@ export * from './storeControllerMyStoreOrdersParams';
 export * from './storeControllerStoreCategoriesAdminParams';
 export * from './storeControllerStoreCategoriesParams';
 export * from './storeControllerStoreCheckoutOptionsParams';
+export * from './storeControllerStoreOrderGroupsParams';
+export * from './storeControllerStoreOrdersAdminDelivery';
 export * from './storeControllerStoreOrdersAdminParams';
 export * from './storeControllerStoreOrdersAdminStage';
 export * from './storeControllerStoreProductsAdminParams';

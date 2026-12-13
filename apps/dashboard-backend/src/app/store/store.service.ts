@@ -118,7 +118,7 @@ const orderInclude = {
     },
   },
   user: PERSON,
-  student: { select: { id: true, firstName: true } },
+  student: { select: { id: true, firstName: true, fatherName: true } },
   deliveredBy: PERSON,
   cancelledBy: PERSON,
   school: {
@@ -147,6 +147,12 @@ export type BoardOrder = {
   number: number;
   numberLabel: string;
   buyer: { id: string; name: string };
+  /** The child the order is for, with the group snapshot (BR .13); null when there is none. */
+  child: { id: string; firstName: string; lastName: string } | null;
+  classGroupName: string | null;
+  deliveryMethod: $Enums.StoreDeliveryMethod;
+  /** No child and the buyer isn't a guardian in the organization: a teacher's or staff member's own purchase. */
+  forSelf: boolean;
   itemCount: number;
   total: Prisma.Decimal;
   status: $Enums.StoreOrderStatus;
@@ -858,7 +864,8 @@ export class StoreService {
         studentId: key,
         lines: groups.get(key) ?? [],
         deliveryMethod: method as $Enums.StoreDeliveryMethod,
-        classGroupName: method === 'CLASSROOM' ? (child?.classGroup?.name ?? null) : null,
+        // BR .13: every child order keeps the group the child had, pickup included.
+        classGroupName: child?.classGroup?.name ?? null,
       };
     });
     const orders = await this.prisma.$transaction(async (tx) => {
@@ -933,7 +940,7 @@ export class StoreService {
    * What the API shows of an order: its number, the buyer, and the pickup code (BR .16): the buyer gets it only
    * while the order is READY; managers and admins always (`operator`). Operators also get the allowed actions.
    */
-  private async present<T extends OrderRow>(order: T, view: { operator: boolean }) {
+  private async present<T extends OrderRow>(order: T, view: { operator: boolean; ownPurchase?: boolean }) {
     const { school, user, student, deliveredBy, cancelledBy, ...rest } = order;
     // BR .16: the buyer sees the code only on a READY pickup order; a classroom order has none for them.
     const code =
@@ -947,8 +954,10 @@ export class StoreService {
       numberLabel: order.number == null ? null : formatOrderNumber(order.number),
       pickupCode: code ?? null,
       studentName: student?.firstName ?? null,
+      studentLastName: student?.fatherName ?? null,
       // The buyer's own purchase as a non-guardian (teacher, staff): "Mí". A guardian's order without a child has none.
-      forSelf: !view.operator && !student && canBuyForSelf(this.ctx),
+      // The back office reads it as the S17 rule (`ownPurchase`): no child and the buyer isn't a guardian.
+      forSelf: view.operator ? !!view.ownPurchase : !student && canBuyForSelf(this.ctx),
       buyer: user ? { id: user.id, name: personName(user) } : null,
       deliveredByName: deliveredBy ? personName(deliveredBy) : null,
       cancelledByName: cancelledBy ? personName(cancelledBy) : null,
@@ -1055,16 +1064,29 @@ export class StoreService {
     if (!order) throw new NotFoundException('Pedido no encontrado.');
     const own = order.userId === this.ctx.userId;
     if (!own) await this.operate(order.schoolId);
-    return this.present(order, { operator: !own });
+    const ownPurchase = !own && !order.studentId && !(await this.isGuardian(order.userId));
+    return this.present(order, { operator: !own, ownPurchase });
   }
 
   /**
    * FR .10: one column of the orders board, newest first, 50 at a time. `q` matches the number (`T-0007`,
    * `0007`, `7`) or the buyer's name, case- and accent-insensitive. Cancelled orders aren't on the board.
    */
-  async storeOrdersAdmin(schoolId: string, stage: BoardStage = 'NEW', q?: string, skip = 0, take = BOARD_PAGE_SIZE) {
+  async storeOrdersAdmin(
+    schoolId: string,
+    stage: BoardStage = 'NEW',
+    q?: string,
+    skip = 0,
+    take = BOARD_PAGE_SIZE,
+    filters: { delivery?: string; group?: string } = {},
+  ) {
     await this.operate(schoolId);
     if (!BOARD_STAGES.includes(stage)) throw new BadRequestException('Etapa no válida.');
+    const delivery = (filters.delivery ?? '').trim();
+    if (delivery && delivery !== 'CLASSROOM' && delivery !== 'PICKUP') {
+      throw new BadRequestException('Entrega no válida.');
+    }
+    const group = (filters.group ?? '').trim();
     const school = await this.prisma.school.findFirst({
       where: { id: schoolId, organizationId: this.orgId },
       select: { timezone: true, currencyCode: true },
@@ -1072,6 +1094,8 @@ export class StoreService {
     const where: Prisma.StoreOrderWhereInput = {
       schoolId,
       ...stageWhere(stage, new Date(), school?.timezone),
+      ...(delivery ? { deliveryMethod: delivery as $Enums.StoreDeliveryMethod } : {}),
+      ...(group ? { classGroupName: group } : {}),
     };
     const pageSize = Math.min(Math.max(Math.trunc(take) || BOARD_PAGE_SIZE, 1), BOARD_PAGE_SIZE);
     const offset = Math.max(Math.trunc(skip) || 0, 0);
@@ -1085,6 +1109,11 @@ export class StoreService {
       createdAt: true,
       readyAt: true,
       deliveredAt: true,
+      deliveryMethod: true,
+      classGroupName: true,
+      userId: true,
+      studentId: true,
+      student: { select: { id: true, firstName: true, fatherName: true } },
       user: PERSON,
       items: { select: { quantity: true } },
     } satisfies Prisma.StoreOrderSelect;
@@ -1102,7 +1131,10 @@ export class StoreService {
         take: SEARCH_CANDIDATES,
       });
       const matches = candidates.filter(
-        (o) => (wanted !== null && o.number === wanted) || fold(personName(o.user)).includes(needle),
+        (o) =>
+          (wanted !== null && o.number === wanted) ||
+          fold(personName(o.user)).includes(needle) ||
+          (!!o.student && fold(`${o.student.firstName} ${o.student.fatherName}`).includes(needle)),
       );
       total = matches.length;
       rows = matches.slice(offset, offset + pageSize);
@@ -1112,11 +1144,26 @@ export class StoreService {
         this.prisma.storeOrder.count({ where }),
       ]);
     }
+    // Own purchase: no child, and the buyer has no guardian profile in the organization (the rule S08 used for "Mí").
+    const buyerIds = [...new Set(rows.filter((o) => !o.studentId).map((o) => o.userId))];
+    const guardians = buyerIds.length
+      ? await this.prisma.parent.findMany({
+          where: { organizationId: this.orgId, userId: { in: buyerIds } },
+          select: { userId: true },
+        })
+      : [];
+    const guardianIds = new Set(guardians.map((g) => g.userId));
     const items: BoardOrder[] = rows.map((o) => ({
       id: o.id,
       number: o.number,
       numberLabel: formatOrderNumber(o.number),
       buyer: { id: o.user.id, name: personName(o.user) },
+      child: o.student
+        ? { id: o.student.id, firstName: o.student.firstName, lastName: o.student.fatherName }
+        : null,
+      classGroupName: o.classGroupName,
+      deliveryMethod: o.deliveryMethod,
+      forSelf: !o.studentId && !guardianIds.has(o.userId),
       itemCount: o.items.reduce((sum, i) => sum + i.quantity, 0),
       total: o.total,
       status: o.status,
@@ -1126,6 +1173,22 @@ export class StoreService {
       deliveredAt: o.deliveredAt,
     }));
     return { items, total, currencyCode: school?.currencyCode ?? null };
+  }
+
+  /** Whether the user has a guardian profile in the organization (what separates "Para sí" from a pre-S08 parent order). */
+  private async isGuardian(userId: string): Promise<boolean> {
+    return (await this.prisma.parent.count({ where: { organizationId: this.orgId, userId } })) > 0;
+  }
+
+  /** FR .10: the group names the board can filter by, from the snapshots of this store's orders, in name order. */
+  async storeOrderGroups(schoolId: string): Promise<string[]> {
+    await this.operate(schoolId);
+    const rows = await this.prisma.storeOrder.findMany({
+      where: { schoolId, classGroupName: { not: null } },
+      distinct: ['classGroupName'],
+      select: { classGroupName: true },
+    });
+    return rows.map((r) => r.classGroupName as string).sort((a, b) => a.localeCompare(b));
   }
 
   /**
@@ -1211,7 +1274,7 @@ type OrderRow = {
   paymentStatus: $Enums.StorePaymentStatus;
   deliveryMethod: $Enums.StoreDeliveryMethod;
   deliveredAt: Date | null;
-  student?: { id: string; firstName: string } | null;
+  student?: { id: string; firstName: string; fatherName: string } | null;
   user?: { id: string; name: string | null; firstName: string; lastName: string } | null;
   deliveredBy?: { name: string | null; firstName: string; lastName: string } | null;
   cancelledBy?: { name: string | null; firstName: string; lastName: string } | null;

@@ -282,14 +282,14 @@ describe('One order per child, one payment (BR-STO-001.16, .19)', () => {
     { studentId: 'S-BETO', method: 'PICKUP' },
   ];
 
-  it('creates one order per child with its own number, code, delivery and a class group snapshot, Beto after Ana', async () => {
+  it('creates one order per child with its own number, code, delivery and the class group snapshot (pickup too), Beto after Ana', async () => {
     const w = setup();
     await w.service.addToCart({ variantId: 'V1', quantity: 1, studentId: 'S-BETO' } as never);
     await w.service.addToCart(ana('V1', 2));
     const { orders } = await w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD', notes: 'Hola', deliveries: both } as never);
     expect(orders.map((o) => [o.number, o.studentName, o.deliveryMethod, o.classGroupName, o.total.toString()])).toEqual([
       [1, 'Ana', 'CLASSROOM', '7°A', '20'],
-      [2, 'Beto', 'PICKUP', null, '10'],
+      [2, 'Beto', 'PICKUP', '7°A', '10'],
     ]);
     expect(w.orders.map((o) => o.pickupCode)).toEqual([expect.stringMatching(/^\d{4}$/), expect.stringMatching(/^\d{4}$/)]);
     expect(w.orders.every((o) => o.notes === 'Hola' && o.paymentMethod === 'CARD')).toBe(true);

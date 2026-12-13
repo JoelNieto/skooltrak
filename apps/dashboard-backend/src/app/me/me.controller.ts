@@ -1,8 +1,9 @@
 import { AuthenticatedRequest, BetterAuthGuard, PermissionsGuard } from '@/auth';
 import { AccountDeletionRequestView, MyOrganization } from '@/shared';
 import { Controller, Delete, Get, HttpCode, Post, Req, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AccountDeletionService } from './account-deletion.service';
+import { MeSchool } from './entities/me-school.entity';
 import { MeService } from './me.service';
 
 /** The caller's own account data for the mobile app (MOB-001). Any signed-in user; self only. */
@@ -15,6 +16,13 @@ export class MeController {
     private readonly me: MeService,
     private readonly deletion: AccountDeletionService,
   ) {}
+
+  @Get('schools')
+  @ApiOperation({ summary: "The schools of the caller's organization (sidebar), for any signed-in user" })
+  @ApiOkResponse({ type: [MeSchool] })
+  schools(@Req() req: AuthenticatedRequest): Promise<MeSchool[]> {
+    return this.me.mySchools(req.user);
+  }
 
   @Get('organizations')
   @ApiOperation({

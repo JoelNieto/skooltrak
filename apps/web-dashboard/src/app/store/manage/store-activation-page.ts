@@ -147,10 +147,26 @@ import { StoreManagersField } from './store-managers-field';
                       <span class="block text-xs text-ink-muted">Las familias con cuenta en el colegio pagan después desde su estado de cuenta.</span>
                     </span>
                   </label>
-                  <div uiAlert tone="info">
-                    <ui-icon name="info" />
-                    <span>Las familias pagan con tarjeta al hacer el pedido.</span>
-                  </div>
+                  <label class="flex items-start gap-3 text-sm text-ink-strong">
+                    <input
+                      type="checkbox"
+                      uiToggle
+                      role="switch"
+                      data-testid="card-enabled"
+                      [checked]="cardEnabled()"
+                      (change)="cardEnabled.set($any($event.target).checked)"
+                    />
+                    <span>
+                      <span class="block">Pagos con tarjeta</span>
+                      <span class="block text-xs text-ink-muted">Pago en línea al hacer el pedido.</span>
+                    </span>
+                  </label>
+                  @if (!cardEnabled() && !chargeToAccountEnabled()) {
+                    <div uiAlert tone="info" data-testid="no-online-payment">
+                      <ui-icon name="info" />
+                      <span>Sin tarjeta ni cuenta familiar, las familias pagarán al retirar.</span>
+                    </div>
+                  }
                 }
                 @case (3) {
                   <p class="text-sm text-ink-muted">
@@ -282,6 +298,7 @@ export default class StoreActivationPage {
   protected readonly pickupHours = signal('');
   protected readonly pickupEnabled = signal(true);
   protected readonly classroomDeliveryEnabled = signal(false);
+  protected readonly cardEnabled = signal(true);
   protected readonly chargeToAccountEnabled = signal(false);
   protected readonly notifyManagers = signal(true);
   protected readonly useSchoolBranding = signal(true);
@@ -319,6 +336,7 @@ export default class StoreActivationPage {
       this.pickupHours.set(v.pickupHours ?? '');
       this.pickupEnabled.set(v.pickupEnabled);
       this.classroomDeliveryEnabled.set(v.classroomDeliveryEnabled);
+      this.cardEnabled.set(v.cardEnabled ?? true);
       this.chargeToAccountEnabled.set(v.chargeToAccountEnabled ?? false);
       this.notifyManagers.set(v.notifyManagers);
       this.useSchoolBranding.set(v.useSchoolBranding);
@@ -389,6 +407,7 @@ export default class StoreActivationPage {
       pickupHours: this.pickupHours(),
       pickupEnabled: this.pickupEnabled(),
       classroomDeliveryEnabled: this.classroomDeliveryEnabled(),
+      cardEnabled: this.cardEnabled(),
       chargeToAccountEnabled: this.chargeToAccountEnabled(),
     };
   }

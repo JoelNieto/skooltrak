@@ -101,6 +101,17 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
                 color="primary"
               />
             </div>
+            @if (owedTile(s); as owed) {
+              <a routerLink="/financial-module/accounts" class="block rounded-lg" data-testid="tile-owed">
+                <lib-stat-card
+                  label="Por cobrar en cuentas familiares"
+                  [value]="money(s, owed.total)"
+                  [helper]="plural(owed.orders, 'pedido', 'pedidos')"
+                  icon="landmark"
+                  color="warning"
+                />
+              </a>
+            }
             <a [routerLink]="ordersLink()" class="block rounded-lg" data-testid="tile-deliveredToday">
               <lib-stat-card label="Entregados hoy" [value]="'' + s.tiles.deliveredToday" icon="user-check" color="info" />
             </a>
@@ -267,6 +278,12 @@ export default class StoreSummaryPage {
     this.summary.reload();
   }
 
+  /** S19: admins only (null for managers); hidden while the family account is off and nothing is owed. */
+  protected owedTile = (s: StoreSummary) => {
+    const owed = s.tiles.owed;
+    return owed && (s.familyAccountEnabled || owed.orders > 0) ? owed : null;
+  };
+  protected plural = plural;
   protected money = (s: StoreSummary, amount: number) => formatMoney(amount, s.currencyCode);
   protected sinceYesterday = (s: StoreSummary) =>
     `${plural(s.tiles.newSinceYesterday, 'nuevo', 'nuevos')} desde ayer`;

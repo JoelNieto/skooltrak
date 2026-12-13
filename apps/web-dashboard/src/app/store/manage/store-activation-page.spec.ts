@@ -130,7 +130,10 @@ describe('StoreActivationPage (STO-001-S02)', () => {
     first.flush({ ...view, slug: 'tienda-anexo' });
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="step-title"]')?.textContent).toContain('Entrega y pago');
-    expect(text(el)).toContain('pagan con tarjeta');
+    expect(text(el)).toContain('Pagos con tarjeta');
+    expect(text(el)).toContain('Pago en línea al hacer el pedido.');
+    expect((el.querySelector('[data-testid="card-enabled"]') as HTMLInputElement).checked).toBe(true);
+    expect(el.querySelector('[data-testid="no-online-payment"]')).toBeNull();
 
     type(el, '[data-testid="pickup-location"]', 'Kiosco del patio');
     type(el, '[data-testid="pickup-hours"]', '7:00 a 12:00');
@@ -143,7 +146,7 @@ describe('StoreActivationPage (STO-001-S02)', () => {
     fixture.detectChanges();
     button(el, 'Siguiente').click();
     const second = http.expectOne('/api/v1/store/manage/schools/s2/settings');
-    expect(second.request.body).toEqual({ pickupLocation: 'Kiosco del patio', pickupHours: '7:00 a 12:00', pickupEnabled: true, classroomDeliveryEnabled: false, chargeToAccountEnabled: true });
+    expect(second.request.body).toEqual({ pickupLocation: 'Kiosco del patio', pickupHours: '7:00 a 12:00', pickupEnabled: true, classroomDeliveryEnabled: false, cardEnabled: true, chargeToAccountEnabled: true });
     second.flush({ ...view, slug: 'tienda-anexo', pickupLocation: 'Kiosco del patio', pickupHours: '7:00 a 12:00' });
     fixture.detectChanges();
 

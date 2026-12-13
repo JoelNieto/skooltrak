@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.10 (child, group, delivery, filters, search by student) · FR-STO-001.9 (*"{n} van a salones"*) · BR-STO-001.13 (group snapshot) |
-| **Status** | Ready |
+| **Status** | In review |
 | **Branch** | `feat/STO-001-S17-board-child-orders` |
 | **Estimate** | 2.5 days |
 
@@ -91,25 +91,37 @@ Unit tests cover the rest:
 - ***Resumen*:** the classroom count.
 - **Access:** an operator of another school gets 403 on the groups list.
 
+## Built as decided, plus these calls taken while building:
+- **Query params.** `q` is a filter of the board's own `tableQuery({ url: true })` next to `entrega` and `grupo`, with the debounce in the board, because the shared query's search param is called `search`. Page, sort and page size params stay out of the URL at their defaults.
+- **Filters in the API.** `delivery` outside `CLASSROOM` / `PICKUP` answers 400. `group` is an exact match on the snapshot, inside the school's own orders.
+- **Child's last name** is the student's `fatherName`; the card shows first and last name, and the panel's *Para* row reads `Ana Pérez · 7°A E2E` (the order detail now returns `studentLastName`).
+- **Own purchase in the panel.** For the back office, `forSelf` is the S17 rule (no child, the buyer has no `Parent` profile in the organization). The buyer's side keeps its S08 rule. The panel and the card read *Para sí* for it and *—* for a parent's order from before S08.
+- **Group list** comes from `distinct` on the snapshots of the school's orders, in name order, as a plain `string[]`. The board asks for it after the school's settings answer, and again after each action.
+- **Pickup place in the panel.** *Entrega* uses the shared `deliveryText`, and a pickup order still adds the school's pickup place and hours after it.
+- **Forward label** is `forwardLabelFor(status, deliveryMethod)` in `store-format`; Resumen's rows have no delivery method yet, so they keep *Marcar entregado*.
+- **Resumen** returns `tiles.readyClassroom`, one extra count, and the Listos tile shows *"{n} van a salones"* only when it is above 0.
+- **Backfill** is `…_sto001_order_group_backfill`: one `UPDATE … FROM students JOIN class_groups`, for orders with a student and no snapshot. Not applied to any database.
+- **e2e** covers the Resumen subline inside `store-board.after.spec.ts`, not `store-summary.after`, so that spec's counts don't move. The seeded Listo order is a pickup one, so the tile reads *"1 van a salones"* with Ana's order Listo.
+
 ## Layers touched
-- [ ] Prisma: a data migration `…_sto001_order_group_backfill` that sets `classGroupName` on child orders without one, from the child's current group. No schema change.
-- [ ] Nest `store`:
+- [x] Prisma: a data migration `…_sto001_order_group_backfill` that sets `classGroupName` on child orders without one, from the child's current group. No schema change.
+- [x] Nest `store`:
   - the checkout group snapshot for every child order;
   - board `delivery` and `group` filters, search by child, and child, group and own purchase on cards;
   - the groups endpoint;
   - the *Resumen* classroom count.
-- [ ] OpenAPI: `bun run openapi`.
-- [ ] Angular `store/manage`:
+- [x] OpenAPI: `bun run openapi`.
+- [x] Angular `store/manage`:
   - the board toolbar with filters and chips, and URL state;
   - cards with child, group and delivery tag;
   - the panel's *Para* and *Entrega* rows and the classroom forward label;
   - the *Resumen* subline;
   - specs.
-- [ ] e2e:
+- [x] e2e:
   - a new `store-board.after.spec.ts` in a project `after-store-board` that depends on `after-store-child`, with `board` added to the `after` project's ignore list;
   - its own orders through the API, including a classroom option in `placeOrderFor`;
   - the `store-summary.after` subline, if it fits there.
-- [ ] Tests: Nest unit (above), Angular specs, and Playwright tagged `@FR-STO-001.10` and `@FR-STO-001.9`.
+- [x] Tests: Nest unit (above), Angular specs, and Playwright tagged `@FR-STO-001.10` and `@FR-STO-001.9`.
 
 ## Out of scope for this slice
 - **S18:** the printed classroom delivery list by group, and the order label.
@@ -117,6 +129,6 @@ Unit tests cover the rest:
 - A second seeded guardian child in another group. The group filter e2e uses 7°A orders against seeded orders without a group.
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Cross-tenant / wrong-role access refused (test)
+- [x] FRD slice table + `capabilities.md` updated

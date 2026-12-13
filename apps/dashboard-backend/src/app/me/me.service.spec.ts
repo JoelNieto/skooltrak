@@ -79,3 +79,65 @@ describe('MeService.organizations (MOB-001-S02)', () => {
     await expect(service.organizations(undefined, null)).rejects.toThrow(UnauthorizedException);
   });
 });
+
+describe('MeService.mySchools (sidebar school list)', () => {
+  const row = (id: string, status?: 'OPEN' | 'PAUSED', logo: string | null = `logos/${id}.png`) => ({
+    id,
+    name: `Colegio ${id}`,
+    shortName: id,
+    slug: `slug-${id}`,
+    logo,
+    city: 'Panamá',
+    primaryColor: '#123456',
+    storeSettings: status ? { status } : null,
+  });
+
+  function build(rows: unknown[]) {
+    const findMany = jest.fn(async () => rows);
+    const getLogoUrl = jest.fn(async (key: string) => `https://cdn/${key}`);
+    const service = new MeService({ school: { findMany } } as never, { getLogoUrl } as never);
+    return { service, findMany, getLogoUrl };
+  }
+
+  it('lists only the caller organization, oldest first, for a user without VIEW_SCHOOLS', async () => {
+    const { service, findMany } = build([row('a', 'OPEN')]);
+    const result = await service.mySchools({ userId: 'p1', organizationId: 'org-1', role: 'PARENT' } as never);
+    expect(result).toHaveLength(1);
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { organizationId: 'org-1' }, orderBy: { createdAt: 'asc' } }),
+    );
+  });
+
+  it('maps the store status, defaulting to OFF without settings', async () => {
+    const { service } = build([row('a', 'OPEN'), row('b', 'PAUSED'), row('c')]);
+    const result = await service.mySchools({ organizationId: 'org-1' } as never);
+    expect(result.map((s) => s.storeStatus)).toEqual(['OPEN', 'PAUSED', 'OFF']);
+  });
+
+  it('returns only the branding fields and a signed logo URL', async () => {
+    const { service, findMany } = build([row('a', 'OPEN')]);
+    const [school] = await service.mySchools({ organizationId: 'org-1' } as never);
+    expect(Object.keys(school).sort()).toEqual(
+      ['city', 'id', 'logo', 'logoUrl', 'name', 'primaryColor', 'shortName', 'slug', 'storeStatus'].sort(),
+    );
+    expect(school.logoUrl).toBe('https://cdn/logos/a.png');
+    const select = (findMany.mock.calls[0] as unknown as [{ select: Record<string, unknown> }])[0].select;
+    expect(Object.keys(select).sort()).toEqual(
+      ['city', 'id', 'logo', 'name', 'primaryColor', 'shortName', 'slug', 'storeSettings'].sort(),
+    );
+  });
+
+  it('a school without a logo, or whose signing fails, gets a null logoUrl', async () => {
+    const { service, getLogoUrl } = build([row('a', 'OPEN', null), row('b', 'OPEN')]);
+    getLogoUrl.mockRejectedValueOnce(new Error('r2'));
+    const result = await service.mySchools({ organizationId: 'org-1' } as never);
+    expect(result.map((s) => s.logoUrl)).toEqual([null, null]);
+  });
+
+  it('a user with no organization gets [] without querying', async () => {
+    const { service, findMany } = build([row('a')]);
+    expect(await service.mySchools({ userId: 'u', organizationId: null } as never)).toEqual([]);
+    expect(await service.mySchools(undefined)).toEqual([]);
+    expect(findMany).not.toHaveBeenCalled();
+  });
+});

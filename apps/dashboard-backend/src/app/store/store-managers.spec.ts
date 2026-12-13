@@ -134,6 +134,7 @@ function world() {
         })),
       ),
     },
+    storeReopenSubscription: { count: jest.fn(async () => 0), findMany: jest.fn(async () => []) },
     storeManager: {
       count: jest.fn(
         async ({ where }: any) =>

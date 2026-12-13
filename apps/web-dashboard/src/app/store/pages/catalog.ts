@@ -5,12 +5,13 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { map, of } from 'rxjs';
 import { StoreApiService } from '../store-api.service';
+import { formatMoney } from '../store-format';
 import { StoreProductPhoto } from '../store-product-photo';
-import { Alert, Badge, Button, Card, CardBody, CardTitle, UiInput } from '#/ui';
+import { Alert, Badge, Button, Card, CardBody, CardTitle, EmptyState, UiInput } from '#/ui';
 
 @Component({
   selector: 'app-store-catalog',
-  imports: [Alert, Badge, Card, CardBody, CardTitle, UiInput, Button, RouterLink, FormsModule, StoreProductPhoto],
+  imports: [Alert, Badge, Card, CardBody, CardTitle, EmptyState, UiInput, Button, RouterLink, FormsModule, StoreProductPhoto],
   template: `
     @if (!schoolId()) {
       <div uiAlert tone="warning">
@@ -60,12 +61,16 @@ import { Alert, Badge, Button, Card, CardBody, CardTitle, UiInput } from '#/ui';
             </figure>
             <div uiCardBody class="p-4 gap-1">
               <h2 uiCardTitle class="text-base line-clamp-2">{{ p.name }}</h2>
-              @if (p.hasOutOfStockVariant) {
-                <span uiBadge tone="warning" size="sm">Alguna talla agotada</span>
-              }
               <p class="text-lg font-semibold text-primary">{{ formatPrice(p.price) }}</p>
-              @if ((p.totalStock ?? 0) <= 0) {
-                <span uiBadge tone="danger" size="sm">Agotado</span>
+              @if (p.sizeRange) {
+                <p class="text-sm text-ink-muted" data-testid="product-sizes">Tallas {{ p.sizeRange }}</p>
+              }
+              @if (p.soldOut) {
+                <span uiBadge tone="neutral" size="sm" data-testid="badge-soldout">Agotado</span>
+              } @else if (p.lowStock) {
+                <span uiBadge tone="warning" size="sm" data-testid="badge-low">Pocas unidades</span>
+              } @else if (p.isNew) {
+                <span uiBadge tone="info" size="sm" data-testid="badge-new">Nuevo</span>
               }
             </div>
           </a>
@@ -73,7 +78,17 @@ import { Alert, Badge, Button, Card, CardBody, CardTitle, UiInput } from '#/ui';
           @if (products.isLoading()) {
             <p class="text-ink-muted">Cargando…</p>
           } @else {
-            <p class="text-ink-muted">No hay productos.</p>
+            @if (search().trim() || categoryId()) {
+              <p class="text-ink-muted">No hay productos que coincidan.</p>
+            } @else {
+              <lib-empty-state
+                class="col-span-full"
+                data-testid="catalog-empty"
+                icon="store"
+                color="neutral"
+                title="Aún no hay productos en esta tienda."
+              />
+            }
           }
         }
       </div>
@@ -114,8 +129,6 @@ export default class Catalog {
   });
 
   protected formatPrice(price: unknown): string {
-    const n = Number(price);
-    const code = this.schoolContext.currencyCode();
-    return new Intl.NumberFormat('es-MX', { style: 'currency', currency: code }).format(n);
+    return formatMoney(price, this.schoolContext.currencyCode());
   }
 }

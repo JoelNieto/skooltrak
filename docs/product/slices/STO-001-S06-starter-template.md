@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.14 · BR-STO-001.20 (template products start hidden with no price) |
-| **Status** | In review |
+| **Status** | Done |
 | **Branch** | `feat/STO-001-S06-starter-template` |
 | **Estimate** | 2–3 days |
 

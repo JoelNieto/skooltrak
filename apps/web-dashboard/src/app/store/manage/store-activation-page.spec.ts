@@ -23,6 +23,7 @@ describe('StoreActivationPage (STO-001-S02)', () => {
     pickupHours: null,
     cardEnabled: true,
     notifyManagers: true,
+    useSchoolBranding: true,
     pauseMessage: null,
     reopensAt: null,
     openedAt: null,
@@ -107,10 +108,23 @@ describe('StoreActivationPage (STO-001-S02)', () => {
     expect(text(el)).toContain('Disponible');
     expect(button(el, 'Siguiente').disabled).toBe(false);
 
+    // STO-001-S07: the branding switch is on by default, in step 1.
+    const branding = el.querySelector('[data-testid="use-school-branding"]') as HTMLInputElement;
+    expect(branding.checked).toBe(true);
+    expect(text(el)).toContain('Usar el logo y el color de la escuela');
+    branding.checked = false;
+    branding.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
     button(el, 'Siguiente').click();
     const first = http.expectOne('/api/v1/store/manage/schools/s2/settings');
     expect(first.request.method).toBe('PATCH');
-    expect(first.request.body).toEqual({ name: 'Tienda E2EA', description: '', slug: 'tienda-anexo' });
+    expect(first.request.body).toEqual({
+      name: 'Tienda E2EA',
+      description: '',
+      useSchoolBranding: false,
+      slug: 'tienda-anexo',
+    });
     first.flush({ ...view, slug: 'tienda-anexo' });
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="step-title"]')?.textContent).toContain('Entrega y pago');

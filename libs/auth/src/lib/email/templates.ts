@@ -300,3 +300,22 @@ export function storeOrderCancelledEmail(i: {
     reason: `Recibiste este correo porque hiciste un pedido en ${i.storeName}.`,
   });
 }
+
+/** STO-001-S07 BR .6: the paused store a subscriber asked about is open again. */
+export function storeReopenedEmail(i: {
+  buyerName: string;
+  storeName: string;
+  link: string;
+  schoolName?: string | null;
+}): RenderedEmail {
+  return renderEmail({
+    subject: `La tienda ${i.storeName} ya abrió`,
+    preheader: 'Ya puedes hacer tu pedido.',
+    badge: 'Tienda abierta',
+    heading: `La tienda ${i.storeName} ya abrió`,
+    paragraphs: [`Hola ${firstName(i.buyerName)}, ${i.storeName} ya está abierta. Ya puedes hacer tu pedido.`],
+    cta: { label: 'Ir a la tienda', url: i.link },
+    school: i.schoolName,
+    reason: `Recibiste este correo porque pediste que te avisáramos cuando ${i.storeName} abriera. Es el único aviso: no volveremos a escribirte por esto.`,
+  });
+}

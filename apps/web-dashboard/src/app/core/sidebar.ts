@@ -20,7 +20,7 @@ import {
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink, RouterLinkActive } from '@angular/router';
-import { forkJoin, map, of, switchMap } from 'rxjs';
+import { map, of } from 'rxjs';
 import Auth from '../auth/auth';
 import { CommandPalette } from './command-palette';
 import { OwnTeacher } from './own-teacher';
@@ -28,17 +28,19 @@ import { NavPages } from './nav-pages';
 import { RailTooltip } from './rail-tooltip';
 import { isValidHex, schoolInitials, schoolRamp } from '@/shared';
 import { SidebarLayout } from './sidebar-layout';
-import Store, { CurrentSchool } from './store';
+import Store, { CurrentSchool, StoreStatus } from './store';
 import { ThemePreference, ThemeService } from './theme.service';
 
 type SidebarSchool = {
   id: string;
   name: string;
   slug?: string | null;
+  shortName?: string | null;
   city?: string | null;
   logo?: string | null;
   logoUrl?: string | null;
   primaryColor?: string | null;
+  storeStatus?: StoreStatus;
 };
 
 /** Show the switcher's search box once a person belongs to more schools than this. */
@@ -113,7 +115,7 @@ export class SchoolCrest {
     RouterLinkActive,
     SchoolCrest,
   ],
-  host: { '[attr.data-compact]': 'compact()' },
+  host: { '[attr.data-compact]': 'compact()', '(document:visibilitychange)': 'refreshSchools()' },
   template: `<div class="relative flex h-full flex-col">
       <!-- School header: the school's crest and colour lead; Skooltrak signs off at the bottom. -->
       <div class="app-school-band shrink-0 overflow-hidden border-b" [class]="compact() ? 'px-2 py-3.5' : 'px-3 py-4'">
@@ -477,23 +479,13 @@ export class Sidebar {
   #injector = inject(EnvironmentInjector);
   #elementInjector = inject(Injector);
 
+  /** Keyed on the signed-in user, so a new session loads its own schools instead of keeping the last user's. */
   protected schools = rxResource({
     injector: this.#injector,
+    params: () => this.auth.user()?.id,
     stream: () =>
-      this.#http.get<SidebarSchool[]>('/api/v1/schools').pipe(
-        switchMap((schools) => {
-          if (!schools?.length) return of<SidebarSchool[]>([]);
-          return forkJoin(
-            schools.map((s) =>
-              s.logo
-                ? this.#http
-                    .get<{ url: string | null }>(`/api/v1/schools/${s.id}/presigned-logo-url`)
-                    .pipe(map((r) => ({ ...s, logoUrl: r.url })))
-                : of({ ...s, logoUrl: null as string | null }),
-            ),
-          );
-        }),
-      ),
+      // Parents lack VIEW_SCHOOLS, so this is the `me` endpoint: the caller's own organization, with signed logo URLs.
+      this.#http.get<SidebarSchool[]>('/api/v1/me/schools'),
   });
 
   protected avatarUrl = rxResource({
@@ -532,7 +524,12 @@ export class Sidebar {
     const term = this.query().trim().toLowerCase();
     const list = this.schoolsList();
     if (!term) return list;
-    return list.filter((s) => s.name.toLowerCase().includes(term) || (s.city ?? '').toLowerCase().includes(term));
+    return list.filter(
+      (s) =>
+        s.name.toLowerCase().includes(term) ||
+        (s.shortName ?? '').toLowerCase().includes(term) ||
+        (s.city ?? '').toLowerCase().includes(term),
+    );
   });
 
   /** Beside the crest on the rail; under the school header when expanded. */
@@ -556,8 +553,15 @@ export class Sidebar {
   constructor() {
     afterRenderEffect(() => {
       const schools = this.schoolsList();
-      if (schools.length && !this.store.currentSchool()) {
+      const current = this.store.currentSchool();
+      if (!schools.length) return;
+      const fresh = current ? schools.find((s) => s.id === current.id) : undefined;
+      if (!fresh) {
+        // No school yet, or the one held belongs to someone else's list: take this list's first.
         this.pickSchool(schools[0]);
+      } else if (fresh.storeStatus !== current?.storeStatus) {
+        // Same selection, fresher store status (the menu's *Tienda* reads it).
+        this.store.currentSchool.update((c) => (c ? { ...c, storeStatus: fresh.storeStatus } : c));
       }
     });
     // The popover is anchored for one layout; close it when the rail expands or collapses.
@@ -565,6 +569,12 @@ export class Sidebar {
       this.compact();
       untracked(() => this.switcherOpen.set(false));
     });
+  }
+
+  /** The school list (and the store status in it) is a snapshot; reload it when the tab becomes visible again. */
+  protected refreshSchools(): void {
+    if (document.visibilityState !== 'visible' || this.schools.isLoading() || !this.auth.user()?.id) return;
+    this.schools.reload();
   }
 
   protected toggleSwitcher(): void {

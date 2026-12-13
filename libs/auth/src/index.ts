@@ -28,4 +28,5 @@ export {
   confirmationReminderEmail,
   storeOrderCancelledEmail,
   storeOrderReadyEmail,
+  storeReopenedEmail,
 } from './lib/email/templates';

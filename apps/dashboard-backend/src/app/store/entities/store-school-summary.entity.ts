@@ -63,6 +63,9 @@ export class StoreSettingsView {
   /** STO-001-S03: each new order notifies the managers. */
   notifyManagers: boolean;
 
+  /** STO-001-S07: the header shows the school's logo and colour. */
+  useSchoolBranding: boolean;
+
   pauseMessage: string | null;
 
   reopensAt: Date | null;
@@ -106,4 +109,9 @@ export class StoreTemplateResult {
 
   /** Template products the store already had. */
   skipped: number;
+}
+
+/** STO-001-S07: whether the caller will be told when the paused store opens. */
+export class StoreReopenState {
+  subscribed: boolean;
 }

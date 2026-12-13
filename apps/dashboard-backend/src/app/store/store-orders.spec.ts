@@ -644,7 +644,7 @@ describe('Status change through the service (BR-STO-001.9, .10; FR .10, .11)', (
     function shapeFor(x: Order) {
       return { ...x, user: people[x.userId], school: { timezone: null, currencyCode: null, storeSettings: null } };
     }
-    await expect(w.service.processPayment({ orderId: o.id } as never)).rejects.toThrow(DENIED);
+    await expect(w.service.processPayment({ orderId: o.id } as never)).rejects.toThrow('Este pedido no se puede pagar.');
     o.status = 'PROCESSING';
     await w.service.processPayment({ orderId: o.id } as never);
     expect(w.prisma.storeOrder.update.mock.calls[0][0].data).toEqual({ paymentStatus: 'PAID' });

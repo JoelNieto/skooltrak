@@ -18,4 +18,5 @@ export interface UpdateStoreSettingsInput {
   /** @maxLength 60 */
   slug?: string;
   notifyManagers?: boolean;
+  useSchoolBranding?: boolean;
 }

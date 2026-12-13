@@ -77,6 +77,17 @@ import { StoreManagersField } from './store-managers-field';
                       (ngModelChange)="description.set($event)"
                     ></textarea>
                   </ui-field>
+                  <label class="flex items-center gap-3 text-sm text-ink-strong">
+                    <input
+                      type="checkbox"
+                      uiToggle
+                      role="switch"
+                      data-testid="use-school-branding"
+                      [checked]="useSchoolBranding()"
+                      (change)="useSchoolBranding.set($any($event.target).checked)"
+                    />
+                    Usar el logo y el color de la escuela
+                  </label>
                 }
                 @case (2) {
                   <p class="text-sm text-ink-muted">
@@ -232,6 +243,7 @@ export default class StoreActivationPage {
   protected readonly pickupLocation = signal('');
   protected readonly pickupHours = signal('');
   protected readonly notifyManagers = signal(true);
+  protected readonly useSchoolBranding = signal(true);
 
   /** The settings as last saved: the assistant opens with them and each *Siguiente* replaces them. */
   protected readonly view = signal<StoreSettingsView | null>(null);
@@ -265,6 +277,7 @@ export default class StoreActivationPage {
       this.pickupLocation.set(v.pickupLocation ?? '');
       this.pickupHours.set(v.pickupHours ?? '');
       this.notifyManagers.set(v.notifyManagers);
+      this.useSchoolBranding.set(v.useSchoolBranding);
     });
   }
 
@@ -322,6 +335,7 @@ export default class StoreActivationPage {
       return {
         name: this.name().trim(),
         description: this.description(),
+        useSchoolBranding: this.useSchoolBranding(),
         ...(slug ? { slug } : {}),
       };
     }

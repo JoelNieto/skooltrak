@@ -1,18 +1,20 @@
 import { SchoolContext } from '#/shared';
-import { Alert, Badge, Button, Icon, Toast, UiField, UiSelect } from '#/ui';
-import { Component, effect, inject, input, signal } from '@angular/core';
+import { Alert, Button, Chip, Icon, Toast } from '#/ui';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { CartService } from '../cart.service';
 import { StoreApiService } from '../store-api.service';
+import { formatMoney, LOW_STOCK_MAX } from '../store-format';
 import { StoreProductPhoto } from '../store-product-photo';
 import { Storefront } from '../storefront.service';
 
+type Size = { id: string; label: string; stock: number };
+
 @Component({
   selector: 'app-product-detail',
-  imports: [Alert, Badge, UiSelect, Button, RouterLink, FormsModule, UiField, Icon, StoreProductPhoto],
+  imports: [Alert, Button, Chip, RouterLink, Icon, StoreProductPhoto],
   template: `
     <a uiButton variant="ghost" size="sm" routerLink="../.." class="gap-1 mb-4">
       <ui-icon name="arrow-left" />
@@ -30,32 +32,85 @@ import { Storefront } from '../storefront.service';
         </figure>
         <div class="space-y-4">
           <h1 class="text-3xl font-bold">{{ p.name }}</h1>
-          @if (p.hasOutOfStockVariant) {
-            <div uiAlert tone="warning" class="py-2 text-sm">Alguna talla está agotada</div>
-          }
           <p class="text-2xl font-semibold text-primary">{{ formatPrice(p.price) }}</p>
           @if (p.description) {
             <p class="text-ink whitespace-pre-wrap">{{ p.description }}</p>
           }
-          @if (p.variants?.length) {
-            <ui-field label="Talla / variante" class="w-full max-w-xs">
-              <select uiSelect [ngModel]="selectedVariantId()" (ngModelChange)="selectedVariantId.set($event)">
-                @for (v of p.variants; track v.id) {
-                  <option [value]="v.id" [disabled]="(v.stock ?? 0) <= 0">
-                    {{ v.label }} — {{ (v.stock ?? 0) <= 0 ? 'Agotado' : v.stock + ' disponibles' }}
-                  </option>
+          @if (sizes().length) {
+            <div class="space-y-2">
+              <p class="text-sm font-medium text-ink-strong" id="size-label">Talla</p>
+              <div role="radiogroup" aria-labelledby="size-label" class="flex flex-wrap gap-2" data-testid="sizes">
+                @for (v of sizes(); track v.id) {
+                  <button
+                    uiChip
+                    radio
+                    [pressed]="selectedVariantId() === v.id"
+                    [disabled]="v.stock <= 0"
+                    [class.line-through]="v.stock <= 0"
+                    [attr.data-testid]="'size-' + v.label"
+                    (click)="select(v.id)"
+                  >
+                    {{ v.label }}
+                  </button>
                 }
-              </select>
-            </ui-field>
+              </div>
+            </div>
           }
-          @if (!selectedVariant() || (selectedVariant()?.stock ?? 0) <= 0) {
-            <div uiBadge tone="danger">Sin stock en la talla seleccionada</div>
-          } @else {
+          @if (lowNote(); as note) {
+            <p class="text-sm font-medium text-warning" data-testid="stock-note">{{ note }}</p>
+          }
+          @if (soldOut()) {
             <div class="flex flex-wrap gap-2 mt-4">
-              <button uiButton variant="primary" type="button" [disabled]="paused()" (click)="add(1)">
+              <button uiButton variant="primary" type="button" disabled>Agotado</button>
+            </div>
+          } @else if (canBuy()) {
+            <div class="flex flex-wrap items-center gap-4 mt-4">
+              <div class="join" role="group" aria-label="Cantidad">
+                <button
+                  uiButton
+                  size="sm"
+                  type="button"
+                  class="join-item"
+                  aria-label="Menos"
+                  data-testid="qty-minus"
+                  [disabled]="quantity() <= 1"
+                  (click)="setQuantity(quantity() - 1)"
+                >
+                  −
+                </button>
+                <span
+                  class="join-item inline-flex h-8 min-w-10 items-center justify-center border-y border-line bg-surface-1 px-3 text-sm font-medium type-num"
+                  aria-live="polite"
+                  data-testid="qty"
+                  >{{ quantity() }}</span
+                >
+                <button
+                  uiButton
+                  size="sm"
+                  type="button"
+                  class="join-item"
+                  aria-label="Más"
+                  data-testid="qty-plus"
+                  [disabled]="quantity() >= maxQuantity()"
+                  (click)="setQuantity(quantity() + 1)"
+                >
+                  +
+                </button>
+              </div>
+              <button
+                uiButton
+                variant="primary"
+                type="button"
+                data-testid="add-to-cart"
+                [disabled]="paused() || !selectedVariant() || adding()"
+                (click)="add(quantity())"
+              >
                 Agregar al carrito
               </button>
             </div>
+          }
+          @if (errorMessage(); as message) {
+            <div uiAlert tone="danger" class="py-2 text-sm" data-testid="add-error">{{ message }}</div>
           }
         </div>
       </div>
@@ -68,60 +123,86 @@ export default class ProductDetail {
   private readonly school = inject(SchoolContext);
   private readonly cart = inject(CartService);
   private readonly toast = inject(Toast);
-  protected readonly paused = inject(Storefront).paused;
+  private readonly storefront = inject(Storefront);
+  protected readonly paused = this.storefront.paused;
+  protected readonly canBuy = this.storefront.canBuy;
 
   protected selectedVariantId = signal<string | null>(null);
+  protected readonly quantity = signal(1);
+  protected readonly adding = signal(false);
+  protected readonly errorMessage = signal<string | null>(null);
 
   protected product = rxResource({
     params: () => ({ id: this.id() }),
     stream: ({ params }) => this.api.publicStoreProduct(params.id).pipe(map((p) => p ?? null)),
   });
 
+  protected readonly sizes = computed<Size[]>(() =>
+    (this.product.value()?.variants ?? []).map((v: { id: string; label: string; stock?: number | null }) => ({
+      id: v.id,
+      label: v.label,
+      stock: v.stock ?? 0,
+    })),
+  );
+  protected readonly selectedVariant = computed(() => this.sizes().find((v) => v.id === this.selectedVariantId()) ?? null);
+  /** Every size at 0 (the API's `soldOut`): the button reads *Agotado*. */
+  protected readonly soldOut = computed(() => this.sizes().length === 0 || this.sizes().every((v) => v.stock <= 0));
+  protected readonly maxQuantity = computed(() => this.selectedVariant()?.stock ?? 0);
+  /** BR .18: *Quedan {n} en talla {t}.* only when the chosen size has 1 to 5 units. */
+  protected readonly lowNote = computed(() => {
+    const v = this.selectedVariant();
+    return v && v.stock >= 1 && v.stock <= LOW_STOCK_MAX ? `Quedan ${v.stock} en talla ${v.label}.` : null;
+  });
+
   constructor() {
     effect(() => {
-      const p = this.product.value();
-      const variants = p?.variants ?? [];
+      const variants = this.sizes();
       const current = this.selectedVariantId();
       if (!variants.length) {
         this.selectedVariantId.set(null);
         return;
       }
-      const stillValid = current && variants.some((v: { id?: string }) => v.id === current);
-      if (!stillValid) {
-        const firstInStock = variants.find((v: { stock?: number | null }) => (v.stock ?? 0) > 0);
-        this.selectedVariantId.set((firstInStock ?? variants[0]).id ?? null);
+      if (!current || !variants.some((v) => v.id === current)) {
+        // The first size with stock is chosen.
+        this.selectedVariantId.set((variants.find((v) => v.stock > 0) ?? variants[0]).id);
       }
+    });
+    effect(() => {
+      // A new size starts again from 1 and never keeps a quantity above its stock.
+      this.selectedVariantId();
+      this.quantity.set(1);
     });
   }
 
-  protected selectedVariant() {
-    const p = this.product.value();
-    const vid = this.selectedVariantId();
-    if (!p?.variants?.length || !vid) return null;
-    return p.variants.find((v: { id?: string }) => v.id === vid) ?? null;
+  protected select(id: string) {
+    this.selectedVariantId.set(id);
+    this.errorMessage.set(null);
+  }
+
+  protected setQuantity(n: number) {
+    this.quantity.set(Math.min(Math.max(1, n), Math.max(1, this.maxQuantity())));
   }
 
   protected formatPrice(price: unknown): string {
-    return new Intl.NumberFormat('es-MX', {
-      style: 'currency',
-      currency: this.school.currencyCode(),
-    }).format(Number(price));
+    return formatMoney(price, this.school.currencyCode());
   }
 
   protected add(qty: number) {
     const vid = this.selectedVariantId();
-    if (!vid) return;
-    const v = this.selectedVariant();
-    if (!v || (v.stock ?? 0) < qty) {
-      this.toast.showError('Stock insuficiente');
-      return;
-    }
+    if (!vid || this.adding()) return;
+    this.errorMessage.set(null);
+    this.adding.set(true);
     this.api.addToStoreCart({ variantId: vid, quantity: qty }).subscribe({
       next: () => {
+        this.adding.set(false);
         this.toast.showSuccess('Añadido al carrito');
         this.cart.invalidate();
       },
-      error: (e: Error) => this.toast.showError(e.message),
+      error: (e: { error?: { message?: string } }) => {
+        this.adding.set(false);
+        // The API's own message (BR .11: "Stock insuficiente para: Polo (10)").
+        this.errorMessage.set(e?.error?.message ?? 'No pudimos agregar al carrito.');
+      },
     });
   }
 }

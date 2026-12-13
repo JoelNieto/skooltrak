@@ -39,4 +39,10 @@ export class UpdateStoreSettingsInput {
   @IsOptional()
   @IsBoolean()
   notifyManagers?: boolean;
+
+  /** STO-001-S07: show the school's logo and colour on the store (off: a neutral store icon). */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  useSchoolBranding?: boolean;
 }

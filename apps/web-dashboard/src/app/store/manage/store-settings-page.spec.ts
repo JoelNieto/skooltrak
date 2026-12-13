@@ -24,6 +24,7 @@ describe('StoreSettingsPage (STO-001-S02)', () => {
     pickupHours: null,
     cardEnabled: true,
     notifyManagers: true,
+    useSchoolBranding: true,
     pauseMessage: null,
     reopensAt: null,
     openedAt: null,
@@ -217,6 +218,24 @@ describe('StoreSettingsPage (STO-001-S02)', () => {
     const req = http.expectOne('/api/v1/store/manage/schools/s1/settings');
     expect(req.request.body).toMatchObject({ notifyManagers: false });
     req.flush({ ...base, notifyManagers: false });
+  });
+
+  it('saves the school branding switch (STO-001-S07)', async () => {
+    const fixture = await render(base, false);
+    const el = fixture.nativeElement as HTMLElement;
+    const branding = el.querySelector('[data-testid="use-school-branding"]') as HTMLInputElement;
+    expect(branding.checked).toBe(true);
+    expect(text(el)).toContain('Usar el logo y el color de la escuela');
+    branding.checked = false;
+    branding.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    http.match((r) => r.url === '/api/v1/store/manage/slug-availability').forEach((r) => r.flush({ available: true }));
+    fixture.detectChanges();
+    button(el, 'Guardar cambios')!.click();
+    const req = http.expectOne('/api/v1/store/manage/schools/s1/settings');
+    expect(req.request.body).toMatchObject({ useSchoolBranding: false });
+    req.flush({ ...base, useSchoolBranding: false });
   });
 
   it('shows "No tienes acceso a esta tienda." on a 403', async () => {

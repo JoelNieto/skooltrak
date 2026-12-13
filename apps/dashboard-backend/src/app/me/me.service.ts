@@ -1,6 +1,7 @@
 import { AuthUserContext } from '@/auth';
 import { MyOrganization, MySchool } from '@/shared';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { MeSchool } from './entities/me-school.entity';
 import { PrismaService } from '../prisma.service';
 import { SchoolsService } from '../schools/schools.service';
 
@@ -15,6 +16,37 @@ export class MeService {
     private readonly prisma: PrismaService,
     private readonly schools: SchoolsService,
   ) {}
+
+  /**
+   * The schools of the caller's organization for the sidebar. Any signed-in user (parents lack
+   * VIEW_SCHOOLS), so it returns only the branding fields and the store status.
+   */
+  async mySchools(user: AuthUserContext | undefined): Promise<MeSchool[]> {
+    const organizationId = user?.organizationId;
+    if (!organizationId) return [];
+    const rows = await this.prisma.school.findMany({
+      where: { organizationId },
+      select: {
+        id: true,
+        name: true,
+        shortName: true,
+        slug: true,
+        logo: true,
+        city: true,
+        primaryColor: true,
+        storeSettings: { select: { status: true } },
+      },
+      // Oldest first, so the first school of an organization stays its first (the sidebar picks it).
+      orderBy: { createdAt: 'asc' },
+    });
+    return Promise.all(
+      rows.map(async ({ storeSettings, ...school }) => ({
+        ...school,
+        logoUrl: school.logo?.trim() ? await this.schools.getLogoUrl(school.logo).catch(() => null) : null,
+        storeStatus: storeSettings?.status ?? 'OFF',
+      })),
+    );
+  }
 
   async organizations(user: AuthUserContext | undefined, activeOrganizationId: string | null): Promise<MyOrganization[]> {
     if (!user?.userId) throw new UnauthorizedException('No autenticado');

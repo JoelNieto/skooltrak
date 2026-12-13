@@ -1,5 +1,5 @@
 import { SchoolContext } from '#/shared';
-import { computed, effect, inject, Service, signal } from '@angular/core';
+import { computed, effect, inject, Service, signal, untracked } from '@angular/core';
 import { Prisma } from '@generated/prisma';
 import Auth from '../auth/auth';
 
@@ -41,6 +41,15 @@ export default class Store {
   public currentStudentGroupId = computed(() => this.currentStudent()?.classGroupId);
 
   constructor() {
+    // Nothing of the previous user survives: signing out (no user) or signing in as someone else clears the school.
+    let previousUserId: string | undefined;
+    effect(() => {
+      const userId = this.auth.user()?.id as string | undefined;
+      if (previousUserId !== userId && (!userId || previousUserId)) {
+        untracked(() => this.currentSchool.set(null));
+      }
+      previousUserId = userId;
+    });
     effect(() => {
       const school = this.currentSchool();
       this.schoolContext.currentSchoolId.set(school?.id ?? null);

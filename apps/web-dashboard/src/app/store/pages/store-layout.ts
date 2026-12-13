@@ -7,7 +7,7 @@ import { CartService } from '../cart.service';
 import { StoreApiService } from '../store-api.service';
 import StoreThemeToggle from '../store-theme-toggle';
 import { StoreThemeService } from '../store-theme.service';
-import { Alert, Badge, BreadcrumbItem, Breadcrumbs, Button, EmptyState, Icon, UiRowAction, UiRowActions } from '#/ui';
+import { Alert, Badge, BreadcrumbItem, Breadcrumbs, Button, EmptyState, Icon, Toast, UiRowAction, UiRowActions } from '#/ui';
 import { reopenDay } from '../store-format';
 import { Storefront } from '../storefront.service';
 
@@ -26,7 +26,7 @@ import { Storefront } from '../storefront.service';
     UiRowActions,
   ],
   template: `
-    <div class="layout-padding pb-10">
+    <div class="layout-padding pb-10" [attr.data-store-brand]="info()?.useSchoolBranding === false ? 'off' : null">
       <ui-breadcrumbs class="mb-4" [items]="breadcrumbs()" />
       @if (showUnavailable()) {
         <!-- STO-001-S01 FR .3: the link of a store that is off, in draft or not the caller's. -->
@@ -40,15 +40,19 @@ import { Storefront } from '../storefront.service';
       } @else {
         <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div class="flex min-w-0 flex-1 items-center gap-3">
-            @if (schoolLogoUrl()) {
+            @if (info()?.useSchoolBranding !== false && schoolLogoUrl()) {
               <img
                 [src]="schoolLogoUrl()!"
                 [alt]="schoolName() ?? 'Escuela'"
                 class="h-12 w-12 shrink-0 rounded-lg border border-line bg-surface-0 object-contain"
+                data-testid="store-logo"
               />
             } @else {
-              <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-action-subtle text-primary">
-                <ui-icon name="building-2" class="text-2xl" />
+              <div
+                class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-action-subtle text-primary"
+                data-testid="store-icon"
+              >
+                <ui-icon [name]="info()?.useSchoolBranding === false ? 'store' : 'building-2'" class="text-2xl" />
               </div>
             }
             <div class="min-w-0">
@@ -60,8 +64,15 @@ import { Storefront } from '../storefront.service';
               } @else {
                 <p class="text-sm text-ink-muted">Tienda escolar</p>
               }
-              @if (pickup(); as pickup) {
-                <p class="text-sm text-ink-muted" data-testid="store-pickup">{{ pickup }}</p>
+              @if (pickup() || info()?.cardEnabled) {
+                <p class="flex flex-wrap gap-x-4 text-sm text-ink-muted" data-testid="store-how">
+                  @if (pickup(); as pickup) {
+                    <span data-testid="store-pickup">{{ pickup }}</span>
+                  }
+                  @if (info()?.cardEnabled) {
+                    <span data-testid="store-card">Pago con tarjeta</span>
+                  }
+                </p>
               }
             </div>
           </div>
@@ -70,7 +81,7 @@ import { Storefront } from '../storefront.service';
             @if (canManage() || storefront.canOperate()) {
               <ui-row-actions [actions]="manageActions" triggerText="Más acciones" (action)="onMenuAction($event)" />
             }
-            @if (!unavailable()) {
+            @if (!unavailable() && storefront.canBuy()) {
               <a uiButton variant="primary" routerLink="cart" class="gap-1">
                 <ui-icon name="shopping-cart" class="text-lg" />
                 Carrito
@@ -96,6 +107,37 @@ import { Storefront } from '../storefront.service';
                 <p>{{ info()!.pauseMessage }}</p>
               }
             </div>
+            @if (storefront.canBuy()) {
+              @if (info()!.reopenSubscribed) {
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-sm font-medium" data-testid="reopen-subscribed">Te avisaremos cuando abra</span>
+                  <button
+                    uiButton
+                    size="sm"
+                    variant="ghost"
+                    type="button"
+                    data-testid="reopen-cancel"
+                    [disabled]="subscribing()"
+                    (click)="setReopenNotice(false)"
+                  >
+                    Cancelar aviso
+                  </button>
+                </div>
+              } @else {
+                <button
+                  uiButton
+                  size="sm"
+                  variant="secondary"
+                  type="button"
+                  data-testid="reopen-subscribe"
+                  [disabled]="subscribing()"
+                  (click)="setReopenNotice(true)"
+                >
+                  <ui-icon name="bell" />
+                  Avisarme cuando abra
+                </button>
+              }
+            }
           </div>
         } @else if (info()?.status === 'DRAFT') {
           <div uiAlert tone="info" class="mb-6" data-testid="store-draft">
@@ -130,9 +172,30 @@ export default class StoreLayout {
   protected readonly storeName = computed(() => this.info()?.name ?? null);
   protected readonly pickup = computed(() => {
     const i = this.info();
-    if (!i?.pickupLocation) return null;
-    return `Retiro en ${i.pickupLocation}${i.pickupHours ? ` · ${i.pickupHours}` : ''}`;
+    if (!i?.pickupEnabled) return null;
+    if (!i.pickupLocation && !i.pickupHours) return 'Retiro en la escuela';
+    return `Retiro en ${i.pickupLocation || 'la escuela'}${i.pickupHours ? ` · ${i.pickupHours}` : ''}`;
   });
+  private readonly toast = inject(Toast);
+  protected readonly subscribing = signal(false);
+
+  /** STO-001-S07 BR .6: *Avisarme cuando abra* and *Cancelar aviso*. */
+  protected setReopenNotice(subscribe: boolean): void {
+    const schoolId = this.schoolContext.currentSchoolId();
+    if (!schoolId) return;
+    this.subscribing.set(true);
+    const call = subscribe ? this.api.subscribeStoreReopen(schoolId) : this.api.unsubscribeStoreReopen(schoolId);
+    call.subscribe({
+      next: (r) => {
+        this.subscribing.set(false);
+        this.storefront.info.update((i) => (i ? { ...i, reopenSubscribed: r.subscribed } : i));
+      },
+      error: (e) => {
+        this.subscribing.set(false);
+        this.toast.showError(e?.error?.message ?? 'No pudimos guardar tu aviso.');
+      },
+    });
+  }
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly schoolContext = inject(SchoolContext);
@@ -159,6 +222,7 @@ export default class StoreLayout {
               this.unavailable.set(false);
               this.storefront.info.set(school?.store ?? null);
               this.storefront.canOperate.set(!!school?.canOperate);
+              this.storefront.canBuy.set(school?.canBuy !== false);
               return school;
             }),
             catchError(() => {

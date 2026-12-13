@@ -5,13 +5,17 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
+  Optional,
   Scope,
 } from '@nestjs/common';
 import { REQUEST } from '@nestjs/core';
 import { Request } from 'express';
 import { personName, STORE_TEMPLATE, templateKey } from '@/shared';
+import { notifyStoreReopened } from '../notifications/store-notifications';
 import { PrismaService } from '../prisma.service';
+import { PushService } from '../push/push.service';
 import { localMidnight, schoolLocalTime, utcDate } from '../home/home-time';
 import { RESERVED_SLUGS, SchoolsService } from '../schools/schools.service';
 import { ChangeStoreStatusInput } from './dto/change-store-status.input';
@@ -47,10 +51,13 @@ import { visibleProductWhere } from './store-visibility';
 /** FR-STO-001.1 / .2: which schools of the organization have a store, and switching it on or off. */
 @Injectable({ scope: Scope.REQUEST })
 export class StoreManageService {
+  private readonly log = new Logger(StoreManageService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly schoolsService: SchoolsService,
     @Inject(REQUEST) private readonly request: Request,
+    @Optional() private readonly push?: PushService,
   ) {}
 
   private get caller(): StoreCaller {
@@ -258,6 +265,7 @@ export class StoreManageService {
       pickupHours: settings?.pickupHours ?? null,
       cardEnabled: settings?.cardEnabled ?? true,
       notifyManagers: settings?.notifyManagers ?? true,
+      useSchoolBranding: settings?.useSchoolBranding ?? true,
       pauseMessage: paused ? (settings?.pauseMessage ?? null) : null,
       reopensAt: paused ? (settings?.reopensAt ?? null) : null,
       openedAt: settings?.openedAt ?? null,
@@ -324,6 +332,7 @@ export class StoreManageService {
     if (input.pickupLocation !== undefined) data.pickupLocation = input.pickupLocation.trim() || null;
     if (input.pickupHours !== undefined) data.pickupHours = input.pickupHours.trim() || null;
     if (input.notifyManagers !== undefined) data.notifyManagers = input.notifyManagers;
+    if (input.useSchoolBranding !== undefined) data.useSchoolBranding = input.useSchoolBranding;
 
     let slug: string | undefined;
     if (input.slug !== undefined) {
@@ -401,6 +410,14 @@ export class StoreManageService {
         ...(school.storeSettings?.openedAt ? {} : { openedAt: new Date() }),
       },
     });
+    // BR .6 (STO-001-S07): a resumed store tells its subscribers. Never fails the resume.
+    if (current === 'PAUSED') {
+      try {
+        await notifyStoreReopened(this.prisma as never, schoolId, { push: this.push });
+      } catch (error) {
+        this.log.error(`School ${schoolId}: reopen notice failed: ${error instanceof Error ? error.name : 'unknown error'}`);
+      }
+    }
     return { schoolId, status: 'OPEN' as $Enums.StoreStatus, reopensAt: null };
   }
 }

@@ -8,11 +8,13 @@ import {
   assertStoreAvailable,
   effectiveStoreStatus,
   isStoreAdmin,
+  isStudentCaller,
   isStoreManagerOf,
   STORE_UNAVAILABLE,
   StoreCaller,
   visibleStoreStatuses,
 } from './store-access';
+import { catalogFlags } from './store-catalog';
 import { withPhotoLink } from './store-product-photo';
 import { StoreProductPhotoStorage } from './store-product-photo-storage';
 import { visibleProductWhere } from './store-visibility';
@@ -98,13 +100,18 @@ export class StorePublicService {
       throw new NotFoundException(STORE_UNAVAILABLE);
     }
     const logoUrl = school.logo?.trim() ? await this.schoolsService.getLogoUrl(school.logo) : null;
+    const userId = this.caller?.userId;
+    const reopenSubscribed =
+      !!userId && (await this.prisma.storeReopenSubscription.count({ where: { schoolId: school.id, userId } })) > 0;
     return {
       id: school.id,
       name: school.name,
       slug: school.slug,
       currencyCode: school.currencyCode,
       logoUrl,
-      store: this.storefront(school.storeSettings),
+      store: { ...this.storefront(school.storeSettings), reopenSubscribed },
+      // STO-001-S07 BR .12: a student browses but doesn't buy; the storefront hides buying for them.
+      canBuy: !isStudentCaller(this.caller),
       // STO-001-S03: the storefront shows *Administrar tienda* to admins and to the school's managers.
       canOperate: isStoreAdmin(this.caller) || (await isStoreManagerOf(this.prisma, this.caller, school.id)),
     };
@@ -119,6 +126,8 @@ export class StorePublicService {
       pickupEnabled: boolean;
       pickupLocation: string | null;
       pickupHours: string | null;
+      cardEnabled: boolean;
+      useSchoolBranding: boolean;
       pauseMessage: string | null;
       reopensAt: Date | null;
     } | null,
@@ -129,6 +138,9 @@ export class StorePublicService {
       status,
       name: settings?.name?.trim() || null,
       description: settings?.description ?? null,
+      pickupEnabled: settings?.pickupEnabled ?? true,
+      cardEnabled: settings?.cardEnabled ?? true,
+      useSchoolBranding: settings?.useSchoolBranding ?? true,
       pickupLocation: settings?.pickupEnabled ? (settings.pickupLocation ?? null) : null,
       pickupHours: settings?.pickupEnabled ? (settings.pickupHours ?? null) : null,
       pauseMessage: paused ? (settings?.pauseMessage ?? null) : null,
@@ -171,7 +183,8 @@ export class StorePublicService {
       include: productInclude,
       orderBy: { name: 'asc' },
     });
-    return Promise.all(rows.map((p) => withPhotoLink(this.photos, p)));
+    const now = new Date();
+    return Promise.all(rows.map(async (p) => ({ ...(await withPhotoLink(this.photos, p)), ...catalogFlags(p, now) })));
   }
 
   async publicStoreProduct(id: string) {
@@ -184,6 +197,6 @@ export class StorePublicService {
     });
     if (!p) return null;
     await assertStoreAvailable(this.prisma, this.caller, p.schoolId);
-    return withPhotoLink(this.photos, p);
+    return { ...(await withPhotoLink(this.photos, p)), ...catalogFlags(p) };
   }
 }

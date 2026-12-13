@@ -12,6 +12,7 @@ import { UpdateStoreCategoryInput } from './dto/update-store-category.input';
 import { UpdateStoreOrderStatusInput } from './dto/update-store-order-status.input';
 import { UpdateStoreProductInput } from './dto/update-store-product.input';
 import { StoreProductAdminRow, StoreProductStats } from './entities/store-product.entity';
+import { StoreReopenState } from './entities/store-school-summary.entity';
 import { BOARD_STAGES, BoardStage } from './store-orders';
 import { UploadedPhoto } from './store-product-photo';
 import { StoreService } from './store.service';
@@ -109,6 +110,22 @@ export class StoreController {
   @ApiOperation({ summary: 'Process payment' })
   processStorePayment(@Body() input: ProcessStorePaymentInput) {
     return this.storeService.processPayment(input);
+  }
+
+  @Post('schools/:schoolId/reopen-subscription')
+  @RequirePermissions(Perm.VIEW_STORE)
+  @ApiOperation({ summary: 'Ask to be told when the paused store opens again (not for students)' })
+  @ApiOkResponse({ type: StoreReopenState })
+  subscribeStoreReopen(@Param('schoolId') schoolId: string) {
+    return this.storeService.subscribeReopen(schoolId);
+  }
+
+  @Delete('schools/:schoolId/reopen-subscription')
+  @RequirePermissions(Perm.VIEW_STORE)
+  @ApiOperation({ summary: 'Cancel the notice for when the paused store opens' })
+  @ApiOkResponse({ type: StoreReopenState })
+  unsubscribeStoreReopen(@Param('schoolId') schoolId: string) {
+    return this.storeService.unsubscribeReopen(schoolId);
   }
 
   @Get('admin/categories')

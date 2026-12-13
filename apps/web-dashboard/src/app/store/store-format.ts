@@ -124,6 +124,15 @@ export const FORWARD_LABEL: Partial<Record<StoreOrderStatusValue, string>> = {
   DELIVERED: 'Marcar entregado',
 };
 
+/** The forward button: a classroom order that is *Listo* is handed over in the classroom (STO-001-S17). */
+export function forwardLabelFor(
+  status: StoreOrderStatusValue,
+  deliveryMethod?: 'PICKUP' | 'CLASSROOM' | 'DIGITAL' | null,
+): string {
+  if (status === 'DELIVERED' && deliveryMethod === 'CLASSROOM') return 'Marcar entregado en el salón';
+  return FORWARD_LABEL[status] ?? '';
+}
+
 /** "T-0007" (`T-12345` past 9999), the same as the API's `numberLabel`. */
 export function orderNumberLabel(n: number): string {
   return `T-${String(n).padStart(4, '0')}`;

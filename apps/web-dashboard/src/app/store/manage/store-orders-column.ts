@@ -42,6 +42,19 @@ import {
                 <span uiStatus [tone]="paymentTone(o)">{{ paymentText(o) }}</span>
               </div>
               <span class="truncate text-sm text-ink-strong">{{ o.buyer.name }}</span>
+              <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-testid="card-for">
+                @if (o.child) {
+                  <span class="text-ink-strong" data-testid="card-child">{{ o.child.firstName }} {{ o.child.lastName }}</span>
+                  @if (o.classGroupName) {
+                    <span class="text-ink-muted" data-testid="card-group">{{ o.classGroupName }}</span>
+                  }
+                  <span uiStatus [tone]="o.deliveryMethod === 'CLASSROOM' ? 'info' : 'neutral'" data-testid="card-delivery">{{
+                    deliveryTag(o)
+                  }}</span>
+                } @else {
+                  <span class="text-ink-muted" data-testid="card-child">{{ o.forSelf ? 'Para sí' : '—' }}</span>
+                }
+              </div>
               <span class="text-sm text-ink-muted">{{ articles(o) }} · {{ money(o) }}</span>
               <span class="text-xs text-ink-muted">{{ since(o) }}</span>
             </div>
@@ -67,6 +80,9 @@ export class StoreOrdersColumn {
   readonly emptyText = input('Sin pedidos');
   /** The search text; the board debounces it. */
   readonly q = input('');
+  /** The board's filters (STO-001-S17); empty is no filter. */
+  readonly delivery = input('');
+  readonly group = input('');
   /** Bumped by the board after an action or when the page regains focus. */
   readonly refresh = input(0);
   readonly selected = output<string>();
@@ -74,8 +90,19 @@ export class StoreOrdersColumn {
   protected readonly loadingMore = signal(false);
 
   protected readonly page = rxResource({
-    params: () => ({ schoolId: this.schoolId(), stage: this.stage(), q: this.q(), t: this.refresh() }),
-    stream: ({ params }) => this.#api.storeOrdersBoard(params.schoolId, params.stage, params.q),
+    params: () => ({
+      schoolId: this.schoolId(),
+      stage: this.stage(),
+      q: this.q(),
+      delivery: this.delivery(),
+      group: this.group(),
+      t: this.refresh(),
+    }),
+    stream: ({ params }) =>
+      this.#api.storeOrdersBoard(params.schoolId, params.stage, params.q, 0, {
+        delivery: params.delivery,
+        group: params.group,
+      }),
   });
 
   /** The first page, kept on screen while a reload is in flight so the column doesn't flash. */
@@ -96,13 +123,19 @@ export class StoreOrdersColumn {
   protected articles = (o: StoreBoardOrder) => articlesText(o.itemCount);
   protected money = (o: StoreBoardOrder) => formatMoney(o.total, this.first()?.currencyCode);
   protected since = (o: StoreBoardOrder) => timeSince(o.createdAt, new Date());
+  protected deliveryTag = (o: StoreBoardOrder) => (o.deliveryMethod === 'CLASSROOM' ? 'En su salón' : 'Retiro');
   protected paymentText = (o: StoreBoardOrder) => PAYMENT_STATUS_LABEL[o.paymentStatus];
   protected paymentTone = (o: StoreBoardOrder) => PAYMENT_STATUS_TONE[o.paymentStatus];
 
   protected more(): void {
     if (this.loadingMore()) return;
     this.loadingMore.set(true);
-    this.#api.storeOrdersBoard(this.schoolId(), this.stage(), this.q(), this.items().length).subscribe({
+    this.#api
+      .storeOrdersBoard(this.schoolId(), this.stage(), this.q(), this.items().length, {
+        delivery: this.delivery(),
+        group: this.group(),
+      })
+      .subscribe({
       next: (next) => {
         this.extra.update((rows) => [...rows, ...next.items]);
         this.loadingMore.set(false);

@@ -68,6 +68,11 @@ export type StoreBoardOrder = {
   number: number;
   numberLabel: string;
   buyer: { id: string; name: string };
+  /** STO-001-S17: who it is for and where it goes. `forSelf`: no child and the buyer isn't a guardian ("Para sí"). */
+  child: { id: string; firstName: string; lastName: string } | null;
+  classGroupName: string | null;
+  deliveryMethod: StoreDeliveryMethodValue;
+  forSelf: boolean;
   itemCount: number;
   total: string | number;
   status: StoreOrderStatusValue;
@@ -76,6 +81,9 @@ export type StoreBoardOrder = {
   readyAt: string | null;
   deliveredAt: string | null;
 };
+
+/** The board's filters (STO-001-S17 FR .10): delivery and the group snapshot. Empty is no filter. */
+export type StoreBoardFilters = { delivery?: string; group?: string };
 
 export type StoreBoardPage = { items: StoreBoardOrder[]; total: number; currencyCode: string | null };
 
@@ -92,6 +100,8 @@ export type StoreOrderDetail = {
   deliveryMethod: StoreDeliveryMethodValue;
   studentId: string | null;
   studentName: string | null;
+  /** The child's last name (STO-001-S17), for the back office. */
+  studentLastName?: string | null;
   /** The caller's own purchase as a non-guardian ("Mí"); false for a guardian's order without a child ("—"). */
   forSelf?: boolean;
   classGroupName: string | null;
@@ -143,6 +153,8 @@ export type StoreSummary = {
     newSinceYesterday: number;
     ready: number;
     deliveredToday: number;
+    /** Of the Listos, those that go to a classroom (STO-001-S17). */
+    readyClassroom: number;
     salesTotal: number;
     salesOrders: number;
     salesPaid: number;
@@ -308,10 +320,25 @@ export class StoreApiService {
   }
 
   /** One column of the orders board, 50 at a time (STO-001-S04). */
-  storeOrdersBoard(schoolId: string, stage: StoreOrderStage, q = '', skip = 0): Observable<StoreBoardPage> {
+  storeOrdersBoard(
+    schoolId: string,
+    stage: StoreOrderStage,
+    q = '',
+    skip = 0,
+    filters: StoreBoardFilters = {},
+  ): Observable<StoreBoardPage> {
     let params = new HttpParams().set('schoolId', schoolId).set('stage', stage).set('skip', skip);
     if (q.trim()) params = params.set('q', q.trim());
+    if (filters.delivery) params = params.set('delivery', filters.delivery);
+    if (filters.group) params = params.set('group', filters.group);
     return this.http.get<StoreBoardPage>('/api/v1/store/admin/orders', { params });
+  }
+
+  /** The group names the board can filter by (STO-001-S17). */
+  storeOrderGroups(schoolId: string): Observable<string[]> {
+    return this.http.get<string[]>('/api/v1/store/admin/orders/groups', {
+      params: new HttpParams().set('schoolId', schoolId),
+    });
   }
 
   addToStoreCart(input: Record<string, unknown>): Observable<Json> {

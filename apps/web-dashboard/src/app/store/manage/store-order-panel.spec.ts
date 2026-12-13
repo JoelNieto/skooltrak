@@ -92,6 +92,30 @@ describe('StoreOrderPanel (STO-001-S04)', () => {
     expect(byId(el, 'panel-history')?.textContent).toContain('Recibido');
   });
 
+  it('shows who it is for and the delivery of a classroom order, and the classroom hand-over action (S17)', async () => {
+    const { el } = await render({
+      ...order,
+      status: 'READY',
+      deliveryMethod: 'CLASSROOM',
+      studentName: 'Ana',
+      studentLastName: 'Pérez',
+      classGroupName: '7°A E2E',
+      actions: { forward: 'DELIVERED', undo: 'PROCESSING', cancel: true },
+    });
+    expect(byId(el, 'panel-for')?.textContent).toBe('Ana Pérez · 7°A E2E');
+    expect(byId(el, 'panel-delivery')?.textContent).toBe('En su salón · 7°A E2E');
+    expect(byId(el, 'action-forward')?.textContent?.trim()).toBe('Marcar entregado en el salón');
+  });
+
+  it('own purchase and an order from before S08 read differently in "Para" (S17)', async () => {
+    const own = await render({ ...order, forSelf: true });
+    expect(byId(own.el, 'panel-for')?.textContent).toBe('Para sí');
+    http.verify();
+    TestBed.resetTestingModule();
+    const old = await render({ ...order, forSelf: false });
+    expect(byId(old.el, 'panel-for')?.textContent).toBe('—');
+  });
+
   it('offers the forward step, Deshacer and Cancelar pedido, and moves forward with the API', async () => {
     const { fixture, el, changed } = await render();
     expect(byId(el, 'action-forward')?.textContent?.trim()).toBe('Marcar listo');

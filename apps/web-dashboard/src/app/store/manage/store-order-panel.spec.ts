@@ -2,6 +2,7 @@ import { Modal, Toast } from '#/ui';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { Subject } from 'rxjs';
 import { StoreOrderDetail } from '../store-api.service';
 import { StoreOrderPanel } from './store-order-panel';
@@ -114,6 +115,35 @@ describe('StoreOrderPanel (STO-001-S04)', () => {
     TestBed.resetTestingModule();
     const old = await render({ ...order, forSelf: false });
     expect(byId(old.el, 'panel-for')?.textContent).toBe('—');
+  });
+
+  it('offers Imprimir etiqueta only when it knows the school, and opens the label (S18)', async () => {
+    const { el } = await render();
+    expect(byId(el, 'action-label')).toBeNull();
+    http.verify();
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: Modal, useValue: { open: openModal } },
+        { provide: Toast, useValue: { showSuccess: vi.fn(), showError } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(StoreOrderPanel);
+    fixture.componentRef.setInput('orderId', 'o1');
+    fixture.componentRef.setInput('schoolId', 's1');
+    fixture.detectChanges();
+    http.expectOne('/api/v1/store/orders/o1').flush({ ...order, status: 'CANCELLED', actions: null });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const button = byId(fixture.nativeElement, 'action-label');
+    expect(button?.textContent).toContain('Imprimir etiqueta');
+    button!.click();
+    expect(navigate).toHaveBeenCalledWith(['/store/manage', 's1', 'pedidos', 'o1', 'etiqueta']);
   });
 
   it('offers the forward step, Deshacer and Cancelar pedido, and moves forward with the API', async () => {

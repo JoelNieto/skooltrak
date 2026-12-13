@@ -13,6 +13,7 @@ import { UpdateStoreOrderStatusInput } from './dto/update-store-order-status.inp
 import { UpdateStoreProductInput } from './dto/update-store-product.input';
 import { StoreProductAdminRow, StoreProductStats } from './entities/store-product.entity';
 import { StoreCheckoutOptions } from './entities/store-checkout-options.entity';
+import { StoreClassroomList } from './entities/store-classroom-list.entity';
 import { StoreReopenState } from './entities/store-school-summary.entity';
 import { BOARD_STAGES, BoardStage } from './store-orders';
 import { UploadedPhoto } from './store-product-photo';
@@ -260,6 +261,17 @@ export class StoreController {
   @ApiOkResponse({ type: [String] })
   storeOrderGroups(@Query('schoolId') schoolId: string) {
     return this.storeService.storeOrderGroups(schoolId);
+  }
+
+  @Get('admin/orders/classroom-list')
+  @RequirePermissions(Perm.MANAGE_STORE, Perm.OPERATE_STORE)
+  @ApiOperation({ summary: 'Classroom delivery list: ready classroom orders by group (FR-STO-001.10, S18)' })
+  @ApiQuery({ name: 'schoolId' })
+  @ApiQuery({ name: 'group', required: false })
+  @ApiQuery({ name: 'q', required: false })
+  @ApiOkResponse({ type: StoreClassroomList })
+  classroomList(@Query('schoolId') schoolId: string, @Query('group') group?: string, @Query('q') q?: string) {
+    return this.storeService.classroomList(schoolId, group, q);
   }
 
   @Patch('admin/orders/status')

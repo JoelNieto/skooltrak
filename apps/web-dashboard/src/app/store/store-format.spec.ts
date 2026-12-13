@@ -6,6 +6,8 @@ import {
   isOpenOrder,
   formatMoney,
   isSoldOut,
+  itemLineText,
+  labelForText,
   matchesProductFilter,
   ORDER_STATUS_LABEL,
   orderNumberLabel,
@@ -101,5 +103,21 @@ describe('store-format buyer orders (STO-001-S16)', () => {
     expect(isOpenOrder('CANCELLED')).toBe(false);
     expect(isNewOrder('CONFIRMED')).toBe(true);
     expect(isNewOrder('PROCESSING')).toBe(false);
+  });
+});
+
+/** STO-001-S18: the lines of the printed list and label. */
+describe('store-format printing (STO-001-S18)', () => {
+  it('writes an article as quantity × product (size)', () => {
+    expect(itemLineText({ quantity: 2, productName: 'Polo E2E', variantLabel: 'M' })).toBe('2 × Polo E2E (M)');
+    expect(itemLineText({ quantity: 1, productName: 'Gorra', variantLabel: null })).toBe('1 × Gorra');
+  });
+
+  it('says who the label is for: the child, an own purchase, or the buyer of a pre-S08 order', () => {
+    const buyer = { name: 'Ángela Pérez' };
+    expect(labelForText({ studentName: 'Beto', classGroupName: '7°A E2E', buyer })).toBe('Para Beto · 7°A E2E');
+    expect(labelForText({ studentName: 'Beto', buyer })).toBe('Para Beto');
+    expect(labelForText({ forSelf: true, buyer })).toBe('Para sí · Ángela Pérez');
+    expect(labelForText({ forSelf: false, buyer })).toBe('Ángela Pérez');
   });
 });

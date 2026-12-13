@@ -557,6 +557,7 @@ describe('Controller permissions', () => {
     [StoreManageController, 'badge'],
     [StoreManageController, 'addManager'],
     [StoreController, 'storeOrdersAdmin'],
+    [StoreController, 'classroomList'],
     [StoreController, 'storeProductsAdmin'],
     [StoreController, 'deleteStoreCategory'],
   ])('%p.%s lets OPERATE_STORE and MANAGE_STORE through, and a buyer not', (controller, handler) => {

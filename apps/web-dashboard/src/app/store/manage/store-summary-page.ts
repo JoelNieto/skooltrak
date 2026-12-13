@@ -219,7 +219,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
             </div>
           </div>
         }
-        <app-store-order-panel [orderId]="selectedId()" (closed)="selectedId.set(null)" (changed)="refresh()" />
+        <app-store-order-panel [orderId]="selectedId()" [schoolId]="schoolId()" (closed)="selectedId.set(null)" (changed)="refresh()" />
       }
     </div>
   `,

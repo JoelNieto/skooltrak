@@ -176,6 +176,24 @@ describe('StoreOrdersBoard (STO-001-S04)', () => {
     expect(text(el)).toContain('Grupo: 7°A E2E');
   });
 
+  it('Imprimir entregas en salones links to the print page with the group, not the delivery filter (S18)', async () => {
+    const fixture = await render({ NEW: { items: [card(1, 'Paula')], total: 1 } });
+    const el = fixture.nativeElement as HTMLElement;
+    const link = () => el.querySelector('[data-testid="print-classroom-list"]') as HTMLAnchorElement;
+    expect(link().textContent).toContain('Imprimir entregas en salones');
+    expect(link().getAttribute('href')).toBe('/store/manage/s1/pedidos/imprimir');
+    const instance = fixture.componentInstance as unknown as {
+      query: { filters: { entrega: { set(v: string): void }; grupo: { set(v: string): void } } };
+    };
+    instance.query.filters.entrega.set('PICKUP');
+    instance.query.filters.grupo.set('7°A E2E');
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve));
+    http.match((r) => r.url === '/api/v1/store/admin/orders').forEach((r) => r.flush({ items: [], total: 0, currencyCode: 'USD' }));
+    fixture.detectChanges();
+    expect(link().getAttribute('href')).toBe('/store/manage/s1/pedidos/imprimir?grupo=7%C2%B0A%20E2E');
+  });
+
   it('Ver más loads the next 50 of that column', async () => {
     const items = Array.from({ length: 50 }, (_, i) => card(i + 1, 'Ángela Pérez'));
     const fixture = await render({ NEW: { items, total: 52 } });

@@ -13,7 +13,7 @@ import { Button, Icon } from '#/ui';
   imports: [Button, CommandPaletteDialog, RouterOutlet, Sidebar, Icon],
   host: { '(document:keydown)': 'palette.onKeydown($event)' },
   viewProviders: [],
-  template: `<div class="flex h-screen overflow-hidden">
+  template: `<div class="flex h-screen overflow-hidden print:block print:h-auto print:overflow-visible">
     <!-- Mobile sidebar overlay -->
     <div
       #sidebarOverlay
@@ -31,7 +31,7 @@ import { Button, Icon } from '#/ui';
       appSidebar
       class="fixed flex flex-col lg:relative z-50 w-64 lg:data-[compact=true]:w-18 shrink-0 h-screen bg-surface-1 border-r border-line transform -translate-x-full lg:translate-x-0 transition-[width,translate] duration-200 ease-standard motion-reduce:transition-none"
     ></aside>
-    <div class="flex-1 flex flex-col overflow-hidden min-w-0">
+    <div class="flex-1 flex flex-col overflow-hidden min-w-0 print:block print:overflow-visible">
       <!-- Mobile menu toggle only -->
       <div id="mobile-menu-bar" class="lg:hidden shrink-0 p-2 print:hidden">
         <button
@@ -49,7 +49,7 @@ import { Button, Icon } from '#/ui';
         </button>
       </div>
       <!-- Page content -->
-      <main class="ui-page flex-1 overflow-y-auto">
+      <main class="ui-page flex-1 overflow-y-auto print:overflow-visible">
         <div class="mx-auto pt-2 pb-10">
           <router-outlet />
         </div>

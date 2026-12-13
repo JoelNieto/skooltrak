@@ -87,6 +87,23 @@ export type StoreBoardFilters = { delivery?: string; group?: string };
 
 export type StoreBoardPage = { items: StoreBoardOrder[]; total: number; currencyCode: string | null };
 
+/** `GET /api/v1/store/admin/orders/classroom-list` (STO-001-S18): ready classroom orders by group. */
+export type StoreClassroomList = {
+  groups: {
+    name: string;
+    orders: {
+      id: string;
+      number: number;
+      numberLabel: string;
+      childFirstName: string;
+      childLastName: string;
+      items: { quantity: number; productName: string; variantLabel: string | null }[];
+      notes: string | null;
+    }[];
+  }[];
+  total: number;
+};
+
 /** An order as `GET /api/v1/store/orders/:id` answers (the buyer's view hides the pickup code until READY). */
 export type StoreOrderDetail = {
   id: string;
@@ -339,6 +356,14 @@ export class StoreApiService {
     return this.http.get<string[]>('/api/v1/store/admin/orders/groups', {
       params: new HttpParams().set('schoolId', schoolId),
     });
+  }
+
+  /** The classroom delivery list to print, narrowed by the board's group and search (STO-001-S18). */
+  storeClassroomList(schoolId: string, group = '', q = ''): Observable<StoreClassroomList> {
+    let params = new HttpParams().set('schoolId', schoolId);
+    if (group.trim()) params = params.set('group', group.trim());
+    if (q.trim()) params = params.set('q', q.trim());
+    return this.http.get<StoreClassroomList>('/api/v1/store/admin/orders/classroom-list', { params });
   }
 
   addToStoreCart(input: Record<string, unknown>): Observable<Json> {

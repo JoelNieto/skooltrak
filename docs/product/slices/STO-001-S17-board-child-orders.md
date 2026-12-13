@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.10 (child, group, delivery, filters, search by student) · FR-STO-001.9 (*"{n} van a salones"*) · BR-STO-001.13 (group snapshot) |
-| **Status** | In review |
+| **Status** | Done |
 | **Branch** | `feat/STO-001-S17-board-child-orders` |
 | **Estimate** | 2.5 days |
 

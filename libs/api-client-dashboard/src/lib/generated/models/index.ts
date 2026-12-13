@@ -222,6 +222,8 @@ export * from './startTeacherDirectInput';
 export * from './storeBadge';
 export * from './storeCheckoutChild';
 export * from './storeCheckoutOptions';
+export * from './storeClassroomList';
+export * from './storeControllerClassroomListParams';
 export * from './storeControllerMyStoreCartParams';
 export * from './storeControllerMyStoreOrdersParams';
 export * from './storeControllerStoreCategoriesAdminParams';

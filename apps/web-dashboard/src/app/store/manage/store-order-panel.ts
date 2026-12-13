@@ -1,7 +1,8 @@
-import { Alert, Button, Modal, Sheet, SheetFooter, Toast, UiStatus, UiTable } from '#/ui';
+import { Alert, Button, Icon, Modal, Sheet, SheetFooter, Toast, UiStatus, UiTable } from '#/ui';
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { Router } from '@angular/router';
 import { of } from 'rxjs';
 import { StoreApiService, StoreOrderDetail } from '../store-api.service';
 import {
@@ -24,7 +25,7 @@ import { CancelOrderData, CancelOrderDialog } from './cancel-order-dialog';
  */
 @Component({
   selector: 'app-store-order-panel',
-  imports: [Alert, Button, DatePipe, Sheet, SheetFooter, UiStatus, UiTable],
+  imports: [Alert, Button, DatePipe, Icon, Sheet, SheetFooter, UiStatus, UiTable],
   template: `
     <ui-sheet [title]="title()" size="expandable" width="wide" [(open)]="open" (closed)="closed.emit()">
       @if (detail.error()) {
@@ -34,6 +35,19 @@ import { CancelOrderData, CancelOrderDialog } from './cancel-order-dialog';
           <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span uiStatus [tone]="statusTone(o)" data-testid="panel-status">{{ statusText(o) }}</span>
             <span uiStatus [tone]="paymentTone(o)" data-testid="panel-payment">{{ paymentText(o) }}</span>
+            @if (schoolId()) {
+              <button
+                uiButton
+                variant="secondary"
+                size="sm"
+                type="button"
+                class="ml-auto"
+                data-testid="action-label"
+                (click)="printLabel(o)"
+              >
+                <ui-icon name="printer" /> Imprimir etiqueta
+              </button>
+            }
           </div>
 
           <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
@@ -158,9 +172,12 @@ export class StoreOrderPanel {
   readonly #api = inject(StoreApiService);
   readonly #modal = inject(Modal);
   readonly #toast = inject(Toast);
+  readonly #router = inject(Router);
 
   /** The order shown; null keeps the panel shut. */
   readonly orderId = input<string | null>(null);
+  /** The store's school, for the label's address (STO-001-S18); without it the panel has no print button. */
+  readonly schoolId = input<string | null>(null);
   readonly closed = output<void>();
   /** Fires after a status change, so the board reloads its columns. */
   readonly changed = output<void>();
@@ -203,6 +220,12 @@ export class StoreOrderPanel {
       return o.classGroupName ? `${name} · ${o.classGroupName}` : name;
     }
     return o.forSelf ? 'Para sí' : '—';
+  }
+
+  /** STO-001-S18: opens the half-page slip of this order. */
+  protected printLabel(o: StoreOrderDetail): void {
+    const schoolId = this.schoolId();
+    if (schoolId) void this.#router.navigate(['/store/manage', schoolId, 'pedidos', o.id, 'etiqueta']);
   }
 
   protected move(status: StoreOrderStatusValue, reason?: string): void {

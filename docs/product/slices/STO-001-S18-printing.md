@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.10 (print the classroom delivery list grouped by group, and an order label) · BR-STO-001.16 (managers see the pickup code) |
-| **Status** | Ready |
+| **Status** | In review |
 | **Branch** | `feat/STO-001-S18-printing` |
 | **Estimate** | 2 days |
 
@@ -86,18 +86,29 @@ Unit tests cover the rest:
 - **Empty state:** the empty message, with the print button disabled.
 
 ## Layers touched
-- [ ] Nest `store`: `classroomList` with the operator check, the controller route, and a spec.
-- [ ] OpenAPI: `bun run openapi`.
-- [ ] Angular `store/manage`:
+- [x] Nest `store`: `classroomList` with the operator check, the controller route, and a spec.
+- [x] OpenAPI: `bun run openapi`.
+- [x] Angular `store/manage`:
   - the print page for the classroom list and the label page, with routes under `store/manage/:schoolId/pedidos`;
   - the toolbar button and the panel button;
   - `print:hidden` on the chrome;
   - specs.
-- [ ] e2e:
+- [x] e2e:
   - a new `store-print.after.spec.ts` in a project `after-store-print` that depends on `after-store-board`, with `print` added to the `after` project's ignore list;
   - it places its own orders, Ana by classroom and Beto by pickup, moves them to *Listo*, and cleans up;
   - it checks the page content, and uses `emulateMedia({ media: 'print' })` for the hidden chrome.
-- [ ] Tests: Nest unit, Angular specs, and Playwright tagged `@FR-STO-001.10`.
+- [x] Tests: Nest unit, Angular specs, and Playwright tagged `@FR-STO-001.10`.
+
+## Built as decided, plus these calls taken while building:
+- **Header data.** The print pages reuse two existing calls: the store settings (store name) and Tiendas (`manage/schools`, for the school logo). Neither the settings view nor the order carries the logo, so there's no new header endpoint; if Tiendas fails the page prints without the logo.
+- **Shell print CSS.** The dashboard shell is `h-screen overflow-hidden` with a scrolling `main`, which would cut a multi-page printout to one page. `dashboard.ts` now has `print:` overrides on the shell and `main`, and `styles.css` lets `html`/`body` grow when printing. This also lets other long pages print in full.
+- **Shared search.** The list's `q` uses the board's matcher (`matchesBoardQuery`: number, buyer name, child name, accents folded), extracted from `storeOrdersAdmin`. It looks only at the school's ready classroom orders, so it has no 2000-row candidate cap.
+- **Response shape.** `{ groups: [{ name, orders: [{ id, number, numberLabel, childFirstName, childLastName, items: [{ quantity, productName, variantLabel }], notes }] }], total }`. Names and groups sort with an `es` collator; ties on surname and first name fall back to the order number.
+- **Order panel.** *Imprimir etiqueta* sits beside the status badges, so it also shows for cancelled orders, which have no footer. The panel takes an optional `schoolId` input (the board and Resumen pass it) and navigates to the label route; without it the button is hidden.
+- **Back link.** *Volver a pedidos* on the list page keeps the group and search in the board URL. The label page returns to the plain board.
+- **Routes.** `pedidos`, `pedidos/imprimir` and `pedidos/:orderId/etiqueta` are siblings under `:schoolId`, so `imprimir` (a literal) can't be read as an order id. They sit under the same `manageStoreGuard` as the rest of the back office.
+- **Helpers.** `itemLineText` (`2 × Polo E2E (M)`) and `labelForText` (*Para Ana · grupo* / *Para sí · buyer* / buyer) are in `store-format.ts`, with specs.
+- **e2e.** `after-store-print` depends on `after-store-board`; Ana and Beto are moved to *Listo* through the API in `beforeAll`. The print-media test asserts the sidebar, *Imprimir* and *Volver a pedidos* are hidden with `emulateMedia({ media: 'print' })`.
 
 ## Out of scope for this slice
 - PDFs, sticker sheets and thermal label sizes.
@@ -105,6 +116,6 @@ Unit tests cover the rest:
 - A pickup list.
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Cross-tenant / wrong-role access refused (test)
+- [x] FRD slice table + `capabilities.md` updated

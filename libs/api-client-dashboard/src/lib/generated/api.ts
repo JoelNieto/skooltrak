@@ -212,6 +212,7 @@ import type {
   StoreControllerStoreCategoriesAdminParams,
   StoreControllerStoreCategoriesParams,
   StoreControllerStoreCheckoutOptionsParams,
+  StoreControllerStoreOrderGroupsParams,
   StoreControllerStoreOrdersAdminParams,
   StoreControllerStoreProductsAdminParams,
   StoreControllerStoreProductsParams,
@@ -15368,6 +15369,42 @@ if(storeControllerUploadStoreProductPhotoBody.file !== undefined) {
 
     return this.http.get<TData>(
       `/api/v1/store/admin/orders`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
+    );
+  }
+
+/**
+ * @summary Group names in this store's orders, for the board filter (FR-STO-001.10)
+ */
+ storeControllerStoreOrderGroups<TData = string[]>(params: StoreControllerStoreOrderGroupsParams, options?: HttpClientBodyOptions): Observable<TData>;
+ storeControllerStoreOrderGroups<TData = string[]>(params: StoreControllerStoreOrderGroupsParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ storeControllerStoreOrderGroups<TData = string[]>(params: StoreControllerStoreOrderGroupsParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  storeControllerStoreOrderGroups<TData = string[]>(
+    params: StoreControllerStoreOrderGroupsParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/store/admin/orders/groups`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/store/admin/orders/groups`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/store/admin/orders/groups`,{
     ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
         params: filteredParams,}

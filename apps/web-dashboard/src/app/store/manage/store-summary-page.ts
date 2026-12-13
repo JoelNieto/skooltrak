@@ -84,7 +84,13 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
               />
             </a>
             <a [routerLink]="ordersLink()" class="block rounded-lg" data-testid="tile-ready">
-              <lib-stat-card label="Listos para retirar" [value]="'' + s.tiles.ready" icon="circle-check" color="success" />
+              <lib-stat-card
+                label="Listos para retirar"
+                [value]="'' + s.tiles.ready"
+                [helper]="classroomHelper(s)"
+                icon="circle-check"
+                color="success"
+              />
             </a>
             <div data-testid="tile-sales">
               <lib-stat-card
@@ -264,6 +270,8 @@ export default class StoreSummaryPage {
   protected money = (s: StoreSummary, amount: number) => formatMoney(amount, s.currencyCode);
   protected sinceYesterday = (s: StoreSummary) =>
     `${plural(s.tiles.newSinceYesterday, 'nuevo', 'nuevos')} desde ayer`;
+  protected classroomHelper = (s: StoreSummary) =>
+    s.tiles.readyClassroom > 0 ? `${s.tiles.readyClassroom} van a salones` : '';
   protected salesHelper = (s: StoreSummary) =>
     `${plural(s.tiles.salesOrders, 'pedido', 'pedidos')} · ${plural(s.tiles.salesPaid, 'pagado', 'pagados')}`;
   protected age = (o: StoreSummaryOrder) => timeSince(o.createdAt, new Date(), true);

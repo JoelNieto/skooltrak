@@ -34,6 +34,7 @@ type Order = {
   total: number;
   status: string;
   paymentStatus: string;
+  deliveryMethod?: string;
   createdAt: Date;
   deliveredAt: Date | null;
   items: { productId: string; variantId: string | null; quantity: number; unitPrice: number }[];
@@ -63,6 +64,7 @@ function world(timezone = 'America/Panama') {
       total: 20,
       status: 'PENDING',
       paymentStatus: 'PENDING',
+      deliveryMethod: 'PICKUP',
       createdAt: new Date(NOW.getTime() - n * 3_600_000),
       deliveredAt: null,
       items: [{ productId: 'P1', variantId: 'V1', quantity: 1, unitPrice: 20 }],
@@ -94,6 +96,7 @@ function world(timezone = 'America/Panama') {
     if (!statusOk(o.status, w.status)) return false;
     if (w.createdAt?.gte && o.createdAt < w.createdAt.gte) return false;
     if (w.deliveredAt?.gte && !(o.deliveredAt && o.deliveredAt >= w.deliveredAt.gte)) return false;
+    if (w.deliveryMethod && w.deliveryMethod !== o.deliveryMethod) return false;
     if (w.paymentStatus && w.paymentStatus !== o.paymentStatus) return false;
     return true;
   };
@@ -234,6 +237,14 @@ describe('Tiles and Ventas (FR-STO-001.9)', () => {
     return w;
   }
 
+  it('counts how many of the Listos go to classrooms (S17)', async () => {
+    const w = sofiasStore();
+    w.add({ status: 'READY', deliveryMethod: 'CLASSROOM' });
+    w.add({ status: 'PENDING', deliveryMethod: 'CLASSROOM' });
+    const s = await summaryOf(w, sofia);
+    expect(s.tiles).toMatchObject({ ready: 2, readyClassroom: 1 });
+  });
+
   it('counts Por preparar (Nuevo + Preparando), Listos, Entregados hoy and Ventas without the cancelled order', async () => {
     const s = await summaryOf(sofiasStore(), sofia);
     expect(s.status).toBe('OPEN');
@@ -271,6 +282,7 @@ describe('Tiles and Ventas (FR-STO-001.9)', () => {
       toPrepare: 0,
       newSinceYesterday: 0,
       ready: 0,
+      readyClassroom: 0,
       deliveredToday: 0,
       salesTotal: 0,
       salesOrders: 0,

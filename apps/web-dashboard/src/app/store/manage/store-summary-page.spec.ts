@@ -28,7 +28,7 @@ describe('StoreSummaryPage (STO-001-S13)', () => {
     schoolName: 'Colegio E2E',
     status: 'OPEN',
     currencyCode: 'USD',
-    tiles: { toPrepare: 3, newSinceYesterday: 2, ready: 1, deliveredToday: 1, salesTotal: 125, salesOrders: 5, salesPaid: 3 },
+    tiles: { toPrepare: 3, newSinceYesterday: 2, ready: 1, readyClassroom: 0, deliveredToday: 1, salesTotal: 125, salesOrders: 5, salesPaid: 3 },
     oldestOpen: [
       {
         id: 'o1',
@@ -132,6 +132,7 @@ describe('StoreSummaryPage (STO-001-S13)', () => {
     expect(text(q(f, 'tile-toPrepare'))).toContain('2 nuevos desde ayer');
     expect(text(q(f, 'tile-ready'))).toContain('Listos para retirar');
     expect(text(q(f, 'tile-ready'))).toContain('1');
+    expect(text(q(f, 'tile-ready'))).not.toContain('van a salones');
     expect(text(q(f, 'tile-sales'))).toContain('Ventas del mes');
     expect(text(q(f, 'tile-sales'))).toMatch(/125\.00/);
     expect(text(q(f, 'tile-sales'))).toContain('5 pedidos · 3 pagados');
@@ -140,6 +141,13 @@ describe('StoreSummaryPage (STO-001-S13)', () => {
       expect(q(f, id)?.getAttribute('href')).toBe('/store/manage/s1/pedidos');
     }
     expect(q(f, 'tile-sales')?.tagName).toBe('DIV');
+  });
+
+  it('says how many of the Listos go to classrooms (S17)', async () => {
+    const f = await render(
+      summary({ tiles: { ...summary().tiles, ready: 3, readyClassroom: 2 } }),
+    );
+    expect(text(q(f, 'tile-ready'))).toContain('2 van a salones');
   });
 
   it('lists the oldest open orders with age, status word, total and the forward step', async () => {

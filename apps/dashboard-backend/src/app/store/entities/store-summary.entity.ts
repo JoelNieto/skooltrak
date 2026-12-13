@@ -11,6 +11,9 @@ export class StoreSummaryTiles {
   /** Orders in `READY`. */
   ready: number;
 
+  /** Of those, the ones delivered to the classroom ("{n} van a salones"). */
+  readyClassroom: number;
+
   /** Orders delivered on today's school day. */
   deliveredToday: number;
 

@@ -24,6 +24,10 @@ describe('StoreOrdersBoard (STO-001-S04)', () => {
     number: n,
     numberLabel: `T-000${n}`,
     buyer: { id: 'u1', name },
+    child: null,
+    classGroupName: null,
+    deliveryMethod: 'PICKUP',
+    forSelf: false,
     itemCount: 2,
     total: 25,
     status: 'PENDING',
@@ -35,8 +39,12 @@ describe('StoreOrdersBoard (STO-001-S04)', () => {
   });
   const settings = { schoolId: 's1', schoolName: 'Colegio E2E', slug: 'colegio-e2e', status: 'OPEN' };
   let http: HttpTestingController;
+  let groupNames: string[] = [];
 
-  async function render(pages: Partial<Record<StoreOrderStage, { items: StoreBoardOrder[]; total: number }>> = {}) {
+  async function render(
+    pages: Partial<Record<StoreOrderStage, { items: StoreBoardOrder[]; total: number }>> = {},
+    groups: string[] = ['7°A E2E'],
+  ) {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -51,6 +59,7 @@ describe('StoreOrdersBoard (STO-001-S04)', () => {
     fixture.componentRef.setInput('schoolId', 's1');
     fixture.detectChanges();
     http.expectOne('/api/v1/store/manage/schools/s1/settings').flush(settings);
+    groupNames = groups;
     await flushColumns(fixture, pages);
     return fixture;
   }
@@ -63,6 +72,7 @@ describe('StoreOrdersBoard (STO-001-S04)', () => {
     for (let i = 0; i < 3; i++) {
       fixture.detectChanges();
       await new Promise((resolve) => setTimeout(resolve));
+      http.match('/api/v1/store/admin/orders/groups?schoolId=s1').forEach((r) => r.flush(groupNames));
       http
         .match((r) => r.url === '/api/v1/store/admin/orders' && (q === undefined || r.params.get('q') === q))
         .forEach((r) => {
@@ -120,6 +130,52 @@ describe('StoreOrdersBoard (STO-001-S04)', () => {
     expect(text(el.querySelector('[data-testid="column-NEW"]') as HTMLElement)).not.toContain('T-0001');
   });
 
+  it('a card shows the child, the group and how it is delivered; own purchase and old orders read apart (S17)', async () => {
+    const ana = { id: 's1', firstName: 'Ana', lastName: 'Pérez' };
+    const fixture = await render({
+      NEW: {
+        items: [
+          card(1, 'Paula', { child: ana, classGroupName: '7°A E2E', deliveryMethod: 'CLASSROOM' }),
+          card(2, 'Paula', { child: { ...ana, firstName: 'Beto' }, classGroupName: '7°A E2E' }),
+          card(3, 'Tomás', { forSelf: true }),
+          card(4, 'Paula'),
+        ],
+        total: 4,
+      },
+    });
+    const el = fixture.nativeElement as HTMLElement;
+    const cards = Array.from(el.querySelectorAll('[data-testid="column-NEW"] [data-testid="order-card"]')).map((c) =>
+      Array.from(c.querySelectorAll('[data-testid="card-for"] > span'))
+        .map((s) => s.textContent?.trim())
+        .join(' | '),
+    );
+    expect(cards).toEqual(['Ana Pérez | 7°A E2E | En su salón', 'Beto Pérez | 7°A E2E | Retiro', 'Para sí', '—']);
+  });
+
+  it('filtering by delivery and group asks every column with those params, and shows the chips', async () => {
+    const fixture = await render({ NEW: { items: [card(1, 'Paula')], total: 1 } });
+    const el = fixture.nativeElement as HTMLElement;
+    const instance = fixture.componentInstance as unknown as {
+      query: { filters: { entrega: { set(v: string): void }; grupo: { set(v: string): void } } };
+    };
+    instance.query.filters.entrega.set('CLASSROOM');
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve));
+    const sent = http.match((r) => r.url === '/api/v1/store/admin/orders');
+    expect(sent.map((r) => r.request.params.get('stage')).sort()).toEqual(['DELIVERED_TODAY', 'NEW', 'PREPARING', 'READY']);
+    expect(sent.every((r) => r.request.params.get('delivery') === 'CLASSROOM')).toBe(true);
+    sent.forEach((r) => r.flush({ items: [], total: 0, currencyCode: 'USD' }));
+    instance.query.filters.grupo.set('7°A E2E');
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve));
+    const again = http.match((r) => r.url === '/api/v1/store/admin/orders');
+    expect(again.every((r) => r.request.params.get('group') === '7°A E2E' && r.request.params.get('delivery') === 'CLASSROOM')).toBe(true);
+    again.forEach((r) => r.flush({ items: [], total: 0, currencyCode: 'USD' }));
+    fixture.detectChanges();
+    expect(text(el)).toContain('Entrega: En el salón');
+    expect(text(el)).toContain('Grupo: 7°A E2E');
+  });
+
   it('Ver más loads the next 50 of that column', async () => {
     const items = Array.from({ length: 50 }, (_, i) => card(i + 1, 'Ángela Pérez'));
     const fixture = await render({ NEW: { items, total: 52 } });
@@ -160,7 +216,7 @@ describe('StoreOrdersBoard (STO-001-S04)', () => {
     http.expectOne('/api/v1/store/manage/schools/s1/settings').flush({}, { status: 403, statusText: 'Forbidden' });
     await fixture.whenStable();
     fixture.detectChanges();
-    http.match((r) => r.url === '/api/v1/store/admin/orders');
+    http.match((r) => r.url.startsWith('/api/v1/store/admin/orders'));
     expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="store-denied"]')).not.toBeNull();
   });
 });

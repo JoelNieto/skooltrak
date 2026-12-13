@@ -18,13 +18,14 @@ export async function childId(request: APIRequestContext, headers: Headers, scho
 }
 
 /**
- * Puts `quantity` of a size in the cart for a child (the guardian's own) and checks out with pickup. Returns the
+ * Puts `quantity` of a size in the cart for a child (the guardian's own) and checks out with pickup (or classroom
+ * delivery, when `delivery` says so and the store has it on). Returns the
  * orders of the checkout, as the API answers them.
  */
 export async function placeOrderFor(
   request: APIRequestContext,
   headers: Headers,
-  input: { schoolId: string; variantId: string; quantity?: number; paymentMethod?: 'CARD' | 'COUNTER'; child?: string },
+  input: { schoolId: string; variantId: string; quantity?: number; paymentMethod?: 'CARD' | 'COUNTER'; child?: string; delivery?: 'PICKUP' | 'CLASSROOM' },
 ): Promise<{ id: string; numberLabel: string }[]> {
   const studentId = await childId(request, headers, input.schoolId, input.child);
   const add = await request.post('/api/v1/store/cart/items', {
@@ -37,7 +38,7 @@ export async function placeOrderFor(
     data: {
       schoolId: input.schoolId,
       paymentMethod: input.paymentMethod ?? 'CARD',
-      deliveries: [{ studentId, method: 'PICKUP' }],
+      deliveries: [{ studentId, method: input.delivery ?? 'PICKUP' }],
     },
   });
   expect(placed.ok(), await placed.text()).toBeTruthy();

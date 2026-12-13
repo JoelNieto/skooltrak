@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.16 · FR-STO-001.17 · FR-STO-001.18 (several orders) · FR-STO-001.19 (the child) · FR-STO-001.11 (classroom ready notice) · BR-STO-001.5 (pickup or classroom) · BR-STO-001.12 (guardian ↔ child) · BR-STO-001.13 · BR-STO-001.16 (one order per child) |
-| **Status** | In review |
+| **Status** | Done |
 | **Branch** | `feat/STO-001-S08-buy-for-a-child` |
 | **Estimate** | 3 days |
 

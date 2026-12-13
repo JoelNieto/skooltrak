@@ -5,8 +5,9 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { of } from 'rxjs';
 import { StoreApiService, StoreOrderDetail } from '../store-api.service';
 import {
-  FORWARD_LABEL,
+  deliveryText,
   formatMoney,
+  forwardLabelFor,
   ORDER_STATUS_LABEL,
   ORDER_STATUS_TONE,
   PAYMENT_METHOD_LABEL,
@@ -40,8 +41,10 @@ import { CancelOrderData, CancelOrderDialog } from './cancel-order-dialog';
             <dd class="text-ink-strong" data-testid="panel-buyer">{{ o.buyer?.name ?? '—' }}</dd>
             <dt class="text-ink-muted">Pedido</dt>
             <dd>{{ o.createdAt | date: 'medium' }}</dd>
+            <dt class="text-ink-muted">Para</dt>
+            <dd data-testid="panel-for">{{ forText(o) }}</dd>
             <dt class="text-ink-muted">Entrega</dt>
-            <dd data-testid="panel-delivery">{{ deliveryText(o) }}</dd>
+            <dd data-testid="panel-delivery">{{ deliveryLabel(o) }}</dd>
             <dt class="text-ink-muted">Pago</dt>
             <dd data-testid="panel-method">{{ methodText(o) }} · {{ paymentText(o) }}</dd>
             @if (o.notes) {
@@ -139,7 +142,7 @@ import { CancelOrderData, CancelOrderDialog } from './cancel-order-dialog';
                   [loading]="busy()"
                   (click)="move(next)"
                 >
-                  {{ forwardLabel(next) }}
+                  {{ forwardLabel(next, o) }}
                 </button>
               }
             </div>
@@ -181,13 +184,25 @@ export class StoreOrderPanel {
   protected statusTone = (o: StoreOrderDetail) => ORDER_STATUS_TONE[o.status];
   protected paymentText = (o: StoreOrderDetail) => PAYMENT_STATUS_LABEL[o.paymentStatus];
   protected paymentTone = (o: StoreOrderDetail) => PAYMENT_STATUS_TONE[o.paymentStatus];
-  protected forwardLabel = (status: StoreOrderStatusValue) => FORWARD_LABEL[status] ?? '';
+  protected forwardLabel = (status: StoreOrderStatusValue, o: StoreOrderDetail) =>
+    forwardLabelFor(status, o.deliveryMethod);
   protected money = (o: StoreOrderDetail, amount: unknown) => formatMoney(amount, o.currencyCode);
   protected lineTotal = (it: { quantity: number; unitPrice: string | number }) => Number(it.unitPrice) * it.quantity;
 
-  protected deliveryText(o: StoreOrderDetail): string {
+  /** The shared delivery text; a pickup order adds the place and hours (STO-001-S17). */
+  protected deliveryLabel(o: StoreOrderDetail): string {
+    if (o.deliveryMethod === 'CLASSROOM') return deliveryText(o);
     const place = [o.pickup?.location, o.pickup?.hours].filter((p): p is string => !!p?.trim());
-    return ['Retiro en la tienda', ...place].join(' · ');
+    return [deliveryText(o), ...place].join(' · ');
+  }
+
+  /** The child and their group; "Para sí" for a teacher's or staff member's own order, "—" for a pre-S08 one. */
+  protected forText(o: StoreOrderDetail): string {
+    if (o.studentName) {
+      const name = [o.studentName, o.studentLastName].filter(Boolean).join(' ');
+      return o.classGroupName ? `${name} · ${o.classGroupName}` : name;
+    }
+    return o.forSelf ? 'Para sí' : '—';
   }
 
   protected move(status: StoreOrderStatusValue, reason?: string): void {

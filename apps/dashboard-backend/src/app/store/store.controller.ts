@@ -234,6 +234,8 @@ export class StoreController {
   @ApiOperation({ summary: 'Orders board: one stage, 50 per page' })
   @ApiQuery({ name: 'stage', enum: BOARD_STAGES })
   @ApiQuery({ name: 'q', required: false })
+  @ApiQuery({ name: 'delivery', required: false, enum: ['CLASSROOM', 'PICKUP'] })
+  @ApiQuery({ name: 'group', required: false })
   @ApiQuery({ name: 'skip', required: false, type: Number })
   @ApiQuery({ name: 'take', required: false, type: Number })
   storeOrdersAdmin(
@@ -242,8 +244,22 @@ export class StoreController {
     @Query('q') q?: string,
     @Query('skip') skip?: string,
     @Query('take') take?: string,
+    @Query('delivery') delivery?: string,
+    @Query('group') group?: string,
   ) {
-    return this.storeService.storeOrdersAdmin(schoolId, stage, q, Number(skip) || 0, Number(take) || undefined);
+    return this.storeService.storeOrdersAdmin(schoolId, stage, q, Number(skip) || 0, Number(take) || undefined, {
+      delivery,
+      group,
+    });
+  }
+
+  @Get('admin/orders/groups')
+  @RequirePermissions(Perm.MANAGE_STORE, Perm.OPERATE_STORE)
+  @ApiOperation({ summary: "Group names in this store's orders, for the board filter (FR-STO-001.10)" })
+  @ApiQuery({ name: 'schoolId' })
+  @ApiOkResponse({ type: [String] })
+  storeOrderGroups(@Query('schoolId') schoolId: string) {
+    return this.storeService.storeOrderGroups(schoolId);
   }
 
   @Patch('admin/orders/status')

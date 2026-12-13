@@ -148,7 +148,7 @@ Unit tests cover the rest:
 
 ## Out of scope for this slice
 - The family-account amount and its Finanzas link (**S09**).
-- *"{n} van a salones"* under *Listos* (**S08**).
+- *"{n} van a salones"* under *Listos* (**S08**, built in **S17**).
 - Charts, comparisons with last month, and CSV export (FRD §9).
 - The *Nuevo* product badge and low-stock badges in the catalog (**S05**, **S07**).
 

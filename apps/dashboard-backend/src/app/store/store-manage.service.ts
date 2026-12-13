@@ -333,6 +333,7 @@ export class StoreManageService {
     if (input.pickupHours !== undefined) data.pickupHours = input.pickupHours.trim() || null;
     if (input.notifyManagers !== undefined) data.notifyManagers = input.notifyManagers;
     if (input.useSchoolBranding !== undefined) data.useSchoolBranding = input.useSchoolBranding;
+    if (input.cardEnabled !== undefined) data.cardEnabled = input.cardEnabled;
 
     let slug: string | undefined;
     if (input.slug !== undefined) {

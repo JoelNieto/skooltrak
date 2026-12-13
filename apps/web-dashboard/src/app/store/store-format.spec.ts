@@ -1,5 +1,9 @@
 import {
   articlesText,
+  buyerPaymentText,
+  canPayOrder,
+  isNewOrder,
+  isOpenOrder,
   formatMoney,
   isSoldOut,
   matchesProductFilter,
@@ -65,5 +69,37 @@ describe('store-format products (STO-001-S05)', () => {
     expect(pick('visibles')).toEqual([polo, gorra]);
     expect(pick('ocultos')).toEqual([bufanda]);
     expect(pick('sin-inventario')).toEqual([gorra, bufanda]);
+  });
+});
+
+/** STO-001-S16: the buyer's wording for payment and the *En curso* / *Nuevo* groups. */
+describe('store-format buyer orders (STO-001-S16)', () => {
+  const o = (over: Record<string, unknown>) =>
+    ({ status: 'PENDING', paymentStatus: 'PENDING', paymentMethod: 'CARD', ...over }) as never;
+
+  it('words the payment', () => {
+    expect(buyerPaymentText(o({ paymentStatus: 'PAID' }))).toBe('Pagado');
+    expect(buyerPaymentText(o({}))).toBe('Pago pendiente');
+    expect(buyerPaymentText(o({ paymentStatus: 'FAILED' }))).toBe('Pago pendiente');
+    expect(buyerPaymentText(o({ paymentMethod: 'COUNTER' }))).toBe('Pagas al retirar');
+    expect(buyerPaymentText(o({ paymentStatus: 'REFUNDED', status: 'CANCELLED' }))).toBe('Reembolsado');
+    expect(buyerPaymentText(o({ status: 'CANCELLED' }))).toBe('Sin cobro');
+  });
+
+  it('offers Pagar only to an unpaid card order that is neither cancelled nor delivered', () => {
+    expect(canPayOrder(o({}))).toBe(true);
+    expect(canPayOrder(o({ paymentStatus: 'FAILED', status: 'PROCESSING' }))).toBe(true);
+    expect(canPayOrder(o({ paymentStatus: 'PAID' }))).toBe(false);
+    expect(canPayOrder(o({ paymentMethod: 'COUNTER' }))).toBe(false);
+    expect(canPayOrder(o({ status: 'CANCELLED' }))).toBe(false);
+    expect(canPayOrder(o({ status: 'DELIVERED' }))).toBe(false);
+  });
+
+  it('groups statuses', () => {
+    expect(['PENDING', 'CONFIRMED', 'PROCESSING', 'READY'].every((s) => isOpenOrder(s as never))).toBe(true);
+    expect(isOpenOrder('DELIVERED')).toBe(false);
+    expect(isOpenOrder('CANCELLED')).toBe(false);
+    expect(isNewOrder('CONFIRMED')).toBe(true);
+    expect(isNewOrder('PROCESSING')).toBe(false);
   });
 });

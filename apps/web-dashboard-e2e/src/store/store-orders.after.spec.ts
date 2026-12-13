@@ -233,7 +233,7 @@ test.describe('The board', () => {
     expect(
       (await request.post('/api/v1/store/cart/items', { headers: parent, data: { variantId, quantity: 2 } })).ok(),
     ).toBeTruthy();
-    const placed = await request.post('/api/v1/store/checkout', { headers: parent, data: { schoolId } });
+    const placed = await request.post('/api/v1/store/checkout', { headers: parent, data: { schoolId, paymentMethod: 'CARD' } });
     expect(placed.ok()).toBeTruthy();
     const { numberLabel } = (await placed.json()) as { numberLabel: string };
     expect(await stockOf()).toBe(before - 2);

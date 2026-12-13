@@ -5,5 +5,9 @@
  * REST API for dashboard, shell, and store clients
  * OpenAPI spec version: 1.0
  */
+import type { StorePaymentMethod } from './storePaymentMethod';
 
-export interface CheckoutStoreInput { [key: string]: unknown }
+export interface CheckoutStoreInput {
+  notes?: string;
+  paymentMethod?: StorePaymentMethod;
+}

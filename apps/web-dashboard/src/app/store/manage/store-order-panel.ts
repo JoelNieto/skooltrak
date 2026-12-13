@@ -9,13 +9,13 @@ import {
   formatMoney,
   ORDER_STATUS_LABEL,
   ORDER_STATUS_TONE,
+  PAYMENT_METHOD_LABEL,
   PAYMENT_STATUS_LABEL,
   PAYMENT_STATUS_TONE,
   StoreOrderStatusValue,
 } from '../store-format';
 import { CancelOrderData, CancelOrderDialog } from './cancel-order-dialog';
 
-const PAYMENT_METHOD_LABEL = 'Tarjeta';
 
 /**
  * The side panel of one order on the board (STO-001-S04, FR .10): the lines, delivery, payment, note, pickup
@@ -43,7 +43,7 @@ const PAYMENT_METHOD_LABEL = 'Tarjeta';
             <dt class="text-ink-muted">Entrega</dt>
             <dd data-testid="panel-delivery">{{ deliveryText(o) }}</dd>
             <dt class="text-ink-muted">Pago</dt>
-            <dd>{{ paymentMethod }} · {{ paymentText(o) }}</dd>
+            <dd data-testid="panel-method">{{ methodText(o) }} · {{ paymentText(o) }}</dd>
             @if (o.notes) {
               <dt class="text-ink-muted">Nota de la familia</dt>
               <dd data-testid="panel-notes">{{ o.notes }}</dd>
@@ -164,7 +164,8 @@ export class StoreOrderPanel {
 
   protected readonly open = linkedSignal(() => !!this.orderId());
   protected readonly busy = signal(false);
-  protected readonly paymentMethod = PAYMENT_METHOD_LABEL;
+  /** STO-001-S16: how the buyer pays this order (an order from before the choice reads as card). */
+  protected methodText = (o: StoreOrderDetail) => PAYMENT_METHOD_LABEL[o.paymentMethod] ?? PAYMENT_METHOD_LABEL.CARD;
 
   protected readonly detail = rxResource({
     params: () => ({ id: this.orderId() }),

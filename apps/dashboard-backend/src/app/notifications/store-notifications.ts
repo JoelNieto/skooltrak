@@ -86,6 +86,50 @@ export async function notifyStoreOrderNew(db: Db, orderId: string, push?: Push):
   return school.storeManagers.length;
 }
 
+/** STO-001-S16 BR .10: the buyer cancelled their own order. In-app only, for the store's managers. */
+export const STORE_ORDER_CANCELLED_BY_BUYER = 'STORE_ORDER_CANCELLED_BY_BUYER';
+
+/**
+ * Tells each manager of the order's school that the family cancelled it, under the same gate as a new order
+ * (`notifyManagers`). In-app only: no push, no email, and the buyer isn't told of their own cancel.
+ * Returns how many managers were notified.
+ */
+export async function notifyStoreOrderCancelledByBuyer(db: Db, orderId: string): Promise<number> {
+  const order = await db.storeOrder.findUnique({
+    where: { id: orderId },
+    select: {
+      id: true,
+      number: true,
+      school: {
+        select: {
+          organizationId: true,
+          storeSettings: { select: { name: true, notifyManagers: true } },
+          storeManagers: { select: { userId: true } },
+        },
+      },
+    },
+  });
+  if (!order) return 0;
+  const { school } = order;
+  if (!school.storeSettings?.notifyManagers || school.storeManagers.length === 0) return 0;
+  const store = school.storeSettings.name.trim() || 'la tienda';
+  const link = notificationLink('/store/manage', school.organizationId);
+  for (const manager of school.storeManagers) {
+    await db.notification.create({
+      data: {
+        recipientId: manager.userId,
+        type: STORE_ORDER_CANCELLED_BY_BUYER,
+        title: `Pedido cancelado en ${store}`,
+        message: `La familia canceló el pedido ${formatOrderNumber(order.number)}.`,
+        relatedId: order.id,
+        organizationId: school.organizationId,
+        link,
+      },
+    });
+  }
+  return school.storeManagers.length;
+}
+
 type BuyerDeps = {
   push?: Push;
   /** Defaults to the shared Resend sender. */

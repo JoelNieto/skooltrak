@@ -534,7 +534,7 @@ describe('New-order notification (FR-STO-001.11)', () => {
       $transaction: jest.fn(async (fn: any) => fn(prisma)),
     };
     const service = new StoreService(prisma as never, request(parent));
-    await expect(service.checkout({ schoolId: 'SCH-A' } as never)).resolves.toMatchObject({ id: 'O9' });
+    await expect(service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD' } as never)).resolves.toMatchObject({ id: 'O9' });
     expect(prisma.storeOrder.findUnique).toHaveBeenCalled();
   });
 });

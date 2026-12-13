@@ -2,7 +2,7 @@ import { $Enums, Prisma } from '@generated/prisma';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import { localMidnight, schoolLocalTime } from '../home/home-time';
-import { STORE_TRANSITION_DENIED } from './store-access';
+import { STORE_ORDER_IN_PREPARATION, STORE_TRANSITION_DENIED } from './store-access';
 
 type Status = $Enums.StoreOrderStatus;
 
@@ -98,7 +98,10 @@ export function resolveTransition(
   }
   if (to === actions.forward) {
     if (to === 'DELIVERED') {
-      return { kind: 'forward', patch: { status: to, deliveredAt: ctx.now, deliveredById: ctx.userId } };
+      const patch: TransitionPatch = { status: to, deliveredAt: ctx.now, deliveredById: ctx.userId };
+      // STO-001-S16 BR .14: a pay-at-pickup order is paid when it's handed over.
+      if (order.paymentMethod === 'COUNTER') patch.paymentStatus = 'PAID';
+      return { kind: 'forward', patch };
     }
     if (to === 'READY') return { kind: 'forward', patch: { status: to, readyAt: ctx.now } };
     return { kind: 'forward', patch: { status: to } };
@@ -107,12 +110,30 @@ export function resolveTransition(
   if (actions.undo && (to === actions.undo || (isNew(to) && isNew(actions.undo)))) {
     const target = actions.undo;
     if (order.status === 'DELIVERED') {
-      return { kind: 'undo', patch: { status: target, deliveredAt: null, deliveredById: null } };
+      const patch: TransitionPatch = { status: target, deliveredAt: null, deliveredById: null };
+      if (order.paymentMethod === 'COUNTER') patch.paymentStatus = 'PENDING';
+      return { kind: 'undo', patch };
     }
     if (order.status === 'READY') return { kind: 'undo', patch: { status: target, readyAt: null } };
     return { kind: 'undo', patch: { status: target } };
   }
   throw denied();
+}
+
+/**
+ * STO-001-S16 BR .10: the buyer's own cancel, no reason. Only while the order is Nuevo; Preparando and Listo
+ * answer 409 "en preparación", Entregado and Cancelado the table's 409. A paid card order becomes REFUNDED (mock).
+ */
+export function resolveBuyerCancel(order: OrderForTransition, ctx: { now: Date; userId: string }): Transition {
+  if (!isNew(order.status)) {
+    if (order.status === 'PROCESSING' || order.status === 'READY') {
+      throw new ConflictException(STORE_ORDER_IN_PREPARATION);
+    }
+    throw new ConflictException(STORE_TRANSITION_DENIED);
+  }
+  const patch: TransitionPatch = { status: 'CANCELLED', cancelledAt: ctx.now, cancelledById: ctx.userId };
+  if (order.paymentStatus === 'PAID' && (order.paymentMethod ?? 'CARD') === 'CARD') patch.paymentStatus = 'REFUNDED';
+  return { kind: 'cancel', patch };
 }
 
 /** Where a `DELIVERED_TODAY`, `NEW`... stage of the board starts and ends, as a Prisma filter. */

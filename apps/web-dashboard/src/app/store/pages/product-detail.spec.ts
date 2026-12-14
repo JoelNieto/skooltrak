@@ -69,6 +69,32 @@ describe('ProductDetail (STO-001-S07)', () => {
   });
   afterEach(() => http.verify());
 
+  describe('digital product (STO-001-S10)', () => {
+    const entrada = (over: Record<string, unknown> = {}) => ({
+      ...polo,
+      name: 'Entrada E2E',
+      fulfillment: 'DIGITAL',
+      eventAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+      variants: [{ id: 'vu', label: 'Única', stock: 10 }],
+      ...over,
+    });
+
+    it('shows the badge and the date, has no size picker and can be added', async () => {
+      const f = await render(entrada());
+      expect(q(f, 'badge-digital')?.textContent).toContain('Entrada digital');
+      expect(q(f, 'product-event')?.textContent).toMatch(/\d/);
+      expect(q(f, 'sizes')).toBeNull();
+      expect(q(f, 'add-to-cart')?.disabled).toBe(false);
+    });
+
+    it('says Evento finalizado once the event has passed and cannot be added', async () => {
+      const f = await render(entrada({ eventAt: new Date(Date.now() - 86_400_000).toISOString() }));
+      expect(q(f, 'event-ended')?.textContent).toContain('Evento finalizado');
+      expect(q(f, 'event-ended')?.disabled).toBe(true);
+      expect(q(f, 'add-to-cart')).toBeNull();
+    });
+  });
+
   it('chooses the first size with stock, crosses out a sold-out size and notes the few that are left', async () => {
     const f = await render();
     expect(q(f, 'size-M')?.getAttribute('aria-checked')).toBe('true');

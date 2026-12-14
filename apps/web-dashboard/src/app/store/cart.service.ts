@@ -14,7 +14,14 @@ export type CartLine = {
   variant?: {
     label?: string | null;
     stock?: number | null;
-    product?: { name?: string; price?: number | string | null; imageUrl?: string | null } | null;
+    product?: {
+      name?: string;
+      price?: number | string | null;
+      imageUrl?: string | null;
+      /** STO-001-S10: `DIGITAL` is an event ticket. */
+      fulfillment?: 'PICKUP' | 'DIGITAL';
+      eventAt?: string | null;
+    } | null;
   } | null;
 };
 

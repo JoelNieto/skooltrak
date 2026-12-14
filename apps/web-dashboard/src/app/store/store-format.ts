@@ -218,8 +218,64 @@ export function matchesProductFilter(
 /** How an order reaches the family (STO-001-S08 BR .13). */
 export type StoreDeliveryMethodValue = 'PICKUP' | 'CLASSROOM' | 'DIGITAL';
 
+/**
+ * "Sáb 20 dic · 7:00 p. m.": the date and time of a digital product's event (STO-001-S10), in the school's time
+ * zone when it is known, the browser's otherwise.
+ */
+export function eventText(eventAt: string | Date | null | undefined, timeZone?: string | null): string {
+  if (!eventAt) return '';
+  const date = new Date(eventAt);
+  const zone = timeZone ? { timeZone } : {};
+  const day = new Intl.DateTimeFormat('es', { weekday: 'short', day: 'numeric', month: 'short', ...zone })
+    .format(date)
+    .replace(/\./g, '')
+    .replace(',', '');
+  const time = new Intl.DateTimeFormat('es', { hour: 'numeric', minute: '2-digit', hour12: true, ...zone }).format(date);
+  return `${day.charAt(0).toUpperCase()}${day.slice(1)} · ${time.replace(/\s/g, ' ')}`;
+}
+
+/** A digital product (an event ticket, STO-001-S10). */
+export function isDigitalProduct(p: { fulfillment?: string | null } | null | undefined): boolean {
+  return p?.fulfillment === 'DIGITAL';
+}
+
+/** A digital product whose event has passed: *Evento finalizado*, it can't be bought (STO-001-S10 BR .17). */
+export function isEventEnded(p: { fulfillment?: string | null; eventAt?: string | Date | null }, now: Date = new Date()): boolean {
+  return isDigitalProduct(p) && !!p.eventAt && new Date(p.eventAt).getTime() <= now.getTime();
+}
+
+/** The codes of an order's digital lines, flat. */
+export function orderTicketCodes(o: { items?: { tickets?: { code: string }[] | null }[] | null }): string[] {
+  return (o.items ?? []).flatMap((i) => (i.tickets ?? []).map((t) => t.code));
+}
+
+/** *En curso* for a digital order until its event has passed (STO-001-S10): the latest event date among its lines. */
+export function digitalEventPending(
+  o: { deliveryMethod?: StoreDeliveryMethodValue | null; items?: { product?: { eventAt?: string | null } | null }[] | null },
+  now: Date = new Date(),
+): boolean {
+  if (o.deliveryMethod !== 'DIGITAL') return false;
+  return (o.items ?? []).some((i) => !!i.product?.eventAt && new Date(i.product.eventAt).getTime() > now.getTime());
+}
+
+/** *En curso* in Mis pedidos: the school has work to do, or a delivered digital order whose event is still ahead (STO-001-S10). */
+export function isInProgress(
+  o: { status: StoreOrderStatusValue } & Parameters<typeof digitalEventPending>[0],
+  now: Date = new Date(),
+): boolean {
+  return isOpenOrder(o.status) || (o.status === 'DELIVERED' && digitalEventPending(o, now));
+}
+
 /** "En su salón · 7°A" or "Retiro en la tienda": what the buyer reads for an order's delivery. */
-export function deliveryText(o: { deliveryMethod?: StoreDeliveryMethodValue | null; classGroupName?: string | null }): string {
+export function deliveryText(o: {
+  deliveryMethod?: StoreDeliveryMethodValue | null;
+  classGroupName?: string | null;
+  items?: { product?: { eventAt?: string | null } | null }[] | null;
+}): string {
+  if (o.deliveryMethod === 'DIGITAL') {
+    const at = (o.items ?? []).map((i) => i.product?.eventAt).find((e) => !!e);
+    return at ? `Digital · ${eventText(at)}` : 'Digital';
+  }
   if (o.deliveryMethod === 'CLASSROOM') return o.classGroupName ? `En su salón · ${o.classGroupName}` : 'En su salón';
   return 'Retiro en la tienda';
 }

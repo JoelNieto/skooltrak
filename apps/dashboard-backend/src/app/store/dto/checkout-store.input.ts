@@ -33,11 +33,12 @@ export class CheckoutStoreInput {
   @IsEnum($Enums.StorePaymentMethod)
   paymentMethod?: $Enums.StorePaymentMethod;
 
-  /** STO-001-S08 BR .16: the delivery of each order, one entry per child in the cart (plus "Para mí"). */
-  @ApiProperty({ type: [CheckoutDeliveryInput] })
+  /** STO-001-S08 BR .16: the delivery of each order, one entry per child in the cart (plus "Para mí"). Optional: a tickets-only cart has none (S10), and omitting it means []. */
+  @ApiPropertyOptional({ type: [CheckoutDeliveryInput] })
+  @IsOptional()
   @IsArray()
   @ArrayMaxSize(50)
   @ValidateNested({ each: true })
   @Type(() => CheckoutDeliveryInput)
-  deliveries: CheckoutDeliveryInput[];
+  deliveries?: CheckoutDeliveryInput[];
 }

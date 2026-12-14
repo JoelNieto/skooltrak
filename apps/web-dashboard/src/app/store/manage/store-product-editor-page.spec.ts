@@ -32,6 +32,8 @@ describe('StoreProductEditorPage (STO-001-S14)', () => {
       { id: 'v-l', label: 'L', stock: 0, sortOrder: 1 },
     ],
     hasOrders: true,
+    fulfillment: 'PICKUP',
+    eventAt: null,
     visible: true,
   };
   const stats: StoreProductStats = { totalStock: 3, soldThisYear: 7, inOpenOrders: 2, openBySize: { 'v-m': 2 } };
@@ -231,6 +233,69 @@ describe('StoreProductEditorPage (STO-001-S14)', () => {
     await settle(f);
     // STO-001-S15: a new product opens on its own page so its photo can be added.
     expect(navigate).toHaveBeenCalledWith(['/store/manage', 's1', 'productos', 'p-new'], { replaceUrl: true });
+  });
+
+  describe('Producto digital (STO-001-S10)', () => {
+    const check = async (f: Fixture, id: string, on: boolean) => {
+      const box = q(f, id) as HTMLInputElement;
+      box.checked = on;
+      box.dispatchEvent(new Event('change'));
+      await settle(f);
+    };
+
+    it('the switch asks for the event date, hides the size presets and leaves only Única as Entradas disponibles', async () => {
+      const f = await render();
+      expect(q(f, 'product-event-input')).toBeNull();
+      await click(f, q(f, 'preset-slml')!);
+      await check(f, 'product-digital', true);
+      expect(q(f, 'product-event-input')).not.toBeNull();
+      expect(q(f, 'preset-slml')).toBeNull();
+      expect(q(f, 'add-size')).toBeNull();
+      expect(labels(f)).toEqual(['Única']);
+      expect(text(q(f, 'size-label-digital'))).toBe('Entradas disponibles');
+      expect(q(f, 'size-remove')).toBeNull();
+    });
+
+    it('needs the date: saving without it says so and sends nothing', async () => {
+      const f = await render();
+      await type(f, q(f, 'product-name-input')!, 'Entrada E2E');
+      await type(f, q(f, 'product-price-input')!, '5');
+      await check(f, 'product-digital', true);
+      await click(f, q(f, 'save-product')!);
+      expect(f.nativeElement.textContent).toContain('Indica la fecha del evento.');
+      http.expectNone(`${BASE}/admin/products`);
+    });
+
+    it('creates the product as digital with its date and the one Única size', async () => {
+      const f = await render();
+      await type(f, q(f, 'product-name-input')!, 'Entrada E2E');
+      await type(f, q(f, 'product-price-input')!, '5');
+      await check(f, 'product-digital', true);
+      await type(f, q(f, 'product-event-input')!, '2026-12-20T19:00');
+      await click(f, inRow(sizeRow(f, 'Única'), 'size-plus'));
+      await click(f, q(f, 'save-product')!);
+      const req = http.expectOne((r) => r.method === 'POST' && r.url === `${BASE}/admin/products`);
+      expect(req.request.body).toMatchObject({
+        fulfillment: 'DIGITAL',
+        eventAt: new Date('2026-12-20T19:00').toISOString(),
+        variants: [{ label: 'Única', sortOrder: 0, stock: 1 }],
+      });
+      req.flush({ id: 'p-new' });
+    });
+
+    it('a physical product is saved as PICKUP with no date', async () => {
+      const f = await render({ productId: 'p1' });
+      await click(f, q(f, 'save-product')!);
+      const req = http.expectOne((r) => r.method === 'PATCH');
+      expect(req.request.body).toMatchObject({ fulfillment: 'PICKUP', eventAt: null });
+      req.flush({});
+    });
+
+    it('a product with orders keeps its type: the switch is off for the user, with the reason', async () => {
+      const f = await render({ productId: 'p1' });
+      expect((q(f, 'product-digital') as HTMLInputElement).disabled).toBe(true);
+      expect(text(q(f, 'digital-locked'))).toBe('No se puede cambiar el tipo: el producto ya tiene pedidos.');
+    });
   });
 
   it('a name is required and no request is sent without one', async () => {

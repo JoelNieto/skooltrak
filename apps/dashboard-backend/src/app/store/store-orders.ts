@@ -31,6 +31,8 @@ export type OrderForTransition = {
   status: Status;
   paymentStatus: $Enums.StorePaymentStatus;
   paymentMethod?: $Enums.StorePaymentMethod;
+  /** STO-001-S10: a digital order moves with its payment, not by hand. */
+  deliveryMethod?: $Enums.StoreDeliveryMethod;
   deliveredAt: Date | null;
 };
 
@@ -56,6 +58,9 @@ export function sameSchoolDay(at: Date, now: Date, timezone: string | null | und
 /** BR .9: the one forward step, the one undo and whether it can be cancelled, from the transitions table. */
 export function orderActions(order: OrderForTransition, now: Date, timezone: string | null | undefined): OrderActions {
   const { status } = order;
+  // STO-001-S10: a digital order is delivered when its codes are issued (on payment); an unpaid one can only be
+  // cancelled while Nuevo, and a delivered one has no undo and no cancel (cancelling it comes with S20).
+  if (order.deliveryMethod === 'DIGITAL') return { forward: null, undo: null, cancel: isNew(status) };
   if (isNew(status)) return { forward: 'PROCESSING', undo: null, cancel: true };
   if (status === 'PROCESSING') {
     return { forward: 'READY', undo: order.paymentStatus === 'PAID' ? 'CONFIRMED' : 'PENDING', cancel: true };

@@ -6,7 +6,6 @@ import { catchError, distinctUntilChanged, filter, map, of, switchMap } from 'rx
 import { BuyingFor } from '../buying-for.service';
 import { CartService } from '../cart.service';
 import { StoreApiService } from '../store-api.service';
-import StoreThemeToggle from '../store-theme-toggle';
 import { StoreThemeService } from '../store-theme.service';
 import { Alert, Badge, BreadcrumbItem, Breadcrumbs, Button, Chip, EmptyState, Icon, Toast, UiRowAction, UiRowActions } from '#/ui';
 import { reopenDay } from '../store-format';
@@ -23,7 +22,6 @@ import { Storefront } from '../storefront.service';
     EmptyState,
     RouterOutlet,
     RouterLink,
-    StoreThemeToggle,
     Icon,
     UiRowActions,
   ],
@@ -40,7 +38,7 @@ import { Storefront } from '../storefront.service';
           description="Si crees que es un error, consulta con el colegio."
         />
       } @else {
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div class="flex min-w-0 flex-1 items-center gap-3">
             @if (info()?.useSchoolBranding !== false && schoolLogoUrl()) {
               <img
@@ -58,7 +56,7 @@ import { Storefront } from '../storefront.service';
               </div>
             }
             <div class="min-w-0">
-              <h1 class="truncate text-2xl font-semibold text-ink-strong">
+              <h1 class="truncate text-xl sm:text-2xl font-semibold text-ink-strong">
                 {{ storeName() ?? schoolName() ?? 'Tienda escolar' }}
               </h1>
               @if (info()?.description) {
@@ -81,13 +79,18 @@ import { Storefront } from '../storefront.service';
               }
             </div>
           </div>
-          <div class="flex flex-wrap items-center gap-2" data-testid="store-header">
-            <app-store-theme-toggle />
+          <div class="flex flex-wrap items-center gap-2 sm:shrink-0" data-testid="store-header">
             @if (canManage() || storefront.canOperate()) {
               <ui-row-actions [actions]="manageActions" triggerText="Más acciones" (action)="onMenuAction($event)" />
             }
+            @if (storefront.canBuy()) {
+              <a uiButton variant="secondary" routerLink="orders" class="max-sm:btn-sm flex-1 gap-1 sm:flex-none" data-testid="my-orders-link">
+                <ui-icon name="receipt" class="text-lg" />
+                Mis pedidos
+              </a>
+            }
             @if (!unavailable() && storefront.canBuy()) {
-              <a uiButton variant="primary" routerLink="cart" class="gap-1">
+              <a uiButton variant="primary" routerLink="cart" class="max-sm:btn-sm flex-1 gap-1 sm:flex-none">
                 <ui-icon name="shopping-cart" class="text-lg" />
                 Carrito
                 @if (cartCount() > 0) {

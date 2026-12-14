@@ -144,7 +144,9 @@ export type StoreOrderDetail = {
     quantity: number;
     unitPrice: string | number;
     variantLabel: string | null;
-    product?: { name: string } | null;
+    product?: { name: string; fulfillment?: 'PICKUP' | 'DIGITAL'; eventAt?: string | null } | null;
+    /** STO-001-S10: the ticket codes of a digital line, one per unit. */
+    tickets?: { id: string; code: string }[];
   }[];
 };
 
@@ -216,6 +218,10 @@ export type StoreProductRow = {
   variants: { id: string; label: string; stock: number; sortOrder: number }[];
   /** Has order lines: it can be hidden, not deleted. */
   hasOrders: boolean;
+  /** STO-001-S10: `DIGITAL` is an event ticket with one code per unit. */
+  fulfillment: 'PICKUP' | 'DIGITAL';
+  /** STO-001-S10: the event's date and time (ISO instant) of a digital product. */
+  eventAt: string | null;
   /** A buyer can see it: it is active and its category is none or active. */
   visible: boolean;
 };
@@ -240,6 +246,8 @@ export type StoreChild = {
 /** `GET /api/v1/store/checkout/options`: payment, the children (the "Comprando para" chips) and "Para mí". */
 export type StoreCheckoutOptionsView = {
   methods: StorePaymentMethodValue[];
+  /** STO-001-S10: the cart has a digital line, so pay at pickup isn't offered. */
+  hasDigital: boolean;
   /** STO-001-S09 BR .14: why the family account isn't offered, when the store has it on. */
   familyAccountUnavailable: string | null;
   children: StoreChild[];

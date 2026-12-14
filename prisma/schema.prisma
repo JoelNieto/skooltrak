@@ -328,6 +328,7 @@ model School {
   storeCategories          StoreCategory[]
   storeProducts            StoreProduct[]
   storeOrders              StoreOrder[]
+  storeTickets             StoreTicket[]
   /// STO-001: no row means the store is OFF.
   storeSettings            StoreSettings?
   importJobs               ImportJob[]
@@ -2315,6 +2316,12 @@ model StoreCategory {
   @@map("store_categories")
 }
 
+/// STO-001-S10: how a product reaches the buyer: picked up or delivered (PICKUP), or a digital ticket with codes (DIGITAL).
+enum StoreFulfillment {
+  PICKUP
+  DIGITAL
+}
+
 model StoreProduct {
   id             String                @id @default(cuid())
   schoolId       String
@@ -2331,6 +2338,10 @@ model StoreProduct {
   active         Boolean               @default(true)
   /// STO-001-S05 BR .18: the first time the product became visible; drives the *Nuevo* badge. Never reset by hiding.
   firstVisibleAt DateTime?
+  /// STO-001-S10 BR .17: DIGITAL products are tickets with one code per unit; they have an `eventAt`.
+  fulfillment    StoreFulfillment      @default(PICKUP)
+  /// STO-001-S10 BR .17: the event's date and time (digital products only); sales stop once it has passed.
+  eventAt        DateTime?
   createdAt      DateTime              @default(now())
   updatedAt      DateTime              @updatedAt
   variants       StoreProductVariant[]
@@ -2444,9 +2455,26 @@ model StoreOrderItem {
   variantLabel String?
   quantity     Int
   unitPrice    Decimal              @db.Decimal(12, 2)
+  /// STO-001-S10 BR .17: the ticket codes of a digital line, one per unit.
+  tickets      StoreTicket[]
 
   @@index([orderId])
   @@map("store_order_items")
+}
+
+/// STO-001-S10 BR .17: one ticket code per unit of a digital order line; unique per school.
+model StoreTicket {
+  id          String         @id @default(cuid())
+  schoolId    String
+  school      School         @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  orderItemId String
+  orderItem   StoreOrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  code        String
+  createdAt   DateTime       @default(now())
+
+  @@unique([schoolId, code])
+  @@index([orderItemId])
+  @@map("store_tickets")
 }
 
 /// MOB-002 FR .2: a phone registered for push. Devices belong to a user, not to an organization.

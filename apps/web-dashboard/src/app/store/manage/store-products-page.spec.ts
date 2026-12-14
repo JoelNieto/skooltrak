@@ -44,6 +44,8 @@ describe('StoreProductsPage (STO-001-S05)', () => {
     firstVisibleAt: null,
     variants: [{ id: `${over.id}-v`, label: 'U', stock: 20, sortOrder: 0 }],
     hasOrders: false,
+    fulfillment: 'PICKUP',
+    eventAt: null,
     visible: true,
     ...over,
   });

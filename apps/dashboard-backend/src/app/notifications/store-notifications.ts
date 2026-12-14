@@ -144,6 +144,7 @@ const BUYER_ORDER = {
   classGroupName: true,
   student: { select: { firstName: true } },
   cancelReason: true,
+  items: { select: { product: { select: { name: true } } } },
   user: { select: { id: true, email: true, name: true, firstName: true, lastName: true } },
   school: {
     select: {
@@ -163,7 +164,8 @@ async function notifyBuyer(
   compose: (o: NonNullable<Awaited<ReturnType<typeof readBuyerOrder>>>, store: string) => {
     title: string;
     message: string;
-    email: { subject: string; html: string; text?: string };
+    /** No email: the notice is in-app and push only. */
+    email?: { subject: string; html: string; text?: string };
   },
   deps: BuyerDeps,
 ): Promise<boolean> {
@@ -198,7 +200,7 @@ async function notifyBuyer(
       },
     })
     ?.catch(() => undefined);
-  if (order.user.email) {
+  if (order.user.email && email) {
     try {
       await (deps.email ?? sendEmail)({ to: order.user.email, ...email });
     } catch {
@@ -258,6 +260,29 @@ export function notifyStoreOrderReady(db: Db, orderId: string, deps: BuyerDeps =
       return { title, message, email: mail };
     },
     deps,
+  );
+}
+
+/** STO-001-S10 BR .17: the buyer's ticket codes were issued. */
+export const STORE_TICKETS_READY = 'STORE_TICKETS_READY';
+
+/**
+ * STO-001-S10: tells the buyer their ticket codes are ready: in-app and push, linking to the order (email comes
+ * with S20). Names each digital product of the order once.
+ */
+export function notifyStoreTicketsReady(db: Db, orderId: string, push?: Push): Promise<boolean> {
+  return notifyBuyer(
+    db,
+    orderId,
+    STORE_TICKETS_READY,
+    (order) => {
+      const names = [...new Set(order.items.map((i) => i.product?.name).filter((n): n is string => !!n))];
+      return {
+        title: 'Tus entradas están listas',
+        message: `Tus entradas de ${names.join(', ')} están listas.`,
+      };
+    },
+    { push },
   );
 }
 

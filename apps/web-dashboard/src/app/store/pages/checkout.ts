@@ -84,6 +84,12 @@ export const NOTE_MAX = 300;
                 }
               </fieldset>
             }
+            @for (g of digitalGroups(); track g.key) {
+              <div class="rounded-box border border-line bg-surface-0 p-3 text-sm" data-testid="checkout-digital">
+                <p class="font-semibold">{{ g.title }} · Entradas digitales</p>
+                <p class="text-ink-muted">Entrega digital: verás los códigos al confirmar.</p>
+              </div>
+            }
             <ui-field label="Nota para la tienda" [optional]="true" [hint]="note().length + ' / ' + noteMax">
               <textarea
                 uiInput
@@ -100,7 +106,11 @@ export const NOTE_MAX = 300;
                 <p class="text-sm text-ink-muted">Cargando…</p>
               } @else if (!methods().length) {
                 <div uiAlert tone="warning" data-testid="checkout-no-methods">
-                  No hay un método de pago disponible para ti en esta tienda.
+                  {{
+                    hasDigital()
+                      ? 'Las entradas digitales se pagan con tarjeta o cuenta familiar.'
+                      : 'No hay un método de pago disponible para ti en esta tienda.'
+                  }}
                 </div>
               }
               @if (familyUnavailable()) {
@@ -178,6 +188,7 @@ export default class Checkout {
         ? this.api.storeCheckoutOptions(params.schoolId)
         : of({
             methods: [],
+            hasDigital: false,
             children: [],
             familyAccountUnavailable: null,
             canBuyForMe: false,
@@ -187,6 +198,8 @@ export default class Checkout {
           } as StoreCheckoutOptionsView),
   });
   protected readonly methods = computed(() => (this.options.hasValue() ? (this.options.value().methods ?? []) : []));
+  /** STO-001-S10: the cart has a ticket, so pay at pickup isn't offered. */
+  protected readonly hasDigital = computed(() => this.cart.lines().some((l) => l.variant?.product?.fulfillment === 'DIGITAL'));
 
   /** The delivery picked for each child ("me" for "Para mí"); the default is classroom when offered, else pickup. */
   protected readonly picked = signal<Record<string, StoreDeliveryMethodValue>>({});
@@ -202,7 +215,8 @@ export default class Checkout {
       .filter(Boolean)
       .join(' ');
     const groups = new Map<string, { name: string | null; lines: CartLine[] }>();
-    for (const line of this.cart.lines()) {
+    // STO-001-S10 BR .16: the digital lines are their own order and take no delivery choice.
+    for (const line of this.cart.lines().filter((l) => l.variant?.product?.fulfillment !== 'DIGITAL')) {
       const key = line.studentId ?? FOR_ME;
       const group = groups.get(key) ?? { name: line.student?.firstName ?? null, lines: [] };
       group.lines.push(line);
@@ -229,6 +243,17 @@ export default class Checkout {
           blocked: `Retiro en la tienda no está disponible para ${key === FOR_ME ? 'ti' : (group.name ?? 'este estudiante')}`,
         };
       });
+  });
+  /** STO-001-S10: who the digital order is for, one per child (and "Para mí"). */
+  protected readonly digitalGroups = computed(() => {
+    const groups = new Map<string, string | null>();
+    for (const line of this.cart.lines()) {
+      if (line.variant?.product?.fulfillment !== 'DIGITAL') continue;
+      groups.set(line.studentId ?? FOR_ME, line.student?.firstName ?? null);
+    }
+    return [...groups.entries()]
+      .sort(([a, na], [b, nb]) => (a === FOR_ME ? 1 : b === FOR_ME ? -1 : (na ?? '').localeCompare(nb ?? '')))
+      .map(([key, name]) => ({ key, title: forText(name) }));
   });
   /** Some child has no way to receive the order: quit those lines to go on. */
   protected readonly blocked = computed(() => this.deliveries().some((g) => !g.methods.length));

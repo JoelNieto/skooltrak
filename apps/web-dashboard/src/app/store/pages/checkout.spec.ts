@@ -20,10 +20,18 @@ describe('Checkout (STO-001-S16, S08)', () => {
     quantity: 2,
     variant: { label: 'M', stock: 5, product: { name: 'Polo E2E', price: '10' } },
   });
+  const ticket = (id: string, studentId: string | null, name: string | null) => ({
+    id,
+    studentId,
+    student: studentId ? { id: studentId, firstName: name } : null,
+    quantity: 2,
+    variant: { label: 'Única', stock: 5, product: { name: 'Entrada E2E', price: '5', fulfillment: 'DIGITAL', eventAt: '2026-12-20T19:00:00Z' } },
+  });
   const ana = { id: 'ana', firstName: 'Ana', classGroupName: '7°A E2E', deliveryMethods: ['CLASSROOM', 'PICKUP'] };
   const beto = { id: 'beto', firstName: 'Beto', classGroupName: '7°A E2E', deliveryMethods: ['CLASSROOM', 'PICKUP'] };
   const options = (over: Record<string, unknown> = {}) => ({
     methods: ['CARD'],
+    hasDigital: false,
     familyAccountUnavailable: null,
     children: [ana],
     canBuyForMe: false,
@@ -98,6 +106,37 @@ describe('Checkout (STO-001-S16, S08)', () => {
     expect(el.querySelector('[data-testid="checkout-delivery-title"]')?.textContent).toContain('Para mí');
     expect(el.querySelector('[data-testid="delivery-me-CLASSROOM"]')).toBeNull();
     expect(el.querySelector('[data-testid="delivery-me-PICKUP"]')).not.toBeNull();
+  });
+
+  it('a child with a ticket and a polo gets one delivery choice for the polo and a note for the tickets (STO-001-S10)', async () => {
+    const { fixture, el } = await render({}, [line('c1', 'ana', 'Ana'), ticket('c2', 'ana', 'Ana')]);
+    expect(el.querySelectorAll('[data-testid="checkout-delivery"]')).toHaveLength(1);
+    expect(el.querySelector('[data-testid="checkout-digital"]')?.textContent).toContain('Para Ana');
+    expect(el.querySelector('[data-testid="checkout-digital"]')?.textContent).toContain('Entrega digital: verás los códigos al confirmar.');
+    submit(el).click();
+    const checkout = http.expectOne('/api/v1/store/checkout');
+    expect(checkout.request.body.deliveries).toEqual([{ studentId: 'ana', method: 'CLASSROOM' }]);
+    checkout.flush({ orders: [] });
+    await settle(fixture);
+  });
+
+  it('a cart of only tickets needs no delivery and sends none (STO-001-S10)', async () => {
+    const { fixture, el } = await render({}, [ticket('c2', 'ana', 'Ana')]);
+    expect(el.querySelector('[data-testid="checkout-delivery"]')).toBeNull();
+    expect(submit(el).disabled).toBe(false);
+    submit(el).click();
+    const checkout = http.expectOne('/api/v1/store/checkout');
+    expect(checkout.request.body.deliveries).toEqual([]);
+    checkout.flush({ orders: [] });
+    await settle(fixture);
+  });
+
+  it('says tickets are paid with card or family account when neither is offered (STO-001-S10)', async () => {
+    const { el } = await render({ methods: [], hasDigital: true }, [ticket('c2', 'ana', 'Ana')]);
+    expect(el.querySelector('[data-testid="checkout-no-methods"]')?.textContent).toContain(
+      'Las entradas digitales se pagan con tarjeta o cuenta familiar.',
+    );
+    expect(submit(el).disabled).toBe(true);
   });
 
   it('with card only offers Tarjeta, a "Pagar" button and the failed-payment switch', async () => {

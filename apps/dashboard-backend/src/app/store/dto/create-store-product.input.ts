@@ -3,6 +3,8 @@ import {
   ArrayMinSize,
   IsArray,
   IsBoolean,
+  IsDateString,
+  IsIn,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -40,6 +42,16 @@ export class CreateStoreProductInput {
     @IsOptional()
   @IsBoolean()
   active?: boolean;
+
+  /** STO-001-S10: `DIGITAL` makes the product an event ticket (needs `eventAt`, only the size Única). Default `PICKUP`. */
+  @IsOptional()
+  @IsIn(['PICKUP', 'DIGITAL'])
+  fulfillment?: 'PICKUP' | 'DIGITAL';
+
+  /** STO-001-S10: the event's date and time (ISO 8601), required for a digital product. */
+  @IsOptional()
+  @IsDateString()
+  eventAt?: string | null;
 
     @IsArray()
   @ArrayMinSize(1, { message: 'Agrega al menos una talla.' })

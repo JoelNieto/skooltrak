@@ -123,7 +123,8 @@ export class StoreOrdersColumn {
   protected articles = (o: StoreBoardOrder) => articlesText(o.itemCount);
   protected money = (o: StoreBoardOrder) => formatMoney(o.total, this.first()?.currencyCode);
   protected since = (o: StoreBoardOrder) => timeSince(o.createdAt, new Date());
-  protected deliveryTag = (o: StoreBoardOrder) => (o.deliveryMethod === 'CLASSROOM' ? 'En su salón' : 'Retiro');
+  protected deliveryTag = (o: StoreBoardOrder) =>
+    o.deliveryMethod === 'CLASSROOM' ? 'En su salón' : o.deliveryMethod === 'DIGITAL' ? 'Digital' : 'Retiro';
   protected paymentText = (o: StoreBoardOrder) => PAYMENT_STATUS_LABEL[o.paymentStatus];
   protected paymentTone = (o: StoreBoardOrder) => PAYMENT_STATUS_TONE[o.paymentStatus];
 

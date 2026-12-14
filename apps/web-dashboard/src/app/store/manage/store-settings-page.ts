@@ -83,7 +83,7 @@ const STATUS_TONE: Record<StoreStatus, BadgeTone> = {
         />
       } @else if (view(); as v) {
         <app-store-office-tabs [schoolId]="v.schoolId" current="configuracion" />
-        <div class="mx-auto flex max-w-2xl flex-col gap-6">
+        <div class="grid gap-6 xl:grid-cols-2 xl:items-start">
           <section uiCard>
             <div uiCardBody class="gap-4">
               <h2 uiCardTitle>Estado</h2>
@@ -257,7 +257,7 @@ const STATUS_TONE: Record<StoreStatus, BadgeTone> = {
             </div>
           </section>
 
-          <div class="flex justify-end">
+          <div class="flex justify-end xl:col-span-2">
             <button
               uiButton
               variant="primary"
@@ -271,7 +271,7 @@ const STATUS_TONE: Record<StoreStatus, BadgeTone> = {
           </div>
 
           @if (isAdmin()) {
-            <section uiCard>
+            <section uiCard class="xl:col-span-2">
               <div uiCardBody class="gap-3">
                 <h2 uiCardTitle>Apagar tienda</h2>
                 <p class="text-sm text-ink-muted">

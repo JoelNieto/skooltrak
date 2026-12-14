@@ -5,7 +5,13 @@ import { Inject } from '@nestjs/common';
 import { Request } from 'express';
 import { personName } from '@/shared';
 import { schoolLocalTime } from '../home/home-time';
-import { notifyStoreOrderCancelled, notifyStoreOrderCancelledByBuyer, notifyStoreOrderNew, notifyStoreOrderReady } from '../notifications/store-notifications';
+import {
+  notifyStoreOrderCancelled,
+  notifyStoreOrderCancelledByBuyer,
+  notifyStoreOrderNew,
+  notifyStoreOrderReady,
+  notifyStoreTicketsReady,
+} from '../notifications/store-notifications';
 import { cancelChargeOfOrder, CHARGE_CANCEL_REASON_BUYER, createStoreCharge } from '../finance/store-charges';
 import { StoreChargesService } from '../finance/store-charges.service';
 import { PrismaService } from '../prisma.service';
@@ -60,6 +66,14 @@ import {
   STORE_NOT_YOUR_CHILD,
 } from './store-child';
 import { isBuyable, visibleProductWhere } from './store-visibility';
+import {
+  assertEventOpen,
+  checkDigitalShape,
+  DIGITAL_PAYMENT_METHOD,
+  DIGITAL_TYPE_LOCKED,
+  isDigital,
+  issueTickets,
+} from './store-digital';
 import { randomUUID } from 'node:crypto';
 
 const variantOrder = { sortOrder: 'asc' as const };
@@ -119,6 +133,7 @@ const orderInclude = {
     include: {
       product: { include: productInclude },
       variant: true,
+      tickets: { select: { id: true, code: true }, orderBy: { code: 'asc' as const } },
     },
   },
   user: PERSON,
@@ -384,6 +399,9 @@ export class StoreService {
     // BR .20: a product with no price can be saved hidden, never shown.
     if (active && !(input.price > 0)) throw new BadRequestException(PRICE_FIRST);
     const sizes = checkSizes(input.variants);
+    // STO-001-S10 BR .17: a digital product has an event date and only the size Única.
+    const fulfillment = input.fulfillment ?? 'PICKUP';
+    const eventAt = checkDigitalShape(fulfillment, input.eventAt ? new Date(input.eventAt) : null, sizes);
     const created = await this.prisma.storeProduct.create({
       data: {
         schoolId: input.schoolId,
@@ -393,6 +411,8 @@ export class StoreService {
         price: new Prisma.Decimal(input.price),
         active,
         firstVisibleAt: active ? new Date() : null,
+        fulfillment,
+        eventAt,
         variants: {
           create: sizes.map((v) => ({ label: v.label, stock: v.stock ?? 0, sortOrder: v.sortOrder })),
         },
@@ -405,6 +425,7 @@ export class StoreService {
   async updateProduct(input: UpdateStoreProductInput) {
     const existing = await this.prisma.storeProduct.findFirst({
       where: { id: input.id, school: { organizationId: this.orgId } },
+      include: { variants: { orderBy: variantOrder } },
     });
     if (!existing) throw new NotFoundException('Producto no encontrado.');
     await this.operate(existing.schoolId);
@@ -422,6 +443,16 @@ export class StoreService {
       if (active && !(price > 0)) throw new BadRequestException(PRICE_FIRST);
     }
     const sizes = input.variants !== undefined ? checkSizes(input.variants) : null;
+    // STO-001-S10 BR .17: the type can't change once the product has orders; a digital one keeps its date and Única.
+    const fulfillment = input.fulfillment ?? existing.fulfillment;
+    if (fulfillment !== existing.fulfillment && (await this.prisma.storeOrderItem.count({ where: { productId: input.id } })) > 0) {
+      throw new ConflictException(DIGITAL_TYPE_LOCKED);
+    }
+    const eventAt = checkDigitalShape(
+      fulfillment,
+      input.eventAt !== undefined ? (input.eventAt ? new Date(input.eventAt) : null) : existing.eventAt,
+      sizes ?? existing.variants,
+    );
 
     // STO-001-S14: the product's fields and every size change are one transaction; a refused guard saves nothing.
     const updated = await this.prisma.$transaction(async (tx) => {
@@ -436,6 +467,8 @@ export class StoreService {
           // BR .18: stamped the first time it becomes visible, never reset by hiding it again.
           ...(input.active === true && !existing.firstVisibleAt ? { firstVisibleAt: new Date() } : {}),
           ...(input.categoryId !== undefined ? { categoryId: input.categoryId } : {}),
+          fulfillment,
+          eventAt,
         },
         include: productInclude,
       });
@@ -643,6 +676,8 @@ export class StoreService {
       throw new ConflictException(NOT_AVAILABLE);
     }
     await this.assertAvailable(variant.product.schoolId, true);
+    // STO-001-S10 BR .17: no tickets for an event that has passed.
+    assertEventOpen(variant.product);
     // BR .12: a guardian's line always has a child of theirs in this school; "Para mí" is for teachers and staff.
     const studentId = input.studentId ?? null;
     await assertBuyerFor(this.prisma, this.ctx, variant.product.schoolId, studentId);
@@ -797,6 +832,13 @@ export class StoreService {
     let family = false;
     let familyUnavailable: string | null = null;
     let accounts = new Map<string, string>();
+    // STO-001-S10: a cart with any digital line can't be paid at pickup.
+    const hasDigital = (
+      await this.prisma.storeCartItem.findMany({
+        where: { userId: this.ctx.userId, variant: { product: { schoolId } } },
+        select: { variant: { select: { product: { select: { fulfillment: true } } } } },
+      })
+    ).some((line) => line.variant?.product?.fulfillment === 'DIGITAL');
     if (settings.chargeToAccountEnabled && isGuardianCaller(this.ctx)) {
       const cart = await this.prisma.storeCartItem.findMany({
         where: { userId: this.ctx.userId, studentId: { not: null }, variant: { product: { schoolId } } },
@@ -814,9 +856,10 @@ export class StoreService {
       }
     }
     return {
-      methods: paymentMethodsFor(this.ctx, settings.cardEnabled, family),
+      methods: paymentMethodsFor(this.ctx, settings.cardEnabled, family, hasDigital),
       familyUnavailable,
       accounts,
+      hasDigital,
     };
   }
 
@@ -832,6 +875,7 @@ export class StoreService {
     const offered = await this.offeredMethods(schoolId, settings);
     return {
       methods: offered.methods,
+      hasDigital: offered.hasDigital,
       familyAccountUnavailable: offered.familyUnavailable,
       children: children.map((c) => ({
         id: c.id,
@@ -859,7 +903,11 @@ export class StoreService {
     const offered = await this.offeredMethods(input.schoolId, settings);
     if (!paymentMethod || !offered.methods.includes(paymentMethod)) {
       throw new ConflictException(
-        paymentMethod === 'FAMILY_ACCOUNT' && offered.familyUnavailable ? offered.familyUnavailable : STORE_NO_PAYMENT_METHOD,
+        paymentMethod === 'FAMILY_ACCOUNT' && offered.familyUnavailable
+          ? offered.familyUnavailable
+          : offered.hasDigital
+            ? DIGITAL_PAYMENT_METHOD
+            : STORE_NO_PAYMENT_METHOD,
       );
     }
     const notes = (input.notes ?? '').trim();
@@ -880,6 +928,8 @@ export class StoreService {
         throw new BadRequestException(STORE_NOT_YOUR_CHILD);
       }
     }
+    // STO-001-S10 BR .17: a line for an event that has passed (added earlier) blocks the checkout.
+    for (const line of items) assertEventOpen(line.variant.product);
     // Stock across all the lines of a size.
     const wanted = new Map<string, number>();
     for (const line of items) wanted.set(line.variantId, (wanted.get(line.variantId) ?? 0) + line.quantity);
@@ -888,23 +938,41 @@ export class StoreService {
         throw new ConflictException(`Stock insuficiente para: ${line.variant.product.name} (${line.variant.label})`);
       }
     }
-    // One order per child (and "Para mí"): children by first name, "Para mí" last.
-    const groups = new Map<string | null, typeof items>();
-    for (const line of items) groups.set(line.studentId, [...(groups.get(line.studentId) ?? []), line]);
-    const keys = [...groups.keys()].sort((a, b) => {
-      if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1;
-      return (children.get(a)?.firstName ?? '').localeCompare(children.get(b)?.firstName ?? '');
+    // BR .16 / S10 BR .16: one physical and one digital order per child (and "Para mí"): children by first name,
+    // "Para mí" last, the physical order before the digital one.
+    const groups = new Map<string, { studentId: string | null; digital: boolean; lines: typeof items }>();
+    for (const line of items) {
+      const digital = isDigital(line.variant.product);
+      const id = `${line.studentId ?? ''}|${digital ? 'D' : 'P'}`;
+      const group = groups.get(id) ?? { studentId: line.studentId, digital, lines: [] };
+      group.lines.push(line);
+      groups.set(id, group);
+    }
+    const ordered = [...groups.values()].sort((a, b) => {
+      if (a.studentId !== b.studentId) {
+        if (a.studentId === null || b.studentId === null) return a.studentId === null ? 1 : -1;
+        return (children.get(a.studentId)?.firstName ?? '').localeCompare(children.get(b.studentId)?.firstName ?? '');
+      }
+      return Number(a.digital) - Number(b.digital);
     });
+    // The delivery choice belongs to the physical order; a digital order has none.
+    const physical = new Set(ordered.filter((g) => !g.digital).map((g) => g.studentId));
     const chosen = new Map<string | null, string>();
     for (const d of input.deliveries ?? []) {
       const key = d.studentId ?? null;
-      if (chosen.has(key) || !groups.has(key)) {
+      if (chosen.has(key) || !physical.has(key)) {
         throw new BadRequestException('La entrega no corresponde a ningún pedido del carrito.');
       }
       chosen.set(key, d.method);
     }
-    const plans = keys.map((key) => {
+    const plans = ordered.map((group) => {
+      const key = group.studentId;
       const child = key ? children.get(key) : null;
+      // BR .13: every child order keeps the group the child had, pickup (and digital) included.
+      const classGroupName = child?.classGroup?.name ?? null;
+      if (group.digital) {
+        return { studentId: key, lines: group.lines, deliveryMethod: 'DIGITAL' as $Enums.StoreDeliveryMethod, classGroupName };
+      }
       const offered = child ? childDeliveryMethods(settings, child) : selfDeliveryMethods(settings);
       const method = chosen.get(key);
       if (!offered.length) throw new ConflictException(child ? noDeliveryFor(child.firstName) : STORE_NO_DELIVERY_FOR_ME);
@@ -912,13 +980,7 @@ export class StoreService {
       if (!offered.includes(method as $Enums.StoreDeliveryMethod)) {
         throw new ConflictException(child ? noDeliveryFor(child.firstName) : STORE_NO_DELIVERY_FOR_ME);
       }
-      return {
-        studentId: key,
-        lines: groups.get(key) ?? [],
-        deliveryMethod: method as $Enums.StoreDeliveryMethod,
-        // BR .13: every child order keeps the group the child had, pickup included.
-        classGroupName: child?.classGroup?.name ?? null,
-      };
+      return { studentId: key, lines: group.lines, deliveryMethod: method as $Enums.StoreDeliveryMethod, classGroupName };
     });
     // BR .15: each child's order is charged to that child's account; both are read before the transaction.
     const family =
@@ -946,6 +1008,8 @@ export class StoreService {
           new Prisma.Decimal(0),
         );
         const number = await this.nextOrderNumber(tx, input.schoolId);
+        // STO-001-S10: a digital order paid on the family account is delivered at once, with its codes.
+        const delivered = plan.deliveryMethod === 'DIGITAL' && !!family;
         created.push(
           await tx.storeOrder.create({
             data: {
@@ -957,7 +1021,8 @@ export class StoreService {
               deliveryMethod: plan.deliveryMethod,
               classGroupName: plan.classGroupName,
               total,
-              status: $Enums.StoreOrderStatus.PENDING,
+              status: delivered ? $Enums.StoreOrderStatus.DELIVERED : $Enums.StoreOrderStatus.PENDING,
+              deliveredAt: delivered ? new Date() : null,
               paymentStatus: $Enums.StorePaymentStatus.PENDING,
               paymentMethod,
               notes: notes || null,
@@ -991,6 +1056,10 @@ export class StoreService {
             dueDate: new Date(`${schoolLocalTime(order.createdAt, family.timezone).date}T00:00:00.000Z`),
             createdById: userId,
           });
+          if (delivered) {
+            await issueTickets(tx, input.schoolId, order.items);
+            created[created.length - 1] = await tx.storeOrder.findUniqueOrThrow({ where: { id: order.id }, include: orderInclude });
+          }
         }
       }
       await tx.storeCartItem.deleteMany({
@@ -998,7 +1067,10 @@ export class StoreService {
       });
       return created;
     });
-    for (const order of orders) await this.notifyNewOrder(order.id);
+    for (const order of orders) {
+      await this.notifyNewOrder(order.id);
+      if (order.deliveryMethod === 'DIGITAL' && order.status === 'DELIVERED') await this.notifyTickets(order.id);
+    }
     return { orders: await Promise.all(orders.map((order) => this.present(order, { operator: false }))) };
   }
 
@@ -1021,8 +1093,13 @@ export class StoreService {
   private async present<T extends OrderRow>(order: T, view: { operator: boolean; ownPurchase?: boolean }) {
     const { school, user, student, deliveredBy, cancelledBy, ...rest } = order;
     // BR .16: the buyer sees the code only on a READY pickup order; a classroom order has none for them.
+    // STO-001-S10: a digital order has no pickup code, for anyone.
     const code =
-      view.operator || (order.status === 'READY' && order.deliveryMethod !== 'CLASSROOM') ? order.pickupCode : null;
+      order.deliveryMethod === 'DIGITAL'
+        ? null
+        : view.operator || (order.status === 'READY' && order.deliveryMethod !== 'CLASSROOM')
+          ? order.pickupCode
+          : null;
     const items = await Promise.all(
       (rest.items ?? []).map(async (item) => (item.product ? { ...item, product: await this.withPhoto(item.product) } : item)),
     );
@@ -1057,6 +1134,15 @@ export class StoreService {
       await notifyStoreOrderNew(this.prisma as never, orderId, this.push);
     } catch (error) {
       this.logger.error(`Order ${orderId}: manager notification failed: ${(error as Error).message}`);
+    }
+  }
+
+  /** STO-001-S10: tell the buyer their codes are ready (in-app and push). A failure is logged, never raised. */
+  private async notifyTickets(orderId: string): Promise<void> {
+    try {
+      await notifyStoreTicketsReady(this.prisma as never, orderId, this.push);
+    } catch (error) {
+      this.logger.error(`Order ${orderId}: tickets notification failed: ${(error as Error).message}`);
     }
   }
 
@@ -1097,14 +1183,21 @@ export class StoreService {
     const updated = await this.prisma.$transaction(async (tx) => {
       const rows = [];
       for (const order of found) {
+        const digital = success && order.deliveryMethod === 'DIGITAL';
+        // STO-001-S10 BR .17: a paid digital order gets its codes and is delivered on the spot.
+        if (digital) await issueTickets(tx, order.schoolId, order.items);
         rows.push(
           await tx.storeOrder.update({
             where: { id: order.id },
             data: success
               ? {
                   paymentStatus: $Enums.StorePaymentStatus.PAID,
-                  // Only a new order becomes CONFIRMED; paying never moves one the school has already worked on.
-                  ...(order.status === 'PENDING' ? { status: $Enums.StoreOrderStatus.CONFIRMED } : {}),
+                  ...(digital
+                    ? { status: $Enums.StoreOrderStatus.DELIVERED, deliveredAt: new Date() }
+                    : // Only a new order becomes CONFIRMED; paying never moves one the school has already worked on.
+                      order.status === 'PENDING'
+                      ? { status: $Enums.StoreOrderStatus.CONFIRMED }
+                      : {}),
                 }
               : { paymentStatus: $Enums.StorePaymentStatus.FAILED },
             include: orderInclude,
@@ -1114,6 +1207,7 @@ export class StoreService {
       return rows;
     });
     updated.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+    if (success) for (const order of updated) if (order.deliveryMethod === 'DIGITAL') await this.notifyTickets(order.id);
     return { orders: await Promise.all(updated.map((order) => this.present(order, { operator: false }))) };
   }
 

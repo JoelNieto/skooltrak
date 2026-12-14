@@ -38,7 +38,7 @@ const TAP_SLOP = 6;
 @Directive({
   selector: '[uiSheetFooter]',
   host: {
-    class: 'ui-sheet__footer block shrink-0 border-t border-line bg-surface-0 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]',
+    class: 'ui-sheet__footer block shrink-0 border-t border-line bg-surface-1 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]',
   },
 })
 export class SheetFooter {}
@@ -160,7 +160,7 @@ export class SheetFooter {}
       width: 100%;
       max-height: 90dvh;
       overflow: hidden;
-      background: var(--ui-surface-0);
+      background: var(--ui-surface-1);
       color: var(--ui-ink);
       border-radius: var(--radius-box) var(--radius-box) 0 0;
       box-shadow: var(--ui-shadow-float);

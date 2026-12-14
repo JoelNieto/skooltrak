@@ -119,11 +119,11 @@ Code: `store`; routes `/store`, `/store/:schoolSlug`
 |---|---|---|
 | Public catalogue (categories, products, variants) | Live (redesign planned: STO-001-S07) | [STO-001](frd/STO-001-school-store-revamp.md) |
 | Cart & orders | Live (redesign planned: STO-001-S07, S08) | [STO-001](frd/STO-001-school-store-revamp.md) |
-| Store admin (products, order status) | Live (redesign planned: STO-001-S04 orders board and S13 Resumen shipped; S05 products table and S14 product editor shipped; S15 product photo upload shipped; S06 starter template shipped; S07 storefront browse shipped; S16 cart and Mis pedidos shipped; S08 buy for a child shipped; S17 board for child orders shipped; S18 printing shipped; S09 family account shipped; S19 owed tile and card switch shipped; S10 digital products ready to build, S20 after-sale proposed) | [STO-001](frd/STO-001-school-store-revamp.md) |
+| Store admin (products, order status) | Live (redesign planned: STO-001-S04 orders board and S13 Resumen shipped; S05 products table and S14 product editor shipped; S15 product photo upload shipped; S06 starter template shipped; S07 storefront browse shipped; S16 cart and Mis pedidos shipped; S08 buy for a child shipped; S17 board for child orders shipped; S18 printing shipped; S09 family account shipped; S19 owed tile and card switch shipped; S10 digital products and a store design pass in review, S20 after-sale proposed) | [STO-001](frd/STO-001-school-store-revamp.md) |
 | Store switch per school (Tiendas page, on/off, families only see open stores) | Shipped (S01) | [STO-001](frd/STO-001-school-store-revamp.md) |
 | Activation assistant, draft/open/pause, settings and link | Shipped (S02) | [STO-001](frd/STO-001-school-store-revamp.md) |
 | Store managers per school (`OPERATE_STORE`) | Shipped (S03) | [STO-001](frd/STO-001-school-store-revamp.md) |
-| Buy for a child, classroom delivery or pickup with a code, charge to the family account, digital tickets | Planned (S08–S10) | [STO-001](frd/STO-001-school-store-revamp.md) |
+| Buy for a child, classroom delivery or pickup with a code, charge to the family account, digital tickets | Shipped (S08, S09); digital tickets in review (S10) | [STO-001](frd/STO-001-school-store-revamp.md) |
 | Store in the family app | Planned (S11–S12) | [STO-001](frd/STO-001-school-store-revamp.md) |
 
 ## HOM: Home dashboards

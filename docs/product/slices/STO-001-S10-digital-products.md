@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.22 · FR-STO-001.13 (digital flag and event date in the editor) · FR-STO-001.17 (no delivery choice for digital) · BR-STO-001.16 (split physical and digital) · BR-STO-001.17 |
-| **Status** | Ready |
+| **Status** | In review |
 | **Branch** | `feat/STO-001-S10-digital-products` |
 | **Estimate** | 3 days |
 
@@ -116,8 +116,8 @@ Unit tests cover the rest:
 - **Access:** another school's tickets are never shown.
 
 ## Layers touched
-- [ ] Prisma migration `…_sto001_digital_products`.
-- [ ] Nest `store`:
+- [x] Prisma migration `…_sto001_digital_products`.
+- [x] Nest `store`:
   - the product DTOs and rules;
   - the catalog payload (`fulfillment`, `eventAt`, *Evento finalizado*);
   - the add-to-cart and checkout event check;
@@ -126,18 +126,36 @@ Unit tests cover the rest:
   - `present()` with the codes;
   - order actions for delivered digital orders;
   - the codes notice.
-- [ ] OpenAPI: `bun run openapi`.
-- [ ] Angular:
+- [x] OpenAPI: `bun run openapi`.
+- [x] Angular:
   - the editor switch, event date and *Única*-only sizes;
   - the products table tag;
   - the catalog and product-page badge, date and *Evento finalizado*;
   - checkout with the digital group and its note, and the method note;
   - codes in the confirmation, *Mis pedidos*, the order page and the panel;
   - specs.
-- [ ] e2e:
+- [x] e2e:
   - a new `store-digital.after.spec.ts` in a project `after-store-digital` that depends on `after-store-owed`, with `digital` added to the `after` project's ignore list;
   - it creates its own digital product through the admin API, so the seed doesn't change, then hides it and cancels or cleans up in `afterAll`.
-- [ ] Tests: Nest unit, Angular specs, and Playwright tagged `@FR-STO-001.22`, `@FR-STO-001.13`, `@BR-STO-001.16` and `@BR-STO-001.17`.
+- [x] Tests: Nest unit, Angular specs, and Playwright tagged `@FR-STO-001.22`, `@FR-STO-001.13`, `@BR-STO-001.16` and `@BR-STO-001.17`.
+
+## Built as decided, plus these calls taken while building:
+- **No Postgres enum for the notice.** `Notification.type` is a plain string, so the new `STORE_TICKETS_READY` type needs no migration; the migration holds only `StoreFulfillment`, the two product columns and `store_tickets`.
+- **Digital orders are not moved by hand.** For a `DIGITAL` order, `orderActions` gives no forward step and no undo; only an unpaid one in *Nuevo* can be cancelled. The codes come with payment, so a manager can't push an unpaid ticket order through to delivered without them.
+- **The family-account order is created already `DELIVERED`** (`deliveredAt` now, no `deliveredById`), in the same transaction as the charge and the codes; its `paymentStatus` stays `PENDING` like any family-account order, because the charge is what is owed.
+- **The pickup code is still stored** (the column is non-null), but a digital order never shows it, to the buyer or to the back office.
+- **Codes are drawn in batches.** `issueTickets` draws all the codes of an order, asks the school's tickets which already exist, draws again for those, then inserts with `createMany`; the unique index is the backstop (a race is possible in theory with 31^8 codes, and would fail the transaction).
+- **The event check also lives in the catalog payload**: public products carry `fulfillment`, `eventAt` and `eventEnded`. The cart's quantity change doesn't re-check the event; adding and checkout do.
+- **Delivery entries for a child with only tickets are refused** with the usual `400 La entrega no corresponde a ningún pedido del carrito.`; the checkout page sends a `deliveries` entry only for physical orders.
+- **`deliveries` is optional on checkout** (omitted means `[]`), so a tickets-only checkout can leave it out; with a physical line it is still required and a missing choice answers `400 Elige cómo recibir cada pedido.` The page still always sends the array.
+- **A past event can be saved** in the editor or the API (it is how an event is closed early, and what the e2e does); the date is only required, not checked against today.
+- **The event date is typed in the browser's time zone**, not the school's: the editor uses a `datetime-local` field and sends the instant as ISO. The catalog shows it in the viewer's zone too. Schools are in one time zone with their families, so they agree in practice.
+- **`hasDigital` on the checkout options.** `GET checkout/options` answers `hasDigital` (the cart has a ticket) so the page can show the digital-payment message instead of the generic one; OpenAPI and the generated client were regenerated for it.
+- **The buyer's notice has no email** (S20): `notifyBuyer` now takes an optional email, and the codes notice uses none. Its title is *Tus entradas están listas* and the message *Tus entradas de {producto} están listas.*, with each product named once.
+- **Store design pass from the S10 preview**: order panel padding and sections, phone header, Mis pedidos cards, order page cards, card surfaces, catalog/product/settings widths.
+- **The board's delivery tag** reads *Digital* for these orders; the filter itself stays on classroom and pickup (S20).
+- **The e2e leaves its delivered ticket orders and the family-account charge behind**, since neither can be cancelled before S20; it hides the product, puts the event back next week and restores the switches, the Polo's stock and the carts.
+- **Mis pedidos link in the store header**, found in the S10 preview; missing since S16. It shows to anyone who can buy, also with the store paused, and *Mis pedidos* has a *Volver a la tienda* link.
 
 ## Out of scope for this slice
 - **S20:**
@@ -148,6 +166,6 @@ Unit tests cover the rest:
 - The mobile store (S11, S12).
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Cross-tenant / wrong-role access refused (test)
+- [x] FRD slice table + `capabilities.md` updated

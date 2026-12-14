@@ -2470,6 +2470,8 @@ model StoreTicket {
   orderItemId String
   orderItem   StoreOrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   code        String
+  /// STO-001-S20 BR .17: when the order was cancelled and the code stopped working; codes are never deleted.
+  voidedAt    DateTime?
   createdAt   DateTime       @default(now())
 
   @@unique([schoolId, code])

@@ -12,6 +12,7 @@ jest.mock('../schools/schools.service', () => ({ SchoolsService: class {}, RESER
 jest.mock('../finance/store-charges', () => ({
   ...jest.requireActual('../finance/store-charges'),
   createStoreCharge: jest.fn(async () => ({ id: 'CH1' })),
+  cancelChargeOfOrder: jest.fn(async () => ({ credited: 0 })),
 }));
 jest.mock('../notifications/store-notifications', () => ({
   notifyStoreOrderNew: jest.fn(async () => 1),
@@ -19,11 +20,17 @@ jest.mock('../notifications/store-notifications', () => ({
   notifyStoreOrderCancelled: jest.fn(async () => true),
   notifyStoreOrderCancelledByBuyer: jest.fn(async () => 1),
   notifyStoreTicketsReady: jest.fn(async () => true),
+  notifyStoreTicketsVoided: jest.fn(async () => true),
 }));
 
 import { BadRequestException, ConflictException } from '@nestjs/common';
-import { createStoreCharge } from '../finance/store-charges';
-import { notifyStoreOrderNew, notifyStoreTicketsReady } from '../notifications/store-notifications';
+import { cancelChargeOfOrder, createStoreCharge } from '../finance/store-charges';
+import {
+  notifyStoreOrderCancelled,
+  notifyStoreOrderNew,
+  notifyStoreTicketsReady,
+  notifyStoreTicketsVoided,
+} from '../notifications/store-notifications';
 import { paymentMethodsFor } from './store-access';
 import { catalogFlags } from './store-catalog';
 import {
@@ -37,6 +44,7 @@ import {
   issueTickets,
   newTicketCode,
   TICKET_ALPHABET,
+  ticketEventAt,
 } from './store-digital';
 import { orderActions, resolveBuyerCancel, resolveTransition } from './store-orders';
 import { StoreService } from './store.service';
@@ -139,12 +147,38 @@ describe('Payment methods and order actions of digital orders (BR-STO-001.14, .1
   const base = { paymentStatus: 'PAID' as const, paymentMethod: 'CARD' as const, deliveryMethod: 'DIGITAL' as const };
   const now = new Date();
 
-  it('a delivered digital order has no undo and no cancel, even on the day', () => {
-    const order = { ...base, status: 'DELIVERED' as const, deliveredAt: now };
-    expect(orderActions(order, now, 'America/Panama')).toEqual({ forward: null, undo: null, cancel: false });
+  it('a delivered digital order has no undo or forward step, and the buyer can never cancel it', () => {
+    const order = { ...base, status: 'DELIVERED' as const, deliveredAt: now, eventAt: FUTURE };
+    expect(orderActions(order, now, 'America/Panama')).toEqual({ forward: null, undo: null, cancel: true });
     expect(() => resolveTransition(order, 'READY', { now, timezone: 'America/Panama', userId: 'u' })).toThrow(ConflictException);
-    expect(() => resolveTransition(order, 'CANCELLED', { now, timezone: null, userId: 'u', reason: 'Prueba' })).toThrow(ConflictException);
     expect(() => resolveBuyerCancel(order, { now, userId: 'u' })).toThrow(ConflictException);
+  });
+
+  it('S20: a manager can cancel a delivered ticket order only while its event is to come', () => {
+    const delivered = { ...base, status: 'DELIVERED' as const, deliveredAt: now };
+    expect(orderActions({ ...delivered, eventAt: FUTURE }, now, null).cancel).toBe(true);
+    expect(orderActions({ ...delivered, eventAt: PAST }, now, null).cancel).toBe(false);
+    expect(orderActions(delivered, now, null).cancel).toBe(false);
+    expect(orderActions({ ...delivered, status: 'CANCELLED' as const, eventAt: FUTURE }, now, null).cancel).toBe(false);
+    const ctx = { now, timezone: null, userId: 'u', reason: 'La familia no asistirá' };
+    const patch = resolveTransition({ ...delivered, eventAt: FUTURE }, 'CANCELLED', ctx).patch;
+    expect(patch).toMatchObject({ status: 'CANCELLED', cancelReason: 'La familia no asistirá', paymentStatus: 'REFUNDED' });
+    expect(() => resolveTransition({ ...delivered, eventAt: FUTURE }, 'CANCELLED', { ...ctx, reason: ' x ' })).toThrow(BadRequestException);
+    expect(() => resolveTransition({ ...delivered, eventAt: PAST }, 'CANCELLED', ctx)).toThrow(new ConflictException(DIGITAL_EVENT_PASSED));
+  });
+
+  it('S20: a delivered physical order still cannot be cancelled', () => {
+    const order = { paymentStatus: 'PAID' as const, paymentMethod: 'CARD' as const, deliveryMethod: 'PICKUP' as const, status: 'DELIVERED' as const, deliveredAt: now, eventAt: FUTURE };
+    expect(orderActions(order, now, null).cancel).toBe(false);
+    expect(() => resolveTransition(order, 'CANCELLED', { now, timezone: null, userId: 'u', reason: 'Prueba' })).toThrow(
+      new ConflictException('Cambio de estado no permitido.'),
+    );
+  });
+
+  it('S20: the event of a ticket order is the earliest of its ticket lines', () => {
+    const early = new Date(FUTURE.getTime() - 1000);
+    expect(ticketEventAt([{ product: { fulfillment: 'DIGITAL', eventAt: FUTURE } }, { product: { fulfillment: 'DIGITAL', eventAt: early } }])).toBe(early);
+    expect(ticketEventAt([{ product: { fulfillment: 'PICKUP', eventAt: null } }, {}])).toBeNull();
   });
 
   it('an unpaid digital order can still be cancelled while Nuevo, and is never moved by hand', () => {
@@ -191,12 +225,13 @@ function world(settingsOver: Row = {}) {
   let seq = 0;
   const shape = (o: Row) => ({
     ...o,
-    items: o.items.map((i: Row) => ({ ...i, product: variants[i.variantId].product, variant: variants[i.variantId], tickets: tickets.filter((t) => t.orderItemId === i.id).map(({ id, code }) => ({ id, code })) })),
+    items: o.items.map((i: Row) => ({ ...i, product: variants[i.variantId].product, variant: variants[i.variantId], tickets: tickets.filter((t) => t.orderItemId === i.id).map(({ id, code, voidedAt }) => ({ id, code, voidedAt: voidedAt ?? null })) })),
     user: null,
     student: o.studentId ? { id: o.studentId, firstName: students.find((s) => s.id === o.studentId)?.firstName } : null,
     deliveredBy: null,
     cancelledBy: null,
-    school: null,
+    school: { timezone: 'America/Panama', currencyCode: 'USD', storeSettings: null },
+    charge: null,
   });
   const prisma: any = {
     school: {
@@ -220,6 +255,10 @@ function world(settingsOver: Row = {}) {
     storeProductVariant: {
       findFirst: jest.fn(async ({ where }: any) => variants[where.id] ?? null),
       updateMany: jest.fn(async ({ where, data }: any) => {
+        if (data.stock.increment) {
+          stock[where.id] += data.stock.increment;
+          return { count: 1 };
+        }
         if (stock[where.id] < where.stock.gte) return { count: 0 };
         stock[where.id] -= data.stock.decrement;
         return { count: 1 };
@@ -234,6 +273,16 @@ function world(settingsOver: Row = {}) {
         return shape(row);
       }),
       findUniqueOrThrow: jest.fn(async ({ where }: any) => shape(orders.find((o) => o.id === where.id)!)),
+      findFirst: jest.fn(async ({ where }: any) => {
+        const o = orders.find((x) => x.id === where.id);
+        return o ? shape(o) : null;
+      }),
+      updateMany: jest.fn(async ({ where, data }: any) => {
+        const o = orders.find((x) => x.id === where.id && x.status === where.status);
+        if (!o) return { count: 0 };
+        Object.assign(o, data);
+        return { count: 1 };
+      }),
       findMany: jest.fn(async ({ where }: any) => orders.filter((o) => where.id.in.includes(o.id)).map((o) => ({ ...o, items: o.items }))),
       update: jest.fn(async ({ where, data }: any) => {
         const o = orders.find((x) => x.id === where.id)!;
@@ -242,6 +291,11 @@ function world(settingsOver: Row = {}) {
       }),
     },
     storeTicket: {
+      updateMany: jest.fn(async ({ where, data }: any) => {
+        const hit = tickets.filter((t) => t.orderItemId.startsWith(`${where.orderItem.orderId}-I`) && !t.voidedAt);
+        for (const t of hit) Object.assign(t, data);
+        return { count: hit.length };
+      }),
       findMany: jest.fn(async ({ where }: any) => tickets.filter((t) => t.schoolId === where.schoolId && where.code.in.includes(t.code)).map((t) => ({ code: t.code }))),
       createMany: jest.fn(async ({ data }: any) => {
         for (const row of data) tickets.push({ id: `T${tickets.length + 1}`, ...row });
@@ -250,13 +304,13 @@ function world(settingsOver: Row = {}) {
     $executeRaw: jest.fn(async () => 1),
     $queryRaw: jest.fn(async () => [{ orderSequence: ++seq }]),
     $transaction: jest.fn(async (fn: any) => {
-      const snapshot = { stock: { ...stock }, orders: orders.length, tickets: tickets.length, carts: carts.map((c) => ({ ...c })) };
+      const snapshot = { stock: { ...stock }, orders: orders.map((o) => ({ ...o })), tickets: tickets.map((t) => ({ ...t })), carts: carts.map((c) => ({ ...c })) };
       try {
         return await fn(prisma);
       } catch (e) {
         Object.assign(stock, snapshot.stock);
-        orders.length = snapshot.orders;
-        tickets.length = snapshot.tickets;
+        orders.splice(0, orders.length, ...snapshot.orders);
+        tickets.splice(0, tickets.length, ...snapshot.tickets);
         carts.splice(0, carts.length, ...snapshot.carts);
         throw e;
       }
@@ -508,27 +562,187 @@ describe('The product editor rules (FR-STO-001.13)', () => {
   });
 });
 
-describe('Notices (FR-STO-001.11)', () => {
-  it('tells the buyer in-app and by push that the codes are ready, linking to the order, with no email', async () => {
-    const { notifyStoreTicketsReady: real } = jest.requireActual('../notifications/store-notifications');
+describe('Cancelling a ticket order (BR-STO-001.10, .17; S20)', () => {
+  const cancel = (w: ReturnType<typeof setup>, orderId: string, reason = 'La familia no asistirá') =>
+    new StoreService(w.prisma as never, { user: adminUser } as never, { sendToUser: jest.fn() } as never, undefined, undefined as never).updateOrderStatus({
+      orderId,
+      status: 'CANCELLED',
+      reason,
+    } as never);
+
+  const paidByCard = async (w: ReturnType<typeof setup>) => {
+    w.carts.push(line('TICKET', 2, 'S-ANA'));
+    const order = (await w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD' } as never)).orders[0];
+    await w.service.processPayment({ orderIds: [order.id] } as never);
+    return order;
+  };
+  const onAccount = async (w: ReturnType<typeof setup>) => {
+    w.carts.push(line('TICKET', 2, 'S-BETO'));
+    return (await w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'FAMILY_ACCOUNT' } as never)).orders[0];
+  };
+
+  beforeEach(() => jest.clearAllMocks());
+
+  it('card: Cancelado and Reembolsado, every code voided (none deleted), the seats back on sale, the voided notice only', async () => {
+    const w = setup();
+    const order = await paidByCard(w);
+    expect(w.stock.TICKET).toBe(6);
+    const result: Row = await cancel(w, order.id);
+    expect(result).toMatchObject({ status: 'CANCELLED', paymentStatus: 'REFUNDED', cancelReason: 'La familia no asistirá' });
+    expect(w.tickets).toHaveLength(2);
+    expect(w.tickets.every((t) => t.voidedAt instanceof Date)).toBe(true);
+    expect(result.items[0].tickets.map((t: Row) => t.voidedAt)).toEqual([expect.any(Date), expect.any(Date)]);
+    expect(w.stock.TICKET).toBe(8);
+    expect(cancelChargeOfOrder).not.toHaveBeenCalled();
+    expect(notifyStoreTicketsVoided).toHaveBeenCalledWith(expect.anything(), order.id, expect.objectContaining({ credited: 0 }));
+    expect(notifyStoreOrderCancelled).not.toHaveBeenCalled();
+  });
+
+  it('family account, charge unpaid: the charge is cancelled with the order, which stays PENDING', async () => {
+    const w = setup();
+    const order = await onAccount(w);
+    const result: Row = await cancel(w, order.id, 'Cambio de planes');
+    expect(cancelChargeOfOrder).toHaveBeenCalledWith(expect.anything(), order.id, 'Cambio de planes', 'u-admin', { refundPaid: true });
+    expect(result).toMatchObject({ status: 'CANCELLED', paymentStatus: 'PENDING' });
+    expect(w.tickets.every((t) => t.voidedAt)).toBe(true);
+    expect(notifyStoreTicketsVoided).toHaveBeenCalledWith(expect.anything(), order.id, expect.objectContaining({ credited: 0 }));
+  });
+
+  it('family account, charge paid: what was paid becomes saldo a favor and the order is Reembolsado', async () => {
+    const w = setup();
+    const order = await onAccount(w);
+    (cancelChargeOfOrder as jest.Mock).mockResolvedValueOnce({ credited: 10 });
+    const result: Row = await cancel(w, order.id);
+    expect(result).toMatchObject({ status: 'CANCELLED', paymentStatus: 'REFUNDED' });
+    expect(notifyStoreTicketsVoided).toHaveBeenCalledWith(expect.anything(), order.id, expect.objectContaining({ credited: 10 }));
+  });
+
+  it('after the event it is 409 "El evento ya pasó." and nothing changes', async () => {
+    const w = setup();
+    const order = await paidByCard(w);
+    w.digital.eventAt = PAST;
+    await expect(cancel(w, order.id)).rejects.toThrow(new ConflictException(DIGITAL_EVENT_PASSED));
+    expect(w.orders[0].status).toBe('DELIVERED');
+    expect(w.tickets.some((t) => t.voidedAt)).toBe(false);
+    expect(w.stock.TICKET).toBe(6);
+    expect(notifyStoreTicketsVoided).not.toHaveBeenCalled();
+  });
+
+  it('needs a reason (400)', async () => {
+    const w = setup();
+    const order = await paidByCard(w);
+    await expect(cancel(w, order.id, ' ')).rejects.toThrow(BadRequestException);
+    expect(w.orders[0].status).toBe('DELIVERED');
+  });
+
+  it('is one transaction: a failing charge cancel leaves the order, the codes and the stock as they were', async () => {
+    const w = setup();
+    const order = await onAccount(w);
+    (cancelChargeOfOrder as jest.Mock).mockRejectedValueOnce(new ConflictException('boom'));
+    await expect(cancel(w, order.id)).rejects.toThrow('boom');
+    expect(w.orders[0].status).toBe('DELIVERED');
+    expect(w.tickets.some((t) => t.voidedAt)).toBe(false);
+    expect(w.stock.TICKET).toBe(6);
+    expect(notifyStoreTicketsVoided).not.toHaveBeenCalled();
+  });
+
+  it('an unpaid ticket order cancelled while Nuevo has no codes, so it gets the generic notice', async () => {
+    const w = setup();
+    w.carts.push(line('TICKET', 1, 'S-ANA'));
+    const order = (await w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD' } as never)).orders[0];
+    await cancel(w, order.id);
+    expect(notifyStoreTicketsVoided).not.toHaveBeenCalled();
+    expect(notifyStoreOrderCancelled).toHaveBeenCalled();
+  });
+
+  it('the manager panel gets cancel only before the event; the buyer sees no actions', async () => {
+    const w = setup();
+    const order = await paidByCard(w);
+    const admin = new StoreService(w.prisma as never, { user: adminUser } as never);
+    await expect(admin.storeOrder(order.id)).resolves.toMatchObject({ actions: { cancel: true } });
+    w.digital.eventAt = PAST;
+    await expect(admin.storeOrder(order.id)).resolves.toMatchObject({ actions: { cancel: false } });
+    await expect(w.service.storeOrder(order.id)).resolves.toMatchObject({ actions: null });
+  });
+
+  it('a teacher or the buyer (not managers) get 403, and a missing order 404', async () => {
+    const w = setup();
+    const order = await paidByCard(w);
+    const otherSchoolManager = { userId: 'u-mgr', organizationId: 'org-1', role: 'TEACHER', permissions: ['OPERATE_STORE'] };
+    for (const user of [teacherUser, parentUser, otherSchoolManager]) {
+      const service = new StoreService(w.prisma as never, { user } as never);
+      await expect(service.updateOrderStatus({ orderId: order.id, status: 'CANCELLED', reason: 'Prueba' } as never)).rejects.toThrow('No eres encargado de esta tienda.');
+    }
+    await expect(cancel(w, 'nope')).rejects.toThrow('Pedido no encontrado.');
+    expect(w.orders[0].status).toBe('DELIVERED');
+  });
+});
+
+describe('Notices (FR-STO-001.11, .22)', () => {
+  const actual = jest.requireActual('../notifications/store-notifications');
+  const tickets = (voided: boolean) => [{ code: 'ABCD2345' }, { code: 'WXYZ6789' }].map((t) => ({ ...t, voidedAt: voided ? new Date() : null }));
+  function mockDb(over: Row = {}) {
     const created: Row[] = [];
     const db: any = {
       storeOrder: {
         findUnique: jest.fn(async () => ({
           id: 'O1',
           number: 1,
-          items: [{ product: { name: 'Entrada E2E' } }, { product: { name: 'Entrada E2E' } }],
+          total: 10,
+          paymentMethod: 'CARD',
+          paymentStatus: 'REFUNDED',
+          cancelReason: 'La familia no asistirá',
+          items: [{ product: { name: 'Entrada E2E', eventAt: FUTURE }, tickets: tickets(false) }],
           user: { id: 'u-parent', email: 'a@x.test', name: 'Ángela', firstName: 'Ángela', lastName: 'P' },
-          school: { name: 'Colegio', slug: 'a', organizationId: 'org-1', storeSettings: { name: 'Tienda A' } },
+          school: { name: 'Colegio', slug: 'a', organizationId: 'org-1', timezone: 'America/Panama', currencyCode: 'USD', storeSettings: { name: 'Tienda A' } },
+          ...over,
         })),
       },
       notification: { create: jest.fn(async ({ data }: any) => created.push(data)) },
     };
-    const push = { sendToUser: jest.fn(async () => undefined) };
-    await real(db, 'O1', push);
-    expect(created).toEqual([
+    return { db, created, push: { sendToUser: jest.fn(async () => undefined) }, email: jest.fn(async () => undefined) };
+  }
+
+  it('tells the buyer in-app, by push and by email "Tus entradas de ..." with the codes', async () => {
+    const m = mockDb();
+    await actual.notifyStoreTicketsReady(m.db, 'O1', m.push, m.email);
+    expect(m.created).toEqual([
       expect.objectContaining({ recipientId: 'u-parent', type: 'STORE_TICKETS_READY', message: 'Tus entradas de Entrada E2E están listas.', relatedId: 'O1', link: expect.stringContaining('/store/a/orders/O1') }),
     ]);
-    expect(push.sendToUser).toHaveBeenCalledWith('u-parent', expect.objectContaining({ body: 'Tus entradas de Entrada E2E están listas.' }));
+    expect(m.push.sendToUser).toHaveBeenCalledWith('u-parent', expect.objectContaining({ body: 'Tus entradas de Entrada E2E están listas.' }));
+    expect(m.email).toHaveBeenCalledWith(expect.objectContaining({ to: 'a@x.test', subject: 'Tus entradas de Entrada E2E' }));
+    const html = (m.email.mock.calls[0] as unknown as [{ html: string }])[0].html;
+    expect(html).toContain('ABCD2345');
+    expect(html).toContain('WXYZ6789');
+  });
+
+  it('a failing email never undoes the in-app notice', async () => {
+    const m = mockDb();
+    m.email.mockRejectedValueOnce(new Error('smtp down'));
+    await expect(actual.notifyStoreTicketsReady(m.db, 'O1', m.push, m.email)).resolves.toBe(true);
+    expect(m.created).toHaveLength(1);
+  });
+
+  it('the voided notice (card): in-app, push and email with the reason, the codes void, and the card refund line', async () => {
+    const m = mockDb({ items: [{ product: { name: 'Entrada E2E', eventAt: FUTURE }, tickets: tickets(true) }] });
+    await actual.notifyStoreTicketsVoided(m.db, 'O1', { push: m.push, email: m.email });
+    expect(m.created).toEqual([
+      expect.objectContaining({
+        type: 'STORE_TICKETS_VOIDED',
+        title: 'Entradas anuladas · Pedido T-0001',
+        message: expect.stringContaining('Estos códigos ya no son válidos. Devolvemos $10.00 a la tarjeta.'),
+      }),
+    ]);
+    expect(m.created[0].message).toContain('La familia no asistirá');
+    expect(m.created[0].message).not.toContain('inventario');
+    expect(m.push.sendToUser).toHaveBeenCalledTimes(1);
+    expect(m.email).toHaveBeenCalledWith(expect.objectContaining({ to: 'a@x.test', subject: 'Entradas anuladas · Pedido T-0001' }));
+  });
+
+  it('the refund line by method', () => {
+    const { ticketRefundLine } = actual;
+    expect(ticketRefundLine('CARD', 'REFUNDED', 10, 0, 'USD')).toBe('Devolvemos $10.00 a la tarjeta.');
+    expect(ticketRefundLine('FAMILY_ACCOUNT', 'PENDING', 10, 0, 'USD')).toBe('Quitamos el cargo de la cuenta familiar.');
+    expect(ticketRefundLine('FAMILY_ACCOUNT', 'REFUNDED', 10, 7.5, 'USD')).toBe('$7.50 quedan como saldo a favor en la cuenta familiar.');
   });
 });

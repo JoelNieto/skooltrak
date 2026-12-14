@@ -235,7 +235,7 @@ export class StoreController {
   @ApiOperation({ summary: 'Orders board: one stage, 50 per page' })
   @ApiQuery({ name: 'stage', enum: BOARD_STAGES })
   @ApiQuery({ name: 'q', required: false })
-  @ApiQuery({ name: 'delivery', required: false, enum: ['CLASSROOM', 'PICKUP'] })
+  @ApiQuery({ name: 'delivery', required: false, enum: ['CLASSROOM', 'PICKUP', 'DIGITAL'] })
   @ApiQuery({ name: 'group', required: false })
   @ApiQuery({ name: 'skip', required: false, type: Number })
   @ApiQuery({ name: 'take', required: false, type: Number })

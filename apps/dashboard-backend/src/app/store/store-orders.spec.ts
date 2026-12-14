@@ -213,7 +213,7 @@ type Order = {
   cancelledAt: Date | null;
   cancelledById: string | null;
   cancelReason: string | null;
-  items: { id: string; variantId: string | null; variantLabel: string; quantity: number; productId: string }[];
+  items: { id: string; variantId: string | null; variantLabel: string; quantity: number; productId: string; eventAt?: Date }[];
 };
 
 const people: Record<string, { id: string; name: string | null; firstName: string; lastName: string; email: string }> = {
@@ -337,6 +337,8 @@ function world() {
     if (typeof where.classGroupName === 'string' && where.classGroupName !== o.classGroupName) return false;
     if (where.classGroupName?.not === null && o.classGroupName === null) return false;
     if (where.deliveredAt?.gte && !(o.deliveredAt && o.deliveredAt >= where.deliveredAt.gte)) return false;
+    const upcoming = where.items?.every?.product?.eventAt?.gt;
+    if (upcoming && !o.items.every((i) => i.eventAt && i.eventAt > upcoming)) return false;
     return true;
   };
   const sorted = (rows: Order[]) => [...rows].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
@@ -365,7 +367,7 @@ function world() {
       findUnique: jest.fn(async ({ where }: any) => charges.find((c) => c.storeOrderId === where.storeOrderId) ?? null),
       findUniqueOrThrow: jest.fn(async ({ where }: any) => {
         const c = charges.find((x) => x.id === where.id);
-        return { ...c, _count: { allocations: c.allocations } };
+        return { ...c, allocations: Array.from({ length: c.allocations }, (_, i) => ({ id: `al-${i}`, paymentId: `pay-${i}`, amount: 0 })) };
       }),
       update: jest.fn(async ({ where, data }: any) => Object.assign(charges.find((c) => c.id === where.id), data)),
     },
@@ -713,6 +715,30 @@ describe('Board list (FR-STO-001.10)', () => {
       expect(filtered.total).toBe(2);
       expect(await numbers(w, 'NEW', 'ana', { group: '7°A' })).toEqual([1]);
       expect((await w.service.storeOrdersAdmin('SCH-A', 'NEW', 'ana', 0, 50, { group: '7°A' })).total).toBe(1);
+    });
+
+    it('S20: delivery=DIGITAL lists unpaid ticket orders under Nuevo and, in the last column, every delivered one whose event is to come, any day', async () => {
+      const w = fill();
+      const day = 24 * 3600 * 1000;
+      const ticket = (number: number, o: Record<string, unknown> = {}) =>
+        w.add({
+          schoolId: 'SCH-A',
+          number,
+          deliveryMethod: 'DIGITAL',
+          status: 'DELIVERED',
+          deliveredAt: new Date(NOW.getTime() - 3 * day),
+          items: [{ id: `T${number}`, variantId: 'V1', variantLabel: 'Única', quantity: 2, productId: 'P2', eventAt: new Date(NOW.getTime() + 7 * day) }],
+          ...o,
+        });
+      ticket(10);
+      ticket(11, { deliveredAt: NOW });
+      ticket(12, { items: [{ id: 'T12', variantId: 'V1', variantLabel: 'Única', quantity: 1, productId: 'P2', eventAt: new Date(NOW.getTime() - day) }] });
+      ticket(13, { status: 'PENDING', deliveredAt: null });
+      expect(await numbers(w, 'DELIVERED_TODAY', undefined, { delivery: 'DIGITAL' })).toEqual([10, 11]);
+      expect(await numbers(w, 'NEW', undefined, { delivery: 'DIGITAL' })).toEqual([13]);
+      expect(await numbers(w, 'DELIVERED_TODAY', 'perez', { delivery: 'DIGITAL', group: '7°A' })).toEqual([]);
+      // Without the filter the last column is unchanged: an order delivered days ago is not in it.
+      expect(await numbers(w, 'DELIVERED_TODAY')).not.toContain(10);
     });
 
     it('a group of another school matches nothing; a wrong delivery is 400', async () => {

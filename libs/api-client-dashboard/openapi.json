@@ -15300,7 +15300,8 @@
             "schema": {
               "enum": [
                 "CLASSROOM",
-                "PICKUP"
+                "PICKUP",
+                "DIGITAL"
               ],
               "type": "string"
             }

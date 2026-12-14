@@ -1,4 +1,11 @@
-import { sendEmail, storeOrderCancelledEmail, storeOrderReadyEmail, storeReopenedEmail } from '@/auth';
+import {
+  sendEmail,
+  storeOrderCancelledEmail,
+  storeOrderReadyEmail,
+  storeReopenedEmail,
+  storeTicketsEmail,
+  storeTicketsVoidedEmail,
+} from '@/auth';
 import { buildAppLink, personName } from '@/shared';
 import { formatOrderNumber } from '../store/store-orders';
 import { PrismaService } from '../prisma.service';
@@ -144,13 +151,23 @@ const BUYER_ORDER = {
   classGroupName: true,
   student: { select: { firstName: true } },
   cancelReason: true,
-  items: { select: { product: { select: { name: true } } } },
+  total: true,
+  paymentMethod: true,
+  paymentStatus: true,
+  items: {
+    select: {
+      product: { select: { name: true, eventAt: true } },
+      tickets: { select: { code: true }, orderBy: { code: 'asc' as const } },
+    },
+  },
   user: { select: { id: true, email: true, name: true, firstName: true, lastName: true } },
   school: {
     select: {
       name: true,
       slug: true,
       organizationId: true,
+      timezone: true,
+      currencyCode: true,
       storeSettings: { select: { name: true, pickupLocation: true, pickupHours: true } },
     },
   },
@@ -266,24 +283,125 @@ export function notifyStoreOrderReady(db: Db, orderId: string, deps: BuyerDeps =
 /** STO-001-S10 BR .17: the buyer's ticket codes were issued. */
 export const STORE_TICKETS_READY = 'STORE_TICKETS_READY';
 
+/** STO-001-S20 BR .10, .17: the school cancelled the buyer's ticket order; its codes no longer work. */
+export const STORE_TICKETS_VOIDED = 'STORE_TICKETS_VOIDED';
+
+const productNames = (order: { items: { product: { name: string } | null }[] }): string[] => [
+  ...new Set(order.items.map((i) => i.product?.name).filter((n): n is string => !!n)),
+];
+
+/** "sábado, 20 de diciembre de 2026, 7:00 p. m." on the school's wall clock. */
+function eventDateText(at: Date, timezone: string | null | undefined): string {
+  return new Intl.DateTimeFormat('es', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: timezone || 'America/Panama',
+  }).format(at);
+}
+
 /**
- * STO-001-S10: tells the buyer their ticket codes are ready: in-app and push, linking to the order (email comes
- * with S20). Names each digital product of the order once.
+ * STO-001-S10 / S20 FR .22: tells the buyer their ticket codes are ready: in-app and push linking to the order, and
+ * an email "Tus entradas de {producto}" with the event date and each code printed large.
  */
-export function notifyStoreTicketsReady(db: Db, orderId: string, push?: Push): Promise<boolean> {
+export function notifyStoreTicketsReady(
+  db: Db,
+  orderId: string,
+  push?: Push,
+  email?: BuyerDeps['email'],
+): Promise<boolean> {
   return notifyBuyer(
     db,
     orderId,
     STORE_TICKETS_READY,
-    (order) => {
-      const names = [...new Set(order.items.map((i) => i.product?.name).filter((n): n is string => !!n))];
+    (order, store) => {
+      const names = productNames(order);
+      const events = order.items.map((i) => i.product?.eventAt).filter((d): d is Date => !!d);
+      const first = events.length ? new Date(Math.min(...events.map((d) => d.getTime()))) : null;
+      const mail = storeTicketsEmail({
+        buyerName: personName(order.user),
+        orderNumber: formatOrderNumber(order.number),
+        storeName: store,
+        productName: names.join(', '),
+        eventDate: first ? eventDateText(first, order.school.timezone) : null,
+        codes: order.items.flatMap((i) => i.tickets.map((t) => t.code)),
+        link: buyerLink(order),
+        schoolName: order.school.name,
+      });
       return {
         title: 'Tus entradas están listas',
         message: `Tus entradas de ${names.join(', ')} están listas.`,
+        email: mail,
       };
     },
-    { push },
+    { push, email },
   );
+}
+
+/**
+ * STO-001-S20: tells the buyer a ticket order was cancelled and its codes void: in-app, push and email, with the
+ * reason and how the money comes back. Replaces the generic cancel notice, which says the stock went back to the
+ * store. `credited` is what became saldo a favor (family account, paid).
+ */
+export function notifyStoreTicketsVoided(
+  db: Db,
+  orderId: string,
+  deps: BuyerDeps & { credited?: number } = {},
+): Promise<boolean> {
+  return notifyBuyer(
+    db,
+    orderId,
+    STORE_TICKETS_VOIDED,
+    (order, store) => {
+      const label = formatOrderNumber(order.number);
+      const reason = order.cancelReason ?? '';
+      const currency = order.school.currencyCode;
+      const refund = ticketRefundLine(
+        order.paymentMethod,
+        order.paymentStatus,
+        Number(order.total),
+        deps.credited ?? 0,
+        currency,
+      );
+      const names = productNames(order);
+      const mail = storeTicketsVoidedEmail({
+        buyerName: personName(order.user),
+        orderNumber: label,
+        storeName: store,
+        productName: names.join(', '),
+        reason,
+        refund,
+        codes: order.items.flatMap((i) => i.tickets.map((t) => t.code)),
+        link: buyerLink(order),
+        schoolName: order.school.name,
+      });
+      return {
+        title: `Entradas anuladas · Pedido ${label}`,
+        message: `${names.join(', ')}. Motivo: ${reason}. Estos códigos ya no son válidos. ${refund}`,
+        email: mail,
+      };
+    },
+    deps,
+  );
+}
+
+/** STO-001-S20: the refund line of a cancelled ticket order, by how it was paid. */
+export function ticketRefundLine(
+  method: string,
+  paymentStatus: string,
+  total: number,
+  credited: number,
+  currencyCode: string | null | undefined,
+): string {
+  if (method === 'FAMILY_ACCOUNT') {
+    return credited > 0
+      ? `${money(credited, currencyCode)} quedan como saldo a favor en la cuenta familiar.`
+      : 'Quitamos el cargo de la cuenta familiar.';
+  }
+  return paymentStatus === 'REFUNDED' ? `Devolvemos ${money(total, currencyCode)} a la tarjeta.` : 'No se hizo ningún cobro.';
 }
 
 /** STO-001-S04 FR .11: tells the buyer the order was cancelled, with the manager's reason. */

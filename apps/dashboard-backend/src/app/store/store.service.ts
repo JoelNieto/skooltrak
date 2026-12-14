@@ -11,6 +11,7 @@ import {
   notifyStoreOrderNew,
   notifyStoreOrderReady,
   notifyStoreTicketsReady,
+  notifyStoreTicketsVoided,
 } from '../notifications/store-notifications';
 import { cancelChargeOfOrder, CHARGE_CANCEL_REASON_BUYER, createStoreCharge } from '../finance/store-charges';
 import { StoreChargesService } from '../finance/store-charges.service';
@@ -73,6 +74,7 @@ import {
   DIGITAL_TYPE_LOCKED,
   isDigital,
   issueTickets,
+  ticketEventAt,
 } from './store-digital';
 import { randomUUID } from 'node:crypto';
 
@@ -133,13 +135,15 @@ const orderInclude = {
     include: {
       product: { include: productInclude },
       variant: true,
-      tickets: { select: { id: true, code: true }, orderBy: { code: 'asc' as const } },
+      tickets: { select: { id: true, code: true, voidedAt: true }, orderBy: { code: 'asc' as const } },
     },
   },
   user: PERSON,
   student: { select: { id: true, firstName: true, fatherName: true } },
   deliveredBy: PERSON,
   cancelledBy: PERSON,
+  // STO-001-S20: what was paid on the family-account charge, for the cancel dialog's refund line (managers only).
+  charge: { select: { paidAmount: true } },
   school: {
     select: {
       timezone: true,
@@ -1091,7 +1095,7 @@ export class StoreService {
    * while the order is READY; managers and admins always (`operator`). Operators also get the allowed actions.
    */
   private async present<T extends OrderRow>(order: T, view: { operator: boolean; ownPurchase?: boolean }) {
-    const { school, user, student, deliveredBy, cancelledBy, ...rest } = order;
+    const { school, user, student, deliveredBy, cancelledBy, charge, ...rest } = order;
     // BR .16: the buyer sees the code only on a READY pickup order; a classroom order has none for them.
     // STO-001-S10: a digital order has no pickup code, for anyone.
     const code =
@@ -1124,7 +1128,10 @@ export class StoreService {
             hours: school.storeSettings.pickupHours,
           }
         : null,
-      actions: view.operator ? orderActions(order, new Date(), school?.timezone) : null,
+      chargePaidAmount: view.operator && charge ? Number(charge.paidAmount) : null,
+      actions: view.operator
+        ? orderActions({ ...order, eventAt: ticketEventAt(order.items) }, new Date(), school?.timezone)
+        : null,
     };
   }
 
@@ -1143,6 +1150,15 @@ export class StoreService {
       await notifyStoreTicketsReady(this.prisma as never, orderId, this.push);
     } catch (error) {
       this.logger.error(`Order ${orderId}: tickets notification failed: ${(error as Error).message}`);
+    }
+  }
+
+  /** STO-001-S20: tell the buyer their codes were voided and how the money comes back (in-app, push, email). */
+  private async notifyTicketsVoided(orderId: string, credited: number): Promise<void> {
+    try {
+      await notifyStoreTicketsVoided(this.prisma as never, orderId, { push: this.push, credited });
+    } catch (error) {
+      this.logger.error(`Order ${orderId}: voided tickets notification failed: ${(error as Error).message}`);
     }
   }
 
@@ -1255,7 +1271,7 @@ export class StoreService {
     await this.operate(schoolId);
     if (!BOARD_STAGES.includes(stage)) throw new BadRequestException('Etapa no válida.');
     const delivery = (filters.delivery ?? '').trim();
-    if (delivery && delivery !== 'CLASSROOM' && delivery !== 'PICKUP') {
+    if (delivery && delivery !== 'CLASSROOM' && delivery !== 'PICKUP' && delivery !== 'DIGITAL') {
       throw new BadRequestException('Entrega no válida.');
     }
     const group = (filters.group ?? '').trim();
@@ -1265,7 +1281,7 @@ export class StoreService {
     });
     const where: Prisma.StoreOrderWhereInput = {
       schoolId,
-      ...stageWhere(stage, new Date(), school?.timezone),
+      ...stageWhere(stage, new Date(), school?.timezone, delivery === 'DIGITAL'),
       ...(delivery ? { deliveryMethod: delivery as $Enums.StoreDeliveryMethod } : {}),
       ...(group ? { classGroupName: group } : {}),
     };
@@ -1431,33 +1447,56 @@ export class StoreService {
         id: input.orderId,
         school: { organizationId: this.orgId },
       },
-      include: { items: true, school: { select: { timezone: true } } },
+      include: {
+        items: { include: { product: { select: { fulfillment: true, eventAt: true } } } },
+        school: { select: { timezone: true } },
+      },
     });
     if (!order) throw new NotFoundException('Pedido no encontrado.');
     await this.operate(order.schoolId);
-    const transition = resolveTransition(order, input.status, {
+    const transition = resolveTransition({ ...order, eventAt: ticketEventAt(order.items) }, input.status, {
       now: new Date(),
       timezone: order.school.timezone,
       userId: this.ctx.userId,
       reason: input.reason,
     });
-    await this.prisma.$transaction(async (tx) => {
+    const digital = order.deliveryMethod === 'DIGITAL';
+    const outcome = await this.prisma.$transaction(async (tx) => {
       // Two managers acting on the same order: the one that still finds the status it read wins.
       const { count } = await tx.storeOrder.updateMany({
         where: { id: order.id, status: order.status },
         data: transition.patch,
       });
       if (count === 0) throw new ConflictException(STORE_TRANSITION_DENIED);
+      const result = { voided: 0, credited: 0 };
       if (transition.kind === 'cancel') {
         await moveStock(tx, 'give', order.items);
-        // S09 BR .10 / .15: the unpaid charge goes with the order; a paid one blocks the cancel (409).
+        // S09 BR .10 / .15: the unpaid charge goes with the order; a paid one blocks the cancel (409), except for
+        // a ticket order (S20 BR .10), whose paid part becomes saldo a favor.
         if (order.paymentMethod === 'FAMILY_ACCOUNT') {
-          await cancelChargeOfOrder(tx, order.id, transition.patch.cancelReason as string, this.ctx.userId);
+          const refund = await cancelChargeOfOrder(tx, order.id, transition.patch.cancelReason as string, this.ctx.userId, {
+            refundPaid: digital,
+          });
+          result.credited = refund.credited;
+          if (refund.credited > 0) await tx.storeOrder.update({ where: { id: order.id }, data: { paymentStatus: 'REFUNDED' } });
+        }
+        // S20 BR .17: every code of the order stops working; none is deleted.
+        if (digital) {
+          const { count: voided } = await tx.storeTicket.updateMany({
+            where: { orderItem: { orderId: order.id }, voidedAt: null },
+            data: { voidedAt: transition.patch.cancelledAt as Date },
+          });
+          result.voided = voided;
         }
       }
+      return result;
     });
     if (transition.patch.status === 'READY') await this.notifyBuyer(order.id, 'ready');
-    if (transition.kind === 'cancel') await this.notifyBuyer(order.id, 'cancelled');
+    // S20: a cancelled ticket order with codes says the codes no longer work, not that stock went back to the store.
+    if (transition.kind === 'cancel') {
+      if (outcome.voided > 0) await this.notifyTicketsVoided(order.id, outcome.credited);
+      else await this.notifyBuyer(order.id, 'cancelled');
+    }
     return this.storeOrder(order.id);
   }
 
@@ -1506,7 +1545,8 @@ export class StoreService {
 }
 
 type OrderRow = {
-  items: { product?: { imageUrl: string | null; imageKey?: string | null } | null }[];
+  items: { product?: { imageUrl: string | null; imageKey?: string | null; fulfillment?: $Enums.StoreFulfillment | null; eventAt?: Date | null } | null }[];
+  charge?: { paidAmount: Prisma.Decimal } | null;
   number: number;
   pickupCode: string;
   status: $Enums.StoreOrderStatus;

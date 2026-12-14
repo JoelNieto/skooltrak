@@ -12,4 +12,5 @@ export type StoreControllerStoreOrdersAdminDelivery = typeof StoreControllerStor
 export const StoreControllerStoreOrdersAdminDelivery = {
   CLASSROOM: 'CLASSROOM',
   PICKUP: 'PICKUP',
+  DIGITAL: 'DIGITAL',
 } as const;

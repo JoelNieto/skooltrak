@@ -1,5 +1,11 @@
 import {
   articlesText,
+  deliveryText,
+  digitalEventPending,
+  eventText,
+  isEventEnded,
+  isInProgress,
+  orderTicketCodes,
   buyerPaymentText,
   canPayOrder,
   isChargedToAccount,
@@ -136,5 +142,43 @@ describe('store-format printing (STO-001-S18)', () => {
     expect(labelForText({ studentName: 'Beto', buyer })).toBe('Para Beto');
     expect(labelForText({ forSelf: true, buyer })).toBe('Para sí · Ángela Pérez');
     expect(labelForText({ forSelf: false, buyer })).toBe('Ángela Pérez');
+  });
+});
+
+/** STO-001-S10: digital products, their event and ticket codes. */
+describe('store-format digital products (STO-001-S10)', () => {
+  const now = new Date('2026-12-15T12:00:00Z');
+  const future = '2026-12-20T19:00:00Z';
+  const past = '2026-12-10T19:00:00Z';
+
+  it('writes the event as "Sáb 20 dic · 7:00 p. m." in a given time zone', () => {
+    expect(eventText('2026-12-20T19:00:00-05:00', 'America/Panama')).toBe('Dom 20 dic · 7:00 p. m.');
+    expect(eventText(null)).toBe('');
+  });
+
+  it('knows an event that has passed, only for digital products', () => {
+    expect(isEventEnded({ fulfillment: 'DIGITAL', eventAt: past }, now)).toBe(true);
+    expect(isEventEnded({ fulfillment: 'DIGITAL', eventAt: future }, now)).toBe(false);
+    expect(isEventEnded({ fulfillment: 'PICKUP', eventAt: past }, now)).toBe(false);
+  });
+
+  const order = (eventAt: string, status = 'DELIVERED' as const) => ({
+    status,
+    deliveryMethod: 'DIGITAL' as const,
+    items: [{ product: { eventAt } }],
+  });
+
+  it('keeps a delivered digital order En curso until its event has passed, a cancelled one never', () => {
+    expect(isInProgress(order(future), now)).toBe(true);
+    expect(isInProgress(order(past), now)).toBe(false);
+    expect(isInProgress(order(future, 'CANCELLED' as never), now)).toBe(false);
+    expect(digitalEventPending({ deliveryMethod: 'PICKUP', items: [{ product: { eventAt: future } }] }, now)).toBe(false);
+  });
+
+  it('reads Entrega as "Digital · {fecha}" and lists the codes', () => {
+    expect(deliveryText({ deliveryMethod: 'DIGITAL', items: [{ product: { eventAt: future } }] })).toMatch(/^Digital · /);
+    expect(
+      orderTicketCodes({ items: [{ tickets: [{ code: 'K7P2X9QM' }, { code: 'AB23CD45' }] }, { tickets: [] }] }),
+    ).toEqual(['K7P2X9QM', 'AB23CD45']);
   });
 });

@@ -93,6 +93,32 @@ describe('StoreOrderPanel (STO-001-S04)', () => {
     expect(byId(el, 'panel-history')?.textContent).toContain('Recibido');
   });
 
+  it('lists the ticket codes of a digital order and shows no pickup code (STO-001-S10)', async () => {
+    const { el } = await render({
+      ...order,
+      status: 'DELIVERED',
+      deliveryMethod: 'DIGITAL',
+      pickupCode: null,
+      actions: { forward: null, undo: null, cancel: false },
+      items: [
+        {
+          id: 'i1',
+          quantity: 2,
+          unitPrice: 5,
+          variantLabel: 'Única',
+          product: { name: 'Entrada E2E', fulfillment: 'DIGITAL', eventAt: '2026-12-20T19:00:00.000Z' },
+          tickets: [{ id: 't1', code: 'K7P2X9QM' }, { id: 't2', code: 'AB23CD45' }],
+        },
+      ],
+    });
+    expect(byId(el, 'panel-code')).toBeNull();
+    expect(byId(el, 'panel-delivery')?.textContent).toContain('Digital · ');
+    expect(Array.from(el.querySelectorAll('[data-testid="ticket-code-value"]')).map((c) => c.textContent)).toEqual(['K7P2X9QM', 'AB23CD45']);
+    expect(byId(el, 'action-forward')).toBeNull();
+    expect(byId(el, 'action-undo')).toBeNull();
+    expect(byId(el, 'action-cancel')).toBeNull();
+  });
+
   it('shows who it is for and the delivery of a classroom order, and the classroom hand-over action (S17)', async () => {
     const { el } = await render({
       ...order,

@@ -150,6 +150,19 @@ describe('StoreLayout (STO-001-S07)', () => {
     expect(q(f, 'reopen-subscribe')).toBeNull();
   });
 
+  it('a buyer sees Mis pedidos, also when the store is paused', async () => {
+    const open = await render();
+    expect(q(open, 'my-orders-link')?.textContent?.trim()).toBe('Mis pedidos');
+    TestBed.resetTestingModule();
+    const paused = await render({ store: { status: 'PAUSED' } });
+    expect(q(paused, 'my-orders-link')).not.toBeNull();
+  });
+
+  it('a student sees no Mis pedidos', async () => {
+    const f = await render({ canBuy: false });
+    expect(q(f, 'my-orders-link')).toBeNull();
+  });
+
   it('a student sees no cart button and no Avisarme cuando abra', async () => {
     const f = await render({ canBuy: false, store: { status: 'PAUSED' } });
     expect(Array.from(el(f).querySelectorAll('a')).some((a) => a.textContent?.includes('Carrito'))).toBe(false);

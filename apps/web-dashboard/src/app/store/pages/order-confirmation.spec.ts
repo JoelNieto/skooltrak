@@ -32,6 +32,14 @@ describe('OrderConfirmation (STO-001-S16)', () => {
     ]);
   });
 
+  it('a paid digital order has no pickup step: the codes are ready (STO-001-S10)', () => {
+    expect(nextSteps({ paymentMethod: 'CARD', paymentStatus: 'PAID', pickup, deliveryMethod: 'DIGITAL' })).toEqual([
+      'Tus entradas ya están listas: guarda los códigos.',
+      'Pagado con tarjeta.',
+    ]);
+    expect(nextSteps({ paymentMethod: 'CARD', paymentStatus: 'FAILED', pickup, deliveryMethod: 'DIGITAL' })).toEqual([]);
+  });
+
   it('a classroom order is delivered in the classroom, not picked up', () => {
     expect(nextSteps({ paymentMethod: 'CARD', paymentStatus: 'PAID', pickup, deliveryMethod: 'CLASSROOM' })).toEqual([
       'Lo entregamos en su salón cuando esté listo.',

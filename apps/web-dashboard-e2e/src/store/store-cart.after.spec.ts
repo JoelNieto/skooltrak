@@ -285,7 +285,10 @@ test.describe('Card checkout and Mis pedidos', () => {
     const stockBefore = await stockOf(request, admin);
 
     await as(browser, 'parent', async (page) => {
-      await page.goto(`/store/${slug}/orders`);
+      // The way a parent gets there: Mis pedidos in the store header, not the address.
+      await page.goto(`/store/${slug}`);
+      await page.getByTestId('my-orders-link').click();
+      await expect(page).toHaveURL(new RegExp(`/store/${slug}/orders$`));
       await page.getByTestId('order-row').filter({ hasText: order.numberLabel }).getByRole('link', { name: 'Detalle' }).click();
       await page.getByTestId('cancel-order').click();
       const dialog = page.getByRole('dialog').filter({ hasText: `¿Cancelar el pedido ${order.numberLabel}?` });

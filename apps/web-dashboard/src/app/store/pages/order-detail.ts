@@ -1,6 +1,6 @@
 import { SchoolContext } from '#/shared';
 import { DatePipe } from '@angular/common';
-import { Component, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { filter, map, switchMap } from 'rxjs';
@@ -15,15 +15,18 @@ import {
   formatMoney,
   orderForText,
   isNewOrder,
+  ORDER_STATUS_TONE,
+  orderTicketCodes,
   PAYMENT_FAILED_TEXT,
   PAYMENT_METHOD_LABEL,
   StoreOrderStatusValue,
 } from '../store-format';
-import { Alert, Badge, Button, Confirmation, Toast, UiTable } from '#/ui';
+import { StoreTickets } from '../store-tickets';
+import { Alert, Button, Card, CardBody, Confirmation, Toast, UiNum, UiStatus, UiTable } from '#/ui';
 
 @Component({
   selector: 'app-order-detail',
-  imports: [Alert, UiTable, Badge, Button, RouterLink, DatePipe],
+  imports: [Alert, Button, Card, CardBody, DatePipe, RouterLink, StoreTickets, UiNum, UiStatus, UiTable],
   template: `
     <a uiButton variant="ghost" size="sm" [routerLink]="['..']" class="mb-4">← Mis pedidos</a>
     @if (order.isLoading()) {
@@ -32,89 +35,149 @@ import { Alert, Badge, Button, Confirmation, Toast, UiTable } from '#/ui';
       <div uiAlert tone="danger">Pedido no encontrado.</div>
     } @else {
       @let o = order.value()!;
-      <div class="space-y-4">
-        <h2 class="text-xl font-semibold" data-testid="order-number">Pedido {{ o.numberLabel }}</h2>
-        <p class="text-sm text-ink-muted">{{ o.createdAt | date: 'medium' }}</p>
-        <div class="flex flex-wrap gap-2">
-          <span uiBadge data-testid="order-status">Estado: {{ statusText(o) }}</span>
-          <span uiBadge data-testid="order-for">{{ forLabel(o) }}</span>
-          <span uiBadge data-testid="order-delivery">Entrega: {{ deliveryLabel(o) }}</span>
-          <span uiBadge data-testid="order-method">Método: {{ methodText(o.paymentMethod) }}</span>
-          <span uiBadge data-testid="order-payment">Pago: {{ paymentText(o) }}</span>
-        </div>
-        @if (failedNotice() && canPay(o)) {
-          <div uiAlert tone="warning" data-testid="payment-failed">{{ failedText }}</div>
-        }
-        @if (canPay(o) || charged(o) || canCancel(o)) {
-          <div class="flex flex-wrap gap-2">
-            @if (charged(o)) {
-              <a uiButton variant="primary" [routerLink]="statementLink" data-testid="view-statement">Ver estado de cuenta</a>
-            }
-            @if (canPay(o)) {
-              <button
-                uiButton
-                variant="primary"
-                type="button"
-                data-testid="pay-order"
-                [loading]="busy() === 'pay'"
-                [disabled]="busy() !== null"
-                (click)="pay(o.id)"
-              >
-                Pagar
-              </button>
-            }
-            @if (canCancel(o)) {
-              <button
-                uiButton
-                variant="ghost"
-                type="button"
-                data-testid="cancel-order"
-                [loading]="busy() === 'cancel'"
-                [disabled]="busy() !== null"
-                (click)="cancel(o.id, o.numberLabel)"
-              >
-                Cancelar pedido
-              </button>
-            }
-          </div>
-        }
-        @if (o.notes) {
-          <p class="text-sm" data-testid="order-notes"><span class="text-ink-muted">Tu nota para la tienda:</span> {{ o.notes }}</p>
-        }
-        @if (o.status === 'READY' && o.pickupCode && o.deliveryMethod !== 'CLASSROOM') {
-          <div uiAlert tone="success" data-testid="pickup-code">
-            <div>
-              <p class="text-sm">Muestra este código en la tienda</p>
-              <p class="type-num text-2xl font-bold tracking-widest">{{ o.pickupCode }}</p>
+      <div class="flex max-w-3xl flex-col gap-4">
+        <section uiCard aria-labelledby="order-summary">
+          <div uiCardBody class="gap-4 p-4 sm:p-5">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 id="order-summary" class="text-xl font-semibold text-ink-strong" data-testid="order-number">
+                  Pedido {{ o.numberLabel }}
+                </h2>
+                <p class="text-sm text-ink-muted">
+                  {{ o.createdAt | date: 'medium' }} · <span data-testid="order-for">{{ forLabel(o) }}</span>
+                </p>
+              </div>
+              <span uiStatus [tone]="statusTone(o.status)" data-testid="order-status">{{ statusText(o) }}</span>
             </div>
-          </div>
-        }
-        @if (o.status === 'CANCELLED' && o.cancelReason) {
-          <div uiAlert tone="danger" data-testid="cancel-reason">Motivo de la cancelación: {{ o.cancelReason }}</div>
-        }
-        <table uiTable class="border border-line rounded-box">
-          <thead>
-            <tr>
-              <th>Producto</th>
-              <th>Talla</th>
-              <th>Cant.</th>
-              <th>P. unit.</th>
-              <th>Subtotal</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (it of o.items; track it.id) {
-              <tr>
-                <td>{{ it.product?.name }}</td>
-                <td>{{ it.variantLabel || '—' }}</td>
-                <td>{{ it.quantity }}</td>
-                <td>{{ formatPrice(it.unitPrice) }}</td>
-                <td>{{ formatPrice(itemLineTotal(it)) }}</td>
-              </tr>
+            @if (failedNotice() && canPay(o)) {
+              <div uiAlert tone="warning" data-testid="payment-failed">{{ failedText }}</div>
             }
-          </tbody>
-        </table>
-        <p class="text-lg font-bold">Total: {{ formatPrice(o.total) }}</p>
+            @if (o.status === 'CANCELLED' && o.cancelReason) {
+              <div uiAlert tone="danger" data-testid="cancel-reason">
+                Motivo de la cancelación: {{ o.cancelReason }}
+              </div>
+            }
+            <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+              <dt class="text-ink-muted">Entrega</dt>
+              <dd data-testid="order-delivery">{{ deliveryLabel(o) }}</dd>
+              <dt class="text-ink-muted">Método de pago</dt>
+              <dd data-testid="order-method">{{ methodText(o.paymentMethod) }}</dd>
+              <dt class="text-ink-muted">Pago</dt>
+              <dd data-testid="order-payment">{{ paymentText(o) }}</dd>
+              @if (o.notes) {
+                <dt class="text-ink-muted">Tu nota para la tienda</dt>
+                <dd data-testid="order-notes">{{ o.notes }}</dd>
+              }
+            </dl>
+            @if (canPay(o) || charged(o) || canCancel(o)) {
+              <div class="flex flex-wrap gap-2 border-t border-line pt-4">
+                @if (charged(o)) {
+                  <a uiButton variant="primary" [routerLink]="statementLink" data-testid="view-statement"
+                    >Ver estado de cuenta</a
+                  >
+                }
+                @if (canPay(o)) {
+                  <button
+                    uiButton
+                    variant="primary"
+                    type="button"
+                    data-testid="pay-order"
+                    [loading]="busy() === 'pay'"
+                    [disabled]="busy() !== null"
+                    (click)="pay(o.id)"
+                  >
+                    Pagar
+                  </button>
+                }
+                @if (canCancel(o)) {
+                  <button
+                    uiButton
+                    variant="ghost"
+                    type="button"
+                    data-testid="cancel-order"
+                    [loading]="busy() === 'cancel'"
+                    [disabled]="busy() !== null"
+                    (click)="cancel(o.id, o.numberLabel)"
+                  >
+                    Cancelar pedido
+                  </button>
+                }
+              </div>
+            }
+          </div>
+        </section>
+
+        @if (hasTickets(o)) {
+          <section uiCard aria-labelledby="order-tickets">
+            <div uiCardBody class="gap-3 p-4 sm:p-5">
+              <h3 id="order-tickets" class="text-base font-semibold text-ink-strong">Tus entradas</h3>
+              <p class="text-sm text-ink-muted">Dile uno de estos códigos a quien te reciba en la puerta.</p>
+              <app-store-tickets [items]="o.items" large />
+            </div>
+          </section>
+        }
+
+        @if (o.status === 'READY' && o.pickupCode && o.deliveryMethod !== 'CLASSROOM') {
+          <section uiCard class="border-success" data-testid="pickup-code">
+            <div uiCardBody class="gap-1 p-4 sm:p-5">
+              <p class="text-sm text-ink-muted">Muestra este código en la tienda</p>
+              <p class="type-num text-3xl font-bold tracking-widest text-ink-strong">{{ o.pickupCode }}</p>
+            </div>
+          </section>
+        }
+
+        <section uiCard aria-labelledby="order-items">
+          <h3 id="order-items" class="px-4 pt-4 text-base font-semibold text-ink-strong sm:px-5 sm:pt-5">Artículos</h3>
+          @if (compact()) {
+            <ul class="divide-y divide-line px-4 pt-2">
+              @for (it of o.items; track it.id) {
+                <li class="flex items-start justify-between gap-3 py-3 text-sm">
+                  <div class="min-w-0">
+                    <p class="font-medium text-ink-strong">{{ it.product?.name }}</p>
+                    <p class="text-ink-muted">
+                      @if (it.variantLabel) {
+                        Talla {{ it.variantLabel }} ·
+                      }
+                      {{ it.quantity }} × {{ formatPrice(it.unitPrice) }}
+                    </p>
+                  </div>
+                  <p class="type-num shrink-0 font-semibold text-ink-strong">{{ formatPrice(itemLineTotal(it)) }}</p>
+                </li>
+              }
+            </ul>
+          } @else {
+            <div class="overflow-x-auto">
+              <table uiTable>
+                <thead>
+                  <tr>
+                    <th>Producto</th>
+                    <th>Talla</th>
+                    <th uiNum>Cant.</th>
+                    <th uiNum>P. unit.</th>
+                    <th uiNum>Subtotal</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (it of o.items; track it.id) {
+                    <tr>
+                      <td>{{ it.product?.name }}</td>
+                      <td>{{ it.variantLabel || '—' }}</td>
+                      <td uiNum>{{ it.quantity }}</td>
+                      <td uiNum>{{ formatPrice(it.unitPrice) }}</td>
+                      <td uiNum>{{ formatPrice(itemLineTotal(it)) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+          <div class="flex items-center justify-between border-t border-line px-4 py-3 sm:px-5">
+            <span class="font-medium text-ink-muted">Total</span>
+            <span class="type-num text-lg font-bold text-ink-strong" data-testid="order-total">{{
+              formatPrice(o.total)
+            }}</span>
+          </div>
+        </section>
       </div>
     }
   `,
@@ -131,6 +194,18 @@ export default class OrderDetail {
   protected readonly failedText = PAYMENT_FAILED_TEXT;
   protected readonly busy = signal<'pay' | 'cancel' | null>(null);
 
+  /** Phones read the items as a list, wider screens as a table (the `sm` breakpoint); only one is rendered. */
+  protected readonly compact = (() => {
+    const mq = typeof window !== 'undefined' ? window.matchMedia?.('(max-width: 639px)') : undefined;
+    const matches = signal(mq?.matches ?? false);
+    if (mq) {
+      const onChange = (e: MediaQueryListEvent) => matches.set(e.matches);
+      mq.addEventListener('change', onChange);
+      inject(DestroyRef).onDestroy(() => mq.removeEventListener('change', onChange));
+    }
+    return matches.asReadonly();
+  })();
+
   protected order = rxResource({
     params: () => ({ id: this.id() }),
     stream: ({ params }) => this.api.storeOrder(params.id).pipe(map((o) => o ?? null)),
@@ -138,6 +213,8 @@ export default class OrderDetail {
 
   protected statusText = buyerStatusText;
   protected forLabel = orderForText;
+  protected statusTone = (s: StoreOrderStatusValue) => ORDER_STATUS_TONE[s];
+  protected hasTickets = (o: Parameters<typeof orderTicketCodes>[0]) => orderTicketCodes(o).length > 0;
   protected deliveryLabel = deliveryText;
   protected paymentText = buyerPaymentText;
   protected canPay = canPayOrder;

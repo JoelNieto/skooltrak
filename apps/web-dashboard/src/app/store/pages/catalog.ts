@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { map, of } from 'rxjs';
 import { StoreApiService } from '../store-api.service';
-import { formatMoney } from '../store-format';
+import { eventText, formatMoney } from '../store-format';
 import { StoreProductPhoto } from '../store-product-photo';
 import { Alert, Badge, Button, Card, CardBody, CardTitle, EmptyState, UiInput } from '#/ui';
 
@@ -53,19 +53,24 @@ import { Alert, Badge, Button, Card, CardBody, CardTitle, EmptyState, UiInput } 
           }
         </div>
       </div>
-      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <div class="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
         @for (p of products.value(); track p.id) {
           <a uiCard [routerLink]="['product', p.id]" class="overflow-hidden">
-            <figure class="aspect-square bg-surface-0 overflow-hidden">
-              <app-store-product-photo [src]="p.imageUrl" [alt]="p.name" iconClass="text-5xl" />
+            <figure class="aspect-[4/3] overflow-hidden bg-surface-2">
+              <app-store-product-photo [src]="p.imageUrl" [alt]="p.name" iconClass="text-4xl" />
             </figure>
-            <div uiCardBody class="p-4 gap-1">
+            <div uiCardBody class="gap-1 p-3 sm:p-4">
               <h2 uiCardTitle class="text-base line-clamp-2">{{ p.name }}</h2>
               <p class="text-lg font-semibold text-primary">{{ formatPrice(p.price) }}</p>
-              @if (p.sizeRange) {
+              @if (p.fulfillment === 'DIGITAL') {
+                <p class="text-sm text-ink-muted" data-testid="product-event">{{ eventLabel(p.eventAt) }}</p>
+                <span uiBadge tone="info" size="sm" data-testid="badge-digital">Entrada digital</span>
+              } @else if (p.sizeRange) {
                 <p class="text-sm text-ink-muted" data-testid="product-sizes">Tallas {{ p.sizeRange }}</p>
               }
-              @if (p.soldOut) {
+              @if (p.eventEnded) {
+                <span uiBadge tone="neutral" size="sm" data-testid="badge-event-ended">Evento finalizado</span>
+              } @else if (p.soldOut) {
                 <span uiBadge tone="neutral" size="sm" data-testid="badge-soldout">Agotado</span>
               } @else if (p.lowStock) {
                 <span uiBadge tone="warning" size="sm" data-testid="badge-low">Pocas unidades</span>
@@ -127,6 +132,8 @@ export default class Catalog {
         .pipe(map((rows) => (Array.isArray(rows) ? rows : [])));
     },
   });
+
+  protected eventLabel = (at: string | null) => eventText(at);
 
   protected formatPrice(price: unknown): string {
     return formatMoney(price, this.schoolContext.currencyCode());

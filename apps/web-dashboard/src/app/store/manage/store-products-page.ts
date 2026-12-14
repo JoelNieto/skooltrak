@@ -32,6 +32,7 @@ import {
   ProductFilter,
   stockLevel,
   templateToast,
+  eventText,
 } from '../store-format';
 import { StoreCategoriesSheet } from './store-categories-sheet';
 import { StoreProductPhoto } from '../store-product-photo';
@@ -132,7 +133,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
               (selectedTabChange)="setVer($event)"
             >
               @for (f of filters; track f.value) {
-                <button uiTab [value]="f.value" [attr.data-testid]="'filter-' + f.value">
+                <button uiTab class="shrink-0 whitespace-nowrap" [value]="f.value" [attr.data-testid]="'filter-' + f.value">
                   {{ f.label }} <span uiTabCount>{{ counts()[f.value] }}</span>
                 </button>
               }
@@ -150,7 +151,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
                   <span uiStatus tone="neutral" data-testid="group-hidden">Oculta</span>
                 }
               </header>
-              <ul class="divide-y divide-line rounded-lg border border-line bg-surface-0">
+              <ul class="divide-y divide-line rounded-lg border border-line bg-surface-1">
                 @for (p of g.products; track p.id) {
                   <li
                     class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3"
@@ -171,6 +172,12 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
                           <span uiStatus tone="warning">Sin precio</span>
                         }
                       </span>
+                      @if (p.fulfillment === 'DIGITAL') {
+                        <span class="flex flex-wrap items-center gap-2 text-xs text-ink-muted" data-testid="product-digital-tag">
+                          <span uiStatus tone="info">Entrada digital</span>
+                          {{ eventOf(p) }}
+                        </span>
+                      }
                       @if (p.active && !p.visible) {
                         <span class="text-xs text-ink-muted" data-testid="product-hidden-by-category">
                           No se ve: la categoría está oculta
@@ -412,6 +419,7 @@ export default class StoreProductsPage {
   }
 
   protected level = stockLevel;
+  protected eventOf = (p: StoreProductRow) => eventText(p.eventAt);
   protected productsText = (n: number) => plural(n, 'producto', 'productos');
   protected hasPrice = (p: StoreProductRow) => Number(p.price) > 0;
   protected money = (p: StoreProductRow) =>

@@ -38,6 +38,8 @@ import {
 } from './store-product-sizes';
 
 const NAME_REQUIRED = 'Escribe el nombre del producto.';
+const EVENT_REQUIRED = 'Indica la fecha del evento.';
+const DIGITAL_SIZE = 'Única';
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
 const PHOTO_INVALID = 'Sube una foto JPG, PNG o WebP.';
@@ -50,6 +52,14 @@ const PHOTO_TOO_BIG = 'La foto pesa más de 2 MB.';
  * count and no remove button. Stock is saved as a change from what the page loaded, so a sale made meanwhile
  * isn't erased. A side panel shows the totals from `GET admin/products/:id/stats`.
  */
+/** A `datetime-local` value ("2026-12-20T19:00", the browser's time zone) for an instant; '' for none. */
+function toLocalInput(at: string | null | undefined): string {
+  if (!at) return '';
+  const d = new Date(at);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 @Component({
   selector: 'app-store-product-editor-page',
   imports: [
@@ -174,6 +184,36 @@ const PHOTO_TOO_BIG = 'La foto pesa más de 2 MB.';
                       uiToggle
                       type="checkbox"
                       role="switch"
+                      data-testid="product-digital"
+                      [checked]="digital()"
+                      [disabled]="existing()?.hasOrders ?? false"
+                      (change)="setDigital($any($event.target).checked)"
+                    />
+                    Producto digital (entrada)
+                  </label>
+                  @if (existing()?.hasOrders) {
+                    <p class="-mt-2 text-xs text-ink-muted" data-testid="digital-locked">
+                      No se puede cambiar el tipo: el producto ya tiene pedidos.
+                    </p>
+                  }
+                  @if (digital()) {
+                    <ui-field label="Fecha del evento" [error]="eventError()">
+                      <input
+                        uiInput
+                        type="datetime-local"
+                        class="sm:max-w-72"
+                        data-testid="product-event-input"
+                        [ngModel]="eventLocal()"
+                        [ngModelOptions]="{ standalone: true }"
+                        (ngModelChange)="eventLocal.set($event)"
+                      />
+                    </ui-field>
+                  }
+                  <label class="flex items-center gap-3 text-sm text-ink-strong">
+                    <input
+                      uiToggle
+                      type="checkbox"
+                      role="switch"
                       data-testid="product-visible"
                       [checked]="active()"
                       (change)="active.set($any($event.target).checked)"
@@ -251,36 +291,38 @@ const PHOTO_TOO_BIG = 'La foto pesa más de 2 MB.';
 
               <section uiCard>
                 <div uiCardBody class="gap-4">
-                  <h2 uiCardTitle>Tallas e inventario</h2>
-                  <div class="flex flex-wrap items-center gap-2">
-                    <span class="text-sm font-medium text-ink-strong" id="presets-label">Agregar tallas</span>
-                    <div class="flex flex-wrap gap-2" role="group" aria-labelledby="presets-label">
-                      @for (p of presets; track p.id) {
-                        <button
-                          uiButton
-                          variant="secondary"
-                          size="sm"
-                          type="button"
-                          [attr.data-testid]="'preset-' + p.id"
-                          (click)="addPreset(p)"
-                        >
-                          {{ p.label }}
-                        </button>
-                      }
+                  <h2 uiCardTitle>{{ digital() ? 'Entradas' : 'Tallas e inventario' }}</h2>
+                  @if (!digital()) {
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="text-sm font-medium text-ink-strong" id="presets-label">Agregar tallas</span>
+                      <div class="flex flex-wrap gap-2" role="group" aria-labelledby="presets-label">
+                        @for (p of presets; track p.id) {
+                          <button
+                            uiButton
+                            variant="secondary"
+                            size="sm"
+                            type="button"
+                            [attr.data-testid]="'preset-' + p.id"
+                            (click)="addPreset(p)"
+                          >
+                            {{ p.label }}
+                          </button>
+                        }
+                      </div>
+                      <button
+                        uiButton
+                        variant="ghost"
+                        size="sm"
+                        type="button"
+                        class="ms-auto"
+                        data-testid="add-size"
+                        (click)="addSize()"
+                      >
+                        <ui-icon name="plus" />
+                        Agregar talla
+                      </button>
                     </div>
-                    <button
-                      uiButton
-                      variant="ghost"
-                      size="sm"
-                      type="button"
-                      class="ms-auto"
-                      data-testid="add-size"
-                      (click)="addSize()"
-                    >
-                      <ui-icon name="plus" />
-                      Agregar talla
-                    </button>
-                  </div>
+                  }
                   @if (sizesError(); as error) {
                     <p class="text-sm text-danger" role="alert" data-testid="sizes-error">{{ error }}</p>
                   }
@@ -291,22 +333,28 @@ const PHOTO_TOO_BIG = 'La foto pesa más de 2 MB.';
                         data-testid="size-row"
                         [attr.data-label]="r.label.trim()"
                       >
-                        <div class="flex w-32 flex-col gap-1">
-                          <input
-                            uiInput
-                            size="sm"
-                            maxlength="120"
-                            placeholder="Talla"
-                            data-testid="size-label"
-                            [attr.aria-label]="'Nombre de la talla ' + (i + 1)"
-                            [attr.aria-invalid]="rowError(r) ? 'true' : null"
-                            [value]="r.label"
-                            (input)="setLabel(r, $any($event.target).value)"
-                          />
-                          @if (rowError(r); as error) {
-                            <span class="text-xs text-danger" role="alert" data-testid="size-error">{{ error }}</span>
-                          }
-                        </div>
+                        @if (digital()) {
+                          <span class="w-32 text-sm font-medium text-ink-strong" data-testid="size-label-digital">
+                            Entradas disponibles
+                          </span>
+                        } @else {
+                          <div class="flex w-32 flex-col gap-1">
+                            <input
+                              uiInput
+                              size="sm"
+                              maxlength="120"
+                              placeholder="Talla"
+                              data-testid="size-label"
+                              [attr.aria-label]="'Nombre de la talla ' + (i + 1)"
+                              [attr.aria-invalid]="rowError(r) ? 'true' : null"
+                              [value]="r.label"
+                              (input)="setLabel(r, $any($event.target).value)"
+                            />
+                            @if (rowError(r); as error) {
+                              <span class="text-xs text-danger" role="alert" data-testid="size-error">{{ error }}</span>
+                            }
+                          </div>
+                        }
                         <div class="flex items-center gap-1.5">
                           <button
                             uiButton
@@ -329,7 +377,7 @@ const PHOTO_TOO_BIG = 'La foto pesa más de 2 MB.';
                             step="1"
                             class="w-20 text-center"
                             data-testid="size-stock"
-                            [attr.aria-label]="'Stock de la talla ' + name_(r)"
+                            [attr.aria-label]="digital() ? 'Entradas disponibles' : 'Stock de la talla ' + name_(r)"
                             [value]="r.stock"
                             (input)="typeStock(r, $any($event.target).value)"
                             (blur)="$any($event.target).value = r.stock"
@@ -363,52 +411,58 @@ const PHOTO_TOO_BIG = 'La foto pesa más de 2 MB.';
                             <span class="text-ink-muted" data-testid="size-open">{{ n }} en pedidos abiertos</span>
                           }
                         </div>
-                        <div class="flex items-center gap-1">
-                          <button
-                            uiButton
-                            variant="ghost"
-                            size="sm"
-                            iconOnly
-                            type="button"
-                            data-testid="size-up"
-                            [attr.aria-label]="'Subir la talla ' + name_(r)"
-                            [disabled]="first"
-                            (click)="move(i, -1)"
-                          >
-                            <ui-icon name="arrow-up" />
-                          </button>
-                          <button
-                            uiButton
-                            variant="ghost"
-                            size="sm"
-                            iconOnly
-                            type="button"
-                            data-testid="size-down"
-                            [attr.aria-label]="'Bajar la talla ' + name_(r)"
-                            [disabled]="last"
-                            (click)="move(i, 1)"
-                          >
-                            <ui-icon name="arrow-down" />
-                          </button>
-                          <button
-                            uiButton
-                            variant="ghost"
-                            size="sm"
-                            iconOnly
-                            type="button"
-                            data-testid="size-remove"
-                            [attr.aria-label]="
-                              openOf(r)
-                                ? 'No se puede quitar la talla ' + name_(r) + ': ' + openOf(r) + ' en pedidos abiertos'
-                                : 'Quitar la talla ' + name_(r)
-                            "
-                            [attr.title]="openOf(r) ? openOf(r) + ' en pedidos abiertos' : null"
-                            [disabled]="openOf(r) > 0"
-                            (click)="remove(r)"
-                          >
-                            <ui-icon name="trash-2" />
-                          </button>
-                        </div>
+                        @if (!digital()) {
+                          <div class="flex items-center gap-1">
+                            <button
+                              uiButton
+                              variant="ghost"
+                              size="sm"
+                              iconOnly
+                              type="button"
+                              data-testid="size-up"
+                              [attr.aria-label]="'Subir la talla ' + name_(r)"
+                              [disabled]="first"
+                              (click)="move(i, -1)"
+                            >
+                              <ui-icon name="arrow-up" />
+                            </button>
+                            <button
+                              uiButton
+                              variant="ghost"
+                              size="sm"
+                              iconOnly
+                              type="button"
+                              data-testid="size-down"
+                              [attr.aria-label]="'Bajar la talla ' + name_(r)"
+                              [disabled]="last"
+                              (click)="move(i, 1)"
+                            >
+                              <ui-icon name="arrow-down" />
+                            </button>
+                            <button
+                              uiButton
+                              variant="ghost"
+                              size="sm"
+                              iconOnly
+                              type="button"
+                              data-testid="size-remove"
+                              [attr.aria-label]="
+                                openOf(r)
+                                  ? 'No se puede quitar la talla ' +
+                                    name_(r) +
+                                    ': ' +
+                                    openOf(r) +
+                                    ' en pedidos abiertos'
+                                  : 'Quitar la talla ' + name_(r)
+                              "
+                              [attr.title]="openOf(r) ? openOf(r) + ' en pedidos abiertos' : null"
+                              [disabled]="openOf(r) > 0"
+                              (click)="remove(r)"
+                            >
+                              <ui-icon name="trash-2" />
+                            </button>
+                          </div>
+                        }
                       </li>
                     } @empty {
                       <li class="px-3 py-4 text-sm text-ink-muted" data-testid="sizes-empty">
@@ -494,6 +548,10 @@ export default class StoreProductEditorPage {
   protected readonly hasPhoto = signal(false);
   protected readonly photoBusy = signal(false);
   protected readonly active = signal(true);
+  /** STO-001-S10: a digital product (an event ticket): one size, *Única*, and an event date. */
+  protected readonly digital = signal(false);
+  /** The event's date and time as a `datetime-local` value (the browser's time zone); '' for none. */
+  protected readonly eventLocal = signal('');
   protected readonly rows = signal<SizeRow[]>([]);
   protected readonly saving = signal(false);
   /** Errors of the form show once the manager tried to save. */
@@ -551,13 +609,14 @@ export default class StoreProductEditorPage {
   protected readonly dirty = computed(() => this.hydrated() && this.serialize() !== this.initial());
   private readonly duplicates = computed(() => duplicateRows(this.rows()));
 
-  protected readonly nameError = computed(() =>
-    this.submitted() && !this.name().trim() ? NAME_REQUIRED : null,
-  );
+  protected readonly nameError = computed(() => (this.submitted() && !this.name().trim() ? NAME_REQUIRED : null));
   protected readonly priceError = computed(() => {
     const p = this.price();
     return this.submitted() && (p === null || !(p >= 0)) ? 'Escribe un precio de 0 o más.' : null;
   });
+  protected readonly eventError = computed(() =>
+    this.submitted() && this.digital() && !this.eventLocal() ? EVENT_REQUIRED : null,
+  );
   protected readonly sizesError = computed(() =>
     this.submitted() && this.rows().length === 0 ? 'Agrega al menos una talla.' : null,
   );
@@ -566,6 +625,7 @@ export default class StoreProductEditorPage {
       !this.name().trim() ||
       this.price() === null ||
       !(Number(this.price()) >= 0) ||
+      (this.digital() && !this.eventLocal()) ||
       this.rows().length === 0 ||
       this.rows().some((r) => !r.label.trim()) ||
       this.duplicates().size > 0,
@@ -594,6 +654,8 @@ export default class StoreProductEditorPage {
     this.photoUrl.set(p?.imageUrl ?? null);
     this.hasPhoto.set(p?.hasPhoto ?? false);
     this.active.set(p?.active ?? true);
+    this.digital.set(p?.fulfillment === 'DIGITAL');
+    this.eventLocal.set(toLocalInput(p?.eventAt));
     this.rows.set(
       (p?.variants ?? [])
         .slice()
@@ -611,6 +673,8 @@ export default class StoreProductEditorPage {
       this.categoryId(),
       this.price(),
       this.active(),
+      this.digital(),
+      this.eventLocal(),
       this.rows().map((r) => [r.id ?? null, r.label, r.stock]),
     ]);
   }
@@ -701,6 +765,22 @@ export default class StoreProductEditorPage {
     this.patch(r, { stock: Number.isFinite(n) ? Math.max(0, n) : 0 });
   }
 
+  /**
+   * STO-001-S10: turning *Producto digital* on leaves the product with the single size *Única* (the one it has, or a
+   * new one), the other sizes are dropped on save; turning it off keeps that size to edit.
+   */
+  protected setDigital(on: boolean): void {
+    if (this.existing()?.hasOrders) return;
+    this.digital.set(on);
+    if (!on) return;
+    this.rows.update((rows) => {
+      const unica = rows.find((r) => r.label.trim().toLowerCase() === DIGITAL_SIZE.toLowerCase());
+      return [
+        unica ? { ...unica, label: DIGITAL_SIZE } : { key: this.nextKey++, label: DIGITAL_SIZE, loaded: 0, stock: 0 },
+      ];
+    });
+  }
+
   protected addSize(): void {
     this.rows.update((rows) => [...rows, { key: this.nextKey++, label: '', loaded: 0, stock: 0 }]);
   }
@@ -762,6 +842,8 @@ export default class StoreProductEditorPage {
       description: this.description(),
       price: Number(this.price()),
       active: this.active(),
+      fulfillment: this.digital() ? 'DIGITAL' : 'PICKUP',
+      eventAt: this.digital() ? new Date(this.eventLocal()).toISOString() : null,
       variants: sizesPayload(this.rows()),
     };
     const category = this.categoryId();
@@ -779,7 +861,8 @@ export default class StoreProductEditorPage {
         this.#toast.showSuccess('Producto guardado');
         // STO-001-S15: a new product opens on its own page so its photo can be added; an edit goes back to the list.
         if (id || !saved?.id) this.leave();
-        else void this.#router.navigate(['/store/manage', this.schoolId(), 'productos', saved.id], { replaceUrl: true });
+        else
+          void this.#router.navigate(['/store/manage', this.schoolId(), 'productos', saved.id], { replaceUrl: true });
       },
       error: (e: { error?: { message?: string | string[] }; message?: string }) => {
         this.saving.set(false);

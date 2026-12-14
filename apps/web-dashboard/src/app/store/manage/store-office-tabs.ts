@@ -1,5 +1,5 @@
 import { UiTab, UiTabList, UiTabs } from '#/ui';
-import { Component, computed, inject, input } from '@angular/core';
+import { afterNextRender, Component, computed, ElementRef, inject, input } from '@angular/core';
 import { Router } from '@angular/router';
 
 export type StoreOfficeTab = 'resumen' | 'pedidos' | 'productos' | 'configuracion';
@@ -13,16 +13,24 @@ export type StoreOfficeTab = 'resumen' | 'pedidos' | 'productos' | 'configuracio
   template: `
     <div uiTabs class="mb-4">
       <div uiTabList variant="line" aria-label="Secciones de la tienda" [selectedTab]="current()" (selectedTabChange)="go($event)">
-        <button uiTab value="resumen" data-testid="tab-resumen">Resumen</button>
-        <button uiTab value="pedidos" data-testid="tab-pedidos">Pedidos</button>
-        <button uiTab value="productos" data-testid="tab-productos">Productos</button>
-        <button uiTab value="configuracion" data-testid="tab-configuracion">Configuración</button>
+        <button uiTab class="shrink-0" value="resumen" data-testid="tab-resumen">Resumen</button>
+        <button uiTab class="shrink-0" value="pedidos" data-testid="tab-pedidos">Pedidos</button>
+        <button uiTab class="shrink-0" value="productos" data-testid="tab-productos">Productos</button>
+        <button uiTab class="shrink-0" value="configuracion" data-testid="tab-configuracion">Configuración</button>
       </div>
     </div>
   `,
 })
 export class StoreOfficeTabs {
   readonly #router = inject(Router);
+  readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  constructor() {
+    // On a phone the strip scrolls; bring the current tab (Configuración is last) into view.
+    afterNextRender(() =>
+      this.#host.nativeElement.querySelector<HTMLElement>('.tab-active')?.scrollIntoView?.({ inline: 'center', block: 'nearest' }),
+    );
+  }
 
   readonly schoolId = input.required<string>();
   readonly current = input.required<StoreOfficeTab>();

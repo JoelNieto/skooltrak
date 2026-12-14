@@ -111,7 +111,11 @@ import { Alert, Button, Card, CardBody, Confirmation, Toast, UiNum, UiStatus, Ui
           <section uiCard aria-labelledby="order-tickets">
             <div uiCardBody class="gap-3 p-4 sm:p-5">
               <h3 id="order-tickets" class="text-base font-semibold text-ink-strong">Tus entradas</h3>
-              <p class="text-sm text-ink-muted">Dile uno de estos códigos a quien te reciba en la puerta.</p>
+              @if (o.status === 'CANCELLED') {
+                <p class="text-sm text-ink-muted" data-testid="tickets-void-note">Estos códigos ya no son válidos.</p>
+              } @else {
+                <p class="text-sm text-ink-muted">Dile uno de estos códigos a quien te reciba en la puerta.</p>
+              }
               <app-store-tickets [items]="o.items" large />
             </div>
           </section>

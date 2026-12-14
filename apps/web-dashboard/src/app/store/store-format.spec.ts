@@ -21,6 +21,7 @@ import {
   orderNumberLabel,
   PAYMENT_STATUS_LABEL,
   stockLevel,
+  ticketRefundText,
   timeSince,
 } from './store-format';
 
@@ -180,5 +181,26 @@ describe('store-format digital products (STO-001-S10)', () => {
     expect(
       orderTicketCodes({ items: [{ tickets: [{ code: 'K7P2X9QM' }, { code: 'AB23CD45' }] }, { tickets: [] }] }),
     ).toEqual(['K7P2X9QM', 'AB23CD45']);
+  });
+});
+
+/** STO-001-S20 BR .10: the refund line of cancelling a ticket order. */
+describe('ticketRefundText (STO-001-S20)', () => {
+  const base = { total: 10, currencyCode: 'USD' };
+  it('card, paid: the total goes back to the card', () => {
+    expect(ticketRefundText({ ...base, paymentMethod: 'CARD', paymentStatus: 'PAID' })).toBe(`Devolvemos ${formatMoney(10, 'USD')} a la tarjeta.`);
+  });
+  it('family account, unpaid charge: it is removed', () => {
+    expect(ticketRefundText({ ...base, paymentMethod: 'FAMILY_ACCOUNT', paymentStatus: 'PENDING', chargePaidAmount: 0 })).toBe(
+      'Quitamos el cargo de la cuenta familiar.',
+    );
+  });
+  it('family account, paid in full or in part: what was paid becomes saldo a favor', () => {
+    expect(ticketRefundText({ ...base, paymentMethod: 'FAMILY_ACCOUNT', paymentStatus: 'PAID', chargePaidAmount: 10 })).toBe(
+      `${formatMoney(10, 'USD')} quedan como saldo a favor en la cuenta familiar.`,
+    );
+    expect(ticketRefundText({ ...base, paymentMethod: 'FAMILY_ACCOUNT', paymentStatus: 'PENDING', chargePaidAmount: 4 })).toBe(
+      `${formatMoney(4, 'USD')} quedan como saldo a favor en la cuenta familiar.`,
+    );
   });
 });

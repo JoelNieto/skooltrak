@@ -107,7 +107,7 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['chromium'],
       testMatch: /\.after\.spec\.ts$/,
-      testIgnore: [/\/mobile\//, /assignment-(channels|keys|mentions|suggestions)\.after\.spec\.ts$/, /(formatted-text|post-composer|reply-composer|channels-list|attention-panel|channel-page|family-channel-posts|admin-channel-posts|channel-members|forms-editor)\.after\.spec\.ts$/, /finance-(payments|checkout|void)\.after\.spec\.ts$/, /store-(managers|orders|summary|products|editor|photos|template|storefront|cart|child|board|print|family|owed|digital)\.after\.spec\.ts$/],
+      testIgnore: [/\/mobile\//, /assignment-(channels|keys|mentions|suggestions)\.after\.spec\.ts$/, /(formatted-text|post-composer|reply-composer|channels-list|attention-panel|channel-page|family-channel-posts|admin-channel-posts|channel-members|forms-editor)\.after\.spec\.ts$/, /finance-(payments|checkout|void)\.after\.spec\.ts$/, /store-(managers|orders|summary|products|editor|photos|template|storefront|cart|child|board|print|family|owed|digital|digital-cancel)\.after\.spec\.ts$/],
     },
     // STO-001-S03 adds managers to "Colegio E2E" and a parent order there, so it runs once `after` is done:
     // `store-activation.after.spec.ts` (STO-001-S02, in `after`) renames, pauses and resets the same store, and
@@ -228,14 +228,23 @@ export default defineConfig({
       testMatch: /store-owed\.after\.spec\.ts$/,
     },
     // STO-001-S10 creates its own digital product ("Entrada E2E") through the admin API, buys tickets for Ana and Beto
-    // (card, then the family account), moves the event to the past and hides the product at the end. Delivered
-    // ticket orders can't be cancelled until S20, so they stay; it runs last of the store chain and restores the
-    // switches, the Polo's stock and the carts in `afterAll`.
+    // (card, then the family account), moves the event to the past and hides the product at the end. The delivered
+    // ticket orders stay for `after-store-digital-cancel` (S20); it restores the switches, the Polo's stock and the
+    // carts in `afterAll`.
     {
       name: 'after-store-digital',
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['after-store-owed'],
       testMatch: /store-digital\.after\.spec\.ts$/,
+    },
+    // STO-001-S20 cancels the ticket orders `after-store-digital` leaves behind (card, then family account), sets up a
+    // paid family-account charge to see saldo a favor, and checks the board's Digital filter and the emails. The
+    // product stays hidden with the event next week; it voids the front-desk payment and restores the switches.
+    {
+      name: 'after-store-digital-cancel',
+      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['after-store-digital'],
+      testMatch: /store-digital-cancel\.after\.spec\.ts$/,
     },
     // COM-003-S02 creates assignment Q&A channels on the teacher's course, which the course page's
     // Canales tab counts (ACA-001 FR .29); it runs once `after` is done so those counts stay stable.

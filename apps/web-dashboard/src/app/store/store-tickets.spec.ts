@@ -22,4 +22,22 @@ describe('StoreTickets (STO-001-S10)', () => {
   it('renders nothing for an order without codes', () => {
     expect(render([{ id: 'i1', product: { name: 'Polo' } }]).querySelector('[data-testid="ticket-codes"]')).toBeNull();
   });
+
+  it('S20: a voided code is struck through and tagged Anulada, in both sizes', () => {
+    const items = [
+      { id: 'i1', product: { name: 'Entrada' }, tickets: [{ id: 't1', code: 'K7P2X9QM', voidedAt: '2026-12-14T10:00:00Z' }, { id: 't2', code: 'AB23CD45', voidedAt: null }] },
+    ];
+    for (const large of [false, true]) {
+      const fixture = TestBed.createComponent(StoreTickets);
+      fixture.componentRef.setInput('items', items);
+      fixture.componentRef.setInput('large', large);
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      const rows = Array.from(el.querySelectorAll('[data-testid="ticket-code"]'));
+      expect(rows[0].querySelector('[data-testid="ticket-voided"]')?.textContent).toContain('Anulada');
+      expect(rows[0].querySelector('[data-testid="ticket-code-value"]')?.className).toContain('line-through');
+      expect(rows[1].querySelector('[data-testid="ticket-voided"]')).toBeNull();
+      expect(rows[1].querySelector('[data-testid="ticket-code-value"]')?.className).not.toContain('line-through');
+    }
+  });
 });

@@ -45,4 +45,20 @@ describe('CancelOrderDialog (STO-001-S04)', () => {
     (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     expect(closed).toEqual(['Talla equivocada']);
   });
+
+  it('S20: for a ticket order it says the codes stop working, the seats go back on sale, and the refund line', () => {
+    const fixture = TestBed.createComponent(CancelOrderDialog);
+    fixture.componentRef.setInput('data', {
+      numberLabel: 'T-0021',
+      buyer: 'Paula Pérez',
+      tickets: true,
+      refund: 'Devolvemos $10.00 a la tarjeta.',
+    });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="cancel-effect"]')?.textContent?.replace(/\s+/g, ' ')).toContain(
+      'Los códigos dejan de valer, las entradas vuelven a la venta y avisamos a Paula Pérez. Devolvemos $10.00 a la tarjeta.',
+    );
+    expect(el.textContent).not.toContain('El inventario vuelve a la tienda');
+  });
 });

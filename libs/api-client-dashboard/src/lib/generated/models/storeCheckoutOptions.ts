@@ -11,6 +11,7 @@ import type { StorePaymentMethod } from './storePaymentMethod';
 
 export interface StoreCheckoutOptions {
   methods: StorePaymentMethod[];
+  hasDigital: boolean;
   /** @nullable */
   familyAccountUnavailable: string | null;
   children: StoreCheckoutChild[];

@@ -17689,6 +17689,9 @@
               "$ref": "#/components/schemas/StorePaymentMethod"
             }
           },
+          "hasDigital": {
+            "type": "boolean"
+          },
           "familyAccountUnavailable": {
             "type": "string",
             "nullable": true
@@ -17719,6 +17722,7 @@
         },
         "required": [
           "methods",
+          "hasDigital",
           "familyAccountUnavailable",
           "children",
           "canBuyForMe",
@@ -17765,10 +17769,7 @@
               "$ref": "#/components/schemas/CheckoutDeliveryInput"
             }
           }
-        },
-        "required": [
-          "deliveries"
-        ]
+        }
       },
       "ProcessStorePaymentInput": {
         "type": "object",

@@ -1,3 +1,6 @@
+import { $Enums } from '@generated/prisma';
+import { eventEnded } from './store-digital';
+
 /** STO-001-S07 BR .18: what the public catalog says of a product's stock, size range and age. */
 
 /** From this many units down (and at least 1) a product, or a size, counts as running low. */
@@ -18,7 +21,12 @@ export function sizeRange(sizes: Pick<SizeRow, 'label'>[]): string {
 
 /** Badge fields of a product row loaded with its sizes in order (`variants`), as the buyer sees them. */
 export function catalogFlags(
-  product: { firstVisibleAt: Date | null; variants: SizeRow[] },
+  product: {
+    firstVisibleAt: Date | null;
+    variants: SizeRow[];
+    fulfillment?: $Enums.StoreFulfillment;
+    eventAt?: Date | null;
+  },
   now: Date = new Date(),
 ) {
   const totalStock = product.variants.reduce((sum, v) => sum + v.stock, 0);
@@ -27,6 +35,8 @@ export function catalogFlags(
     totalStock,
     soldOut,
     lowStock: !soldOut && totalStock <= LOW_STOCK_MAX,
+    /** STO-001-S10: a digital product whose event has passed; the storefront says *Evento finalizado*. */
+    eventEnded: eventEnded(product, now),
     isNew: !!product.firstVisibleAt && now.getTime() - product.firstVisibleAt.getTime() < NEW_DAYS * DAY_MS,
     sizeRange: sizeRange(product.variants),
   };

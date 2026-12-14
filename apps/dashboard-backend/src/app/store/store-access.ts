@@ -74,12 +74,14 @@ export function paymentMethodsFor(
   user: StoreCaller | undefined,
   cardEnabled: boolean,
   familyAccount = false,
+  hasDigital = false,
 ): $Enums.StorePaymentMethod[] {
   const methods: $Enums.StorePaymentMethod[] = [];
   const family = familyAccount && isGuardianCaller(user);
   if (family) methods.push('FAMILY_ACCOUNT');
   if (cardEnabled) methods.push('CARD');
-  if (!isGuardianCaller(user) || (!cardEnabled && !family)) methods.push('COUNTER');
+  // STO-001-S10: tickets are never paid at pickup.
+  if (!hasDigital && (!isGuardianCaller(user) || (!cardEnabled && !family))) methods.push('COUNTER');
   return methods;
 }
 

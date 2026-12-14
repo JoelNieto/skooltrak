@@ -28,6 +28,12 @@ export class StoreProduct {
     /** STO-001-S05 BR .18: the first time the product became visible; null if it never was. */
     firstVisibleAt: Date | null;
 
+    /** STO-001-S10: PICKUP, or DIGITAL for an event ticket with one code per unit. */
+    fulfillment: 'PICKUP' | 'DIGITAL';
+
+    /** STO-001-S10: the event's date and time (digital products); sales stop once it has passed. */
+    eventAt: Date | null;
+
     variants: StoreProductVariant[];
 
     createdAt: Date;

@@ -11,5 +11,5 @@ import type { StorePaymentMethod } from './storePaymentMethod';
 export interface CheckoutStoreInput {
   notes?: string;
   paymentMethod?: StorePaymentMethod;
-  deliveries: CheckoutDeliveryInput[];
+  deliveries?: CheckoutDeliveryInput[];
 }

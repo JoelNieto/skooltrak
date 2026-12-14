@@ -23,6 +23,10 @@ export class StoreCheckoutOptions {
   @ApiProperty({ enum: $Enums.StorePaymentMethod, enumName: 'StorePaymentMethod', isArray: true })
   methods: $Enums.StorePaymentMethod[];
 
+  /** STO-001-S10: the cart has a digital line, so pay at pickup isn't offered. */
+  @ApiProperty()
+  hasDigital: boolean;
+
   /** STO-001-S09 BR .14: why the family account isn't offered, when the store has it on and a child of the cart has no account. */
   @ApiProperty({ type: String, nullable: true })
   familyAccountUnavailable: string | null;

@@ -8,8 +8,8 @@ import { data, E2E_PASSWORD, personas, storageStatePath } from '../support/fixtu
  *
  * Runs in its own project after `after-store-owed`. It creates "Entrada E2E" through the admin API (so the seed
  * doesn't change), buys with Paula for Ana (card) and Beto (family account), and in `afterAll` cancels what can be
- * cancelled, hides the product and restores the switches, the Polo's stock and the carts. A delivered ticket order
- * can't be cancelled until S20, so those orders (and the family-account charge) stay. Serial.
+ * cancelled, hides the product and restores the switches, the Polo's stock and the carts. The delivered ticket orders
+ * (and the family-account charge) stay: `store-digital-cancel.after.spec.ts` (S20) cancels them. Serial.
  */
 test.describe.configure({ mode: 'serial' });
 
@@ -176,7 +176,7 @@ test.beforeAll(async ({ playwright }) => {
 test.afterAll(async ({ playwright }) => {
   const request = await playwright.request.newContext({ baseURL: test.info().project.use.baseURL });
   const admin = await bearerFor(request, personas.admin.email);
-  // Whatever is still open is cancelled; a delivered ticket order has no cancel until S20 and stays.
+  // Whatever is still open is cancelled; the delivered ticket orders stay for the S20 spec.
   for (const id of world.placed) {
     const order = await orderOf(request, admin, id);
     if (!['PENDING', 'CONFIRMED', 'PROCESSING', 'READY'].includes(order.status)) continue;
@@ -313,13 +313,12 @@ test.describe('Buying tickets', () => {
       await expect(page.getByTestId('cancel-order')).toHaveCount(0);
     });
 
-    // The managers read the same codes, no pickup code, and no step to take on the order (no undo, no cancel).
+    // The managers read the same codes, no pickup code, and no step by hand (no forward, no undo); S20: they can
+    // cancel it until the event (the cancel itself and the after-the-event 409 are in store-digital-cancel).
     const asAdmin = (await orderOf(request, admin, digital.id)) as Order & { actions: { forward: string | null; undo: string | null; cancel: boolean } };
     expect(asAdmin.items.flatMap((i) => i.tickets.map((t) => t.code)).sort()).toEqual([...issued].sort());
     expect(asAdmin.pickupCode).toBeNull();
-    expect(asAdmin.actions).toEqual({ forward: null, undo: null, cancel: false });
-    const cancel = await request.patch('/api/v1/store/admin/orders/status', { headers: admin, data: { orderId: digital.id, status: 'CANCELLED', reason: 'Prueba e2e' } });
-    expect(cancel.status()).toBe(409);
+    expect(asAdmin.actions).toEqual({ forward: null, undo: null, cancel: true });
   });
 
   test('with the family account on and card off, Beto\'s ticket is delivered at once and charged to the account @FR-STO-001.22', async ({ request }) => {

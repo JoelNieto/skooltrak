@@ -247,4 +247,57 @@ describe('StoreOrderPanel (STO-001-S04)', () => {
     expect(byId(el, 'panel-history')?.textContent).toContain('Entregado');
     expect(byId(el, 'panel-history')?.textContent).toContain('Sofía Secretaría');
   });
+
+  describe('cancelling a delivered ticket order (STO-001-S20)', () => {
+    const tickets = (voidedAt: string | null = null) => ({
+      id: 'i1',
+      quantity: 2,
+      unitPrice: 5,
+      variantLabel: 'Única',
+      product: { name: 'Entrada E2E', fulfillment: 'DIGITAL', eventAt: '2026-12-20T19:00:00.000Z' },
+      tickets: [{ id: 't1', code: 'K7P2X9QM', voidedAt }, { id: 't2', code: 'AB23CD45', voidedAt }],
+    });
+    const delivered = {
+      ...order,
+      status: 'DELIVERED',
+      deliveryMethod: 'DIGITAL',
+      pickupCode: null,
+      total: 10,
+      paymentMethod: 'CARD',
+      paymentStatus: 'PAID',
+      actions: { forward: null, undo: null, cancel: true },
+      items: [tickets()],
+    };
+
+    it('offers Cancelar pedido while the API allows it, and the dialog carries the ticket copy and the refund line', async () => {
+      openModal.mockReturnValue({ closed: new Subject<string | undefined>() });
+      const { el } = await render(delivered);
+      byId(el, 'action-cancel')!.click();
+      expect(openModal.mock.calls[0][1].data).toEqual({
+        numberLabel: 'T-0007',
+        buyer: 'Ángela Pérez',
+        tickets: true,
+        refund: expect.stringContaining('a la tarjeta.'),
+      });
+    });
+
+    it('a family-account order paid on the account says what becomes saldo a favor', async () => {
+      openModal.mockReturnValue({ closed: new Subject<string | undefined>() });
+      const { el } = await render({ ...delivered, paymentMethod: 'FAMILY_ACCOUNT', chargePaidAmount: 10 });
+      byId(el, 'action-cancel')!.click();
+      expect(openModal.mock.calls[0][1].data.refund).toContain('quedan como saldo a favor en la cuenta familiar.');
+    });
+
+    it('after the event the API gives no cancel, so the panel has none; voided codes show Anulada', async () => {
+      const { el } = await render({
+        ...delivered,
+        status: 'CANCELLED',
+        paymentStatus: 'REFUNDED',
+        actions: { forward: null, undo: null, cancel: false },
+        items: [tickets('2026-12-14T10:00:00Z')],
+      });
+      expect(byId(el, 'action-cancel')).toBeNull();
+      expect(el.querySelectorAll('[data-testid="ticket-voided"]')).toHaveLength(2);
+    });
+  });
 });

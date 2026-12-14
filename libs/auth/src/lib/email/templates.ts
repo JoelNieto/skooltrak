@@ -323,6 +323,72 @@ export function storeOrderCancelledEmail(i: {
   });
 }
 
+/** STO-001-S20 FR .22: the codes of the tickets the buyer just got, printed large. */
+export function storeTicketsEmail(i: {
+  buyerName: string;
+  orderNumber: string;
+  storeName: string;
+  /** The product name, or the names joined for an order with several. */
+  productName: string;
+  /** "sábado, 20 de diciembre de 2026, 7:00 p. m.", or null when the event has no date. */
+  eventDate: string | null;
+  codes: string[];
+  link: string;
+  schoolName?: string | null;
+}): RenderedEmail {
+  return renderEmail({
+    subject: `Tus entradas de ${i.productName}`,
+    preheader: `${i.codes.length === 1 ? 'Tu código' : 'Tus códigos'}: ${i.codes.join(', ')}.`,
+    badge: 'Entradas listas',
+    heading: `Tus entradas de ${i.productName}`,
+    paragraphs: [
+      `Hola ${firstName(i.buyerName)}, estos son los códigos de tu pedido ${i.orderNumber} en ${i.storeName}. Muéstralos en el evento.`,
+    ],
+    details: [
+      ['Pedido', i.orderNumber],
+      ...(i.eventDate ? ([['Evento', i.eventDate]] as [string, string][]) : []),
+    ],
+    codes: i.codes.map((code) => ({ code })),
+    cta: { label: 'Ver mi pedido', url: i.link },
+    school: i.schoolName,
+    reason: `Recibiste este correo porque hiciste un pedido en ${i.storeName}.`,
+  });
+}
+
+/** STO-001-S20 BR .10, .17: the school cancelled a ticket order; its codes no longer work. */
+export function storeTicketsVoidedEmail(i: {
+  buyerName: string;
+  orderNumber: string;
+  storeName: string;
+  productName: string;
+  reason: string;
+  /** "Devolvemos $10.00 a la tarjeta." and its siblings. */
+  refund: string;
+  codes: string[];
+  link: string;
+  schoolName?: string | null;
+}): RenderedEmail {
+  return renderEmail({
+    subject: `Entradas anuladas · Pedido ${i.orderNumber}`,
+    preheader: `Estos códigos ya no son válidos. Motivo: ${i.reason}`,
+    badge: 'Entradas anuladas',
+    heading: `Anulamos tus entradas de ${i.productName}`,
+    paragraphs: [
+      `Hola ${firstName(i.buyerName)}, ${i.storeName} canceló tu pedido ${i.orderNumber}. Estos códigos ya no son válidos.`,
+    ],
+    details: [
+      ['Pedido', i.orderNumber],
+      ['Producto', i.productName],
+      ['Motivo', i.reason],
+      ['Reembolso', i.refund],
+    ],
+    codes: i.codes.map((code) => ({ code, voided: true })),
+    cta: { label: 'Ver mi pedido', url: i.link },
+    school: i.schoolName,
+    reason: `Recibiste este correo porque hiciste un pedido en ${i.storeName}.`,
+  });
+}
+
 /** STO-001-S07 BR .6: the paused store a subscriber asked about is open again. */
 export function storeReopenedEmail(i: {
   buyerName: string;

@@ -13,6 +13,8 @@ import {
   gradePublishedEmail,
   storeOrderCancelledEmail,
   storeOrderReadyEmail,
+  storeTicketsEmail,
+  storeTicketsVoidedEmail,
   storeReopenedEmail,
   magicLinkEmail,
   memberInvitationEmail,
@@ -207,5 +209,39 @@ describe('templates', () => {
     expect(m.subject).toBe('La tienda Tienda Colegio ya abrió');
     expect(m.html).toContain('Ir a la tienda');
     expect(m.html).not.toContain('<b>');
+  });
+
+  it('ticket emails print the codes large, escape names, and strike voided codes', () => {
+    const codes = storeTicketsEmail({
+      buyerName: 'Paula <b>',
+      orderNumber: 'T-0021',
+      storeName: 'Tienda Colegio',
+      productName: 'Entrada E2E',
+      eventDate: 'sábado, 20 de diciembre',
+      codes: ['ABCD2345', 'WXYZ6789'],
+      link: LINK,
+    });
+    expect(codes.subject).toBe('Tus entradas de Entrada E2E');
+    expect(codes.html).toContain('ABCD2345');
+    expect(codes.html).toContain('font-size:28px');
+    expect(codes.html).not.toContain('<s>');
+    expect(codes.html).not.toContain('<b>');
+    expect(codes.text).toContain('WXYZ6789');
+    expect(codes.text).toContain('sábado, 20 de diciembre');
+
+    const voided = storeTicketsVoidedEmail({
+      buyerName: 'Paula',
+      orderNumber: 'T-0021',
+      storeName: 'Tienda Colegio',
+      productName: 'Entrada E2E',
+      reason: 'La familia no asistirá',
+      refund: 'Devolvemos $10.00 a la tarjeta.',
+      codes: ['ABCD2345'],
+      link: LINK,
+    });
+    expect(voided.subject).toBe('Entradas anuladas · Pedido T-0021');
+    expect(voided.html).toContain('<s>ABCD2345</s>');
+    expect(voided.html).toContain('Devolvemos $10.00 a la tarjeta.');
+    expect(voided.text).toContain('Estos códigos ya no son válidos.');
   });
 });

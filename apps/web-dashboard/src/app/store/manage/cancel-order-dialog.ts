@@ -1,7 +1,13 @@
 import { Button, ModalFooter, UiField, UiInput } from '#/ui';
 import { Component, computed, input, output, signal } from '@angular/core';
 
-export type CancelOrderData = { numberLabel: string; buyer: string };
+export type CancelOrderData = {
+  numberLabel: string;
+  buyer: string;
+  /** STO-001-S20: a delivered ticket order: its codes stop working, and `refund` says how the money comes back. */
+  tickets?: boolean;
+  refund?: string;
+};
 
 export const CANCEL_REASON_MIN = 3;
 export const CANCEL_REASON_MAX = 300;
@@ -28,9 +34,18 @@ export const CANCEL_REASON_MAX = 300;
           (input)="reason.set($any($event.target).value)"
         ></textarea>
       </ui-field>
-      <p class="text-sm text-ink-muted">
-        El inventario vuelve a la tienda y avisamos a {{ data()?.buyer }}.
-      </p>
+      @if (data()?.tickets) {
+        <p class="text-sm text-ink-muted" data-testid="cancel-effect">
+          Los códigos dejan de valer, las entradas vuelven a la venta y avisamos a {{ data()?.buyer }}.
+          @if (data()?.refund) {
+            <span data-testid="cancel-refund">{{ data()?.refund }}</span>
+          }
+        </p>
+      } @else {
+        <p class="text-sm text-ink-muted" data-testid="cancel-effect">
+          El inventario vuelve a la tienda y avisamos a {{ data()?.buyer }}.
+        </p>
+      }
       <div uiModalFooter class="flex justify-end gap-2">
         <button uiButton variant="ghost" type="button" (click)="closeModal.emit(undefined)">Volver</button>
         <button uiButton variant="danger" type="submit" data-testid="cancel-confirm" [disabled]="!valid()">

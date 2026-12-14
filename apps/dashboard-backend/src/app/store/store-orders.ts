@@ -2,6 +2,7 @@ import { $Enums, Prisma } from '@generated/prisma';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import { localMidnight, schoolLocalTime } from '../home/home-time';
+import { DIGITAL_EVENT_PASSED } from './store-digital';
 import { STORE_ORDER_IN_PREPARATION, STORE_TRANSITION_DENIED } from './store-access';
 
 type Status = $Enums.StoreOrderStatus;
@@ -34,6 +35,8 @@ export type OrderForTransition = {
   /** STO-001-S10: a digital order moves with its payment, not by hand. */
   deliveryMethod?: $Enums.StoreDeliveryMethod;
   deliveredAt: Date | null;
+  /** STO-001-S20: a ticket order's event (the earliest of its lines); decides whether a delivered one can be cancelled. */
+  eventAt?: Date | null;
 };
 
 export type TransitionPatch = Pick<
@@ -58,9 +61,12 @@ export function sameSchoolDay(at: Date, now: Date, timezone: string | null | und
 /** BR .9: the one forward step, the one undo and whether it can be cancelled, from the transitions table. */
 export function orderActions(order: OrderForTransition, now: Date, timezone: string | null | undefined): OrderActions {
   const { status } = order;
-  // STO-001-S10: a digital order is delivered when its codes are issued (on payment); an unpaid one can only be
-  // cancelled while Nuevo, and a delivered one has no undo and no cancel (cancelling it comes with S20).
-  if (order.deliveryMethod === 'DIGITAL') return { forward: null, undo: null, cancel: isNew(status) };
+  // STO-001-S10: a digital order is delivered when its codes are issued (on payment): no forward step, no undo.
+  // An unpaid one can be cancelled while Nuevo; STO-001-S20 BR .10: a delivered one only until its event starts.
+  if (order.deliveryMethod === 'DIGITAL') {
+    const eventToCome = !!order.eventAt && order.eventAt.getTime() > now.getTime();
+    return { forward: null, undo: null, cancel: isNew(status) || (status === 'DELIVERED' && eventToCome) };
+  }
   if (isNew(status)) return { forward: 'PROCESSING', undo: null, cancel: true };
   if (status === 'PROCESSING') {
     return { forward: 'READY', undo: order.paymentStatus === 'PAID' ? 'CONFIRMED' : 'PENDING', cancel: true };
@@ -86,7 +92,13 @@ export function resolveTransition(
   const denied = () => new ConflictException(STORE_TRANSITION_DENIED);
 
   if (to === 'CANCELLED') {
-    if (!actions.cancel) throw denied();
+    if (!actions.cancel) {
+      // STO-001-S20 BR .17: a delivered ticket order whose event has started says why.
+      if (order.deliveryMethod === 'DIGITAL' && order.status === 'DELIVERED' && order.eventAt) {
+        throw new ConflictException(DIGITAL_EVENT_PASSED);
+      }
+      throw denied();
+    }
     const reason = (ctx.reason ?? '').trim();
     if (reason.length < CANCEL_REASON_MIN || reason.length > CANCEL_REASON_MAX) {
       throw new BadRequestException(CANCEL_REASON_REQUIRED);
@@ -147,6 +159,8 @@ export function stageWhere(
   stage: BoardStage,
   now: Date,
   timezone: string | null | undefined,
+  /** STO-001-S20 FR .10: with the *Digital* filter, the last column is every ticket order whose event is to come. */
+  digital = false,
 ): Prisma.StoreOrderWhereInput {
   switch (stage) {
     case 'NEW':
@@ -156,6 +170,13 @@ export function stageWhere(
     case 'READY':
       return { status: 'READY' };
     case 'DELIVERED_TODAY': {
+      if (digital) {
+        return {
+          status: 'DELIVERED',
+          deliveryMethod: 'DIGITAL',
+          items: { every: { product: { eventAt: { gt: now } } } },
+        };
+      }
       const today = schoolLocalTime(now, timezone).date;
       const start = localMidnight(today, timezone);
       return { status: 'DELIVERED', deliveredAt: { gte: start } };

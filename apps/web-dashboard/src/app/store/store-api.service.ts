@@ -146,8 +146,10 @@ export type StoreOrderDetail = {
     variantLabel: string | null;
     product?: { name: string; fulfillment?: 'PICKUP' | 'DIGITAL'; eventAt?: string | null } | null;
     /** STO-001-S10: the ticket codes of a digital line, one per unit. */
-    tickets?: { id: string; code: string }[];
+    tickets?: { id: string; code: string; /** STO-001-S20: when the code was voided by a cancel. */ voidedAt?: string | null }[];
   }[];
+  /** STO-001-S20: what was paid on the family-account charge (managers only), for the cancel dialog's refund line. */
+  chargePaidAmount?: number | null;
 };
 
 /** One of the oldest open orders of Resumen, with its next steps (STO-001-S13). */

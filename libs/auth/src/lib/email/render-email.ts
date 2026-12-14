@@ -12,6 +12,8 @@ export interface EmailContent {
   paragraphs: Copy[];
   /** Label / value rows in a ruled box. */
   details?: [label: string, value: string][];
+  /** Codes printed large in a box (ticket codes), under the details. */
+  codes?: { code: string; voided?: boolean }[];
   /** Paragraphs after the details, before the button. */
   after?: Copy[];
   cta?: { label: string; url: string };
@@ -77,6 +79,17 @@ export function renderEmail(e: EmailContent): RenderedEmail {
       .join('');
     parts.push(
       `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:${C.paper};border-radius:12px;margin:8px 0 24px 0;"><tr><td style="padding:8px 20px;">${rows}</td></tr></table>`,
+    );
+  }
+  if (e.codes?.length) {
+    const rows = e.codes
+      .map(
+        (c) =>
+          `<tr><td align="center" class="strong" style="padding:10px 0;font-family:${FONT_MONO};font-size:28px;line-height:34px;font-weight:700;letter-spacing:0.14em;color:${C.night};">${c.voided ? '<s>' : ''}${escapeHtml(c.code)}${c.voided ? '</s>' : ''}</td></tr>`,
+      )
+      .join('');
+    parts.push(
+      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:${C.paper};border-radius:12px;margin:8px 0 24px 0;">${rows}</table>`,
     );
   }
   for (const t of e.after ?? []) parts.push(p(copyHtml(t)));
@@ -159,6 +172,10 @@ export function renderEmail(e: EmailContent): RenderedEmail {
   for (const t of e.paragraphs) lines.push(copyText(t), '');
   if (e.details?.length) {
     for (const [k, v] of e.details) lines.push(`${k}: ${v}`);
+    lines.push('');
+  }
+  if (e.codes?.length) {
+    for (const c of e.codes) lines.push(c.code);
     lines.push('');
   }
   for (const t of e.after ?? []) lines.push(copyText(t), '');

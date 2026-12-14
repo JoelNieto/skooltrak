@@ -23,10 +23,11 @@ import { StoreOrdersColumn } from './store-orders-column';
 /** How long the search waits for the next keystroke before asking the API. */
 const SEARCH_DEBOUNCE_MS = 300;
 
-/** The *Entrega* filter (FR .10), by the value the API and the URL (`?entrega=`) take. Digital comes with S10. */
+/** The *Entrega* filter (FR .10), by the value the API and the URL (`?entrega=`) take. */
 const DELIVERY_FILTERS = [
   { value: 'CLASSROOM', label: 'En el salón' },
   { value: 'PICKUP', label: 'Retiro' },
+  { value: 'DIGITAL', label: 'Digital' },
 ] as const;
 
 type Column = { stage: StoreOrderStage; title: string; empty: string };
@@ -37,6 +38,13 @@ const COLUMNS: Column[] = [
   { stage: 'READY', title: 'Listos para retirar', empty: 'Nada listo todavía' },
   { stage: 'DELIVERED_TODAY', title: 'Entregados hoy', empty: 'Sin entregas hoy' },
 ];
+
+/** STO-001-S20 FR .10: with *Digital*, the last column lists every ticket order whose event is still to come. */
+const DIGITAL_LAST_COLUMN: Column = {
+  stage: 'DELIVERED_TODAY',
+  title: 'Entradas vigentes',
+  empty: 'Sin entradas vigentes',
+};
 
 /**
  * `/store/manage/:schoolId/pedidos` (STO-001-S04, FR .10): the orders board of one store. Four columns, a search
@@ -141,7 +149,7 @@ const COLUMNS: Column[] = [
           }
         </ui-table-toolbar>
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-          @for (c of columns; track c.stage) {
+          @for (c of columns(); track c.stage) {
             <app-store-orders-column
               [schoolId]="schoolId()"
               [stage]="c.stage"
@@ -165,8 +173,10 @@ export default class StoreOrdersBoard {
 
   readonly schoolId = input.required<string>();
 
-  protected readonly columns = COLUMNS;
   protected readonly deliveries = DELIVERY_FILTERS;
+  protected readonly columns = computed(() =>
+    this.query.filters.entrega() === 'DIGITAL' ? [...COLUMNS.slice(0, -1), DIGITAL_LAST_COLUMN] : COLUMNS,
+  );
   /** The filters and the search, in the URL: `?entrega=CLASSROOM&grupo=7°A&q=ana`. */
   protected readonly query = tableQuery({
     sort: { active: 'createdAt', direction: 'desc' },

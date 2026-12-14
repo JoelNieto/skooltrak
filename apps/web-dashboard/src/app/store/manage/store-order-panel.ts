@@ -15,6 +15,7 @@ import {
   PAYMENT_METHOD_LABEL,
   PAYMENT_STATUS_TONE,
   StoreOrderStatusValue,
+  ticketRefundText,
 } from '../store-format';
 import { StoreTickets } from '../store-tickets';
 import { orderTicketCodes } from '../store-format';
@@ -286,6 +287,11 @@ export class StoreOrderPanel {
 
   protected cancel(o: StoreOrderDetail): void {
     const data: CancelOrderData = { numberLabel: o.numberLabel, buyer: o.buyer?.name ?? 'el comprador' };
+    // STO-001-S20: a delivered ticket order voids its codes and refunds by how it was paid.
+    if (o.deliveryMethod === 'DIGITAL' && o.status === 'DELIVERED') {
+      data.tickets = true;
+      data.refund = ticketRefundText(o);
+    }
     const ref = this.#modal.open<string | undefined, CancelOrderDialog>(CancelOrderDialog, {
       title: 'Cancelar pedido',
       size: 'small',

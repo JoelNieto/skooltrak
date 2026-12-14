@@ -176,6 +176,23 @@ describe('StoreOrdersBoard (STO-001-S04)', () => {
     expect(text(el)).toContain('Grupo: 7°A E2E');
   });
 
+  it('S20: Entrega "Digital" renames the last column "Entradas vigentes" and asks the API for DIGITAL', async () => {
+    const fixture = await render({ NEW: { items: [card(1, 'Paula')], total: 1 } });
+    const el = fixture.nativeElement as HTMLElement;
+    const instance = fixture.componentInstance as unknown as { query: { filters: { entrega: { set(v: string): void } } } };
+    expect(text(el)).toContain('Entregados hoy');
+    instance.query.filters.entrega.set('DIGITAL');
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve));
+    const sent = http.match((r) => r.url === '/api/v1/store/admin/orders');
+    expect(sent.every((r) => r.request.params.get('delivery') === 'DIGITAL')).toBe(true);
+    sent.forEach((r) => r.flush({ items: [], total: 0, currencyCode: 'USD' }));
+    fixture.detectChanges();
+    expect(text(el)).toContain('Entradas vigentes');
+    expect(text(el)).not.toContain('Entregados hoy');
+    expect(text(el)).toContain('Entrega: Digital');
+  });
+
   it('Imprimir entregas en salones links to the print page with the group, not the delivery filter (S18)', async () => {
     const fixture = await render({ NEW: { items: [card(1, 'Paula')], total: 1 } });
     const el = fixture.nativeElement as HTMLElement;

@@ -30,6 +30,19 @@ export function assertEventOpen(product: ProductLike, now: Date = new Date()): v
   if (eventEnded(product, now)) throw new ConflictException(DIGITAL_EVENT_PASSED);
 }
 
+/**
+ * STO-001-S20 BR .10: the event that decides whether a ticket order can still be cancelled: the earliest event date
+ * among its ticket lines (null when it has none, or the lines weren't loaded with their product).
+ */
+export function ticketEventAt(items: { product?: ProductLike | null }[]): Date | null {
+  let earliest: Date | null = null;
+  for (const item of items) {
+    const at = item.product && isDigital(item.product) ? item.product.eventAt : null;
+    if (at && (!earliest || at.getTime() < earliest.getTime())) earliest = at;
+  }
+  return earliest;
+}
+
 /** An 8-character code from the allowed alphabet. */
 export function newTicketCode(): string {
   let code = '';

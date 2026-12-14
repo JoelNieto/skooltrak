@@ -249,6 +249,26 @@ export function orderTicketCodes(o: { items?: { tickets?: { code: string }[] | n
   return (o.items ?? []).flatMap((i) => (i.tickets ?? []).map((t) => t.code));
 }
 
+/**
+ * STO-001-S20: the refund line of cancelling a delivered ticket order, by how it was paid (the server's notice says
+ * the same): the card gets the total back, a family-account charge is removed or its paid part becomes saldo a favor.
+ */
+export function ticketRefundText(o: {
+  paymentMethod?: StorePaymentMethodValue | null;
+  paymentStatus: StorePaymentStatusValue;
+  total: unknown;
+  currencyCode?: string | null;
+  chargePaidAmount?: number | null;
+}): string {
+  if (o.paymentMethod === 'FAMILY_ACCOUNT') {
+    const paid = Number(o.chargePaidAmount ?? 0);
+    return paid > 0
+      ? `${formatMoney(paid, o.currencyCode)} quedan como saldo a favor en la cuenta familiar.`
+      : 'Quitamos el cargo de la cuenta familiar.';
+  }
+  return o.paymentStatus === 'PAID' ? `Devolvemos ${formatMoney(o.total, o.currencyCode)} a la tarjeta.` : '';
+}
+
 /** *En curso* for a digital order until its event has passed (STO-001-S10): the latest event date among its lines. */
 export function digitalEventPending(
   o: { deliveryMethod?: StoreDeliveryMethodValue | null; items?: { product?: { eventAt?: string | null } | null }[] | null },

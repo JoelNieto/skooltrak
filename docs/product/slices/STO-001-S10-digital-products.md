@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.22 · FR-STO-001.13 (digital flag and event date in the editor) · FR-STO-001.17 (no delivery choice for digital) · BR-STO-001.16 (split physical and digital) · BR-STO-001.17 |
-| **Status** | In review |
+| **Status** | Done |
 | **Branch** | `feat/STO-001-S10-digital-products` |
 | **Estimate** | 3 days |
 

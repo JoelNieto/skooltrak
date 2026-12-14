@@ -38,7 +38,7 @@ The *Resumen* tells me how many of the ready orders go to classrooms."
   - A toolbar above the board has:
     - **Entrega:** *Todas* / *En el salón* / *Retiro*;
     - **Grupo:** *Todos* plus the groups seen in this store's orders, from the snapshots, in name order.
-  - They apply to every column and its count. Digital is added in S10.
+  - They apply to every column and its count. Digital is added in S20 (deferred from S10 on 2026-12-13).
   - Active filters show as chips with an ×.
   - Filters and search are kept in the URL (`?entrega=CLASSROOM&grupo=7°A E2E&q=ana`), so a reload or a shared link keeps them.
   - No filter is set by default.

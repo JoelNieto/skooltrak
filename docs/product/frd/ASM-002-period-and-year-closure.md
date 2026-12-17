@@ -188,7 +188,7 @@ Events and side effects:
 - Making courses or class groups year-scoped. The snapshot replaces that need.
 
 ## 10. Open questions
-- [ ] **Q1: Automatic teacher lock.** Should teachers be locked out automatically after end date + grace days (this draft), or only when an admin closes the period? *Proposal:* automatic, with grace days configurable per school (0 = lock on the end date).
+- [x] **Q1: Automatic teacher lock.** *Decided 2026-12-17:* teachers are locked out automatically after end date + grace days. Grace days are configurable per school (default 5; 0 = lock on the end date). They don't wait for an admin to close the period.
 - [ ] **Q2: Recovery step.** Does the year end need a recovery step for failed courses before results are frozen, and how does a recovery score combine with the final average? Blocks S07's outcome rules.
 - [ ] **Q3: Per-teacher extension.** Should an admin be able to give one teacher or course extra days in a period that is *En revisión*? *Proposal:* not in v1. Reopening and admin edits cover it.
 - [ ] **Q4: Retention on deletion.** When a student is deleted (e.g. an account deletion request), is their year record anonymised (`studentId` null, name kept) or deleted? Is there a legal retention period for academic records in Panama?
@@ -199,7 +199,7 @@ Events and side effects:
 ## 11. Slices
 | Slice | Title | FRs | Status |
 |---|---|---|---|
-| [ASM-002-S01](../slices/ASM-002-S01-teacher-grade-lock.md) | Period state and teacher grade lock after the grace days; read-only gradebook | .1 .2 .3, BR .1 .2 | Proposed |
+| [ASM-002-S01](../slices/ASM-002-S01-teacher-grade-lock.md) | Period state and teacher grade lock after the grace days; read-only gradebook | .1 .2 .3, BR .1 .2 | Ready |
 | ASM-002-S02 | Admin closes and reopens a period; grace days setting; `CLOSE_PERIODS` | .4 .5 .7 .8, BR .3 .8 .13 | Proposed |
 | ASM-002-S03 | Pre-close checklist | .6 | Proposed |
 | ASM-002-S04 | Habit evaluations and attendance follow the period state | .16, BR .3 .4 | Proposed |

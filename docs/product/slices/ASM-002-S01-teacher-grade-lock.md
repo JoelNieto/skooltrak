@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [ASM-002](../frd/ASM-002-period-and-year-closure.md) |
 | **Implements** | FR-ASM-002.1, FR-ASM-002.2, FR-ASM-002.3, BR-ASM-002.1 (without *Cerrado*), BR-ASM-002.2 |
-| **Status** | Proposed (needs Q1 answered) |
+| **Status** | Ready (Q1 decided 2026-12-17: automatic lock) |
 | **Branch** | `feat/ASM-002-S01-teacher-grade-lock` |
 | **Estimate** | 2 days |
 

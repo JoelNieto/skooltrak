@@ -65,22 +65,27 @@ New permissions: `CLOSE_PERIODS` ("Close and reopen grading periods") and `CLOSE
 - **FR-ASM-002.9**: Teachers get an in-app notification when they have draft columns or ungraded students in a period that closes for them within 2 days: *"El periodo {nombre} se cierra el {fecha}: tienes {n} calificaciones sin publicar"*. The admin home lists periods that are *En revisión* and waiting to be closed.
 
 ### School-year closure
-- **FR-ASM-002.10**: On the school page, **Cerrar año escolar {year}** opens a wizard. It only starts when every period of the year is *Cerrado* and the next year's periods exist (BR .9). The wizard keeps its progress: an admin can leave while recovery is under way (FR .18) and come back.
+- **FR-ASM-002.10**: On the school page, **Cerrar año escolar {year}** opens a wizard. It only starts when every period of the year is *Cerrado* and the next year's periods exist (BR .9).
+  - Closing happens in two phases (decided 2026-12-18, Q10).
+  - **Phase 1, *Cerrar año*:** promotes everyone who isn't in recovery and moves the school to the next year (FR .11–.13).
+  - **Phase 2, *Cerrar recuperación*:** settles the students in recovery once their results arrive (FR .18, .20).
+  - A school with no student in recovery is fully closed after phase 1.
 - **FR-ASM-002.11**: **Step 1, Resultados:** a preview of every active student's final result per course.
   - It shows each period's average, the final average (the same formula as the grade report: the mean of the period averages) and the status against the study plan's pass mark.
   - Filters: group, *Con materias reprobadas*.
-- **FR-ASM-002.12**: **Step 2, Promoción:** each student gets an outcome: *Promovido*, *Repite*, *Graduado* or *Retirado*.
-  - Suggested outcomes (BR .14, .15):
-    - *Graduado* when the student's study plan has the highest `level` in its degree and no course is failed, or every failed course was recovered;
-    - *Promovido* when no course is failed, or every failed course was recovered;
-    - *Repite* when a degree that allows recovery has more failed courses than the school's maximum, or a recovery was failed or not taken;
+- **FR-ASM-002.12**: **Step 2, Promoción:** each student who is not in recovery (BR .14) gets an outcome: *Promovido*, *Repite*, *Graduado* or *Retirado*. Students in recovery are listed apart as *En recuperación*, with no outcome yet; they keep their group until phase 2.
+  - Suggested outcomes (BR .14):
+    - *Graduado* when the student's study plan has the highest `level` in its degree and no course is failed;
+    - *Promovido* when no course is failed;
+    - *Repite* when a degree that allows recovery has more failed courses than the school's maximum;
     - otherwise (a failed course in a degree without recovery, e.g. *Primaria*) *Pendiente*, which the admin must resolve.
   - The admin maps each class group to its next-year group (*"7° A → 8° A"*), and can override the target per student. *Repite* keeps the student's group unless the admin picks another one.
-- **FR-ASM-002.13**: **Step 3, Confirmar:** a summary (n promoted, repeating, graduating, withdrawn; n group moves) and **Cerrar año**. In one operation it:
-  - writes the frozen year records (BR .10);
-  - moves students to their next-year groups, writing class-group history with the reason *"Cierre del año {year}"*;
+- **FR-ASM-002.13**: **Step 3, Confirmar:** a summary (n promoted, repeating, graduating, withdrawn, in recovery; n group moves) and **Cerrar año**. In one operation it:
+  - writes the frozen year record of every active student (BR .10). Students in recovery get a record with the outcome *En recuperación*;
+  - moves the students who have an outcome to their next-year groups, writing class-group history with the reason *"Cierre del año {year}"*;
   - sets graduated and withdrawn students to `RETIRED`;
-  - sets `School.currentYear` to `year + 1`.
+  - sets `School.currentYear` to `year + 1`;
+  - leaves the year *Recuperación pendiente* if any student is in recovery, otherwise *Cerrado*.
 - **FR-ASM-002.14**: The grade report has a year selector. Closed years are read from the frozen records (BR .11): the same layout, with the course, group, teacher and scale as they were on closing day, and the outcome. This applies to admins, the student's teachers of that year, the student and linked parents.
 - **FR-ASM-002.15**: The student profile has *Historial académico*: one row per closed year with the school, group, final average and outcome, opening that year's report.
 
@@ -91,13 +96,17 @@ New permissions: `CLOSE_PERIODS` ("Close and reopen grading periods") and `CLOSE
 In Panama, MEDUCA's *Programa de Recuperación Académica Estudiantil* (PRAE, also called *reválida* or *rehabilitación*) lets premedia and media students who failed up to three subjects recover them. Students who failed more repeat the year. It runs after the school year ends (January to February, at centres MEDUCA designates), so the results arrive after the last period has closed and before the next year starts. It does not apply to primaria.
 
 - **FR-ASM-002.17**: On the degree form, a school admin sets **"Admite recuperación"** (e.g. on for *Premedia* and *Media*, off for *Primaria*). On the school page → *Periodos*, they set **"Máximo de asignaturas en recuperación"** (default 3).
-- **FR-ASM-002.18**: **Recovery step.** Once every period of the year is closed, the wizard adds a *Recuperación* step between *Resultados* and *Promoción*. It lists every student who may recover (BR .14), with one row per failed course showing the final average. For each row the admin records:
+- **FR-ASM-002.18**: **Recovery results.** On the school page, **Recuperación {year}** lists every student in recovery (BR .14), with one row per failed course showing the final average. It's available from the moment every period of the year is closed, before or after phase 1. For each row the school administration records:
   - *Aprobada*, with the score;
   - *Reprobada*, with the score;
   - or *No se presentó*.
 
-  The step shows *"{n} de {m} resultados registrados"*. *Promoción* can be reviewed at any time, but the year can't close until every row has a result (BR .9).
-- **FR-ASM-002.19**: On the report card, a course passed in recovery shows its period averages, then the **recovery score as its final grade**, with the label *"Aprobada en recuperación"*. The original final average is kept in the frozen record (BR .16). How the original average and the official *"REH"* mark appear on a redesigned *Boletín* is pending (Q11).
+  The page shows *"{n} de {m} resultados registrados"*.
+- **FR-ASM-002.19**: On the report card, a course passed in recovery shows its period averages, then the **recovery score as its final grade**, with the label *"Aprobada en recuperación"*. The original final average is kept in the frozen record (BR .16). How the original average and the official *"REH"* mark appear on a redesigned *Boletín* is pending (Q11). Until phase 2, the year's report card of a student in recovery shows *"En recuperación"* in place of the outcome.
+- **FR-ASM-002.20**: **Phase 2, *Cerrar recuperación*.** Once phase 1 is done and every recovery row has a result, the admin reviews a suggested outcome for each student in recovery (BR .15), picks their next-year group (the same group mapping as FR .12), and confirms. In one operation this:
+  - completes those students' year records with their recovery results and outcome;
+  - moves them, writing class-group history with the reason *"Cierre de recuperación {year}"*;
+  - marks the year *Cerrado*.
 
 ## 4. Business rules
 - **BR-ASM-002.1**: **State, per school.** A period's state is worked out for one school, in the school's timezone (BR-HOM-001.4):
@@ -117,14 +126,15 @@ In Panama, MEDUCA's *Programa de Recuperación Académica Estudiantil* (PRAE, al
   - *Personalizar* and *Restaurar periodos globales* are refused;
   - **409** *"Hay periodos cerrados en {year}"*.
 - **BR-ASM-002.7**: **Global periods.** A sysadmin can't delete a global period, or change its dates, while any school has grades or habit evaluations in it or has closed it. **409** *"Este periodo tiene calificaciones registradas"*. This replaces today's cascade delete.
-- **BR-ASM-002.8**: **Reopening** needs `CLOSE_PERIODS` and a reason (3–300 characters, **400** otherwise). It isn't possible once the year is closed: **409** *"El año {year} ya está cerrado"*.
-- **BR-ASM-002.9**: **Year preconditions.** The year can be closed only when every one of the following holds. The new recovery condition gives **400** *"Faltan {n} resultados de recuperación"*.
-  - every recovery row has a result (BR .14);
-  - every period of the school's `currentYear` is *Cerrado* (**409** *"Cierra todos los periodos de {year} antes de cerrar el año"*);
-  - the school has periods for `year + 1`, global or its own (**409** *"Configura los periodos de {year + 1} antes de cerrar el año"*);
-  - no student is *Pendiente* (**400** *"Hay {n} estudiantes sin resultado"*).
+- **BR-ASM-002.8**: **Reopening** needs `CLOSE_PERIODS` and a reason (3–300 characters, **400** otherwise). It isn't possible once phase 1 has run: **409** *"El año {year} ya está cerrado"*.
+- **BR-ASM-002.9**: **Phase preconditions.**
+  - **Phase 1** runs only when all of these hold:
+    - every period of the school's `currentYear` is *Cerrado* (**409** *"Cierra todos los periodos de {year} antes de cerrar el año"*);
+    - the school has periods for `year + 1`, global or its own (**409** *"Configura los periodos de {year + 1} antes de cerrar el año"*);
+    - no student outside recovery is *Pendiente* (**400** *"Hay {n} estudiantes sin resultado"*).
 
-  A year is closed once per school. Closing it again gives **409** *"El año {year} ya está cerrado"*.
+    Recovery results are not needed. Phase 1 runs once per school and year; running it again gives **409** *"El año {year} ya está cerrado"*.
+  - **Phase 2** runs only after phase 1 (**409** *"Cierra el año {year} antes de cerrar la recuperación"*) and when every recovery row has a result (**400** *"Faltan {n} resultados de recuperación"*). It runs once; running it again gives **409** *"La recuperación de {year} ya está cerrada"*.
 - **BR-ASM-002.10**: **Frozen by value.** A year record copies everything a report card shows:
   - the student's name and code; the school, degree, study plan and group names;
   - the homeroom teacher's name;
@@ -134,31 +144,31 @@ In Panama, MEDUCA's *Programa de Recuperación Académica Estudiantil* (PRAE, al
   - habit values per period, and attendance totals per period;
   - the outcome, and who closed the year and when.
 
-  Records are never edited or deleted by the app. Deleting a course, group or teacher leaves them intact.
-- **BR-ASM-002.11**: **Past years read the record.** For a closed year, the grade report and *Historial académico* read only the frozen record, never live grades. Access follows today's grade-report rules, using the year's group and teachers from the record.
-- **BR-ASM-002.12**: **`currentYear` only moves by closing.** `PATCH schools` can no longer change `currentYear` once the school has any closed period: **400** *"El año escolar cambia al cerrar el año"*. A new school still sets it at creation.
+  Records are never edited or deleted by the app, with one exception: phase 2 completes a record that is *En recuperación*, once, with its recovery results and outcome. Deleting a course, group or teacher leaves them intact.
+- **BR-ASM-002.11**: **Past years read the record.** For a year past phase 1, the grade report and *Historial académico* read only the frozen record, never live grades. Access follows today's grade-report rules, using the year's group and teachers from the record.
+- **BR-ASM-002.12**: **`currentYear` only moves by closing (phase 1).** `PATCH schools` can no longer change `currentYear` once the school has any closed period: **400** *"El año escolar cambia al cerrar el año"*. A new school still sets it at creation.
 - **BR-ASM-002.13**: **Tenancy.** Every endpoint is scoped to the caller's organization, and to schools in it. A closure, checklist or year record of another organization's school is **403**.
 - **BR-ASM-002.14**: **Who may recover.** A student may recover only when both hold:
   - their study plan's degree has `allowsRecovery`;
   - their number of failed courses (final average below the study plan's pass mark) is between 1 and the school's `maxRecoveryCourses`, inclusive.
 
-  A student over the maximum gets no recovery rows and is suggested *Repite*. In a degree without recovery, any failed course leaves the student *Pendiente*, as before.
-- **BR-ASM-002.15**: **Outcome after recovery.**
-  - Every recovery *Aprobada*: the student counts as having no failed course.
+  A student over the maximum gets no recovery rows and is suggested *Repite*. In a degree without recovery, any failed course leaves the student *Pendiente*, as before. Students with recovery rows are "in recovery": phase 1 leaves them out of promotion and group moves.
+- **BR-ASM-002.15**: **Outcome after recovery** (phase 2).
+  - Every recovery *Aprobada*: the suggestion is *Promovido*, or *Graduado* on the degree's highest `level`.
   - Any recovery *Reprobada* or *No se presentó*: the suggestion is *Repite*.
 
-  The admin can override any suggestion, as in FR .12.
+  The admin can override any suggestion, as in FR .12. *Pendiente* is not allowed in phase 2.
 - **BR-ASM-002.16**: **Recorded grade.** The recovery score uses the study plan's grade metric scale (**400** *"La nota debe estar entre {min} y {max}"*). *Aprobada* needs a score at or above the pass mark; *Reprobada* needs one below it (**400** otherwise). Both values are saved: the original final average (`finalAverage`) and the recovery score (`recoveryScore`). For a passed recovery, the course's final grade shown on the report card is the recovery score (decided 2026-12-18, Q8). The year's general average uses that shown final grade, so the report card stays consistent.
-- **BR-ASM-002.17**: **Who records recovery results.** Only holders of `CLOSE_SCHOOL_YEAR` record or change recovery results, because the recovery runs outside the course (Q9). Results can't change once the year is closed.
+- **BR-ASM-002.17**: **Who records recovery results.** The school administration records them: only holders of `CLOSE_SCHOOL_YEAR` can record or change recovery results (decided 2026-12-18, Q9). Teachers can't, even for their own courses: **403**. Results can't change after phase 2: **409** *"La recuperación de {year} ya está cerrada"*.
 
 ## 5. Data
 - `School`: new field `gradeGraceDays Int @default(5)` (0–60).
 - **New** `SchoolPeriodClosure`: `schoolId`, `periodId`, `closedAt`, `closedById`. Unique on `[schoolId, periodId]`. Delete it to reopen.
 - **New** `PeriodClosureEvent`: `schoolId`, `periodId`, `action` (`CLOSE` | `REOPEN`), `reason?`, `byId`, `createdAt`. Append-only; this is the history in FR .8.
-- **New** `SchoolYearClosure`: `schoolId`, `year`, `closedAt`, `closedById`, counts. Unique on `[schoolId, year]`.
+- **New** `SchoolYearClosure`: `schoolId`, `year`, `status` (new enum `YearClosureStatus { RECOVERY_PENDING, CLOSED }`), `closedAt`, `closedById` (phase 1), `recoveryClosedAt?`, `recoveryClosedById?` (phase 2), counts. Unique on `[schoolId, year]`.
 - `Degree`: new field `allowsRecovery Boolean @default(false)`. `School`: new field `maxRecoveryCourses Int @default(3)` (1–10).
 - **New** `RecoveryResult`: `organizationId`, `schoolId`, `year`, `studentId`, `courseId`, `finalAverage` (copied when the row is created), `result` (new enum `RecoveryOutcome { PASSED, FAILED, NOT_TAKEN }`, null until recorded), `score Decimal?`, `recordedById`, `recordedAt`. Unique on `[schoolId, year, studentId, courseId]`.
-- **New** `StudentYearRecord`: `organizationId`, `schoolId`, `year`, `studentId` (nullable, `SetNull`), plus the by-value fields of BR .10. `habits` and `attendance` are JSON. `outcome` is a new enum `YearOutcome { PROMOTED, REPEATS, GRADUATED, WITHDRAWN }`. Also `nextClassGroupId?`. Unique on `[schoolId, year, studentId]`.
+- **New** `StudentYearRecord`: `organizationId`, `schoolId`, `year`, `studentId` (nullable, `SetNull`), plus the by-value fields of BR .10. `habits` and `attendance` are JSON. `outcome` is a new enum `YearOutcome { PROMOTED, REPEATS, GRADUATED, WITHDRAWN, IN_RECOVERY }`. `IN_RECOVERY` is set only by phase 1, and phase 2 replaces it. Also `nextClassGroupId?`. Unique on `[schoolId, year, studentId]`.
 - **New** `StudentCourseResult`: `recordId` (cascade with its record), `courseId?` (`SetNull`), `courseName`, `subjectName`, `teacherName?`, `periodAverages Decimal?[]`, `finalAverage Decimal?`, `status`, `recoveryResult?`, `recoveryScore Decimal?`.
 - `Grade.period`, `HabitEvaluation.period`: the cascade stays in the schema; BR .7 stops it in the service.
 - Tenancy: every read and write is filtered by `organizationId` and the school's organization.
@@ -178,6 +188,7 @@ In Panama, MEDUCA's *Programa de Recuperación Académica Estudiantil* (PRAE, al
 | `GET /api/v1/school-years/:schoolId/:year/recovery` | Recovery rows with their results | `CLOSE_SCHOOL_YEAR` | .18 |
 | `PUT /api/v1/school-years/:schoolId/:year/recovery` | Record results: `{ rows: [{ studentId, courseId, result, score? }] }` | `CLOSE_SCHOOL_YEAR` | .18, BR .16 .17 |
 | `PATCH /api/v1/degrees` (extended) | `allowsRecovery` | `MANAGE_STUDY_PLANS` (as today) | .17 |
+| `POST /api/v1/school-years/:schoolId/:year/recovery/close` | Phase 2: `{ outcomes: [{ studentId, outcome, nextClassGroupId? }] }` for the students in recovery | `CLOSE_SCHOOL_YEAR` | .20, BR .9 .15 |
 | `POST /api/v1/school-years/:schoolId/:year/close` | `{ outcomes: [{ studentId, outcome, nextClassGroupId? }] }` | `CLOSE_SCHOOL_YEAR` | .13 |
 | `GET /api/v1/grade-report?studentId=&periodId=&year=` (extended) | A closed year is read from its record | `VIEW_GRADES` + today's scoping | .14 |
 | `GET /api/v1/students/:id/academic-history` | One row per closed year | `VIEW_GRADES` + today's scoping | .15 |
@@ -224,15 +235,15 @@ Events and side effects:
 - [x] **Q1: Automatic teacher lock.** *Decided 2026-12-17:* teachers are locked out automatically after end date + grace days. Grace days are configurable per school (default 5; 0 = lock on the end date). They don't wait for an admin to close the period.
 - [x] **Q2: Recovery step.** *Decided 2026-12-18:* yes, following MEDUCA's PRAE. It applies only to degrees flagged *Admite recuperación* (premedia and media, not primaria), for up to `maxRecoveryCourses` failed courses (default 3). Above that, the student repeats the year. See FR .17–.19 and BR .14–.17.
   - *Sources:* press coverage, not the regulation itself; the meduca.gob.pa documents were outside this session's network. [TVN, PRAE 2025](https://www.tvn-2.com/nacionales/ministerio-de-educacion-establece-fechas-programa-de-recuperacion-academica-estudiantil_1_2218485.html) · [TVN, enrolment ("solo se podrán recuperar hasta 3 materias")](https://www.tvn-2.com/nacionales/recuperacion-academica-inscripciones-recuperar-materias-ministerio-de-educacion-educacion-en-panama_1_2170858.html) · [Telemetro, PRAE 2026](https://www.telemetro.com/nacionales/revalidas-meduca-abre-inscripciones-recuperacion-academica-2026-n6065044) · [La Estrella, PRAE 2025](https://www.laestrella.com.pa/panama/nacional/meduca-oficializa-calendario-y-lineamientos-del-programa-de-recuperacion-academica-estudiantil-2025-ID18289364).
-- [x] **Q8: Final grade after a passed recovery.** *Decided 2026-12-18:* both the original final average and the recovery score are saved. For now the report card shows the recovery score as the course's final grade (BR .16, FR .19). Official credit records can mark the course *"REH"* when needed; that is left for the *Boletín* redesign (Q11).
-- [ ] **Q9: Who records recovery results.** The draft says only `CLOSE_SCHOOL_YEAR` holders, because PRAE runs at MEDUCA centres. Should a private school that runs its own recovery let the course teacher enter them?
-- [ ] **Q11: *Boletín* redesign (pending, future FRD).** Decide how a recovered course is printed: the recovery score, the original average, and the *"REH"* mark of official credit records. Also whether the general average should use the original average instead of the recovery score. It doesn't block ASM-002: the frozen record already stores everything needed.
-- [ ] **Q10: Promoting before recovery ends.** Should students without failed courses be promoted and moved to next year's groups before February, e.g. for enrolment and fees? Today the whole school moves to the next year in one step, after recovery.
 - [ ] **Q3: Per-teacher extension.** Should an admin be able to give one teacher or course extra days in a period that is *En revisión*? *Proposal:* not in v1. Reopening and admin edits cover it.
 - [ ] **Q4: Retention on deletion.** When a student is deleted (e.g. an account deletion request), is their year record anonymised (`studentId` null, name kept) or deleted? Is there a legal retention period for academic records in Panama?
 - [ ] **Q5: Undoing a closed year.** *Proposal:* no reopen in v1; a platform admin fixes mistakes by hand. Alternatively, an audited per-record correction with a reason.
 - [ ] **Q6: Changing the pass mark mid-year.** Should changing a study plan's or degree's grade metric be blocked while the year has a closed period? Today it would change the statuses shown for closed periods until the year is frozen.
 - [ ] **Q7: Habit evaluations endpoint.** `POST /v1/habit-evaluations` has no `@RequirePermissions` (`habit-evaluations.controller.ts:14`). S04 adds `MANAGE_GRADES` together with the period check. Confirm that's the right key.
+- [x] **Q8: Final grade after a passed recovery.** *Decided 2026-12-18:* both the original final average and the recovery score are saved. For now the report card shows the recovery score as the course's final grade (BR .16, FR .19). Official credit records can mark the course *"REH"* when needed; that is left for the *Boletín* redesign (Q11).
+- [x] **Q9: Who records recovery results.** *Decided 2026-12-18:* the school administration (`CLOSE_SCHOOL_YEAR` holders), never the course teacher (BR .17).
+- [x] **Q10: Promoting before recovery ends.** *Decided 2026-12-18:* yes, because recovery doesn't concern them. Year closure has two phases: phase 1 promotes everyone not in recovery and moves the school to the next year; phase 2 settles the students in recovery (FR .10, .13, .20; BR .9).
+- [ ] **Q11: *Boletín* redesign (pending, future FRD).** Decide how a recovered course is printed: the recovery score, the original average, and the *"REH"* mark of official credit records. Also whether the general average should use the original average instead of the recovery score. It doesn't block ASM-002: the frozen record already stores everything needed.
 
 ## 11. Slices
 | Slice | Title | FRs | Status |
@@ -243,7 +254,8 @@ Events and side effects:
 | ASM-002-S04 | Habit evaluations and attendance follow the period state | .16, BR .3 .4 | Proposed |
 | ASM-002-S05 | Setup protections: buckets, school periods, global periods, `currentYear` | .16, BR .5 .6 .7 .12 | Proposed |
 | ASM-002-S06 | Year-closure preview: preconditions and results; `CLOSE_SCHOOL_YEAR` | .10 .11, BR .9 | Proposed |
-| ASM-002-S07 | Recovery: degree flag, maximum per school, recovery rows and results | .17 .18, BR .14 .16 .17 | Proposed (Q9) |
-| ASM-002-S08 | Promotion and closing: frozen records (with recovery), group moves, `currentYear` rollover | .12 .13 .19, BR .9 .10 .15 | Proposed |
-| ASM-002-S09 | Past years: grade report year selector and *Historial académico* from records | .14 .15, BR .11 | Proposed |
-| ASM-002-S10 | Deadline notices for teachers and admin home attention | .9 | Proposed |
+| ASM-002-S07 | Recovery: degree flag, maximum per school, recovery rows and results entered by administration | .17 .18, BR .14 .16 .17 | Proposed |
+| ASM-002-S08 | Phase 1, *Cerrar año*: frozen records, promotion of students not in recovery, group moves, `currentYear` rollover | .12 .13, BR .9 .10 .12 | Proposed |
+| ASM-002-S09 | Phase 2, *Cerrar recuperación*: outcomes, record completion and moves for students in recovery | .19 .20, BR .9 .15 | Proposed |
+| ASM-002-S10 | Past years: grade report year selector and *Historial académico* from records | .14 .15, BR .11 | Proposed |
+| ASM-002-S11 | Deadline notices for teachers and admin home attention | .9 | Proposed |

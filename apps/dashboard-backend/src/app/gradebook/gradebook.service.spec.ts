@@ -122,7 +122,7 @@ function fakePrisma() {
           id: c.id,
           name: c.name,
           organizationId: c.organizationId,
-          school: { currentYear: 2026, timezone: 'America/Panama' },
+          school: { id: c.schoolId, currentYear: 2026, timezone: 'America/Panama', gradeGraceDays: 5 },
           studyPlan: {
             gradeMetric: c.metric ? { minimum: d(1), maximum: d(5), minimumApproval: d(3), minimumExcellence: d(4.5) } : null,
           },
@@ -251,6 +251,25 @@ describe('GradebookService (ASM-001-S02)', () => {
       expect(book.rows.map((r) => [r.student.name, r.average, r.status])).toEqual([['Dani Gil', null, null]]);
       expect(book.footer.average).toBeNull();
       expect(book.includesDrafts).toBe(false);
+    });
+
+    it('shows each period as open until its deadline, in the school timezone @FR-ASM-002.1 @BR-ASM-002.1', async () => {
+      // T1 ends 2026-05-31; with 5 grace days the deadline is 2026-06-05 (Panama, UTC-5).
+      const lastDay = await setup(new Date('2026-06-06T04:59:00Z')).service.gradebook(teacher, 'C1', { periodId: 'T1' });
+      expect(lastDay.periods.map((p) => [p.id, p.state, p.gradeDeadline])).toEqual([
+        ['T1', 'OPEN', '2026-06-05'],
+        ['T2', 'OPEN', '2026-09-05'],
+      ]);
+      expect(lastDay.canEdit).toBe(true);
+      const dayAfter = await setup(new Date('2026-06-06T05:00:00Z')).service.gradebook(teacher, 'C1', { periodId: 'T1' });
+      expect(dayAfter.periods.map((p) => p.state)).toEqual(['IN_REVIEW', 'OPEN']);
+    });
+
+    it('lets only an admin edit a period in review @FR-ASM-002.2 @FR-ASM-002.3 @BR-ASM-002.2', async () => {
+      const { service } = setup(new Date('2026-06-06T15:00:00Z'));
+      expect((await service.gradebook(teacher, 'C1', { periodId: 'T1' })).canEdit).toBe(false);
+      expect((await service.gradebook(teacher, 'C1', { periodId: 'T2' })).canEdit).toBe(true);
+      expect((await service.gradebook(admin, 'C1', { periodId: 'T1' })).canEdit).toBe(true);
     });
 
     it('defaults to the current period and offers the current year only @FR-ASM-001.3', async () => {

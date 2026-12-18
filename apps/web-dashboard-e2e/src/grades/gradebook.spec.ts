@@ -68,7 +68,7 @@ test.describe('Gradebook grid @FR-ASM-001.2', () => {
     await page.getByRole('tab', { name: 'Libro de calificaciones' }).click();
 
     await expect(page.getByLabel('Periodo')).toHaveValue(/.+/);
-    await expect(page.getByLabel('Periodo').locator('option:checked')).toHaveText(data.period.name);
+    await expect(page.getByLabel('Periodo').locator('option:checked')).toHaveText(`${data.period.name} · Abierto`);
     await expectSeededGrid(page);
   });
 

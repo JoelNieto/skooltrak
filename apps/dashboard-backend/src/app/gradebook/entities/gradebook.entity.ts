@@ -4,6 +4,8 @@
  * draft columns (BR .6).
  */
 
+import { PeriodState } from '../../periods/period-state';
+
 /** BR-ASM-001.5: AT_RISK "En riesgo" · WATCH "Atención" · ON_TRACK "Al día". */
 export type GradebookStatus = 'AT_RISK' | 'WATCH' | 'ON_TRACK';
 
@@ -32,6 +34,10 @@ export class GradebookPeriod {
   name: string;
   startDate: string;
   endDate: string;
+  /** OPEN "Abierto" until the deadline, then IN_REVIEW "En revisión" (ASM-002 BR .1). */
+  state: PeriodState;
+  /** Last day (`YYYY-MM-DD`) teachers may grade: `endDate` plus the school's grace days. */
+  gradeDeadline: string;
 }
 
 export class GradebookGroup {
@@ -120,6 +126,8 @@ export class Gradebook {
   periods: GradebookPeriod[];
   /** The selected period: the requested one, else the current one (BR-HOM-001.3). */
   periodId: string | null;
+  /** The caller may change grades of the selected period: always for admins, for others only while it is OPEN (ASM-002 BR .2). */
+  canEdit: boolean;
   /** Groups the course's roster spans, by name ("Sin grupo" last). */
   classGroups: GradebookGroup[];
   /** The selected group: the requested one, else the first. */

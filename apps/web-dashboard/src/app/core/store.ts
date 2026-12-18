@@ -10,7 +10,7 @@ type BaseSchool = Prisma.SchoolGetPayload<{ include: undefined }>;
 
 export type CurrentSchool = Omit<
   BaseSchool,
-  'primaryColor' | 'secondaryColor' | 'tertiaryColor' | 'schoolYearStartMonth' | 'timezone'
+  'primaryColor' | 'secondaryColor' | 'tertiaryColor' | 'schoolYearStartMonth' | 'timezone' | 'gradeGraceDays'
 > & {
   /** May be missing from some client-constructed objects until synced from API */
   slug?: string | null;
@@ -24,6 +24,8 @@ export type CurrentSchool = Omit<
   schoolYearStartMonth?: number;
   /** IANA timezone; the API defaults it to America/Panama */
   timezone?: string;
+  /** ASM-002 BR .1: days after a period ends that teachers may still grade; defaults to 5 */
+  gradeGraceDays?: number;
 };
 
 @Service()

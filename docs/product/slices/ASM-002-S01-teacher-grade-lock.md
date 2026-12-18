@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [ASM-002](../frd/ASM-002-period-and-year-closure.md) |
 | **Implements** | FR-ASM-002.1, FR-ASM-002.2, FR-ASM-002.3, BR-ASM-002.1 (without *Cerrado*), BR-ASM-002.2 |
-| **Status** | Ready (Q1 decided 2026-12-17: automatic lock) |
+| **Status** | In progress: code and unit tests done; the migration needs `prisma migrate dev` on a real DB and the Playwright spec (`period-lock.after.spec.ts`) needs a run |
 | **Branch** | `feat/ASM-002-S01-teacher-grade-lock` |
 | **Estimate** | 2 days |
 

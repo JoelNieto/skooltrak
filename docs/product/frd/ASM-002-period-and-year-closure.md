@@ -280,7 +280,7 @@ Events and side effects:
 ## 11. Slices
 | Slice | Title | FRs | Status |
 |---|---|---|---|
-| [ASM-002-S01](../slices/ASM-002-S01-teacher-grade-lock.md) | Period state and teacher grade lock after the grace days; read-only gradebook | .1 .2 .3, BR .1 .2 | Ready |
+| [ASM-002-S01](../slices/ASM-002-S01-teacher-grade-lock.md) | Period state and teacher grade lock after the grace days; read-only gradebook | .1 .2 .3, BR .1 .2 | In progress (code and unit tests on `claude/intelligent-ride-6dfjz6`; Playwright not run yet) |
 | ASM-002-S02 | Admin closes and reopens a period; grace days setting; `CLOSE_PERIODS` | .4 .5 .7 .8, BR .3 .8 .13 | Proposed |
 | ASM-002-S03 | Pre-close checklist | .6 | Proposed |
 | ASM-002-S04 | Habit evaluations and attendance follow the period state; habit endpoint permission and admin scope | .16, BR .3 .4 .21 | Proposed |

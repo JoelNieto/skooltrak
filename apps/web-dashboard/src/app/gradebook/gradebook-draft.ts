@@ -78,7 +78,7 @@ export function applyEdits(book: Gradebook, edits: Edits): GradebookView {
     const cells = columns.map((column, i): ViewCell => {
       const saved = row.cells[i];
       const key = cellKey(column.id, row.student.id);
-      const editable = !!book.metric;
+      const editable = !!book.metric && book.canEdit;
       const edit = editable ? edits[key] : undefined;
       const base = {
         key,

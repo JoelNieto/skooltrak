@@ -97,7 +97,7 @@ In Panama, MEDUCA's *Programa de Recuperación Académica Estudiantil* (PRAE, al
   - or *No se presentó*.
 
   The step shows *"{n} de {m} resultados registrados"*. *Promoción* can be reviewed at any time, but the year can't close until every row has a result (BR .9).
-- **FR-ASM-002.19**: A course passed in recovery shows on the report card, and in the frozen record, with its period averages, the original final average, the recovery score and the label *"Aprobada en recuperación"*. The grade that counts as the course's final grade follows BR .16.
+- **FR-ASM-002.19**: On the report card, a course passed in recovery shows its period averages, then the **recovery score as its final grade**, with the label *"Aprobada en recuperación"*. The original final average is kept in the frozen record (BR .16). How the original average and the official *"REH"* mark appear on a redesigned *Boletín* is pending (Q11).
 
 ## 4. Business rules
 - **BR-ASM-002.1**: **State, per school.** A period's state is worked out for one school, in the school's timezone (BR-HOM-001.4):
@@ -148,7 +148,7 @@ In Panama, MEDUCA's *Programa de Recuperación Académica Estudiantil* (PRAE, al
   - Any recovery *Reprobada* or *No se presentó*: the suggestion is *Repite*.
 
   The admin can override any suggestion, as in FR .12.
-- **BR-ASM-002.16**: **Recorded grade.** The recovery score uses the study plan's grade metric scale (**400** *"La nota debe estar entre {min} y {max}"*). *Aprobada* needs a score at or above the pass mark; *Reprobada* needs one below it (**400** otherwise). How a passed recovery changes the course's final grade (capped at the pass mark, the exam score, or the original average kept) is still open (Q8). Until it's decided, the record keeps both values and the report card shows both.
+- **BR-ASM-002.16**: **Recorded grade.** The recovery score uses the study plan's grade metric scale (**400** *"La nota debe estar entre {min} y {max}"*). *Aprobada* needs a score at or above the pass mark; *Reprobada* needs one below it (**400** otherwise). Both values are saved: the original final average (`finalAverage`) and the recovery score (`recoveryScore`). For a passed recovery, the course's final grade shown on the report card is the recovery score (decided 2026-12-18, Q8). The year's general average uses that shown final grade, so the report card stays consistent.
 - **BR-ASM-002.17**: **Who records recovery results.** Only holders of `CLOSE_SCHOOL_YEAR` record or change recovery results, because the recovery runs outside the course (Q9). Results can't change once the year is closed.
 
 ## 5. Data
@@ -217,14 +217,16 @@ Events and side effects:
 - Extending the grace deadline for one teacher or course (Q3), and approval of grade changes.
 - Reopening a closed year (Q5).
 - Official transcript PDFs and their certification or signatures. The frozen record is their data source later.
+- The *Boletín* redesign: how a recovered course appears there, including the original average and the *"REH"* mark that official credit records (*créditos*) can use (Q11).
 - Making courses or class groups year-scoped. The snapshot replaces that need.
 
 ## 10. Open questions
 - [x] **Q1: Automatic teacher lock.** *Decided 2026-12-17:* teachers are locked out automatically after end date + grace days. Grace days are configurable per school (default 5; 0 = lock on the end date). They don't wait for an admin to close the period.
 - [x] **Q2: Recovery step.** *Decided 2026-12-18:* yes, following MEDUCA's PRAE. It applies only to degrees flagged *Admite recuperación* (premedia and media, not primaria), for up to `maxRecoveryCourses` failed courses (default 3). Above that, the student repeats the year. See FR .17–.19 and BR .14–.17.
   - *Sources:* press coverage, not the regulation itself; the meduca.gob.pa documents were outside this session's network. [TVN, PRAE 2025](https://www.tvn-2.com/nacionales/ministerio-de-educacion-establece-fechas-programa-de-recuperacion-academica-estudiantil_1_2218485.html) · [TVN, enrolment ("solo se podrán recuperar hasta 3 materias")](https://www.tvn-2.com/nacionales/recuperacion-academica-inscripciones-recuperar-materias-ministerio-de-educacion-educacion-en-panama_1_2170858.html) · [Telemetro, PRAE 2026](https://www.telemetro.com/nacionales/revalidas-meduca-abre-inscripciones-recuperacion-academica-2026-n6065044) · [La Estrella, PRAE 2025](https://www.laestrella.com.pa/panama/nacional/meduca-oficializa-calendario-y-lineamientos-del-programa-de-recuperacion-academica-estudiantil-2025-ID18289364).
-- [ ] **Q8: Final grade after a passed recovery.** Which grade does the official record use: the pass mark (e.g. 3.0) at most, the recovery score, or the original average with an *"Aprobada en recuperación"* note? This wasn't confirmed from MEDUCA's text. Blocks the final-average rule in S07 and S08.
+- [x] **Q8: Final grade after a passed recovery.** *Decided 2026-12-18:* both the original final average and the recovery score are saved. For now the report card shows the recovery score as the course's final grade (BR .16, FR .19). Official credit records can mark the course *"REH"* when needed; that is left for the *Boletín* redesign (Q11).
 - [ ] **Q9: Who records recovery results.** The draft says only `CLOSE_SCHOOL_YEAR` holders, because PRAE runs at MEDUCA centres. Should a private school that runs its own recovery let the course teacher enter them?
+- [ ] **Q11: *Boletín* redesign (pending, future FRD).** Decide how a recovered course is printed: the recovery score, the original average, and the *"REH"* mark of official credit records. Also whether the general average should use the original average instead of the recovery score. It doesn't block ASM-002: the frozen record already stores everything needed.
 - [ ] **Q10: Promoting before recovery ends.** Should students without failed courses be promoted and moved to next year's groups before February, e.g. for enrolment and fees? Today the whole school moves to the next year in one step, after recovery.
 - [ ] **Q3: Per-teacher extension.** Should an admin be able to give one teacher or course extra days in a period that is *En revisión*? *Proposal:* not in v1. Reopening and admin edits cover it.
 - [ ] **Q4: Retention on deletion.** When a student is deleted (e.g. an account deletion request), is their year record anonymised (`studentId` null, name kept) or deleted? Is there a legal retention period for academic records in Panama?
@@ -242,6 +244,6 @@ Events and side effects:
 | ASM-002-S05 | Setup protections: buckets, school periods, global periods, `currentYear` | .16, BR .5 .6 .7 .12 | Proposed |
 | ASM-002-S06 | Year-closure preview: preconditions and results; `CLOSE_SCHOOL_YEAR` | .10 .11, BR .9 | Proposed |
 | ASM-002-S07 | Recovery: degree flag, maximum per school, recovery rows and results | .17 .18, BR .14 .16 .17 | Proposed (Q9) |
-| ASM-002-S08 | Promotion and closing: frozen records (with recovery), group moves, `currentYear` rollover | .12 .13 .19, BR .9 .10 .15 | Proposed (blocked by Q8) |
+| ASM-002-S08 | Promotion and closing: frozen records (with recovery), group moves, `currentYear` rollover | .12 .13 .19, BR .9 .10 .15 | Proposed |
 | ASM-002-S09 | Past years: grade report year selector and *Historial académico* from records | .14 .15, BR .11 | Proposed |
 | ASM-002-S10 | Deadline notices for teachers and admin home attention | .9 | Proposed |

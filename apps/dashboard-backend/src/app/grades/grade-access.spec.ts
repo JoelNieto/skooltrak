@@ -28,6 +28,7 @@ import {
   UNPUBLISH_DENIED,
   WRITE_DENIED,
 } from './grade-access.service';
+import { periodLockedMessage } from '../periods/period-state';
 import { GradesController } from './grades.controller';
 
 /**
@@ -41,8 +42,8 @@ import { GradesController } from './grades.controller';
 // S1 is linked to C1; S2 was CSV-imported (no stored link, enrolled by plan); S3 is in G2.
 // Org 2: course C2 and student S9.
 const courses = [
-  { id: 'C1', organizationId: 'org-1', studyPlanId: 'P1', teacherId: 'teacher-1' },
-  { id: 'C2', organizationId: 'org-2', studyPlanId: 'P9', teacherId: 'teacher-9' },
+  { id: 'C1', organizationId: 'org-1', schoolId: 'SCH1', studyPlanId: 'P1', teacherId: 'teacher-1' },
+  { id: 'C2', organizationId: 'org-2', schoolId: 'SCH2', studyPlanId: 'P9', teacherId: 'teacher-9' },
 ];
 const teachers = [
   { id: 'teacher-1', userId: 'u-teacher', organizationId: 'org-1' },
@@ -61,10 +62,16 @@ const students = [
   { id: 'S3', userId: 'u-s3', organizationId: 'org-1', classGroupId: 'G2', courseIds: ['C1'], parentUserIds: [] },
   { id: 'S9', userId: 'u-s9', organizationId: 'org-2', classGroupId: 'G9', courseIds: ['C2'], parentUserIds: [] },
 ];
+// ASM-002: P-open ends far in the future (Abierto); P-rev ended long ago (En revisión).
+const periods = [
+  { id: 'P-open', name: 'Trimestre 3', endDate: new Date('2099-12-31T00:00:00.000Z') },
+  { id: 'P-rev', name: 'Trimestre 1', endDate: new Date('2020-05-31T00:00:00.000Z') },
+];
 const grades = [
-  { id: 'GR1', courseId: 'C1', published: true },
-  { id: 'GR2', courseId: 'C1', published: false },
-  { id: 'GR9', courseId: 'C2', published: true },
+  { id: 'GR1', courseId: 'C1', periodId: 'P-open', published: true },
+  { id: 'GR2', courseId: 'C1', periodId: 'P-open', published: false },
+  { id: 'GR-rev', courseId: 'C1', periodId: 'P-rev', published: false },
+  { id: 'GR9', courseId: 'C2', periodId: 'P-open', published: true },
 ];
 const studentGrades = [
   { id: 'SG1', gradeId: 'GR1', studentId: 'S1' },
@@ -72,6 +79,7 @@ const studentGrades = [
   { id: 'SG3', gradeId: 'GR1', studentId: 'S3' },
   { id: 'SG-draft', gradeId: 'GR2', studentId: 'S1' },
   { id: 'SG9', gradeId: 'GR9', studentId: 'S9' },
+  { id: 'SG-rev', gradeId: 'GR-rev', studentId: 'S1' },
 ];
 const buckets = [
   { id: 'B1', courseId: 'C1' },
@@ -104,6 +112,8 @@ function studentMatches(s: (typeof students)[number], where: any): boolean {
 function fakePrisma() {
   return {
     course: { findUnique: async ({ where }: { where: { id: string } }) => courses.find((c) => c.id === where.id) ?? null },
+    period: { findUnique: async ({ where }: { where: { id: string } }) => periods.find((p) => p.id === where.id) ?? null },
+    school: { findUnique: async () => ({ timezone: 'America/Panama', gradeGraceDays: 5 }) },
     teacher: {
       findFirst: async ({ where }: { where: { userId: string; organizationId: string } }) =>
         teachers.find((t) => t.userId === where.userId && t.organizationId === where.organizationId) ?? null,
@@ -120,7 +130,7 @@ function fakePrisma() {
         const row = studentGrades.find((sg) => sg.id === where.id);
         if (!row) return null;
         const grade = grades.find((g) => g.id === row.gradeId)!;
-        return { ...row, grade: { courseId: grade.courseId, published: grade.published } };
+        return { ...row, grade: { courseId: grade.courseId, periodId: grade.periodId, published: grade.published } };
       },
     },
     gradeBucket: {
@@ -262,7 +272,7 @@ describe('ASM-001-S01 — grade endpoints are scoped (BR-ASM-001.13)', () => {
     it('sees every row of their own course, drafts included', async () => {
       const { gradesCtrl } = build();
       const rows = await gradesCtrl.findByCourseId(TEACHER as never, 'C1');
-      expect(rows.map((g) => g.id)).toEqual(['GR1', 'GR2']);
+      expect(rows.map((g) => g.id)).toEqual(['GR1', 'GR2', 'GR-rev']);
       expect(rows[0].studentGrades).toHaveLength(3);
     });
 
@@ -335,7 +345,7 @@ describe('ASM-001-S01 — grade endpoints are scoped (BR-ASM-001.13)', () => {
   describe('admin', () => {
     it('reads and writes any course in their organization', async () => {
       const { gradesCtrl, bucketsCtrl, bucketsService } = build();
-      expect(await gradesCtrl.findByCourseId(ADMIN as never, 'C1')).toHaveLength(2);
+      expect(await gradesCtrl.findByCourseId(ADMIN as never, 'C1')).toHaveLength(3);
       await bucketsCtrl.remove(ADMIN as never, 'B1');
       expect(bucketsService.remove).toHaveBeenCalledWith('B1');
     });
@@ -385,5 +395,78 @@ describe('ASM-001-S01 — every handler declares its permission', () => {
   it('no longer exposes the unscoped list routes', () => {
     expect('findAll' in GradesController.prototype).toBe(false);
     expect('findAll' in StudentGradesController.prototype).toBe(false);
+  });
+});
+
+describe('ASM-002-S01 — every teacher write path is locked in a period in review (BR-ASM-002.2)', () => {
+  const OTHER_ADMIN = user('u-admin9', 'ORG_ADMIN', 'org-2');
+  const locked = refusedWith(periodLockedMessage('Trimestre 1'));
+  const newGrade = (periodId: string) => ({ courseId: 'C1', bucketId: 'B1', title: 'Quiz', periodId, date: new Date() });
+
+  // The period guard reads "assertPeriodForCourse" first; stand in for it, as it needs the real period tables.
+  function buildWithPeriods() {
+    const built = build();
+    jest.spyOn(built.access, 'assertPeriodForCourse').mockResolvedValue(undefined);
+    return built;
+  }
+
+  it('answers 409 to the teacher on POST/PATCH/DELETE /grades @FR-ASM-002.2', async () => {
+    const { gradesCtrl, gradesService } = buildWithPeriods();
+    await expect(gradesCtrl.create(TEACHER as never, newGrade('P-rev'))).rejects.toEqual(locked);
+    await expect(gradesCtrl.update(TEACHER as never, { id: 'GR-rev', title: 'Nuevo' } as never)).rejects.toEqual(locked);
+    await expect(gradesCtrl.remove(TEACHER as never, 'GR-rev')).rejects.toEqual(locked);
+    expect(gradesService.create).not.toHaveBeenCalled();
+    expect(gradesService.update).not.toHaveBeenCalled();
+    expect(gradesService.remove).not.toHaveBeenCalled();
+  });
+
+  it('answers 409 when PATCH /grades moves a column from an open period into it, and out of it', async () => {
+    const { gradesCtrl, gradesService } = buildWithPeriods();
+    await expect(gradesCtrl.update(TEACHER as never, { id: 'GR2', periodId: 'P-rev' } as never)).rejects.toEqual(locked);
+    await expect(gradesCtrl.update(TEACHER as never, { id: 'GR-rev', periodId: 'P-open' } as never)).rejects.toEqual(locked);
+    expect(gradesService.update).not.toHaveBeenCalled();
+    await gradesCtrl.update(TEACHER as never, { id: 'GR2', periodId: 'P-open', title: 'Quiz' } as never);
+    expect(gradesService.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers 409 to the teacher on POST/PATCH/DELETE /student-grades', async () => {
+    const { studentGradesCtrl, studentGradesService } = build();
+    await expect(studentGradesCtrl.create(TEACHER as never, { gradeId: 'GR-rev', studentId: 'S1', score: 4 })).rejects.toEqual(locked);
+    await expect(studentGradesCtrl.update(TEACHER as never, { id: 'SG-rev', score: 4 } as never)).rejects.toEqual(locked);
+    await expect(studentGradesCtrl.remove(TEACHER as never, 'SG-rev')).rejects.toEqual(locked);
+    expect(studentGradesService.create).not.toHaveBeenCalled();
+    expect(studentGradesService.update).not.toHaveBeenCalled();
+    expect(studentGradesService.remove).not.toHaveBeenCalled();
+  });
+
+  it('lets the teacher write in an open period', async () => {
+    const { gradesCtrl, studentGradesCtrl, gradesService, studentGradesService } = buildWithPeriods();
+    await gradesCtrl.create(TEACHER as never, newGrade('P-open'));
+    await studentGradesCtrl.update(TEACHER as never, { id: 'SG1', score: 4 } as never);
+    expect(gradesService.create).toHaveBeenCalledTimes(1);
+    expect(studentGradesService.update).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets the organization's admin change grades in review @FR-ASM-002.3", async () => {
+    const { gradesCtrl, studentGradesCtrl, gradesService, studentGradesService } = buildWithPeriods();
+    await gradesCtrl.create(ADMIN as never, newGrade('P-rev'));
+    await gradesCtrl.update(ADMIN as never, { id: 'GR-rev', title: 'Nuevo' } as never);
+    await studentGradesCtrl.update(ADMIN as never, { id: 'SG-rev', score: 4, reason: 'Error de transcripción' } as never);
+    await studentGradesCtrl.remove(ADMIN as never, 'SG-rev');
+    await gradesCtrl.remove(ADMIN as never, 'GR-rev');
+    expect(gradesService.create).toHaveBeenCalled();
+    expect(gradesService.update).toHaveBeenCalled();
+    expect(gradesService.remove).toHaveBeenCalled();
+    expect(studentGradesService.update).toHaveBeenCalled();
+    expect(studentGradesService.remove).toHaveBeenCalled();
+  });
+
+  it("answers 403, not 409, to another organization's admin and to another teacher @BR-ASM-002.13", async () => {
+    const { gradesCtrl, studentGradesCtrl } = buildWithPeriods();
+    await expect(gradesCtrl.create(OTHER_ADMIN as never, newGrade('P-rev'))).rejects.toEqual(refusedWith(WRITE_DENIED));
+    await expect(gradesCtrl.update(OTHER_ADMIN as never, { id: 'GR-rev', title: 'x' } as never)).rejects.toEqual(refusedWith(WRITE_DENIED));
+    await expect(gradesCtrl.remove(OTHER_ADMIN as never, 'GR-rev')).rejects.toEqual(refusedWith(WRITE_DENIED));
+    await expect(studentGradesCtrl.update(OTHER_ADMIN as never, { id: 'SG-rev', score: 4 } as never)).rejects.toEqual(refusedWith(WRITE_DENIED));
+    await expect(studentGradesCtrl.remove(OTHER_TEACHER as never, 'SG-rev')).rejects.toEqual(refusedWith(WRITE_DENIED));
   });
 });

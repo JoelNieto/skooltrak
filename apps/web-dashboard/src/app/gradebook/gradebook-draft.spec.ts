@@ -8,6 +8,7 @@ const book = (): Gradebook => ({
   metric: { minimum: 1, maximum: 5, minimumApproval: 3, minimumExcellence: 4.5 },
   periods: [],
   periodId: 'T1',
+  canEdit: true,
   classGroups: [],
   classGroupId: 'G1',
   buckets: [
@@ -47,6 +48,11 @@ describe('applyEdits', () => {
     ]);
     expect(view.rows[0].average).toBe(4);
     expect([view.changed, view.invalid]).toEqual([0, 0]);
+  });
+
+  it('makes every cell read-only when the caller cannot edit the period @FR-ASM-002.2', () => {
+    const view = applyEdits({ ...book(), canEdit: false }, {});
+    expect(view.rows.flatMap((r) => r.cells.map((c) => c.editable))).toEqual([false, false, false, false]);
   });
 
   it('recalculates averages, status and footer from typed values @FR-ASM-001.5', () => {

@@ -2,8 +2,10 @@ import { AuthUserContext } from '@/auth';
 import { Prisma } from '@generated/prisma';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { enrolledIn as onRoster } from '../courses/course-roster';
+import { assertPeriodWritable } from '../periods/period-state';
 import { assertPeriodForSchool } from '../periods/school-periods';
 import { PrismaService } from '../prisma.service';
+import { isAdminUser } from './admin-role';
 
 /**
  * Who may read or change grades (ASM-001-S01, BR-ASM-001.1 / .9 / .13).
@@ -22,8 +24,6 @@ export const BUCKET_MISMATCH = 'La ponderación no pertenece a este curso';
 export const ASSIGNMENT_MISMATCH = 'La asignación no pertenece a este curso';
 export const ASSIGNMENT_TAKEN = 'Esta asignación ya tiene una calificación';
 
-const ADMIN_ROLES = new Set(['ORG_ADMIN', 'ADMIN', 'SYSADMIN']);
-
 /** What the caller may see in one course. `studentIds: null` means every student (staff). */
 export interface CourseReadScope {
   courseId: string;
@@ -31,14 +31,14 @@ export interface CourseReadScope {
   studentIds: string[] | null;
 }
 
-type CourseRef = { id: string; organizationId: string; studyPlanId: string; teacherId: string | null };
+type CourseRef = { id: string; organizationId: string; schoolId: string; studyPlanId: string; teacherId: string | null };
 
 @Injectable()
 export class GradeAccessService {
   constructor(private readonly prisma: PrismaService) {}
 
   isAdmin(user: AuthUserContext | undefined): boolean {
-    return ADMIN_ROLES.has(user?.role?.toUpperCase() ?? '');
+    return isAdminUser(user);
   }
 
   /** Throws 403 unless the caller may create, change or delete grades of this course. */
@@ -50,6 +50,20 @@ export class GradeAccessService {
     if (!(await this.teachesCourse(userId, organizationId, course))) {
       throw new ForbiddenException(WRITE_DENIED);
     }
+  }
+
+  /**
+   * BR-ASM-002.2: throws 409 when the caller may not change grades of this period of the course's
+   * school today. Call it after `assertCanWriteCourse` and before any write.
+   */
+  async assertPeriodWritable(
+    user: AuthUserContext | undefined,
+    periodId: string,
+    courseId: string,
+    now: Date = new Date(),
+  ): Promise<void> {
+    const course = await this.course(courseId);
+    await assertPeriodWritable(this.prisma, user, periodId, course.schoolId, now);
   }
 
   /** Throws 403 unless the caller may read grades of this course; returns which rows they may see. */
@@ -157,7 +171,7 @@ export class GradeAccessService {
   async gradeRef(id: string) {
     const grade = await this.prisma.grade.findUnique({
       where: { id },
-      select: { id: true, courseId: true, published: true },
+      select: { id: true, courseId: true, periodId: true, published: true },
     });
     if (!grade) throw new NotFoundException('Calificación no encontrada');
     return grade;
@@ -166,7 +180,7 @@ export class GradeAccessService {
   async studentGradeRef(id: string) {
     const row = await this.prisma.studentGrade.findUnique({
       where: { id },
-      select: { id: true, studentId: true, gradeId: true, grade: { select: { courseId: true, published: true } } },
+      select: { id: true, studentId: true, gradeId: true, grade: { select: { courseId: true, periodId: true, published: true } } },
     });
     if (!row) throw new NotFoundException('Calificación no encontrada');
     return row;
@@ -230,7 +244,7 @@ export class GradeAccessService {
   private async course(courseId: string): Promise<CourseRef> {
     const course = await this.prisma.course.findUnique({
       where: { id: courseId },
-      select: { id: true, organizationId: true, studyPlanId: true, teacherId: true },
+      select: { id: true, organizationId: true, schoolId: true, studyPlanId: true, teacherId: true },
     });
     if (!course) throw new NotFoundException('Curso no encontrado');
     return course;

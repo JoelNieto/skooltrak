@@ -720,6 +720,8 @@ describe('Board list (FR-STO-001.10)', () => {
     it('S20: delivery=DIGITAL lists unpaid ticket orders under Nuevo and, in the last column, every delivered one whose event is to come, any day', async () => {
       const w = fill();
       const day = 24 * 3600 * 1000;
+      // eventAt is relative to the real clock: the list filters it against `new Date()`, not NOW.
+      const realNow = Date.now();
       const ticket = (number: number, o: Record<string, unknown> = {}) =>
         w.add({
           schoolId: 'SCH-A',
@@ -727,12 +729,12 @@ describe('Board list (FR-STO-001.10)', () => {
           deliveryMethod: 'DIGITAL',
           status: 'DELIVERED',
           deliveredAt: new Date(NOW.getTime() - 3 * day),
-          items: [{ id: `T${number}`, variantId: 'V1', variantLabel: 'Única', quantity: 2, productId: 'P2', eventAt: new Date(NOW.getTime() + 7 * day) }],
+          items: [{ id: `T${number}`, variantId: 'V1', variantLabel: 'Única', quantity: 2, productId: 'P2', eventAt: new Date(realNow + 7 * day) }],
           ...o,
         });
       ticket(10);
       ticket(11, { deliveredAt: NOW });
-      ticket(12, { items: [{ id: 'T12', variantId: 'V1', variantLabel: 'Única', quantity: 1, productId: 'P2', eventAt: new Date(NOW.getTime() - day) }] });
+      ticket(12, { items: [{ id: 'T12', variantId: 'V1', variantLabel: 'Única', quantity: 1, productId: 'P2', eventAt: new Date(realNow - day) }] });
       ticket(13, { status: 'PENDING', deliveredAt: null });
       expect(await numbers(w, 'DELIVERED_TODAY', undefined, { delivery: 'DIGITAL' })).toEqual([10, 11]);
       expect(await numbers(w, 'NEW', undefined, { delivery: 'DIGITAL' })).toEqual([13]);

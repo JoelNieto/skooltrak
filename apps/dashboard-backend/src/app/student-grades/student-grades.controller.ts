@@ -42,6 +42,7 @@ export class StudentGradesController {
     const grade = await this.access.gradeRef(createStudentGradeInput.gradeId);
     await this.access.assertCanWriteCourse(req.user, grade.courseId);
     await this.access.assertStudentEnrolled(grade.courseId, createStudentGradeInput.studentId);
+    await this.access.assertPeriodWritable(req.user, grade.periodId, grade.courseId);
     return this.studentGradesService.create(createStudentGradeInput, grade.published, req.user?.userId ?? null);
   }
 
@@ -92,6 +93,7 @@ export class StudentGradesController {
     if ((gradeId && gradeId !== ref.gradeId) || (studentId && studentId !== ref.studentId)) {
       throw new BadRequestException(MOVE_DENIED);
     }
+    await this.access.assertPeriodWritable(req.user, ref.grade.periodId, ref.grade.courseId);
     return this.studentGradesService.update(ref.id, updateStudentGradeInput, ref.grade.published, req.user?.userId ?? null);
   }
 
@@ -101,6 +103,7 @@ export class StudentGradesController {
   async remove(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     const ref = await this.access.studentGradeRef(id);
     await this.access.assertCanWriteCourse(req.user, ref.grade.courseId);
+    await this.access.assertPeriodWritable(req.user, ref.grade.periodId, ref.grade.courseId);
     return this.studentGradesService.remove(ref.id);
   }
 }

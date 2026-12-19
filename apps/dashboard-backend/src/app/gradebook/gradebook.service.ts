@@ -16,6 +16,7 @@ import {
 } from '../grades/grade-revisions';
 import { pickCurrentPeriod } from '../home/home-period';
 import { CLOCK, Clock, schoolLocalTime } from '../home/home-time';
+import { canWriteGrades, gradeDeadline, periodState } from '../periods/period-state';
 import { loadSchoolPeriods } from '../periods/school-periods';
 import { PrismaService } from '../prisma.service';
 import {
@@ -132,7 +133,7 @@ export class GradebookService {
         id: true,
         name: true,
         organizationId: true,
-        school: { select: { id: true, currentYear: true, timezone: true } },
+        school: { select: { id: true, currentYear: true, timezone: true, gradeGraceDays: true } },
         studyPlan: {
           select: planMetricSelect({ minimum: true, maximum: true, minimumApproval: true, minimumExcellence: true }),
         },
@@ -178,6 +179,9 @@ export class GradebookService {
     const students = selected ? roster.filter((s) => (s.classGroup?.id ?? null) === selected.id) : [];
 
     const metric = toMetric(effectiveGradeMetric(course.studyPlan));
+    const today = schoolLocalTime(this.clock.now(), course.school.timezone).date;
+    const stateOf = (endDate: Date) => periodState({ endDate }, course.school.gradeGraceDays, today);
+    const selectedPeriod = periods.find((p) => p.id === periodId);
     const base = {
       course: { id: course.id, name: course.name },
       metric,
@@ -186,8 +190,12 @@ export class GradebookService {
         name: p.name,
         startDate: p.startDate.toISOString(),
         endDate: p.endDate.toISOString(),
+        state: stateOf(p.endDate),
+        gradeDeadline: gradeDeadline(p, course.school.gradeGraceDays),
       })),
       periodId,
+      // ASM-002 BR .2: non-admins cannot change grades once the period is not open.
+      canEdit: selectedPeriod ? canWriteGrades(user, stateOf(selectedPeriod.endDate)) : true,
       classGroups,
       classGroupId: selected?.id ?? null,
     };
@@ -283,6 +291,7 @@ export class GradebookService {
    */
   async saveCells(user: AuthUserContext | undefined, courseId: string, input: SaveCellsInput): Promise<GradebookSavedCells> {
     await this.access.assertCanWriteCourse(user, courseId);
+    await this.access.assertPeriodWritable(user, input.periodId, courseId, this.clock.now());
 
     const course = await this.prisma.course.findUniqueOrThrow({
       where: { id: courseId },
@@ -449,10 +458,14 @@ export class GradebookService {
     const ids = [...new Set(gradeIds)];
     const columns = await this.prisma.grade.findMany({
       where: { id: { in: ids } },
-      select: { id: true, courseId: true, published: true },
+      select: { id: true, courseId: true, periodId: true, published: true },
     });
     const foreign = ids.filter((id) => !columns.some((c) => c.id === id && c.courseId === courseId));
     if (foreign.length) throw new BadRequestException(COLUMN_INVALID);
+    // BR-ASM-002.2: every column's period must accept the caller's changes.
+    for (const periodId of new Set(columns.map((c) => c.periodId))) {
+      await this.access.assertPeriodWritable(user, periodId, courseId, this.clock.now());
+    }
 
     const drafts = columns.filter((c) => !c.published).map((c) => c.id);
     if (!drafts.length) return { gradeIds: [] };

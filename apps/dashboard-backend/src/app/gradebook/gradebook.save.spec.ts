@@ -3,6 +3,7 @@ import { BadRequestException, ConflictException, ForbiddenException } from '@nes
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 
 import { Prisma } from '@generated/prisma';
+import { periodLockedMessage } from '../periods/period-state';
 import { GradeAccessService, NOT_ENROLLED, WRITE_DENIED } from '../grades/grade-access.service';
 import { COMMENT_TOO_LONG, REASON_REQUIRED } from '../grades/grade-revisions';
 import {
@@ -25,8 +26,8 @@ import {
 // Roster of C1: S-ana, S-beto. S-out is not on it.
 const d = (n: number) => new Prisma.Decimal(n);
 const courses = [
-  { id: 'C1', organizationId: 'org-1', studyPlanId: 'P1', teacherId: 'teacher-1', metric: true },
-  { id: 'C2', organizationId: 'org-1', studyPlanId: 'P2', teacherId: 'teacher-1', metric: false },
+  { id: 'C1', organizationId: 'org-1', schoolId: 'SCH1', studyPlanId: 'P1', teacherId: 'teacher-1', metric: true },
+  { id: 'C2', organizationId: 'org-1', schoolId: 'SCH1', studyPlanId: 'P2', teacherId: 'teacher-1', metric: false },
 ];
 const teachers = [
   { id: 'teacher-1', userId: 'u-teacher', organizationId: 'org-1' },
@@ -37,6 +38,14 @@ const grades = [
   { id: 'G-pub', courseId: 'C1', periodId: 'T1', published: true },
   { id: 'G-t2', courseId: 'C1', periodId: 'T2', published: false },
   { id: 'G-other', courseId: 'C2', periodId: 'T1', published: false },
+  // ASM-002: T-rev ended 2026-06-30, so on T0 (2026-11-20) it is En revisión.
+  { id: 'G-rev', courseId: 'C1', periodId: 'T-rev', published: false },
+  { id: 'G-rev-pub', courseId: 'C1', periodId: 'T-rev', published: true },
+];
+const periods = [
+  { id: 'T1', name: 'Trimestre 3', endDate: new Date('2026-11-30') },
+  { id: 'T2', name: 'Trimestre 4', endDate: new Date('2026-12-20') },
+  { id: 'T-rev', name: 'Trimestre 2', endDate: new Date('2026-06-30') },
 ];
 const roster = ['S-ana', 'S-beto'];
 const T0 = new Date('2026-11-20T10:00:00.000Z');
@@ -80,7 +89,9 @@ function setup() {
     course: {
       findUnique: jest.fn(async ({ where }) => {
         const c = courses.find((x) => x.id === where.id);
-        return c ? { id: c.id, organizationId: c.organizationId, studyPlanId: c.studyPlanId, teacherId: c.teacherId } : null;
+        return c
+          ? { id: c.id, organizationId: c.organizationId, schoolId: c.schoolId, studyPlanId: c.studyPlanId, teacherId: c.teacherId }
+          : null;
       }),
       findUniqueOrThrow: jest.fn(async ({ where }) => {
         const c = courses.find((x) => x.id === where.id);
@@ -91,12 +102,14 @@ function setup() {
         };
       }),
     },
+    period: { findUnique: jest.fn(async ({ where }) => periods.find((p) => p.id === where.id) ?? null) },
+    school: { findUnique: jest.fn(async () => ({ timezone: 'America/Panama', gradeGraceDays: 5 })) },
     grade: {
       findMany: jest.fn(async ({ where }) =>
         grades.filter((g) => where.id.in.includes(g.id)).map((g) => ({ ...g, published: g.published || published.includes(g.id) })),
       ),
       updateMany: jest.fn(async ({ where, data }) => {
-        expect(data).toMatchObject({ published: true, publishedById: 'u-teacher' });
+        expect(data).toMatchObject({ published: true, publishedById: expect.stringMatching(/^u-(teacher|admin)$/) });
         expect(data.publishedAt).toBeInstanceOf(Date);
         published.push(...where.id.in);
         return { count: where.id.in.length };
@@ -476,3 +489,59 @@ describe('GradebookService.assignments (ASM-001-S06)', () => {
   });
 });
 
+
+/** ASM-002-S01 — a period past its deadline accepts changes from the administration only (BR-ASM-002.2). */
+describe('GradebookService, period lock (ASM-002-S01)', () => {
+  const admin = { userId: 'u-admin', organizationId: 'org-1', role: 'ORG_ADMIN' } as never;
+  const locked = () => expect.objectContaining({ message: periodLockedMessage('Trimestre 2') });
+
+  it('answers 409 to the teacher saving cells of a period in review, and saves nothing @FR-ASM-002.2 @BR-ASM-002.2', async () => {
+    const { service, rows, prisma } = setup();
+    const before = rows().map((r) => ({ ...r }));
+    const error = await refusal(
+      service.saveCells(teacher, 'C1', { periodId: 'T-rev', cells: [cell('G-rev', 'S-ana', 4, null)] }),
+    );
+    expect(error).toBeInstanceOf(ConflictException);
+    expect(error).toEqual(locked());
+    expect(error.message).toBe(
+      'El periodo Trimestre 2 ya no admite cambios. Pide a la administración que lo modifique.',
+    );
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(rows()).toEqual(before);
+  });
+
+  it('lets the teacher save while the period is open @FR-ASM-002.1', async () => {
+    const { service } = setup();
+    await expect(
+      service.saveCells(teacher, 'C1', { periodId: 'T1', cells: [cell('G-draft', 'S-ana', 4, T0.toISOString())] }),
+    ).resolves.toBeDefined();
+  });
+
+  it('lets an admin correct a published score in review, with a revision @FR-ASM-002.3', async () => {
+    const { service, revisions } = setup();
+    const { cells } = await service.saveCells(admin, 'C1', {
+      periodId: 'T-rev',
+      reason: 'Error de transcripción',
+      cells: [cell('G-rev-pub', 'S-ana', 4, null)],
+    });
+    expect(cells[0].score).toBe(4);
+    expect(revisions()).toHaveLength(1);
+    expect(revisions()[0]).toMatchObject({ reason: 'Error de transcripción', changedById: 'u-admin' });
+  });
+
+  it("still answers 403 to another organization's admin, before the lock @BR-ASM-002.13", async () => {
+    const { service } = setup();
+    await expect(
+      service.saveCells(otherAdmin, 'C1', { periodId: 'T-rev', cells: [cell('G-rev', 'S-ana', 4, null)] }),
+    ).rejects.toThrow(new ForbiddenException(WRITE_DENIED));
+    await expect(service.publish(otherAdmin, 'C1', ['G-rev'])).rejects.toThrow(new ForbiddenException(WRITE_DENIED));
+  });
+
+  it('answers 409 to the teacher publishing a column of a period in review @BR-ASM-002.2', async () => {
+    const { service, published } = setup();
+    await expect(service.publish(teacher, 'C1', ['G-rev'])).rejects.toEqual(locked());
+    await expect(service.publish(teacher, 'C1', ['G-draft', 'G-rev'])).rejects.toEqual(locked());
+    expect(published).toEqual([]);
+    await expect(service.publish(admin, 'C1', ['G-rev'])).resolves.toEqual({ gradeIds: ['G-rev'] });
+  });
+});

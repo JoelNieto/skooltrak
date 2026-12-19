@@ -43,6 +43,7 @@ export class GradesController {
     await this.access.assertCanWriteCourse(req.user, createGradeInput.courseId);
     await this.access.assertBucketInCourse(createGradeInput.bucketId, createGradeInput.courseId);
     await this.access.assertPeriodForCourse(createGradeInput.periodId, createGradeInput.courseId);
+    await this.access.assertPeriodWritable(req.user, createGradeInput.periodId, createGradeInput.courseId);
     const link = createGradeInput.assignmentId
       ? await this.access.assertAssignmentLinkable(createGradeInput.assignmentId, createGradeInput.courseId)
       : null;
@@ -93,6 +94,11 @@ export class GradesController {
     if (updateGradeInput.periodId) {
       await this.access.assertPeriodForCourse(updateGradeInput.periodId, existing.courseId);
     }
+    // BR-ASM-002.2: the column's current period, and the new one when it moves.
+    await this.access.assertPeriodWritable(req.user, existing.periodId, existing.courseId);
+    if (updateGradeInput.periodId && updateGradeInput.periodId !== existing.periodId) {
+      await this.access.assertPeriodWritable(req.user, updateGradeInput.periodId, existing.courseId);
+    }
     this.access.assertCanChangePublished(req.user, existing.published, updateGradeInput.published);
     const link = updateGradeInput.assignmentId
       ? await this.access.assertAssignmentLinkable(updateGradeInput.assignmentId, existing.courseId, existing.id)
@@ -106,6 +112,7 @@ export class GradesController {
   async remove(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     const existing = await this.access.gradeRef(id);
     await this.access.assertCanWriteCourse(req.user, existing.courseId);
+    await this.access.assertPeriodWritable(req.user, existing.periodId, existing.courseId);
     return this.gradesService.remove(existing.id);
   }
 

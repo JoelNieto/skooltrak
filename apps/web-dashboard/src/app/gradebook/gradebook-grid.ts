@@ -53,6 +53,15 @@ import PublishDialog from './publish-dialog';
 import ReasonDialog from './reason-dialog';
 import { UnsavedChanges } from './unsaved-changes';
 
+/** ASM-002 BR .1: *Abierto* and *En revisión* (*Cerrado* comes in S02). */
+export type PeriodState = 'OPEN' | 'IN_REVIEW';
+
+const PERIOD_STATE: Record<PeriodState, { label: string; tone: BadgeTone }> = {
+  OPEN: { label: 'Abierto', tone: 'success' },
+  IN_REVIEW: { label: 'En revisión', tone: 'warning' },
+};
+const DEADLINE_FORMAT = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+
 /** BR-ASM-001.5 */
 export type GradebookStatus = 'AT_RISK' | 'WATCH' | 'ON_TRACK';
 
@@ -60,8 +69,19 @@ export type GradebookStatus = 'AT_RISK' | 'WATCH' | 'ON_TRACK';
 export interface Gradebook {
   course: { id: string; name: string };
   metric: { minimum: number; maximum: number; minimumApproval: number; minimumExcellence: number } | null;
-  periods: { id: string; name: string; startDate: string; endDate: string }[];
+  periods: {
+    id: string;
+    name: string;
+    startDate: string;
+    endDate: string;
+    /** ASM-002 BR .1. `CLOSED` arrives with ASM-002-S02. */
+    state: PeriodState;
+    /** Last day (`YYYY-MM-DD`) teachers may grade. */
+    gradeDeadline: string;
+  }[];
   periodId: string | null;
+  /** ASM-002 BR .2: false for a non-admin once the selected period is not open. */
+  canEdit: boolean;
   /** `id: null` is "Sin grupo", requested as `classGroupId=none`. */
   classGroups: { id: string | null; name: string; studentCount: number }[];
   classGroupId: string | null;
@@ -196,10 +216,18 @@ let nextId = 0;
             <option value="" disabled>Sin periodo</option>
           }
           @for (period of book?.periods ?? []; track period.id) {
-            <option [value]="period.id">{{ period.name }}</option>
+            <option [value]="period.id">{{ period.name }} · {{ periodState[period.state].label }}</option>
           }
         </select>
       </ui-field>
+      @if (selectedPeriod(); as period) {
+        <div class="flex flex-col gap-1 pb-1">
+          <span uiBadge [tone]="periodState[period.state].tone" data-testid="period-state">{{ periodState[period.state].label }}</span>
+          @if (period.state === 'OPEN') {
+            <span class="text-sm text-ink-muted" data-testid="period-deadline">Puedes calificar hasta el {{ deadlineText(period.gradeDeadline) }}</span>
+          }
+        </div>
+      }
       @if ((book?.classGroups?.length ?? 0) > 1) {
         <ui-field label="Grupo" class="w-48">
           <select uiSelect [ngModel]="groupValue(book!.classGroupId)" (ngModelChange)="classGroupId.set($event)">
@@ -224,12 +252,21 @@ let nextId = 0;
           <ui-icon name="download" />
           Exportar CSV
         </button>
-        <button uiButton variant="primary" [disabled]="!book?.periodId" (click)="newGrade()">
-          <ui-icon name="plus" />
-          Nueva calificación
-        </button>
+        @if (book?.canEdit !== false) {
+          <button uiButton variant="primary" [disabled]="!book?.periodId" (click)="newGrade()">
+            <ui-icon name="plus" />
+            Nueva calificación
+          </button>
+        }
       </div>
     </div>
+
+    @if (book && !book.canEdit) {
+      <div uiAlert tone="warning" class="mt-4">
+        <ui-icon name="lock" />
+        <span>Periodo en revisión: solo la administración puede modificar calificaciones</span>
+      </div>
+    }
 
     @if (book && !book.metric) {
       <div uiAlert tone="warning" class="mt-4">
@@ -256,7 +293,7 @@ let nextId = 0;
       </div>
     }
 
-    @if (book?.metric && v && editableColumns() > 0) {
+    @if (book?.metric && book?.canEdit && v && editableColumns() > 0) {
       <div class="mt-4 flex flex-wrap items-center gap-3 rounded-box border border-line bg-surface-0 px-4 py-2" role="status">
         <p class="text-sm text-ink-muted">
           Escala {{ scaleText(book!.metric!.minimum) }}–{{ scaleText(book!.metric!.maximum) }} · nota mínima
@@ -419,7 +456,9 @@ let nextId = 0;
             }
             @if (v.rows.length && !book.buckets.length) {
               <tr uiTableEmpty [columns]="columnCount()" icon="clipboard-list" title="Aún no hay calificaciones en este periodo">
-                <button uiButton size="sm" variant="primary" (click)="newGrade()">Nueva calificación</button>
+                @if (book.canEdit) {
+                  <button uiButton size="sm" variant="primary" (click)="newGrade()">Nueva calificación</button>
+                }
               </tr>
             }
           </tbody>
@@ -519,6 +558,11 @@ export default class GradebookGrid {
   readonly #owner = `gradebook-${nextId++}`;
 
   protected readonly status = STATUS;
+  protected readonly periodState = PERIOD_STATE;
+  protected readonly selectedPeriod = computed(() => {
+    const book = this.gradebook.value();
+    return book?.periods.find((p) => p.id === book.periodId) ?? null;
+  });
   /** '' = the API's default (current period, first group). Reset when the course changes. */
   public readonly periodId = linkedSignal<string, string>({ source: this.courseId, computation: () => '' });
   public readonly classGroupId = linkedSignal<string, string>({ source: this.courseId, computation: () => '' });
@@ -861,6 +905,11 @@ export default class GradebookGrid {
 
   protected scoreText(value: number | null): string {
     return value === null ? 'Sin nota' : formatScore(value);
+  }
+
+  /** "5 de julio" for a `YYYY-MM-DD` deadline. */
+  protected deadlineText(date: string): string {
+    return DEADLINE_FORMAT.format(new Date(`${date}T00:00:00.000Z`));
   }
 
   protected groupValue(id: string | null): string {

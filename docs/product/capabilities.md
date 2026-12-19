@@ -75,6 +75,7 @@ Code: `grade-metrics`, `grade-buckets`, `grades`, `student-grades`, `grade-repor
 | Grade report per student | Live | — |
 | Habit metrics & evaluations | Live | — |
 | Unpublished-grades reminder (cron) | Live | — |
+| Period and school-year closure: per-school period states (*Abierto*, *En revisión*, *Cerrado*), teachers locked out after the grace days, admins close and reopen periods with a checklist; year-closure wizard freezes each student's results, promotes students not in recovery and rolls the school to the next year, then settles recovery (premedia and media, up to 3 failed courses, results entered by administration); past years read from the frozen records | Planned (FRD Ready; S01 Ready) | [ASM-002](frd/ASM-002-period-and-year-closure.md) |
 
 ## ATT: Attendance
 Code: `attendance`; routes `/teacher/attendance`, `/student/attendance`, `/attendance-reporting`

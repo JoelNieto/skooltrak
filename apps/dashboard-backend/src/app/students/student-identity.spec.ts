@@ -20,6 +20,8 @@ jest.mock('@generated/prisma', () => ({
     }
   },
   Prisma: {},
+  // grade-access.service reaches home-time's WeekDay through the period-state helper (ASM-002-S01).
+  WeekDay: {},
 }));
 jest.mock('bcrypt', () => ({ hashSync: () => 'hash' }));
 jest.mock('qrcode', () => ({}));

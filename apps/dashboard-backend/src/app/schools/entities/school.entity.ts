@@ -26,6 +26,7 @@ export class School {
     currentYear: number;
     schoolYearStartMonth: number;
     timezone: string;
+    gradeGraceDays: number;
     createdAt: Date;
     updatedAt: Date;
 }

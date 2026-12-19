@@ -81,6 +81,11 @@ export const data = {
    * `assignment` is due today for `related`, handed in by the first student and not yet reviewed.
    */
   period: { name: 'Periodo E2E', closesInDays: 10 },
+  /**
+   * ASM-002-S01. A second period of the same year that ended 30 days ago: with the default 5 grace
+   * days its deadline is past, so it is "En revisión" whatever day the suite runs. It holds no grades.
+   */
+  reviewPeriod: { name: 'Periodo E2E vencido', endedDaysAgo: 30 },
   grade: { title: 'Prueba corta E2E', bucket: 'Pruebas' },
   assignment: { title: 'Proyecto E2E' },
   /**

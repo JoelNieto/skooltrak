@@ -28,7 +28,7 @@ import {
   UNPUBLISH_DENIED,
   WRITE_DENIED,
 } from './grade-access.service';
-import { periodLockedMessage } from '../periods/period-state';
+import { periodClosedMessage, periodLockedMessage } from '../periods/period-state';
 import { GradesController } from './grades.controller';
 
 /**
@@ -109,8 +109,15 @@ function studentMatches(s: (typeof students)[number], where: any): boolean {
   return true;
 }
 
+// ASM-002-S02: periods the school closed (the SchoolPeriodClosure rows).
+const closedPeriods = new Set<string>();
+
 function fakePrisma() {
   return {
+    schoolPeriodClosure: {
+      findUnique: async ({ where }: { where: { schoolId_periodId: { periodId: string } } }) =>
+        closedPeriods.has(where.schoolId_periodId.periodId) ? { id: 'closure' } : null,
+    },
     course: { findUnique: async ({ where }: { where: { id: string } }) => courses.find((c) => c.id === where.id) ?? null },
     period: { findUnique: async ({ where }: { where: { id: string } }) => periods.find((p) => p.id === where.id) ?? null },
     school: { findUnique: async () => ({ timezone: 'America/Panama', gradeGraceDays: 5 }) },
@@ -468,5 +475,68 @@ describe('ASM-002-S01 — every teacher write path is locked in a period in revi
     await expect(gradesCtrl.remove(OTHER_ADMIN as never, 'GR-rev')).rejects.toEqual(refusedWith(WRITE_DENIED));
     await expect(studentGradesCtrl.update(OTHER_ADMIN as never, { id: 'SG-rev', score: 4 } as never)).rejects.toEqual(refusedWith(WRITE_DENIED));
     await expect(studentGradesCtrl.remove(OTHER_TEACHER as never, 'SG-rev')).rejects.toEqual(refusedWith(WRITE_DENIED));
+  });
+});
+
+describe('ASM-002-S02 — a closed period refuses everyone on every grade write path (BR-ASM-002.3)', () => {
+  const closed = refusedWith(periodClosedMessage('Trimestre 1'));
+  const newGrade = (periodId: string) => ({ courseId: 'C1', bucketId: 'B1', title: 'Quiz', periodId, date: new Date() });
+
+  beforeEach(() => closedPeriods.add('P-rev'));
+  afterEach(() => closedPeriods.clear());
+
+  function buildWithPeriods() {
+    const built = build();
+    jest.spyOn(built.access, 'assertPeriodForCourse').mockResolvedValue(undefined);
+    return built;
+  }
+
+  it('answers 409 "El periodo … está cerrado" to the admin on POST/PATCH/DELETE /grades, unpublishing included @FR-ASM-002.7', async () => {
+    const { gradesCtrl, gradesService } = buildWithPeriods();
+    await expect(gradesCtrl.create(ADMIN as never, newGrade('P-rev'))).rejects.toEqual(closed);
+    await expect(gradesCtrl.update(ADMIN as never, { id: 'GR-rev', title: 'Nuevo' } as never)).rejects.toEqual(closed);
+    await expect(gradesCtrl.update(ADMIN as never, { id: 'GR-rev', published: false } as never)).rejects.toEqual(closed);
+    await expect(gradesCtrl.remove(ADMIN as never, 'GR-rev')).rejects.toEqual(closed);
+    expect(gradesService.create).not.toHaveBeenCalled();
+    expect(gradesService.update).not.toHaveBeenCalled();
+    expect(gradesService.remove).not.toHaveBeenCalled();
+    expect(periodClosedMessage('Trimestre 1')).toBe('El periodo Trimestre 1 está cerrado');
+  });
+
+  it('answers 409 when PATCH /grades moves a column into or out of the closed period', async () => {
+    const { gradesCtrl, gradesService } = buildWithPeriods();
+    await expect(gradesCtrl.update(ADMIN as never, { id: 'GR2', periodId: 'P-rev' } as never)).rejects.toEqual(closed);
+    await expect(gradesCtrl.update(ADMIN as never, { id: 'GR-rev', periodId: 'P-open' } as never)).rejects.toEqual(closed);
+    expect(gradesService.update).not.toHaveBeenCalled();
+  });
+
+  it('answers 409 to the admin on POST/PATCH/DELETE /student-grades', async () => {
+    const { studentGradesCtrl, studentGradesService } = build();
+    await expect(studentGradesCtrl.create(ADMIN as never, { gradeId: 'GR-rev', studentId: 'S1', score: 4 })).rejects.toEqual(closed);
+    await expect(studentGradesCtrl.update(ADMIN as never, { id: 'SG-rev', score: 4 } as never)).rejects.toEqual(closed);
+    await expect(studentGradesCtrl.remove(ADMIN as never, 'SG-rev')).rejects.toEqual(closed);
+    expect(studentGradesService.create).not.toHaveBeenCalled();
+    expect(studentGradesService.update).not.toHaveBeenCalled();
+    expect(studentGradesService.remove).not.toHaveBeenCalled();
+  });
+
+  it('keeps the teacher refused too, and still lets the admin write in an open period', async () => {
+    const { gradesCtrl, gradesService } = buildWithPeriods();
+    await expect(gradesCtrl.update(TEACHER as never, { id: 'GR-rev', title: 'x' } as never)).rejects.toEqual(closed);
+    await gradesCtrl.update(ADMIN as never, { id: 'GR2', periodId: 'P-open', title: 'Quiz' } as never);
+    expect(gradesService.update).toHaveBeenCalledTimes(1);
+  });
+
+  it("reopening (no closure row) gives the admin the period back @FR-ASM-002.8", async () => {
+    closedPeriods.clear();
+    const { gradesCtrl, gradesService } = buildWithPeriods();
+    await gradesCtrl.update(ADMIN as never, { id: 'GR-rev', title: 'Nuevo' } as never);
+    expect(gradesService.update).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers 403, not 409, to another organization's admin @BR-ASM-002.13", async () => {
+    const { gradesCtrl } = buildWithPeriods();
+    const other = user('u-admin9', 'ORG_ADMIN', 'org-2');
+    await expect(gradesCtrl.update(other as never, { id: 'GR-rev', title: 'x' } as never)).rejects.toEqual(refusedWith(WRITE_DENIED));
   });
 });

@@ -5,6 +5,8 @@
  * REST API for dashboard, shell, and store clients
  * OpenAPI spec version: 1.0
  */
+import type { PeriodClosureActor } from './periodClosureActor';
+import type { PeriodState } from './periodState';
 
 export interface SchoolPeriod {
   id: string;
@@ -17,4 +19,18 @@ export interface SchoolPeriod {
   custom: boolean;
   /** This school's grade columns and habit evaluations in the period */
   usage: number;
+  /** Abierto, En revisión (past the grade deadline) or Cerrado (closed by the school) */
+  state: PeriodState;
+  /** Last day (YYYY-MM-DD) teachers may grade: the end date plus the grace days */
+  gradeDeadline: string;
+  /**
+     * When the period was closed; null when it is not closed
+     * @nullable
+     */
+  closedAt: string | null;
+  /**
+     * Who closed the period; null when it is not closed
+     * @nullable
+     */
+  closedBy: PeriodClosureActor | null;
 }

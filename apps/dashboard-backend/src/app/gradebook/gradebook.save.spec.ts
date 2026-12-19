@@ -3,7 +3,7 @@ import { BadRequestException, ConflictException, ForbiddenException } from '@nes
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 
 import { Prisma } from '@generated/prisma';
-import { periodLockedMessage } from '../periods/period-state';
+import { periodClosedMessage, periodLockedMessage } from '../periods/period-state';
 import { GradeAccessService, NOT_ENROLLED, WRITE_DENIED } from '../grades/grade-access.service';
 import { COMMENT_TOO_LONG, REASON_REQUIRED } from '../grades/grade-revisions';
 import {
@@ -68,6 +68,10 @@ type Revision = {
   changedById: string | null;
 };
 
+// ASM-002-S02: periods the school closed.
+const closedPeriods = new Set<string>();
+afterEach(() => closedPeriods.clear());
+
 function setup() {
   // Ana has a row in G-draft and 4 in the published G-pub; Beto has none yet.
   let rows: Row[] = [
@@ -104,6 +108,9 @@ function setup() {
     },
     period: { findUnique: jest.fn(async ({ where }) => periods.find((p) => p.id === where.id) ?? null) },
     school: { findUnique: jest.fn(async () => ({ timezone: 'America/Panama', gradeGraceDays: 5 })) },
+    schoolPeriodClosure: {
+      findUnique: jest.fn(async ({ where }) => (closedPeriods.has(where.schoolId_periodId.periodId) ? { id: 'closure' } : null)),
+    },
     grade: {
       findMany: jest.fn(async ({ where }) =>
         grades.filter((g) => where.id.in.includes(g.id)).map((g) => ({ ...g, published: g.published || published.includes(g.id) })),
@@ -542,6 +549,40 @@ describe('GradebookService, period lock (ASM-002-S01)', () => {
     await expect(service.publish(teacher, 'C1', ['G-rev'])).rejects.toEqual(locked());
     await expect(service.publish(teacher, 'C1', ['G-draft', 'G-rev'])).rejects.toEqual(locked());
     expect(published).toEqual([]);
+    await expect(service.publish(admin, 'C1', ['G-rev'])).resolves.toEqual({ gradeIds: ['G-rev'] });
+  });
+});
+
+/** ASM-002-S02 — a closed period refuses everyone, admins included (BR-ASM-002.3). */
+describe('GradebookService, closed period (ASM-002-S02)', () => {
+  const admin = { userId: 'u-admin', organizationId: 'org-1', role: 'ORG_ADMIN' } as never;
+  const closed = () => expect.objectContaining({ message: periodClosedMessage('Trimestre 2') });
+
+  beforeEach(() => closedPeriods.add('T-rev'));
+
+  it('answers 409 "El periodo … está cerrado" to the admin saving a cell, and saves nothing @FR-ASM-002.7 @BR-ASM-002.3', async () => {
+    const { service, rows, prisma } = setup();
+    const before = rows().map((r) => ({ ...r }));
+    const error = await refusal(
+      service.saveCells(admin, 'C1', { periodId: 'T-rev', reason: 'Error de transcripción', cells: [cell('G-rev-pub', 'S-ana', 4, null)] }),
+    );
+    expect(error).toBeInstanceOf(ConflictException);
+    expect(error).toEqual(closed());
+    expect(error.message).toBe('El periodo Trimestre 2 está cerrado');
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(rows()).toEqual(before);
+  });
+
+  it('answers 409 to the admin and to the teacher publishing a column of it', async () => {
+    const { service, published } = setup();
+    await expect(service.publish(admin, 'C1', ['G-rev'])).rejects.toEqual(closed());
+    await expect(service.publish(teacher, 'C1', ['G-rev'])).rejects.toEqual(closed());
+    expect(published).toEqual([]);
+  });
+
+  it('lets the admin save again once it is reopened @FR-ASM-002.8', async () => {
+    closedPeriods.clear();
+    const { service } = setup();
     await expect(service.publish(admin, 'C1', ['G-rev'])).resolves.toEqual({ gradeIds: ['G-rev'] });
   });
 });

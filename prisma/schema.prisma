@@ -94,6 +94,8 @@ model User {
   courseEnrollmentsAdded CourseEnrollment[]         @relation("CourseEnrollmentAddedBy")
   gradesPublished        Grade[]                    @relation("GradePublishedBy")
   gradeRevisions         StudentGradeRevision[]     @relation("StudentGradeRevisionChangedBy")
+  periodsClosed          SchoolPeriodClosure[]      @relation("SchoolPeriodClosureClosedBy")
+  periodClosureEvents    PeriodClosureEvent[]       @relation("PeriodClosureEventBy")
   storeOrders            StoreOrder[]
   // Better-auth relations
   sessions               Session[]
@@ -335,6 +337,8 @@ model School {
   storeSettings            StoreSettings?
   importJobs               ImportJob[]
   periods                  Period[]
+  periodClosures           SchoolPeriodClosure[]
+  periodClosureEvents      PeriodClosureEvent[]
   habitMetrics             HabitMetric[]
   channels                 Channel[]
   /// COM-004: the school inbox (Personal de la escuela).
@@ -365,11 +369,51 @@ model Period {
   updatedAt        DateTime          @updatedAt
   grades           Grade[]
   habitEvaluations HabitEvaluation[]
+  closures         SchoolPeriodClosure[]
+  closureEvents    PeriodClosureEvent[]
 
   @@index([year, name])
   @@index([year, shortName])
   @@index([schoolId, year])
   @@map("periods")
+}
+
+/// ASM-002: a school closed this period (Cerrado). Its presence is the state; deleting it reopens the period.
+model SchoolPeriodClosure {
+  id         String   @id @default(cuid())
+  schoolId   String
+  school     School   @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  periodId   String
+  period     Period   @relation(fields: [periodId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  closedAt   DateTime @default(now())
+  closedById String?
+  closedBy   User?    @relation("SchoolPeriodClosureClosedBy", fields: [closedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@unique([schoolId, periodId])
+  @@map("school_period_closures")
+}
+
+enum PeriodClosureAction {
+  CLOSE
+  REOPEN
+}
+
+/// ASM-002: append-only history of closing and reopening a period (FR-ASM-002.8).
+model PeriodClosureEvent {
+  id        String              @id @default(cuid())
+  schoolId  String
+  school    School              @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  periodId  String
+  period    Period              @relation(fields: [periodId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  action    PeriodClosureAction
+  /// Required for REOPEN (3-300 characters).
+  reason    String?
+  byId      String?
+  by        User?               @relation("PeriodClosureEventBy", fields: [byId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  createdAt DateTime            @default(now())
+
+  @@index([schoolId, periodId, createdAt])
+  @@map("period_closure_events")
 }
 
 model Subject {

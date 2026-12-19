@@ -49,18 +49,12 @@ import {
   viewKey,
   writeBackup,
 } from './gradebook-draft';
+import { deadlineText, momentText, PERIOD_STATE, PeriodState } from '../shared/period-state';
 import PublishDialog from './publish-dialog';
 import ReasonDialog from './reason-dialog';
 import { UnsavedChanges } from './unsaved-changes';
 
-/** ASM-002 BR .1: *Abierto* and *En revisión* (*Cerrado* comes in S02). */
-export type PeriodState = 'OPEN' | 'IN_REVIEW';
-
-const PERIOD_STATE: Record<PeriodState, { label: string; tone: BadgeTone }> = {
-  OPEN: { label: 'Abierto', tone: 'success' },
-  IN_REVIEW: { label: 'En revisión', tone: 'warning' },
-};
-const DEADLINE_FORMAT = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+export type { PeriodState };
 
 /** BR-ASM-001.5 */
 export type GradebookStatus = 'AT_RISK' | 'WATCH' | 'ON_TRACK';
@@ -74,13 +68,15 @@ export interface Gradebook {
     name: string;
     startDate: string;
     endDate: string;
-    /** ASM-002 BR .1. `CLOSED` arrives with ASM-002-S02. */
+    /** ASM-002 BR .1: *Abierto*, *En revisión* or *Cerrado*. */
     state: PeriodState;
     /** Last day (`YYYY-MM-DD`) teachers may grade. */
     gradeDeadline: string;
+    /** When the school closed the period (ISO); null unless `state` is `CLOSED`. */
+    closedAt: string | null;
   }[];
   periodId: string | null;
-  /** ASM-002 BR .2: false for a non-admin once the selected period is not open. */
+  /** ASM-002 BR .2, .3: false for a non-admin once the selected period is not open, and for everyone once it is closed. */
   canEdit: boolean;
   /** `id: null` is "Sin grupo", requested as `classGroupId=none`. */
   classGroups: { id: string | null; name: string; studentCount: number }[];
@@ -262,10 +258,19 @@ let nextId = 0;
     </div>
 
     @if (book && !book.canEdit) {
-      <div uiAlert tone="warning" class="mt-4">
-        <ui-icon name="lock" />
-        <span>Periodo en revisión: solo la administración puede modificar calificaciones</span>
-      </div>
+      @if (selectedPeriod(); as period) {
+        @if (period.state === 'CLOSED') {
+          <div uiAlert tone="info" class="mt-4" data-testid="period-closed-banner">
+            <ui-icon name="lock" />
+            <span>Periodo cerrado el {{ closedText(period.closedAt) }}</span>
+          </div>
+        } @else {
+          <div uiAlert tone="warning" class="mt-4">
+            <ui-icon name="lock" />
+            <span>Periodo en revisión: solo la administración puede modificar calificaciones</span>
+          </div>
+        }
+      }
     }
 
     @if (book && !book.metric) {
@@ -909,7 +914,12 @@ export default class GradebookGrid {
 
   /** "5 de julio" for a `YYYY-MM-DD` deadline. */
   protected deadlineText(date: string): string {
-    return DEADLINE_FORMAT.format(new Date(`${date}T00:00:00.000Z`));
+    return deadlineText(date);
+  }
+
+  /** "10 de junio" for when the period was closed. */
+  protected closedText(closedAt: string | null): string {
+    return closedAt ? momentText(closedAt) : '';
   }
 
   protected groupValue(id: string | null): string {

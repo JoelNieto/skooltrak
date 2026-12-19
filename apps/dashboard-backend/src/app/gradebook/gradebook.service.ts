@@ -180,7 +180,13 @@ export class GradebookService {
 
     const metric = toMetric(effectiveGradeMetric(course.studyPlan));
     const today = schoolLocalTime(this.clock.now(), course.school.timezone).date;
-    const stateOf = (endDate: Date) => periodState({ endDate }, course.school.gradeGraceDays, today);
+    const closures = await this.prisma.schoolPeriodClosure.findMany({
+      where: { schoolId: course.school.id, periodId: { in: periods.map((p) => p.id) } },
+      select: { periodId: true, closedAt: true },
+    });
+    const closedAt = new Map(closures.map((c) => [c.periodId, c.closedAt.toISOString()]));
+    const stateOf = (p: { id: string; endDate: Date }) =>
+      periodState(p, course.school.gradeGraceDays, today, closedAt.has(p.id) ? {} : null);
     const selectedPeriod = periods.find((p) => p.id === periodId);
     const base = {
       course: { id: course.id, name: course.name },
@@ -190,12 +196,13 @@ export class GradebookService {
         name: p.name,
         startDate: p.startDate.toISOString(),
         endDate: p.endDate.toISOString(),
-        state: stateOf(p.endDate),
+        state: stateOf(p),
         gradeDeadline: gradeDeadline(p, course.school.gradeGraceDays),
+        closedAt: closedAt.get(p.id) ?? null,
       })),
       periodId,
-      // ASM-002 BR .2: non-admins cannot change grades once the period is not open.
-      canEdit: selectedPeriod ? canWriteGrades(user, stateOf(selectedPeriod.endDate)) : true,
+      // ASM-002 BR .2 / .3: non-admins cannot change grades once the period is not open; nobody can once it is closed.
+      canEdit: selectedPeriod ? canWriteGrades(user, stateOf(selectedPeriod)) : true,
       classGroups,
       classGroupId: selected?.id ?? null,
     };

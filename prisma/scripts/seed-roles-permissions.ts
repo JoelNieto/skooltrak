@@ -50,6 +50,8 @@ enum Perm {
   VIEW_STUDY_PLANS = 'VIEW_STUDY_PLANS',
   MANAGE_PERIODS = 'MANAGE_PERIODS',
   VIEW_PERIODS = 'VIEW_PERIODS',
+  /** ASM-002: close and reopen a school's grading periods; no default role but ORG_ADMIN holds it. */
+  CLOSE_PERIODS = 'CLOSE_PERIODS',
   MANAGE_FINANCIALS = 'MANAGE_FINANCIALS',
   VIEW_FINANCIALS = 'VIEW_FINANCIALS',
   PAY_FINANCIALS = 'PAY_FINANCIALS',
@@ -106,6 +108,7 @@ const PERMISSION_DESCRIPTIONS: Record<Perm, string> = {
   [Perm.VIEW_STUDY_PLANS]: 'View study plans',
   [Perm.MANAGE_PERIODS]: 'Create, update, and delete periods',
   [Perm.VIEW_PERIODS]: 'View periods',
+  [Perm.CLOSE_PERIODS]: 'Close and reopen grading periods',
   [Perm.MANAGE_FINANCIALS]: 'Create, update, and delete charges and payments',
   [Perm.VIEW_FINANCIALS]: 'View financial balance and payment history',
   [Perm.PAY_FINANCIALS]: 'Pay family account charges online',

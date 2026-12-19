@@ -1,13 +1,24 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '@generated/prisma';
+import { CLOCK, Clock, schoolLocalTime, systemClock } from '../home/home-time';
 import { PrismaService } from '../prisma.service';
 import { CreatePeriodInput } from './dto/create-period.input';
 import { CreateSchoolPeriodInput, UpdateSchoolPeriodInput } from './dto/school-period.input';
 import { UpdatePeriodInput } from './dto/update-period.input';
+import { PeriodClosureEventView } from './entities/period-closure.entity';
 import { SchoolPeriod, SchoolPeriodsYear } from './entities/school-period.entity';
+import {
+  CLOSE_CURRENT_YEAR_ONLY,
+  periodAlreadyClosedMessage,
+  periodNotClosedMessage,
+  periodNotEndedMessage,
+  validReopenReason,
+} from './period-closure';
+import { gradeDeadline, periodState } from './period-state';
 import {
   assertNoOverlap,
   assertPeriodDates,
+  assertPeriodForSchool,
   loadSchoolPeriods,
   usesCustomPeriods,
 } from './school-periods';
@@ -20,12 +31,21 @@ export const RESTORE_IN_USE =
   'Hay calificaciones en los periodos propios y no coinciden uno a uno con los globales; no se puede volver a los globales';
 
 type Tx = Prisma.TransactionClient;
+type Db = Tx | PrismaService;
+type PeriodStatus = Pick<SchoolPeriod, 'state' | 'gradeDeadline' | 'closedAt' | 'closedBy'>;
+
+const fullName = (u: { firstName: string | null; lastName: string | null }) =>
+  [u.firstName, u.lastName].filter(Boolean).join(' ');
+const ymd = (date: Date) => date.toISOString().slice(0, 10);
 
 const ownSelect = { id: true, year: true, name: true, shortName: true, startDate: true, endDate: true } as const;
 
 @Injectable()
 export class PeriodsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() @Inject(CLOCK) private readonly clock: Clock = systemClock,
+  ) {}
 
   create(createPeriodInput: CreatePeriodInput) {
     return this.prisma.period.create({
@@ -63,14 +83,133 @@ export class PeriodsService {
   // ── A school's own periods ─────────────────────────────────────────────────────────────────
 
   /** The periods the school uses in `year`, with how much of its work each one holds. */
-  async schoolYear(schoolId: string, year: number, db: Tx | PrismaService = this.prisma): Promise<SchoolPeriodsYear> {
+  async schoolYear(schoolId: string, year: number, db: Db = this.prisma): Promise<SchoolPeriodsYear> {
     const periods = await loadSchoolPeriods(db, schoolId, year);
-    const usage = await this.usage(db, schoolId, periods.map((p) => p.id));
+    const ids = periods.map((p) => p.id);
+    const [usage, status] = await Promise.all([this.usage(db, schoolId, ids), this.statuses(db, schoolId, periods)]);
     return {
       year,
       custom: periods.some((p) => p.custom),
-      periods: periods.map((p) => ({ ...p, usage: usage.get(p.id) ?? 0 })),
+      periods: periods.map((p) => ({ ...p, usage: usage.get(p.id) ?? 0, ...(status.get(p.id) as PeriodStatus) })),
     };
+  }
+
+  // ── Closing and reopening a period (ASM-002-S02) ───────────────────────────────────────────
+
+  /**
+   * FR-ASM-002.7: closes the period for the school. Only a period of the school's current year that
+   * has ended (today, in the school's timezone, is after its end date) and is not already closed.
+   * Writes the closure row and the `CLOSE` event in one transaction.
+   */
+  async close(schoolId: string, periodId: string, userId: string | undefined): Promise<SchoolPeriod> {
+    await assertPeriodForSchool(this.prisma, periodId, schoolId);
+    const { period, school } = await this.closureContext(schoolId, periodId);
+    if (period.year !== school.currentYear) throw new BadRequestException(CLOSE_CURRENT_YEAR_ONLY);
+    const today = schoolLocalTime(this.clock.now(), school.timezone).date;
+    if (today <= ymd(period.endDate)) throw new ConflictException(periodNotEndedMessage(period.name));
+
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        if (await tx.schoolPeriodClosure.findUnique({ where: { schoolId_periodId: { schoolId, periodId } }, select: { id: true } })) {
+          throw new ConflictException(periodAlreadyClosedMessage(period.name));
+        }
+        await tx.schoolPeriodClosure.create({ data: { schoolId, periodId, closedById: userId ?? null } });
+        await tx.periodClosureEvent.create({ data: { schoolId, periodId, action: 'CLOSE', byId: userId ?? null } });
+      });
+    } catch (error) {
+      // Two admins closing at once: the unique pair refuses the second.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException(periodAlreadyClosedMessage(period.name));
+      }
+      throw error;
+    }
+    return this.periodView(schoolId, period.year, periodId);
+  }
+
+  /**
+   * FR-ASM-002.8: reopens a closed period with a 3–300 character reason. Deletes the closure row and
+   * writes the `REOPEN` event in one transaction; the state then follows the dates again.
+   */
+  async reopen(schoolId: string, periodId: string, reason: string, userId: string | undefined): Promise<SchoolPeriod> {
+    const why = validReopenReason(reason);
+    await assertPeriodForSchool(this.prisma, periodId, schoolId);
+    const { period } = await this.closureContext(schoolId, periodId);
+
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.schoolPeriodClosure.deleteMany({ where: { schoolId, periodId } });
+      if (!count) throw new ConflictException(periodNotClosedMessage(period.name));
+      await tx.periodClosureEvent.create({ data: { schoolId, periodId, action: 'REOPEN', reason: why, byId: userId ?? null } });
+    });
+    return this.periodView(schoolId, period.year, periodId);
+  }
+
+  /** FR-ASM-002.8: the period's closes and reopens, newest first. */
+  async history(schoolId: string, periodId: string): Promise<PeriodClosureEventView[]> {
+    await assertPeriodForSchool(this.prisma, periodId, schoolId);
+    const events = await this.prisma.periodClosureEvent.findMany({
+      where: { schoolId, periodId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: {
+        id: true,
+        action: true,
+        reason: true,
+        createdAt: true,
+        by: { select: { id: true, firstName: true, lastName: true } },
+      },
+    });
+    return events.map((e) => ({
+      id: e.id,
+      action: e.action,
+      reason: e.reason,
+      at: e.createdAt.toISOString(),
+      by: e.by ? { id: e.by.id, name: fullName(e.by) } : null,
+    }));
+  }
+
+  private async closureContext(schoolId: string, periodId: string) {
+    const [period, school] = await Promise.all([
+      this.prisma.period.findUnique({ where: { id: periodId }, select: { name: true, year: true, endDate: true } }),
+      this.prisma.school.findUnique({ where: { id: schoolId }, select: { currentYear: true, timezone: true } }),
+    ]);
+    if (!period) throw new NotFoundException(PERIOD_NOT_FOUND);
+    if (!school) throw new NotFoundException('Escuela no encontrada');
+    return { period, school };
+  }
+
+  private async periodView(schoolId: string, year: number, periodId: string): Promise<SchoolPeriod> {
+    const view = (await this.schoolYear(schoolId, year)).periods.find((p) => p.id === periodId);
+    if (!view) throw new NotFoundException(PERIOD_NOT_FOUND);
+    return view;
+  }
+
+  /** Per period: its state for the school (BR-ASM-002.1), grade deadline and who closed it. */
+  private async statuses(
+    db: Db,
+    schoolId: string,
+    periods: Array<{ id: string; endDate: Date }>,
+  ): Promise<Map<string, PeriodStatus>> {
+    const result = new Map<string, PeriodStatus>();
+    if (!periods.length) return result;
+    const [school, closures] = await Promise.all([
+      db.school.findUnique({ where: { id: schoolId }, select: { timezone: true, gradeGraceDays: true } }),
+      db.schoolPeriodClosure.findMany({
+        where: { schoolId, periodId: { in: periods.map((p) => p.id) } },
+        select: { periodId: true, closedAt: true, closedBy: { select: { id: true, firstName: true, lastName: true } } },
+      }),
+    ]);
+    if (!school) throw new NotFoundException('Escuela no encontrada');
+    const today = schoolLocalTime(this.clock.now(), school.timezone).date;
+    const closureOf = new Map(closures.map((c) => [c.periodId, c]));
+    for (const p of periods) {
+      const closure = closureOf.get(p.id);
+      result.set(p.id, {
+        state: periodState(p, school.gradeGraceDays, today, closure),
+        gradeDeadline: gradeDeadline(p, school.gradeGraceDays),
+        closedAt: closure?.closedAt.toISOString() ?? null,
+        closedBy: closure?.closedBy ? { id: closure.closedBy.id, name: fullName(closure.closedBy) } : null,
+      });
+    }
+    return result;
   }
 
   /**
@@ -133,7 +272,8 @@ export class PeriodsService {
         },
         select: ownSelect,
       });
-      return { ...created, custom: true, usage: 0 };
+      const status = (await this.statuses(tx, schoolId, [created])).get(created.id) as PeriodStatus;
+      return { ...created, custom: true, usage: 0, ...status };
     });
   }
 
@@ -156,7 +296,8 @@ export class PeriodsService {
     const { id, ...data } = next;
     const saved = await this.prisma.period.update({ where: { id }, data, select: ownSelect });
     const usage = await this.usage(this.prisma, schoolId, [id]);
-    return { ...saved, custom: true, usage: usage.get(id) ?? 0 };
+    const status = (await this.statuses(this.prisma, schoolId, [saved])).get(id) as PeriodStatus;
+    return { ...saved, custom: true, usage: usage.get(id) ?? 0, ...status };
   }
 
   /** Deletes one of the school's own periods while it holds no grades or habit evaluations. */

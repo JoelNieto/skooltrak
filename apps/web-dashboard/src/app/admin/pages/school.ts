@@ -29,6 +29,7 @@ type SchoolDetail = {
   shortName?: string;
   logoUrl?: string | null;
   currentYear?: number | null;
+  gradeGraceDays?: number | null;
   city?: string | null;
   state?: string | null;
   country?: string | null;
@@ -287,7 +288,11 @@ type SchoolDetail = {
             <!-- Periods Tab -->
             <div uiTabPanel value="periods">
               <ng-template uiTabContent>
-                <app-school-periods [schoolId]="school.id" [currentYear]="school.currentYear" />
+                <app-school-periods
+                  [schoolId]="school.id"
+                  [currentYear]="school.currentYear"
+                  [gradeGraceDays]="school.gradeGraceDays"
+                />
               </ng-template>
             </div>
 

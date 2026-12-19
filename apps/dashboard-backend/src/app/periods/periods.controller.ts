@@ -4,8 +4,10 @@ import { ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger'
 import { assertSchoolInOrganization } from '../org-scope';
 import { PrismaService } from '../prisma.service';
 import { CreatePeriodInput } from './dto/create-period.input';
+import { ReopenPeriodInput } from './dto/reopen-period.input';
 import { CreateSchoolPeriodInput, SchoolPeriodsYearInput, UpdateSchoolPeriodInput } from './dto/school-period.input';
 import { UpdatePeriodInput } from './dto/update-period.input';
+import { PeriodClosureEventView } from './entities/period-closure.entity';
 import { SchoolPeriod, SchoolPeriodsYear } from './entities/school-period.entity';
 import { PeriodsService } from './periods.service';
 
@@ -106,6 +108,46 @@ export class PeriodsController {
   ): Promise<SchoolPeriod> {
     await assertSchoolInOrganization(this.prisma, req.user, schoolId);
     return this.periodsService.createForSchool(schoolId, input);
+  }
+
+  @Post('schools/:schoolId/:periodId/close')
+  @RequirePermissions(Perm.CLOSE_PERIODS)
+  @ApiOperation({ summary: "Close one of a school's periods: nobody can change its grades until it is reopened" })
+  @ApiOkResponse({ type: SchoolPeriod })
+  async close(
+    @Req() req: AuthenticatedRequest,
+    @Param('schoolId') schoolId: string,
+    @Param('periodId') periodId: string,
+  ): Promise<SchoolPeriod> {
+    await assertSchoolInOrganization(this.prisma, req.user, schoolId);
+    return this.periodsService.close(schoolId, periodId, req.user?.userId);
+  }
+
+  @Post('schools/:schoolId/:periodId/reopen')
+  @RequirePermissions(Perm.CLOSE_PERIODS)
+  @ApiOperation({ summary: "Reopen one of a school's closed periods, with a reason" })
+  @ApiOkResponse({ type: SchoolPeriod })
+  async reopen(
+    @Req() req: AuthenticatedRequest,
+    @Param('schoolId') schoolId: string,
+    @Param('periodId') periodId: string,
+    @Body() input: ReopenPeriodInput,
+  ): Promise<SchoolPeriod> {
+    await assertSchoolInOrganization(this.prisma, req.user, schoolId);
+    return this.periodsService.reopen(schoolId, periodId, input.reason, req.user?.userId);
+  }
+
+  @Get('schools/:schoolId/:periodId/history')
+  @RequirePermissions(Perm.CLOSE_PERIODS)
+  @ApiOperation({ summary: "A school period's closes and reopens, newest first" })
+  @ApiOkResponse({ type: PeriodClosureEventView, isArray: true })
+  async history(
+    @Req() req: AuthenticatedRequest,
+    @Param('schoolId') schoolId: string,
+    @Param('periodId') periodId: string,
+  ): Promise<PeriodClosureEventView[]> {
+    await assertSchoolInOrganization(this.prisma, req.user, schoolId);
+    return this.periodsService.history(schoolId, periodId);
   }
 
   @Patch('schools/:schoolId/:periodId')

@@ -163,6 +163,19 @@ Code: `libs/ui` (`styles/theme.css`, components), `libs/shared/src/lib/school-co
 | Drag-and-drop reordering (`ui-sortable-list` on `@angular/cdk/drag-drop`, keyboard and touch), for store categories, product sizes, emergency contacts and health items | Planned (plan: `.kilo/plans/ui-sortable-list.md`) | — |
 | A more premium look: own palette, tabular numbers, sentence-case labels, school colour ramps, quieter family-app rows, avatar switcher, summary course header, inset grouped lists, web tables, page headers, ⌘K | Partial (done: S01 tuned palette and numbers that line up, S02 school colours as a ramp, S03 quiet Inicio alerts with child avatars, S04 choose a child by avatar, S05 a course page that summarises, S06 inset grouped lists, one chip per row, S07 web tables, S08 page headers; in progress: S09 ⌘K command palette, from the 2026-12-05 design review) | [DSG-001](frd/DSG-001-premium-visual-pass.md) |
 
+## INT: Integrations
+Connections to the systems schools and families already use. Skooltrak stays the source of truth; INT pushes data out and brings sign-ins in.
+Code: `integrations` (planned); today's channel senders live in `push` (`fcm-push.sender.ts`, `other-push.senders.ts`); SSO providers in `libs/auth` (Better Auth)
+
+| Capability | Status | FRD |
+|---|---|---|
+| Provider framework, outbox and *Integraciones* admin page with log | Planned (Draft) | [INT-001](frd/INT-001-integrations.md) |
+| Google / Microsoft SSO for staff and students; guardian social login | Planned (Draft) | [INT-001](frd/INT-001-integrations.md) |
+| Roster sync to Google Classroom; OneRoster 1.2 CSV export | Planned (Draft) | [INT-001](frd/INT-001-integrations.md) |
+| WhatsApp delivery by urgency with opt-in, replies and cost cap; SMS fallback | Planned (Draft; provider and number model open) | [INT-001](frd/INT-001-integrations.md) |
+| ICS calendar feeds per user | Planned (Draft) | [INT-001](frd/INT-001-integrations.md) |
+| Public REST API with scoped keys; signed webhooks | Planned (Draft) | [INT-001](frd/INT-001-integrations.md) |
+
 ## PLT: Platform Administration
 Code: `apps/web-admin`, `apps/admin-backend`
 

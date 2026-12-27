@@ -13,7 +13,7 @@ Skooltrak only speaks Spanish. Its copy is written directly in the code of the a
 
 When this ships, each organization chooses a default language, Spanish or English. Each person can choose their own instead. The screens, error messages, notifications, emails and pushes then follow that choice, in the web dashboard first and in the mobile app after it. Content that people write (messages, assignments, course names) stays as they wrote it.
 
-**Success metric (proposed, to confirm):** in organizations whose default is English, fewer than 10 % of active users switch back to Spanish within 30 days of the web dashboard being fully translated.
+**Success metric:** in organizations whose default is English, fewer than 10 % of active users switch back to Spanish within 30 days of the web dashboard being fully translated.
 
 ### Decisions (2026-12-27)
 | # | Decision |
@@ -140,7 +140,7 @@ Side effects: every email in `libs/auth/src/lib/email/templates.ts`, `PushServic
 ## 10. Open questions
 
 **To confirm before Ready**
-- [ ] **Q1 — Success metric.** Is the proposal in §1 the right measure?
+- [x] **Q1 — Success metric.** Confirmed 2026-12-27, as written in §1.
 - [ ] **Q2 — English copy.** Who reviews the English text and the glossary in §7? Bilingual schools may already have preferred terms, such as *homeroom teacher* or *advisor* for *consejero*.
 
 **Can be settled later** (the draft follows the proposal)

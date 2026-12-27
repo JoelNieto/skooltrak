@@ -143,9 +143,9 @@ Side effects: every email in `libs/auth/src/lib/email/templates.ts`, `PushServic
 **Resolved**
 - [x] **Q1 — Success metric.** Confirmed 2026-12-27, as written in §1.
 - [x] **Q2 — English copy.** Decided 2026-12-27: the glossary in §7 is approved, and the English text is reviewed in each slice's PR.
+- [x] **Q3 — Switch used before signing in.** Someone picks EN on the login page but has no saved choice. **Decided 2026-12-27:** after sign-in they see the organization default (D9, BR .2).
 
 **Deferred** (the FRD follows the proposal until decided)
-- [x] **Q3 — Switch used before signing in.** Someone picks EN on the login page but has no saved choice. **Decided 2026-12-27:** after sign-in they see the organization default (D9, BR .2).
 - [ ] **Q6 — Switch used while signing up.** Should an account **created** while the switch was used save that language as the user's choice? *Proposal:* yes. Decide before S05.
 - [ ] **Q4 — Audit.** Should changing the organization default be logged with who and when? *Proposal:* no; it is harmless and easy to undo. Decide before S02.
 - [ ] **Q5 — Grade reports for third parties.** D8 means two people can print the same student's report or receipt in different languages. If a school needs one official version, a language choice at print time would be a later slice.

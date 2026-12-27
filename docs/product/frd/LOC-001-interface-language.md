@@ -26,6 +26,7 @@ When this ships, each organization chooses a default language, Spanish or Englis
 | D6 | People who never chose a language follow the organization default, including when it changes later. |
 | D7 | English uses US formats. Spanish formats are unified on `es-PA`. |
 | D8 | Receipts, grade reports and CSV exports use the language of the person who opens or exports them. |
+| D9 | The ES / EN switch only affects signed-out pages. After sign-in, a user with no saved choice sees the organization default. |
 
 ## 2. Personas & access
 | Persona | Can | Permission | Scope |
@@ -61,7 +62,7 @@ No new permission is needed.
 
 ## 4. Business rules
 - **BR-LOC-001.1 — Supported languages.** `es` and `en`. Any other value is refused with `400` and nothing is saved.
-- **BR-LOC-001.2 — Signed in.** Language = the user's own choice → else the default of their **active** organization → else, with no organization, the signed-out rule (BR .3). A guardian with children in several organizations follows the one they are currently in.
+- **BR-LOC-001.2 — Signed in.** Language = the user's own choice → else the default of their **active** organization → else, with no organization, the signed-out rule (BR .3). A guardian with children in several organizations follows the one they are currently in. The ES / EN switch on signed-out pages is not a saved choice: after signing in, someone who never chose a language sees the organization default, whatever the switch said (D9).
 - **BR-LOC-001.3 — Signed out.** Language = the choice remembered on this device → else, on an invitation link, the inviting organization's default → else the browser's (or phone's) first supported language → else Spanish.
 - **BR-LOC-001.4 — Messages the server sends.** Emails, pushes and scheduled jobs use the **recipient's** language, never the sender's: the recipient's choice → else the default of the organization the message is about → else, for emails requested from a signed-out page, that page's language → else Spanish. Two recipients of one event can get different languages.
 - **BR-LOC-001.5 — Starting values.** Existing and new organizations default to Spanish. Existing and new users start with no choice. The release therefore changes nothing for anyone signed in until someone picks English.
@@ -143,7 +144,8 @@ Side effects: every email in `libs/auth/src/lib/email/templates.ts`, `PushServic
 - [ ] **Q2 — English copy.** Who reviews the English text and the glossary in §7? Bilingual schools may already have preferred terms, such as *homeroom teacher* or *advisor* for *consejero*.
 
 **Can be settled later** (the draft follows the proposal)
-- [ ] **Q3 — Switch used before signing in.** Someone picks EN on the login page but has no saved choice, and their organization's default is Spanish. *Proposal:* the switch only affects signed-out pages, and after sign-in BR .2 applies. An account **created** while the switch was used saves that language. Decide before S05.
+- [x] **Q3 — Switch used before signing in.** Someone picks EN on the login page but has no saved choice. **Decided 2026-12-27:** after sign-in they see the organization default (D9, BR .2).
+- [ ] **Q6 — Switch used while signing up.** Should an account **created** while the switch was used save that language as the user's choice? *Proposal:* yes. Decide before S05.
 - [ ] **Q4 — Audit.** Should changing the organization default be logged with who and when? *Proposal:* no; it is harmless and easy to undo. Decide before S02.
 - [ ] **Q5 — Grade reports for third parties.** D8 means two people can print the same student's report or receipt in different languages. If a school needs one official version, a language choice at print time would be a later slice.
 
@@ -157,7 +159,7 @@ Each screen slice translates its screens **and** the API errors of the modules b
 | LOC-001-S02 | School admin sets the organization default | .3 .4 · BR .2 .5 .6 | Proposed |
 | LOC-001-S03 | Shared `libs/ui` components, dates, times and money in my language | .7 (part) .8 · BR .7 .12 | Proposed |
 | LOC-001-S04 | API errors in my language: the mechanism, plus auth, guard and validation errors | .9 · BR .11 | Proposed |
-| LOC-001-S05 | Signed-out pages and the ES / EN switch | .5 · BR .3 | Proposed |
+| LOC-001-S05 | Signed-out pages and the ES / EN switch | .5 · BR .2 .3 | Proposed |
 | LOC-001-S06 | In-app notifications composed in the reader's language | .10 · BR .9 | Proposed |
 | LOC-001-S07 | Account and invitation emails | .11 · BR .4 | Proposed |
 | LOC-001-S08 | Grade, message-reminder and store emails | .11 · BR .4 | Proposed |

@@ -11,7 +11,7 @@ import {
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiBody, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import type { AuthenticatedRequest } from './auth.guard';
 import { AllowAnonymous, BetterAuthGuard, PermissionsGuard, RequirePermissions } from './auth.guard';
@@ -21,6 +21,7 @@ import { CreateSchoolWithOrgInput } from './dto/create-school-with-org.input';
 import { RequestJoinSchoolInput } from './dto/request-join-school.input';
 import { LinkChildInput } from './dto/link-child.input';
 import { SignUpInput } from './dto/sign-up.input';
+import { UpdateLanguageInput, UserLanguage } from './language/language.dto';
 
 @ApiTags('auth')
 @Controller('v1/auth')
@@ -190,7 +191,7 @@ export class AuthSessionController {
     if (!userId) {
       throw new UnauthorizedException('No autenticado');
     }
-    const user = await this.authService.getUser(userId);
+    const user = await this.authService.getUser(userId, req.user?.organizationId ?? null);
     if (!user) {
       throw new NotFoundException('Usuario no encontrado');
     }
@@ -211,6 +212,19 @@ export class AuthSessionController {
       throw new UnauthorizedException('themePreference must be light, dark, or system');
     }
     return this.authService.updateThemePreference(userId, body.themePreference);
+  }
+
+  @Patch('me/language')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Choose my interface language (null follows the organization default)' })
+  @ApiOkResponse({ type: UserLanguage })
+  async updateLanguage(@Req() req: AuthenticatedRequest, @Body() input: UpdateLanguageInput): Promise<UserLanguage> {
+    const sessionUserId = (req.session as { user?: { id?: string } } | undefined)?.user?.id;
+    const userId = req.user?.userId ?? sessionUserId;
+    if (!userId) {
+      throw new UnauthorizedException('No autenticado');
+    }
+    return this.authService.updateLanguage(userId, req.user?.organizationId ?? null, input.language);
   }
 
   @Post('create-school-with-organization')

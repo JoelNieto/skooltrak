@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [LOC-001](../frd/LOC-001-interface-language.md) |
 | **Implements** | FR-LOC-001.1, .2, .4 (the default is always Spanish until S02), .7 (app frame and profile page only), .15 · BR-LOC-001.1, .2, .5, .6 (own language), .10, .12, .14 |
-| **Status** | Ready |
+| **Status** | In progress |
 | **Branch** | `feat/LOC-001-S01-choose-my-language` |
 | **Estimate** | 3 days |
 
@@ -54,13 +54,13 @@ Then the interface goes back to Spanish and an error toast is shown
 ```
 
 ## Layers touched
-- [ ] Prisma migration: `User.language String?`, `Organization.defaultLanguage String @default("es")` (added now so the BR .2 order is complete; editable in S02)
-- [ ] Nest (`libs/auth`): one function for the BR .2 order, using the active organization from the request; `PATCH v1/auth/me/language` (signed in, self only, takes no user id); `language`, `effectiveLanguage`, `organizationLanguage` on `GET v1/auth/me`; account deletion clears `language`
-- [ ] OpenAPI → `bun run openapi`
-- [ ] Angular: confirm the runtime translation library (FRD §8); a language service like `core/theme.service.ts`, but reverting on failure instead of ignoring it; Spanish as the fallback language
-- [ ] Angular UI: *Idioma* field in `profile.ts`; copy of `profile.ts`, `core/sidebar.ts` and the rest of the app frame moved to translation files
-- [ ] `frd/_template.md`: replace "UI is Spanish" with the two-language rule
-- [ ] Tests:
+- [x] Prisma migration: `User.language String?`, `Organization.defaultLanguage String @default("es")` (added now so the BR .2 order is complete; editable in S02)
+- [x] Nest (`libs/auth`): one function for the BR .2 order, using the active organization from the request; `PATCH v1/auth/me/language` (signed in, self only, takes no user id); `language`, `effectiveLanguage`, `organizationLanguage` on `GET v1/auth/me`; account deletion clears `language`
+- [x] OpenAPI → `bun run openapi`
+- [x] Angular: confirm the runtime translation library (FRD §8); a language service like `core/theme.service.ts`, but reverting on failure instead of ignoring it; Spanish as the fallback language
+- [x] Angular UI: *Idioma* field in `profile.ts`; copy of `profile.ts`, `core/sidebar.ts` and the rest of the app frame moved to translation files
+- [x] `frd/_template.md`: replace "UI is Spanish" with the two-language rule
+- [x] Tests:
   - Nest unit: BR .2 order (own choice, active organization different from the home one, no organization); `400` for other values; the endpoint only ever writes the caller's row
   - Unit: Spanish and English files have the same keys; a missing key shows the Spanish text
   - Playwright tagged `@FR-LOC-001.1`, `.2`, `.4`, `.15`, using a user no other spec depends on, since the choice is saved to the account

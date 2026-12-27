@@ -3,6 +3,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import Auth from '../auth/auth';
+import { provideI18n } from './i18n/i18n';
 import { CommunicationApi } from '../communication/communication-api';
 import { NotificationsBadge } from '../notifications/notifications-badge';
 import { NavPages } from './nav-pages';
@@ -13,6 +14,7 @@ describe('NavPages Tienda', () => {
   it('shows Tienda to a parent once the refreshed store status is OPEN', () => {
     TestBed.configureTestingModule({
       providers: [
+        provideI18n(),
         provideHttpClient(),
         provideHttpClientTesting(),
         {

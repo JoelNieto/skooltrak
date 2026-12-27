@@ -78,7 +78,8 @@ async function seedFixtures(databaseUrl: string) {
       });
 
       let teacherId: string | undefined;
-      if (p.role === 'TEACHER') {
+      // `bilingual` has no teacher record on purpose (see fixtures.ts).
+      if (p.role === 'TEACHER' && key !== 'bilingual') {
         const teacher = await prisma.teacher.create({
           data: {
             userId: user.id,

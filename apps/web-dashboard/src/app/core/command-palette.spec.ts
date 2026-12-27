@@ -4,6 +4,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import Auth from '../auth/auth';
+import { provideI18n } from './i18n/i18n';
 import { CommandPalette, CommandPaletteDialog } from './command-palette';
 import { NavPages } from './nav-pages';
 
@@ -62,6 +63,7 @@ describe('CommandPalette (DSG-001-S09)', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
+        provideI18n(),
         provideHttpClient(),
         provideHttpClientTesting(),
         {

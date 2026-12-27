@@ -132,6 +132,7 @@ export class AccountDeletionService {
           organizationId: null,
           onboardingStep: null,
           themePreference: null,
+          language: null,
           lastLogin: null,
           banned: true,
           banReason: 'ACCOUNT_DELETED',

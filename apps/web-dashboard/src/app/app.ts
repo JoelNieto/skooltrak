@@ -1,6 +1,7 @@
 import { Toast, ToastsContainer } from '#/ui';
 import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { LanguageService } from './core/language.service';
 import { ThemeService } from './core/theme.service';
 
 @Component({
@@ -17,5 +18,6 @@ export class App {
 
   constructor() {
     inject(ThemeService);
+    inject(LanguageService);
   }
 }

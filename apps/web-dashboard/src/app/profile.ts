@@ -21,6 +21,8 @@ import { ImageCroppedEvent, ImageCropperComponent } from 'ngx-image-cropper';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import Auth from './auth/auth';
+import { I18n, Language, TranslationKey } from './core/i18n/i18n';
+import { LanguageService } from './core/language.service';
 import { OwnStudent } from './core/own-student';
 import { OwnTeacher } from './core/own-teacher';
 import { ThemePreference, ThemeService } from './core/theme.service';
@@ -53,14 +55,14 @@ interface ProfileFormData {
   ],
   template: `
     <div class="flex flex-col gap-6">
-      <ui-breadcrumbs [items]="[{ label: 'Inicio', link: '/' }, { label: 'Mi perfil' }]" />
+      <ui-breadcrumbs [items]="breadcrumbs()" />
 
       @if (auth.isUserLoading()) {
         <lib-loader />
       } @else if (!auth.user()) {
         <div uiAlert tone="warning">
           <ui-icon name="triangle-alert" />
-          <span>No se pudo cargar la información de tu perfil.</span>
+          <span>{{ t('profile.loadFailed') }}</span>
         </div>
       } @else {
         <div class="sm:grid sm:grid-cols-3 sm:gap-6">
@@ -91,18 +93,18 @@ interface ProfileFormData {
                   <p class="text-xs text-ink-muted">{{ auth.user()?.organization?.name }}</p>
                 }
                 @if (ownTeacher.link(); as teacherLink) {
-                  <a [routerLink]="teacherLink" class="link link-primary text-sm">Mi perfil docente</a>
+                  <a [routerLink]="teacherLink" class="link link-primary text-sm">{{ t('profile.teacherProfile') }}</a>
                 }
                 @if (ownStudent.link(); as studentLink) {
-                  <a [routerLink]="studentLink" class="link link-primary inline-flex min-h-11 items-center text-sm" data-testid="own-student-link">Mi perfil de estudiante</a>
+                  <a [routerLink]="studentLink" class="link link-primary inline-flex min-h-11 items-center text-sm" data-testid="own-student-link">{{ t('profile.studentProfile') }}</a>
                 }
                 @if (auth.user()?.emailVerified) {
                   <span uiBadge tone="success" size="sm" class="gap-1">
                     <ui-icon name="badge-check" class="text-sm" />
-                    Verificado
+                    {{ t('profile.verified') }}
                   </span>
                 } @else {
-                  <span uiBadge tone="warning" size="sm">Correo sin verificar</span>
+                  <span uiBadge tone="warning" size="sm">{{ t('profile.unverified') }}</span>
                 }
               </div>
             </div>
@@ -113,14 +115,14 @@ interface ProfileFormData {
             <div uiCard>
               <div uiCardBody class="gap-6">
                 <div>
-                  <h2 class="text-lg/7 font-semibold text-ink-strong">Información personal</h2>
-                  <p class="mt-1 text-sm text-ink-muted">Actualiza tus datos de perfil.</p>
+                  <h2 class="text-lg/7 font-semibold text-ink-strong">{{ t('profile.personalTitle') }}</h2>
+                  <p class="mt-1 text-sm text-ink-muted">{{ t('profile.personalDescription') }}</p>
                 </div>
 
                 @if (saved()) {
                   <div uiAlert tone="success">
                     <ui-icon name="circle-check" />
-                    <span>Perfil actualizado exitosamente.</span>
+                    <span>{{ t('profile.saved') }}</span>
                   </div>
                 }
 
@@ -133,19 +135,19 @@ interface ProfileFormData {
 
                 <form (submit)="onSubmit($event)" novalidate="novalidate" class="space-y-4">
                   <div class="sm:grid sm:grid-cols-2 sm:gap-4">
-                    <ui-field label="Nombres" [field]="profileForm.firstName">
+                    <ui-field [label]="t('profile.firstName')" [field]="profileForm.firstName">
                       <input uiInput id="firstName" type="text" [formField]="profileForm.firstName" />
                     </ui-field>
-                    <ui-field label="Apellidos" [field]="profileForm.lastName">
+                    <ui-field [label]="t('profile.lastName')" [field]="profileForm.lastName">
                       <input uiInput id="lastName" type="text" [formField]="profileForm.lastName" />
                     </ui-field>
                   </div>
 
-                  <ui-field label="Correo electrónico" hint="El correo electrónico no se puede cambiar.">
+                  <ui-field [label]="t('profile.email')" [hint]="t('profile.emailHint')">
                     <input uiInput id="email" type="email" [value]="auth.user()?.email" disabled />
                   </ui-field>
 
-                  <ui-field label="Foto de perfil">
+                  <ui-field [label]="t('profile.photo.label')">
                     <div class="flex flex-col sm:flex-row gap-4 items-start">
                       <div class="flex flex-col items-center gap-3">
                         <div
@@ -154,7 +156,7 @@ interface ProfileFormData {
                           @if (isUploadingAvatar()) {
                             <span uiSpinner size="lg" class="text-primary"></span>
                           } @else if (avatarUrl()) {
-                            <img [src]="avatarUrl()" alt="Avatar" class="w-full h-full object-cover" />
+                            <img [src]="avatarUrl()" [alt]="t('profile.photo.alt')" class="w-full h-full object-cover" />
                           } @else {
                             <ui-icon name="user" class="text-4xl text-ink-subtle" />
                           }
@@ -169,7 +171,7 @@ interface ProfileFormData {
                             (click)="removeAvatar()"
                           >
                             <ui-icon name="trash-2" class="text-sm" />
-                            Eliminar
+                            {{ t('profile.photo.remove') }}
                           </button>
                         }
                       </div>
@@ -189,17 +191,17 @@ interface ProfileFormData {
                           [disabled]="isUploadingAvatar()"
                         >
                           <ui-icon name="upload" />
-                          {{ avatarUrl() ? 'Cambiar foto' : 'Subir foto' }}
+                          {{ t(avatarUrl() ? 'profile.photo.change' : 'profile.photo.upload') }}
                         </button>
-                        <p class="text-sm text-ink-subtle mt-2">PNG, JPG o WEBP. Proporción 1:1. Máximo 5MB.</p>
+                        <p class="text-sm text-ink-subtle mt-2">{{ t('profile.photo.rules') }}</p>
                       </div>
                     </div>
 
                     @if (showAvatarCropper()) {
                       <div class="mt-4 p-4 bg-surface-0 rounded-lg">
-                        <h3 class="font-medium mb-3">Recortar imagen</h3>
+                        <h3 class="font-medium mb-3">{{ t('profile.photo.cropTitle') }}</h3>
                         <p class="text-sm text-ink-muted mb-4">
-                          Ajusta el área de recorte. La imagen debe ser cuadrada (1:1).
+                          {{ t('profile.photo.cropHelp') }}
                         </p>
                         <div class="flex flex-col lg:flex-row gap-6">
                           <div class="flex-1 min-w-0">
@@ -214,12 +216,12 @@ interface ProfileFormData {
                             />
                           </div>
                           <div class="flex flex-col items-center gap-3 lg:w-48">
-                            <span class="text-sm font-medium text-ink-muted">Vista previa</span>
+                            <span class="text-sm font-medium text-ink-muted">{{ t('profile.photo.preview') }}</span>
                             <div
                               class="w-32 h-32 rounded-full border-2 border-line flex items-center justify-center overflow-hidden bg-surface-1"
                             >
                               @if (avatarCropPreviewUrl()) {
-                                <img [src]="avatarCropPreviewUrl()" alt="Preview" class="w-full h-full object-cover" />
+                                <img [src]="avatarCropPreviewUrl()" [alt]="t('profile.photo.previewAlt')" class="w-full h-full object-cover" />
                               } @else {
                                 <ui-icon name="crop" class="text-4xl text-ink-subtle" />
                               }
@@ -227,7 +229,7 @@ interface ProfileFormData {
                           </div>
                         </div>
                         <div class="flex justify-end gap-2 mt-4">
-                          <button uiButton variant="ghost" type="button" (click)="cancelAvatarCrop()">Cancelar</button>
+                          <button uiButton variant="ghost" type="button" (click)="cancelAvatarCrop()">{{ t('profile.photo.cancel') }}</button>
                           <button
                             uiButton
                             variant="primary"
@@ -235,15 +237,15 @@ interface ProfileFormData {
                             (click)="applyAvatarCrop()"
                             [disabled]="!avatarCropPreviewUrl() || isUploadingAvatar()"
                           >
-                            Aplicar
+                            {{ t('profile.photo.apply') }}
                           </button>
                         </div>
                       </div>
                     }
                   </ui-field>
 
-                  <ui-field label="Tema de la interfaz">
-                    <div class="flex flex-wrap gap-2" role="group" aria-label="Tema de la interfaz">
+                  <ui-field [label]="t('profile.themeLabel')">
+                    <div class="flex flex-wrap gap-2" role="group" [attr.aria-label]="t('profile.themeLabel')">
                       @for (option of themeOptions; track option.value) {
                         <button
                           uiButton
@@ -253,6 +255,26 @@ interface ProfileFormData {
                           (click)="setTheme(option.value)"
                         >
                           <ui-icon [name]="option.icon" />
+                          {{ t(option.label) }}
+                        </button>
+                      }
+                    </div>
+                  </ui-field>
+
+                  <ui-field
+                    [label]="t('language.label')"
+                    [hint]="currentLanguage() === 'en' ? t('language.inProgress') : ''"
+                  >
+                    <div class="flex flex-wrap gap-2" role="group" [attr.aria-label]="t('language.label')">
+                      @for (option of languageOptions(); track option.value) {
+                        <button
+                          uiButton
+                          type="button"
+                          class="h-auto min-h-10 max-w-full py-1.5 whitespace-normal"
+                          [variant]="language.choice() === option.value ? 'primary' : 'secondary'"
+                          [attr.aria-pressed]="language.choice() === option.value"
+                          (click)="language.choose(option.value)"
+                        >
                           {{ option.label }}
                         </button>
                       }
@@ -260,7 +282,7 @@ interface ProfileFormData {
                   </ui-field>
 
                   <div class="flex justify-end gap-3 pt-2">
-                    <a uiButton variant="ghost" routerLink="/home">Cancelar</a>
+                    <a uiButton variant="ghost" routerLink="/home">{{ t('profile.cancel') }}</a>
                     <button
                       uiButton
                       [loading]="isSaving()"
@@ -268,7 +290,7 @@ interface ProfileFormData {
                       type="submit"
                       [disabled]="isSaving() || profileForm().invalid()"
                     >
-                      Guardar cambios
+                      {{ t('profile.save') }}
                     </button>
                   </div>
                 </form>
@@ -287,10 +309,19 @@ export default class Profile {
   private http = inject(HttpClient);
   private toasts = inject(Toast);
   private themeService = inject(ThemeService);
+  protected readonly language = inject(LanguageService);
+  private i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+  protected readonly currentLanguage = this.i18n.language;
 
   public isSaving = signal(false);
   public saved = signal(false);
-  public errorMessage = signal('');
+  /** A failed save: the server's own message, or ours, which follows the language. */
+  private saveError = signal<{ message?: string } | null>(null);
+  public errorMessage = computed(() => {
+    const error = this.saveError();
+    return error ? (error.message ?? this.t('profile.saveFailed')) : '';
+  });
 
   // Avatar state
   public avatarUrl = signal<string | null>(null);
@@ -301,22 +332,39 @@ export default class Profile {
   private avatarCroppedBlob = signal<Blob | null>(null);
   private lastResolvedImage = signal<string | null>(null);
 
-  public themeOptions: { value: ThemePreference; label: string; icon: UiIconName }[] = [
-    { value: 'light', label: 'Claro', icon: 'sun' },
-    { value: 'dark', label: 'Oscuro', icon: 'moon' },
-    { value: 'system', label: 'Sistema', icon: 'sun-moon' },
+  public themeOptions: { value: ThemePreference; label: TranslationKey; icon: UiIconName }[] = [
+    { value: 'light', label: 'theme.light', icon: 'sun' },
+    { value: 'dark', label: 'theme.dark', icon: 'moon' },
+    { value: 'system', label: 'theme.system', icon: 'sun-moon' },
   ];
+
+  protected readonly languageOptions = computed((): { value: Language | null; label: string }[] => [
+    { value: 'es', label: this.t('language.spanishOwnName') },
+    { value: 'en', label: this.t('language.englishOwnName') },
+    {
+      value: null,
+      label: this.t('language.organization', {
+        language: this.t(this.language.organizationLanguage() === 'en' ? 'language.english' : 'language.spanish'),
+      }),
+    },
+  ]);
+
+  protected readonly breadcrumbs = computed(() => [
+    { label: this.t('profile.breadcrumbHome'), link: '/' },
+    { label: this.t('profile.breadcrumbProfile') },
+  ]);
 
   public roleLabel = computed(() => {
     const role = this.auth.role();
-    const labels: Record<string, string> = {
-      ADMIN: 'Administrador',
-      ORG_ADMIN: 'Administrador de organización',
-      TEACHER: 'Docente',
-      STUDENT: 'Estudiante',
-      PARENT: 'Apoderado',
+    const labels: Record<string, TranslationKey> = {
+      ADMIN: 'profile.role.admin',
+      ORG_ADMIN: 'profile.role.orgAdmin',
+      TEACHER: 'profile.role.teacher',
+      STUDENT: 'profile.role.student',
+      PARENT: 'profile.role.parent',
     };
-    return role ? (labels[role] ?? role) : '';
+    const key = role ? labels[role] : undefined;
+    return key ? this.t(key) : (role ?? '');
   });
 
   #profileModel = signal<ProfileFormData>({
@@ -327,15 +375,15 @@ export default class Profile {
   });
 
   public profileForm = form(this.#profileModel, (schemaPath) => {
-    required(schemaPath.firstName, { message: 'Los nombres son requeridos' });
-    required(schemaPath.lastName, { message: 'Los apellidos son requeridos' });
+    required(schemaPath.firstName, { message: () => this.t('profile.firstNameRequired') });
+    required(schemaPath.lastName, { message: () => this.t('profile.lastNameRequired') });
   });
 
   constructor() {
     afterRenderEffect(() => {
       const user = this.auth.user();
       if (user) {
-        this.#profileModel.set({
+        this.seedForm(user.id, {
           firstName: user.firstName ?? '',
           lastName: user.lastName ?? '',
           image: user.image ?? '',
@@ -343,6 +391,23 @@ export default class Profile {
         });
       }
       this.resolveAvatar();
+    });
+  }
+
+  /** What the form was last filled with, to tell a change on the account from one typed here. */
+  #seeded: (ProfileFormData & { userId: string }) | null = null;
+
+  /**
+   * The user is updated while the page is open (language, theme, photo). Only the fields that changed on the
+   * account are copied over, so text typed and not yet saved stays.
+   */
+  private seedForm(userId: string, saved: ProfileFormData) {
+    const previous = this.#seeded?.userId === userId ? this.#seeded : null;
+    this.#seeded = { ...saved, userId };
+    this.#profileModel.update((model) => {
+      if (!previous) return saved;
+      const changed = (Object.keys(saved) as (keyof ProfileFormData)[]).filter((key) => saved[key] !== previous[key]);
+      return changed.length ? { ...model, ...Object.fromEntries(changed.map((key) => [key, saved[key]])) } : model;
     });
   }
 
@@ -380,7 +445,7 @@ export default class Profile {
     if (input.files && input.files.length > 0) {
       const file = input.files[0];
       if (file.size > 5 * 1024 * 1024) {
-        this.toasts.showError('La imagen no puede superar los 5MB');
+        this.toasts.showError(this.t('profile.photo.tooLarge'));
         return;
       }
       this.avatarChangedEvent.set(event);
@@ -400,7 +465,7 @@ export default class Profile {
   }
 
   onAvatarLoadFailed(): void {
-    this.toasts.showError('Error al cargar la imagen');
+    this.toasts.showError(this.t('profile.photo.loadFailed'));
     this.cancelAvatarCrop();
   }
 
@@ -418,7 +483,7 @@ export default class Profile {
   async applyAvatarCrop(): Promise<void> {
     const blob = this.avatarCroppedBlob();
     if (!blob) {
-      this.toasts.showError('No se pudo procesar la imagen');
+      this.toasts.showError(this.t('profile.photo.processFailed'));
       return;
     }
 
@@ -463,10 +528,10 @@ export default class Profile {
 
       this.#profileModel.update((m) => ({ ...m, image: storageKey }));
       await this.auth.reloadUser();
-      this.toasts.showSuccess('Foto de perfil actualizada');
+      this.toasts.showSuccess(this.t('profile.photo.updated'));
     } catch (error) {
       console.error('Error uploading avatar:', error);
-      this.toasts.showError('Error al subir la imagen');
+      this.toasts.showError(this.t('profile.photo.uploadFailed'));
     } finally {
       this.isUploadingAvatar.set(false);
       this.avatarCroppedBlob.set(null);
@@ -484,10 +549,10 @@ export default class Profile {
       await firstValueFrom(this.http.patch(`/api/v1/users/${user.id}/avatar`, { image: '' }));
       this.#profileModel.update((m) => ({ ...m, image: '' }));
       await this.auth.reloadUser();
-      this.toasts.showSuccess('Foto de perfil eliminada');
+      this.toasts.showSuccess(this.t('profile.photo.removed'));
     } catch (error) {
       console.error('Error removing avatar:', error);
-      this.toasts.showError('Error al eliminar la imagen');
+      this.toasts.showError(this.t('profile.photo.removeFailed'));
     } finally {
       this.isUploadingAvatar.set(false);
     }
@@ -510,7 +575,7 @@ export default class Profile {
 
       this.isSaving.set(true);
       this.saved.set(false);
-      this.errorMessage.set('');
+      this.saveError.set(null);
 
       const formValue = this.profileForm().value();
 
@@ -526,12 +591,11 @@ export default class Profile {
         );
         await this.auth.reloadUser();
         this.saved.set(true);
-        this.toasts.showSuccess('Perfil actualizado exitosamente');
+        this.toasts.showSuccess(this.t('profile.savedToast'));
       } catch (err: unknown) {
         const httpErr = err as { error?: { message?: string }; message?: string };
-        const msg = httpErr?.error?.message ?? httpErr?.message ?? 'No se pudo actualizar el perfil';
-        this.errorMessage.set(msg);
-        this.toasts.showError(msg);
+        this.saveError.set({ message: httpErr?.error?.message ?? httpErr?.message });
+        this.toasts.showError(this.errorMessage());
       } finally {
         this.isSaving.set(false);
       }

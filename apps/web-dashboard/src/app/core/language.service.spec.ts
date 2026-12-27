@@ -1,0 +1,188 @@
+import { Toast } from '#/ui';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import Auth from '../auth/auth';
+import { I18n, provideI18n } from './i18n/i18n';
+import { LANGUAGE_STORAGE_KEY, LanguageService, UserLanguage } from './language.service';
+
+const URL = '/api/v1/auth/me/language';
+const spanish: UserLanguage = { language: null, organizationLanguage: 'es', effectiveLanguage: 'es' };
+const english: UserLanguage = { language: 'en', organizationLanguage: 'es', effectiveLanguage: 'en' };
+
+describe('LanguageService (LOC-001-S01)', () => {
+  const authenticated = signal(true);
+  const user = signal<UserLanguage | null>(spanish);
+  let http: HttpTestingController;
+  let service: LanguageService;
+  let i18n: I18n;
+  let toasts: { showError: ReturnType<typeof vi.fn> };
+
+  const settle = async () => {
+    for (let i = 0; i < 3; i++) {
+      TestBed.tick();
+      await new Promise((r) => setTimeout(r));
+    }
+  };
+
+  function create() {
+    toasts = { showError: vi.fn() };
+    TestBed.configureTestingModule({
+      providers: [
+        provideI18n(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: Toast, useValue: toasts },
+        {
+          provide: Auth,
+          useValue: {
+            isAuthenticated: authenticated,
+            user,
+            patchUser: (fields: object) => user.update((u) => (u ? { ...u, ...fields } : u)),
+          },
+        },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    i18n = TestBed.inject(I18n);
+    service = TestBed.inject(LanguageService);
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    authenticated.set(true);
+    user.set(spanish);
+    document.documentElement.lang = 'es';
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it('shows the language /auth/me answers and remembers it', async () => {
+    user.set(english);
+    create();
+    await settle();
+
+    expect(i18n.language()).toBe('en');
+    expect(document.documentElement.lang).toBe('en');
+    expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('en');
+  });
+
+  it('starts in the remembered language while the user loads', async () => {
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en');
+    user.set(null);
+    create();
+    await service.ready();
+
+    expect(i18n.language()).toBe('en');
+  });
+
+  it('@FR-LOC-001.2 applies a choice before the server answers, then keeps it', async () => {
+    create();
+    void service.choose('en');
+    await settle();
+
+    expect(i18n.language()).toBe('en');
+    const request = http.expectOne(URL);
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({ language: 'en' });
+    request.flush(english);
+    await settle();
+
+    expect(i18n.language()).toBe('en');
+    expect(service.choice()).toBe('en');
+  });
+
+  it('@FR-LOC-001.4 goes back to the organization default with null', async () => {
+    user.set(english);
+    create();
+    await settle();
+
+    void service.choose(null);
+    await settle();
+    expect(i18n.language()).toBe('es');
+    http.expectOne(URL).flush(spanish);
+    await settle();
+
+    expect(service.choice()).toBeNull();
+  });
+
+  it('@FR-LOC-001.2 brings the previous language back and says so when saving fails', async () => {
+    create();
+    void service.choose('en');
+    await settle();
+    http.expectOne(URL).flush('no', { status: 500, statusText: 'Server error' });
+    await settle();
+
+    expect(i18n.language()).toBe('es');
+    expect(document.documentElement.lang).toBe('es');
+    expect(service.choice()).toBeNull();
+    expect(toasts.showError).toHaveBeenCalledWith('No se pudo guardar el idioma');
+  });
+
+  it('lets the latest choice win, saving one at a time', async () => {
+    create();
+    void service.choose('en');
+    await settle();
+    void service.choose('es');
+    await settle();
+    expect(i18n.language()).toBe('es');
+
+    // The second save waits for the first, so the server ends on the second.
+    const first = http.expectOne(URL);
+    first.flush(english);
+    await settle();
+    expect(i18n.language()).toBe('es');
+    const second = http.expectOne(URL);
+    expect(second.request.body).toEqual({ language: 'es' });
+    second.flush({ ...spanish, language: 'es' });
+    await settle();
+
+    expect(i18n.language()).toBe('es');
+    expect(service.choice()).toBe('es');
+  });
+
+  it('keeps quiet about a failed save that a later choice replaced', async () => {
+    create();
+    void service.choose('en');
+    await settle();
+    void service.choose(null);
+    await settle();
+    http.expectOne(URL).flush('no', { status: 500, statusText: 'Server error' });
+    await settle();
+    http.expectOne(URL).flush(spanish);
+    await settle();
+
+    expect(toasts.showError).not.toHaveBeenCalled();
+  });
+
+  it('goes back to Spanish on sign-out and forgets the language', async () => {
+    user.set(english);
+    create();
+    await settle();
+
+    authenticated.set(false);
+    user.set(null);
+    await settle();
+
+    expect(i18n.language()).toBe('es');
+    expect(document.documentElement.lang).toBe('es');
+    expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBeNull();
+  });
+
+  it('works with browser storage blocked', async () => {
+    for (const method of ['getItem', 'setItem', 'removeItem'] as const) {
+      vi.spyOn(Storage.prototype, method).mockImplementation(() => {
+        throw new Error('blocked');
+      });
+    }
+    user.set(english);
+    create();
+    await settle();
+
+    expect(i18n.language()).toBe('en');
+  });
+});

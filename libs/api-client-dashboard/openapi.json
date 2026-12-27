@@ -285,6 +285,43 @@
         ]
       }
     },
+    "/api/v1/auth/me/language": {
+      "patch": {
+        "operationId": "AuthSessionController_updateLanguage",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLanguageInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserLanguage"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Choose my interface language (null follows the organization default)",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/create-school-with-organization": {
       "post": {
         "operationId": "AuthSessionController_createSchoolWithOrganization",
@@ -16731,6 +16768,58 @@
       "SignUpInput": {
         "type": "object",
         "properties": {}
+      },
+      "UpdateLanguageInput": {
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string",
+            "enum": [
+              "es",
+              "en"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "language"
+        ]
+      },
+      "UserLanguage": {
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string",
+            "enum": [
+              "es",
+              "en"
+            ],
+            "nullable": true,
+            "description": "The user's own choice"
+          },
+          "organizationLanguage": {
+            "type": "string",
+            "enum": [
+              "es",
+              "en"
+            ],
+            "nullable": true,
+            "description": "Default of the active organization"
+          },
+          "effectiveLanguage": {
+            "type": "string",
+            "enum": [
+              "es",
+              "en"
+            ],
+            "description": "The language the interface is shown in"
+          }
+        },
+        "required": [
+          "language",
+          "organizationLanguage",
+          "effectiveLanguage"
+        ]
       },
       "CreateSchoolWithOrgInput": {
         "type": "object",

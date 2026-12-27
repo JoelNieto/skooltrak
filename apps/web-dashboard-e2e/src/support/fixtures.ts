@@ -20,6 +20,11 @@ export const personas = {
   parent: { email: 'parent.e2e@skooltrak.test', firstName: 'Paula', lastName: 'Acudiente', role: 'PARENT' },
   /** COM-004-S02: school office staff (Personal administrativo); the admin makes her a handler of the school inbox. */
   staff: { email: 'staff.e2e@skooltrak.test', firstName: 'Sofía', lastName: 'Secretaría', role: 'STAFF' },
+  /**
+   * LOC-001-S01: only `profile/language.spec.ts` signs in as this teacher, since it changes the language saved
+   * on the account. No teacher record, so no list or count of teachers includes them.
+   */
+  bilingual: { email: 'bilingual.e2e@skooltrak.test', firstName: 'Elena', lastName: 'Idiomas', role: 'TEACHER' },
 } as const;
 
 export type PersonaKey = keyof typeof personas;

@@ -45,7 +45,7 @@ Events / side effects: <notifications, sockets, cron, emails>
 - Design-system components used: …
 
 ## 8. Non-functional
-Performance, accessibility, i18n (UI is Spanish), privacy (minors' data), offline/mobile.
+Performance, accessibility, i18n (every interface text ships in Spanish and English, LOC-001; content people type is never translated), privacy (minors' data), offline/mobile.
 
 ## 9. Out of scope
 - …

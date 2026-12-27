@@ -23,6 +23,7 @@ model Organization {
   description              String
   active                   Boolean                    @default(true)
   onboardingCompleted      Boolean                    @default(false)
+  defaultLanguage          String                     @default("es") // LOC-001: 'es' | 'en'
   users                    User[]
   profileAccessLogs        ProfileAccessLog[]
   roles                    Role[]
@@ -79,6 +80,7 @@ model User {
   organizationId         String?
   onboardingStep         String? // 'choose-path', 'school-setup', 'waiting-approval', 'completed'
   themePreference        String? // 'light' | 'dark' | 'system'
+  language               String? // LOC-001: 'es' | 'en'; null follows the organization default
   lastLogin              DateTime?
   isBlocked              Boolean                    @default(false)
   createdAt              DateTime                   @default(now())

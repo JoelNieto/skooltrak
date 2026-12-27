@@ -7,15 +7,21 @@ import { ADMIN_NAV } from '../admin/admin-nav';
 import Auth from '../auth/auth';
 import { CommunicationApi } from '../communication/communication-api';
 import { NotificationsBadge } from '../notifications/notifications-badge';
+import { es } from './i18n/es';
+import { I18n } from './i18n/i18n';
 import Store from './store';
 
 export type NavItem = {
+  /** Stable across languages: what the sidebar tracks its links by. */
+  id: string;
   label: string;
   icon: UiIconName;
   link: string | string[];
   count?: number | null;
   tone?: BadgeTone;
 };
+
+type NavKey = keyof typeof es.nav;
 
 export type NavSection = { title?: string; items: NavItem[] };
 
@@ -43,14 +49,15 @@ export function storeNavItem(input: {
   storeVisible: boolean;
   buyerLink: string[];
   cart: number;
+  /** The item's text in the active language. */
+  label?: string;
 }): NavItem | null {
+  const item = { id: 'store', label: input.label ?? es.nav.store, icon: 'store' } as const;
   const manager = input.canOperate && (input.badge?.schools ?? 0) > 0;
   if (input.canManage || manager) {
-    return { label: 'Tienda', icon: 'store', link: ['/store', 'manage'], count: input.badge?.newOrders, tone: 'new' };
+    return { ...item, link: ['/store', 'manage'], count: input.badge?.newOrders, tone: 'new' };
   }
-  return input.storeVisible
-    ? { label: 'Tienda', icon: 'store', link: input.buyerLink, count: input.cart, tone: 'action' }
-    : null;
+  return input.storeVisible ? { ...item, link: input.buyerLink, count: input.cart, tone: 'action' } : null;
 }
 
 /**
@@ -63,6 +70,7 @@ export class NavPages {
   readonly #store = inject(Store);
   readonly #http = inject(HttpClient);
   readonly #notifications = inject(NotificationsBadge);
+  readonly #i18n = inject(I18n);
 
   /** COM-003 FR .15: unread channel posts and direct messages. */
   readonly #unread = inject(CommunicationApi).unread;
@@ -124,17 +132,24 @@ export class NavPages {
     const unread = this.#unread.hasValue() ? this.#unread.value() : undefined;
     const cart = this.#cartCount.hasValue() ? this.#cartCount.value() : 0;
 
+    const t = this.#i18n.t;
+    const item = (id: NavKey, icon: UiIconName, link: string, extra: Partial<NavItem> = {}): NavItem => ({
+      id,
+      label: t(`nav.${id}`),
+      icon,
+      link,
+      ...extra,
+    });
+
     const general: NavItem[] = [
-      { label: 'Inicio', icon: 'house', link: 'home' },
-      ...(can('VIEW_COURSES') ? [{ label: 'Cursos', icon: 'book-open', link: 'courses' } as NavItem] : []),
-      ...(can('VIEW_FILES') ? [{ label: 'Archivos', icon: 'folder-heart', link: 'files' } as NavItem] : []),
-      ...(can('VIEW_STUDENTS') ? [{ label: 'Alumnos', icon: 'users', link: 'students' } as NavItem] : []),
-      ...(can('VIEW_PARENTS')
-        ? [{ label: 'Padres y acudientes', icon: 'users-round', link: 'parents' } as NavItem]
-        : []),
-      ...(can('VIEW_TEACHERS') ? [{ label: 'Docentes', icon: 'school', link: 'teachers' } as NavItem] : []),
-      ...(can('VIEW_ASSIGNMENTS') ? [{ label: 'Asignaciones', icon: 'bookmark', link: 'assignments' } as NavItem] : []),
-      ...(can('VIEW_CLASS_GROUPS') ? [{ label: 'Grupos', icon: 'users', link: 'groups' } as NavItem] : []),
+      item('home', 'house', 'home'),
+      ...(can('VIEW_COURSES') ? [item('courses', 'book-open', 'courses')] : []),
+      ...(can('VIEW_FILES') ? [item('files', 'folder-heart', 'files')] : []),
+      ...(can('VIEW_STUDENTS') ? [item('students', 'users', 'students')] : []),
+      ...(can('VIEW_PARENTS') ? [item('parents', 'users-round', 'parents')] : []),
+      ...(can('VIEW_TEACHERS') ? [item('teachers', 'school', 'teachers')] : []),
+      ...(can('VIEW_ASSIGNMENTS') ? [item('assignments', 'bookmark', 'assignments')] : []),
+      ...(can('VIEW_CLASS_GROUPS') ? [item('groups', 'users', 'groups')] : []),
       // Admins and managers reach their stores from Tiendas (STO-001-S01, S03); families only where it is open.
       ...[
         storeNavItem({
@@ -144,94 +159,63 @@ export class NavPages {
           storeVisible: this.#storeVisible(),
           buyerLink: this.#storeLink(),
           cart,
+          label: t('nav.store'),
         }),
       ].filter((i): i is NavItem => !!i),
       ...(can('COMMUNICATION_VIEW')
-        ? [
-            {
-              label: 'Canales',
-              icon: 'megaphone',
-              link: 'communication/channels',
-              count: unread?.channels,
-              tone: 'new',
-            } as NavItem,
-          ]
+        ? [item('channels', 'megaphone', 'communication/channels', { count: unread?.channels, tone: 'new' })]
         : []),
       ...(can('COMMUNICATION_DIRECT') && !auth.isStudent()
-        ? [
-            {
-              label: 'Mensajes directos',
-              icon: 'message-circle',
-              link: 'communication/direct',
-              count: unread?.direct,
-              tone: 'new',
-            } as NavItem,
-          ]
+        ? [item('directMessages', 'message-circle', 'communication/direct', { count: unread?.direct, tone: 'new' })]
         : []),
       // COM-004 FR .9, .13: the school inbox, for its handlers (and admins), with what needs them.
       ...(can('COMMUNICATION_INBOX')
-        ? [
-            {
-              label: 'Bandeja de la escuela',
-              icon: 'inbox',
-              link: 'communication/inbox',
-              count: unread?.inbox,
-              tone: 'new',
-            } as NavItem,
-          ]
+        ? [item('schoolInbox', 'inbox', 'communication/inbox', { count: unread?.inbox, tone: 'new' })]
         : []),
       // COM-003 FR .20
-      ...(auth.isAdmin()
-        ? [{ label: 'Conversaciones reportadas', icon: 'flag', link: 'communication/direct-reports' } as NavItem]
-        : []),
+      ...(auth.isAdmin() ? [item('reportedConversations', 'flag', 'communication/direct-reports')] : []),
     ];
 
     const sections: NavSection[] = [{ items: general }];
     if (auth.isStudent()) {
       sections.push({
-        title: 'Estudiante',
+        title: t('nav.studentSection'),
         items: [
-          { label: 'Horario', icon: 'calendar-days', link: 'student/schedule' },
-          { label: 'Entregas', icon: 'file-up', link: 'student/assignments' },
-          { label: 'Asistencia', icon: 'clipboard-check', link: 'student/attendance' },
+          item('schedule', 'calendar-days', 'student/schedule'),
+          item('submissions', 'file-up', 'student/assignments'),
+          item('attendance', 'clipboard-check', 'student/attendance'),
         ],
       });
     }
     if (auth.isParent()) {
       sections.push({
-        title: 'Padres',
+        title: t('nav.parentsSection'),
         items: [
-          { label: 'Portal', icon: 'users-round', link: 'parent/portal' },
-          ...(can('VIEW_SCHEDULES')
-            ? [{ label: 'Horario', icon: 'calendar-days', link: 'parent/schedule' } as NavItem]
-            : []),
-          { label: 'Progreso', icon: 'chart-column', link: 'parent/progress' },
-          ...(can('VIEW_FINANCIALS')
-            ? [{ label: 'Estado de cuenta', icon: 'wallet', link: 'parent/finances' } as NavItem]
-            : []),
+          item('portal', 'users-round', 'parent/portal'),
+          ...(can('VIEW_SCHEDULES') ? [item('schedule', 'calendar-days', 'parent/schedule')] : []),
+          item('progress', 'chart-column', 'parent/progress'),
+          ...(can('VIEW_FINANCIALS') ? [item('accountStatement', 'wallet', 'parent/finances')] : []),
         ],
       });
     }
     if (auth.isTeacher()) {
       sections.push({
-        title: 'Docentes',
+        title: t('nav.teachersSection'),
         items: [
-          ...(can('VIEW_SCHEDULES')
-            ? [{ label: 'Mi horario', icon: 'calendar-days', link: 'teacher/schedule' } as NavItem]
-            : []),
-          { label: 'Asistencia', icon: 'clipboard-check', link: 'teacher/attendance' },
-          { label: 'Libro de calificaciones', icon: 'star', link: 'teacher/gradebook' },
-          { label: 'Reportes', icon: 'chart-line', link: 'teacher/reports' },
+          ...(can('VIEW_SCHEDULES') ? [item('mySchedule', 'calendar-days', 'teacher/schedule')] : []),
+          item('attendance', 'clipboard-check', 'teacher/attendance'),
+          item('gradebook', 'star', 'teacher/gradebook'),
+          item('reports', 'chart-line', 'teacher/reports'),
         ],
       });
     }
     if (auth.isAdmin()) {
-      sections.push({ title: 'Administración', items: [{ label: 'Administración', icon: 'settings', link: 'admin' }] });
+      sections.push({ title: t('nav.administration'), items: [item('administration', 'settings', 'admin')] });
     }
     if (this.#isFinanceStaff()) {
       sections.push({
-        title: 'Finanzas',
-        items: [{ label: 'Cuentas y cobros', icon: 'landmark', link: 'financial-module' }],
+        title: t('nav.finance'),
+        items: [item('accountsAndCharges', 'landmark', 'financial-module')],
       });
     }
     return sections;
@@ -239,7 +223,8 @@ export class NavPages {
 
   readonly notificationsItem = computed(
     (): NavItem => ({
-      label: 'Notificaciones',
+      id: 'notifications',
+      label: this.#i18n.t('nav.notifications'),
       icon: 'bell',
       link: 'notifications',
       count: this.#notifications.unread.hasValue() ? this.#notifications.unread.value() : 0,
@@ -265,7 +250,8 @@ export class NavPages {
             label: item.label,
             icon: item.icon,
             link: ['/admin', item.path],
-            context: `Administración · ${group.title}`,
+            // The admin rail's own names are translated with those screens (S19).
+            context: `${this.#i18n.t('nav.administration')} · ${group.title}`,
           });
         }
       }

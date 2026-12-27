@@ -7,6 +7,7 @@ import { CurrentSchool } from './store';
 import Auth from '../auth/auth';
 import { SchoolCrest, Sidebar } from './sidebar';
 import Store from './store';
+import { I18n, provideI18n } from './i18n/i18n';
 
 describe('Sidebar', () => {
   let component: Sidebar;
@@ -17,6 +18,7 @@ describe('Sidebar', () => {
     await TestBed.configureTestingModule({
       imports: [Sidebar],
       providers: [
+        provideI18n(),
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -47,6 +49,22 @@ describe('Sidebar', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('@FR-LOC-001.2 changes its labels when the language changes', async () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const i18n = TestBed.inject(I18n);
+    expect(root.textContent).toContain('Inicio');
+
+    await i18n.load('en');
+    i18n.activate('en');
+    fixture.detectChanges();
+
+    expect(root.textContent).toContain('Home');
+    expect(root.textContent).toContain('Notifications');
+    expect(root.textContent).not.toContain('Inicio');
+    expect(root.querySelector('nav')?.getAttribute('aria-label')).toBe('Main menu');
+    i18n.activate('es');
   });
 });
 
@@ -90,6 +108,7 @@ describe('Sidebar school selection', () => {
     await TestBed.configureTestingModule({
       imports: [Sidebar],
       providers: [
+        provideI18n(),
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),

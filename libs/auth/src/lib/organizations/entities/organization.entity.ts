@@ -16,6 +16,8 @@ export class Organization implements Prisma.OrganizationGetPayload<undefined> {
 
     onboardingCompleted: boolean;
 
+    defaultLanguage: string;
+
     createdAt: Date;
 
     updatedAt: Date;

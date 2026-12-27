@@ -25,6 +25,13 @@ const SELF_EDITABLE_FIELDS = ['firstName', 'lastName', 'image', 'themePreference
 
 export const USER_UPDATE_DENIED = 'No puedes modificar a este usuario';
 
+/** BR-LOC-001.6: a language is chosen only by its owner (`PATCH v1/auth/me/language`), so it is ignored here. */
+function withoutLanguage<T extends object>(input: T): T {
+  const copy: T & { language?: unknown } = { ...input };
+  delete copy.language;
+  return copy;
+}
+
 function enrichUser(user: unknown) {
   if (!user || typeof user !== 'object') return user;
   const { password: _password, ...rest } = user as { firstName: string; lastName: string; password?: string };
@@ -60,7 +67,7 @@ export class UsersController {
   @RequireRoles('SYSADMIN')
   @ApiOperation({ summary: 'Create user' })
   create(@Body() createUserInput: CreateUserInput) {
-    return this.usersService.create(createUserInput).then((u) => enrichUser(u));
+    return this.usersService.create(withoutLanguage(createUserInput)).then((u) => enrichUser(u));
   }
 
   @Get()
@@ -99,7 +106,7 @@ export class UsersController {
   async update(@Req() req: AuthenticatedRequest, @Body() updateUserInput: UpdateUserInput) {
     if (req.user?.role?.toUpperCase() === 'SYSADMIN') {
       await this.avatarService.assertValidImage(updateUserInput.id, updateUserInput.image);
-      return this.usersService.update(updateUserInput.id, updateUserInput).then((u) => enrichUser(u));
+      return this.usersService.update(updateUserInput.id, withoutLanguage(updateUserInput)).then((u) => enrichUser(u));
     }
     if (!req.user?.userId || updateUserInput.id !== req.user.userId) {
       throw new ForbiddenException(USER_UPDATE_DENIED);

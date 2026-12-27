@@ -11,6 +11,7 @@ import {
   studentGuard,
   teacherGuard,
 } from './auth/auth.guard';
+import { languageGuard } from './core/language.guard';
 import { STORE_ROUTES } from './store/store.routes';
 import { manageStoreGuard } from './store/guards/manage-store.guard';
 import { unsavedChangesGuard } from './gradebook/unsaved-changes';
@@ -125,7 +126,7 @@ export const DASHBOARD_ROUTES: Route[] = [
 
   {
     path: '',
-    canActivate: [authGuard, onboardingCompletedGuard],
+    canActivate: [authGuard, onboardingCompletedGuard, languageGuard],
     canActivateChild: [authGuard],
     title: 'Software Educativo | Skooltrak',
     loadComponent: () => import('./core/dashboard'),

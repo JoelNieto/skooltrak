@@ -94,7 +94,7 @@ test.describe('Choose my language (LOC-001-S01)', () => {
 
     await page.goto('/login');
     await page.getByLabel('Correo electrónico').fill(personas.bilingual.email);
-    await page.getByLabel('Contraseña', { exact: true }).fill(E2E_PASSWORD);
+    await page.locator('input[autocomplete="current-password"]').fill(E2E_PASSWORD);
     await page.getByRole('button', { name: 'Iniciar sesión' }).click();
 
     await expect(menu(page, 'Main menu').getByRole('link', { name: 'Home' })).toBeVisible();

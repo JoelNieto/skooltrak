@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.23 (browse) · in the app: FR .15, .20 (paused store and *Avisarme cuando abra*), .19 (reading orders and codes) · BR-STO-001.2 .3 .16 .17 .18 |
-| **Status** | In progress |
+| **Status** | In review |
 | **Branch** | `feat/STO-001-S11-mobile-browse` |
 | **Estimate** | 3 days |
 
@@ -109,18 +109,27 @@ Unit tests cover the rest:
 - **Banner:** nearest event, past events, no digital products.
 - **Links:** store, order, `/store/manage`, `/store/manage/{id}/pedidos`, bare `/store`, and the organization parameter.
 - **Orders:** tracker per status, cancelled, digital with valid and voided codes, classroom order without a code.
-- **Tenancy:** another organization's store answers `404 Tienda no disponible.` and another buyer's order is refused. Reuse the Nest tests where they exist and add what is missing.
+- **Tenancy:** another organization's store answers `404 Tienda no disponible.` by link and `403` by school id, and another buyer's order is refused. The Nest tests in `store-switch.spec.ts` and `store-orders.spec.ts` already cover both.
 
 ## Layers touched
-- [ ] Prisma migration: none.
-- [ ] Nest: no behaviour change; tests only where a tenancy case is missing.
-- [ ] OpenAPI: none.
-- [ ] `libs/shared`: store types and the shared store wording, with specs; `web-dashboard` imports them.
-- [ ] Mobile (`apps/mobile/src/app/store`): store home, product page, Mis pedidos and order page; routes under the family shell; the *Tienda* rows in `account.ts`; `app-links.ts`; `offline.interceptor.ts`; specs.
-- [ ] e2e (`apps/web-dashboard-e2e/src/mobile`): one store spec tagged with the FRs above.
+- [x] Prisma migration: none.
+- [x] Nest: no behaviour change; tests only where a tenancy case is missing.
+- [x] OpenAPI: none.
+- [x] `libs/shared`: store types and the shared store wording, with specs; `web-dashboard` imports them.
+- [x] Mobile (`apps/mobile/src/app/store`): store home, product page, Mis pedidos and order page; routes under the family shell; the *Tienda* rows in `account.ts`; `app-links.ts`; `offline.interceptor.ts`; specs.
+- [x] e2e (`apps/web-dashboard-e2e/src/mobile`): one store spec tagged with the FRs above.
   - The desktop `after-store-*` specs change the same store's stock, orders and status, so it needs its own project after `after-store-digital-cancel`, and must be left out of `mobile-after`.
   - It creates its digital products itself (the seed has none) and leaves the store open.
-- [ ] Web e2e: rerun the `after-store-*` specs, because the shared wording moves.
+- [x] Web e2e: rerun the `after-store-*` specs, because the shared wording moves.
+
+### Built as decided, plus these calls taken while building:
+- **One badge per card.** *Entrada digital* shows only when no other badge applies. A ticket with 1–5 left reads *"Quedan {n} entradas."*, as on the web.
+- **Search** waits 200 ms after typing and keeps the products on screen while the new ones load.
+- **Product page while paused** has no button; the notice is on the store home only.
+- ***Comprar en la web*** adds the organization to the link, but the web doesn't read it: a guardian whose browser is on another organization doesn't reach the product. S12 removes the button.
+- **Product page** hides the tabs, and the store counts as part of *Más* for the back animation.
+- **`formatMoney`** in `libs/shared` is now one function: `parent-home.ts` had its own copy.
+- **e2e:** `store.after-store.spec.ts` in the project `after-store-mobile`, after `after-store-digital-cancel` and `mobile-after`. The row for a school without her child, the guardian with two organizations and `/store/manage` are covered by unit tests only.
 
 ## Out of scope for this slice
 - **S12:** child chips, cart, delivery and payment choice, checkout, confirmation, cancelling and paying an order.
@@ -129,6 +138,6 @@ Unit tests cover the rest:
 - QR codes and check-in at the event (FRD §9).
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Cross-tenant / wrong-role access refused (test)
+- [x] FRD slice table + `capabilities.md` updated

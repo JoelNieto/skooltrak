@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft (product decisions taken 2026-12-27; see §10 for what blocks Ready) |
+| **Status** | Ready (2026-12-27) |
 | **Context** | LOC — Localization (see [capabilities](../capabilities.md#loc-localization)) |
 | **Owner** | — |
 | **Last updated** | 2026-12-27 |
@@ -116,7 +116,7 @@ Side effects: every email in `libs/auth/src/lib/email/templates.ts`, `PushServic
 - **Mobile**: an *Idioma* row in *Más → Mi cuenta* opens a bottom sheet with the three options (MOB-005 components).
 - **States**: if saving fails, the previous language comes back and an error toast is shown. Offline, the mobile row is disabled with the reason. The first paint must not show one language and then change to the other.
 - **Longer or shorter text**: every translated screen is checked at 390 px and at desktop width in both languages.
-- **Glossary**: agreed before the first screens are translated and kept with the translations. Proposed: *acudiente* → guardian, *docente* → teacher, *consejero* → homeroom teacher, *boletín* → report card, *cédula* → ID number, *tardanza* → late arrival, *plan de estudio* → study plan, *asignatura* → subject, *premedia / media* → middle school / high school.
+- **Glossary** (approved 2026-12-27, kept with the translations): *acudiente* → guardian, *docente* → teacher, *consejero* → homeroom teacher, *boletín* → report card, *cédula* → ID number, *tardanza* → late arrival, *plan de estudio* → study plan, *asignatura* → subject, *premedia / media* → middle school / high school.
 
 ## 8. Non-functional
 - **One build, language chosen at run time.** Each person has their own language and can switch mid-session, and the mobile app ships as one bundle. This rules out Angular's built-in compile-time i18n, which needs one build per language and a reload to switch. A runtime library is needed; Transloco is the proposal, to be confirmed against Angular 22.2, zoneless and SSR in S01.
@@ -126,7 +126,8 @@ Side effects: every email in `libs/auth/src/lib/email/templates.ts`, `PushServic
 - **Privacy**: translations are written ahead of time and stored in the repository. No user content goes to a translation service. Notification `params` hold minors' data and stay out of logs.
 - **Offline (mobile)**: both languages are inside the bundle. Content saved offline keeps the language it was loaded in until it is fetched again.
 - **Tests**: Playwright's default browser locale is `en-US` and the config doesn't set one, so signed-out pages would turn English under test. `web-dashboard-e2e` must set `locale: 'es-PA'` before S05; English runs opt in.
-- **Ongoing rule**: once this is Ready, new features write their copy in both languages. The "UI is Spanish" line in `frd/_template.md` changes in S01.
+- **Copy review**: every PR that adds or changes English text lists it for review and follows the glossary (§7).
+- **Ongoing rule**: from S01 on, new features write their copy in both languages. The "UI is Spanish" line in `frd/_template.md` changes in S01.
 
 ## 9. Out of scope
 - `web-admin` and errors specific to `admin-backend`.
@@ -139,11 +140,11 @@ Side effects: every email in `libs/auth/src/lib/email/templates.ts`, `PushServic
 
 ## 10. Open questions
 
-**To confirm before Ready**
+**Resolved**
 - [x] **Q1 — Success metric.** Confirmed 2026-12-27, as written in §1.
-- [ ] **Q2 — English copy.** Who reviews the English text and the glossary in §7? Bilingual schools may already have preferred terms, such as *homeroom teacher* or *advisor* for *consejero*.
+- [x] **Q2 — English copy.** Decided 2026-12-27: the glossary in §7 is approved, and the English text is reviewed in each slice's PR.
 
-**Can be settled later** (the draft follows the proposal)
+**Deferred** (the FRD follows the proposal until decided)
 - [x] **Q3 — Switch used before signing in.** Someone picks EN on the login page but has no saved choice. **Decided 2026-12-27:** after sign-in they see the organization default (D9, BR .2).
 - [ ] **Q6 — Switch used while signing up.** Should an account **created** while the switch was used save that language as the user's choice? *Proposal:* yes. Decide before S05.
 - [ ] **Q4 — Audit.** Should changing the organization default be logged with who and when? *Proposal:* no; it is harmless and easy to undo. Decide before S02.
@@ -155,7 +156,7 @@ Each screen slice translates its screens **and** the API errors of the modules b
 **Foundation**
 | Slice | Title | FRs / BRs | Status |
 |---|---|---|---|
-| [LOC-001-S01](../slices/LOC-001-S01-choose-my-language.md) | Choose English in my profile; the app frame and the profile page follow | .1 .2 .4 .7 (part) .15 · BR .1 .2 .5 .6 .10 .12 .14 | Proposed |
+| [LOC-001-S01](../slices/LOC-001-S01-choose-my-language.md) | Choose English in my profile; the app frame and the profile page follow | .1 .2 .4 .7 (part) .15 · BR .1 .2 .5 .6 .10 .12 .14 | Ready |
 | LOC-001-S02 | School admin sets the organization default | .3 .4 · BR .2 .5 .6 | Proposed |
 | LOC-001-S03 | Shared `libs/ui` components, dates, times and money in my language | .7 (part) .8 · BR .7 .12 | Proposed |
 | LOC-001-S04 | API errors in my language: the mechanism, plus auth, guard and validation errors | .9 · BR .11 | Proposed |

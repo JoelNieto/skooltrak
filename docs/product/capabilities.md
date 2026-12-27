@@ -169,7 +169,7 @@ Code: `libs/auth` (user and organization language, emails), `apps/web-dashboard`
 
 | Capability | Status | FRD |
 |---|---|---|
-| Interface in Spanish or English: organization default set by the school admin, own choice per user, ES / EN switch on signed-out pages; screens, API errors, notifications, emails, pushes and exports follow it; web first, then mobile; `web-admin` stays in Spanish | Planned (Draft; S01 first) | [LOC-001](frd/LOC-001-interface-language.md) |
+| Interface in Spanish or English: organization default set by the school admin, own choice per user, ES / EN switch on signed-out pages; screens, API errors, notifications, emails, pushes and exports follow it; web first, then mobile; `web-admin` stays in Spanish | Planned (FRD Ready; S01 Ready) | [LOC-001](frd/LOC-001-interface-language.md) |
 
 ## PLT: Platform Administration
 Code: `apps/web-admin`, `apps/admin-backend`

@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [LOC-001](../frd/LOC-001-interface-language.md) |
 | **Implements** | FR-LOC-001.1, .2, .4 (the default is always Spanish until S02), .7 (app frame and profile page only), .15 · BR-LOC-001.1, .2, .5, .6 (own language), .10, .12, .14 |
-| **Status** | Proposed |
+| **Status** | Ready |
 | **Branch** | `feat/LOC-001-S01-choose-my-language` |
 | **Estimate** | 3 days |
 
@@ -74,4 +74,5 @@ Then the interface goes back to Spanish and an error toast is shown
 - [ ] Acceptance criteria pass
 - [ ] Cross-tenant / wrong-role access refused (test): signed out → 401; another user's language can't be changed
 - [ ] `web-admin` still shows in Spanish for a user who chose English
+- [ ] English text reviewed in the PR against the glossary (FRD §7)
 - [ ] FRD slice table + `capabilities.md` updated

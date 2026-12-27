@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Draft |
+| **Status** | In build |
 | **Context** | STO — School Store (see [capabilities](../capabilities.md#sto-school-store)) |
 | **Owner** | Joel |
-| **Last updated** | 2026-12-10 |
+| **Last updated** | 2026-12-27 |
 | **Related** | Design: [Skooltrak · Tienda escolar (rediseño)](https://claude.ai/artifact/UrG9VGCHEBea15zqWFn9vB) · [FIN-001](FIN-001-financing-module.md) (takes over FR-FIN-001.20 / FIN-001-S10, store orders in the family ledger) · [MOB-003](MOB-003-family-mobile-experience.md) (family app) · [COM-004](COM-004-parent-initiated-messages.md) (per-school handler pattern) · code: `apps/dashboard-backend/src/app/store/`, `apps/web-dashboard/src/app/store/` · outdated plan: `.cursor/plans/school_online_store_db85cb35.plan.md` (GraphQL / `web-store` remote; superseded by this FRD) |
 
 ## 1. Problem & outcome
@@ -168,7 +168,7 @@ Components: `libs/ui` primitives only (cards, pill badges, switch, segmented con
 - [x] **Q-C**: Which new ideas are in? **Buying for a child + classroom delivery, pickup code + digital items, the starter template. Per-level visibility is out.** *(decided 2026-12-09)*
 - [x] **Q-D**: Who buys? **Guardians (for a child) and teachers/staff (for themselves). Students browse only.** *(decided 2026-12-09)*
 - [x] **Q1**: Migration of today's stores. **Schools that already have a slug and at least one active product stay open (`OPEN`); every other school starts `OFF`.** *(decided 2026-12-09)*
-- [ ] **Q2**: Which stores does a guardian with children in two organizations see? Proposal: the active organization's only (FR .23), as for messages in the web app. *Blocks S11.*
+- [x] **Q2**: Which stores does a guardian with children in two organizations see? **The active organization's only (FR .23), as for messages in the web app.** *(decided 2026-12-27)*
 - [ ] **Q3**: Confirm the success metric. *(Can be deferred.)*
 - [x] **Q4**: Is the uniforms and supplies template the same for every school, or set per organization by the platform admin? **The same for every school; per-organization templates can be a later slice.** *(decided 2026-12-12)*
 
@@ -185,8 +185,8 @@ Components: `libs/ui` primitives only (cards, pill badges, switch, segmented con
 | [STO-001-S08](../slices/STO-001-S08-buy-for-a-child.md) | Buy for a child: *Comprando para*, cart by child, *Para mí* for staff and teachers, delivery per child (classroom and pickup switches), one order per child paid at once, classroom ready notice (pickup code shipped in S04; back office moved to S17 on 2026-12-13) | .16 .17 · BR .5 .12 .13 .16 | Done |
 | [STO-001-S09](../slices/STO-001-S09-family-account.md) | Charge to the family account: switch in Entrega y pago (off by default), method when every child in the cart has an account, one STORE_ORDER charge per order, payment status follows the charge, cancel rules (replaces FIN-001-S10; Resumen tile and Tarjeta switch moved to S19 on 2026-12-13) | .18 .21 · BR .5 .10 .14 .15 | Done |
 | [STO-001-S10](../slices/STO-001-S10-digital-products.md) | Digital products and ticket codes: digital switch, required event date and Única-only seats in the editor, Entrada digital badge and Evento finalizado, its own digital order per child, card or family account only, one code per unit issued on confirmation, order Entregado (after-sale moved to S20 on 2026-12-13); also the Mis pedidos header link and a store design pass | .22 .13 (part) .17 (part) · BR .16 .17 | Done |
-| STO-001-S11 | Mobile: store home, product page, Mis pedidos (read) | .23 (browse) | Proposed |
-| STO-001-S12 | Mobile: cart, checkout, confirmation | .23 (buy) | Proposed |
+| [STO-001-S11](../slices/STO-001-S11-mobile-browse.md) | Mobile: store home, product page, Mis pedidos (read); child chips moved to S12 | .23 (browse) | In progress |
+| STO-001-S12 | Mobile: child chips, cart, checkout, confirmation, cancel and pay an order | .23 (buy) | Proposed |
 | [STO-001-S13](../slices/STO-001-S13-resumen.md) | Resumen: KPIs, oldest open orders with a one-step action, low stock, best sellers; stores land on it (split from S04 on 2026-12-10; built right after S04; family-account amount moves to S09) | .9 · BR .18 | Done |
 | [STO-001-S14](../slices/STO-001-S14-product-editor.md) | Product editor: size presets, +/- stock saved as changes, sizes in open orders can't be removed, side panel (total stock, sold this year, in open orders), price rule on edits (photo upload moved to S15; split from S05 on 2026-12-10) | .13 · BR .18 .20 | Done |
 | [STO-001-S15](../slices/STO-001-S15-product-photo.md) | Product photo upload: one JPEG/PNG/WebP up to 2 MB per product, signed links in the catalog and back office, placeholder, link field removed, file storage driver for e2e (split from S14 on 2026-12-10) | .13 (photo) | Done |
@@ -194,4 +194,4 @@ Components: `libs/ui` primitives only (cards, pill badges, switch, segmented con
 | [STO-001-S17](../slices/STO-001-S17-board-child-orders.md) | Orders board for child orders: child, group and delivery on cards and panel, delivery and group filters, search by student, group snapshot on every child order, Resumen *"{n} van a salones"* (split from S08 on 2026-12-13; printing moved to S18) | .10 (.9 part) · BR .13 | Done |
 | [STO-001-S18](../slices/STO-001-S18-printing.md) | Printing: classroom delivery list of Listo classroom orders, one Letter page per group with a Recibido box, and a half-letter order label from the panel (split from S17 on 2026-12-13) | .10 (print) · BR .16 | Done |
 | [STO-001-S19](../slices/STO-001-S19-owed-tile-and-card-switch.md) | *Por cobrar en cuentas familiares* tile on the Resumen (unpaid store charges, admins only, links to Finanzas) and the *Pagos con tarjeta* switch in Entrega y pago (split from S09 on 2026-12-13) | .9 (part) .5 · BR .14 | Done |
-| [STO-001-S20](../slices/STO-001-S20-digital-after-sale.md) | After the digital sale: Digital filter on the board listing upcoming-event ticket orders, a manager cancelling a delivered ticket order until the event (codes voided, seats back on sale, card Reembolsado, unpaid charge cancelled, paid charge to saldo a favor), codes email and Entradas anuladas notice (split from S10 on 2026-12-13) | .10 (part) .22 · BR .10 .17 | In review |
+| [STO-001-S20](../slices/STO-001-S20-digital-after-sale.md) | After the digital sale: Digital filter on the board listing upcoming-event ticket orders, a manager cancelling a delivered ticket order until the event (codes voided, seats back on sale, card Reembolsado, unpaid charge cancelled, paid charge to saldo a favor), codes email and Entradas anuladas notice (split from S10 on 2026-12-13) | .10 (part) .22 · BR .10 .17 | Done |

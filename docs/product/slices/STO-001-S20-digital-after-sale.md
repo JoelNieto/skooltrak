@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.10 (the *Digital* filter on the board) · FR-STO-001.22 (codes by email) · BR-STO-001.10 (cancelling a ticket order) · BR-STO-001.17 (voided codes) |
-| **Status** | In review |
+| **Status** | Done |
 | **Branch** | `feat/STO-001-S20-digital-after-sale` |
 | **Estimate** | 3 days |
 

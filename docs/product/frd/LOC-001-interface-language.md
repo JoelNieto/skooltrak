@@ -62,7 +62,7 @@ No new permission is needed.
 
 ## 4. Business rules
 - **BR-LOC-001.1 — Supported languages.** `es` and `en`. Any other value is refused with `400` and nothing is saved.
-- **BR-LOC-001.2 — Signed in.** Language = the user's own choice → else the default of their **active** organization → else, with no organization, the signed-out rule (BR .3). A guardian with children in several organizations follows the one they are currently in. The ES / EN switch on signed-out pages is not a saved choice: after signing in, someone who never chose a language sees the organization default, whatever the switch said (D9).
+- **BR-LOC-001.2 — Signed in.** Language = the user's own choice → else the default of their **active** organization → else, with no organization, the signed-out rule (BR .3). A guardian with children in several organizations follows the one they are currently in. The ES / EN switch on signed-out pages is not a saved choice: after signing in, someone who never chose a language sees the organization default, whatever the switch said (D9). An account created while the switch was used saves that language as its choice.
 - **BR-LOC-001.3 — Signed out.** Language = the choice remembered on this device → else, on an invitation link, the inviting organization's default → else the browser's (or phone's) first supported language → else Spanish.
 - **BR-LOC-001.4 — Messages the server sends.** Emails, pushes and scheduled jobs use the **recipient's** language, never the sender's: the recipient's choice → else the default of the organization the message is about → else, for emails requested from a signed-out page, that page's language → else Spanish. Two recipients of one event can get different languages.
 - **BR-LOC-001.5 — Starting values.** Existing and new organizations default to Spanish. Existing and new users start with no choice. The release therefore changes nothing for anyone signed in until someone picks English.
@@ -91,7 +91,7 @@ No new permission is needed.
 - `DeviceRegistration.locale` exists and records the phone's locale. It does **not** decide the push language; BR .4 does.
 - Device memory: one key in the browser and one in the app, used only when signed out and to avoid a flash on load.
 - Tenancy: `User.language` is self only; `defaultLanguage` is read and written for the caller's active organization.
-- Audit: none for a user's own choice. See Q4 for the organization default.
+- Audit: none, for a user's own choice or the organization default (Q4).
 
 ## 6. API surface
 | Method & path | Purpose | Permission | FRs |
@@ -144,11 +144,9 @@ Side effects: every email in `libs/auth/src/lib/email/templates.ts`, `PushServic
 - [x] **Q1 — Success metric.** Confirmed 2026-12-27, as written in §1.
 - [x] **Q2 — English copy.** Decided 2026-12-27: the glossary in §7 is approved, and the English text is reviewed in each slice's PR.
 - [x] **Q3 — Switch used before signing in.** Someone picks EN on the login page but has no saved choice. **Decided 2026-12-27:** after sign-in they see the organization default (D9, BR .2).
-
-**Deferred** (the FRD follows the proposal until decided)
-- [ ] **Q6 — Switch used while signing up.** Should an account **created** while the switch was used save that language as the user's choice? *Proposal:* yes. Decide before S05.
-- [ ] **Q4 — Audit.** Should changing the organization default be logged with who and when? *Proposal:* no; it is harmless and easy to undo. Decide before S02.
-- [ ] **Q5 — Grade reports for third parties.** D8 means two people can print the same student's report or receipt in different languages. If a school needs one official version, a language choice at print time would be a later slice.
+- [x] **Q4 — Audit.** Decided 2026-12-27: changes to the organization default are not logged; they are harmless and easy to undo.
+- [x] **Q5 — Grade reports for third parties.** Decided 2026-12-27: reports and receipts use the reader's language (D8), so two people can print the same one in different languages. If a school asks for one official version, a language choice at print time would be a new slice.
+- [x] **Q6 — Switch used while signing up.** Decided 2026-12-27: an account created while the ES / EN switch was used saves that language as the user's choice.
 
 ## 11. Slices
 Each screen slice translates its screens **and** the API errors of the modules behind them, and leaves the rest in Spanish (D5). Slices for the same app can be reordered after S04.

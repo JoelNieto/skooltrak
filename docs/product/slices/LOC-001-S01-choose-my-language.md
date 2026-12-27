@@ -71,8 +71,8 @@ Then the interface goes back to Spanish and an error toast is shown
 - Every other screen, and the mobile app.
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test): signed out → 401; another user's language can't be changed
-- [ ] `web-admin` still shows in Spanish for a user who chose English
+- [x] Acceptance criteria pass
+- [x] Cross-tenant / wrong-role access refused (test): signed out → 401; another user's language can't be changed
+- [x] `web-admin` still shows in Spanish for a user who chose English
 - [ ] English text reviewed in the PR against the glossary (FRD §7)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] FRD slice table + `capabilities.md` updated

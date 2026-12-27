@@ -19,10 +19,12 @@ const ana = `${data.relatedStudents[0]} E2E`;
 const course = data.courses.teacherOwn.name;
 const subject = data.subjects.teacherOwn;
 const teacherName = `${personas.teacher.firstName} ${personas.teacher.lastName}`;
-const CHANNEL = 'Permisos móvil E2E';
-const POST = 'Firmen el permiso de la gira al museo. (MOB-003-S05)';
-const MESSAGE = 'Ana entregó el proyecto, ¡muy bien! (MOB-003-S05)';
-const COLUMN = 'Exposición móvil E2E';
+// Marks this run's texts: a used database keeps the (read) notifications of earlier runs.
+const RUN = Date.now().toString(36);
+const CHANNEL = `Permisos móvil E2E ${RUN}`;
+const POST = `Firmen el permiso de la gira al museo. (${RUN})`;
+const MESSAGE = `Ana entregó el proyecto, ¡muy bien! (${RUN})`;
+const COLUMN = `Exposición móvil E2E ${RUN}`;
 // A school day no other spec takes attendance on.
 const ABSENCE_DATE = '2026-02-03';
 const ABSENCE = `${ana} ausente en ${subject} el 3 de febrero.`;
@@ -71,6 +73,9 @@ async function ringBell(page: Page): Promise<void> {
 
 const row = (page: Page, text: string) =>
   page.getByRole('list', { name: 'Notificaciones' }).getByRole('button').filter({ hasText: text });
+
+// The absence's text is the app's own, so it can't carry the run's mark: this run's one is the unread one.
+const absenceRow = (page: Page) => row(page, ABSENCE).and(page.locator('.unread'));
 
 test.beforeAll(async ({ request }) => {
   teacher = await webBearer(request, 'teacher');
@@ -174,21 +179,26 @@ test('the bell counts the four, and Notificaciones lists them by day with child 
 
   await expect(row(page, MESSAGE)).toContainText(`Mensaje de ${teacherName}`);
   await expect(row(page, POST)).toContainText(`Confirma la lectura en «${CHANNEL}»`);
-  await expect(row(page, ABSENCE)).toContainText('Ausencia registrada');
+  await expect(absenceRow(page)).toContainText('Ausencia registrada');
   await expect(row(page, COLUMN)).toContainText('Nueva calificación');
   await expect(row(page, COLUMN)).toContainText(`${ana} obtuvo 4.5 en «${COLUMN}» de ${subject}.`);
-  for (const text of [MESSAGE, ABSENCE, COLUMN]) {
-    await expect(row(page, text).locator('.meta')).toContainText(`${ana} · `);
-    await expect(row(page, text)).toHaveClass(/unread/);
+  for (const notification of [row(page, MESSAGE), absenceRow(page), row(page, COLUMN)]) {
+    await expect(notification.locator('.meta')).toContainText(`${ana} · `);
+    await expect(notification).toHaveClass(/unread/);
   }
 
   // FR-MOB-003.19: all four arrived today; each kind has its tone.
-  await expect(page.getByTestId('notification-day')).toHaveText(['Hoy']);
+  // Older days (earlier runs) may follow, below *Hoy*.
+  const days = page.getByTestId('notification-day');
+  await expect(days.first()).toHaveText('Hoy');
+  await expect(days.filter({ hasText: 'Hoy' })).toHaveCount(1);
+  await expect(page.getByRole('list', { name: 'Notificaciones' }).locator('ul').first().locator('.unread')).toHaveCount(4);
   await expect(row(page, COLUMN).locator('.icon')).toHaveAttribute('data-tone', 'grade');
-  await expect(row(page, ABSENCE).locator('.icon')).toHaveAttribute('data-tone', 'attendance');
-  // BR-MOB-003.13: the post isn't about one child; it names the organization's only school.
-  await expect(row(page, POST).locator('.meta')).toContainText(data.school);
-  await expect(row(page, POST).locator('.meta')).not.toContainText('Organización');
+  await expect(absenceRow(page).locator('.icon')).toHaveAttribute('data-tone', 'attendance');
+  // BR-MOB-003.13: the post isn't about one child and the organization runs several schools (the seed
+  // has an annex), so it names the organization.
+  await expect(row(page, POST).locator('.meta')).toContainText(data.organization);
+  await expect(row(page, POST).locator('.meta')).not.toContainText(data.school);
 
   // FR-MOB-003.19: a way back.
   await page.getByTestId('notifications-back').click();
@@ -205,7 +215,7 @@ test('each one opens its screen and is then read @FR-MOB-003.10', async ({ page 
   await expect(page.getByTestId('notifications-unread')).toHaveText('3');
 
   await page.getByTestId('notifications-link').click();
-  await row(page, ABSENCE).click();
+  await absenceRow(page).click();
   await expect(page.getByRole('tab', { name: 'Asistencia' })).toHaveAttribute('aria-selected', 'true');
 
   await ringBell(page);

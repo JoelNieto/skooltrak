@@ -141,10 +141,15 @@ test.describe('Period lock @FR-ASM-002.1 @FR-ASM-002.2 @FR-ASM-002.3', () => {
       expect(((await res.json()) as { message: string }).message, name).toBe(LOCKED);
     }
 
-    // Nothing was saved.
+    // Nothing was saved. A new column already has an empty row per enrolled student (with its
+    // `updatedAt`), so the student's cell must be as it was before the attempts.
+    const anaCell = (b: Book) => b.rows.find((r) => r.student.id === ana.student.id)?.cells.find((c) => c.gradeId === columnId);
+    const before = anaCell(review);
+    expect(before).toBeTruthy();
     const after = await book(request, admin, id, reviewId);
     expect(after.buckets.flatMap((b) => b.columns).map((c) => c.title)).toEqual([COLUMN]);
-    expect(after.rows[0].cells[0].updatedAt).toBeNull();
+    expect(anaCell(after)).toEqual(before);
+    expect(anaCell(after)).toHaveProperty('score', null);
 
     // A teacher of another course gets 403, not 409.
     const other = await bearerFor(request, personas.otherTeacher.email);

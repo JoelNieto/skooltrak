@@ -6,9 +6,11 @@ import { OfflineCache } from './offline-cache';
 
 /**
  * MOB-003-S06 (FR-MOB-003.11): the reads a guardian can look at again without a connection. Inicio,
- * Cursos and a course, Horario, the Mensajes lists, a conversation or channel, Notificaciones, and
- * the schools list the app needs to open. Nothing else is kept, and payment data never is
- * (BR-MOB-003.4).
+ * Cursos and a course, Horario, the Mensajes lists, a conversation or channel, Notificaciones, the
+ * schools list the app needs to open and, since STO-001-S11 (FRD STO-001 §8), the store: the store
+ * list, a store, its categories and products, and the guardian's own orders, so a loaded pickup code
+ * can be shown without signal. Nothing else is kept, and payment data (cards, the family account)
+ * never is (BR-MOB-003.4).
  */
 const READABLE_OFFLINE: RegExp[] = [
   /^\/api\/v1\/me\/organizations$/,
@@ -22,6 +24,10 @@ const READABLE_OFFLINE: RegExp[] = [
   /^\/api\/v1\/communication\/channels\/[^/]+$/,
   /^\/api\/v1\/communication\/direct\/(?!teachers$)(?!schools$)[^/]+$/,
   /^\/api\/v1\/notifications$/,
+  /^\/api\/v1\/store\/public\/(schools|categories|products)$/,
+  /^\/api\/v1\/store\/public\/schools\/by-slug\/[^/]+$/,
+  /^\/api\/v1\/store\/public\/products\/[^/]+$/,
+  /^\/api\/v1\/store\/orders(\/[^/]+)?$/,
 ];
 
 /** BR-MOB-003.4, decided 2026-12-03: the newest 50 messages or posts of a conversation or channel. */

@@ -12,7 +12,7 @@ const TAB_ROOTS = new Set(['/home', '/courses', '/messages', '/account']);
 /** Screens outside the app's frame: no movement to or from them. */
 const OUTSIDE = new Set(['/', '/sign-in', '/schools', '/web-only', '/notifications-intro', '/keep-account']);
 /** Which tab a screen belongs to, when its first segment isn't the tab's. */
-const SECTION: Record<string, string> = { tareas: 'courses', schedule: 'home', notifications: 'home' };
+const SECTION: Record<string, string> = { tareas: 'courses', schedule: 'home', notifications: 'home', store: 'account' };
 
 const pathOf = (url: string) => url.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
 const sectionOf = (path: string) => {

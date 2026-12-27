@@ -1,10 +1,9 @@
-import { SchoolContext } from '#/shared';
+import { SchoolContext, type StoreStatus } from '#/shared';
 import { computed, effect, inject, Service, signal, untracked } from '@angular/core';
 import { Prisma } from '@generated/prisma';
 import Auth from '../auth/auth';
 
-/** STO-001: a school's store; no store at all counts as `OFF`. */
-export type StoreStatus = 'OFF' | 'DRAFT' | 'OPEN' | 'PAUSED';
+export type { StoreStatus };
 
 type BaseSchool = Prisma.SchoolGetPayload<{ include: undefined }>;
 

@@ -8,7 +8,7 @@ import { CartService } from '../cart.service';
 import { StoreApiService } from '../store-api.service';
 import { StoreThemeService } from '../store-theme.service';
 import { Alert, Badge, BreadcrumbItem, Breadcrumbs, Button, Chip, EmptyState, Icon, Toast, UiRowAction, UiRowActions } from '#/ui';
-import { reopenDay } from '../store-format';
+import { reopenDay, storePickupText } from '../store-format';
 import { Storefront } from '../storefront.service';
 
 @Component({
@@ -203,12 +203,7 @@ export default class StoreLayout {
   protected readonly info = this.storefront.info;
   protected readonly reopenDay = reopenDay;
   protected readonly storeName = computed(() => this.info()?.name ?? null);
-  protected readonly pickup = computed(() => {
-    const i = this.info();
-    if (!i?.pickupEnabled) return null;
-    if (!i.pickupLocation && !i.pickupHours) return 'Retiro en la escuela';
-    return `Retiro en ${i.pickupLocation || 'la escuela'}${i.pickupHours ? ` · ${i.pickupHours}` : ''}`;
-  });
+  protected readonly pickup = computed(() => storePickupText(this.info()));
   private readonly toast = inject(Toast);
   protected readonly subscribing = signal(false);
 

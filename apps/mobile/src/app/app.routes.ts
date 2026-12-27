@@ -123,6 +123,27 @@ export const appRoutes: Route[] = [
         title: 'Notificaciones · Skooltrak',
         loadComponent: () => import('./notifications/notification-center').then((m) => m.NotificationCenter),
       },
+      // STO-001-S11: the school's store (FR-STO-001.23), from Más and from store notifications.
+      {
+        path: 'store/:slug',
+        title: 'Tienda · Skooltrak',
+        loadComponent: () => import('./store/store-home').then((m) => m.StoreHome),
+      },
+      {
+        path: 'store/:slug/products/:productId',
+        title: 'Producto · Skooltrak',
+        loadComponent: () => import('./store/store-product').then((m) => m.StoreProductPage),
+      },
+      {
+        path: 'store/:slug/orders',
+        title: 'Mis pedidos · Skooltrak',
+        loadComponent: () => import('./store/store-orders').then((m) => m.StoreOrders),
+      },
+      {
+        path: 'store/:slug/orders/:orderId',
+        title: 'Pedido · Skooltrak',
+        loadComponent: () => import('./store/store-order').then((m) => m.StoreOrderPage),
+      },
       {
         path: 'account',
         title: 'Más · Skooltrak',

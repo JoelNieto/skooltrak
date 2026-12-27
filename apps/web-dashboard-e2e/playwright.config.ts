@@ -87,7 +87,7 @@ export default defineConfig({
       name: 'mobile',
       use: { ...devices['Pixel 7'], baseURL: process.env['MOBILE_BASE_URL'] || `http://localhost:${E2E_MOBILE_PORT}` },
       testMatch: /\/mobile\/.*\.spec\.ts$/,
-      testIgnore: [/\.after\.spec\.ts$/, /\.after-mentions\.spec\.ts$/],
+      testIgnore: [/\.after\.spec\.ts$/, /\.after-mentions\.spec\.ts$/, /\.after-store\.spec\.ts$/],
     },
     // MOB-002-S01 writes to Paula, so it runs last, after every spec that counts her messages.
     // One file at a time: these specs all write to Paula, and `notifications.after` counts her
@@ -245,6 +245,16 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['after-store-digital'],
       testMatch: /store-digital-cancel\.after\.spec\.ts$/,
+    },
+    // STO-001-S11: the store in Paula's app. It changes the stock, the status and the orders of "Colegio E2E", so it
+    // runs after the last desktop store spec; and it notifies Paula, so also after `mobile-after`, which counts her
+    // unread notifications.
+    {
+      name: 'after-store-mobile',
+      workers: 1,
+      use: { ...devices['Pixel 7'], baseURL: process.env['MOBILE_BASE_URL'] || `http://localhost:${E2E_MOBILE_PORT}` },
+      dependencies: ['after-store-digital-cancel', 'mobile-after'],
+      testMatch: /\/mobile\/.*\.after-store\.spec\.ts$/,
     },
     // COM-003-S02 creates assignment Q&A channels on the teacher's course, which the course page's
     // Canales tab counts (ACA-001 FR .29); it runs once `after` is done so those counts stay stable.

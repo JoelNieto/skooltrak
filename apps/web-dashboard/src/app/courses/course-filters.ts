@@ -12,7 +12,7 @@ import {
   UiSelect,
 } from '#/ui';
 import { httpResource } from '@angular/common/http';
-import { Component, computed, effect, inject, input } from '@angular/core';
+import { Component, computed, effect, inject, input, Resource } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Degree, StudyPlan } from '@generated/prisma';
 import { toFetchQueryParams, toFetchQueryRecord } from '../core/fetch-query-params';
@@ -64,6 +64,11 @@ export interface CourseFilterOptions {
   enabled?: () => boolean;
 }
 
+/** `value()` throws on a failed request, which can leave the page undrawn: a filter list that fails is just empty. */
+function loaded<T>(resource: Resource<T>): T | undefined {
+  return resource.hasValue() ? resource.value() : undefined;
+}
+
 /** The state of the course filters: the table query, the lists the menu offers and the chips' counts. */
 export class CourseFilterState {
   readonly #store = inject(Store);
@@ -72,30 +77,34 @@ export class CourseFilterState {
   readonly full: boolean;
   readonly query: TableQuery<CourseFilterValues>;
 
-  readonly studyPlans = httpResource<StudyPlan[]>(
+  readonly #studyPlans = httpResource<StudyPlan[]>(
     () => {
       const schoolId = this.#store.currentSchoolId();
-      return schoolId ? { url: '/api/v1/study-plans/by-school', params: { schoolId } } : undefined;
+      return schoolId && this.#enabled() ? { url: '/api/v1/study-plans/by-school', params: { schoolId } } : undefined;
     },
     { defaultValue: [] },
   );
 
-  readonly degrees = httpResource<Degree[]>(
+  readonly #degrees = httpResource<Degree[]>(
     () => {
       const schoolId = this.#store.currentSchoolId();
-      return schoolId ? { url: '/api/v1/degrees/by-school', params: { schoolId } } : undefined;
+      return schoolId && this.#enabled() ? { url: '/api/v1/degrees/by-school', params: { schoolId } } : undefined;
     },
     { defaultValue: [] },
   );
 
   /** Subjects and teachers by name, for the chips (the filter menu's comboboxes load their own options). */
-  readonly #subjects = httpResource<PaginatedResponse<{ id: string; name: string }>>(() => ({
-    url: '/api/v1/subjects',
-    params: toFetchQueryParams({ pageSize: 100, orderBy: 'name' }),
-  }));
+  readonly #subjects = httpResource<PaginatedResponse<{ id: string; name: string }>>(() =>
+    this.#enabled()
+      ? { url: '/api/v1/subjects', params: toFetchQueryParams({ pageSize: 100, orderBy: 'name' }) }
+      : undefined,
+  );
   readonly #teachers = httpResource<PaginatedResponse<{ id: string; name: string }>>(() =>
-    this.full
-      ? { url: '/api/v1/teachers', params: toFetchQueryParams({ pageSize: 100, orderBy: 'name', orderDirection: 'asc' }) }
+    this.full && this.#enabled()
+      ? {
+          url: '/api/v1/teachers',
+          params: toFetchQueryParams({ pageSize: 100, orderBy: 'name', orderDirection: 'asc' }),
+        }
       : undefined,
   );
 
@@ -114,22 +123,24 @@ export class CourseFilterState {
   /** The previous counts stay while the next ones load, so the chips don't blink. */
   readonly #facetsList = listState(this.facets);
 
+  readonly degreeOptions = computed(() => loaded(this.#degrees) ?? []);
+
   /** The plans the "Plan de estudios" filter offers: those of the chosen grade (BR-ACA-002.4). */
   readonly planOptions = computed(() => {
     const degreeId = this.query.filters.degreeId();
-    const plans = this.studyPlans.value() ?? [];
+    const plans = loaded(this.#studyPlans) ?? [];
     return degreeId ? plans.filter((plan) => plan.degreeId === degreeId) : plans;
   });
 
   /** Names of the selected filters, for their chips. */
   readonly selectedDegreeName = computed(
-    () => (this.degrees.value() ?? []).find((x) => x.id === this.query.filters.degreeId())?.name ?? '',
+    () => this.degreeOptions().find((x) => x.id === this.query.filters.degreeId())?.name ?? '',
   );
   readonly selectedStudyPlanName = computed(
-    () => (this.studyPlans.value() ?? []).find((x) => x.id === this.query.filters.studyPlanId())?.name ?? '',
+    () => (loaded(this.#studyPlans) ?? []).find((x) => x.id === this.query.filters.studyPlanId())?.name ?? '',
   );
   readonly selectedSubjectName = computed(
-    () => (this.#subjects.value()?.data ?? []).find((x) => x.id === this.query.filters.subjectId())?.name ?? '',
+    () => (loaded(this.#subjects)?.data ?? []).find((x) => x.id === this.query.filters.subjectId())?.name ?? '',
   );
   /** The chosen teacher, unless it is "none" (that one shows as the "Sin docente" quick chip). */
   readonly namedTeacherId = computed(() => {
@@ -137,7 +148,7 @@ export class CourseFilterState {
     return id === NO_TEACHER ? '' : id;
   });
   readonly teacherChipLabel = computed(
-    () => `Docente: ${(this.#teachers.value()?.data ?? []).find((x) => x.id === this.namedTeacherId())?.name ?? ''}`,
+    () => `Docente: ${(loaded(this.#teachers)?.data ?? []).find((x) => x.id === this.namedTeacherId())?.name ?? ''}`,
   );
 
   /** First load of the counts: the quick-chip row holds its place meanwhile, so the list doesn't jump when they arrive. */
@@ -176,7 +187,7 @@ export class CourseFilterState {
 
     // BR-ACA-002.4: changing the grade clears a plan that is not one of its plans.
     effect(() => {
-      const plans = this.studyPlans.value() ?? [];
+      const plans = loaded(this.#studyPlans) ?? [];
       const planId = this.query.filters.studyPlanId();
       if (this.query.filters.degreeId() && planId && plans.length && !this.planOptions().some((p) => p.id === planId)) {
         this.query.filters.studyPlanId.set('');
@@ -210,7 +221,7 @@ export class CourseFilterState {
       <ui-field label="Grado">
         <select uiSelect [(ngModel)]="state().query.filters.degreeId">
           <option value="">Todos los grados</option>
-          @for (degree of state().degrees.value(); track degree.id) {
+          @for (degree of state().degreeOptions(); track degree.id) {
             <option [value]="degree.id">{{ degree.name }}</option>
           }
         </select>

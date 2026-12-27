@@ -74,6 +74,24 @@ test.describe('Mis cursos for parents @FR-ACA-001.8 @BR-ACA-001.2', () => {
     await expect(card).toContainText('4.0');
   });
 
+  test('asks for none of the staff filter lists', async ({ page }) => {
+    // Their 403s threw ResourceValueError during change detection, which could leave the page blank.
+    const requested: string[] = [];
+    const errors: string[] = [];
+    page.on('request', (request) => requested.push(new URL(request.url()).pathname));
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text());
+    });
+
+    await page.goto('/courses');
+    await expect(page.getByRole('group', { name: 'Elegir hijo' })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Mis cursos' })).toBeVisible();
+
+    const staffLists = /\/(study-plans\/by-school|degrees\/by-school|subjects)$/;
+    expect(requested.filter((path) => staffLists.test(path))).toEqual([]);
+    expect(errors.filter((text) => text.includes('ResourceValueError'))).toEqual([]);
+  });
+
   test('refuses a child who is not linked', async ({ request }) => {
     const login = await request.post('/api/v1/auth/login', { data: { email: personas.parent.email, password: E2E_PASSWORD } });
     const headers = { Authorization: `Bearer ${((await login.json()) as { accessToken: string }).accessToken}` };

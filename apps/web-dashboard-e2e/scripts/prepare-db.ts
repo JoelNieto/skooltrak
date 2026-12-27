@@ -245,6 +245,16 @@ async function seedFixtures(databaseUrl: string) {
         endDate: new Date(now - data.reviewPeriod.endedDaysAgo * day),
       },
     });
+    // ASM-002-S02: a period that ended 10 days ago, which the admin closes and reopens.
+    await prisma.period.create({
+      data: {
+        name: data.closablePeriod.name,
+        shortName: 'PE2EC',
+        year: new Date().getFullYear(),
+        startDate: new Date(now - (data.closablePeriod.endedDaysAgo + 19) * day),
+        endDate: new Date(now - data.closablePeriod.endedDaysAgo * day),
+      },
+    });
     const bucket = await prisma.gradeBucket.create({
       data: { name: data.grade.bucket, weight: 100, courseId: teacherCourse.id },
     });

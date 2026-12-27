@@ -86,6 +86,12 @@ export const data = {
    * days its deadline is past, so it is "En revisión" whatever day the suite runs. It holds no grades.
    */
   reviewPeriod: { name: 'Periodo E2E vencido', endedDaysAgo: 30 },
+  /**
+   * ASM-002-S02. A third period of the year that ended 10 days ago: with the default 5 grace days it is
+   * "En revisión" and can be closed. Only `period-closure.after.spec.ts` closes and reopens it (and
+   * changes the school's grace days, putting them back to 5), so the other specs never see it closed.
+   */
+  closablePeriod: { name: 'Periodo E2E cierre', endedDaysAgo: 10 },
   grade: { title: 'Prueba corta E2E', bucket: 'Pruebas' },
   assignment: { title: 'Proyecto E2E' },
   /**

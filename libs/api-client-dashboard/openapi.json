@@ -10996,6 +10996,136 @@
         ]
       }
     },
+    "/api/v1/periods/schools/{schoolId}/{periodId}/close": {
+      "post": {
+        "operationId": "PeriodsController_close",
+        "parameters": [
+          {
+            "name": "schoolId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "periodId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchoolPeriod"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Close one of a school's periods: nobody can change its grades until it is reopened",
+        "tags": [
+          "periods"
+        ]
+      }
+    },
+    "/api/v1/periods/schools/{schoolId}/{periodId}/reopen": {
+      "post": {
+        "operationId": "PeriodsController_reopen",
+        "parameters": [
+          {
+            "name": "schoolId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "periodId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReopenPeriodInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchoolPeriod"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reopen one of a school's closed periods, with a reason",
+        "tags": [
+          "periods"
+        ]
+      }
+    },
+    "/api/v1/periods/schools/{schoolId}/{periodId}/history": {
+      "get": {
+        "operationId": "PeriodsController_history",
+        "parameters": [
+          {
+            "name": "schoolId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "periodId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PeriodClosureEventView"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "A school period's closes and reopens, newest first",
+        "tags": [
+          "periods"
+        ]
+      }
+    },
     "/api/v1/periods/schools/{schoolId}/{periodId}": {
       "patch": {
         "operationId": "PeriodsController_updateForSchool",
@@ -17228,6 +17358,30 @@
         "type": "object",
         "properties": {}
       },
+      "PeriodState": {
+        "type": "string",
+        "enum": [
+          "OPEN",
+          "IN_REVIEW",
+          "CLOSED"
+        ],
+        "description": "Abierto, En revisión (past the grade deadline) or Cerrado (closed by the school)"
+      },
+      "PeriodClosureActor": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
       "SchoolPeriod": {
         "type": "object",
         "properties": {
@@ -17258,6 +17412,34 @@
           "usage": {
             "type": "number",
             "description": "This school's grade columns and habit evaluations in the period"
+          },
+          "state": {
+            "description": "Abierto, En revisión (past the grade deadline) or Cerrado (closed by the school)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PeriodState"
+              }
+            ]
+          },
+          "gradeDeadline": {
+            "type": "string",
+            "description": "Last day (YYYY-MM-DD) teachers may grade: the end date plus the grace days"
+          },
+          "closedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the period was closed; null when it is not closed"
+          },
+          "closedBy": {
+            "nullable": true,
+            "description": "Who closed the period; null when it is not closed",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PeriodClosureActor"
+              }
+            ]
           }
         },
         "required": [
@@ -17268,7 +17450,11 @@
           "startDate",
           "endDate",
           "custom",
-          "usage"
+          "usage",
+          "state",
+          "gradeDeadline",
+          "closedAt",
+          "closedBy"
         ]
       },
       "SchoolPeriodsYear": {
@@ -17334,6 +17520,68 @@
           "name",
           "startDate",
           "endDate"
+        ]
+      },
+      "ReopenPeriodInput": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 300,
+            "example": "Corrección de nota de Ana"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "PeriodClosureAction": {
+        "type": "string",
+        "enum": [
+          "CLOSE",
+          "REOPEN"
+        ]
+      },
+      "PeriodClosureEventView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "action": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PeriodClosureAction"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "The reopen reason; null for a close"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "by": {
+            "nullable": true,
+            "description": "Null when the user no longer exists",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PeriodClosureActor"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "action",
+          "reason",
+          "at",
+          "by"
         ]
       },
       "UpdateSchoolPeriodInput": {

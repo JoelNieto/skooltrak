@@ -123,7 +123,7 @@ In Panama, MEDUCA's *Programa de Recuperación Académica Estudiantil* (PRAE, al
 - **BR-ASM-002.2**: **Teacher writes.** A caller who is not an admin can write grades of a period only while it's *Abierto*. Otherwise: **409** *"El periodo {nombre} ya no admite cambios. Pide a la administración que lo modifique."*
   - This covers every grade write path: `PUT gradebook/:courseId/cells`, `POST gradebook/:courseId/publish`, and `POST`/`PATCH`/`DELETE` on `grades` and `student-grades`. For `PATCH grades`, a move into a period is checked against both the source and the target period.
   - It is checked in the API. Hiding the UI isn't enough.
-- **BR-ASM-002.3**: **Closed means closed.** In a *Cerrado* period nobody writes, admins included: the writes in BR .2, plus habit evaluations and unpublishing. **409** *"El periodo {nombre} está cerrado"*. To correct something, reopen the period (FR .8).
+- **BR-ASM-002.3**: **Closed means closed.** In a *Cerrado* period nobody writes, admins included: the writes in BR .2, plus habit evaluations and unpublishing. **409** *"El periodo {nombre} está cerrado"*. To correct something, reopen the period (FR .8). A period can be closed only once it has ended (today in the school's timezone > `endDate`), and only in the school's current year: **409** *"El periodo {nombre} aún no ha terminado"*, **400** *"Solo se pueden cerrar periodos del año escolar actual"*.
 - **BR-ASM-002.4**: **Attendance.** An attendance session or record dated inside a period follows the same rules as grades: teachers only while *Abierto*, admins while not *Cerrado*. Same messages.
 - **BR-ASM-002.5**: **Weights.** A grade bucket with a column in a closed period can't have its weight changed or be deleted: **409** *"Esta ponderación tiene calificaciones en un periodo cerrado"*. This is safe because the average only counts buckets that have a scored cell (`courseAverage`), so other buckets can still change.
 - **BR-ASM-002.6**: **Periods.** In a year where the school has a closed period:
@@ -281,7 +281,7 @@ Events and side effects:
 | Slice | Title | FRs | Status |
 |---|---|---|---|
 | [ASM-002-S01](../slices/ASM-002-S01-teacher-grade-lock.md) | Period state and teacher grade lock after the grace days; read-only gradebook | .1 .2 .3, BR .1 .2 | In progress (code and unit tests on `claude/intelligent-ride-6dfjz6`; Playwright not run yet) |
-| ASM-002-S02 | Admin closes and reopens a period; grace days setting; `CLOSE_PERIODS` | .4 .5 .7 .8, BR .3 .8 .13 | Proposed |
+| [ASM-002-S02](../slices/ASM-002-S02-close-and-reopen-periods.md) | Admin closes and reopens a period; grace days setting; `CLOSE_PERIODS` | .4 .5 .7 .8, BR .3 .8 .13 | In progress |
 | ASM-002-S03 | Pre-close checklist | .6 | Proposed |
 | ASM-002-S04 | Habit evaluations and attendance follow the period state; habit endpoint permission and admin scope | .16, BR .3 .4 .21 | Proposed |
 | ASM-002-S05 | Setup protections: buckets, school periods, global periods, `currentYear`, grade scale | .16, BR .5 .6 .7 .12 .20 | Proposed |

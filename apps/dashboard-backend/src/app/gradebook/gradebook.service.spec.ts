@@ -92,6 +92,10 @@ const grades = [
   { id: 'G-other', courseId: 'C1', periodId: 'T2', bucketId: 'B-tests', title: 'Prueba T2', date: at(30), published: false, studentGrades: [] },
 ];
 
+// ASM-002-S02: periods the school closed, with when.
+const closures = new Map<string, Date>();
+afterEach(() => closures.clear());
+
 function fakePrisma() {
   const courseRef = (c: (typeof courses)[number]) => ({
     id: c.id,
@@ -141,6 +145,11 @@ function fakePrisma() {
     },
     period: {
       findMany: jest.fn(async ({ where }) => periods.filter((p) => p.year === where.year)),
+    },
+    schoolPeriodClosure: {
+      findMany: jest.fn(async ({ where }) =>
+        [...closures].filter(([periodId]) => where.periodId.in.includes(periodId)).map(([periodId, closedAt]) => ({ periodId, closedAt })),
+      ),
     },
     student: {
       findMany: jest.fn(async ({ where }) => {
@@ -270,6 +279,26 @@ describe('GradebookService (ASM-001-S02)', () => {
       expect((await service.gradebook(teacher, 'C1', { periodId: 'T1' })).canEdit).toBe(false);
       expect((await service.gradebook(teacher, 'C1', { periodId: 'T2' })).canEdit).toBe(true);
       expect((await service.gradebook(admin, 'C1', { periodId: 'T1' })).canEdit).toBe(true);
+    });
+
+    it('reports a closed period as CLOSED with when it closed, and nobody can edit it @FR-ASM-002.7 @BR-ASM-002.3', async () => {
+      closures.set('T1', new Date('2026-06-10T15:00:00Z'));
+      const { service } = setup(new Date('2026-06-06T15:00:00Z'));
+      const book = await service.gradebook(teacher, 'C1', { periodId: 'T1' });
+      expect(book.periods.map((p) => [p.id, p.state, p.closedAt])).toEqual([
+        ['T1', 'CLOSED', '2026-06-10T15:00:00.000Z'],
+        ['T2', 'OPEN', null],
+      ]);
+      expect(book.canEdit).toBe(false);
+      expect((await service.gradebook(admin, 'C1', { periodId: 'T1' })).canEdit).toBe(false);
+      expect((await service.gradebook(admin, 'C1', { periodId: 'T2' })).canEdit).toBe(true);
+    });
+
+    it('goes back to the dates once the closure is gone @FR-ASM-002.8', async () => {
+      const { service } = setup(new Date('2026-06-06T15:00:00Z'));
+      const book = await service.gradebook(admin, 'C1', { periodId: 'T1' });
+      expect(book.periods.map((p) => [p.state, p.closedAt])).toEqual([['IN_REVIEW', null], ['OPEN', null]]);
+      expect(book.canEdit).toBe(true);
     });
 
     it('defaults to the current period and offers the current year only @FR-ASM-001.3', async () => {

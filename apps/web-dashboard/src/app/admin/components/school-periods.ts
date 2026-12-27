@@ -1,11 +1,13 @@
 import {
   Alert,
+  Badge,
   Button,
   Confirmation,
   Icon,
   Modal,
   Toast,
   UiField,
+  UiInput,
   UiNum,
   UiPaginator,
   UiRowAction,
@@ -22,10 +24,19 @@ import {
 } from '#/ui';
 import { DatePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, computed, inject, input, linkedSignal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { filter, Observable, switchMap } from 'rxjs';
 import Auth from '../../auth/auth';
+import {
+  closureActionIds,
+  closedByText,
+  deadlineText,
+  isValidGraceDays,
+  PERIOD_STATE,
+} from '../../shared/period-state';
+import PeriodHistory from '../forms/period-history';
+import PeriodReopenForm from '../forms/period-reopen-form';
 import SchoolPeriodForm, { SchoolPeriodRow, SchoolPeriodsYear } from '../forms/school-period-form';
 
 const nextDay = (iso: string) => {
@@ -38,16 +49,22 @@ const nextDay = (iso: string) => {
  * A school's periods for one school year. By default the school uses the platform's global periods;
  * a school on another calendar (e.g. American, August to June) switches to its own periods and then
  * adds, edits and deletes them freely. Editing needs MANAGE_PERIODS.
+ *
+ * ASM-002-S02: each period shows its state (*Abierto*, *En revisión*, *Cerrado*) and its grading
+ * deadline; with CLOSE_PERIODS the admin closes it, reopens it with a reason and reads its history;
+ * with MANAGE_SCHOOLS they set the grace days teachers have after a period ends.
  */
 @Component({
   selector: 'app-school-periods',
   imports: [
     Alert,
+    Badge,
     Button,
     DatePipe,
     FormsModule,
     Icon,
     UiField,
+    UiInput,
     UiNum,
     UiPaginator,
     UiRowActions,
@@ -85,6 +102,31 @@ const nextDay = (iso: string) => {
         </div>
       </div>
 
+      @if (canSetGraceDays()) {
+        <form class="mt-4 flex flex-wrap items-end gap-2 px-4 sm:px-0" (submit)="saveGraceDays($event)">
+          <ui-field
+            label="Días para calificar después del cierre del periodo"
+            hint="Los docentes pueden calificar hasta estos días después de la fecha de fin; luego solo la administración."
+            [error]="graceError()"
+            class="w-full max-w-md"
+          >
+            <input
+              uiInput
+              type="number"
+              name="gradeGraceDays"
+              min="0"
+              max="60"
+              step="1"
+              [ngModel]="graceDays()"
+              (ngModelChange)="graceDays.set($event)"
+            />
+          </ui-field>
+          <button uiButton variant="secondary" size="sm" type="submit" [disabled]="savingGrace() || !graceDirty()">
+            Guardar
+          </button>
+        </form>
+      }
+
       @if (data(); as d) {
         <div class="mt-4 px-4 sm:px-0">
           @if (d.custom) {
@@ -117,8 +159,9 @@ const nextDay = (iso: string) => {
               <th uiSortHeader="shortName">Nombre corto</th>
               <th uiSortHeader="startDate">Inicio</th>
               <th uiSortHeader="endDate">Fin</th>
+              <th>Estado</th>
               <th uiNum>Calificaciones y hábitos</th>
-              @if (editable()) {
+              @if (hasActions()) {
                 <th><span class="sr-only">Acciones</span></th>
               }
             </tr>
@@ -140,6 +183,18 @@ const nextDay = (iso: string) => {
                     <td>{{ period.shortName || '—' }}</td>
                     <td>{{ period.startDate | date: 'dd/MM/yyyy' : 'UTC' }}</td>
                     <td>{{ period.endDate | date: 'dd/MM/yyyy' : 'UTC' }}</td>
+                    <td>
+                      <div class="flex flex-col items-start gap-1">
+                        <span uiBadge size="sm" [tone]="stateOf(period).tone" data-testid="period-state">{{ stateOf(period).label }}</span>
+                        @if (period.state === 'CLOSED' && period.closedAt) {
+                          <span class="text-xs text-ink-muted" data-testid="period-closed-by">{{ closedLine(period) }}</span>
+                        } @else {
+                          <span class="text-xs text-ink-muted" data-testid="period-deadline">
+                            Plazo para calificar: {{ deadline(period) }}
+                          </span>
+                        }
+                      </div>
+                    </td>
                     <td uiNum>
                       @if (period.usage) {
                         {{ period.usage }}
@@ -147,10 +202,10 @@ const nextDay = (iso: string) => {
                         <span class="text-ink-subtle">—</span>
                       }
                     </td>
-                    @if (editable()) {
+                    @if (hasActions()) {
                       <td>
                         <ui-row-actions
-                          [actions]="period.usage ? usedActions : actions"
+                          [actions]="actionsFor(period)"
                           [label]="'Acciones para ' + period.name"
                           (action)="onRowAction($event, period)"
                         />
@@ -177,6 +232,8 @@ const nextDay = (iso: string) => {
 export class SchoolPeriods {
   public schoolId = input.required<string>();
   public currentYear = input<number | null | undefined>();
+  /** The school's grace days (ASM-002 BR .1); 5 until the school page loads it. */
+  public gradeGraceDays = input<number | null | undefined>();
 
   private http = inject(HttpClient);
   private modal = inject(Modal);
@@ -185,6 +242,19 @@ export class SchoolPeriods {
   private auth = inject(Auth);
 
   protected readonly canManage = computed(() => this.auth.hasPermission('MANAGE_PERIODS'));
+  /** FR-ASM-002.7, .8: close, reopen and read the history. */
+  protected readonly canClose = computed(() => this.auth.hasPermission('CLOSE_PERIODS'));
+  /** FR-ASM-002.4 */
+  protected readonly canSetGraceDays = computed(() => this.auth.hasPermission('MANAGE_SCHOOLS'));
+
+  /** The value last saved, or the school's own until then. */
+  private readonly savedGraceDays = linkedSignal(() => this.gradeGraceDays() ?? 5);
+  protected readonly graceDays = linkedSignal<number | null>(() => this.savedGraceDays());
+  protected readonly graceDirty = computed(() => this.graceDays() !== this.savedGraceDays());
+  protected readonly savingGrace = signal(false);
+  protected readonly graceError = computed(() =>
+    isValidGraceDays(this.graceDays()) ? null : 'Los días deben estar entre 0 y 60',
+  );
 
   /** The school's current year by default. */
   protected readonly year = linkedSignal(() => this.currentYear() ?? new Date().getFullYear());
@@ -214,7 +284,8 @@ export class SchoolPeriods {
 
   /** Own periods are edited row by row; global ones are read-only here. */
   protected readonly editable = computed(() => this.canManage() && !!this.data()?.custom);
-  protected readonly columns = computed(() => (this.editable() ? 6 : 5));
+  protected readonly hasActions = computed(() => this.editable() || this.canClose());
+  protected readonly columns = computed(() => (this.hasActions() ? 7 : 6));
 
   /** "2026" or, when the periods cross into the next calendar year, "2026–2027". */
   protected readonly yearLabel = computed(() => {
@@ -231,10 +302,106 @@ export class SchoolPeriods {
   ];
   /** A period with grades can't be deleted. */
   protected readonly usedActions: UiRowAction[] = [{ id: 'edit', label: 'Editar', icon: 'pencil' }];
+  private readonly closureActions: Record<string, UiRowAction> = {
+    close: { id: 'close', label: 'Cerrar periodo', icon: 'lock' },
+    reopen: { id: 'reopen', label: 'Reabrir periodo', icon: 'undo-2' },
+    history: { id: 'history', label: 'Historial', icon: 'history' },
+  };
+
+  /** Each row's menu: edit and delete (own periods), then close or reopen and the history (CLOSE_PERIODS). */
+  protected readonly rowActions = computed(() => {
+    const rows = new Map<string, UiRowAction[]>();
+    for (const period of this.periods()) {
+      const own = this.editable() ? (period.usage ? this.usedActions : this.actions) : [];
+      const closing = this.canClose() ? closureActionIds(period.state).map((id) => this.closureActions[id]) : [];
+      // Delete is destructive and goes last; the closing actions come before it.
+      rows.set(period.id, [...own.filter((a) => a.tone !== 'danger'), ...closing, ...own.filter((a) => a.tone === 'danger')]);
+    }
+    return rows;
+  });
+
+  protected actionsFor(period: SchoolPeriodRow): UiRowAction[] {
+    return this.rowActions().get(period.id) ?? [];
+  }
+
+  protected stateOf(period: SchoolPeriodRow) {
+    return PERIOD_STATE[period.state];
+  }
+
+  protected deadline(period: SchoolPeriodRow): string {
+    return deadlineText(period.gradeDeadline);
+  }
+
+  protected closedLine(period: SchoolPeriodRow): string {
+    return closedByText(period.closedBy, period.closedAt as string);
+  }
 
   protected onRowAction(action: string, period: SchoolPeriodRow): void {
     if (action === 'edit') this.openForm(period);
     if (action === 'delete') this.remove(period);
+    if (action === 'close') this.close(period);
+    if (action === 'reopen') this.reopen(period);
+    if (action === 'history') this.history(period);
+  }
+
+  /** FR-ASM-002.7: asks first; the API refuses a period that has not ended. */
+  private close(period: SchoolPeriodRow): void {
+    this.confirmAnd(
+      'Cerrar periodo',
+      `Al cerrar ${period.name}, nadie podrá modificar sus calificaciones, ni la administración, hasta que lo reabras.`,
+      () => this.http.post(`/api/v1/periods/schools/${this.schoolId()}/${period.id}/close`, {}),
+      `${period.name} cerrado`,
+      { confirmText: 'Cerrar periodo', severity: 'warning' },
+    );
+  }
+
+  /** FR-ASM-002.8: a reason of 3–300 characters, kept in the history. */
+  private reopen(period: SchoolPeriodRow): void {
+    this.modal
+      .open<string | false, PeriodReopenForm>(PeriodReopenForm, { title: `Reabrir ${period.name}`, data: { name: period.name } })
+      .closed.pipe(
+        filter((reason): reason is string => typeof reason === 'string'),
+        switchMap((reason) =>
+          this.http.post(`/api/v1/periods/schools/${this.schoolId()}/${period.id}/reopen`, { reason }),
+        ),
+      )
+      .subscribe({
+        next: () => {
+          this.resource.reload();
+          this.toast.showSuccess(`${period.name} reabierto`);
+        },
+        error: (error) => this.showFailure(error),
+      });
+  }
+
+  private history(period: SchoolPeriodRow): void {
+    this.modal.open(PeriodHistory, {
+      title: `Historial de ${period.name}`,
+      data: { schoolId: this.schoolId(), periodId: period.id },
+    });
+  }
+
+  /** FR-ASM-002.4: the new value applies right away to every period that is not closed. */
+  protected saveGraceDays(event: Event): void {
+    event.preventDefault();
+    const days = this.graceDays();
+    if (!isValidGraceDays(days)) {
+      this.toast.showError('Los días deben estar entre 0 y 60');
+      return;
+    }
+    this.savingGrace.set(true);
+    this.http.patch('/api/v1/schools', { id: this.schoolId(), gradeGraceDays: days }).subscribe({
+      next: () => {
+        this.savedGraceDays.set(days);
+        this.savingGrace.set(false);
+        this.resource.reload();
+        this.toast.showSuccess('Días para calificar guardados');
+      },
+      error: (error) => {
+        this.savingGrace.set(false);
+        this.showFailure(error);
+      },
+    });
   }
 
   protected add(): void {
@@ -285,9 +452,15 @@ export class SchoolPeriods {
     );
   }
 
-  private confirmAnd(title: string, message: string, request: () => Observable<unknown>, done: string): void {
+  private confirmAnd(
+    title: string,
+    message: string,
+    request: () => Observable<unknown>,
+    done: string,
+    options: Pick<Parameters<Confirmation['confirm']>[0], 'confirmText' | 'severity'> = {},
+  ): void {
     this.confirmation
-      .confirm({ title, message })
+      .confirm({ title, message, ...options })
       .pipe(
         filter((confirmed: boolean) => confirmed === true),
         switchMap(request),
@@ -297,10 +470,12 @@ export class SchoolPeriods {
           this.resource.reload();
           this.toast.showSuccess(done);
         },
-        error: (error) => {
-          const msg = error instanceof HttpErrorResponse ? error.error?.message : null;
-          this.toast.showError(typeof msg === 'string' ? msg : 'No se pudo completar la acción');
-        },
+        error: (error) => this.showFailure(error),
       });
+  }
+
+  private showFailure(error: unknown): void {
+    const msg = error instanceof HttpErrorResponse ? error.error?.message : null;
+    this.toast.showError(typeof msg === 'string' ? msg : Array.isArray(msg) ? msg.join('. ') : 'No se pudo completar la acción');
   }
 }

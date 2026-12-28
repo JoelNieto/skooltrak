@@ -90,7 +90,7 @@ No new permission is needed.
 - `Organization.defaultLanguage String @default("es")`.
 - `Notification.params Json?`: the values needed to compose the text (BR .9). `title` and `message` stay for old rows and as a fallback. `params` holds only what the text already shows today.
 - `DeviceRegistration.locale` exists and records the phone's locale. It does **not** decide the push language; BR .4 does.
-- Device memory: one key in the browser and one in the app, used only when signed out and to avoid a flash on load.
+- Device memory: in the browser, a cookie with the ES / EN choice (a cookie because the server renders `/login`) and a key that avoids a flash on load when signed in; one key in the app.
 - Tenancy: `User.language` is self only; `defaultLanguage` is read and written for the caller's active organization.
 - Audit: none, for a user's own choice or the organization default (Q4).
 
@@ -102,6 +102,7 @@ No new permission is needed.
 | `GET /api/v1/organizations/current/language` | Default language and how many members follow it | `MANAGE_SCHOOLS` | .3 |
 | `PATCH /api/v1/organizations/current/language` | `{ defaultLanguage: 'es' \| 'en' }` | `MANAGE_SCHOOLS` | .3 |
 | `GET /api/v1/auth/org-invitations/:token` | **Changed:** adds the organization's language | Public | .5 |
+| `POST /api/v1/auth/sign-up`, `POST /api/v1/auth/org-invitations/:token/accept`, `POST /api/v1/auth/reset-password` | **Changed:** optional `language`, saved when the account is created or first activated (Q6) | Unchanged | .5 |
 | `GET /api/v1/notifications` | **Changed:** `title` and `message` are composed in the caller's language; same shape | Unchanged | .10 |
 | Every endpoint | Reads `Accept-Language` for error and composed text | Unchanged | .9 .10 .13 |
 
@@ -113,7 +114,7 @@ Side effects: every email in `libs/auth/src/lib/email/templates.ts`, `PushServic
 - **Mi perfil**: an *Idioma* field built like *Tema de la interfaz* (`ui-field` and a button group with `aria-pressed`). Each language is written in its own name, *Español* and *English*, in both interfaces, so anyone can find their way back.
 - **In-progress note** (FR .15), in English under the field: "Translation is in progress. Some screens are still in Spanish."
 - **Admin settings rail** → *General* → *Organización*: one field, *Idioma predeterminado*, with help text "Lo ven las personas que no han elegido un idioma en su perfil." and a save button.
-- **Signed-out pages**: an ES / EN switch in the shared auth layout, reachable by keyboard and at least 44 px tall on phones.
+- **Signed-out pages**: the same ES / EN switch on every one of them, reachable by keyboard and at least 44 px tall on phones.
 - **Mobile**: an *Idioma* row in *Más → Mi cuenta* opens a bottom sheet with the three options (MOB-005 components).
 - **States**: if saving fails, the previous language comes back and an error toast is shown. Offline, the mobile row is disabled with the reason. The first paint must not show one language and then change to the other.
 - **Longer or shorter text**: every translated screen is checked at 390 px and at desktop width in both languages.
@@ -158,8 +159,8 @@ Each screen slice translates its screens **and** the API errors of the modules b
 | [LOC-001-S01](../slices/LOC-001-S01-choose-my-language.md) | Choose English in my profile; the app frame and the profile page follow | .1 .2 .4 .7 (part) .15 · BR .1 .2 .5 .6 .10 .12 .14 | Done |
 | [LOC-001-S02](../slices/LOC-001-S02-organization-default.md) | School admin sets the organization default | .3 .4 · BR .1 .2 .5 .6 | Done |
 | [LOC-001-S03](../slices/LOC-001-S03-shared-components-and-formats.md) | Shared `libs/ui` components, dates, times and money in my language | .7 (part) .8 · BR .7 .12 | Done |
-| [LOC-001-S04](../slices/LOC-001-S04-api-errors.md) | API errors in my language: the mechanism, plus auth, guard and validation errors | .9 · BR .11 | In review |
-| LOC-001-S05 | Signed-out pages and the ES / EN switch | .5 · BR .2 .3 | Proposed |
+| [LOC-001-S04](../slices/LOC-001-S04-api-errors.md) | API errors in my language: the mechanism, plus auth, guard and validation errors | .9 · BR .11 | Done |
+| [LOC-001-S05](../slices/LOC-001-S05-signed-out-pages.md) | Signed-out pages and the ES / EN switch | .5 · BR .2 .3 | In progress |
 | LOC-001-S06 | In-app notifications composed in the reader's language | .10 · BR .9 | Proposed |
 | LOC-001-S07 | Account and invitation emails | .11 · BR .4 | Proposed |
 | LOC-001-S08 | Grade, message-reminder and store emails | .11 · BR .4 | Proposed |

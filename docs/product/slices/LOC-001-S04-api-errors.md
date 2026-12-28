@@ -58,7 +58,7 @@ Then it is in Spanish
 - The signed-out language switch (S05).
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] `web-admin` and the mobile app show the same errors as before, except those that were "Internal server error"
+- [x] Acceptance criteria pass
+- [x] `web-admin` and the mobile app show the same errors as before, except those that were "Internal server error"
 - [ ] English text reviewed in the PR against the glossary (FRD §7)
 - [x] FRD slice table + `capabilities.md` updated

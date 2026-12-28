@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [LOC-001](../frd/LOC-001-interface-language.md) |
 | **Implements** | FR-LOC-001.5, .7 (signed-out pages) · BR-LOC-001.1, .2, .3, .10 |
-| **Status** | In review |
+| **Status** | Done (#276) |
 | **Branch** | `claude/admiring-johnson-a4bscg` |
 | **Estimate** | 3 days |
 
@@ -75,5 +75,5 @@ Then no choice is saved
 - [x] Acceptance criteria pass
 - [x] Each page checked at 390 px and desktop width in both languages
 - [x] `web-admin` and the mobile app look the same as before
-- [ ] English text reviewed in the PR against the glossary (FRD §7)
+- [x] English text reviewed in the PR against the glossary (FRD §7)
 - [x] FRD slice table + `capabilities.md` updated

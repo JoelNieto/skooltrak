@@ -12,10 +12,11 @@ import {
   UiSelect,
 } from '#/ui';
 import { httpResource } from '@angular/common/http';
-import { Component, computed, effect, inject, input, Resource } from '@angular/core';
+import { Component, computed, effect, inject, input } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Degree, StudyPlan } from '@generated/prisma';
 import { toFetchQueryParams, toFetchQueryRecord } from '../core/fetch-query-params';
+import { loaded } from '../core/loaded';
 import { PaginatedResponse } from '../core/pagination-meta';
 import Store from '../core/store';
 import { SubjectCombobox } from '../shared/subject-combobox';
@@ -62,11 +63,6 @@ export interface CourseFilterOptions {
   pageSizes?: readonly number[];
   /** Lets the page hold the requests back (e.g. students and parents, who get another view). Default: always. */
   enabled?: () => boolean;
-}
-
-/** `value()` throws on a failed request, which can leave the page undrawn: a filter list that fails is just empty. */
-function loaded<T>(resource: Resource<T>): T | undefined {
-  return resource.hasValue() ? resource.value() : undefined;
 }
 
 /** The state of the course filters: the table query, the lists the menu offers and the chips' counts. */

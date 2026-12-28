@@ -71,6 +71,16 @@ const options = (page: Page) => list(page).getByRole('option');
 const box = (page: Page, label: string) => page.getByLabel(label, { exact: true });
 const rowName = (key: string, title: string, course: string) => `${key}, ${title}, ${course}`;
 
+/**
+ * Empties a rich-text composer from the keyboard: `fill('')` straight after Esc is sometimes lost by the editor.
+ * Waits for its placeholder, so the next "#" is not read as the one typed before.
+ */
+async function clear(message: Locator) {
+  await message.press('ControlOrMeta+A');
+  await message.press('Backspace');
+  await expect(message.locator('p.is-editor-empty')).toHaveCount(1);
+}
+
 async function names(rows: Locator) {
   return rows.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? ''));
 }
@@ -163,17 +173,14 @@ test.describe('The teacher in a course channel @FR-ACA-003.8', () => {
     await expect(list(page)).toHaveCount(0);
     await expect(message).toHaveText('#proy');
 
-    await message.fill('');
-    // `fill('')` is applied by the editor asynchronously. Typing "#" before it has processed the deletion
-    // reads as the same "#" Esc closed, and the list stays shut: wait until the editor shows its placeholder.
-    await expect(message.locator('p.is-editor-empty')).toHaveCount(1);
+    await clear(message);
     await message.pressSequentially('#zzz');
     await expect(page.getByText(EMPTY)).toBeVisible();
     await message.press('Space');
     await expect(page.getByText(EMPTY)).toHaveCount(0);
 
     // A "#" inside a word is not a mention.
-    await message.fill('');
+    await clear(message);
     await message.pressSequentially('C#');
     await expect(page.getByRole('listbox')).toHaveCount(0);
     await expect(page.getByText(EMPTY)).toHaveCount(0);
@@ -218,7 +225,8 @@ test.describe('The parent writing to the teacher @FR-ACA-003.8', () => {
     expect(res.ok()).toBeTruthy();
     expect(await res.json()).toEqual([]);
     const own = (await (await request.get(`${MENTIONABLE}?search=${KEY}`, { headers })).json()) as Row[];
-    expect(own[0]).toMatchObject({ key: KEY, title: TITLE, courseName: COURSE });
+    // The search is a key prefix (-10, -11… match too), so the row is looked up by its exact key.
+    expect(own.find((row) => row.key === KEY)).toMatchObject({ key: KEY, title: TITLE, courseName: COURSE });
   });
 });
 

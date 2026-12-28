@@ -186,9 +186,10 @@ test('the bell counts the four, and Notificaciones lists them by day with child 
   await expect(page.getByTestId('notification-day')).toHaveText(['Hoy']);
   await expect(row(page, COLUMN).locator('.icon')).toHaveAttribute('data-tone', 'grade');
   await expect(row(page, ABSENCE).locator('.icon')).toHaveAttribute('data-tone', 'attendance');
-  // BR-MOB-003.13: the post isn't about one child; it names the organization's only school.
-  await expect(row(page, POST).locator('.meta')).toContainText(data.school);
-  await expect(row(page, POST).locator('.meta')).not.toContainText('Organización');
+  // BR-MOB-003.13: the post isn't about one child and the organization runs two schools, so it keeps the
+  // organization's name. The single-school case is covered by notifications.service.spec.ts.
+  await expect(row(page, POST).locator('.meta')).toContainText(data.organization);
+  await expect(row(page, POST).locator('.meta')).not.toContainText(data.school);
 
   // FR-MOB-003.19: a way back.
   await page.getByTestId('notifications-back').click();

@@ -102,6 +102,8 @@ test('every control on the main screens has a 44-point tap area @NFR-touch-targe
   await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByRole('list', { name: 'Notificaciones' })).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  // The grid stays visible, clipping its tiles, while it closes.
+  await expect(page.getByTestId('more-grid')).toBeHidden();
   await check(); // Mi cuenta
 
   expect(small).toEqual([]);

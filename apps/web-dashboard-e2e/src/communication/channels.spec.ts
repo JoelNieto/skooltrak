@@ -1,4 +1,4 @@
-import { APIRequestContext, expect, test } from '@playwright/test';
+import { APIRequestContext, expect, Page, test } from '@playwright/test';
 import { data, E2E_PASSWORD, personas, storageStatePath } from '../support/fixtures';
 
 /**
@@ -14,6 +14,9 @@ const API = '/api/v1/communication';
 const parentName = `${personas.parent.firstName} ${personas.parent.lastName}`;
 const channelName = 'Avisos Matemáticas E2E';
 const postBody = 'El jueves hay prueba del capítulo 3. Por favor confirmen que lo leyeron.';
+
+const replySent = (page: Page) =>
+  page.waitForResponse((r) => r.request().method() === 'POST' && /\/posts\/[^/]+\/replies$/.test(r.url()));
 
 async function bearer(request: APIRequestContext, persona: keyof typeof personas) {
   const res = await request.post('/api/v1/auth/login', { data: { email: personas[persona].email, password: E2E_PASSWORD } });
@@ -100,8 +103,11 @@ test.describe('Channels', () => {
       await post.getByRole('button', { name: 'Responder' }).click();
       await expect(post.getByText('Tu respuesta solo la ven los docentes del canal')).toBeVisible();
       await post.getByRole('textbox', { name: 'Escribe una respuesta…' }).fill('Enterada, gracias.');
+      // Wait for the server: the text is already in the composer, and closing the page cancels the send.
+      const sent = replySent(page);
       await post.getByRole('textbox', { name: 'Escribe una respuesta…' }).press('Enter');
-      await expect(post.getByText('Enterada, gracias.')).toBeVisible();
+      expect((await sent).ok()).toBeTruthy();
+      await expect(post.locator('lib-message-bubble').getByText('Enterada, gracias.')).toBeVisible();
     });
   });
 
@@ -140,8 +146,10 @@ test.describe('Channels', () => {
       await expect(post.getByText('Enterada, gracias.')).toBeVisible();
       const composer = post.getByRole('textbox', { name: `Responder a ${parentName}…` });
       await composer.fill('Gracias a usted.');
+      const sent = replySent(page);
       await composer.press('Enter');
-      await expect(post.getByText('Gracias a usted.')).toBeVisible();
+      expect((await sent).ok()).toBeTruthy();
+      await expect(post.locator('lib-message-bubble').getByText('Gracias a usted.')).toBeVisible();
     });
   });
 });

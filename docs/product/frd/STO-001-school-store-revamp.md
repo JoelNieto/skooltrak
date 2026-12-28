@@ -5,7 +5,7 @@
 | **Status** | In build |
 | **Context** | STO — School Store (see [capabilities](../capabilities.md#sto-school-store)) |
 | **Owner** | Joel |
-| **Last updated** | 2026-12-27 |
+| **Last updated** | 2026-12-28 |
 | **Related** | Design: [Skooltrak · Tienda escolar (rediseño)](https://claude.ai/artifact/UrG9VGCHEBea15zqWFn9vB) · [FIN-001](FIN-001-financing-module.md) (takes over FR-FIN-001.20 / FIN-001-S10, store orders in the family ledger) · [MOB-003](MOB-003-family-mobile-experience.md) (family app) · [COM-004](COM-004-parent-initiated-messages.md) (per-school handler pattern) · code: `apps/dashboard-backend/src/app/store/`, `apps/web-dashboard/src/app/store/` · outdated plan: `.cursor/plans/school_online_store_db85cb35.plan.md` (GraphQL / `web-store` remote; superseded by this FRD) |
 
 ## 1. Problem & outcome
@@ -65,7 +65,7 @@ New permission: **`Perm.OPERATE_STORE`**, "Run the school stores you manage: pro
 - **FR-STO-001.22**: Buying a **digital** product (e.g. *Entrada · Festival navideño*) issues one code per unit once the order is confirmed (charged to the account, or paid by card). The order goes straight to *Entregado*, and the codes show in Mis pedidos and in the order detail of the back office.
 
 ### Mobile app
-- **FR-STO-001.23**: In the family app, *Más* (today's *Cuenta* tab) shows a **Tienda** row for each open or paused store of the guardian's children's schools in the active organization. It opens the store home (child chips, categories, an event banner, a 2-column product grid, *Mis pedidos* and the cart with its count), then the product page, the cart (grouped by child, delivery per child, payment), the confirmation (order tracker *Recibido · Preparando · Listo · Entregado*) and Mis pedidos, all as on the web (FR .15–.22).
+- **FR-STO-001.23**: In the family app, the *Más* grid (MOB-003 FR .23; *amended 2026-12-28*, it was a row on the *Más* page) shows a **Tienda** tile for each open or paused store of the guardian's children's schools in the active organization. It opens the store home (child chips, categories, an event banner, a 2-column product grid, *Mis pedidos* and the cart with its count), then the product page, the cart (grouped by child, delivery per child, payment), the confirmation (order tracker *Recibido · Preparando · Listo · Entregado*) and Mis pedidos, all as on the web (FR .15–.22).
 
 ## 4. Business rules
 - **BR-STO-001.1**: Each school's store has one status: `OFF` (no `StoreSettings` row, or status `OFF`), `DRAFT`, `OPEN` or `PAUSED`. Only `Perm.MANAGE_STORE` turns a store on (`OFF → DRAFT`) or off (`→ OFF`). An `OPERATE_STORE` caller gets `403 Solo la administración puede encender o apagar la tienda.` Managers move `DRAFT → OPEN` and `OPEN ↔ PAUSED`. Any other change is `409 Cambio de estado no permitido.`
@@ -140,7 +140,7 @@ Entry points:
 - Admins: the sidebar *Tienda* item goes to `/store/manage` (*Tiendas*), and per school to `/store/manage/:schoolId/{resumen|pedidos|productos|configuracion}`, `/store/manage/:schoolId/activar` (assistant) and the empty state when `OFF`.
 - Managers: the same routes, landing on their only school's *Resumen* when they manage one store.
 - Buyers: `/store` (directory, BR .3) and `/store/:slug` (catalog, product, cart, Mis pedidos). The sidebar *Tienda* shows only when the current school's store is `OPEN` or `PAUSED`.
-- Mobile: a *Tienda* row in *Más*/*Cuenta* (FR .23).
+- Mobile: a *Tienda* tile in the *Más* grid (FR .23; *amended 2026-12-28*).
 
 States: store off (empty state), draft (banner *"Borrador · las familias aún no la ven"* in the back office and on the preview), paused (banner + disabled buttons), empty catalog, empty orders column, loading skeletons, error toasts with the API's message, no permission (`403` → *"No tienes acceso a esta tienda."*).
 

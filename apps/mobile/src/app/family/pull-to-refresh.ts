@@ -2,6 +2,7 @@ import { Icon } from '#/ui/icon';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { ScreenRefresh } from '../core/screen-refresh';
 import { Haptics } from '../core/haptics';
+import { MoreMenu } from '../core/more-menu';
 
 /** How far (px, after resistance) the pull must go to refresh on release. */
 export const PULL_THRESHOLD = 64;
@@ -79,6 +80,7 @@ const RESISTANCE = 0.5;
 export class PullToRefresh {
   readonly #refresh = inject(ScreenRefresh);
   readonly #haptics = inject(Haptics);
+  readonly #more = inject(MoreMenu);
   protected readonly distance = signal(0);
   protected readonly refreshing = signal(false);
   protected readonly dragging = signal(false);
@@ -111,7 +113,8 @@ export class PullToRefresh {
 
   touchStart(e: TouchEvent): void {
     const inDialog = e.target instanceof Element && e.target.closest('dialog[open]') !== null;
-    if (this.refreshing() || e.touches.length !== 1 || window.scrollY > 0 || inDialog) {
+    // Nor while the Más grid is open: the page behind it stays put (FR-MOB-003.23).
+    if (this.refreshing() || e.touches.length !== 1 || window.scrollY > 0 || inDialog || this.#more.open()) {
       this.#start = null;
       return;
     }

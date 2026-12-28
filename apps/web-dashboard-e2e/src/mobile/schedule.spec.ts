@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { data, personas } from '../support/fixtures';
-import { signIn, chooseChild, childPill } from './mobile-helpers';
+import { signIn, chooseChild, childPill, openMore } from './mobile-helpers';
 
 /**
  * MOB-003-S07: Horario. Paula (`parent`) has Ana in 7°A, whose group has the teacher's course in
@@ -40,11 +40,11 @@ test('Horario opens from Inicio on the chosen child and today, with the day’s 
   await expect(classes.last()).toContainText('11:30 p. m.');
 });
 
-test('a class opens its course, and Horario is also in Más @FR-MOB-003.8', async ({ page }) => {
+test('a class opens its course, and Horario is also in Más @FR-MOB-003.8 @FR-MOB-003.23', async ({ page }) => {
   await signIn(page, personas.parent.email);
   await expect(page).toHaveURL(/\/home$/);
-  await page.getByTestId('account-link').click();
-  await page.getByTestId('account').getByTestId('schedule-link').click();
+  await openMore(page);
+  await page.getByTestId('more-schedule').click();
   await expect(page.getByTestId('schedule')).toBeVisible();
 
   await chooseChild(page, new RegExp(ana));
@@ -64,12 +64,14 @@ test('a class opens its course, and Horario is also in Más @FR-MOB-003.8', asyn
 test('Horario’s back arrow returns where it was opened from @FR-MOB-003.8', async ({ page }) => {
   await signIn(page, personas.parent.email);
   await expect(page).toHaveURL(/\/home$/);
-  await page.getByTestId('account-link').click();
-  await page.getByTestId('account').getByTestId('schedule-link').click();
+  await page.getByTestId('courses-tab').click();
+  await expect(page.getByTestId('courses')).toBeVisible();
+  await openMore(page);
+  await page.getByTestId('more-schedule').click();
   await expect(page.getByTestId('schedule')).toBeVisible();
   // Choosing a child and a day doesn't add steps to go back through.
   await chooseChild(page, new RegExp(ana));
   await page.getByRole('group', { name: 'Elegir día' }).getByRole('button', { name: /^Lunes/ }).click();
   await page.getByRole('button', { name: 'Volver' }).click();
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL(/\/courses(\?.*)?$/);
 });

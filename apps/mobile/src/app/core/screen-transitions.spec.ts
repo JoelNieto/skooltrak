@@ -14,8 +14,9 @@ describe('navKind (FR-MOB-001.17)', () => {
     // An in-app link to a shallower screen of the same tab.
     expect(navKind('/courses/ana/c-math/assignments/a-1', '/courses/ana/c-math', 'imperative')).toBe('back');
     expect(navKind('/courses/ana/c-math', '/courses', 'imperative')).toBe('back');
-    // STO-001-S11: the store belongs to Más, where it is opened from.
-    expect(navKind('/store/colegio-e2e', '/account', 'imperative')).toBe('back');
+    // STO-001-S11: without history, the store goes back to Inicio.
+    expect(navKind('/store/colegio-e2e', '/home', 'imperative')).toBe('back');
+    expect(navKind('/home', '/store/colegio-e2e', 'imperative')).toBe('forward');
     expect(navKind('/notifications', '/home', 'imperative')).toBe('back');
   });
 
@@ -23,6 +24,14 @@ describe('navKind (FR-MOB-001.17)', () => {
     expect(navKind('/home', '/messages', 'imperative')).toBe('tab');
     expect(navKind('/courses/ana/c-math', '/messages', 'imperative')).toBe('tab');
     expect(navKind('/tareas', '/account', 'imperative')).toBe('tab');
+  });
+
+  it('@FR-MOB-003.23 slides a Más tile’s screen in, however deep the screen under the grid', () => {
+    for (const to of ['/tareas?child=ana', '/schedule', '/notifications', '/store/colegio-e2e']) {
+      expect(navKind('/courses/ana/c-math/assignments/a-1', to, 'imperative', true)).toBe('forward');
+    }
+    expect(navKind('/courses/ana/c-math', '/account', 'imperative', true)).toBe('tab');
+    expect(navKind('/tareas', '/tareas?child=beto', 'imperative', true)).toBe('none');
   });
 
   it('doesn’t move on the first screen, outside the frame, or on the same screen', () => {

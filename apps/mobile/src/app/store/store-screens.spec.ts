@@ -2,9 +2,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { Connectivity } from '../core/connectivity';
 import { MySchools } from '../core/my-schools';
+import { StoreBar } from './store-bar';
 import { STORE_SEARCH_DEBOUNCE_MS, StoreHome } from './store-home';
 import { StoreOrderPage } from './store-order';
 import { StoreOrders } from './store-orders';
@@ -53,6 +54,14 @@ describe('Store screens (STO-001-S11)', () => {
 
   beforeEach(() => offline.set(false));
   afterEach(() => vi.restoreAllMocks());
+
+  it('@FR-STO-001.23 goes back to Inicio from a store opened with nothing behind it', async () => {
+    history.replaceState(null, '');
+    const el = await render(StoreBar, { title: 'Tienda' });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    byId(el, 'store-back')?.click();
+    expect(navigate).toHaveBeenCalledWith('/home');
+  });
 
   describe('the store home', () => {
     async function home(products: unknown[], store = storeBySlug()): Promise<HTMLElement> {

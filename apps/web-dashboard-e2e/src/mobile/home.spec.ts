@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { E2E_API_PORT, E2E_MOBILE_PORT } from '../../scripts/e2e-env';
 import { data, E2E_PASSWORD, personas } from '../support/fixtures';
-import { navigateInApp, signIn, chooseChild, childPill, openChildSwitcher } from './mobile-helpers';
+import { navigateInApp, signIn, chooseChild, childPill, openChildSwitcher, openAccount } from './mobile-helpers';
 
 /**
  * MOB-003-S01: Inicio for guardians. Paula (`parent`) has Ana (overdue work + charge due soon) and
@@ -77,8 +77,7 @@ test('focusing one child shows what the web parent home shows, each thing once, 
   await expect(page.getByRole('region', { name: 'Mensajes de docentes' }).getByText(teacherName).first()).toBeVisible();
 
   // FR .3: back on Inicio after another tab, Ana is still the one shown.
-  await page.getByTestId('account-link').click();
-  await expect(page.getByTestId('account')).toBeVisible();
+  await openAccount(page);
   await navigateInApp(page, '/home');
   await expect(childPill(page)).toContainText(ana.split(' ')[0]);
 });

@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 import { data, personas } from '../support/fixtures';
-import { navigateInApp, signIn, transitionsDone, chooseChild, childPill, goToCursos } from './mobile-helpers';
+import { navigateInApp, signIn, transitionsDone, chooseChild, childPill, openMore, openAccount, accountShown, goToCursos } from './mobile-helpers';
 
 /**
  * MOB-001-S06: the family app feels like a phone app. Read-only: nothing is sent.
@@ -14,12 +14,13 @@ const subject = data.subjects.teacherOwn;
  * each direction must still hit the control (its invisible tap layer counts). Links inside the
  * teacher's instructions are text, not controls, and are left out.
  */
-async function smallTapTargets(page: Page): Promise<string[]> {
+async function smallTapTargets(page: Page, within = 'body'): Promise<string[]> {
   await transitionsDone(page);
-  return page.evaluate(async () => {
+  return page.evaluate(async (scope) => {
     const half = 21.5;
     const found: string[] = [];
-    const controls = [...document.querySelectorAll<HTMLElement>('a[href], button, [role="tab"], select')].filter(
+    const root = document.querySelector(scope) as HTMLElement;
+    const controls = [...root.querySelectorAll<HTMLElement>('a[href], button, [role="tab"], select')].filter(
       (el) => !el.closest('[data-testid="assignment-details"]') && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden',
     );
     for (const el of controls) {
@@ -46,7 +47,7 @@ async function smallTapTargets(page: Page): Promise<string[]> {
     }
     window.scrollTo(0, 0);
     return found;
-  });
+  }, within);
 }
 
 test('every control on the main screens has a 44-point tap area @NFR-touch-targets', async ({ page }) => {
@@ -93,11 +94,15 @@ test('every control on the main screens has a 44-point tap area @NFR-touch-targe
   await expect(page.getByRole('heading', { level: 1, name: 'Notificaciones' })).toBeVisible();
   await check(); // Notificaciones
 
-  await page.getByTestId('account-link').click();
+  // The Más grid: only the bar is in reach while it is open.
+  await openMore(page);
+  small.push(...(await smallTapTargets(page, 'nav.tabs')));
+
+  await page.getByTestId('more-account').click();
   await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByRole('list', { name: 'Notificaciones' })).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await check(); // Más
+  await check(); // Mi cuenta
 
   expect(small).toEqual([]);
 });
@@ -182,8 +187,8 @@ async function pressedLook(page: Page, target: import('@playwright/test').Locato
 test('a row and a button show they are pressed while the finger is on them @FR-MOB-001.18', async ({ page }) => {
   await signIn(page, personas.parent.email);
   await expect(page).toHaveURL(/\/home$/);
-  await page.getByTestId('account-link').click();
-  const row = page.getByTestId('tareas-link');
+  await openMore(page);
+  const row = page.getByTestId('more-tareas');
   await expect(row).toBeVisible();
 
   expect((await row.evaluate((el) => getComputedStyle(el).boxShadow)) === 'none').toBe(true);
@@ -191,6 +196,8 @@ test('a row and a button show they are pressed while the finger is on them @FR-M
   // Released: back to normal.
   expect(await row.evaluate((el) => getComputedStyle(el).boxShadow)).toBe('none');
 
+  await page.getByTestId('more-account').click();
+  await accountShown(page);
   const signOut = page.getByRole('button', { name: 'Cerrar sesión' });
   const pressed = await pressedLook(page, signOut);
   expect(pressed.transform).toMatch(/^matrix\(0\.97/);
@@ -200,7 +207,7 @@ test('a row and a button show they are pressed while the finger is on them @FR-M
 test('with reduce motion on, a pressed button darkens but doesn’t shrink @FR-MOB-001.18', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await signIn(page, personas.parent.email);
-  await page.getByTestId('account-link').click();
+  await openAccount(page);
   const pressed = await pressedLook(page, page.getByRole('button', { name: 'Cerrar sesión' }));
   expect(pressed.transform).toBe('none');
   expect(pressed.filter).toContain('brightness');

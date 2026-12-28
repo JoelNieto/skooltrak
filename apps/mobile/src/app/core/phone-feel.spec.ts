@@ -1,7 +1,9 @@
 import { DestroyRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { PULL_THRESHOLD, PullToRefresh } from '../family/pull-to-refresh';
-import { backAction, goBack } from './back-button';
+import { backAction, BackButton, goBack } from './back-button';
+import { MoreMenu } from './more-menu';
 import { RETURN_REFRESH_AFTER_MS, ReturnRefresh } from './return-refresh';
 import { reloadAll, ScreenRefresh } from './screen-refresh';
 
@@ -22,6 +24,24 @@ describe('backAction (FR-MOB-001.14)', () => {
     expect(backAction('/courses/ana/c-math/assignments/a-1', true)).toBe('back');
     expect(backAction('/tareas?child=ana', true)).toBe('back');
     expect(backAction('/messages/direct/d-1', false)).toBe('home');
+  });
+});
+
+describe('Android back with the Más grid open (FR-MOB-003.23)', () => {
+  it('@FR-MOB-003.23 @FR-MOB-001.14 closes the grid and does nothing else', async () => {
+    const navigateByUrl = vi.fn();
+    TestBed.configureTestingModule({ providers: [{ provide: Router, useValue: { url: '/courses', navigateByUrl } }] });
+    const menu = TestBed.inject(MoreMenu);
+    const back = TestBed.inject(BackButton);
+    menu.toggle();
+
+    await back.handle(true);
+    expect(menu.open()).toBe(false);
+    expect(navigateByUrl).not.toHaveBeenCalled();
+
+    // Closed, back is back again.
+    await back.handle(true);
+    expect(navigateByUrl).toHaveBeenCalledWith('/home');
   });
 });
 

@@ -1,6 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 import { data, personas } from '../support/fixtures';
-import { navigateInApp, signIn, chooseChild, goToCursos } from './mobile-helpers';
+import { navigateInApp, signIn, chooseChild, openAccount, goToCursos } from './mobile-helpers';
 
 /**
  * DSG-001-S06: lists are inset grouped lists (16 pt from each edge, rounded, on the page), and a
@@ -130,12 +130,11 @@ test('Notificaciones is an inset group @FR-DSG-001.10', async ({ page }) => {
   await expectInset(page.locator('ul.inset-list').first());
 });
 
-test('Más is an inset group @FR-DSG-001.10', async ({ page }) => {
+test('Mi cuenta is an inset group @FR-DSG-001.10', async ({ page }) => {
   await signIn(page, personas.parent.email);
   await expect(page).toHaveURL(/\/home$/);
-  await page.getByTestId('account-link').click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Más' })).toBeVisible();
-  await expectInset(page.getByRole('navigation', { name: 'Pantallas' }));
+  await openAccount(page);
+  await expect(page.getByRole('heading', { level: 1, name: 'Mi cuenta' })).toBeVisible();
   await expectInset(page.getByTestId('account').locator('dl.inset-list'));
 });
 

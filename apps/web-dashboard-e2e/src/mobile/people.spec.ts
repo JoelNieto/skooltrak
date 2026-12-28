@@ -40,6 +40,8 @@ test('a conversation fills the screen, and the tabs come back on the list @FR-MO
   const tabs = page.locator('nav.tabs');
   await expect(tabs).toHaveAttribute('inert');
   expect(await tabs.evaluate((el) => getComputedStyle(el).transform)).toMatch(/^matrix\(1, 0, 0, 1, 0, \d/);
+  // FR-MOB-003.23: the floating bar leaves the screen altogether, not just its own height.
+  await expect.poll(() => tabs.evaluate((el) => el.getBoundingClientRect().top - window.innerHeight)).toBeGreaterThanOrEqual(0);
 
   await page.goBack();
   await expect(page).toHaveURL(/\/messages$/);

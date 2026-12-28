@@ -6,6 +6,7 @@ import { AbstractControl, NonNullableFormBuilder, ValidationErrors } from '@angu
 import { email, form, FormField, minLength, required, validate } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import Auth from './auth';
+import { INVITATION_LINK_FAILED, INVITATION_LINK_LIMITED } from './invitation-link-messages';
 
 @Component({
   selector: 'app-register',
@@ -456,7 +457,7 @@ export default class Register {
       next: (res) => {
         this.loading.set(false);
         if (!res?.sent) {
-          this.toasts.showError('Demasiados intentos. Espera unos minutos e intenta de nuevo.');
+          this.toasts.showError(INVITATION_LINK_LIMITED);
           return;
         }
         this.sentEmail.set(email);
@@ -465,7 +466,7 @@ export default class Register {
       },
       error: () => {
         this.loading.set(false);
-        this.toasts.showError('No pudimos enviar el enlace. Intenta de nuevo.');
+        this.toasts.showError(INVITATION_LINK_FAILED);
       },
     });
   }

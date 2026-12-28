@@ -6,6 +6,9 @@ import { data } from '../support/fixtures';
 /** The signed-out pages: forgot-password and the pending-invitation step of register. */
 test.use({ storageState: { cookies: [], origins: [] } });
 
+// Each set-password email replaces the invitee's previous link and these tests count the emails, so one at a time.
+test.describe.configure({ mode: 'default' });
+
 const { email: invitee } = data.pendingInvitee;
 
 /** The set-password links emailed to an address. */
@@ -47,8 +50,31 @@ test('register emails the set-password link for a pending invitation and stays o
   await expect(page).toHaveURL(/\/register$/);
 
   await expect.poll(() => setPasswordLinks(invitee).length).toBeGreaterThan(before);
-  const [link] = setPasswordLinks(invitee).slice(-1).map((url) => new URL(url));
+  const [link] = setPasswordLinks(invitee)
+    .slice(-1)
+    .map((url) => new URL(url));
   await page.goto(`${link.pathname}${link.search}`);
   await expect(page.getByRole('heading', { name: 'Nueva contraseña' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Guardar nueva contraseña' })).toBeVisible();
+});
+
+test('an invalid set-password link offers a new one by email to a signed-out person', async ({ page }) => {
+  const before = setPasswordLinks(invitee).length;
+
+  await page.goto(`/reset-password?token=no-such-token&email=${encodeURIComponent(invitee)}`);
+  await page.getByPlaceholder('Mínimo 8 caracteres').fill('Secreta.e2e.123');
+  await page.getByPlaceholder('Repite la nueva contraseña').fill('Secreta.e2e.123');
+  await page.getByRole('button', { name: 'Guardar nueva contraseña' }).click();
+
+  await expect(page.getByText('El enlace es inválido o ha expirado. Solicita uno nuevo.')).toBeVisible();
+  await page.getByRole('button', { name: 'Reenviar invitación' }).click();
+
+  // The page and the toast both say it.
+  await expect(
+    page
+      .getByText('Si hay una invitación pendiente para este correo, te enviamos un enlace nuevo. Revisa tu correo.')
+      .first(),
+  ).toBeVisible();
+
+  await expect.poll(() => setPasswordLinks(invitee).length).toBeGreaterThan(before);
 });

@@ -72,7 +72,7 @@ Then no choice is saved
 - The mobile app (S23).
 
 ## Done checklist
-- [ ] Acceptance criteria pass
+- [x] Acceptance criteria pass
 - [x] Each page checked at 390 px and desktop width in both languages
 - [x] `web-admin` and the mobile app look the same as before
 - [ ] English text reviewed in the PR against the glossary (FRD §7)

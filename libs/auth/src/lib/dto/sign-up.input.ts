@@ -1,20 +1,23 @@
-import { IsEmail, IsNotEmpty, MinLength } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsString, MinLength } from 'class-validator';
 
 export class SignUpInput {
-    @IsNotEmpty()
+  @IsNotEmpty()
+  @IsString()
   token: string;
 
-    @IsEmail()
+  @IsEmail()
   @IsNotEmpty()
   email: string;
 
-    @IsNotEmpty()
+  @IsNotEmpty()
+  @IsString()
   firstName: string;
 
-    @IsNotEmpty()
+  @IsNotEmpty()
+  @IsString()
   lastName: string;
 
-    @MinLength(8)
+  @MinLength(8)
   @IsNotEmpty()
   password: string;
 }

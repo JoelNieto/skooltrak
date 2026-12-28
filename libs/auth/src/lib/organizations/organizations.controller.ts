@@ -20,6 +20,7 @@ import { UpdateOrganizationInput } from './dto/update-organization.input';
 import { Invitation, Member } from './entities/invitation.entity';
 import { OrganizationsService } from './organizations.service';
 import { Request } from 'express';
+import { requireText } from '../pick-fields';
 
 /** Organization plugin methods are not always inferred on `auth.api` across better-auth versions. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -207,6 +208,8 @@ export class OrganizationsController {
     // which clears the session's active organization before it refuses.
     const userId = (req as Request & { user?: { userId?: string } }).user?.userId;
     if (!userId) throw new UnauthorizedException('No autenticado');
+    // Empty or null clears the active organization; anything else must name one.
+    if (body.organizationId) requireText(body.organizationId, 'organizationId');
     if (body.organizationId && !(await this.organizationsService.isMember(userId, body.organizationId))) {
       throw new ForbiddenException('No perteneces a esta organización');
     }

@@ -6,7 +6,7 @@
  * OpenAPI spec version: 1.0
  */
 
-export type AuthSessionControllerLoginBody = {
-  email?: string;
-  password?: string;
-};
+export interface ValidateEmailTokenInput {
+  token: string;
+  email: string;
+}

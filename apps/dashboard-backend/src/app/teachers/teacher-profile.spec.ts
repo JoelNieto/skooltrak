@@ -533,7 +533,7 @@ describe('teacher update — never writes what the caller could not read', () =>
     ['a parent holding MANAGE_TEACHERS', { ...callers.guardian, permissions: [Perm.MANAGE_TEACHERS, Perm.VIEW_STAFF_PRIVATE] }],
   ])('drops private fields for %s, keeps the rest', async (_n, caller) => {
     const data = await written(caller);
-    expect(data).toEqual({ id: 'T1', firstName: 'Tomás', bio: 'Nuevo' });
+    expect(data).toEqual({ firstName: 'Tomás', bio: 'Nuevo' });
     expect(data).not.toHaveProperty('private');
   });
 
@@ -544,7 +544,8 @@ describe('teacher update — never writes what the caller could not read', () =>
   ])('writes everything for %s', async (_n, caller) => {
     const data = await written(caller);
     // The personal details go to the private record, not to the teacher row.
-    expect(data).toMatchObject({ id: 'T1', firstName: 'Tomás', bio: 'Nuevo' });
+    expect(data).toMatchObject({ firstName: 'Tomás', bio: 'Nuevo' });
+    expect(data).not.toHaveProperty('id');
     for (const field of PRIVATE_ALL) expect(data).not.toHaveProperty(field);
     const everything = { documentId: '9-999-9999', birthDate: new Date('1981-02-03T12:00:00.000Z'), address: 'x', phoneNumber: 'y', personalEmail: 'z' };
     expect(data['private']).toEqual({ update: caller.userId === 'u-teach' ? { ...everything, shareBirthday: true } : everything });
@@ -569,7 +570,7 @@ describe('teacher update — never writes what the caller could not read', () =>
   it('lets an ORG_ADMIN who is the teacher change shareBirthday on their own record', async () => {
     const { service, prisma, user } = build({ ...callers.admin, userId: 'u-teach' });
     await service.update('T1', { id: 'T1', shareBirthday: true } as never, user as never);
-    expect((prisma.teacher.update.mock.calls[0] as unknown as [{ data: unknown }])[0].data).toEqual({ id: 'T1', private: { update: { shareBirthday: true } } });
+    expect((prisma.teacher.update.mock.calls[0] as unknown as [{ data: unknown }])[0].data).toEqual({ private: { update: { shareBirthday: true } } });
   });
 
   it('lets the teacher change it', async () => {

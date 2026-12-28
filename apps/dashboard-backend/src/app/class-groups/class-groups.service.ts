@@ -5,6 +5,7 @@ import { PrismaService } from '../prisma.service';
 import { CreateClassGroupInput } from './dto/create-class-group.input';
 import { UpdateClassGroupInput } from './dto/update-class-group.input';
 import { listOrderBy, ListSorts } from '../list-order';
+import { pickFields } from '@/auth/pick-fields';
 
 /** The columns the list sorts by (the table's uiSortHeader keys). */
 const CLASS_GROUP_SORTS = {
@@ -20,7 +21,15 @@ export class ClassGroupsService {
   constructor(private readonly prisma: PrismaService) {}
   async create(createClassGroupInput: CreateClassGroupInput) {
     return this.prisma.classGroup.create({
-      data: createClassGroupInput,
+      // The controller sets `organizationId` from the session.
+      data: pickFields(createClassGroupInput, [
+        'name',
+        'organizationId',
+        'schoolId',
+        'studyPlanId',
+        'teacherId',
+        'active',
+      ]),
     });
   }
 
@@ -181,7 +190,13 @@ export class ClassGroupsService {
 
   update(id: string, updateClassGroupInput: UpdateClassGroupInput) {
     // The organization never changes (the caller's access was checked against it).
-    const { name, studyPlanId, teacherId, active, schoolId } = updateClassGroupInput;
+    const { name, studyPlanId, teacherId, active, schoolId } = pickFields(updateClassGroupInput, [
+      'name',
+      'studyPlanId',
+      'teacherId',
+      'active',
+      'schoolId',
+    ]);
 
     const data: Prisma.ClassGroupUpdateInput = {};
     if (name !== undefined) data.name = name;

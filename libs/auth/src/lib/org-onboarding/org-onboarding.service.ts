@@ -11,6 +11,7 @@ import {
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
 import { AuthService } from '../auth.service';
+import { isText } from '../is-text';
 import type { AuthUserContext } from '../auth.guard';
 import { AcceptOrgInvitationInput } from '../dto/accept-org-invitation.input';
 import { CreateFirstSchoolInput } from '../dto/create-first-school.input';
@@ -237,7 +238,7 @@ export class OrgOnboardingService {
   // ---------------------------------------------------------------------------
 
   private async findByToken(token: string) {
-    const invitation = token
+    const invitation = isText(token)
       ? await this.prisma.organizationInvitation.findUnique({
           where: { tokenHash: hashInvitationToken(token) },
           include: { organization: { select: { name: true } } },

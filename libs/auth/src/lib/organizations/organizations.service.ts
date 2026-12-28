@@ -3,6 +3,9 @@ import { PrismaService } from '../prisma.service';
 import { CreateOrganizationInput } from './dto/create-organization.input';
 import { UpdateOrganizationInput } from './dto/update-organization.input';
 import { orgInvitationState } from './org-invitation-state';
+import { pickFields, requireText } from '../pick-fields';
+
+const ORGANIZATION_FIELDS = ['name', 'description', 'active'] as const;
 
 @Injectable()
 export class OrganizationsService {
@@ -14,7 +17,7 @@ export class OrganizationsService {
   }
 
   create(createOrganizationInput: CreateOrganizationInput) {
-    return this.prisma.organization.create({ data: createOrganizationInput });
+    return this.prisma.organization.create({ data: pickFields(createOrganizationInput, ORGANIZATION_FIELDS) });
   }
 
   /** Organizations with their latest admin invitation and its derived state (IAM-001 FR .4). */
@@ -44,8 +47,8 @@ export class OrganizationsService {
 
   update(id: string, updateOrganizationInput: UpdateOrganizationInput) {
     return this.prisma.organization.update({
-      where: { id },
-      data: updateOrganizationInput,
+      where: { id: requireText(id, 'id') },
+      data: pickFields(updateOrganizationInput, ORGANIZATION_FIELDS),
     });
   }
 

@@ -8,6 +8,10 @@ import { PrismaService } from '../prisma.service';
 import { sendUserInvitation } from '../resend.service';
 import { CreateUserInput } from './dto/create-user.input';
 import { UpdateUserInput } from './dto/update-user.input';
+import { pickFields, requireText } from '../pick-fields';
+
+/** The columns of a user a platform admin's form sets. */
+const USER_FIELDS = ['email', 'firstName', 'lastName', 'password', 'roleId', 'organizationId'] as const;
 
 @Injectable()
 export class UsersService {
@@ -20,7 +24,9 @@ export class UsersService {
     return `hsl(${hue}, 70%, 80%)`;
   }
 
-  async create(createUserInput: CreateUserInput) {
+  async create(body: CreateUserInput) {
+    // Platform admins only: the organization and role are chosen in their form.
+    const createUserInput = pickFields(body, USER_FIELDS);
     const password = bcrypt.hashSync(createUserInput.password, 10);
 
     // Look up the role to check if it's a TEACHER
@@ -128,12 +134,15 @@ export class UsersService {
   }
 
   update(id: string, updateUserInput: UpdateUserInput) {
-    const { id: _id, ...data } = updateUserInput;
+    const data = pickFields(updateUserInput, [...USER_FIELDS, 'themePreference', 'image']);
+    // An empty password means it stays as it is.
     if (data.password) {
       data.password = bcrypt.hashSync(data.password, 10);
+    } else {
+      delete data.password;
     }
     return this.prisma.user.update({
-      where: { id },
+      where: { id: requireText(id, 'id') },
       data,
       include: {
         role: { include: { permissions: true } },

@@ -3,117 +3,120 @@ import { HttpClient } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { form, FormField, minLength, required, validate } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
+import { I18n } from '../core/i18n/i18n';
 import Auth from './auth';
 import { INVITATION_LINK_FAILED, INVITATION_LINK_LIMITED } from './invitation-link-messages';
-
-// The API answers the same whether or not there was an invitation, so this must hold either way.
-const INVITATION_LINK_REQUESTED =
-  'Si hay una invitación pendiente para este correo, te enviamos un enlace nuevo. Revisa tu correo.';
+import { LanguageSwitch } from './language-switch';
 
 @Component({
   selector: 'app-reset-password',
-  imports: [Alert, UiField, UiInput, Button, BrandLogo, FormField, RouterLink, Loader, Icon],
+  imports: [Alert, UiField, UiInput, Button, BrandLogo, FormField, RouterLink, Loader, Icon, LanguageSwitch],
   template: `
-    <div class="bg-surface-0 min-h-screen flex items-center justify-center p-4">
-      @defer {
-        <div class="max-w-md w-full flex flex-col gap-8 items-center">
-          <div><ui-brand-logo alt="" class="h-12" /></div>
+    <div class="bg-surface-0 min-h-screen flex flex-col">
+      <app-language-switch class="self-end m-4 mb-0" />
+      <div class="flex-1 flex items-center justify-center p-4">
+        @defer {
+          <div class="max-w-md w-full flex flex-col gap-8 items-center">
+            <div><ui-brand-logo alt="" class="h-12" /></div>
 
-          <div class="w-full rounded-2xl shadow-xl overflow-hidden flex flex-col">
-            <!-- Header Section -->
-            <div class="bg-primary p-6 text-primary-content text-center">
-              <h1 class="text-2xl font-bold">Nueva contraseña</h1>
-              <p class="text-primary-content mt-2">Ingresa tu nueva contraseña</p>
-            </div>
+            <div class="w-full rounded-2xl shadow-xl overflow-hidden flex flex-col">
+              <!-- Header Section -->
+              <div class="bg-primary p-6 text-primary-content text-center">
+                <h1 class="text-2xl font-bold">{{ t('resetPassword.heading') }}</h1>
+                <p class="text-primary-content mt-2">{{ t('resetPassword.intro') }}</p>
+              </div>
 
-            <!-- Form Section -->
-            <div class="p-8 bg-surface-1">
-              @if (resendSuccess()) {
-                <div uiAlert tone="success" class="mb-4">
-                  <ui-icon name="circle-check" />
-                  <span>{{ linkRequested }}</span>
-                </div>
-                <a uiButton variant="primary" routerLink="/login" class="w-full"> Volver al inicio de sesión </a>
-              } @else if (error()) {
-                <div uiAlert tone="danger" class="mb-4">
-                  <ui-icon name="circle-alert" />
-                  <span>El enlace es inválido o ha expirado. Solicita uno nuevo.</span>
-                </div>
-                <div class="flex flex-col gap-3 text-center">
-                  @if (emailFromUrl()) {
+              <!-- Form Section -->
+              <div class="p-8 bg-surface-1">
+                @if (resendSuccess()) {
+                  <div uiAlert tone="success" class="mb-4">
+                    <ui-icon name="circle-check" />
+                    <span>{{ t('resetPassword.requested') }}</span>
+                  </div>
+                  <a uiButton variant="primary" routerLink="/login" class="w-full">{{ t('auth.backToSignIn') }}</a>
+                } @else if (error()) {
+                  <div uiAlert tone="danger" class="mb-4">
+                    <ui-icon name="circle-alert" />
+                    <span>{{ t('resetPassword.invalid') }}</span>
+                  </div>
+                  <div class="flex flex-col gap-3 text-center">
+                    @if (emailFromUrl()) {
+                      <button
+                        uiButton
+                        [loading]="resending()"
+                        variant="primary"
+                        type="button"
+                        [disabled]="resending()"
+                        (click)="resendInvitation()"
+                      >
+                        @if (resending()) {
+                          {{ t('auth.sending') }}
+                        } @else {
+                          <ui-icon name="mail" />
+                          {{ t('resetPassword.resendInvitation') }}
+                        }
+                      </button>
+                    } @else {
+                      <a uiButton variant="primary" routerLink="/forgot-password">{{
+                        t('resetPassword.requestNew')
+                      }}</a>
+                    }
+                  </div>
+                } @else {
+                  <form (submit)="onSubmit($event)" class="space-y-6">
+                    <ui-field [label]="t('resetPassword.heading')" [field]="form.password">
+                      <input
+                        uiInput
+                        id="password"
+                        [formField]="form.password"
+                        type="password"
+                        autocomplete="new-password"
+                        [placeholder]="t('auth.passwordMinLength')"
+                      />
+                    </ui-field>
+
+                    <ui-field [label]="t('auth.confirmPassword')" [field]="form.confirmPassword">
+                      <input
+                        uiInput
+                        id="confirmPassword"
+                        [formField]="form.confirmPassword"
+                        type="password"
+                        autocomplete="new-password"
+                        [placeholder]="t('resetPassword.repeatPlaceholder')"
+                      />
+                    </ui-field>
+
                     <button
                       uiButton
-                      [loading]="resending()"
+                      [loading]="loading()"
                       variant="primary"
-                      type="button"
-                      [disabled]="resending()"
-                      (click)="resendInvitation()"
+                      type="submit"
+                      [disabled]="loading() || form().invalid()"
+                      class="w-full"
                     >
-                      @if (resending()) {
-                        Enviando...
+                      @if (loading()) {
+                        {{ t('resetPassword.saving') }}
                       } @else {
-                        <ui-icon name="mail" />
-                        Reenviar invitación
+                        {{ t('resetPassword.save') }}
                       }
                     </button>
-                  } @else {
-                    <a uiButton variant="primary" routerLink="/forgot-password"> Solicitar nuevo enlace </a>
-                  }
-                </div>
-              } @else {
-                <form (submit)="onSubmit($event)" class="space-y-6">
-                  <ui-field label="Nueva contraseña" [field]="form.password">
-                    <input
-                      uiInput
-                      id="password"
-                      [formField]="form.password"
-                      type="password"
-                      autocomplete="new-password"
-                      placeholder="Mínimo 8 caracteres"
-                    />
-                  </ui-field>
+                  </form>
 
-                  <ui-field label="Confirmar contraseña" [field]="form.confirmPassword">
-                    <input
-                      uiInput
-                      id="confirmPassword"
-                      [formField]="form.confirmPassword"
-                      type="password"
-                      autocomplete="new-password"
-                      placeholder="Repite la nueva contraseña"
-                    />
-                  </ui-field>
+                  <div class="divider">{{ t('login.or') }}</div>
 
-                  <button
-                    uiButton
-                    [loading]="loading()"
-                    variant="primary"
-                    type="submit"
-                    [disabled]="loading() || form().invalid()"
-                    class="w-full"
-                  >
-                    @if (loading()) {
-                      Guardando...
-                    } @else {
-                      Guardar nueva contraseña
-                    }
-                  </button>
-                </form>
-
-                <div class="divider">o</div>
-
-                <p class="text-center text-sm">
-                  <a routerLink="/login" class="link link-primary">Volver al inicio de sesión</a>
-                </p>
-              }
+                  <p class="text-center text-sm">
+                    <a routerLink="/login" class="link link-primary">{{ t('auth.backToSignIn') }}</a>
+                  </p>
+                }
+              </div>
             </div>
-          </div>
 
-          <p class="text-ink-muted text-center">2025 © Skooltrak. Todos los derechos reservados.</p>
-        </div>
-      } @placeholder {
-        <lib-loader />
-      }
+            <p class="text-ink-muted text-center">2026 © Skooltrak. {{ t('auth.allRightsReserved') }}</p>
+          </div>
+        } @placeholder {
+          <lib-loader />
+        }
+      </div>
     </div>
   `,
 })
@@ -122,8 +125,7 @@ export default class ResetPasswordComponent {
   private router = inject(Router);
   private http = inject(HttpClient);
   private toasts = inject(Toast);
-
-  readonly linkRequested = INVITATION_LINK_REQUESTED;
+  protected readonly t = inject(I18n).t;
 
   token = signal<string | null>(null);
   emailFromUrl = signal<string | null>(null);
@@ -135,9 +137,9 @@ export default class ResetPasswordComponent {
   private formModel = signal({ password: '', confirmPassword: '' });
 
   form = form(this.formModel, (schemaPath) => {
-    required(schemaPath.password, { message: 'Contrasena requerida' });
-    required(schemaPath.confirmPassword, { message: 'Confirma tu contraseña' });
-    minLength(schemaPath.password, 8, { message: 'Minimo 8 caracteres' });
+    required(schemaPath.password, { message: () => this.t('auth.passwordRequired') });
+    required(schemaPath.confirmPassword, { message: () => this.t('auth.confirmPasswordRequired') });
+    minLength(schemaPath.password, 8, { message: () => this.t('auth.passwordMinLength') });
     validate(schemaPath.confirmPassword, ({ value, valueOf, stateOf }) => {
       if (!stateOf(schemaPath.password).touched()) {
         return null;
@@ -145,7 +147,7 @@ export default class ResetPasswordComponent {
       if (value() !== valueOf(schemaPath.password)) {
         return {
           kind: 'passwordMismatch',
-          message: 'Las contraseñas no coinciden.',
+          message: this.t('auth.passwordMismatch'),
         };
       }
       return null;
@@ -199,16 +201,16 @@ export default class ResetPasswordComponent {
       next: (res) => {
         this.resending.set(false);
         if (!res?.sent) {
-          this.toasts.showError(INVITATION_LINK_LIMITED);
+          this.toasts.showError(this.t(INVITATION_LINK_LIMITED));
           return;
         }
-        this.toasts.showSuccess(INVITATION_LINK_REQUESTED);
+        this.toasts.showSuccess(this.t('resetPassword.requested'));
         this.resendSuccess.set(true);
         this.error.set(false);
       },
       error: () => {
         this.resending.set(false);
-        this.toasts.showError(INVITATION_LINK_FAILED);
+        this.toasts.showError(this.t(INVITATION_LINK_FAILED));
       },
     });
   }

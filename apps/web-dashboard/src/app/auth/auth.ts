@@ -6,7 +6,7 @@ import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { apiErrorMessage } from '../core/api-error-message';
 import { DeviceLanguage } from '../core/device-language';
-import { I18n } from '../core/i18n/i18n';
+import { I18n, TranslationKey } from '../core/i18n/i18n';
 import { authClient } from './auth-client';
 import { betterAuthErrorKey } from './better-auth-error';
 
@@ -153,16 +153,6 @@ export default class Auth {
     }
   }
 
-  #shouldClearCredentialsForMeError(err: Error): boolean {
-    const m = (err?.message ?? '').toLowerCase();
-    return (
-      m.includes('invalid token') ||
-      m.includes('no autenticado') ||
-      m.includes('not authenticated') ||
-      m.includes('unauthorized')
-    );
-  }
-
   #clearStoredCredentialsAfterAuthFailure(): void {
     void authClient.signOut().catch(() => undefined);
     this.sessionState.set(null);
@@ -197,14 +187,8 @@ export default class Auth {
       this.userState.set(me ?? null);
       this.userLoadStatus.set('resolved');
     } catch (err) {
-      const httpErr = err as HttpErrorResponse;
-      const msg =
-        typeof httpErr.error === 'object' && httpErr.error && 'message' in httpErr.error
-          ? String((httpErr.error as { message?: string }).message)
-          : httpErr.message;
-      const synthetic = new Error(msg || 'Me request failed');
-
-      if (httpErr.status === 401 || this.#shouldClearCredentialsForMeError(synthetic)) {
+      // By status only: the API's message is in the reader's language.
+      if ((err as HttpErrorResponse).status === 401) {
         this.#clearStoredCredentialsAfterAuthFailure();
         this.#maybeNavigateToLoginAfterAuthFailure();
         this.userState.set(null);
@@ -212,11 +196,15 @@ export default class Auth {
         return;
       }
 
-      this.#toasts.showError(apiErrorMessage(err, 'No se pudo cargar tu cuenta. Inténtalo de nuevo.'));
+      this.#toasts.showError(apiErrorMessage(err, this.#t('auth.accountLoadFailed')));
       this.isSigning.set(false);
       this.userState.set(null);
       this.userLoadStatus.set('error');
     }
+  }
+
+  #t(key: TranslationKey): string {
+    return this.#injector.get(I18n).t(key);
   }
 
   public async signIn(email: string, password: string): Promise<boolean> {
@@ -322,15 +310,15 @@ export default class Auth {
       const accessToken = result?.accessToken;
       if (accessToken) {
         this.token.set(accessToken);
-        this.#toasts.showSuccess('Contraseña actualizada exitosamente');
+        this.#toasts.showSuccess(this.#t('resetPassword.updated'));
         return accessToken;
       }
 
-      this.#toasts.showError('No se pudo restablecer la contraseña');
+      this.#toasts.showError(this.#t('resetPassword.failed'));
       return null;
     } catch (err: any) {
       console.error('Password reset error:', err);
-      this.#toasts.showError(apiErrorMessage(err, 'No se pudo restablecer la contraseña'));
+      this.#toasts.showError(apiErrorMessage(err, this.#t('resetPassword.failed')));
       return null;
     }
   }
@@ -428,14 +416,13 @@ export default class Auth {
         this.http.post<{ status: string; studentId: string }>('/api/v1/auth/child-connect/redeem', { token }),
       );
       if (res?.status === 'LINKED') {
-        this.#toasts.showSuccess('Estudiante vinculado exitosamente');
+        this.#toasts.showSuccess(this.#t('connectChild.linked'));
         this.router.navigate(['/students', res.studentId]);
         return;
       }
     } catch (err: any) {
       console.error('Child connect redeem error:', err);
-      const msg = err?.error?.message ?? 'No se pudo vincular el estudiante';
-      this.#toasts.showError(msg);
+      this.#toasts.showError(apiErrorMessage(err, this.#t('connectChild.failed')));
     } finally {
       localStorage.removeItem('pending_child_connect_token');
     }

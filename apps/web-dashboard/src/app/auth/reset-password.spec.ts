@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { I18n, provideI18n } from '../core/i18n/i18n';
 import Auth from './auth';
 import ResetPassword from './reset-password';
 
@@ -17,11 +18,20 @@ describe('ResetPassword with an invalid link', () => {
 
   const element = () => fixture.nativeElement as HTMLElement;
   const text = () => element().textContent?.replace(/\s+/g, ' ') ?? '';
-  const resendButton = () => element().querySelector<HTMLButtonElement>('button[type="button"]');
+  const resendButton = () =>
+    element().querySelector<HTMLButtonElement>('button[type="button"]:not(app-language-switch button)');
 
   const useLink = () => {
     resendButton()?.click();
     return http.expectOne(SEND);
+  };
+
+  const toEnglish = async () => {
+    const i18n = TestBed.inject(I18n);
+    await i18n.load('en');
+    i18n.activate('en');
+    fixture.detectChanges();
+    await fixture.whenStable();
   };
 
   beforeEach(async () => {
@@ -31,10 +41,11 @@ describe('ResetPassword with an invalid link', () => {
     await TestBed.configureTestingModule({
       imports: [ResetPassword],
       providers: [
+        provideI18n(),
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: Auth, useValue: {} },
+        { provide: Auth, useValue: { isAuthenticated: () => false } },
         { provide: Toast, useValue: { showError, showSuccess } },
       ],
     }).compileComponents();
@@ -50,6 +61,7 @@ describe('ResetPassword with an invalid link', () => {
     fixture.destroy();
     http.verify();
     window.history.pushState({}, '', '/');
+    document.documentElement.lang = 'es';
   });
 
   it('asks for a new set-password link through the signed-out route', () => {
@@ -77,5 +89,20 @@ describe('ResetPassword with an invalid link', () => {
     expect(showSuccess).not.toHaveBeenCalled();
     expect(text()).not.toContain(REQUESTED);
     expect(resendButton()?.disabled).toBe(false);
+  });
+
+  it('@FR-LOC-001.5 reads in English, and a message on screen follows the switch', async () => {
+    expect(text()).toContain('El enlace es inválido o ha expirado.');
+
+    await toEnglish();
+
+    for (const english of ['New password', 'The link is invalid or has expired.', 'Resend invitation']) {
+      expect(text()).toContain(english);
+    }
+    expect(text()).not.toContain('enlace');
+
+    useLink().flush({ sent: true });
+    fixture.detectChanges();
+    expect(text()).toContain('If there’s a pending invitation for this email, we sent you a new link.');
   });
 });

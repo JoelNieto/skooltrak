@@ -1,62 +1,72 @@
 import { Alert, BrandLogo, Button, Card, CardBody, Icon, Spinner } from '#/ui';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { I18n } from '../core/i18n/i18n';
+import { I18n, TranslationKey } from '../core/i18n/i18n';
 import Auth from './auth';
 import { authClient } from './auth-client';
 import { betterAuthErrorKey } from './better-auth-error';
+import { LanguageSwitch } from './language-switch';
 
 @Component({
   selector: 'app-accept-invitation',
-  imports: [Alert, Button, Card, CardBody, Spinner, BrandLogo, RouterLink, Icon],
+  imports: [Alert, Button, Card, CardBody, Spinner, BrandLogo, RouterLink, Icon, LanguageSwitch],
   template: `
-    <div class="bg-surface-0 min-h-screen flex items-center justify-center p-4">
-      <div class="max-w-md w-full flex flex-col gap-8 items-center">
-        <ui-brand-logo alt="" class="h-12" />
-        <div uiCard class="w-full">
-          <div uiCardBody class="gap-6 text-center">
-            @if (loading()) {
-              <span uiSpinner size="lg" class="mx-auto"></span>
-              <p class="text-ink-muted">Procesando tu invitación…</p>
-            } @else if (error()) {
-              <div uiAlert tone="danger" class="text-left">
-                <ui-icon name="circle-alert" />
-                <div>
-                  <h2 class="font-semibold">No pudimos aceptar la invitación</h2>
-                  <p>{{ error() }}</p>
+    <div class="bg-surface-0 min-h-screen flex flex-col">
+      <app-language-switch class="self-end m-4 mb-0" />
+      <div class="flex-1 flex items-center justify-center p-4">
+        <div class="max-w-md w-full flex flex-col gap-8 items-center">
+          <ui-brand-logo alt="" class="h-12" />
+          <div uiCard class="w-full">
+            <div uiCardBody class="gap-6 text-center">
+              @if (loading()) {
+                <span uiSpinner size="lg" class="mx-auto"></span>
+                <p class="text-ink-muted">{{ t('acceptInvitation.processing') }}</p>
+              } @else if (error()) {
+                <div uiAlert tone="danger" class="text-left">
+                  <ui-icon name="circle-alert" />
+                  <div>
+                    <h2 class="font-semibold">{{ t('acceptInvitation.failedTitle') }}</h2>
+                    <p>{{ error() }}</p>
+                  </div>
                 </div>
-              </div>
-              <a uiButton variant="ghost" routerLink="/login">Ir a iniciar sesión</a>
-            } @else if (success()) {
-              <div uiAlert tone="success" class="text-left">
-                <ui-icon name="circle-check" />
-                <div>
-                  <h2 class="font-semibold">¡Bienvenido!</h2>
-                  <p>Te uniste a {{ organizationName() }}.</p>
+                <a uiButton variant="ghost" routerLink="/login">{{ t('auth.goToSignInAction') }}</a>
+              } @else if (success()) {
+                <div uiAlert tone="success" class="text-left">
+                  <ui-icon name="circle-check" />
+                  <div>
+                    <h2 class="font-semibold">{{ t('acceptInvitation.welcome') }}</h2>
+                    <p>
+                      {{
+                        t('acceptInvitation.joined', {
+                          name: organizationName() || t('acceptInvitation.theOrganization'),
+                        })
+                      }}
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <a uiButton variant="primary" routerLink="/home">Ir al inicio</a>
-            } @else if (needsAuth()) {
-              <div>
-                <h1 class="text-2xl font-semibold text-ink-strong">Inicia sesión para continuar</h1>
-                <p class="mt-2 text-ink-muted">Necesitas una cuenta para aceptar esta invitación.</p>
-              </div>
-              <div class="flex flex-wrap justify-center gap-3">
-                <a
-                  uiButton
-                  variant="primary"
-                  [routerLink]="['/login']"
-                  [queryParams]="{ returnUrl: '/accept-invitation/' + invitationId() }"
-                  >Iniciar sesión</a
-                >
-                <a
-                  uiButton
-                  [routerLink]="['/register']"
-                  [queryParams]="{ returnUrl: '/accept-invitation/' + invitationId() }"
-                  >Crear cuenta</a
-                >
-              </div>
-            }
+                <a uiButton variant="primary" routerLink="/home">{{ t('acceptInvitation.goHome') }}</a>
+              } @else if (needsAuth()) {
+                <div>
+                  <h1 class="text-2xl font-semibold text-ink-strong">{{ t('acceptInvitation.signInTitle') }}</h1>
+                  <p class="mt-2 text-ink-muted">{{ t('acceptInvitation.signInHint') }}</p>
+                </div>
+                <div class="flex flex-wrap justify-center gap-3">
+                  <a
+                    uiButton
+                    variant="primary"
+                    [routerLink]="['/login']"
+                    [queryParams]="{ returnUrl: '/accept-invitation/' + invitationId() }"
+                    >{{ t('auth.signIn') }}</a
+                  >
+                  <a
+                    uiButton
+                    [routerLink]="['/register']"
+                    [queryParams]="{ returnUrl: '/accept-invitation/' + invitationId() }"
+                    >{{ t('auth.createAccount') }}</a
+                  >
+                </div>
+              }
+            </div>
           </div>
         </div>
       </div>
@@ -67,10 +77,15 @@ export default class AcceptInvitationComponent {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private auth = inject(Auth);
-  private i18n = inject(I18n);
+  protected readonly t = inject(I18n).t;
 
   loading = signal(true);
-  error = signal<string | null>(null);
+  private readonly failure = signal<TranslationKey | null>(null);
+  /** Translated when read, so a message on screen follows the language. */
+  error = computed(() => {
+    const key = this.failure();
+    return key && this.t(key);
+  });
   success = signal(false);
   needsAuth = signal(false);
   organizationName = signal('');
@@ -85,7 +100,7 @@ export default class AcceptInvitationComponent {
     const invitationId = this.invitationId();
 
     if (!invitationId) {
-      this.error.set('El enlace de invitación no es válido.');
+      this.failure.set('acceptInvitation.invalidLink');
       this.loading.set(false);
       return;
     }
@@ -103,15 +118,15 @@ export default class AcceptInvitationComponent {
       });
 
       if (error) {
-        this.error.set(this.i18n.t(betterAuthErrorKey(error.code, 'betterAuth.acceptFailed')));
+        this.failure.set(betterAuthErrorKey(error.code, 'betterAuth.acceptFailed'));
         this.loading.set(false);
         return;
       }
 
       this.success.set(true);
-      this.organizationName.set((data as any)?.organization?.name || 'la organización');
+      this.organizationName.set((data as any)?.organization?.name ?? '');
     } catch {
-      this.error.set(this.i18n.t('betterAuth.acceptFailed'));
+      this.failure.set('betterAuth.acceptFailed');
     } finally {
       this.loading.set(false);
     }

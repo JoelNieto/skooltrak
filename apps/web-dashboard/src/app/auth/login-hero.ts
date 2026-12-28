@@ -264,6 +264,9 @@ const MODULES: TranslationKey[] = [
       :host {
         align-items: center;
         text-align: center;
+        /* The page centres its items, so without this the chips' track sets the width. */
+        width: 100%;
+        min-width: 0;
       }
       .track,
       .log {

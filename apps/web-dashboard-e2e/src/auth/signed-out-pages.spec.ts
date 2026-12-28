@@ -1,6 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { existsSync, readFileSync } from 'fs';
-import { E2E_EMAIL_FILE } from '../../scripts/e2e-env';
+import { emailedLinks } from '../support/emails';
 import { data } from '../support/fixtures';
 
 /** The signed-out pages: forgot-password and the pending-invitation step of register. */
@@ -11,17 +10,7 @@ test.describe.configure({ mode: 'default' });
 
 const { email: invitee } = data.pendingInvitee;
 
-/** The set-password links emailed to an address. */
-function setPasswordLinks(address: string): string[] {
-  if (!existsSync(E2E_EMAIL_FILE)) return [];
-  return readFileSync(E2E_EMAIL_FILE, 'utf8')
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => JSON.parse(line) as { to: string; html: string })
-    .filter((m) => m.to === address)
-    .flatMap((m) => m.html.match(/https?:\/\/[^"'<\s]+\/reset-password\?token=[^"'<\s]+/)?.[0] ?? [])
-    .map((link) => link.replace(/&amp;/g, '&'));
-}
+const setPasswordLinks = (address: string) => emailedLinks(address, '/reset-password');
 
 async function askForResetLink(page: Page, email: string) {
   await page.goto('/forgot-password');
@@ -50,10 +39,7 @@ test('register emails the set-password link for a pending invitation and stays o
   await expect(page).toHaveURL(/\/register$/);
 
   await expect.poll(() => setPasswordLinks(invitee).length).toBeGreaterThan(before);
-  const [link] = setPasswordLinks(invitee)
-    .slice(-1)
-    .map((url) => new URL(url));
-  await page.goto(`${link.pathname}${link.search}`);
+  await page.goto(setPasswordLinks(invitee).slice(-1)[0]);
   await expect(page.getByRole('heading', { name: 'Nueva contraseña' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Guardar nueva contraseña' })).toBeVisible();
 });

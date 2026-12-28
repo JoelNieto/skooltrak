@@ -4,7 +4,7 @@ import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { DeviceLanguage } from '../core/device-language';
 import { I18n, provideI18n } from '../core/i18n/i18n';
@@ -100,5 +100,73 @@ describe('AcceptOrgInvitation', () => {
     me.flush({});
     await submit;
     expect(navigate).toHaveBeenCalledWith(['/onboarding/setup']);
+  });
+});
+
+describe('AcceptOrgInvitation texts', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.documentElement.lang = 'es';
+  });
+
+  async function render(preview: object) {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['es-PA']);
+    TestBed.configureTestingModule({
+      providers: [
+        provideI18n(),
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => 'abc' } } } },
+        { provide: Toast, useValue: { showError: vi.fn() } },
+        { provide: Auth, useValue: { isAuthenticated: () => false } },
+      ],
+    });
+    const fixture = TestBed.createComponent(AcceptOrgInvitation);
+    TestBed.inject(HttpTestingController).expectOne('/api/v1/auth/org-invitations/abc').flush(preview);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const text = () => element.textContent?.replace(/\s+/g, ' ') ?? '';
+    const toEnglish = async () => {
+      const i18n = TestBed.inject(I18n);
+      await i18n.load('en');
+      i18n.activate('en');
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+    return { fixture, element, text, toEnglish };
+  }
+
+  it('@FR-LOC-001.5 follows the switch, keeping what was typed', async () => {
+    const { fixture, element, text, toEnglish } = await render({ state: 'VALID', organizationName: 'Org' });
+    const input = element.querySelector<HTMLInputElement>('#firstName')!;
+    input.value = 'Ana';
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new Event('blur'));
+    element.querySelector<HTMLInputElement>('#lastName')!.dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+    expect(text()).toContain('Apellido requerido');
+
+    await toEnglish();
+
+    for (const english of [
+      'Welcome to Org',
+      'Create your sign-in',
+      'Last name is required',
+      'At least 8 characters.',
+    ]) {
+      expect(text()).toContain(english);
+    }
+    expect(text()).not.toContain('Apellido');
+    expect(input.value).toBe('Ana');
+  });
+
+  it('says in English that a link can no longer be used', async () => {
+    const { text, toEnglish } = await render({ state: 'EXPIRED', organizationName: 'Org' });
+    await toEnglish();
+
+    expect(text()).toContain('This link is no longer valid');
+    expect(text()).toContain('Go to sign in');
   });
 });

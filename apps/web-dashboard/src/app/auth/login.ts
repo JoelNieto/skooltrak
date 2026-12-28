@@ -41,7 +41,7 @@ import { LoginHero } from './login-hero';
               }
 
               <!-- Only the form waits for the browser: the rest of the page comes from the server, and what is typed
-                     can't be lost to a late hydration. -->
+                   can't be lost to a late hydration. -->
               @defer {
                 <form class="form" novalidate (submit)="onSubmit($event)">
                   <ui-field [label]="t('auth.email')" [field]="form.email">

@@ -14,6 +14,7 @@ export default class Auth {
   #toasts = inject(Toast);
   public readonly isInitialized = signal(false);
   public isSigning = signal(false);
+  #adminOnlyNotified = false;
   private userState = signal<any | null>(null);
   private userLoadStatus = signal<'idle' | 'loading' | 'resolved' | 'error'>('idle');
   public user = computed(() => this.userState());
@@ -84,6 +85,7 @@ export default class Auth {
 
   public async signIn(email: string, password: string): Promise<boolean> {
     this.isSigning.set(true);
+    this.#adminOnlyNotified = false;
 
     try {
       const res = await firstValueFrom(
@@ -129,6 +131,10 @@ export default class Auth {
       }
     } catch (err) {
       const httpErr = err as HttpErrorResponse;
+      if (httpErr.status === 403) {
+        await this.#rejectNonAdmin();
+        return;
+      }
       const msg =
         typeof httpErr.error === 'object' && httpErr.error && 'message' in httpErr.error
           ? String((httpErr.error as { message?: string }).message)
@@ -138,6 +144,19 @@ export default class Auth {
       this.userState.set(null);
       this.userLoadStatus.set('error');
     }
+  }
+
+  /** The console is for platform admins only: signs anyone else out and says why, once. */
+  async #rejectNonAdmin(): Promise<void> {
+    if (!this.#adminOnlyNotified) {
+      this.#adminOnlyNotified = true;
+      this.#toasts.showError('Esta consola es solo para administradores de la plataforma');
+    }
+    this.isSigning.set(false);
+    // The load status stays `loading` until the session is gone, so the route guard keeps waiting.
+    await this.logout();
+    this.userState.set(null);
+    this.userLoadStatus.set('resolved');
   }
 
   public async logout() {

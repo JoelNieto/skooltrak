@@ -1,6 +1,8 @@
 import { PersonPhoto } from '../core/person-photo';
 import { studentPhotoUrls } from '../core/student-photo-urls';
 import {
+  AppDatePipe,
+  AppNumberPipe,
   Alert,
   Badge,
   BadgeTone,
@@ -16,8 +18,8 @@ import {
   UiTableEmpty,
   UiTableError,
   UiTableSkeleton,
+  Formats,
 } from '#/ui';
-import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse, httpResource } from '@angular/common/http';
 import {
   Component,
@@ -158,12 +160,10 @@ let nextId = 0;
 @Component({
   selector: 'app-gradebook-grid',
   imports: [
-    PersonPhoto,
+    AppDatePipe, AppNumberPipe, PersonPhoto,
     Alert,
     Badge,
     Button,
-    DatePipe,
-    DecimalPipe,
     FormsModule,
     Icon,
     RouterLink,
@@ -347,7 +347,7 @@ let nextId = 0;
             <th scope="col" rowspan="2" class="sticky left-0 z-10 min-w-52 bg-surface-1">Estudiante</th>
             @for (bucket of book?.buckets ?? []; track bucket.id) {
               <th scope="colgroup" [attr.colspan]="bucket.columns.length" class="border-s border-line text-center">
-                {{ bucket.name }} · {{ bucket.weight | number: '1.0-1' }} %
+                {{ bucket.name }} · {{ weight(bucket.weight) }}
               </th>
             }
             <th scope="col" rowspan="2" class="border-s border-line text-center">
@@ -366,7 +366,7 @@ let nextId = 0;
                     <span class="block max-w-32 truncate">{{ column.title }}</span>
                   </a>
                   <span class="flex items-center justify-center gap-1 text-xs text-ink-muted">
-                    {{ column.date | date: 'dd/MM' : 'UTC' }}
+                    {{ column.date | appDate: 'dayMonth' : 'UTC' }}
                     @if (column.assignment) {
                       <a
                         [routerLink]="['/assignments', column.assignment.id]"
@@ -435,7 +435,7 @@ let nextId = 0;
                     </td>
                   } @else {
                     <td class="text-center type-num" [class.text-error]="isBelowPass(cell.score, book)">
-                      {{ cell.excused ? 'EX' : cell.score === null ? '—' : (cell.score | number: '1.1-1') }}
+                      {{ cell.excused ? 'EX' : cell.score === null ? '—' : (cell.score | appNumber: 1 : 1) }}
                     </td>
                   }
                 }
@@ -443,7 +443,7 @@ let nextId = 0;
                   @if (row.average === null) {
                     <span class="text-xs font-normal text-ink-muted">Sin notas</span>
                   } @else {
-                    {{ row.average | number: '1.1-1' }}
+                    {{ row.average | appNumber: 1 : 1 }}
                   }
                 </td>
                 <td class="text-center">
@@ -472,10 +472,10 @@ let nextId = 0;
               <tr>
                 <th scope="row" class="sticky left-0 z-10 bg-surface-1">Promedio del grupo</th>
                 @for (average of v.footer.columns; track $index) {
-                  <td class="text-center type-num">{{ average === null ? '—' : (average | number: '1.1-1') }}</td>
+                  <td class="text-center type-num">{{ average === null ? '—' : (average | appNumber: 1 : 1) }}</td>
                 }
                 <td class="border-s border-line text-center font-semibold type-num">
-                  {{ v.footer.average === null ? '—' : (v.footer.average | number: '1.1-1') }}
+                  {{ v.footer.average === null ? '—' : (v.footer.average | appNumber: 1 : 1) }}
                 </td>
                 <td></td>
               </tr>
@@ -498,7 +498,7 @@ let nextId = 0;
         </div>
         <p class="mt-3 flex flex-wrap items-center gap-2">
           <span class="text-2xl font-semibold type-num text-ink-strong">
-            {{ p.cell.excused ? 'EX' : p.cell.score === null ? '—' : (p.cell.score | number: '1.1-1') }}
+            {{ p.cell.excused ? 'EX' : p.cell.score === null ? '—' : (p.cell.score | appNumber: 1 : 1) }}
           </span>
           @if (p.cell.excused) {
             <span uiBadge size="sm" tone="neutral">Exenta: no cuenta en el promedio</span>
@@ -540,7 +540,7 @@ let nextId = 0;
                 </p>
                 <p class="text-ink">{{ revision.reason }}</p>
                 <p class="text-xs text-ink-muted">
-                  {{ revision.changedBy?.name ?? 'Usuario eliminado' }} · {{ revision.createdAt | date: 'short' }}
+                  {{ revision.changedBy?.name ?? 'Usuario eliminado' }} · {{ revision.createdAt | appDate: 'dateTime' }}
                 </p>
               </li>
             } @empty {
@@ -554,6 +554,11 @@ let nextId = 0;
   `,
 })
 export default class GradebookGrid {
+  protected readonly formats = inject(Formats);
+
+  protected weight(value: number): string {
+    return this.formats.current().percent(value / 100);
+  }
   public readonly courseId = input.required<string>();
   #modal = inject(Modal);
   #http = inject(HttpClient);
@@ -914,12 +919,12 @@ export default class GradebookGrid {
 
   /** "5 de julio" for a `YYYY-MM-DD` deadline. */
   protected deadlineText(date: string): string {
-    return deadlineText(date);
+    return deadlineText(date, this.formats.current());
   }
 
   /** "10 de junio" for when the period was closed. */
   protected closedText(closedAt: string | null): string {
-    return closedAt ? momentText(closedAt) : '';
+    return closedAt ? momentText(closedAt, this.formats.current()) : '';
   }
 
   protected groupValue(id: string | null): string {

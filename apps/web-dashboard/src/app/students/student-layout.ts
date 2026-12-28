@@ -3,6 +3,8 @@ import { HealthAlert } from './student-health-alerts';
 import { ProfileHousehold } from './student-household';
 import { SavedHealth } from './student-health-editor';
 import { StudentSections } from './student-sections';
+import { LanguageFormats } from '@/shared';
+import { oneDecimal } from '../core/formatting';
 
 /**
  * What the student profile renders besides `sections` (PPL-002 FR .1, .3, .4). The server decides the
@@ -194,23 +196,20 @@ export interface StatView {
 }
 
 const NONE = '—';
-const percent = (rate: number) => `${Math.round(rate * 100)}%`;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 const HABIT_LABELS = { SATISFACTORY: 'Satisfactorio', REGULAR: 'Regular', ATTENTION: 'Requiere atención' } as const;
 
-/** "mar 17 nov", the day a work falls due, in Spanish. */
-export function dueDay(iso: string): string {
-  return new Intl.DateTimeFormat('es', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
-    .format(new Date(iso))
-    .replace(/[.,]/g, '');
+/** "mar 17 nov" / "Tue Nov 17", the day a work falls due. */
+export function dueDay(iso: string, formats: LanguageFormats): string {
+  return formats.weekdayDate(iso, { timeZone: 'UTC' }).replace(/,/g, '');
 }
 
 /**
  * The four stat cards from the summary (FR .3). A stat the row can't read shows "—" with a short
  * note; so does one without data yet. A teacher's cards say they cover their own course(s).
  */
-export function statCards(summary: StudentSummary | null | undefined): StatView[] {
+export function statCards(summary: StudentSummary | null | undefined, formats: LanguageFormats): StatView[] {
   const own = summary?.scope === 'own';
   const courseNames = [...new Set((summary?.courses ?? []).map((c) => c.subjectName))];
   const period = summary?.period?.name ?? null;
@@ -228,7 +227,7 @@ export function statCards(summary: StudentSummary | null | undefined): StatView[
     return {
       key: 'average',
       label,
-      value: max ? `${value.toFixed(1)} / ${max}` : value.toFixed(1),
+      value: max ? `${oneDecimal(formats, value)} / ${formats.number(max)}` : oneDecimal(formats, value),
       note: [own ? where : period, own ? period : where].filter(Boolean).join(' · '),
     };
   })();
@@ -242,7 +241,7 @@ export function statCards(summary: StudentSummary | null | undefined): StatView[
     const note = own
       ? plural(late, 'tardanza', 'tardanzas')
       : `${plural(absences, 'ausencia', 'ausencias')} sin justificar`;
-    return { key: 'attendance', label, value: percent(rate), note };
+    return { key: 'attendance', label, value: formats.percent(rate, { maxFractionDigits: 0 }), note };
   })();
 
   const pending = ((): StatView => {
@@ -251,7 +250,7 @@ export function statCards(summary: StudentSummary | null | undefined): StatView[
     if (!summary.pending) return { key: 'pending', label, value: NONE, note: unavailable };
     const { total, overdue, nextDueAt } = summary.pending;
     const parts: string[] = [];
-    if (nextDueAt) parts.push(`${own ? 'Vence' : 'La próxima vence'} ${dueDay(nextDueAt)}`);
+    if (nextDueAt) parts.push(`${own ? 'Vence' : 'La próxima vence'} ${dueDay(nextDueAt, formats)}`);
     if (overdue) parts.push(plural(overdue, 'vencida', 'vencidas'));
     return { key: 'pending', label, value: String(total), note: parts.join(' · ') || 'Nada por entregar' };
   })();

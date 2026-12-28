@@ -11,6 +11,7 @@ import {
   UiTableError,
   UiTableSkeleton,
   UiToggle,
+  Formats,
 } from '#/ui';
 import { Component, computed, effect, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -59,7 +60,7 @@ const STATUS_TONE: Record<StoreStatus, BadgeTone> = {
               <th>Colegio</th>
               <th>Estado</th>
               <th>Encargados</th>
-              <th uiNum>Pedidos · {{ month }}</th>
+              <th uiNum>Pedidos · {{ month() }}</th>
               @if (isAdmin()) {
                 <th>Encendida</th>
               }
@@ -128,6 +129,7 @@ const STATUS_TONE: Record<StoreStatus, BadgeTone> = {
   `,
 })
 export default class StoresPage {
+  protected readonly formats = inject(Formats);
   readonly #api = inject(StoreApiService);
   readonly #confirmation = inject(Confirmation);
   readonly #router = inject(Router);
@@ -138,7 +140,7 @@ export default class StoresPage {
   protected readonly isAdmin = computed(() => this.#auth.hasPermission('MANAGE_STORE'));
   protected readonly columns = computed(() => (this.isAdmin() ? 6 : 5));
 
-  protected readonly month = new Intl.DateTimeFormat('es', { month: 'long' }).format(new Date());
+  protected readonly month = computed(() => this.formats.current().monthName(new Date()));
 
   protected readonly schools = rxResource({ stream: () => this.#api.manageStoreSchools() });
 
@@ -154,7 +156,9 @@ export default class StoresPage {
 
   protected label(row: StoreSchoolRow): string {
     const label = STORE_STATUS_LABEL[row.status];
-    return row.status === 'PAUSED' && row.reopensAt ? `${label} · hasta ${reopenDay(row.reopensAt)}` : label;
+    return row.status === 'PAUSED' && row.reopensAt
+      ? `${label} · hasta ${reopenDay(row.reopensAt, this.formats.language())}`
+      : label;
   }
 
   protected tone(status: StoreStatus): BadgeTone {

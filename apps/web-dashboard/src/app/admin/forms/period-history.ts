@@ -1,5 +1,4 @@
-import { Alert, Badge, Button, Loader, ModalFooter } from '#/ui';
-import { DatePipe } from '@angular/common';
+import { AppDatePipe, Alert, Badge, Button, Loader, ModalFooter } from '#/ui';
 import { httpResource } from '@angular/common/http';
 import { Component, input, output } from '@angular/core';
 
@@ -15,7 +14,7 @@ export interface PeriodClosureEvent {
 /** Who closed and reopened a period, when, and why (FR-ASM-002.8). */
 @Component({
   selector: 'app-period-history',
-  imports: [Alert, Badge, Button, DatePipe, Loader, ModalFooter],
+  imports: [AppDatePipe, Alert, Badge, Button, Loader, ModalFooter],
   template: `
     @if (events.isLoading()) {
       <lib-loader />
@@ -32,7 +31,7 @@ export interface PeriodClosureEvent {
                 {{ event.action === 'CLOSE' ? 'Cerrado' : 'Reabierto' }}
               </span>
               <span class="text-sm font-medium text-ink-strong">{{ event.by?.name ?? 'Usuario eliminado' }}</span>
-              <span class="text-sm text-ink-muted">{{ event.at | date: 'dd/MM/yyyy HH:mm' }}</span>
+              <span class="text-sm text-ink-muted">{{ event.at | appDate: 'dateTime' }}</span>
             </div>
             @if (event.reason) {
               <p class="mt-1 text-sm text-ink">{{ event.reason }}</p>

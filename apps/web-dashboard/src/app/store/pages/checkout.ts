@@ -1,5 +1,5 @@
 import { SchoolContext } from '#/shared';
-import { Alert, Button, Card, CardBody, Toast, UiChoice, UiField, UiInput, UiRadio, UiToggle } from '#/ui';
+import { Alert, Button, Card, CardBody, Toast, UiChoice, UiField, UiInput, UiRadio, UiToggle, Formats } from '#/ui';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -9,7 +9,6 @@ import { FOR_ME } from '../buying-for.service';
 import { CartLine, CartService } from '../cart.service';
 import { StoreApiService, StoreCheckoutOptionsView } from '../store-api.service';
 import {
-  formatMoney,
   forText,
   PAYMENT_METHOD_HINT,
   PAYMENT_METHOD_LABEL,
@@ -159,6 +158,7 @@ export const NOTE_MAX = 300;
   `,
 })
 export default class Checkout {
+  protected readonly formats = inject(Formats);
   protected readonly school = inject(SchoolContext);
   protected readonly cart = inject(CartService);
   private readonly api = inject(StoreApiService);
@@ -284,7 +284,7 @@ export default class Checkout {
   protected methodHint = (m: StorePaymentMethodValue) => PAYMENT_METHOD_HINT[m];
 
   protected formatPrice(n: number): string {
-    return formatMoney(n, this.school.currencyCode());
+    return this.formats.current().money(n, this.school.currencyCode());
   }
 
   protected lineSubtotal(line: CartLine): number {

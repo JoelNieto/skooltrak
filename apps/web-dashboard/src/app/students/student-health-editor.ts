@@ -1,3 +1,4 @@
+import { LanguageFormats } from '@/shared';
 /**
  * The Salud section of the student form (PPL-002 FR .11): the allergy and condition list, the free-text
  * fields and the emergency-plan file, as plain functions (adding and removing rows, validation, the unsaved
@@ -144,8 +145,10 @@ export function healthFailedMessage(reason: string | null): string {
   return `Los datos del estudiante se guardaron, pero no la salud${reason ? `: ${reason}` : '.'}`;
 }
 
-/** "2,4 MB" / "340 KB", for the file under the plan field. */
-export function fileSizeLabel(bytes: number): string {
-  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
-  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+/** "2.4 MB" / "340 KB", for the file under the plan field. */
+export function fileSizeLabel(bytes: number, formats: LanguageFormats): string {
+  if (bytes >= 1024 * 1024) {
+    return `${formats.number(bytes / (1024 * 1024), { minFractionDigits: 1, maxFractionDigits: 1 })} MB`;
+  }
+  return `${formats.number(Math.max(1, Math.round(bytes / 1024)))} KB`;
 }

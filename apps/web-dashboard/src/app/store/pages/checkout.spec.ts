@@ -143,14 +143,14 @@ describe('Checkout (STO-001-S16, S08)', () => {
     const { el } = await render();
     expect(el.querySelectorAll('[data-testid^="method-"]')).toHaveLength(1);
     expect(el.querySelector('[data-testid="method-CARD"]')?.textContent).toContain('Tarjeta');
-    expect(label(el)).toContain('Pagar USD 20.00');
+    expect(label(el)).toContain('Pagar $20.00');
     expect(el.querySelector('[data-testid="simulate-fail"]')).not.toBeNull();
   });
 
   it('with only pay at pickup says "Confirmar pedido" and has no failed-payment switch', async () => {
     const { el } = await render({ methods: ['COUNTER'] });
     expect(el.querySelector('[data-testid="method-COUNTER"]')?.textContent).toContain('Pagar al retirar');
-    expect(label(el)).toContain('Confirmar pedido · USD 20.00');
+    expect(label(el)).toContain('Confirmar pedido · $20.00');
     expect(el.querySelector('[data-testid="simulate-fail"]')).toBeNull();
   });
 
@@ -161,7 +161,7 @@ describe('Checkout (STO-001-S16, S08)', () => {
     expect(el.querySelector('[data-testid="method-FAMILY_ACCOUNT"]')?.textContent).toContain('Cargar a mi cuenta familiar');
     expect(el.querySelector('[data-testid="method-FAMILY_ACCOUNT"]')?.textContent).toContain('Se carga a tu cuenta familiar.');
     expect((el.querySelector('[data-testid="method-FAMILY_ACCOUNT"] input') as HTMLInputElement).checked).toBe(true);
-    expect(label(el)).toContain('Confirmar pedido · USD 20.00');
+    expect(label(el)).toContain('Confirmar pedido · $20.00');
     expect(el.querySelector('[data-testid="simulate-fail"]')).toBeNull();
     submit(el).click();
     const checkout = http.expectOne('/api/v1/store/checkout');

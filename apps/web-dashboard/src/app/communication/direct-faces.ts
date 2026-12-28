@@ -1,5 +1,5 @@
 import { avatarColor, AvatarColor, AvatarShape } from '#/ui';
-import { CommPerson, dayLabel, DirectConversationSummary, DirectMessage, SCHOOL_STAFF } from '@/shared';
+import { CommPerson, dayLabel, DirectConversationSummary, DirectMessage, SCHOOL_STAFF, FormatLanguage } from '@/shared';
 
 /** What a `ui-avatar` needs for a person, a student or a school crest (COM-006 FR .1–.3). */
 export interface Face {
@@ -66,7 +66,11 @@ const dayKey = (iso: string) => {
  * FR .1: the caller's own messages show no avatar; each run of the other side's messages shows it once, on
  * the first. A new day starts a new run and carries its separator's label.
  */
-export function threadRuns(messages: readonly DirectMessage[], now: Date = new Date()): ThreadItem[] {
+export function threadRuns(
+  messages: readonly DirectMessage[],
+  language: FormatLanguage,
+  now: Date = new Date(),
+): ThreadItem[] {
   return messages.map((message, i) => {
     const prev = messages[i - 1];
     const next = messages[i + 1];
@@ -77,7 +81,7 @@ export function threadRuns(messages: readonly DirectMessage[], now: Date = new D
       message,
       firstOfRun: !message.mine && (newDay || prev.mine),
       lastOfRun: !message.mine && !(next && sameRunAs(next, message)),
-      dayLabel: newDay ? dayLabel(message.createdAt, now) : null,
+      dayLabel: newDay ? dayLabel(message.createdAt, now, language) : null,
     };
   });
 }

@@ -11,6 +11,9 @@ import {
   toAnswerTotal,
   unreadByCourse,
 } from './course-channels';
+import { formatsFor } from '@/shared';
+
+const es = formatsFor('es');
 
 const channel = (over: Partial<ChannelSummary>): ChannelSummary => ({
   id: 'c',
@@ -56,7 +59,7 @@ describe('courseChannels @FR-ACA-001.21', () => {
       channel({ id: 'group', scope: 'CLASS_GROUP', courseId: null, classGroupId: 'g' }),
       channel({ id: 'school', scope: 'SCHOOL', courseId: null }),
     ];
-    expect(courseChannels(list, 'math', 'STUDENT').map((c) => c.id)).toEqual(['mine']);
+    expect(courseChannels(list, 'math', 'STUDENT', es).map((c) => c.id)).toEqual(['mine']);
   });
 
   it('puts open channels first by latest post, archived ones last', () => {
@@ -66,29 +69,29 @@ describe('courseChannels @FR-ACA-001.21', () => {
       channel({ id: 'empty', lastPostAt: null }),
       channel({ id: 'new', lastPostAt: '2026-11-20T10:00:00Z' }),
     ];
-    expect(courseChannels(list, 'math', 'STUDENT').map((c) => c.id)).toEqual(['new', 'old', 'empty', 'archived']);
+    expect(courseChannels(list, 'math', 'STUDENT', es).map((c) => c.id)).toEqual(['new', 'old', 'empty', 'archived']);
   });
 });
 
 describe('channelKind (BR-ACA-001.18)', () => {
   it('reads the reply setting of the viewer’s own audience', () => {
     const studentsTalk = channel({ studentsCanReply: true, replyVisibility: 'PUBLIC' });
-    expect(channelKind(studentsTalk, 'STUDENT')).toBe('Conversación del curso');
-    expect(channelKind(studentsTalk, 'PARENT')).toBe('Solo anuncios');
+    expect(channelKind(studentsTalk, 'STUDENT', es)).toBe('Conversación del curso');
+    expect(channelKind(studentsTalk, 'PARENT', es)).toBe('Solo anuncios');
 
     const parentsAsk = channel({ parentsCanReply: true, replyVisibility: 'PRIVATE' });
-    expect(channelKind(parentsAsk, 'PARENT')).toBe('Preguntas al docente');
-    expect(channelKind(parentsAsk, 'STUDENT')).toBe('Solo anuncios');
+    expect(channelKind(parentsAsk, 'PARENT', es)).toBe('Preguntas al docente');
+    expect(channelKind(parentsAsk, 'STUDENT', es)).toBe('Solo anuncios');
   });
 });
 
 describe('channelKind for managers @FR-ACA-001.27', () => {
   it('reads whether anyone may reply', () => {
-    expect(channelKind(channel({}), 'MANAGER')).toBe('Solo anuncios');
-    expect(channelKind(channel({ parentsCanReply: true, replyVisibility: 'PUBLIC' }), 'MANAGER')).toBe(
+    expect(channelKind(channel({}), 'MANAGER', es)).toBe('Solo anuncios');
+    expect(channelKind(channel({ parentsCanReply: true, replyVisibility: 'PUBLIC' }), 'MANAGER', es)).toBe(
       'Conversación del curso',
     );
-    expect(channelKind(channel({ studentsCanReply: true, replyVisibility: 'PRIVATE' }), 'MANAGER')).toBe(
+    expect(channelKind(channel({ studentsCanReply: true, replyVisibility: 'PRIVATE' }), 'MANAGER', es)).toBe(
       'Preguntas al docente',
     );
   });
@@ -152,7 +155,7 @@ describe('askChannel @FR-ACA-001.25', () => {
         lastPostAt: '2026-11-24T10:00:00Z',
       }),
     ];
-    expect(askChannel(courseChannels(list, 'math', 'STUDENT'))?.id).toBe('newer-talk');
+    expect(askChannel(courseChannels(list, 'math', 'STUDENT', es))?.id).toBe('newer-talk');
   });
 
   it('falls back to the latest open channel with private replies', () => {
@@ -163,7 +166,7 @@ describe('askChannel @FR-ACA-001.25', () => {
       channel({ id: 'newer-questions', ...ask, lastPostAt: '2026-11-20T10:00:00Z' }),
       channel({ id: 'archived-talk', ...talk, archived: true, lastPostAt: '2026-11-24T10:00:00Z' }),
     ];
-    expect(askChannel(courseChannels(list, 'math', 'STUDENT'))?.id).toBe('newer-questions');
+    expect(askChannel(courseChannels(list, 'math', 'STUDENT', es))?.id).toBe('newer-questions');
   });
 
   it('is null when students can reply in no open channel', () => {
@@ -173,12 +176,12 @@ describe('askChannel @FR-ACA-001.25', () => {
       // Parents may reply here, students may not.
       channel({ id: 'parents-ask', parentsCanReply: true, replyVisibility: 'PRIVATE' }),
     ];
-    expect(askChannel(courseChannels(list, 'math', 'STUDENT'))).toBeNull();
+    expect(askChannel(courseChannels(list, 'math', 'STUDENT', es))).toBeNull();
   });
 });
 
 describe('openChannelId @FR-ACA-001.26', () => {
-  const list = courseChannels([channel({ id: 'general' }), channel({ id: 'announcements' })], 'math', 'STUDENT');
+  const list = courseChannels([channel({ id: 'general' }), channel({ id: 'announcements' })], 'math', 'STUDENT', es);
 
   it("opens the channel in the URL when it is one of the course's", () => {
     expect(openChannelId(list, 'announcements')).toBe('announcements');
@@ -202,6 +205,7 @@ describe('toAnswerTotal @FR-ACA-001.28', () => {
       ],
       'math',
       'MANAGER',
+      es,
     );
     expect(toAnswerTotal(list)).toBe(3);
     expect(toAnswerTotal([])).toBe(0);
@@ -224,6 +228,7 @@ describe('assignment Q&A channels on the course page @FR-ACA-001.29', () => {
       [channel({ id: 'general' }), qa({ id: 'qa' }), qa({ id: 'other-course', courseId: 'spanish' })],
       'math',
       'STUDENT',
+      es,
     );
     expect(list.map((c) => c.id).sort()).toEqual(['general', 'qa']);
     const groups = groupChannels(list);
@@ -232,23 +237,26 @@ describe('assignment Q&A channels on the course page @FR-ACA-001.29', () => {
   });
 
   it('says when it closes, or that it closed, instead of a reply kind', () => {
-    expect(channelKind(qa(), 'STUDENT')).toBe('Cierra el 04/12/2026');
-    expect(channelKind(qa({ archived: true }), 'STUDENT')).toBe('Preguntas cerradas');
-    expect(channelKind(qa({ closesAt: null }), 'MANAGER')).toBe('Preguntas de la asignación');
+    expect(channelKind(qa(), 'STUDENT', es)).toBe('Cierra el 4 dic 2026');
+    expect(channelKind(qa({ archived: true }), 'STUDENT', es)).toBe('Preguntas cerradas');
+    expect(channelKind(qa({ closesAt: null }), 'MANAGER', es)).toBe('Preguntas de la asignación');
   });
 
   it('is never where "Preguntar en el curso" goes (FR-ACA-001.25)', () => {
-    expect(askChannel(courseChannels([qa({ lastPostAt: '2026-11-24T10:00:00Z' })], 'math', 'STUDENT'))).toBeNull();
+    expect(askChannel(courseChannels([qa({ lastPostAt: '2026-11-24T10:00:00Z' })], 'math', 'STUDENT', es))).toBeNull();
   });
 
   it("describes the due dates: one for a student's group, one per group for staff", () => {
-    expect(assignmentDueText([])).toBe('Sin fecha de entrega');
-    expect(assignmentDueText([{ date: '2026-12-01T12:00:00Z' }])).toBe('Entrega: 01/12/2026');
+    expect(assignmentDueText([], es)).toBe('Sin fecha de entrega');
+    expect(assignmentDueText([{ date: '2026-12-01T12:00:00Z' }], es)).toBe('Entrega: 1 dic 2026');
     expect(
-      assignmentDueText([
-        { date: '2026-12-04T12:00:00Z', classGroup: { name: '7°B' } },
-        { date: '2026-12-01T12:00:00Z', classGroup: { name: '7°A' } },
-      ]),
-    ).toBe('Entregas: 7°A 01/12/2026 · 7°B 04/12/2026');
+      assignmentDueText(
+        [
+          { date: '2026-12-04T12:00:00Z', classGroup: { name: '7°B' } },
+          { date: '2026-12-01T12:00:00Z', classGroup: { name: '7°A' } },
+        ],
+        es,
+      ),
+    ).toBe('Entregas: 7°A 1 dic 2026 · 7°B 4 dic 2026');
   });
 });

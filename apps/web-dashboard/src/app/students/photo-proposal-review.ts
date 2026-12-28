@@ -1,5 +1,4 @@
-import { Breadcrumbs, Button, Modal, Toast, UiPaginator, listState, tableQuery } from '#/ui';
-import { DatePipe } from '@angular/common';
+import { AppDatePipe, Breadcrumbs, Button, Modal, Toast, UiPaginator, listState, tableQuery } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -27,7 +26,7 @@ const initialsOf = (name: string) =>
 
 /** The pending photo proposals of the school, each beside the student's current photo (route guarded by `MANAGE_PROFILE_PHOTOS`). */
 @Component({
-  imports: [Breadcrumbs, Button, DatePipe, PersonPhoto, RouterLink, UiPaginator],
+  imports: [AppDatePipe, Breadcrumbs, Button, PersonPhoto, RouterLink, UiPaginator],
   template: `
     <ui-breadcrumbs
       [items]="[{ label: 'Inicio', link: '/' }, { label: 'Alumnos', link: '/students' }, { label: 'Propuestas de foto' }]"
@@ -67,7 +66,7 @@ const initialsOf = (name: string) =>
                 <div class="min-w-0 flex-1">
                   <a [routerLink]="['/students', item.student.id]" class="font-semibold link link-hover">{{ item.student.name }}</a>
                   <p class="text-sm text-ink-muted">
-                    Propuesta por {{ item.guardian.name }} · {{ item.createdAt | date: 'medium' }}
+                    Propuesta por {{ item.guardian.name }} · {{ item.createdAt | appDate: 'dateTime' }}
                   </p>
                 </div>
                 <div class="flex gap-2">

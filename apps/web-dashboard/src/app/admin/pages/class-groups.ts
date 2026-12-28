@@ -1,4 +1,5 @@
 import {
+  AppDatePipe,
   Button,
   Confirmation,
   Icon,
@@ -24,7 +25,6 @@ import {
   listState,
   tableQuery,
 } from '#/ui';
-import { DatePipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -52,8 +52,8 @@ type StudyPlanRow = {
 @Component({
   selector: 'app-groups',
   imports: [
+    AppDatePipe,
     Button,
-    DatePipe,
     FormsModule,
     Icon,
     RouterLink,
@@ -136,8 +136,8 @@ type StudyPlanRow = {
                     }
                   </td>
                   <td>{{ group.studyPlan.name }}</td>
-                  <td>{{ group.createdAt | date: 'short' }}</td>
-                  <td>{{ group.updatedAt | date: 'short' }}</td>
+                  <td>{{ group.createdAt | appDate: 'dateTime' }}</td>
+                  <td>{{ group.updatedAt | appDate: 'dateTime' }}</td>
                   <td>
                     <ui-row-actions
                       [actions]="rowActions(group)"

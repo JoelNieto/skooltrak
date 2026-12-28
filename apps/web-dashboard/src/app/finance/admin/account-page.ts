@@ -1,4 +1,17 @@
-import { Badge, Button, Card, Icon, Loader, Modal, UiNum, UiRowActions, UiStatus, UiTable, UiTableError } from '#/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  Icon,
+  Loader,
+  Modal,
+  UiNum,
+  UiRowActions,
+  UiStatus,
+  UiTable,
+  UiTableError,
+  Formats,
+} from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -10,10 +23,8 @@ import {
   FinanceAccountDetail,
   FinanceCharge,
   groupCharges,
-  money,
   overdueLabel,
   PAYMENT_METHOD_LABEL,
-  shortDate,
   statusLabel,
   statusTone,
 } from '../finance.types';
@@ -197,6 +208,7 @@ import { FinanceRefresh } from './finance-shell';
   `,
 })
 export default class AccountPage {
+  protected readonly formats = inject(Formats);
   /** Route param. */
   readonly id = input.required<string>();
 
@@ -221,11 +233,11 @@ export default class AccountPage {
   });
 
   protected fmt(amount: number) {
-    return money(amount, this.account.value()?.school.currencyCode);
+    return this.formats.current().money(amount, this.account.value()?.school.currencyCode);
   }
 
   protected date(d: string) {
-    return shortDate(d);
+    return this.formats.current().date(d, { timeZone: 'UTC' });
   }
 
   protected label(c: FinanceCharge) {

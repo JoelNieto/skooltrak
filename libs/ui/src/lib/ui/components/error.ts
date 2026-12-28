@@ -1,7 +1,8 @@
-import { Component, inject, input, output } from '@angular/core';
+import { Component, inject, input, output, computed } from '@angular/core';
 import { Router } from '@angular/router';
 import { Button } from './button';
 import { Icon } from './icon';
+import { UI_TEXT } from '../i18n/ui-i18n';
 
 @Component({
   selector: 'lib-error',
@@ -13,10 +14,10 @@ import { Icon } from './icon';
           <!-- Error Code -->
           <div class="text-center mb-8">
             <h2 class="text-4xl font-semibold text-ink-strong mt-4">
-              {{ title() }}
+              {{ title() ?? t('error.title') }}
             </h2>
             <p class="text-ink-muted mt-2">
-              {{ description() }}
+              {{ descriptionText() }}
             </p>
           </div>
 
@@ -30,11 +31,11 @@ import { Icon } from './icon';
           <div class="flex flex-col sm:flex-row gap-4 justify-center">
             <button uiButton variant="danger" size="lg" (click)="goHome()">
               <ui-icon name="house" />
-              Inicio
+              {{ t('error.home') }}
             </button>
             <button uiButton variant="danger" size="lg" (click)="retry.emit()">
               <ui-icon name="refresh-cw" />
-              Reintentar
+              {{ t('common.retry') }}
             </button>
           </div>
         </div>
@@ -44,8 +45,14 @@ import { Icon } from './icon';
 })
 export class Error {
   #router = inject(Router);
-  public title = input<string>('Algo salio mal');
-  public description = input<string | undefined | null>('Hubo un error inesperado');
+  public title = input<string>();
+  public description = input<string | undefined | null>();
+  protected readonly t = inject(UI_TEXT);
+  /** `null` leaves the line empty; unset shows the general one. */
+  protected readonly descriptionText = computed(() => {
+    const description = this.description();
+    return description === undefined ? this.t('error.description') : description;
+  });
   public retry = output<void>();
   public goHome() {
     this.#router.navigate(['/']);

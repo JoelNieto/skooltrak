@@ -5,6 +5,7 @@ import { ContactDraft, contactChanges, contactDrafts, contactsRequest, SavedCont
 import { HealthDraft, healthChanges, healthDraft, healthRequest, SavedHealth } from './student-health-editor';
 import { householdChanges, HouseholdDraft, householdDraft, householdRequest, ProfileHousehold } from './student-household';
 import { StudentProfile } from './student-layout';
+import { LanguageFormats } from '@/shared';
 
 /**
  * Guardian change requests (PPL-002 FR .13, BR .6) as plain types and functions, like the other student-form parts:
@@ -224,16 +225,15 @@ export function fieldLabel(section: ChangeSection, field: string): string {
 const KIND_TEXT: Record<string, string> = { ALLERGY: 'Alergia', CONDITION: 'Condición' };
 const SEVERITY_TEXT: Record<string, string> = { LEVE: 'Leve', MODERADA: 'Moderada', SEVERA: 'Severa' };
 
-/** `2015-03-02` as `02/03/2015`. */
-export function dateText(isoDate: string): string {
-  const [year, month, day] = isoDate.slice(0, 10).split('-');
-  return year && month && day ? `${day}/${month}/${year}` : isoDate;
+/** A `2015-03-02` calendar day (or a timestamp that starts with one) as the reader writes dates. */
+export function dateText(isoDate: string, formats: LanguageFormats): string {
+  return formats.date(isoDate.slice(0, 10)) || isoDate;
 }
 
 /** A value as the lines a reviewer reads; `—` for nothing. Lists give one line per contact or item. */
-export function valueLines(field: string, value: unknown): string[] {
+export function valueLines(field: string, value: unknown, formats: LanguageFormats): string[] {
   if (value === null || value === undefined || value === '') return ['—'];
-  if (field === 'birthDate') return [dateText(String(value))];
+  if (field === 'birthDate') return [dateText(String(value), formats)];
   if (field === 'gender') return [GENDER_LABELS[String(value)] ?? String(value)];
   if (field === 'emergencyContacts' && Array.isArray(value)) {
     return value.length
@@ -260,12 +260,15 @@ export interface DiffRow {
 }
 
 /** One row per requested field: the value now → the proposed one. */
-export function diffRows(item: Pick<ReviewItem, 'section' | 'payload' | 'current' | 'staleFields'>): DiffRow[] {
+export function diffRows(
+  item: Pick<ReviewItem, 'section' | 'payload' | 'current' | 'staleFields'>,
+  formats: LanguageFormats,
+): DiffRow[] {
   return Object.keys(item.payload).map((field) => ({
     field,
     label: fieldLabel(item.section, field),
-    current: valueLines(field, item.current[field]),
-    proposed: valueLines(field, item.payload[field]),
+    current: valueLines(field, item.current[field], formats),
+    proposed: valueLines(field, item.payload[field], formats),
     stale: item.staleFields.includes(field),
   }));
 }
@@ -273,12 +276,12 @@ export function diffRows(item: Pick<ReviewItem, 'section' | 'payload' | 'current
 /** The `409` of an apply: `STALE_REQUEST` carries `{ current, proposed }` per field; any other `409` is a review done. */
 export type ApplyConflict = { kind: 'stale'; rows: { field: string; current: string[]; proposed: string[] }[] } | { kind: 'reviewed' };
 
-export function applyConflict(error: unknown): ApplyConflict | null {
+export function applyConflict(error: unknown, formats: LanguageFormats): ApplyConflict | null {
   const failure = error as { status?: number; error?: { code?: string; fields?: Record<string, { current: unknown; proposed: unknown }> } };
   if (failure?.status !== 409) return null;
   const fields = failure.error?.fields;
   if (failure.error?.code !== 'STALE_REQUEST' || !fields) return { kind: 'reviewed' };
-  return { kind: 'stale', rows: Object.entries(fields).map(([field, v]) => ({ field, current: valueLines(field, v.current), proposed: valueLines(field, v.proposed) })) };
+  return { kind: 'stale', rows: Object.entries(fields).map(([field, v]) => ({ field, current: valueLines(field, v.current, formats), proposed: valueLines(field, v.proposed, formats) })) };
 }
 
 /** The confirmation text of a stale apply, one line per field. */

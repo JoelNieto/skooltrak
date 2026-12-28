@@ -16,6 +16,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { Icon } from './icon';
+import { UI_TEXT } from '../i18n/ui-i18n';
 
 export type SheetSize = 'fit' | 'expandable';
 /** `wide` is a 600 px dialog from 640 px up (COM-006 FR .10); the bottom sheet below 640 px is the same. */
@@ -88,7 +89,7 @@ export class SheetFooter {}
             <button
               type="button"
               class="ui-sheet__grab"
-              [attr.aria-label]="expanded() ? 'Contraer' : 'Expandir'"
+              [attr.aria-label]="expanded() ? t('sheet.collapse') : t('sheet.expand')"
               [attr.aria-expanded]="expanded()"
               (click)="onHandleClick()"
               (pointerdown)="dragStart($event)"
@@ -114,7 +115,8 @@ export class SheetFooter {}
             <button
               type="button"
               class="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-xl text-ink-muted transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              aria-label="Cerrar"
+              [attr.aria-label]="t('common.close')"
+              data-sheet-close
               autofocus
               (click)="requestClose()"
             >
@@ -286,6 +288,7 @@ export class SheetFooter {}
 })
 export class Sheet implements OnDestroy {
   readonly #document = inject(DOCUMENT);
+  protected readonly t = inject(UI_TEXT);
 
   /** Names the dialog for screen readers and shows in the header. */
   readonly title = input.required<string>();
@@ -443,7 +446,7 @@ export class Sheet implements OnDestroy {
     // focused control, drawing the sheet at the top. Keep the dialog unscrolled.
     dialog.scrollTop = 0;
     dialog.addEventListener('scroll', this.#resetScroll);
-    dialog.querySelector<HTMLElement>('button[aria-label="Cerrar"]')?.focus({ preventScroll: true });
+    dialog.querySelector<HTMLElement>('button[data-sheet-close]')?.focus({ preventScroll: true });
   }
 
   readonly #resetScroll = (): void => {

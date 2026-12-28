@@ -1,5 +1,4 @@
-import { Badge, Button, Card, CardBody, Icon, Toast } from '#/ui';
-import { DatePipe } from '@angular/common';
+import { AppDatePipe, Badge, Button, Card, CardBody, Icon, Toast } from '#/ui';
 import { HttpClient } from '@angular/common/http';
 import { Component, inject, input, output, signal } from '@angular/core';
 import * as QRCode from 'qrcode';
@@ -11,7 +10,7 @@ import { isValidId } from '../core/validators';
  */
 @Component({
   selector: 'app-student-link-code',
-  imports: [Badge, Button, Card, CardBody, DatePipe, Icon],
+  imports: [AppDatePipe, Badge, Button, Card, CardBody, Icon],
   template: `
     <section uiCard aria-labelledby="link-code-title" data-testid="student-link-code">
       <div uiCardBody>
@@ -28,7 +27,7 @@ import { isValidId } from '../core/validators';
         </div>
         <p class="text-xs text-ink-subtle">
           @if (code() && generatedAt()) {
-            Generado {{ generatedAt() | date: 'dd/MM/yyyy HH:mm' }} ·
+            Generado {{ generatedAt() | appDate: 'dateTime' }} ·
           }
           Solo administración
         </p>

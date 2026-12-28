@@ -1,5 +1,5 @@
 import { NgClass, NgTemplateOutlet } from '@angular/common';
-import { Component, computed, effect, input, linkedSignal, model, output } from '@angular/core';
+import { Component, computed, effect, input, linkedSignal, model, output, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   addDays,
@@ -15,12 +15,13 @@ import {
   startOfToday,
   startOfWeek,
 } from 'date-fns';
-import { es } from 'date-fns/locale';
+import { enUS, es } from 'date-fns/locale';
 import { UiIconName } from '../icons/icons';
 import { Button } from './button';
 import { courseColorVar } from './course-cover';
 import { Icon } from './icon';
 import { Spinner } from './spinner';
+import { Formats, UI_TEXT } from '../i18n/ui-i18n';
 
 /** Something that happens on a day: an assignment due date, an event, a meeting. */
 export interface CalendarEvent<Data = unknown> {
@@ -61,6 +62,10 @@ interface EventView {
 
 const CELL_NUMBER = 'grid size-7 place-items-center rounded-full text-sm type-num transition-colors';
 const DAY_KEY = 'yyyy-MM-dd';
+const CALENDAR = {
+  es: { locale: es, day: "EEEE d 'de' MMMM" },
+  en: { locale: enUS, day: 'EEEE, MMMM d' },
+};
 
 /**
  * Month calendar on the design tokens: a 7-column month grid with each day's events, and the
@@ -83,23 +88,25 @@ const DAY_KEY = 'yyyy-MM-dd';
   selector: 'ui-month-calendar',
   imports: [Button, Icon, NgClass, NgTemplateOutlet, RouterLink, Spinner],
   template: `
-    <section class="@container flex flex-col gap-4" [attr.aria-label]="label()">
+    <section class="@container flex flex-col gap-4" [attr.aria-label]="label() ?? t('calendar.label')">
       <header class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2">
           <h2 class="text-xl font-semibold text-ink-strong first-letter:uppercase" aria-live="polite">{{ title() }}</h2>
           @if (loading()) {
-            <span uiSpinner size="sm" label="Cargando actividades" class="text-ink-muted"></span>
+            <span uiSpinner size="sm" [label]="t('calendar.loading')" class="text-ink-muted"></span>
           }
         </div>
         <div class="flex items-center gap-1">
-          <button uiButton size="sm" type="button" [disabled]="isCurrentMonth()" (click)="goToToday()">Hoy</button>
+          <button uiButton size="sm" type="button" [disabled]="isCurrentMonth()" (click)="goToToday()">
+            {{ t('calendar.today') }}
+          </button>
           <button
             uiButton
             variant="ghost"
             size="sm"
             iconOnly
             type="button"
-            aria-label="Mes anterior"
+            [attr.aria-label]="t('calendar.previousMonth')"
             (click)="shift(-1)"
           >
             <ui-icon name="chevron-left" />
@@ -110,7 +117,7 @@ const DAY_KEY = 'yyyy-MM-dd';
             size="sm"
             iconOnly
             type="button"
-            aria-label="Mes siguiente"
+            [attr.aria-label]="t('calendar.nextMonth')"
             (click)="shift(1)"
           >
             <ui-icon name="chevron-right" />
@@ -170,7 +177,7 @@ const DAY_KEY = 'yyyy-MM-dd';
                             class="rounded-md px-1.5 text-xs font-semibold text-action hover:underline focus-visible:outline-2 focus-visible:outline-primary"
                             (click)="select(day.date)"
                           >
-                            +{{ day.hidden }} más
+                            {{ t('calendar.more', { count: day.hidden }) }}
                           </button>
                         </li>
                       }
@@ -184,7 +191,7 @@ const DAY_KEY = 'yyyy-MM-dd';
       </div>
 
       @if (!loading() && !monthHasEvents()) {
-        <p class="text-sm text-ink-muted">{{ emptyLabel() }}</p>
+        <p class="text-sm text-ink-muted">{{ emptyLabel() ?? t('calendar.emptyMonth') }}</p>
       }
 
       <section class="flex flex-col gap-2" [ngClass]="{ '@2xl:hidden': !picked() }" [attr.aria-label]="selectedLabel()">
@@ -200,7 +207,7 @@ const DAY_KEY = 'yyyy-MM-dd';
             }
           </ul>
         } @else {
-          <p class="text-sm text-ink-muted">Sin actividades este día.</p>
+          <p class="text-sm text-ink-muted">{{ t('calendar.emptyDay') }}</p>
         }
       </section>
     </section>
@@ -256,7 +263,11 @@ const DAY_KEY = 'yyyy-MM-dd';
 })
 export class MonthCalendar {
   /** Accessible name of the calendar region. */
-  readonly label = input('Calendario');
+  readonly label = input<string>();
+  protected readonly t = inject(UI_TEXT);
+  private readonly formats = inject(Formats);
+  /** date-fns names and order for the language; both start the week on `weekStartsOn`. */
+  private readonly locale = computed(() => CALENDAR[this.formats.language()]);
   readonly events = input<CalendarEvent[], CalendarEvent[] | null | undefined>([], {
     transform: (events) => events ?? [],
   });
@@ -267,7 +278,7 @@ export class MonthCalendar {
   /** Events listed in a day cell before "+N más" (42rem and wider). */
   readonly maxPerDay = input(3);
   readonly loading = input(false);
-  readonly emptyLabel = input('Sin actividades este mes.');
+  readonly emptyLabel = input<string>();
   /** Render events without a `link` as buttons that emit `eventSelect`. */
   readonly selectable = input(false);
 
@@ -281,7 +292,7 @@ export class MonthCalendar {
 
   private readonly today = startOfToday();
 
-  protected readonly title = computed(() => format(this.month(), 'MMMM yyyy', { locale: es }));
+  protected readonly title = computed(() => format(this.month(), 'MMMM yyyy', { locale: this.locale().locale }));
   protected readonly isCurrentMonth = computed(() => isSameMonth(this.month(), this.today));
 
   /** Whole weeks covering the month. */
@@ -305,7 +316,8 @@ export class MonthCalendar {
     return Array.from({ length: 7 }, (_, i) => {
       const day = addDays(first, i);
       // Short sentence-case names ("lun", "mar"), at every width.
-      return format(day, 'EEE', { locale: es }).replace('.', '').toLowerCase();
+      const name = format(day, 'EEE', { locale: this.locale().locale }).replace('.', '');
+      return this.formats.language() === 'es' ? name.toLowerCase() : name;
     });
   });
 
@@ -354,7 +366,9 @@ export class MonthCalendar {
     this.events().some((event) => isSameMonth(event.date, this.month())),
   );
   protected readonly selectedEvents = computed(() => this.eventsByDay().get(format(this.selected(), DAY_KEY)) ?? []);
-  protected readonly selectedLabel = computed(() => format(this.selected(), "EEEE d 'de' MMMM", { locale: es }));
+  protected readonly selectedLabel = computed(() =>
+    format(this.selected(), this.locale().day, { locale: this.locale().locale }),
+  );
 
   constructor() {
     effect(() => this.rangeChange.emit(this.range()));
@@ -377,7 +391,7 @@ export class MonthCalendar {
   }
 
   private toView(event: CalendarEvent): EventView {
-    const time = format(event.date, 'h:mm a', { locale: es });
+    const time = this.formats.current().time(event.date);
     return {
       source: event,
       id: event.id,
@@ -394,9 +408,9 @@ export class MonthCalendar {
   }
 
   private dayLabel(date: Date, count: number): string {
-    const day = format(date, "EEEE d 'de' MMMM", { locale: es });
+    const day = format(date, this.locale().day, { locale: this.locale().locale });
     if (!count) return day;
-    return `${day}, ${count} ${count === 1 ? 'actividad' : 'actividades'}`;
+    return this.t(count === 1 ? 'calendar.dayOne' : 'calendar.dayMany', { day, count });
   }
 
   private numberClass(isToday: boolean, isSelected: boolean, inMonth: boolean, picked: boolean): string {

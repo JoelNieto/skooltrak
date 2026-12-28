@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import Auth from '../auth/auth';
+import { I18n, provideI18n } from '../core/i18n/i18n';
 import { ChannelReceipts, ChannelReplies } from './channel-replies';
 import { CommunicationApi } from './communication-api';
 
@@ -24,6 +25,7 @@ describe('ChannelReplies', () => {
     await TestBed.configureTestingModule({
       imports: [ChannelReplies],
       providers: [
+        provideI18n(),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: CommunicationApi, useValue: api },
@@ -63,6 +65,23 @@ describe('ChannelReplies', () => {
     ]);
     expect(notes(el)).toEqual(['Conversación privada con Mamá de Sofía R. · solo la ven Mamá de Sofía R. y los docentes del canal']);
     expect(el.querySelector('[role=textbox]')?.getAttribute('aria-label')).toBe('Responder a Mamá de Sofía R.…');
+  });
+
+  it("names the reply box in the reader's language, without a reload @FR-LOC-001.7", async () => {
+    const el = await setup({ manager: true, visibility: 'PRIVATE' }, [
+      { member: { id: 'm1', name: 'Ana' }, replies: [reply('r1', 'Hola')] },
+    ]);
+    const i18n = TestBed.inject(I18n);
+
+    await i18n.load('en');
+    i18n.activate('en');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const box = el.querySelector('[role=textbox]');
+    expect(box?.getAttribute('aria-label')).toBe('Reply to Ana…');
+    expect(box?.getAttribute('aria-placeholder')).toBe('Reply to Ana…');
+    i18n.activate('es');
   });
 
   it('a manager replying in a PUBLIC channel gets the PUBLIC line @FR-COM-005.9', async () => {

@@ -118,7 +118,7 @@ export class MentionTrigger {
         const list = this.attach();
         list.setInput('options', options);
         list.setInput('loading', loading);
-        list.setInput('emptyText', source.emptyText ?? 'Sin resultados');
+        list.setInput('emptyText', source.emptyText);
         list.setInput('active', active);
       });
     });

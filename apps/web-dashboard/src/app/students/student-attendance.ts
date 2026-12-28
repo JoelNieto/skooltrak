@@ -25,6 +25,7 @@ import {
   clientRows,
   listState,
   tableQuery,
+  Formats,
 } from '#/ui';
 import { httpResource } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -216,7 +217,8 @@ const STATUS_TONES: Record<string, StatusTone> = {
   `,
 })
 export default class StudentAttendance {
-  protected readonly fullDate = attendanceDateText;
+  protected readonly formats = inject(Formats);
+  protected readonly fullDate = (iso: string) => attendanceDateText(iso, this.formats.current());
   #store = inject(Store);
 
   public statsResource = httpResource<AttendanceStatsType | null>(() => {

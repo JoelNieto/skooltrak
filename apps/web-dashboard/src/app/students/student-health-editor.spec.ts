@@ -17,6 +17,9 @@ import {
   removeHealthItem,
   SavedHealth,
 } from './student-health-editor';
+import { formatsFor } from '@/shared';
+
+const es = formatsFor('es');
 
 const saved: SavedHealth = {
   bloodType: 'O+',
@@ -137,8 +140,8 @@ describe('wording', () => {
   });
 
   it('writes file sizes', () => {
-    expect(fileSizeLabel(340 * 1024)).toBe('340 KB');
-    expect(fileSizeLabel(2.4 * 1024 * 1024)).toBe('2,4 MB');
-    expect(fileSizeLabel(10)).toBe('1 KB');
+    expect(fileSizeLabel(340 * 1024, es)).toBe('340 KB');
+    expect(fileSizeLabel(2.4 * 1024 * 1024, es)).toBe('2.4 MB');
+    expect(fileSizeLabel(10, es)).toBe('1 KB');
   });
 });

@@ -13,11 +13,13 @@ import {
   PageHeader,
   Spinner,
   StatCard,
+  Formats,
 } from '#/ui';
 import { httpResource } from '@angular/common/http';
-import { Component, computed } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { RecentChannelPosts } from './communication/recent-channel-posts';
+import { atTime, capitalize, isoDayIn, oneDecimal, theTime } from './core/formatting';
 
 type Ref = { id: string; name: string };
 
@@ -85,10 +87,6 @@ type StudentProgress = {
 const BAND_METER: Record<GradeBand, MeterTone> = { EXCELLENT: 'success', PASSING: 'action', BELOW: 'danger' };
 const BAND_BADGE: Record<GradeBand, BadgeTone> = { EXCELLENT: 'success', PASSING: 'action', BELOW: 'danger' };
 
-/** Grades show with one decimal and a point, as elsewhere in the app. */
-const grade = (n: number) => n.toFixed(1);
-const percent = new Intl.NumberFormat('es', { style: 'percent', maximumFractionDigits: 0 });
-
 /** Labels as in the assignment form. */
 const ASSIGNMENT_TYPES: Record<AssignmentType, { label: string; tone: BadgeTone }> = {
   NEW: { label: 'Nuevo', tone: 'neutral' },
@@ -108,8 +106,6 @@ const WORK_STATUS: Record<WorkStatus, { label: string; tone: BadgeTone }> = {
   VENCIDA: { label: 'Vencida', tone: 'danger' },
   PRESENCIAL: { label: 'Presencial', tone: 'neutral' },
 };
-
-const longDate = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 
 @Component({
   selector: 'app-student-home',
@@ -164,9 +160,9 @@ const longDate = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric'
               <div class="min-w-0 flex-[1_1_280px]">
                 <p class="flex items-center gap-2 text-sm text-ink-muted">
                   @if (main.state === 'NOW') {
-                    <span uiBadge tone="action" size="sm">Ahora</span> hasta las {{ main.endTime }}
+                    <span uiBadge tone="action" size="sm">Ahora</span> hasta {{ theTime(main.endTime) }}
                   } @else {
-                    <span uiBadge tone="neutral" size="sm">Siguiente</span> a las {{ main.startTime }}
+                    <span uiBadge tone="neutral" size="sm">Siguiente</span> {{ atTime(main.startTime) }}
                   }
                 </p>
                 <p class="mt-0.5 text-xl font-semibold text-ink-strong">{{ main.course.name }}</p>
@@ -187,7 +183,7 @@ const longDate = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric'
               }
               @if (main.state === 'NOW' && today.value()?.next; as next) {
                 <div class="min-w-0 flex-[0_1_260px] rounded-field bg-surface-2 px-4 py-3">
-                  <p class="text-xs font-medium text-ink-muted">Siguiente · {{ next.startTime }}</p>
+                  <p class="text-xs font-medium text-ink-muted">Siguiente · {{ clock(next.startTime) }}</p>
                   <p class="font-semibold text-ink-strong">{{ next.course.name }}</p>
                   <p class="text-xs text-ink-muted">{{ slotWhere(next) }}</p>
                 </div>
@@ -213,7 +209,7 @@ const longDate = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric'
                 <span
                   class="text-xs type-num"
                   [class]="slot.state === 'NOW' ? 'font-semibold text-primary' : 'text-ink-muted'"
-                  >{{ slot.startTime }}</span
+                  >{{ clock(slot.startTime) }}</span
                 >
                 <span class="flex items-center gap-1 text-sm font-medium text-ink-strong">
                   {{ slot.course.name }}
@@ -441,6 +437,7 @@ const longDate = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric'
   `,
 })
 export default class StudentHome {
+  protected readonly formats = inject(Formats);
   // ── HOM-001-S04: now / next, today's classes, upcoming and overdue work ──
   public today = httpResource<StudentToday>(() => '/api/v1/home/student/today');
   public work = httpResource<StudentWork>(() => '/api/v1/home/student/work');
@@ -461,7 +458,9 @@ export default class StudentHome {
     if (this.progress.isLoading()) return '…';
     const p = this.progress.value();
     if (!p || p.average.value === null) return '—';
-    return p.scale ? `${grade(p.average.value)} / ${grade(p.scale.maximum)}` : grade(p.average.value);
+    return p.scale
+      ? `${this.gradeText(p.average.value)} / ${this.gradeText(p.scale.maximum)}`
+      : this.gradeText(p.average.value);
   });
 
   public averageHelper = computed(() => {
@@ -471,13 +470,13 @@ export default class StudentHome {
     const { delta } = p.average;
     if (delta === null || !p.previousPeriod) return p.period.name;
     if (delta === 0) return `Igual que en ${p.previousPeriod.name}`;
-    return `${delta > 0 ? '+' : '−'}${grade(Math.abs(delta))} vs ${p.previousPeriod.name}`;
+    return `${delta > 0 ? '+' : '−'}${this.gradeText(Math.abs(delta))} vs ${p.previousPeriod.name}`;
   });
 
   public attendanceValue = computed(() => {
     if (this.progress.isLoading()) return '…';
     const rate = this.progress.value()?.attendance?.rate;
-    return rate === null || rate === undefined ? '—' : percent.format(rate);
+    return rate === null || rate === undefined ? '—' : this.formats.current().percent(rate, { maxFractionDigits: 0 });
   });
 
   public attendanceHelper = computed(() => {
@@ -505,9 +504,7 @@ export default class StudentHome {
     tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
     const tomorrowKey = tomorrow.toISOString().slice(0, 10);
     const dueTomorrow = items.filter(
-      (i) =>
-        i.status === 'PENDIENTE' &&
-        new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date(i.dueAt)) === tomorrowKey,
+      (i) => i.status === 'PENDIENTE' && isoDayIn(new Date(i.dueAt), tz) === tomorrowKey,
     ).length;
     return dueTomorrow > 0 ? `${dueTomorrow} vence${dueTomorrow === 1 ? '' : 'n'} mañana` : 'Próximas dos semanas';
   });
@@ -531,8 +528,20 @@ export default class StudentHome {
     return `${h.satisfactory} de ${h.total} en «Satisfactorio»${flagged ? ' · ' + flagged : ''}`;
   });
 
+  protected clock(time: string): string {
+    return this.formats.current().clock(time);
+  }
+
+  protected theTime(time: string): string {
+    return theTime(this.formats.current(), time);
+  }
+
+  protected atTime(time: string): string {
+    return atTime(this.formats.current(), time);
+  }
+
   gradeText(n: number): string {
-    return grade(n);
+    return oneDecimal(this.formats.current(), n);
   }
   /** The class in progress, else the next one today. */
   public highlight = computed(() => this.today.value()?.now ?? this.today.value()?.next ?? null);
@@ -545,7 +554,7 @@ export default class StudentHome {
   public headerSubtitle = computed(() => {
     const today = this.today.value();
     if (!today) return 'Lo más importante de tu semana académica.';
-    const date = capitalize(longDate.format(new Date(`${today.date}T00:00:00Z`)));
+    const date = capitalize(this.formats.current().fullDay(today.date));
     const parts = [today.classGroup ? `${date} · ${today.classGroup.name}` : date];
     const items = this.workItems();
     const overdue = items.filter((i) => i.status === 'VENCIDA').length;
@@ -572,28 +581,17 @@ export default class StudentHome {
   statusOf(item: StudentWorkItem) {
     const status = WORK_STATUS[item.status];
     return item.status === 'CALIFICADA' && item.score !== null
-      ? { ...status, label: `${status.label} · ${item.score.toFixed(1)}` }
+      ? { ...status, label: `${status.label} · ${this.gradeText(item.score)}` }
       : status;
   }
 
   dueLabel(item: StudentWorkItem): string {
     const timeZone = this.work.value()?.timezone ?? 'UTC';
-    const when = new Intl.DateTimeFormat('es', {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-      hour: 'numeric',
-      minute: '2-digit',
-      timeZone,
-    }).format(new Date(item.dueAt));
+    const when = this.formats.current().weekdayDateTime(item.dueAt, { timeZone });
     return item.status === 'VENCIDA' ? `venció ${when}` : `vence ${when}`;
   }
 }
 
 function plural(n: number, one: string, many: string) {
   return `${n} ${n === 1 ? one : many}`;
-}
-
-function capitalize(text: string) {
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }

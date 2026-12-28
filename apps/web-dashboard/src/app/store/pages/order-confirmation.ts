@@ -1,18 +1,12 @@
 import { SchoolContext } from '#/shared';
-import { Button, Card, CardBody, Icon } from '#/ui';
+import { Button, Card, CardBody, Icon, Formats } from '#/ui';
 import { Component, computed, inject, input } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { StoreApiService, StoreOrderDetail } from '../store-api.service';
 import { StoreTickets } from '../store-tickets';
-import {
-  deliveryText,
-  FAMILY_ACCOUNT_STATEMENT_LINK,
-  formatMoney,
-  orderForText,
-  PAYMENT_METHOD_LABEL,
-} from '../store-format';
+import { deliveryText, FAMILY_ACCOUNT_STATEMENT_LINK, orderForText, PAYMENT_METHOD_LABEL } from '../store-format';
 
 /**
  * STO-001-S16 FR .18 / STO-001-S08: what happens next, from how each order is delivered and how it is paid.
@@ -89,6 +83,7 @@ export function nextSteps(
   `,
 })
 export default class OrderConfirmation {
+  protected readonly formats = inject(Formats);
   /** `?ids=o1,o2`: the orders of the checkout (STO-001-S08: one per child). */
   readonly ids = input<string | undefined>();
   private readonly api = inject(StoreApiService);
@@ -111,9 +106,9 @@ export default class OrderConfirmation {
 
   protected methodLabel = (m: StoreOrderDetail['paymentMethod']) => PAYMENT_METHOD_LABEL[m] ?? m;
   protected forLabel = orderForText;
-  protected deliveryLabel = (o: StoreOrderDetail) => deliveryText(o);
+  protected deliveryLabel = (o: StoreOrderDetail) => deliveryText(o, this.formats.language());
 
-  protected formatPrice(price: unknown): string {
-    return formatMoney(price, this.school.currencyCode());
+  protected formatPrice(price: number | string): string {
+    return this.formats.current().money(price, this.school.currencyCode());
   }
 }

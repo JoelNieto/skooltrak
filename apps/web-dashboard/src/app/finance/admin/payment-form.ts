@@ -1,4 +1,4 @@
-import { Button, ModalFooter, Toast, UiCheckbox, UiField, UiInput, UiSelect } from '#/ui';
+import { Button, ModalFooter, Toast, UiCheckbox, UiField, UiInput, UiSelect, Formats } from '#/ui';
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -8,9 +8,7 @@ import {
   apiError,
   FinanceAccountDetail,
   localToday,
-  money,
   PaymentReceipt,
-  shortDate,
   suggestAllocation,
   toCents,
 } from '../finance.types';
@@ -126,6 +124,7 @@ interface OpenCharge {
   `,
 })
 export default class PaymentForm {
+  protected readonly formats = inject(Formats);
   readonly data = input.required<{ account: FinanceAccountDetail }>();
   readonly closeModal = output<void>();
 
@@ -188,11 +187,11 @@ export default class PaymentForm {
   }
 
   protected fmt(cents: number) {
-    return money(cents / 100, this.data().account.school.currencyCode);
+    return this.formats.current().money(cents / 100, this.data().account.school.currencyCode);
   }
 
   protected date(d: string) {
-    return shortDate(d);
+    return this.formats.current().date(d, { timeZone: 'UTC' });
   }
 
   async onSubmit(event: Event) {

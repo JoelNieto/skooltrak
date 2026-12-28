@@ -3,11 +3,14 @@
  * `store-format.ts` re-exports them and keeps what only the web needs.
  */
 
+import { FormatLanguage, formatsFor } from './formats';
+
 /** STO-001: a school's store; no store at all counts as `OFF`. */
 export type StoreStatus = 'OFF' | 'DRAFT' | 'OPEN' | 'PAUSED';
 
 /** "8 ene": the day a paused store comes back (STO-001-S02, FR .20). */
-export function reopenDay(reopensAt: string | Date): string {
+export function reopenDay(reopensAt: string | Date, language?: FormatLanguage): string {
+  if (language) return formatsFor(language).dayMonth(reopensAt);
   return new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' }).format(new Date(reopensAt)).replace('.', '');
 }
 
@@ -98,8 +101,17 @@ export type StoreDeliveryMethodValue = 'PICKUP' | 'CLASSROOM' | 'DIGITAL';
  * "Sáb 20 dic · 7:00 p. m.": the date and time of a digital product's event (STO-001-S10), in the school's time
  * zone when it is known, the browser's otherwise.
  */
-export function eventText(eventAt: string | Date | null | undefined, timeZone?: string | null): string {
+export function eventText(
+  eventAt: string | Date | null | undefined,
+  timeZone?: string | null,
+  language?: FormatLanguage,
+): string {
   if (!eventAt) return '';
+  if (language) {
+    const formats = formatsFor(language);
+    const on = formats.weekdayDate(eventAt, { timeZone }).replace(',', '');
+    return `${on.charAt(0).toUpperCase()}${on.slice(1)} · ${formats.time(eventAt, { timeZone })}`;
+  }
   const date = new Date(eventAt);
   const zone = timeZone ? { timeZone } : {};
   const day = new Intl.DateTimeFormat('es', { weekday: 'short', day: 'numeric', month: 'short', ...zone })
@@ -143,14 +155,17 @@ export function isInProgress(
 }
 
 /** "En su salón · 7°A" or "Retiro en la tienda": what the buyer reads for an order's delivery. */
-export function deliveryText(o: {
-  deliveryMethod?: StoreDeliveryMethodValue | null;
-  classGroupName?: string | null;
-  items?: { product?: { eventAt?: string | null } | null }[] | null;
-}): string {
+export function deliveryText(
+  o: {
+    deliveryMethod?: StoreDeliveryMethodValue | null;
+    classGroupName?: string | null;
+    items?: { product?: { eventAt?: string | null } | null }[] | null;
+  },
+  language?: FormatLanguage,
+): string {
   if (o.deliveryMethod === 'DIGITAL') {
     const at = (o.items ?? []).map((i) => i.product?.eventAt).find((e) => !!e);
-    return at ? `Digital · ${eventText(at)}` : 'Digital';
+    return at ? `Digital · ${eventText(at, null, language)}` : 'Digital';
   }
   if (o.deliveryMethod === 'CLASSROOM') return o.classGroupName ? `En su salón · ${o.classGroupName}` : 'En su salón';
   return 'Retiro en la tienda';

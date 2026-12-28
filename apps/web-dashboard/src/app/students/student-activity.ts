@@ -1,5 +1,4 @@
-import { Card, CardBody, EmptyState, Loader, UiPaginator, listState, tableQuery } from '#/ui';
-import { DatePipe } from '@angular/common';
+import { AppDatePipe, Card, CardBody, EmptyState, Loader, UiPaginator, listState, tableQuery } from '#/ui';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, input, output } from '@angular/core';
 import { toFetchQueryRecord } from '../core/fetch-query-params';
@@ -22,7 +21,7 @@ interface ActivityEntry {
  */
 @Component({
   selector: 'app-student-activity',
-  imports: [Card, CardBody, DatePipe, EmptyState, Loader, UiPaginator],
+  imports: [AppDatePipe, Card, CardBody, EmptyState, Loader, UiPaginator],
   template: `
     <div uiCard data-testid="student-activity">
       <div uiCardBody>
@@ -47,7 +46,7 @@ interface ActivityEntry {
                       <span class="font-medium">{{ label(entry.section) }}</span>
                     </span>
                     <time class="text-ink-subtle" [attr.datetime]="entry.createdAt">
-                      {{ entry.createdAt | date: 'dd/MM/yyyy HH:mm' }}
+                      {{ entry.createdAt | appDate: 'dateTime' }}
                     </time>
                   </li>
                 }

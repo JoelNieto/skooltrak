@@ -1,14 +1,16 @@
-import { Card, CardBody, PageHeader, Spinner, StatCard, UiTable } from '#/ui';
+import { Card, CardBody, PageHeader, Spinner, StatCard, UiTable, Formats } from '#/ui';
 import { HttpClient } from '@angular/common/http';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { courseAverage } from '@/shared';
 import { Router } from '@angular/router';
 import { ParentContext } from './parent-context.service';
+import { oneDecimal } from '../core/formatting';
 
 interface GradeRow {
   id: string;
   subject: string;
-  score: string;
+  /** Null without a scored grade; written when shown, so it follows the language. */
+  score: number | null;
   note: string;
 }
 
@@ -30,7 +32,7 @@ interface GradeRow {
       </div>
     } @else {
       <div class="grid gap-4 md:grid-cols-3">
-        <lib-stat-card label="Promedio" [value]="average()" helper="Último corte" />
+        <lib-stat-card label="Promedio" [value]="score(average())" helper="Último corte" />
         <lib-stat-card label="Materias" [value]="rows().length.toString()" helper="Cursos activos" />
         <lib-stat-card label="Escuela" [value]="child()!.schoolName" helper="Contexto del hijo" />
       </div>
@@ -56,7 +58,7 @@ interface GradeRow {
                   @for (item of rows(); track item.id) {
                     <tr>
                       <td>{{ item.subject }}</td>
-                      <td>{{ item.score }}</td>
+                      <td>{{ score(item.score) }}</td>
                       <td class="text-sm text-ink-muted">{{ item.note }}</td>
                     </tr>
                   } @empty {
@@ -74,6 +76,7 @@ interface GradeRow {
   `,
 })
 export default class ParentChildProgress implements OnInit {
+  protected readonly formats = inject(Formats);
   private http = inject(HttpClient);
   private router = inject(Router);
   private ctx = inject(ParentContext);
@@ -81,7 +84,11 @@ export default class ParentChildProgress implements OnInit {
   public child = this.ctx.selectedChild;
   public loading = signal(true);
   public rows = signal<GradeRow[]>([]);
-  public average = signal('—');
+  public average = signal<number | null>(null);
+
+  protected score(value: number | null): string {
+    return value === null ? '—' : oneDecimal(this.formats.current(), value);
+  }
 
   ngOnInit() {
     const selected = this.ctx.selectedChild();
@@ -114,15 +121,15 @@ export default class ParentChildProgress implements OnInit {
             rows.push({
               id: course.id,
               subject,
-              score: avg.toFixed(1),
+              score: avg,
               note,
             });
           } else {
-            rows.push({ id: course.id, subject, score: '—', note: '' });
+            rows.push({ id: course.id, subject, score: null, note: '' });
           }
         }
         this.rows.set(rows);
-        this.average.set(count > 0 ? (total / count).toFixed(1) : '—');
+        this.average.set(count > 0 ? total / count : null);
         this.loading.set(false);
       },
       error: () => {

@@ -1,3 +1,4 @@
+import { Formats, UI_TEXT } from '#/ui';
 import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { en } from './en';
@@ -61,6 +62,20 @@ describe('I18n', () => {
 
     expect(i18n.t('nav.home')).toBe('Inicio');
     expect(i18n.t('nav.courses')).toBe('Courses');
+  });
+
+  it('@FR-LOC-001.7 gives the shared components their texts and formats in the active language', async () => {
+    const t = TestBed.inject(UI_TEXT);
+    const formats = TestBed.inject(Formats);
+    expect(t('table.clearFilters')).toBe('Limpiar filtros');
+    expect(formats.current().date('2026-12-27')).toBe('27 dic 2026');
+
+    await i18n.load('en');
+    i18n.activate('en');
+
+    expect(t('table.clearFilters')).toBe('Clear filters');
+    expect(t('paginator.page', { page: 2 })).toBe('Page 2');
+    expect(formats.current().date('2026-12-27')).toBe('Dec 27, 2026');
   });
 
   it('inserts typed values as they are, braces included', () => {

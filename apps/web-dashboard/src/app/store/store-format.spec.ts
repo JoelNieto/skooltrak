@@ -3,7 +3,6 @@ import {
   buyerPaymentText,
   canPayOrder,
   isChargedToAccount,
-  formatMoney,
   isSoldOut,
   itemLineText,
   labelForText,
@@ -13,8 +12,10 @@ import {
   PAYMENT_STATUS_LABEL,
   stockLevel,
   ticketRefundText,
-  timeSince,
 } from './store-format';
+import { formatsFor } from '@/shared';
+
+const es = formatsFor('es');
 
 /** STO-001-S04: how orders read on the board and in Mis pedidos. */
 describe('store-format orders (STO-001-S04)', () => {
@@ -32,10 +33,10 @@ describe('store-format orders (STO-001-S04)', () => {
     expect(articlesText(1)).toBe('1 artículo');
     expect(articlesText(3)).toBe('3 artículos');
     const now = new Date('2026-12-10T15:00:00Z');
-    expect(timeSince('2026-12-10T14:59:40Z', now)).toBe('hace un momento');
-    expect(timeSince('2026-12-10T14:30:00Z', now)).toBe('hace 30 min');
-    expect(timeSince('2026-12-10T13:00:00Z', now)).toBe('hace 2 h');
-    expect(timeSince('2026-12-07T15:00:00Z', now)).toBe('hace 3 d');
+    expect(es.ago('2026-12-10T14:59:40Z', now)).toBe('hace un momento');
+    expect(es.ago('2026-12-10T14:30:00Z', now)).toBe('hace 30 min');
+    expect(es.ago('2026-12-10T13:00:00Z', now)).toBe('hace 2 h');
+    expect(es.ago('2026-12-07T15:00:00Z', now)).toBe('hace 3 días');
   });
 });
 
@@ -114,19 +115,19 @@ describe('store-format printing (STO-001-S18)', () => {
 describe('ticketRefundText (STO-001-S20)', () => {
   const base = { total: 10, currencyCode: 'USD' };
   it('card, paid: the total goes back to the card', () => {
-    expect(ticketRefundText({ ...base, paymentMethod: 'CARD', paymentStatus: 'PAID' })).toBe(`Devolvemos ${formatMoney(10, 'USD')} a la tarjeta.`);
+    expect(ticketRefundText({ ...base, paymentMethod: 'CARD', paymentStatus: 'PAID' }, es)).toBe(`Devolvemos ${es.money(10, 'USD')} a la tarjeta.`);
   });
   it('family account, unpaid charge: it is removed', () => {
-    expect(ticketRefundText({ ...base, paymentMethod: 'FAMILY_ACCOUNT', paymentStatus: 'PENDING', chargePaidAmount: 0 })).toBe(
+    expect(ticketRefundText({ ...base, paymentMethod: 'FAMILY_ACCOUNT', paymentStatus: 'PENDING', chargePaidAmount: 0 }, es)).toBe(
       'Quitamos el cargo de la cuenta familiar.',
     );
   });
   it('family account, paid in full or in part: what was paid becomes saldo a favor', () => {
-    expect(ticketRefundText({ ...base, paymentMethod: 'FAMILY_ACCOUNT', paymentStatus: 'PAID', chargePaidAmount: 10 })).toBe(
-      `${formatMoney(10, 'USD')} quedan como saldo a favor en la cuenta familiar.`,
+    expect(ticketRefundText({ ...base, paymentMethod: 'FAMILY_ACCOUNT', paymentStatus: 'PAID', chargePaidAmount: 10 }, es)).toBe(
+      `${es.money(10, 'USD')} quedan como saldo a favor en la cuenta familiar.`,
     );
-    expect(ticketRefundText({ ...base, paymentMethod: 'FAMILY_ACCOUNT', paymentStatus: 'PENDING', chargePaidAmount: 4 })).toBe(
-      `${formatMoney(4, 'USD')} quedan como saldo a favor en la cuenta familiar.`,
+    expect(ticketRefundText({ ...base, paymentMethod: 'FAMILY_ACCOUNT', paymentStatus: 'PENDING', chargePaidAmount: 4 }, es)).toBe(
+      `${es.money(4, 'USD')} quedan como saldo a favor en la cuenta familiar.`,
     );
   });
 });

@@ -1,10 +1,10 @@
-import { Alert, Button, Card, Loader, PageHeader, UiField, UiInput, UiNum, UiTable } from '#/ui';
+import { Alert, Button, Card, Loader, PageHeader, UiField, UiInput, UiNum, UiTable, Formats } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { CARD_BRAND_LABEL, cardBrand, cardDigits, expired, formatCardNumber, luhnValid, parseExpiry, TEST_CARDS } from '../finance/card';
-import { apiError, FinanceAccountDetail, localToday, money, PaymentReceipt, shortDate, toCents } from '../finance/finance.types';
+import { apiError, FinanceAccountDetail, localToday, PaymentReceipt, toCents } from '../finance/finance.types';
 
 interface CheckoutResult {
   status: 'COMPLETED' | 'DECLINED';
@@ -137,6 +137,7 @@ interface CheckoutResult {
   `,
 })
 export default class ParentPay {
+  protected readonly formats = inject(Formats);
   /** `?account=` */
   readonly account = input<string>();
   /** `?charges=a,b` */
@@ -175,7 +176,7 @@ export default class ParentPay {
     if (rows.some((r) => !((amounts.get(r.id) ?? 0) > 0))) return 'Cada monto debe ser mayor que cero';
     if (rows.some((r) => (amounts.get(r.id) ?? 0) > r.outstandingCents)) return 'Un monto supera lo que debe el cargo';
     if (rows.filter((r) => (amounts.get(r.id) ?? 0) < r.outstandingCents).length > 1) return 'Solo un cargo puede pagarse en parte';
-    if (this.totalCents() < 100) return 'El pago mínimo en línea es 1.00';
+    if (this.totalCents() < 100) return `El pago mínimo en línea es ${this.formats.current().money(1, this.payAccount()?.school.currencyCode)}`;
     return null;
   });
 
@@ -202,11 +203,11 @@ export default class ParentPay {
   }
 
   protected fmt(amount: number) {
-    return money(amount, this.payAccount()?.school.currencyCode);
+    return this.formats.current().money(amount, this.payAccount()?.school.currencyCode);
   }
 
   protected date(d: string) {
-    return shortDate(d);
+    return this.formats.current().date(d, { timeZone: 'UTC' });
   }
 
   async submit(event: Event) {

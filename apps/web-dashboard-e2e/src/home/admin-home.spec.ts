@@ -72,7 +72,7 @@ test.describe('Admin home', () => {
     await expect(row(page, `El ${data.period.name} cierra en`)).toContainText(/Cierra \d+ \w+/);
 
     const missed = row(page, /clases? sin asistencia/);
-    await expect(missed).toContainText(/Desde \d{1,2}:\d{2}/);
+    await expect(missed).toContainText(/Desde \d{1,2}:\d{2}\s[ap]\.\sm\./);
     await expect(missed.getByRole('link', { name: 'Revisar' })).toHaveAttribute('href', '/admin/attendance-reporting');
 
     const charges = row(page, /cargos? vencidos?/);
@@ -151,8 +151,8 @@ test.describe('Admin home', () => {
     await expect(section.locator('ui-day-track')).toBeVisible();
     const blocks = section.getByRole('list', { name: 'Bloques de la jornada' }).getByRole('listitem');
     await expect(blocks).toHaveCount(2);
-    await expect(blocks.nth(0)).toHaveText(/^Bloque 1, 0:00 a 0:30, /);
-    await expect(blocks.nth(1)).toHaveText(/^Bloque 2, 23:30 a 23:59, /);
+    await expect(blocks.nth(0)).toHaveText(/^Bloque 1, 12:00\sa\.\sm\. a 12:30\sa\.\sm\., /);
+    await expect(blocks.nth(1)).toHaveText(/^Bloque 2, 11:30\sp\.\sm\. a 11:59\sp\.\sm\., /);
     await expect(section.getByText(/^\d+ de \d+ clases con asistencia$/)).toBeVisible();
     await expect(section.getByText(/ausentes?$/)).toBeVisible();
     await expect(section.getByText(/tardanzas?$/)).toBeVisible();
@@ -171,9 +171,9 @@ test.describe('Admin home', () => {
     await expect(section.getByText('9 de 12 clases con asistencia')).toBeVisible();
     await expect(section.getByText('12 ausentes')).toBeVisible();
     await expect(section.getByText('5 tardanzas')).toBeVisible();
-    await expect(section.getByText('Bloque 3 en curso, termina 10:51')).toBeVisible();
+    await expect(section.getByText('Bloque 3 en curso, termina 10:51 a. m.')).toBeVisible();
     await expect(section.locator('[data-runner]')).toBeVisible();
-    await expect(section.getByRole('listitem').filter({ hasText: /^Bloque 2, 8:45 a 9:30/ })).toHaveText(/2 clases sin asistencia/);
+    await expect(section.getByRole('listitem').filter({ hasText: /^Bloque 2, 8:45\sa\.\sm\. a 9:30\sa\.\sm\./ })).toHaveText(/2 clases sin asistencia/);
 
     // A minute later block 3 has ended: no block in progress.
     await page.clock.fastForward(61_000);
@@ -202,7 +202,7 @@ test.describe('Admin home', () => {
 
     failing = false;
     await jornada(page).getByRole('button', { name: 'Reintentar' }).click();
-    await expect(jornada(page).getByText('Bloque 3 en curso, termina 10:51')).toBeVisible();
+    await expect(jornada(page).getByText('Bloque 3 en curso, termina 10:51 a. m.')).toBeVisible();
   });
 
   test('admin endpoints need VIEW_SCHOOL_DASHBOARD and a school of the org @FR-HOM-001.31', async ({ page, request, browser }) => {

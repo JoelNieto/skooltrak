@@ -1,3 +1,4 @@
+import { FormatLanguage, formatsFor } from './formats';
 import { formatMoney } from './store-format';
 
 /**
@@ -157,10 +158,11 @@ export function workStatusOf(item: Pick<HomeWorkItem, 'status' | 'score'>): { la
     : status;
 }
 
-export function workDueLabel(item: Pick<HomeWorkItem, 'status' | 'dueAt'>): string {
-  const when = new Intl.DateTimeFormat('es', { weekday: 'short', day: 'numeric', month: 'short' }).format(
-    new Date(item.dueAt),
-  );
+export function workDueLabel(item: Pick<HomeWorkItem, 'status' | 'dueAt'>, language?: FormatLanguage): string {
+  // `language` writes the date only; the words around it are translated with their screen.
+  const when = language
+    ? formatsFor(language).weekdayDate(item.dueAt)
+    : new Intl.DateTimeFormat('es', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(item.dueAt));
   return item.status === 'VENCIDA' ? `venció ${when}` : `vence ${when}`;
 }
 
@@ -181,11 +183,16 @@ export function averageKpi(kpis: ParentKpiValues): { value: string; helper: stri
   return { value, helper };
 }
 
-export function attendanceKpi(kpis: ParentKpiValues): { value: string; helper: string } {
+export function attendanceKpi(kpis: ParentKpiValues, language?: FormatLanguage): { value: string; helper: string } {
   const a = kpis.attendance;
   if (!a) return { value: '—', helper: 'Sin periodo activo' };
   return {
-    value: a.rate === null ? '—' : percent.format(a.rate),
+    value:
+      a.rate === null
+        ? '—'
+        : language
+          ? formatsFor(language).percent(a.rate, { maxFractionDigits: 0 })
+          : percent.format(a.rate),
     helper: `${pluralEs(a.absences, 'ausencia', 'ausencias')} · ${pluralEs(a.late, 'tardanza', 'tardanzas')}`,
   };
 }
@@ -197,10 +204,15 @@ export function pendingKpi(kpis: ParentKpiValues): { value: string; helper: stri
 }
 
 /** Null when the guardian may not see finances (BR-HOM-001.16). */
-export function balanceKpi(kpis: ParentKpiValues, currency: string): { value: string; helper: string } | null {
+export function balanceKpi(
+  kpis: ParentKpiValues,
+  currency: string,
+  language?: FormatLanguage,
+): { value: string; helper: string } | null {
   const b = kpis.balance;
   if (!b) return null;
+  const money = (amount: number) => (language ? formatsFor(language).money(amount, currency) : formatMoney(amount, currency));
   const helper =
-    b.overdue > 0 ? `${formatMoney(b.overdue, currency)} vencido` : b.amount > 0 ? 'Sin pagos vencidos' : 'Al día con los pagos';
-  return { value: formatMoney(b.amount, currency), helper };
+    b.overdue > 0 ? `${money(b.overdue)} vencido` : b.amount > 0 ? 'Sin pagos vencidos' : 'Al día con los pagos';
+  return { value: money(b.amount), helper };
 }

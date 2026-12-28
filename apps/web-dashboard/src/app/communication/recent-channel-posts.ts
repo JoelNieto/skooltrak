@@ -1,4 +1,4 @@
-import { Badge, Button, Card, CardBody, ChannelTile, EmptyState, Icon, Meter, Skeleton, Spinner } from '#/ui';
+import { Badge, Button, Card, CardBody, ChannelTile, EmptyState, Icon, Meter, Skeleton, Spinner, Formats } from '#/ui';
 import { RecentChannelPost, whenText } from '@/shared';
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
@@ -55,7 +55,7 @@ const WAITING_WINDOW_MS = 30 * DAY_MS;
           } @else if (!managerItems().length) {
             <lib-empty-state title="Todavía no hay publicaciones en tus canales" description="Las publicaciones de tus canales aparecerán aquí." icon="megaphone" />
           } @else {
-            <ul class="mt-2 grid gap-1" aria-label="Últimas publicaciones">
+            <ul class="mt-2 grid grid-cols-1 gap-1" aria-label="Últimas publicaciones">
               @for (p of managerItems(); track p.id) {
                 <li>
                   <a
@@ -146,7 +146,7 @@ const WAITING_WINDOW_MS = 30 * DAY_MS;
               </article>
             }
             @if (rest().length) {
-              <ul class="mt-2 grid gap-1" aria-label="Últimos avisos">
+              <ul class="mt-2 grid grid-cols-1 gap-1" aria-label="Últimos avisos">
                 @for (p of rest(); track p.id) {
                   <li>
                     <a
@@ -178,6 +178,7 @@ const WAITING_WINDOW_MS = 30 * DAY_MS;
   `,
 })
 export class RecentChannelPosts {
+  protected readonly formats = inject(Formats);
   readonly #api = inject(CommunicationApi);
 
   readonly variant = input<'member' | 'manager'>('member');
@@ -225,7 +226,7 @@ export class RecentChannelPosts {
   });
 
   protected when(iso: string): string {
-    return whenText(iso);
+    return whenText(iso, new Date(), this.formats.language());
   }
 
   async confirm(post: RecentChannelPost) {

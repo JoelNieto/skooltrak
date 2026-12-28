@@ -74,10 +74,10 @@ describe('OrderConfirmation (STO-001-S16)', () => {
     const el = fixture.nativeElement as HTMLElement;
     const rows = Array.from(el.querySelectorAll('[data-testid="order-row"]')).map((r) => r.textContent?.replace(/\s+/g, ' ').trim());
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toContain('T-0012 · Para Ana · En su salón · 7°A E2E · USD 20.00');
-    expect(rows[1]).toContain('T-0013 · Para Beto · Retiro en la tienda · USD 5.00');
+    expect(rows[0]).toContain('T-0012 · Para Ana · En su salón · 7°A E2E · $20.00');
+    expect(rows[1]).toContain('T-0013 · Para Beto · Retiro en la tienda · $5.00');
     expect(el.textContent).toContain('¡Pedido recibido!');
-    expect(el.querySelector('[data-testid="order-total"]')?.textContent?.replace(/\s+/g, ' ')).toContain('USD 25.00');
+    expect(el.querySelector('[data-testid="order-total"]')?.textContent?.replace(/\s+/g, ' ')).toContain('$25.00');
     expect(el.querySelector('[data-testid="order-method"]')?.textContent).toContain('Tarjeta');
     const steps = el.querySelector('[data-testid="next-steps"]')?.textContent ?? '';
     expect(steps).toContain('Lo entregamos en su salón cuando esté listo.');

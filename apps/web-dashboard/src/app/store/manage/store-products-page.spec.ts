@@ -150,7 +150,7 @@ describe('StoreProductsPage (STO-001-S05)', () => {
   it('shows the price, Sin precio at 0, and the stock of each size with its word', async () => {
     const f = await render();
     const polo = row(f, 'Polo E2E');
-    expect(text(polo.querySelector('[data-testid="product-price"]'))).toBe('USD 12.50');
+    expect(text(polo.querySelector('[data-testid="product-price"]'))).toBe('$12.50');
     expect(qa({ nativeElement: polo as HTMLElement }, 'stock-chip').map((c) => text(c))).toEqual([
       'M · 3 · Poco inventario',
       'L · 12',

@@ -1,4 +1,5 @@
 import {
+  AppDatePipe,
   Alert,
   Badge,
   Button,
@@ -13,7 +14,6 @@ import {
   UiInput,
 } from '#/ui';
 import { DirectReport, DirectReview } from '@/shared';
-import { DatePipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -32,12 +32,12 @@ const API = '/api/v1/communication';
   selector: 'app-direct-reports',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    AppDatePipe,
     Alert,
     Badge,
     Button,
     Card,
     CardBody,
-    DatePipe,
     EmptyState,
     FormsModule,
     Icon,
@@ -90,7 +90,7 @@ const API = '/api/v1/communication';
                     }
                     <span class="block truncate text-sm text-ink">{{ r.reason }}</span>
                     <span class="block text-xs text-ink-muted">
-                      Reportó {{ r.reportedBy.name }} · {{ r.createdAt | date: 'short' }}
+                      Reportó {{ r.reportedBy.name }} · {{ r.createdAt | appDate: 'dateTime' }}
                     </span>
                   </a>
                 </li>
@@ -140,7 +140,7 @@ const API = '/api/v1/communication';
                   [body]="m.body"
                   [mentions]="m.mentions"
                   [senderName]="m.sender?.name ?? '—'"
-                  [sentAt]="(m.createdAt | date: 'short') ?? ''"
+                  [sentAt]="m.createdAt | appDate: 'dateTime'"
                   [mine]="m.sender?.id === c.staff.id"
                 />
               } @empty {
@@ -154,11 +154,13 @@ const API = '/api/v1/communication';
                 @for (r of c.reports; track r.id) {
                   <li class="rounded-box border border-line p-3">
                     <p class="text-sm text-ink-strong">{{ r.reason }}</p>
-                    <p class="text-xs text-ink-muted">{{ r.reportedBy.name }} · {{ r.createdAt | date: 'short' }}</p>
+                    <p class="text-xs text-ink-muted">
+                      {{ r.reportedBy.name }} · {{ r.createdAt | appDate: 'dateTime' }}
+                    </p>
                     @if (r.resolvedAt) {
                       <p class="mt-2 text-sm text-ink">
                         <span uiBadge size="sm">Resuelto</span>
-                        {{ r.resolution }} — {{ r.resolvedBy?.name }}, {{ r.resolvedAt | date: 'short' }}
+                        {{ r.resolution }} — {{ r.resolvedBy?.name }}, {{ r.resolvedAt | appDate: 'dateTime' }}
                       </p>
                     } @else {
                       <form
@@ -197,7 +199,7 @@ const API = '/api/v1/communication';
               <h3 id="access-title" class="mb-2 text-sm font-semibold text-ink-strong">Accesos registrados</h3>
               <ul class="grid gap-1 text-sm text-ink-muted">
                 @for (a of c.accesses; track $index) {
-                  <li>{{ a.admin.name }} · {{ a.accessedAt | date: 'short' }}</li>
+                  <li>{{ a.admin.name }} · {{ a.accessedAt | appDate: 'dateTime' }}</li>
                 }
               </ul>
             </section>

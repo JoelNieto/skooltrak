@@ -1,7 +1,18 @@
-import { Avatar, Badge, Breadcrumbs, Button, Card, CardBody, EmptyState, Icon, Loader } from '#/ui';
-import { DatePipe } from '@angular/common';
+import {
+  AppDatePipe,
+  Avatar,
+  Badge,
+  Breadcrumbs,
+  Button,
+  Card,
+  CardBody,
+  EmptyState,
+  Icon,
+  Loader,
+  Formats,
+} from '#/ui';
 import { httpResource } from '@angular/common/http';
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, computed, input, signal, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { hiddenSectionsMessage } from '../core/hidden-sections';
 import { PersonPhoto } from '../core/person-photo';
@@ -40,7 +51,7 @@ const NO_SECTIONS: TeacherSections = { photo: 'view', private: 'none', birthday:
  */
 @Component({
   selector: 'app-teacher',
-  imports: [Avatar, Badge, Breadcrumbs, Button, Card, CardBody, DatePipe, EmptyState, Icon, Loader, PersonPhoto, ProfilePhotoEditor, RouterLink, TeacherStats],
+  imports: [AppDatePipe, Avatar, Badge, Breadcrumbs, Button, Card, CardBody, EmptyState, Icon, Loader, PersonPhoto, ProfilePhotoEditor, RouterLink, TeacherStats],
   template: `@defer {
       @if (teacherResource.hasValue() && teacherResource.value()?.id) {
         @let teacher = teacherResource.value()!;
@@ -258,7 +269,7 @@ const NO_SECTIONS: TeacherSections = { photo: 'view', private: 'none', birthday:
                         </div>
                         <div class="grid gap-1 py-3">
                           <dt class="text-ink-muted">Fecha de nacimiento</dt>
-                          <dd class="text-ink">{{ teacher.private?.birthDate | date: 'dd/MM/yyyy' }}</dd>
+                          <dd class="text-ink">{{ teacher.private?.birthDate | appDate: 'date' : 'UTC' }}</dd>
                         </div>
                         <div class="grid gap-1 py-3">
                           <dt class="text-ink-muted">Teléfono</dt>
@@ -333,6 +344,7 @@ const NO_SECTIONS: TeacherSections = { photo: 'view', private: 'none', birthday:
     }`,
 })
 export default class Teacher {
+  protected readonly formats = inject(Formats);
   public id = input<string>();
   /** *Ver como familia* (`/profile/teacher/preview`, PPL-003-S04): the server's family view of the caller's own profile. Set by the route's `data`. */
   public preview = input(false);
@@ -396,7 +408,7 @@ export default class Teacher {
   }
 
   metaOf(row: TeacherCourseRow) {
-    return courseMeta(row);
+    return courseMeta(row, this.formats.current());
   }
 
   groupMetaOf(group: { studentCount: number | null }) {
@@ -412,7 +424,7 @@ export default class Teacher {
   }
 
   hiredAtOf(teacher: TeacherProfile) {
-    return hiredAtText(teacher.hiredAt);
+    return hiredAtText(teacher.hiredAt, this.formats.current());
   }
 
   educationOf(row: TeacherEducationRow) {
@@ -421,7 +433,7 @@ export default class Teacher {
 
   /** *"14 de marzo"*: the day and month a colleague's teacher chose to share. */
   birthdayText(birthday: { day: number; month: number }): string {
-    return formatBirthday(birthday);
+    return formatBirthday(birthday, this.formats.current());
   }
 
   /** "N datos no se muestran a tu rol." under the header card; empty when nothing is hidden. */

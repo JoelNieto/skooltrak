@@ -1,5 +1,6 @@
 import { APIRequestContext, Browser, expect, Page, test } from '@playwright/test';
 import { data, E2E_PASSWORD, personas, storageStatePath } from '../support/fixtures';
+import { openManagerStore } from '../support/store-link';
 
 /**
  * STO-001-S13 — Resumen: a manager lands on it, reads the tiles, moves the oldest open order on, sees the sizes
@@ -123,7 +124,7 @@ test.describe('Resumen of Colegio E2E', () => {
   test('Sofía lands on it and reads the four tiles @FR-STO-001.9', async ({ browser }) => {
     await asSofia(browser, async (page) => {
       await page.goto('/home');
-      await page.getByRole('navigation').getByRole('link', { name: /^Tienda/ }).click();
+      await openManagerStore(page);
       await expect(page).toHaveURL(/\/store\/manage\/[^/]+\/resumen$/);
       await expect(page.getByRole('heading', { name: 'Resumen', level: 1 })).toBeVisible();
 
@@ -144,7 +145,7 @@ test.describe('Resumen of Colegio E2E', () => {
   test('the oldest open orders come oldest first; moving T-0001 on keeps Por preparar at 3 @FR-STO-001.9', async ({ browser }) => {
     await asSofia(browser, async (page) => {
       await page.goto('/home');
-      await page.getByRole('navigation').getByRole('link', { name: /^Tienda/ }).click();
+      await openManagerStore(page);
       const rows = page.getByTestId('oldest-row');
       await expect(rows).toHaveCount(4);
       await expect(rows.nth(0)).toContainText(label(data.store.openOrder.number));
@@ -174,7 +175,7 @@ test.describe('Resumen of Colegio E2E', () => {
   }) => {
     await asSofia(browser, async (page) => {
       await page.goto('/home');
-      await page.getByRole('navigation').getByRole('link', { name: /^Tienda/ }).click();
+      await openManagerStore(page);
       const rows = page.getByTestId('low-row');
       await expect(rows).toHaveCount(2);
       await expect(rows.nth(0)).toContainText(`${gorra.name} · ${gorra.size}`);
@@ -191,7 +192,7 @@ test.describe('Resumen of Colegio E2E', () => {
   test('Más vendidos lists Polo E2E first with this month\'s units @FR-STO-001.9', async ({ browser }) => {
     await asSofia(browser, async (page) => {
       await page.goto('/home');
-      await page.getByRole('navigation').getByRole('link', { name: /^Tienda/ }).click();
+      await openManagerStore(page);
       const rows = page.getByTestId('best-row');
       await expect(rows).toHaveCount(1);
       await expect(rows.first()).toContainText(product.name);

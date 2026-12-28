@@ -1,4 +1,5 @@
 import {
+  AppDatePipe,
   Badge,
   StatusTone,
   Breadcrumbs,
@@ -23,7 +24,6 @@ import {
   listState,
   tableQuery,
 } from '#/ui';
-import { DatePipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -61,10 +61,10 @@ type StudentRow = {
 
 @Component({
   imports: [
+    AppDatePipe,
     Badge,
     Breadcrumbs,
     Button,
-    DatePipe,
     Icon,
     RouterLink,
     UiPaginator,
@@ -162,7 +162,7 @@ type StudentRow = {
                       <span class="text-ink-subtle">-</span>
                     }
                   </td>
-                  <td>{{ student.createdAt | date: 'short' }}</td>
+                  <td>{{ student.createdAt | appDate: 'dateTime' }}</td>
                   <td>
                     <ui-row-actions
                       [actions]="rowActions(student)"

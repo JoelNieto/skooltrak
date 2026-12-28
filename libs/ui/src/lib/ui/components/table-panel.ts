@@ -1,8 +1,9 @@
-import { afterRenderEffect, Component, computed, input, untracked } from '@angular/core';
+import { afterRenderEffect, Component, computed, input, untracked, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { TableFilters, TableQuery } from '../services/table-query';
 import { Button } from './button';
 import { Icon } from './icon';
+import { UI_TEXT } from '../i18n/ui-i18n';
 
 /** A page number, or a gap in a long run of pages. */
 export type UiPageItem = number | 'gap';
@@ -42,7 +43,7 @@ let nextId = 0;
   },
   template: `
     <label class="ui-paginator-size">
-      <span>Filas por página</span>
+      <span>{{ t('paginator.rowsPerPage') }}</span>
       <select
         class="select select-sm ui-control"
         [ngModel]="query().pageSize()"
@@ -54,16 +55,17 @@ let nextId = 0;
       </select>
     </label>
     <p class="ui-paginator-range" [id]="rangeId" aria-live="polite">
-      <span class="type-num">{{ first() }}–{{ last() }}</span> de <span class="type-num">{{ total() }}</span>
+      <span class="type-num">{{ first() }}–{{ last() }}</span> {{ t('paginator.of') }}
+      <span class="type-num">{{ total() }}</span>
     </p>
-    <nav class="ui-paginator-pages" [attr.aria-label]="label()">
+    <nav class="ui-paginator-pages" [attr.aria-label]="label() ?? t('paginator.label')">
       <button
         uiButton
         variant="ghost"
         size="sm"
         iconOnly
         type="button"
-        aria-label="Página anterior"
+        [attr.aria-label]="t('paginator.previous')"
         [disabled]="page() <= 1"
         (click)="go(page() - 1)"
       >
@@ -81,7 +83,7 @@ let nextId = 0;
             class="type-num"
             [variant]="item === page() ? 'primary' : 'ghost'"
             [attr.aria-current]="item === page() ? 'page' : null"
-            [attr.aria-label]="'Página ' + item"
+            [attr.aria-label]="t('paginator.page', { page: item })"
             (click)="go(item)"
           >
             {{ item }}
@@ -94,7 +96,7 @@ let nextId = 0;
         size="sm"
         iconOnly
         type="button"
-        aria-label="Página siguiente"
+        [attr.aria-label]="t('paginator.next')"
         [disabled]="page() >= pages()"
         (click)="go(page() + 1)"
       >
@@ -107,7 +109,8 @@ export class UiPaginator {
   readonly query = input.required<TableQuery<TableFilters>>();
   /** Rows on every page (after search and filters). */
   readonly total = input.required<number>();
-  readonly label = input('Paginación');
+  readonly label = input<string>();
+  protected readonly t = inject(UI_TEXT);
 
   protected readonly rangeId = `ui-paginator-range-${nextId++}`;
   protected readonly page = computed(() => this.query().page());

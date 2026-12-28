@@ -6,6 +6,9 @@ import { provideRouter, Router } from '@angular/router';
 import Auth from '../auth/auth';
 import Channels from './channels';
 import { audienceText, closesText, filterCounts, groupChannels, matchesSearch, metaText, replyRuleText, whenText } from './channels-model';
+import { formatsFor } from '@/shared';
+
+const es = formatsFor('es');
 
 const HOUR = 60 * 60 * 1000;
 const ago = (hours: number) => new Date(Date.now() - hours * HOUR).toISOString();
@@ -542,14 +545,14 @@ describe('channels model', () => {
 
   it('writes times and closing dates', () => {
     const now = new Date(2026, 11, 8, 15, 0);
-    expect(whenText(new Date(2026, 11, 8, 9, 10).toISOString(), now)).toMatch(/^Hoy, 9:10/);
-    expect(whenText(new Date(2026, 11, 7, 19, 40).toISOString(), now)).toBe('Ayer');
-    expect(whenText(new Date(2026, 11, 4, 10, 0).toISOString(), now)).toBe('Vie 4 dic');
-    expect(whenText(new Date(2026, 10, 1, 10, 0).toISOString(), now)).toBe('1 nov');
-    expect(whenText(new Date(2025, 10, 1, 10, 0).toISOString(), now)).toBe('1 nov 2025');
-    expect(whenText(null, now)).toBe('');
-    expect(closesText(ch({ scope: 'ASSIGNMENT', closesAt: new Date(2026, 11, 15, 12).toISOString() }))).toBe('Cierra el 15 dic');
-    expect(closesText(ch({ scope: 'ASSIGNMENT', closesAt: new Date(2026, 11, 15, 12).toISOString(), archived: true }))).toBeNull();
-    expect(closesText(ch({ scope: 'COURSE' }))).toBeNull();
+    expect(whenText(new Date(2026, 11, 8, 9, 10).toISOString(), es, now)).toMatch(/^Hoy, 9:10\u00a0a\.\u00a0m\.$/);
+    expect(whenText(new Date(2026, 11, 7, 19, 40).toISOString(), es, now)).toBe('Ayer');
+    expect(whenText(new Date(2026, 11, 4, 10, 0).toISOString(), es, now)).toBe('Vie 4 dic');
+    expect(whenText(new Date(2026, 10, 1, 10, 0).toISOString(), es, now)).toBe('1 nov');
+    expect(whenText(new Date(2025, 10, 1, 10, 0).toISOString(), es, now)).toBe('1 nov 2025');
+    expect(whenText(null, es, now)).toBe('');
+    expect(closesText(ch({ scope: 'ASSIGNMENT', closesAt: new Date(2026, 11, 15, 12).toISOString() }), es)).toBe('Cierra el 15 dic');
+    expect(closesText(ch({ scope: 'ASSIGNMENT', closesAt: new Date(2026, 11, 15, 12).toISOString(), archived: true }), es)).toBeNull();
+    expect(closesText(ch({ scope: 'COURSE' }), es)).toBeNull();
   });
 });

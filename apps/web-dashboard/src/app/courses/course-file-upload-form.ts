@@ -1,8 +1,9 @@
-import { Button, ModalFooter, Toast, UiField, UiSelect } from '#/ui';
+import { Button, ModalFooter, Toast, UiField, UiSelect, Formats } from '#/ui';
 import { HttpClient } from '@angular/common/http';
 import { Component, inject, input, output, signal } from '@angular/core';
 import { form, FormField, required } from '@angular/forms/signals';
 import { from, switchMap } from 'rxjs';
+import { fileSize } from '../core/formatting';
 
 type UploadResult = { created: boolean };
 
@@ -31,6 +32,7 @@ type UploadResult = { created: boolean };
   </form>`,
 })
 export default class CourseFileUploadForm {
+  protected readonly formats = inject(Formats);
   public data = input.required<{ courseId: string }>();
   public closeModal = output<UploadResult | undefined>();
   private http = inject(HttpClient);
@@ -118,13 +120,6 @@ export default class CourseFileUploadForm {
   }
 
   formatBytes(bytes: number) {
-    if (bytes === 0) {
-      return '0 B';
-    }
-    const k = 1024;
-    const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    const value = bytes / Math.pow(k, i);
-    return `${value.toFixed(value >= 10 || i === 0 ? 0 : 1)} ${sizes[i]}`;
+    return fileSize(this.formats.current(), bytes);
   }
 }

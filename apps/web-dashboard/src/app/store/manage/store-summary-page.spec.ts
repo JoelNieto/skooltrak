@@ -1,6 +1,8 @@
-import { Modal, Toast } from '#/ui';
+import { Modal, Toast, UI_LANGUAGE } from '#/ui';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
+import { FormatLanguage } from '@/shared';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { StoreSummary } from '../store-api.service';
@@ -64,6 +66,7 @@ describe('StoreSummaryPage (STO-001-S13)', () => {
   });
   const settings = { schoolId: 's1', schoolName: 'Colegio E2E', slug: 'colegio-e2e', status: 'OPEN' };
   const toast = { showSuccess: vi.fn(), showError: vi.fn() };
+  const language = signal<FormatLanguage>('es');
   let http: HttpTestingController;
   let navigate: ReturnType<typeof vi.spyOn>;
 
@@ -75,6 +78,7 @@ describe('StoreSummaryPage (STO-001-S13)', () => {
         provideRouter([]),
         { provide: Modal, useValue: { open: vi.fn() } },
         { provide: Toast, useValue: toast },
+        { provide: UI_LANGUAGE, useValue: language },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -106,6 +110,7 @@ describe('StoreSummaryPage (STO-001-S13)', () => {
     Array.from(f.nativeElement.querySelectorAll(`[data-testid="${id}"]`));
 
   afterEach(() => {
+    language.set('es');
     http.verify();
     vi.clearAllMocks();
   });
@@ -242,7 +247,24 @@ describe('StoreSummaryPage (STO-001-S13)', () => {
 
   it('lists the best sellers with units and amount', async () => {
     const f = await render();
-    expect(text(q(f, 'best-row'))).toBe('Polo E2E 4 unidades USD 100.00');
+    expect(text(q(f, 'best-row'))).toBe('Polo E2E 4 unidades $100.00');
+  });
+
+  it('writes how long ago each order came in the language of the moment, without a new component @FR-LOC-001.7', async () => {
+    const f = await render();
+    const page = () => text(f.nativeElement);
+    expect(page()).toContain('hace 3 días');
+    expect(page()).toContain('hace 1 día');
+
+    language.set('en');
+    await settle(f);
+    expect(page()).toContain('3 days ago');
+    expect(page()).toContain('1 day ago');
+    expect(page()).not.toContain('hace');
+
+    language.set('es');
+    await settle(f);
+    expect(page()).toContain('hace 3 días');
   });
 
   it('shows the three empty messages', async () => {

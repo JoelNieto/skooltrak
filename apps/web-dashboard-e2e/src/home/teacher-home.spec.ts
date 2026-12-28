@@ -51,9 +51,9 @@ test.describe('Teacher home — Tu día', () => {
     await page.goto('/home');
     const day = tuDia(page);
 
-    await expect(day.getByText('Estás libre hasta las 23:30')).toBeVisible();
+    await expect(day.getByText('Estás libre hasta las 11:30 p. m.')).toBeVisible();
     await expect(day.getByRole('heading', { level: 2, name: ownCourse, exact: true })).toBeVisible();
-    await expect(day.getByText(new RegExp(`^${ownGroup}\\. Bloque \\d+, de 23:30 a 23:59\\.`))).toBeVisible();
+    await expect(day.getByText(new RegExp(`^${ownGroup}\\. Bloque \\d+, de 11:30\\sp\\.\\sm\\. a 11:59\\sp\\.\\sm\\.`))).toBeVisible();
     await expect(day.getByText(/\d+ estudiantes/).first()).toBeVisible();
     await expect(day.getByText(/Empieza en/)).toBeVisible();
     await expect(day.getByRole('link', { name: 'Ver la clase' })).toBeVisible();
@@ -77,8 +77,8 @@ test.describe('Teacher home — Tu día', () => {
     await expect(track.locator('[data-runner]')).toBeVisible();
     await expect(track.getByText('Sin tomar')).toBeVisible();
     // Screen-reader list: the early class's block is missed, the late one is upcoming.
-    await expect(track.locator('ol li', { hasText: '0:00 a 0:30' })).toContainText('1 clase sin asistencia');
-    await expect(track.locator('ol li', { hasText: '23:30 a 23:59' })).toContainText('por empezar');
+    await expect(track.locator('ol li', { hasText: '12:00 a. m. a 12:30 a. m.' })).toContainText('1 clase sin asistencia');
+    await expect(track.locator('ol li', { hasText: '11:30 p. m. a 11:59 p. m.' })).toContainText('por empezar');
     await expect(day.getByText('2 clases hoy. Diste 1. Te queda 1.')).toBeVisible();
     await expect(day.getByText('1 sin asistencia:')).toBeVisible();
 

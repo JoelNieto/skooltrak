@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'fs';
 import { E2E_EMAIL_FILE } from '../../scripts/e2e-env';
 import { data, E2E_PASSWORD, personas, storageStatePath } from '../support/fixtures';
 import { placeOrderFor } from '../support/store-child';
+import { openManagerStore } from '../support/store-link';
 
 /**
  * STO-001-S04 — the orders board: a manager works the store's orders, moves them one step, undoes, cancels with a
@@ -139,7 +140,7 @@ test.describe('The board', () => {
   test('Sofía opens Pedidos from Resumen with both orders under Nuevos; search finds T-0002 @FR-STO-001.10', async ({ browser }) => {
     await asSofia(browser, async (page) => {
       await page.goto('/home');
-      await page.getByRole('navigation').getByRole('link', { name: /^Tienda/ }).click();
+      await openManagerStore(page);
       await expect(page).toHaveURL(/\/store\/manage\/[^/]+\/resumen$/);
       await page.getByTestId('tab-pedidos').click();
       await expect(page).toHaveURL(/\/store\/manage\/[^/]+\/pedidos$/);

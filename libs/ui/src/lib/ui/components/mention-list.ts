@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, effect, ElementRef, inject, input, output } from '@angular/core';
 import { MentionOption } from './mention-option';
 import { Skeleton } from './skeleton';
+import { UI_TEXT } from '../i18n/ui-i18n';
 
 /**
  * The popover of `uiMentionTrigger`: a listbox of suggestions under a text box. It only draws; the
@@ -16,7 +17,7 @@ import { Skeleton } from './skeleton';
   template: `
     <div class="ui-mention-popup">
       @if (loading()) {
-        <div class="ui-mention-loading" role="status" aria-label="Buscando…">
+        <div class="ui-mention-loading" role="status" [attr.aria-label]="t('mention.searching')">
           @for (row of rows; track row) {
             <div class="ui-mention-row">
               <span uiSkeleton class="block h-4 w-16"></span>
@@ -25,7 +26,7 @@ import { Skeleton } from './skeleton';
           }
         </div>
       } @else if (options().length) {
-        <ul role="listbox" [id]="listboxId()" aria-label="Sugerencias" class="ui-mention-options">
+        <ul role="listbox" [id]="listboxId()" [attr.aria-label]="t('mention.suggestions')" class="ui-mention-options">
           @for (option of options(); track option.id; let i = $index) {
             <li
               role="option"
@@ -49,7 +50,7 @@ import { Skeleton } from './skeleton';
           }
         </ul>
       } @else {
-        <p class="ui-mention-empty" role="status">{{ emptyText() }}</p>
+        <p class="ui-mention-empty" role="status">{{ emptyText() ?? t('common.noResults') }}</p>
       }
     </div>
   `,
@@ -114,7 +115,8 @@ import { Skeleton } from './skeleton';
 export class MentionList {
   readonly options = input<readonly MentionOption[]>([]);
   readonly loading = input(false);
-  readonly emptyText = input('Sin resultados');
+  readonly emptyText = input<string>();
+  protected readonly t = inject(UI_TEXT);
   /** Index of the highlighted row, -1 for none. */
   readonly active = input(-1);
   readonly listboxId = input.required<string>();

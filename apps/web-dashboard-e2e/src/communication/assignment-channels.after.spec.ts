@@ -195,7 +195,7 @@ test.describe('on the channel page', () => {
     const channel = await channelFor(request, teacher, assignments[OPEN]);
     await page.goto(`/communication/channels/${channel?.id}`);
     await expect(page.getByRole('article').first()).toContainText('Fijado');
-    await expect(page.getByText(/Cierra el \d{2}\/\d{2}\/\d{4}/)).toBeVisible();
+    await expect(page.getByText(/Cierra el \d{1,2} \p{L}+ \d{4}/u)).toBeVisible();
   });
 });
 

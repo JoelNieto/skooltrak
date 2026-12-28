@@ -1,5 +1,4 @@
-import { Alert, Breadcrumbs, Button, Icon, Loader, UiSelect, UiTable } from '#/ui';
-import { DecimalPipe } from '@angular/common';
+import { AppNumberPipe, Alert, Breadcrumbs, Button, Icon, Loader, UiSelect, UiTable } from '#/ui';
 import { httpResource } from '@angular/common/http';
 import { afterRenderEffect, Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -59,7 +58,7 @@ interface GradeReportData {
 
 @Component({
   selector: 'app-grade-report',
-  imports: [Alert, Breadcrumbs, UiTable, UiSelect, Button, DecimalPipe, FormsModule, Loader, Icon],
+  imports: [AppNumberPipe, Alert, Breadcrumbs, UiTable, UiSelect, Button, FormsModule, Loader, Icon],
   template: `
     <div class="grade-report-container">
       <div class="flex justify-between items-center mb-4 print:hidden">
@@ -177,11 +176,11 @@ interface GradeReportData {
                         <td>{{ row.courseName }}</td>
                         @for (avg of row.periodAverages; track $index) {
                           <td class="text-center">
-                            {{ avg !== null ? (avg | number: '1.1-1') : '-' }}
+                            {{ avg !== null ? (avg | appNumber: 1 : 1) : '-' }}
                           </td>
                         }
                         <td class="text-center font-semibold">
-                          {{ row.cumulativeAverage !== null ? (row.cumulativeAverage | number: '1.1-1') : '-' }}
+                          {{ row.cumulativeAverage !== null ? (row.cumulativeAverage | appNumber: 1 : 1) : '-' }}
                         </td>
                       </tr>
                     }
@@ -190,13 +189,13 @@ interface GradeReportData {
                         <td class="uppercase font-bold">Promedio general</td>
                         @for (avg of report.overallGradesRow.periodAverages; track $index) {
                           <td class="text-center">
-                            {{ avg !== null ? (avg | number: '1.1-1') : '-' }}
+                            {{ avg !== null ? (avg | appNumber: 1 : 1) : '-' }}
                           </td>
                         }
                         <td class="text-center">
                           {{
                             report.overallGradesRow.cumulativeAverage !== null
-                              ? (report.overallGradesRow.cumulativeAverage | number: '1.1-1')
+                              ? (report.overallGradesRow.cumulativeAverage | appNumber: 1 : 1)
                               : '-'
                           }}
                         </td>

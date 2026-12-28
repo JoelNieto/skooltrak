@@ -1,6 +1,18 @@
-import { afterRenderEffect, booleanAttribute, Component, computed, ElementRef, input, signal, untracked, viewChild } from '@angular/core';
+import {
+  afterRenderEffect,
+  booleanAttribute,
+  Component,
+  computed,
+  ElementRef,
+  input,
+  signal,
+  untracked,
+  viewChild,
+  inject,
+} from '@angular/core';
 import { Button } from './button';
 import { Icon } from './icon';
+import { UI_TEXT } from '../i18n/ui-i18n';
 
 const NEAR_BOTTOM_PX = 96;
 
@@ -28,8 +40,8 @@ const NEAR_BOTTOM_PX = 96;
         type="button"
         class="absolute bottom-3 right-3 z-10 shadow-md"
         (click)="scrollToBottom()"
-        aria-label="Ir al último mensaje"
-        title="Ir al último mensaje"
+        [attr.aria-label]="t('message.jumpToLast')"
+        [attr.title]="t('message.jumpToLast')"
       >
         <ui-icon name="arrow-down" class="text-base" />
       </button>
@@ -38,6 +50,7 @@ const NEAR_BOTTOM_PX = 96;
 })
 export class ThreadScrollPane {
   /** Conversation look (COM-006): the page background and 20/24 px of padding, 10 px between messages. */
+  protected readonly t = inject(UI_TEXT);
   chat = input(false, { transform: booleanAttribute });
   /** Bumps when the transcript changes so we can follow new messages. */
   itemCount = input(0);

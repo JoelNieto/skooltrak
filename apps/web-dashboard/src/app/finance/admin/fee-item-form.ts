@@ -1,10 +1,11 @@
-import { Button, ModalFooter, Toast, UiCheckbox, UiChoice, UiField, UiInput, UiSelect } from '#/ui';
+import { Button, ModalFooter, Toast, UiCheckbox, UiChoice, UiField, UiInput, UiSelect, Formats } from '#/ui';
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, input, OnInit, output, signal } from '@angular/core';
 import { disabled, form, FormField, max, maxLength, min, required } from '@angular/forms/signals';
 import { firstValueFrom } from 'rxjs';
 import Store from '../../core/store';
-import { apiError, FEE_KIND_LABEL, FeeItem, FeeKind, FeeSchedule, MONTH_NAMES } from '../finance.types';
+import { apiError, FEE_KIND_LABEL, FeeItem, FeeKind, FeeSchedule } from '../finance.types';
+import { capitalize } from '../../core/formatting';
 
 /**
  * "Nuevo concepto" / "Editar concepto" (FR-FIN-001.4). Once charges were generated from an item,
@@ -43,7 +44,7 @@ import { apiError, FEE_KIND_LABEL, FeeItem, FeeKind, FeeSchedule, MONTH_NAMES } 
         <div class="grid grid-cols-2 gap-4">
           <ui-field label="Mes de vencimiento" [field]="form.dueMonth">
             <select uiSelect [formField]="form.dueMonth">
-              @for (m of months; track m.value) {
+              @for (m of months(); track m.value) {
                 <option [value]="m.value">{{ m.label }}</option>
               }
             </select>
@@ -56,14 +57,14 @@ import { apiError, FEE_KIND_LABEL, FeeItem, FeeKind, FeeSchedule, MONTH_NAMES } 
         <div class="grid grid-cols-3 gap-4">
           <ui-field label="Desde" [field]="form.startMonth">
             <select uiSelect [formField]="form.startMonth">
-              @for (m of months; track m.value) {
+              @for (m of months(); track m.value) {
                 <option [value]="m.value">{{ m.label }}</option>
               }
             </select>
           </ui-field>
           <ui-field label="Hasta" [field]="form.endMonth">
             <select uiSelect [formField]="form.endMonth">
-              @for (m of months; track m.value) {
+              @for (m of months(); track m.value) {
                 <option [value]="m.value">{{ m.label }}</option>
               }
             </select>
@@ -97,6 +98,7 @@ import { apiError, FEE_KIND_LABEL, FeeItem, FeeKind, FeeSchedule, MONTH_NAMES } 
   `,
 })
 export default class FeeItemForm implements OnInit {
+  protected readonly formats = inject(Formats);
   readonly data = input<{ item?: FeeItem }>();
   readonly closeModal = output<void>();
 
@@ -105,7 +107,13 @@ export default class FeeItemForm implements OnInit {
   private store = inject(Store);
 
   protected readonly kinds = (Object.keys(FEE_KIND_LABEL) as FeeKind[]).map((value) => ({ value, label: FEE_KIND_LABEL[value] }));
-  protected readonly months = MONTH_NAMES.map((label, i) => ({ value: String(i + 1), label }));
+  protected readonly months = computed(() => {
+    const formats = this.formats.current();
+    return Array.from({ length: 12 }, (_, i) => ({
+      value: String(i + 1),
+      label: capitalize(formats.monthName(`2024-${String(i + 1).padStart(2, '0')}-01`)),
+    }));
+  });
   protected readonly item = computed(() => this.data()?.item);
   protected readonly locked = computed(() => (this.item()?.chargeCount ?? 0) > 0);
   protected readonly saving = signal(false);

@@ -172,7 +172,7 @@ test.describe('as the parent, on a phone', () => {
     expect(box?.width ?? 0).toBeGreaterThan((area?.width ?? 1) * 0.8);
 
     await confirm.click();
-    await expect(footer).toContainText(/Confirmaste el \d{2}\/\d{2}\/\d{4}, /);
+    await expect(footer).toContainText(/Confirmaste el \d{1,2} \p{L}+ \d{4}, \d{1,2}:\d{2}\s[ap]\.\sm\./u);
     await expect(footer).not.toContainText('pide que confirmes');
 
     const detail = (await (await request.get(`${API}/channels/${channelId}`, { headers: parent })).json()) as { posts: { confirmedAt: string | null }[] };

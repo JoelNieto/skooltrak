@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { UI_TEXT } from '../i18n/ui-i18n';
 
 /** One step of the trail. Without `link` it renders as text (the current page, or a section with no page). */
 export interface BreadcrumbItem {
@@ -21,7 +22,7 @@ export interface BreadcrumbItem {
   imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <nav class="breadcrumbs ui-breadcrumbs" aria-label="Ruta de navegación">
+    <nav class="breadcrumbs ui-breadcrumbs" [attr.aria-label]="t('breadcrumbs.label')">
       <ol>
         @for (item of items(); track $index; let last = $last) {
           <li>
@@ -67,4 +68,5 @@ export interface BreadcrumbItem {
 })
 export class Breadcrumbs {
   readonly items = input.required<readonly BreadcrumbItem[]>();
+  protected readonly t = inject(UI_TEXT);
 }

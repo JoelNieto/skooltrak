@@ -38,6 +38,7 @@ import { MentionList, mentionOptionId } from './mention-list';
 import { MentionOption, MentionSource } from './mention-option';
 import { findMention } from './mention-trigger';
 import { MessageText } from './message-text';
+import { UI_TEXT } from '../i18n/ui-i18n';
 
 /** Where the composer is used: the post box (COM-005 S02) or a reply / direct message (COM-005 S03). */
 export type ComposerSize = 'post' | 'reply';
@@ -57,7 +58,6 @@ export interface ComposerSubmit {
   requiresConfirmation: boolean;
 }
 
-const LINK_ERROR = 'Escribe una dirección que empiece por https://, http:// o mailto:';
 const DOMAIN = /^(?:www\.)?[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+(?:[/?#]\S*)?$/u;
 const EMAIL = /^[^\s@:/]+@[^\s@:/]+\.[^\s@:/]+$/;
 
@@ -163,7 +163,7 @@ let nextId = 0;
       @if (formatOpen()) {
         <lib-format-toolbar
           class="lib-composer-reply-tools"
-          label="Formato del mensaje"
+          [label]="t('composer.formatLabel')"
           [pressed]="pressed()"
           [mention]="!!mentions()"
           [disabled]="disabled()"
@@ -173,7 +173,7 @@ let nextId = 0;
     } @else if (expanded()) {
       <div class="lib-composer-bar">
         <lib-format-toolbar
-          label="Formato del mensaje"
+          [label]="t('composer.formatLabel')"
           [pressed]="pressed()"
           [mention]="!!mentions()"
           [disabled]="disabled() || previewing()"
@@ -190,13 +190,13 @@ let nextId = 0;
           (click)="previewing.set(!previewing())"
         >
           <ui-icon [name]="previewing() ? 'eye-off' : 'eye'" />
-          Vista previa
+          {{ t('composer.preview') }}
         </button>
       </div>
     }
 
     @if (linkOpen()) {
-      <form class="lib-composer-link" role="group" aria-label="Enlace" (submit)="applyLink($event)" (keydown.escape)="closeLink(true)">
+      <form class="lib-composer-link" role="group" [attr.aria-label]="t('composer.link')" (submit)="applyLink($event)" (keydown.escape)="closeLink(true)">
         <input
           #linkField
           uiInput
@@ -204,20 +204,20 @@ let nextId = 0;
           type="text"
           inputmode="url"
           autocomplete="off"
-          aria-label="Dirección del enlace"
+          [attr.aria-label]="t('composer.linkAddress')"
           placeholder="https://…"
           [attr.aria-invalid]="linkError() ? 'true' : null"
           [attr.aria-describedby]="linkError() ? linkErrorId : null"
           [value]="linkValue()"
-          (input)="linkValue.set(linkField.value); linkError.set(null)"
+          (input)="linkValue.set(linkField.value); linkError.set(false)"
         />
-        <button type="submit" uiButton variant="primary" size="sm">Aplicar</button>
+        <button type="submit" uiButton variant="primary" size="sm">{{ t('composer.linkApply') }}</button>
         @if (linkHasLink()) {
-          <button type="button" uiButton variant="ghost" size="sm" (click)="removeLink()">Quitar enlace</button>
+          <button type="button" uiButton variant="ghost" size="sm" (click)="removeLink()">{{ t('composer.linkRemove') }}</button>
         }
-        <button type="button" uiButton variant="ghost" size="sm" (click)="closeLink(true)">Cancelar</button>
-        @if (linkError(); as message) {
-          <p class="lib-composer-link-error" role="alert" [id]="linkErrorId">{{ message }}</p>
+        <button type="button" uiButton variant="ghost" size="sm" (click)="closeLink(true)">{{ t('common.cancel') }}</button>
+        @if (linkError()) {
+          <p class="lib-composer-link-error" role="alert" [id]="linkErrorId">{{ t('composer.linkError') }}</p>
         }
       </form>
     }
@@ -231,8 +231,8 @@ let nextId = 0;
           size="sm"
           iconOnly
           class="lib-composer-aa"
-          aria-label="Formato"
-          title="Formato"
+          [attr.aria-label]="t('composer.format')"
+          [attr.title]="t('composer.format')"
           [attr.aria-pressed]="formatOpen()"
           [disabled]="disabled()"
           (click)="formatOpen.set(!formatOpen())"
@@ -245,11 +245,11 @@ let nextId = 0;
       <div class="lib-composer-field">
         <div #editorHost class="lib-composer-editor" [hidden]="previewing()"></div>
         @if (previewing()) {
-          <div class="lib-composer-preview-box" role="region" aria-label="Vista previa del mensaje">
+          <div class="lib-composer-preview-box" role="region" [attr.aria-label]="t('composer.previewRegion')">
             @if (body()) {
               <lib-message-text [body]="body()" />
             } @else {
-              <p class="lib-composer-muted">Todavía no hay nada que mostrar.</p>
+              <p class="lib-composer-muted">{{ t('composer.previewEmpty') }}</p>
             }
           </div>
         }
@@ -262,8 +262,8 @@ let nextId = 0;
           size="sm"
           iconOnly
           class="lib-composer-send"
-          aria-label="Enviar"
-          title="Enviar"
+          [attr.aria-label]="t('composer.send')"
+          [attr.title]="t('composer.send')"
           [loading]="busy()"
           [disabled]="!canSubmit()"
           (click)="submit()"
@@ -284,7 +284,7 @@ let nextId = 0;
       @if (showCounter()) {
         <p class="lib-composer-note" [class.lib-composer-over]="over()" role="status">
           {{ count() }} / {{ maxLength() }}@if (over()) {
-            · Quita {{ count() - maxLength() }} {{ count() - maxLength() === 1 ? 'carácter' : 'caracteres' }} para enviar
+            · {{ t(count() - maxLength() === 1 ? 'composer.overSendOne' : 'composer.overSendMany', { count: count() - maxLength() }) }}
           }
         </p>
       }
@@ -300,7 +300,7 @@ let nextId = 0;
       @if (showCounter()) {
         <p class="lib-composer-note" [class.lib-composer-over]="over()" role="status">
           {{ count() }} / {{ maxLength() }}@if (over()) {
-            · Quita {{ count() - maxLength() }} {{ count() - maxLength() === 1 ? 'carácter' : 'caracteres' }} para publicar
+            · {{ t(count() - maxLength() === 1 ? 'composer.overPublishOne' : 'composer.overPublishMany', { count: count() - maxLength() }) }}
           }
         </p>
       }
@@ -308,7 +308,7 @@ let nextId = 0;
         <p class="lib-composer-error" role="alert"><ui-icon name="circle-alert" /> {{ message }}</p>
       }
       <div class="lib-composer-footer">
-        <ui-choice label="Pedir confirmación de lectura">
+        <ui-choice [label]="t('composer.confirmRead')">
           <input
             uiToggle
             type="checkbox"
@@ -333,7 +333,7 @@ let nextId = 0;
           [disabled]="!canSubmit()"
           (click)="submit()"
         >
-          <ui-icon name="send" /> Publicar
+          <ui-icon name="send" /> {{ t('composer.publish') }}
         </button>
       </div>
     }
@@ -592,11 +592,11 @@ export class Composer {
   /** Suggestions after `#`; without it there is no *Asignación* button and no list. */
   readonly mentions = input<MentionSource | null | undefined>();
   /** At rest, e.g. "Escribe un aviso para 6.° A…". */
-  readonly placeholder = input('Escribe un mensaje…');
+  readonly placeholder = input<string>();
   /** The author's initials, shown at rest. */
   readonly initials = input('');
   /** Accessible name of the text box. */
-  readonly label = input('Mensaje');
+  readonly label = input<string>();
   /** "Llega a 31 estudiantes y 54 acudientes", already worded. */
   readonly reach = input<string | null | undefined>();
   readonly disabled = input(false, { transform: booleanAttribute });
@@ -605,6 +605,9 @@ export class Composer {
   /** Ctrl/⌘ + Enter or *Publicar*. The composer keeps its draft until the parent clears `value`. */
   readonly submitted = output<ComposerSubmit>();
 
+  protected readonly t = inject(UI_TEXT);
+  private readonly placeholderText = computed(() => this.placeholder() ?? this.t('composer.placeholder'));
+  private readonly labelText = computed(() => this.label() ?? this.t('composer.label'));
   protected readonly mod = modifierKey();
   protected readonly hintId = `lib-composer-hint-${nextId}`;
   protected readonly linkErrorId = `lib-composer-link-error-${nextId}`;
@@ -632,7 +635,7 @@ export class Composer {
 
   protected readonly linkOpen = signal(false);
   protected readonly linkValue = signal('');
-  protected readonly linkError = signal<string | null>(null);
+  protected readonly linkError = signal(false);
   protected readonly linkHasLink = signal(false);
   private linkRange = { from: 0, to: 0 };
 
@@ -685,7 +688,7 @@ export class Composer {
 
     // The placeholder is read when the editor draws, so ask it to draw again when the text changes.
     effect(() => {
-      this.placeholder();
+      this.placeholderText();
       const editor = this.editor();
       if (editor) untracked(() => editor.view.dispatch(editor.state.tr));
     });
@@ -698,8 +701,8 @@ export class Composer {
       const active = this.active();
       const attrs: Record<string, string | null> = {
         role: open ? 'combobox' : 'textbox',
-        'aria-label': this.label(),
-        'aria-placeholder': this.placeholder(),
+        'aria-label': this.labelText(),
+        'aria-placeholder': this.placeholderText(),
         'aria-autocomplete': this.mentions() ? 'list' : null,
         'aria-haspopup': open ? 'listbox' : null,
         'aria-expanded': open ? 'true' : null,
@@ -731,7 +734,7 @@ export class Composer {
         const list = this.attach();
         list.setInput('options', options);
         list.setInput('loading', loading);
-        list.setInput('emptyText', source.emptyText ?? 'Sin resultados');
+        list.setInput('emptyText', source.emptyText);
         list.setInput('active', active);
         this.place();
       });
@@ -814,7 +817,7 @@ export class Composer {
           defaultProtocol: 'https',
           isAllowedUri: (url) => !!url && isSafeUrl(url),
         }),
-        Placeholder.configure({ placeholder: ({ editor: e }) => (e.isEmpty ? this.placeholder() : '') }),
+        Placeholder.configure({ placeholder: ({ editor: e }) => (e.isEmpty ? this.placeholderText() : '') }),
         keys,
         mention,
       ],
@@ -822,7 +825,7 @@ export class Composer {
         attributes: {
           role: 'textbox',
           'aria-multiline': 'true',
-          'aria-label': this.label(),
+          'aria-label': this.labelText(),
           spellcheck: 'true',
           lang: document.documentElement.lang || 'es',
         },
@@ -917,7 +920,7 @@ export class Composer {
     const current = editor.isActive('link') ? (editor.getAttributes('link')['href'] as string) : '';
     this.linkHasLink.set(!!current);
     this.linkValue.set(current);
-    this.linkError.set(null);
+    this.linkError.set(false);
     this.linkOpen.set(true);
     afterNextRender(
       () => {
@@ -931,7 +934,7 @@ export class Composer {
 
   protected closeLink(refocus: boolean): void {
     this.linkOpen.set(false);
-    this.linkError.set(null);
+    this.linkError.set(false);
     if (refocus) this.editor()?.chain().focus().setTextSelection(this.linkRange).run();
   }
 
@@ -941,7 +944,7 @@ export class Composer {
     const href = normalizeLink(this.linkValue());
     if (!editor) return;
     if (!href) {
-      this.linkError.set(LINK_ERROR);
+      this.linkError.set(true);
       return;
     }
     const { from, to } = this.linkRange;

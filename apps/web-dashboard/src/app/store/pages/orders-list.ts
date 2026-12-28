@@ -1,5 +1,5 @@
 import { SchoolContext } from '#/shared';
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -14,12 +14,12 @@ import {
   FAMILY_ACCOUNT_STATEMENT_LINK,
   isChargedToAccount,
   deliveryText,
-  formatMoney,
   isInProgress,
   ORDER_STATUS_TONE,
   StoreOrderStatusValue,
 } from '../store-format';
 import {
+  AppDatePipe,
   Alert,
   Button,
   Card,
@@ -41,6 +41,7 @@ import {
   clientRows,
   listState,
   tableQuery,
+  Formats,
 } from '#/ui';
 
 type OrdersTab = 'open' | 'past';
@@ -52,11 +53,11 @@ type OrdersTab = 'open' | 'past';
 @Component({
   selector: 'app-orders-list',
   imports: [
+    AppDatePipe,
     Alert,
     Button,
     Card,
     CardBody,
-    DatePipe,
     NgTemplateOutlet,
     StoreTickets,
     RouterLink,
@@ -153,7 +154,7 @@ type OrdersTab = 'open' | 'past';
                     <div class="flex items-start justify-between gap-3">
                       <div>
                         <p class="type-num text-base font-semibold text-ink-strong">{{ o.numberLabel }}</p>
-                        <p class="text-xs text-ink-muted">{{ o.createdAt | date: 'MMM d, h:mm a' }}</p>
+                        <p class="text-xs text-ink-muted">{{ o.createdAt | appDate: 'dayMonthTime' }}</p>
                       </div>
                       <p class="type-num text-base font-semibold text-ink-strong">{{ formatPrice(o.total) }}</p>
                     </div>
@@ -222,8 +223,8 @@ type OrdersTab = 'open' | 'past';
                     <tr [attr.data-testid]="'order-row'">
                       <td class="type-num font-semibold whitespace-nowrap">{{ o.numberLabel }}</td>
                       <td class="whitespace-nowrap">
-                        {{ o.createdAt | date: 'MMM d' }}
-                        <span class="block text-xs text-ink-muted">{{ o.createdAt | date: 'h:mm a' }}</span>
+                        {{ o.createdAt | appDate: 'dayMonth' }}
+                        <span class="block text-xs text-ink-muted">{{ o.createdAt | appDate: 'time' }}</span>
                       </td>
                       <td data-testid="order-for">{{ forName(o) }}</td>
                       <td>
@@ -264,6 +265,7 @@ type OrdersTab = 'open' | 'past';
   `,
 })
 export default class OrdersList {
+  protected readonly formats = inject(Formats);
   protected readonly school = inject(SchoolContext);
   private readonly api = inject(StoreApiService);
   private readonly toast = inject(Toast);
@@ -327,7 +329,7 @@ export default class OrdersList {
   protected statusText = buyerStatusText;
   /** "Ana", "Mí" for the caller's own orders (teachers and staff), "—" for a guardian's order without a child. */
   protected forName = (o: StoreOrderDetail) => o.studentName ?? (o.forSelf === false ? '—' : 'Mí');
-  protected deliveryLabel = deliveryText;
+  protected deliveryLabel = (o: Parameters<typeof deliveryText>[0]) => deliveryText(o, this.formats.language());
   protected statusTone = (s: StoreOrderStatusValue) => ORDER_STATUS_TONE[s];
   protected paymentText = buyerPaymentText;
   protected paymentTone = buyerPaymentTone;
@@ -351,7 +353,7 @@ export default class OrdersList {
     });
   }
 
-  protected formatPrice(price: unknown): string {
-    return formatMoney(price, this.school.currencyCode());
+  protected formatPrice(price: number | string): string {
+    return this.formats.current().money(price, this.school.currencyCode());
   }
 }

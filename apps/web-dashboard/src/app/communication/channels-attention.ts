@@ -1,6 +1,6 @@
-import { Meter, Skeleton } from '#/ui';
+import { Meter, Skeleton, Formats } from '#/ui';
 import { agoText, ChannelAttention } from '@/shared';
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -82,6 +82,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
   host: { class: 'flex flex-col gap-4', '[hidden]': '!loading() && !visible()' },
 })
 export class ChannelsAttention {
+  protected readonly formats = inject(Formats);
   /** The panel's data; null when there is none yet or it couldn't be loaded. */
   readonly data = input<ChannelAttention | null>(null);
   readonly loading = input(false);
@@ -94,7 +95,7 @@ export class ChannelsAttention {
   });
 
   age(iso: string) {
-    return agoText(iso);
+    return agoText(iso, new Date(), this.formats.language());
   }
 
   /** BR-COM-005.10: waiting for more than 24 h shows in accent text (the age is still in words). */

@@ -1,5 +1,16 @@
-import { Badge, Breadcrumbs, Button, Confirmation, Modal, Toast, UiPaginator, listState, tableQuery } from '#/ui';
-import { DatePipe } from '@angular/common';
+import {
+  AppDatePipe,
+  Badge,
+  Breadcrumbs,
+  Button,
+  Confirmation,
+  Modal,
+  Toast,
+  UiPaginator,
+  listState,
+  tableQuery,
+  Formats,
+} from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -25,7 +36,7 @@ import {
  * `VIEW_STUDENT_HEALTH`; the server returns only the sections the caller may review.
  */
 @Component({
-  imports: [Badge, Breadcrumbs, Button, DatePipe, RouterLink, UiPaginator],
+  imports: [AppDatePipe, Badge, Breadcrumbs, Button, RouterLink, UiPaginator],
   template: `
     <ui-breadcrumbs [items]="[{ label: 'Inicio', link: '/' }, { label: 'Alumnos', link: '/students' }, { label: 'Solicitudes de cambio' }]" />
     <div class="mb-4 mt-4">
@@ -55,7 +66,7 @@ import {
                     <a [routerLink]="['/students', item.student.id]" class="link link-hover">{{ item.student.name }}</a>
                     <span class="font-normal text-ink-muted"> · {{ sectionLabel(item) }}</span>
                   </p>
-                  <p class="text-sm text-ink-muted">Pedido por {{ item.guardian.name }} · {{ item.createdAt | date: 'medium' }}</p>
+                  <p class="text-sm text-ink-muted">Pedido por {{ item.guardian.name }} · {{ item.createdAt | appDate: 'dateTime' }}</p>
                 </div>
                 @if (item.staleFields.length) {
                   <span uiBadge tone="warning" size="sm" data-testid="stale-badge">Cambió desde que se envió</span>
@@ -110,6 +121,7 @@ import {
   `,
 })
 export default class ChangeRequestReview {
+  protected readonly formats = inject(Formats);
   private readonly http = inject(HttpClient);
   private readonly toasts = inject(Toast);
   private readonly modal = inject(Modal);
@@ -129,7 +141,7 @@ export default class ChangeRequestReview {
   }
 
   protected diff(item: ReviewItem) {
-    return diffRows(item);
+    return diffRows(item, this.formats.current());
   }
 
   protected warning(item: ReviewItem): string | null {
@@ -155,7 +167,7 @@ export default class ChangeRequestReview {
       await firstValueFrom(this.http.post(`/api/v1/change-requests/${item.id}/${action}`, body));
       this.toasts.showSuccess(done);
     } catch (error: unknown) {
-      const conflict = action === 'apply' ? applyConflict(error) : null;
+      const conflict = action === 'apply' ? applyConflict(error, this.formats.current()) : null;
       if (conflict?.kind === 'stale') {
         await this.confirmStale(item, staleMessage(item.section, conflict.rows));
         return;

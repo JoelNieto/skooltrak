@@ -1,13 +1,11 @@
-import { Button, Card, CardBody, UiStatus } from '#/ui';
+import { Button, Card, CardBody, UiStatus, Formats } from '#/ui';
 import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { StoreApiService, StoreBoardOrder, StoreBoardPage, StoreOrderStage } from '../store-api.service';
 import {
   articlesText,
-  formatMoney,
   PAYMENT_STATUS_LABEL,
   PAYMENT_STATUS_TONE,
-  timeSince,
 } from '../store-format';
 
 /** One column of the orders board (STO-001-S04): its cards, newest first, 50 at a time with *Ver más*. */
@@ -72,6 +70,7 @@ import {
   `,
 })
 export class StoreOrdersColumn {
+  protected readonly formats = inject(Formats);
   readonly #api = inject(StoreApiService);
 
   readonly schoolId = input.required<string>();
@@ -121,8 +120,8 @@ export class StoreOrdersColumn {
   protected readonly total = computed(() => this.first()?.total ?? 0);
 
   protected articles = (o: StoreBoardOrder) => articlesText(o.itemCount);
-  protected money = (o: StoreBoardOrder) => formatMoney(o.total, this.first()?.currencyCode);
-  protected since = (o: StoreBoardOrder) => timeSince(o.createdAt, new Date());
+  protected money = (o: StoreBoardOrder) => this.formats.current().money(o.total, this.first()?.currencyCode);
+  protected since = (o: StoreBoardOrder) => this.formats.current().ago(o.createdAt);
   protected deliveryTag = (o: StoreBoardOrder) =>
     o.deliveryMethod === 'CLASSROOM' ? 'En su salón' : o.deliveryMethod === 'DIGITAL' ? 'Digital' : 'Retiro';
   protected paymentText = (o: StoreBoardOrder) => PAYMENT_STATUS_LABEL[o.paymentStatus];

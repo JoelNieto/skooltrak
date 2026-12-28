@@ -13,7 +13,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { AllowAnonymous, BetterAuthGuard } from '../auth.guard';
+import { AllowAnonymous, BetterAuthGuard, RequireRoles, RoleGuard } from '../auth.guard';
 import { auth as betterAuthInstance } from '../better-auth';
 import { CreateOrganizationInput } from './dto/create-organization.input';
 import { UpdateOrganizationInput } from './dto/update-organization.input';
@@ -25,13 +25,15 @@ import { Request } from 'express';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const authApi = (betterAuthInstance as any).api;
 
+/** Listing, reading, creating, updating and deleting organizations is for platform admins only (SYSADMIN). */
 @ApiTags('organizations')
 @Controller('v1/organizations')
 export class OrganizationsController {
   constructor(private readonly organizationsService: OrganizationsService) {}
 
   @Post()
-  @UseGuards(BetterAuthGuard)
+  @UseGuards(BetterAuthGuard, RoleGuard)
+  @RequireRoles('SYSADMIN')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Create organization' })
   create(@Body() createOrganizationInput: CreateOrganizationInput) {
@@ -39,7 +41,8 @@ export class OrganizationsController {
   }
 
   @Get()
-  @UseGuards(BetterAuthGuard)
+  @UseGuards(BetterAuthGuard, RoleGuard)
+  @RequireRoles('SYSADMIN')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'List organizations' })
   findAll() {
@@ -236,7 +239,8 @@ export class OrganizationsController {
   }
 
   @Get(':id')
-  @UseGuards(BetterAuthGuard)
+  @UseGuards(BetterAuthGuard, RoleGuard)
+  @RequireRoles('SYSADMIN')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get organization by id' })
   findOne(@Param('id') id: string) {
@@ -244,7 +248,8 @@ export class OrganizationsController {
   }
 
   @Patch()
-  @UseGuards(BetterAuthGuard)
+  @UseGuards(BetterAuthGuard, RoleGuard)
+  @RequireRoles('SYSADMIN')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Update organization' })
   update(@Body() updateOrganizationInput: UpdateOrganizationInput) {
@@ -252,7 +257,8 @@ export class OrganizationsController {
   }
 
   @Delete(':id')
-  @UseGuards(BetterAuthGuard)
+  @UseGuards(BetterAuthGuard, RoleGuard)
+  @RequireRoles('SYSADMIN')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Delete organization' })
   remove(@Param('id') id: string) {

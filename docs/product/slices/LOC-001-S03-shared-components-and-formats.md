@@ -77,7 +77,7 @@ Then its tables, dialogs and messages are still in Spanish
 - CSV files and the headings of receipts, reports and printed sheets (S13, S15, S17, S21).
 
 ## Done checklist
-- [ ] Acceptance criteria pass
+- [x] Acceptance criteria pass
 - [x] `web-admin` and the mobile app look the same as before
 - [ ] English text reviewed in the PR against the glossary (FRD §7)
 - [x] FRD slice table + `capabilities.md` updated

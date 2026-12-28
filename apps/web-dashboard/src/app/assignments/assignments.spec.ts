@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import type { TableQuery } from '#/ui';
 import Auth from '../auth/auth';
 import Store from '../core/store';
 import Assignments from './assignments';
@@ -80,9 +81,17 @@ describe('Assignments', () => {
       fixture.detectChanges();
     }
     async function search(text: string) {
-      (component as unknown as { query: { search: { set(v: string): void } } }).query.search.set(text);
-      await new Promise((resolve) => setTimeout(resolve, 350)); // the table search is debounced (300 ms)
-      fixture.detectChanges();
+      const { query } = component as unknown as { query: TableQuery };
+      query.search.set(text);
+      TestBed.tick(); // run the debounce effect now, so its timer starts
+      // Wait for the search actually applied (not for rows), so "says nothing" still proves something.
+      await vi.waitFor(
+        () => {
+          fixture.detectChanges();
+          expect(query.term()).toBe(text);
+        },
+        { timeout: 3000 },
+      );
     }
 
     it('offers the key in the placeholder', () => {

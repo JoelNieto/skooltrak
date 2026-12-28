@@ -1,7 +1,7 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 import { E2E_API_PORT, E2E_MOBILE_PORT } from '../../scripts/e2e-env';
 import { data, E2E_PASSWORD, personas } from '../support/fixtures';
-import { signIn, chooseChild } from './mobile-helpers';
+import { signIn, chooseChild, goToCursos } from './mobile-helpers';
 
 /**
  * MOB-003-S08: an assignment's page. Paula (`parent`) opens Ana's work in the teacher's course: the
@@ -18,7 +18,7 @@ const teacherName = `${personas.teacher.firstName} ${personas.teacher.lastName}`
 async function openWork(page: Page, title: string) {
   await signIn(page, personas.parent.email);
   await expect(page).toHaveURL(/\/home$/);
-  await page.getByTestId('courses-tab').click();
+  await goToCursos(page);
   await chooseChild(page, new RegExp(ana));
   await page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: subject }).click();
   await page.getByRole('tabpanel', { name: 'Tareas' }).getByRole('link').filter({ hasText: title }).click();

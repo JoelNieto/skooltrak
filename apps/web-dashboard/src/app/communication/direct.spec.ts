@@ -6,6 +6,7 @@ import { provideRouter, Router, withComponentInputBinding } from '@angular/route
 import { RouterTestingHarness } from '@angular/router/testing';
 import Auth from '../auth/auth';
 import { CommunicationApi } from './communication-api';
+import { provideI18n } from '../core/i18n/i18n';
 import Direct from './direct';
 import { directMatcher } from './direct-route';
 
@@ -55,6 +56,7 @@ describe('Direct avatars', () => {
       imports: [Direct],
       providers: [
         provideRouter([]),
+        provideI18n(),
         provideHttpClient(),
         provideHttpClientTesting(),
         {
@@ -199,6 +201,7 @@ describe('Direct list', () => {
       imports: [Direct],
       providers: [
         provideRouter([]),
+        provideI18n(),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: CommunicationApi, useValue: { refreshUnread: vi.fn() } },
@@ -435,6 +438,7 @@ describe('Direct list routing', () => {
     await TestBed.configureTestingModule({
       providers: [
         provideRouter([{ matcher: directMatcher, component: Direct }], withComponentInputBinding()),
+        provideI18n(),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: CommunicationApi, useValue: { refreshUnread: vi.fn() } },

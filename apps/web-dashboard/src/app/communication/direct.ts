@@ -20,6 +20,7 @@ import {
   normalizeSearch,
   PersonRow,
   Sheet,
+  Formats,
 } from '#/ui';
 import {
   DirectConversationDetail,
@@ -35,6 +36,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, Eleme
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import Auth from '../auth/auth';
+import { I18n } from '../core/i18n/i18n';
 import { errorMessage } from './channel-form';
 import { injectAssignmentMentions } from './assignment-mention-source';
 import { CommunicationApi } from './communication-api';
@@ -334,8 +336,7 @@ function matchesDirectSearch(c: DirectConversationSummary, term: string): boolea
               <lib-composer
               size="reply"
               class="block"
-              label="Escribe un mensaje…"
-              placeholder="Escribe un mensaje…"
+              [label]="t('ui.composer.placeholder')"
               [maxLength]="5000"
               [mentions]="mentions()"
               [busy]="sending()"
@@ -420,6 +421,8 @@ function matchesDirectSearch(c: DirectConversationSummary, term: string): boolea
   `,
 })
 export default class Direct {
+  protected readonly formats = inject(Formats);
+  protected readonly t = inject(I18n).t;
   #api = inject(CommunicationApi);
   #auth = inject(Auth);
   #router = inject(Router);
@@ -503,12 +506,12 @@ export default class Direct {
   });
 
   /** COM-006 FR .1: the thread's messages with the first of each run of the other side's. */
-  readonly runs = computed(() => threadRuns(this.conversation.value()?.messages ?? []));
+  readonly runs = computed(() => threadRuns(this.conversation.value()?.messages ?? [], this.formats.language()));
   protected readonly rowFace = counterpartFace;
   protected readonly studentFaceOf = studentFace;
   protected readonly senderFaceOf = senderFace;
   protected readonly chip = studentChip;
-  protected readonly timeOf = timeText;
+  protected readonly timeOf = (iso: string) => timeText(iso, this.formats.language());
 
   /** FR .2: "Sobre Carlos Gonzalez · 6.° A" under the name: the child, then their group. */
   protected rowDetail(c: DirectConversationSummary): string | null {
@@ -517,7 +520,7 @@ export default class Direct {
 
   /** The row's time as short as the design has it: "9:42 a. m.", "Ayer", "lun", "28 nov", "28 nov 2025". */
   protected rowTime(iso: string): string {
-    return shortWhen(iso, new Date(), { yesterday: true, hour12: true });
+    return shortWhen(iso, new Date(), { yesterday: true }, this.formats.language());
   }
 
   readonly lastIsMine = computed(() => {

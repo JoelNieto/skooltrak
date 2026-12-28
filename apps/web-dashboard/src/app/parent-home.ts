@@ -13,6 +13,7 @@ import {
   StatCard,
   TimeAgoPipe,
   UiIconName,
+  Formats,
 } from '#/ui';
 import {
   ACCOUNT_STATUS_LABELS,
@@ -20,9 +21,7 @@ import {
   attendanceKpi,
   averageKpi,
   balanceKpi,
-  formatMoney,
   GRADE_BAND_TONES,
-  gradeText,
   HomeWorkItem,
   ParentAccountResponse,
   ParentAlertKind,
@@ -38,6 +37,7 @@ import { Component, computed, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { LinkedChild, ParentContext } from './parent/parent-context.service';
 import { RecentChannelPosts } from './communication/recent-channel-posts';
+import { oneDecimal } from './core/formatting';
 
 type ParentChild = ParentChildSummary;
 type ParentChildren = ParentChildrenResponse;
@@ -45,9 +45,6 @@ type AlertKind = ParentAlertKind;
 type ParentChildHome = ParentChildHomeResponse;
 type WorkItem = HomeWorkItem;
 type ParentAccount = ParentAccountResponse;
-
-const shortDate = new Intl.DateTimeFormat('es', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
-const monthName = new Intl.DateTimeFormat('es', { month: 'long', timeZone: 'UTC' });
 
 const ALERT_ICONS: Record<AlertKind, UiIconName> = {
   ABSENCE: 'calendar-x',
@@ -429,6 +426,7 @@ const ALERT_ICONS: Record<AlertKind, UiIconName> = {
   `,
 })
 export default class ParentHome {
+  protected readonly formats = inject(Formats);
   #ctx = inject(ParentContext);
   #router = inject(Router);
 
@@ -471,12 +469,12 @@ export default class ParentHome {
   public attendanceValue = computed(() => {
     if (this.home.isLoading()) return '…';
     const kpis = this.home.value()?.kpis;
-    return kpis ? attendanceKpi(kpis).value : '—';
+    return kpis ? attendanceKpi(kpis, this.formats.language()).value : '—';
   });
 
   public attendanceHelper = computed(() => {
     const kpis = this.home.value()?.kpis;
-    return kpis ? attendanceKpi(kpis).helper : 'Sin periodo activo';
+    return kpis ? attendanceKpi(kpis, this.formats.language()).helper : 'Sin periodo activo';
   });
 
   public pendingValue = computed(() =>
@@ -491,12 +489,12 @@ export default class ParentHome {
   public balanceValue = computed(() => {
     const home = this.home.value();
     if (this.home.isLoading()) return '…';
-    return home ? (balanceKpi(home.kpis, home.currencyCode)?.value ?? '—') : '—';
+    return home ? (balanceKpi(home.kpis, home.currencyCode, this.formats.language())?.value ?? '—') : '—';
   });
 
   public balanceHelper = computed(() => {
     const home = this.home.value();
-    return home ? (balanceKpi(home.kpis, home.currencyCode)?.helper ?? '') : '';
+    return home ? (balanceKpi(home.kpis, home.currencyCode, this.formats.language())?.helper ?? '') : '';
   });
 
   select(child: ParentChild) {
@@ -532,7 +530,7 @@ export default class ParentHome {
   }
 
   money(amount: number, currency: string) {
-    return formatMoney(amount, currency);
+    return this.formats.current().money(amount, currency);
   }
 
   private toLinked(child: ParentChild): LinkedChild {
@@ -555,7 +553,7 @@ export default class ParentHome {
   });
 
   protected readonly bandBadge: Record<string, BadgeTone> = GRADE_BAND_TONES;
-  public currentMonth = computed(() => monthName.format(new Date()));
+  public currentMonth = computed(() => this.formats.current().monthName(new Date(), { timeZone: 'UTC' }));
 
   typeOf(item: WorkItem): { label: string; tone: BadgeTone } {
     return assignmentTypeOf(item);
@@ -570,19 +568,20 @@ export default class ParentHome {
   }
 
   dueLabel(item: WorkItem): string {
-    return workDueLabel(item);
+    return workDueLabel(item, this.formats.language());
   }
 
   gradeDate(iso: string): string {
-    return new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' }).format(new Date(iso));
+    // A grade's date is a calendar day held as midnight UTC.
+    return this.formats.current().dayMonth(iso, { timeZone: 'UTC' });
   }
 
   /** `YYYY-MM-DD` calendar dates (charges, payments). */
   chargeDate(date: string): string {
-    return shortDate.format(new Date(`${date}T00:00:00Z`));
+    return this.formats.current().weekdayDate(date, { timeZone: 'UTC' });
   }
 
   gradeText(n: number): string {
-    return gradeText(n);
+    return oneDecimal(this.formats.current(), n);
   }
 }

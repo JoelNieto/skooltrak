@@ -1,5 +1,17 @@
-import { Alert, Button, Icon, Modal, Sheet, SheetFooter, Toast, UiNum, UiStatus, UiTable } from '#/ui';
-import { DatePipe } from '@angular/common';
+import {
+  AppDatePipe,
+  Alert,
+  Button,
+  Icon,
+  Modal,
+  Sheet,
+  SheetFooter,
+  Toast,
+  UiNum,
+  UiStatus,
+  UiTable,
+  Formats,
+} from '#/ui';
 import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
@@ -7,7 +19,6 @@ import { of } from 'rxjs';
 import { StoreApiService, StoreOrderDetail } from '../store-api.service';
 import {
   deliveryText,
-  formatMoney,
   forwardLabelFor,
   ORDER_STATUS_LABEL,
   ORDER_STATUS_TONE,
@@ -27,7 +38,7 @@ import { CancelOrderData, CancelOrderDialog } from './cancel-order-dialog';
  */
 @Component({
   selector: 'app-store-order-panel',
-  imports: [Alert, Button, DatePipe, Icon, Sheet, SheetFooter, StoreTickets, UiNum, UiStatus, UiTable],
+  imports: [AppDatePipe, Alert, Button, Icon, Sheet, SheetFooter, StoreTickets, UiNum, UiStatus, UiTable],
   template: `
     <ui-sheet [title]="title()" size="expandable" width="wide" [(open)]="open" (closed)="closed.emit()">
       @if (detail.error()) {
@@ -58,7 +69,7 @@ import { CancelOrderData, CancelOrderDialog } from './cancel-order-dialog';
             <dt class="text-ink-muted">Comprador</dt>
             <dd class="text-ink-strong" data-testid="panel-buyer">{{ o.buyer?.name ?? '—' }}</dd>
             <dt class="text-ink-muted">Pedido</dt>
-            <dd>{{ o.createdAt | date: 'medium' }}</dd>
+            <dd>{{ o.createdAt | appDate: 'dateTime' }}</dd>
             <dt class="text-ink-muted">Para</dt>
             <dd data-testid="panel-for">{{ forText(o) }}</dd>
             <dt class="text-ink-muted">Entrega</dt>
@@ -121,20 +132,20 @@ import { CancelOrderData, CancelOrderDialog } from './cancel-order-dialog';
               <li
                 class="relative ps-4 before:absolute before:top-1.5 before:-start-[3.5px] before:size-1.5 before:rounded-full before:bg-ink-muted"
               >
-                Recibido · {{ o.createdAt | date: 'medium' }}
+                Recibido · {{ o.createdAt | appDate: 'dateTime' }}
               </li>
               @if (o.readyAt) {
                 <li
                   class="relative ps-4 before:absolute before:top-1.5 before:-start-[3.5px] before:size-1.5 before:rounded-full before:bg-ink-muted"
                 >
-                  Listo · {{ o.readyAt | date: 'medium' }}
+                  Listo · {{ o.readyAt | appDate: 'dateTime' }}
                 </li>
               }
               @if (o.deliveredAt) {
                 <li
                   class="relative ps-4 before:absolute before:top-1.5 before:-start-[3.5px] before:size-1.5 before:rounded-full before:bg-ink-muted"
                 >
-                  Entregado · {{ o.deliveredAt | date: 'medium' }}
+                  Entregado · {{ o.deliveredAt | appDate: 'dateTime' }}
                   @if (o.deliveredByName) {
                     · {{ o.deliveredByName }}
                   }
@@ -144,7 +155,7 @@ import { CancelOrderData, CancelOrderDialog } from './cancel-order-dialog';
                 <li
                   class="relative ps-4 before:absolute before:top-1.5 before:-start-[3.5px] before:size-1.5 before:rounded-full before:bg-ink-muted"
                 >
-                  Cancelado · {{ o.cancelledAt | date: 'medium' }}
+                  Cancelado · {{ o.cancelledAt | appDate: 'dateTime' }}
                   @if (o.cancelledByName) {
                     · {{ o.cancelledByName }}
                   }
@@ -205,6 +216,7 @@ import { CancelOrderData, CancelOrderDialog } from './cancel-order-dialog';
   `,
 })
 export class StoreOrderPanel {
+  protected readonly formats = inject(Formats);
   readonly #api = inject(StoreApiService);
   readonly #modal = inject(Modal);
   readonly #toast = inject(Toast);
@@ -240,14 +252,16 @@ export class StoreOrderPanel {
   protected forwardLabel = (status: StoreOrderStatusValue, o: StoreOrderDetail) =>
     forwardLabelFor(status, o.deliveryMethod);
   protected hasCodes = (o: StoreOrderDetail) => orderTicketCodes(o).length > 0;
-  protected money = (o: StoreOrderDetail, amount: unknown) => formatMoney(amount, o.currencyCode);
+  protected money = (o: StoreOrderDetail, amount: number | string) =>
+    this.formats.current().money(amount, o.currencyCode);
   protected lineTotal = (it: { quantity: number; unitPrice: string | number }) => Number(it.unitPrice) * it.quantity;
 
   /** The shared delivery text; a pickup order adds the place and hours (STO-001-S17). */
   protected deliveryLabel(o: StoreOrderDetail): string {
-    if (o.deliveryMethod === 'CLASSROOM' || o.deliveryMethod === 'DIGITAL') return deliveryText(o);
+    if (o.deliveryMethod === 'CLASSROOM' || o.deliveryMethod === 'DIGITAL')
+      return deliveryText(o, this.formats.language());
     const place = [o.pickup?.location, o.pickup?.hours].filter((p): p is string => !!p?.trim());
-    return [deliveryText(o), ...place].join(' · ');
+    return [deliveryText(o, this.formats.language()), ...place].join(' · ');
   }
 
   /** The child and their group; "Para sí" for a teacher's or staff member's own order, "—" for a pre-S08 one. */
@@ -290,7 +304,7 @@ export class StoreOrderPanel {
     // STO-001-S20: a delivered ticket order voids its codes and refunds by how it was paid.
     if (o.deliveryMethod === 'DIGITAL' && o.status === 'DELIVERED') {
       data.tickets = true;
-      data.refund = ticketRefundText(o);
+      data.refund = ticketRefundText(o, this.formats.current());
     }
     const ref = this.#modal.open<string | undefined, CancelOrderDialog>(CancelOrderDialog, {
       title: 'Cancelar pedido',

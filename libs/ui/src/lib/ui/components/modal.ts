@@ -1,7 +1,8 @@
 import { NgClass } from '@angular/common';
-import { Component, ElementRef, input, output, viewChild, ViewContainerRef } from '@angular/core';
+import { Component, ElementRef, input, output, viewChild, ViewContainerRef, inject } from '@angular/core';
 import { Button } from './button';
 import { Icon } from './icon';
+import { UI_TEXT } from '../i18n/ui-i18n';
 
 /**
  * Dialog shell used by the `Modal` service. The box never grows past the viewport: the header stays
@@ -24,7 +25,7 @@ import { Icon } from './icon';
         <h3 class="min-w-0 flex-1 text-lg font-bold">{{ title() }}</h3>
         @if (showCloseButton()) {
           <form method="dialog" class="-mt-1 -mr-2 shrink-0">
-            <button uiButton variant="ghost" size="sm" iconOnly aria-label="Cerrar">
+            <button uiButton variant="ghost" size="sm" iconOnly [attr.aria-label]="t('common.close')">
               <ui-icon name="x" class="text-xl" />
             </button>
           </form>
@@ -39,6 +40,7 @@ import { Icon } from './icon';
   </dialog>`,
 })
 export class Modal {
+  protected readonly t = inject(UI_TEXT);
   public title = input<string>();
   public size = input<'small' | 'medium' | 'large' | 'full'>();
   public showCloseButton = input<boolean>();

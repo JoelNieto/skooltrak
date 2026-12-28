@@ -1,8 +1,9 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, input, output, inject } from '@angular/core';
 import { UiIconName } from '../icons/icons';
 import { Button } from './button';
 import { Icon } from './icon';
 import { Skeleton } from './skeleton';
+import { UI_TEXT } from '../i18n/ui-i18n';
 
 /**
  * States of a `table[uiTable]`, used in place of its rows. Every state keeps the table's header,
@@ -42,7 +43,7 @@ import { Skeleton } from './skeleton';
         @for (col of columnList(); track col) {
           <td>
             @if (row === 0 && col === 0) {
-              <span class="sr-only" role="status">{{ label() }}</span>
+              <span class="sr-only" role="status">{{ label() ?? t('table.loading') }}</span>
             }
             <span uiSkeleton class="ui-table-skeleton-bar" [style.width.%]="width(row, col)"></span>
           </td>
@@ -56,7 +57,8 @@ export class UiTableSkeleton {
   /** Match the page size, so real rows replace the skeleton without the page changing height. */
   readonly rows = input(5);
   /** Announced to screen readers once. */
-  readonly label = input('Cargando…');
+  readonly label = input<string>();
+  protected readonly t = inject(UI_TEXT);
 
   /** Capped: more placeholder rows than fit on screen add nothing. */
   protected readonly rowList = computed(() => Array.from({ length: Math.min(this.rows(), 12) }, (_, i) => i));
@@ -112,14 +114,14 @@ export class UiTableEmpty {
     <td class="ui-table-state-cell" [attr.colspan]="columns()">
       <div class="ui-table-state ui-table-state-error" role="alert">
         <span class="ui-table-state-icon"><ui-icon name="circle-alert" /></span>
-        <p class="ui-table-state-title">{{ title() }}</p>
-        @if (description()) {
-          <p class="ui-table-state-text">{{ description() }}</p>
+        <p class="ui-table-state-title">{{ title() ?? t('table.errorTitle') }}</p>
+        @if (descriptionText()) {
+          <p class="ui-table-state-text">{{ descriptionText() }}</p>
         }
         <div class="ui-table-state-actions">
           <button uiButton size="sm" type="button" (click)="retry.emit()">
             <ui-icon name="refresh-cw" class="text-base" />
-            {{ retryLabel() }}
+            {{ retryLabel() ?? t('common.retry') }}
           </button>
           <ng-content />
         </div>
@@ -129,10 +131,13 @@ export class UiTableEmpty {
 })
 export class UiTableError {
   readonly columns = input.required<number>();
-  readonly title = input('No se pudo cargar la información');
-  readonly description = input<string>('Revisa tu conexión e inténtalo de nuevo.');
-  readonly retryLabel = input('Reintentar');
+  readonly title = input<string>();
+  readonly description = input<string>();
+  readonly retryLabel = input<string>();
   readonly retry = output<void>();
+
+  protected readonly t = inject(UI_TEXT);
+  protected readonly descriptionText = computed(() => this.description() ?? this.t('table.errorDescription'));
 }
 
 /**
@@ -154,10 +159,10 @@ export class UiTableError {
     <td class="ui-table-state-cell" [attr.colspan]="columns()">
       <div class="ui-table-state">
         <span class="ui-table-state-icon"><ui-icon name="search-x" /></span>
-        <p class="ui-table-state-title">Sin resultados</p>
-        <p class="ui-table-state-text">{{ description() }}</p>
+        <p class="ui-table-state-title">{{ t('common.noResults') }}</p>
+        <p class="ui-table-state-text">{{ description() ?? t('table.noResultsDescription') }}</p>
         <div class="ui-table-state-actions">
-          <button uiButton size="sm" type="button" (click)="clear.emit()">Limpiar filtros</button>
+          <button uiButton size="sm" type="button" (click)="clear.emit()">{{ t('table.clearFilters') }}</button>
         </div>
       </div>
     </td>
@@ -165,6 +170,7 @@ export class UiTableError {
 })
 export class UiTableNoResults {
   readonly columns = input.required<number>();
-  readonly description = input('Nada coincide con la búsqueda o los filtros.');
+  readonly description = input<string>();
   readonly clear = output<void>();
+  protected readonly t = inject(UI_TEXT);
 }

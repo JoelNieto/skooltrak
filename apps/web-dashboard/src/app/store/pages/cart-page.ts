@@ -1,5 +1,5 @@
 import { SchoolContext } from '#/shared';
-import { Alert, Button, Card, CardBody, Toast, UiSelect } from '#/ui';
+import { Alert, Button, Card, CardBody, Toast, UiSelect, Formats } from '#/ui';
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { BuyingFor, FOR_ME } from '../buying-for.service';
@@ -105,6 +105,7 @@ import { Storefront } from '../storefront.service';
   `,
 })
 export default class CartPage {
+  protected readonly formats = inject(Formats);
   protected readonly school = inject(SchoolContext);
   private readonly cart = inject(CartService);
   private readonly api = inject(StoreApiService);
@@ -131,11 +132,8 @@ export default class CartPage {
   protected readonly moveChoices = this.buyingFor.choices;
   protected total = () => this.cart.subtotal();
 
-  protected formatPrice(price: unknown): string {
-    return new Intl.NumberFormat('es-MX', {
-      style: 'currency',
-      currency: this.school.currencyCode(),
-    }).format(Number(price));
+  protected formatPrice(price: number | string | null | undefined): string {
+    return this.formats.current().money(price ?? 0, this.school.currencyCode());
   }
 
   protected lineSubtotal(line: CartLine): number {

@@ -1,4 +1,5 @@
 import {
+  AppNumberPipe,
   Badge,
   BadgeTone,
   Breadcrumbs,
@@ -15,8 +16,8 @@ import {
   Meter,
   StatCard,
   UiInputGroup,
+  Formats,
 } from '#/ui';
-import { DecimalPipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -27,6 +28,7 @@ import { ParentContext } from '../parent/parent-context.service';
 import { ALL_AREAS, areaChips, inArea } from './course-areas';
 import { newCount, newMessages, unreadByCourse } from './course-channels';
 import type { ChannelSummary } from '@/shared';
+import { oneDecimal } from '../core/formatting';
 
 /** `GET /api/v1/courses/mine` (ACA-001-S02, S03). */
 interface MyCourses {
@@ -82,6 +84,7 @@ const BAND: Record<'AL_DIA' | 'EN_RIESGO', { label: string; tone: BadgeTone }> =
 @Component({
   selector: 'app-my-courses',
   imports: [
+    AppNumberPipe,
     Badge,
     Breadcrumbs,
     Button,
@@ -91,7 +94,6 @@ const BAND: Record<'AL_DIA' | 'EN_RIESGO', { label: string; tone: BadgeTone }> =
     Chip,
     ChipCount,
     CourseCover,
-    DecimalPipe,
     EmptyState,
     FormsModule,
     Icon,
@@ -164,7 +166,7 @@ const BAND: Record<'AL_DIA' | 'EN_RIESGO', { label: string; tone: BadgeTone }> =
           <lib-stat-card
             label="Promedio del periodo"
             icon="chart-column"
-            [value]="data.stats.average.value === null ? '—' : (data.stats.average.value | number: '1.1-1')!"
+            [value]="data.stats.average.value === null ? '—' : (data.stats.average.value | appNumber: 1 : 1)"
             [helper]="averageHelper(data.stats.average)"
           />
           <lib-stat-card
@@ -285,7 +287,7 @@ const BAND: Record<'AL_DIA' | 'EN_RIESGO', { label: string; tone: BadgeTone }> =
                     } @else {
                       <span class="flex items-center gap-2">
                         <span class="font-semibold type-num text-ink-strong">
-                          {{ course.average | number: '1.1-1' }}
+                          {{ course.average | appNumber: 1 : 1 }}
                           <span class="text-xs font-normal text-ink-muted">/ {{ course.scale.maximum }}</span>
                         </span>
                         @if (course.band) {
@@ -312,6 +314,7 @@ const BAND: Record<'AL_DIA' | 'EN_RIESGO', { label: string; tone: BadgeTone }> =
   `,
 })
 export default class MyCoursesPage {
+  protected readonly formats = inject(Formats);
   protected readonly band = BAND;
   protected readonly search = signal('');
 
@@ -361,15 +364,10 @@ export default class MyCoursesPage {
   /** BR-ACA-001.8: "Vencida desde lun 13 abr" / "Vence jue 16 abr, 12:00", in school time. */
   protected dueText(next: { dueAt: string; overdue: boolean }, timezone: string): string {
     const at = new Date(next.dueAt);
-    const day = new Intl.DateTimeFormat('es', {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-      timeZone: timezone,
-    }).format(at);
+    const formats = this.formats.current();
+    const day = formats.weekdayDate(at, { timeZone: timezone });
     if (next.overdue) return `Vencida desde ${day}`;
-    const time = new Intl.DateTimeFormat('es', { hour: 'numeric', minute: '2-digit', timeZone: timezone }).format(at);
-    return `Vence ${day}, ${time}`;
+    return `Vence ${day}, ${formats.time(at, { timeZone: timezone })}`;
   }
 
   /**
@@ -380,7 +378,10 @@ export default class MyCoursesPage {
     const parts = [course.teacher ? `${course.name}, Prof. ${course.teacher.name}.` : `${course.name}.`];
     if (!course.scale) parts.push('Escala de notas no configurada.');
     else if (course.average === null) parts.push('Sin notas.');
-    else parts.push(`Promedio ${course.average.toFixed(1)}${course.band ? `, ${BAND[course.band].label}` : ''}.`);
+    else
+      parts.push(
+        `Promedio ${oneDecimal(this.formats.current(), course.average)}${course.band ? `, ${BAND[course.band].label}` : ''}.`,
+      );
     if (data.isCurrentPeriod) {
       parts.push(
         course.next ? `Próxima: ${course.next.title}, ${this.dueText(course.next, data.timezone)}.` : 'Nada pendiente.',
@@ -395,7 +396,8 @@ export default class MyCoursesPage {
   protected averageHelper(average: { previous: number | null; delta: number | null }): string {
     if (average.delta === null || average.previous === null) return 'del periodo';
     const sign = average.delta > 0 ? '+' : average.delta < 0 ? '−' : '±';
-    return `${sign}${Math.abs(average.delta).toFixed(1)} frente al periodo anterior (${average.previous.toFixed(1)})`;
+    const formats = this.formats.current();
+    return `${sign}${oneDecimal(formats, Math.abs(average.delta))} frente al periodo anterior (${oneDecimal(formats, average.previous)})`;
   }
 
   /** FR-ACA-001.7: "Todas" plus one chip per subject area, with counts (BR .14). */

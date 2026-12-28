@@ -1,4 +1,19 @@
-import { Breadcrumbs, Button, Card, CardBody, Confirmation, Icon, Loader, Toast, UiCheckbox, UiChoice, UiField, UiInput, UiSelect } from '#/ui';
+import {
+  Breadcrumbs,
+  Button,
+  Card,
+  CardBody,
+  Confirmation,
+  Icon,
+  Loader,
+  Toast,
+  UiCheckbox,
+  UiChoice,
+  UiField,
+  UiInput,
+  UiSelect,
+  Formats,
+} from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { afterRenderEffect, Component, computed, effect, ElementRef, HostListener, inject, input, linkedSignal, signal, untracked } from '@angular/core';
 import { disabled, email, form, FormField, maxLength, required, submit } from '@angular/forms/signals';
@@ -756,6 +771,7 @@ const STATE_TONES: Record<SectionState, string> = {
   `,
 })
 export default class StudentForm implements LeaveGuarded {
+  protected readonly formats = inject(Formats);
   public id = input<string>();
 
   private http = inject(HttpClient);
@@ -952,7 +968,7 @@ export default class StudentForm implements LeaveGuarded {
   /** What the plan field says: the saved file, the picked one, or the pending removal. */
   protected planStatus = computed<{ text: string; undo?: string; remove?: boolean } | null>(() => {
     const change = this.planChange();
-    if (change.kind === 'replace') return { text: `${change.file.name} (${fileSizeLabel(change.file.size)}) se sube al guardar`, undo: 'Cancelar' };
+    if (change.kind === 'replace') return { text: `${change.file.name} (${fileSizeLabel(change.file.size, this.formats.current())}) se sube al guardar`, undo: 'Cancelar' };
     if (change.kind === 'remove') return { text: 'El plan se quitará al guardar', undo: 'Deshacer' };
     const saved = this.#savedHealth()?.emergencyPlan;
     return saved ? { text: saved.name, remove: true } : null;

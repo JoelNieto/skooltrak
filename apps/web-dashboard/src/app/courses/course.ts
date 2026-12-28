@@ -18,6 +18,7 @@ import {
   UiSelect,
   UiRowAction,
   UiRowActions,
+  Formats,
 } from '#/ui';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
@@ -539,6 +540,7 @@ type CourseVm = {
     }`,
 })
 export default class Course {
+  protected readonly formats = inject(Formats);
   public id = input.required<string>();
   /** FR-ACA-001.26: `?canal=<id>`, the channel open in the Canales tab. */
   readonly canal = input<string>();
@@ -623,7 +625,7 @@ export default class Course {
     const viewer = this.channelsViewer();
     // value() throws while the resource is in error (BR-ACA-001.17's inline error must still render).
     const list = this.channelsRes.hasValue() ? this.channelsRes.value() : [];
-    return viewer ? courseChannels(list, this.id(), viewer) : [];
+    return viewer ? courseChannels(list, this.id(), viewer, this.formats.current()) : [];
   });
   /** DSG-001.12: staff who manage assignments get "Nueva asignación" as the header's primary action. */
   protected readonly canAddAssignment = computed(() => this.staff() && this.auth.hasPermission('MANAGE_ASSIGNMENTS'));
@@ -670,7 +672,7 @@ export default class Course {
   protected readonly shownAssignment = computed(() =>
     this.shownChannel()?.scope === 'ASSIGNMENT' && this.assignmentRes.hasValue() ? this.assignmentRes.value() : null,
   );
-  protected readonly dueText = assignmentDueText;
+  protected readonly dueText = (dates: ChannelAssignment['dates']) => assignmentDueText(dates, this.formats.current());
   protected workType(type: string) {
     return WORK_TYPES[type as keyof typeof WORK_TYPES] ?? WORK_TYPES.NEW;
   }

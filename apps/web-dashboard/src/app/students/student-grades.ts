@@ -1,5 +1,4 @@
-import { Badge, BadgeTone, Card, EmptyState, UiTable } from '#/ui';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { AppDatePipe, AppNumberPipe, Badge, BadgeTone, Card, EmptyState, UiTable } from '#/ui';
 import { Component, input } from '@angular/core';
 import { StudentProfile } from './student-layout';
 
@@ -15,7 +14,7 @@ interface StudentGradeRow {
 /** A course's grade table: Académico, Mis notas and Mi curso (PPL-002 FR .4). The server sends only the courses the caller may see. */
 @Component({
   selector: 'app-student-grades',
-  imports: [Badge, Card, DatePipe, DecimalPipe, EmptyState, UiTable],
+  imports: [AppDatePipe, AppNumberPipe, Badge, Card, EmptyState, UiTable],
   template: `
     <div class="flex flex-col gap-4">
       @for (course of student().courses ?? []; track course.id) {
@@ -40,13 +39,13 @@ interface StudentGradeRow {
                   <tr>
                     <td>{{ grade.grade?.title }}</td>
                     <td>{{ grade.grade?.bucket?.name }}</td>
-                    <td>{{ grade.grade?.date | date: 'dd/MM/yyyy' }}</td>
+                    <td>{{ grade.grade?.date | appDate: 'date' : 'UTC' }}</td>
                     <td>{{ grade.comments }}</td>
                     <td>
                       @if (grade.excused) {
                         <span uiBadge size="sm">Exenta</span>
                       } @else {
-                        <span uiBadge size="sm" [tone]="tone(grade)">{{ grade.score | number: '1.1-1' }}</span>
+                        <span uiBadge size="sm" [tone]="tone(grade)">{{ grade.score | appNumber: 1 : 1 }}</span>
                       }
                     </td>
                   </tr>

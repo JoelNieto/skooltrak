@@ -1,8 +1,12 @@
+import { UI_TEXTS_ES } from '#/ui';
+
 /**
  * LOC-001: Spanish, the language every other one falls back to (BR-LOC-001.10). It is bundled with the app,
  * so nothing is ever blank while another language downloads. `en.ts` must have exactly these keys.
  */
 export const es = {
+  /** The shared components' own texts, written once in `libs/ui`; `provideI18n` hands them to the components. */
+  ui: UI_TEXTS_ES,
   nav: {
     home: 'Inicio',
     courses: 'Cursos',
@@ -172,6 +176,13 @@ export const es = {
     alreadyMember: 'Ya perteneces a esta organización',
     membershipLimit: 'La organización alcanzó el máximo de miembros',
     acceptFailed: 'No se pudo aceptar la invitación.',
+  },
+  communication: {
+    composer: {
+      announcement: 'Escribe un aviso para {{ name }}…',
+      replyTo: 'Responder a {{ name }}…',
+      reply: 'Escribe una respuesta…',
+    },
   },
 };
 

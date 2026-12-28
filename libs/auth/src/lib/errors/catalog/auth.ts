@@ -10,10 +10,6 @@ export const AUTH_ERRORS = {
   emailRegistered: { es: 'Este correo electrónico ya está registrado', en: 'This email is already registered' },
   verificationLinkInvalid: { es: 'Enlace de verificación inválido', en: 'Invalid verification link' },
   verificationLinkExpired: { es: 'El enlace de verificación ha expirado', en: 'The verification link has expired' },
-  noPendingInvitation: {
-    es: 'No hay invitación pendiente para este correo',
-    en: 'There is no pending invitation for this email',
-  },
   registrationCompleted: { es: 'Este usuario ya completó su registro', en: 'This user has already completed registration' },
   invitationNotResendable: {
     es: 'Solo se pueden reenviar invitaciones para estudiantes, docentes y personal administrativo',

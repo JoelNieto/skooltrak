@@ -649,7 +649,7 @@ test.describe('assignment Q&A channels @FR-ACA-001.29', () => {
       await channelsTab(page).click();
       const group = page.getByRole('list', { name: 'Preguntas por asignación' });
       const row = group.getByRole('button', { name: new RegExp(TITLE) });
-      await expect(row).toContainText(/Cierra el \d{2}\/\d{2}\/\d{4}/);
+      await expect(row).toContainText(/Cierra el \d{1,2} \p{L}+ \d{4}/u);
       // Not among the course channels.
       await expect(channelsList(page).getByRole('button', { name: new RegExp(TITLE) })).toHaveCount(0);
 
@@ -657,7 +657,7 @@ test.describe('assignment Q&A channels @FR-ACA-001.29', () => {
       // The card, above the posts (the row's name is the same title, so scope to the card).
       const card = page.locator('div', { has: page.getByRole('link', { name: 'Ver asignación' }) }).last();
       await expect(card).toContainText(TITLE);
-      await expect(page.getByText(/Tarea · Entrega: \d{2}\/\d{2}\/\d{4}/)).toBeVisible();
+      await expect(page.getByText(/Tarea · Entrega: \d{1,2} \p{L}+ \d{4}/u)).toBeVisible();
       await expect(page.getByRole('link', { name: 'Ver asignación' })).toHaveAttribute(
         'href',
         `/assignments/${assignmentId}`,

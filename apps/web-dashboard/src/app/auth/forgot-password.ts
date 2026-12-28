@@ -1,16 +1,8 @@
-import { Alert, BrandLogo, Button, Icon, Loader, UiField, UiInput } from '#/ui';
-import { HttpClient } from '@angular/common/http';
+import { Alert, BrandLogo, Button, Icon, Loader, Toast, UiField, UiInput } from '#/ui';
 import { Component, inject, signal } from '@angular/core';
 import { email, form, FormField, required } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import Auth from './auth';
-
-type LookupResult = {
-  found: boolean;
-  roleLabel?: string | null;
-  displayName?: string | null;
-  organizationName?: string | null;
-};
 
 @Component({
   selector: 'app-forgot-password',
@@ -26,22 +18,10 @@ type LookupResult = {
             <div class="bg-primary p-6 text-primary-content text-center">
               <h1 class="text-2xl font-bold">Recuperar contraseña</h1>
               <p class="text-primary-content mt-2">
-                @switch (step()) {
-                  @case ('email') {
-                    Ingresa tu correo para buscar tu cuenta
-                  }
-                  @case ('confirm') {
-                    ¿Es tu cuenta?
-                  }
-                  @case ('sent') {
-                    Enlace enviado
-                  }
-                  @case ('not-found') {
-                    Cuenta no encontrada
-                  }
-                  @default {
-                    Ingresa tu correo y te enviaremos un enlace
-                  }
+                @if (step() === 'sent') {
+                  Revisa tu correo
+                } @else {
+                  Ingresa tu correo y te enviaremos un enlace
                 }
               </p>
             </div>
@@ -51,76 +31,17 @@ type LookupResult = {
               @if (step() === 'sent') {
                 <div uiAlert tone="success" class="mb-4">
                   <ui-icon name="circle-check" />
-                  <span>Revisa tu correo electrónico. Te hemos enviado un enlace para restablecer tu contraseña.</span>
+                  <span>
+                    Si hay una cuenta con <strong>{{ sentEmail() }}</strong
+                    >, te enviamos un enlace para restablecer tu contraseña. Revisa tu correo electrónico.
+                  </span>
                 </div>
-                <div class="text-center">
+                <div class="flex flex-col gap-3 text-center">
                   <a uiButton variant="primary" routerLink="/login"> Volver al inicio de sesión </a>
-                </div>
-              } @else if (step() === 'confirm') {
-                <div class="space-y-6">
-                  <div class="bg-surface-0 rounded-lg p-4">
-                    <p class="text-ink">
-                      Encontramos una cuenta asociada a <strong>{{ searchedEmail() }}</strong
-                      >:
-                    </p>
-                    <p class="mt-2 font-medium">
-                      {{ accountInfo().roleLabel }} <strong>{{ accountInfo().displayName }}</strong>
-                      @if (accountInfo().organizationName) {
-                        en <strong>{{ accountInfo().organizationName }}</strong>
-                      }
-                    </p>
-                  </div>
-                  <p class="text-sm text-ink-muted">¿Es tu cuenta? Confirma para enviarte el enlace de recuperación.</p>
-                  <div class="flex flex-col gap-3">
-                    <button
-                      uiButton
-                      [loading]="loading()"
-                      variant="primary"
-                      type="button"
-                      class="w-full"
-                      [disabled]="loading()"
-                      (click)="confirmAndSendReset()"
-                    >
-                      @if (loading()) {
-                        Enviando...
-                      } @else {
-                        <ui-icon name="circle-check" />
-                        Sí, enviar enlace
-                      }
-                    </button>
-                    <button
-                      uiButton
-                      variant="ghost"
-                      type="button"
-                      class="w-full"
-                      [disabled]="loading()"
-                      (click)="rejectAndGoBack()"
-                    >
-                      No, usar otro correo
-                    </button>
-                  </div>
-                </div>
-              } @else if (step() === 'not-found') {
-                <div class="space-y-6">
-                  <div uiAlert tone="warning">
-                    <ui-icon name="info" />
-                    <span>
-                      No encontramos ninguna cuenta con
-                      <strong>{{ searchedEmail() }}</strong>
-                    </span>
-                  </div>
-                  <button
-                    uiButton
-                    variant="primary"
-                    type="button"
-                    class="w-full"
-                    (click)="step.set('email'); form().reset(); form.email().value.set('')"
-                  >
-                    Probar con otro correo
-                  </button>
+                  <button uiButton variant="ghost" type="button" (click)="useAnotherEmail()">Usar otro correo</button>
                 </div>
               } @else {
-                <form (submit)="onLookup($event)" class="space-y-6">
+                <form (submit)="onSubmit($event)" class="space-y-6">
                   <ui-field label="Correo Electrónico">
                     <div class="relative">
                       <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -152,9 +73,9 @@ type LookupResult = {
                     class="w-full"
                   >
                     @if (loading()) {
-                      Buscando...
+                      Enviando...
                     } @else {
-                      Buscar cuenta
+                      Enviar enlace
                     }
                   </button>
                 </form>
@@ -179,7 +100,7 @@ type LookupResult = {
 })
 export default class ForgotPasswordComponent {
   private auth = inject(Auth);
-  private http = inject(HttpClient);
+  private toasts = inject(Toast);
   formModel = signal({ email: '' });
 
   form = form(this.formModel, (schemaPath) => {
@@ -187,60 +108,30 @@ export default class ForgotPasswordComponent {
     email(schemaPath.email, { message: 'Ingresa un correo electrónico válido' });
   });
 
-  step = signal<'email' | 'confirm' | 'sent' | 'not-found'>('email');
+  step = signal<'email' | 'sent'>('email');
   loading = signal(false);
-  searchedEmail = signal('');
-  accountInfo = signal<{
-    roleLabel: string;
-    displayName: string;
-    organizationName?: string;
-  }>({ roleLabel: '', displayName: '' });
+  sentEmail = signal('');
 
-  onLookup(event: Event) {
-    console.log('Hoe');
+  async onSubmit(event: Event) {
     event.preventDefault();
     if (this.form().invalid()) return;
 
-    this.loading.set(true);
     const { email } = this.formModel();
-    if (!email) return;
-    this.searchedEmail.set(email);
-
-    this.http.post<LookupResult>('/api/v1/auth/lookup-account-for-password-reset', { email }).subscribe({
-      next: (data) => {
-        this.loading.set(false);
-        if (data?.found && data.roleLabel && data.displayName) {
-          this.accountInfo.set({
-            roleLabel: data.roleLabel,
-            displayName: data.displayName,
-            organizationName: data.organizationName ?? undefined,
-          });
-          this.step.set('confirm');
-        } else {
-          this.step.set('not-found');
-        }
-      },
-      error: () => {
-        this.loading.set(false);
-        this.step.set('not-found');
-      },
-    });
-  }
-
-  async confirmAndSendReset() {
-    const email = this.searchedEmail();
-    if (!email) return;
-
     this.loading.set(true);
-    await this.auth.requestPasswordReset(email);
+    const sent = await this.auth.requestPasswordReset(email);
     this.loading.set(false);
+
+    if (!sent) {
+      this.toasts.showError('No pudimos enviar el enlace. Espera unos minutos e intenta de nuevo.');
+      return;
+    }
+    this.sentEmail.set(email);
     this.step.set('sent');
   }
 
-  rejectAndGoBack() {
-    this.step.set('email');
+  useAnotherEmail() {
+    this.formModel.set({ email: '' });
     this.form().reset();
-    this.form.email().value.set('');
-    this.searchedEmail.set('');
+    this.step.set('email');
   }
 }

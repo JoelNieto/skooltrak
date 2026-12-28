@@ -13,6 +13,7 @@ import * as bcrypt from 'bcrypt';
 import { randomBytes, randomUUID } from 'crypto';
 import * as jwt from 'jsonwebtoken';
 import { auth, verifyMagicLinkInternally } from './better-auth';
+import { isText } from './is-text';
 import { OnboardingStep, assertTransition } from './onboarding-step';
 import { createOrgAdminRole } from './organizations/org-admin-role';
 import type { Prisma } from '@generated/prisma';
@@ -261,6 +262,10 @@ export class AuthService {
    * Validate that a verification token is valid and not expired.
    */
   async validateEmailToken(token: string, email: string): Promise<boolean> {
+    if (!isText(token) || !isText(email)) {
+      throw new BadRequestException(apiError('auth.verificationLinkInvalid'));
+    }
+
     const verification = await this.prisma.verification.findFirst({
       where: {
         identifier: `signup:${email}`,
@@ -284,52 +289,37 @@ export class AuthService {
   // Pending invitation (student/teacher signup)
   // ==========================================
 
-  /**
-   * Check if an email has a pending invitation (user created but not yet verified).
-   */
-  async checkPendingInvitation(email: string): Promise<{
-    hasPendingInvitation: boolean;
-    role?: InvitedRole;
-    organizationName?: string;
-  }> {
-    const user = await this.prisma.user.findUnique({
-      where: { email: email.toLowerCase().trim() },
-      include: { role: true, organization: true },
-    });
-
-    if (!user || user.emailVerified) {
-      return { hasPendingInvitation: false };
-    }
-
-    const role = INVITED_ROLE_NAMES[user.role?.name ?? ''];
-    if (role) {
-      return {
-        hasPendingInvitation: true,
-        role,
-        organizationName: user.organization?.name ?? undefined,
-      };
-    }
-
-    return { hasPendingInvitation: false };
-  }
-
-  /**
-   * Create a one-time access link for a user with pending invitation.
-   * Allows them to land directly on reset-password without waiting for email.
-   */
-  async createInvitationAccessLink(email: string): Promise<{ url: string }> {
-    const pending = await this.checkPendingInvitation(email);
-    if (!pending.hasPendingInvitation) {
-      throw new NotFoundException(apiError('auth.noPendingInvitation'));
-    }
-
+  /** The user behind a pending invitation (created but not yet verified), if the email has one. */
+  private async findInvitedUser(email: string) {
     const user = await this.prisma.user.findUnique({
       where: { email: email.toLowerCase().trim() },
       include: { role: true, organization: true, student: true, teacher: true },
     });
 
+    return user && !user.emailVerified && INVITED_ROLE_NAMES[user.role?.name ?? ''] ? user : null;
+  }
+
+  /**
+   * Check if an email has a pending invitation. The answer says nothing else about the account.
+   */
+  async checkPendingInvitation(email: string): Promise<{ hasPendingInvitation: boolean }> {
+    return { hasPendingInvitation: !!(await this.findInvitedUser(email)) };
+  }
+
+  /**
+   * Email a new set-password link for a pending invitation. The link goes only to the email;
+   * the answer is the same whether or not there was an invitation to send.
+   */
+  async createInvitationAccessLink(email: string, opts?: { ip?: string }): Promise<{ sent: boolean }> {
+    const ip = opts?.ip ?? 'unknown';
+    const limit = this.authTokens.hitRateLimit(`invitation:${ip}:${email.toLowerCase().trim()}`);
+    if (!limit.allowed) {
+      return { sent: false };
+    }
+
+    const user = await this.findInvitedUser(email);
     if (!user) {
-      throw new NotFoundException(apiError('access.userNotFound'));
+      return { sent: true };
     }
 
     const role: InvitedRole = INVITED_ROLE_NAMES[user.role?.name ?? ''] ?? 'student';
@@ -365,18 +355,7 @@ export class AuthService {
       throw error;
     }
 
-    const verification = await this.prisma.verification.findFirst({
-      where: { identifier: user.email },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    if (!verification) {
-      throw new Error('Error al crear el enlace');
-    }
-
-    return {
-      url: buildAppLink('/reset-password', { query: { token: verification.value, email: user.email } }),
-    };
+    return { sent: true };
   }
 
   /**
@@ -444,56 +423,6 @@ export class AuthService {
     return true;
   }
 
-  /**
-   * Look up account by email for password reset confirmation.
-   * Returns display info when found so user can approve/reject before sending reset link.
-   */
-  async lookupAccountForPasswordReset(email: string): Promise<{
-    found: boolean;
-    roleLabel?: string;
-    displayName?: string;
-    organizationName?: string;
-  }> {
-    const user = await this.prisma.user.findUnique({
-      where: { email: email.toLowerCase().trim() },
-      include: {
-        role: true,
-        organization: true,
-        student: true,
-        teacher: true,
-        parents: true,
-      },
-    });
-
-    if (!user) {
-      return { found: false };
-    }
-
-    const roleName = user.role?.name;
-    let roleLabel = 'Usuario';
-    let displayName = `${user.firstName} ${user.lastName}`;
-
-    if (roleName === 'STUDENT' && user.student) {
-      roleLabel = 'Estudiante';
-      displayName = `${user.student.firstName} ${user.student.fatherName}`;
-    } else if (roleName === 'TEACHER' && user.teacher) {
-      roleLabel = 'Docente';
-      displayName = `${user.teacher.firstName} ${user.teacher.fatherName}`;
-    } else if (roleName === 'PARENT' && user.parents?.length) {
-      roleLabel = 'Padre/Representante';
-      displayName = `${user.parents[0].firstName} ${user.parents[0].fatherName}`;
-    } else if (roleName === 'ORG_ADMIN' || roleName === 'SYSADMIN') {
-      roleLabel = 'Administrador';
-    }
-
-    return {
-      found: true,
-      roleLabel,
-      displayName,
-      organizationName: user.organization?.name ?? undefined,
-    };
-  }
-
   // ==========================================
   // Sign Up (after email verification)
   // ==========================================
@@ -504,6 +433,10 @@ export class AuthService {
    */
   async signUp(input: SignUpInput) {
     const { token, email, firstName, lastName, password } = input;
+
+    if (!isText(token) || !isText(email)) {
+      throw new BadRequestException(apiError('auth.verificationLinkInvalid'));
+    }
 
     // Validate the verification token
     const verification = await this.prisma.verification.findFirst({
@@ -686,7 +619,7 @@ export class AuthService {
       return this.linkChildByCode(userId, { enrollmentCode: input.enrollmentCode }, { ip });
     }
 
-    if (!schoolId) {
+    if (!isText(schoolId)) {
       throw new BadRequestException(apiError('auth.schoolIdRequired'));
     }
 
@@ -741,7 +674,7 @@ export class AuthService {
     orgId: string,
     documentId?: string,
   ) {
-    if (!documentId) {
+    if (!isText(documentId)) {
       throw new BadRequestException(apiError('auth.documentRequired'));
     }
 
@@ -838,7 +771,7 @@ export class AuthService {
    * No admin approval required.
    */
   async linkChildByCode(userId: string, input: LinkChildInput, opts?: { ip?: string }) {
-    const enrollmentCode = input.enrollmentCode?.trim().toUpperCase();
+    const enrollmentCode = isText(input.enrollmentCode) ? input.enrollmentCode.trim().toUpperCase() : '';
     if (!enrollmentCode) {
       throw new BadRequestException(apiError('auth.enrollmentCodeRequired'));
     }
@@ -1136,6 +1069,8 @@ export class AuthService {
   // ==========================================
 
   async approveJoinRequest(requestId: string, approve: boolean, adminUserId: string) {
+    if (!isText(requestId)) throw new NotFoundException(apiError('auth.joinRequestNotFound'));
+
     const joinRequest = await this.prisma.joinRequest.findUnique({
       where: { id: requestId },
       include: {
@@ -1511,23 +1446,22 @@ export class AuthService {
     newPassword: string,
     onSetCookie: (setCookieHeader: string) => void,
   ): Promise<{ accessToken: string }> {
+    if (!isText(token)) {
+      throw new UnauthorizedException(apiError('auth.resetTokenInvalid'));
+    }
+
+    // A row found by its value counts only as a set-password row, filed under a user's email.
     let verification = await this.prisma.verification.findFirst({
       where: { value: token },
     });
+    let user = verification
+      ? await this.prisma.user.findUnique({ where: { email: verification.identifier } })
+      : null;
 
-    let userEmail: string | null = null;
-    let userId: string | null = null;
-
-    if (verification) {
-      userEmail = verification.identifier;
-    } else {
+    if (!user) {
       verification = await this.prisma.verification.findFirst({
         where: { identifier: `reset-password:${token}` },
       });
-
-      if (verification) {
-        userId = verification.value;
-      }
     }
 
     if (!verification) {
@@ -1539,12 +1473,8 @@ export class AuthService {
       throw new UnauthorizedException(apiError('auth.resetTokenInvalid'));
     }
 
-    let user;
-    if (userEmail) {
-      user = await this.prisma.user.findUnique({ where: { email: userEmail } });
-    } else if (userId) {
-      user = await this.prisma.user.findUnique({ where: { id: userId } });
-    }
+    // A `reset-password:` row holds the user's id as its value.
+    user ??= await this.prisma.user.findUnique({ where: { id: verification.value } });
 
     if (!user) {
       throw new NotFoundException(apiError('access.userNotFound'));
@@ -1659,6 +1589,10 @@ export class AuthService {
   ): Promise<{ accessToken: string }> {
     const ip = opts?.ip ?? 'unknown';
 
+    if (!isText(token)) {
+      throw new UnauthorizedException(apiError('auth.magicLinkInvalid'));
+    }
+
     const limit = this.authTokens.hitRateLimit(`magic-redeem:${ip}`);
     if (!limit.allowed) {
       throw new HttpException(
@@ -1762,6 +1696,8 @@ export class AuthService {
     organizationId: string,
     createdById: string,
   ): Promise<{ token: string; url: string }> {
+    if (!isText(studentId)) throw new NotFoundException(apiError('auth.studentNotFound'));
+
     const student = await this.prisma.student.findUnique({
       where: { id: studentId },
       include: { school: true },
@@ -1804,6 +1740,10 @@ export class AuthService {
     opts?: { ip?: string },
   ): Promise<{ status: string; studentId: string; organizationId: string; schoolId: string }> {
     const ip = opts?.ip ?? 'unknown';
+
+    if (!isText(token)) {
+      throw new UnauthorizedException(apiError('auth.qrCodeInvalid'));
+    }
 
     // Reject staff/students before consuming the single-use token, so a blocked
     // account cannot burn a token intended for a real parent.

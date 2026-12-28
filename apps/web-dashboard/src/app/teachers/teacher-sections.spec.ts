@@ -7,6 +7,9 @@ import {
   TEACHER_SELF_PRIVATE_FIELDS,
   TeacherSections,
 } from './teacher-sections';
+import { formatsFor } from '@/shared';
+
+const es = formatsFor('es');
 
 const full: TeacherSections = { photo: 'edit', private: 'full', birthday: 'full', workEmail: true, courses: 'all', edit: 'full', stats: true };
 
@@ -74,12 +77,12 @@ describe("the teacher's own private fields", () => {
 
 describe('formatBirthday', () => {
   it('writes the day and month in Spanish, never a year', () => {
-    expect(formatBirthday({ day: 14, month: 3 })).toBe('14 de marzo');
-    expect(formatBirthday({ day: 1, month: 12 })).toBe('1 de diciembre');
+    expect(formatBirthday({ day: 14, month: 3 }, es)).toBe('14 de marzo');
+    expect(formatBirthday({ day: 1, month: 12 }, es)).toBe('1 de diciembre');
   });
 
   it('is empty when nothing is shared', () => {
-    expect(formatBirthday(undefined)).toBe('');
-    expect(formatBirthday(null)).toBe('');
+    expect(formatBirthday(undefined, es)).toBe('');
+    expect(formatBirthday(null, es)).toBe('');
   });
 });

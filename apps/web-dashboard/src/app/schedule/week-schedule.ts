@@ -1,6 +1,6 @@
-import { Button, courseColorVar, Icon } from '#/ui';
+import { Button, courseColorVar, Icon, Formats } from '#/ui';
 import { resolveCourseColor } from '@/shared';
-import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, signal, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   dayLabel,
@@ -10,9 +10,12 @@ import {
   minutesBy,
   sharedBreaks,
   toMinutes,
+  weekDays,
   WEEKDAYS,
   WeekdayKey,
 } from '../groups/schedule-grid';
+import { COMPACT_BLOCK_PX, SlotBlockText } from '../groups/slot-block-text';
+import { clockRange, todayWord } from '../core/formatting';
 
 /** One slot of `GET /groups-schedules/mine`. */
 export interface MyScheduleSlot {
@@ -56,14 +59,14 @@ const PX_PER_MINUTE = 1.6;
 @Component({
   selector: 'app-week-schedule',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Button, Icon, RouterLink],
+  imports: [Button, Icon, RouterLink, SlotBlockText],
   template: `
     <div class="flex flex-wrap items-start gap-6">
       <section
         aria-label="Horario de la semana"
         class="hidden min-w-0 flex-[999_1_640px] overflow-x-auto rounded-2xl border border-line bg-surface-1 p-4 md:block print:block"
       >
-        <div [style.min-width.px]="days().length * 120 + 56">
+        <div [style.min-width.px]="days().length * 120 + 72">
           <div class="grid gap-2 pb-2" [style.grid-template-columns]="columns()">
             <div></div>
             @for (day of days(); track day.key) {
@@ -72,13 +75,13 @@ const PX_PER_MINUTE = 1.6;
                 [class.bg-action-subtle]="day.key === today()"
                 [class.text-action]="day.key === today()"
               >
-                {{ day.label }}{{ day.key === today() ? ' · Hoy' : '' }}
+                {{ day.label }}{{ day.key === today() ? ' · ' + todayWord() : '' }}
               </div>
             }
           </div>
           <div class="grid gap-2" [style.grid-template-columns]="columns()">
             <div class="relative" [style.height.px]="gridHeight()">
-              @for (hour of hours(); track hour.label) {
+              @for (hour of hours(); track hour.hour) {
                 <span class="absolute right-1.5 text-xs font-medium text-ink-subtle" [style.top.px]="hour.labelTop">
                   {{ hour.label }}
                 </span>
@@ -100,7 +103,8 @@ const PX_PER_MINUTE = 1.6;
                 @for (b of blocksByDay()[day.key]; track b.id) {
                   <button
                     type="button"
-                    class="absolute flex flex-col gap-0.5 overflow-hidden rounded-[10px] border border-ink-strong/10 px-2.5 py-1.5 text-left text-ink-strong outline-offset-1"
+                    class="absolute flex flex-col gap-0.5 overflow-hidden rounded-[10px] border border-ink-strong/10 px-2 text-left text-ink-strong outline-offset-1"
+                    [class]="b.height < compactPx ? 'py-0.5' : 'py-1.5'"
                     [class.outline-2]="b.selected || b.now"
                     [class.outline-action]="b.selected || b.now"
                     [style.top.px]="b.top"
@@ -110,10 +114,16 @@ const PX_PER_MINUTE = 1.6;
                     [style.background]="b.tint"
                     [attr.aria-pressed]="b.selected"
                     [attr.aria-label]="b.aria"
+                    [title]="b.title"
                     (click)="toggle(b.id)"
                   >
-                    <span class="flex w-full items-center justify-between gap-1">
-                      <span class="font-mono text-[11px] font-medium text-ink">{{ b.range }}</span>
+                    <app-slot-block-text
+                      [name]="b.name"
+                      [meta]="b.meta"
+                      [start]="b.start"
+                      [range]="b.range"
+                      [height]="b.height"
+                    >
                       @if (b.now) {
                         <span
                           class="rounded-full bg-[var(--ui-new)] px-1.5 text-[10px] font-semibold text-[var(--ui-new-content)]"
@@ -122,9 +132,7 @@ const PX_PER_MINUTE = 1.6;
                       } @else if (b.slot.remote) {
                         <span class="rounded-full bg-surface-1 px-1.5 text-[10px] font-semibold text-ink">Remoto</span>
                       }
-                    </span>
-                    <span class="w-full truncate text-[13px] leading-[17px] font-semibold">{{ b.name }}</span>
-                    <span class="w-full truncate text-xs leading-[15px] font-medium text-ink-muted">{{ b.meta }}</span>
+                    </app-slot-block-text>
                   </button>
                 }
                 @if (nowTop() !== null && day.key === today()) {
@@ -132,7 +140,7 @@ const PX_PER_MINUTE = 1.6;
                     class="pointer-events-none absolute -left-1 right-0 z-[2] h-0.5 bg-[var(--ui-new)]"
                     [style.top.px]="nowTop()"
                     role="img"
-                    [attr.aria-label]="'Ahora, ' + now()?.time"
+                    [attr.aria-label]="'Ahora, ' + clock(now()?.time)"
                   >
                     <span class="absolute -top-1 -left-0.5 size-2.5 rounded-full bg-[var(--ui-new)]"></span>
                   </div>
@@ -167,16 +175,16 @@ const PX_PER_MINUTE = 1.6;
         </div>
         <div class="flex items-baseline justify-between px-1">
           <h3 class="font-display text-lg font-medium text-ink-strong">
-            {{ dayName(mobileDay()) }}{{ mobileDay() === today() ? ' · Hoy' : '' }}
+            {{ dayName(mobileDay()) }}{{ mobileDay() === today() ? ' · ' + todayWord() : '' }}
           </h3>
           <span class="text-xs font-medium text-ink-muted">{{ mobileCount() }} clases</span>
         </div>
         @for (row of mobileRows(); track row.key) {
           @if (row.slot) {
-            <div class="grid grid-cols-[48px_minmax(0,1fr)] items-stretch gap-2.5">
+            <div class="grid grid-cols-[72px_minmax(0,1fr)] items-stretch gap-2.5">
               <div class="flex flex-col items-end gap-0.5 pt-2.5">
-                <span class="text-[13px] font-semibold text-ink-strong">{{ row.start }}</span>
-                <span class="text-[11px] font-medium text-ink-subtle">{{ row.end }}</span>
+                <span class="text-[13px] font-semibold text-ink-strong">{{ clock(row.start) }}</span>
+                <span class="text-[11px] font-medium text-ink-subtle">{{ clock(row.end) }}</span>
               </div>
               <button
                 type="button"
@@ -207,7 +215,7 @@ const PX_PER_MINUTE = 1.6;
           } @else {
             <div class="flex items-center gap-2 px-1 text-xs font-medium text-ink-muted">
               <span class="h-px flex-1 bg-line"></span>
-              {{ row.label }} · {{ row.start }} – {{ row.end }}
+              {{ row.label }} · {{ clock(row.start) }} – {{ clock(row.end) }}
               <span class="h-px flex-1 bg-line"></span>
             </div>
           }
@@ -296,6 +304,8 @@ const PX_PER_MINUTE = 1.6;
   `,
 })
 export class WeekSchedule {
+  protected readonly formats = inject(Formats);
+  protected readonly compactPx = COMPACT_BLOCK_PX;
   readonly slots = input<MyScheduleSlot[]>([]);
   /** The school's local day and time; null hides the "now" marks. */
   readonly now = input<{ weekday: WeekdayKey; time: string } | null>(null);
@@ -313,9 +323,9 @@ export class WeekSchedule {
 
   protected readonly days = computed(() => {
     const weekend = this.slots().some((s) => s.weekday === 'SATURDAY' || s.weekday === 'SUNDAY');
-    return WEEKDAYS.slice(0, weekend ? 7 : 5);
+    return weekDays(this.formats.current()).slice(0, weekend ? 7 : 5);
   });
-  protected readonly columns = computed(() => `56px repeat(${this.days().length}, minmax(0, 1fr))`);
+  protected readonly columns = computed(() => `72px repeat(${this.days().length}, minmax(0, 1fr))`);
   protected readonly mobileDay = linkedSignal<WeekdayKey>(() => {
     const today = this.today();
     return today && this.days().some((d) => d.key === today) ? today : 'MONDAY';
@@ -328,7 +338,8 @@ export class WeekSchedule {
     const hours = [];
     for (let h = start; h <= end; h++) {
       const top = (h - start) * 60 * PX_PER_MINUTE;
-      hours.push({ label: `${String(h).padStart(2, '0')}:00`, labelTop: Math.max(top - 8, 0) });
+      const label = this.formats.current().clock(`${String(h % 24).padStart(2, '0')}:00`);
+      hours.push({ hour: h, label, labelTop: Math.max(top - 8, 0) });
     }
     return hours;
   });
@@ -402,8 +413,8 @@ export class WeekSchedule {
   protected readonly blocksByDay = computed(() => {
     const byDay = {} as Record<WeekdayKey, Array<ReturnType<WeekSchedule['block']>>>;
     for (const day of WEEKDAYS) {
-      byDay[day.key] = layoutDay(
-        this.classes().filter((s) => s.weekday === day.key),
+      byDay[day] = layoutDay(
+        this.classes().filter((s) => s.weekday === day),
         this.window(),
         PX_PER_MINUTE,
       ).map((p) => this.block(p.item, p.top, p.height - 4, p.left, p.width));
@@ -418,7 +429,9 @@ export class WeekSchedule {
       slot,
       name,
       meta: this.meta(slot),
-      range: `${slot.startTime} – ${slot.endTime}`,
+      start: this.clock(slot.startTime),
+      range: clockRange(this.formats.current(), slot.startTime, slot.endTime),
+      title: `${name}, ${this.clock(slot.startTime)} – ${this.clock(slot.endTime)}`,
       tint: this.color(slot, 14),
       now: this.isNow(slot),
       selected: this.selectedId() === slot.id,
@@ -426,7 +439,7 @@ export class WeekSchedule {
       height,
       left,
       width,
-      aria: `${name}, ${dayLabel(slot.weekday)} ${slot.startTime} a ${slot.endTime}, ${this.who(slot)}`,
+      aria: `${name}, ${this.dayName(slot.weekday)} ${this.clock(slot.startTime)} a ${this.clock(slot.endTime)}, ${this.who(slot)}`,
     };
   }
 
@@ -468,7 +481,7 @@ export class WeekSchedule {
   });
   protected readonly mobileCount = computed(() => this.mobileRows().filter((r) => r.slot).length);
   protected dayName(key: WeekdayKey) {
-    return dayLabel(key);
+    return dayLabel(this.formats.current(), key);
   }
 
   protected readonly selected = computed(() => {
@@ -480,7 +493,7 @@ export class WeekSchedule {
       name: this.name(slot),
       code: this.code(slot),
       chip: this.color(slot, 26),
-      when: `${dayLabel(slot.weekday)}, ${slot.startTime} – ${slot.endTime} (${formatDuration(minutes)})`,
+      when: `${this.dayName(slot.weekday)}, ${this.clock(slot.startTime)} – ${this.clock(slot.endTime)} (${formatDuration(minutes)})`,
       who: this.who(slot),
       where: this.place(slot),
     };
@@ -499,7 +512,7 @@ export class WeekSchedule {
     return {
       label: live ? 'Ahora' : 'Siguiente clase',
       name: this.name(slot),
-      detail: `${slot.startTime} – ${slot.endTime} · ${this.meta(slot)}`,
+      detail: `${this.clock(slot.startTime)} – ${this.clock(slot.endTime)} · ${this.meta(slot)}`,
     };
   });
 
@@ -528,6 +541,14 @@ export class WeekSchedule {
   protected readonly total = computed(
     () => `${formatDuration(this.load().reduce((sum, r) => sum + r.minutes, 0))} en total`,
   );
+
+  protected clock(time: string | undefined): string {
+    return this.formats.current().clock(time);
+  }
+
+  protected todayWord(): string {
+    return todayWord(this.formats.current());
+  }
 
   protected toggle(id: string) {
     this.selectedId.set(this.selectedId() === id ? null : id);

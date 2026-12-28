@@ -7,6 +7,9 @@ import {
   momentText,
   PERIOD_STATE,
 } from './period-state';
+import { formatsFor } from '@/shared';
+
+const es = formatsFor('es');
 
 /** ASM-002-S02: how the period states and closing actions read on screen (FR-ASM-002.4, .5, .7, .8). */
 describe('period state labels (BR-ASM-002.1)', () => {
@@ -19,18 +22,18 @@ describe('period state labels (BR-ASM-002.1)', () => {
 
 describe('dates', () => {
   it('writes a calendar deadline in Spanish, whatever the viewer timezone @FR-ASM-002.5', () => {
-    expect(deadlineText('2026-07-05')).toBe('5 de julio');
-    expect(deadlineText('2027-01-01T00:00:00.000Z')).toBe('1 de enero');
+    expect(deadlineText('2026-07-05', es)).toBe('5 de julio');
+    expect(deadlineText('2027-01-01T00:00:00.000Z', es)).toBe('1 de enero');
   });
 
   it('writes the moment a period was closed as "{día} de {mes}"', () => {
-    expect(momentText('2026-06-10T15:00:00.000Z')).toMatch(/^\d{1,2} de (junio|mayo)$/);
+    expect(momentText('2026-06-10T15:00:00.000Z', es)).toMatch(/^\d{1,2} de (junio|mayo)$/);
   });
 
   it('says who closed the period and when @FR-ASM-002.7', () => {
-    const text = closedByText({ name: 'Ada Lovelace' }, '2026-06-10T15:00:00.000Z');
+    const text = closedByText({ name: 'Ada Lovelace' }, '2026-06-10T15:00:00.000Z', es);
     expect(text).toMatch(/^Cerrado por Ada Lovelace el \d{1,2} de junio$/);
-    expect(closedByText(null, '2026-06-10T15:00:00.000Z')).toMatch(/^Cerrado el \d{1,2} de junio$/);
+    expect(closedByText(null, '2026-06-10T15:00:00.000Z', es)).toMatch(/^Cerrado el \d{1,2} de junio$/);
   });
 });
 

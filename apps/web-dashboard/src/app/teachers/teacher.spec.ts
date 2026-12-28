@@ -45,13 +45,24 @@ async function open(payload: object) {
 }
 
 describe('Teacher profile — personal details', () => {
+  it('writes a birth date held as midnight UTC as that day, west of Greenwich @FR-LOC-001.7', async () => {
+    vi.stubEnv('TZ', 'America/Panama');
+    const text = await open({
+      ...base,
+      private: { documentId: '8-1-2', birthDate: '1980-05-20T00:00:00.000Z', shareBirthday: false },
+      sections: full,
+    });
+    expect(text).toContain('20 may 1980');
+    vi.unstubAllEnvs();
+  });
+
   it('shows the private record to a caller who reads it', async () => {
     const text = await open({
       ...base,
       private: { documentId: '8-111-2222', birthDate: '1980-05-20T12:00:00.000Z', address: 'Av. 1', phoneNumber: '555-0001', personalEmail: 't@p.test', shareBirthday: false },
       sections: full,
     });
-    for (const shown of ['8-111-2222', '20/05/1980', 'Av. 1', '555-0001', 't@p.test']) expect(text).toContain(shown);
+    for (const shown of ['8-111-2222', '20 may 1980', 'Av. 1', '555-0001', 't@p.test']) expect(text).toContain(shown);
     expect(text).not.toContain('Cumpleaños');
   });
 

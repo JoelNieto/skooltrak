@@ -13,6 +13,9 @@ import {
 import { healthNote, healthTitle } from './student-health';
 import { personalDataNote } from './student-resumen';
 import { StudentSections } from './student-sections';
+import { formatsFor } from '@/shared';
+
+const es = formatsFor('es');
 
 const TABS = [
   { id: 'summary', label: 'Resumen' },
@@ -102,7 +105,7 @@ describe('statCards', () => {
   const by = (cards: ReturnType<typeof statCards>) => Object.fromEntries(cards.map((c) => [c.key, c]));
 
   it('formats the four stats for a guardian or the student', () => {
-    const cards = by(statCards(summary()));
+    const cards = by(statCards(summary(), es));
     expect(cards['average']).toMatchObject({ label: 'Promedio general', value: '3.3 / 5', note: 'II Trimestre · 2 cursos' });
     expect(cards['attendance']).toMatchObject({ label: 'Asistencia', value: '75%', note: '5 ausencias sin justificar' });
     expect(cards['pending']).toMatchObject({ label: 'Tareas pendientes', value: '3', note: 'La próxima vence mar 17 nov · 1 vencida' });
@@ -118,7 +121,7 @@ describe('statCards', () => {
       pending: { total: 1, overdue: 0, nextDueAt: '2026-11-18T12:00:00.000Z' },
       habits: { level: 'SATISFACTORY', total: 1, satisfactory: 1, own: true },
     });
-    const cards = by(statCards(own));
+    const cards = by(statCards(own, es));
     expect(cards['average']).toMatchObject({ label: 'Promedio en Matemáticas', value: '4.6 / 5', note: 'Tu curso · II Trimestre' });
     expect(cards['attendance']).toMatchObject({ label: 'Asistencia en tus clases', value: '100%', note: '2 tardanzas' });
     expect(cards['pending']).toMatchObject({ value: '1', note: 'Vence mié 18 nov' });
@@ -127,7 +130,7 @@ describe('statCards', () => {
 
   it('names no course when a teacher has several', () => {
     const two = summary({ scope: 'own' });
-    expect(by(statCards(two))['average']?.label).toBe('Promedio en tus cursos');
+    expect(by(statCards(two, es))['average']?.label).toBe('Promedio en tus cursos');
   });
 
   it('shows "—" with a reason when a stat has no data yet', () => {
@@ -139,6 +142,7 @@ describe('statCards', () => {
           pending: { total: 0, overdue: 0, nextDueAt: null },
           habits: null,
         }),
+        es,
       ),
     );
     expect(cards['average']).toMatchObject({ value: '—', note: 'Sin notas publicadas' });
@@ -149,20 +153,20 @@ describe('statCards', () => {
 
   it('shows "—" with a short note for a row that reads none of them', () => {
     const none = summary({ scope: 'none', average: null, attendance: null, pending: null, habits: null, courses: [] });
-    for (const card of statCards(none)) {
+    for (const card of statCards(none, es)) {
       expect(card.value).toBe('—');
       expect(card.note).toBe('No disponible para tu rol');
     }
   });
 
   it('keeps the four cards, empty, while the summary loads', () => {
-    const cards = statCards(undefined);
+    const cards = statCards(undefined, es);
     expect(cards.map((c) => c.value)).toEqual(['—', '—', '—', '—']);
     expect(cards.map((c) => c.note)).toEqual(['', '', '', '']);
   });
 
   it('writes the due day in Spanish', () => {
-    expect(dueDay('2026-11-17T12:00:00.000Z')).toBe('mar 17 nov');
+    expect(dueDay('2026-11-17T12:00:00.000Z', es)).toBe('mar 17 nov');
   });
 });
 

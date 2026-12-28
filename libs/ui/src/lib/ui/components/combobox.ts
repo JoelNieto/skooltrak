@@ -13,9 +13,11 @@ import {
   output,
   signal,
   viewChild,
+  inject,
 } from '@angular/core';
 import { UiControl } from './field';
 import { Icon } from './icon';
+import { UI_TEXT } from '../i18n/ui-i18n';
 
 export interface ComboboxOption {
   value: string;
@@ -76,7 +78,7 @@ const normalize = (text: string) =>
         [attr.aria-label]="fieldContext ? null : ariaLabel() || null"
         [attr.aria-invalid]="invalid() || null"
         [attr.aria-describedby]="describedBy()"
-        [placeholder]="placeholder()"
+        [placeholder]="placeholder() ?? t('combobox.placeholder')"
         [disabled]="disabled()"
         [(value)]="query"
         [(expanded)]="expanded"
@@ -87,7 +89,7 @@ const normalize = (text: string) =>
         <button
           type="button"
           class="ui-combobox-clear"
-          aria-label="Borrar selección"
+          [attr.aria-label]="t('combobox.clear')"
           (mousedown)="$event.preventDefault()"
           (click)="clear()"
         >
@@ -127,17 +129,17 @@ const normalize = (text: string) =>
                 ngOption
                 class="ui-combobox-option ui-combobox-create"
                 [value]="CREATE"
-                [label]="createLabel() + ' «' + query().trim() + '»'"
+                [label]="createText() + ' ' + quoted()"
               >
                 <ui-icon name="plus" />
                 <span>
-                  {{ createLabel() }} <span class="ui-combobox-create-text">«{{ query().trim() }}»</span>
+                  {{ createText() }} <span class="ui-combobox-create-text">{{ quoted() }}</span>
                 </span>
               </div>
             }
           </div>
           @if (filtered().length === 0 && !canCreate()) {
-            <p class="ui-combobox-empty">{{ query().trim() ? emptyText() : hintText() }}</p>
+            <p class="ui-combobox-empty">{{ query().trim() ? emptyMessage() : (hintText() ?? t('combobox.hint')) }}</p>
           }
         </div>
       </ng-template>
@@ -240,16 +242,22 @@ export class UiCombobox extends UiControl {
   /** Selected option's value; '' when nothing is selected. */
   readonly value = model('');
   readonly options = input<readonly ComboboxOption[]>([]);
-  readonly placeholder = input('Buscar…');
+  readonly placeholder = input<string>();
   /** Accessible name when there is no ui-field label. */
   readonly ariaLabel = input<string>();
   readonly disabled = input(false, { transform: booleanAttribute });
   /** Offers a "Crear «texto»" row when the text matches no option; picking it emits (create). */
   readonly creatable = input(false, { transform: booleanAttribute });
-  readonly createLabel = input('Crear');
-  readonly emptyText = input('Sin resultados');
+  readonly createLabel = input<string>();
+  readonly emptyText = input<string>();
   /** Shown in an open, empty list before anything is typed. */
-  readonly hintText = input('Escribe para buscar');
+  readonly hintText = input<string>();
+
+  protected readonly t = inject(UI_TEXT);
+  protected readonly createText = computed(() => this.createLabel() ?? this.t('combobox.create'));
+  /** The typed text between the language's quotes, as the "Crear" row shows it. */
+  protected readonly quoted = computed(() => this.t('combobox.quoted', { text: this.query().trim() }));
+  protected readonly emptyMessage = computed(() => this.emptyText() ?? this.t('common.noResults'));
 
   /** The text typed when "Crear" was picked. Create the option, then set the value to it. */
   readonly create = output<string>();
@@ -280,7 +288,7 @@ export class UiCombobox extends UiControl {
 
   protected readonly status = computed(() =>
     this.expanded() && this.query().trim() && this.filtered().length === 0
-      ? `${this.emptyText()} para «${this.query().trim()}»`
+      ? this.t('combobox.noResultsFor', { empty: this.emptyMessage(), query: this.query().trim() })
       : '',
   );
 

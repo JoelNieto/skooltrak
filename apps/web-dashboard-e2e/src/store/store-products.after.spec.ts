@@ -158,7 +158,10 @@ test.describe('The products table of Colegio E2E', () => {
     await asSofia(browser, async (page, schoolId) => {
       await page.goto(`/store/manage/${schoolId}/productos`);
       const medias = rowOf(page, unpriced.name).getByRole('switch', { name: `Visible: ${unpriced.name}` });
-      await medias.check();
+      await expect(medias).not.toBeChecked();
+      await expect(medias).toBeEnabled();
+      // click, not check(): the app reverts the switch at once, which check() reports as a failed click.
+      await medias.click();
       await expect(page.getByText(PRICE_FIRST)).toBeVisible();
       await expect(medias).not.toBeChecked();
     });

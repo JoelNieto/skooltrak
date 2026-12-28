@@ -2,6 +2,7 @@ import { HttpException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthTokenService } from '../auth-token.service';
 import { AuthService } from '../auth.service';
+import { pickFields, requireText } from '../pick-fields';
 import { PrismaService } from '../prisma.service';
 import { API_ERROR, ApiErrorBody, errorText } from './api-error';
 import type { ErrorKey } from './catalog';
@@ -52,7 +53,6 @@ const CASES: [string, () => Promise<unknown>, number, ErrorKey][] = [
     409,
     'auth.emailRegistered',
   ],
-  ['access link without an invitation', () => service().createInvitationAccessLink('a@x.com'), 404, 'auth.noPendingInvitation'],
   ['resend to an unknown user', () => service().resendUserInvitation('a@x.com'), 404, 'access.userNotFound'],
   [
     'resend to a registered user',
@@ -114,6 +114,13 @@ const CASES: [string, () => Promise<unknown>, number, ErrorKey][] = [
     403,
     'auth.joinRequestDenied',
   ],
+  ['verification link that is not text', () => service().validateEmailToken(1 as never, 'a@x.com'), 400, 'auth.verificationLinkInvalid'],
+  ['sign-up without a link', () => service().signUp({ email: 'a@x.com' } as never), 400, 'auth.verificationLinkInvalid'],
+  ['approve without a request id', () => service().approveJoinRequest(undefined as never, true, 'a'), 404, 'auth.joinRequestNotFound'],
+  ['password reset without a token', () => service().resetPasswordWithToken('', '12345678', vi.fn()), 401, 'auth.resetTokenInvalid'],
+  ['magic link without a token', () => service().verifyMagicLink(''), 401, 'auth.magicLinkInvalid'],
+  ['QR code without a student', () => service().issueChildConnectToken(undefined as never, 'o', 'a'), 404, 'auth.studentNotFound'],
+  ['QR redeem without a token', () => service().redeemChildConnectToken('', 'u'), 401, 'auth.qrCodeInvalid'],
 ];
 
 describe('account errors answer their own status (LOC-001 D10)', () => {
@@ -127,5 +134,25 @@ describe('account errors answer their own status (LOC-001 D10)', () => {
     expect(error.getStatus()).toBe(status);
     expect(error.message).toBe(errorText(key));
     expect((error.getResponse() as ApiErrorBody)[API_ERROR].key).toBe(key);
+  });
+});
+
+describe('refused request fields carry a key', () => {
+  it.each([
+    ['a body that is not an object', () => pickFields(null as never, []), 'The data sent isn\'t valid.'],
+    ['a field that is not a single value', () => pickFields({ name: {} }, ['name']), 'The field “name” isn\'t valid.'],
+    ['an id that is not text', () => requireText(1, 'id'), 'The field “id” isn\'t valid.'],
+  ])('%s', (_name, call, english) => {
+    let thrown: unknown;
+    try {
+      call();
+    } catch (error) {
+      thrown = error;
+    }
+
+    const error = thrown as HttpException;
+    const { key, params } = (error.getResponse() as ApiErrorBody)[API_ERROR];
+    expect(error.getStatus()).toBe(400);
+    expect(errorText(key, params, 'en')).toBe(english);
   });
 });

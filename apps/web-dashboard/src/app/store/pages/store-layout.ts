@@ -7,7 +7,20 @@ import { BuyingFor } from '../buying-for.service';
 import { CartService } from '../cart.service';
 import { StoreApiService } from '../store-api.service';
 import { StoreThemeService } from '../store-theme.service';
-import { Alert, Badge, BreadcrumbItem, Breadcrumbs, Button, Chip, EmptyState, Icon, Toast, UiRowAction, UiRowActions } from '#/ui';
+import {
+  Alert,
+  Badge,
+  BreadcrumbItem,
+  Breadcrumbs,
+  Button,
+  Chip,
+  EmptyState,
+  Icon,
+  Toast,
+  UiRowAction,
+  UiRowActions,
+  Formats,
+} from '#/ui';
 import { reopenDay, storePickupText } from '../store-format';
 import { Storefront } from '../storefront.service';
 
@@ -183,6 +196,7 @@ import { Storefront } from '../storefront.service';
   `,
 })
 export default class StoreLayout {
+  protected readonly formats = inject(Formats);
   readonly breadcrumbs = computed<BreadcrumbItem[]>(() => {
     const school = this.schoolName();
     return [
@@ -201,7 +215,7 @@ export default class StoreLayout {
   protected readonly storefront = inject(Storefront);
   protected readonly buyingFor = inject(BuyingFor);
   protected readonly info = this.storefront.info;
-  protected readonly reopenDay = reopenDay;
+  protected readonly reopenDay = (at: string | Date) => reopenDay(at, this.formats.language());
   protected readonly storeName = computed(() => this.info()?.name ?? null);
   protected readonly pickup = computed(() => storePickupText(this.info()));
   private readonly toast = inject(Toast);

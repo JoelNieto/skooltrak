@@ -1,10 +1,24 @@
-import { Alert, AttentionRow, AttentionTone, Button, Card, DayTrack, DayTrackBlock, Icon, Meter, Skeleton, UiIconName } from '#/ui';
+import {
+  Alert,
+  AttentionRow,
+  AttentionTone,
+  Button,
+  Card,
+  DayTrack,
+  DayTrackBlock,
+  Icon,
+  Meter,
+  Skeleton,
+  UiIconName,
+  Formats,
+} from '#/ui';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CommandPalette } from './core/command-palette';
 import Store from './core/store';
 import { RecentChannelPosts } from './communication/recent-channel-posts';
+import { capitalize, todayWord } from './core/formatting';
 
 type Ref = { id: string; name: string };
 
@@ -90,13 +104,6 @@ export type TodayRow = {
 export type LaterRow = { key: string; title: string; action: string; link: string };
 
 type Figure = { label: string; value: string; note: string };
-
-const percent = new Intl.NumberFormat('es-MX', { style: 'percent', maximumFractionDigits: 1 });
-const integer = new Intl.NumberFormat('es-MX');
-const longDate = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
-const dayMonth = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long', timeZone: 'UTC' });
-const shortDayMonth = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-const monthName = new Intl.DateTimeFormat('es', { month: 'long', timeZone: 'UTC' });
 
 /** BR-HOM-001.22: what each missing step asks the admin to do, and where. */
 const SETUP_TODO: Record<SetupStep, { phrase: string; link: string }> = {
@@ -287,6 +294,7 @@ const SETUP_TODO: Record<SetupStep, { phrase: string; link: string }> = {
   `,
 })
 export default class Home {
+  protected readonly formats = inject(Formats);
   private store = inject(Store);
   protected palette = inject(CommandPalette);
 
@@ -361,7 +369,7 @@ export default class Home {
     const now = this.nowMinutes();
     if (!d || now === null) return '';
     const live = d.blocks.find((b) => b.kind === 'class' && toMinutes(b.start) <= now && now < toMinutes(b.end));
-    return live ? `${live.label} en curso, termina ${clock(live.end)}` : '';
+    return live ? `${live.label} en curso, termina ${this.formats.current().clock(live.end)}` : '';
   });
 
   /** FR-HOM-001.36 */
@@ -377,7 +385,10 @@ export default class Home {
   public dateLine = computed(() => {
     const a = this.attention.value();
     if (!a) return '';
-    const date = capitalize(longDate.format(new Date(`${a.date}T00:00:00Z`)).replace(',', ''));
+    const formats = this.formats.current();
+    const day = formats.fullDay(a.date);
+    // Spanish writes "Lunes 7 de diciembre": no comma before the period's.
+    const date = capitalize(formats.language === 'es' ? day.replace(',', '') : day);
     return a.period ? `${date}, ${a.period.name}` : date;
   });
 
@@ -386,6 +397,7 @@ export default class Home {
     const a = this.attention.value();
     if (!a) return [];
     const t = a.tiles;
+    const formats = this.formats.current();
     const rows: TodayRow[] = [];
 
     // FR-HOM-001.33: until the school is set up, this is the first row.
@@ -415,7 +427,7 @@ export default class Home {
         detail: close.totalCourses
           ? `${complete} de ${close.totalCourses} cursos tienen sus notas completas.${close.coursesWithMissingGrades ? ` Faltan ${close.coursesWithMissingGrades}.` : ''}`
           : '',
-        tag: `Cierra ${shortDayMonth.format(utc(close.endDate)).replace('.', '')}`,
+        tag: `Cierra ${formats.dayMonth(close.endDate)}`,
         action: close.coursesWithMissingGrades > 1 ? `Ver los ${close.coursesWithMissingGrades} cursos` : 'Ver cursos',
         link: '/admin/courses',
         meter: close.totalCourses ? { value: complete, max: close.totalCourses, tone: 'warning' } : undefined,
@@ -429,14 +441,14 @@ export default class Home {
         icon: 'clipboard-check',
         title: plural(t.missedAttendance, 'clase sin asistencia', 'clases sin asistencia'),
         detail: 'Ya empezaron y nadie tomó asistencia.',
-        tag: t.missedAttendanceSince ? `Desde ${clock(t.missedAttendanceSince)}` : '',
+        tag: t.missedAttendanceSince ? `Desde ${formats.clock(t.missedAttendanceSince)}` : '',
         action: 'Revisar',
         link: '/admin/attendance-reporting',
       });
     }
 
     if (t.overdueCharges?.count) {
-      const amount = new Intl.NumberFormat('es-MX', { style: 'currency', currency: a.currencyCode }).format(t.overdueCharges.amount);
+      const amount = formats.money(t.overdueCharges.amount, a.currencyCode);
       rows.push({
         key: 'overdue-charges',
         tone: 'danger',
@@ -467,7 +479,7 @@ export default class Home {
             ].filter(Boolean),
           ),
         )}.`,
-        tag: days === null ? '' : days === 0 ? 'Hoy' : `Hace ${plural(days, 'día', 'días')}`,
+        tag: days === null ? '' : days === 0 ? todayWord(formats) : capitalize(formats.ago(jr.oldestAt)),
         action: 'Revisar',
         link: '/admin/join-requests',
       });
@@ -529,19 +541,22 @@ export default class Home {
   public calmText = computed(() => {
     const next = this.attention.value()?.nextPeriodClose;
     const base = 'Todas las clases que ya empezaron tomaron asistencia y nada espera tu respuesta.';
-    return next ? `${base} Lo próximo es el cierre del ${next.name}, el ${dayMonth.format(utc(next.endDate))}.` : base;
+    return next
+      ? `${base} Lo próximo es el cierre del ${next.name}, el ${this.formats.current().longDayMonth(next.endDate)}.`
+      : base;
   });
 
   /** FR-HOM-001.34 / BR-HOM-001.20 */
   public figures = computed<Figure[]>(() => {
     const k = this.kpis.value();
     if (!k) return [];
-    const money = new Intl.NumberFormat('es-MX', { style: 'currency', currency: k.currencyCode });
+    const formats = this.formats.current();
+    const money = (amount: number) => formats.money(amount, k.currencyCode);
     const figures: Figure[] = [];
 
     figures.push({
       label: 'Estudiantes activos',
-      value: integer.format(k.students.active),
+      value: formats.number(k.students.active),
       note: k.students.candidates
         ? `${plural(k.students.candidates, 'candidato', 'candidatos')} por matricular`
         : 'Sin candidatos por matricular',
@@ -550,29 +565,29 @@ export default class Home {
     const att = k.attendanceToday;
     figures.push({
       label: 'Asistencia de hoy',
-      value: att.rate === null ? '—' : percent.format(att.rate),
+      value: att.rate === null ? '—' : formats.percent(att.rate),
       note:
         att.rate === null
           ? 'Aún sin registros hoy'
           : att.lastWeekRate === null
             ? 'Sin registros de la semana pasada'
-            : `La semana pasada, ${percent.format(att.lastWeekRate)}`,
+            : `La semana pasada, ${formats.percent(att.lastWeekRate)}`,
     });
 
     if (k.collection !== null) {
       const c = k.collection;
       const date = this.attention.value()?.date;
       figures.push({
-        label: date ? `Cobranza de ${monthName.format(utc(date))}` : 'Cobranza del mes',
-        value: c.rate === null ? '—' : percent.format(c.rate),
-        note: c.billed ? `${money.format(c.collected)} de ${money.format(c.billed)} facturados` : 'Sin cargos este mes',
+        label: date ? `Cobranza de ${formats.monthName(date)}` : 'Cobranza del mes',
+        value: c.rate === null ? '—' : formats.percent(c.rate),
+        note: c.billed ? `${money(c.collected)} de ${money(c.billed)} facturados` : 'Sin cargos este mes',
       });
     }
 
     const p = k.passing;
     figures.push({
       label: 'Aprueban todas las materias',
-      value: p?.rate === null || p?.rate === undefined ? '—' : percent.format(p.rate),
+      value: p?.rate === null || p?.rate === undefined ? '—' : formats.percent(p.rate),
       note: !p
         ? 'Sin periodo activo'
         : !p.evaluated
@@ -598,16 +613,5 @@ function joinList(items: string[]) {
   return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}`;
 }
 
-/** `09:40` → `9:40`. */
-function clock(time: string) {
-  const [h, m] = time.split(':');
-  return `${Number(h)}:${m}`;
-}
-
 const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
-const utc = (date: string) => new Date(`${date}T00:00:00Z`);
-
-function capitalize(text: string) {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}

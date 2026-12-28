@@ -1,4 +1,4 @@
-import { Button, Card, Icon, Toast, UiField, UiNum, UiSelect, UiTable } from '#/ui';
+import { Button, Card, Icon, Toast, UiField, UiNum, UiSelect, UiTable, Formats } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -6,7 +6,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import StudentSearch from '../../admin/components/student-search';
 import Store from '../../core/store';
-import { apiError, FeeTargets, GenerationPreview, money, yearOptions } from '../finance.types';
+import { apiError, FeeTargets, GenerationPreview, yearOptions } from '../finance.types';
 import { FinanceRefresh } from './finance-shell';
 
 type Scope = 'plan' | 'group' | 'student';
@@ -193,6 +193,7 @@ type Scope = 'plan' | 'group' | 'student';
   `,
 })
 export default class GeneratePage {
+  protected readonly formats = inject(Formats);
   /** `?year=` from the catalog. */
   readonly year = input<string>();
 
@@ -280,6 +281,6 @@ export default class GeneratePage {
   }
 
   protected fmt(amount: number, currency: string) {
-    return money(amount, currency);
+    return this.formats.current().money(amount, currency);
   }
 }

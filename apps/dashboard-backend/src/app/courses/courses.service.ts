@@ -18,6 +18,7 @@ import { UpdateCourseInput } from './dto/update-course.input';
 import { PLAN_METRIC_INCLUDE, withEffectiveMetric } from '../study-plans/plan-settings';
 import { uniqueCourseCode } from './course-code';
 import { listOrderBy, ListSorts } from '../list-order';
+import { pickFields, requireText } from '@/auth/pick-fields';
 
 /** `teacherId` value of the course filters that means "courses without a teacher" (ACA-002 BR .5). */
 export const NO_TEACHER = 'none';
@@ -60,6 +61,9 @@ function areaClause(area: string): Prisma.CourseWhereInput {
   if (area === OTHER_AREA_KEY) return { subject: { OR: [{ area: null }, { area: '' }] } };
   return { subject: { area: { equals: area.trim(), mode: 'insensitive' } } };
 }
+
+/** The columns of a course that creating or updating one takes from a request. */
+const COURSE_FIELDS = ['name', 'code', 'shortName', 'color', 'subjectId', 'studyPlanId', 'teacherId'] as const;
 
 /** ACA-002 BR .5, .8, .9: the setup gaps of the "Necesitan atención" chips. */
 const NEEDS_CLAUSES = {
@@ -131,7 +135,9 @@ export class CoursesService {
     return uniqueCourseCode(this.prisma, schoolId, baseName);
   }
 
-  async create(createCourseInput: CreateCourseInput) {
+  async create(body: CreateCourseInput) {
+    // The school and organization come from the study plan; the cover and icon have their own routes.
+    const createCourseInput = pickFields(body, COURSE_FIELDS);
     const callerOrganizationId = this.organizationId();
     const studyPlan = await this.studyPlanInOrganization(createCourseInput.studyPlanId, callerOrganizationId);
     const subject = await this.subjectInOrganization(createCourseInput.subjectId, callerOrganizationId);
@@ -391,7 +397,7 @@ export class CoursesService {
 
   async update(id: string, updateCourseInput: UpdateCourseInput) {
     const organizationId = this.organizationId();
-    const current = await this.assertInOrganization(id, organizationId);
+    const current = await this.assertInOrganization(requireText(id, 'id'), organizationId);
     const data = this.toCourseUpdateData(updateCourseInput);
     // A course never leaves its organization; its school follows its study plan.
     if (updateCourseInput.studyPlanId !== undefined) {
@@ -419,27 +425,7 @@ export class CoursesService {
   }
 
   private toCourseUpdateData(input: UpdateCourseInput): Prisma.CourseUncheckedUpdateInput {
-    const source = input as unknown as Record<string, unknown>;
-    const data: Prisma.CourseUncheckedUpdateInput = {};
-
-    const scalarFields: (keyof CreateCourseInput)[] = [
-      'name',
-      'code',
-      'shortName',
-      'color',
-      'subjectId',
-      'studyPlanId',
-      'teacherId',
-    ];
-
-    for (const key of scalarFields) {
-      const value = source[key as string];
-      if (value !== undefined) {
-        (data as Record<string, unknown>)[key] = value;
-      }
-    }
-
-    return data;
+    return pickFields(input, COURSE_FIELDS) as Prisma.CourseUncheckedUpdateInput;
   }
 
   async remove(id: string) {

@@ -1,5 +1,5 @@
-import { StatCard } from '#/ui';
-import { Component, computed, input } from '@angular/core';
+import { StatCard, Formats } from '#/ui';
+import { Component, computed, input, inject } from '@angular/core';
 import { statCards, StudentSummary } from './student-layout';
 
 /**
@@ -18,6 +18,7 @@ import { statCards, StudentSummary } from './student-layout';
   `,
 })
 export class StudentStats {
+  protected readonly formats = inject(Formats);
   readonly summary = input<StudentSummary | null | undefined>(null);
-  protected readonly cards = computed(() => statCards(this.summary()));
+  protected readonly cards = computed(() => statCards(this.summary(), this.formats.current()));
 }

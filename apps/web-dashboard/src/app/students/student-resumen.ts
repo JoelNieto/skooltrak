@@ -1,6 +1,5 @@
-import { Avatar, Badge, BadgeTone, Card, CardBody, Icon } from '#/ui';
-import { DatePipe } from '@angular/common';
-import { Component, computed, input, output } from '@angular/core';
+import { AppDatePipe, Avatar, Badge, BadgeTone, Card, CardBody, Icon, Formats } from '#/ui';
+import { Component, computed, input, output, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { hiddenSectionsMessage } from '../core/hidden-sections';
 import { ChangeRequestAction } from './change-request-action';
@@ -10,6 +9,7 @@ import { StudentHealth } from './student-health';
 import { StudentLinkCode } from './student-link-code';
 import { StudentProfile, StudentSummary } from './student-layout';
 import { hiddenSectionCount } from './student-sections';
+import { oneDecimal } from '../core/formatting';
 
 const BAND_TONES = { EXCELLENT: 'success', PASSING: 'warning', BELOW: 'danger' } as const satisfies Record<string, BadgeTone>;
 
@@ -28,7 +28,7 @@ export function personalDataNote(student: Pick<StudentProfile, 'sections'>): str
  */
 @Component({
   selector: 'app-student-resumen',
-  imports: [Avatar, Badge, Card, CardBody, ChangeRequestAction, DatePipe, Icon, RouterLink, StudentActivity, StudentFamily, StudentHealth, StudentLinkCode],
+  imports: [AppDatePipe, Avatar, Badge, Card, CardBody, ChangeRequestAction, Icon, RouterLink, StudentActivity, StudentFamily, StudentHealth, StudentLinkCode],
   template: `
     <div class="flex flex-wrap items-start gap-6">
       <div class="flex min-w-0 flex-[999_1_32rem] flex-col gap-6">
@@ -52,7 +52,7 @@ export function personalDataNote(student: Pick<StudentProfile, 'sections'>): str
               <div class="grid gap-1 py-3 sm:grid-cols-3 sm:gap-4">
                 <dt class="text-ink-muted">Fecha de ingreso</dt>
                 <dd class="text-ink sm:col-span-2" data-testid="enrolled-at">
-                  {{ student().enrolledAt ? (student().enrolledAt | date: 'dd/MM/yyyy' : 'UTC') : '—' }}
+                  {{ student().enrolledAt ? (student().enrolledAt | appDate: 'date' : 'UTC') : '—' }}
                 </dd>
               </div>
               <div class="grid gap-1 py-3 sm:grid-cols-3 sm:gap-4">
@@ -78,7 +78,7 @@ export function personalDataNote(student: Pick<StudentProfile, 'sections'>): str
                       <ui-icon name="lock" class="mr-1 text-sm text-ink-subtle" label="Solo día y mes" />
                       {{ dayMonth.day }}/{{ dayMonth.month }}
                     } @else {
-                      {{ student().birthDate | date: 'dd/MM/yyyy' }}
+                      {{ student().birthDate | appDate: 'date' : 'UTC' }}
                     }
                   </dd>
                 </div>
@@ -205,6 +205,7 @@ export function personalDataNote(student: Pick<StudentProfile, 'sections'>): str
   `,
 })
 export class StudentResumen {
+  protected readonly formats = inject(Formats);
   readonly student = input.required<StudentProfile>();
   /** The averages of the current period per course; absent while it loads or when the row reads none. */
   readonly summary = input<StudentSummary | null | undefined>(null);
@@ -232,6 +233,6 @@ export class StudentResumen {
   protected averageOf(courseId: string): { value: string; tone: BadgeTone } | null {
     const course = this.summary()?.courses.find((c) => c.id === courseId);
     if (!course || course.average === null) return null;
-    return { value: course.average.toFixed(1), tone: course.band ? BAND_TONES[course.band] : 'neutral' };
+    return { value: oneDecimal(this.formats.current(), course.average), tone: course.band ? BAND_TONES[course.band] : 'neutral' };
   }
 }

@@ -20,6 +20,7 @@ export const ACCESS_ERRORS = {
   notOrganizationMember: { es: 'No perteneces a esta organización', en: "You don't belong to this organization" },
   schoolDenied: { es: 'La escuela no pertenece a tu organización', en: "The school doesn't belong to your organization" },
   schoolNotFound: { es: 'Escuela no encontrada', en: 'School not found' },
+  groupDenied: { es: 'El grupo no pertenece a tu organización', en: "The group doesn't belong to your organization" },
   courseNotFound: { es: 'Curso no encontrado', en: 'Course not found' },
   globalRoleReassign: {
     es: 'Los roles globales predeterminados no se pueden reasignar a una organización',

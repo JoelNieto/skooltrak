@@ -1,5 +1,4 @@
-import { Badge, BadgeTone, Button, Card, CardBody, EmptyState, Icon, Loader, Toast } from '#/ui';
-import { DatePipe } from '@angular/common';
+import { AppDatePipe, Badge, BadgeTone, Button, Card, CardBody, EmptyState, Icon, Loader, Toast } from '#/ui';
 import { HttpClient } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { AdminCounts } from '../admin-counts';
@@ -22,7 +21,7 @@ type JoinRequestRow = {
 
 @Component({
   selector: 'app-join-requests',
-  imports: [Badge, Card, CardBody, Button, Loader, DatePipe, EmptyState, Icon],
+  imports: [AppDatePipe, Badge, Card, CardBody, Button, Loader, EmptyState, Icon],
   template: `
     <div class="space-y-6">
       <div class="flex justify-end">
@@ -72,7 +71,7 @@ type JoinRequestRow = {
                         <span class="text-xs text-ink-subtle"> Doc: {{ request.documentId }} </span>
                       }
                     </div>
-                    <p class="text-xs text-ink-subtle mt-1">Solicitado {{ request.createdAt | date: 'medium' }}</p>
+                    <p class="text-xs text-ink-subtle mt-1">Solicitado {{ request.createdAt | appDate: 'dateTime' }}</p>
                   </div>
 
                   <div class="flex gap-2">

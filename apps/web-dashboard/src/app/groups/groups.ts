@@ -1,4 +1,5 @@
 import {
+  AppDatePipe,
   Breadcrumbs,
   UiPaginator,
   UiSortHeader,
@@ -14,7 +15,6 @@ import {
   listState,
   tableQuery,
 } from '#/ui';
-import { DatePipe } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
@@ -33,8 +33,8 @@ type ClassGroupRow = {
 };
 @Component({
   imports: [
+    AppDatePipe,
     Breadcrumbs,
-    DatePipe,
     RouterLink,
     UiPaginator,
     UiSortHeader,
@@ -83,8 +83,8 @@ type ClassGroupRow = {
                   </td>
                   <td>{{ group.teacher?.name }}</td>
                   <td>{{ group.studyPlan?.name }}</td>
-                  <td>{{ group.createdAt | date: 'short' }}</td>
-                  <td>{{ group.updatedAt | date: 'short' }}</td>
+                  <td>{{ group.createdAt | appDate: 'dateTime' }}</td>
+                  <td>{{ group.updatedAt | appDate: 'dateTime' }}</td>
                 </tr>
               } @empty {
                 @if (query.filtered()) {

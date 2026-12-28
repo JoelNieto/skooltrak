@@ -22,6 +22,7 @@ import {
   clientRows,
   listState,
   tableQuery,
+  Formats,
 } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
@@ -29,7 +30,15 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { filter, firstValueFrom } from 'rxjs';
 import Store from '../../core/store';
-import { apiError, FEE_KIND_LABEL, FeeAssignment, FeeItem, FeeItemList, FeeTargets, money, yearOptions } from '../finance.types';
+import {
+  apiError,
+  FEE_KIND_LABEL,
+  FeeAssignment,
+  FeeItem,
+  FeeItemList,
+  FeeTargets,
+  yearOptions,
+} from '../finance.types';
 import FeeAssignmentForm from './fee-assignment-form';
 import FeeItemForm from './fee-item-form';
 import { FinanceRefresh } from './finance-shell';
@@ -213,6 +222,7 @@ import { FinanceRefresh } from './finance-shell';
   `,
 })
 export default class CatalogPage {
+  protected readonly formats = inject(Formats);
   private store = inject(Store);
   private http = inject(HttpClient);
   private modal = inject(Modal);
@@ -269,7 +279,7 @@ export default class CatalogPage {
   }
 
   protected fmt(amount: number) {
-    return money(amount, this.items.value()?.currencyCode);
+    return this.formats.current().money(amount, this.items.value()?.currencyCode);
   }
 
   protected targetLabel(a: FeeAssignment): string {

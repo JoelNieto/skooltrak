@@ -27,8 +27,8 @@ import {
 
 import type {
   AcceptOrgInvitationInput,
+  ApproveJoinRequestInput,
   AuthSessionControllerAvailableSchoolsParams,
-  AuthSessionControllerLoginBody,
   AvatarUploadUrlInput,
   CreateFirstSchoolInput,
   CreateGradeMetricInput,
@@ -42,15 +42,21 @@ import type {
   CreateSchoolWithOrgInput,
   CreateSubjectInput,
   CreateUserInput,
+  EmailInput,
+  IssueChildConnectInput,
   LinkChildInput,
+  LoginInput,
   OrganizationsControllerListInvitationsParams,
   OrganizationsControllerListMembersParams,
   PermissionsControllerCountParams,
   PermissionsControllerFindAllParams,
   RequestJoinSchoolInput,
+  ResetPasswordInput,
   SchoolsControllerCountParams,
   SchoolsControllerFindAllParams,
   SignUpInput,
+  ThemePreferenceInput,
+  TokenInput,
   UpdateGradeMetricInput,
   UpdateHabitMetricInput,
   UpdateLanguageInput,
@@ -64,7 +70,8 @@ import type {
   UserLanguage,
   UsersControllerCountParams,
   UsersControllerFindAllParams,
-  UsersControllerGetAvatarDownloadUrlParams
+  UsersControllerGetAvatarDownloadUrlParams,
+  ValidateEmailTokenInput
 } from './models';
 
 interface HttpClientOptions {
@@ -584,15 +591,15 @@ export class SkooltrakAdminAPIService {
 /**
  * @summary Login (JWT + optional session cookie)
  */
- authSessionControllerLogin<TData = void>(authSessionControllerLoginBody: AuthSessionControllerLoginBody, options?: HttpClientBodyOptions): Observable<TData>;
- authSessionControllerLogin<TData = void>(authSessionControllerLoginBody: AuthSessionControllerLoginBody, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- authSessionControllerLogin<TData = void>(authSessionControllerLoginBody: AuthSessionControllerLoginBody, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+ authSessionControllerLogin<TData = void>(loginInput: LoginInput, options?: HttpClientBodyOptions): Observable<TData>;
+ authSessionControllerLogin<TData = void>(loginInput: LoginInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ authSessionControllerLogin<TData = void>(loginInput: LoginInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   authSessionControllerLogin<TData = void>(
-    authSessionControllerLoginBody: AuthSessionControllerLoginBody, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    loginInput: LoginInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.post<TData>(
       `/api/v1/auth/login`,
-      authSessionControllerLoginBody,{
+      loginInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
       }
@@ -602,7 +609,7 @@ export class SkooltrakAdminAPIService {
     if (options?.observe === 'response') {
       return this.http.post<TData>(
       `/api/v1/auth/login`,
-      authSessionControllerLoginBody,{
+      loginInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
       }
@@ -611,7 +618,7 @@ export class SkooltrakAdminAPIService {
 
     return this.http.post<TData>(
       `/api/v1/auth/login`,
-      authSessionControllerLoginBody,{
+      loginInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
@@ -621,14 +628,15 @@ export class SkooltrakAdminAPIService {
 /**
  * @summary Reset password with token
  */
- authSessionControllerResetPassword<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
- authSessionControllerResetPassword<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- authSessionControllerResetPassword<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+ authSessionControllerResetPassword<TData = void>(resetPasswordInput: ResetPasswordInput, options?: HttpClientBodyOptions): Observable<TData>;
+ authSessionControllerResetPassword<TData = void>(resetPasswordInput: ResetPasswordInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ authSessionControllerResetPassword<TData = void>(resetPasswordInput: ResetPasswordInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   authSessionControllerResetPassword<TData = void>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    resetPasswordInput: ResetPasswordInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.post<TData>(
-      `/api/v1/auth/reset-password`,undefined,{
+      `/api/v1/auth/reset-password`,
+      resetPasswordInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
       }
@@ -637,7 +645,8 @@ export class SkooltrakAdminAPIService {
 
     if (options?.observe === 'response') {
       return this.http.post<TData>(
-      `/api/v1/auth/reset-password`,undefined,{
+      `/api/v1/auth/reset-password`,
+      resetPasswordInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
       }
@@ -645,7 +654,8 @@ export class SkooltrakAdminAPIService {
     }
 
     return this.http.post<TData>(
-      `/api/v1/auth/reset-password`,undefined,{
+      `/api/v1/auth/reset-password`,
+      resetPasswordInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
@@ -655,14 +665,15 @@ export class SkooltrakAdminAPIService {
 /**
  * @summary Send signup verification link to email
  */
- authSessionControllerSendVerificationLink<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
- authSessionControllerSendVerificationLink<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- authSessionControllerSendVerificationLink<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+ authSessionControllerSendVerificationLink<TData = void>(emailInput: EmailInput, options?: HttpClientBodyOptions): Observable<TData>;
+ authSessionControllerSendVerificationLink<TData = void>(emailInput: EmailInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ authSessionControllerSendVerificationLink<TData = void>(emailInput: EmailInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   authSessionControllerSendVerificationLink<TData = void>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    emailInput: EmailInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.post<TData>(
-      `/api/v1/auth/send-verification-link`,undefined,{
+      `/api/v1/auth/send-verification-link`,
+      emailInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
       }
@@ -671,7 +682,8 @@ export class SkooltrakAdminAPIService {
 
     if (options?.observe === 'response') {
       return this.http.post<TData>(
-      `/api/v1/auth/send-verification-link`,undefined,{
+      `/api/v1/auth/send-verification-link`,
+      emailInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
       }
@@ -679,7 +691,8 @@ export class SkooltrakAdminAPIService {
     }
 
     return this.http.post<TData>(
-      `/api/v1/auth/send-verification-link`,undefined,{
+      `/api/v1/auth/send-verification-link`,
+      emailInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
@@ -689,14 +702,15 @@ export class SkooltrakAdminAPIService {
 /**
  * @summary Validate signup email token
  */
- authSessionControllerValidateEmailToken<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
- authSessionControllerValidateEmailToken<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- authSessionControllerValidateEmailToken<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+ authSessionControllerValidateEmailToken<TData = void>(validateEmailTokenInput: ValidateEmailTokenInput, options?: HttpClientBodyOptions): Observable<TData>;
+ authSessionControllerValidateEmailToken<TData = void>(validateEmailTokenInput: ValidateEmailTokenInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ authSessionControllerValidateEmailToken<TData = void>(validateEmailTokenInput: ValidateEmailTokenInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   authSessionControllerValidateEmailToken<TData = void>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    validateEmailTokenInput: ValidateEmailTokenInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.post<TData>(
-      `/api/v1/auth/validate-email-token`,undefined,{
+      `/api/v1/auth/validate-email-token`,
+      validateEmailTokenInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
       }
@@ -705,7 +719,8 @@ export class SkooltrakAdminAPIService {
 
     if (options?.observe === 'response') {
       return this.http.post<TData>(
-      `/api/v1/auth/validate-email-token`,undefined,{
+      `/api/v1/auth/validate-email-token`,
+      validateEmailTokenInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
       }
@@ -713,7 +728,8 @@ export class SkooltrakAdminAPIService {
     }
 
     return this.http.post<TData>(
-      `/api/v1/auth/validate-email-token`,undefined,{
+      `/api/v1/auth/validate-email-token`,
+      validateEmailTokenInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
@@ -723,14 +739,15 @@ export class SkooltrakAdminAPIService {
 /**
  * @summary Check pending invitation by email
  */
- authSessionControllerCheckPendingInvitation<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
- authSessionControllerCheckPendingInvitation<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- authSessionControllerCheckPendingInvitation<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+ authSessionControllerCheckPendingInvitation<TData = void>(emailInput: EmailInput, options?: HttpClientBodyOptions): Observable<TData>;
+ authSessionControllerCheckPendingInvitation<TData = void>(emailInput: EmailInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ authSessionControllerCheckPendingInvitation<TData = void>(emailInput: EmailInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   authSessionControllerCheckPendingInvitation<TData = void>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    emailInput: EmailInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.post<TData>(
-      `/api/v1/auth/check-pending-invitation`,undefined,{
+      `/api/v1/auth/check-pending-invitation`,
+      emailInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
       }
@@ -739,7 +756,8 @@ export class SkooltrakAdminAPIService {
 
     if (options?.observe === 'response') {
       return this.http.post<TData>(
-      `/api/v1/auth/check-pending-invitation`,undefined,{
+      `/api/v1/auth/check-pending-invitation`,
+      emailInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
       }
@@ -747,7 +765,8 @@ export class SkooltrakAdminAPIService {
     }
 
     return this.http.post<TData>(
-      `/api/v1/auth/check-pending-invitation`,undefined,{
+      `/api/v1/auth/check-pending-invitation`,
+      emailInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
@@ -755,16 +774,17 @@ export class SkooltrakAdminAPIService {
   }
 
 /**
- * @summary Create access link for pending invitation account
+ * @summary Email a set-password link for a pending invitation
  */
- authSessionControllerCreateInvitationAccessLink<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
- authSessionControllerCreateInvitationAccessLink<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- authSessionControllerCreateInvitationAccessLink<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+ authSessionControllerCreateInvitationAccessLink<TData = void>(emailInput: EmailInput, options?: HttpClientBodyOptions): Observable<TData>;
+ authSessionControllerCreateInvitationAccessLink<TData = void>(emailInput: EmailInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ authSessionControllerCreateInvitationAccessLink<TData = void>(emailInput: EmailInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   authSessionControllerCreateInvitationAccessLink<TData = void>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    emailInput: EmailInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.post<TData>(
-      `/api/v1/auth/create-invitation-access-link`,undefined,{
+      `/api/v1/auth/create-invitation-access-link`,
+      emailInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
       }
@@ -773,7 +793,8 @@ export class SkooltrakAdminAPIService {
 
     if (options?.observe === 'response') {
       return this.http.post<TData>(
-      `/api/v1/auth/create-invitation-access-link`,undefined,{
+      `/api/v1/auth/create-invitation-access-link`,
+      emailInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
       }
@@ -781,41 +802,8 @@ export class SkooltrakAdminAPIService {
     }
 
     return this.http.post<TData>(
-      `/api/v1/auth/create-invitation-access-link`,undefined,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
-  }
-
-/**
- * @summary Lookup account details for password reset confirmation
- */
- authSessionControllerLookupAccountForPasswordReset<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
- authSessionControllerLookupAccountForPasswordReset<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- authSessionControllerLookupAccountForPasswordReset<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  authSessionControllerLookupAccountForPasswordReset<TData = void>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/v1/auth/lookup-account-for-password-reset`,undefined,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      }
-    );
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/v1/auth/lookup-account-for-password-reset`,undefined,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      }
-    );
-    }
-
-    return this.http.post<TData>(
-      `/api/v1/auth/lookup-account-for-password-reset`,undefined,{
+      `/api/v1/auth/create-invitation-access-link`,
+      emailInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
@@ -896,14 +884,15 @@ export class SkooltrakAdminAPIService {
 /**
  * @summary Approve or reject a join request
  */
- authSessionControllerApproveJoinRequest<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
- authSessionControllerApproveJoinRequest<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- authSessionControllerApproveJoinRequest<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+ authSessionControllerApproveJoinRequest<TData = void>(approveJoinRequestInput: ApproveJoinRequestInput, options?: HttpClientBodyOptions): Observable<TData>;
+ authSessionControllerApproveJoinRequest<TData = void>(approveJoinRequestInput: ApproveJoinRequestInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ authSessionControllerApproveJoinRequest<TData = void>(approveJoinRequestInput: ApproveJoinRequestInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   authSessionControllerApproveJoinRequest<TData = void>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    approveJoinRequestInput: ApproveJoinRequestInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.post<TData>(
-      `/api/v1/auth/approve-join-request`,undefined,{
+      `/api/v1/auth/approve-join-request`,
+      approveJoinRequestInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
       }
@@ -912,7 +901,8 @@ export class SkooltrakAdminAPIService {
 
     if (options?.observe === 'response') {
       return this.http.post<TData>(
-      `/api/v1/auth/approve-join-request`,undefined,{
+      `/api/v1/auth/approve-join-request`,
+      approveJoinRequestInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
       }
@@ -920,7 +910,8 @@ export class SkooltrakAdminAPIService {
     }
 
     return this.http.post<TData>(
-      `/api/v1/auth/approve-join-request`,undefined,{
+      `/api/v1/auth/approve-join-request`,
+      approveJoinRequestInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
@@ -1032,14 +1023,15 @@ export class SkooltrakAdminAPIService {
 /**
  * @summary Update theme preference
  */
- authSessionControllerUpdateTheme<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
- authSessionControllerUpdateTheme<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- authSessionControllerUpdateTheme<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+ authSessionControllerUpdateTheme<TData = void>(themePreferenceInput: ThemePreferenceInput, options?: HttpClientBodyOptions): Observable<TData>;
+ authSessionControllerUpdateTheme<TData = void>(themePreferenceInput: ThemePreferenceInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ authSessionControllerUpdateTheme<TData = void>(themePreferenceInput: ThemePreferenceInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   authSessionControllerUpdateTheme<TData = void>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    themePreferenceInput: ThemePreferenceInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.patch<TData>(
-      `/api/v1/auth/me/theme`,undefined,{
+      `/api/v1/auth/me/theme`,
+      themePreferenceInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
       }
@@ -1048,7 +1040,8 @@ export class SkooltrakAdminAPIService {
 
     if (options?.observe === 'response') {
       return this.http.patch<TData>(
-      `/api/v1/auth/me/theme`,undefined,{
+      `/api/v1/auth/me/theme`,
+      themePreferenceInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
       }
@@ -1056,7 +1049,8 @@ export class SkooltrakAdminAPIService {
     }
 
     return this.http.patch<TData>(
-      `/api/v1/auth/me/theme`,undefined,{
+      `/api/v1/auth/me/theme`,
+      themePreferenceInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
@@ -1140,14 +1134,15 @@ export class SkooltrakAdminAPIService {
 /**
  * @summary Resend invitation email for pending user
  */
- authSessionControllerResendInvitation<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
- authSessionControllerResendInvitation<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- authSessionControllerResendInvitation<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+ authSessionControllerResendInvitation<TData = void>(emailInput: EmailInput, options?: HttpClientBodyOptions): Observable<TData>;
+ authSessionControllerResendInvitation<TData = void>(emailInput: EmailInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ authSessionControllerResendInvitation<TData = void>(emailInput: EmailInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   authSessionControllerResendInvitation<TData = void>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    emailInput: EmailInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.post<TData>(
-      `/api/v1/auth/resend-invitation`,undefined,{
+      `/api/v1/auth/resend-invitation`,
+      emailInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
       }
@@ -1156,7 +1151,8 @@ export class SkooltrakAdminAPIService {
 
     if (options?.observe === 'response') {
       return this.http.post<TData>(
-      `/api/v1/auth/resend-invitation`,undefined,{
+      `/api/v1/auth/resend-invitation`,
+      emailInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
       }
@@ -1164,7 +1160,8 @@ export class SkooltrakAdminAPIService {
     }
 
     return this.http.post<TData>(
-      `/api/v1/auth/resend-invitation`,undefined,{
+      `/api/v1/auth/resend-invitation`,
+      emailInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
@@ -1284,14 +1281,15 @@ export class SkooltrakAdminAPIService {
 /**
  * @summary Request a passwordless magic-link login email
  */
- authSessionControllerRequestMagicLink<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
- authSessionControllerRequestMagicLink<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- authSessionControllerRequestMagicLink<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+ authSessionControllerRequestMagicLink<TData = void>(emailInput: EmailInput, options?: HttpClientBodyOptions): Observable<TData>;
+ authSessionControllerRequestMagicLink<TData = void>(emailInput: EmailInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ authSessionControllerRequestMagicLink<TData = void>(emailInput: EmailInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   authSessionControllerRequestMagicLink<TData = void>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    emailInput: EmailInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.post<TData>(
-      `/api/v1/auth/magic-link/request`,undefined,{
+      `/api/v1/auth/magic-link/request`,
+      emailInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
       }
@@ -1300,7 +1298,8 @@ export class SkooltrakAdminAPIService {
 
     if (options?.observe === 'response') {
       return this.http.post<TData>(
-      `/api/v1/auth/magic-link/request`,undefined,{
+      `/api/v1/auth/magic-link/request`,
+      emailInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
       }
@@ -1308,7 +1307,8 @@ export class SkooltrakAdminAPIService {
     }
 
     return this.http.post<TData>(
-      `/api/v1/auth/magic-link/request`,undefined,{
+      `/api/v1/auth/magic-link/request`,
+      emailInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
@@ -1318,14 +1318,15 @@ export class SkooltrakAdminAPIService {
 /**
  * @summary Redeem a magic-link token and receive a JWT
  */
- authSessionControllerVerifyMagicLink<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
- authSessionControllerVerifyMagicLink<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- authSessionControllerVerifyMagicLink<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+ authSessionControllerVerifyMagicLink<TData = void>(tokenInput: TokenInput, options?: HttpClientBodyOptions): Observable<TData>;
+ authSessionControllerVerifyMagicLink<TData = void>(tokenInput: TokenInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ authSessionControllerVerifyMagicLink<TData = void>(tokenInput: TokenInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   authSessionControllerVerifyMagicLink<TData = void>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    tokenInput: TokenInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.post<TData>(
-      `/api/v1/auth/magic-link/verify`,undefined,{
+      `/api/v1/auth/magic-link/verify`,
+      tokenInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
       }
@@ -1334,7 +1335,8 @@ export class SkooltrakAdminAPIService {
 
     if (options?.observe === 'response') {
       return this.http.post<TData>(
-      `/api/v1/auth/magic-link/verify`,undefined,{
+      `/api/v1/auth/magic-link/verify`,
+      tokenInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
       }
@@ -1342,7 +1344,8 @@ export class SkooltrakAdminAPIService {
     }
 
     return this.http.post<TData>(
-      `/api/v1/auth/magic-link/verify`,undefined,{
+      `/api/v1/auth/magic-link/verify`,
+      tokenInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
@@ -1352,14 +1355,15 @@ export class SkooltrakAdminAPIService {
 /**
  * @summary Issue a single-use QR child-connect token for a student (rotates prior tokens)
  */
- authSessionControllerIssueChildConnect<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
- authSessionControllerIssueChildConnect<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- authSessionControllerIssueChildConnect<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+ authSessionControllerIssueChildConnect<TData = void>(issueChildConnectInput: IssueChildConnectInput, options?: HttpClientBodyOptions): Observable<TData>;
+ authSessionControllerIssueChildConnect<TData = void>(issueChildConnectInput: IssueChildConnectInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ authSessionControllerIssueChildConnect<TData = void>(issueChildConnectInput: IssueChildConnectInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   authSessionControllerIssueChildConnect<TData = void>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    issueChildConnectInput: IssueChildConnectInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.post<TData>(
-      `/api/v1/auth/child-connect/issue`,undefined,{
+      `/api/v1/auth/child-connect/issue`,
+      issueChildConnectInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
       }
@@ -1368,7 +1372,8 @@ export class SkooltrakAdminAPIService {
 
     if (options?.observe === 'response') {
       return this.http.post<TData>(
-      `/api/v1/auth/child-connect/issue`,undefined,{
+      `/api/v1/auth/child-connect/issue`,
+      issueChildConnectInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
       }
@@ -1376,7 +1381,8 @@ export class SkooltrakAdminAPIService {
     }
 
     return this.http.post<TData>(
-      `/api/v1/auth/child-connect/issue`,undefined,{
+      `/api/v1/auth/child-connect/issue`,
+      issueChildConnectInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
@@ -1386,14 +1392,15 @@ export class SkooltrakAdminAPIService {
 /**
  * @summary Redeem a QR child-connect token and link the parent to the student
  */
- authSessionControllerRedeemChildConnect<TData = void>( options?: HttpClientBodyOptions): Observable<TData>;
- authSessionControllerRedeemChildConnect<TData = void>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- authSessionControllerRedeemChildConnect<TData = void>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+ authSessionControllerRedeemChildConnect<TData = void>(tokenInput: TokenInput, options?: HttpClientBodyOptions): Observable<TData>;
+ authSessionControllerRedeemChildConnect<TData = void>(tokenInput: TokenInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ authSessionControllerRedeemChildConnect<TData = void>(tokenInput: TokenInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   authSessionControllerRedeemChildConnect<TData = void>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    tokenInput: TokenInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.post<TData>(
-      `/api/v1/auth/child-connect/redeem`,undefined,{
+      `/api/v1/auth/child-connect/redeem`,
+      tokenInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
       }
@@ -1402,7 +1409,8 @@ export class SkooltrakAdminAPIService {
 
     if (options?.observe === 'response') {
       return this.http.post<TData>(
-      `/api/v1/auth/child-connect/redeem`,undefined,{
+      `/api/v1/auth/child-connect/redeem`,
+      tokenInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
       }
@@ -1410,7 +1418,8 @@ export class SkooltrakAdminAPIService {
     }
 
     return this.http.post<TData>(
-      `/api/v1/auth/child-connect/redeem`,undefined,{
+      `/api/v1/auth/child-connect/redeem`,
+      tokenInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

@@ -25,6 +25,7 @@ import {
   UiTableToolbar,
   listState,
   tableQuery,
+  Formats,
 } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, inject, input, signal } from '@angular/core';
@@ -243,6 +244,7 @@ const STATUS_TONES: Record<string, StatusTone> = {
   `,
 })
 export default class CourseAttendance {
+  protected readonly formats = inject(Formats);
   public courseId = input.required<string>();
 
   #http = inject(HttpClient);
@@ -282,7 +284,7 @@ export default class CourseAttendance {
     () => this.groupsResource.value()?.find((g) => g.id === this.query.filters.classGroupId())?.name ?? '',
   );
 
-  protected readonly fullDate = attendanceDateText;
+  protected readonly fullDate = (iso: string) => attendanceDateText(iso, this.formats.current());
 
   getStats(session: AttendanceSessionType) {
     const records = session.records;

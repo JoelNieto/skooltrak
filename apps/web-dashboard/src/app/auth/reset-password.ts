@@ -4,7 +4,11 @@ import { Component, inject, signal } from '@angular/core';
 import { form, FormField, minLength, required, validate } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import Auth from './auth';
-import { apiErrorMessage } from '../core/api-error-message';
+import { INVITATION_LINK_FAILED, INVITATION_LINK_LIMITED } from './invitation-link-messages';
+
+// The API answers the same whether or not there was an invitation, so this must hold either way.
+const INVITATION_LINK_REQUESTED =
+  'Si hay una invitación pendiente para este correo, te enviamos un enlace nuevo. Revisa tu correo.';
 
 @Component({
   selector: 'app-reset-password',
@@ -27,7 +31,7 @@ import { apiErrorMessage } from '../core/api-error-message';
               @if (resendSuccess()) {
                 <div uiAlert tone="success" class="mb-4">
                   <ui-icon name="circle-check" />
-                  <span>Invitación reenviada. Revisa tu bandeja de entrada.</span>
+                  <span>{{ linkRequested }}</span>
                 </div>
                 <a uiButton variant="primary" routerLink="/login" class="w-full"> Volver al inicio de sesión </a>
               } @else if (error()) {
@@ -119,6 +123,8 @@ export default class ResetPasswordComponent {
   private http = inject(HttpClient);
   private toasts = inject(Toast);
 
+  readonly linkRequested = INVITATION_LINK_REQUESTED;
+
   token = signal<string | null>(null);
   emailFromUrl = signal<string | null>(null);
   error = signal(false);
@@ -189,16 +195,20 @@ export default class ResetPasswordComponent {
     if (!email) return;
 
     this.resending.set(true);
-    this.http.post('/api/v1/auth/resend-invitation', { email }).subscribe({
-      next: () => {
+    this.http.post<{ sent: boolean }>('/api/v1/auth/create-invitation-access-link', { email }).subscribe({
+      next: (res) => {
         this.resending.set(false);
-        this.toasts.showSuccess('Invitación reenviada. Revisa tu correo.');
+        if (!res?.sent) {
+          this.toasts.showError(INVITATION_LINK_LIMITED);
+          return;
+        }
+        this.toasts.showSuccess(INVITATION_LINK_REQUESTED);
         this.resendSuccess.set(true);
         this.error.set(false);
       },
-      error: (err) => {
+      error: () => {
         this.resending.set(false);
-        this.toasts.showError(apiErrorMessage(err, 'Error al reenviar invitación'));
+        this.toasts.showError(INVITATION_LINK_FAILED);
       },
     });
   }

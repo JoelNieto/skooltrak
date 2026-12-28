@@ -1,5 +1,4 @@
-import { Button, ModalFooter, UiCheckbox, UiChoice } from '#/ui';
-import { DatePipe } from '@angular/common';
+import { AppDatePipe, Button, ModalFooter, UiCheckbox, UiChoice } from '#/ui';
 import { Component, computed, input, OnInit, output, signal } from '@angular/core';
 
 export interface PublishableColumn {
@@ -16,7 +15,7 @@ export interface PublishableColumn {
  */
 @Component({
   selector: 'app-gradebook-publish-dialog',
-  imports: [Button, DatePipe, UiCheckbox, UiChoice, ModalFooter],
+  imports: [AppDatePipe, Button, UiCheckbox, UiChoice, ModalFooter],
   template: `
     <div class="flex flex-col gap-4">
       <p class="text-sm text-ink">
@@ -26,7 +25,7 @@ export interface PublishableColumn {
       <fieldset class="flex flex-col gap-2">
         <legend class="mb-1 text-sm font-semibold text-ink-strong">Borradores de este periodo</legend>
         @for (column of data().columns; track column.id) {
-          <ui-choice [label]="column.title + ' · ' + (column.date | date: 'dd/MM' : 'UTC')">
+          <ui-choice [label]="column.title + ' · ' + (column.date | appDate: 'dayMonth' : 'UTC')">
             <input type="checkbox" uiCheckbox [checked]="chosen().has(column.id)" (change)="toggle(column.id)" />
           </ui-choice>
         }

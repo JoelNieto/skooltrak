@@ -47,6 +47,8 @@ describe('Profile language (LOC-001-S01)', () => {
   };
 
   beforeEach(async () => {
+    // The English dictionary is a lazy chunk: loaded up front so that `settle` is not racing its first transform.
+    await import('./core/i18n/en');
     localStorage.clear();
     user.set(ada);
     TestBed.configureTestingModule({

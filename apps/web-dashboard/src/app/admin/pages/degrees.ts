@@ -1,4 +1,5 @@
 import {
+  AppDatePipe,
   Button,
   Confirmation,
   Icon,
@@ -21,7 +22,6 @@ import {
   listState,
   tableQuery,
 } from '#/ui';
-import { DatePipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, inject } from '@angular/core';
 import { filter, switchMap } from 'rxjs';
@@ -40,8 +40,8 @@ type DegreeRow = {
 @Component({
   selector: 'app-degrees',
   imports: [
+    AppDatePipe,
     Button,
-    DatePipe,
     Icon,
     UiPaginator,
     UiRowActions,
@@ -93,8 +93,8 @@ type DegreeRow = {
                   <td>{{ degree.name }}</td>
                   <td>{{ degree.shortName }}</td>
                   <td>{{ degree.school.name }}</td>
-                  <td>{{ degree.createdAt | date: 'short' }}</td>
-                  <td>{{ degree.updatedAt | date: 'short' }}</td>
+                  <td>{{ degree.createdAt | appDate: 'dateTime' }}</td>
+                  <td>{{ degree.updatedAt | appDate: 'dateTime' }}</td>
                   <td>
                     <ui-row-actions
                       [actions]="rowActions"

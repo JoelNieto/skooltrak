@@ -1,8 +1,9 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MessageInline, MessageMention, parseMessage, splitAtKeys } from '@/shared';
 import { Badge } from './badge';
+import { UI_TEXT } from '../i18n/ui-i18n';
 
 /** Where a mention's chip goes: router commands or a path, or `null` to leave the key as plain text. */
 export type MentionLink = (mention: MessageMention) => readonly unknown[] | string | null;
@@ -68,7 +69,7 @@ type View =
             class="max-w-full align-bottom no-underline"
             [class]="chipClass()"
             [routerLink]="chip.link"
-            [attr.aria-label]="'Asignación ' + chip.key + ', ' + chip.title"
+            [attr.aria-label]="t('message.assignment', { key: chip.key, title: chip.title })"
             ><span class="truncate">{{ chip.key }} · {{ chip.title }}</span></a
           >
         } @else if (part.href; as href) {
@@ -110,6 +111,7 @@ type View =
   `,
 })
 export class MessageText {
+  protected readonly t = inject(UI_TEXT);
   body = input.required<string>();
   /** As the API returned them for the reader; only those with a title become chips. */
   mentions = input<MessageMention[] | null | undefined>([]);

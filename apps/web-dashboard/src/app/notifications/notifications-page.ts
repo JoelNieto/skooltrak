@@ -1,5 +1,4 @@
-import { Badge, Button, EmptyState, Icon, Loader, PageHeader, Toast } from '#/ui';
-import { DatePipe } from '@angular/common';
+import { AppDatePipe, Badge, Button, EmptyState, Icon, Loader, PageHeader, Toast } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -24,7 +23,7 @@ interface NotificationList {
  */
 @Component({
   selector: 'app-notifications-page',
-  imports: [Badge, Button, DatePipe, EmptyState, Icon, Loader, PageHeader],
+  imports: [AppDatePipe, Badge, Button, EmptyState, Icon, Loader, PageHeader],
   template: `
     <lib-page-header
       title="Notificaciones"
@@ -66,7 +65,7 @@ interface NotificationList {
                   }
                 </span>
                 <span class="mt-1 block text-sm text-ink">{{ item.message }}</span>
-                <span class="mt-1 block text-xs text-ink-muted">{{ item.createdAt | date: 'short' }}</span>
+                <span class="mt-1 block text-xs text-ink-muted">{{ item.createdAt | appDate: 'dateTime' }}</span>
               </span>
             </button>
           </li>

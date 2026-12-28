@@ -1,4 +1,4 @@
-import { Button, Icon, Toast, UiField, UiInput, UiSelect } from '#/ui';
+import { Button, Icon, Toast, UiField, UiInput, UiSelect, Formats } from '#/ui';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import {
   afterNextRender,
@@ -22,9 +22,12 @@ import {
   TimeRange,
   toMinutes,
   toTime,
+  weekdayName,
+  weekDays,
   WEEKDAYS,
   WeekdayKey,
 } from './schedule-grid';
+import { sentence } from '../core/formatting';
 
 /** A slot of this group, for the live clash check. */
 export type GroupSlotRef = TimeRange & { id: string; label: string };
@@ -77,7 +80,7 @@ export type ScheduleFormResult =
               {{ mode() === 'add' ? 'Días' : 'Día' }}<span class="ml-0.5 text-error" aria-hidden="true">*</span>
             </legend>
             <div class="grid grid-cols-7 gap-1.5">
-              @for (day of weekdays; track day.key) {
+              @for (day of weekdays(); track day.key) {
                 @let on = model().weekdays.includes(day.key);
                 <button
                   type="button"
@@ -206,6 +209,7 @@ export type ScheduleFormResult =
   `,
 })
 export default class GroupScheduleForm {
+  protected readonly formats = inject(Formats);
   readonly mode = input<'add' | 'edit'>('add');
   readonly groupId = input.required<string>();
   readonly groupName = input('');
@@ -224,7 +228,7 @@ export default class GroupScheduleForm {
   #toast = inject(Toast);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
-  protected readonly weekdays = WEEKDAYS;
+  protected readonly weekdays = computed(() => weekDays(this.formats.current()));
   protected readonly modalities = [
     { remote: false, label: 'Presencial' },
     { remote: true, label: 'Remoto' },
@@ -298,13 +302,17 @@ export default class GroupScheduleForm {
     for (const weekday of weekdays) {
       const candidate = { id, weekday, startTime, endTime };
       const own = firstClash(candidate, this.groupSlots());
-      if (own) return `${this.groupName()} ya tiene ${own.label} el ${describeRange(own)}.`;
+      if (own)
+        return sentence(`${this.groupName()} ya tiene ${own.label} el ${describeRange(this.formats.current(), own)}`);
       if (teacherId) {
         const busy = firstClash(
           candidate,
           this.teacherBusy().filter((b) => b.teacherId === teacherId),
         );
-        if (busy) return `${teacherName(this.course()?.teacher)} está con ${busy.groupName} el ${describeRange(busy)}.`;
+        if (busy) {
+          const when = describeRange(this.formats.current(), busy);
+          return sentence(`${teacherName(this.course()?.teacher)} está con ${busy.groupName} el ${when}`);
+        }
       }
     }
     return null;
@@ -313,12 +321,14 @@ export default class GroupScheduleForm {
   protected readonly freeText = computed(() => {
     const { weekdays, startTime, endTime } = this.model();
     if (!this.validRange() || !weekdays.length) return null;
-    const days = WEEKDAYS.filter((d) => weekdays.includes(d.key)).map((d) => d.label.toLowerCase());
-    const when = `${days.length > 1 ? days.slice(0, -1).join(', ') + ' y ' + days[days.length - 1] : days[0]} de ${startTime} a ${endTime}`;
+    const formats = this.formats.current();
+    const days = WEEKDAYS.filter((day) => weekdays.includes(day)).map((day) => weekdayName(formats, day));
+    const list = days.length > 1 ? days.slice(0, -1).join(', ') + ' y ' + days[days.length - 1] : days[0];
+    const when = `${list} de ${formats.clock(startTime)} a ${formats.clock(endTime)}`;
     const course = this.course();
     return course?.teacherId
-      ? `${this.groupName()} y ${teacherName(course.teacher)} están libres el ${when}.`
-      : `${this.groupName()} está libre el ${when}.`;
+      ? sentence(`${this.groupName()} y ${teacherName(course.teacher)} están libres el ${when}`)
+      : sentence(`${this.groupName()} está libre el ${when}`);
   });
 
   protected toggleDay(key: WeekdayKey) {
@@ -370,7 +380,7 @@ export default class GroupScheduleForm {
 
   private async create(): Promise<ScheduleFormResult | null> {
     const ids: string[] = [];
-    const days = WEEKDAYS.filter((d) => this.model().weekdays.includes(d.key));
+    const days = this.weekdays().filter((d) => this.model().weekdays.includes(d.key));
     for (const day of days) {
       try {
         const created = await firstValueFrom(

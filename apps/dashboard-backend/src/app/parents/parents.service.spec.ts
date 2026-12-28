@@ -17,13 +17,18 @@ type FindManyArgs = {
  */
 function setup(user: { organizationId?: string } | undefined = { organizationId: 'org-1' }) {
   const prisma = {
-    student: { findFirst: jest.fn(async () => ({ householdId: 'H1' })) },
+    student: {
+      findFirst: jest.fn(async () => ({ householdId: 'H1' })),
+      // Every student asked about is in the organization.
+      count: jest.fn(async ({ where }: { where: { id: { in: string[] } } }) => where.id.in.length),
+    },
     parent: {
       create: jest.fn(async ({ data }: { data: unknown }) => ({ id: 'p-new', ...(data as object) })),
       update: jest.fn(async ({ data }: { data: unknown }) => ({ id: 'p1', ...(data as object) })),
       findMany: jest.fn<Promise<{ id: string }[]>, [FindManyArgs]>(async () => [{ id: 'p1' }]),
       count: jest.fn(async () => 1),
       findFirstOrThrow: jest.fn(async () => ({ id: 'p1' })),
+      findFirst: jest.fn(async () => ({ id: 'p1' })),
     },
     $transaction: jest.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
   };

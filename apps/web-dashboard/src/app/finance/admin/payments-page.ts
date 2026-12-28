@@ -19,6 +19,7 @@ import {
   UiTableToolbar,
   listState,
   tableQuery,
+  Formats,
 } from '#/ui';
 import { httpResource } from '@angular/common/http';
 import { Component, inject } from '@angular/core';
@@ -26,7 +27,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { toFetchQueryRecord } from '../../core/fetch-query-params';
 import Store from '../../core/store';
-import { FinancePaymentList, money, PAYMENT_METHOD_LABEL, PaymentMethod, shortDate } from '../finance.types';
+import { FinancePaymentList, PAYMENT_METHOD_LABEL, PaymentMethod } from '../finance.types';
 import { FinanceRefresh } from './finance-shell';
 
 /** Finanzas › Pagos (FR-FIN-001.15): the school's payments, newest first, with their receipts. */
@@ -142,6 +143,7 @@ import { FinanceRefresh } from './finance-shell';
   `,
 })
 export default class PaymentsPage {
+  protected readonly formats = inject(Formats);
   private store = inject(Store);
   private refresh = inject(FinanceRefresh);
 
@@ -169,10 +171,10 @@ export default class PaymentsPage {
   }
 
   protected fmt(amount: number) {
-    return money(amount, this.payments.value()?.currencyCode);
+    return this.formats.current().money(amount, this.payments.value()?.currencyCode);
   }
 
   protected date(d: string) {
-    return shortDate(d);
+    return this.formats.current().date(d, { timeZone: 'UTC' });
   }
 }

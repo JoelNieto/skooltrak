@@ -1,4 +1,5 @@
 import { StatusTone } from '#/ui';
+import { isoDayIn } from '../core/formatting';
 
 /** Responses of `/api/v1/finance/*` (dashboard-backend finance/entities/finance.entity.ts). */
 
@@ -99,21 +100,9 @@ export function statusTone(status: ChargeStatus): StatusTone {
   return STATUS_TONE[status];
 }
 
-/** "$1,180.00" in the school's currency. */
-export function money(amount: number, currencyCode = 'USD'): string {
-  return new Intl.NumberFormat('es-PA', { style: 'currency', currency: currencyCode, currencyDisplay: 'narrowSymbol' }).format(amount);
-}
-
-/** "5 dic 2026" from a `YYYY-MM-DD` date, without time-zone drift. */
-export function shortDate(date: string): string {
-  return new Intl.DateTimeFormat('es-PA', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(
-    new Date(`${date}T00:00:00Z`),
-  );
-}
-
 /** Today in the browser's time zone, as `YYYY-MM-DD` (the school's, for its families and staff). */
 export function localToday(): string {
-  return new Intl.DateTimeFormat('en-CA').format(new Date());
+  return isoDayIn(new Date());
 }
 
 /** Whole days from a `YYYY-MM-DD` date to today. */
@@ -179,10 +168,6 @@ export interface GenerationPreview {
 }
 
 export const FEE_KIND_LABEL: Record<FeeKind, string> = { ENROLLMENT: 'Matrícula', TUITION: 'Mensualidad', OTHER: 'Otro' };
-
-export const MONTH_NAMES = [
-  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
-];
 
 /** The current school year and the next two, plus the previous one. */
 export function yearOptions(currentYear: number): number[] {

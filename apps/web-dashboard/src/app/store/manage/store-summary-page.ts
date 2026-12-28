@@ -1,15 +1,13 @@
-import { Alert, Button, Card, EmptyState, Icon, PageHeader, Skeleton, StatCard, Toast, UiStatus } from '#/ui';
+import { Alert, Button, Card, EmptyState, Icon, PageHeader, Skeleton, StatCard, Toast, UiStatus, Formats } from '#/ui';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { StoreApiService, StoreSummary, StoreSummaryOrder } from '../store-api.service';
 import {
   FORWARD_LABEL,
-  formatMoney,
   ORDER_STATUS_LABEL,
   ORDER_STATUS_TONE,
   StoreOrderStatusValue,
-  timeSince,
 } from '../store-format';
 import { StoreOfficeTabs } from './store-office-tabs';
 import { StoreOrderPanel } from './store-order-panel';
@@ -236,6 +234,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
   `,
 })
 export default class StoreSummaryPage {
+  protected readonly formats = inject(Formats);
   readonly #api = inject(StoreApiService);
   readonly #router = inject(Router);
   readonly #toast = inject(Toast);
@@ -284,14 +283,14 @@ export default class StoreSummaryPage {
     return owed && (s.familyAccountEnabled || owed.orders > 0) ? owed : null;
   };
   protected plural = plural;
-  protected money = (s: StoreSummary, amount: number) => formatMoney(amount, s.currencyCode);
+  protected money = (s: StoreSummary, amount: number) => this.formats.current().money(amount, s.currencyCode);
   protected sinceYesterday = (s: StoreSummary) =>
     `${plural(s.tiles.newSinceYesterday, 'nuevo', 'nuevos')} desde ayer`;
   protected classroomHelper = (s: StoreSummary) =>
     s.tiles.readyClassroom > 0 ? `${s.tiles.readyClassroom} van a salones` : '';
   protected salesHelper = (s: StoreSummary) =>
     `${plural(s.tiles.salesOrders, 'pedido', 'pedidos')} · ${plural(s.tiles.salesPaid, 'pagado', 'pagados')}`;
-  protected age = (o: StoreSummaryOrder) => timeSince(o.createdAt, new Date(), true);
+  protected age = (o: StoreSummaryOrder) => this.formats.current().ago(o.createdAt);
   protected statusText = (o: StoreSummaryOrder) => ORDER_STATUS_LABEL[o.status];
   protected statusTone = (o: StoreSummaryOrder) => ORDER_STATUS_TONE[o.status];
   protected forwardLabel = (status: StoreOrderStatusValue) => FORWARD_LABEL[status] ?? '';

@@ -84,7 +84,9 @@ describe('MySchedulePage', () => {
     expect(el.textContent).toContain('Sofía Méndez · 7°A');
     expect(el.textContent).toContain('Recreo');
     const blocks = el.querySelectorAll('[aria-label="Horario de la semana"] button');
-    expect(blocks[0].getAttribute('aria-label')).toBe('Matemática, Lunes 07:00 a 09:15, Luis Herrera');
+    expect(blocks[0].getAttribute('aria-label')).toBe(
+      'Matemática, Lunes 7:00\u00a0a.\u00a0m. a 9:15\u00a0a.\u00a0m., Luis Herrera',
+    );
     expect(el.querySelector('[aria-label="Siguiente clase"]')?.textContent).toContain('Ahora');
   });
 

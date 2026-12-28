@@ -1,4 +1,11 @@
-import { CHANNEL_SCOPE_LABELS, ChannelPostStats, ChannelReach, ChannelScopeKey, ChannelSummary } from '@/shared';
+import {
+  CHANNEL_SCOPE_LABELS,
+  ChannelPostStats,
+  ChannelReach,
+  ChannelScopeKey,
+  ChannelSummary,
+  LanguageFormats,
+} from '@/shared';
 
 /** COM-005 BR .5: the list's groups, closest to the classroom first. */
 export const CHANNEL_GROUPS: { scope: ChannelScopeKey; title: string }[] = [
@@ -101,31 +108,14 @@ export function metaText(c: ChannelSummary, withSchool: boolean): string {
 /** BR .5: the school's name is shown only when the caller's channels span more than one organization. */
 export const spansOrganizations = (channels: ChannelSummary[]) => new Set(channels.map((c) => c.organizationId)).size > 1;
 
-const MONTH_DAY = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' });
-const MONTH_DAY_YEAR = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', year: 'numeric' });
-const TIME = new Intl.DateTimeFormat('es', { hour: 'numeric', minute: '2-digit' });
-const WEEKDAY = new Intl.DateTimeFormat('es', { weekday: 'short' });
-
-const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
-const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-const clean = (text: string) => text.replace(/\./g, '');
-
 /** FR .12: "Hoy, 9:10 a. m.", "Ayer", "Jue 4 dic", "4 dic 2025". */
-export function whenText(iso: string | null, now = new Date()): string {
-  if (!iso) return '';
-  const date = new Date(iso);
-  if (sameDay(date, now)) return `Hoy, ${TIME.format(date)}`;
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  if (sameDay(date, yesterday)) return 'Ayer';
-  const day = clean(MONTH_DAY.format(date));
-  if (date.getFullYear() !== now.getFullYear()) return clean(MONTH_DAY_YEAR.format(date));
-  return now.getTime() - date.getTime() < 6 * 24 * 60 * 60 * 1000 ? `${upper(clean(WEEKDAY.format(date)))} ${day}` : day;
+export function whenText(iso: string | null, formats: LanguageFormats, now = new Date()): string {
+  return formats.recentWhen(iso, now);
 }
 
 /** FR .12: "Cierra el 15 dic", for assignment channels still open. */
-export function closesText(c: ChannelSummary): string | null {
-  return c.scope === 'ASSIGNMENT' && !c.archived && c.closesAt ? `Cierra el ${clean(MONTH_DAY.format(new Date(c.closesAt)))}` : null;
+export function closesText(c: ChannelSummary, formats: LanguageFormats): string | null {
+  return c.scope === 'ASSIGNMENT' && !c.archived && c.closesAt ? `Cierra el ${formats.dayMonth(c.closesAt)}` : null;
 }
 
 /** FR .15: "31 estudiantes · 54 acudientes" for managers; a side the channel doesn't address is left out. */

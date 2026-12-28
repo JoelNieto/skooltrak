@@ -1,5 +1,4 @@
-import { Button, EmptyState, Icon, Loader, UiTable } from '#/ui';
-import { DatePipe } from '@angular/common';
+import { AppDatePipe, Button, EmptyState, Icon, Loader, UiTable } from '#/ui';
 import { Component, computed, inject, input } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -15,7 +14,7 @@ import { loadStorePrintHeader } from './store-print-header';
  */
 @Component({
   selector: 'app-store-classroom-print-page',
-  imports: [Button, DatePipe, EmptyState, Icon, Loader, RouterLink, UiTable],
+  imports: [AppDatePipe, Button, EmptyState, Icon, Loader, RouterLink, UiTable],
   template: `
     <div class="layout-padding pb-10">
       <nav class="mb-4 flex flex-wrap items-center justify-between gap-3 print:hidden" aria-label="Acciones">
@@ -82,7 +81,7 @@ import { loadStorePrintHeader } from './store-print-header';
                   </div>
                 </div>
                 <div class="text-right text-sm text-ink-muted">
-                  <div>{{ now | date: 'medium' }}</div>
+                  <div>{{ now | appDate: 'dateTime' }}</div>
                   <div data-testid="print-count">
                     {{ g.orders.length }} {{ g.orders.length === 1 ? 'pedido' : 'pedidos' }}
                   </div>

@@ -1,4 +1,5 @@
 import {
+  AppDatePipe,
   Button,
   Confirmation,
   Icon,
@@ -24,7 +25,6 @@ import {
   listState,
   tableQuery,
 } from '#/ui';
-import { DatePipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -52,8 +52,8 @@ type DegreeRow = {
 @Component({
   selector: 'app-study-plans',
   imports: [
+    AppDatePipe,
     Button,
-    DatePipe,
     FormsModule,
     Icon,
     UiField,
@@ -133,8 +133,8 @@ type DegreeRow = {
                   <td>{{ studyPlan.shortName }}</td>
                   <td>{{ studyPlan.level }}</td>
                   <td>{{ studyPlan.degree.name }}</td>
-                  <td>{{ studyPlan.createdAt | date: 'short' }}</td>
-                  <td>{{ studyPlan.updatedAt | date: 'short' }}</td>
+                  <td>{{ studyPlan.createdAt | appDate: 'dateTime' }}</td>
+                  <td>{{ studyPlan.updatedAt | appDate: 'dateTime' }}</td>
                   <td>
                     <ui-row-actions
                       [actions]="rowActions"

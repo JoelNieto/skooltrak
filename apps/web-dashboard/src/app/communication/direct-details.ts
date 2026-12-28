@@ -1,4 +1,4 @@
-import { Avatar, Badge, Button, Icon } from '#/ui';
+import { Avatar, Badge, Button, Icon, Formats } from '#/ui';
 import { dateText, DirectConversationDetail, pluralEs } from '@/shared';
 import { Component, computed, DestroyRef, inject, input, output, signal, Signal } from '@angular/core';
 import { counterpartFace, isSchoolStaff, studentChip, studentFace } from './direct-faces';
@@ -105,6 +105,7 @@ export function mediaQuery(query: string): Signal<boolean> {
   `,
 })
 export class DirectDetails {
+  protected readonly formats = inject(Formats);
   readonly conversation = input.required<DirectConversationDetail>();
   /** The caller chose *Reportar conversación*. */
   readonly report = output<void>();
@@ -121,7 +122,7 @@ export class DirectDetails {
     const c = this.conversation();
     return c.side === 'PARENT' && c.kind !== 'SCHOOL_INBOX' && !!c.officeHours;
   });
-  protected readonly startedOn = computed(() => dateText(this.conversation().startedAt));
+  protected readonly startedOn = computed(() => dateText(this.conversation().startedAt, this.formats.language()));
   protected readonly startedText = computed(() => {
     const c = this.conversation();
     if (c.startedBy === 'ME') return 'Iniciada por ti';

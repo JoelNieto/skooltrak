@@ -1,5 +1,4 @@
 import { SchoolContext } from '#/shared';
-import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -12,7 +11,6 @@ import {
   FAMILY_ACCOUNT_STATEMENT_LINK,
   isChargedToAccount,
   deliveryText,
-  formatMoney,
   orderForText,
   isNewOrder,
   ORDER_STATUS_TONE,
@@ -22,11 +20,23 @@ import {
   StoreOrderStatusValue,
 } from '../store-format';
 import { StoreTickets } from '../store-tickets';
-import { Alert, Button, Card, CardBody, Confirmation, Toast, UiNum, UiStatus, UiTable } from '#/ui';
+import {
+  AppDatePipe,
+  Alert,
+  Button,
+  Card,
+  CardBody,
+  Confirmation,
+  Toast,
+  UiNum,
+  UiStatus,
+  UiTable,
+  Formats,
+} from '#/ui';
 
 @Component({
   selector: 'app-order-detail',
-  imports: [Alert, Button, Card, CardBody, DatePipe, RouterLink, StoreTickets, UiNum, UiStatus, UiTable],
+  imports: [AppDatePipe, Alert, Button, Card, CardBody, RouterLink, StoreTickets, UiNum, UiStatus, UiTable],
   template: `
     <a uiButton variant="ghost" size="sm" [routerLink]="['..']" class="mb-4">← Mis pedidos</a>
     @if (order.isLoading()) {
@@ -44,7 +54,7 @@ import { Alert, Button, Card, CardBody, Confirmation, Toast, UiNum, UiStatus, Ui
                   Pedido {{ o.numberLabel }}
                 </h2>
                 <p class="text-sm text-ink-muted">
-                  {{ o.createdAt | date: 'medium' }} · <span data-testid="order-for">{{ forLabel(o) }}</span>
+                  {{ o.createdAt | appDate: 'dateTime' }} · <span data-testid="order-for">{{ forLabel(o) }}</span>
                 </p>
               </div>
               <span uiStatus [tone]="statusTone(o.status)" data-testid="order-status">{{ statusText(o) }}</span>
@@ -187,6 +197,7 @@ import { Alert, Button, Card, CardBody, Confirmation, Toast, UiNum, UiStatus, Ui
   `,
 })
 export default class OrderDetail {
+  protected readonly formats = inject(Formats);
   readonly id = input.required<string>();
   private readonly api = inject(StoreApiService);
   private readonly school = inject(SchoolContext);
@@ -219,7 +230,7 @@ export default class OrderDetail {
   protected forLabel = orderForText;
   protected statusTone = (s: StoreOrderStatusValue) => ORDER_STATUS_TONE[s];
   protected hasTickets = (o: Parameters<typeof orderTicketCodes>[0]) => orderTicketCodes(o).length > 0;
-  protected deliveryLabel = deliveryText;
+  protected deliveryLabel = (o: Parameters<typeof deliveryText>[0]) => deliveryText(o, this.formats.language());
   protected paymentText = buyerPaymentText;
   protected canPay = canPayOrder;
   protected charged = isChargedToAccount;
@@ -274,8 +285,8 @@ export default class OrderDetail {
       });
   }
 
-  protected formatPrice(price: unknown): string {
-    return formatMoney(price, this.school.currencyCode());
+  protected formatPrice(price: number | string): string {
+    return this.formats.current().money(price, this.school.currencyCode());
   }
 
   protected itemLineTotal(it: { quantity?: number | null; unitPrice?: unknown }): number {

@@ -1,3 +1,4 @@
+import { FormatLanguage, formatsFor } from './formats';
 import { clockText } from './parent-courses';
 
 /**
@@ -34,7 +35,8 @@ export interface AppNotificationList {
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'];
 
 /** "8:40 a. m." today, "Ayer", "3 dic" this year, else "3 dic 2025", in the phone's time zone. */
-export function whenText(iso: string, now: Date = new Date()): string {
+export function whenText(iso: string, now: Date = new Date(), language?: FormatLanguage): string {
+  if (language) return formatsFor(language).whenText(iso, now);
   const at = new Date(iso);
   const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const days = Math.round((day(now) - day(at)) / 86_400_000);
@@ -47,7 +49,8 @@ export function whenText(iso: string, now: Date = new Date()): string {
 }
 
 /** "hace un momento", "hace 5 min", "hace 3 h", "hace 2 días" (MOB-003-S06's offline banner). */
-export function agoText(iso: string, now: Date = new Date()): string {
+export function agoText(iso: string, now: Date = new Date(), language?: FormatLanguage): string {
+  if (language) return formatsFor(language).ago(iso, now);
   const minutes = Math.floor((now.getTime() - new Date(iso).getTime()) / 60_000);
   if (minutes < 1) return 'hace un momento';
   if (minutes < 60) return `hace ${minutes} min`;

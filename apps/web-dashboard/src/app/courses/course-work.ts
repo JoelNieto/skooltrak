@@ -1,4 +1,6 @@
 import { BadgeTone } from '#/ui';
+import { LanguageFormats } from '@/shared';
+import { oneDecimal } from '../core/formatting';
 
 /** `GET /api/v1/courses/:id/work` (ACA-001-S06, FR .12 .13). */
 export type WorkStatus = 'CALIFICADA' | 'EXENTA' | 'PENDIENTE' | 'ENTREGADO' | 'VENCIDA' | 'PRESENCIAL';
@@ -34,10 +36,13 @@ export const WORK_TYPES: Record<
 };
 
 /** BR-ACA-001.6 pills. */
-export function workPill(item: CourseWorkItem): { label: string; tone: BadgeTone } {
+export function workPill(item: CourseWorkItem, formats: LanguageFormats): { label: string; tone: BadgeTone } {
   switch (item.status) {
     case 'CALIFICADA':
-      return { label: item.score === null ? 'Calificada' : `Calificada · ${item.score.toFixed(1)}`, tone: 'success' };
+      return {
+        label: item.score === null ? 'Calificada' : `Calificada · ${oneDecimal(formats, item.score)}`,
+        tone: 'success',
+      };
     case 'EXENTA':
       return { label: 'Exenta', tone: 'neutral' };
     case 'ENTREGADO':
@@ -51,14 +56,7 @@ export function workPill(item: CourseWorkItem): { label: string; tone: BadgeTone
   }
 }
 
-/** "jue, 16 abr, 12:00" in school time. */
-export function workDate(item: { dueAt: string }, timezone: string): string {
-  return new Intl.DateTimeFormat('es', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZone: timezone,
-  }).format(new Date(item.dueAt));
+/** "jue, 16 abr, 12:00 p. m." / "Thu, Apr 16, 12:00 PM" in school time. */
+export function workDate(item: { dueAt: string }, timezone: string, formats: LanguageFormats): string {
+  return formats.weekdayDateTime(item.dueAt, { timeZone: timezone });
 }

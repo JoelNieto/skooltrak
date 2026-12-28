@@ -1,3 +1,4 @@
+import { LanguageFormats } from '@/shared';
 /**
  * The `sections` map `GET /api/v1/teachers/:id` returns (PPL-001 FR .5). The server decides what each
  * caller may see; the page renders from it. Typed here because the generated client types this
@@ -50,12 +51,12 @@ export interface TeacherPrivate {
   shareBirthday: boolean;
 }
 
-const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-
 /** *"14 de marzo"* for the birthday a colleague may see (day and month, never the year). */
-export function formatBirthday(birthday: { day: number; month: number } | null | undefined): string {
-  const month = birthday ? MONTHS[birthday.month - 1] : undefined;
-  return birthday && month ? `${birthday.day} de ${month}` : '';
+export function formatBirthday(birthday: { day: number; month: number } | null | undefined, formats: LanguageFormats): string {
+  if (!birthday) return '';
+  const two = (n: number) => String(n).padStart(2, '0');
+  // A leap year, so that 29 February exists.
+  return formats.longDayMonth(`2024-${two(birthday.month)}-${two(birthday.day)}`);
 }
 
 /** Whether the form field is editable in this mode: all of them in `full`, only the teacher's own in `self`. */

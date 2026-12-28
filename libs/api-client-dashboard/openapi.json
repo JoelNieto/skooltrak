@@ -24,17 +24,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "email": {
-                    "type": "string",
-                    "example": " "
-                  },
-                  "password": {
-                    "type": "string",
-                    "example": " "
-                  }
-                }
+                "$ref": "#/components/schemas/LoginInput"
               }
             }
           }
@@ -54,6 +44,16 @@
       "post": {
         "operationId": "AuthSessionController_resetPassword",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordInput"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": ""
@@ -69,6 +69,16 @@
       "post": {
         "operationId": "AuthSessionController_sendVerificationLink",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailInput"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": ""
@@ -84,6 +94,16 @@
       "post": {
         "operationId": "AuthSessionController_validateEmailToken",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValidateEmailTokenInput"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": ""
@@ -99,6 +119,16 @@
       "post": {
         "operationId": "AuthSessionController_checkPendingInvitation",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailInput"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": ""
@@ -114,27 +144,22 @@
       "post": {
         "operationId": "AuthSessionController_createInvitationAccessLink",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailInput"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": ""
           }
         },
-        "summary": "Create access link for pending invitation account",
-        "tags": [
-          "auth"
-        ]
-      }
-    },
-    "/api/v1/auth/lookup-account-for-password-reset": {
-      "post": {
-        "operationId": "AuthSessionController_lookupAccountForPasswordReset",
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "summary": "Lookup account details for password reset confirmation",
+        "summary": "Email a set-password link for a pending invitation",
         "tags": [
           "auth"
         ]
@@ -189,6 +214,16 @@
       "post": {
         "operationId": "AuthSessionController_approveJoinRequest",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveJoinRequestInput"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": ""
@@ -269,6 +304,16 @@
       "patch": {
         "operationId": "AuthSessionController_updateTheme",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThemePreferenceInput"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": ""
@@ -356,6 +401,16 @@
       "post": {
         "operationId": "AuthSessionController_resendInvitation",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailInput"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": ""
@@ -465,6 +520,16 @@
       "post": {
         "operationId": "AuthSessionController_requestMagicLink",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailInput"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": ""
@@ -480,6 +545,16 @@
       "post": {
         "operationId": "AuthSessionController_verifyMagicLink",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenInput"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": ""
@@ -495,6 +570,16 @@
       "post": {
         "operationId": "AuthSessionController_issueChildConnect",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueChildConnectInput"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": ""
@@ -515,6 +600,16 @@
       "post": {
         "operationId": "AuthSessionController_redeemChildConnect",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenInput"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": ""
@@ -16957,9 +17052,91 @@
       }
     },
     "schemas": {
+      "LoginInput": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "ResetPasswordInput": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "newPassword": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "newPassword"
+        ]
+      },
+      "EmailInput": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "ValidateEmailTokenInput": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "email"
+        ]
+      },
       "SignUpInput": {
         "type": "object",
         "properties": {}
+      },
+      "ApproveJoinRequestInput": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "approve": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "requestId",
+          "approve"
+        ]
+      },
+      "ThemePreferenceInput": {
+        "type": "object",
+        "properties": {
+          "themePreference": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "themePreference"
+        ]
       },
       "UpdateLanguageInput": {
         "type": "object",
@@ -17024,6 +17201,28 @@
       "LinkChildInput": {
         "type": "object",
         "properties": {}
+      },
+      "TokenInput": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
+      "IssueChildConnectInput": {
+        "type": "object",
+        "properties": {
+          "studentId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "studentId"
+        ]
       },
       "AcceptOrgInvitationInput": {
         "type": "object",

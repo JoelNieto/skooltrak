@@ -20,6 +20,7 @@ import {
   UiTableToolbar,
   listState,
   tableQuery,
+  Formats,
 } from '#/ui';
 import { httpResource } from '@angular/common/http';
 import { Component, effect, inject, input, untracked } from '@angular/core';
@@ -27,7 +28,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { toFetchQueryRecord } from '../../core/fetch-query-params';
 import Store from '../../core/store';
-import { FinanceAccountList, FinanceAccountSummary, money, overdueLabel } from '../finance.types';
+import { FinanceAccountList, FinanceAccountSummary, overdueLabel } from '../finance.types';
 import { FinanceRefresh } from './finance-shell';
 
 /** Finanzas › Cuentas (FR-FIN-001.2): the school's family accounts, most overdue first. */
@@ -155,6 +156,7 @@ import { FinanceRefresh } from './finance-shell';
   `,
 })
 export default class AccountsPage {
+  protected readonly formats = inject(Formats);
   /** `?overdue=true` (the home "Cargos vencidos" tile) opens with that filter on. */
   readonly overdue = input<string>();
 
@@ -190,7 +192,7 @@ export default class AccountsPage {
   }
 
   protected fmt(amount: number) {
-    return money(amount, this.accounts.value()?.currencyCode);
+    return this.formats.current().money(amount, this.accounts.value()?.currencyCode);
   }
 
   protected days(d: number | null) {

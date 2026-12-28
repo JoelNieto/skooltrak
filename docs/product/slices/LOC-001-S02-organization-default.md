@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [LOC-001](../frd/LOC-001-interface-language.md) |
 | **Implements** | FR-LOC-001.3, .4 · BR-LOC-001.1, .2, .5, .6 (organization default) |
-| **Status** | In review |
+| **Status** | Done (#269) |
 | **Branch** | `claude/admiring-johnson-a4bscg` |
 | **Estimate** | 1–2 days |
 

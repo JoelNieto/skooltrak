@@ -1,4 +1,6 @@
 import {
+  AppDatePipe,
+  AppNumberPipe,
   Badge,
   Breadcrumbs,
   Button,
@@ -15,7 +17,7 @@ import {
   UiTable,
   UiRowActions,
 } from '#/ui';
-import { DatePipe, DecimalPipe, NgClass } from '@angular/common';
+import { NgClass } from '@angular/common';
 import { Component, computed, inject, input } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
@@ -51,6 +53,8 @@ type GradeDetail = {
 @Component({
   selector: 'app-grade',
   imports: [
+    AppDatePipe,
+    AppNumberPipe,
     UiRowActions,
     Breadcrumbs,
     UiTable,
@@ -62,9 +66,7 @@ type GradeDetail = {
     Loader,
     RouterLink,
     EditorViewer,
-    DatePipe,
     Error,
-    DecimalPipe,
     NgClass,
     Icon,
   ],
@@ -163,7 +165,7 @@ type GradeDetail = {
                           @if (studentGrade.excused) {
                             EX
                           } @else if (studentGrade.score !== null && studentGrade.score !== undefined) {
-                            {{ studentGrade.score | number: '1.1-1' }}
+                            {{ studentGrade.score | appNumber: 1 : 1 }}
                           } @else {
                             <ui-icon name="ellipsis" class="text-2xl" />
                           }
@@ -171,7 +173,7 @@ type GradeDetail = {
                         <td class="overflow-hidden text-ellipsis whitespace-nowrap max-w-50 pl-2!">
                           {{ studentGrade.comments }}
                         </td>
-                        <td>{{ studentGrade.updatedAt | date: 'medium' }}</td>
+                        <td>{{ studentGrade.updatedAt | appDate: 'dateTime' }}</td>
                       </tr>
                     }
                   }

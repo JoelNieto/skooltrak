@@ -1,4 +1,5 @@
 import {
+  AppDatePipe,
   Breadcrumbs,
   Button,
   Confirmation,
@@ -21,7 +22,6 @@ import {
   listState,
   tableQuery,
 } from '#/ui';
-import { DatePipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -41,9 +41,9 @@ type Teacher = Prisma.TeacherGetPayload<{ include: { user: true } }> & {
 @Component({
   selector: 'app-teachers',
   imports: [
+    AppDatePipe,
     Breadcrumbs,
     Button,
-    DatePipe,
     Icon,
     RouterLink,
     UiPaginator,
@@ -132,8 +132,8 @@ type Teacher = Prisma.TeacherGetPayload<{ include: { user: true } }> & {
                       </div>
                     </div>
                   </td>
-                  <td>{{ teacher.createdAt | date: 'short' }}</td>
-                  <td>{{ teacher.updatedAt | date: 'short' }}</td>
+                  <td>{{ teacher.createdAt | appDate: 'dateTime' }}</td>
+                  <td>{{ teacher.updatedAt | appDate: 'dateTime' }}</td>
                   <td>
                     <ui-row-actions
                       [actions]="rowActions(teacher)"

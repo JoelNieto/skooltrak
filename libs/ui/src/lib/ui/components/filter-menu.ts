@@ -1,8 +1,9 @@
 import { A11yModule } from '@angular/cdk/a11y';
 import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
-import { Component, ElementRef, inject, input, model, output } from '@angular/core';
+import { Component, ElementRef, inject, input, model, output, computed } from '@angular/core';
 import { Button } from './button';
 import { Icon } from './icon';
+import { UI_TEXT } from '../i18n/ui-i18n';
 
 let nextId = 0;
 
@@ -42,9 +43,11 @@ let nextId = 0;
       (click)="open.set(!open())"
     >
       <ui-icon name="funnel" class="text-base" />
-      {{ label() }}
+      {{ labelText() }}
       @if (activeCount() > 0) {
-        <span class="ui-filter-menu-count" [attr.aria-label]="activeCount() + ' activos'">{{ activeCount() }}</span>
+        <span class="ui-filter-menu-count" [attr.aria-label]="t('filterMenu.active', { count: activeCount() })">{{
+          activeCount()
+        }}</span>
       }
     </button>
     <ng-template
@@ -61,7 +64,7 @@ let nextId = 0;
         class="ui-filter-panel"
         role="dialog"
         [id]="panelId"
-        [attr.aria-label]="label()"
+        [attr.aria-label]="labelText()"
         cdkTrapFocus
         [cdkTrapFocusAutoCapture]="true"
       >
@@ -75,16 +78,20 @@ let nextId = 0;
             [disabled]="activeCount() === 0"
             (click)="clear.emit()"
           >
-            Limpiar
+            {{ t('filterMenu.clear') }}
           </button>
-          <button uiButton variant="primary" size="sm" type="button" (click)="open.set(false)">Listo</button>
+          <button uiButton variant="primary" size="sm" type="button" (click)="open.set(false)">
+            {{ t('filterMenu.done') }}
+          </button>
         </div>
       </div>
     </ng-template>
   `,
 })
 export class UiFilterMenu {
-  readonly label = input('Filtros');
+  readonly label = input<string>();
+  protected readonly t = inject(UI_TEXT);
+  protected readonly labelText = computed(() => this.label() ?? this.t('table.filters'));
   /** How many filters are on; shown on the button. */
   readonly activeCount = input(0);
   /** Whether the panel is open. Two-way: `[(open)]`. */

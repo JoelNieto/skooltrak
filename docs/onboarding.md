@@ -18,7 +18,7 @@ Which path a person follows is **not chosen by the user** — it depends on whet
 Registration is email‑first (`apps/web-dashboard/src/app/auth/register.ts`):
 
 1. Enter email → `POST /api/v1/auth/check-pending-invitation`.
-   - If an admin already created this account (unverified Student/Teacher) → **"pending invitation"** branch → `create-invitation-access-link` → redirected to reset‑password.
+   - If an admin already created this account (unverified Student/Teacher) → **"pending invitation"** branch → `create-invitation-access-link` emails the set‑password link → the page says to check the email (resend after 60 s).
    - Otherwise → `POST /api/v1/auth/send-verification-link` → "check inbox".
 2. Click email link → `validate-email-token` → registration form (name + password).
 3. `POST /api/v1/auth/sign-up` → user created with `onboardingStep = 'choose-path'`, JWT stored → redirect to `/onboarding`.

@@ -1,5 +1,5 @@
 import { SchoolContext } from '#/shared';
-import { Alert, Badge, Button, Card, CardBody, Chip, Icon, Toast } from '#/ui';
+import { Alert, Badge, Button, Card, CardBody, Chip, Icon, Toast, Formats } from '#/ui';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -7,7 +7,7 @@ import { map } from 'rxjs';
 import { BuyingFor } from '../buying-for.service';
 import { CartService } from '../cart.service';
 import { StoreApiService } from '../store-api.service';
-import { eventText, formatMoney, isDigitalProduct, isEventEnded, lowStockNote } from '../store-format';
+import { eventText, isDigitalProduct, isEventEnded, lowStockNote } from '../store-format';
 import { StoreProductPhoto } from '../store-product-photo';
 import { Storefront } from '../storefront.service';
 
@@ -134,6 +134,7 @@ type Size = { id: string; label: string; stock: number };
   `,
 })
 export default class ProductDetail {
+  protected readonly formats = inject(Formats);
   readonly id = input.required<string>();
   private readonly api = inject(StoreApiService);
   private readonly school = inject(SchoolContext);
@@ -175,7 +176,7 @@ export default class ProductDetail {
   /** STO-001-S10: an event ticket: no size picker, the event's date, and *Evento finalizado* once it has passed. */
   protected readonly digital = computed(() => isDigitalProduct(this.product.value()));
   protected readonly eventEnded = computed(() => !!this.product.value() && isEventEnded(this.product.value()));
-  protected readonly eventLabel = computed(() => eventText(this.product.value()?.eventAt));
+  protected readonly eventLabel = computed(() => eventText(this.product.value()?.eventAt, this.formats.language()));
 
   constructor() {
     effect(() => {
@@ -206,8 +207,8 @@ export default class ProductDetail {
     this.quantity.set(Math.min(Math.max(1, n), Math.max(1, this.maxQuantity())));
   }
 
-  protected formatPrice(price: unknown): string {
-    return formatMoney(price, this.school.currencyCode());
+  protected formatPrice(price: number | string): string {
+    return this.formats.current().money(price, this.school.currencyCode());
   }
 
   protected add(qty: number) {

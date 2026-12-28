@@ -90,7 +90,7 @@ describe('GroupSchedule', () => {
     expect(button('Editar')).toBeUndefined();
     const blocks = el.querySelectorAll('.schedule-block');
     expect(blocks).toHaveLength(3);
-    expect(blocks[0].getAttribute('aria-label')).toBe('Matemática, Lunes 07:00 a 08:30');
+    expect(blocks[0].getAttribute('aria-label')).toBe('Matemática, Lunes 7:00\u00a0a.\u00a0m. a 8:30\u00a0a.\u00a0m.');
     const hours = el.querySelector('[aria-label="Horas por semana"]')?.textContent ?? '';
     expect(hours).toContain('3 h');
     expect(hours).toContain('3 h 45 min en total');
@@ -101,7 +101,7 @@ describe('GroupSchedule', () => {
     (el.querySelector('.schedule-block') as HTMLButtonElement).click();
     fixture.detectChanges();
     const card = el.querySelector('[aria-label="Clase seleccionada"]')?.textContent ?? '';
-    expect(card).toContain('Lunes, 07:00 – 08:30 (1 h 30 min)');
+    expect(card).toContain('Lunes, 7:00\u00a0a.\u00a0m. – 8:30\u00a0a.\u00a0m. (1 h 30 min)');
     expect(card).toContain('Luis Docente');
     expect(card).toContain('Ir al curso');
   });
@@ -112,16 +112,24 @@ describe('GroupSchedule', () => {
     fixture.detectChanges();
     const review = el.querySelector('[aria-label="Revisión del horario"]')?.textContent ?? '';
     expect(review).toContain('Sin choques entre clases del grupo');
-    expect(review).toContain('Luis Docente también está con 7°B el lunes de 07:00 a 08:30');
-    expect(review).toContain('viernes de 12:30 a 13:15 sin clase asignada');
-    expect(el.querySelector('[aria-label="Agregar clase el viernes de 12:30 a 13:15"]')).toBeTruthy();
+    expect(review).toContain(
+      'Luis Docente también está con 7°B el lunes de 7:00\u00a0a.\u00a0m. a 8:30\u00a0a.\u00a0m.',
+    );
+    expect(review).toContain('viernes de 12:30\u00a0p.\u00a0m. a 1:15\u00a0p.\u00a0m. sin clase asignada');
+    expect(
+      el.querySelector('[aria-label="Agregar clase el viernes de 12:30\u00a0p.\u00a0m. a 1:15\u00a0p.\u00a0m."]'),
+    ).toBeTruthy();
   });
 
   it('opens the add panel from a free period with its day and time', async () => {
     await setup(true);
     button('Editar')?.click();
     fixture.detectChanges();
-    (el.querySelector('[aria-label="Agregar clase el viernes de 12:30 a 13:15"]') as HTMLButtonElement).click();
+    (
+      el.querySelector(
+        '[aria-label="Agregar clase el viernes de 12:30\u00a0p.\u00a0m. a 1:15\u00a0p.\u00a0m."]',
+      ) as HTMLButtonElement
+    ).click();
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();

@@ -47,7 +47,7 @@ Then it is in Spanish
 - Errors carry a key and values. The text is chosen by the filter. Extra body fields (`state`, `code`, `fields`, `cells`, `missingFields`) stay as they are.
 - The guard already loads the user's own choice. The active organization's default is read only when an error needs it.
 - Default validation messages are translated by rule (required, too long, not a number…), still as an array of strings.
-- `Accept-Language` is set by the web app on every way it calls the API: the interceptor, the direct `fetch` calls and the sign-in library. Browsers add their own otherwise.
+- The web app sends `Accept-Language: es` or `en` on every call to the API: the interceptor, the direct `fetch` calls and the sign-in library. Any other value, such as the list browsers add on their own, counts as missing. So open tabs, older app versions and scripts keep getting Spanish.
 - The phone app sends `es` until S23, so its errors don't turn English because the phone is in English.
 - Web code that recognizes an error by its Spanish text (employee code in use, no access to the pick-up list) must use a stable code instead.
 

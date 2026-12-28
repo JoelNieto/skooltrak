@@ -27,6 +27,7 @@ When this ships, each organization chooses a default language, Spanish or Englis
 | D7 | English uses US formats. Spanish formats are unified on `es-PA`. |
 | D8 | Receipts, grade reports and CSV exports use the language of the person who opens or exports them. |
 | D9 | The ES / EN switch only affects signed-out pages. After sign-in, a user with no saved choice sees the organization default. |
+| D10 | Account and onboarding errors that answered 500 and hid their message get their real 4xx status (2026-12-28). |
 
 ## 2. Personas & access
 | Persona | Can | Permission | Scope |
@@ -79,7 +80,7 @@ No new permission is needed.
 - **BR-LOC-001.8 — What is never translated.** Anything a person or school entered: names, messages, channel posts, assignments, comments, course, subject, group, period, grade-category and habit names, products, charge descriptions, and files. It shows exactly as written in both languages. The global grade and habit metrics kept in `web-admin` count as entered content.
 - **BR-LOC-001.9 — Notifications.** A notification stores its type and its values, and its text is composed when it is read. Rows created before this ships have only their Spanish text and keep it.
 - **BR-LOC-001.10 — Missing translations.** A text without an English version shows in Spanish. The user never sees a blank or a technical key. In a screen already translated, a key missing in either language fails CI.
-- **BR-LOC-001.11 — Errors.** Clients send the language on screen in `Accept-Language`; the API answers in it, and falls back to BR .2 when the header is missing or unsupported. Status codes don't change. Errors that are in English today, such as `Not authenticated`, also get a Spanish text.
+- **BR-LOC-001.11 — Errors.** Clients send the language on screen in `Accept-Language`; the API answers in it, and falls back to BR .2 when the header is missing or unsupported. Only a bare `es` or `en`, which is what our apps send, counts: the list a browser adds on its own (`en-US,en;q=0.9`) counts as missing, because it isn't the language on screen. Status codes don't change, except where a message was hidden behind a 500 (D10). Errors that are in English today, such as `Not authenticated`, also get a Spanish text.
 - **BR-LOC-001.12 — Admin console unaffected.** `web-admin` uses the same `libs/ui` and `libs/auth`. Shared components and messages stay in Spanish unless the app sets a language, and `web-admin` never sets one, whatever the user's choice or browser.
 - **BR-LOC-001.13 — Addresses and files in.** URLs don't change with language (`/store/manage/:id/pedidos` stays), so shared links work for everyone. CSV import accepts the same headers and values in both languages.
 - **BR-LOC-001.14 — Account deletion.** Deleting an account clears its language, as it already clears `themePreference`.
@@ -156,8 +157,8 @@ Each screen slice translates its screens **and** the API errors of the modules b
 |---|---|---|---|
 | [LOC-001-S01](../slices/LOC-001-S01-choose-my-language.md) | Choose English in my profile; the app frame and the profile page follow | .1 .2 .4 .7 (part) .15 · BR .1 .2 .5 .6 .10 .12 .14 | Done |
 | [LOC-001-S02](../slices/LOC-001-S02-organization-default.md) | School admin sets the organization default | .3 .4 · BR .1 .2 .5 .6 | Done |
-| [LOC-001-S03](../slices/LOC-001-S03-shared-components-and-formats.md) | Shared `libs/ui` components, dates, times and money in my language | .7 (part) .8 · BR .7 .12 | In review |
-| LOC-001-S04 | API errors in my language: the mechanism, plus auth, guard and validation errors | .9 · BR .11 | Proposed |
+| [LOC-001-S03](../slices/LOC-001-S03-shared-components-and-formats.md) | Shared `libs/ui` components, dates, times and money in my language | .7 (part) .8 · BR .7 .12 | Done |
+| [LOC-001-S04](../slices/LOC-001-S04-api-errors.md) | API errors in my language: the mechanism, plus auth, guard and validation errors | .9 · BR .11 | In review |
 | LOC-001-S05 | Signed-out pages and the ES / EN switch | .5 · BR .2 .3 | Proposed |
 | LOC-001-S06 | In-app notifications composed in the reader's language | .10 · BR .9 | Proposed |
 | LOC-001-S07 | Account and invitation emails | .11 · BR .4 | Proposed |

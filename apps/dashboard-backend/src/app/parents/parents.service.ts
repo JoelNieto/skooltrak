@@ -1,5 +1,6 @@
 import { FetchDataQueryDto, PaginatedResponseDto } from '@/api-contracts';
 import type { AuthUserContext } from '@/auth';
+import { apiError } from '@/auth/errors';
 import { pickFields, requireIds, requireText } from '@/auth/pick-fields';
 import { Prisma } from '@generated/prisma';
 import { Inject, Injectable, NotFoundException, Scope } from '@nestjs/common';
@@ -11,9 +12,6 @@ import { requireOrganization } from '../org-scope';
 import { PrismaService } from '../prisma.service';
 import { CreateParentInput } from './dto/create-parent.input';
 import { UpdateParentInput } from './dto/update-parent.input';
-
-export const PARENT_NOT_FOUND = 'Acudiente no encontrado';
-export const STUDENT_NOT_FOUND = 'Estudiante no encontrado';
 
 /** A parent's profile: the columns a request may set, by staff or by the parent. */
 const PARENT_FIELDS = [
@@ -185,7 +183,7 @@ export class ParentsService {
       where: { id: requireText(id, 'id'), organizationId: this.organizationId() },
       select: { id: true },
     });
-    if (!found) throw new NotFoundException(PARENT_NOT_FOUND);
+    if (!found) throw new NotFoundException(apiError('users.guardianNotFound'));
   }
 
   /** The ids sent, once each; 404 unless every one is a student of the caller's organization. */
@@ -193,7 +191,7 @@ export class ParentsService {
     const ids = requireIds(value, 'studentIds');
     if (ids.length) {
       const found = await this.prisma.student.count({ where: { id: { in: ids }, organizationId: this.organizationId() } });
-      if (found !== ids.length) throw new NotFoundException(STUDENT_NOT_FOUND);
+      if (found !== ids.length) throw new NotFoundException(apiError('auth.studentNotFound'));
     }
     return ids;
   }

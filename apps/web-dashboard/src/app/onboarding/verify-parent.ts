@@ -4,6 +4,7 @@ import { afterRenderEffect, Component, inject, signal } from '@angular/core';
 import { form, FormField, required } from '@angular/forms/signals';
 import { ActivatedRoute, Router } from '@angular/router';
 import Auth from '../auth/auth';
+import { apiErrorMessage } from '../core/api-error-message';
 
 interface LinkChildPayload {
   enrollmentCode: string;
@@ -211,7 +212,7 @@ export default class VerifyParent {
       },
       error: (err) => {
         this.loading.set(false);
-        this.errorMessage.set(err?.error?.message || err.message || 'Error al vincular la cuenta');
+        this.errorMessage.set(apiErrorMessage(err, 'Error al vincular la cuenta'));
       },
     });
   }

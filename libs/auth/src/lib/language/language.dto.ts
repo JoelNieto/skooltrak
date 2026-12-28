@@ -1,12 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsIn, ValidateIf } from 'class-validator';
+import { validationMessage } from '../errors/validation';
 import { Language, LANGUAGES } from './language';
 
 export class UpdateLanguageInput {
   /** `null` goes back to the organization's default. The field itself is required. */
   @ApiProperty({ enum: LANGUAGES, nullable: true })
   @ValidateIf((input: UpdateLanguageInput) => input.language !== null)
-  @IsIn([...LANGUAGES], { message: 'language must be es, en or null' })
+  @IsIn([...LANGUAGES], validationMessage('validation.languageInvalid'))
   language: Language | null;
 }
 

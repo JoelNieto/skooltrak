@@ -6,6 +6,7 @@ import { AbstractControl, NonNullableFormBuilder, ValidationErrors } from '@angu
 import { email, form, FormField, minLength, required, validate } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import Auth from './auth';
+import { apiErrorMessage } from '../core/api-error-message';
 import { INVITATION_LINK_FAILED, INVITATION_LINK_LIMITED } from './invitation-link-messages';
 
 @Component({
@@ -396,7 +397,7 @@ export default class Register {
         }
       },
       error: (err) => {
-        this.errorMessage.set(err.message || 'El enlace de verificación es inválido o ha expirado.');
+        this.errorMessage.set(apiErrorMessage(err, 'El enlace de verificación es inválido o ha expirado.'));
         this.step.set('error');
       },
     });
@@ -439,7 +440,7 @@ export default class Register {
       error: (err: HttpErrorResponse) => {
         console.error({ err });
         this.loading.set(false);
-        this.toasts.showError(err.error.message || 'Error al enviar el enlace de verificación. Intenta de nuevo.');
+        this.toasts.showError(apiErrorMessage(err, 'Error al enviar el enlace de verificación. Intenta de nuevo.'));
       },
     });
   }
@@ -485,7 +486,7 @@ export default class Register {
       },
       error: (err) => {
         this.loading.set(false);
-        this.toasts.showError(err.message || 'Error al reenviar');
+        this.toasts.showError(apiErrorMessage(err, 'Error al reenviar'));
       },
     });
   }
@@ -549,7 +550,7 @@ export default class Register {
         error: (err) => {
           console.error(err);
           this.loading.set(false);
-          this.toasts.showError(err.message || 'Error al crear la cuenta. Intenta de nuevo.');
+          this.toasts.showError(apiErrorMessage(err, 'Error al crear la cuenta. Intenta de nuevo.'));
         },
       });
   }

@@ -8,7 +8,6 @@ import {
   isPkPlan,
   mapSaveError,
   missingRequired,
-  PK_NO_ACCESS,
   PROFILE_SECTION_FIELDS,
   REQUIRED_MESSAGES,
   sectionStates,
@@ -196,7 +195,8 @@ describe('mapping a failed save onto the form', () => {
   });
 
   it('puts the PK refusal on the access checkbox', () => {
-    expect(mapSaveError({ status: 400, error: { message: PK_NO_ACCESS } })).toEqual({ fields: { createAccess: PK_NO_ACCESS }, contacts: null, message: null });
+    const message = 'PK students do not get their own access.';
+    expect(mapSaveError({ status: 400, error: { message, code: 'PK_NO_ACCESS' } })).toEqual({ fields: { createAccess: message }, contacts: null, message: null });
   });
 
   it('puts a taken email on the access email', () => {

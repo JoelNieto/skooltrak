@@ -1,6 +1,7 @@
 import { FetchDataQueryDto, PaginatedResponseDto } from '@/api-contracts';
 import type { AuthUserContext } from '@/auth';
 import { AuthService, OnboardingStep, sendUserInvitation } from '@/auth';
+import { apiError } from '@/auth/errors';
 import { Prisma } from '@generated/prisma';
 import {
   BadRequestException,
@@ -45,7 +46,6 @@ export const PK_NO_ACCESS = 'Los estudiantes de PK no tienen acceso propio.';
 export const REFS_DENIED = 'La escuela o el grupo no pertenecen a tu organización';
 export const HOUSEHOLD_NOT_FOUND = 'Hogar no encontrado';
 export const HOUSEHOLD_INCOMPLETE = 'El hogar necesita un nombre y una dirección.';
-export const PARENT_NOT_FOUND = 'Acudiente no encontrado';
 
 /** A student of a household as the Familia section lists them (PPL-002 FR .9). */
 export interface HouseholdMember {
@@ -419,7 +419,7 @@ export class StudentsService {
     const ids = requireIds(parentIds, 'parentIds');
     if (ids.length) {
       const found = await db.parent.count({ where: { id: { in: ids }, organizationId: organizationId ?? '' } });
-      if (found !== ids.length) throw new NotFoundException(PARENT_NOT_FOUND);
+      if (found !== ids.length) throw new NotFoundException(apiError('users.guardianNotFound'));
     }
     return ids;
   }
@@ -431,7 +431,7 @@ export class StudentsService {
       where: { id: classGroupId },
       select: { studyPlan: { select: { name: true, shortName: true, degree: { select: { name: true, shortName: true } } } } },
     });
-    if (isPkPlan(group?.studyPlan)) throw new BadRequestException(PK_NO_ACCESS);
+    if (isPkPlan(group?.studyPlan)) throw new BadRequestException({ statusCode: 400, error: 'Bad Request', message: PK_NO_ACCESS, code: 'PK_NO_ACCESS' });
   }
 
   /** `404` unless the household exists in the organization (another organization's household is never revealed). */
@@ -1005,7 +1005,7 @@ export class StudentsService {
   async linkGuardian(id: string, parentId: string) {
     const { organizationId, householdId, sections } = await this.assertCanManageGuardians(id);
     const parent = await this.prisma.parent.findFirst({ where: { id: parentId, organizationId }, select: { id: true, householdId: true } });
-    if (!parent) throw new NotFoundException(PARENT_NOT_FOUND);
+    if (!parent) throw new NotFoundException(apiError('users.guardianNotFound'));
     await this.prisma.parent.update({
       where: { id: parentId },
       data: { students: { connect: { id } }, ...(parent.householdId ? {} : { householdId }) },
@@ -1018,7 +1018,7 @@ export class StudentsService {
   async unlinkGuardian(id: string, parentId: string) {
     const { organizationId, sections } = await this.assertCanManageGuardians(id);
     const parent = await this.prisma.parent.findFirst({ where: { id: parentId, organizationId }, select: { id: true } });
-    if (!parent) throw new NotFoundException(PARENT_NOT_FOUND);
+    if (!parent) throw new NotFoundException(apiError('users.guardianNotFound'));
     await this.prisma.parent.update({ where: { id: parentId }, data: { students: { disconnect: { id } } }, select: { id: true } });
     return this.guardiansOf(id, sections);
   }

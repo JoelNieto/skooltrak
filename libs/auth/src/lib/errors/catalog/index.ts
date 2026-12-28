@@ -1,0 +1,24 @@
+import { ACCESS_ERRORS } from './access';
+import { AUTH_ERRORS } from './auth';
+import { COMMON_ERRORS } from './common';
+import { ONBOARDING_ERRORS } from './onboarding';
+import type { ErrorNamespace } from './types';
+import { USER_ERRORS } from './users';
+import { VALIDATION_ERRORS } from './validation';
+
+/**
+ * Every API error text. To add an area: create a file that `satisfies ErrorNamespace` and list it
+ * here; its keys become `<area>.<key>`.
+ */
+export const ERROR_CATALOG = {
+  access: ACCESS_ERRORS,
+  auth: AUTH_ERRORS,
+  common: COMMON_ERRORS,
+  onboarding: ONBOARDING_ERRORS,
+  users: USER_ERRORS,
+  validation: VALIDATION_ERRORS,
+} satisfies Record<string, ErrorNamespace>;
+
+type Catalog = typeof ERROR_CATALOG;
+
+export type ErrorKey = { [N in keyof Catalog]: `${N}.${keyof Catalog[N] & string}` }[keyof Catalog];

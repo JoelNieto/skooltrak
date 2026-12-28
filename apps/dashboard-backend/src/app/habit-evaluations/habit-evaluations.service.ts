@@ -7,6 +7,7 @@ import {
   Scope,
 } from '@nestjs/common';
 import type { AuthUserContext } from '@/auth';
+import { apiError } from '@/auth/errors';
 import { fieldInvalid, requireText } from '@/auth/pick-fields';
 import { REQUEST } from '@nestjs/core';
 import { Request } from 'express';
@@ -15,8 +16,6 @@ import { assertPeriodForSchool } from '../periods/school-periods';
 import { requireOrganization } from '../org-scope';
 import { PrismaService } from '../prisma.service';
 import { SaveHabitEvaluationInput } from './dto/save-habit-evaluation.input';
-
-export const GROUP_DENIED = 'El grupo no pertenece a tu organización';
 
 @Injectable({ scope: Scope.REQUEST })
 export class HabitEvaluationsService {
@@ -38,7 +37,7 @@ export class HabitEvaluationsService {
       throw new NotFoundException('Class group not found');
     }
     if (classGroup.organizationId !== requireOrganization(req.user as AuthUserContext)) {
-      throw new ForbiddenException(GROUP_DENIED);
+      throw new ForbiddenException(apiError('access.groupDenied'));
     }
 
     // Allow admins
@@ -59,7 +58,7 @@ export class HabitEvaluationsService {
     const ids = [...new Set(evaluations.map((e) => requireText(e?.studentId, 'studentId')))];
     if (!ids.length) return;
     const found = await this.prisma.student.count({ where: { id: { in: ids }, organizationId } });
-    if (found !== ids.length) throw new NotFoundException('Estudiante no encontrado');
+    if (found !== ids.length) throw new NotFoundException(apiError('auth.studentNotFound'));
   }
 
   async save(input: SaveHabitEvaluationInput) {

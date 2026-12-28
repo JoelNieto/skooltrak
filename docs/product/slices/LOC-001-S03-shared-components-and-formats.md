@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [LOC-001](../frd/LOC-001-interface-language.md) |
 | **Implements** | FR-LOC-001.7 (shared components), .8 · BR-LOC-001.7, .10, .12 |
-| **Status** | In review |
+| **Status** | Done (#271) |
 | **Branch** | `claude/admiring-johnson-a4bscg` |
 | **Estimate** | 3 days |
 
@@ -79,5 +79,5 @@ Then its tables, dialogs and messages are still in Spanish
 ## Done checklist
 - [x] Acceptance criteria pass
 - [x] `web-admin` and the mobile app look the same as before
-- [ ] English text reviewed in the PR against the glossary (FRD §7)
+- [x] English text reviewed in the PR against the glossary (FRD §7)
 - [x] FRD slice table + `capabilities.md` updated

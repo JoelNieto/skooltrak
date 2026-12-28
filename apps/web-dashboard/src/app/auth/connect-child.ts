@@ -4,6 +4,7 @@ import { Component, afterRenderEffect, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import Auth from './auth';
+import { apiErrorMessage } from '../core/api-error-message';
 
 @Component({
   selector: 'app-connect-child',
@@ -82,8 +83,7 @@ export default class ConnectChild {
       }
       this.error.set('No se pudo vincular el estudiante.');
     } catch (err: any) {
-      const msg = err?.error?.message ?? err?.message ?? 'Código QR inválido o expirado';
-      this.error.set(msg);
+      this.error.set(apiErrorMessage(err, 'Código QR inválido o expirado'));
     } finally {
       this.loading.set(false);
     }

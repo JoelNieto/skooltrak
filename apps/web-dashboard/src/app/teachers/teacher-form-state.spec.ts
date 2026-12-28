@@ -280,11 +280,9 @@ describe('what is sent', () => {
 });
 
 describe('server errors', () => {
-  it('puts a taken employee code (409) on its field', () => {
-    expect(mapSaveError({ status: 409, error: { message: 'Ese código ya está en uso.' } })).toEqual({
-      fields: { employeeCode: 'Ese código ya está en uso.' },
-      message: null,
-    });
+  it('@FR-LOC-001.9 puts a taken employee code on its field, whatever the language of its text', () => {
+    const error = { message: 'That employee code is already in use.', code: 'EMPLOYEE_CODE_IN_USE' };
+    expect(mapSaveError({ status: 409, error })).toEqual({ fields: { employeeCode: error.message }, message: null });
   });
 
   it('keeps any other refusal as a message, with a generic fallback', () => {

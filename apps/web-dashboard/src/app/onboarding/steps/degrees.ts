@@ -4,6 +4,7 @@ import { Component, computed, inject, input, output, signal } from '@angular/cor
 import { form, FormField, required } from '@angular/forms/signals';
 import Store from '../../core/store';
 import { CreatedEntity } from '../setup-wizard';
+import { apiErrorMessage } from '../../core/api-error-message';
 
 @Component({
   selector: 'app-degrees-step',
@@ -197,7 +198,7 @@ export default class DegreesStep {
         },
         error: (err) => {
           this.saving.set(false);
-          this.toasts.showError(err.message || 'Error al crear el nivel');
+          this.toasts.showError(apiErrorMessage(err, 'Error al crear el nivel'));
         },
       });
   }

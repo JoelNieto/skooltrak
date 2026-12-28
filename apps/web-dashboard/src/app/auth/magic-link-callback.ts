@@ -4,6 +4,7 @@ import { Component, afterRenderEffect, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import Auth from './auth';
+import { apiErrorMessage } from '../core/api-error-message';
 
 @Component({
   selector: 'app-magic-link-callback',
@@ -72,8 +73,7 @@ export default class MagicLinkCallback {
       }
       this.error.set('No se pudo iniciar sesión. Intenta nuevamente.');
     } catch (err: any) {
-      const msg = err?.error?.message ?? err?.message ?? 'Enlace inválido o expirado';
-      this.error.set(msg);
+      this.error.set(apiErrorMessage(err, 'Enlace inválido o expirado'));
     } finally {
       this.loading.set(false);
     }

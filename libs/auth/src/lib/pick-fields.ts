@@ -1,9 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
+import { apiError } from './errors/api-error';
 import { isText } from './is-text';
 
-/** The request is not an object, or a field holds something other than what the column takes. */
-export const BODY_INVALID = 'Los datos enviados no son válidos.';
-export const fieldInvalid = (field: string) => `El campo «${field}» no es válido.`;
+/** A field holds something other than what the column takes: `new BadRequestException(fieldInvalid('x'))`. */
+export const fieldInvalid = (field: string) => apiError('common.fieldInvalid', { field });
 
 /**
  * The listed fields of a request body, to build Prisma `data` from: only the fields that are sent are
@@ -15,7 +15,9 @@ export function pickFields<T extends object, K extends keyof T & string>(
   fields: readonly K[],
   dates: readonly NoInfer<K>[] = [],
 ): Pick<T, K> {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new BadRequestException(BODY_INVALID);
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw new BadRequestException(apiError('common.bodyInvalid'));
+  }
   const picked = {} as Pick<T, K>;
   for (const field of fields) {
     const value = input[field];

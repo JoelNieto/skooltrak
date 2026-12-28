@@ -1,5 +1,6 @@
 import { personName, preview } from '@/shared';
 import { AuthUserContext } from '@/auth';
+import { apiError } from '@/auth/errors';
 import { AttendanceStatus, EnrollmentStatus, WeekDay } from '@generated/prisma';
 import { BadRequestException, ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import { ACTIVE_ENROLLMENT, enrolledIn } from '../courses/course-roster';
@@ -615,7 +616,7 @@ export class TeacherHomeService {
   private async context(user: AuthUserContext | undefined, schoolId: string | undefined): Promise<TeacherContext> {
     if (!user?.userId) throw new ForbiddenException('Not authenticated');
     const organizationId = user.organizationId;
-    if (!organizationId) throw new ForbiddenException('Organization context required');
+    if (!organizationId) throw new ForbiddenException(apiError('access.organizationRequired'));
     if (!schoolId) throw new BadRequestException('schoolId is required');
 
     const [school, teacher] = await Promise.all([

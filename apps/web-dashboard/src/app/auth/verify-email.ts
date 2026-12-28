@@ -4,6 +4,7 @@ import { afterRenderEffect, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import Auth from './auth';
+import { apiErrorMessage } from '../core/api-error-message';
 
 @Component({
   selector: 'app-verify-email',
@@ -181,9 +182,7 @@ export default class VerifyEmail {
       }
     } catch (err: unknown) {
       this.verifying.set(false);
-      const message =
-        err instanceof Error ? err.message : 'Error al verificar el correo. El enlace puede haber expirado.';
-      this.error.set(message);
+      this.error.set(apiErrorMessage(err, 'Error al verificar el correo. El enlace puede haber expirado.'));
     }
   }
 
@@ -219,9 +218,9 @@ export default class VerifyEmail {
         this.error.set(null);
         this.startCooldown();
       },
-      error: (err: { message?: string }) => {
+      error: (err: unknown) => {
         this.resending.set(false);
-        this.toasts.showError(err.message || 'Error al enviar el correo');
+        this.toasts.showError(apiErrorMessage(err, 'Error al enviar el correo'));
       },
     });
   }

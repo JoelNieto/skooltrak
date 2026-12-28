@@ -338,7 +338,7 @@ describe('attach user', () => {
 
   it('refuses a student of a PK level', async () => {
     const prisma = attachable(true);
-    await expect(build(prisma).attachUser('ana', { email: 'ana@x.com' })).rejects.toMatchObject({ message: PK_NO_ACCESS, status: 400 });
+    await expect(build(prisma).attachUser('ana', { email: 'ana@x.com' })).rejects.toMatchObject({ message: PK_NO_ACCESS, status: 400, response: { code: 'PK_NO_ACCESS' } });
     expect(prisma.user.findUnique).not.toHaveBeenCalled();
   });
 

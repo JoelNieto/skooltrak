@@ -17,6 +17,7 @@ import type { AuthenticatedRequest } from './auth.guard';
 import { AllowAnonymous, BetterAuthGuard, PermissionsGuard, RequirePermissions } from './auth.guard';
 import { AuthService } from './auth.service';
 import { Perm } from './permissions/permissions.constants';
+import { apiError } from './errors/api-error';
 import {
   ApproveJoinRequestInput,
   EmailInput,
@@ -142,7 +143,7 @@ export class AuthSessionController {
     const sessionUserId = (req.session as { user?: { id?: string } } | undefined)?.user?.id;
     const userId = req.user?.userId ?? sessionUserId;
     if (!userId) {
-      throw new UnauthorizedException('No autenticado');
+      throw new UnauthorizedException(apiError('access.notAuthenticated'));
     }
     return this.authService.approveJoinRequest(body.requestId, body.approve, userId);
   }
@@ -173,7 +174,7 @@ export class AuthSessionController {
     const sessionUserId = (req.session as { user?: { id?: string } } | undefined)?.user?.id;
     const userId = req.user?.userId ?? sessionUserId;
     if (!userId) {
-      throw new UnauthorizedException('No autenticado');
+      throw new UnauthorizedException(apiError('access.notAuthenticated'));
     }
     return this.authService.isEmailVerified(userId);
   }
@@ -185,11 +186,11 @@ export class AuthSessionController {
     const sessionUserId = (req.session as { user?: { id?: string } } | undefined)?.user?.id;
     const userId = req.user?.userId ?? sessionUserId;
     if (!userId) {
-      throw new UnauthorizedException('No autenticado');
+      throw new UnauthorizedException(apiError('access.notAuthenticated'));
     }
     const user = await this.authService.getUser(userId, req.user?.organizationId ?? null);
     if (!user) {
-      throw new NotFoundException('Usuario no encontrado');
+      throw new NotFoundException(apiError('access.userNotFound'));
     }
     return user;
   }
@@ -201,11 +202,11 @@ export class AuthSessionController {
     const sessionUserId = (req.session as { user?: { id?: string } } | undefined)?.user?.id;
     const userId = req.user?.userId ?? sessionUserId;
     if (!userId) {
-      throw new UnauthorizedException('No autenticado');
+      throw new UnauthorizedException(apiError('access.notAuthenticated'));
     }
     const valid = ['light', 'dark', 'system'].includes(body.themePreference);
     if (!valid) {
-      throw new UnauthorizedException('themePreference must be light, dark, or system');
+      throw new UnauthorizedException(apiError('auth.invalidTheme'));
     }
     return this.authService.updateThemePreference(userId, body.themePreference);
   }
@@ -218,7 +219,7 @@ export class AuthSessionController {
     const sessionUserId = (req.session as { user?: { id?: string } } | undefined)?.user?.id;
     const userId = req.user?.userId ?? sessionUserId;
     if (!userId) {
-      throw new UnauthorizedException('No autenticado');
+      throw new UnauthorizedException(apiError('access.notAuthenticated'));
     }
     return this.authService.updateLanguage(userId, req.user?.organizationId ?? null, input.language);
   }
@@ -230,7 +231,7 @@ export class AuthSessionController {
     const sessionUserId = (req.session as { user?: { id?: string } } | undefined)?.user?.id;
     const userId = req.user?.userId ?? sessionUserId;
     if (!userId) {
-      throw new UnauthorizedException('No autenticado');
+      throw new UnauthorizedException(apiError('access.notAuthenticated'));
     }
     const result = await this.authService.createSchoolWithOrganization(userId, input);
     const accessToken = this.authService.generateJwt(result.user);
@@ -276,7 +277,7 @@ export class AuthSessionController {
     const sessionUserId = (req.session as { user?: { id?: string } } | undefined)?.user?.id;
     const userId = req.user?.userId ?? sessionUserId;
     if (!userId) {
-      throw new UnauthorizedException('No autenticado');
+      throw new UnauthorizedException(apiError('access.notAuthenticated'));
     }
     return this.authService.requestJoinSchool(userId, input, { ip: this.clientIp(req) });
   }
@@ -288,7 +289,7 @@ export class AuthSessionController {
     const sessionUserId = (req.session as { user?: { id?: string } } | undefined)?.user?.id;
     const userId = req.user?.userId ?? sessionUserId;
     if (!userId) {
-      throw new UnauthorizedException('No autenticado');
+      throw new UnauthorizedException(apiError('access.notAuthenticated'));
     }
     return this.authService.linkChildByCode(userId, input, { ip: this.clientIp(req) });
   }
@@ -325,7 +326,7 @@ export class AuthSessionController {
     const userId = req.user?.userId;
     const organizationId = req.user?.organizationId;
     if (!userId || !organizationId) {
-      throw new UnauthorizedException('No autenticado');
+      throw new UnauthorizedException(apiError('access.notAuthenticated'));
     }
     return this.authService.issueChildConnectToken(body.studentId, organizationId, userId);
   }
@@ -336,7 +337,7 @@ export class AuthSessionController {
   async redeemChildConnect(@Req() req: AuthenticatedRequest, @Body() body: TokenInput) {
     const userId = req.user?.userId;
     if (!userId) {
-      throw new UnauthorizedException('No autenticado');
+      throw new UnauthorizedException(apiError('access.notAuthenticated'));
     }
     return this.authService.redeemChildConnectToken(body.token, userId, { ip: this.clientIp(req) });
   }
@@ -371,7 +372,7 @@ export class AuthSessionController {
     const sessionUserId = (req.session as { user?: { id?: string } } | undefined)?.user?.id;
     const userId = req.user?.userId ?? sessionUserId;
     if (!organizationId || !userId) {
-      throw new UnauthorizedException('No se encontró una organización');
+      throw new UnauthorizedException(apiError('access.organizationNotFound'));
     }
     await this.authService.completeOnboarding(organizationId, userId);
     return true;

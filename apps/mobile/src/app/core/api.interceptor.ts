@@ -23,7 +23,8 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
     url: `${environment.apiBaseUrl}${req.url}`,
     credentials: 'omit',
     withCredentials: false,
-    setHeaders: token ? { Authorization: `Bearer ${token}` } : {},
+    // BR-LOC-001.11: the app is in Spanish until LOC-001-S23, so its errors must be too.
+    setHeaders: { 'Accept-Language': 'es', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
   });
 
   return next(request).pipe(

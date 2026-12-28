@@ -2,6 +2,7 @@ import { BrandLogo, Button, Card, CardBody, Icon, Loader, Toast, UiInput } from 
 import { HttpClient } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { apiErrorMessage } from '../core/api-error-message';
 
 type AvailableSchool = {
   id: string;
@@ -131,7 +132,7 @@ export default class JoinSchool {
       },
       error: (err) => {
         this.loading.set(false);
-        this.toasts.showError(err.message || 'Error al buscar escuelas');
+        this.toasts.showError(apiErrorMessage(err, 'Error al buscar escuelas'));
       },
     });
   }

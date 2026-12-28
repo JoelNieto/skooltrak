@@ -215,7 +215,7 @@ describe('employee code unique per organization (BR .3)', () => {
 
   it('refuses a code another teacher of the organization has: 409 "Ese código ya está en uso."', async () => {
     const { run, prisma } = update(callers.admin, { employeeCode: 'EMP-0001' });
-    await expect(run()).rejects.toMatchObject({ status: 409, message: EMPLOYEE_CODE_IN_USE });
+    await expect(run()).rejects.toMatchObject({ status: 409, message: EMPLOYEE_CODE_IN_USE, response: { code: 'EMPLOYEE_CODE_IN_USE' } });
     expect(EMPLOYEE_CODE_IN_USE).toBe('Ese código ya está en uso.');
     expect(prisma.teacher.update).not.toHaveBeenCalled();
   });

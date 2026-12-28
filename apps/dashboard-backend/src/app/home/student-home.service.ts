@@ -1,4 +1,5 @@
 import { AuthUserContext } from '@/auth';
+import { apiError } from '@/auth/errors';
 import { AttendanceStatus, HabitValue } from '@generated/prisma';
 import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import { enrolledCourses } from '../courses/course-roster';
@@ -348,7 +349,7 @@ export class StudentHomeService {
   private async context(user: AuthUserContext | undefined): Promise<StudentContext> {
     if (!user?.userId) throw new ForbiddenException('Not authenticated');
     const organizationId = user.organizationId;
-    if (!organizationId) throw new ForbiddenException('Organization context required');
+    if (!organizationId) throw new ForbiddenException(apiError('access.organizationRequired'));
 
     const student = await this.prisma.student.findFirst({
       where: { userId: user.userId, organizationId },

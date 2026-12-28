@@ -4,7 +4,7 @@ import { storageStatePath } from '../support/fixtures';
 /**
  * DSG-001-S02: a school's colour is never a raw large fill. The sidebar's monogram crest is painted
  * with the school's deep step, white text on it is at least 4.5:1, and the action colour reads on the
- * page. The seeded school has no colour, so the schools list the sidebar reads (GET /api/v1/schools)
+ * page. The seeded school has no colour, so the schools list the sidebar reads (GET /api/v1/me/schools)
  * is intercepted to give it the pale yellow the slice is about, with no logo so the monogram shows.
  * docs/product/slices/DSG-001-S02-school-ramp.md
  */
@@ -44,7 +44,7 @@ test.describe('Look: school crest', () => {
   test('the monogram tile uses the deep step with readable text @FR-DSG-001.5 @BR-DSG-001.3', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' });
     await page.route(
-      (url) => url.pathname === '/api/v1/schools',
+      (url) => url.pathname === '/api/v1/me/schools',
       async (route) => {
         if (route.request().method() !== 'GET') return route.fallback();
         const response = await route.fetch();

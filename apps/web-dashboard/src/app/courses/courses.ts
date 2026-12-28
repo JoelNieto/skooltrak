@@ -18,6 +18,7 @@ import { httpResource } from '@angular/common/http';
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { toFetchQueryRecord } from '../core/fetch-query-params';
+import { loaded } from '../core/loaded';
 import { PaginatedResponse } from '../core/pagination-meta';
 import Auth from '../auth/auth';
 import Store from '../core/store';
@@ -182,7 +183,7 @@ type HomeroomSection = {
         </div>
       }
       <ui-paginator class="mt-4" [query]="query" [total]="total()" />
-      @for (section of homeroomCourses.value() ?? []; track section.group.id) {
+      @for (section of homeroomSections(); track section.group.id) {
         <!-- FR-ACA-001.18: a homeroom teacher's colleagues' courses, read-only (BR .16). -->
         <section class="mt-8" [attr.aria-labelledby]="'homeroom-' + section.group.id">
           <h2 [id]="'homeroom-' + section.group.id" class="text-lg font-semibold text-ink-strong">
@@ -222,7 +223,7 @@ type HomeroomSection = {
 export default class Courses {
   #store = inject(Store);
   protected readonly auth = inject(Auth);
-  total = computed(() => this.coursesListResource.value()?.meta.total ?? 0);
+  total = computed(() => loaded(this.coursesListResource)?.meta.total ?? 0);
 
   /**
    * Admins get the full set of filters, teachers the subset (BR-ACA-002.12): `full` also drops the
@@ -240,6 +241,7 @@ export default class Courses {
   protected homeroomCourses = httpResource<HomeroomSection[]>(() =>
     this.auth.isTeacher() ? '/api/v1/courses/homeroom' : undefined,
   );
+  protected readonly homeroomSections = computed(() => loaded(this.homeroomCourses) ?? []);
 
   protected coursesListResource = httpResource<PaginatedResponse<CourseRow>>(() => {
     const schoolId = this.#store.currentSchoolId();
@@ -257,7 +259,7 @@ export default class Courses {
   });
 
   protected courses = computed(() =>
-    (this.coursesListResource.value()?.data ?? []).map((c) => {
+    (loaded(this.coursesListResource)?.data ?? []).map((c) => {
       const teacher = c.teacher;
       if (!teacher) return c;
 

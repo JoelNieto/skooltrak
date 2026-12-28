@@ -23,7 +23,7 @@ type Book = {
   canEdit: boolean;
   periods: { id: string; name: string; state: string; closedAt: string | null }[];
   buckets: { id: string; columns: { id: string }[] }[];
-  rows: { student: { id: string }; cells: { gradeId: string; updatedAt: string | null }[] }[];
+  rows: { student: { id: string }; cells: { gradeId: string; score: number | null; updatedAt: string | null }[] }[];
 };
 
 const CLOSABLE = data.closablePeriod.name;
@@ -32,6 +32,8 @@ const LOCKED = `El periodo ${CLOSABLE} ya no admite cambios. Pide a la administr
 const REASON = 'Corrección de nota de Ana';
 const COLUMN = 'Examen cierre E2E';
 const DATE_TEXT = /\d{1,2} de \p{L}+/u;
+/** The whole text is `pattern`. Playwright does not trim for a regex, and templates may pad the text with spaces. */
+const wholeText = (pattern: string) => new RegExp(`^\\s*${pattern}\\s*$`, 'u');
 
 async function bearerFor(request: APIRequestContext, email: string): Promise<Bearer> {
   const res = await request.post('/api/v1/auth/login', { data: { email, password: E2E_PASSWORD } });
@@ -122,7 +124,7 @@ test.describe('Close and reopen a period', () => {
     test('the Periodos tab shows each period state and the grading deadline @FR-ASM-002.5', async ({ page }) => {
       const ended = await periodRow(page, schoolId, CLOSABLE);
       await expect(ended.getByTestId('period-state')).toHaveText('En revisión');
-      await expect(ended.getByTestId('period-deadline')).toHaveText(new RegExp(`^Plazo para calificar: ${DATE_TEXT.source}$`, 'u'));
+      await expect(ended.getByTestId('period-deadline')).toHaveText(wholeText(`Plazo para calificar: ${DATE_TEXT.source}`));
       const current = page.getByRole('row').filter({ hasText: data.period.name }).filter({ hasNotText: 'vencido' }).filter({ hasNotText: 'cierre' });
       await expect(current.getByTestId('period-state')).toHaveText('Abierto');
     });
@@ -136,7 +138,7 @@ test.describe('Close and reopen a period', () => {
 
       await expect(row.getByTestId('period-state')).toHaveText('Cerrado');
       await expect(row.getByTestId('period-closed-by')).toHaveText(
-        new RegExp(`^Cerrado por ${personas.admin.firstName} ${personas.admin.lastName} el ${DATE_TEXT.source}$`, 'u'),
+        wholeText(`Cerrado por ${personas.admin.firstName} ${personas.admin.lastName} el ${DATE_TEXT.source}`),
       );
       await expect(row.getByTestId('period-deadline')).toHaveCount(0);
     });
@@ -173,7 +175,7 @@ test.describe('Close and reopen a period', () => {
       await page.getByRole('tab', { name: 'Libro de calificaciones' }).click();
       await page.getByLabel('Periodo').selectOption(periodId);
       await expect(page.getByTestId('period-state')).toHaveText('Cerrado');
-      await expect(page.getByTestId('period-closed-banner')).toHaveText(new RegExp(`^Periodo cerrado el ${DATE_TEXT.source}$`, 'u'));
+      await expect(page.getByTestId('period-closed-banner')).toHaveText(wholeText(`Periodo cerrado el ${DATE_TEXT.source}`));
       await expect(page.getByRole('button', { name: 'Nueva calificación' })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Guardar borrador' })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Exportar CSV' })).toBeVisible();
@@ -186,7 +188,10 @@ test.describe('Close and reopen a period', () => {
     const closed = await book(request, admin, courseId, periodId);
     expect(closed.canEdit).toBe(false);
     const row = closed.rows[0];
-    const cell = { gradeId: columnId, studentId: row.student.id, score: 4, updatedAt: null };
+    // The column already has a blank cell per student (ACA-001 BR .15): send its real `updatedAt`.
+    const before = row.cells[0];
+    expect(before.score).toBeNull();
+    const cell = { gradeId: columnId, studentId: row.student.id, score: 4, updatedAt: before.updatedAt };
 
     const attempts = {
       cells: await request.put(`/api/v1/gradebook/${courseId}/cells`, { headers: admin, data: { periodId, cells: [cell] } }),
@@ -207,7 +212,7 @@ test.describe('Close and reopen a period', () => {
       expect(((await res.json()) as { message: string }).message, name).toBe(CLOSED);
     }
     // Nothing was saved.
-    expect((await book(request, admin, courseId, periodId)).rows[0].cells[0].updatedAt).toBeNull();
+    expect((await book(request, admin, courseId, periodId)).rows[0].cells[0]).toEqual(before);
   });
 
   test.describe('admin UI, reopening', () => {

@@ -22,7 +22,7 @@ type Book = {
   canEdit: boolean;
   periods: { id: string; name: string; state: 'OPEN' | 'IN_REVIEW'; gradeDeadline: string }[];
   buckets: { id: string; columns: { id: string; title: string }[] }[];
-  rows: { student: { id: string; firstName: string }; cells: { gradeId: string; updatedAt: string | null }[] }[];
+  rows: { student: { id: string; firstName: string }; cells: { gradeId: string; score: number | null; updatedAt: string | null }[] }[];
 };
 
 const LOCKED = `El periodo ${data.reviewPeriod.name} ya no admite cambios. Pide a la administración que lo modifique.`;
@@ -120,7 +120,10 @@ test.describe('Period lock @FR-ASM-002.1 @FR-ASM-002.2 @FR-ASM-002.3', () => {
     expect(review.canEdit).toBe(false);
     expect(review.periods.find((p) => p.id === reviewId)?.state).toBe('IN_REVIEW');
     const ana = review.rows[0];
-    const cell = { gradeId: columnId, studentId: ana.student.id, score: 4, updatedAt: null };
+    // The column already has a blank cell per student: send its real `updatedAt`, so only the lock can refuse the save.
+    const before = ana.cells[0];
+    expect(before.score).toBeNull();
+    const cell = { gradeId: columnId, studentId: ana.student.id, score: 4, updatedAt: before.updatedAt };
 
     const attempts = {
       cells: await request.put(`/api/v1/gradebook/${id}/cells`, { headers: teacher, data: { periodId: reviewId, cells: [cell] } }),
@@ -144,7 +147,7 @@ test.describe('Period lock @FR-ASM-002.1 @FR-ASM-002.2 @FR-ASM-002.3', () => {
     // Nothing was saved.
     const after = await book(request, admin, id, reviewId);
     expect(after.buckets.flatMap((b) => b.columns).map((c) => c.title)).toEqual([COLUMN]);
-    expect(after.rows[0].cells[0].updatedAt).toBeNull();
+    expect(after.rows[0].cells[0]).toEqual(before);
 
     // A teacher of another course gets 403, not 409.
     const other = await bearerFor(request, personas.otherTeacher.email);

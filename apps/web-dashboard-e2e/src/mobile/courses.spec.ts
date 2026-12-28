@@ -32,8 +32,13 @@ test('Cursos lists a child’s courses for the current period, with average and 
   await expect(sheet.getByTestId('switcher-count')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
-  // FR-MOB-003.20: the school year has one period (data.period), so there is nothing to choose.
-  await expect(page.getByRole('group', { name: 'Elegir periodo' })).toHaveCount(0);
+  // FR-MOB-003.20: the school year has several periods, so they can be chosen; it opens on the current one.
+  const periods = page.getByRole('group', { name: 'Elegir periodo' });
+  await expect(periods.getByRole('button', { name: data.period.name, exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(periods.getByRole('button', { name: data.reviewPeriod.name, exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
 
   const summary = page.getByRole('region', { name: 'Resumen del periodo' });
   await expect(summary).toContainText('aprueba con 3.0');

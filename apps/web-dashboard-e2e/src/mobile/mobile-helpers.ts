@@ -70,3 +70,27 @@ export async function openRecipientSheet(page: Page): Promise<Locator> {
 export function aboutPill(sheet: Locator, firstName: string): Locator {
   return sheet.getByRole('group', { name: 'Sobre' }).getByRole('button', { name: firstName, exact: true });
 }
+
+/** MOB-003-S16: opens *Más* (the floating bar grows into the grid) and returns the grid, fully grown. */
+export async function openMore(page: Page): Promise<Locator> {
+  const button = page.getByTestId('more-tab');
+  await button.click();
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  const grid = page.getByTestId('more-grid');
+  await grid.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  return grid;
+}
+
+/** *Mi cuenta*, from its tile in the *Más* grid. */
+export async function openAccount(page: Page): Promise<void> {
+  await openMore(page);
+  await page.getByTestId('more-account').click();
+  await accountShown(page);
+}
+
+/** *Mi cuenta* is on screen and has stopped sliding in, so its controls can be pressed. */
+export async function accountShown(page: Page): Promise<void> {
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Mi cuenta' })).toBeVisible();
+  await transitionsDone(page);
+}

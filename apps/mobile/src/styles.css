@@ -37,6 +37,43 @@ body {
   }
 }
 
+/* FR-MOB-003.23: the floating bar's glass, its Más tiles and the scrim behind it
+ * (family/family-shell.ts, family/more-grid.ts). */
+:root {
+  --mob-glass-base: var(--ui-surface-1);
+  --mob-edge: rgb(255 255 255 / 0.75);
+  --mob-ring: rgb(11 21 48 / 0.1);
+  --mob-shadow: 0 12px 32px -12px rgb(11 21 48 / 0.3), 0 2px 6px -2px rgb(11 21 48 / 0.1);
+  --mob-pill: color-mix(in srgb, var(--ui-action-subtle) 88%, transparent);
+  --mob-tile: color-mix(in srgb, var(--ui-surface-1) 72%, transparent);
+  --mob-scrim: rgb(11 21 48 / 0.16);
+}
+/* Dark: a stronger pill than --ui-action-subtle, which barely shows on the glass. */
+:root[data-theme='dark'] {
+  --mob-glass-base: var(--ui-surface-2);
+  --mob-edge: rgb(241 245 255 / 0.14);
+  --mob-ring: rgb(0 0 0 / 0.35);
+  --mob-shadow: var(--ui-shadow-float);
+  --mob-pill: color-mix(in srgb, color-mix(in oklab, var(--ui-action) 26%, var(--ui-surface-1)) 88%, transparent);
+  --mob-tile: color-mix(in srgb, var(--ui-surface-1) 66%, transparent);
+  --mob-scrim: rgb(5 10 26 / 0.4);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --mob-glass-base: var(--ui-surface-2);
+    --mob-edge: rgb(241 245 255 / 0.14);
+    --mob-ring: rgb(0 0 0 / 0.35);
+    --mob-shadow: var(--ui-shadow-float);
+    --mob-pill: color-mix(in srgb, color-mix(in oklab, var(--ui-action) 26%, var(--ui-surface-1)) 88%, transparent);
+    --mob-tile: color-mix(in srgb, var(--ui-surface-1) 66%, transparent);
+    --mob-scrim: rgb(5 10 26 / 0.4);
+  }
+}
+/* The page behind the open Más grid doesn't scroll. */
+:root:has(.tabs.open) {
+  overflow: hidden;
+}
+
 /* MOB-001-S06 (MOB-001 §8): every control has a tap area of at least 44 × 44 points. Buttons and
  * controls marked `.tap` that look smaller keep their look and get an invisible tap layer centred
  * on them. Chips sit in rows that scroll sideways, which would clip that layer, so they are simply

@@ -11,7 +11,7 @@ import { MentionField } from './mention-field';
  * owns the text (`[(draft)]`) and clears it only once the server saved the message, so a failed send
  * leaves it in the box for a retry; nothing is queued (BR-MOB-003.5). On a phone, Enter adds a line:
  * only *Enviar* sends. With `mentions` (the child, or the channel's course and school), typing `#` opens
- * the sheet to mention an assignment (ACA-003-S07). `pinned` keeps it above the tab bar, as the design's conversation screen does.
+ * the sheet to mention an assignment (ACA-003-S07). `pinned` keeps it at the bottom, above the tab bar, as the design's conversation screen does.
  */
 @Component({
   selector: 'mob-composer',
@@ -62,16 +62,15 @@ import { MentionField } from './mention-field';
     }
     :host(.pinned) {
       position: fixed;
-      /* Above the tabs, or on the screen's edge when a conversation hides them (FR-MOB-003.18). */
-      inset: auto 0 var(--mob-composer-bottom, calc(env(safe-area-inset-bottom) + 3.8125rem)) 0;
+      /* On the screen's edge: its surface runs behind the floating bar, and the padding keeps the
+         controls above it (FR-MOB-003.23), or above the edge when a conversation hides it (.18). */
+      inset: auto 0 0 0;
       z-index: 9;
       padding: 0.625rem 0.75rem calc(0.625rem + var(--mob-composer-pad, 0px));
       border-top: 1px solid var(--ui-line);
       background: var(--ui-surface-1);
       /* FR-MOB-001.20: moves with the tab bar when it slides. */
-      transition:
-        bottom 0.22s var(--ui-ease),
-        padding-bottom 0.22s var(--ui-ease);
+      transition: padding-bottom 0.22s var(--ui-ease);
     }
     .offline-note {
       margin: 0;

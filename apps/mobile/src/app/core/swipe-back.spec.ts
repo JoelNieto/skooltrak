@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { MoreMenu } from './more-menu';
 import { SwipeBack, swipeBackEnabled } from './swipe-back';
 
 @Component({ template: '' })
@@ -48,6 +49,17 @@ describe('SwipeBack (FR-MOB-001.16)', () => {
     await router.navigateByUrl('/tareas?child=ana'); // still on: no second call
     await router.navigateByUrl('/courses');
     expect(setEnabled.mock.calls.map(([o]) => o.enabled)).toEqual([false, true, false]);
+  });
+
+  it('@FR-MOB-003.23 is off while the Más grid is open', async () => {
+    const { router, setEnabled } = await build('ios');
+    await router.navigateByUrl('/courses/ana/c-math');
+    const menu = TestBed.inject(MoreMenu);
+    menu.toggle();
+    TestBed.tick();
+    menu.close();
+    TestBed.tick();
+    expect(setEnabled.mock.calls.map(([o]) => o.enabled)).toEqual([true, false, true]);
   });
 
   it('does nothing on Android or in a browser', async () => {

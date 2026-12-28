@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { E2E_API_PORT, E2E_MOBILE_PORT } from '../../scripts/e2e-env';
 import { data, E2E_PASSWORD, personas } from '../support/fixtures';
-import { navigateInApp, signIn, chooseChild, childPill, openChildSwitcher } from './mobile-helpers';
+import { navigateInApp, signIn, chooseChild, childPill, openChildSwitcher, openAccount } from './mobile-helpers';
 
 /**
  * MOB-003-S04: Cursos. Paula (`parent`) has Ana and Beto in 7°A, both enrolled in the teacher's
@@ -64,8 +64,7 @@ test('another child shows their own averages, and the choice is remembered @FR-M
   await expect(row).toContainText('2.0');
   await expect(row.locator('.grade-value')).toHaveAttribute('data-band', 'BELOW');
 
-  await page.getByTestId('account-link').click();
-  await expect(page.getByTestId('account')).toBeVisible();
+  await openAccount(page);
   await navigateInApp(page, '/courses');
   await expect(childPill(page)).toContainText(beto.split(' ')[0]);
 });

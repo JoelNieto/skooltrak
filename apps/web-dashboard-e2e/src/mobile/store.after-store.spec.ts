@@ -2,7 +2,7 @@ import { APIRequestContext, expect, Page, test } from '@playwright/test';
 import { E2E_API_PORT } from '../../scripts/e2e-env';
 import { data, E2E_PASSWORD, personas } from '../support/fixtures';
 import { placeOrderFor } from '../support/store-child';
-import { navigateInApp, signIn } from './mobile-helpers';
+import { navigateInApp, signIn, openMore } from './mobile-helpers';
 
 /**
  * STO-001-S11 — the store in the family app: the *Tienda* row, the catalog and a product, the event banner, the
@@ -114,8 +114,8 @@ async function openStore(request: APIRequestContext, admin: Headers) {
 
 /** From any tab: Más → Tienda. */
 async function openStoreFromMas(page: Page): Promise<void> {
-  await page.getByTestId('account-link').click();
-  await page.getByTestId('store-link').click();
+  await openMore(page);
+  await page.getByTestId('more-store').click();
   await expect(page.getByTestId('store-home')).toBeVisible();
 }
 
@@ -197,8 +197,8 @@ test.afterAll(async ({ playwright }) => {
 
 test('Más offers one Tienda, with its catalog and a product @FR-STO-001.23 @FR-STO-001.15', async ({ page }) => {
   await paula(page);
-  await page.getByTestId('account-link').click();
-  const rows = page.getByTestId('store-link');
+  await openMore(page);
+  const rows = page.getByTestId('more-store');
   await expect(rows).toHaveCount(1);
   await expect(rows).toHaveText('Tienda');
   await rows.click();
@@ -211,7 +211,7 @@ test('Más offers one Tienda, with its catalog and a product @FR-STO-001.23 @FR-
   await expect(page.getByTestId('stock-note')).toHaveText('Quedan 3 en talla M.');
   await expect(page.getByTestId('buy-web')).toContainText('Comprar en la web');
   // Full screen: the tabs slide away.
-  await expect(page.getByTestId('account-link')).toBeHidden();
+  await expect(page.getByTestId('more-tab')).toBeHidden();
 });
 
 test('the banner shows the nearest event still ahead, and none once both passed @FR-STO-001.23', async ({ page, request }) => {
@@ -274,8 +274,8 @@ test('Mis pedidos has the ready order, and its pickup code stays readable offlin
 
 test('the "order ready" notification opens the order @FR-STO-001.23', async ({ page }) => {
   await paula(page);
-  await page.getByTestId('account-link').click();
-  await page.getByTestId('notifications-link').click();
+  await openMore(page);
+  await page.getByTestId('more-notifications').click();
   await page.getByRole('button', { name: new RegExp(`Tu pedido ${world.orderNumber} está listo`) }).click();
   await expect(page).toHaveURL(new RegExp(`/store/${slug}/orders/${world.orderId}$`));
   await expect(page.getByTestId('pickup-code')).toContainText(world.pickupCode);

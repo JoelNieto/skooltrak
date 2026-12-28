@@ -349,7 +349,7 @@ export class Schedule {
     return view ? scheduleStrip(this.days(), view.now.weekday, new Date()) : [];
   });
 
-  /** Back where Horario was opened from (Inicio, Más), or to Inicio. */
+  /** Back where Horario was opened from (Inicio, the *Más* grid), or to Inicio. */
   protected back(): void {
     goBack(this.#router);
   }

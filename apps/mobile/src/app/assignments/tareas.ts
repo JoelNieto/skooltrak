@@ -410,7 +410,7 @@ export class TareasPage {
     this.student.set(studentId);
     this.#write(CHILD_KEY, studentId);
   }
-  /** Back where Tareas was opened from (Cursos, a course, Más), or to Cursos. */
+  /** Back where Tareas was opened from (Cursos, a course, the *Más* grid), or to Cursos. */
   protected back(): void {
     goBack(this.#router, '/courses');
   }

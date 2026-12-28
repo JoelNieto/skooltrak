@@ -1,7 +1,7 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 import { E2E_API_PORT, E2E_MOBILE_PORT } from '../../scripts/e2e-env';
 import { data, E2E_PASSWORD, personas } from '../support/fixtures';
-import { signIn } from './mobile-helpers';
+import { signIn, openAccount, openMore } from './mobile-helpers';
 
 /**
  * MOB-001-S02: choose my school. The picker lists schools (decided 2026-12-02); choosing one makes
@@ -54,8 +54,15 @@ test('a guardian with two schools picks one, the app takes its branding, and can
   await expect(page.getByTestId('active-school')).toContainText(north.school);
   expect(await primaryColour(page)).toBe(north.primaryColor);
 
+  // FR-MOB-003.23: with several schools, the Más grid changes school too.
+  await openMore(page);
+  await page.getByTestId('more-schools').click();
+  await expect(page).toHaveURL(/\/schools$/);
+  await page.getByTestId('school-picker').getByRole('button', { name: new RegExp(north.school) }).click();
+  await expect(page).toHaveURL(/\/home$/);
+
   // FR .6: the app remembers the last choice; signing in again opens that school directly.
-  await page.getByTestId('account-link').click();
+  await openAccount(page);
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
   expect(await primaryColour(page)).toBe('');

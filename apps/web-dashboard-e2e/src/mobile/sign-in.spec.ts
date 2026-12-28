@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { personas } from '../support/fixtures';
-import { navigateInApp, signIn } from './mobile-helpers';
+import { navigateInApp, signIn, openAccount } from './mobile-helpers';
 import { E2E_API_PORT, E2E_WEB_PORT } from '../../scripts/e2e-env';
 
 /**
@@ -39,7 +39,7 @@ test.describe('Mobile sign-in', () => {
     expect(before.status()).toBe(200);
     expect(((await before.json()) as { email: string }).email).toBe(personas.parent.email);
 
-    await page.getByTestId('account-link').click();
+    await openAccount(page);
     await expect(page.getByTestId('account')).toContainText(personas.parent.email);
     await page.getByRole('button', { name: 'Cerrar sesión' }).click();
     await expect(page).toHaveURL(/\/sign-in$/);

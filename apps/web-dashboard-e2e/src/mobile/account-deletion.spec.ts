@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { E2E_API_PORT } from '../../scripts/e2e-env';
 import { data, E2E_PASSWORD, personas } from '../support/fixtures';
-import { signIn } from './mobile-helpers';
+import { signIn, openAccount } from './mobile-helpers';
 
 /**
  * MOB-001-S04: Diana asks to delete her account from Mi cuenta. She is signed out everywhere and
@@ -18,7 +18,7 @@ test('a guardian asks to delete her account, is signed out, and keeps it by sign
   const firstToken = await signIn(page, diana.email);
   await expect(page).toHaveURL(/\/home$/);
 
-  await page.getByTestId('account-link').click();
+  await openAccount(page);
   await page.getByTestId('delete-account-link').click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Eliminar mi cuenta');
   await expect(page.getByTestId('delete-account')).toContainText(diana.email);

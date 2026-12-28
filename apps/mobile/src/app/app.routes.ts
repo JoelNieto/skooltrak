@@ -123,7 +123,7 @@ export const appRoutes: Route[] = [
         title: 'Notificaciones · Skooltrak',
         loadComponent: () => import('./notifications/notification-center').then((m) => m.NotificationCenter),
       },
-      // STO-001-S11: the school's store (FR-STO-001.23), from Más and from store notifications.
+      // STO-001-S11: the school's store (FR-STO-001.23), from the *Más* grid and from store notifications.
       {
         path: 'store/:slug',
         title: 'Tienda · Skooltrak',
@@ -146,7 +146,7 @@ export const appRoutes: Route[] = [
       },
       {
         path: 'account',
-        title: 'Más · Skooltrak',
+        title: 'Mi cuenta · Skooltrak',
         loadComponent: () => import('./account/account').then((m) => m.Account),
       },
     ],

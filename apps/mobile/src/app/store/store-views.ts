@@ -7,14 +7,14 @@ import {
 } from '@/shared';
 import { SchoolChoice } from '../core/my-schools';
 
-/** A *Tienda* row of Más. */
+/** A *Tienda* tile of the *Más* grid. */
 export interface StoreRow {
   slug: string;
   label: string;
 }
 
 /**
- * FR-STO-001.23: the stores Más offers: those of the guardian's children's schools in the active
+ * FR-STO-001.23: the stores the *Más* grid offers: those of the guardian's children's schools in the active
  * organization (BR-STO-001.3 lists every store of the organization). One reads *Tienda*.
  */
 export function storeRows(

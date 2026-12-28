@@ -1,6 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 import { data, personas } from '../support/fixtures';
-import { signIn, chooseChild } from './mobile-helpers';
+import { signIn, chooseChild, openAccount } from './mobile-helpers';
 
 /**
  * DSG-001-S01: numbers line up and labels read as sentences. Paula (`parent`) on Inicio, a course and
@@ -29,7 +29,7 @@ async function expectTabular(el: Locator) {
   }
 }
 
-test('Inicio, a course and Más use tabular figures for numbers and no uppercase labels @FR-DSG-001.3 @FR-DSG-001.4', async ({
+test('Inicio, a course and Mi cuenta use tabular figures for numbers and no uppercase labels @FR-DSG-001.3 @FR-DSG-001.4', async ({
   page,
 }) => {
   await signIn(page, personas.parent.email);
@@ -55,8 +55,8 @@ test('Inicio, a course and Más use tabular figures for numbers and no uppercase
   await expect(page.getByTestId('tareas')).toBeVisible();
   await expectTabular(page.getByTestId('tareas').locator('.row-sub'));
 
-  // Más.
-  await page.getByTestId('account-link').click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Más' })).toBeVisible();
+  // Mi cuenta.
+  await openAccount(page);
+  await expect(page.getByRole('heading', { level: 1, name: 'Mi cuenta' })).toBeVisible();
   expect(await uppercaseElements(page)).toEqual([]);
 });

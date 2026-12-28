@@ -46,7 +46,7 @@ import { goBack } from '../core/back-button';
 export class StoreBar {
   readonly title = input.required<string>();
   /** Where back goes when the screen was opened from a notification or a link. */
-  readonly fallback = input('/account');
+  readonly fallback = input('/home');
   readonly #router = inject(Router);
 
   protected back(): void {

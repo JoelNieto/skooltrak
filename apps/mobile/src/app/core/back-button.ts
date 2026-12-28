@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
+import { MoreMenu } from './more-menu';
 
 export type BackAction = 'back' | 'home' | 'background';
 
@@ -37,6 +38,7 @@ export function backAction(url: string, canGoBack: boolean): BackAction {
 @Injectable({ providedIn: 'root' })
 export class BackButton {
   readonly #router = inject(Router);
+  readonly #more = inject(MoreMenu);
   #started = false;
 
   start(): void {
@@ -46,6 +48,11 @@ export class BackButton {
   }
 
   async handle(canGoBack: boolean): Promise<void> {
+    // FR-MOB-003.23: an open Más grid is what back closes, and nothing else.
+    if (this.#more.open()) {
+      this.#more.close();
+      return;
+    }
     switch (backAction(this.#router.url, canGoBack)) {
       case 'background':
         await App.minimizeApp();

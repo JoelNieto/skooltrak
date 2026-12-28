@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [LOC-001](../frd/LOC-001-interface-language.md) |
 | **Implements** | FR-LOC-001.7 (shared components), .8 · BR-LOC-001.7, .10, .12 |
-| **Status** | In progress |
+| **Status** | In review |
 | **Branch** | `claude/admiring-johnson-a4bscg` |
 | **Estimate** | 3 days |
 
@@ -58,14 +58,18 @@ Then its tables, dialogs and messages are still in Spanish
 - **Text around a date** (for example "Vence el …") is translated by the slice of its screen. Until then an English reader sees an English date in a Spanish sentence (D5).
 - **Values written by the server** (alerts, notifications, emails) keep their Spanish dates until S06–S09.
 - **The mobile app doesn't change.** It keeps its Spanish formats and text until S23–S26, although it shares these components.
+- **Times use the 12-hour clock in Spanish too**, also in schedules and the day track, which showed `13:00`. In a short schedule block the course name comes first.
+- **Percentages** have no space before the sign (`92%`) in both languages.
+- **Calendar days** (birth dates, grade dates) are written as the day they are, whatever the reader's time zone.
+- **Schedule lines written by the server** (a course's `7:00–7:45`, a fee's `Mensual · mar–may`) keep their format until their screen's slice.
 - **Native date and time pickers** follow the browser's language, not Skooltrak's.
 
 ## Layers touched
 - Prisma, Nest, OpenAPI: none
-- [ ] `libs/shared`: one set of formatters per language
-- [ ] `libs/ui`: components read their own text and language from a token that is Spanish unless the app provides another
-- [ ] `apps/web-dashboard`: provides both from the active language; every date, time, number and amount goes through the shared formatters; lint rule against formatting on the side
-- [ ] Tests: formatters in both languages, component text with and without a provider, Playwright tagged `@FR-LOC-001.7` and `.8`
+- [x] `libs/shared`: one set of formatters per language
+- [x] `libs/ui`: components read their own text and language from a token that is Spanish unless the app provides another
+- [x] `apps/web-dashboard`: provides both from the active language; every date, time, number and amount goes through the shared formatters; lint rule against formatting on the side
+- [x] Tests: formatters in both languages, component text with and without a provider, Playwright tagged `@FR-LOC-001.7` and `.8`
 
 ## Out of scope for this slice
 - Status names, labels and sentences of each screen (S09–S21), API errors (S04).
@@ -74,6 +78,6 @@ Then its tables, dialogs and messages are still in Spanish
 
 ## Done checklist
 - [ ] Acceptance criteria pass
-- [ ] `web-admin` and the mobile app look the same as before
+- [x] `web-admin` and the mobile app look the same as before
 - [ ] English text reviewed in the PR against the glossary (FRD §7)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] FRD slice table + `capabilities.md` updated

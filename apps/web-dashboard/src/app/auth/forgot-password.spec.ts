@@ -1,6 +1,7 @@
 import { Toast } from '#/ui';
 import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { I18n, provideI18n } from '../core/i18n/i18n';
 import Auth from './auth';
 import ForgotPassword from './forgot-password';
 
@@ -17,14 +18,25 @@ describe('ForgotPassword', () => {
     fixture.detectChanges();
   };
 
+  const toEnglish = async () => {
+    const i18n = TestBed.inject(I18n);
+    await i18n.load('en');
+    i18n.activate('en');
+    fixture.detectChanges();
+    await fixture.whenStable();
+  };
+
+  afterEach(() => (document.documentElement.lang = 'es'));
+
   beforeEach(async () => {
     requestPasswordReset.mockReset().mockResolvedValue(true);
     showError.mockClear();
     await TestBed.configureTestingModule({
       imports: [ForgotPassword],
       providers: [
+        provideI18n(),
         provideRouter([]),
-        { provide: Auth, useValue: { requestPasswordReset } },
+        { provide: Auth, useValue: { requestPasswordReset, isAuthenticated: () => false } },
         { provide: Toast, useValue: { showError } },
       ],
     }).compileComponents();
@@ -72,5 +84,21 @@ describe('ForgotPassword', () => {
     await submit('ana');
 
     expect(requestPasswordReset).not.toHaveBeenCalled();
+  });
+
+  it('@FR-LOC-001.5 reads in English, and a message on screen follows the switch', async () => {
+    component.form.email().markAsTouched();
+    fixture.detectChanges();
+    expect(text()).toContain('El correo electrónico es requerido');
+
+    await toEnglish();
+
+    for (const english of ['Reset your password', 'Send link', 'Email is required', 'Remember your password?']) {
+      expect(text()).toContain(english);
+    }
+    expect(text()).not.toContain('contraseña');
+
+    await submit('ana@example.com');
+    expect(text()).toContain('If there’s an account for ana@example.com, we sent you a link to reset your password.');
   });
 });

@@ -432,7 +432,7 @@ export class AuthService {
    * Only creates User + Account. No org/role/school.
    */
   async signUp(input: SignUpInput) {
-    const { token, email, firstName, lastName, password } = input;
+    const { token, email, firstName, lastName, password, language } = input;
 
     if (!isText(token) || !isText(email)) {
       throw new BadRequestException(apiError('auth.verificationLinkInvalid'));
@@ -479,6 +479,8 @@ export class AuthService {
           color: this.getRandomPastelColor(),
           emailVerified: true, // Already verified via link
           onboardingStep: OnboardingStep.CHOOSE_PATH,
+          // LOC-001-S05: present when the ES / EN switch was used on the device (BR-LOC-001.2).
+          ...(language && { language }),
           // roleId: null (no role yet)
           // organizationId: null (no org yet)
         },
@@ -1445,6 +1447,7 @@ export class AuthService {
     token: string,
     newPassword: string,
     onSetCookie: (setCookieHeader: string) => void,
+    language?: Language,
   ): Promise<{ accessToken: string }> {
     if (!isText(token)) {
       throw new UnauthorizedException(apiError('auth.resetTokenInvalid'));
@@ -1488,11 +1491,15 @@ export class AuthService {
     });
     const isInvitedTeacher = userWithRole?.role?.name === 'TEACHER' && !!userWithRole.organizationId;
 
+    // LOC-001-S05: only an account being activated takes the device's language, and never over a choice.
+    const activating = userWithRole?.emailVerified === false && !userWithRole.language;
+
     await this.prisma.user.update({
       where: { id: user.id },
       data: {
         password: hashedPassword,
         emailVerified: true,
+        ...(activating && language && { language }),
       },
     });
 

@@ -2934,6 +2934,13 @@
           },
           "newPassword": {
             "type": "string"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "es",
+              "en"
+            ]
           }
         },
         "required": [
@@ -2969,7 +2976,37 @@
       },
       "SignUpInput": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "es",
+              "en"
+            ]
+          }
+        },
+        "required": [
+          "token",
+          "email",
+          "firstName",
+          "lastName",
+          "password"
+        ]
       },
       "ApproveJoinRequestInput": {
         "type": "object",
@@ -3097,6 +3134,13 @@
           },
           "acceptTerms": {
             "type": "boolean"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "es",
+              "en"
+            ]
           }
         },
         "required": [

@@ -21,6 +21,8 @@ export default defineConfig({
   ...nxE2EPreset(__filename, { testDir: './src' }),
   use: {
     baseURL,
+    // LOC-001-S05: signed-out pages follow the browser's language. Specs that want English set their own.
+    locale: 'es-PA',
     trace: 'on-first-retry',
   },
   // Two servers, started outside `nx serve`: Nx shares a running continuous task across processes,

@@ -5,5 +5,13 @@
  * REST API for dashboard, shell, and store clients
  * OpenAPI spec version: 1.0
  */
+import type { SignUpInputLanguage } from './signUpInputLanguage';
 
-export interface SignUpInput { [key: string]: unknown }
+export interface SignUpInput {
+  token: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  password: string;
+  language?: SignUpInputLanguage;
+}

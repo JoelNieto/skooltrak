@@ -1,6 +1,7 @@
 import { Toast } from '#/ui';
 import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { I18n, provideI18n } from '../core/i18n/i18n';
 import Auth from './auth';
 import Login from './login';
 
@@ -16,8 +17,9 @@ describe('Login', () => {
     await TestBed.configureTestingModule({
       imports: [Login],
       providers: [
+        provideI18n(),
         provideRouter([]),
-        { provide: Auth, useValue: { signIn } },
+        { provide: Auth, useValue: { signIn, isAuthenticated: () => false } },
         { provide: Toast, useValue: { showError } },
       ],
     }).compileComponents();
@@ -54,5 +56,46 @@ describe('Login', () => {
     await component.onSubmit(new Event('submit'));
     expect(signIn).not.toHaveBeenCalled();
     expect(showError).toHaveBeenCalledWith('Llenar todos los campos');
+  });
+
+  it('offers the language switch beside the sign-up link', () => {
+    const header: HTMLElement = fixture.nativeElement.querySelector('header');
+    expect(header.querySelector('app-language-switch button[aria-label="English"]')).toBeTruthy();
+  });
+
+  it('@FR-LOC-001.5 changes every text in place and keeps what was typed', async () => {
+    const element = fixture.nativeElement as HTMLElement;
+    const text = () => element.textContent?.replace(/\s+/g, ' ') ?? '';
+    const input = element.querySelector<HTMLInputElement>('input[autocomplete="email"]')!;
+    input.value = 'ana@example.com';
+    input.dispatchEvent(new Event('input'));
+    await component.onSubmit(new Event('submit'));
+    await fixture.whenStable();
+    expect(text()).toContain('Bienvenido de nuevo');
+    expect(text()).toContain('La contraseña es requerida');
+
+    const i18n = TestBed.inject(I18n);
+    await i18n.load('en');
+    i18n.activate('en');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    for (const english of [
+      'Welcome back',
+      'Create account',
+      'Password is required',
+      'Your school, connected',
+      'attendance.sync',
+      'All rights reserved.',
+    ]) {
+      expect(text()).toContain(english);
+    }
+    expect(text()).not.toContain('Contraseña');
+    expect(element.querySelector('.eye')?.getAttribute('aria-label')).toBe('Show password');
+    expect(input.value).toBe('ana@example.com');
+
+    await component.onSubmit(new Event('submit'));
+    expect(showError).toHaveBeenLastCalledWith('Fill in all the fields');
+    document.documentElement.lang = 'es';
   });
 });

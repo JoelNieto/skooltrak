@@ -5,7 +5,12 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { form, FormField, minLength, required } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { apiErrorMessage } from '../core/api-error-message';
+import { DeviceLanguage } from '../core/device-language';
+import { I18n } from '../core/i18n/i18n';
+import { injectInvitationLanguage } from '../core/invitation-language';
 import Auth from './auth';
+import { LanguageSwitch } from './language-switch';
 
 type InvitationState = 'VALID' | 'EXPIRED' | 'REVOKED' | 'SUPERSEDED' | 'ACCEPTED';
 
@@ -16,6 +21,7 @@ interface InvitationPreview {
   lastName?: string;
   email?: string;
   expiresAt?: string;
+  organizationLanguage?: 'es' | 'en';
 }
 
 /**
@@ -25,75 +31,80 @@ interface InvitationPreview {
  */
 @Component({
   selector: 'app-accept-org-invitation',
-  imports: [Alert, Badge, BrandLogo, Button, Card, CardBody, Icon, Spinner, UiCheckbox, UiChoice, UiField, UiInput, FormField, RouterLink],
+  imports: [Alert, Badge, BrandLogo, Button, Card, CardBody, Icon, Spinner, UiCheckbox, UiChoice, UiField, UiInput, FormField, RouterLink, LanguageSwitch],
   template: `
-    <div class="bg-surface-0 min-h-screen px-4 py-12 flex justify-center">
-      @if (loading()) {
-        <div class="flex flex-col items-center gap-4 pt-24 text-ink-muted" role="status">
-          <span uiSpinner size="lg"></span>
-          <p>Cargando tu invitación…</p>
-        </div>
-      } @else if (unusable()) {
-        <div class="w-full max-w-md flex flex-col items-center gap-8 pt-12">
-          <ui-brand-logo alt="Skooltrak" class="h-10" />
-          <div uiCard class="w-full">
-            <div uiCardBody class="gap-4">
-              <div uiAlert tone="warning">
-                <ui-icon name="circle-alert" />
-                <div>
-                  <h1 class="font-semibold">{{ unusableTitle() }}</h1>
-                  <p>{{ unusableMessage() }}</p>
+    <div class="bg-surface-0 min-h-screen px-4 pt-4 pb-12 flex flex-col">
+      <app-language-switch class="self-end" />
+      <div class="flex justify-center pt-4">
+        @if (loading()) {
+          <div class="flex flex-col items-center gap-4 pt-24 text-ink-muted" role="status">
+            <span uiSpinner size="lg"></span>
+            <p>{{ t('orgInvitation.loading') }}</p>
+          </div>
+        } @else if (unusable()) {
+          <div class="w-full max-w-md flex flex-col items-center gap-8 pt-12">
+            <ui-brand-logo alt="Skooltrak" class="h-10" />
+            <div uiCard class="w-full">
+              <div uiCardBody class="gap-4">
+                <div uiAlert tone="warning">
+                  <ui-icon name="circle-alert" />
+                  <div>
+                    <h1 class="font-semibold">{{ unusableTitle() }}</h1>
+                    <p>{{ unusableMessage() }}</p>
+                  </div>
                 </div>
+                <a uiButton [variant]="preview()?.state === 'ACCEPTED' ? 'primary' : 'ghost'" routerLink="/login">
+                  {{ t(preview()?.state === 'ACCEPTED' ? 'auth.signIn' : 'auth.goToSignInAction') }}
+                </a>
               </div>
-              <a uiButton [variant]="preview()?.state === 'ACCEPTED' ? 'primary' : 'ghost'" routerLink="/login">
-                {{ preview()?.state === 'ACCEPTED' ? 'Iniciar sesión' : 'Ir a iniciar sesión' }}
-              </a>
             </div>
           </div>
-        </div>
-      } @else if (preview(); as invite) {
-        <div class="w-full max-w-5xl flex flex-wrap gap-12 items-start">
-          <section class="flex-[1_1_380px] min-w-0 flex flex-col gap-6 pt-4">
-            <ui-brand-logo alt="Skooltrak" class="h-10 self-start" />
-            <div class="flex flex-col gap-3">
-              <span uiBadge tone="info" class="self-start">Invitación de administrador</span>
-              <h1 class="type-display text-ink-strong">Te damos la bienvenida a {{ invite.organizationName }}</h1>
-              <p class="type-body-lg text-ink-body">Crea tu acceso y luego configuramos juntos tu primera escuela.</p>
-            </div>
-            <ol class="flex flex-col gap-3 text-ink-body">
-              <li class="flex items-center gap-3"><span class="step step-current">1</span><span><b>Tu cuenta</b> · ahora</span></li>
-              <li class="flex items-center gap-3"><span class="step">2</span>Primera escuela: nombre y siglas</li>
-              <li class="flex items-center gap-3"><span class="step">3</span>Grados, planes, cursos y grupos (puedes saltarlos)</li>
-            </ol>
-          </section>
-
-          <section uiCard class="flex-[1_1_400px] min-w-0 max-w-[480px]" aria-labelledby="accept-title">
-            <form uiCardBody class="gap-4" (submit)="onSubmit($event)">
-              <h2 id="accept-title" class="type-heading-md text-ink-strong">Crea tu acceso</h2>
-              <ui-field label="Correo electrónico" hint="Verificado por la invitación. No necesitas confirmar otro correo.">
-                <input uiInput type="email" id="email" [value]="invite.email" readonly aria-readonly="true" />
-              </ui-field>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <ui-field label="Nombre" [field]="form.firstName">
-                  <input uiInput type="text" id="firstName" autocomplete="given-name" [formField]="form.firstName" />
-                </ui-field>
-                <ui-field label="Apellido" [field]="form.lastName">
-                  <input uiInput type="text" id="lastName" autocomplete="family-name" [formField]="form.lastName" />
-                </ui-field>
+        } @else if (preview(); as invite) {
+          <div class="w-full max-w-5xl flex flex-wrap gap-12 items-start">
+            <section class="flex-[1_1_380px] min-w-0 flex flex-col gap-6 pt-4">
+              <ui-brand-logo alt="Skooltrak" class="h-10 self-start" />
+              <div class="flex flex-col gap-3">
+                <span uiBadge tone="info" class="self-start">{{ t('orgInvitation.title') }}</span>
+                <h1 class="type-display text-ink-strong">
+                  {{ t('orgInvitation.welcome', { name: invite.organizationName }) }}
+                </h1>
+                <p class="type-body-lg text-ink-body">{{ t('orgInvitation.intro') }}</p>
               </div>
-              <ui-field label="Contraseña" hint="Mínimo 8 caracteres." [field]="form.password">
-                <input uiInput type="password" id="password" autocomplete="new-password" [formField]="form.password" />
-              </ui-field>
-              <ui-choice label="Acepto los términos y el aviso de privacidad en nombre de la institución.">
-                <input uiCheckbox type="checkbox" id="acceptTerms" [formField]="form.acceptTerms" />
-              </ui-choice>
-              <button uiButton variant="primary" type="submit" class="w-full" [loading]="saving()" [disabled]="saving()">
-                Crear cuenta y continuar
-              </button>
-            </form>
-          </section>
-        </div>
-      }
+              <ol class="flex flex-col gap-3 text-ink-body">
+                <li class="flex items-center gap-3"><span class="step step-current">1</span><span><b>{{ t('orgInvitation.stepAccount') }}</b> · {{ t('orgInvitation.stepNow') }}</span></li>
+                <li class="flex items-center gap-3"><span class="step">2</span>{{ t('orgInvitation.stepSchool') }}</li>
+                <li class="flex items-center gap-3"><span class="step">3</span>{{ t('orgInvitation.stepStructure') }}</li>
+              </ol>
+            </section>
+
+            <section uiCard class="flex-[1_1_400px] min-w-0 max-w-[480px]" aria-labelledby="accept-title">
+              <form uiCardBody class="gap-4" (submit)="onSubmit($event)">
+                <h2 id="accept-title" class="type-heading-md text-ink-strong">{{ t('orgInvitation.formTitle') }}</h2>
+                <ui-field [label]="t('auth.email')" [hint]="t('orgInvitation.emailHint')">
+                  <input uiInput type="email" id="email" [value]="invite.email" readonly aria-readonly="true" />
+                </ui-field>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <ui-field [label]="t('auth.firstName')" [field]="form.firstName">
+                    <input uiInput type="text" id="firstName" autocomplete="given-name" [formField]="form.firstName" />
+                  </ui-field>
+                  <ui-field [label]="t('auth.lastName')" [field]="form.lastName">
+                    <input uiInput type="text" id="lastName" autocomplete="family-name" [formField]="form.lastName" />
+                  </ui-field>
+                </div>
+                <ui-field [label]="t('auth.password')" [hint]="t('orgInvitation.passwordHint')" [field]="form.password">
+                  <input uiInput type="password" id="password" autocomplete="new-password" [formField]="form.password" />
+                </ui-field>
+                <ui-choice [label]="t('orgInvitation.terms')">
+                  <input uiCheckbox type="checkbox" id="acceptTerms" [formField]="form.acceptTerms" />
+                </ui-choice>
+                <button uiButton variant="primary" type="submit" class="w-full" [loading]="saving()" [disabled]="saving()">
+                  {{ t('orgInvitation.submit') }}
+                </button>
+              </form>
+            </section>
+          </div>
+        }
+      </div>
     </div>
   `,
   styles: `
@@ -123,6 +134,9 @@ export default class AcceptOrgInvitation {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(Auth);
   private readonly toasts = inject(Toast);
+  private readonly device = inject(DeviceLanguage);
+  private readonly showInvitationLanguage = injectInvitationLanguage();
+  protected readonly t = inject(I18n).t;
 
   private readonly token = this.route.snapshot.paramMap.get('token') ?? '';
   protected readonly loading = signal(true);
@@ -132,20 +146,18 @@ export default class AcceptOrgInvitation {
   protected readonly unusable = computed(() => !this.loading() && this.preview()?.state !== 'VALID');
 
   protected readonly unusableTitle = computed(() =>
-    this.preview()?.state === 'ACCEPTED' ? 'Ya aceptaste esta invitación' : 'Este enlace ya no es válido',
+    this.t(this.preview()?.state === 'ACCEPTED' ? 'orgInvitation.acceptedTitle' : 'orgInvitation.invalidTitle'),
   );
   protected readonly unusableMessage = computed(() =>
-    this.preview()?.state === 'ACCEPTED'
-      ? 'Inicia sesión y te llevamos al paso donde quedaste en la configuración.'
-      : 'Venció, se reemplazó por uno más reciente o se anuló. Busca el último correo de Skooltrak o pide uno nuevo a quien te invitó.',
+    this.t(this.preview()?.state === 'ACCEPTED' ? 'orgInvitation.acceptedMessage' : 'orgInvitation.invalidMessage'),
   );
 
   protected readonly model = signal({ firstName: '', lastName: '', password: '', acceptTerms: false });
   protected readonly form = form(this.model, (path) => {
-    required(path.firstName, { message: 'Nombre requerido' });
-    required(path.lastName, { message: 'Apellido requerido' });
-    required(path.password, { message: 'Contraseña requerida' });
-    minLength(path.password, 8, { message: 'Mínimo 8 caracteres' });
+    required(path.firstName, { message: () => this.t('auth.firstNameRequired') });
+    required(path.lastName, { message: () => this.t('auth.lastNameRequired') });
+    required(path.password, { message: () => this.t('auth.passwordRequired') });
+    minLength(path.password, 8, { message: () => this.t('auth.passwordMinLength') });
   });
 
   constructor() {
@@ -159,6 +171,8 @@ export default class AcceptOrgInvitation {
       );
       this.preview.set(preview);
       this.model.update((m) => ({ ...m, firstName: preview.firstName ?? '', lastName: preview.lastName ?? '' }));
+      // The loading state stays until the invitation's language is applied.
+      await this.showInvitationLanguage(preview.organizationLanguage);
     } catch {
       this.preview.set(null);
     } finally {
@@ -169,20 +183,21 @@ export default class AcceptOrgInvitation {
   protected async onSubmit(event: Event) {
     event.preventDefault();
     if (this.form().invalid()) {
-      this.toasts.showError('Por favor, completa todos los campos');
+      this.toasts.showError(this.t('orgInvitation.fillAll'));
       return;
     }
     if (!this.model().acceptTerms) {
-      this.toasts.showError('Debes aceptar los términos para continuar');
+      this.toasts.showError(this.t('orgInvitation.acceptTerms'));
       return;
     }
 
     this.saving.set(true);
+    const language = this.device.choice();
     try {
       const { accessToken } = await firstValueFrom(
         this.http.post<{ accessToken: string }>(
           `/api/v1/auth/org-invitations/${encodeURIComponent(this.token)}/accept`,
-          this.model(),
+          { ...this.model(), ...(language && { language }) },
         ),
       );
       this.auth.token.set(accessToken);
@@ -196,8 +211,7 @@ export default class AcceptOrgInvitation {
         this.preview.update((p) => (p ? { ...p, state: error.error?.state ?? 'EXPIRED' } : p));
         return;
       }
-      const message = error instanceof HttpErrorResponse ? error.error?.message : null;
-      this.toasts.showError((Array.isArray(message) ? message[0] : message) ?? 'No pudimos aceptar la invitación');
+      this.toasts.showError(apiErrorMessage(error, this.t('orgInvitation.acceptFailed')));
     } finally {
       this.saving.set(false);
     }

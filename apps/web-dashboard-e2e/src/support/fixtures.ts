@@ -46,6 +46,16 @@ export const data = {
    * organization, so it appears in no list or count.
    */
   pendingInvitee: { email: 'invitada.pendiente.e2e@skooltrak.test', firstName: 'Irene', lastName: 'Pendiente' },
+  /**
+   * LOC-001-S05: what only `src/auth/signed-out-language.spec.ts` uses. An account that sets its first password
+   * there, and an organization whose default is English with one valid invitation (the token), never accepted.
+   */
+  signedOutLanguage: {
+    pendingInvitee: { email: 'language.pending.e2e@skooltrak.test', firstName: 'Lina', lastName: 'Pending' },
+    organization: 'English Academy E2E',
+    invitee: { email: 'english.invitee.e2e@skooltrak.test', firstName: 'Emma', lastName: 'Invited' },
+    token: 'e2e-org-invitation-english-token-0001',
+  },
   courses: {
     teacherOwn: { name: 'Matemáticas 7° E2E', code: 'MATE2E7' },
     otherTeachers: { name: 'Ciencias 8° E2E', code: 'CIEE2E8' },

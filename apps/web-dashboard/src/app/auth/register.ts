@@ -1,23 +1,27 @@
 import { writeAccessTokenToStorage } from '#/client-auth';
 import { BrandLogo, Button, Icon, Loader, Toast, UiField, UiInput } from '#/ui';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { afterRenderEffect, Component, inject, signal } from '@angular/core';
+import { afterNextRender, Component, computed, inject, signal } from '@angular/core';
 import { AbstractControl, NonNullableFormBuilder, ValidationErrors } from '@angular/forms';
 import { email, form, FormField, minLength, required, validate } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { I18n } from '../core/i18n/i18n';
 import Auth from './auth';
-import { apiErrorMessage } from '../core/api-error-message';
+import { apiErrorMessage, ShownError, shownError } from '../core/api-error-message';
+import { DeviceLanguage } from '../core/device-language';
 import { INVITATION_LINK_FAILED, INVITATION_LINK_LIMITED } from './invitation-link-messages';
+import { LanguageSwitch } from './language-switch';
 
 @Component({
   selector: 'app-register',
-  imports: [UiField, UiInput, Button, BrandLogo, FormField, Loader, RouterLink, Icon],
+  imports: [UiField, UiInput, Button, BrandLogo, FormField, Loader, RouterLink, Icon, LanguageSwitch],
   template: `
     @defer {
       <div class="min-h-screen flex flex-col bg-surface-0">
         <!-- Fixed Header -->
-        <header class="p-4 md:p-6 flex items-center justify-between">
+        <header class="p-4 md:p-6 flex items-center justify-between gap-4">
           <ui-brand-logo class="h-8 md:h-10" />
+          <app-language-switch />
         </header>
 
         <!-- Scrollable Content -->
@@ -32,10 +36,10 @@ import { INVITATION_LINK_FAILED, INVITATION_LINK_LIMITED } from './invitation-li
                   </div>
                 </div>
                 <div class="space-y-2">
-                  <h1 class="text-2xl md:text-3xl font-bold text-ink-strong">Invitación pendiente</h1>
+                  <h1 class="text-2xl md:text-3xl font-bold text-ink-strong">{{ t('register.pendingTitle') }}</h1>
                   <p class="text-ink-muted">
-                    Este correo tiene una invitación pendiente. Te enviamos un enlace a
-                    <strong>{{ sentEmail() }}</strong> para configurar tu cuenta.
+                    {{ t('register.pendingBefore') }}
+                    <strong>{{ sentEmail() }}</strong> {{ t('register.pendingAfter') }}
                   </p>
                 </div>
                 <div class="space-y-3">
@@ -48,17 +52,17 @@ import { INVITATION_LINK_FAILED, INVITATION_LINK_LIMITED } from './invitation-li
                     [disabled]="loading() || cooldown() > 0"
                   >
                     @if (loading()) {
-                      Enviando...
+                      {{ t('auth.sending') }}
                     } @else if (cooldown() > 0) {
-                      Reenviar en {{ cooldown() }}s
+                      {{ t('register.resendIn', { seconds: cooldown() }) }}
                     } @else {
                       <ui-icon name="refresh-cw" />
-                      Reenviar enlace
+                      {{ t('register.resend') }}
                     }
                   </button>
                   <button uiButton variant="ghost" size="sm" type="button" (click)="step.set('email')">
                     <ui-icon name="arrow-left" class="text-lg" />
-                    Usar otro correo
+                    {{ t('auth.useAnotherEmail') }}
                   </button>
                 </div>
               </div>
@@ -74,13 +78,19 @@ import { INVITATION_LINK_FAILED, INVITATION_LINK_LIMITED } from './invitation-li
                   </div>
 
                   <div class="space-y-2">
-                    <h1 class="text-2xl md:text-3xl font-bold text-ink-strong">Crea tu Cuenta</h1>
-                    <p class="text-ink-muted">Ingresa tu correo electrónico para comenzar el registro.</p>
+                    <h1 class="text-2xl md:text-3xl font-bold text-ink-strong">{{ t('register.heading') }}</h1>
+                    <p class="text-ink-muted">{{ t('register.intro') }}</p>
                   </div>
 
                   <div class="space-y-4 text-left">
-                    <ui-field label="Correo Electrónico" [field]="emailForm.email">
-                      <input uiInput type="email" id="email" placeholder="tu@email.com" [formField]="emailForm.email" />
+                    <ui-field [label]="t('auth.email')" [field]="emailForm.email">
+                      <input
+                        uiInput
+                        type="email"
+                        id="email"
+                        [placeholder]="t('auth.emailPlaceholder')"
+                        [formField]="emailForm.email"
+                      />
                     </ui-field>
                   </div>
 
@@ -94,9 +104,9 @@ import { INVITATION_LINK_FAILED, INVITATION_LINK_LIMITED } from './invitation-li
                       [disabled]="loading()"
                     >
                       @if (loading()) {
-                        Enviando...
+                        {{ t('auth.sending') }}
                       } @else {
-                        Enviar enlace de verificación
+                        {{ t('register.sendVerification') }}
                         <ui-icon name="arrow-right" class="text-xl" />
                       }
                     </button>
@@ -114,10 +124,10 @@ import { INVITATION_LINK_FAILED, INVITATION_LINK_LIMITED } from './invitation-li
                 </div>
 
                 <div class="space-y-2">
-                  <h1 class="text-2xl md:text-3xl font-bold text-ink-strong">Revisa tu Correo</h1>
+                  <h1 class="text-2xl md:text-3xl font-bold text-ink-strong">{{ t('register.checkInbox') }}</h1>
                   <p class="text-ink-muted">
-                    Te hemos enviado un enlace de verificación a <strong>{{ sentEmail() }}</strong
-                    >. Haz clic en el enlace para continuar con el registro.
+                    {{ t('register.sentBefore') }} <strong>{{ sentEmail() }}</strong
+                    >{{ t('register.sentAfter') }}
                   </p>
                 </div>
 
@@ -125,15 +135,15 @@ import { INVITATION_LINK_FAILED, INVITATION_LINK_LIMITED } from './invitation-li
                   <div class="flex items-start gap-3 text-left">
                     <ui-icon name="inbox" class="text-primary mt-0.5" />
                     <div>
-                      <p class="font-medium text-ink-strong">Revisa tu bandeja de entrada</p>
-                      <p class="text-sm text-ink-muted">El correo puede tardar unos minutos en llegar</p>
+                      <p class="font-medium text-ink-strong">{{ t('register.inboxTitle') }}</p>
+                      <p class="text-sm text-ink-muted">{{ t('register.inboxHint') }}</p>
                     </div>
                   </div>
                   <div class="flex items-start gap-3 text-left">
                     <ui-icon name="folder" class="text-primary mt-0.5" />
                     <div>
-                      <p class="font-medium text-ink-strong">Revisa la carpeta de spam</p>
-                      <p class="text-sm text-ink-muted">A veces los correos pueden llegar ahí</p>
+                      <p class="font-medium text-ink-strong">{{ t('register.spamTitle') }}</p>
+                      <p class="text-sm text-ink-muted">{{ t('register.spamHint') }}</p>
                     </div>
                   </div>
                 </div>
@@ -147,17 +157,17 @@ import { INVITATION_LINK_FAILED, INVITATION_LINK_LIMITED } from './invitation-li
                     [disabled]="loading() || cooldown() > 0"
                   >
                     @if (loading()) {
-                      Enviando...
+                      {{ t('auth.sending') }}
                     } @else if (cooldown() > 0) {
-                      Reenviar en {{ cooldown() }}s
+                      {{ t('register.resendIn', { seconds: cooldown() }) }}
                     } @else {
                       <ui-icon name="refresh-cw" />
-                      Reenviar enlace
+                      {{ t('register.resend') }}
                     }
                   </button>
                   <button uiButton variant="ghost" size="sm" (click)="step.set('email')">
                     <ui-icon name="arrow-left" class="text-lg" />
-                    Cambiar correo electrónico
+                    {{ t('register.changeEmail') }}
                   </button>
                 </div>
               </div>
@@ -169,8 +179,8 @@ import { INVITATION_LINK_FAILED, INVITATION_LINK_LIMITED } from './invitation-li
                   <lib-loader />
                 </div>
                 <div class="space-y-2">
-                  <h1 class="text-2xl md:text-3xl font-bold text-ink-strong">Verificando...</h1>
-                  <p class="text-ink-muted">Validando tu enlace de verificación.</p>
+                  <h1 class="text-2xl md:text-3xl font-bold text-ink-strong">{{ t('register.verifying') }}</h1>
+                  <p class="text-ink-muted">{{ t('register.validating') }}</p>
                 </div>
               </div>
             }
@@ -185,37 +195,37 @@ import { INVITATION_LINK_FAILED, INVITATION_LINK_LIMITED } from './invitation-li
                   </div>
 
                   <div class="space-y-2">
-                    <h1 class="text-2xl md:text-3xl font-bold text-ink-strong">Completa tu Registro</h1>
+                    <h1 class="text-2xl md:text-3xl font-bold text-ink-strong">{{ t('register.completeTitle') }}</h1>
                     <p class="text-ink-muted">
-                      Tu correo <strong>{{ verifiedEmail() }}</strong> ha sido verificado. Completa los datos para crear
-                      tu cuenta.
+                      {{ t('register.verifiedBefore') }} <strong>{{ verifiedEmail() }}</strong>
+                      {{ t('register.verifiedAfter') }}
                     </p>
                   </div>
 
                   <div class="space-y-4 text-left">
                     <div class="grid grid-cols-2 gap-4">
-                      <ui-field label="Nombre" [field]="registerForm.firstName">
+                      <ui-field [label]="t('auth.firstName')" [field]="registerForm.firstName">
                         <input
                           uiInput
                           type="text"
                           id="firstName"
-                          placeholder="Juan"
+                          [placeholder]="t('register.firstNamePlaceholder')"
                           [formField]="registerForm.firstName"
                         />
                       </ui-field>
 
-                      <ui-field label="Apellido" [field]="registerForm.lastName">
+                      <ui-field [label]="t('auth.lastName')" [field]="registerForm.lastName">
                         <input
                           uiInput
                           type="text"
                           id="lastName"
-                          placeholder="Pérez"
+                          [placeholder]="t('register.lastNamePlaceholder')"
                           [formField]="registerForm.lastName"
                         />
                       </ui-field>
                     </div>
 
-                    <ui-field label="Contraseña" [field]="registerForm.password">
+                    <ui-field [label]="t('auth.password')" [field]="registerForm.password">
                       <input
                         uiInput
                         type="password"
@@ -225,7 +235,7 @@ import { INVITATION_LINK_FAILED, INVITATION_LINK_LIMITED } from './invitation-li
                       />
                     </ui-field>
 
-                    <ui-field label="Confirmar Contraseña" [field]="registerForm.confirmPassword">
+                    <ui-field [label]="t('auth.confirmPassword')" [field]="registerForm.confirmPassword">
                       <input
                         uiInput
                         type="password"
@@ -246,9 +256,9 @@ import { INVITATION_LINK_FAILED, INVITATION_LINK_LIMITED } from './invitation-li
                       [disabled]="loading()"
                     >
                       @if (loading()) {
-                        Creando cuenta...
+                        {{ t('register.creating') }}
                       } @else {
-                        Crear Cuenta
+                        {{ t('auth.createAccount') }}
                         <ui-icon name="arrow-right" class="text-xl" />
                       }
                     </button>
@@ -265,14 +275,14 @@ import { INVITATION_LINK_FAILED, INVITATION_LINK_LIMITED } from './invitation-li
                   </div>
                 </div>
                 <div class="space-y-2">
-                  <h1 class="text-2xl md:text-3xl font-bold text-ink-strong">Enlace Inválido</h1>
+                  <h1 class="text-2xl md:text-3xl font-bold text-ink-strong">{{ t('register.invalidTitle') }}</h1>
                   <p class="text-ink-muted">
-                    {{ errorMessage() || 'El enlace de verificación es inválido o ha expirado.' }}
+                    {{ errorText() }}
                   </p>
                 </div>
                 <button uiButton variant="primary" (click)="step.set('email')">
                   <ui-icon name="arrow-left" />
-                  Intentar de nuevo
+                  {{ t('register.tryAgain') }}
                 </button>
               </div>
             }
@@ -282,8 +292,8 @@ import { INVITATION_LINK_FAILED, INVITATION_LINK_LIMITED } from './invitation-li
           @if (step() === 'email' || step() === 'register' || step() === 'pending-invitation') {
             <div class="mt-8 text-center">
               <p class="text-sm text-ink-muted">
-                ¿Ya tienes cuenta?
-                <a routerLink="/login" class="link link-primary font-medium">Inicia sesión</a>
+                {{ t('register.haveAccount') }}
+                <a routerLink="/login" class="link link-primary font-medium">{{ t('auth.signInLink') }}</a>
               </p>
             </div>
           }
@@ -291,12 +301,15 @@ import { INVITATION_LINK_FAILED, INVITATION_LINK_LIMITED } from './invitation-li
 
         <!-- Fixed Footer -->
         <footer class="p-4 md:p-6 flex justify-center border-t border-line bg-surface-1/80 backdrop-blur-sm">
-          <p class="text-sm text-ink-muted">2025 © Skooltrak. Todos los derechos reservados.</p>
+          <p class="text-sm text-ink-muted">2026 © Skooltrak. {{ t('auth.allRightsReserved') }}</p>
         </footer>
       </div>
     } @placeholder {
-      <div class="min-h-screen flex items-center justify-center bg-surface-0">
-        <lib-loader />
+      <div class="min-h-screen flex flex-col bg-surface-0">
+        <app-language-switch class="self-end m-4 mb-0" />
+        <div class="flex-1 flex items-center justify-center">
+          <lib-loader />
+        </div>
       </div>
     }
   `,
@@ -324,13 +337,17 @@ export default class Register {
   private route = inject(ActivatedRoute);
   private toasts = inject(Toast);
   private auth = inject(Auth);
+  private device = inject(DeviceLanguage);
+  private i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
 
   public step = signal<'email' | 'check-inbox' | 'validating' | 'register' | 'error' | 'pending-invitation'>('email');
   public loading = signal(false);
   public sentEmail = signal('');
   public verifiedEmail = signal('');
   public verifiedToken = signal('');
-  public errorMessage = signal('');
+  public failure = signal<ShownError>({ key: 'register.invalidMessage' });
+  protected readonly errorText = computed(() => shownError(this.failure(), this.i18n));
   public cooldown = signal(0);
   private cooldownInterval: ReturnType<typeof setInterval> | null = null;
 
@@ -338,16 +355,16 @@ export default class Register {
   private registerModel = signal({ firstName: '', lastName: '', password: '', confirmPassword: '' });
 
   public emailForm = form(this.emailModel, (schemaPath) => {
-    required(schemaPath.email, { message: 'El correo electrónico es requerido' });
-    email(schemaPath.email, { message: 'Ingresa un correo electrónico válido' });
+    required(schemaPath.email, { message: () => this.t('auth.emailRequired') });
+    email(schemaPath.email, { message: () => this.t('auth.emailEnterValid') });
   });
 
   public registerForm = form(this.registerModel, (schemaPath) => {
-    required(schemaPath.firstName, { message: 'Nombre requerido' });
-    required(schemaPath.lastName, { message: 'Apellido requerido' });
-    required(schemaPath.password, { message: 'Contrasena requerido' });
-    required(schemaPath.firstName, { message: 'Confirmar contrasena requerido' });
-    minLength(schemaPath.password, 8, { message: 'Minimo 8 caracteres' });
+    required(schemaPath.firstName, { message: () => this.t('auth.firstNameRequired') });
+    required(schemaPath.lastName, { message: () => this.t('auth.lastNameRequired') });
+    required(schemaPath.password, { message: () => this.t('auth.passwordRequired') });
+    required(schemaPath.confirmPassword, { message: () => this.t('auth.confirmPasswordRequired') });
+    minLength(schemaPath.password, 8, { message: () => this.t('auth.passwordMinLength') });
     validate(schemaPath.confirmPassword, ({ value, valueOf, stateOf }) => {
       if (!stateOf(schemaPath.password).touched()) {
         return null;
@@ -355,7 +372,7 @@ export default class Register {
       if (value() !== valueOf(schemaPath.password)) {
         return {
           kind: 'passwordMismatch',
-          message: 'Contrasenas no coiciden',
+          message: this.t('auth.passwordMismatch'),
         };
       }
       return null;
@@ -372,7 +389,7 @@ export default class Register {
   }
 
   constructor() {
-    afterRenderEffect(() => {
+    afterNextRender(() => {
       // Check if there's a token in the URL (user clicked email link)
       const token = this.route.snapshot.queryParamMap.get('token');
       const email = this.route.snapshot.queryParamMap.get('email');
@@ -385,6 +402,7 @@ export default class Register {
 
   private validateToken(token: string, email: string) {
     this.step.set('validating');
+    const language = this.i18n.language();
 
     this.http.post<boolean>('/api/v1/auth/validate-email-token', { token, email }).subscribe({
       next: (valid) => {
@@ -397,7 +415,7 @@ export default class Register {
         }
       },
       error: (err) => {
-        this.errorMessage.set(apiErrorMessage(err, 'El enlace de verificación es inválido o ha expirado.'));
+        this.failure.set({ key: 'register.invalidMessage', apiText: apiErrorMessage(err, ''), language });
         this.step.set('error');
       },
     });
@@ -440,7 +458,7 @@ export default class Register {
       error: (err: HttpErrorResponse) => {
         console.error({ err });
         this.loading.set(false);
-        this.toasts.showError(apiErrorMessage(err, 'Error al enviar el enlace de verificación. Intenta de nuevo.'));
+        this.toasts.showError(apiErrorMessage(err, this.t('register.sendFailed')));
       },
     });
   }
@@ -448,7 +466,7 @@ export default class Register {
   public resendInvitationLink() {
     if (this.cooldown() > 0) return;
 
-    this.sendInvitationLink(this.sentEmail(), () => this.toasts.showSuccess('Enlace reenviado'));
+    this.sendInvitationLink(this.sentEmail(), () => this.toasts.showSuccess(this.t('register.linkResent')));
   }
 
   /** Asks the API to email the set-password link; `onSent` runs only once it says it did. */
@@ -458,7 +476,7 @@ export default class Register {
       next: (res) => {
         this.loading.set(false);
         if (!res?.sent) {
-          this.toasts.showError(INVITATION_LINK_LIMITED);
+          this.toasts.showError(this.t(INVITATION_LINK_LIMITED));
           return;
         }
         this.sentEmail.set(email);
@@ -467,7 +485,7 @@ export default class Register {
       },
       error: () => {
         this.loading.set(false);
-        this.toasts.showError(INVITATION_LINK_FAILED);
+        this.toasts.showError(this.t(INVITATION_LINK_FAILED));
       },
     });
   }
@@ -481,12 +499,12 @@ export default class Register {
     this.http.post('/api/v1/auth/send-verification-link', { email }).subscribe({
       next: () => {
         this.loading.set(false);
-        this.toasts.showSuccess('Enlace reenviado');
+        this.toasts.showSuccess(this.t('register.linkResent'));
         this.startCooldown();
       },
       error: (err) => {
         this.loading.set(false);
-        this.toasts.showError(apiErrorMessage(err, 'Error al reenviar'));
+        this.toasts.showError(apiErrorMessage(err, this.t('register.resendFailed')));
       },
     });
   }
@@ -513,13 +531,14 @@ export default class Register {
   public onSubmit(event: Event) {
     event.preventDefault();
     if (this.registerForm().invalid()) {
-      this.toasts.showError('Por favor, completa todos los campos requeridos');
+      this.toasts.showError(this.t('register.fillRequired'));
       return;
     }
 
     this.loading.set(true);
 
     const { firstName, lastName, password } = this.registerModel();
+    const language = this.device.choice();
 
     this.http
       .post<{ accessToken: string }>('/api/v1/auth/sign-up', {
@@ -528,6 +547,7 @@ export default class Register {
         firstName,
         lastName,
         password,
+        ...(language && { language }),
       })
       .subscribe({
         next: async (res) => {
@@ -544,13 +564,13 @@ export default class Register {
             writeAccessTokenToStorage(accessToken);
             await this.auth.reloadUser();
           }
-          this.toasts.showSuccess('Cuenta creada exitosamente');
+          this.toasts.showSuccess(this.t('register.created'));
           this.router.navigate(['/onboarding']);
         },
         error: (err) => {
           console.error(err);
           this.loading.set(false);
-          this.toasts.showError(apiErrorMessage(err, 'Error al crear la cuenta. Intenta de nuevo.'));
+          this.toasts.showError(apiErrorMessage(err, this.t('register.createFailed')));
         },
       });
   }

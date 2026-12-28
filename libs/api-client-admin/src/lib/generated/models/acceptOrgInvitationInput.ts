@@ -5,10 +5,12 @@
  * REST API for admin web client
  * OpenAPI spec version: 1.0
  */
+import type { AcceptOrgInvitationInputLanguage } from './acceptOrgInvitationInputLanguage';
 
 export interface AcceptOrgInvitationInput {
   firstName: string;
   lastName: string;
   password: string;
   acceptTerms: boolean;
+  language?: AcceptOrgInvitationInputLanguage;
 }

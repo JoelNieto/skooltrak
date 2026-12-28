@@ -4,6 +4,7 @@ import { randomUUID } from 'crypto';
 import { appendFileSync, mkdirSync } from 'fs';
 import { dirname } from 'path';
 import { Resend } from 'resend';
+import { invitationLanguageQuery } from './email/invitation-links';
 import {
   gradePublishedEmail,
   INVITATION_TTL_MS,
@@ -123,8 +124,16 @@ export async function sendUserInvitation({
     },
   });
 
+  // The account exists by now, so it says which organization the invitation is about.
+  const user = await prisma.user.findUnique({
+    where: { email },
+    select: { organization: { select: { defaultLanguage: true } } },
+  });
+
   // Build the password reset URL (include email for resend flow when link expires)
-  const resetPasswordUrl = buildAppLink('/reset-password', { query: { token, email } });
+  const resetPasswordUrl = buildAppLink('/reset-password', {
+    query: { token, email, ...invitationLanguageQuery(user?.organization?.defaultLanguage) },
+  });
 
   // Don't log resetPasswordUrl: the token in it lets anyone set this account's password.
   console.log(`[Email Service] Generated invitation for a ${role}`);

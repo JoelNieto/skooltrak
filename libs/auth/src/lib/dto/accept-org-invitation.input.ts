@@ -1,6 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Equals, IsNotEmpty, IsString, MaxLength, MinLength } from 'class-validator';
 import { validationMessage } from '../errors/validation';
+import type { Language } from '../language/language';
+import { AccountLanguage } from '../language/language.dto';
 
 /** IAM-001 FR .11–.12: create the invitee's account and accept the invitation. */
 export class AcceptOrgInvitationInput {
@@ -24,4 +26,7 @@ export class AcceptOrgInvitationInput {
   @ApiProperty()
   @Equals(true, validationMessage('validation.termsRequired'))
   acceptTerms: boolean;
+
+  @AccountLanguage()
+  language?: Language;
 }

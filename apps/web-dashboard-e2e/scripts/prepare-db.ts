@@ -509,6 +509,7 @@ async function seedFixtures(databaseUrl: string) {
     await seedOrgInvitation(prisma, passwordHash, roleId);
     await seedGuardian(prisma, passwordHash, roleId, data.multiSchoolGuardian, 'MOB');
     await seedGuardian(prisma, passwordHash, roleId, data.leavingGuardian, 'DEL');
+    await seedLanguageOrganization(prisma, passwordHash, roleId);
 
     console.log(`✓ Seeded e2e fixtures (org ${org.id})`);
   } finally {
@@ -707,6 +708,54 @@ async function seedGuardian(
         userId: user.id,
         students: { connect: { id: student.id } },
       },
+    });
+  }
+}
+
+/** LOC-001-S02: an organization of its own, with one school, an admin and two teachers. */
+async function seedLanguageOrganization(
+  prisma: PrismaClient,
+  passwordHash: string,
+  roleId: (name: string) => Promise<string>,
+) {
+  const fx = data.languageOrganization;
+  const organization = await prisma.organization.create({
+    data: { name: fx.organization, description: 'Datos de prueba e2e (LOC-001)', onboardingCompleted: true },
+  });
+  await prisma.school.create({
+    data: {
+      organizationId: organization.id,
+      name: fx.school,
+      shortName: 'CIE2E',
+      logo: '',
+      address: 'Calle 3',
+      city: 'Ciudad',
+      state: 'Estado',
+      zip: '0000',
+      country: 'PA',
+      email: 'colegio-idioma@skooltrak.test',
+      phone: '000-0000',
+      website: 'https://skooltrak.test',
+      currentYear: new Date().getFullYear(),
+    },
+  });
+  for (const { role, ...person } of [fx.admin, fx.teacher, fx.spanishTeacher]) {
+    const user = await prisma.user.create({
+      data: {
+        ...person,
+        name: `${person.firstName} ${person.lastName}`,
+        password: passwordHash,
+        emailVerified: true,
+        roleId: await roleId(role),
+        organizationId: organization.id,
+        onboardingStep: 'completed',
+      },
+    });
+    await prisma.account.create({
+      data: { id: randomUUID(), accountId: user.id, providerId: 'credential', userId: user.id, password: passwordHash },
+    });
+    await prisma.member.create({
+      data: { id: randomUUID(), organizationId: organization.id, userId: user.id, role: role === 'ORG_ADMIN' ? 'owner' : 'member' },
     });
   }
 }

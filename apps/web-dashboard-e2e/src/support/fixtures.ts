@@ -215,6 +215,19 @@ export const data = {
     annex: { name: 'Colegio E2E Anexo', shortName: 'E2EA', slug: 'colegio-e2e-anexo' },
   },
   /**
+   * LOC-001-S02: an organization of its own, whose default language `admin/organization-language.spec.ts`
+   * changes (and puts back to Spanish). "Organización E2E" stays in Spanish for every other spec.
+   * `admin` and `teacher` have no language of their own (2 followers); `spanishTeacher` chose Spanish.
+   * Neither teacher has a teacher record.
+   */
+  languageOrganization: {
+    organization: 'Organización Idioma E2E',
+    school: 'Colegio Idioma E2E',
+    admin: { email: 'idioma.admin.e2e@skooltrak.test', firstName: 'Irene', lastName: 'Idioma', role: 'ORG_ADMIN', language: null },
+    teacher: { email: 'idioma.docente.e2e@skooltrak.test', firstName: 'Ivo', lastName: 'Sinelección', role: 'TEACHER', language: null },
+    spanishTeacher: { email: 'idioma.espanol.e2e@skooltrak.test', firstName: 'Eva', lastName: 'Española', role: 'TEACHER', language: 'es' },
+  },
+  /**
    * MOB-001-S02: a guardian with one child in each of two other organizations, so the mobile school
    * picker has two schools. Kept apart from the main organization so no other spec's counts change.
    * `parent` (Paula) has both children in one school, so she never sees the picker.

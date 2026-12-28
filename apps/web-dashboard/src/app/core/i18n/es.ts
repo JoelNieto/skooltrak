@@ -143,6 +143,18 @@ export const es = {
     inProgress: 'La traducción está en curso. Algunas pantallas siguen en español.',
     saveFailed: 'No se pudo guardar el idioma',
   },
+  organization: {
+    defaultLanguage: 'Idioma predeterminado',
+    defaultLanguageHint: 'Lo ven las personas que no han elegido un idioma en su perfil.',
+    noFollowers: 'Ninguna persona sigue el idioma predeterminado.',
+    oneFollower: '1 persona sigue el idioma predeterminado.',
+    manyFollowers: '{{ count }} personas siguen el idioma predeterminado.',
+    save: 'Guardar cambios',
+    saved: 'Idioma predeterminado actualizado',
+    saveFailed: 'No se pudo guardar el idioma predeterminado',
+    loadFailed: 'No se pudo cargar el idioma de la organización.',
+    retry: 'Reintentar',
+  },
 };
 
 export type Translation = typeof es;

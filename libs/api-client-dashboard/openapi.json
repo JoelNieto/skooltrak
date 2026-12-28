@@ -2400,6 +2400,68 @@
         ]
       }
     },
+    "/api/v1/organizations/current/language": {
+      "get": {
+        "operationId": "OrganizationLanguageController_find",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationLanguage"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "My organization's default language and how many people follow it",
+        "tags": [
+          "organization-language"
+        ]
+      },
+      "patch": {
+        "operationId": "OrganizationLanguageController_update",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOrganizationLanguageInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationLanguage"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set my organization's default language",
+        "tags": [
+          "organization-language"
+        ]
+      }
+    },
     "/api/v1/subjects": {
       "post": {
         "operationId": "SubjectsController_create",
@@ -17150,6 +17212,42 @@
       "UpdateSchoolInput": {
         "type": "object",
         "properties": {}
+      },
+      "OrganizationLanguage": {
+        "type": "object",
+        "properties": {
+          "defaultLanguage": {
+            "type": "string",
+            "enum": [
+              "es",
+              "en"
+            ],
+            "description": "Default of the active organization"
+          },
+          "followers": {
+            "type": "number",
+            "description": "People of the organization with no language of their own"
+          }
+        },
+        "required": [
+          "defaultLanguage",
+          "followers"
+        ]
+      },
+      "UpdateOrganizationLanguageInput": {
+        "type": "object",
+        "properties": {
+          "defaultLanguage": {
+            "type": "string",
+            "enum": [
+              "es",
+              "en"
+            ]
+          }
+        },
+        "required": [
+          "defaultLanguage"
+        ]
       },
       "CreateSubjectInput": {
         "type": "object",

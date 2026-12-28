@@ -34,6 +34,12 @@ export const ADMIN_NAV: readonly AdminNavGroup[] = [
         icon: 'school',
         description: 'Los colegios de tu organización, con sus datos de contacto y su marca.',
       },
+      {
+        path: 'organization',
+        label: 'Organización',
+        icon: 'languages',
+        description: 'El idioma predeterminado de tu organización.',
+      },
     ],
   },
   {

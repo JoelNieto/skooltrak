@@ -179,4 +179,4 @@ Code: `apps/web-admin`, `apps/admin-backend`
 | Organizations management | Live | — |
 | Global users, roles, permissions | Live | — |
 | Global grade/habit metrics, periods, subjects (periods grouped by year; schools can replace periods and habits with their own) | Live | — |
-| Restrict admin API to `SYSADMIN` | Planned | — |
+| Restrict admin API to `SYSADMIN` | Live | — |

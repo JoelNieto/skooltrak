@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { UiIconName } from '../icons/icons';
 import { Button } from './button';
 import { Icon } from './icon';
+import { UI_TEXT } from '../i18n/ui-i18n';
 
 /**
  * One entry in a row's actions menu. `danger` for destructive actions (shown last, in red);
@@ -50,7 +51,7 @@ export interface UiRowAction {
         #origin="cdkOverlayOrigin"
         #trigger="ngMenuTrigger"
         [menu]="menu()"
-        [attr.aria-label]="triggerText() ? null : label()"
+        [attr.aria-label]="triggerText() ? null : (label() ?? t('rowActions.label'))"
       >
         <ui-icon name="ellipsis" [class]="triggerText() ? 'text-base' : 'text-xl'" />
         @if (triggerText()) {
@@ -107,7 +108,8 @@ export interface UiRowAction {
 export class UiRowActions {
   readonly actions = input.required<readonly UiRowAction[]>();
   /** Accessible name of the button: say which row it acts on ("Acciones para Matemáticas"). */
-  readonly label = input('Acciones');
+  readonly label = input<string>();
+  protected readonly t = inject(UI_TEXT);
   /** Visible text for the button (page headers: "Más acciones"). Without it the button is an icon-only ghost. */
   readonly triggerText = input<string>();
   readonly action = output<string>();

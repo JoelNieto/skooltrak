@@ -1,7 +1,19 @@
-import { ChangeDetectionStrategy, Component, computed, ElementRef, input, output, signal, viewChildren } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  input,
+  output,
+  signal,
+  viewChildren,
+  inject,
+} from '@angular/core';
 import { UiIconName } from '../icons/icons';
 import { Button } from './button';
 import { Icon } from './icon';
+import { UI_TEXT } from '../i18n/ui-i18n';
+import { UI_TEXTS_ES } from '../i18n/texts.es';
 
 export type FormatAction =
   | 'bold'
@@ -37,15 +49,15 @@ export interface FormatTool {
 /** The composer's buttons. */
 export const COMPOSER_TOOLS: FormatTool[][] = [
   [
-    { action: 'bold', label: 'Negrita', icon: 'bold', key: 'B', toggle: true },
-    { action: 'italic', label: 'Cursiva', icon: 'italic', key: 'I', toggle: true },
+    { action: 'bold', label: UI_TEXTS_ES.format.bold, icon: 'bold', key: 'B', toggle: true },
+    { action: 'italic', label: UI_TEXTS_ES.format.italic, icon: 'italic', key: 'I', toggle: true },
   ],
   [
-    { action: 'bulletList', label: 'Lista', icon: 'list', toggle: true },
-    { action: 'orderedList', label: 'Lista numerada', icon: 'list-ordered', toggle: true },
-    { action: 'link', label: 'Enlace', icon: 'link', key: 'K', toggle: true },
+    { action: 'bulletList', label: UI_TEXTS_ES.format.bulletList, icon: 'list', toggle: true },
+    { action: 'orderedList', label: UI_TEXTS_ES.format.orderedList, icon: 'list-ordered', toggle: true },
+    { action: 'link', label: UI_TEXTS_ES.format.link, icon: 'link', key: 'K', toggle: true },
   ],
-  [{ action: 'mention', label: 'Asignación', icon: 'hash', toggle: false }],
+  [{ action: 'mention', label: UI_TEXTS_ES.format.mention, icon: 'hash', toggle: false }],
 ];
 
 /**
@@ -65,7 +77,7 @@ export const COMPOSER_TOOLS: FormatTool[][] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block', '(keydown)': 'onKeydown($event)', '(focusin)': 'onFocusin($event)' },
   template: `
-    <div role="toolbar" class="toolbar" [attr.aria-label]="label()">
+    <div role="toolbar" class="toolbar" [attr.aria-label]="label() ?? t('format.label')">
       @for (group of groups(); track $index; let first = $first) {
         @if (!first) {
           <span class="separator" role="separator" aria-orientation="vertical"></span>
@@ -80,7 +92,7 @@ export const COMPOSER_TOOLS: FormatTool[][] = [
             iconOnly
             class="tool"
             [attr.data-action]="tool.action"
-            [attr.aria-label]="tool.label"
+            [attr.aria-label]="name(tool)"
             [attr.title]="title(tool)"
             [attr.aria-pressed]="tool.toggle ? (pressed()[tool.action] ? 'true' : 'false') : null"
             [attr.tabindex]="isStop(tool) ? 0 : -1"
@@ -125,7 +137,8 @@ export const COMPOSER_TOOLS: FormatTool[][] = [
 })
 export class FormatToolbar {
   /** Accessible name of the toolbar. */
-  readonly label = input('Formato');
+  readonly label = input<string>();
+  protected readonly t = inject(UI_TEXT);
   readonly pressed = input<FormatState>({});
   /** The buttons, in groups (a separator between groups). Defaults to the composer's. */
   readonly tools = input<FormatTool[][]>(COMPOSER_TOOLS);
@@ -147,8 +160,13 @@ export class FormatToolbar {
     return (this.stop() ?? this.groups()[0]?.[0]?.action) === tool.action;
   }
 
+  /** The built-in buttons follow the language; a caller's own `tools` keep the label they came with. */
+  protected name(tool: FormatTool): string {
+    return tool.label === UI_TEXTS_ES.format[tool.action] ? this.t(`format.${tool.action}`) : tool.label;
+  }
+
   protected title(tool: FormatTool): string {
-    return tool.key ? `${tool.label} (${this.mod} + ${tool.key})` : tool.label;
+    return tool.key ? `${this.name(tool)} (${this.mod} + ${tool.key})` : this.name(tool);
   }
 
   protected onFocusin(event: FocusEvent): void {

@@ -1,8 +1,9 @@
-import { booleanAttribute, Component, input } from '@angular/core';
+import { booleanAttribute, Component, input, inject } from '@angular/core';
 import { MessageMention } from '@/shared';
 import { Badge, BadgeTone } from './badge';
 import { Icon } from './icon';
 import { MessageText } from './message-text';
+import { UI_TEXT, UiTextKey } from '../i18n/ui-i18n';
 
 type Urgency = 'ROUTINE' | 'IMPORTANT' | 'EMERGENCY';
 
@@ -12,10 +13,10 @@ const URGENCY_TONE: Record<Urgency, BadgeTone> = {
   EMERGENCY: 'danger',
 };
 
-const URGENCY_LABEL: Record<Urgency, string> = {
-  ROUTINE: '',
-  IMPORTANT: 'Importante',
-  EMERGENCY: 'Emergencia',
+const URGENCY_LABEL: Record<Urgency, UiTextKey | null> = {
+  ROUTINE: null,
+  IMPORTANT: 'message.important',
+  EMERGENCY: 'message.emergency',
 };
 
 @Component({
@@ -38,7 +39,7 @@ const URGENCY_LABEL: Record<Urgency, string> = {
                 @if (sentAt()) {
                   <span aria-hidden="true">·</span>
                 }
-                <span class="inline-flex items-center gap-0.5 text-success"><ui-icon name="check-check" /> Leído</span>
+                <span class="inline-flex items-center gap-0.5 text-success"><ui-icon name="check-check" /> {{ t('message.read') }}</span>
               }
             </p>
           }
@@ -80,6 +81,7 @@ const URGENCY_LABEL: Record<Urgency, string> = {
   `,
 })
 export class MessageBubble {
+  protected readonly t = inject(UI_TEXT);
   body = input.required<string>();
   /** ACA-003: the assignment keys of the body this reader may open, drawn as chips. */
   mentions = input<MessageMention[] | null | undefined>([]);
@@ -97,5 +99,8 @@ export class MessageBubble {
   read = input(false);
 
   urgencyTone = () => URGENCY_TONE[this.urgency()];
-  urgencyLabel = () => URGENCY_LABEL[this.urgency()];
+  urgencyLabel = () => {
+    const key = URGENCY_LABEL[this.urgency()];
+    return key ? this.t(key) : '';
+  };
 }

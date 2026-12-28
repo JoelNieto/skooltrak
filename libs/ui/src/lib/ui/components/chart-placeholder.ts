@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, inject } from '@angular/core';
 import { Icon } from './icon';
+import { UI_TEXT } from '../i18n/ui-i18n';
 
 export type ChartPlaceholderShape = 'bars' | 'line';
 
@@ -52,18 +53,19 @@ export type ChartPlaceholderShape = 'bars' | 'line';
       aria-hidden="true"
     >
       <ui-icon [name]="shape() === 'line' ? 'chart-line' : 'chart-column'" class="text-base" />
-      Gráfico por desarrollar
+      {{ t('chart.pending') }}
     </span>
     <p class="absolute inset-x-4 bottom-3 text-xs text-ink-muted" aria-hidden="true">
       <span class="font-medium text-ink">{{ kind() }}</span> · {{ description() }}
       @if (source()) {
-        · fuente: {{ source() }}
+        · {{ t('chart.source', { source: source() ?? '' }) }}
       }
     </p>
   `,
 })
 export class ChartPlaceholder {
   /** Chart type, e.g. "Histograma", "Línea". */
+  protected readonly t = inject(UI_TEXT);
   readonly kind = input.required<string>();
   /** What the chart will show. */
   readonly description = input.required<string>();
@@ -72,5 +74,7 @@ export class ChartPlaceholder {
   readonly shape = input<ChartPlaceholderShape>('bars');
 
   protected readonly bars = [22, 36, 58, 84, 100, 88, 60, 34];
-  protected readonly ariaLabel = computed(() => `Gráfico por desarrollar: ${this.kind()}. ${this.description()}`);
+  protected readonly ariaLabel = computed(() =>
+    this.t('chart.label', { kind: this.kind(), description: this.description() }),
+  );
 }

@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, inject } from '@angular/core';
 import { BreadcrumbItem, Breadcrumbs } from './breadcrumbs';
 import { Button } from './button';
 import { UiIconName } from '../icons/icons';
 import { Icon } from './icon';
 import { UiRowAction, UiRowActions } from './row-actions';
+import { UI_TEXT } from '../i18n/ui-i18n';
 
 /**
  * Top of a page: optional breadcrumb trail, title, subtitle, one primary action and an optional
@@ -43,7 +44,7 @@ import { UiRowAction, UiRowActions } from './row-actions';
           @if (hasSecondary()) {
             <ui-row-actions
               [actions]="secondaryActions()"
-              triggerText="Más acciones"
+              [triggerText]="t('rowActions.more')"
               (action)="menuAction.emit($event)"
             />
           }
@@ -77,6 +78,8 @@ export class PageHeader {
   secondaryActions = input<readonly UiRowAction[]>([]);
   /** The id of the chosen menu action (links navigate on their own). */
   menuAction = output<string>();
+
+  protected readonly t = inject(UI_TEXT);
 
   protected readonly hasSecondary = computed(() => this.secondaryActions().some((a) => !a.hidden));
   /** The trail without a last item that just repeats the title. */

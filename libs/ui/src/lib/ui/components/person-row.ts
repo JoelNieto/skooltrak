@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, inject } from '@angular/core';
 import { Badge } from './badge';
+import { UI_TEXT } from '../i18n/ui-i18n';
 
 /**
  * One row of a people list (COM-006 §7): an avatar, a name with an optional accessory, a subtitle,
@@ -60,9 +61,9 @@ import { Badge } from './badge';
         <span class="flex items-center gap-2">
           <span class="min-w-0 flex-1 truncate text-[13px]" [class.text-ink-muted]="unread() === 0" [class.text-ink-strong]="unread() > 0" [class.font-medium]="unread() > 0">{{ preview() }}</span>
           @if (unread() > 0) {
-            <span uiBadge tone="new" size="sm" class="shrink-0">{{ unread() }}<span class="sr-only"> sin leer</span></span>
+            <span uiBadge tone="new" size="sm" class="shrink-0">{{ unread() }}<span class="sr-only"> {{ t('message.unread') }}</span></span>
           } @else if (awaiting()) {
-            <span class="shrink-0 whitespace-nowrap text-xs font-semibold text-new-text">Por responder</span>
+            <span class="shrink-0 whitespace-nowrap text-xs font-semibold text-new-text">{{ t('message.awaiting') }}</span>
           }
         </span>
       }
@@ -71,6 +72,7 @@ import { Badge } from './badge';
 })
 export class PersonRow {
   /** Who the row is about: the counterpart's name. */
+  protected readonly t = inject(UI_TEXT);
   readonly name = input.required<string>();
   /** A line under the name (a subject). */
   readonly subtitle = input<string | null | undefined>();

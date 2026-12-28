@@ -1,4 +1,5 @@
 import { Directive, ElementRef, inject, input } from '@angular/core';
+import { UI_TEXT } from '../i18n/ui-i18n';
 
 export type SpinnerSize = 'xs' | 'sm' | 'md' | 'lg';
 
@@ -18,14 +19,15 @@ export type SpinnerSize = 'xs' | 'sm' | 'md' | 'lg';
     '[class.loading-sm]': "size() === 'sm'",
     '[class.loading-lg]': "size() === 'lg'",
     '[attr.role]': 'decorative() ? null : "status"',
-    '[attr.aria-label]': 'decorative() ? null : label()',
+    '[attr.aria-label]': 'decorative() ? null : (label() ?? t("common.loading"))',
     '[attr.aria-hidden]': 'decorative() || null',
   },
 })
 export class Spinner {
   readonly size = input<SpinnerSize>('md');
   /** What is loading, for screen readers. */
-  readonly label = input('Cargando');
+  readonly label = input<string>();
+  protected readonly t = inject(UI_TEXT);
 
   private readonly host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
   private insideControl: boolean | undefined;

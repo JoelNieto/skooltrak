@@ -1,3 +1,4 @@
+import { UI_LANGUAGE, UI_TEXT, UiTextFn } from '#/ui';
 import { DOCUMENT } from '@angular/common';
 import { computed, inject, Injectable, isDevMode, makeEnvironmentProviders, Service } from '@angular/core';
 import { provideTransloco, TranslocoLoader, TranslocoService } from '@jsverse/transloco';
@@ -33,6 +34,15 @@ export function provideI18n() {
       },
       loader: TranslationLoader,
     }),
+    // The shared components (`libs/ui`) write their texts and formats in the same language.
+    { provide: UI_LANGUAGE, useFactory: () => inject(I18n).language },
+    {
+      provide: UI_TEXT,
+      useFactory: (): UiTextFn => {
+        const i18n = inject(I18n);
+        return (key, params) => i18n.t(`ui.${key}`, params);
+      },
+    },
   ]);
 }
 

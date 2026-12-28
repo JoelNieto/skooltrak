@@ -13,6 +13,7 @@ import {
   Signal,
   signal,
 } from '@angular/core';
+import { UI_TEXT } from '../i18n/ui-i18n';
 
 /**
  * Form field primitives.
@@ -79,6 +80,7 @@ abstract class UiFieldBase implements UiFieldContext {
   /** Shows the required marker when there is no signal-forms field to read it from. */
   readonly required = input(false, { transform: booleanAttribute });
 
+  protected readonly t = inject(UI_TEXT);
   private readonly id = `ui-field-${nextFieldId++}`;
   readonly hintId = `${this.id}-hint`;
   readonly errorId = `${this.id}-error`;
@@ -99,7 +101,7 @@ abstract class UiFieldBase implements UiFieldContext {
       this.state()
         ?.errors()
         .find((e) => e.message)?.message ||
-      'Revisa este campo',
+      this.t('field.invalid'),
   );
 
   readonly isRequired = computed(() => this.required() || !!this.state()?.required());
@@ -148,7 +150,7 @@ const MESSAGE_STYLES = `
         @if (isRequired()) {
           <span class="ui-field-required" aria-hidden="true">*</span>
         } @else if (optional()) {
-          <span class="ui-field-optional">(opcional)</span>
+          <span class="ui-field-optional">{{ t('field.optional') }}</span>
         }
       </label>
     }

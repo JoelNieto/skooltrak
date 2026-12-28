@@ -1,8 +1,9 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, input, output, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { TableFilters, TableQuery } from '../services/table-query';
 import { UiInputGroup } from './field';
 import { Icon } from './icon';
+import { Formats, UI_TEXT } from '../i18n/ui-i18n';
 
 /**
  * The bar above a table: search, filters, and the page's main action.
@@ -26,7 +27,7 @@ import { Icon } from './icon';
  */
 @Component({
   selector: 'ui-table-toolbar',
-  host: { class: 'ui-table-toolbar', role: 'search', '[attr.aria-label]': 'label()' },
+  host: { class: 'ui-table-toolbar', role: 'search', '[attr.aria-label]': "label() ?? t('table.filters')" },
   template: `
     <div class="ui-table-toolbar-row">
       <div class="ui-table-toolbar-filters"><ng-content /></div>
@@ -36,7 +37,8 @@ import { Icon } from './icon';
   `,
 })
 export class UiTableToolbar {
-  readonly label = input('Filtros');
+  readonly label = input<string>();
+  protected readonly t = inject(UI_TEXT);
 }
 
 /** An active filter, removable: `<ui-filter-chip label="Estado: Activa" (remove)="…" />`. */
@@ -49,7 +51,7 @@ export class UiTableToolbar {
     <button
       type="button"
       class="ui-filter-chip-remove"
-      [attr.aria-label]="'Quitar filtro: ' + label()"
+      [attr.aria-label]="t('table.removeFilter', { label: label() })"
       (click)="remove.emit()"
     >
       <ui-icon name="x" />
@@ -59,6 +61,7 @@ export class UiTableToolbar {
 export class UiFilterChip {
   readonly label = input.required<string>();
   readonly remove = output<void>();
+  protected readonly t = inject(UI_TEXT);
 }
 
 /**
@@ -75,8 +78,8 @@ export class UiFilterChip {
       <ui-icon name="search" class="text-base text-ink-subtle" />
       <input
         type="search"
-        [placeholder]="placeholder()"
-        [attr.aria-label]="label() || placeholder()"
+        [placeholder]="placeholderText()"
+        [attr.aria-label]="label() || placeholderText()"
         [ngModel]="query().search()"
         (ngModelChange)="query().search.set($event)"
       />
@@ -85,8 +88,11 @@ export class UiFilterChip {
 })
 export class UiTableSearch {
   readonly query = input.required<TableQuery<TableFilters>>();
-  readonly placeholder = input('Buscar');
+  readonly placeholder = input<string>();
   readonly label = input<string>();
+
+  readonly #t = inject(UI_TEXT);
+  protected readonly placeholderText = computed(() => this.placeholder() ?? this.#t('common.search'));
 }
 
 /**
@@ -104,9 +110,10 @@ export class UiTableCount {
   readonly one = input.required<string>();
   readonly other = input.required<string>();
 
+  readonly #formats = inject(Formats);
   protected readonly text = computed(() => {
     const total = this.total();
     if (total == null) return '';
-    return `${total.toLocaleString('es')} ${total === 1 ? this.one() : this.other()}`;
+    return `${this.#formats.current().number(total)} ${total === 1 ? this.one() : this.other()}`;
   });
 }

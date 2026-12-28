@@ -1,5 +1,6 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, input, output, inject } from '@angular/core';
 import { Icon } from './icon';
+import { UI_TEXT } from '../i18n/ui-i18n';
 
 /** `open` shows the content; `done` is folded with its summary and *Cambiar*; `pending` and `disabled` are folded and empty. */
 export type StepState = 'open' | 'done' | 'pending' | 'disabled';
@@ -66,7 +67,7 @@ let nextStepId = 0;
         }
       </span>
       @if (state() === 'done' && !open()) {
-        <span class="shrink-0 text-sm font-semibold text-action" aria-hidden="true">Cambiar</span>
+        <span class="shrink-0 text-sm font-semibold text-action" aria-hidden="true">{{ t('step.change') }}</span>
       }
     </button>
     <div [id]="panelId" role="region" [attr.aria-labelledby]="headerId" class="px-4 pb-4" [hidden]="!open()">
@@ -75,6 +76,7 @@ let nextStepId = 0;
   `,
 })
 export class StepDisclosure {
+  protected readonly t = inject(UI_TEXT);
   readonly number = input.required<number>();
   readonly title = input.required<string>();
   readonly state = input<StepState>('pending');
@@ -89,5 +91,7 @@ export class StepDisclosure {
   protected readonly open = computed(() => this.state() === 'open');
   protected readonly folded = computed(() => this.state() === 'done' && !!this.summary());
   /** "¿A quién?: Tomás Rivas. Cambiar" when done and folded; otherwise the visible text is the name. */
-  protected readonly name = computed(() => (this.folded() ? `${this.title()}: ${this.summary()}. Cambiar` : null));
+  protected readonly name = computed(() =>
+    this.folded() ? this.t('step.changeLabel', { title: this.title(), summary: this.summary() ?? '' }) : null,
+  );
 }

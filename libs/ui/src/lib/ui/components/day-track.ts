@@ -1,4 +1,14 @@
-import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input } from '@angular/core';
+import {
+  afterRenderEffect,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  input,
+} from '@angular/core';
+import { Formats, UI_TEXT } from '../i18n/ui-i18n';
 
 /**
  * How a block stands: `done` has started and nothing is missing, `missed` has started with classes
@@ -70,7 +80,7 @@ function labelOf(block: DayTrackBlock): Pick<Piece, 'short' | 'text'> {
   };
 }
 /** `09:40` → `9:40`. */
-const clock = (time: string) => `${Number(time.slice(0, 2))}:${time.slice(3, 5)}`;
+const compactClock = (time: string) => `${Number(time.slice(0, 2))}:${time.slice(3, 5)}`;
 
 /**
  * The school day as one pill track: a segment per block, sized by its minutes, with gaps where no
@@ -106,7 +116,7 @@ const clock = (time: string) => `${Number(time.slice(0, 2))}:${time.slice(3, 5)}
               @if (!compact()) {
                 <span
                   class="type-caption type-num absolute bottom-full left-1/2 mb-1 hidden -translate-x-1/2 font-semibold whitespace-nowrap text-ink-strong @2xl:block"
-                  >Ahora {{ pos.label }}</span
+                  >{{ t('dayTrack.now', { time: pos.label }) }}</span
                 >
               }
             </span>
@@ -140,7 +150,7 @@ const clock = (time: string) => `${Number(time.slice(0, 2))}:${time.slice(3, 5)}
                 </span>
                 @if (block.missedCount) {
                   <span class="type-caption rounded-full bg-warning/20 px-2 font-semibold whitespace-nowrap text-ink-strong">
-                    {{ block.missedText ?? block.missedCount + ' sin tomar' }}
+                    {{ block.missedText ?? t('dayTrack.notTaken', { count: block.missedCount }) }}
                   </span>
                 }
               }
@@ -156,7 +166,7 @@ const clock = (time: string) => `${Number(time.slice(0, 2))}:${time.slice(3, 5)}
       }
     </div>
 
-    <ol class="sr-only" aria-label="Bloques de la jornada">
+    <ol class="sr-only" [attr.aria-label]="t('dayTrack.blocks')">
       @for (line of descriptions(); track $index) {
         <li>{{ line }}</li>
       }
@@ -165,6 +175,8 @@ const clock = (time: string) => `${Number(time.slice(0, 2))}:${time.slice(3, 5)}
 })
 export class DayTrack {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  protected readonly t = inject(UI_TEXT);
+  private readonly formats = inject(Formats);
 
   constructor() {
     afterRenderEffect({
@@ -198,6 +210,15 @@ export class DayTrack {
   /** Only the first and last time under the track, whatever the width. */
   readonly compact = input(false);
 
+  /** Spanish keeps the compact 24-hour "13:00" of the track; English writes "1:00 PM". */
+  private clock(time: string): string {
+    return this.formats.language() === 'es' ? compactClock(time) : this.formats.current().clock(time);
+  }
+
+  private timeRange(block: DayTrackBlock): string {
+    return this.t('dayTrack.range', { start: this.clock(block.start), end: this.clock(block.end) });
+  }
+
   private readonly sorted = computed(() =>
     [...this.blocks()]
       .filter((b) => minutesOf(b.end) > minutesOf(b.start))
@@ -225,7 +246,7 @@ export class DayTrack {
         grow: end - start,
         block,
         fill: FILL[block.kind][block.status],
-        title: `${block.label ?? ''}${block.label ? ', ' : ''}${clock(block.start)} a ${clock(block.end)}${block.status === 'free' && block.kind === 'class' ? ', libre' : ''}`,
+        title: `${block.label ?? ''}${block.label ? ', ' : ''}${this.timeRange(block)}${block.status === 'free' && block.kind === 'class' ? `, ${this.t('dayTrack.free')}` : ''}`,
         ...labelOf(block),
       });
       cursor = end;
@@ -239,7 +260,9 @@ export class DayTrack {
     if (!range || now === null || now === undefined) return null;
     const minutes = typeof now === 'number' ? now : minutesOf(now);
     if (minutes < range.start || minutes > range.end) return null;
-    const label = typeof now === 'number' ? `${Math.floor(now / 60)}:${String(now % 60).padStart(2, '0')}` : clock(now);
+    const label = this.clock(
+      typeof now === 'number' ? `${String(Math.floor(now / 60)).padStart(2, '0')}:${String(now % 60).padStart(2, '0')}` : now,
+    );
     return { percent: ((minutes - range.start) / (range.end - range.start)) * 100, label };
   });
 
@@ -247,26 +270,26 @@ export class DayTrack {
     const blocks = this.sorted();
     if (!blocks.length) return null;
     const last = blocks.reduce((a, b) => (minutesOf(b.end) > minutesOf(a.end) ? b : a));
-    return { first: clock(blocks[0].start), last: clock(last.end) };
+    return { first: this.clock(blocks[0].start), last: this.clock(last.end) };
   });
 
   protected readonly descriptions = computed(() => {
     const now = this.now();
     const minutes = now === null || now === undefined ? null : typeof now === 'number' ? now : minutesOf(now);
     return this.sorted().map((b) => {
-      const name = b.label ?? (b.kind === 'break' ? 'Descanso' : 'Bloque');
-      const head = `${name}, ${b.caption && b.status !== 'free' ? `${b.caption}, ` : ''}${clock(b.start)} a ${clock(b.end)}`;
+      const name = b.label ?? this.t(b.kind === 'break' ? 'dayTrack.break' : 'dayTrack.block');
+      const head = `${name}, ${b.caption && b.status !== 'free' ? `${b.caption}, ` : ''}${this.timeRange(b)}`;
       if (b.kind === 'break') return head;
-      if (b.status === 'free') return `${head}, libre`;
+      if (b.status === 'free') return `${head}, ${this.t('dayTrack.free')}`;
       const live = minutes !== null && minutes >= minutesOf(b.start) && minutes < minutesOf(b.end);
-      if (b.status === 'now') return `${head}, en curso`;
+      if (b.status === 'now') return `${head}, ${this.t('dayTrack.inProgress')}`;
       const state =
         b.status === 'future' || b.status === 'upcoming'
-          ? 'por empezar'
+          ? this.t('dayTrack.upcoming')
           : b.missedCount
-            ? `${b.missedCount} ${b.missedCount === 1 ? 'clase sin asistencia' : 'clases sin asistencia'}`
-            : 'con asistencia';
-      return `${head}, ${live ? 'en curso, ' : ''}${state}`;
+            ? this.t(b.missedCount === 1 ? 'dayTrack.missedOne' : 'dayTrack.missedMany', { count: b.missedCount })
+            : this.t('dayTrack.taken');
+      return `${head}, ${live ? `${this.t('dayTrack.inProgress')}, ` : ''}${state}`;
     });
   });
 }

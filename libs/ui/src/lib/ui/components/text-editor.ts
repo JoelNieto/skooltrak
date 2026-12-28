@@ -1,4 +1,14 @@
-import { Component, effect, forwardRef, input, OnDestroy, signal, ViewEncapsulation } from '@angular/core';
+import {
+  Component,
+  effect,
+  forwardRef,
+  input,
+  OnDestroy,
+  signal,
+  ViewEncapsulation,
+  inject,
+  computed,
+} from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { Editor } from '@tiptap/core';
 import Highlight from '@tiptap/extension-highlight';
@@ -11,6 +21,7 @@ import { Placeholder } from '@tiptap/extensions';
 import StarterKit from '@tiptap/starter-kit';
 import { TiptapEditorDirective } from 'ngx-tiptap';
 import { EditorMenu } from './editor-menu';
+import { UI_TEXT } from '../i18n/ui-i18n';
 
 @Component({
   selector: 'lib-text-editor',
@@ -165,7 +176,9 @@ export class TextEditor implements ControlValueAccessor, OnDestroy {
   /** Draws the box (border, radius, focus ring) around the toolbar and the text. */
   bordered = input<boolean>();
   /** Shown while the text is empty. */
-  placeholder = input('Escribe algo...');
+  placeholder = input<string>();
+  readonly #t = inject(UI_TEXT);
+  private readonly placeholderText = computed(() => this.placeholder() ?? this.#t('editor.placeholder'));
   protected readonly disabled = signal(false);
 
   private onChange: (value: string) => void = () => undefined;
@@ -179,7 +192,7 @@ export class TextEditor implements ControlValueAccessor, OnDestroy {
         types: ['heading', 'paragraph'],
       }),
       Placeholder.configure({
-        placeholder: () => this.placeholder(),
+        placeholder: () => this.placeholderText(),
       }),
       Highlight,
       Table.configure({
@@ -203,7 +216,7 @@ export class TextEditor implements ControlValueAccessor, OnDestroy {
   constructor() {
     // A changed placeholder only shows once the decorations are recomputed.
     effect(() => {
-      this.placeholder();
+      this.placeholderText();
       if (!this.editor.isDestroyed) this.editor.view.dispatch(this.editor.state.tr);
     });
   }

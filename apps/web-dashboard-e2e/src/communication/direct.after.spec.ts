@@ -260,8 +260,18 @@ test.describe('Teacher preferences', () => {
 });
 
 test('a teacher cannot write to parents outside their courses and groups @BR-COM-003.8', async ({ request }) => {
-  const teacher = await bearer(request, 'otherTeacher');
-  // `otherTeacher` teaches the 8° course; Beto is in 7°.
-  const recipients = (await (await request.get(`${API}/direct/recipients?q=Beto`, { headers: teacher })).json()) as unknown[];
-  expect(recipients).toEqual([]);
+  const teacher = await bearer(request, 'teacher');
+  const otherTeacher = await bearer(request, 'otherTeacher');
+  // `otherTeacher` teaches the 8° course; Ana is in 7° and no spec enrols her there (Beto is, for a
+  // while, by `course-roster-admin.after`, which runs alongside this file).
+  const ana = data.relatedStudents[0];
+  const search = async (headers: { Authorization: string }) => {
+    const res = await request.get(`${API}/direct/recipients`, { headers, params: { q: ana } });
+    expect(res.ok()).toBeTruthy();
+    return (await res.json()) as { student: { name: string }; parents: { name: string }[] }[];
+  };
+  // Ana has a guardian with an account: her course teacher finds them, so the empty result below means something.
+  const own = (await search(teacher)).find((r) => r.student.name === `${ana} E2E`);
+  expect(own?.parents.map((p) => p.name)).toContain(parentName);
+  expect(await search(otherTeacher)).toEqual([]);
 });

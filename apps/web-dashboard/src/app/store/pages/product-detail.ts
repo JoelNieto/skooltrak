@@ -7,7 +7,7 @@ import { map } from 'rxjs';
 import { BuyingFor } from '../buying-for.service';
 import { CartService } from '../cart.service';
 import { StoreApiService } from '../store-api.service';
-import { eventText, formatMoney, isDigitalProduct, isEventEnded, LOW_STOCK_MAX } from '../store-format';
+import { eventText, formatMoney, isDigitalProduct, isEventEnded, lowStockNote } from '../store-format';
 import { StoreProductPhoto } from '../store-product-photo';
 import { Storefront } from '../storefront.service';
 
@@ -170,8 +170,7 @@ export default class ProductDetail {
   /** BR .18: *Quedan {n} en talla {t}.* only when the chosen size has 1 to 5 units. */
   protected readonly lowNote = computed(() => {
     const v = this.selectedVariant();
-    if (!v || v.stock < 1 || v.stock > LOW_STOCK_MAX) return null;
-    return this.digital() ? `Quedan ${v.stock} entradas.` : `Quedan ${v.stock} en talla ${v.label}.`;
+    return v ? lowStockNote(v.stock, v.label, this.digital()) : null;
   });
   /** STO-001-S10: an event ticket: no size picker, the event's date, and *Evento finalizado* once it has passed. */
   protected readonly digital = computed(() => isDigitalProduct(this.product.value()));

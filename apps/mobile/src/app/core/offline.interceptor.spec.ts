@@ -52,6 +52,38 @@ describe('offlineInterceptor', () => {
     }
   });
 
+  it('@FR-STO-001.23 keeps the store’s reads and the guardian’s orders, never the back office or the cart', () => {
+    for (const url of [
+      '/api/v1/store/public/schools',
+      '/api/v1/store/public/schools/by-slug/colegio-e2e',
+      '/api/v1/store/public/categories',
+      '/api/v1/store/public/products',
+      '/api/v1/store/public/products/p1',
+      '/api/v1/store/orders',
+      '/api/v1/store/orders/o1',
+    ]) {
+      expect(readableOffline(url), url).toBe(true);
+    }
+    for (const url of [
+      '/api/v1/store/admin/orders',
+      '/api/v1/store/manage/schools',
+      '/api/v1/store/cart',
+      '/api/v1/store/checkout/options',
+      '/api/v1/store/orders/o1/cancel',
+    ]) {
+      expect(readableOffline(url), url).toBe(false);
+    }
+  });
+
+  it('@FR-STO-001.19 serves an order opened earlier, with its pickup code, without a connection', async () => {
+    const first = firstValueFrom(http.get('/api/v1/store/orders/o4'));
+    ctl.expectOne('/api/v1/store/orders/o4').flush({ id: 'o4', pickupCode: '2290' });
+    await first;
+    const offline = firstValueFrom(http.get('/api/v1/store/orders/o4'));
+    noConnection('/api/v1/store/orders/o4');
+    expect(await offline).toEqual({ id: 'o4', pickupCode: '2290' });
+  });
+
   it('@FR-MOB-003.11 shows the kept copy without a connection, and says how old it is', async () => {
     const first = firstValueFrom(http.get('/api/v1/groups-schedules/mine', { params: { studentId: 'S1' } }));
     ctl.expectOne((r) => r.url === '/api/v1/groups-schedules/mine').flush({ slots: [1] });

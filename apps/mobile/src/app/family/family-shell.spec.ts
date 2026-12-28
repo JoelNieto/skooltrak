@@ -6,6 +6,12 @@ describe('a conversation fills the screen (FR-MOB-003.18)', () => {
     expect(isFullScreen('/messages/channels/c1?org=o')).toBe(true);
   });
 
+  it('@FR-STO-001.23 hides the tabs on a store product, not on the store or an order', () => {
+    expect(isFullScreen('/store/colegio-e2e/products/p1')).toBe(true);
+    expect(isFullScreen('/store/colegio-e2e')).toBe(false);
+    expect(isFullScreen('/store/colegio-e2e/orders/o1')).toBe(false);
+  });
+
   it('@BR-COM-006.7 the retired composer address is no longer full screen: it redirects to Mensajes', () => {
     expect(isFullScreen('/messages/new?forChild=ana&toTeacher=tomas')).toBe(false);
     expect(isFullScreen('/messages/new')).toBe(false);

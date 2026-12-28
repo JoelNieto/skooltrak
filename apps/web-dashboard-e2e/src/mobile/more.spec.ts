@@ -21,7 +21,8 @@ test('Más opens Tareas and Horario on Inicio’s child, and Notificaciones @FR-
   };
   await openMas();
   const menu = page.getByRole('navigation', { name: 'Pantallas' });
-  await expect(menu.getByRole('link')).toHaveText([/Tareas/, /Horario de clases/, /Notificaciones/]);
+  // STO-001-S11 adds a Tienda row while a child's school has a store, which other specs switch off and on.
+  await expect(menu.locator('a:not([data-testid="store-link"])')).toHaveText([/Tareas/, /Horario de clases/, /Notificaciones/]);
   await expect(page.getByTestId('account')).toContainText(personas.parent.email);
 
   await menu.getByRole('link', { name: 'Tareas' }).click();

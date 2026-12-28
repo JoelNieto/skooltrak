@@ -12,9 +12,9 @@ import { Unread } from '../core/unread';
 import { PullToRefresh } from './pull-to-refresh';
 import { BadgePop, BadgePulse } from './badge-pop';
 
-/** A direct conversation or a channel opened from Mensajes (not a course's Canal). */
+/** A direct conversation or a channel opened from Mensajes (not a course's Canal), or a store product (STO-001-S11). */
 export function isFullScreen(url: string): boolean {
-  return /^\/messages\/(direct|channels)\/[^/?#]+/.test(url);
+  return /^\/(messages\/(direct|channels)|store\/[^/?#]+\/products)\/[^/?#]+/.test(url);
 }
 
 /**
@@ -187,7 +187,7 @@ export class FamilyShell {
     ),
     { initialValue: this.#router.url },
   );
-  /** FR-MOB-003.18: a conversation or channel opened from Mensajes fills the screen, without the tabs. */
+  /** FR-MOB-003.18: a conversation or channel (and a store product) fills the screen, without the tabs. */
   protected readonly fullScreen = computed(() => isFullScreen(this.#url()));
   readonly #notifications = inject(NotificationCount);
   protected readonly connectivity = inject(Connectivity);

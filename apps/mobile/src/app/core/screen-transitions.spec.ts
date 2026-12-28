@@ -14,6 +14,8 @@ describe('navKind (FR-MOB-001.17)', () => {
     // An in-app link to a shallower screen of the same tab.
     expect(navKind('/courses/ana/c-math/assignments/a-1', '/courses/ana/c-math', 'imperative')).toBe('back');
     expect(navKind('/courses/ana/c-math', '/courses', 'imperative')).toBe('back');
+    // STO-001-S11: the store belongs to Más, where it is opened from.
+    expect(navKind('/store/colegio-e2e', '/account', 'imperative')).toBe('back');
     expect(navKind('/notifications', '/home', 'imperative')).toBe('back');
   });
 

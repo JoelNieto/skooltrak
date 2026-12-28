@@ -1,3 +1,5 @@
+import { formatMoney } from './store-format';
+
 /**
  * The guardian's home (HOM-001 FR .18–.23): response shapes of `GET /api/v1/home/parent/*` and the
  * Spanish labels and formatting both clients show, so the web parent home and the mobile Inicio
@@ -160,10 +162,6 @@ export function workDueLabel(item: Pick<HomeWorkItem, 'status' | 'dueAt'>): stri
     new Date(item.dueAt),
   );
   return item.status === 'VENCIDA' ? `venció ${when}` : `vence ${when}`;
-}
-
-export function formatMoney(amount: number, currency: string): string {
-  return new Intl.NumberFormat('es-MX', { style: 'currency', currency }).format(amount);
 }
 
 const percent = new Intl.NumberFormat('es', { style: 'percent', maximumFractionDigits: 0 });

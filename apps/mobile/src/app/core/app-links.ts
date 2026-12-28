@@ -44,6 +44,15 @@ export function resolveAppLink(link: string): ResolvedLink | null {
     const child = url.searchParams.get('child');
     return { route: ['/tareas'], organizationId: null, ...(child ? { queryParams: { child } } : {}) };
   }
+  // STO-001-S11: a school's store and one of its orders. `/store/manage…` is the back office, not a store.
+  const store = /^\/store\/(?!manage(?:\/|$))([^/]+)(?:\/orders\/([^/]+))?$/.exec(url.pathname);
+  if (store) {
+    const [, slug, orderId] = store;
+    return {
+      route: ['/store', decodeURIComponent(slug), ...(orderId ? ['orders', decodeURIComponent(orderId)] : [])],
+      organizationId: url.searchParams.get(ORG_PARAM),
+    };
+  }
   for (const { pattern, route } of ROUTES) {
     const match = pattern.exec(url.pathname);
     if (match) {

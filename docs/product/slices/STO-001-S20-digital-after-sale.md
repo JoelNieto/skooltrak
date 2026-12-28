@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.10 (the *Digital* filter on the board) · FR-STO-001.22 (codes by email) · BR-STO-001.10 (cancelling a ticket order) · BR-STO-001.17 (voided codes) |
-| **Status** | In review |
+| **Status** | Done |
 | **Branch** | `feat/STO-001-S20-digital-after-sale` |
 | **Estimate** | 3 days |
 
@@ -122,6 +122,6 @@ Unit tests cover the rest:
 - The mobile store (S11, S12).
 
 ## Done checklist
-- [ ] Acceptance criteria pass (unit tests green; the e2e spec `store-digital-cancel.after.spec.ts` not yet run)
+- [x] Acceptance criteria pass (e2e `store-digital-cancel.after.spec.ts`: 6 passed on 2026-12-27)
 - [x] Cross-tenant / wrong-role access refused (test)
 - [x] FRD slice table + `capabilities.md` updated

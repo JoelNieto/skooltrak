@@ -120,10 +120,13 @@ test.describe('Period lock @FR-ASM-002.1 @FR-ASM-002.2 @FR-ASM-002.3', () => {
     expect(review.canEdit).toBe(false);
     expect(review.periods.find((p) => p.id === reviewId)?.state).toBe('IN_REVIEW');
     const ana = review.rows[0];
-    // The column already has a blank cell per student: send its real `updatedAt`, so only the lock can refuse the save.
-    const before = ana.cells[0];
-    expect(before.score).toBeNull();
-    const cell = { gradeId: columnId, studentId: ana.student.id, score: 4, updatedAt: before.updatedAt };
+    // A new column already has an empty row per enrolled student (with its `updatedAt`): send the real
+    // one, so only the lock can refuse the save.
+    const anaCell = (b: Book) => b.rows.find((r) => r.student.id === ana.student.id)?.cells.find((c) => c.gradeId === columnId);
+    const before = anaCell(review);
+    expect(before).toBeTruthy();
+    expect(before?.score).toBeNull();
+    const cell = { gradeId: columnId, studentId: ana.student.id, score: 4, updatedAt: before?.updatedAt };
 
     const attempts = {
       cells: await request.put(`/api/v1/gradebook/${id}/cells`, { headers: teacher, data: { periodId: reviewId, cells: [cell] } }),
@@ -144,10 +147,11 @@ test.describe('Period lock @FR-ASM-002.1 @FR-ASM-002.2 @FR-ASM-002.3', () => {
       expect(((await res.json()) as { message: string }).message, name).toBe(LOCKED);
     }
 
-    // Nothing was saved.
+    // Nothing was saved: the student's cell is as it was before the attempts.
     const after = await book(request, admin, id, reviewId);
     expect(after.buckets.flatMap((b) => b.columns).map((c) => c.title)).toEqual([COLUMN]);
-    expect(after.rows[0].cells[0]).toEqual(before);
+    expect(anaCell(after)).toEqual(before);
+    expect(anaCell(after)).toHaveProperty('score', null);
 
     // A teacher of another course gets 403, not 409.
     const other = await bearerFor(request, personas.otherTeacher.email);

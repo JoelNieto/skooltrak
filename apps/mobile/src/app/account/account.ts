@@ -1,24 +1,30 @@
 import { Button } from '#/ui/button';
 import { Icon } from '#/ui/icon';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { CapacitorUpdater } from '@capgo/capacitor-updater';
+import { catchError, of } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { versionText } from '../core/app-version';
 import { displayNameOf } from '../core/mobile-access';
 import { MySchools } from '../core/my-schools';
 import { NotificationCount } from '../core/notification-count';
+import { refreshable } from '../core/screen-refresh';
 import { ALL_CHILDREN } from '../home/home-selection';
 import { Push } from '../core/push';
 import { Session } from '../core/session';
 import { BadgePop } from '../family/badge-pop';
+import { StoreApi } from '../store/store-api';
+import { storeRows } from '../store/store-views';
 
 /**
  * Account screen (FRD §7): name, email, version (with the live update it runs) and sign-out (FR-MOB-001.4),
  * and *Eliminar mi cuenta* (FR-MOB-001.11, MOB-001-S04). Más is also the family's menu (FR-MOB-003.21):
- * Tareas, Horario de clases and Notificaciones above the account.
+ * Tareas, Horario de clases and Notificaciones above the account, with a *Tienda* row per store of a
+ * child's school (STO-001-S11).
  */
 @Component({
   selector: 'mob-account',
@@ -39,6 +45,14 @@ import { BadgePop } from '../family/badge-pop';
           <span>Horario de clases</span>
           <ui-icon name="chevron-right" class="chev" />
         </a>
+        <!-- FR-STO-001.23: one row per store of a child's school. -->
+        @for (row of storeRows(); track row.slug) {
+          <a class="inset-item shortcut" [routerLink]="['/store', row.slug]" data-testid="store-link">
+            <ui-icon name="store" />
+            <span>{{ row.label }}</span>
+            <ui-icon name="chevron-right" class="chev" />
+          </a>
+        }
         <a
           class="inset-item shortcut"
           routerLink="/notifications"
@@ -210,6 +224,7 @@ import { BadgePop } from '../family/badge-pop';
 })
 export class Account {
   readonly #session = inject(Session);
+  readonly #store = inject(StoreApi);
   protected readonly schools = inject(MySchools);
   protected readonly push = inject(Push);
   protected readonly notifications = inject(NotificationCount);
@@ -223,6 +238,15 @@ export class Account {
     return child ? { child } : {};
   });
 
+  /** The organization's stores; a failed read only means no row. */
+  protected readonly stores = rxResource({
+    params: () => this.schools.active()?.organizationId,
+    stream: () => this.#store.schools().pipe(catchError(() => of([]))),
+  });
+  protected readonly storeRows = computed(() =>
+    storeRows(this.stores.value() ?? [], this.schools.schools(), this.schools.active()?.organizationId),
+  );
+
   protected readonly name = computed(() => {
     const user = this.#session.user();
     return user ? displayNameOf(user) : '';
@@ -232,6 +256,7 @@ export class Account {
   protected readonly signingOut = signal(false);
 
   constructor() {
+    refreshable(this.stores);
     if (Capacitor.isNativePlatform()) {
       // MOB-001-S03: with the live update the phone runs, if any (the store version doesn't change).
       void Promise.all([App.getInfo(), CapacitorUpdater.current().catch(() => null)]).then(([info, current]) =>

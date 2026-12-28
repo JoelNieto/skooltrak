@@ -413,14 +413,13 @@ export interface SaveErrors {
 }
 
 const GENERIC_ERROR = 'Error al guardar el docente';
-export const EMPLOYEE_CODE_IN_USE = 'Ese código ya está en uso.';
 
-/** Maps a failed save onto the form: a taken employee code (409) belongs to its field (BR .3); anything else is a message. */
+/** Maps a failed save onto the form: a taken employee code (`code`) belongs to its field (BR .3); anything else is a message. */
 export function mapSaveError(error: unknown): SaveErrors {
-  const response = error as { status?: number; error?: { message?: string | string[] } } | null;
+  const response = error as { error?: { message?: string | string[]; code?: string } } | null;
   const body = response?.error?.message;
   const text = Array.isArray(body) ? body.join('. ') : body;
-  if (response?.status === 409 && text === EMPLOYEE_CODE_IN_USE) return { fields: { employeeCode: text }, message: null };
+  if (response?.error?.code === 'EMPLOYEE_CODE_IN_USE' && text) return { fields: { employeeCode: text }, message: null };
   return { fields: {}, message: text || (error instanceof Error ? error.message : null) || GENERIC_ERROR };
 }
 

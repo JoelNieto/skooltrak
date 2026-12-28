@@ -47,7 +47,7 @@ describe('error catalog', () => {
   });
 
   it('writes the values into the text', () => {
-    expect(errorText('validation.max', { field: 'price', max: 10 }, 'en')).toBe('price must not be greater than 10');
+    expect(errorText('validation.max', { field: 'price', max: 10 }, 'en')).toBe('price can\'t be greater than 10');
     expect(errorText('validation.max', { field: 'price', max: 10 })).toBe('price no puede ser mayor que 10');
   });
 
@@ -187,9 +187,9 @@ describe('validation messages', () => {
       'lines.0.quantity no puede ser menor que 1',
     ]);
     expect(en).toHaveLength(es.length);
-    expect(en).toContain('each value in tags must be a string');
-    expect(en).toContain('lines.0.quantity must not be less than 1');
-    expect(en).toContain('one must contain at least 1 element');
+    expect(en).toContain('each value in tags must be text');
+    expect(en).toContain('lines.0.quantity can\'t be less than 1');
+    expect(en).toContain('one must have at least 1 item');
   });
 
   it('gives one message per message of the plain Nest pipe, in the same order', async () => {
@@ -208,7 +208,7 @@ describe('validation messages', () => {
     const { es, en } = await rejected(Line, { quantity: 1, card: '4111' }, pipe);
 
     expect(es).toEqual(['El campo card no está permitido']);
-    expect(en).toEqual(['property card should not exist']);
+    expect(en).toEqual(['The field card isn\'t allowed']);
   });
 
   it('keeps a DTO message that has no key yet, in both languages', async () => {

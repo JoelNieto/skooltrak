@@ -6,6 +6,7 @@ import { form, FormField, maxLength, required } from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import Store from '../core/store';
+import { apiErrorMessage } from '../core/api-error-message';
 
 @Component({
   selector: 'app-school-acknowledgment',
@@ -232,8 +233,7 @@ export default class SchoolAcknowledgment {
         this.toasts.showSuccess('Escuela creada exitosamente');
         this.router.navigate(['/onboarding/setup']);
       } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : 'Error al crear la escuela';
-        this.toasts.showError(msg);
+        this.toasts.showError(apiErrorMessage(err, 'Error al crear la escuela'));
       } finally {
         this.saving.set(false);
       }

@@ -1,8 +1,10 @@
 import { Alert, BrandLogo, Button, Card, CardBody, Icon, Spinner } from '#/ui';
 import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { I18n } from '../core/i18n/i18n';
 import Auth from './auth';
 import { authClient } from './auth-client';
+import { betterAuthErrorKey } from './better-auth-error';
 
 @Component({
   selector: 'app-accept-invitation',
@@ -65,6 +67,7 @@ export default class AcceptInvitationComponent {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private auth = inject(Auth);
+  private i18n = inject(I18n);
 
   loading = signal(true);
   error = signal<string | null>(null);
@@ -100,15 +103,15 @@ export default class AcceptInvitationComponent {
       });
 
       if (error) {
-        this.error.set(error.message || 'No se pudo aceptar la invitación.');
+        this.error.set(this.i18n.t(betterAuthErrorKey(error.code, 'betterAuth.acceptFailed')));
         this.loading.set(false);
         return;
       }
 
       this.success.set(true);
       this.organizationName.set((data as any)?.organization?.name || 'la organización');
-    } catch (err: any) {
-      this.error.set(err.message || 'No se pudo aceptar la invitación.');
+    } catch {
+      this.error.set(this.i18n.t('betterAuth.acceptFailed'));
     } finally {
       this.loading.set(false);
     }

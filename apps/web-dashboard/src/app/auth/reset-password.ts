@@ -4,6 +4,7 @@ import { Component, inject, signal } from '@angular/core';
 import { form, FormField, minLength, required, validate } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import Auth from './auth';
+import { apiErrorMessage } from '../core/api-error-message';
 
 @Component({
   selector: 'app-reset-password',
@@ -197,7 +198,7 @@ export default class ResetPasswordComponent {
       },
       error: (err) => {
         this.resending.set(false);
-        this.toasts.showError(err.message || 'Error al reenviar invitación');
+        this.toasts.showError(apiErrorMessage(err, 'Error al reenviar invitación'));
       },
     });
   }

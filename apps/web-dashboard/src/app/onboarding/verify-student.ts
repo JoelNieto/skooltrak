@@ -4,6 +4,7 @@ import { afterRenderEffect, Component, inject, signal } from '@angular/core';
 import { form, FormField, required } from '@angular/forms/signals';
 import { ActivatedRoute, Router } from '@angular/router';
 import Auth from '../auth/auth';
+import { apiErrorMessage } from '../core/api-error-message';
 
 @Component({
   selector: 'app-verify-student',
@@ -122,7 +123,7 @@ export default class VerifyStudent {
     this.loading.set(true);
     this.errorMessage.set('');
 
-    const documentId = this.form.documentId();
+    const documentId = this.form.documentId().value();
 
     this.http
       .post<{ status: string; message?: string }>('/api/v1/auth/request-join-school', {
@@ -144,7 +145,7 @@ export default class VerifyStudent {
         },
         error: (err) => {
           this.loading.set(false);
-          this.errorMessage.set(err.message || 'Error al verificar el documento');
+          this.errorMessage.set(apiErrorMessage(err, 'Error al verificar el documento'));
         },
       });
   }

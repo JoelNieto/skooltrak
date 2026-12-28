@@ -30,11 +30,25 @@ describe('apiInterceptor', () => {
     req.flush({});
   });
 
+  it('@FR-LOC-001.9 @BR-LOC-001.11 asks the API for Spanish, signed in or not', () => {
+    http.post('/api/auth/sign-in/email', {}).subscribe();
+    const signedOut = backend.expectOne('/api/auth/sign-in/email');
+    expect(signedOut.request.headers.get('Accept-Language')).toBe('es');
+    signedOut.flush({});
+
+    token.value.set('tok-123');
+    http.get('/api/v1/auth/me').subscribe();
+    const signedIn = backend.expectOne('/api/v1/auth/me');
+    expect(signedIn.request.headers.get('Accept-Language')).toBe('es');
+    signedIn.flush({});
+  });
+
   it('leaves requests outside the API alone', () => {
     token.value.set('tok-123');
     http.get('/brand/logo.svg', { responseType: 'text' }).subscribe();
     const req = backend.expectOne('/brand/logo.svg');
     expect(req.request.headers.has('Authorization')).toBe(false);
+    expect(req.request.headers.has('Accept-Language')).toBe(false);
     req.flush('');
   });
 

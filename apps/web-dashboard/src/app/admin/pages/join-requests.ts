@@ -3,6 +3,7 @@ import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { AdminCounts } from '../admin-counts';
+import { apiErrorMessage } from '../../core/api-error-message';
 
 type JoinRequestRow = {
   id: string;
@@ -146,7 +147,7 @@ export default class JoinRequests {
       },
       error: (err) => {
         this.loading.set(false);
-        this.toasts.showError(err.message || 'Error al cargar solicitudes');
+        this.toasts.showError(apiErrorMessage(err, 'Error al cargar solicitudes'));
       },
     });
   }
@@ -171,7 +172,7 @@ export default class JoinRequests {
       },
       error: (err) => {
         this.processing.set(false);
-        this.toasts.showError(err.message || 'Error al procesar la solicitud');
+        this.toasts.showError(apiErrorMessage(err, 'Error al procesar la solicitud'));
       },
     });
   }

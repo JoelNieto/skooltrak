@@ -10,6 +10,7 @@ import DegreesStep from './steps/degrees';
 import GroupsStep from './steps/groups';
 import SchoolBasicsStep from './steps/school-basics';
 import StudyPlansStep from './steps/study-plans';
+import { apiErrorMessage } from '../core/api-error-message';
 
 export type CreatedEntity = {
   id: string;
@@ -182,7 +183,7 @@ export default class SetupWizard {
       },
       error: (err) => {
         this.completing.set(false);
-        this.toasts.showError(err.message || 'Error al completar la configuración');
+        this.toasts.showError(apiErrorMessage(err, 'Error al completar la configuración'));
       },
     });
   }

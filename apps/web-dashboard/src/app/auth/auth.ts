@@ -1,10 +1,13 @@
 import { Toast } from '#/ui';
 import { isPlatformBrowser } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { computed, effect, inject, linkedSignal, PLATFORM_ID, Service, signal } from '@angular/core';
+import { computed, effect, inject, Injector, linkedSignal, PLATFORM_ID, Service, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { apiErrorMessage } from '../core/api-error-message';
+import { I18n } from '../core/i18n/i18n';
 import { authClient } from './auth-client';
+import { betterAuthErrorKey } from './better-auth-error';
 
 export type DecodedToken = {
   userId: string;
@@ -21,6 +24,8 @@ export default class Auth {
   private router = inject(Router);
   private http = inject(HttpClient);
   #toasts = inject(Toast);
+  /** `I18n` is looked up when a call needs it, so that using `Auth` doesn't require the translations. */
+  #injector = inject(Injector);
   public readonly isInitialized = signal(false);
   public isSigning = signal(false);
 
@@ -206,7 +211,7 @@ export default class Auth {
         return;
       }
 
-      this.#toasts.showError(msg || 'Me request failed');
+      this.#toasts.showError(apiErrorMessage(err, 'No se pudo cargar tu cuenta. Inténtalo de nuevo.'));
       this.isSigning.set(false);
       this.userState.set(null);
       this.userLoadStatus.set('error');
@@ -235,12 +240,17 @@ export default class Auth {
       return false;
     } catch (err: any) {
       console.error('Login error:', err);
-      const msg =
-        err?.error?.message ?? (typeof err?.error === 'string' ? err.error : err?.message) ?? 'Credenciales inválidas';
-      this.#toasts.showError(msg);
+      this.#toasts.showError(apiErrorMessage(err, this.#signInFallback(err)));
       this.isSigning.set(false);
       return false;
     }
+  }
+
+  /** Only a 401 says the credentials are wrong; otherwise the API was not reached, or something else failed. */
+  #signInFallback(error: unknown): string {
+    const { status } = error as HttpErrorResponse;
+    if (status === 401) return 'Credenciales inválidas';
+    return this.#injector.get(I18n).t(status === 0 ? 'signIn.offline' : 'signIn.failed');
   }
 
   public hasPermission(permission: string) {
@@ -280,7 +290,7 @@ export default class Auth {
       const baseUrl = this.getApiBaseUrl();
       await fetch(`${baseUrl}/api/auth/request-password-reset`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Accept-Language': this.#injector.get(I18n).language() },
         credentials: 'include',
         body: JSON.stringify({
           email,
@@ -316,8 +326,7 @@ export default class Auth {
       return null;
     } catch (err: any) {
       console.error('Password reset error:', err);
-      const msg = err?.error?.message ?? err?.message ?? 'No se pudo restablecer la contraseña';
-      this.#toasts.showError(msg);
+      this.#toasts.showError(apiErrorMessage(err, 'No se pudo restablecer la contraseña'));
       return null;
     }
   }
@@ -327,7 +336,7 @@ export default class Auth {
       const baseUrl = this.getApiBaseUrl();
       const response = await fetch(`${baseUrl}/api/auth/change-password`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Accept-Language': this.#injector.get(I18n).language() },
         credentials: 'include',
         body: JSON.stringify({
           currentPassword,
@@ -337,15 +346,18 @@ export default class Auth {
       });
 
       if (!response.ok) {
-        this.#toasts.showError('Failed to change password');
+        const body = (await response.json().catch(() => null)) as { code?: unknown } | null;
+        this.#toasts.showError(
+          this.#injector.get(I18n).t(betterAuthErrorKey(body?.code, 'betterAuth.passwordChangeFailed')),
+        );
         return false;
       }
 
-      this.#toasts.showSuccess('Password changed successfully');
+      this.#toasts.showSuccess(this.#injector.get(I18n).t('betterAuth.passwordChanged'));
       return true;
     } catch (err: any) {
       console.error('Password change error:', err);
-      this.#toasts.showError('Failed to change password');
+      this.#toasts.showError(this.#injector.get(I18n).t('betterAuth.passwordChangeFailed'));
       return false;
     }
   }

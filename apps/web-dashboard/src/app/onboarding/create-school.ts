@@ -8,6 +8,7 @@ import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import Auth from '../auth/auth';
 import Store from '../core/store';
+import { apiErrorMessage } from '../core/api-error-message';
 
 @Component({
   selector: 'app-create-school',
@@ -228,8 +229,7 @@ export default class CreateSchool {
         this.toasts.showSuccess('Escuela creada exitosamente');
         this.router.navigate(['/onboarding/setup']);
       } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : 'Error al crear la escuela';
-        this.toasts.showError(msg);
+        this.toasts.showError(apiErrorMessage(err, 'Error al crear la escuela'));
       } finally {
         this.saving.set(false);
       }

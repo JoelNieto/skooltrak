@@ -155,6 +155,24 @@ export const es = {
     loadFailed: 'No se pudo cargar el idioma de la organización.',
     retry: 'Reintentar',
   },
+  signIn: {
+    offline: 'No pudimos conectar con Skooltrak. Inténtalo de nuevo.',
+    failed: 'No pudimos iniciar sesión. Inténtalo de nuevo.',
+  },
+  betterAuth: {
+    invalidPassword: 'La contraseña actual no es correcta',
+    passwordTooShort: 'La contraseña es demasiado corta',
+    passwordTooLong: 'La contraseña es demasiado larga',
+    noPassword: 'Tu cuenta no tiene una contraseña',
+    passwordChanged: 'Contraseña cambiada exitosamente',
+    passwordChangeFailed: 'No se pudo cambiar la contraseña',
+    invitationNotFound: 'La invitación no existe, ya se usó o venció',
+    notInvitationRecipient: 'Esta invitación es para otro correo',
+    emailNotVerified: 'Verifica tu correo para aceptar la invitación',
+    alreadyMember: 'Ya perteneces a esta organización',
+    membershipLimit: 'La organización alcanzó el máximo de miembros',
+    acceptFailed: 'No se pudo aceptar la invitación.',
+  },
 };
 
 export type Translation = typeof es;

@@ -5,6 +5,7 @@ import { Component, computed, effect, inject, input, output, signal, untracked }
 import { form, FormField, min, required, validate } from '@angular/forms/signals';
 import Store from '../../core/store';
 import { CreatedEntity } from '../setup-wizard';
+import { apiErrorMessage } from '../../core/api-error-message';
 
 @Component({
   selector: 'app-study-plans-step',
@@ -265,7 +266,7 @@ export default class StudyPlansStep {
         },
         error: (err) => {
           this.saving.set(false);
-          this.toasts.showError(err.error?.message || err.message || 'Error al crear los planes de estudio');
+          this.toasts.showError(apiErrorMessage(err, 'Error al crear los planes de estudio'));
         },
       });
   }

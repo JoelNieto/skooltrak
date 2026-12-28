@@ -2,6 +2,7 @@ import { BrandLogo, Button, Icon, Toast } from '#/ui';
 import { HttpClient } from '@angular/common/http';
 import { afterRenderEffect, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { apiErrorMessage } from '../core/api-error-message';
 
 @Component({
   selector: 'app-confirm-request',
@@ -118,7 +119,7 @@ export default class ConfirmRequest {
         },
         error: (err) => {
           this.loading.set(false);
-          this.toasts.showError(err.message || 'Error al enviar la solicitud');
+          this.toasts.showError(apiErrorMessage(err, 'Error al enviar la solicitud'));
         },
       });
   }

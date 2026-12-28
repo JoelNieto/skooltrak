@@ -168,7 +168,7 @@ describe('API errors in the caller’s language', () => {
         status: 400,
         body: { message: ['name es obligatorio'], error: 'Bad Request', statusCode: 400 },
       });
-      expect((await call('/probe/form', { body: { name: '' }, language: 'en' })).body.message).toEqual(['name should not be empty']);
+      expect((await call('/probe/form', { body: { name: '' }, language: 'en' })).body.message).toEqual(['name is required']);
     });
   });
 
@@ -233,7 +233,7 @@ describe('API errors in the caller’s language', () => {
     it('translates the guards’ 403', async () => {
       expect(await call('/probe/private', { as: 'english' })).toEqual({
         status: 403,
-        body: { message: 'You do not have the required permissions to perform this action', error: 'Forbidden', statusCode: 403 },
+        body: { message: 'You don\'t have the permissions needed for this action', error: 'Forbidden', statusCode: 403 },
       });
       expect((await call('/probe/private', { as: 'spanish' })).body.message).toBe(
         'No tienes los permisos necesarios para realizar esta acción',

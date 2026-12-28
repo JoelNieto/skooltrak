@@ -74,5 +74,5 @@ export const AUTH_ERRORS = {
     es: 'El código no corresponde a tu organización',
     en: "The code doesn't belong to your organization",
   },
-  invalidTheme: { es: 'El tema debe ser light, dark o system', en: 'themePreference must be light, dark, or system' },
+  invalidTheme: { es: 'El tema debe ser light, dark o system', en: 'The theme must be light, dark or system' },
 } satisfies ErrorNamespace;

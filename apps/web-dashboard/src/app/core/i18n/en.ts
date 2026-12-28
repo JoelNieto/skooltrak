@@ -159,4 +159,22 @@ export const en: Translation = {
     loadFailed: "Couldn't load the organization's language.",
     retry: 'Try again',
   },
+  signIn: {
+    offline: "We couldn't connect to Skooltrak. Try again.",
+    failed: "We couldn't sign you in. Try again.",
+  },
+  betterAuth: {
+    invalidPassword: 'The current password is incorrect',
+    passwordTooShort: 'The password is too short',
+    passwordTooLong: 'The password is too long',
+    noPassword: 'Your account has no password',
+    passwordChanged: 'Password changed successfully',
+    passwordChangeFailed: "Couldn't change your password",
+    invitationNotFound: "This invitation doesn't exist, was already used or has expired",
+    notInvitationRecipient: 'This invitation is for a different email',
+    emailNotVerified: 'Verify your email to accept the invitation',
+    alreadyMember: 'You already belong to this organization',
+    membershipLimit: 'The organization has reached its member limit',
+    acceptFailed: "Couldn't accept the invitation.",
+  },
 };

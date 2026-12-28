@@ -322,7 +322,7 @@ describe('TeacherForm — admin save', () => {
     const { form, http, el, fixture, toast } = await open({ ...teacher({}), sections: sections({}) });
     form.teacherForm.employeeCode().value.set('EMP-0001');
     const saving = save(form);
-    http.expectOne('/api/v1/teachers').flush({ message: 'Ese código ya está en uso.' }, { status: 409, statusText: 'Conflict' });
+    http.expectOne('/api/v1/teachers').flush({ message: 'Ese código ya está en uso.', code: 'EMPLOYEE_CODE_IN_USE' }, { status: 409, statusText: 'Conflict' });
     await saving;
     await settle(fixture);
     expect(text(el.querySelector('#employeeCode')?.closest('ui-field'))).toContain('Ese código ya está en uso.');

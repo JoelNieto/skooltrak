@@ -228,7 +228,10 @@ test.describe('The admin uses the template', () => {
   test('a product with no price cannot be shown @FR-STO-001.14 @BR-STO-001.20', async ({ page }) => {
     await page.goto(`/store/manage/${world.annexId}/productos`);
     const polo = rowOf(page, 'Polo de diario').getByRole('switch', { name: 'Visible: Polo de diario' });
-    await polo.check();
+    await expect(polo).not.toBeChecked();
+    await expect(polo).toBeEnabled();
+    // click, not check(): the app reverts the switch at once, which check() reports as a failed click.
+    await polo.click();
     await expect(page.getByText(PRICE_FIRST)).toBeVisible();
     await expect(polo).not.toBeChecked();
   });

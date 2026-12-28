@@ -48,6 +48,7 @@ import {
   weekdayOf,
   WeekdayKey,
 } from './schedule-grid';
+import { COMPACT_BLOCK_PX, SlotBlockText } from './slot-block-text';
 import { clockRange, sentence } from '../core/formatting';
 
 /** 1.6 px per minute: one hour is 96 px, a 45-minute class 72 px. */
@@ -92,7 +93,7 @@ interface DrawerState {
 @Component({
   selector: 'app-group-schedule',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Spinner, Button, Icon, RouterLink, UiCheckbox, GroupScheduleForm],
+  imports: [Spinner, Button, Icon, RouterLink, UiCheckbox, GroupScheduleForm, SlotBlockText],
   template: `
     <div class="flex flex-col gap-5">
       <div class="flex flex-wrap items-center justify-between gap-3">
@@ -279,7 +280,8 @@ interface DrawerState {
                       } @else {
                         <button
                           type="button"
-                          class="schedule-block absolute flex flex-col gap-0.5 overflow-hidden rounded-[10px] border border-ink-strong/10 px-2.5 py-1.5 text-left text-ink-strong outline-offset-1"
+                          class="schedule-block absolute flex flex-col gap-0.5 overflow-hidden rounded-[10px] border border-ink-strong/10 px-2 text-left text-ink-strong outline-offset-1"
+                          [class]="b.height < compactPx ? 'py-0.5' : 'py-1.5'"
                           [class.cursor-grab]="isEdit()"
                           [class.outline-2]="b.selected || b.clash"
                           [class.outline-action]="b.selected && !b.clash"
@@ -292,11 +294,17 @@ interface DrawerState {
                           [style.touch-action]="isEdit() ? 'none' : null"
                           [attr.aria-pressed]="b.selected"
                           [attr.aria-label]="b.aria"
+                          [title]="b.title"
                           (pointerdown)="startDrag($event, b.schedule, 'move')"
                           (click)="onBlockClick(b.id)"
                         >
-                          <span class="flex w-full items-center justify-between gap-1">
-                            <span class="font-mono text-[11px] font-medium text-ink">{{ b.range }}</span>
+                          <app-slot-block-text
+                            [name]="b.name"
+                            [meta]="b.where"
+                            [start]="b.start"
+                            [range]="b.range"
+                            [height]="b.height"
+                          >
                             @if (b.remote) {
                               <span class="rounded-full bg-surface-1 px-1.5 text-[10px] font-semibold text-ink"
                                 >Remoto</span
@@ -304,11 +312,7 @@ interface DrawerState {
                             } @else if (isEdit()) {
                               <ui-icon name="grip-vertical" class="text-sm text-ink-muted" />
                             }
-                          </span>
-                          <span class="w-full truncate text-[13px] leading-[17px] font-semibold">{{ b.name }}</span>
-                          <span class="w-full truncate text-xs leading-[15px] font-medium text-ink-muted">{{
-                            b.where
-                          }}</span>
+                          </app-slot-block-text>
                           @if (isEdit()) {
                             <span
                               aria-hidden="true"
@@ -337,16 +341,19 @@ interface DrawerState {
                             {{ f.chip }}
                           </span>
                           <div
-                            class="flex h-full -rotate-[1.5deg] flex-col gap-0.5 rounded-[10px] border-2 px-2.5 py-1.5 shadow-xl"
+                            class="flex h-full -rotate-[1.5deg] flex-col gap-0.5 overflow-hidden rounded-[10px] border-2 px-2.5 shadow-xl"
+                            [class]="f.height < compactPx ? 'py-0' : 'py-1.5'"
                             [class.border-error]="!!f.clash"
                             [class.border-action]="!f.clash"
                             [style.background]="f.tint"
                           >
-                            <span class="font-mono text-[11px] font-medium text-ink">{{ f.range }}</span>
-                            <span class="truncate text-[13px] leading-[17px] font-semibold text-ink-strong">{{
-                              f.name
-                            }}</span>
-                            <span class="truncate text-xs font-medium text-ink-muted">{{ f.where }}</span>
+                            <app-slot-block-text
+                              [name]="f.name"
+                              [meta]="f.where"
+                              [start]="f.start"
+                              [range]="f.range"
+                              [height]="f.height"
+                            />
                           </div>
                         </div>
                       }
@@ -592,6 +599,7 @@ interface DrawerState {
   `,
 })
 export default class GroupSchedule {
+  protected readonly compactPx = COMPACT_BLOCK_PX;
   protected readonly formats = inject(Formats);
   readonly id = input<string>();
   readonly groupName = input('');
@@ -788,7 +796,9 @@ export default class GroupSchedule {
       id: s.id,
       schedule: s,
       name,
+      start: this.clock(s.startTime),
       range: clockRange(this.formats.current(), s.startTime, s.endTime),
+      title: `${name}, ${this.clock(s.startTime)} – ${this.clock(s.endTime)}`,
       where: this.where(s),
       remote: s.remote,
       tint: this.color(s, 14),
@@ -856,6 +866,7 @@ export default class GroupSchedule {
       height: this.height(candidate.startTime, candidate.endTime),
       name: subjectName(slot.course),
       where: this.where(slot),
+      start: this.clock(candidate.startTime),
       range: clockRange(this.formats.current(), candidate.startTime, candidate.endTime),
       tint: this.color(slot, 14),
       clash,

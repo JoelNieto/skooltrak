@@ -273,7 +273,7 @@ const ASSIGNMENT_TYPES: Record<AssignmentType, { label: string; tone: BadgeTone 
                 <h3 class="mb-1.5 text-[15px] leading-[22px] font-medium text-ink-muted">{{ c.heading }}</h3>
                 <ol>
                   @for (row of c.rows; track $index) {
-                    <li class="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-x-3 gap-y-0.5 border-t border-line py-2.5">
+                    <li class="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-0.5 border-t border-line py-2.5">
                       <span class="type-num font-semibold text-ink-strong">{{ row.time }}</span>
                       <span class="font-semibold text-ink-strong">{{ row.title }}</span>
                       <span></span>

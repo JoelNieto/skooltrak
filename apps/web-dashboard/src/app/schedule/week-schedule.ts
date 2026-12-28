@@ -14,6 +14,7 @@ import {
   WEEKDAYS,
   WeekdayKey,
 } from '../groups/schedule-grid';
+import { COMPACT_BLOCK_PX, SlotBlockText } from '../groups/slot-block-text';
 import { clockRange, todayWord } from '../core/formatting';
 
 /** One slot of `GET /groups-schedules/mine`. */
@@ -58,7 +59,7 @@ const PX_PER_MINUTE = 1.6;
 @Component({
   selector: 'app-week-schedule',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Button, Icon, RouterLink],
+  imports: [Button, Icon, RouterLink, SlotBlockText],
   template: `
     <div class="flex flex-wrap items-start gap-6">
       <section
@@ -102,7 +103,8 @@ const PX_PER_MINUTE = 1.6;
                 @for (b of blocksByDay()[day.key]; track b.id) {
                   <button
                     type="button"
-                    class="absolute flex flex-col gap-0.5 overflow-hidden rounded-[10px] border border-ink-strong/10 px-2.5 py-1.5 text-left text-ink-strong outline-offset-1"
+                    class="absolute flex flex-col gap-0.5 overflow-hidden rounded-[10px] border border-ink-strong/10 px-2 text-left text-ink-strong outline-offset-1"
+                    [class]="b.height < compactPx ? 'py-0.5' : 'py-1.5'"
                     [class.outline-2]="b.selected || b.now"
                     [class.outline-action]="b.selected || b.now"
                     [style.top.px]="b.top"
@@ -112,10 +114,16 @@ const PX_PER_MINUTE = 1.6;
                     [style.background]="b.tint"
                     [attr.aria-pressed]="b.selected"
                     [attr.aria-label]="b.aria"
+                    [title]="b.title"
                     (click)="toggle(b.id)"
                   >
-                    <span class="flex w-full items-center justify-between gap-1">
-                      <span class="font-mono text-[11px] font-medium text-ink">{{ b.range }}</span>
+                    <app-slot-block-text
+                      [name]="b.name"
+                      [meta]="b.meta"
+                      [start]="b.start"
+                      [range]="b.range"
+                      [height]="b.height"
+                    >
                       @if (b.now) {
                         <span
                           class="rounded-full bg-[var(--ui-new)] px-1.5 text-[10px] font-semibold text-[var(--ui-new-content)]"
@@ -124,9 +132,7 @@ const PX_PER_MINUTE = 1.6;
                       } @else if (b.slot.remote) {
                         <span class="rounded-full bg-surface-1 px-1.5 text-[10px] font-semibold text-ink">Remoto</span>
                       }
-                    </span>
-                    <span class="w-full truncate text-[13px] leading-[17px] font-semibold">{{ b.name }}</span>
-                    <span class="w-full truncate text-xs leading-[15px] font-medium text-ink-muted">{{ b.meta }}</span>
+                    </app-slot-block-text>
                   </button>
                 }
                 @if (nowTop() !== null && day.key === today()) {
@@ -299,6 +305,7 @@ const PX_PER_MINUTE = 1.6;
 })
 export class WeekSchedule {
   protected readonly formats = inject(Formats);
+  protected readonly compactPx = COMPACT_BLOCK_PX;
   readonly slots = input<MyScheduleSlot[]>([]);
   /** The school's local day and time; null hides the "now" marks. */
   readonly now = input<{ weekday: WeekdayKey; time: string } | null>(null);
@@ -422,7 +429,9 @@ export class WeekSchedule {
       slot,
       name,
       meta: this.meta(slot),
+      start: this.clock(slot.startTime),
       range: clockRange(this.formats.current(), slot.startTime, slot.endTime),
+      title: `${name}, ${this.clock(slot.startTime)} – ${this.clock(slot.endTime)}`,
       tint: this.color(slot, 14),
       now: this.isNow(slot),
       selected: this.selectedId() === slot.id,

@@ -55,7 +55,7 @@ const WAITING_WINDOW_MS = 30 * DAY_MS;
           } @else if (!managerItems().length) {
             <lib-empty-state title="Todavía no hay publicaciones en tus canales" description="Las publicaciones de tus canales aparecerán aquí." icon="megaphone" />
           } @else {
-            <ul class="mt-2 grid gap-1" aria-label="Últimas publicaciones">
+            <ul class="mt-2 grid grid-cols-1 gap-1" aria-label="Últimas publicaciones">
               @for (p of managerItems(); track p.id) {
                 <li>
                   <a
@@ -146,7 +146,7 @@ const WAITING_WINDOW_MS = 30 * DAY_MS;
               </article>
             }
             @if (rest().length) {
-              <ul class="mt-2 grid gap-1" aria-label="Últimos avisos">
+              <ul class="mt-2 grid grid-cols-1 gap-1" aria-label="Últimos avisos">
                 @for (p of rest(); track p.id) {
                   <li>
                     <a

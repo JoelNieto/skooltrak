@@ -11,12 +11,22 @@ import {
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiBody, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import type { AuthenticatedRequest } from './auth.guard';
 import { AllowAnonymous, BetterAuthGuard, PermissionsGuard, RequirePermissions } from './auth.guard';
 import { AuthService } from './auth.service';
 import { Perm } from './permissions/permissions.constants';
+import {
+  ApproveJoinRequestInput,
+  EmailInput,
+  IssueChildConnectInput,
+  LoginInput,
+  ResetPasswordInput,
+  ThemePreferenceInput,
+  TokenInput,
+  ValidateEmailTokenInput,
+} from './dto/auth-session.input';
 import { CreateSchoolWithOrgInput } from './dto/create-school-with-org.input';
 import { RequestJoinSchoolInput } from './dto/request-join-school.input';
 import { LinkChildInput } from './dto/link-child.input';
@@ -44,16 +54,7 @@ export class AuthSessionController {
   @Post('login')
   @AllowAnonymous()
   @ApiOperation({ summary: 'Login (JWT + optional session cookie)' })
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        email: { type: 'string', example: ' ' },
-        password: { type: 'string', example: ' ' },
-      },
-    },
-  })
-  async login(@Body() body: { email: string; password: string }, @Res({ passthrough: true }) res: Response) {
+  async login(@Body() body: LoginInput, @Res({ passthrough: true }) res: Response) {
     const { accessToken } = await this.authService.loginWithEmail(body.email, body.password, (cookieHeader) => {
       res.setHeader('set-cookie', cookieHeader);
     });
@@ -63,7 +64,7 @@ export class AuthSessionController {
   @Post('reset-password')
   @AllowAnonymous()
   @ApiOperation({ summary: 'Reset password with token' })
-  async resetPassword(@Body() body: { token: string; newPassword: string }, @Res({ passthrough: true }) res: Response) {
+  async resetPassword(@Body() body: ResetPasswordInput, @Res({ passthrough: true }) res: Response) {
     const { accessToken } = await this.authService.resetPasswordWithToken(
       body.token,
       body.newPassword,
@@ -77,35 +78,35 @@ export class AuthSessionController {
   @Post('send-verification-link')
   @AllowAnonymous()
   @ApiOperation({ summary: 'Send signup verification link to email' })
-  async sendVerificationLink(@Body() body: { email: string }) {
+  async sendVerificationLink(@Body() body: EmailInput) {
     return this.authService.sendVerificationLink(body.email);
   }
 
   @Post('validate-email-token')
   @AllowAnonymous()
   @ApiOperation({ summary: 'Validate signup email token' })
-  async validateEmailToken(@Body() body: { token: string; email: string }) {
+  async validateEmailToken(@Body() body: ValidateEmailTokenInput) {
     return this.authService.validateEmailToken(body.token, body.email);
   }
 
   @Post('check-pending-invitation')
   @AllowAnonymous()
   @ApiOperation({ summary: 'Check pending invitation by email' })
-  async checkPendingInvitation(@Body() body: { email: string }) {
+  async checkPendingInvitation(@Body() body: EmailInput) {
     return this.authService.checkPendingInvitation(body.email);
   }
 
   @Post('create-invitation-access-link')
   @AllowAnonymous()
   @ApiOperation({ summary: 'Create access link for pending invitation account' })
-  async createInvitationAccessLink(@Body() body: { email: string }) {
+  async createInvitationAccessLink(@Body() body: EmailInput) {
     return this.authService.createInvitationAccessLink(body.email);
   }
 
   @Post('lookup-account-for-password-reset')
   @AllowAnonymous()
   @ApiOperation({ summary: 'Lookup account details for password reset confirmation' })
-  async lookupAccountForPasswordReset(@Body() body: { email: string }) {
+  async lookupAccountForPasswordReset(@Body() body: EmailInput) {
     return this.authService.lookupAccountForPasswordReset(body.email);
   }
 
@@ -118,6 +119,7 @@ export class AuthSessionController {
 
   @Get('pending-join-requests')
   @ApiBearerAuth()
+  @RequirePermissions(Perm.MANAGE_SCHOOLS)
   @ApiOperation({ summary: 'Pending join requests for current organization' })
   async pendingJoinRequests(@Req() req: AuthenticatedRequest) {
     const organizationId = req.user?.organizationId ?? null;
@@ -141,8 +143,9 @@ export class AuthSessionController {
 
   @Post('approve-join-request')
   @ApiBearerAuth()
+  @RequirePermissions(Perm.MANAGE_SCHOOLS)
   @ApiOperation({ summary: 'Approve or reject a join request' })
-  async approveJoinRequest(@Req() req: AuthenticatedRequest, @Body() body: { requestId: string; approve: boolean }) {
+  async approveJoinRequest(@Req() req: AuthenticatedRequest, @Body() body: ApproveJoinRequestInput) {
     const sessionUserId = (req.session as { user?: { id?: string } } | undefined)?.user?.id;
     const userId = req.user?.userId ?? sessionUserId;
     if (!userId) {
@@ -201,7 +204,7 @@ export class AuthSessionController {
   @Patch('me/theme')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Update theme preference' })
-  async updateTheme(@Req() req: AuthenticatedRequest, @Body() body: { themePreference: string }) {
+  async updateTheme(@Req() req: AuthenticatedRequest, @Body() body: ThemePreferenceInput) {
     const sessionUserId = (req.session as { user?: { id?: string } } | undefined)?.user?.id;
     const userId = req.user?.userId ?? sessionUserId;
     if (!userId) {
@@ -244,7 +247,7 @@ export class AuthSessionController {
   @Post('resend-invitation')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Resend invitation email for pending user' })
-  async resendInvitation(@Body() body: { email: string }) {
+  async resendInvitation(@Body() body: EmailInput) {
     return this.authService.resendUserInvitation(body.email);
   }
 
@@ -300,7 +303,7 @@ export class AuthSessionController {
   @Post('magic-link/request')
   @AllowAnonymous()
   @ApiOperation({ summary: 'Request a passwordless magic-link login email' })
-  async requestMagicLink(@Body() body: { email: string }, @Req() req: AuthenticatedRequest) {
+  async requestMagicLink(@Body() body: EmailInput, @Req() req: AuthenticatedRequest) {
     return this.authService.requestMagicLink(body.email, { ip: this.clientIp(req) });
   }
 
@@ -308,7 +311,7 @@ export class AuthSessionController {
   @AllowAnonymous()
   @ApiOperation({ summary: 'Redeem a magic-link token and receive a JWT' })
   async verifyMagicLink(
-    @Body() body: { token: string },
+    @Body() body: TokenInput,
     @Req() req: AuthenticatedRequest,
     @Res({ passthrough: true }) res: Response,
   ) {
@@ -325,7 +328,7 @@ export class AuthSessionController {
   @UseGuards(PermissionsGuard)
   @RequirePermissions(Perm.MANAGE_STUDENTS)
   @ApiOperation({ summary: 'Issue a single-use QR child-connect token for a student (rotates prior tokens)' })
-  async issueChildConnect(@Req() req: AuthenticatedRequest, @Body() body: { studentId: string }) {
+  async issueChildConnect(@Req() req: AuthenticatedRequest, @Body() body: IssueChildConnectInput) {
     const userId = req.user?.userId;
     const organizationId = req.user?.organizationId;
     if (!userId || !organizationId) {
@@ -337,7 +340,7 @@ export class AuthSessionController {
   @Post('child-connect/redeem')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Redeem a QR child-connect token and link the parent to the student' })
-  async redeemChildConnect(@Req() req: AuthenticatedRequest, @Body() body: { token: string }) {
+  async redeemChildConnect(@Req() req: AuthenticatedRequest, @Body() body: TokenInput) {
     const userId = req.user?.userId;
     if (!userId) {
       throw new UnauthorizedException('No autenticado');

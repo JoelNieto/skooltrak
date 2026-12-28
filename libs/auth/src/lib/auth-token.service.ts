@@ -1,5 +1,6 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { createHash, randomBytes } from 'crypto';
+import { isText } from './is-text';
 import { PrismaService } from './prisma.service';
 import { RateLimiter } from './rate-limiter';
 import type { AuthTokenType, Prisma } from '@generated/prisma';
@@ -57,6 +58,8 @@ export class AuthTokenService {
     ip?: string;
     actorId?: string;
   }): Promise<{ userId: string | null; studentId: string | null; organizationId: string | null; metadata: Prisma.JsonValue | null } | null> {
+    if (!isText(opts.raw)) return null;
+
     const tokenHash = AuthTokenService.hash(opts.raw);
 
     const result = await this.prisma.authToken.updateMany({

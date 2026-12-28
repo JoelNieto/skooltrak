@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [LOC-001](../frd/LOC-001-interface-language.md) |
 | **Implements** | FR-LOC-001.3, .4 · BR-LOC-001.1, .2, .5, .6 (organization default) |
-| **Status** | In progress |
+| **Status** | In review |
 | **Branch** | `claude/admiring-johnson-a4bscg` |
 | **Estimate** | 1–2 days |
 
@@ -63,11 +63,11 @@ Then the page keeps my selection, an error toast is shown and the interface lang
 - **Copy:** the page is written in both languages. Its entry in the settings rail stays in Spanish with the rest of the rail until S19.
 
 ## Layers touched
-- [ ] Prisma: none (`Organization.defaultLanguage` came with S01)
-- [ ] Nest (`apps/dashboard-backend/src/app/organization-language`): `GET` and `PATCH v1/organizations/current/language`, `Perm.MANAGE_SCHOOLS`
-- [ ] OpenAPI → `bun run openapi`
-- [ ] Angular: `/admin/organization` page, entry in `admin/admin-nav.ts`; the language service applies a new default to the admin who changed it
-- [ ] Tests: Nest unit (including another organization, no organization and wrong role), Angular unit, Playwright tagged `@FR-LOC-001.3` and `.4` on an organization no other spec uses
+- Prisma: none (`Organization.defaultLanguage` came with S01)
+- [x] Nest (`apps/dashboard-backend/src/app/organization-language`): `GET` and `PATCH v1/organizations/current/language`, `Perm.MANAGE_SCHOOLS`
+- [x] OpenAPI → `bun run openapi`
+- [x] Angular: `/admin/organization` page, entry in `admin/admin-nav.ts`; the language service applies a new default to the admin who changed it
+- [x] Tests: Nest unit (including another organization, no organization and wrong role), Angular unit, Playwright tagged `@FR-LOC-001.3` and `.4` on an organization no other spec uses
 
 ## Out of scope for this slice
 - Translating the rest of the admin settings (S19).
@@ -75,7 +75,7 @@ Then the page keeps my selection, an error toast is shown and the interface lang
 - A default per school (FRD §9).
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test)
+- [x] Acceptance criteria pass
+- [x] Cross-tenant / wrong-role access refused (test)
 - [ ] English text reviewed in the PR against the glossary (FRD §7)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] FRD slice table + `capabilities.md` updated

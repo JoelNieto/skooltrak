@@ -155,7 +155,7 @@ Each screen slice translates its screens **and** the API errors of the modules b
 | Slice | Title | FRs / BRs | Status |
 |---|---|---|---|
 | [LOC-001-S01](../slices/LOC-001-S01-choose-my-language.md) | Choose English in my profile; the app frame and the profile page follow | .1 .2 .4 .7 (part) .15 · BR .1 .2 .5 .6 .10 .12 .14 | Done |
-| [LOC-001-S02](../slices/LOC-001-S02-organization-default.md) | School admin sets the organization default | .3 .4 · BR .1 .2 .5 .6 | In progress |
+| [LOC-001-S02](../slices/LOC-001-S02-organization-default.md) | School admin sets the organization default | .3 .4 · BR .1 .2 .5 .6 | In review |
 | LOC-001-S03 | Shared `libs/ui` components, dates, times and money in my language | .7 (part) .8 · BR .7 .12 | Proposed |
 | LOC-001-S04 | API errors in my language: the mechanism, plus auth, guard and validation errors | .9 · BR .11 | Proposed |
 | LOC-001-S05 | Signed-out pages and the ES / EN switch | .5 · BR .2 .3 | Proposed |

@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [LOC-001](../frd/LOC-001-interface-language.md) |
 | **Implements** | FR-LOC-001.5, .7 (signed-out pages) · BR-LOC-001.1, .2, .3, .10 |
-| **Status** | In progress |
+| **Status** | In review |
 | **Branch** | `claude/admiring-johnson-a4bscg` |
 | **Estimate** | 3 days |
 
@@ -65,7 +65,7 @@ Then no choice is saved
 - **Signing in** keeps the language on screen until the account's is known, so the page doesn't change twice.
 - **Saving it**: sign-up, accepting an administrator invitation and setting the first password send `language` only when the switch was used on this device. The API saves it on accounts that are new or being activated and have no choice. Resetting the password of an active account never changes its language.
 - **No organization yet**: someone who signed up and hasn't joined one follows the signed-out rule.
-- Tab titles are translated and follow the switch.
+- Tab titles are translated and follow the switch. So does a message already on screen; when it is the API's own text, the page shows its general message instead, because the API answered in the other language.
 
 ## Out of scope for this slice
 - The onboarding screens after sign-up (S11) and the emails (S07): still in Spanish.
@@ -73,7 +73,7 @@ Then no choice is saved
 
 ## Done checklist
 - [ ] Acceptance criteria pass
-- [ ] Each page checked at 390 px and desktop width in both languages
-- [ ] `web-admin` and the mobile app look the same as before
+- [x] Each page checked at 390 px and desktop width in both languages
+- [x] `web-admin` and the mobile app look the same as before
 - [ ] English text reviewed in the PR against the glossary (FRD §7)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] FRD slice table + `capabilities.md` updated

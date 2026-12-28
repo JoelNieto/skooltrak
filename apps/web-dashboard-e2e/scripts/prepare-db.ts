@@ -97,17 +97,32 @@ async function seedFixtures(databaseUrl: string) {
       users[key] = { userId: user.id, teacherId };
     }
 
-    for (const pending of [data.pendingInvitee, data.signedOutLanguage.pendingInvitee]) {
-      await prisma.user.create({
-        data: {
-          ...pending,
-          name: `${pending.firstName} ${pending.lastName}`,
-          password: '',
-          emailVerified: false,
-          roleId: await roleId('STUDENT'),
-        },
-      });
-    }
+    const pending = data.pendingInvitee;
+    await prisma.user.create({
+      data: {
+        ...pending,
+        name: `${pending.firstName} ${pending.lastName}`,
+        password: '',
+        emailVerified: false,
+        roleId: await roleId('STUDENT'),
+      },
+    });
+
+    // LOC-001-S05: this one sets its password and signs in, so it has the credential account every real
+    // invitation creates, with a placeholder password.
+    const languagePending = data.signedOutLanguage.pendingInvitee;
+    const invited = await prisma.user.create({
+      data: {
+        ...languagePending,
+        name: `${languagePending.firstName} ${languagePending.lastName}`,
+        password: '',
+        emailVerified: false,
+        roleId: await roleId('STUDENT'),
+      },
+    });
+    await prisma.account.create({
+      data: { id: randomUUID(), accountId: invited.id, providerId: 'credential', userId: invited.id, password: '' },
+    });
 
     const degree = await prisma.degree.create({
       data: { name: data.finance.degree, shortName: 'PRE', schoolId: school.id },

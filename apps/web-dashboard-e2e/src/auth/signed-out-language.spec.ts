@@ -1,4 +1,4 @@
-import { APIRequestContext, expect, Page, test } from '@playwright/test';
+import { APIRequestContext, Browser, expect, Page, test } from '@playwright/test';
 import { emailedLinks } from '../support/emails';
 import { data, E2E_PASSWORD, personas } from '../support/fixtures';
 
@@ -35,6 +35,29 @@ async function openLogin(page: Page, emailLabel: string) {
   await expect(page.getByLabel(emailLabel)).toBeVisible();
 }
 
+/** Without JavaScript, what is on the page is what the server rendered. */
+async function expectServedLogin(
+  browser: Browser,
+  locale: string,
+  expected: { lang: string; heading: string; title: string },
+) {
+  const context = await browser.newContext({
+    locale,
+    javaScriptEnabled: false,
+    storageState: { cookies: [], origins: [] },
+  });
+  const page = await context.newPage();
+  const response = await page.goto('/login');
+
+  const vary = response!.headers()['vary'];
+  expect(vary).toContain('Accept-Language');
+  expect(vary).toContain('Cookie');
+  await expect(html(page)).toHaveAttribute('lang', expected.lang);
+  await expect(page.getByRole('heading', { name: expected.heading })).toBeVisible();
+  await expect(page).toHaveTitle(expected.title);
+  await context.close();
+}
+
 async function savedLanguage(request: APIRequestContext, email: string, password: string) {
   const login = await request.post('/api/v1/auth/login', { data: { email, password } });
   expect(login.ok()).toBeTruthy();
@@ -46,16 +69,14 @@ async function savedLanguage(request: APIRequestContext, email: string, password
 test.describe('A browser set to English', () => {
   test.use({ locale: 'en-US' });
 
-  test('gets /login in English from the server @FR-LOC-001.5 @BR-LOC-001.3', async ({ page }) => {
-    const response = await page.goto('/login');
-    const served = await response!.text();
+  test('gets /login in English from the server @FR-LOC-001.5 @BR-LOC-001.3', async ({ browser }) => {
+    await expectServedLogin(browser, 'en-US', { lang: 'en', heading: 'Welcome back', title: 'Sign in | Skooltrak' });
+  });
 
-    expect(served).toContain('<html lang="en"');
-    expect(served).toContain('Welcome back');
-    expect(served).not.toContain('Bienvenido de nuevo');
-    const vary = response!.headers()['vary'];
-    expect(vary).toContain('Accept-Language');
-    expect(vary).toContain('Cookie');
+  test('is still in English once the browser takes over @FR-LOC-001.5', async ({ page }) => {
+    await openLogin(page, 'Email');
+
+    await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
     await expect(html(page)).toHaveAttribute('lang', 'en');
     await expect(page).toHaveTitle('Sign in | Skooltrak');
   });
@@ -86,10 +107,17 @@ test.describe('A browser set to English', () => {
 test.describe('A browser set to French', () => {
   test.use({ locale: 'fr-FR' });
 
-  test('gets /login in Spanish @BR-LOC-001.3', async ({ page }) => {
-    const response = await page.goto('/login');
+  test('gets /login in Spanish from the server @BR-LOC-001.3', async ({ browser }) => {
+    await expectServedLogin(browser, 'fr-FR', {
+      lang: 'es',
+      heading: 'Bienvenido de nuevo',
+      title: 'Inicio de sesión | Skooltrak',
+    });
+  });
 
-    expect(await response!.text()).toContain('<html lang="es"');
+  test('is still in Spanish once the browser takes over @BR-LOC-001.3', async ({ page }) => {
+    await openLogin(page, 'Correo electrónico');
+
     await expect(page.getByRole('heading', { name: 'Bienvenido de nuevo' })).toBeVisible();
     await expect(html(page)).toHaveAttribute('lang', 'es');
   });
@@ -140,9 +168,11 @@ test.describe('A browser set to Spanish', () => {
   test('saves English with the first password when EN is pressed @BR-LOC-001.2', async ({ page, request }) => {
     const { email } = fx.pendingInvitee;
     const password = 'Secreta.e2e.123';
+    // The email file outlives a run: wait for the new link, not one of an earlier run.
+    const before = emailedLinks(email, '/reset-password').length;
     const asked = await request.post('/api/v1/auth/create-invitation-access-link', { data: { email } });
     expect(await asked.json()).toEqual({ sent: true });
-    await expect.poll(() => emailedLinks(email, '/reset-password').length).toBeGreaterThan(0);
+    await expect.poll(() => emailedLinks(email, '/reset-password').length).toBeGreaterThan(before);
 
     await page.goto(emailedLinks(email, '/reset-password').slice(-1)[0]);
     await expect(page.getByRole('heading', { name: 'Nueva contraseña' })).toBeVisible();

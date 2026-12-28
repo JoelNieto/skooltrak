@@ -159,32 +159,7 @@
             "description": ""
           }
         },
-        "summary": "Create access link for pending invitation account",
-        "tags": [
-          "auth"
-        ]
-      }
-    },
-    "/api/v1/auth/lookup-account-for-password-reset": {
-      "post": {
-        "operationId": "AuthSessionController_lookupAccountForPasswordReset",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EmailInput"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "summary": "Lookup account details for password reset confirmation",
+        "summary": "Email a set-password link for a pending invitation",
         "tags": [
           "auth"
         ]

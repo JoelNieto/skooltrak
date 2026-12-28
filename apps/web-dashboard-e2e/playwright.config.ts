@@ -40,8 +40,13 @@ export default defineConfig({
             API_PORT: String(E2E_API_PORT),
             DATABASE_URL: e2eDatabaseUrl(),
             // MOB-001: the mobile app signs in through Better Auth from its own origin, which must be
-            // trusted (on a phone: capacitor://localhost and https://localhost).
-            TRUSTED_ORIGINS: [process.env['TRUSTED_ORIGINS'], `http://localhost:${E2E_MOBILE_PORT}`]
+            // trusted (on a phone: capacitor://localhost and https://localhost). The web origin is trusted
+            // because a password-reset request names it as where the link returns.
+            TRUSTED_ORIGINS: [
+              process.env['TRUSTED_ORIGINS'],
+              `http://localhost:${E2E_WEB_PORT}`,
+              `http://localhost:${E2E_MOBILE_PORT}`,
+            ]
               .filter(Boolean)
               .join(','),
             // MOB-002: pushes go to a file the mobile specs read, never to Firebase.

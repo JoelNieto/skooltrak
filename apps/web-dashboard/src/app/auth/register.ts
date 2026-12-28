@@ -6,6 +6,7 @@ import { AbstractControl, NonNullableFormBuilder, ValidationErrors } from '@angu
 import { email, form, FormField, minLength, required, validate } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import Auth from './auth';
+import { INVITATION_LINK_FAILED, INVITATION_LINK_LIMITED } from './invitation-link-messages';
 
 @Component({
   selector: 'app-register',
@@ -22,7 +23,7 @@ import Auth from './auth';
         <main class="flex-1 flex flex-col items-center justify-center p-6 overflow-y-auto">
           @switch (step()) {
             @case ('pending-invitation') {
-              <!-- Pending invitation - complete account setup directly -->
+              <!-- Pending invitation - the set-password link was emailed -->
               <div class="w-full max-w-md text-center space-y-8 animate-fade-in">
                 <div class="flex justify-center">
                   <div class="w-20 h-20 rounded-full bg-action-subtle flex items-center justify-center">
@@ -30,36 +31,35 @@ import Auth from './auth';
                   </div>
                 </div>
                 <div class="space-y-2">
-                  <h1 class="text-2xl md:text-3xl font-bold text-ink-strong">Invitación Pendiente</h1>
+                  <h1 class="text-2xl md:text-3xl font-bold text-ink-strong">Invitación pendiente</h1>
                   <p class="text-ink-muted">
-                    Tienes una invitación pendiente como
-                    <strong>{{ pendingInvitationRole() === 'student' ? 'estudiante' : 'docente' }}</strong> en
-                    <strong>{{ pendingInvitationOrg() }}</strong
-                    >. Completa la configuración de tu cuenta.
+                    Este correo tiene una invitación pendiente. Te enviamos un enlace a
+                    <strong>{{ sentEmail() }}</strong> para configurar tu cuenta.
                   </p>
                 </div>
-                <div class="pt-4">
+                <div class="space-y-3">
                   <button
                     uiButton
                     [loading]="loading()"
-                    variant="primary"
                     type="button"
                     class="w-full"
-                    [disabled]="loading()"
-                    (click)="completePendingInvitation()"
+                    (click)="resendInvitationLink()"
+                    [disabled]="loading() || cooldown() > 0"
                   >
                     @if (loading()) {
-                      Redirigiendo...
+                      Enviando...
+                    } @else if (cooldown() > 0) {
+                      Reenviar en {{ cooldown() }}s
                     } @else {
-                      Configurar mi cuenta
-                      <ui-icon name="arrow-right" class="text-xl" />
+                      <ui-icon name="refresh-cw" />
+                      Reenviar enlace
                     }
                   </button>
+                  <button uiButton variant="ghost" size="sm" type="button" (click)="step.set('email')">
+                    <ui-icon name="arrow-left" class="text-lg" />
+                    Usar otro correo
+                  </button>
                 </div>
-                <button uiButton variant="ghost" size="sm" (click)="step.set('email')">
-                  <ui-icon name="arrow-left" class="text-lg" />
-                  Usar otro correo
-                </button>
               </div>
             }
             @case ('email') {
@@ -330,8 +330,6 @@ export default class Register {
   public verifiedEmail = signal('');
   public verifiedToken = signal('');
   public errorMessage = signal('');
-  public pendingInvitationRole = signal<string | null>(null);
-  public pendingInvitationOrg = signal<string | null>(null);
   public cooldown = signal(0);
   private cooldownInterval: ReturnType<typeof setInterval> | null = null;
 
@@ -414,29 +412,19 @@ export default class Register {
     const email = this.emailModel().email;
 
     // First check for pending invitation (student/teacher created but not yet verified)
-    this.http
-      .post<{
-        hasPendingInvitation: boolean;
-        role?: string;
-        organizationName?: string;
-      }>('/api/v1/auth/check-pending-invitation', { email })
-      .subscribe({
-        next: (pending) => {
-          if (pending?.hasPendingInvitation) {
-            this.sentEmail.set(email);
-            this.pendingInvitationRole.set(pending.role ?? null);
-            this.pendingInvitationOrg.set(pending.organizationName ?? null);
-            this.step.set('pending-invitation');
-            this.loading.set(false);
-          } else {
-            this.sendVerificationLinkMutation(email);
-          }
-        },
-        error: () => {
-          this.loading.set(false);
+    this.http.post<{ hasPendingInvitation: boolean }>('/api/v1/auth/check-pending-invitation', { email }).subscribe({
+      next: (pending) => {
+        if (pending?.hasPendingInvitation) {
+          this.sendInvitationLink(email, () => this.step.set('pending-invitation'));
+        } else {
           this.sendVerificationLinkMutation(email);
-        },
-      });
+        }
+      },
+      error: () => {
+        this.loading.set(false);
+        this.sendVerificationLinkMutation(email);
+      },
+    });
   }
 
   private sendVerificationLinkMutation(email: string) {
@@ -456,24 +444,29 @@ export default class Register {
     });
   }
 
-  public completePendingInvitation() {
-    const email = this.sentEmail();
-    if (!email) return;
+  public resendInvitationLink() {
+    if (this.cooldown() > 0) return;
 
+    this.sendInvitationLink(this.sentEmail(), () => this.toasts.showSuccess('Enlace reenviado'));
+  }
+
+  /** Asks the API to email the set-password link; `onSent` runs only once it says it did. */
+  private sendInvitationLink(email: string, onSent: () => void) {
     this.loading.set(true);
-    this.http.post<{ url: string }>('/api/v1/auth/create-invitation-access-link', { email }).subscribe({
+    this.http.post<{ sent: boolean }>('/api/v1/auth/create-invitation-access-link', { email }).subscribe({
       next: (res) => {
-        const url = res?.url;
-        if (url) {
-          window.location.href = url;
-        } else {
-          this.loading.set(false);
-          this.toasts.showError('Error al generar el enlace');
-        }
-      },
-      error: (err) => {
         this.loading.set(false);
-        this.toasts.showError(err.message || 'Error al completar la invitación');
+        if (!res?.sent) {
+          this.toasts.showError(INVITATION_LINK_LIMITED);
+          return;
+        }
+        this.sentEmail.set(email);
+        this.startCooldown();
+        onSent();
+      },
+      error: () => {
+        this.loading.set(false);
+        this.toasts.showError(INVITATION_LINK_FAILED);
       },
     });
   }

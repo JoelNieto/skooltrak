@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 import { data, personas } from '../support/fixtures';
-import { signIn, chooseChild } from './mobile-helpers';
+import { signIn, chooseChild, goToCursos } from './mobile-helpers';
 
 /**
  * MOB-001-S08: screens move like a phone app. Read-only: nothing is sent.
@@ -33,7 +33,7 @@ test('a course slides in and back out, and tabs cross-fade @FR-MOB-001.17', asyn
   await expect(page).toHaveURL(/\/home$/);
   const moves = await recordMoves(page);
 
-  await page.getByTestId('courses-tab').click();
+  await goToCursos(page);
   await openCourse(page);
   await page.goBack();
   await expect(page.getByRole('region', { name: 'Materias' })).toBeVisible();
@@ -50,7 +50,7 @@ test('with reduce motion on, screens change at once @FR-MOB-001.17', async ({ pa
   await expect(page).toHaveURL(/\/home$/);
   const moves = await recordMoves(page);
 
-  await page.getByTestId('courses-tab').click();
+  await goToCursos(page);
   await openCourse(page);
   await expect.poll(async () => [...new Set(await moves())]).toEqual(['none']);
 });

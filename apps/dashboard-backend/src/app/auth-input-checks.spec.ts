@@ -104,7 +104,6 @@ const ROUTES: [string, string, Record<string, unknown>, boolean][] = [
   ['POST', '/v1/auth/validate-email-token', { token: 'signup-token', email: 'a@example.com' }, false],
   ['POST', '/v1/auth/check-pending-invitation', { email: 'a@example.com' }, false],
   ['POST', '/v1/auth/create-invitation-access-link', { email: 'a@example.com' }, false],
-  ['POST', '/v1/auth/lookup-account-for-password-reset', { email: 'a@example.com' }, false],
   [
     'POST',
     '/v1/auth/sign-up',

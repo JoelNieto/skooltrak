@@ -134,6 +134,7 @@ test.describe('A manager runs her store', () => {
       await page.goto('/home');
       const link = storeLink(page);
       await expect(link).toBeVisible();
+      await expect(link).toHaveAttribute('href', '/store/manage');
       await expect(link).toContainText(String(badge.newOrders));
       await link.click();
 

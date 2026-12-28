@@ -87,4 +87,12 @@ describe('admin API access: platform admins only', () => {
   it('serves an @AllowAnonymous() route without a user', async () => {
     expect((await get('')).status).toBe(200);
   });
+
+  it.each([undefined, 'ORG_ADMIN'])('answers in Spanish even when English is asked for (%s)', async (role) => {
+    const response = await fetch(`${baseUrl}/v1/periods`, {
+      headers: { 'accept-language': 'en', ...(role ? { authorization: `Bearer ${jwt.sign({ userId: role }, 'test-secret')}` } : {}) },
+    });
+
+    expect(await response.json()).toMatchObject({ message: role ? MESSAGE : 'No autenticado' });
+  });
 });

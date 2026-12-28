@@ -1,3 +1,4 @@
+import { apiError } from '@/auth/errors';
 import type { AuthUserContext } from '@/auth';
 import { EnrollmentStatus, ImportJobStatus, Prisma } from '@generated/prisma';
 import { BadRequestException, ForbiddenException, Inject, Injectable } from '@nestjs/common';
@@ -404,7 +405,7 @@ export class AdminHomeService {
   private async context(user: AuthUserContext | undefined, schoolId: string | undefined): Promise<AdminContext> {
     if (!user?.userId) throw new ForbiddenException('Not authenticated');
     const organizationId = user.organizationId;
-    if (!organizationId) throw new ForbiddenException('Organization context required');
+    if (!organizationId) throw new ForbiddenException(apiError('access.organizationRequired'));
     if (!schoolId) throw new BadRequestException('schoolId is required');
 
     const school = await this.prisma.school.findFirst({

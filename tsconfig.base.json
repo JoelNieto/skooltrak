@@ -17,6 +17,7 @@
     "baseUrl": ".",
     "paths": {
       "@/auth": ["libs/auth/src/index.ts"],
+      "@/auth/errors": ["libs/auth/src/lib/errors/index.ts"],
       "@/ui": ["libs/ui/src/index.ts"],
       "#/ui": ["libs/ui/src/index.ts"],
       "@generated/prisma": ["generated/prisma/client"],

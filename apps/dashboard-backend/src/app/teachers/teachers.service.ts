@@ -112,6 +112,10 @@ const TEACHER_SORTS = {
   updatedAt: (d) => ({ updatedAt: d }),
 } satisfies ListSorts<Prisma.TeacherOrderByWithRelationInput>;
 
+/** The `code` tells the form which field to mark, whatever language the message is in. */
+const employeeCodeInUse = () =>
+  new ConflictException({ statusCode: 409, error: 'Conflict', message: EMPLOYEE_CODE_IN_USE, code: 'EMPLOYEE_CODE_IN_USE' });
+
 @Injectable({ scope: Scope.REQUEST })
 export class TeachersService {
   private readonly logger = new Logger(TeachersService.name);
@@ -237,7 +241,7 @@ export class TeachersService {
         },
       });
     } catch (error) {
-      if (isEmployeeCodeConflict(error, !!rest.employeeCode)) throw new ConflictException(EMPLOYEE_CODE_IN_USE);
+      if (isEmployeeCodeConflict(error, !!rest.employeeCode)) throw employeeCodeInUse();
       throw error;
     }
 
@@ -315,7 +319,7 @@ export class TeachersService {
       where: { organizationId, employeeCode, ...(exceptId ? { id: { not: exceptId } } : {}) },
       select: { id: true },
     });
-    if (taken) throw new ConflictException(EMPLOYEE_CODE_IN_USE);
+    if (taken) throw employeeCodeInUse();
   }
 
   /**
@@ -771,7 +775,7 @@ export class TeachersService {
         include: { user: { select: { id: true, email: true } } },
       });
     } catch (error) {
-      if (isEmployeeCodeConflict(error, typeof data['employeeCode'] === 'string')) throw new ConflictException(EMPLOYEE_CODE_IN_USE);
+      if (isEmployeeCodeConflict(error, typeof data['employeeCode'] === 'string')) throw employeeCodeInUse();
       throw error;
     }
     if (roleId !== undefined && roleId !== teacherFacts!.user?.roleId) await this.prisma.user.update({ where: { id: teacherFacts!.userId! }, data: { roleId } });

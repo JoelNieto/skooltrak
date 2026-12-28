@@ -3,6 +3,7 @@ import { ForbiddenException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { CreateRoleInput } from './dto/create-role.input';
 import { UpdateRoleInput } from './dto/update-role.input';
+import { apiError } from '../errors/api-error';
 
 @Injectable()
 export class RolesService {
@@ -69,7 +70,7 @@ export class RolesService {
     let req = rest as Prisma.RoleUpdateInput;
 
     if (isGlobalRole && organizationId) {
-      throw new ForbiddenException('Global default roles cannot be reassigned to an organization');
+      throw new ForbiddenException(apiError('access.globalRoleReassign'));
     }
 
     if (!isGlobalRole && organizationId) {
@@ -120,7 +121,7 @@ export class RolesService {
     });
 
     if (role && role.organizationId === null) {
-      throw new ForbiddenException('Global default roles cannot be deleted');
+      throw new ForbiddenException(apiError('access.globalRoleDelete'));
     }
   }
 }

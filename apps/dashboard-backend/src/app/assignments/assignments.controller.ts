@@ -1,4 +1,5 @@
 import { AuthenticatedRequest, BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
+import { apiError } from '@/auth/errors';
 import {
   BadRequestException,
   Body,
@@ -54,7 +55,7 @@ export class AssignmentsController {
   @ApiQuery({ name: 'search', required: false, description: 'Key prefix or title text, case-insensitive' })
   findAll(@Req() req: AuthenticatedRequest, @Query('search') search?: string) {
     const organizationId = req.user?.organizationId;
-    if (!organizationId) throw new ForbiddenException('Organization context required');
+    if (!organizationId) throw new ForbiddenException(apiError('access.organizationRequired'));
     return this.assignmentsService.findAll(organizationId, search || undefined);
   }
 

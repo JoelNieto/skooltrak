@@ -1,5 +1,7 @@
 import { buildAppLink } from '@/shared';
 import {
+  BadRequestException,
+  ConflictException,
   ForbiddenException,
   HttpException,
   HttpStatus,
@@ -22,6 +24,7 @@ import { SignUpInput } from './dto/sign-up.input';
 import { isLanguage, Language, resolveLanguage } from './language/language';
 import { UserLanguage } from './language/language.dto';
 import { PrismaService } from './prisma.service';
+import { apiError } from './errors/api-error';
 import { AuthTokenService } from './auth-token.service';
 import { MAGIC_LINK_TTL_MS, SIGNUP_VERIFICATION_TTL_MS, signUpVerificationEmail } from './email/templates';
 import { INVITED_ROLE_NAMES, InvitedRole, sendEmail, sendMagicLinkEmail, sendUserInvitation } from './resend.service';
@@ -216,11 +219,11 @@ export class AuthService {
         ['STUDENT', 'TEACHER'].includes(existingUser.role.name)
       ) {
         throw new HttpException(
-          'Tienes una invitación pendiente. Refresca la página e ingresa tu correo de nuevo.',
+          apiError('auth.pendingInvitation'),
           HttpStatus.CONFLICT,
         );
       }
-      throw new HttpException('Este correo electrónico ya está registrado', HttpStatus.CONFLICT);
+      throw new HttpException(apiError('auth.emailRegistered'), HttpStatus.CONFLICT);
     }
 
     // Generate a random token
@@ -266,12 +269,12 @@ export class AuthService {
     });
 
     if (!verification) {
-      throw new Error('Enlace de verificación inválido');
+      throw new BadRequestException(apiError('auth.verificationLinkInvalid'));
     }
 
     if (verification.expiresAt < new Date()) {
       await this.prisma.verification.delete({ where: { id: verification.id } });
-      throw new Error('El enlace de verificación ha expirado');
+      throw new BadRequestException(apiError('auth.verificationLinkExpired'));
     }
 
     return true;
@@ -317,7 +320,7 @@ export class AuthService {
   async createInvitationAccessLink(email: string): Promise<{ url: string }> {
     const pending = await this.checkPendingInvitation(email);
     if (!pending.hasPendingInvitation) {
-      throw new Error('No hay invitación pendiente para este correo');
+      throw new NotFoundException(apiError('auth.noPendingInvitation'));
     }
 
     const user = await this.prisma.user.findUnique({
@@ -326,7 +329,7 @@ export class AuthService {
     });
 
     if (!user) {
-      throw new Error('Usuario no encontrado');
+      throw new NotFoundException(apiError('access.userNotFound'));
     }
 
     const role: InvitedRole = INVITED_ROLE_NAMES[user.role?.name ?? ''] ?? 'student';
@@ -386,16 +389,16 @@ export class AuthService {
     });
 
     if (!user) {
-      throw new Error('Usuario no encontrado');
+      throw new NotFoundException(apiError('access.userNotFound'));
     }
 
     if (user.emailVerified) {
-      throw new Error('Este usuario ya completó su registro');
+      throw new ConflictException(apiError('auth.registrationCompleted'));
     }
 
     const role = INVITED_ROLE_NAMES[user.role?.name ?? ''];
     if (!role) {
-      throw new Error('Solo se pueden reenviar invitaciones para estudiantes, docentes y personal administrativo');
+      throw new ForbiddenException(apiError('auth.invitationNotResendable'));
     }
     const name =
       role === 'teacher' && user.teacher
@@ -511,12 +514,12 @@ export class AuthService {
     });
 
     if (!verification) {
-      throw new Error('Enlace de verificación inválido');
+      throw new BadRequestException(apiError('auth.verificationLinkInvalid'));
     }
 
     if (verification.expiresAt < new Date()) {
       await this.prisma.verification.delete({ where: { id: verification.id } });
-      throw new Error('El enlace de verificación ha expirado');
+      throw new BadRequestException(apiError('auth.verificationLinkExpired'));
     }
 
     // Check if email already exists (race condition guard)
@@ -525,7 +528,7 @@ export class AuthService {
     });
 
     if (existingUser) {
-      throw new Error('Este correo electrónico ya está registrado');
+      throw new ConflictException(apiError('auth.emailRegistered'));
     }
 
     // Hash password
@@ -582,8 +585,8 @@ export class AuthService {
     const { schoolName, schoolShortName } = input;
 
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) throw new Error('Usuario no encontrado');
-    if (user.organizationId) throw new Error('El usuario ya pertenece a una organización');
+    if (!user) throw new NotFoundException(apiError('access.userNotFound'));
+    if (user.organizationId) throw new ConflictException(apiError('auth.userAlreadyInOrganization'));
 
     // Generate unique slug
     const baseSlug = this.generateSlug(schoolName);
@@ -672,28 +675,26 @@ export class AuthService {
     const ip = opts?.ip ?? 'unknown';
 
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) throw new Error('Usuario no encontrado');
+    if (!user) throw new NotFoundException(apiError('access.userNotFound'));
 
     // PARENT joins are code-driven: the school/org is derived from the code,
     // so no `schoolId` is required (or trusted) on the request.
     if (requestedRole === 'PARENT') {
       if (!input.enrollmentCode) {
-        throw new Error(
-          'Para vincular a un estudiante proporciona el código de matrícula. Contacta a la escuela si no lo tienes.',
-        );
+        throw new BadRequestException(apiError('auth.enrollmentCodeNeeded'));
       }
       return this.linkChildByCode(userId, { enrollmentCode: input.enrollmentCode }, { ip });
     }
 
     if (!schoolId) {
-      throw new Error('schoolId es requerido para este tipo de solicitud');
+      throw new BadRequestException(apiError('auth.schoolIdRequired'));
     }
 
     const school = await this.prisma.school.findUnique({
       where: { id: schoolId },
       include: { organization: true },
     });
-    if (!school) throw new Error('Escuela no encontrada');
+    if (!school) throw new NotFoundException(apiError('access.schoolNotFound'));
 
     const orgId = school.organizationId;
 
@@ -709,7 +710,7 @@ export class AuthService {
         ip,
       });
       throw new HttpException(
-        'Demasiados intentos. Inténtalo de nuevo más tarde.',
+        apiError('auth.tooManyAttempts'),
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
@@ -730,7 +731,7 @@ export class AuthService {
         return this.handleAdminTeacherJoin(userId, school, orgId, requestedRole, documentId);
 
       default:
-        throw new Error('Rol no válido');
+        throw new BadRequestException(apiError('auth.invalidRole'));
     }
   }
 
@@ -741,7 +742,7 @@ export class AuthService {
     documentId?: string,
   ) {
     if (!documentId) {
-      throw new Error('El documento de identidad es requerido para estudiantes');
+      throw new BadRequestException(apiError('auth.documentRequired'));
     }
 
     // Find student record by documentId and schoolId
@@ -750,11 +751,11 @@ export class AuthService {
     });
 
     if (!student) {
-      throw new Error('No se encontró un estudiante pre-registrado con este documento. Contacta a tu escuela.');
+      throw new NotFoundException(apiError('auth.studentNotPreRegistered'));
     }
 
     if (student.userId && student.userId !== userId) {
-      throw new Error('Este estudiante ya está vinculado a otra cuenta');
+      throw new ConflictException(apiError('auth.studentLinkedToAnotherAccount'));
     }
 
     // Find or get the STUDENT role
@@ -839,7 +840,7 @@ export class AuthService {
   async linkChildByCode(userId: string, input: LinkChildInput, opts?: { ip?: string }) {
     const enrollmentCode = input.enrollmentCode?.trim().toUpperCase();
     if (!enrollmentCode) {
-      throw new Error('El código de matrícula es requerido');
+      throw new BadRequestException(apiError('auth.enrollmentCodeRequired'));
     }
 
     const ip = opts?.ip ?? 'unknown';
@@ -854,7 +855,7 @@ export class AuthService {
         ip,
       });
       throw new HttpException(
-        'Demasiados intentos. Inténtalo de nuevo más tarde.',
+        apiError('auth.tooManyAttempts'),
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
@@ -870,7 +871,7 @@ export class AuthService {
     if (!student || !student.enrollmentCode) {
       // Do not reveal whether a code exists; log the attempt for auditing.
       await this.audit({ action: 'LINK_CHILD', userId, detail: 'invalid code', ip });
-      throw new Error('Código de matrícula inválido');
+      throw new BadRequestException(apiError('auth.enrollmentCodeInvalid'));
     }
 
     // Enrollment codes expire; schools must regenerate them for stale students.
@@ -885,16 +886,14 @@ export class AuthService {
         detail: 'expired code',
         ip,
       });
-      throw new Error(
-        'El código de matrícula ha expirado. Solicita uno nuevo a la escuela.',
-      );
+      throw new BadRequestException(apiError('auth.enrollmentCodeExpired'));
     }
 
     const orgId = student.school.organizationId;
 
     // Rule: maximum 2 linked parents per student
     if (student.parents.length >= 2) {
-      throw new Error('Este estudiante ya tiene el máximo de 2 padres/tutores vinculados');
+      throw new ConflictException(apiError('auth.studentGuardianLimit'));
     }
 
     return this.linkParentToStudent(userId, student.id, input, { ip });
@@ -907,9 +906,7 @@ export class AuthService {
    */
   private assertRoleCanLinkAsParent(roleName: string | null | undefined): void {
     if (roleName && !PARENT_LINKABLE_ROLES.has(roleName)) {
-      throw new ForbiddenException(
-        'Tu cuenta no puede vincularse como padre/tutor. Usa una cuenta de padre/tutor para conectar a un estudiante.',
-      );
+      throw new ForbiddenException(apiError('auth.cannotLinkAsGuardian'));
     }
   }
 
@@ -950,7 +947,7 @@ export class AuthService {
     const orgId = student.school.organizationId;
 
     if (student.parents.length >= 2) {
-      throw new Error('Este estudiante ya tiene el máximo de 2 padres/tutores vinculados');
+      throw new ConflictException(apiError('auth.studentGuardianLimit'));
     }
 
     const user = await this.prisma.user.findUniqueOrThrow({
@@ -1147,8 +1144,8 @@ export class AuthService {
       },
     });
 
-    if (!joinRequest) throw new Error('Solicitud no encontrada');
-    if (joinRequest.status !== 'PENDING') throw new Error('Esta solicitud ya fue procesada');
+    if (!joinRequest) throw new NotFoundException(apiError('auth.joinRequestNotFound'));
+    if (joinRequest.status !== 'PENDING') throw new ConflictException(apiError('auth.joinRequestHandled'));
 
     // Verify the admin belongs to this organization
     const adminUser = await this.prisma.user.findUnique({
@@ -1157,7 +1154,7 @@ export class AuthService {
     });
 
     if (!adminUser || adminUser.organizationId !== joinRequest.school.organizationId) {
-      throw new Error('No tienes permisos para aprobar esta solicitud');
+      throw new ForbiddenException(apiError('auth.joinRequestDenied'));
     }
 
     const orgId = joinRequest.school.organizationId;
@@ -1483,7 +1480,7 @@ export class AuthService {
     });
 
     if (!response.ok) {
-      throw new UnauthorizedException('Credenciales inválidas');
+      throw new UnauthorizedException(apiError('auth.invalidCredentials'));
     }
 
     const data = (await response.json()) as { user: { id: string } };
@@ -1499,7 +1496,7 @@ export class AuthService {
     });
 
     if (!user) {
-      throw new NotFoundException('Usuario no encontrado');
+      throw new NotFoundException(apiError('access.userNotFound'));
     }
 
     const accessToken = this.generateJwt(user);
@@ -1534,12 +1531,12 @@ export class AuthService {
     }
 
     if (!verification) {
-      throw new UnauthorizedException('Token inválido o expirado');
+      throw new UnauthorizedException(apiError('auth.resetTokenInvalid'));
     }
 
     if (verification.expiresAt < new Date()) {
       await this.prisma.verification.delete({ where: { id: verification.id } });
-      throw new UnauthorizedException('Token inválido o expirado');
+      throw new UnauthorizedException(apiError('auth.resetTokenInvalid'));
     }
 
     let user;
@@ -1550,7 +1547,7 @@ export class AuthService {
     }
 
     if (!user) {
-      throw new NotFoundException('Usuario no encontrado');
+      throw new NotFoundException(apiError('access.userNotFound'));
     }
 
     const hashedPassword = await bcrypt.hash(newPassword, 10);
@@ -1665,7 +1662,7 @@ export class AuthService {
     const limit = this.authTokens.hitRateLimit(`magic-redeem:${ip}`);
     if (!limit.allowed) {
       throw new HttpException(
-        'Demasiados intentos. Inténtalo de nuevo más tarde.',
+        apiError('auth.tooManyAttempts'),
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
@@ -1673,7 +1670,7 @@ export class AuthService {
     const redeemed = await this.authTokens.redeem({ type: 'MAGIC_LINK', raw: token, ip });
     if (!redeemed || !redeemed.userId) {
       await this.audit({ action: 'MAGIC_LINK_REJECTED', detail: 'invalid/expired/used', ip });
-      throw new UnauthorizedException('Enlace mágico inválido o expirado');
+      throw new UnauthorizedException(apiError('auth.magicLinkInvalid'));
     }
 
     const user = await this.prisma.user.findUnique({
@@ -1681,7 +1678,7 @@ export class AuthService {
       include: { role: { include: { permissions: true } } },
     });
     if (!user || user.banned) {
-      throw new UnauthorizedException('Usuario no encontrado');
+      throw new UnauthorizedException(apiError('access.userNotFound'));
     }
 
     if (opts?.onSetCookie) {
@@ -1769,9 +1766,9 @@ export class AuthService {
       where: { id: studentId },
       include: { school: true },
     });
-    if (!student) throw new NotFoundException('Estudiante no encontrado');
+    if (!student) throw new NotFoundException(apiError('auth.studentNotFound'));
     if (student.organizationId !== organizationId) {
-      throw new ForbiddenException('El estudiante no pertenece a tu organización');
+      throw new ForbiddenException(apiError('auth.studentNotInOrganization'));
     }
 
     await this.authTokens.revokeFor({ type: 'CHILD_CONNECT', studentId });
@@ -1815,7 +1812,7 @@ export class AuthService {
     const limit = this.authTokens.hitRateLimit(`child-connect-redeem:${ip}`);
     if (!limit.allowed) {
       throw new HttpException(
-        'Demasiados intentos. Inténtalo de nuevo más tarde.',
+        apiError('auth.tooManyAttempts'),
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
@@ -1823,7 +1820,7 @@ export class AuthService {
     const redeemed = await this.authTokens.redeem({ type: 'CHILD_CONNECT', raw: token, ip, actorId: userId });
     if (!redeemed || !redeemed.studentId || !redeemed.organizationId) {
       await this.audit({ action: 'CHILD_CONNECT_REJECTED', userId, detail: 'invalid/expired/used', ip });
-      throw new UnauthorizedException('Código QR inválido o expirado');
+      throw new UnauthorizedException(apiError('auth.qrCodeInvalid'));
     }
 
     const student = await this.prisma.student.findUniqueOrThrow({
@@ -1831,7 +1828,7 @@ export class AuthService {
       include: { school: true },
     });
     if (student.organizationId !== redeemed.organizationId) {
-      throw new UnauthorizedException('El código no corresponde a tu organización');
+      throw new UnauthorizedException(apiError('auth.qrCodeOtherOrganization'));
     }
 
     await this.audit({

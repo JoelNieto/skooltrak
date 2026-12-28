@@ -34,3 +34,4 @@ export {
 } from './lib/email/templates';
 export { LANGUAGES, resolveLanguage } from './lib/language/language';
 export type { Language } from './lib/language/language';
+export { ApiExceptionFilter, SpanishApiExceptionFilter } from './lib/errors/api-exception.filter';

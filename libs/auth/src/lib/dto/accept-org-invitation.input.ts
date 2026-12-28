@@ -1,26 +1,27 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Equals, IsNotEmpty, IsString, MaxLength, MinLength } from 'class-validator';
+import { validationMessage } from '../errors/validation';
 
 /** IAM-001 FR .11–.12: create the invitee's account and accept the invitation. */
 export class AcceptOrgInvitationInput {
   @ApiProperty()
   @IsString()
-  @IsNotEmpty({ message: 'Nombre requerido' })
+  @IsNotEmpty(validationMessage('validation.firstNameRequired'))
   @MaxLength(80)
   firstName: string;
 
   @ApiProperty()
   @IsString()
-  @IsNotEmpty({ message: 'Apellido requerido' })
+  @IsNotEmpty(validationMessage('validation.lastNameRequired'))
   @MaxLength(80)
   lastName: string;
 
   @ApiProperty()
   @IsString()
-  @MinLength(8, { message: 'La contraseña debe tener al menos 8 caracteres' })
+  @MinLength(8, validationMessage('validation.passwordTooShort'))
   password: string;
 
   @ApiProperty()
-  @Equals(true, { message: 'Debes aceptar los términos' })
+  @Equals(true, validationMessage('validation.termsRequired'))
   acceptTerms: boolean;
 }

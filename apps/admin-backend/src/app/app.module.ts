@@ -1,6 +1,6 @@
-import { AuthModule } from '@/auth';
+import { SpanishApiExceptionFilter, AuthModule } from '@/auth';
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -28,6 +28,7 @@ import { HabitMetricsModule } from './habit-metrics/habit-metrics.module';
     AppService,
     // Every route of this app, including the ones AuthModule mounts, is for platform admins only.
     { provide: APP_GUARD, useClass: PlatformAdminGuard },
+    { provide: APP_FILTER, useClass: SpanishApiExceptionFilter },
   ],
 })
 export class AppModule {}

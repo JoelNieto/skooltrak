@@ -414,7 +414,7 @@ export class StudentsService {
       where: { id: classGroupId },
       select: { studyPlan: { select: { name: true, shortName: true, degree: { select: { name: true, shortName: true } } } } },
     });
-    if (isPkPlan(group?.studyPlan)) throw new BadRequestException(PK_NO_ACCESS);
+    if (isPkPlan(group?.studyPlan)) throw new BadRequestException({ statusCode: 400, error: 'Bad Request', message: PK_NO_ACCESS, code: 'PK_NO_ACCESS' });
   }
 
   /** `404` unless the household exists in the organization (another organization's household is never revealed). */

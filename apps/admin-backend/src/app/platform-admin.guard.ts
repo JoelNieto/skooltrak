@@ -1,4 +1,5 @@
 import { AuthenticatedRequest, BetterAuthGuard, IS_PUBLIC_KEY } from '@/auth';
+import { apiError } from '@/auth/errors';
 import { ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
 import { ModuleRef, Reflector } from '@nestjs/core';
 
@@ -31,7 +32,7 @@ export class PlatformAdminGuard extends BetterAuthGuard {
 
     const { user } = context.switchToHttp().getRequest<AuthenticatedRequest>();
     if (user?.role.toUpperCase() !== 'SYSADMIN') {
-      throw new ForbiddenException('Solo para administradores de la plataforma');
+      throw new ForbiddenException(apiError('access.platformAdminsOnly'));
     }
     return true;
   }

@@ -1,4 +1,5 @@
 import { AuthUserContext } from '@/auth';
+import { apiError } from '@/auth/errors';
 import { Prisma } from '@generated/prisma';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { enrolledIn as onRoster } from '../courses/course-roster';
@@ -237,7 +238,7 @@ export class GradeAccessService {
 
   private requireOrganization(user: AuthUserContext | undefined): { userId: string; organizationId: string } {
     if (!user?.userId) throw new ForbiddenException('Not authenticated');
-    if (!user.organizationId) throw new ForbiddenException('Organization context required');
+    if (!user.organizationId) throw new ForbiddenException(apiError('access.organizationRequired'));
     return { userId: user.userId, organizationId: user.organizationId };
   }
 

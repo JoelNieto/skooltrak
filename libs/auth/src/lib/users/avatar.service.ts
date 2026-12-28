@@ -4,15 +4,16 @@ import { BadRequestException, ForbiddenException, Inject, Injectable, Optional }
 import { ConfigService } from '@nestjs/config';
 import { AuthUserContext } from '../auth.guard';
 import { PrismaService } from '../prisma.service';
+import { apiError, errorText } from '../errors/api-error';
 
 export const AVATAR_PREFIX = 'avatars/';
-export const AVATAR_IMAGE_INVALID = 'La imagen no es válida';
-export const AVATAR_DENIED = 'No tienes acceso a este usuario';
+export const AVATAR_IMAGE_INVALID = errorText('users.imageInvalid');
+export const AVATAR_DENIED = errorText('users.avatarDenied');
 
 /** Official photos of students and teachers (PPL-001 BR .5 / .6). */
 export const PROFILE_PHOTO_PREFIX = 'profile-photos/';
-export const PHOTO_INVALID = 'La foto debe ser JPG, PNG o WebP de hasta 5 MB.';
-export const PHOTO_KEY_INVALID = 'La foto no es válida';
+export const PHOTO_INVALID = errorText('users.photoInvalid');
+export const PHOTO_KEY_INVALID = errorText('users.photoKeyInvalid');
 export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 const PHOTO_EXTENSIONS: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
@@ -60,17 +61,17 @@ export class AvatarService {
 
   /** Only the user themselves, or a SYSADMIN, may change a user's photo. */
   assertCanWrite(caller: AuthUserContext | undefined, userId: string): void {
-    if (!caller?.userId) throw new ForbiddenException(AVATAR_DENIED);
-    if (caller.userId !== userId && !isSysadmin(caller)) throw new ForbiddenException(AVATAR_DENIED);
+    if (!caller?.userId) throw new ForbiddenException(apiError('users.avatarDenied'));
+    if (caller.userId !== userId && !isSysadmin(caller)) throw new ForbiddenException(apiError('users.avatarDenied'));
   }
 
   /** The user themselves, users of the caller's organization, or any user for a SYSADMIN may be read. */
   async assertCanRead(caller: AuthUserContext | undefined, userId: string): Promise<void> {
-    if (!caller?.userId) throw new ForbiddenException(AVATAR_DENIED);
+    if (!caller?.userId) throw new ForbiddenException(apiError('users.avatarDenied'));
     if (caller.userId === userId || isSysadmin(caller)) return;
-    if (!caller.organizationId) throw new ForbiddenException(AVATAR_DENIED);
+    if (!caller.organizationId) throw new ForbiddenException(apiError('users.avatarDenied'));
     const target = await this.prisma.user.findUnique({ where: { id: userId }, select: { organizationId: true } });
-    if (!target || target.organizationId !== caller.organizationId) throw new ForbiddenException(AVATAR_DENIED);
+    if (!target || target.organizationId !== caller.organizationId) throw new ForbiddenException(apiError('users.avatarDenied'));
   }
 
   /**
@@ -79,20 +80,20 @@ export class AvatarService {
    */
   async assertValidImage(userId: string, image: string | null | undefined): Promise<void> {
     if (image === undefined || image === null || image === '') return;
-    if (typeof image !== 'string') throw new BadRequestException(AVATAR_IMAGE_INVALID);
+    if (typeof image !== 'string') throw new BadRequestException(apiError('users.imageInvalid'));
     if (/^https?:\/\//i.test(image)) {
       try {
         new URL(image);
         return;
       } catch {
-        throw new BadRequestException(AVATAR_IMAGE_INVALID);
+        throw new BadRequestException(apiError('users.imageInvalid'));
       }
     }
     const ownPrefix = `${AVATAR_PREFIX}${userId}/`;
     if (image.startsWith(ownPrefix) && !image.slice(ownPrefix.length).includes('/') && !image.includes('..')) return;
     const current = await this.prisma.user.findUnique({ where: { id: userId }, select: { image: true } });
     if (current?.image === image) return;
-    throw new BadRequestException(AVATAR_IMAGE_INVALID);
+    throw new BadRequestException(apiError('users.imageInvalid'));
   }
 
   async createAvatarUploadUrl(userId: string, mimeType: string) {
@@ -235,7 +236,7 @@ export class AvatarService {
   assertValidPhoto(mimeType: string, size: number): string {
     const extension = PHOTO_EXTENSIONS[mimeType];
     if (!extension || !Number.isInteger(size) || size <= 0 || size > PHOTO_MAX_BYTES) {
-      throw new BadRequestException(PHOTO_INVALID);
+      throw new BadRequestException(apiError('users.photoInvalid'));
     }
     return extension;
   }
@@ -273,7 +274,7 @@ export class AvatarService {
       key.includes('..') ||
       !/\.(jpg|png|webp)$/.test(key)
     ) {
-      throw new BadRequestException(PHOTO_KEY_INVALID);
+      throw new BadRequestException(apiError('users.photoKeyInvalid'));
     }
   }
 
@@ -285,7 +286,7 @@ export class AvatarService {
   async copyPhoto(sourceKey: string, prefix: string): Promise<string> {
     if (!this.s3Client) throw new Error('Avatar storage is not configured.');
     if (!sourceKey.startsWith(PROFILE_PHOTO_PREFIX) || sourceKey.includes('..') || !prefix.startsWith(PROFILE_PHOTO_PREFIX)) {
-      throw new BadRequestException(PHOTO_KEY_INVALID);
+      throw new BadRequestException(apiError('users.photoKeyInvalid'));
     }
     const extension = sourceKey.slice(sourceKey.lastIndexOf('.') + 1);
     const storageKey = `${prefix}${Date.now()}.${extension}`;

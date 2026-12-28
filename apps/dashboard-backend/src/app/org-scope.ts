@@ -1,13 +1,14 @@
 import { AuthUserContext } from '@/auth';
+import { apiError, errorText } from '@/auth/errors';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from './prisma.service';
 
-export const SCHOOL_DENIED = 'La escuela no pertenece a tu organización';
-export const ORG_REQUIRED = 'Organization context required';
+export const SCHOOL_DENIED = errorText('access.schoolDenied');
+export const ORG_REQUIRED = errorText('access.organizationRequired');
 
 /** The caller's organization; 403 when the session has none. */
 export function requireOrganization(user: AuthUserContext | undefined): string {
-  if (!user?.organizationId) throw new ForbiddenException(ORG_REQUIRED);
+  if (!user?.organizationId) throw new ForbiddenException(apiError('access.organizationRequired'));
   return user.organizationId;
 }
 
@@ -18,10 +19,10 @@ export async function assertSchoolInOrganization(
   schoolId: string | undefined,
 ): Promise<string> {
   const organizationId = requireOrganization(user);
-  if (!schoolId) throw new ForbiddenException(SCHOOL_DENIED);
+  if (!schoolId) throw new ForbiddenException(apiError('access.schoolDenied'));
   const school = await prisma.school.findUnique({ where: { id: schoolId }, select: { organizationId: true } });
-  if (!school) throw new NotFoundException('Escuela no encontrada');
-  if (school.organizationId !== organizationId) throw new ForbiddenException(SCHOOL_DENIED);
+  if (!school) throw new NotFoundException(apiError('access.schoolNotFound'));
+  if (school.organizationId !== organizationId) throw new ForbiddenException(apiError('access.schoolDenied'));
   return organizationId;
 }
 
@@ -41,7 +42,7 @@ export async function assertCourseStaff(
     where: { id: courseId },
     select: { id: true, organizationId: true, schoolId: true, teacherId: true },
   });
-  if (!course) throw new NotFoundException('Curso no encontrado');
+  if (!course) throw new NotFoundException(apiError('access.courseNotFound'));
   if (!user?.userId || user.organizationId !== course.organizationId) throw new ForbiddenException(message);
   if (ADMIN_ROLES.has(user.role?.toUpperCase() ?? '')) return course;
   if (course.teacherId) {

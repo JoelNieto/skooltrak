@@ -9,6 +9,8 @@ import {
 import { ModuleRef, Reflector } from '@nestjs/core';
 import { Request } from 'express';
 import * as jwt from 'jsonwebtoken';
+import { apiError } from './errors/api-error';
+import { isLanguage, Language } from './language/language';
 import { PrismaService } from './prisma.service';
 
 /**
@@ -20,6 +22,8 @@ export interface AuthUserContext {
   organizationId: string | null;
   role: string;
   permissions?: string[];
+  /** The user's own language choice (LOC-001), for the texts written for them. */
+  language?: Language;
 }
 
 /** Express request augmented by better-auth and JWT guard. */
@@ -139,7 +143,7 @@ export class BetterAuthGuard implements CanActivate {
       });
 
       if (!dbUser || isDisabled(dbUser)) {
-        throw new UnauthorizedException('User not found');
+        throw new UnauthorizedException(apiError('access.userNotFound'));
       }
 
       request.user = {
@@ -147,6 +151,7 @@ export class BetterAuthGuard implements CanActivate {
         organizationId: session.activeOrganizationId || dbUser.organizationId,
         role: dbUser.role?.name || 'member',
         permissions: dbUser.role?.permissions?.map((p) => p.descriptiveId) || [],
+        ...ownLanguage(dbUser),
       } as AuthUserContext;
 
       return true;
@@ -173,7 +178,7 @@ export class BetterAuthGuard implements CanActivate {
         });
 
         if (!dbUser || isDisabled(dbUser)) {
-          throw new UnauthorizedException('User not found');
+          throw new UnauthorizedException(apiError('access.userNotFound'));
         }
 
         request.user = {
@@ -181,15 +186,16 @@ export class BetterAuthGuard implements CanActivate {
           organizationId: dbUser.organizationId,
           role: dbUser.role?.name || 'member',
           permissions: dbUser.role?.permissions?.map((p) => p.descriptiveId) || [],
+          ...ownLanguage(dbUser),
         } as AuthUserContext;
 
         return true;
       } catch {
-        throw new UnauthorizedException('Invalid token');
+        throw new UnauthorizedException(apiError('access.invalidToken'));
       }
     }
 
-    throw new UnauthorizedException('Not authenticated');
+    throw new UnauthorizedException(apiError('access.notAuthenticated'));
   }
 
   /**
@@ -201,7 +207,7 @@ export class BetterAuthGuard implements CanActivate {
     const resolver = this.moduleRef.get<BearerSessionResolver>(BEARER_SESSION_RESOLVER, { strict: false });
     const session = await resolver.resolve(authorization).catch(() => null);
     if (!session) {
-      throw new UnauthorizedException('Invalid session');
+      throw new UnauthorizedException(apiError('access.invalidSession'));
     }
 
     const prisma = this.moduleRef.get(PrismaService, { strict: false });
@@ -212,7 +218,7 @@ export class BetterAuthGuard implements CanActivate {
       },
     });
     if (!dbUser || isDisabled(dbUser)) {
-      throw new UnauthorizedException('User not found');
+      throw new UnauthorizedException(apiError('access.userNotFound'));
     }
 
     request.user = {
@@ -220,9 +226,15 @@ export class BetterAuthGuard implements CanActivate {
       organizationId: session.activeOrganizationId || dbUser.organizationId,
       role: dbUser.role?.name || 'member',
       permissions: dbUser.role?.permissions?.map((p) => p.descriptiveId) || [],
+      ...ownLanguage(dbUser),
     } as AuthUserContext;
     return true;
   }
+}
+
+/** `req.user.language`, set only for a user who chose one. */
+function ownLanguage({ language }: { language?: unknown }): { language?: Language } {
+  return isLanguage(language) ? { language } : {};
 }
 
 /**
@@ -281,7 +293,7 @@ export class PermissionsGuard implements CanActivate {
     const user = request.user as AuthUserContext;
 
     if (!user?.userId) {
-      throw new UnauthorizedException('Not authenticated');
+      throw new UnauthorizedException(apiError('access.notAuthenticated'));
     }
 
     // Match dashboard `Auth.hasPermission`: ORG_ADMIN / ADMIN / SYSADMIN pass any permission check
@@ -296,7 +308,7 @@ export class PermissionsGuard implements CanActivate {
     const hasPermission = requiredPermissions.some((perm) => userPermissions.includes(perm));
 
     if (!hasPermission) {
-      throw new ForbiddenException('You do not have the required permissions to perform this action');
+      throw new ForbiddenException(apiError('access.missingPermissions'));
     }
 
     return true;
@@ -325,13 +337,13 @@ export class RoleGuard implements CanActivate {
     const user = request.user as AuthUserContext;
 
     if (!user?.userId) {
-      throw new UnauthorizedException('Not authenticated');
+      throw new UnauthorizedException(apiError('access.notAuthenticated'));
     }
 
     const hasRole = requiredRoles.some((role) => user.role?.toUpperCase() === role.toUpperCase());
 
     if (!hasRole) {
-      throw new ForbiddenException('You do not have the required role to perform this action');
+      throw new ForbiddenException(apiError('access.missingRole'));
     }
 
     return true;

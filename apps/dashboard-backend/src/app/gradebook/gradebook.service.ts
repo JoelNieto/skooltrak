@@ -1,4 +1,5 @@
 import { AuthUserContext } from '@/auth';
+import { apiError } from '@/auth/errors';
 import { courseAverage, gradeStatus, meanOf, scoreError } from '@/shared';
 import { EnrollmentStatus, Prisma } from '@generated/prisma';
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable } from '@nestjs/common';
@@ -84,7 +85,7 @@ export class GradebookService {
   async courses(user: AuthUserContext | undefined, schoolId: string | undefined): Promise<GradebookCourses> {
     if (!user?.userId) throw new ForbiddenException('Not authenticated');
     const organizationId = user.organizationId;
-    if (!organizationId) throw new ForbiddenException('Organization context required');
+    if (!organizationId) throw new ForbiddenException(apiError('access.organizationRequired'));
     if (!schoolId) throw new BadRequestException('schoolId is required');
 
     const school = await this.prisma.school.findFirst({ where: { id: schoolId, organizationId }, select: { id: true } });

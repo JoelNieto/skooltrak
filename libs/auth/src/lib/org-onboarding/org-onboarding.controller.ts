@@ -5,6 +5,7 @@ import { AcceptOrgInvitationInput } from '../dto/accept-org-invitation.input';
 import { CreateFirstSchoolInput } from '../dto/create-first-school.input';
 import { CreateOrganizationWithInvitationInput } from '../organizations/dto/create-organization-with-invitation.input';
 import { OrgOnboardingService } from './org-onboarding.service';
+import { apiError } from '../errors/api-error';
 
 function clientIp(req: AuthenticatedRequest): string {
   const fwd = req.headers['x-forwarded-for'];
@@ -29,7 +30,7 @@ export class OrgInvitationsAdminController {
   @ApiOperation({ summary: 'Create an organization and invite its first administrator (IAM-001)' })
   createWithInvitation(@Req() req: AuthenticatedRequest, @Body() input: CreateOrganizationWithInvitationInput) {
     const actorId = req.user?.userId;
-    if (!actorId) throw new UnauthorizedException('No autenticado');
+    if (!actorId) throw new UnauthorizedException(apiError('access.notAuthenticated'));
     return this.onboarding.createWithInvitation(actorId, input);
   }
 }

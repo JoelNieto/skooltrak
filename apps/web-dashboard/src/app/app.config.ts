@@ -2,12 +2,16 @@ import { httpBearerInterceptor, provideRootEnvironmentInjector } from '#/client-
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import {
   ApplicationConfig,
+  inject,
+  provideAppInitializer,
   provideBrowserGlobalErrorListeners,
   provideZonelessChangeDetection,
 } from '@angular/core';
 import { provideClientHydration, withEventReplay, withNoIncrementalHydration } from '@angular/platform-browser';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { appRoutes } from './app.routes';
+import { provideI18n } from './core/i18n/i18n';
+import { LanguageService } from './core/language.service';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -17,5 +21,7 @@ export const appConfig: ApplicationConfig = {
     provideRouter(appRoutes, withComponentInputBinding()),
     provideHttpClient(withFetch(), withInterceptors([httpBearerInterceptor])),
     provideRootEnvironmentInjector(),
+    provideI18n(),
+    provideAppInitializer(() => inject(LanguageService).ready()),
   ],
 };

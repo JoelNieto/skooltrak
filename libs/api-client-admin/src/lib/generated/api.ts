@@ -53,6 +53,7 @@ import type {
   SignUpInput,
   UpdateGradeMetricInput,
   UpdateHabitMetricInput,
+  UpdateLanguageInput,
   UpdateOrganizationInput,
   UpdatePeriodInput,
   UpdatePermissionInput,
@@ -60,6 +61,7 @@ import type {
   UpdateSchoolInput,
   UpdateSubjectInput,
   UpdateUserInput,
+  UserLanguage,
   UsersControllerCountParams,
   UsersControllerFindAllParams,
   UsersControllerGetAvatarDownloadUrlParams
@@ -1055,6 +1057,43 @@ export class SkooltrakAdminAPIService {
 
     return this.http.patch<TData>(
       `/api/v1/auth/me/theme`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Choose my interface language (null follows the organization default)
+ */
+ authSessionControllerUpdateLanguage<TData = UserLanguage>(updateLanguageInput: UpdateLanguageInput, options?: HttpClientBodyOptions): Observable<TData>;
+ authSessionControllerUpdateLanguage<TData = UserLanguage>(updateLanguageInput: UpdateLanguageInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ authSessionControllerUpdateLanguage<TData = UserLanguage>(updateLanguageInput: UpdateLanguageInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  authSessionControllerUpdateLanguage<TData = UserLanguage>(
+    updateLanguageInput: UpdateLanguageInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.patch<TData>(
+      `/api/v1/auth/me/language`,
+      updateLanguageInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.patch<TData>(
+      `/api/v1/auth/me/language`,
+      updateLanguageInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.patch<TData>(
+      `/api/v1/auth/me/language`,
+      updateLanguageInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

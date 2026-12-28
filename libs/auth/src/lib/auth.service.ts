@@ -19,6 +19,8 @@ import { CreateSchoolWithOrgInput } from './dto/create-school-with-org.input';
 import { LinkChildInput } from './dto/link-child.input';
 import { RequestJoinSchoolInput } from './dto/request-join-school.input';
 import { SignUpInput } from './dto/sign-up.input';
+import { isLanguage, Language, resolveLanguage } from './language/language';
+import { UserLanguage } from './language/language.dto';
 import { PrismaService } from './prisma.service';
 import { AuthTokenService } from './auth-token.service';
 import { MAGIC_LINK_TTL_MS, SIGNUP_VERIFICATION_TTL_MS, signUpVerificationEmail } from './email/templates';
@@ -144,8 +146,9 @@ export class AuthService {
     return jwt.sign(jwtPayload, secret, { expiresIn: '7d' });
   }
 
-  getUser(userId: string) {
-    return this.prisma.user.findUnique({
+  /** `organizationId` is the caller's active organization, which can differ from `user.organization` (home). */
+  async getUser(userId: string, organizationId: string | null = null) {
+    const user = await this.prisma.user.findUnique({
       where: { id: userId },
       include: {
         role: { include: { permissions: true, organization: true } },
@@ -154,6 +157,27 @@ export class AuthService {
         organization: true,
       },
     });
+    return user && { ...user, ...(await this.userLanguage(user.language, organizationId)) };
+  }
+
+  /** LOC-001: saves the caller's own choice; `null` goes back to the organization default. */
+  async updateLanguage(userId: string, organizationId: string | null, language: Language | null) {
+    await this.prisma.user.update({ where: { id: userId }, data: { language }, select: { id: true } });
+    return this.userLanguage(language, organizationId);
+  }
+
+  private async userLanguage(own: unknown, organizationId: string | null): Promise<UserLanguage> {
+    const organization = organizationId
+      ? await this.prisma.organization.findUnique({
+          where: { id: organizationId },
+          select: { defaultLanguage: true },
+        })
+      : null;
+    return {
+      language: isLanguage(own) ? own : null,
+      organizationLanguage: organization ? resolveLanguage(null, organization.defaultLanguage) : null,
+      effectiveLanguage: resolveLanguage(own, organization?.defaultLanguage),
+    };
   }
 
   async updateThemePreference(userId: string, themePreference: string) {

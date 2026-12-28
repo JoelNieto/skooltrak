@@ -164,6 +164,7 @@ import type {
   ParentHomeControllerWeekParams,
   ParentsControllerFindAllParams,
   ParentsControllerGetCountParams,
+  PeriodClosureEventView,
   PeriodsControllerFindAllParams,
   PeriodsControllerFindManyByYearParams,
   PeriodsControllerSchoolYearParams,
@@ -182,6 +183,7 @@ import type {
   RejectChangeRequestInput,
   RejectProposalInput,
   RemoveShareInput,
+  ReopenPeriodInput,
   ReportDirectInput,
   RequestJoinSchoolInput,
   ResolveDirectReportInput,
@@ -266,6 +268,7 @@ import type {
   UpdateHouseholdInput,
   UpdateInboxCategoryInput,
   UpdateInboxConversationInput,
+  UpdateLanguageInput,
   UpdateOrganizationInput,
   UpdateOwnTeacherInput,
   UpdateParentInput,
@@ -289,6 +292,7 @@ import type {
   UpdateTeacherInput,
   UpdateTeacherPrivateInput,
   UpdateUserInput,
+  UserLanguage,
   UsersControllerCountParams,
   UsersControllerFindAllParams,
   UsersControllerGetAvatarDownloadUrlParams
@@ -894,6 +898,43 @@ export class SkooltrakDashboardAPIService {
 
     return this.http.patch<TData>(
       `/api/v1/auth/me/theme`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Choose my interface language (null follows the organization default)
+ */
+ authSessionControllerUpdateLanguage<TData = UserLanguage>(updateLanguageInput: UpdateLanguageInput, options?: HttpClientBodyOptions): Observable<TData>;
+ authSessionControllerUpdateLanguage<TData = UserLanguage>(updateLanguageInput: UpdateLanguageInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ authSessionControllerUpdateLanguage<TData = UserLanguage>(updateLanguageInput: UpdateLanguageInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  authSessionControllerUpdateLanguage<TData = UserLanguage>(
+    updateLanguageInput: UpdateLanguageInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.patch<TData>(
+      `/api/v1/auth/me/language`,
+      updateLanguageInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.patch<TData>(
+      `/api/v1/auth/me/language`,
+      updateLanguageInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.patch<TData>(
+      `/api/v1/auth/me/language`,
+      updateLanguageInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
@@ -11247,6 +11288,127 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
     return this.http.post<TData>(
       `/api/v1/periods/schools/${schoolId}/restore`,
       schoolPeriodsYearInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Close one of a school's periods: nobody can change its grades until it is reopened
+ */
+ periodsControllerClose<TData = SchoolPeriod>(schoolId: string,
+    periodId: string, options?: HttpClientBodyOptions): Observable<TData>;
+ periodsControllerClose<TData = SchoolPeriod>(schoolId: string,
+    periodId: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ periodsControllerClose<TData = SchoolPeriod>(schoolId: string,
+    periodId: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  periodsControllerClose<TData = SchoolPeriod>(
+    schoolId: string,
+    periodId: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/periods/schools/${schoolId}/${periodId}/close`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/periods/schools/${schoolId}/${periodId}/close`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/periods/schools/${schoolId}/${periodId}/close`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Reopen one of a school's closed periods, with a reason
+ */
+ periodsControllerReopen<TData = SchoolPeriod>(schoolId: string,
+    periodId: string,
+    reopenPeriodInput: ReopenPeriodInput, options?: HttpClientBodyOptions): Observable<TData>;
+ periodsControllerReopen<TData = SchoolPeriod>(schoolId: string,
+    periodId: string,
+    reopenPeriodInput: ReopenPeriodInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ periodsControllerReopen<TData = SchoolPeriod>(schoolId: string,
+    periodId: string,
+    reopenPeriodInput: ReopenPeriodInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  periodsControllerReopen<TData = SchoolPeriod>(
+    schoolId: string,
+    periodId: string,
+    reopenPeriodInput: ReopenPeriodInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/periods/schools/${schoolId}/${periodId}/reopen`,
+      reopenPeriodInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/periods/schools/${schoolId}/${periodId}/reopen`,
+      reopenPeriodInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/periods/schools/${schoolId}/${periodId}/reopen`,
+      reopenPeriodInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary A school period's closes and reopens, newest first
+ */
+ periodsControllerHistory<TData = PeriodClosureEventView[]>(schoolId: string,
+    periodId: string, options?: HttpClientBodyOptions): Observable<TData>;
+ periodsControllerHistory<TData = PeriodClosureEventView[]>(schoolId: string,
+    periodId: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ periodsControllerHistory<TData = PeriodClosureEventView[]>(schoolId: string,
+    periodId: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  periodsControllerHistory<TData = PeriodClosureEventView[]>(
+    schoolId: string,
+    periodId: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/periods/schools/${schoolId}/${periodId}/history`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/periods/schools/${schoolId}/${periodId}/history`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/periods/schools/${schoolId}/${periodId}/history`,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

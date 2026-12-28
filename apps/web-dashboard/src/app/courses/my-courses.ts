@@ -22,6 +22,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import Auth from '../auth/auth';
+import { loaded } from '../core/loaded';
 import { ParentContext } from '../parent/parent-context.service';
 import { ALL_AREAS, areaChips, inArea } from './course-areas';
 import { newCount, newMessages, unreadByCourse } from './course-channels';
@@ -136,7 +137,7 @@ const BAND: Record<'AL_DIA' | 'EN_RIESGO', { label: string; tone: BadgeTone }> =
     }
     @if (mine.isLoading() && !mine.hasValue()) {
       <lib-loader />
-    } @else if (mine.error()) {
+    } @else if (childrenRes.error() || mine.error()) {
       <lib-empty-state
         title="No se pudieron cargar tus cursos"
         description="Inténtalo de nuevo más tarde."
@@ -321,13 +322,13 @@ export default class MyCoursesPage {
   protected readonly childrenRes = httpResource<ParentChildren>(() =>
     this.isParent() ? '/api/v1/home/parent/children' : undefined,
   );
-  protected readonly children = computed(() => this.childrenRes.value()?.children ?? []);
+  protected readonly children = computed(() => loaded(this.childrenRes)?.children ?? []);
   /** The context's child while still linked, else the parent home's default (BR-HOM-001.9). */
   protected readonly childId = computed(() => {
     const list = this.children();
     const chosen = this.#ctx.selectedChild()?.studentId;
     if (chosen && list.some((c) => c.studentId === chosen)) return chosen;
-    return this.childrenRes.value()?.defaultStudentId ?? list[0]?.studentId ?? null;
+    return loaded(this.childrenRes)?.defaultStudentId ?? list[0]?.studentId ?? null;
   });
   protected readonly title = computed(() => {
     if (!this.isParent()) return 'Mis cursos';

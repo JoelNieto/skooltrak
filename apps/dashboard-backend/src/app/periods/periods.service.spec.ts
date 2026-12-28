@@ -60,7 +60,10 @@ function setup(periods: Row[], grades: Array<{ periodId: string; schoolId: strin
     }),
   };
   const habitEvaluation = { updateMany: jest.fn(async () => ({})), groupBy: jest.fn(async () => []) };
-  const prisma = { period, grade, habitEvaluation, $transaction: (fn: (tx: unknown) => unknown) => fn(prisma) };
+  // ASM-002-S02: periods now carry their state; nothing is closed in these tests.
+  const school = { findUnique: jest.fn(async () => ({ timezone: 'America/Panama', gradeGraceDays: 5 })) };
+  const schoolPeriodClosure = { findMany: jest.fn(async () => []) };
+  const prisma = { period, grade, habitEvaluation, school, schoolPeriodClosure, $transaction: (fn: (tx: unknown) => unknown) => fn(prisma) };
   return { service: new PeriodsService(prisma as never), periods, grades };
 }
 

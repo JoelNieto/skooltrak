@@ -22,7 +22,7 @@ type Book = {
   canEdit: boolean;
   periods: { id: string; name: string; state: 'OPEN' | 'IN_REVIEW'; gradeDeadline: string }[];
   buckets: { id: string; columns: { id: string; title: string }[] }[];
-  rows: { student: { id: string; firstName: string }; cells: { gradeId: string; updatedAt: string | null }[] }[];
+  rows: { student: { id: string; firstName: string }; cells: { gradeId: string; score: number | null; updatedAt: string | null }[] }[];
 };
 
 const LOCKED = `El periodo ${data.reviewPeriod.name} ya no admite cambios. Pide a la administración que lo modifique.`;
@@ -120,7 +120,13 @@ test.describe('Period lock @FR-ASM-002.1 @FR-ASM-002.2 @FR-ASM-002.3', () => {
     expect(review.canEdit).toBe(false);
     expect(review.periods.find((p) => p.id === reviewId)?.state).toBe('IN_REVIEW');
     const ana = review.rows[0];
-    const cell = { gradeId: columnId, studentId: ana.student.id, score: 4, updatedAt: null };
+    // A new column already has an empty row per enrolled student (with its `updatedAt`): send the real
+    // one, so only the lock can refuse the save.
+    const anaCell = (b: Book) => b.rows.find((r) => r.student.id === ana.student.id)?.cells.find((c) => c.gradeId === columnId);
+    const before = anaCell(review);
+    expect(before).toBeTruthy();
+    expect(before?.score).toBeNull();
+    const cell = { gradeId: columnId, studentId: ana.student.id, score: 4, updatedAt: before?.updatedAt };
 
     const attempts = {
       cells: await request.put(`/api/v1/gradebook/${id}/cells`, { headers: teacher, data: { periodId: reviewId, cells: [cell] } }),
@@ -141,11 +147,7 @@ test.describe('Period lock @FR-ASM-002.1 @FR-ASM-002.2 @FR-ASM-002.3', () => {
       expect(((await res.json()) as { message: string }).message, name).toBe(LOCKED);
     }
 
-    // Nothing was saved. A new column already has an empty row per enrolled student (with its
-    // `updatedAt`), so the student's cell must be as it was before the attempts.
-    const anaCell = (b: Book) => b.rows.find((r) => r.student.id === ana.student.id)?.cells.find((c) => c.gradeId === columnId);
-    const before = anaCell(review);
-    expect(before).toBeTruthy();
+    // Nothing was saved: the student's cell is as it was before the attempts.
     const after = await book(request, admin, id, reviewId);
     expect(after.buckets.flatMap((b) => b.columns).map((c) => c.title)).toEqual([COLUMN]);
     expect(anaCell(after)).toEqual(before);

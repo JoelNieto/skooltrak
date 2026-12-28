@@ -196,7 +196,8 @@ test('the bell counts the four, and Notificaciones lists them by day with child 
   await expect(row(page, COLUMN).locator('.icon')).toHaveAttribute('data-tone', 'grade');
   await expect(absenceRow(page).locator('.icon')).toHaveAttribute('data-tone', 'attendance');
   // BR-MOB-003.13: the post isn't about one child and the organization runs several schools (the seed
-  // has an annex), so it names the organization.
+  // has an annex), so it names the organization. The single-school case is covered by
+  // notifications.service.spec.ts.
   await expect(row(page, POST).locator('.meta')).toContainText(data.organization);
   await expect(row(page, POST).locator('.meta')).not.toContainText(data.school);
 

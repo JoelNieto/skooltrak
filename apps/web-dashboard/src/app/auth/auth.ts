@@ -76,6 +76,11 @@ export default class Auth {
     await this.#loadCurrentUser();
   }
 
+  /** Updates fields of the loaded user that another request just saved, without fetching it again. */
+  public patchUser(fields: object): void {
+    this.userState.update((user) => (user ? { ...user, ...fields } : user));
+  }
+
   public userColor = computed(() => this.user()?.color);
   public role = computed(() => this.user()?.role?.name || this.sessionState()?.user?.role?.name);
   public permissions = computed<string[]>(() => this.user()?.role?.permissions?.map((p: any) => p.descriptiveId) || []);

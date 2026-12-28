@@ -20,6 +20,11 @@ export const personas = {
   parent: { email: 'parent.e2e@skooltrak.test', firstName: 'Paula', lastName: 'Acudiente', role: 'PARENT' },
   /** COM-004-S02: school office staff (Personal administrativo); the admin makes her a handler of the school inbox. */
   staff: { email: 'staff.e2e@skooltrak.test', firstName: 'Sofía', lastName: 'Secretaría', role: 'STAFF' },
+  /**
+   * LOC-001-S01: only `profile/language.spec.ts` signs in as this teacher, since it changes the language saved
+   * on the account. No teacher record, so no list or count of teachers includes them.
+   */
+  bilingual: { email: 'bilingual.e2e@skooltrak.test', firstName: 'Elena', lastName: 'Idiomas', role: 'TEACHER' },
 } as const;
 
 export type PersonaKey = keyof typeof personas;
@@ -86,6 +91,12 @@ export const data = {
    * days its deadline is past, so it is "En revisión" whatever day the suite runs. It holds no grades.
    */
   reviewPeriod: { name: 'Periodo E2E vencido', endedDaysAgo: 30 },
+  /**
+   * ASM-002-S02. A third period of the year that ended 10 days ago: with the default 5 grace days it is
+   * "En revisión" and can be closed. Only `period-closure.after.spec.ts` closes and reopens it (and
+   * changes the school's grace days, putting them back to 5), so the other specs never see it closed.
+   */
+  closablePeriod: { name: 'Periodo E2E cierre', endedDaysAgo: 10 },
   grade: { title: 'Prueba corta E2E', bucket: 'Pruebas' },
   assignment: { title: 'Proyecto E2E' },
   /**

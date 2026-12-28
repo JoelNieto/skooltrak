@@ -40,6 +40,8 @@ export class User {
 
     themePreference: string | null;
 
+    language: string | null;
+
     lastLogin: Date | null;
 
     isBlocked: boolean;

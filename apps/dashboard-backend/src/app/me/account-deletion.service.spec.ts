@@ -108,6 +108,8 @@ describe('AccountDeletionService (MOB-001-S04)', () => {
         roleId: null,
         banned: true,
         image: null,
+        themePreference: null,
+        language: null,
       }),
     });
     expect(prisma.accountDeletionRequest.update).toHaveBeenCalledWith({ where: { id: 'req-1' }, data: { status: 'DONE', resolvedAt: NOW } });

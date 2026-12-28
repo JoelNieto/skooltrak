@@ -23,6 +23,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 import { map, of } from 'rxjs';
 import Auth from '../auth/auth';
 import { CommandPalette } from './command-palette';
+import { I18n, TranslationKey } from './i18n/i18n';
 import { OwnTeacher } from './own-teacher';
 import { NavPages } from './nav-pages';
 import { RailTooltip } from './rail-tooltip';
@@ -46,10 +47,10 @@ type SidebarSchool = {
 /** Show the switcher's search box once a person belongs to more schools than this. */
 const SEARCH_THRESHOLD = 5;
 
-const THEMES: { value: ThemePreference; label: string; icon: UiIconName }[] = [
-  { value: 'light', label: 'Claro', icon: 'sun' },
-  { value: 'dark', label: 'Oscuro', icon: 'moon' },
-  { value: 'system', label: 'Sistema', icon: 'sun-moon' },
+const THEMES: { value: ThemePreference; label: TranslationKey; icon: UiIconName }[] = [
+  { value: 'light', label: 'theme.light', icon: 'sun' },
+  { value: 'dark', label: 'theme.dark', icon: 'moon' },
+  { value: 'system', label: 'theme.system', icon: 'sun-moon' },
 ];
 
 /**
@@ -129,7 +130,7 @@ export class SchoolCrest {
               (click)="toggleSwitcher()"
               aria-haspopup="listbox"
               [attr.aria-expanded]="switcherOpen()"
-              [attr.aria-label]="school.name + ', cambiar colegio'"
+              [attr.aria-label]="t('sidebar.switchSchoolFrom', { school: school.name })"
               [appRailTooltip]="school.name"
               [appRailTooltipEnabled]="compact() && !switcherOpen()"
               class="flex w-full cursor-pointer items-center gap-3 rounded-xl text-left transition-colors duration-150 app-school-hover"
@@ -156,10 +157,10 @@ export class SchoolCrest {
               <div
                 class="w-78 rounded-box border border-line bg-surface-1 p-2 shadow-[var(--ui-shadow-float)]"
                 role="dialog"
-                aria-label="Cambiar colegio"
+                [attr.aria-label]="t('sidebar.switchSchool')"
                 #switcherPanel
               >
-                <p class="px-2 pt-1.5 pb-2 text-xs font-semibold text-ink-subtle">Tus colegios</p>
+                <p class="px-2 pt-1.5 pb-2 text-xs font-semibold text-ink-subtle">{{ t('sidebar.yourSchools') }}</p>
                 @if (schoolsList().length > searchThreshold) {
                   <label
                     class="mx-1 mb-2 flex h-9 items-center gap-2 rounded-lg border border-line-control px-2.5 text-ink-subtle focus-within:border-primary"
@@ -169,8 +170,8 @@ export class SchoolCrest {
                       id="sidebar-school-search"
                       type="text"
                       autocomplete="off"
-                      placeholder="Buscar colegio"
-                      aria-label="Buscar colegio"
+                      [placeholder]="t('sidebar.searchSchool')"
+                      [attr.aria-label]="t('sidebar.searchSchool')"
                       class="w-full bg-transparent text-sm text-ink-strong outline-none"
                       [value]="query()"
                       (input)="query.set($any($event.target).value)"
@@ -178,7 +179,11 @@ export class SchoolCrest {
                     />
                   </label>
                 }
-                <div role="listbox" aria-label="Colegios" class="grid max-h-80 gap-0.5 overflow-y-auto">
+                <div
+                  role="listbox"
+                  [attr.aria-label]="t('sidebar.schools')"
+                  class="grid max-h-80 gap-0.5 overflow-y-auto"
+                >
                   @for (option of filteredSchools(); track option.id) {
                     <button
                       type="button"
@@ -202,7 +207,7 @@ export class SchoolCrest {
                     </button>
                   } @empty {
                     <p class="px-2 py-4 text-center text-sm text-ink-muted">
-                      Ningún colegio coincide con “{{ query() }}”.
+                      {{ t('sidebar.noSchoolMatches', { query: query() }) }}
                     </p>
                   }
                 </div>
@@ -230,9 +235,9 @@ export class SchoolCrest {
       <button
         type="button"
         (click)="layout.toggle()"
-        [attr.aria-label]="compact() ? 'Expandir menú' : 'Contraer menú'"
+        [attr.aria-label]="t(compact() ? 'sidebar.expandMenu' : 'sidebar.collapseMenu')"
         [attr.aria-expanded]="!compact()"
-        [appRailTooltip]="'Expandir menú'"
+        [appRailTooltip]="t('sidebar.expandMenu')"
         [appRailTooltipEnabled]="compact()"
         [style.top.px]="compact() ? 29 : 39"
         class="absolute -right-3.25 z-10 hidden size-6.5 cursor-pointer place-items-center rounded-full border border-line-strong bg-surface-1 text-ink-muted shadow-sm transition-colors hover:border-ink-subtle hover:text-ink-strong lg:grid"
@@ -247,8 +252,8 @@ export class SchoolCrest {
             data-testid="command-palette-trigger"
             (click)="palette.show()"
             aria-keyshortcuts="Control+K Meta+K"
-            [attr.aria-label]="compact() ? 'Buscar' : null"
-            [appRailTooltip]="'Buscar'"
+            [attr.aria-label]="compact() ? t('sidebar.search') : null"
+            [appRailTooltip]="t('sidebar.search')"
             [appRailTooltipEnabled]="compact()"
             class="flex h-10 cursor-pointer items-center gap-3 rounded-lg border border-line-control text-ink-muted transition-colors duration-150 hover:bg-surface-2 hover:text-ink-strong"
             [class.mx-auto]="compact()"
@@ -259,7 +264,7 @@ export class SchoolCrest {
           >
             <ui-icon name="search" class="text-xl" />
             @if (!compact()) {
-              <span class="flex-1 text-left">Buscar…</span>
+              <span class="flex-1 text-left">{{ t('sidebar.searchPrompt') }}</span>
               <kbd
                 class="rounded-md border border-line px-1.5 py-0.5 font-mono text-[11px] text-ink-subtle"
                 aria-hidden="true"
@@ -274,7 +279,7 @@ export class SchoolCrest {
         cdkScrollable
         class="flex min-h-0 flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto py-3"
         [class]="compact() ? 'px-3.5' : 'px-3'"
-        aria-label="Menú principal"
+        [attr.aria-label]="t('sidebar.mainMenu')"
       >
         @for (section of sections(); track $index) {
           <div>
@@ -292,7 +297,7 @@ export class SchoolCrest {
               [class.mt-1]="!!section.title && !compact()"
               [attr.aria-label]="section.title ?? null"
             >
-              @for (item of section.items; track item.label) {
+              @for (item of section.items; track item.id) {
                 <li><ng-container *ngTemplateOutlet="navLink; context: { $implicit: item }" /></li>
               }
             </ul>
@@ -307,8 +312,8 @@ export class SchoolCrest {
           <button
             type="button"
             (click)="cycleTheme()"
-            [attr.aria-label]="'Tema: ' + currentTheme().label + '. Cambiar tema'"
-            [appRailTooltip]="'Tema: ' + currentTheme().label"
+            [attr.aria-label]="t('theme.cycle', { theme: t(currentTheme().label) })"
+            [appRailTooltip]="t('theme.current', { theme: t(currentTheme().label) })"
             class="mx-auto flex h-10 w-11 cursor-pointer items-center justify-center rounded-lg text-ink transition-colors duration-150 hover:bg-surface-2 hover:text-ink-strong"
           >
             <ui-icon [name]="currentTheme().icon" class="text-xl" />
@@ -316,19 +321,19 @@ export class SchoolCrest {
         } @else {
           <div class="flex h-10 items-center gap-3 px-3 text-ink">
             <ui-icon name="sun-moon" class="text-xl" />
-            <span class="flex-1">Tema</span>
-            <div class="flex gap-0.5 rounded-lg bg-surface-2 p-0.5" role="group" aria-label="Tema">
-              @for (t of themes; track t.value) {
+            <span class="flex-1">{{ t('theme.label') }}</span>
+            <div class="flex gap-0.5 rounded-lg bg-surface-2 p-0.5" role="group" [attr.aria-label]="t('theme.label')">
+              @for (option of themes; track option.value) {
                 <button
                   type="button"
-                  (click)="theme.setTheme(t.value)"
-                  [attr.aria-pressed]="theme.theme() === t.value"
-                  [attr.aria-label]="t.label"
-                  [title]="t.label"
+                  (click)="theme.setTheme(option.value)"
+                  [attr.aria-pressed]="theme.theme() === option.value"
+                  [attr.aria-label]="t(option.label)"
+                  [title]="t(option.label)"
                   class="grid h-6.5 w-7 cursor-pointer place-items-center rounded-md transition-colors hover:text-ink-strong"
-                  [class]="theme.theme() === t.value ? 'bg-surface-1 text-ink-strong shadow-xs' : 'text-ink-muted'"
+                  [class]="theme.theme() === option.value ? 'bg-surface-1 text-ink-strong shadow-xs' : 'text-ink-muted'"
                 >
-                  <ui-icon [name]="t.icon" class="text-[15px]" />
+                  <ui-icon [name]="option.icon" class="text-[15px]" />
                 </button>
               }
             </div>
@@ -339,7 +344,7 @@ export class SchoolCrest {
           <div
             role="button"
             tabindex="0"
-            [attr.aria-label]="compact() ? auth.userName() + ', menú de usuario' : null"
+            [attr.aria-label]="compact() ? t('sidebar.userMenu', { name: auth.userName() }) : null"
             [appRailTooltip]="auth.userName()"
             [appRailTooltipEnabled]="compact()"
             class="flex cursor-pointer items-center gap-2.5 rounded-lg p-1.5 hover:bg-surface-2"
@@ -360,7 +365,7 @@ export class SchoolCrest {
             @if (!compact()) {
               <div class="min-w-0 flex-1 text-left">
                 <p class="truncate text-sm font-semibold text-ink-strong">{{ auth.userName() }}</p>
-                <p class="truncate text-xs text-ink-muted">Ver perfil</p>
+                <p class="truncate text-xs text-ink-muted">{{ t('sidebar.viewProfile') }}</p>
               </div>
               <ui-icon name="chevrons-up-down" class="text-base text-ink-subtle" />
             }
@@ -374,27 +379,27 @@ export class SchoolCrest {
             <li>
               <a routerLink="profile">
                 <ui-icon name="user" class="text-xl" />
-                <span class="ml-1">Perfil</span>
+                <span class="ml-1">{{ t('sidebar.profile') }}</span>
               </a>
             </li>
             @if (ownTeacher.formLink(); as teacherLink) {
               <li>
                 <a [routerLink]="teacherLink" data-testid="own-teacher-link">
                   <ui-icon name="graduation-cap" class="text-xl" />
-                  <span class="ml-1">Mi perfil docente</span>
+                  <span class="ml-1">{{ t('sidebar.myTeacherProfile') }}</span>
                 </a>
               </li>
             }
             <li>
               <a routerLink="change-password">
                 <ui-icon name="key-round" class="text-xl" />
-                <span class="ml-1">Cambiar contraseña</span>
+                <span class="ml-1">{{ t('sidebar.changePassword') }}</span>
               </a>
             </li>
             <li>
               <button (click)="logout()">
                 <ui-icon name="log-out" class="text-xl" />
-                <span class="ml-1">Cerrar sesión</span>
+                <span class="ml-1">{{ t('sidebar.logout') }}</span>
               </button>
             </li>
           </ul>
@@ -405,12 +410,12 @@ export class SchoolCrest {
             class="flex items-center gap-1.5 pt-1.5 text-[11px] text-ink-subtle"
             [class.justify-center]="compact()"
             [class.px-3]="!compact()"
-            [appRailTooltip]="'Con tecnología de Skooltrak'"
+            [appRailTooltip]="t('sidebar.poweredBy')"
             [appRailTooltipEnabled]="compact()"
           >
-            <ui-brand-logo variant="isotype" class="h-4" [alt]="compact() ? 'Con tecnología de Skooltrak' : ''" />
+            <ui-brand-logo variant="isotype" class="h-4" [alt]="compact() ? t('sidebar.poweredBy') : ''" />
             @if (!compact()) {
-              <span>con <b class="font-semibold text-ink-muted">Skooltrak</b></span>
+              <span>{{ t('sidebar.poweredByShort') }} <b class="font-semibold text-ink-muted">Skooltrak</b></span>
             }
           </div>
         }
@@ -452,7 +457,7 @@ export class SchoolCrest {
             uiBadge
             [tone]="item.tone ?? 'new'"
             size="sm"
-            [attr.aria-label]="item.count + ' sin leer'"
+            [attr.aria-label]="t('sidebar.unread', { count: item.count })"
             [class.ml-auto]="!compact()"
             [class]="compact() ? 'absolute -top-0.5 -right-1 h-4 min-w-4 px-1 text-[10px] ring-2 ring-surface-1' : ''"
             >{{ item.count > 99 ? '99+' : item.count }}</span
@@ -467,6 +472,7 @@ export class Sidebar {
   protected readonly store = inject(Store);
   protected readonly theme = inject(ThemeService);
   protected readonly layout = inject(SidebarLayout);
+  protected readonly t = inject(I18n).t;
 
   protected readonly compact = this.layout.compact;
   protected readonly themes = THEMES;
@@ -631,8 +637,8 @@ export class Sidebar {
   protected logout() {
     this.#confirmation
       .confirm({
-        title: 'Cerrar sesión',
-        message: '¿Estás seguro de que quieres cerrar sesión?',
+        title: this.t('sidebar.logout'),
+        message: this.t('sidebar.logoutConfirm'),
       })
       .subscribe((confirmed) => {
         if (confirmed) {

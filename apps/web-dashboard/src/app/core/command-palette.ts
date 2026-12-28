@@ -18,6 +18,7 @@ import { Router } from '@angular/router';
 import { catchError, debounce, distinctUntilChanged, map, Observable, of, startWith, switchMap, timer } from 'rxjs';
 import Auth from '../auth/auth';
 import { KEY_PATTERN } from '../assignments/assignment-key';
+import { I18n } from './i18n/i18n';
 import { NavPages } from './nav-pages';
 import { PaginatedResponse } from './pagination-meta';
 
@@ -25,13 +26,6 @@ import { PaginatedResponse } from './pagination-meta';
 export type SearchKind = 'students' | 'courses' | 'assignments' | 'groups';
 type Kind = 'pages' | SearchKind;
 
-const TITLES: Record<Kind, string> = {
-  pages: 'Páginas',
-  students: 'Alumnos',
-  courses: 'Cursos',
-  assignments: 'Asignaciones',
-  groups: 'Grupos',
-};
 const ORDER: Kind[] = ['pages', 'students', 'courses', 'assignments', 'groups'];
 /** `assignments` is the icon of the sidebar's *Asignaciones* (see `nav-pages.ts`). */
 const ICONS: Record<SearchKind, UiIconName> = {
@@ -195,7 +189,7 @@ function isApplePlatform(): boolean {
     <dialog
       #dialog
       data-testid="command-palette"
-      aria-label="Buscar en Skooltrak"
+      [attr.aria-label]="t('palette.dialog')"
       class="m-auto mt-[12vh] w-[min(40rem,calc(100vw-2rem))] overflow-hidden rounded-box border border-line bg-surface-1 p-0 text-ink shadow-[var(--ui-shadow-float)] backdrop:bg-black/40"
       (close)="onNativeClose()"
       (cancel)="$event.preventDefault(); palette.close()"
@@ -207,14 +201,14 @@ function isApplePlatform(): boolean {
             #input
             type="text"
             role="combobox"
-            aria-label="Buscar"
+            [attr.aria-label]="t('palette.input')"
             aria-autocomplete="list"
             aria-expanded="true"
             aria-controls="command-palette-results"
             [attr.aria-activedescendant]="active()?.id ?? null"
             autocomplete="off"
             spellcheck="false"
-            placeholder="Buscar páginas, alumnos, cursos…"
+            [placeholder]="t('palette.placeholder')"
             class="h-12 w-full bg-transparent text-base text-ink-strong outline-none placeholder:text-ink-subtle"
             [value]="query()"
             (input)="query.set($any($event.target).value)"
@@ -223,7 +217,7 @@ function isApplePlatform(): boolean {
         </div>
 
         <div class="min-h-0 flex-1 overflow-y-auto p-2">
-          <div id="command-palette-results" role="listbox" aria-label="Resultados">
+          <div id="command-palette-results" role="listbox" [attr.aria-label]="t('palette.results')">
             @for (group of groups(); track group.kind) {
               <div role="group" [attr.aria-labelledby]="'command-palette-g-' + group.kind" class="pb-2 last:pb-0">
                 <div
@@ -261,7 +255,7 @@ function isApplePlatform(): boolean {
                     aria-selected="false"
                     class="px-2 py-2 text-sm text-ink-muted"
                   >
-                    No se pudo buscar en {{ group.title }}
+                    {{ t('palette.searchFailed', { group: group.title }) }}
                   </div>
                 }
               </div>
@@ -269,10 +263,10 @@ function isApplePlatform(): boolean {
           </div>
           @if (noResults()) {
             <p data-testid="command-palette-empty" class="px-2 py-6 text-center text-sm text-ink-muted">
-              Sin resultados para «{{ query().trim() }}»
+              {{ t('palette.noResults', { query: query().trim() }) }}
             </p>
           } @else if (searching()) {
-            <p class="px-2 py-2 text-xs text-ink-subtle">Buscando…</p>
+            <p class="px-2 py-2 text-xs text-ink-subtle">{{ t('palette.searching') }}</p>
           }
         </div>
         <div aria-live="polite" class="sr-only">{{ announcement() }}</div>
@@ -286,6 +280,7 @@ export class CommandPaletteDialog {
   readonly #router = inject(Router);
   readonly #pages = inject(NavPages);
   readonly #injector = inject(Injector);
+  protected readonly t = inject(I18n).t;
 
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly input = viewChild.required<ElementRef<HTMLInputElement>>('input');
@@ -367,7 +362,7 @@ export class CommandPaletteDialog {
     for (const kind of ORDER) {
       const options = kind === 'pages' ? this.pageOptions() : states[kind].options;
       const error = kind !== 'pages' && states[kind].status === 'error';
-      if (options.length || error) groups.push({ kind, title: TITLES[kind], options, error });
+      if (options.length || error) groups.push({ kind, title: this.t(`palette.${kind}`), options, error });
     }
     return groups;
   });
@@ -393,10 +388,10 @@ export class CommandPaletteDialog {
   );
 
   protected readonly announcement = computed(() => {
-    if (this.noResults()) return `Sin resultados para «${this.query().trim()}»`;
+    if (this.noResults()) return this.t('palette.noResults', { query: this.query().trim() });
     if (this.searching()) return '';
     const n = this.options().length;
-    return n === 1 ? '1 resultado' : `${n} resultados`;
+    return n === 1 ? this.t('palette.oneResult') : this.t('palette.manyResults', { count: n });
   });
 
   constructor() {

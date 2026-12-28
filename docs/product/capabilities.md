@@ -163,6 +163,14 @@ Code: `libs/ui` (`styles/theme.css`, components), `libs/shared/src/lib/school-co
 | Drag-and-drop reordering (`ui-sortable-list` on `@angular/cdk/drag-drop`, keyboard and touch), for store categories, product sizes, emergency contacts and health items | Planned (plan: `.kilo/plans/ui-sortable-list.md`) | — |
 | A more premium look: own palette, tabular numbers, sentence-case labels, school colour ramps, quieter family-app rows, avatar switcher, summary course header, inset grouped lists, web tables, page headers, ⌘K | Partial (done: S01 tuned palette and numbers that line up, S02 school colours as a ramp, S03 quiet Inicio alerts with child avatars, S04 choose a child by avatar, S05 a course page that summarises, S06 inset grouped lists, one chip per row, S07 web tables, S08 page headers; in progress: S09 ⌘K command palette, from the 2026-12-05 design review) | [DSG-001](frd/DSG-001-premium-visual-pass.md) |
 
+## LOC: Localization
+The language and formats every app uses. Cuts across the other contexts, like DSG.
+Code: `libs/auth` (user and organization language, emails), `apps/web-dashboard`, `apps/mobile`, `libs/ui`, `libs/shared` (translations in `apps/web-dashboard/src/app/core/i18n`; copy not translated yet is hard-coded in Spanish)
+
+| Capability | Status | FRD |
+|---|---|---|
+| Interface in Spanish or English: organization default set by the school admin, own choice per user, ES / EN switch on signed-out pages; screens, API errors, notifications, emails, pushes and exports follow it; web first, then mobile; `web-admin` stays in Spanish | Partial (S01 choose English in my profile, app frame and profile page translated: in review; S02–S27 proposed) | [LOC-001](frd/LOC-001-interface-language.md) |
+
 ## PLT: Platform Administration
 Code: `apps/web-admin`, `apps/admin-backend`
 

@@ -78,7 +78,8 @@ async function seedFixtures(databaseUrl: string) {
       });
 
       let teacherId: string | undefined;
-      if (p.role === 'TEACHER') {
+      // `bilingual` has no teacher record on purpose (see fixtures.ts).
+      if (p.role === 'TEACHER' && key !== 'bilingual') {
         const teacher = await prisma.teacher.create({
           data: {
             userId: user.id,
@@ -243,6 +244,16 @@ async function seedFixtures(databaseUrl: string) {
         year: new Date().getFullYear(),
         startDate: new Date(now - (data.reviewPeriod.endedDaysAgo + 30) * day),
         endDate: new Date(now - data.reviewPeriod.endedDaysAgo * day),
+      },
+    });
+    // ASM-002-S02: a period that ended 10 days ago, which the admin closes and reopens.
+    await prisma.period.create({
+      data: {
+        name: data.closablePeriod.name,
+        shortName: 'PE2EC',
+        year: new Date().getFullYear(),
+        startDate: new Date(now - (data.closablePeriod.endedDaysAgo + 19) * day),
+        endDate: new Date(now - data.closablePeriod.endedDaysAgo * day),
       },
     });
     const bucket = await prisma.gradeBucket.create({

@@ -3,6 +3,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
+import type { PeriodState } from '../../shared/period-state';
 
 /** A period as GET /v1/periods/schools/:schoolId returns it. */
 export interface SchoolPeriodRow {
@@ -16,6 +17,13 @@ export interface SchoolPeriodRow {
   custom: boolean;
   /** The school's grade columns and habit evaluations in it. */
   usage: number;
+  /** ASM-002 BR .1: *Abierto*, *En revisión* or *Cerrado*. */
+  state: PeriodState;
+  /** Last day (`YYYY-MM-DD`) teachers may grade. */
+  gradeDeadline: string;
+  /** When it was closed (ISO); null unless `state` is `CLOSED`. */
+  closedAt: string | null;
+  closedBy: { id: string; name: string } | null;
 }
 
 export interface SchoolPeriodsYear {

@@ -4,6 +4,7 @@ import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import Auth from '../auth/auth';
+import { provideI18n } from './i18n/i18n';
 import Dashboard from './dashboard';
 
 describe('Dashboard', () => {
@@ -16,6 +17,7 @@ describe('Dashboard', () => {
       imports: [Dashboard],
       providers: [
         provideRouter([]),
+        provideI18n(),
         provideHttpClient(),
         provideHttpClientTesting(),
         {

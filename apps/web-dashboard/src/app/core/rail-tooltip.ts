@@ -16,6 +16,7 @@ import {
   Injector,
   input,
 } from '@angular/core';
+import { I18n } from './i18n/i18n';
 
 /** The bubble itself: inverse colours, the label, and an unread count when there is one. */
 @Component({
@@ -32,12 +33,15 @@ import {
     ></span>
     <span>{{ label() }}</span>
     @if (count(); as c) {
-      <span class="text-xs font-semibold opacity-70 type-num">{{ c > 99 ? '99+' : c }} sin leer</span>
+      <span class="text-xs font-semibold opacity-70 type-num">{{
+        t('sidebar.unread', { count: c > 99 ? '99+' : c })
+      }}</span>
     }`,
 })
 export class RailTooltipBubble {
   readonly label = input('');
   readonly count = input<number | null | undefined>(null);
+  protected readonly t = inject(I18n).t;
 }
 
 /**

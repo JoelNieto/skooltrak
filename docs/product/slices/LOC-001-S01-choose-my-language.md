@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [LOC-001](../frd/LOC-001-interface-language.md) |
 | **Implements** | FR-LOC-001.1, .2, .4 (the default is always Spanish until S02), .7 (app frame and profile page only), .15 · BR-LOC-001.1, .2, .5, .6 (own language), .10, .12, .14 |
-| **Status** | In progress |
+| **Status** | Done (#264) |
 | **Branch** | `feat/LOC-001-S01-choose-my-language` |
 | **Estimate** | 3 days |
 

@@ -32,3 +32,5 @@ export {
   storeTicketsVoidedEmail,
   storeReopenedEmail,
 } from './lib/email/templates';
+export { LANGUAGES, resolveLanguage } from './lib/language/language';
+export type { Language } from './lib/language/language';

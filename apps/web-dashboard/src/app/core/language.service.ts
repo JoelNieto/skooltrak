@@ -77,6 +77,15 @@ export class LanguageService {
     await this.#apply(this.#target());
   }
 
+  /** LOC-001-S02: an admin saved a new organization default; their own screen follows it unless they chose one. */
+  organizationChanged(defaultLanguage: Language): Promise<void> {
+    this.#auth.patchUser({
+      organizationLanguage: defaultLanguage,
+      effectiveLanguage: this.choice() ?? defaultLanguage,
+    });
+    return this.ready();
+  }
+
   /** Shows the choice at once and saves it; a failed save brings the previous language back. */
   choose(choice: Language | null): Promise<void> {
     if (choice === this.choice()) return this.#saving;

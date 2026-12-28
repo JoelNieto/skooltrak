@@ -123,6 +123,24 @@ describe('LanguageService (LOC-001-S01)', () => {
     expect(toasts.showError).toHaveBeenCalledWith('No se pudo guardar el idioma');
   });
 
+  it('@FR-LOC-001.4 follows a new organization default for someone with no choice', async () => {
+    create();
+    await service.organizationChanged('en');
+
+    expect(user()).toEqual({ language: null, organizationLanguage: 'en', effectiveLanguage: 'en' });
+    expect(i18n.language()).toBe('en');
+    expect(document.documentElement.lang).toBe('en');
+  });
+
+  it('@FR-LOC-001.4 keeps the own choice when the organization default changes', async () => {
+    user.set({ language: 'es', organizationLanguage: 'es', effectiveLanguage: 'es' });
+    create();
+    await service.organizationChanged('en');
+
+    expect(service.organizationLanguage()).toBe('en');
+    expect(i18n.language()).toBe('es');
+  });
+
   it('lets the latest choice win, saving one at a time', async () => {
     create();
     void service.choose('en');

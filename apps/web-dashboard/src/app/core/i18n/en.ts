@@ -147,4 +147,16 @@ export const en: Translation = {
     inProgress: 'Translation is in progress. Some screens are still in Spanish.',
     saveFailed: "Couldn't save your language",
   },
+  organization: {
+    defaultLanguage: 'Default language',
+    defaultLanguageHint: "People who haven't chosen a language in their profile see this one.",
+    noFollowers: 'No one follows the default language.',
+    oneFollower: '1 person follows the default language.',
+    manyFollowers: '{{ count }} people follow the default language.',
+    save: 'Save changes',
+    saved: 'Default language updated',
+    saveFailed: "Couldn't save the default language",
+    loadFailed: "Couldn't load the organization's language.",
+    retry: 'Try again',
+  },
 };

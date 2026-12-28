@@ -15,6 +15,12 @@ describe('admin nav', () => {
     expect(findAdminNavItem('nope')).toBeUndefined();
   });
 
+  it('@FR-LOC-001.3 offers Organización in General, after Colegios', () => {
+    const general = ADMIN_NAV.find((g) => g.title === 'General');
+    expect(general?.items.map((i) => i.label)).toEqual(['Resumen', 'Colegios', 'Organización']);
+    expect(findAdminNavItem('organization')?.item.label).toBe('Organización');
+  });
+
   it('has unique paths', () => {
     const paths = ADMIN_NAV.flatMap((g) => g.items.map((i) => i.path));
     expect(new Set(paths).size).toBe(paths.length);

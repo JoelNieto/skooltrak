@@ -157,6 +157,7 @@ import type {
   MentionableAssignment,
   MyChangeRequestsView,
   NotificationsControllerListParams,
+  OrganizationLanguage,
   OrganizationsControllerListInvitationsParams,
   OrganizationsControllerListMembersParams,
   ParentHomeControllerCourseParams,
@@ -270,6 +271,7 @@ import type {
   UpdateInboxConversationInput,
   UpdateLanguageInput,
   UpdateOrganizationInput,
+  UpdateOrganizationLanguageInput,
   UpdateOwnTeacherInput,
   UpdateParentInput,
   UpdatePeriodInput,
@@ -3292,6 +3294,77 @@ export class SkooltrakDashboardAPIService {
 
     return this.http.patch<TData>(
       `/api/v1/schools/${id}/logo`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary My organization's default language and how many people follow it
+ */
+ organizationLanguageControllerFind<TData = OrganizationLanguage>( options?: HttpClientBodyOptions): Observable<TData>;
+ organizationLanguageControllerFind<TData = OrganizationLanguage>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ organizationLanguageControllerFind<TData = OrganizationLanguage>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  organizationLanguageControllerFind<TData = OrganizationLanguage>(
+     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/organizations/current/language`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/organizations/current/language`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/organizations/current/language`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Set my organization's default language
+ */
+ organizationLanguageControllerUpdate<TData = OrganizationLanguage>(updateOrganizationLanguageInput: UpdateOrganizationLanguageInput, options?: HttpClientBodyOptions): Observable<TData>;
+ organizationLanguageControllerUpdate<TData = OrganizationLanguage>(updateOrganizationLanguageInput: UpdateOrganizationLanguageInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ organizationLanguageControllerUpdate<TData = OrganizationLanguage>(updateOrganizationLanguageInput: UpdateOrganizationLanguageInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  organizationLanguageControllerUpdate<TData = OrganizationLanguage>(
+    updateOrganizationLanguageInput: UpdateOrganizationLanguageInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.patch<TData>(
+      `/api/v1/organizations/current/language`,
+      updateOrganizationLanguageInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.patch<TData>(
+      `/api/v1/organizations/current/language`,
+      updateOrganizationLanguageInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.patch<TData>(
+      `/api/v1/organizations/current/language`,
+      updateOrganizationLanguageInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

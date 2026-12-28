@@ -27,6 +27,7 @@ import { ImportsModule } from './imports/imports.module';
 import { ChangeRequestsModule } from './change-requests/change-requests.module';
 import { HouseholdsModule } from './households/households.module';
 import { ParentsModule } from './parents/parents.module';
+import { OrganizationLanguageModule } from './organization-language/organization-language.module';
 import { PeriodsModule } from './periods/periods.module';
 import { PrismaModule } from './prisma.module';
 import { ProfilePhotosModule } from './profile-photos/profile-photos.module';
@@ -50,6 +51,7 @@ const openApiExport = process.env['OPENAPI_EXPORT'] === 'true';
     AuthModule,
     PushModule,
     MeModule,
+    OrganizationLanguageModule,
     ...(openApiExport ? [] : [ScheduleModule.forRoot()]),
     PrismaModule,
     ProfilePhotosModule,

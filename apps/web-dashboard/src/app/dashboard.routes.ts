@@ -551,6 +551,10 @@ export const DASHBOARD_ROUTES: Route[] = [
             loadComponent: () => import('./admin/pages/schools'),
           },
           {
+            path: 'organization',
+            loadComponent: () => import('./admin/pages/organization'),
+          },
+          {
             path: 'subjects',
             loadComponent: () => import('./admin/pages/subjects'),
           },

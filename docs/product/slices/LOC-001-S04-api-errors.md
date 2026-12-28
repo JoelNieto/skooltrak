@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [LOC-001](../frd/LOC-001-interface-language.md) |
 | **Implements** | FR-LOC-001.9 (mechanism; auth, guard and validation errors) · BR-LOC-001.2, .10, .11, .12 |
-| **Status** | In progress |
+| **Status** | In review |
 | **Branch** | `feat/LOC-001-S04-api-errors` |
 | **Estimate** | 3 days |
 
@@ -49,7 +49,7 @@ Then it is in Spanish
 - Default validation messages are translated by rule (required, too long, not a number…), still as an array of strings.
 - The web app sends `Accept-Language: es` or `en` on every call to the API: the interceptor, the direct `fetch` calls and the sign-in library. Any other value, such as the list browsers add on their own, counts as missing. So open tabs, older app versions and scripts keep getting Spanish.
 - The phone app sends `es` until S23, so its errors don't turn English because the phone is in English.
-- Web code that recognizes an error by its Spanish text (employee code in use, no access to the pick-up list) must use a stable code instead.
+- Web code that recognizes an error by its Spanish text (employee code in use, PK students have no access of their own) must use a stable code instead.
 
 - Account and onboarding errors thrown as plain errors answered 500 and lost their text. They get their real 4xx status (D10): 400 invalid or expired value, 403 not allowed, 404 not found, 409 already exists or already handled. Configuration errors stay 500.
 
@@ -61,4 +61,4 @@ Then it is in Spanish
 - [ ] Acceptance criteria pass
 - [ ] `web-admin` and the mobile app show the same errors as before, except those that were "Internal server error"
 - [ ] English text reviewed in the PR against the glossary (FRD §7)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] FRD slice table + `capabilities.md` updated

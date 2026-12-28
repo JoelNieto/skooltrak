@@ -3,6 +3,7 @@ import { ChannelReceipt, ChannelReplyThread, ChannelReplyVisibilityKey } from '@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, output, resource, signal } from '@angular/core';
 import Auth from '../auth/auth';
+import { I18n } from '../core/i18n/i18n';
 import { errorMessage } from './channel-form';
 import { CommunicationApi } from './communication-api';
 
@@ -43,8 +44,8 @@ import { CommunicationApi } from './communication-api';
             <lib-composer
               size="reply"
               class="block"
-              [label]="manager() && thread.member ? 'Responder a ' + thread.member.name + '…' : 'Escribe una respuesta…'"
-              [placeholder]="manager() && thread.member ? 'Responder a ' + thread.member.name + '…' : 'Escribe una respuesta…'"
+              [label]="manager() && thread.member ? t('communication.composer.replyTo', { name: thread.member.name }) : t('communication.composer.reply')"
+              [placeholder]="manager() && thread.member ? t('communication.composer.replyTo', { name: thread.member.name }) : t('communication.composer.reply')"
               [audienceNote]="audienceNote(thread.member?.name)"
               [maxLength]="5000"
               [mentions]="mentions()"
@@ -66,8 +67,8 @@ import { CommunicationApi } from './communication-api';
           <lib-composer
             size="reply"
             class="block"
-            label="Escribe una respuesta…"
-            placeholder="Escribe una respuesta…"
+            [label]="t('communication.composer.reply')"
+            [placeholder]="t('communication.composer.reply')"
             [audienceNote]="audienceNote(undefined)"
             [maxLength]="5000"
             [mentions]="mentions()"
@@ -83,6 +84,7 @@ import { CommunicationApi } from './communication-api';
   `,
 })
 export class ChannelReplies {
+  protected readonly t = inject(I18n).t;
   #api = inject(CommunicationApi);
   #auth = inject(Auth);
 

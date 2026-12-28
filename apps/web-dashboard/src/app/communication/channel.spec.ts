@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Toast } from '#/ui';
+import { I18n, provideI18n } from '../core/i18n/i18n';
 import Channel from './channel';
 import { CommunicationApi } from './communication-api';
 
@@ -77,6 +78,7 @@ describe('Channel', () => {
       imports: [Channel],
       providers: [
         provideRouter([]),
+        provideI18n(),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: CommunicationApi, useValue: api },
@@ -116,6 +118,21 @@ describe('Channel', () => {
     expect(el.querySelector('lib-composer [role=textbox]')?.getAttribute('aria-label')).toBe('Mensaje');
     expect(el.querySelector('[data-placeholder]')?.getAttribute('data-placeholder')).toBe('Escribe un aviso para General…');
     expect(api.markChannelRead).not.toHaveBeenCalled();
+  });
+
+  it("names the composer in the reader's language, without a reload @FR-LOC-001.7", async () => {
+    api.channel.mockResolvedValueOnce({ ...detail, role: 'MANAGER', unread: 0 });
+    const el = await setup(true);
+    const i18n = TestBed.inject(I18n);
+
+    await i18n.load('en');
+    i18n.activate('en');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(el.querySelector('lib-composer [role=textbox]')?.getAttribute('aria-label')).toBe('Message');
+    expect(el.querySelector('[data-placeholder]')?.getAttribute('data-placeholder')).toBe('Write an announcement for General…');
+    i18n.activate('es');
   });
 
   it("shows an assignment channel's pinned post and when it closes @FR-COM-003.17 @FR-COM-003.18", async () => {
@@ -209,6 +226,7 @@ describe('Channel', () => {
       imports: [Channel],
       providers: [
         provideRouter([]),
+        provideI18n(),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: CommunicationApi, useValue: api },

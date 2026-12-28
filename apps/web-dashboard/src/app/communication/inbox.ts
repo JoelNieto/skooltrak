@@ -27,6 +27,7 @@ import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { I18n } from '../core/i18n/i18n';
 import { errorMessage } from './channel-form';
 import { injectAssignmentMentions } from './assignment-mention-source';
 import { CommunicationApi } from './communication-api';
@@ -340,8 +341,7 @@ export function eventText(e: InboxEvent, parentId?: string): string {
             <lib-composer
               size="reply"
               class="block"
-              label="Escribe un mensaje…"
-              placeholder="Escribe un mensaje…"
+              [label]="t('ui.composer.placeholder')"
               [maxLength]="5000"
               [mentions]="mentions()"
               [busy]="sending()"
@@ -364,6 +364,7 @@ export function eventText(e: InboxEvent, parentId?: string): string {
   `,
 })
 export default class Inbox {
+  protected readonly t = inject(I18n).t;
   #api = inject(CommunicationApi);
   #toast = inject(Toast);
 

@@ -309,4 +309,11 @@ export const en: Translation = {
     loadFailed: "Couldn't load the organization's language.",
     retry: 'Try again',
   },
+  communication: {
+    composer: {
+      announcement: 'Write an announcement for {{ name }}…',
+      replyTo: 'Reply to {{ name }}…',
+      reply: 'Write a reply…',
+    },
+  },
 };

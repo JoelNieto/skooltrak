@@ -159,6 +159,13 @@ export const es = {
     loadFailed: 'No se pudo cargar el idioma de la organización.',
     retry: 'Reintentar',
   },
+  communication: {
+    composer: {
+      announcement: 'Escribe un aviso para {{ name }}…',
+      replyTo: 'Responder a {{ name }}…',
+      reply: 'Escribe una respuesta…',
+    },
+  },
 };
 
 export type Translation = typeof es;

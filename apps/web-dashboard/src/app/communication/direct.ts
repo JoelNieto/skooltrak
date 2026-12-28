@@ -36,6 +36,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, Eleme
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import Auth from '../auth/auth';
+import { I18n } from '../core/i18n/i18n';
 import { errorMessage } from './channel-form';
 import { injectAssignmentMentions } from './assignment-mention-source';
 import { CommunicationApi } from './communication-api';
@@ -335,8 +336,7 @@ function matchesDirectSearch(c: DirectConversationSummary, term: string): boolea
               <lib-composer
               size="reply"
               class="block"
-              label="Escribe un mensaje…"
-              placeholder="Escribe un mensaje…"
+              [label]="t('ui.composer.placeholder')"
               [maxLength]="5000"
               [mentions]="mentions()"
               [busy]="sending()"
@@ -422,6 +422,7 @@ function matchesDirectSearch(c: DirectConversationSummary, term: string): boolea
 })
 export default class Direct {
   protected readonly formats = inject(Formats);
+  protected readonly t = inject(I18n).t;
   #api = inject(CommunicationApi);
   #auth = inject(Auth);
   #router = inject(Router);

@@ -5,6 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import Auth from '../auth/auth';
 import { CommunicationApi } from './communication-api';
+import { provideI18n } from '../core/i18n/i18n';
 import Direct from './direct';
 import { readDetailsOpen, writeDetailsOpen } from './direct-details';
 
@@ -105,6 +106,7 @@ describe('Direct Detalles, Reportar and Preferencias', () => {
       imports: [Direct],
       providers: [
         provideRouter([]),
+        provideI18n(),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: CommunicationApi, useValue: api },

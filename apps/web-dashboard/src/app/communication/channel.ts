@@ -35,6 +35,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { I18n } from '../core/i18n/i18n';
 import { injectAssignmentMentions } from './assignment-mention-source';
 import Auth from '../auth/auth';
 import { errorMessage } from './channel-form';
@@ -215,8 +216,7 @@ const REFRESH_MS = 30_000;
             <lib-composer
               class="mb-6"
               size="post"
-              label="Mensaje"
-              [placeholder]="'Escribe un aviso para ' + c.name + '…'"
+              [placeholder]="t('communication.composer.announcement', { name: c.name })"
               [initials]="initials()"
               [reach]="reach(c)"
               [mentions]="mentions()"
@@ -398,6 +398,7 @@ const REFRESH_MS = 30_000;
 })
 export default class Channel {
   protected readonly formats = inject(Formats);
+  protected readonly t = inject(I18n).t;
   #api = inject(CommunicationApi);
   #router = inject(Router);
   #toast = inject(Toast);

@@ -1,4 +1,5 @@
 import {
+  AppDatePipe,
   Alert,
   Badge,
   Breadcrumbs,
@@ -19,7 +20,6 @@ import {
   listState,
   tableQuery,
 } from '#/ui';
-import { DatePipe } from '@angular/common';
 import { Component, Pipe, PipeTransform, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -45,11 +45,11 @@ export class StripHtmlPipe implements PipeTransform {
 @Component({
   selector: 'app-assignments',
   imports: [
+    AppDatePipe,
     Alert,
     Badge,
     Breadcrumbs,
     Button,
-    DatePipe,
     Icon,
     RouterLink,
     StripHtmlPipe,
@@ -83,7 +83,7 @@ export class StripHtmlPipe implements PipeTransform {
             <ui-icon name="chevron-left" />
           </button>
           <span class="min-w-48 text-center text-sm font-medium text-ink-strong"
-            >{{ startDate() | date }} – {{ endDate() | date }}</span
+            >{{ startDate() | appDate }} – {{ endDate() | appDate }}</span
           >
           <button
             uiButton
@@ -147,7 +147,7 @@ export class StripHtmlPipe implements PipeTransform {
                   <td class="max-w-[24rem] truncate">
                     {{ item.assignment.details | stripHtml }}
                   </td>
-                  <td>{{ item.date | date: 'medium' }}</td>
+                  <td>{{ item.date | appDate: 'dateTime' }}</td>
                   @if (!isStudent()) {
                     <td>
                       <span uiBadge>{{ item.classGroup.name }}</span>

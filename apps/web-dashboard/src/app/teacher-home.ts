@@ -17,6 +17,7 @@ import {
   StatCard,
   TimeAgoPipe,
   UiIconName,
+  Formats,
 } from '#/ui';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
@@ -24,6 +25,8 @@ import { RouterLink } from '@angular/router';
 import AttendanceForm from './attendance/attendance-form';
 import { CommandPalette } from './core/command-palette';
 import Store from './core/store';
+import { LanguageFormats } from '@/shared';
+import { atTime, capitalize, oneDecimal, sentence, theTime } from './core/formatting';
 
 /** `GET /api/v1/home/teacher/today` (HOM-001 FR .6 .37 .38). */
 type TeacherSlotState = 'DONE' | 'NOW' | 'LATER' | 'MISSED' | 'PAST';
@@ -72,7 +75,8 @@ export type TeacherToday = {
 };
 
 /** What "Tu día" shows (FR-HOM-001.37): one of four states of BR-HOM-001.25. */
-type TuDiaRow = { time: string; title: string; meta: string; location: string; isClass: boolean };
+/** `at` is "a las 8:40 a. m.", for the sentence about the next class. */
+type TuDiaRow = { time: string; at?: string; title: string; meta: string; location: string; isClass: boolean };
 type TuDia = {
   /** In class: the status dot is Runner Orange. */
   live: boolean;
@@ -185,11 +189,6 @@ const ASSIGNMENT_TYPES: Record<AssignmentType, { label: string; tone: BadgeTone 
   QUIZ: { label: 'Quiz', tone: 'neutral' },
   PAPER: { label: 'Ensayo', tone: 'success' },
 };
-
-const percent = new Intl.NumberFormat('es', { style: 'percent', maximumFractionDigits: 0 });
-/** Grades show with one decimal and a point, as elsewhere in the app (e.g. "3.7"). */
-const decimal = { format: (n: number) => n.toFixed(1) };
-const longDate = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 
 @Component({
   selector: 'app-teacher-home',
@@ -601,6 +600,7 @@ const longDate = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric'
   `,
 })
 export default class TeacherHome {
+  protected readonly formats = inject(Formats);
   #store = inject(Store);
   #modal = inject(Modal);
   protected palette = inject(CommandPalette);
@@ -674,8 +674,8 @@ export default class TeacherHome {
     const average = this.summary.value()?.average;
     if (!average || average.value === null) return '—';
     return average.max !== null
-      ? `${decimal.format(average.value)} / ${decimal.format(average.max)}`
-      : decimal.format(average.value);
+      ? `${this.gradeText(average.value)} / ${this.gradeText(average.max)}`
+      : this.gradeText(average.value);
   });
 
   public averageHelper = computed(() => {
@@ -700,12 +700,16 @@ export default class TeacherHome {
     return messages.stale > 0 ? `Sin responder · ${messages.stale} desde hace más de 48 h` : 'Sin responder';
   });
 
+  private gradeText(value: number): string {
+    return oneDecimal(this.formats.current(), value);
+  }
+
   reasonLabel(reason: AttentionReason): string {
     switch (reason.kind) {
       case 'BELOW_PASS':
-        return `${reason.course?.name ?? 'Curso'} ${decimal.format(reason.value)}`;
+        return `${reason.course?.name ?? 'Curso'} ${this.gradeText(reason.value)}`;
       case 'DROP':
-        return `Bajó ${decimal.format(reason.value)} en ${reason.course?.name ?? 'un curso'}`;
+        return `Bajó ${this.gradeText(reason.value)} en ${reason.course?.name ?? 'un curso'}`;
       case 'ABSENCES':
         return plural(reason.value, 'ausencia', 'ausencias');
       case 'LATE':
@@ -744,13 +748,15 @@ export default class TeacherHome {
     const d = this.#day();
     const now = this.nowMinutes();
     if (!d || now === null) return null;
+    const formats = this.formats.current();
     const classes = this.#classes();
     const current = classes.find((c) => c.phase === 'now');
     const later = classes.filter((c) => c.phase === 'later');
     const lastEnd = classes.map((c) => c.slot.endTime).sort().pop() ?? '';
-    const finish: TuDiaRow = { time: clock(lastEnd), title: 'Terminas por hoy', meta: 'No tienes más clases', location: '', isClass: false };
+    const finish: TuDiaRow = { time: formats.clock(lastEnd), title: 'Terminas por hoy', meta: 'No tienes más clases', location: '', isClass: false };
     const rowOf = (slot: TeacherSlot): TuDiaRow => ({
-      time: clock(slot.startTime),
+      time: formats.clock(slot.startTime),
+      at: atTime(formats, slot.startTime),
       title: classTitle(slot),
       meta: [slot.blockLabel, slot.remote ? 'clase virtual' : slot.location].filter(Boolean).join(', '),
       location: slot.remote ? '' : slot.location,
@@ -759,7 +765,7 @@ export default class TeacherHome {
     const afterSentence = (rows: TuDiaRow[]) => {
       const first = rows[0];
       if (!first?.isClass) return 'Después, terminas por hoy.';
-      return `Después, ${first.title} a las ${first.time}${first.location ? ` en ${first.location}` : ''}.`;
+      return sentence(`Después, ${first.title} ${first.at}${first.location ? ` en ${first.location}` : ''}`);
     };
     const schedule = { label: 'Ver mi horario', route: '/teacher/schedule' };
 
@@ -768,9 +774,9 @@ export default class TeacherHome {
       const rows = [...later.map((c) => rowOf(c.slot)), finish];
       return {
         live: true,
-        status: `En clase, termina ${inMinutes(toMinutes(slot.endTime) - now, slot.endTime)}`,
+        status: `En clase, termina ${inMinutes(toMinutes(slot.endTime) - now, slot.endTime, formats)}`,
         title: slot.course.name,
-        meta: classMeta(slot),
+        meta: classMeta(slot, formats),
         slot,
         remoteLink: slot.remote ? slot.remoteLink : '',
         canTakeAttendance: !slot.attendance,
@@ -788,9 +794,9 @@ export default class TeacherHome {
       const wait = toMinutes(slot.startTime) - now;
       return {
         live: false,
-        status: `Estás libre hasta las ${clock(slot.startTime)}`,
+        status: `Estás libre hasta ${theTime(formats, slot.startTime)}`,
         title: slot.course.name,
-        meta: `${classMeta(slot)} Empieza en ${duration(wait)}.`,
+        meta: `${classMeta(slot, formats)} Empieza en ${duration(wait)}.`,
         slot,
         remoteLink: slot.remote ? slot.remoteLink : '',
         canTakeAttendance: false,
@@ -808,7 +814,7 @@ export default class TeacherHome {
     const nextRow: TuDiaRow[] = next
       ? [
           {
-            time: clock(next.slot.startTime),
+            time: formats.clock(next.slot.startTime),
             title: classTitle(next.slot),
             meta: [next.slot.blockLabel, next.slot.remote ? 'clase virtual' : next.slot.location].filter(Boolean).join(', '),
             location: '',
@@ -821,14 +827,14 @@ export default class TeacherHome {
       status: none ? 'Hoy no tienes clases' : 'Sin más clases hoy',
       title: none ? 'Un día para ponerte al día' : 'Terminaste tus clases de hoy',
       meta: next
-        ? `Tu próxima clase es ${classTitle(next.slot)}, ${dayPhrase(d.date, next.date)} a las ${clock(next.slot.startTime)}.`
+        ? sentence(`Tu próxima clase es ${classTitle(next.slot)}, ${dayPhrase(d.date, next.date, formats)} ${atTime(formats, next.slot.startTime)}`)
         : 'No tienes clases en los próximos 7 días.',
       slot: null,
       remoteLink: '',
       canTakeAttendance: false,
       taken: '',
       link: schedule,
-      heading: next ? capitalize(dayPhrase(d.date, next.date)) : '',
+      heading: next ? capitalize(dayPhrase(d.date, next.date, formats)) : '',
       rows: nextRow,
       after: '',
     };
@@ -893,20 +899,23 @@ export default class TeacherHome {
   public dateLine = computed(() => {
     const d = this.#day();
     if (!d) return '';
-    const date = capitalize(longDate.format(new Date(`${d.date}T00:00:00Z`)).replace(',', ''));
+    const formats = this.formats.current();
+    const day = formats.fullDay(d.date);
+    // Spanish writes "Lunes 7 de diciembre": no comma before the period's.
+    const date = capitalize(formats.language === 'es' ? day.replace(',', '') : day);
     return d.period ? `${date}, ${d.period.name}` : date;
   });
 
   public attendanceValue = computed(() => {
     if (this.summary.isLoading()) return '…';
     const rate = this.summary.value()?.attendance.rate;
-    return rate === null || rate === undefined ? '—' : percent.format(rate);
+    return rate === null || rate === undefined ? '—' : this.formats.current().percent(rate, { maxFractionDigits: 0 });
   });
 
   public attendanceHelper = computed(() => {
     if (this.summary.error()) return 'No se pudo cargar';
     const lowest = this.summary.value()?.attendance.lowestGroup;
-    return lowest ? `Esta semana · ${lowest.name} es el más bajo (${percent.format(lowest.rate)})` : 'Esta semana';
+    return lowest ? `Esta semana · ${lowest.name} es el más bajo (${this.formats.current().percent(lowest.rate, { maxFractionDigits: 0 })})` : 'Esta semana';
   });
 
   public periodCloseTitle = computed(() => {
@@ -928,7 +937,9 @@ export default class TeacherHome {
     const parts = [review.assignments === 1 ? 'De 1 asignación' : `De ${review.assignments} asignaciones`];
     if (review.oldestSubmittedAt) {
       const days = Math.floor((Date.now() - new Date(review.oldestSubmittedAt).getTime()) / 86_400_000);
-      parts.push(days <= 0 ? 'la más antigua es de hoy' : `la más antigua hace ${days} ${days === 1 ? 'día' : 'días'}`);
+      parts.push(
+        days <= 0 ? 'la más antigua es de hoy' : `la más antigua ${this.formats.current().ago(review.oldestSubmittedAt)}`,
+      );
     }
     return parts.join(' · ');
   });
@@ -986,9 +997,7 @@ export default class TeacherHome {
 
   dueLabel(item: TeacherWeekItem): string {
     const timeZone = this.week.value()?.timezone ?? 'UTC';
-    return new Intl.DateTimeFormat('es', { weekday: 'short', day: 'numeric', month: 'short', timeZone }).format(
-      new Date(item.dueAt),
-    );
+    return this.formats.current().weekdayDate(item.dueAt, { timeZone });
   }
 
   takeAttendance(slot: TeacherSlot) {
@@ -1016,16 +1025,7 @@ function plural(n: number, one: string, many: string) {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-function capitalize(text: string) {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
 const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
-
-/** `09:40` → `9:40`. */
-function clock(time: string) {
-  return `${Number(time.slice(0, 2))}:${time.slice(3, 5)}`;
-}
 
 /** Where a class stands at `now` (minutes): not started, in progress, or over. */
 function phaseOf(slot: { startTime: string; endTime: string }, now: number): 'later' | 'now' | 'past' {
@@ -1041,17 +1041,17 @@ function duration(minutes: number) {
 }
 
 /** "en 20 minutos", or the clock time when it is far off. */
-function inMinutes(minutes: number, end: string) {
-  return minutes < 60 ? `en ${duration(minutes)}` : `a las ${clock(end)}`;
+function inMinutes(minutes: number, end: string, formats: LanguageFormats) {
+  return minutes < 60 ? `en ${duration(minutes)}` : atTime(formats, end);
 }
 
 /** "Matemáticas, 8.° A": a class named in a list or a sentence. */
 const classTitle = (slot: { course: { name: string }; classGroup: { name: string } }) => `${slot.course.name}, ${slot.classGroup.name}`;
 
 /** "Bloque 5, de 10:25 a 11:10. Aula 12, 32 estudiantes." */
-function classMeta(slot: TeacherSlot) {
-  const time = `de ${clock(slot.startTime)} a ${clock(slot.endTime)}`;
-  const when = `${slot.classGroup.name}. ${slot.blockLabel ? `${slot.blockLabel}, ${time}` : capitalize(time)}.`;
+function classMeta(slot: TeacherSlot, formats: LanguageFormats) {
+  const time = `de ${formats.clock(slot.startTime)} a ${formats.clock(slot.endTime)}`;
+  const when = sentence(`${slot.classGroup.name}. ${slot.blockLabel ? `${slot.blockLabel}, ${time}` : capitalize(time)}`);
   const where = [slot.remote ? 'Clase virtual' : slot.location, slot.studentCount ? plural(slot.studentCount, 'estudiante', 'estudiantes') : '']
     .filter(Boolean)
     .join(', ');
@@ -1061,10 +1061,8 @@ function classMeta(slot: TeacherSlot) {
 const takenText = (slot: TeacherSlot) =>
   slot.attendance ? `Asistencia tomada, ${slot.attendance.presentOrLate} de ${slot.attendance.total}` : '';
 
-const weekdayName = new Intl.DateTimeFormat('es', { weekday: 'long', timeZone: 'UTC' });
-
 /** "mañana", or "el martes" for any other day. */
-function dayPhrase(today: string, date: string) {
+function dayPhrase(today: string, date: string, formats: LanguageFormats) {
   const days = Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
-  return days === 1 ? 'mañana' : `el ${weekdayName.format(new Date(`${date}T00:00:00Z`))}`;
+  return days === 1 ? 'mañana' : `el ${formats.weekdayName(date)}`;
 }

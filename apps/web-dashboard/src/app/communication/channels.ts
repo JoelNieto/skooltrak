@@ -11,6 +11,7 @@ import {
   UiTabList,
   UiTableSearch,
   UiTabs,
+  Formats,
 } from '#/ui';
 import { ChannelAttention, ChannelLastPost, ChannelSummary } from '@/shared';
 import { httpResource } from '@angular/common/http';
@@ -229,6 +230,7 @@ import {
   `,
 })
 export default class Channels {
+  protected readonly formats = inject(Formats);
   #auth = inject(Auth);
   #router = inject(Router);
 
@@ -314,11 +316,11 @@ export default class Channels {
   }
 
   when(iso: string | null) {
-    return whenText(iso);
+    return whenText(iso, this.formats.current());
   }
 
   closes(c: ChannelSummary) {
-    return closesText(c);
+    return closesText(c, this.formats.current());
   }
 
   /** "Tú" for the caller's own post; the author's name for others. */

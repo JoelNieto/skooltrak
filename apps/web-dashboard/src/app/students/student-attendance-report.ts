@@ -24,9 +24,10 @@ import {
   clientRows,
   listState,
   tableQuery,
+  Formats,
 } from '#/ui';
 import { httpResource } from '@angular/common/http';
-import { Component, input } from '@angular/core';
+import { Component, input, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { attendanceDateText } from '../attendance/attendance-date';
 import { isValidId } from '../core/validators';
@@ -211,7 +212,8 @@ const STATUS_TONES: Record<string, StatusTone> = {
   `,
 })
 export default class StudentAttendanceReport {
-  protected readonly fullDate = attendanceDateText;
+  protected readonly formats = inject(Formats);
+  protected readonly fullDate = (iso: string) => attendanceDateText(iso, this.formats.current());
   public studentId = input.required<string>();
 
   public statsResource = httpResource<AttendanceStatsType | null>(() =>

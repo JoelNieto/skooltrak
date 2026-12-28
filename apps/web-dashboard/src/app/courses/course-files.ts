@@ -1,4 +1,5 @@
 import {
+  AppDatePipe,
   Badge,
   Button,
   Icon,
@@ -19,13 +20,14 @@ import {
   UiTableToolbar,
   listState,
   tableQuery,
+  Formats,
 } from '#/ui';
-import { DatePipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, inject, input } from '@angular/core';
 import { toFetchQueryRecord } from '../core/fetch-query-params';
 import { PaginatedResponse } from '../core/pagination-meta';
 import CourseFileUploadForm from './course-file-upload-form';
+import { fileSize } from '../core/formatting';
 
 type CourseFile = {
   id: string;
@@ -39,9 +41,9 @@ type CourseFile = {
 @Component({
   selector: 'app-course-files',
   imports: [
+    AppDatePipe,
     Badge,
     Button,
-    DatePipe,
     Icon,
     UiNum,
     UiPaginator,
@@ -106,7 +108,7 @@ type CourseFile = {
                     }
                   </td>
                   <td class="text-ink-muted">
-                    {{ file.updatedAt | date: 'short' }}
+                    {{ file.updatedAt | appDate: 'dateTime' }}
                   </td>
                   <td class="text-right">
                     @if (file.access) {
@@ -144,6 +146,7 @@ type CourseFile = {
   `,
 })
 export default class CourseFiles {
+  protected readonly formats = inject(Formats);
   #http = inject(HttpClient);
   #modal = inject(Modal);
   #toast = inject(Toast);
@@ -192,13 +195,6 @@ export default class CourseFiles {
   }
 
   formatBytes(bytes: number) {
-    if (bytes === 0) {
-      return '0 B';
-    }
-    const k = 1024;
-    const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    const value = bytes / Math.pow(k, i);
-    return `${value.toFixed(value >= 10 || i === 0 ? 0 : 1)} ${sizes[i]}`;
+    return fileSize(this.formats.current(), bytes);
   }
 }

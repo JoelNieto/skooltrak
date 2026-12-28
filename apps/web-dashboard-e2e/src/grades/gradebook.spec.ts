@@ -33,7 +33,7 @@ async function courseId(request: APIRequestContext, headers: { Authorization: st
 
 async function expectSeededGrid(page: Page) {
   const grid = page.getByRole('table', { name: 'Libro de calificaciones' });
-  await expect(grid.getByRole('columnheader', { name: 'Pruebas · 100 %' })).toBeVisible();
+  await expect(grid.getByRole('columnheader', { name: 'Pruebas · 100%' })).toBeVisible();
   await expect(grid.getByRole('columnheader', { name: data.publishedGrade.title })).toBeVisible();
   await expect(grid.getByRole('columnheader', { name: data.grade.title })).toContainText('Borrador');
   await expect(grid.getByRole('columnheader', { name: /Promedio/ })).toContainText('Incluye borradores');

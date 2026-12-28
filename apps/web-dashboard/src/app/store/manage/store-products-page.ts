@@ -18,6 +18,7 @@ import {
   UiTableSearch,
   UiTabs,
   UiToggle,
+  Formats,
 } from '#/ui';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -25,7 +26,6 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import Auth from '../../auth/auth';
 import { StoreApiService, StoreCategoryRow, StoreProductRow } from '../store-api.service';
 import {
-  formatMoney,
   isSoldOut,
   matchesProductFilter,
   PRODUCT_FILTERS,
@@ -283,6 +283,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
   `,
 })
 export default class StoreProductsPage {
+  protected readonly formats = inject(Formats);
   readonly #api = inject(StoreApiService);
   readonly #auth = inject(Auth);
   readonly #confirmation = inject(Confirmation);
@@ -419,11 +420,11 @@ export default class StoreProductsPage {
   }
 
   protected level = stockLevel;
-  protected eventOf = (p: StoreProductRow) => eventText(p.eventAt);
+  protected eventOf = (p: StoreProductRow) => eventText(p.eventAt, this.formats.language());
   protected productsText = (n: number) => plural(n, 'producto', 'productos');
   protected hasPrice = (p: StoreProductRow) => Number(p.price) > 0;
   protected money = (p: StoreProductRow) =>
-    formatMoney(p.price, this.settings.hasValue() ? this.settings.value().currencyCode : null);
+    this.formats.current().money(p.price, this.settings.hasValue() ? this.settings.value().currencyCode : null);
 
   /** Editar, Ocultar or Mostrar and, for a product with no orders, Eliminar (one with orders is hidden instead). */
   protected rowActions(p: StoreProductRow): UiRowAction[] {

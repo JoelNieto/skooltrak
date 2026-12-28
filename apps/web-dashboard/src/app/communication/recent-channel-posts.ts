@@ -1,4 +1,4 @@
-import { Badge, Button, Card, CardBody, ChannelTile, EmptyState, Icon, Meter, Skeleton, Spinner } from '#/ui';
+import { Badge, Button, Card, CardBody, ChannelTile, EmptyState, Icon, Meter, Skeleton, Spinner, Formats } from '#/ui';
 import { RecentChannelPost, whenText } from '@/shared';
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
@@ -178,6 +178,7 @@ const WAITING_WINDOW_MS = 30 * DAY_MS;
   `,
 })
 export class RecentChannelPosts {
+  protected readonly formats = inject(Formats);
   readonly #api = inject(CommunicationApi);
 
   readonly variant = input<'member' | 'manager'>('member');
@@ -225,7 +226,7 @@ export class RecentChannelPosts {
   });
 
   protected when(iso: string): string {
-    return whenText(iso);
+    return whenText(iso, new Date(), this.formats.language());
   }
 
   async confirm(post: RecentChannelPost) {

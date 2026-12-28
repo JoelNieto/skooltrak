@@ -83,7 +83,7 @@ describe('shared component texts (LOC-001)', () => {
     expect(text('ui-table-count')).toBe('1,234 rows');
     expect(root.querySelector('.spinner')?.getAttribute('aria-label')).toBe('Cargando');
     expect(text('lib-message-bubble')).toContain('Leído');
-    expect(text('ui-day-track ol li')).toBe('B1, 13:00 a 13:45, con asistencia');
+    expect(text('ui-day-track ol li')).toBe('B1, 1:00 p. m. a 1:45 p. m., con asistencia');
     expect(text('ui-month-calendar h2')).toBe('diciembre 2026');
     expect([text('.date'), text('.time'), text('.number'), text('.money'), text('.ago')]).toEqual([
       '27 dic 2025',

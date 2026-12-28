@@ -1,4 +1,5 @@
 import {
+  AppDatePipe,
   Badge,
   Breadcrumbs,
   Button,
@@ -12,7 +13,6 @@ import {
   UiTabPanel,
   UiTabs,
 } from '#/ui';
-import { DatePipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import { Component, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -45,6 +45,7 @@ type SchoolDetail = {
 @Component({
   selector: 'app-school',
   imports: [
+    AppDatePipe,
     Breadcrumbs,
     Badge,
     Card,
@@ -52,7 +53,6 @@ type SchoolDetail = {
     Button,
     RouterLink,
     Loader,
-    DatePipe,
     UiTabList,
     UiTab,
     UiTabs,
@@ -160,13 +160,13 @@ type SchoolDetail = {
                       <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
                         <dt class="text-sm/6 font-medium text-ink-strong">Fecha de creación</dt>
                         <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                          {{ school.createdAt | date: 'dd/MM/yyyy' }}
+                          {{ school.createdAt | appDate }}
                         </dd>
                       </div>
                       <div class="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0">
                         <dt class="text-sm/6 font-medium text-ink-strong">Última actualización</dt>
                         <dd class="mt-1 text-sm/6 text-ink sm:col-span-2 sm:mt-0">
-                          {{ school.updatedAt | date: 'dd/MM/yyyy HH:mm' }}
+                          {{ school.updatedAt | appDate: 'dateTime' }}
                         </dd>
                       </div>
                     </dl>

@@ -1,4 +1,5 @@
 import {
+  AppDatePipe,
   Badge,
   Button,
   Icon,
@@ -27,13 +28,14 @@ import {
   UiTabs,
   listState,
   tableQuery,
+  Formats,
 } from '#/ui';
-import { DatePipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toFetchQueryRecord } from '../core/fetch-query-params';
 import { PaginatedResponse } from '../core/pagination-meta';
 import FileShareForm from './file-share-form';
+import { fileSize } from '../core/formatting';
 
 type UserInfo = {
   id: string;
@@ -59,9 +61,9 @@ type FileItem = {
 @Component({
   selector: 'app-files',
   imports: [
+    AppDatePipe,
     Badge,
     Button,
-    DatePipe,
     Icon,
     PageHeader,
     UiNum,
@@ -153,7 +155,7 @@ type FileItem = {
                           }
                         </td>
                         <td class="text-ink-muted">
-                          {{ file.updatedAt | date: 'short' }}
+                          {{ file.updatedAt | appDate: 'dateTime' }}
                         </td>
                         <td>
                           <ui-row-actions
@@ -220,7 +222,7 @@ type FileItem = {
                         <td class="text-ink-muted">{{ file.mimeType }}</td>
                         <td uiNum class="text-ink-muted">{{ formatBytes(file.size) }}</td>
                         <td class="text-ink-muted">
-                          {{ file.updatedAt | date: 'short' }}
+                          {{ file.updatedAt | appDate: 'dateTime' }}
                         </td>
                         <td>
                           <ui-row-actions
@@ -249,6 +251,7 @@ type FileItem = {
   `,
 })
 export default class FilesPage {
+  protected readonly formats = inject(Formats);
   /** Selected section; the tab list and panels follow it. */
   readonly tab = signal('compartidos-conmigo');
   #http = inject(HttpClient);
@@ -375,13 +378,6 @@ export default class FilesPage {
   }
 
   formatBytes(bytes: number) {
-    if (bytes === 0) {
-      return '0 B';
-    }
-    const k = 1024;
-    const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    const value = bytes / Math.pow(k, i);
-    return `${value.toFixed(value >= 10 || i === 0 ? 0 : 1)} ${sizes[i]}`;
+    return fileSize(this.formats.current(), bytes);
   }
 }

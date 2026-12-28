@@ -5,9 +5,9 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { map, of } from 'rxjs';
 import { StoreApiService } from '../store-api.service';
-import { eventText, formatMoney } from '../store-format';
+import { eventText } from '../store-format';
 import { StoreProductPhoto } from '../store-product-photo';
-import { Alert, Badge, Button, Card, CardBody, CardTitle, EmptyState, UiInput } from '#/ui';
+import { Alert, Badge, Button, Card, CardBody, CardTitle, EmptyState, UiInput, Formats } from '#/ui';
 
 @Component({
   selector: 'app-store-catalog',
@@ -101,6 +101,7 @@ import { Alert, Badge, Button, Card, CardBody, CardTitle, EmptyState, UiInput } 
   `,
 })
 export default class Catalog {
+  protected readonly formats = inject(Formats);
   private readonly api = inject(StoreApiService);
   private readonly schoolContext = inject(SchoolContext);
 
@@ -133,9 +134,9 @@ export default class Catalog {
     },
   });
 
-  protected eventLabel = (at: string | null) => eventText(at);
+  protected eventLabel = (at: string | null) => eventText(at, this.formats.language());
 
-  protected formatPrice(price: unknown): string {
-    return formatMoney(price, this.schoolContext.currencyCode());
+  protected formatPrice(price: number | string): string {
+    return this.formats.current().money(price, this.schoolContext.currencyCode());
   }
 }

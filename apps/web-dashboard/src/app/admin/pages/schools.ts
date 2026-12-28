@@ -1,4 +1,5 @@
 import {
+  AppDatePipe,
   Button,
   Confirmation,
   Icon,
@@ -20,7 +21,6 @@ import {
   listState,
   tableQuery,
 } from '#/ui';
-import { DatePipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -40,8 +40,8 @@ type SchoolRow = {
 @Component({
   selector: 'app-schools',
   imports: [
+    AppDatePipe,
     Button,
-    DatePipe,
     Icon,
     RouterLink,
     UiPaginator,
@@ -111,7 +111,7 @@ type SchoolRow = {
                   <td>{{ school.city || '-' }}</td>
                   <td>{{ school.email || '-' }}</td>
                   <td>{{ school.phone || '-' }}</td>
-                  <td>{{ school.createdAt | date: 'short' }}</td>
+                  <td>{{ school.createdAt | appDate: 'dateTime' }}</td>
                   <td>
                     <ui-row-actions
                       [actions]="rowActions(school)"

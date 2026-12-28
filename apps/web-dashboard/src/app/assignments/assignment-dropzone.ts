@@ -1,5 +1,6 @@
-import { Component, computed, input, output, signal } from '@angular/core';
-import { Button, Icon, UiIconName } from '#/ui';
+import { Component, computed, input, output, signal, inject } from '@angular/core';
+import { Button, Icon, UiIconName, Formats } from '#/ui';
+import { fileSize } from '../core/formatting';
 
 export type UploadedFile = {
   file: File;
@@ -94,6 +95,7 @@ export type UploadedFile = {
   `,
 })
 export default class AssignmentDropzone {
+  protected readonly formats = inject(Formats);
   accept = input<string>('');
   multiple = input<boolean>(false);
   maxSize = input<number | null>(null); // in bytes
@@ -211,11 +213,6 @@ export default class AssignmentDropzone {
   }
 
   formatBytes(bytes: number): string {
-    if (bytes === 0) return '0 B';
-    const k = 1024;
-    const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    const value = bytes / Math.pow(k, i);
-    return `${value.toFixed(value >= 10 || i === 0 ? 0 : 1)} ${sizes[i]}`;
+    return fileSize(this.formats.current(), bytes);
   }
 }

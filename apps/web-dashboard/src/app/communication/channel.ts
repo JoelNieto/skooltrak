@@ -1,4 +1,5 @@
 import {
+  AppDatePipe,
   Alert,
   Badge,
   Breadcrumbs,
@@ -15,9 +16,10 @@ import {
   MessageText,
   Spinner,
   Toast,
+  Formats,
 } from '#/ui';
 import { CHANNEL_SCOPE_LABELS, ChannelDetail, ChannelPost, ChannelSummary, reachText } from '@/shared';
-import { DatePipe, DOCUMENT, NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -52,6 +54,7 @@ const REFRESH_MS = 30_000;
   selector: 'app-channel',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    AppDatePipe,
     Breadcrumbs,
     ChannelTile,
     Meter,
@@ -66,7 +69,6 @@ const REFRESH_MS = 30_000;
     Spinner,
     EmptyState,
     Alert,
-    DatePipe,
     ChannelReplies,
     ChannelReceipts,
     RouterLink,
@@ -96,7 +98,7 @@ const REFRESH_MS = 30_000;
           <span uiBadge size="sm">{{ replyRule(c) }}</span>
           @if (c.closesAt && !c.archived) {
             <!-- COM-003 FR .18: an assignment's Q&A channel closes 3 days after its latest due date. -->
-            <span uiBadge tone="warning" size="sm">Cierra el {{ c.closesAt | date: 'dd/MM/yyyy' }}</span>
+            <span uiBadge tone="warning" size="sm">Cierra el {{ c.closesAt | appDate }}</span>
           }
         </div>
       </ng-template>
@@ -201,7 +203,7 @@ const REFRESH_MS = 30_000;
           @if (c.archived) {
             <div uiAlert tone="warning" class="mb-4">
               @if (closedOn(c); as closed) {
-                Este canal de preguntas cerró el {{ closed | date: 'dd/MM/yyyy' }}: se puede leer, pero no admite
+                Este canal de preguntas cerró el {{ closed | appDate }}: se puede leer, pero no admite
                 publicaciones ni respuestas.
               } @else {
                 Este canal está archivado: se puede leer, pero no admite publicaciones ni respuestas.
@@ -232,7 +234,7 @@ const REFRESH_MS = 30_000;
                 <div uiCardBody class="grid gap-3">
                   <header class="flex flex-wrap items-center gap-2 text-sm">
                     <span class="font-semibold text-ink-strong">{{ p.author?.name ?? '—' }}</span>
-                    <span class="text-ink-muted">{{ p.createdAt | date: 'medium' }}</span>
+                    <span class="text-ink-muted">{{ p.createdAt | appDate: 'dateTime' }}</span>
                     @if (!manager() && !p.readAt && unreadIds().has(p.id)) {
                       <span uiBadge tone="new" size="sm">Nuevo</span>
                     }
@@ -320,7 +322,7 @@ const REFRESH_MS = 30_000;
                     @if (p.requiresConfirmation) {
                       @if (p.confirmedAt) {
                         <p class="inline-flex items-center gap-1 text-sm font-medium text-success">
-                          <ui-icon name="circle-check" /> Confirmaste el {{ p.confirmedAt | date: 'dd/MM/yyyy' }}, {{ p.confirmedAt | date: 'shortTime' }}
+                          <ui-icon name="circle-check" /> Confirmaste el {{ p.confirmedAt | appDate }}, {{ p.confirmedAt | appDate: 'time' }}
                         </p>
                       } @else {
                         <p class="w-full text-sm text-ink sm:w-auto">{{ p.author?.name ?? 'El docente' }} pide que confirmes que lo leíste.</p>
@@ -395,6 +397,7 @@ const REFRESH_MS = 30_000;
   `,
 })
 export default class Channel {
+  protected readonly formats = inject(Formats);
   #api = inject(CommunicationApi);
   #router = inject(Router);
   #toast = inject(Toast);
@@ -516,7 +519,7 @@ export default class Channel {
   /** FR-COM-005.14: an assignment's key and closing date, or the level. */
   protected railSub(c: ChannelSummary) {
     if (!c.assignmentKey) return this.scopeLabels[c.scope];
-    return [c.assignmentKey, closesText(c)].filter(Boolean).join(' · ');
+    return [c.assignmentKey, closesText(c, this.formats.current())].filter(Boolean).join(' · ');
   }
 
   /** FR-COM-005.14: members see their unread posts, managers what waits for their answer (accent, BR .10). */

@@ -24,6 +24,9 @@ import {
   valueLines,
 } from './change-request';
 import { StudentProfile } from './student-layout';
+import { formatsFor } from '@/shared';
+
+const es = formatsFor('es');
 
 const request = (over: Partial<ChangeRequest>): ChangeRequest => ({
   id: 'r',
@@ -160,14 +163,14 @@ describe('rejecting', () => {
 
 describe('the current → proposed diff', () => {
   it('writes values the way a reviewer reads them', () => {
-    expect(valueLines('birthDate', '2015-03-02')).toEqual(['02/03/2015']);
-    expect(dateText('2015-03-02')).toBe('02/03/2015');
-    expect(valueLines('gender', 'FEMALE')).toEqual(['Femenino']);
-    expect(valueLines('address', '')).toEqual(['—']);
-    expect(valueLines('address', null)).toEqual(['—']);
-    expect(valueLines('emergencyContacts', [{ name: 'Tía Rosa', relationship: 'Tía', phone: '555' }, { name: 'Luis', phone: '666' }])).toEqual(['1. Tía Rosa · Tía · 555', '2. Luis · 666']);
-    expect(valueLines('items', [{ kind: 'ALLERGY', name: 'Maní', severity: 'SEVERA', showInClassroom: true }])).toEqual(['Maní · Alergia · Severa · en el aula']);
-    expect(valueLines('items', [])).toEqual(['Ninguna']);
+    expect(valueLines('birthDate', '2015-03-02', es)).toEqual(['2 mar 2015']);
+    expect(dateText('2015-03-02', es)).toBe('2 mar 2015');
+    expect(valueLines('gender', 'FEMALE', es)).toEqual(['Femenino']);
+    expect(valueLines('address', '', es)).toEqual(['—']);
+    expect(valueLines('address', null, es)).toEqual(['—']);
+    expect(valueLines('emergencyContacts', [{ name: 'Tía Rosa', relationship: 'Tía', phone: '555' }, { name: 'Luis', phone: '666' }], es)).toEqual(['1. Tía Rosa · Tía · 555', '2. Luis · 666']);
+    expect(valueLines('items', [{ kind: 'ALLERGY', name: 'Maní', severity: 'SEVERA', showInClassroom: true }], es)).toEqual(['Maní · Alergia · Severa · en el aula']);
+    expect(valueLines('items', [], es)).toEqual(['Ninguna']);
   });
 
   it('has one row per requested field, marking the ones that changed since it was sent', () => {
@@ -176,7 +179,7 @@ describe('the current → proposed diff', () => {
       payload: { address: 'Calle 50, Casa 12', phone: '6000-9999' },
       current: { address: 'Calle 3', phone: '6000-0000' },
       staleFields: ['address'],
-    });
+    }, es);
     expect(rows).toEqual([
       { field: 'address', label: 'Dirección', current: ['Calle 3'], proposed: ['Calle 50, Casa 12'], stale: true },
       { field: 'phone', label: 'Teléfono de la casa', current: ['6000-0000'], proposed: ['6000-9999'], stale: false },
@@ -194,7 +197,7 @@ describe('the current → proposed diff', () => {
 describe('the 409 of an apply', () => {
   it('reads a stale request as both values per field, to confirm', () => {
     const error = { status: 409, error: { code: 'STALE_REQUEST', fields: { address: { current: 'Calle 3', proposed: 'Calle 50' } } } };
-    const conflict = applyConflict(error);
+    const conflict = applyConflict(error, es);
     expect(conflict).toEqual({ kind: 'stale', rows: [{ field: 'address', current: ['Calle 3'], proposed: ['Calle 50'] }] });
     expect(staleMessage('HOUSEHOLD', (conflict as { rows: never[] }).rows)).toBe(
       'Estos datos cambiaron desde que se envió la solicitud. Dirección: ahora «Calle 3», solicitado «Calle 50». ¿Aplicar de todos modos?',
@@ -202,9 +205,9 @@ describe('the 409 of an apply', () => {
   });
 
   it('reads any other 409 as already reviewed, and other errors as none', () => {
-    expect(applyConflict({ status: 409, error: { message: 'Esta solicitud ya fue revisada.' } })).toEqual({ kind: 'reviewed' });
-    expect(applyConflict({ status: 403 })).toBeNull();
-    expect(applyConflict(undefined)).toBeNull();
+    expect(applyConflict({ status: 409, error: { message: 'Esta solicitud ya fue revisada.' } }, es)).toEqual({ kind: 'reviewed' });
+    expect(applyConflict({ status: 403 }, es)).toBeNull();
+    expect(applyConflict(undefined, es)).toBeNull();
   });
 
   it('shows the server’s message, or a fallback', () => {

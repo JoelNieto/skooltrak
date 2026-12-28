@@ -11,6 +11,7 @@ import {
   Icon,
   Loader,
   Toast,
+  Formats,
 } from '#/ui';
 import { resolveCourseColor } from '@/shared';
 import { httpResource } from '@angular/common/http';
@@ -246,6 +247,7 @@ type AssignmentDetail = {
   `,
 })
 export default class Assignment {
+  protected readonly formats = inject(Formats);
   public id = input.required<string>();
   public auth = inject(Auth);
   private store = inject(Store);
@@ -289,6 +291,7 @@ export default class Assignment {
   private timezone = computed(() => this.store.currentSchool()?.timezone ?? 'America/Panama');
 
   public vm = computed(() => {
+    const formats = this.formats.current();
     if (!this.assignmentResource.hasValue()) return null;
     const assignment = this.assignmentResource.value();
     if (!assignment?.id) return null;
@@ -301,7 +304,7 @@ export default class Assignment {
       : assignment.date
         ? [{ id: 'default', date: assignment.date, group: null }]
         : [];
-    const dueRows = sources.map((s) => ({ ...s, ...dueParts(s.date, tz), state: dueState(s.date, tz, now) }));
+    const dueRows = sources.map((s) => ({ ...s, ...dueParts(s.date, tz, formats), state: dueState(s.date, tz, formats, now) }));
     const next = dueRows.find((r) => !r.state.past) ?? dueRows[dueRows.length - 1] ?? null;
 
     const teacher = assignment.teacher;

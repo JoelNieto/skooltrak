@@ -1,5 +1,4 @@
-import { Button, EmptyState, Icon, Loader } from '#/ui';
-import { DatePipe } from '@angular/common';
+import { AppDatePipe, Button, EmptyState, Icon, Loader, Formats } from '#/ui';
 import { Component, computed, inject, input } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -15,7 +14,7 @@ import { loadStorePrintHeader } from './store-print-header';
  */
 @Component({
   selector: 'app-store-order-label-page',
-  imports: [Button, DatePipe, EmptyState, Icon, Loader, RouterLink],
+  imports: [AppDatePipe, Button, EmptyState, Icon, Loader, RouterLink],
   template: `
     <div class="layout-padding pb-10">
       <nav class="mb-4 flex flex-wrap items-center justify-between gap-3 print:hidden" aria-label="Acciones">
@@ -60,7 +59,7 @@ import { loadStorePrintHeader } from './store-print-header';
               }
               <span class="font-semibold text-ink-strong" data-testid="label-store">{{ p.header.storeName }}</span>
             </div>
-            <span class="text-sm text-ink-muted" data-testid="label-date">{{ p.order.createdAt | date: 'mediumDate' }}</span>
+            <span class="text-sm text-ink-muted" data-testid="label-date">{{ p.order.createdAt | appDate }}</span>
           </header>
           <div class="font-mono text-6xl font-bold text-ink-strong" data-testid="label-number">{{ p.order.numberLabel }}</div>
           <div class="text-2xl font-semibold text-ink-strong" data-testid="label-for">{{ forLine(p.order) }}</div>
@@ -81,6 +80,7 @@ import { loadStorePrintHeader } from './store-print-header';
   `,
 })
 export default class StoreOrderLabelPage {
+  protected readonly formats = inject(Formats);
   readonly #api = inject(StoreApiService);
 
   readonly schoolId = input.required<string>();
@@ -101,8 +101,8 @@ export default class StoreOrderLabelPage {
 
   /** "En su salón · 7°A" or "Retiro en la tienda · Biblioteca". */
   protected deliveryLine(o: StoreOrderDetail): string {
-    if (o.deliveryMethod === 'CLASSROOM') return deliveryText(o);
-    return [deliveryText(o), o.pickup?.location].filter((p): p is string => !!p?.trim()).join(' · ');
+    if (o.deliveryMethod === 'CLASSROOM') return deliveryText(o, this.formats.language());
+    return [deliveryText(o, this.formats.language()), o.pickup?.location].filter((p): p is string => !!p?.trim()).join(' · ');
   }
 
   protected line = (i: StoreOrderDetail['items'][number]) =>

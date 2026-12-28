@@ -1,4 +1,5 @@
 import {
+  AppDatePipe,
   Alert,
   Badge,
   Button,
@@ -21,8 +22,8 @@ import {
   clientRows,
   listState,
   tableQuery,
+  Formats,
 } from '#/ui';
-import { DatePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -57,10 +58,10 @@ const nextDay = (iso: string) => {
 @Component({
   selector: 'app-school-periods',
   imports: [
+    AppDatePipe,
     Alert,
     Badge,
     Button,
-    DatePipe,
     FormsModule,
     Icon,
     UiField,
@@ -181,8 +182,8 @@ const nextDay = (iso: string) => {
                   <tr>
                     <td>{{ period.name }}</td>
                     <td>{{ period.shortName || '—' }}</td>
-                    <td>{{ period.startDate | date: 'dd/MM/yyyy' : 'UTC' }}</td>
-                    <td>{{ period.endDate | date: 'dd/MM/yyyy' : 'UTC' }}</td>
+                    <td>{{ period.startDate | appDate: 'date' : 'UTC' }}</td>
+                    <td>{{ period.endDate | appDate: 'date' : 'UTC' }}</td>
                     <td>
                       <div class="flex flex-col items-start gap-1">
                         <span uiBadge size="sm" [tone]="stateOf(period).tone" data-testid="period-state">{{ stateOf(period).label }}</span>
@@ -230,6 +231,7 @@ const nextDay = (iso: string) => {
   `,
 })
 export class SchoolPeriods {
+  protected readonly formats = inject(Formats);
   public schoolId = input.required<string>();
   public currentYear = input<number | null | undefined>();
   /** The school's grace days (ASM-002 BR .1); 5 until the school page loads it. */
@@ -329,11 +331,11 @@ export class SchoolPeriods {
   }
 
   protected deadline(period: SchoolPeriodRow): string {
-    return deadlineText(period.gradeDeadline);
+    return deadlineText(period.gradeDeadline, this.formats.current());
   }
 
   protected closedLine(period: SchoolPeriodRow): string {
-    return closedByText(period.closedBy, period.closedAt as string);
+    return closedByText(period.closedBy, period.closedAt as string, this.formats.current());
   }
 
   protected onRowAction(action: string, period: SchoolPeriodRow): void {

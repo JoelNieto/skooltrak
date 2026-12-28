@@ -129,11 +129,11 @@ const normalize = (text: string) =>
                 ngOption
                 class="ui-combobox-option ui-combobox-create"
                 [value]="CREATE"
-                [label]="createText() + ' «' + query().trim() + '»'"
+                [label]="createText() + ' ' + quoted()"
               >
                 <ui-icon name="plus" />
                 <span>
-                  {{ createText() }} <span class="ui-combobox-create-text">«{{ query().trim() }}»</span>
+                  {{ createText() }} <span class="ui-combobox-create-text">{{ quoted() }}</span>
                 </span>
               </div>
             }
@@ -255,6 +255,8 @@ export class UiCombobox extends UiControl {
 
   protected readonly t = inject(UI_TEXT);
   protected readonly createText = computed(() => this.createLabel() ?? this.t('combobox.create'));
+  /** The typed text between the language's quotes, as the "Crear" row shows it. */
+  protected readonly quoted = computed(() => this.t('combobox.quoted', { text: this.query().trim() }));
   protected readonly emptyMessage = computed(() => this.emptyText() ?? this.t('common.noResults'));
 
   /** The text typed when "Crear" was picked. Create the option, then set the value to it. */

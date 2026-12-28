@@ -65,6 +65,7 @@ export const UI_TEXTS_ES = {
     create: 'Crear',
     hint: 'Escribe para buscar',
     noResultsFor: '{{ empty }} para «{{ query }}»',
+    quoted: '«{{ text }}»',
   },
   composer: {
     placeholder: 'Escribe un mensaje…',

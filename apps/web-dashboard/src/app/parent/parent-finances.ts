@@ -1,4 +1,4 @@
-import { Badge, Button, Card, Loader, PageHeader, UiCheckbox, UiTable, UiTableError } from '#/ui';
+import { Badge, Button, Card, Loader, PageHeader, UiCheckbox, UiTable, UiTableError, Formats } from '#/ui';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, linkedSignal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
@@ -8,9 +8,7 @@ import {
   FinanceCharge,
   groupCharges,
   localToday,
-  money,
   PAYMENT_METHOD_LABEL,
-  shortDate,
   statusLabel,
   statusTone,
 } from '../finance/finance.types';
@@ -165,6 +163,7 @@ import {
   `,
 })
 export default class ParentFinances {
+  protected readonly formats = inject(Formats);
   protected readonly accounts = httpResource<FinanceAccountDetail[]>(() => '/api/v1/finance/me/accounts');
 
   /** The school shown; the first account until the guardian picks another. */
@@ -213,11 +212,11 @@ export default class ParentFinances {
   }
 
   protected day(d: string) {
-    return shortDate(d);
+    return this.formats.current().date(d, { timeZone: 'UTC' });
   }
 
   protected fmt(a: FinanceAccountDetail, amount: number) {
-    return money(amount, a.school.currencyCode);
+    return this.formats.current().money(amount, a.school.currencyCode);
   }
 
   protected childNames(a: FinanceAccountDetail) {
@@ -226,7 +225,7 @@ export default class ParentFinances {
 
   protected dueText(c: FinanceCharge) {
     const past = c.status === 'OVERDUE' || (c.status === 'PAID' && c.dueDate < localToday());
-    return `${past ? 'Venció' : 'Vence'} ${shortDate(c.dueDate)}`;
+    return `${past ? 'Venció' : 'Vence'} ${this.day(c.dueDate)}`;
   }
 
   protected label(c: FinanceCharge) {

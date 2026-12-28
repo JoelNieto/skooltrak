@@ -77,7 +77,7 @@ test.describe('Course page for students @FR-ACA-001.10 @FR-ACA-001.11 @FR-ACA-00
     await expect(average).toContainText('4.0');
     await expect(average).toContainText('Al día');
     await expect(average).toContainText('Nota mínima 3.0');
-    await expect(page.getByRole('region', { name: 'Por categoría' })).toContainText(`${data.grade.bucket} · 100 %`);
+    await expect(page.getByRole('region', { name: 'Por categoría' })).toContainText(`${data.grade.bucket} · 100%`);
     const table = page.getByRole('table', { name: 'Calificaciones publicadas' });
     await expect(table.getByRole('row').filter({ hasText: data.publishedGrade.title })).toContainText('4.0');
     // Drafts never reach students (BR-HOM-001.2).

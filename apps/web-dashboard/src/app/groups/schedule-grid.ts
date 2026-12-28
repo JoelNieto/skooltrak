@@ -3,19 +3,46 @@
  * free slots, shared breaks and hours per course. No Angular here, so it is easy to unit test.
  */
 
+import { LanguageFormats } from '@/shared';
+import { capitalize } from '../core/formatting';
+
 export type WeekdayKey = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
 
-export const WEEKDAYS: ReadonlyArray<{ key: WeekdayKey; label: string; short: string; chip: string }> = [
-  { key: 'MONDAY', label: 'Lunes', short: 'Lun', chip: 'L' },
-  { key: 'TUESDAY', label: 'Martes', short: 'Mar', chip: 'M' },
-  { key: 'WEDNESDAY', label: 'Miércoles', short: 'Mié', chip: 'X' },
-  { key: 'THURSDAY', label: 'Jueves', short: 'Jue', chip: 'J' },
-  { key: 'FRIDAY', label: 'Viernes', short: 'Vie', chip: 'V' },
-  { key: 'SATURDAY', label: 'Sábado', short: 'Sáb', chip: 'S' },
-  { key: 'SUNDAY', label: 'Domingo', short: 'Dom', chip: 'D' },
+/** The week, Monday first, in both languages. */
+export const WEEKDAYS: readonly WeekdayKey[] = [
+  'MONDAY',
+  'TUESDAY',
+  'WEDNESDAY',
+  'THURSDAY',
+  'FRIDAY',
+  'SATURDAY',
+  'SUNDAY',
 ];
 
-export const dayLabel = (key: WeekdayKey) => WEEKDAYS.find((d) => d.key === key)?.label ?? key;
+/** The Spanish one-letter chips; "X" is Wednesday, so it does not repeat Tuesday's "M". */
+const SPANISH_CHIPS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+
+/** "jueves" / "Thursday" (short: "jue" / "Thu"), as each language writes it inside a sentence. */
+export function weekdayName(formats: LanguageFormats, key: WeekdayKey, width: 'long' | 'short' = 'long'): string {
+  // Any week that starts on a Monday: 1 January 2024.
+  return formats.weekdayName(`2024-01-0${WEEKDAYS.indexOf(key) + 1}`, { width });
+}
+
+/** "Jueves" / "Thursday", on its own. */
+export const dayLabel = (formats: LanguageFormats, key: WeekdayKey) => capitalize(weekdayName(formats, key));
+
+/** The week's columns and buttons: "Jueves", "Jue" and "J". */
+export function weekDays(formats: LanguageFormats): { key: WeekdayKey; label: string; short: string; chip: string }[] {
+  return WEEKDAYS.map((key, i) => {
+    const label = dayLabel(formats, key);
+    return {
+      key,
+      label,
+      short: capitalize(weekdayName(formats, key, 'short')),
+      chip: formats.language === 'es' ? SPANISH_CHIPS[i] : label.charAt(0),
+    };
+  });
+}
 
 /** JS `Date.getDay()` (0 = Sunday) to our weekday key. */
 export const weekdayOf = (date: Date): WeekdayKey =>
@@ -67,8 +94,9 @@ export function clashingPairs<T extends TimeRange>(slots: readonly T[]): Array<[
   return pairs;
 }
 
-/** "jueves de 12:30 a 13:15" */
-export const describeRange = (r: TimeRange) => `${dayLabel(r.weekday).toLowerCase()} de ${r.startTime} a ${r.endTime}`;
+/** "jueves de 12:30 p. m. a 1:15 p. m." */
+export const describeRange = (formats: LanguageFormats, r: TimeRange) =>
+  `${weekdayName(formats, r.weekday)} de ${formats.clock(r.startTime)} a ${formats.clock(r.endTime)}`;
 
 /** The visible hour window: at least 07:00–14:00, widened to fit every slot. */
 export function hourWindow(slots: readonly TimeRange[]): { start: number; end: number } {
@@ -197,7 +225,7 @@ export function freeSlots(slots: readonly TimeRange[], days: readonly WeekdayKey
       }
     }
   }
-  const order = (k: WeekdayKey) => WEEKDAYS.findIndex((d) => d.key === k);
+  const order = (k: WeekdayKey) => WEEKDAYS.indexOf(k);
   return free.sort((a, b) => order(a.weekday) - order(b.weekday) || toMinutes(a.startTime) - toMinutes(b.startTime));
 }
 

@@ -11,6 +11,7 @@ import {
   UiField,
   UiInput,
   UiSelect,
+  Formats,
 } from '#/ui';
 import { HttpClient } from '@angular/common/http';
 import { afterRenderEffect, Component, computed, inject, input, signal, viewChild } from '@angular/core';
@@ -22,6 +23,7 @@ import { ImageCroppedEvent, ImageCropperComponent } from 'ngx-image-cropper';
 import { firstValueFrom, map, of, switchMap } from 'rxjs';
 import Store from '../../core/store';
 import { isValidId } from '../../core/validators';
+import { capitalize } from '../../core/formatting';
 
 /** Matches the `School.timezone` column default (HOM-001-S01). */
 const DEFAULT_TIMEZONE = 'America/Panama';
@@ -299,7 +301,7 @@ interface SchoolFormData {
                         [ngModel]="schoolForm.schoolYearStartMonth().value()"
                         (ngModelChange)="onSchoolYearStartMonthChange($event)"
                       >
-                        @for (m of schoolYearMonths; track m.value) {
+                        @for (m of schoolYearMonths(); track m.value) {
                           <option [value]="m.value">{{ m.label }}</option>
                         }
                       </select>
@@ -414,6 +416,7 @@ interface SchoolFormData {
   `,
 })
 export default class SchoolForm {
+  protected readonly formats = inject(Formats);
   readonly breadcrumbs = computed<BreadcrumbItem[]>(() => [
     { label: 'Inicio', link: '/' },
     { label: 'Admin', link: '/admin' },
@@ -641,20 +644,13 @@ export default class SchoolForm {
     this.#schoolModel.update((m) => ({ ...m, [field]: value }));
   }
 
-  public schoolYearMonths = [
-    { value: 1, label: 'Enero' },
-    { value: 2, label: 'Febrero' },
-    { value: 3, label: 'Marzo' },
-    { value: 4, label: 'Abril' },
-    { value: 5, label: 'Mayo' },
-    { value: 6, label: 'Junio' },
-    { value: 7, label: 'Julio' },
-    { value: 8, label: 'Agosto' },
-    { value: 9, label: 'Septiembre' },
-    { value: 10, label: 'Octubre' },
-    { value: 11, label: 'Noviembre' },
-    { value: 12, label: 'Diciembre' },
-  ];
+  public schoolYearMonths = computed(() => {
+    const formats = this.formats.current();
+    return Array.from({ length: 12 }, (_, i) => ({
+      value: i + 1,
+      label: capitalize(formats.monthName(`2024-${String(i + 1).padStart(2, '0')}-01`)),
+    }));
+  });
 
   onSchoolYearStartMonthChange(value: string): void {
     this.#schoolModel.update((m) => ({ ...m, schoolYearStartMonth: Number(value) }));

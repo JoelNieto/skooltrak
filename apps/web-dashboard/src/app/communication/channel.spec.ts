@@ -128,7 +128,7 @@ describe('Channel', () => {
     });
     const el = await setup(false);
     expect(el.textContent).toContain('Fijado');
-    expect(el.textContent).toContain('Cierra el 04/12/2099');
+    expect(el.textContent).toContain('Cierra el 4 dic 2099');
   });
 
   it('says when a closed Q&A channel closed @FR-COM-003.18', async () => {
@@ -139,7 +139,7 @@ describe('Channel', () => {
       closesAt: '2020-03-02T12:00:00Z',
     });
     const el = await setup(false);
-    expect(el.textContent).toContain('Este canal de preguntas cerró el 02/03/2020');
+    expect(el.textContent).toContain('Este canal de preguntas cerró el 2 mar 2020');
   });
 
   it('draws the mentions of a post as chips and leaves key-only ones as text @FR-ACA-003.7', async () => {
@@ -376,7 +376,7 @@ describe('Channel', () => {
       const el = await setup(false);
       const chips = [...el.querySelectorAll('[data-testid=channel-chips] [uiBadge]')];
       expect(text(chips.find((b) => b.classList.contains('font-mono')))).toBe('MAT7-12');
-      expect(text(chips.at(-1))).toBe('Cierra el 04/12/2099');
+      expect(text(chips.at(-1))).toBe('Cierra el 4 dic 2099');
       expect(chips.at(-1)?.classList.contains('badge-warning')).toBe(true);
     });
 
@@ -466,7 +466,7 @@ describe('Channel', () => {
       api.channel.mockResolvedValueOnce({ ...detail, posts: [{ ...asking, readAt: '2026-11-20T10:00:00Z', confirmedAt: '2026-11-20T15:30:00Z' }] });
       const el = await setup(false);
       ([...el.querySelectorAll('button')].find((b) => text(b) === 'Confirmar lectura') as HTMLButtonElement).click();
-      await vi.waitFor(() => expect(text(el.querySelector('[data-testid=post-footer] p'))).toContain('Confirmaste el 20/11/2026, '));
+      await vi.waitFor(() => expect(text(el.querySelector('[data-testid=post-footer] p'))).toContain('Confirmaste el 20 nov 2026, '));
       expect(el.querySelector('[data-testid=post-footer] p')?.className).toContain('text-success');
       expect(footer(el)).not.toContain('pide que confirmes');
     });

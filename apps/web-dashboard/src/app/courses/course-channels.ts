@@ -1,4 +1,4 @@
-import type { ChannelSummary } from '@/shared';
+import type { ChannelSummary, LanguageFormats } from '@/shared';
 
 /**
  * Who is looking: a member's audience type decides whether they may reply (BR-ACA-001.18); a manager
@@ -11,18 +11,14 @@ export interface CourseChannel extends ChannelSummary {
   kind: string;
 }
 
-/** "04/12/2026", in the viewer's time zone. */
-const shortDate = (iso: string) =>
-  new Date(iso).toLocaleDateString('es', { day: '2-digit', month: '2-digit', year: 'numeric' });
-
 /**
  * BR-ACA-001.18: "Solo anuncios", "Conversación del curso" or "Preguntas al docente". An assignment's
- * Q&A channel (FR-ACA-001.29) says when it closes instead: "Cierra el 04/12/2026" or "Preguntas cerradas".
+ * Q&A channel (FR-ACA-001.29) says when it closes instead: "Cierra el 4 dic 2026" or "Preguntas cerradas".
  */
-export function channelKind(channel: ChannelSummary, viewer: ChannelViewer): string {
+export function channelKind(channel: ChannelSummary, viewer: ChannelViewer, formats: LanguageFormats): string {
   if (channel.scope === 'ASSIGNMENT') {
     if (channel.archived) return 'Preguntas cerradas';
-    return channel.closesAt ? `Cierra el ${shortDate(channel.closesAt)}` : 'Preguntas de la asignación';
+    return channel.closesAt ? `Cierra el ${formats.date(channel.closesAt)}` : 'Preguntas de la asignación';
   }
   const canReply =
     viewer === 'STUDENT'
@@ -43,11 +39,12 @@ export function courseChannels(
   list: readonly ChannelSummary[],
   courseId: string,
   viewer: ChannelViewer,
+  formats: LanguageFormats,
 ): CourseChannel[] {
   return list
     .filter((c) => (c.scope === 'COURSE' || c.scope === 'ASSIGNMENT') && c.courseId === courseId)
     .sort((a, b) => Number(a.archived) - Number(b.archived) || (b.lastPostAt ?? '').localeCompare(a.lastPostAt ?? ''))
-    .map((c) => ({ ...c, kind: channelKind(c, viewer) }));
+    .map((c) => ({ ...c, kind: channelKind(c, viewer, formats) }));
 }
 
 /** FR-ACA-001.28: replies waiting for a manager across the course's open channels (BR-COM-003.12). */
@@ -123,12 +120,12 @@ export interface ChannelAssignment {
 }
 
 /**
- * FR-ACA-001.29: "Entrega: 04/12/2026" for one date, else one per group, soonest first:
- * "Entregas: 7°A 01/12/2026 · 7°B 04/12/2026". No dates: "Sin fecha de entrega".
+ * FR-ACA-001.29: "Entrega: 4 dic 2026" for one date, else one per group, soonest first:
+ * "Entregas: 7°A 1 dic 2026 · 7°B 4 dic 2026". No dates: "Sin fecha de entrega".
  */
-export function assignmentDueText(dates: ChannelAssignment['dates']): string {
+export function assignmentDueText(dates: ChannelAssignment['dates'], formats: LanguageFormats): string {
   if (!dates.length) return 'Sin fecha de entrega';
   const sorted = [...dates].sort((a, b) => a.date.localeCompare(b.date));
-  if (sorted.length === 1) return `Entrega: ${shortDate(sorted[0].date)}`;
-  return `Entregas: ${sorted.map((d) => `${d.classGroup?.name ?? '—'} ${shortDate(d.date)}`).join(' · ')}`;
+  if (sorted.length === 1) return `Entrega: ${formats.date(sorted[0].date)}`;
+  return `Entregas: ${sorted.map((d) => `${d.classGroup?.name ?? '—'} ${formats.date(d.date)}`).join(' · ')}`;
 }

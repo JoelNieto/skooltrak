@@ -1,9 +1,9 @@
-import { Alert, Button, Icon, Spinner, Toast, UiIconName } from '#/ui';
-import { DatePipe } from '@angular/common';
+import { AppDatePipe, Alert, Button, Icon, Spinner, Toast, UiIconName, Formats } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, inject, input, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import AssignmentDropzone, { UploadedFile } from './assignment-dropzone';
+import { fileSize } from '../core/formatting';
 
 interface MySubmission {
   id: string;
@@ -13,7 +13,7 @@ interface MySubmission {
 
 @Component({
   selector: 'app-assignment-submission-form',
-  imports: [Alert, Spinner, Button, AssignmentDropzone, DatePipe, Icon],
+  imports: [AppDatePipe, Alert, Spinner, Button, AssignmentDropzone, Icon],
   template: `
     <div class="space-y-4">
       @if (submissionResource.isLoading()) {
@@ -25,7 +25,7 @@ interface MySubmission {
           <ui-icon name="circle-check" />
           <div>
             <h3 class="font-bold">Entrega completada</h3>
-            <p class="text-sm">Entregaste el {{ submission.submittedAt | date: 'medium' }}</p>
+            <p class="text-sm">Entregaste el {{ submission.submittedAt | appDate: 'dateTime' }}</p>
           </div>
         </div>
         <div class="flex items-center justify-between p-4 bg-surface-0 rounded-lg">
@@ -91,6 +91,7 @@ interface MySubmission {
   `,
 })
 export default class AssignmentSubmissionForm {
+  protected readonly formats = inject(Formats);
   assignmentId = input.required<string>();
 
   private http = inject(HttpClient);
@@ -207,11 +208,6 @@ export default class AssignmentSubmissionForm {
   }
 
   formatBytes(bytes: number): string {
-    if (bytes === 0) return '0 B';
-    const k = 1024;
-    const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    const value = bytes / Math.pow(k, i);
-    return `${value.toFixed(value >= 10 || i === 0 ? 0 : 1)} ${sizes[i]}`;
+    return fileSize(this.formats.current(), bytes);
   }
 }

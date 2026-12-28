@@ -96,7 +96,7 @@ describe('ui-day-track', () => {
 
     // 60 of 195 minutes.
     expect(runner()?.style.left).toMatch(/^30\.769/);
-    expect(q('[aria-hidden=true]')?.textContent).toContain('Ahora 9:00');
+    expect(q('[aria-hidden=true]')?.textContent).toContain('Ahora 9:00\u00a0a.\u00a0m.');
 
     host.now.set(8 * 60);
     update();
@@ -135,11 +135,11 @@ describe('ui-day-track', () => {
     expect(cells[0].querySelector('[data-short]')?.className).toContain('@[5rem]:hidden');
     expect(cells[0].querySelector('[data-full]')?.className).toContain('@[5rem]:inline');
     expect(cells.map((c) => c.getAttribute('title'))).toEqual([
-      'Bloque 1, 8:00 a 8:45',
-      'Bloque 2, 8:45 a 9:45',
-      'Recreo, 9:45 a 10:00',
+      'Bloque 1, 8:00\u00a0a.\u00a0m. a 8:45\u00a0a.\u00a0m.',
+      'Bloque 2, 8:45\u00a0a.\u00a0m. a 9:45\u00a0a.\u00a0m.',
+      'Recreo, 9:45\u00a0a.\u00a0m. a 10:00\u00a0a.\u00a0m.',
       null,
-      'Bloque 3, 10:30 a 11:15',
+      'Bloque 3, 10:30\u00a0a.\u00a0m. a 11:15\u00a0a.\u00a0m.',
     ]);
   });
 
@@ -157,10 +157,10 @@ describe('ui-day-track', () => {
 
     expect(q('ol')?.getAttribute('aria-label')).toBe('Bloques de la jornada');
     expect(all('ol li').map((li) => li.textContent?.trim())).toEqual([
-      'Bloque 1, 8:00 a 8:45, con asistencia',
-      'Bloque 2, 8:45 a 9:45, en curso, 2 clases sin asistencia',
-      'Recreo, 9:45 a 10:00',
-      'Bloque 3, 10:30 a 11:15, por empezar',
+      'Bloque 1, 8:00\u00a0a.\u00a0m. a 8:45\u00a0a.\u00a0m., con asistencia',
+      'Bloque 2, 8:45\u00a0a.\u00a0m. a 9:45\u00a0a.\u00a0m., en curso, 2 clases sin asistencia',
+      'Recreo, 9:45\u00a0a.\u00a0m. a 10:00\u00a0a.\u00a0m.',
+      'Bloque 3, 10:30\u00a0a.\u00a0m. a 11:15\u00a0a.\u00a0m., por empezar',
     ]);
     // The drawing is hidden from assistive tech; the list is not.
     expect(q('ol')?.closest('[aria-hidden=true]')).toBeNull();
@@ -172,7 +172,7 @@ describe('ui-day-track', () => {
 
   it('shows only the first and last time when compact', () => {
     const { q, host, update } = setup();
-    expect(Array.from(q('[data-edges]')?.children ?? []).map((c) => c.textContent)).toEqual(['8:00', '11:15']);
+    expect(Array.from(q('[data-edges]')?.children ?? []).map((c) => c.textContent)).toEqual(['8:00\u00a0a.\u00a0m.', '11:15\u00a0a.\u00a0m.']);
     expect(q('[data-labels]')).not.toBeNull();
 
     host.compact.set(true);
@@ -220,7 +220,7 @@ describe('ui-day-track', () => {
       expect(cells[1].textContent?.trim()).toBe('');
       expect(cells[3].textContent).toContain('Sin tomar');
       expect(cells[3].textContent).not.toContain('1 sin tomar');
-      expect(cells[1].getAttribute('title')).toBe('Bloque 2, 8:45 a 9:30, libre');
+      expect(cells[1].getAttribute('title')).toBe('Bloque 2, 8:45\u00a0a.\u00a0m. a 9:30\u00a0a.\u00a0m., libre');
     });
 
     it('hides a caption that does not fit instead of cutting it', () => {
@@ -249,12 +249,12 @@ describe('ui-day-track', () => {
       update();
 
       expect(all('ol li').map((li) => li.textContent?.trim())).toEqual([
-        'Bloque 1, 7.° A, 8:00 a 8:45, con asistencia',
-        'Bloque 2, 8:45 a 9:30, libre',
-        'Recreo, 9:30 a 9:45',
-        'Bloque 3, 7.° B, 9:45 a 10:30, en curso, 1 clase sin asistencia',
-        'Bloque 4, 9.° A, 10:30 a 11:15, por empezar',
-        'Bloque 5, 8.° A, 11:15 a 12:00, en curso',
+        'Bloque 1, 7.° A, 8:00\u00a0a.\u00a0m. a 8:45\u00a0a.\u00a0m., con asistencia',
+        'Bloque 2, 8:45\u00a0a.\u00a0m. a 9:30\u00a0a.\u00a0m., libre',
+        'Recreo, 9:30\u00a0a.\u00a0m. a 9:45\u00a0a.\u00a0m.',
+        'Bloque 3, 7.° B, 9:45\u00a0a.\u00a0m. a 10:30\u00a0a.\u00a0m., en curso, 1 clase sin asistencia',
+        'Bloque 4, 9.° A, 10:30\u00a0a.\u00a0m. a 11:15\u00a0a.\u00a0m., por empezar',
+        'Bloque 5, 8.° A, 11:15\u00a0a.\u00a0m. a 12:00\u00a0p.\u00a0m., en curso',
       ]);
     });
   });

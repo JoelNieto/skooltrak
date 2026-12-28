@@ -3,6 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { UI_LANGUAGE } from '#/ui';
+import { FormatLanguage } from '@/shared';
 import Auth from './auth/auth';
 import { CommandPalette } from './core/command-palette';
 import Store from './core/store';
@@ -67,8 +69,10 @@ describe('TeacherHome "Tu día" (HOM-001-S13)', () => {
   let fixture: ComponentFixture<TeacherHome>;
   let http: HttpTestingController;
   const show = vi.fn();
+  const language = signal<FormatLanguage>('es');
 
   beforeEach(async () => {
+    language.set('es');
     await TestBed.configureTestingModule({
       imports: [TeacherHome],
       providers: [
@@ -77,6 +81,7 @@ describe('TeacherHome "Tu día" (HOM-001-S13)', () => {
         provideHttpClientTesting(),
         { provide: Auth, useValue: { user: signal(null), role: () => 'TEACHER', hasPermission: () => true } },
         { provide: Store, useValue: { currentSchoolId: signal('s1') } },
+        { provide: UI_LANGUAGE, useValue: language },
         { provide: CommandPalette, useValue: { available: computed(() => true), shortcutLabel: '⌘K', show } },
       ],
     }).compileComponents();
@@ -107,6 +112,21 @@ describe('TeacherHome "Tu día" (HOM-001-S13)', () => {
     await settle();
   }
 
+  it('follows a language switch in its times without a new component @FR-LOC-001.7', async () => {
+    await load(today('10:50'));
+    expect(text()).toContain('de 10:25 a. m. a 11:10 a. m.');
+
+    language.set('en');
+    await settle();
+    expect(text()).toContain('de 10:25 AM a 11:10 AM');
+    expect(text(el())).toContain('December 7');
+
+    language.set('es');
+    await settle();
+    expect(text()).toContain('de 10:25 a. m. a 11:10 a. m.');
+    expect(text(el())).toContain('7 de diciembre');
+  });
+
   it('has no channels card @FR-COM-005.20 @FR-HOM-001.42', async () => {
     await load(today('10:50'));
     expect(el().querySelector('app-recent-channel-posts')).toBeNull();
@@ -123,7 +143,7 @@ describe('TeacherHome "Tu día" (HOM-001-S13)', () => {
 
     expect(text()).toContain('En clase, termina en 20 minutos');
     expect(card().querySelector('h2')?.textContent?.trim()).toBe('Matemáticas');
-    expect(text()).toContain('8.° A. Bloque 5, de 10:25 a 11:10. Aula 12, 32 estudiantes.');
+    expect(text()).toContain('8.° A. Bloque 5, de 10:25 a. m. a 11:10 a. m. Aula 12, 32 estudiantes.');
     const primary = [...el().querySelectorAll('button, a')].filter((n) => n.classList.contains('btn-primary'));
     expect(primary.map((n) => n.textContent?.trim())).toEqual(['Tomar asistencia']);
     expect(text()).not.toContain('Asistencia tomada');
@@ -139,10 +159,10 @@ describe('TeacherHome "Tu día" (HOM-001-S13)', () => {
     const list = card().querySelector('[data-after-list]') as HTMLElement;
     expect(list.querySelector('h3')?.textContent).toBe('Después');
     expect(rows(list)).toEqual([
-      ['12:35', 'Física, 9.° A', 'Bloque 7, Laboratorio 2'],
-      ['13:20', 'Terminas por hoy', 'No tienes más clases'],
+      ['12:35\u00a0p.\u00a0m.', 'Física, 9.° A', 'Bloque 7, Laboratorio 2'],
+      ['1:20\u00a0p.\u00a0m.', 'Terminas por hoy', 'No tienes más clases'],
     ]);
-    expect(text(card().querySelector('[data-after-sentence]') as HTMLElement)).toBe('Después, Física, 9.° A a las 12:35 en Laboratorio 2.');
+    expect(text(card().querySelector('[data-after-sentence]') as HTMLElement)).toBe('Después, Física, 9.° A a las 12:35 p. m. en Laboratorio 2.');
   });
 
   it('with attendance taken shows "Asistencia tomada, X de Y" instead of the button @FR-HOM-001.37', async () => {
@@ -163,13 +183,13 @@ describe('TeacherHome "Tu día" (HOM-001-S13)', () => {
   it('between classes: names the next class and when it starts, with no primary button @FR-HOM-001.37', async () => {
     await load(today('11:50'));
 
-    expect(text()).toContain('Estás libre hasta las 12:35');
+    expect(text()).toContain('Estás libre hasta las 12:35 p. m.');
     expect(card().querySelector('h2')?.textContent?.trim()).toBe('Física');
-    expect(text()).toContain('9.° A. Bloque 7, de 12:35 a 13:20. Laboratorio 2, 32 estudiantes. Empieza en 45 minutos.');
+    expect(text()).toContain('9.° A. Bloque 7, de 12:35 p. m. a 1:20 p. m. Laboratorio 2, 32 estudiantes. Empieza en 45 minutos.');
     expect(card().querySelectorAll('.btn-primary').length).toBe(0);
     expect(card().querySelector('[data-status] span')?.className).not.toContain('bg-new');
     expect(card().querySelector('[data-after-list] h3')?.textContent).toBe('Y luego');
-    expect(rows(card().querySelector('[data-after-list]') as Element)).toEqual([['13:20', 'Terminas por hoy', 'No tienes más clases']]);
+    expect(rows(card().querySelector('[data-after-list]') as Element)).toEqual([['1:20\u00a0p.\u00a0m.', 'Terminas por hoy', 'No tienes más clases']]);
   });
 
   it('done: says so and names the next class and its day @FR-HOM-001.37', async () => {
@@ -193,9 +213,9 @@ describe('TeacherHome "Tu día" (HOM-001-S13)', () => {
     );
 
     expect(card().querySelector('h2')?.textContent?.trim()).toBe('Terminaste tus clases de hoy');
-    expect(text()).toContain('Tu próxima clase es Matemáticas, 7.° A, mañana a las 7:00.');
+    expect(text()).toContain('Tu próxima clase es Matemáticas, 7.° A, mañana a las 7:00 a. m.');
     expect(card().querySelector('[data-after-list] h3')?.textContent).toBe('Mañana');
-    expect(rows(card().querySelector('[data-after-list]') as Element)).toEqual([['7:00', 'Matemáticas, 7.° A', 'Bloque 1, Aula 7']]);
+    expect(rows(card().querySelector('[data-after-list]') as Element)).toEqual([['7:00\u00a0a.\u00a0m.', 'Matemáticas, 7.° A', 'Bloque 1, Aula 7']]);
     expect(card().querySelectorAll('.btn-primary').length).toBe(0);
   });
 
@@ -221,7 +241,7 @@ describe('TeacherHome "Tu día" (HOM-001-S13)', () => {
     );
 
     expect(text()).toContain('Hoy no tienes clases');
-    expect(text()).toContain('Tu próxima clase es Física, 9.° A, el jueves a las 9:40.');
+    expect(text()).toContain('Tu próxima clase es Física, 9.° A, el jueves a las 9:40 a. m.');
     expect(card().querySelector('[data-after-list] h3')?.textContent).toBe('El jueves');
     expect(card().querySelector('ui-day-track')).toBeNull();
     expect(text()).toContain('Hoy no hay clases en tu horario.');
@@ -237,7 +257,7 @@ describe('TeacherHome "Tu día" (HOM-001-S13)', () => {
     expect(fills).toEqual(['ink', 'bare', 'warn', 'bare', 'bare', 'ink', 'bare', 'bare', 'outline']);
     expect(track.querySelector('[data-runner]')).not.toBeNull();
     expect(text(track.querySelector('[data-labels]') as HTMLElement)).toContain('Sin tomar');
-    expect([...track.querySelectorAll('ol li')].map((li) => li.textContent?.trim())).toContain('Bloque 2, 7:45 a 8:30, libre');
+    expect([...track.querySelectorAll('ol li')].map((li) => li.textContent?.trim())).toContain('Bloque 2, 7:45\u00a0a.\u00a0m. a 8:30\u00a0a.\u00a0m., libre');
     expect(dayLine()).toBe('4 clases hoy. Diste 2. Estás en la tercera. 1 sin asistencia: Tomar asistencia de 7.° B');
   });
 

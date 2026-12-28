@@ -15,6 +15,7 @@ import {
   UiField,
   UiInput,
   UiToggle,
+  Formats,
 } from '#/ui';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -289,6 +290,7 @@ const STATUS_TONE: Record<StoreStatus, BadgeTone> = {
   `,
 })
 export default class StoreSettingsPage {
+  protected readonly formats = inject(Formats);
   readonly #api = inject(StoreApiService);
   readonly #router = inject(Router);
   readonly #toast = inject(Toast);
@@ -368,7 +370,7 @@ export default class StoreSettingsPage {
 
   protected statusText(v: StoreSettingsView): string {
     const label = STORE_STATUS_LABEL[v.status];
-    return v.status === 'PAUSED' && v.reopensAt ? `${label} · hasta ${reopenDay(v.reopensAt)}` : label;
+    return v.status === 'PAUSED' && v.reopensAt ? `${label} · hasta ${reopenDay(v.reopensAt, this.formats.language())}` : label;
   }
 
   protected save(): void {

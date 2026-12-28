@@ -1,4 +1,5 @@
 import {
+  AppDatePipe,
   Button,
   Confirmation,
   Icon,
@@ -22,7 +23,6 @@ import {
   listState,
   tableQuery,
 } from '#/ui';
-import { DatePipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -36,8 +36,8 @@ import SubjectsForm from '../forms/subjects-form';
 @Component({
   selector: 'app-subjects',
   imports: [
+    AppDatePipe,
     Button,
-    DatePipe,
     Icon,
     RouterLink,
     UiPaginator,
@@ -113,7 +113,7 @@ import SubjectsForm from '../forms/subjects-form';
                       <span class="text-ink-subtle">—</span>
                     }
                   </td>
-                  <td class="text-ink-muted">{{ subject.updatedAt | date: 'd MMM y' }}</td>
+                  <td class="text-ink-muted">{{ subject.updatedAt | appDate }}</td>
                   <td>
                     <ui-row-actions
                       [actions]="rowActions"

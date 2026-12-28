@@ -68,6 +68,7 @@ export const en: Translation = {
       create: 'Create',
       hint: 'Type to search',
       noResultsFor: '{{ empty }} for “{{ query }}”',
+      quoted: '“{{ text }}”',
     },
     composer: {
       placeholder: 'Write a message…',

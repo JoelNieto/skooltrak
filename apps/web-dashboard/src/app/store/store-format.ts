@@ -1,14 +1,27 @@
-import { formatMoney, isChargedToAccount, LOW_STOCK_MAX, type BuyerOrderPayment, type StatusToneName, type StoreOrderStatusValue, type StorePaymentMethodValue, type StorePaymentStatusValue, type StoreStatus } from '#/shared';
+import {
+  isChargedToAccount,
+  LOW_STOCK_MAX,
+  type BuyerOrderPayment,
+  type StatusToneName,
+  type StoreOrderStatusValue,
+  type StorePaymentMethodValue,
+  type StorePaymentStatusValue,
+  type StoreStatus,
+} from '#/shared';
+import {
+  deliveryText as sharedDeliveryText,
+  eventText as sharedEventText,
+  FormatLanguage,
+  LanguageFormats,
+  reopenDay as sharedReopenDay,
+} from '#/shared';
 
 /** Shared with the family app (STO-001-S11): they live in `libs/shared`. */
 export {
   buyerPaymentText,
   buyerPaymentTone,
   buyerStatusText,
-  deliveryText,
   digitalEventPending,
-  eventText,
-  formatMoney,
   isChargedToAccount,
   isDigitalProduct,
   isEventEnded,
@@ -22,7 +35,6 @@ export {
   orderForText,
   orderTicketCodes,
   PAYMENT_METHOD_LABEL,
-  reopenDay,
   storePickupText,
 } from '#/shared';
 export type {
@@ -33,6 +45,16 @@ export type {
   StorePaymentMethodValue,
   StorePaymentStatusValue,
 } from '#/shared';
+
+// The shared wording with the reader's language required, so no web caller falls back to the phone's Spanish.
+
+export const eventText = (eventAt: string | Date | null | undefined, language: FormatLanguage) =>
+  sharedEventText(eventAt, null, language);
+
+export const reopenDay = (reopensAt: string | Date, language: FormatLanguage) => sharedReopenDay(reopensAt, language);
+
+export const deliveryText = (order: Parameters<typeof sharedDeliveryText>[0], language: FormatLanguage) =>
+  sharedDeliveryText(order, language);
 
 /** The toast after the starter template (STO-001-S06 FR .14). */
 export function templateToast(r: { created: number; skipped: number }): string {
@@ -114,21 +136,6 @@ export function articlesText(n: number): string {
   return `${n} ${n === 1 ? 'artículo' : 'artículos'}`;
 }
 
-/**
- * "hace 2 h": how long ago an instant was (STO-001-S04 board cards). `long` spells the days out ("hace 3 días"),
- * as Resumen's oldest open orders do (STO-001-S13).
- */
-export function timeSince(from: string | Date, now: Date = new Date(), long = false): string {
-  const minutes = Math.max(0, Math.floor((now.getTime() - new Date(from).getTime()) / 60_000));
-  if (minutes < 1) return 'hace un momento';
-  if (minutes < 60) return `hace ${minutes} min`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `hace ${hours} h`;
-  const days = Math.floor(hours / 24);
-  if (!long) return `hace ${days} d`;
-  return `hace ${days} ${days === 1 ? 'día' : 'días'}`;
-}
-
 export type StockLevel = 'out' | 'low' | 'ok';
 
 /** *Agotado* at 0, *Poco inventario* at 1 to 5. */
@@ -168,20 +175,23 @@ export function matchesProductFilter(
  * STO-001-S20: the refund line of cancelling a delivered ticket order, by how it was paid (the server's notice says
  * the same): the card gets the total back, a family-account charge is removed or its paid part becomes saldo a favor.
  */
-export function ticketRefundText(o: {
-  paymentMethod?: StorePaymentMethodValue | null;
-  paymentStatus: StorePaymentStatusValue;
-  total: unknown;
-  currencyCode?: string | null;
-  chargePaidAmount?: number | null;
-}): string {
+export function ticketRefundText(
+  o: {
+    paymentMethod?: StorePaymentMethodValue | null;
+    paymentStatus: StorePaymentStatusValue;
+    total: number | string;
+    currencyCode?: string | null;
+    chargePaidAmount?: number | null;
+  },
+  formats: LanguageFormats,
+): string {
   if (o.paymentMethod === 'FAMILY_ACCOUNT') {
     const paid = Number(o.chargePaidAmount ?? 0);
     return paid > 0
-      ? `${formatMoney(paid, o.currencyCode)} quedan como saldo a favor en la cuenta familiar.`
+      ? `${formats.money(paid, o.currencyCode)} quedan como saldo a favor en la cuenta familiar.`
       : 'Quitamos el cargo de la cuenta familiar.';
   }
-  return o.paymentStatus === 'PAID' ? `Devolvemos ${formatMoney(o.total, o.currencyCode)} a la tarjeta.` : '';
+  return o.paymentStatus === 'PAID' ? `Devolvemos ${formats.money(o.total, o.currencyCode)} a la tarjeta.` : '';
 }
 
 /** "Para Ana", or "Para mí" for the caller's own lines (teachers and staff). */

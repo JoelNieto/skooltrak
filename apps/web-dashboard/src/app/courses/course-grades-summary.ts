@@ -1,7 +1,6 @@
-import { Badge, BadgeTone, Meter, UiField, UiNum, UiSelect, UiTable } from '#/ui';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { AppDatePipe, AppNumberPipe, Badge, BadgeTone, Meter, UiField, UiNum, UiSelect, UiTable, Formats } from '#/ui';
 import { httpResource } from '@angular/common/http';
-import { Component, input, linkedSignal } from '@angular/core';
+import { Component, input, linkedSignal, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 /** `GET /api/v1/courses/:id/grades-summary` (ACA-001-S07, FR .14). */
@@ -35,7 +34,7 @@ const BAND: Record<'AL_DIA' | 'EN_RIESGO', { label: string; tone: BadgeTone }> =
  */
 @Component({
   selector: 'app-course-grades-summary',
-  imports: [Badge, DatePipe, DecimalPipe, FormsModule, Meter, UiField, UiNum, UiSelect, UiTable],
+  imports: [AppDatePipe, AppNumberPipe, Badge, FormsModule, Meter, UiField, UiNum, UiSelect, UiTable],
   template: `
     @if (summary.value(); as s) {
       @if (!compact() && s.periods.length) {
@@ -58,13 +57,13 @@ const BAND: Record<'AL_DIA' | 'EN_RIESGO', { label: string; tone: BadgeTone }> =
             <p class="text-xs text-ink-muted">Sin notas</p>
           } @else {
             <p class="mt-1 flex items-center gap-2">
-              <span class="text-2xl font-semibold type-num text-ink-strong">{{ s.average | number: '1.1-1' }}</span>
+              <span class="text-2xl font-semibold type-num text-ink-strong">{{ s.average | appNumber: 1 : 1 }}</span>
               <span class="text-sm text-ink-muted">/ {{ s.scale.maximum }}</span>
               @if (s.band) {
                 <span uiBadge size="sm" [tone]="band[s.band].tone">{{ band[s.band].label }}</span>
               }
             </p>
-            <p class="text-xs text-ink-muted">Nota mínima {{ s.scale.minimumApproval | number: '1.1-1' }}</p>
+            <p class="text-xs text-ink-muted">Nota mínima {{ s.scale.minimumApproval | appNumber: 1 : 1 }}</p>
           }
         </section>
         <section aria-labelledby="grades-buckets">
@@ -74,18 +73,17 @@ const BAND: Record<'AL_DIA' | 'EN_RIESGO', { label: string; tone: BadgeTone }> =
               <li>
                 <p class="flex items-center justify-between text-sm">
                   <span class="text-ink-strong"
-                    >{{ bucket.name }}
-                    <span class="text-ink-muted">· {{ bucket.weight | number: '1.0-1' }} %</span></span
+                    >{{ bucket.name }} <span class="text-ink-muted">· {{ weight(bucket.weight) }}</span></span
                   >
                   <span class="type-num" [class.text-ink-muted]="bucket.average === null">
-                    {{ bucket.average === null ? 'Sin notas' : (bucket.average | number: '1.1-1') }}
+                    {{ bucket.average === null ? 'Sin notas' : (bucket.average | appNumber: 1 : 1) }}
                   </span>
                 </p>
                 @if (s.scale && bucket.average !== null) {
                   <ui-meter
                     [value]="bucket.average"
                     [max]="s.scale.maximum"
-                    [label]="bucket.name + ': ' + (bucket.average | number: '1.1-1') + ' de ' + s.scale.maximum"
+                    [label]="bucket.name + ': ' + (bucket.average | appNumber: 1 : 1) + ' de ' + s.scale.maximum"
                     [showLabel]="false"
                     [tone]="bucket.average < s.scale.minimumApproval ? 'danger' : 'success'"
                   />
@@ -114,10 +112,10 @@ const BAND: Record<'AL_DIA' | 'EN_RIESGO', { label: string; tone: BadgeTone }> =
                 <tr>
                   <td class="font-medium text-ink-strong">{{ grade.title }}</td>
                   <td>{{ grade.bucket }}</td>
-                  <td>{{ grade.date | date: 'dd/MM/yyyy' : 'UTC' }}</td>
+                  <td>{{ grade.date | appDate: 'date' : 'UTC' }}</td>
                   <td class="text-sm text-ink-muted">{{ grade.comment }}</td>
                   <td uiNum [class.text-error]="isBelow(grade.score, s)">
-                    {{ grade.excused ? 'Exenta' : grade.score === null ? '—' : (grade.score | number: '1.1-1') }}
+                    {{ grade.excused ? 'Exenta' : grade.score === null ? '—' : (grade.score | appNumber: 1 : 1) }}
                   </td>
                 </tr>
               } @empty {
@@ -137,6 +135,11 @@ const BAND: Record<'AL_DIA' | 'EN_RIESGO', { label: string; tone: BadgeTone }> =
   `,
 })
 export class CourseGradesSummaryView {
+  protected readonly formats = inject(Formats);
+
+  protected weight(value: number): string {
+    return this.formats.current().percent(value / 100);
+  }
   readonly courseId = input.required<string>();
   /** Parents: the child; students: themselves. */
   readonly studentId = input<string | null>(null);

@@ -1,5 +1,7 @@
 import { BadgeTone, UiIconName } from '#/ui';
 import { AssignmentType, WORK_TYPES } from '../courses/course-work';
+import { LanguageFormats } from '@/shared';
+import { isoDayIn } from '../core/formatting';
 
 export type { AssignmentType };
 
@@ -23,19 +25,24 @@ const DAY = 24 * 60 * 60 * 1000;
 
 /** Calendar-day difference in the school's timezone: 0 today, 1 tomorrow, -1 yesterday. */
 function dayDiff(date: Date, now: Date, timeZone: string): number {
-  const key = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
-  return Math.round((Date.parse(key(date)) - Date.parse(key(now))) / DAY);
+  return Math.round((Date.parse(isoDayIn(date, timeZone)) - Date.parse(isoDayIn(now, timeZone))) / DAY);
 }
 
 /** "Vence mañana", "Venció hace 3 días"… with a tone for the badge. */
-export function dueState(iso: string, timeZone: string, now = new Date()): { label: string; tone: BadgeTone; past: boolean } {
+export function dueState(
+  iso: string,
+  timeZone: string,
+  formats: LanguageFormats,
+  now = new Date(),
+): { label: string; tone: BadgeTone; past: boolean } {
   const date = new Date(iso);
   const past = date.getTime() < now.getTime();
   const days = dayDiff(date, now, timeZone);
   if (past) {
     if (days === 0) return { label: 'Venció hoy', tone: 'danger', past };
     if (days === -1) return { label: 'Venció ayer', tone: 'danger', past };
-    return { label: `Venció hace ${-days} días`, tone: 'neutral', past };
+    // The calendar days gone by, in the reader's words.
+    return { label: `Venció ${formats.ago(new Date(now.getTime() + days * DAY), now)}`, tone: 'neutral', past };
   }
   if (days === 0) return { label: 'Vence hoy', tone: 'danger', past };
   if (days === 1) return { label: 'Vence mañana', tone: 'warning', past };
@@ -44,10 +51,6 @@ export function dueState(iso: string, timeZone: string, now = new Date()): { lab
 }
 
 /** "jueves, 4 de diciembre" and "8:00 a. m." in school time. */
-export function dueParts(iso: string, timeZone: string): { day: string; time: string } {
-  const date = new Date(iso);
-  return {
-    day: new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric', month: 'long', timeZone }).format(date),
-    time: new Intl.DateTimeFormat('es', { hour: 'numeric', minute: '2-digit', timeZone }).format(date),
-  };
+export function dueParts(iso: string, timeZone: string, formats: LanguageFormats): { day: string; time: string } {
+  return { day: formats.fullDay(iso, { timeZone }), time: formats.time(iso, { timeZone }) };
 }

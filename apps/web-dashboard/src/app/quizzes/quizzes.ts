@@ -1,4 +1,5 @@
 import {
+  AppDatePipe,
   Breadcrumbs,
   Button,
   Confirmation,
@@ -20,7 +21,6 @@ import {
   listState,
   tableQuery,
 } from '#/ui';
-import { DatePipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -41,9 +41,9 @@ type QuizListItem = {
 @Component({
   selector: 'app-quizzes',
   imports: [
+    AppDatePipe,
     Breadcrumbs,
     Button,
-    DatePipe,
     RouterLink,
     StripHtmlPipe,
     UiPaginator,
@@ -108,7 +108,7 @@ type QuizListItem = {
                   <td>
                     {{ item.teacher ? item.teacher.firstName + ' ' + item.teacher.fatherName : '-' }}
                   </td>
-                  <td>{{ item.createdAt | date: 'short' }}</td>
+                  <td>{{ item.createdAt | appDate: 'dateTime' }}</td>
                   <td>
                     @if (canManage()) {
                       <ui-row-actions

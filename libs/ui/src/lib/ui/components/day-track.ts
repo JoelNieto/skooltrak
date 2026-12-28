@@ -39,7 +39,7 @@ interface Piece {
   grow: number;
   block: DayTrackBlock | null;
   fill: string;
-  /** Tooltip: "Bloque 1, 8:00 a 8:45". */
+  /** Tooltip: "Bloque 1, 8:00 a. m. a 8:45 a. m.". */
   title: string;
   /** What a narrow label shows: the block number, or nothing for a break. */
   short: string;
@@ -79,8 +79,6 @@ function labelOf(block: DayTrackBlock): Pick<Piece, 'short' | 'text'> {
     text: block.label ?? '',
   };
 }
-/** `09:40` → `9:40`. */
-const compactClock = (time: string) => `${Number(time.slice(0, 2))}:${time.slice(3, 5)}`;
 
 /**
  * The school day as one pill track: a segment per block, sized by its minutes, with gaps where no
@@ -92,7 +90,7 @@ const compactClock = (time: string) => `${Number(time.slice(0, 2))}:${time.slice
  *   <ui-day-track [blocks]="blocks" now="10:50" />
  *
  * The drawing is `aria-hidden`; screen readers get a list of blocks, each with its time and status
- * ("Bloque 2, 8:00 a 8:45, 2 clases sin asistencia"). The marker is hidden outside the day. Nothing
+ * ("Bloque 2, 8:00 a. m. a 8:45 a. m., 2 clases sin asistencia"). The marker is hidden outside the day. Nothing
  * animates except a short slide of the marker, which `prefers-reduced-motion` turns off.
  */
 @Component({
@@ -210,9 +208,8 @@ export class DayTrack {
   /** Only the first and last time under the track, whatever the width. */
   readonly compact = input(false);
 
-  /** Spanish keeps the compact 24-hour "13:00" of the track; English writes "1:00 PM". */
   private clock(time: string): string {
-    return this.formats.language() === 'es' ? compactClock(time) : this.formats.current().clock(time);
+    return this.formats.current().clock(time);
   }
 
   private timeRange(block: DayTrackBlock): string {

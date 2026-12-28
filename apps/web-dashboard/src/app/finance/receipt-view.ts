@@ -1,11 +1,11 @@
-import { Alert, Badge, Button, Card, Icon, Loader, Modal, UiTable, UiTableError } from '#/ui';
+import { Alert, Badge, Button, Card, Icon, Loader, Modal, UiTable, UiTableError, Formats } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import Auth from '../auth/auth';
 import ReasonDialog from './reason-dialog';
-import { money, PAYMENT_METHOD_LABEL, PaymentReceipt, shortDate } from './finance.types';
+import { PAYMENT_METHOD_LABEL, PaymentReceipt } from './finance.types';
 
 /**
  * A payment's receipt (FR-FIN-001.15), print-friendly: "Imprimir" uses the browser's print, which
@@ -141,6 +141,7 @@ import { money, PAYMENT_METHOD_LABEL, PaymentReceipt, shortDate } from './financ
   `,
 })
 export default class ReceiptView {
+  protected readonly formats = inject(Formats);
   /** Payment id (route param). */
   readonly id = input.required<string>();
   /** From the route's data (guardians); route input binding leaves them undefined on the staff route. */
@@ -178,15 +179,15 @@ export default class ReceiptView {
   }
 
   protected fmt(r: PaymentReceipt, amount: number) {
-    return money(amount, r.school.currencyCode);
+    return this.formats.current().money(amount, r.school.currencyCode);
   }
 
   protected day(d: string) {
-    return shortDate(d.slice(0, 10));
+    return this.formats.current().date(d.slice(0, 10));
   }
 
   protected stamp(iso: string) {
-    return new Intl.DateTimeFormat('es-PA', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
+    return this.formats.current().dateTime(iso);
   }
 
   protected methodLabel(r: PaymentReceipt) {

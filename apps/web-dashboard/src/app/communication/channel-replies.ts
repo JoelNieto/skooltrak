@@ -1,6 +1,6 @@
-import { Button, Composer, MentionSource, MessageBubble, Spinner, UiTable } from '#/ui';
+import { AppDatePipe, Button, Composer, MentionSource, MessageBubble, Spinner, UiTable } from '#/ui';
 import { ChannelReceipt, ChannelReplyThread, ChannelReplyVisibilityKey } from '@/shared';
-import { DatePipe, DOCUMENT } from '@angular/common';
+import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, output, resource, signal } from '@angular/core';
 import Auth from '../auth/auth';
 import { errorMessage } from './channel-form';
@@ -13,7 +13,7 @@ import { CommunicationApi } from './communication-api';
 @Component({
   selector: 'app-channel-replies',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MessageBubble, Composer, Spinner, DatePipe],
+  imports: [AppDatePipe, MessageBubble, Composer, Spinner],
   template: `
     @if (threads.isLoading() && !threads.hasValue()) {
       <div class="flex justify-center py-4"><span uiSpinner size="sm"></span></div>
@@ -32,7 +32,7 @@ import { CommunicationApi } from './communication-api';
                 [body]="r.body"
                 [mentions]="r.mentions"
                 [senderName]="(r.author?.name ?? '—') + (r.fromManager ? ' · Administrador del canal' : '')"
-                [sentAt]="(r.createdAt | date: 'short') ?? ''"
+                [sentAt]="r.createdAt | appDate: 'dateTime'"
                 [mine]="r.author?.id === me()"
               />
             } @empty {
@@ -164,7 +164,7 @@ export class ChannelReplies {
 @Component({
   selector: 'app-channel-receipts',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Spinner, DatePipe, Button, UiTable],
+  imports: [AppDatePipe, Spinner, Button, UiTable],
   template: `
     @if (receipts.isLoading() && !receipts.hasValue()) {
       <div class="flex justify-center py-4"><span uiSpinner size="sm"></span></div>
@@ -200,9 +200,9 @@ export class ChannelReplies {
                     {{ r.kind === 'STUDENT' ? 'Estudiante' : 'Acudiente' + (r.students.length ? ' de ' + r.students.join(', ') : '') }}
                   </span>
                 </td>
-                <td>{{ r.readAt ? (r.readAt | date: 'short') : '—' }}</td>
+                <td>{{ r.readAt ? (r.readAt | appDate: 'dateTime') : '—' }}</td>
                 @if (requiresConfirmation()) {
-                  <td>{{ r.confirmedAt ? (r.confirmedAt | date: 'short') : '—' }}</td>
+                  <td>{{ r.confirmedAt ? (r.confirmedAt | appDate: 'dateTime') : '—' }}</td>
                 }
               </tr>
             } @empty {

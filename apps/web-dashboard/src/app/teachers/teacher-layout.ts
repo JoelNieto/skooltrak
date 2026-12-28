@@ -1,4 +1,6 @@
 import { TeacherSections } from './teacher-sections';
+import { LanguageFormats } from '@/shared';
+import { WeekdayKey, weekdayName, WEEKDAYS } from '../groups/schedule-grid';
 
 /** Who the caller is to this teacher; the server decides it (PPL-003-S02), the page only reads it. */
 export type TeacherViewer = 'admin' | 'self' | 'colleague' | 'family';
@@ -102,19 +104,12 @@ export function teacherStatCards(summary: TeacherSummary | null | undefined): Te
   ];
 }
 
-const DAY_SHORT: Record<string, string> = {
-  MONDAY: 'lun',
-  TUESDAY: 'mar',
-  WEDNESDAY: 'mié',
-  THURSDAY: 'jue',
-  FRIDAY: 'vie',
-  SATURDAY: 'sáb',
-  SUNDAY: 'dom',
-};
-
-/** *"lun, mié, vie"*. */
-export function daysText(days: readonly string[]): string {
-  return days.map((d) => DAY_SHORT[d] ?? '').filter(Boolean).join(', ');
+/** *"lun, mié, vie"* / *"Mon, Wed, Fri"*. */
+export function daysText(days: readonly string[], formats: LanguageFormats): string {
+  return days
+    .filter((day): day is WeekdayKey => (WEEKDAYS as readonly string[]).includes(day))
+    .map((day) => weekdayName(formats, day, 'short'))
+    .join(', ');
 }
 
 /** *"A"*, *"A y B"*, *"A, B y C"*. */
@@ -175,8 +170,8 @@ export function courseTitle(row: Pick<TeacherCourseRow, 'subject' | 'groupName'>
 }
 
 /** *"24 estudiantes · lun, mié, vie"*; for family *"Curso de Valeria · lun, mié"*. */
-export function courseMeta(row: TeacherCourseRow): string {
-  const days = daysText(row.days);
+export function courseMeta(row: TeacherCourseRow, formats: LanguageFormats): string {
+  const days = daysText(row.days, formats);
   const first = row.childNames.length
     ? `Curso de ${listText(row.childNames)}`
     : row.studentCount === null
@@ -207,13 +202,7 @@ export function showsPersonalData(teacher: Pick<TeacherProfile, 'sections' | 'bi
 }
 
 /** *"Desde 7 feb 2021"*, or `—` without a hire date. */
-export function hiredAtText(date: string | null | undefined): string {
-  if (!date) return '—';
-  const parsed = new Date(date);
-  if (Number.isNaN(parsed.getTime())) return '—';
-  const text = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
-    .format(parsed)
-    .replace(/\./g, '')
-    .replace(/ de /g, ' ');
-  return `Desde ${text}`;
+export function hiredAtText(date: string | null | undefined, formats: LanguageFormats): string {
+  const text = formats.date(date, { timeZone: 'UTC' });
+  return text ? `Desde ${text}` : '—';
 }

@@ -22,11 +22,13 @@ import {
   clientRows,
   listState,
   tableQuery,
+  Formats,
 } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
+import { fileSize } from '../core/formatting';
 
 type SubmissionFilter = '' | 'submitted' | 'pending' | 'unreviewed';
 
@@ -228,6 +230,7 @@ type SubmissionFilter = '' | 'submitted' | 'pending' | 'unreviewed';
   `,
 })
 export default class AssignmentSubmissionsList {
+  protected readonly formats = inject(Formats);
   assignmentId = input.required<string>();
 
   private http = inject(HttpClient);
@@ -334,8 +337,7 @@ export default class AssignmentSubmissionsList {
   formatSubmissionDate(value: unknown): string {
     if (value == null) return '-';
     const date = value instanceof Date ? value : new Date(String(value));
-    // toLocaleDateString rejects timeStyle (TypeError), which broke the list whenever a submission existed.
-    return isNaN(date.getTime()) ? '-' : date.toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' });
+    return this.formats.current().dateTime(date) || '-';
   }
 
   getFileIcon(mimeType: string): UiIconName {
@@ -347,11 +349,6 @@ export default class AssignmentSubmissionsList {
   }
 
   formatBytes(bytes: number): string {
-    if (bytes === 0) return '0 B';
-    const k = 1024;
-    const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    const value = bytes / Math.pow(k, i);
-    return `${value.toFixed(value >= 10 || i === 0 ? 0 : 1)} ${sizes[i]}`;
+    return fileSize(this.formats.current(), bytes);
   }
 }

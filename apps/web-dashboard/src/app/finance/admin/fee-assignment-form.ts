@@ -1,4 +1,4 @@
-import { Button, ModalFooter, Toast, UiField, UiInput, UiSelect } from '#/ui';
+import { Button, ModalFooter, Toast, UiField, UiInput, UiSelect, Formats } from '#/ui';
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { form, FormField, required } from '@angular/forms/signals';
@@ -51,6 +51,7 @@ import { apiError, FeeItem, FeeTargets } from '../finance.types';
   `,
 })
 export default class FeeAssignmentForm {
+  protected readonly formats = inject(Formats);
   readonly data = input.required<{ year: number; items: FeeItem[]; targets: FeeTargets }>();
   readonly closeModal = output<void>();
 
@@ -68,7 +69,7 @@ export default class FeeAssignmentForm {
 
   protected readonly amountHint = computed(() => {
     const item = this.activeItems().find((i) => i.id === this.form.feeItemId().value());
-    return item ? `Déjalo vacío para cobrar ${item.amount.toFixed(2)}.` : 'Déjalo vacío para cobrar el monto del concepto.';
+    return item ? `Déjalo vacío para cobrar ${this.formats.current().money(item.amount, this.data().targets.currencyCode)}.` : 'Déjalo vacío para cobrar el monto del concepto.';
   });
 
   async onSubmit(event: Event) {

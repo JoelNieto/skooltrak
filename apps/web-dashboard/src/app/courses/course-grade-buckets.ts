@@ -1,4 +1,4 @@
-import { Button, Modal, UiTable } from '#/ui';
+import { Button, Modal, UiTable, Formats } from '#/ui';
 import { httpResource } from '@angular/common/http';
 import { Component, inject, input } from '@angular/core';
 import GradeBucketForm from './grade-buckets-form';
@@ -22,7 +22,7 @@ import GradeBucketForm from './grade-buckets-form';
           @for (bucket of bucketsResource.value(); track bucket.id) {
             <tr>
               <td>{{ bucket.name }}</td>
-              <td>{{ bucket.weight }}%</td>
+              <td>{{ weight(bucket.weight) }}</td>
               <td>
                 <button uiButton size="sm" (click)="editBucket(bucket)">Editar</button>
               </td>
@@ -34,6 +34,11 @@ import GradeBucketForm from './grade-buckets-form';
   `,
 })
 export default class CourseGradeBuckets {
+  protected readonly formats = inject(Formats);
+
+  protected weight(value: number | string): string {
+    return this.formats.current().percent(Number(value) / 100, { maxFractionDigits: 2 });
+  }
   public courseId = input.required<string>();
   #modal = inject(Modal);
 

@@ -1,4 +1,4 @@
-import { Button, Confirmation, courseColorVar, Icon, Spinner, Toast, UiCheckbox } from '#/ui';
+import { Button, Confirmation, courseColorVar, Icon, Spinner, Toast, UiCheckbox, Formats } from '#/ui';
 import { resolveCourseColor } from '@/shared';
 import { HttpClient, httpResource } from '@angular/common/http';
 import {
@@ -42,10 +42,13 @@ import {
   TimeRange,
   toMinutes,
   toTime,
+  weekdayName,
+  weekDays,
   WEEKDAYS,
   weekdayOf,
   WeekdayKey,
 } from './schedule-grid';
+import { clockRange, sentence } from '../core/formatting';
 
 /** 1.6 px per minute: one hour is 96 px, a 45-minute class 72 px. */
 const PX_PER_MINUTE = 1.6;
@@ -180,7 +183,7 @@ interface DrawerState {
             aria-label="Horario de la semana"
             class="hidden min-w-0 flex-[999_1_640px] overflow-x-auto rounded-2xl border border-line bg-surface-1 p-4 md:block"
           >
-            <div [style.min-width.px]="visibleDays().length * 120 + 56">
+            <div [style.min-width.px]="visibleDays().length * 120 + 72">
               <div class="grid gap-2 pb-2" [style.grid-template-columns]="columns()">
                 <div></div>
                 @for (day of visibleDays(); track day.key) {
@@ -199,7 +202,7 @@ interface DrawerState {
                       <button
                         type="button"
                         class="inline-flex size-8 items-center justify-center rounded-full text-action hover:bg-action-subtle"
-                        [attr.aria-label]="'Agregar clase el ' + day.label.toLowerCase()"
+                        [attr.aria-label]="'Agregar clase el ' + day.name"
                         (click)="openAdd({ weekday: day.key })"
                       >
                         <ui-icon name="plus" class="text-base" />
@@ -211,7 +214,7 @@ interface DrawerState {
 
               <div class="grid gap-2" [style.grid-template-columns]="columns()">
                 <div class="relative" [style.height.px]="gridHeight()">
-                  @for (hour of hours(); track hour.label) {
+                  @for (hour of hours(); track hour.hour) {
                     <span class="absolute right-1.5 text-xs font-medium text-ink-subtle" [style.top.px]="hour.labelTop">
                       {{ hour.label }}
                     </span>
@@ -397,14 +400,14 @@ interface DrawerState {
               @if (row.kind === 'break') {
                 <div class="flex items-center gap-2 px-1 text-xs font-medium text-ink-muted">
                   <span class="h-px flex-1 bg-line"></span>
-                  {{ row.label }} · {{ row.start }} – {{ row.end }}
+                  {{ row.label }} · {{ clock(row.start) }} – {{ clock(row.end) }}
                   <span class="h-px flex-1 bg-line"></span>
                 </div>
               } @else {
-                <div class="grid grid-cols-[48px_minmax(0,1fr)] items-stretch gap-2.5">
+                <div class="grid grid-cols-[72px_minmax(0,1fr)] items-stretch gap-2.5">
                   <div class="flex flex-col items-end gap-0.5 pt-2.5">
-                    <span class="text-[13px] font-semibold text-ink-strong">{{ row.start }}</span>
-                    <span class="text-[11px] font-medium text-ink-subtle">{{ row.end }}</span>
+                    <span class="text-[13px] font-semibold text-ink-strong">{{ clock(row.start) }}</span>
+                    <span class="text-[11px] font-medium text-ink-subtle">{{ clock(row.end) }}</span>
                   </div>
                   <button
                     type="button"
@@ -589,6 +592,7 @@ interface DrawerState {
   `,
 })
 export default class GroupSchedule {
+  protected readonly formats = inject(Formats);
   readonly id = input<string>();
   readonly groupName = input('');
 
@@ -645,8 +649,13 @@ export default class GroupSchedule {
   protected readonly showWeekend = linkedSignal(() =>
     this.slots().some((s) => s.weekday === 'SATURDAY' || s.weekday === 'SUNDAY'),
   );
-  protected readonly visibleDays = computed(() => WEEKDAYS.slice(0, this.showWeekend() ? 7 : 5));
-  protected readonly columns = computed(() => `56px repeat(${this.visibleDays().length}, minmax(0, 1fr))`);
+  protected readonly visibleDays = computed(() => {
+    const formats = this.formats.current();
+    return weekDays(formats)
+      .slice(0, this.showWeekend() ? 7 : 5)
+      .map((day) => ({ ...day, name: weekdayName(formats, day.key) }));
+  });
+  protected readonly columns = computed(() => `72px repeat(${this.visibleDays().length}, minmax(0, 1fr))`);
 
   protected readonly today = computed(() => {
     const now = this.now();
@@ -664,7 +673,8 @@ export default class GroupSchedule {
     const hours = [];
     for (let h = start; h <= end; h++) {
       const top = (h - start) * 60 * PX_PER_MINUTE;
-      hours.push({ label: `${String(h).padStart(2, '0')}:00`, labelTop: Math.max(top - 8, 0) });
+      const label = this.clock(`${String(h % 24).padStart(2, '0')}:00`);
+      hours.push({ hour: h, label, labelTop: Math.max(top - 8, 0) });
     }
     return hours;
   });
@@ -711,14 +721,14 @@ export default class GroupSchedule {
       WeekdayKey,
       Array<{ startTime: string; endTime: string; top: number; height: number; label: string }>
     >;
-    for (const day of WEEKDAYS) byDay[day.key] = [];
+    for (const day of WEEKDAYS) byDay[day] = [];
     for (const f of this.free()) {
       byDay[f.weekday].push({
         startTime: f.startTime,
         endTime: f.endTime,
         top: this.top(f.startTime),
         height: this.height(f.startTime, f.endTime),
-        label: describeRange(f),
+        label: describeRange(this.formats.current(), f),
       });
     }
     return byDay;
@@ -751,11 +761,11 @@ export default class GroupSchedule {
     const byDay = {} as Record<WeekdayKey, Array<ReturnType<GroupSchedule['block']>>>;
     for (const day of WEEKDAYS) {
       const placed = layoutDay(
-        this.classes().filter((s) => s.weekday === day.key),
+        this.classes().filter((s) => s.weekday === day),
         this.window(),
         PX_PER_MINUTE,
       );
-      byDay[day.key] = placed.map((p) =>
+      byDay[day] = placed.map((p) =>
         this.block(p.item, p.top, p.height - 4, p.left, p.width, {
           lifted: !!drag?.moved && drag.id === p.item.id,
           clash: clashId === p.item.id,
@@ -778,7 +788,7 @@ export default class GroupSchedule {
       id: s.id,
       schedule: s,
       name,
-      range: `${s.startTime} – ${s.endTime}`,
+      range: clockRange(this.formats.current(), s.startTime, s.endTime),
       where: this.where(s),
       remote: s.remote,
       tint: this.color(s, 14),
@@ -787,7 +797,7 @@ export default class GroupSchedule {
       left,
       width,
       selected: this.selectedId() === s.id,
-      aria: `${name}, ${dayLabel(s.weekday)} ${s.startTime} a ${s.endTime}`,
+      aria: `${name}, ${this.dayName(s.weekday)} ${this.clock(s.startTime)} a ${this.clock(s.endTime)}`,
       ...flags,
     };
   }
@@ -816,14 +826,20 @@ export default class GroupSchedule {
     const slot = this.dragged();
     if (!candidate || !slot) return null;
     const own = this.dragClashRef();
-    if (own) return `${this.groupName() || 'El grupo'} ya tiene ${own.label} el ${describeRange(own)}.`;
+    if (own)
+      return sentence(
+        `${this.groupName() || 'El grupo'} ya tiene ${own.label} el ${describeRange(this.formats.current(), own)}`,
+      );
     const teacherId = slot.course.teacherId;
     if (teacherId) {
       const busy = firstClash(
         candidate,
         this.teacherBusy().filter((b) => b.teacherId === teacherId),
       );
-      if (busy) return `${teacherName(slot.course.teacher)} está con ${busy.groupName} el ${describeRange(busy)}.`;
+      if (busy) {
+        const when = describeRange(this.formats.current(), busy);
+        return sentence(`${teacherName(slot.course.teacher)} está con ${busy.groupName} el ${when}`);
+      }
     }
     return null;
   });
@@ -840,14 +856,14 @@ export default class GroupSchedule {
       height: this.height(candidate.startTime, candidate.endTime),
       name: subjectName(slot.course),
       where: this.where(slot),
-      range: `${candidate.startTime} – ${candidate.endTime}`,
+      range: clockRange(this.formats.current(), candidate.startTime, candidate.endTime),
       tint: this.color(slot, 14),
       clash,
       chip: clash
         ? own
           ? `Choca con ${own.label}`
           : 'El docente está con otro grupo'
-        : `${dayLabel(candidate.weekday)} · ${candidate.startTime} – ${candidate.endTime}`,
+        : `${this.dayName(candidate.weekday)} · ${this.clock(candidate.startTime)} – ${this.clock(candidate.endTime)}`,
     };
   });
 
@@ -926,8 +942,8 @@ export default class GroupSchedule {
     const name = subjectName(slot.course);
     const text =
       d.kind === 'resize'
-        ? `${name}: ahora ${next.startTime} – ${next.endTime}`
-        : `${name} movida al ${dayLabel(next.weekday).toLowerCase()}, ${next.startTime} – ${next.endTime}`;
+        ? `${name}: ahora ${this.clock(next.startTime)} – ${this.clock(next.endTime)}`
+        : `${name} movida al ${weekdayName(this.formats.current(), next.weekday)}, ${this.clock(next.startTime)} – ${this.clock(next.endTime)}`;
     this.selectedId.set(slot.id);
     void this.patchTimes(slot.id, next, text, () => this.patchTimes(slot.id, before, 'Cambio deshecho'));
   };
@@ -1003,17 +1019,18 @@ export default class GroupSchedule {
       chip: this.color(s, 26),
       name: subjectName(s.course),
       teacher: teacherName(s.course.teacher),
-      when: `${dayLabel(s.weekday)}, ${s.startTime} – ${s.endTime} (${formatDuration(minutes)})`,
+      when: `${this.dayName(s.weekday)}, ${this.clock(s.startTime)} – ${this.clock(s.endTime)} (${formatDuration(minutes)})`,
       where: s.remote ? 'Remoto' : s.location || 'Sin ubicación',
     };
   });
 
   protected readonly review = computed(() => {
+    const formats = this.formats.current();
     const items: Array<{ ok: boolean; lead?: string; text: string }> = [];
     const pairs = clashingPairs(this.slotRefs());
     if (!pairs.length) items.push({ ok: true, text: 'Sin choques entre clases del grupo' });
     for (const [a, b] of pairs.slice(0, 3)) {
-      items.push({ ok: false, lead: 'Choque:', text: `${a.label} y ${b.label}, ${describeRange(a)}` });
+      items.push({ ok: false, lead: 'Choque:', text: `${a.label} y ${b.label}, ${describeRange(formats, a)}` });
     }
     const teacherClashes = this.classes()
       .map((s) => {
@@ -1031,13 +1048,17 @@ export default class GroupSchedule {
       items.push({
         ok: false,
         lead: 'Docente:',
-        text: `${teacherName(s.course.teacher)} también está con ${busy.groupName} el ${describeRange(s)}`,
+        text: `${teacherName(s.course.teacher)} también está con ${busy.groupName} el ${describeRange(formats, s)}`,
       });
     }
     const free = this.free();
     if (free.length) {
       const more = free.length > 1 ? ` y ${free.length - 1} más` : '';
-      items.push({ ok: false, lead: 'Pendiente:', text: `${describeRange(free[0])} sin clase asignada${more}` });
+      items.push({
+        ok: false,
+        lead: 'Pendiente:',
+        text: `${describeRange(formats, free[0])} sin clase asignada${more}`,
+      });
     }
     return items;
   });
@@ -1105,7 +1126,7 @@ export default class GroupSchedule {
   });
   protected readonly mobileCount = computed(() => this.mobileRows().filter((r) => r.kind === 'class').length);
   protected dayName(key: WeekdayKey) {
-    return dayLabel(key);
+    return dayLabel(this.formats.current(), key);
   }
 
   // ---- now line -----------------------------------------------------------------------------
@@ -1120,7 +1141,7 @@ export default class GroupSchedule {
   });
   protected readonly nowLabel = computed(() => {
     const now = this.now();
-    return now ? toTime(now.getHours() * 60 + now.getMinutes()) : '';
+    return now ? this.clock(toTime(now.getHours() * 60 + now.getMinutes())) : '';
   });
 
   constructor() {
@@ -1137,6 +1158,10 @@ export default class GroupSchedule {
   }
 
   // ---- actions ------------------------------------------------------------------------------
+
+  protected clock(time: string): string {
+    return this.formats.current().clock(time);
+  }
 
   protected setMode(mode: 'view' | 'edit') {
     this.mode.set(mode);
@@ -1230,7 +1255,7 @@ export default class GroupSchedule {
     this.#confirmation
       .confirm({
         title: '¿Eliminar esta clase del horario?',
-        message: `${name}, ${dayLabel(s.weekday).toLowerCase()} de ${s.startTime} a ${s.endTime}. Solo se quita este bloque de la semana: el curso, sus tareas y calificaciones no cambian.`,
+        message: `${sentence(`${name}, ${describeRange(this.formats.current(), s)}`)} Solo se quita este bloque de la semana: el curso, sus tareas y calificaciones no cambian.`,
         confirmText: 'Eliminar',
       })
       .subscribe(async (ok) => {

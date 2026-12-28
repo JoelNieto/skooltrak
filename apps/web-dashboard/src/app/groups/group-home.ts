@@ -1,4 +1,4 @@
-import { Spinner } from '#/ui';
+import { Spinner, Formats } from '#/ui';
 import type { ChannelDetail, ChannelSummary } from '@/shared';
 import { HttpParams, httpResource } from '@angular/common/http';
 import {
@@ -14,7 +14,8 @@ import {
 import { RouterLink } from '@angular/router';
 import { isValidId } from '../core/validators';
 import GroupSchedule from './group-schedule';
-import { WEEKDAYS } from './schedule-grid';
+import { weekDays } from './schedule-grid';
+import { todayWord } from '../core/formatting';
 
 /** An assignment due date of the group, as `GET /assignments/dates/by-school` returns it. */
 interface DueDate {
@@ -29,8 +30,6 @@ interface DueDate {
 }
 
 const DAY_MS = 86_400_000;
-const shortDate = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' });
-const clock = new Intl.DateTimeFormat('es', { hour: 'numeric', minute: '2-digit' });
 
 /** Monday 00:00 of the week `date` is in; Saturday and Sunday look ahead to the coming week. */
 export function weekStartOf(date: Date): Date {
@@ -148,6 +147,7 @@ const sameDay = (a: Date, b: Date) =>
   `,
 })
 export default class GroupHome {
+  protected readonly formats = inject(Formats);
   readonly groupId = input.required<string>();
   readonly groupName = input('');
   readonly schoolId = input<string>();
@@ -163,7 +163,8 @@ export default class GroupHome {
   protected readonly rangeLabel = computed(() => {
     const start = this.weekStart();
     const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 4);
-    return `${shortDate.format(start)} – ${shortDate.format(end)}`;
+    const formats = this.formats.current();
+    return `${formats.dayMonth(start)} – ${formats.dayMonth(end)}`;
   });
 
   // ── Due this week ─────────────────────────────────────────────────────
@@ -188,8 +189,9 @@ export default class GroupHome {
 
   private dueLabel(date: Date) {
     const now = this.now();
-    const day = WEEKDAYS[(date.getDay() + 6) % 7].short;
-    if (now && sameDay(date, now)) return { label: `${day} · Hoy`, soon: true };
+    const formats = this.formats.current();
+    const day = weekDays(formats)[(date.getDay() + 6) % 7].short;
+    if (now && sameDay(date, now)) return { label: `${day} · ${todayWord(formats)}`, soon: true };
     if (now && sameDay(date, new Date(now.getTime() + DAY_MS))) return { label: `${day} · Mañana`, soon: true };
     return { label: `${day} ${date.getDate()}`, soon: false };
   }
@@ -236,7 +238,10 @@ export default class GroupHome {
           body: p.body,
           author: p.author?.name ?? 'Escuela',
           unread: member && !p.readAt,
-          time: now && sameDay(created, now) ? clock.format(created) : shortDate.format(created),
+          time:
+            now && sameDay(created, now)
+              ? this.formats.current().time(created)
+              : this.formats.current().dayMonth(created),
         };
       });
   });

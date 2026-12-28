@@ -1,4 +1,5 @@
 import {
+  AppDatePipe,
   Alert,
   Badge,
   Button,
@@ -22,7 +23,6 @@ import {
   InboxHandler,
   InboxMessage,
 } from '@/shared';
-import { DatePipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -74,6 +74,7 @@ export function eventText(e: InboxEvent, parentId?: string): string {
   selector: 'app-inbox',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    AppDatePipe,
     Alert,
     PageHeader,
     RouterLink,
@@ -88,7 +89,6 @@ export function eventText(e: InboxEvent, parentId?: string): string {
     UiInput,
     UiSelect,
     FormsModule,
-    DatePipe,
   ],
   template: `
     <lib-page-header
@@ -179,7 +179,7 @@ export function eventText(e: InboxEvent, parentId?: string): string {
                     </span>
                   </span>
                   <span class="flex flex-col items-end gap-1 shrink-0">
-                    <span class="text-[11px] text-ink-muted">{{ c.lastMessageAt | date: 'short' }}</span>
+                    <span class="text-[11px] text-ink-muted">{{ c.lastMessageAt | appDate: 'dateTime' }}</span>
                     @if (c.unread > 0) {
                       <span uiBadge tone="new" size="sm" [attr.aria-label]="c.unread + ' sin leer'">{{
                         c.unread
@@ -299,7 +299,7 @@ export function eventText(e: InboxEvent, parentId?: string): string {
                   <span>
                     Resuelta{{ c.resolvedBy ? ' por ' + c.resolvedBy.name : '' }}
                     @if (c.resolvedAt) {
-                      · {{ c.resolvedAt | date: 'short' }}
+                      · {{ c.resolvedAt | appDate: 'dateTime' }}
                     }
                   </span>
                   @if (c.canReopen) {
@@ -324,12 +324,12 @@ export function eventText(e: InboxEvent, parentId?: string): string {
                     [body]="item.message.body"
                     [mentions]="item.message.mentions"
                     [senderName]="item.message.sender?.name ?? ''"
-                    [sentAt]="(item.message.createdAt | date: 'short') ?? ''"
+                    [sentAt]="item.message.createdAt | appDate: 'dateTime'"
                     [mine]="!item.message.fromParent"
                   />
                 } @else {
                   <p class="text-center text-xs text-ink-muted py-1" data-testid="inbox-event">
-                    {{ eventText(item.event, c.parent.id) }} · {{ item.event.createdAt | date: 'short' }}
+                    {{ eventText(item.event, c.parent.id) }} · {{ item.event.createdAt | appDate: 'dateTime' }}
                   </p>
                 }
               }

@@ -15,6 +15,9 @@ import {
   teacherSubline,
   TeacherCourseRow,
 } from './teacher-layout';
+import { formatsFor } from '@/shared';
+
+const es = formatsFor('es');
 
 const row = (over: Partial<TeacherCourseRow> = {}): TeacherCourseRow => ({
   courseId: 'K1',
@@ -53,20 +56,20 @@ describe('teacher header text', () => {
 describe('course rows', () => {
   it('shows staff the student count and the class days', () => {
     expect(courseTitle(row())).toBe('Matemáticas · 7° A');
-    expect(courseMeta(row())).toBe('24 estudiantes · lun, mié, vie');
-    expect(courseMeta(row({ studentCount: 1, days: [] }))).toBe('1 estudiante');
+    expect(courseMeta(row(), es)).toBe('24 estudiantes · lun, mié, vie');
+    expect(courseMeta(row({ studentCount: 1, days: [] }), es)).toBe('1 estudiante');
   });
 
   it('shows family the child and no count', () => {
-    expect(courseMeta(row({ studentCount: null, childNames: ['Valeria'], days: ['MONDAY', 'WEDNESDAY'] }))).toBe('Curso de Valeria · lun, mié');
-    expect(courseMeta(row({ studentCount: null, childNames: ['Ana', 'Bob'], days: [] }))).toBe('Curso de Ana y Bob');
+    expect(courseMeta(row({ studentCount: null, childNames: ['Valeria'], days: ['MONDAY', 'WEDNESDAY'] }), es)).toBe('Curso de Valeria · lun, mié');
+    expect(courseMeta(row({ studentCount: null, childNames: ['Ana', 'Bob'], days: [] }), es)).toBe('Curso de Ana y Bob');
   });
 
   it('titles a course without a group by its subject, and sizes a homeroom group', () => {
     expect(courseTitle(row({ groupName: null }))).toBe('Matemáticas');
     expect(groupMeta({ studentCount: 24 })).toBe('Grupo consejero · 24 estudiantes');
     expect(groupMeta({ studentCount: null })).toBe('Grupo consejero');
-    expect(daysText(['SATURDAY'])).toBe('sáb');
+    expect(daysText(['SATURDAY'], es)).toBe('sáb');
   });
 });
 
@@ -87,8 +90,8 @@ describe('personal data and hire date', () => {
   });
 
   it('writes the hire date short', () => {
-    expect(hiredAtText('2021-02-07T12:00:00.000Z')).toBe('Desde 7 feb 2021');
-    expect(hiredAtText(null)).toBe('—');
+    expect(hiredAtText('2021-02-07T12:00:00.000Z', es)).toBe('Desde 7 feb 2021');
+    expect(hiredAtText(null, es)).toBe('—');
   });
 });
 

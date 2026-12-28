@@ -41,6 +41,11 @@ export const data = {
   studyPlans: { seventh: '7° E2E', eighth: '8° E2E' },
   /** The subject of each course: the family app titles a course by it. */
   subjects: { teacherOwn: 'Matemáticas', otherTeachers: 'Ciencias' },
+  /**
+   * An account that has not set its password yet (`src/auth/signed-out-pages.spec.ts`). It belongs to no
+   * organization, so it appears in no list or count.
+   */
+  pendingInvitee: { email: 'invitada.pendiente.e2e@skooltrak.test', firstName: 'Irene', lastName: 'Pendiente' },
   courses: {
     teacherOwn: { name: 'Matemáticas 7° E2E', code: 'MATE2E7' },
     otherTeachers: { name: 'Ciencias 8° E2E', code: 'CIEE2E8' },

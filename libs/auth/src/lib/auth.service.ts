@@ -286,52 +286,37 @@ export class AuthService {
   // Pending invitation (student/teacher signup)
   // ==========================================
 
-  /**
-   * Check if an email has a pending invitation (user created but not yet verified).
-   */
-  async checkPendingInvitation(email: string): Promise<{
-    hasPendingInvitation: boolean;
-    role?: InvitedRole;
-    organizationName?: string;
-  }> {
-    const user = await this.prisma.user.findUnique({
-      where: { email: email.toLowerCase().trim() },
-      include: { role: true, organization: true },
-    });
-
-    if (!user || user.emailVerified) {
-      return { hasPendingInvitation: false };
-    }
-
-    const role = INVITED_ROLE_NAMES[user.role?.name ?? ''];
-    if (role) {
-      return {
-        hasPendingInvitation: true,
-        role,
-        organizationName: user.organization?.name ?? undefined,
-      };
-    }
-
-    return { hasPendingInvitation: false };
-  }
-
-  /**
-   * Create a one-time access link for a user with pending invitation.
-   * Allows them to land directly on reset-password without waiting for email.
-   */
-  async createInvitationAccessLink(email: string): Promise<{ url: string }> {
-    const pending = await this.checkPendingInvitation(email);
-    if (!pending.hasPendingInvitation) {
-      throw new Error('No hay invitación pendiente para este correo');
-    }
-
+  /** The user behind a pending invitation (created but not yet verified), if the email has one. */
+  private async findInvitedUser(email: string) {
     const user = await this.prisma.user.findUnique({
       where: { email: email.toLowerCase().trim() },
       include: { role: true, organization: true, student: true, teacher: true },
     });
 
+    return user && !user.emailVerified && INVITED_ROLE_NAMES[user.role?.name ?? ''] ? user : null;
+  }
+
+  /**
+   * Check if an email has a pending invitation. The answer says nothing else about the account.
+   */
+  async checkPendingInvitation(email: string): Promise<{ hasPendingInvitation: boolean }> {
+    return { hasPendingInvitation: !!(await this.findInvitedUser(email)) };
+  }
+
+  /**
+   * Email a new set-password link for a pending invitation. The link goes only to the email;
+   * the answer is the same whether or not there was an invitation to send.
+   */
+  async createInvitationAccessLink(email: string, opts?: { ip?: string }): Promise<{ sent: boolean }> {
+    const ip = opts?.ip ?? 'unknown';
+    const limit = this.authTokens.hitRateLimit(`invitation:${ip}:${email.toLowerCase().trim()}`);
+    if (!limit.allowed) {
+      return { sent: false };
+    }
+
+    const user = await this.findInvitedUser(email);
     if (!user) {
-      throw new Error('Usuario no encontrado');
+      return { sent: true };
     }
 
     const role: InvitedRole = INVITED_ROLE_NAMES[user.role?.name ?? ''] ?? 'student';
@@ -367,18 +352,7 @@ export class AuthService {
       throw error;
     }
 
-    const verification = await this.prisma.verification.findFirst({
-      where: { identifier: user.email },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    if (!verification) {
-      throw new Error('Error al crear el enlace');
-    }
-
-    return {
-      url: buildAppLink('/reset-password', { query: { token: verification.value, email: user.email } }),
-    };
+    return { sent: true };
   }
 
   /**
@@ -444,56 +418,6 @@ export class AuthService {
     }
 
     return true;
-  }
-
-  /**
-   * Look up account by email for password reset confirmation.
-   * Returns display info when found so user can approve/reject before sending reset link.
-   */
-  async lookupAccountForPasswordReset(email: string): Promise<{
-    found: boolean;
-    roleLabel?: string;
-    displayName?: string;
-    organizationName?: string;
-  }> {
-    const user = await this.prisma.user.findUnique({
-      where: { email: email.toLowerCase().trim() },
-      include: {
-        role: true,
-        organization: true,
-        student: true,
-        teacher: true,
-        parents: true,
-      },
-    });
-
-    if (!user) {
-      return { found: false };
-    }
-
-    const roleName = user.role?.name;
-    let roleLabel = 'Usuario';
-    let displayName = `${user.firstName} ${user.lastName}`;
-
-    if (roleName === 'STUDENT' && user.student) {
-      roleLabel = 'Estudiante';
-      displayName = `${user.student.firstName} ${user.student.fatherName}`;
-    } else if (roleName === 'TEACHER' && user.teacher) {
-      roleLabel = 'Docente';
-      displayName = `${user.teacher.firstName} ${user.teacher.fatherName}`;
-    } else if (roleName === 'PARENT' && user.parents?.length) {
-      roleLabel = 'Padre/Representante';
-      displayName = `${user.parents[0].firstName} ${user.parents[0].fatherName}`;
-    } else if (roleName === 'ORG_ADMIN' || roleName === 'SYSADMIN') {
-      roleLabel = 'Administrador';
-    }
-
-    return {
-      found: true,
-      roleLabel,
-      displayName,
-      organizationName: user.organization?.name ?? undefined,
-    };
   }
 
   // ==========================================

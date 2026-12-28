@@ -275,10 +275,10 @@ export default class Auth {
     return '';
   }
 
+  /** Whether the API accepted the request. It answers the same for any email. */
   public async requestPasswordReset(email: string): Promise<boolean> {
     try {
-      const baseUrl = this.getApiBaseUrl();
-      await fetch(`${baseUrl}/api/auth/request-password-reset`, {
+      const response = await fetch('/api/auth/request-password-reset', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -288,10 +288,10 @@ export default class Auth {
         }),
       });
 
-      return true;
-    } catch (err: any) {
+      return response.ok;
+    } catch (err) {
       console.error('Password reset request error:', err);
-      return true;
+      return false;
     }
   }
 

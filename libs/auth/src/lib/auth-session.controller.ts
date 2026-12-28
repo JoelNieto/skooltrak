@@ -98,16 +98,9 @@ export class AuthSessionController {
 
   @Post('create-invitation-access-link')
   @AllowAnonymous()
-  @ApiOperation({ summary: 'Create access link for pending invitation account' })
-  async createInvitationAccessLink(@Body() body: EmailInput) {
-    return this.authService.createInvitationAccessLink(body.email);
-  }
-
-  @Post('lookup-account-for-password-reset')
-  @AllowAnonymous()
-  @ApiOperation({ summary: 'Lookup account details for password reset confirmation' })
-  async lookupAccountForPasswordReset(@Body() body: EmailInput) {
-    return this.authService.lookupAccountForPasswordReset(body.email);
+  @ApiOperation({ summary: 'Email a set-password link for a pending invitation' })
+  async createInvitationAccessLink(@Body() body: EmailInput, @Req() req: AuthenticatedRequest) {
+    return this.authService.createInvitationAccessLink(body.email, { ip: this.clientIp(req) });
   }
 
   @Post('sign-up')

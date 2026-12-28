@@ -617,7 +617,7 @@ export class SkooltrakDashboardAPIService {
   }
 
 /**
- * @summary Create access link for pending invitation account
+ * @summary Email a set-password link for a pending invitation
  */
  authSessionControllerCreateInvitationAccessLink<TData = void>(emailInput: EmailInput, options?: HttpClientBodyOptions): Observable<TData>;
  authSessionControllerCreateInvitationAccessLink<TData = void>(emailInput: EmailInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
@@ -646,43 +646,6 @@ export class SkooltrakDashboardAPIService {
 
     return this.http.post<TData>(
       `/api/v1/auth/create-invitation-access-link`,
-      emailInput,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
-  }
-
-/**
- * @summary Lookup account details for password reset confirmation
- */
- authSessionControllerLookupAccountForPasswordReset<TData = void>(emailInput: EmailInput, options?: HttpClientBodyOptions): Observable<TData>;
- authSessionControllerLookupAccountForPasswordReset<TData = void>(emailInput: EmailInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- authSessionControllerLookupAccountForPasswordReset<TData = void>(emailInput: EmailInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  authSessionControllerLookupAccountForPasswordReset<TData = void>(
-    emailInput: EmailInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.post<TData>(
-      `/api/v1/auth/lookup-account-for-password-reset`,
-      emailInput,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      }
-    );
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.post<TData>(
-      `/api/v1/auth/lookup-account-for-password-reset`,
-      emailInput,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      }
-    );
-    }
-
-    return this.http.post<TData>(
-      `/api/v1/auth/lookup-account-for-password-reset`,
       emailInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',

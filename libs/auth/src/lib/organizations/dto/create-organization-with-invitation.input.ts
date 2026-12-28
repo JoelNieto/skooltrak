@@ -1,22 +1,23 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsBoolean, IsEmail, IsNotEmpty, IsOptional, IsString, MaxLength, ValidateNested } from 'class-validator';
+import { validationMessage } from '../../errors/validation';
 
 export class InvitedAdminInput {
   @ApiProperty()
   @IsString()
-  @IsNotEmpty({ message: 'Nombre requerido' })
+  @IsNotEmpty(validationMessage('validation.firstNameRequired'))
   @MaxLength(80)
   firstName: string;
 
   @ApiProperty()
   @IsString()
-  @IsNotEmpty({ message: 'Apellido requerido' })
+  @IsNotEmpty(validationMessage('validation.lastNameRequired'))
   @MaxLength(80)
   lastName: string;
 
   @ApiProperty()
-  @IsEmail({}, { message: 'Correo electrónico inválido' })
+  @IsEmail({}, validationMessage('validation.emailInvalid'))
   email: string;
 }
 
@@ -24,7 +25,7 @@ export class InvitedAdminInput {
 export class CreateOrganizationWithInvitationInput {
   @ApiProperty()
   @IsString()
-  @IsNotEmpty({ message: 'Nombre requerido' })
+  @IsNotEmpty(validationMessage('validation.nameRequired'))
   @MaxLength(120)
   name: string;
 

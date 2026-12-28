@@ -4,6 +4,7 @@ import { Component, computed, inject, input, output, signal } from '@angular/cor
 import { form, FormField, required } from '@angular/forms/signals';
 import Store from '../../core/store';
 import { CreatedEntity } from '../setup-wizard';
+import { apiErrorMessage } from '../../core/api-error-message';
 
 @Component({
   selector: 'app-groups-step',
@@ -218,7 +219,7 @@ export default class GroupsStep {
         },
         error: (err) => {
           this.saving.set(false);
-          this.toasts.showError(err.message || 'Error al crear el grupo');
+          this.toasts.showError(apiErrorMessage(err, 'Error al crear el grupo'));
         },
       });
   }

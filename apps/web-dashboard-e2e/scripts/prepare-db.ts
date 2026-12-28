@@ -97,6 +97,17 @@ async function seedFixtures(databaseUrl: string) {
       users[key] = { userId: user.id, teacherId };
     }
 
+    const pending = data.pendingInvitee;
+    await prisma.user.create({
+      data: {
+        ...pending,
+        name: `${pending.firstName} ${pending.lastName}`,
+        password: '',
+        emailVerified: false,
+        roleId: await roleId('STUDENT'),
+      },
+    });
+
     const degree = await prisma.degree.create({
       data: { name: data.finance.degree, shortName: 'PRE', schoolId: school.id },
     });

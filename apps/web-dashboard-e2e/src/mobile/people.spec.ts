@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { data, personas } from '../support/fixtures';
-import { aboutPill, signIn, chooseChild } from './mobile-helpers';
+import { aboutPill, signIn, chooseChild, goToCursos } from './mobile-helpers';
 
 /**
  * MOB-003-S11: teachers have initials, the course's teacher card offers Escribir, and a conversation
@@ -14,7 +14,7 @@ const initials = `${personas.teacher.firstName[0]}${personas.teacher.lastName[0]
 
 test('a course’s teacher has initials and Escribir opens the recipient sheet on the child and the teacher @FR-MOB-003.18 @FR-MOB-005.10', async ({ page }) => {
   await signIn(page, personas.parent.email);
-  await page.getByTestId('courses-tab').click();
+  await goToCursos(page);
   await chooseChild(page, new RegExp(ana));
   await page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: subject }).click();
   await expect(page.getByTestId('course-detail')).toBeVisible();

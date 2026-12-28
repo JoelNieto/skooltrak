@@ -119,11 +119,11 @@ test.describe('as the admin, inviting', () => {
       row.getByRole('button', { name: `Reenviar invitación a ${invitee.firstName} ${invitee.lastName}` }),
     ).toBeVisible();
 
-    // The login page recognises the pending account as office staff.
-    const pending = (await (
+    // The register page recognises the pending account.
+    const pending = await (
       await request.post('/api/v1/auth/check-pending-invitation', { data: { email: invitee.email } })
-    ).json()) as { hasPendingInvitation: boolean; role?: string };
-    expect(pending).toMatchObject({ hasPendingInvitation: true, role: 'staff' });
+    ).json();
+    expect(pending).toEqual({ hasPendingInvitation: true });
 
     // A teacher's email is never turned into an office-staff account.
     const res = await request.post(`${API}/inbox/schools/${school?.id}/invitations`, {

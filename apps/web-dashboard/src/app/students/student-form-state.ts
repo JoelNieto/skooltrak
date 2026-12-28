@@ -299,7 +299,7 @@ const GENERIC_ERROR = 'Error al guardar el alumno';
  * the "Crear acceso" checkbox (BR .3) and a taken email to the access email. Anything else is a message.
  */
 export function mapSaveError(error: unknown): SaveErrors {
-  const response = error as { status?: number; error?: { message?: string | string[]; missingFields?: string[] } } | null;
+  const response = error as { status?: number; error?: { message?: string | string[]; missingFields?: string[]; code?: string } } | null;
   const body = response?.error;
   const fields: SaveErrors['fields'] = {};
   const known = new Set<string>(FORM_FIELD_ORDER);
@@ -309,7 +309,7 @@ export function mapSaveError(error: unknown): SaveErrors {
   if (missing.length || contacts) return { fields, contacts, message: null };
 
   const text = Array.isArray(body?.message) ? body.message.join('. ') : body?.message;
-  if (text === PK_NO_ACCESS) return { fields: { createAccess: text }, contacts: null, message: null };
+  if (body?.code === 'PK_NO_ACCESS' && text) return { fields: { createAccess: text }, contacts: null, message: null };
   if (response?.status === 409 && text) return { fields: { accessEmail: text }, contacts: null, message: null };
   return { fields, contacts: null, message: text || (error instanceof Error ? error.message : null) || GENERIC_ERROR };
 }

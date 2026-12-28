@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 import { data, personas } from '../support/fixtures';
-import { navigateInApp, signIn, transitionsDone, chooseChild, childPill, openMore, openAccount, accountShown } from './mobile-helpers';
+import { navigateInApp, signIn, transitionsDone, chooseChild, childPill, openMore, openAccount, accountShown, goToCursos } from './mobile-helpers';
 
 /**
  * MOB-001-S06: the family app feels like a phone app. Read-only: nothing is sent.
@@ -60,7 +60,7 @@ test('every control on the main screens has a 44-point tap area @NFR-touch-targe
   await expect(page.getByRole('region', { name: 'Requiere tu atención · Todos' })).toBeVisible();
   await check(); // Inicio, all children
 
-  await page.getByTestId('courses-tab').click();
+  await goToCursos(page);
   await chooseChild(page, new RegExp(ana));
   await expect(page.getByRole('region', { name: 'Materias' }).getByRole('link').first()).toBeVisible();
   await check(); // Cursos
@@ -147,7 +147,7 @@ test('going back returns to where Paula had scrolled; a new screen starts at the
   await page.setViewportSize({ width: 412, height: 520 });
   await signIn(page, personas.parent.email);
   await expect(page).toHaveURL(/\/home$/);
-  await page.getByTestId('courses-tab').click();
+  await goToCursos(page);
   await chooseChild(page, new RegExp(ana));
   await page.getByRole('region', { name: 'Materias' }).getByRole('link').filter({ hasText: subject }).click();
 

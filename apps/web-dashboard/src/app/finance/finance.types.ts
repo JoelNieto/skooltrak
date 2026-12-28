@@ -174,11 +174,7 @@ export function yearOptions(currentYear: number): number[] {
   return [currentYear - 1, currentYear, currentYear + 1, currentYear + 2];
 }
 
-/** The first message of an API error, or `fallback`. */
-export function apiError(err: unknown, fallback: string): string {
-  const message = (err as { error?: { message?: string | string[] } })?.error?.message;
-  return (Array.isArray(message) ? message[0] : message) ?? fallback;
-}
+export { apiErrorMessage as apiError } from '../core/api-error-message';
 
 // Payments and receipts (FIN-001-S03; finance/entities/payments.entity.ts)
 

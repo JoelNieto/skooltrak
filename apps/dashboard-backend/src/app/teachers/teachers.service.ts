@@ -52,6 +52,7 @@ import { UpdateTeacherInput } from './dto/update-teacher.input';
 import { UpdateTeacherEducationInput } from './dto/update-teacher-education.input';
 import { UpdateTeacherPrivateInput } from './dto/update-teacher-private.input';
 import { listOrderBy, ListSorts } from '../list-order';
+import { pickFields } from '@/auth/pick-fields';
 
 export const EMAIL_IN_OTHER_ORGANIZATION = 'Ese correo ya pertenece a una cuenta de otra organización';
 export const TEACHER_ORG_DENIED = 'El docente no pertenece a tu organización';
@@ -112,6 +113,28 @@ const TEACHER_SORTS = {
   updatedAt: (d) => ({ updatedAt: d }),
 } satisfies ListSorts<Prisma.TeacherOrderByWithRelationInput>;
 
+/** The `code` tells the form which field to mark, whatever language the message is in. */
+const employeeCodeInUse = () =>
+  new ConflictException({ statusCode: 409, error: 'Conflict', message: EMPLOYEE_CODE_IN_USE, code: 'EMPLOYEE_CODE_IN_USE' });
+
+/** The `Teacher` columns an update may set; the private record's are `TEACHER_PRIVATE_FIELDS`. */
+const TEACHER_FIELDS = [
+  'firstName',
+  'middleName',
+  'fatherName',
+  'motherName',
+  'gender',
+  'title',
+  'employeeCode',
+  'bio',
+  'teacherSince',
+  'hiredAt',
+  'officeHours',
+  'acceptsParentMessages',
+];
+/** The private details the admin form sends on create. */
+const CREATE_PRIVATE_FIELDS = ['documentId', 'birthDate', 'address', 'phoneNumber', 'personalEmail'] as const;
+
 @Injectable({ scope: Scope.REQUEST })
 export class TeachersService {
   private readonly logger = new Logger(TeachersService.name);
@@ -125,8 +148,13 @@ export class TeachersService {
   async create(createTeacherInput: CreateTeacherInput) {
     // A new teacher always starts with `shareBirthday` off; only the teacher turns it on (BR .6).
     if ('shareBirthday' in createTeacherInput) throw new BadRequestException('shareBirthday no se acepta al crear un docente');
-    const { email, roleId, ...input } = createTeacherInput;
-    const rest = { ...input };
+    const { email, roleId } = createTeacherInput;
+    // `organizationId` is the session's (the controller sets it).
+    const rest = pickFields(
+      createTeacherInput,
+      ['firstName', 'middleName', 'fatherName', 'motherName', 'organizationId', 'title', 'employeeCode', 'bio', 'teacherSince', 'hiredAt', 'gender', ...CREATE_PRIVATE_FIELDS],
+      ['hiredAt', 'birthDate'],
+    );
     normalizeFormFields(rest);
     // The seeded TEACHER role unless the admin picked another selectable one (BR .4); nothing is created before it's valid.
     const role = roleId
@@ -237,7 +265,7 @@ export class TeachersService {
         },
       });
     } catch (error) {
-      if (isEmployeeCodeConflict(error, !!rest.employeeCode)) throw new ConflictException(EMPLOYEE_CODE_IN_USE);
+      if (isEmployeeCodeConflict(error, !!rest.employeeCode)) throw employeeCodeInUse();
       throw error;
     }
 
@@ -315,7 +343,7 @@ export class TeachersService {
       where: { organizationId, employeeCode, ...(exceptId ? { id: { not: exceptId } } : {}) },
       select: { id: true },
     });
-    if (taken) throw new ConflictException(EMPLOYEE_CODE_IN_USE);
+    if (taken) throw employeeCodeInUse();
   }
 
   /**
@@ -750,7 +778,9 @@ export class TeachersService {
         assertCanAssignRole(role, user);
       }
     }
-    const { teacher: data, private: privateData } = splitTeacherData(writableTeacherData(teacherData, sections));
+    const split = splitTeacherData(writableTeacherData(teacherData, sections));
+    const data: Record<string, unknown> = pickFields(split.teacher, TEACHER_FIELDS, ['hiredAt']);
+    const privateData: Record<string, unknown> = pickFields(split.private, TEACHER_PRIVATE_FIELDS, ['birthDate']);
     normalizeFormFields(data);
     if (typeof data['employeeCode'] === 'string') await this.assertCodeFree(teacherFacts!.organizationId, data['employeeCode'], id);
     if ('shareBirthday' in privateData && typeof privateData['shareBirthday'] !== 'boolean') {
@@ -771,7 +801,7 @@ export class TeachersService {
         include: { user: { select: { id: true, email: true } } },
       });
     } catch (error) {
-      if (isEmployeeCodeConflict(error, typeof data['employeeCode'] === 'string')) throw new ConflictException(EMPLOYEE_CODE_IN_USE);
+      if (isEmployeeCodeConflict(error, typeof data['employeeCode'] === 'string')) throw employeeCodeInUse();
       throw error;
     }
     if (roleId !== undefined && roleId !== teacherFacts!.user?.roleId) await this.prisma.user.update({ where: { id: teacherFacts!.userId! }, data: { roleId } });

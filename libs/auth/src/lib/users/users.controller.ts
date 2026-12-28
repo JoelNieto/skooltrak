@@ -19,11 +19,12 @@ import { AvatarUploadUrlInput } from './dto/avatar-upload-url.input';
 import { CreateUserInput } from './dto/create-user.input';
 import { UpdateUserInput } from './dto/update-user.input';
 import { UsersService } from './users.service';
+import { apiError, errorText } from '../errors/api-error';
 
 /** Fields a user may change on their own record. */
 const SELF_EDITABLE_FIELDS = ['firstName', 'lastName', 'image', 'themePreference'] as const;
 
-export const USER_UPDATE_DENIED = 'No puedes modificar a este usuario';
+export const USER_UPDATE_DENIED = errorText('users.updateDenied');
 
 /** BR-LOC-001.6: a language is chosen only by its owner (`PATCH v1/auth/me/language`), so it is ignored here. */
 function withoutLanguage<T extends object>(input: T): T {
@@ -109,7 +110,7 @@ export class UsersController {
       return this.usersService.update(updateUserInput.id, withoutLanguage(updateUserInput)).then((u) => enrichUser(u));
     }
     if (!req.user?.userId || updateUserInput.id !== req.user.userId) {
-      throw new ForbiddenException(USER_UPDATE_DENIED);
+      throw new ForbiddenException(apiError('users.updateDenied'));
     }
     await this.avatarService.assertValidImage(req.user.userId, updateUserInput.image);
     const data: UpdateUserInput = { id: req.user.userId };

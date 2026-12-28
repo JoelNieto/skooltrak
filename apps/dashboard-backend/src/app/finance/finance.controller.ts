@@ -1,5 +1,6 @@
 import { AuthenticatedRequest, BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards, ValidationPipe } from '@nestjs/common';
+import { createValidationPipe } from '@/auth/errors';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { PaymentMethod } from '@generated/prisma';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { PrismaService } from '../prisma.service';
@@ -280,7 +281,7 @@ export class FinanceController {
   checkout(
     @Req() req: AuthenticatedRequest,
     // Unknown properties are refused, so a card number or CVV can never be sent (BR-FIN-001.12).
-    @Body(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })) input: CheckoutInput,
+    @Body(createValidationPipe({ whitelist: true, forbidNonWhitelisted: true })) input: CheckoutInput,
   ): Promise<CheckoutResult> {
     return this.checkouts.checkout(req.user, input);
   }

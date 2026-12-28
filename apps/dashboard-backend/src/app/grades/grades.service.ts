@@ -10,6 +10,10 @@ import { PrismaService } from '../prisma.service';
 import { CreateGradeInput } from './dto/create-grade.input';
 import { UpdateGradeInput } from './dto/update-grade.input';
 import { PLAN_METRIC_INCLUDE, withEffectiveMetric } from '../study-plans/plan-settings';
+import { pickFields, requireText } from '@/auth/pick-fields';
+
+/** The columns of a grade column a request may set; the publication stamp is the server's. */
+const GRADE_FIELDS = ['title', 'comments', 'courseId', 'bucketId', 'periodId', 'date', 'published', 'assignmentId'] as const;
 
 @Injectable()
 export class GradesService {
@@ -34,7 +38,7 @@ export class GradesService {
     const created = await uniqueLink(() =>
       this.prisma.grade.create({
         data: {
-          ...createGradeInput,
+          ...pickFields(createGradeInput, GRADE_FIELDS, ['date']),
           ...(link ?? {}),
           ...(createGradeInput.published ? { publishedAt: new Date(), publishedById: actorId } : {}),
           studentGrades: {
@@ -129,7 +133,7 @@ export class GradesService {
     link: { title: string; date: Date } | null = null,
   ) {
     const existing = await this.prisma.grade.findUnique({
-      where: { id },
+      where: { id: requireText(id, 'id') },
       select: { published: true },
     });
     const publishing = updateGradeInput.published === true && existing?.published === false;
@@ -139,7 +143,7 @@ export class GradesService {
       this.prisma.grade.update({
         where: { id },
         data: {
-          ...updateGradeInput,
+          ...pickFields(updateGradeInput, GRADE_FIELDS, ['date']),
           // Linking takes the assignment's title and date (BR-ASM-001.11).
           ...(link ?? {}),
           ...(publishing ? { publishedAt: new Date(), publishedById: actorId } : {}),

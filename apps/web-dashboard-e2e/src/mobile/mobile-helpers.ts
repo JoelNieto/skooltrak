@@ -43,8 +43,20 @@ export function childPill(page: Page): Locator {
   return page.locator('mob-child-switcher-sheet ui-selector-pill button');
 }
 
+/**
+ * Goes to the Cursos tab and waits until that screen is on: the screen being left has its own child
+ * pill until then, and a sheet opened from it goes away with it.
+ */
+export async function goToCursos(page: Page): Promise<void> {
+  await page.getByTestId('courses-tab').click();
+  await expect(page).toHaveURL(/\/courses(\?|$)/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Cursos' })).toBeVisible();
+  await transitionsDone(page);
+}
+
 /** Opens the child switcher sheet from the pill and returns it. */
 export async function openChildSwitcher(page: Page): Promise<Locator> {
+  await transitionsDone(page);
   await childPill(page).click();
   const sheet = page.getByRole('dialog', { name: 'Ver información de' });
   await expect(sheet).toBeVisible();

@@ -1,14 +1,19 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
   Scope,
 } from '@nestjs/common';
+import type { AuthUserContext } from '@/auth';
+import { apiError } from '@/auth/errors';
+import { fieldInvalid, requireText } from '@/auth/pick-fields';
 import { REQUEST } from '@nestjs/core';
 import { Request } from 'express';
 import { assertHabitMetricForSchool } from '../habit-metrics/school-habit-metrics';
 import { assertPeriodForSchool } from '../periods/school-periods';
+import { requireOrganization } from '../org-scope';
 import { PrismaService } from '../prisma.service';
 import { SaveHabitEvaluationInput } from './dto/save-habit-evaluation.input';
 
@@ -23,24 +28,37 @@ export class HabitEvaluationsService {
     const req = this.request;
     const { userId, role } = req.user as { userId: string; role: string };
 
-    // Allow admins
-    if (role === 'ADMIN') return;
-
-    // Check if user is the teacher of this class group
     const classGroup = await this.prisma.classGroup.findUnique({
-      where: { id: classGroupId },
+      where: { id: requireText(classGroupId, 'classGroupId') },
       include: { teacher: true },
     });
 
     if (!classGroup) {
       throw new NotFoundException('Class group not found');
     }
+    if (classGroup.organizationId !== requireOrganization(req.user as AuthUserContext)) {
+      throw new ForbiddenException(apiError('access.groupDenied'));
+    }
+
+    // Allow admins
+    if (role === 'ADMIN') return;
+
+    // Check if user is the teacher of this class group
 
     if (classGroup.teacher?.userId !== userId) {
       throw new ForbiddenException(
         'You do not have permission to manage habit evaluations for this group'
       );
     }
+  }
+
+  /** 404 unless every evaluated student is of the group's organization. */
+  private async assertStudentsInOrganization(evaluations: unknown, organizationId: string): Promise<void> {
+    if (!Array.isArray(evaluations)) throw new BadRequestException(fieldInvalid('studentEvaluations'));
+    const ids = [...new Set(evaluations.map((e) => requireText(e?.studentId, 'studentId')))];
+    if (!ids.length) return;
+    const found = await this.prisma.student.count({ where: { id: { in: ids }, organizationId } });
+    if (found !== ids.length) throw new NotFoundException(apiError('auth.studentNotFound'));
   }
 
   async save(input: SaveHabitEvaluationInput) {
@@ -69,6 +87,7 @@ export class HabitEvaluationsService {
     }
     await assertPeriodForSchool(this.prisma, input.periodId, classGroup.schoolId);
     await assertHabitMetricForSchool(this.prisma, input.habitMetricId, classGroup.schoolId);
+    await this.assertStudentsInOrganization(input.studentEvaluations, classGroup.organizationId);
 
     // Check if evaluation already exists
     const existingEvaluation = await this.prisma.habitEvaluation.findUnique({

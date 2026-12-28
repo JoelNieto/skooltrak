@@ -1,6 +1,7 @@
 import { FetchDataQueryDto, PaginatedResponseDto } from '@/api-contracts';
 import type { AuthUserContext } from '@/auth';
 import { AuthService, OnboardingStep, sendUserInvitation } from '@/auth';
+import { apiError } from '@/auth/errors';
 import { Prisma } from '@generated/prisma';
 import {
   BadRequestException,
@@ -38,13 +39,13 @@ import {
 } from './student-required';
 import { normalizeEmergencyContacts } from './emergency-contacts';
 import { profileHealth, RawProfileHealth } from './student-health';
+import { pickFields, requireIds } from '@/auth/pick-fields';
 
 export const STUDENT_DENIED = 'No tienes acceso a este estudiante';
 export const PK_NO_ACCESS = 'Los estudiantes de PK no tienen acceso propio.';
 export const REFS_DENIED = 'La escuela o el grupo no pertenecen a tu organización';
 export const HOUSEHOLD_NOT_FOUND = 'Hogar no encontrado';
 export const HOUSEHOLD_INCOMPLETE = 'El hogar necesita un nombre y una dirección.';
-export const PARENT_NOT_FOUND = 'Acudiente no encontrado';
 
 /** A student of a household as the Familia section lists them (PPL-002 FR .9). */
 export interface HouseholdMember {
@@ -199,6 +200,7 @@ export class StudentsService {
     else if (!household?.name?.trim() || !household.address?.trim()) throw new BadRequestException(HOUSEHOLD_INCOMPLETE);
     // BR .5: 1 to 5 contacts with a name and a phone; a missing or empty list was refused above.
     const contactRows = normalizeEmergencyContacts(emergencyContacts);
+    const guardianIds = await this.guardiansInOrganization(parentIds, organizationId);
     if (email) await this.assertNotPk(classGroupId);
 
     const role = await this.prisma.role.findFirstOrThrow({
@@ -317,7 +319,7 @@ export class StudentsService {
       organizationId,
       schoolId,
       classGroupId: classGroupId || null,
-      parents: parentIds?.length ? { connect: parentIds.map((id) => ({ id })) } : undefined,
+      parents: guardianIds?.length ? { connect: guardianIds.map((id) => ({ id })) } : undefined,
     };
 
     try {
@@ -407,6 +409,21 @@ export class StudentsService {
     }
   }
 
+  /** The guardian ids sent, once each; 404 unless every one is of the organization. */
+  private async guardiansInOrganization(
+    parentIds: string[] | null | undefined,
+    organizationId: string | null | undefined,
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<string[] | undefined> {
+    if (parentIds === undefined || parentIds === null) return undefined;
+    const ids = requireIds(parentIds, 'parentIds');
+    if (ids.length) {
+      const found = await db.parent.count({ where: { id: { in: ids }, organizationId: organizationId ?? '' } });
+      if (found !== ids.length) throw new NotFoundException(apiError('users.guardianNotFound'));
+    }
+    return ids;
+  }
+
   /** BR .3: a student whose group's plan is a PK level has no login of their own. */
   private async assertNotPk(classGroupId: string | null | undefined): Promise<void> {
     if (!classGroupId) return;
@@ -414,7 +431,7 @@ export class StudentsService {
       where: { id: classGroupId },
       select: { studyPlan: { select: { name: true, shortName: true, degree: { select: { name: true, shortName: true } } } } },
     });
-    if (isPkPlan(group?.studyPlan)) throw new BadRequestException(PK_NO_ACCESS);
+    if (isPkPlan(group?.studyPlan)) throw new BadRequestException({ statusCode: 400, error: 'Bad Request', message: PK_NO_ACCESS, code: 'PK_NO_ACCESS' });
   }
 
   /** `404` unless the household exists in the organization (another organization's household is never revealed). */
@@ -988,7 +1005,7 @@ export class StudentsService {
   async linkGuardian(id: string, parentId: string) {
     const { organizationId, householdId, sections } = await this.assertCanManageGuardians(id);
     const parent = await this.prisma.parent.findFirst({ where: { id: parentId, organizationId }, select: { id: true, householdId: true } });
-    if (!parent) throw new NotFoundException(PARENT_NOT_FOUND);
+    if (!parent) throw new NotFoundException(apiError('users.guardianNotFound'));
     await this.prisma.parent.update({
       where: { id: parentId },
       data: { students: { connect: { id } }, ...(parent.householdId ? {} : { householdId }) },
@@ -1001,7 +1018,7 @@ export class StudentsService {
   async unlinkGuardian(id: string, parentId: string) {
     const { organizationId, sections } = await this.assertCanManageGuardians(id);
     const parent = await this.prisma.parent.findFirst({ where: { id: parentId, organizationId }, select: { id: true } });
-    if (!parent) throw new NotFoundException(PARENT_NOT_FOUND);
+    if (!parent) throw new NotFoundException(apiError('users.guardianNotFound'));
     await this.prisma.parent.update({ where: { id: parentId }, data: { students: { disconnect: { id } } }, select: { id: true } });
     return this.guardiansOf(id, sections);
   }
@@ -1104,8 +1121,9 @@ export class StudentsService {
 
     // If parentIds is provided, update the relationship
     if (parentIds !== undefined) {
+      const guardianIds = await this.guardiansInOrganization(parentIds, this.requestActor().organizationId, db);
       updateData.parents = {
-        set: parentIds.map((parentId) => ({ id: parentId })),
+        set: guardianIds?.map((parentId) => ({ id: parentId })),
       };
     }
 
@@ -1216,7 +1234,8 @@ export class StudentsService {
    */
   async attachUser(id: string, input: { email: string; firstName?: string; lastName?: string }) {
     await this.assertInCallerOrganization(id);
-    const email = input.email?.toLowerCase().trim();
+    const names = pickFields(input, ['email', 'firstName', 'lastName']);
+    const email = typeof names.email === 'string' ? names.email.toLowerCase().trim() : '';
     if (!email) {
       throw new ConflictException('El correo es obligatorio para crear el acceso');
     }

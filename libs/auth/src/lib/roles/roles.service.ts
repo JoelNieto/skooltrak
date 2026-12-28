@@ -3,13 +3,21 @@ import { ForbiddenException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { CreateRoleInput } from './dto/create-role.input';
 import { UpdateRoleInput } from './dto/update-role.input';
+import { apiError } from '../errors/api-error';
+import { pickFields, requireIds, requireText } from '../pick-fields';
+
+/** The columns of a role a request may set; permissions are sent as `permissionIds`. */
+const ROLE_FIELDS = ['name', 'description', 'organizationId'] as const;
 
 @Injectable()
 export class RolesService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(createRoleInput: CreateRoleInput) {
-    const { organizationId, permissionIds, ...rest } = createRoleInput;
+    const { organizationId, ...rest } = pickFields(createRoleInput, ROLE_FIELDS);
+    const permissionIds = createRoleInput.permissionIds
+      ? requireIds(createRoleInput.permissionIds, 'permissionIds')
+      : undefined;
     let req = rest as Prisma.RoleCreateInput;
 
     if (organizationId) {
@@ -60,16 +68,19 @@ export class RolesService {
 
   async update(id: string, updateRoleInput: UpdateRoleInput) {
     const existing = await this.prisma.role.findUnique({
-      where: { id },
+      where: { id: requireText(id, 'id') },
       select: { organizationId: true },
     });
     const isGlobalRole = existing?.organizationId === null;
 
-    const { organizationId, permissionIds, ...rest } = updateRoleInput;
+    const { organizationId, ...rest } = pickFields(updateRoleInput, ROLE_FIELDS);
+    const permissionIds = updateRoleInput.permissionIds
+      ? requireIds(updateRoleInput.permissionIds, 'permissionIds')
+      : undefined;
     let req = rest as Prisma.RoleUpdateInput;
 
     if (isGlobalRole && organizationId) {
-      throw new ForbiddenException('Global default roles cannot be reassigned to an organization');
+      throw new ForbiddenException(apiError('access.globalRoleReassign'));
     }
 
     if (!isGlobalRole && organizationId) {
@@ -120,7 +131,7 @@ export class RolesService {
     });
 
     if (role && role.organizationId === null) {
-      throw new ForbiddenException('Global default roles cannot be deleted');
+      throw new ForbiddenException(apiError('access.globalRoleDelete'));
     }
   }
 }

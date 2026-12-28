@@ -11,6 +11,7 @@ import {
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
 import { AuthService } from '../auth.service';
+import { isText } from '../is-text';
 import type { AuthUserContext } from '../auth.guard';
 import { AcceptOrgInvitationInput } from '../dto/accept-org-invitation.input';
 import { CreateFirstSchoolInput } from '../dto/create-first-school.input';
@@ -26,6 +27,8 @@ import {
 import { PrismaService } from '../prisma.service';
 import { RateLimiter } from '../rate-limiter';
 import { sendOrganizationInvitationEmail } from '../resend.service';
+import { apiError } from '../errors/api-error';
+import type { ErrorKey } from '../errors/catalog';
 
 /** FR .3 default lifetime of an invitation link. */
 export const ORG_INVITATION_TTL_DAYS = 7;
@@ -33,12 +36,12 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const ACCEPT_LIMIT = 20;
 const ACCEPT_WINDOW_MS = 15 * 60 * 1000;
 
-const STATE_MESSAGES: Record<Exclude<OrgInvitationState, 'VALID'>, string> = {
-  EXPIRED: 'Esta invitación venció',
-  REVOKED: 'Este enlace ya no es válido',
-  SUPERSEDED: 'Este enlace ya no es válido',
-  ACCEPTED: 'Ya aceptaste esta invitación',
-};
+const STATE_MESSAGES = {
+  EXPIRED: 'onboarding.invitationExpired',
+  REVOKED: 'onboarding.invitationLinkInvalid',
+  SUPERSEDED: 'onboarding.invitationLinkInvalid',
+  ACCEPTED: 'onboarding.invitationAccepted',
+} as const satisfies Record<Exclude<OrgInvitationState, 'VALID'>, ErrorKey>;
 
 export interface OrgInvitationPreview {
   state: OrgInvitationState;
@@ -134,7 +137,7 @@ export class OrgOnboardingService {
   async accept(token: string, input: AcceptOrgInvitationInput, ip?: string) {
     const limit = this.rateLimiter.hit(`org-invite:${ip ?? 'unknown'}`, ACCEPT_LIMIT, ACCEPT_WINDOW_MS);
     if (!limit.allowed) {
-      throw new HttpException('Demasiados intentos. Intenta de nuevo más tarde.', HttpStatus.TOO_MANY_REQUESTS);
+      throw new HttpException(apiError('onboarding.tooManyAttempts'), HttpStatus.TOO_MANY_REQUESTS);
     }
 
     const invitation = await this.findByToken(token);
@@ -143,7 +146,7 @@ export class OrgOnboardingService {
     const existing = await this.prisma.user.findUnique({ where: { email: invitation.email } });
     if (existing) {
       // Existing accounts accept by signing in (IAM-001-S05); not supported yet.
-      throw new ConflictException('Este correo ya tiene una cuenta');
+      throw new ConflictException(apiError('onboarding.emailHasAccount'));
     }
 
     // Invitee accounts start at school setup (`null → school-setup` is an allowed transition).
@@ -165,7 +168,7 @@ export class OrgOnboardingService {
       const role = await tx.role.findFirst({
         where: { organizationId: invitation.organizationId, name: 'ORG_ADMIN' },
       });
-      if (!role) throw new NotFoundException('La organización no tiene un rol de administrador');
+      if (!role) throw new NotFoundException(apiError('onboarding.noAdminRole'));
 
       const created = await tx.user.create({
         data: {
@@ -206,13 +209,13 @@ export class OrgOnboardingService {
   async createFirstSchool(caller: AuthUserContext | undefined, input: CreateFirstSchoolInput) {
     const role = caller?.role?.toUpperCase();
     if (!caller?.organizationId || (role !== 'ORG_ADMIN' && role !== 'ADMIN')) {
-      throw new ForbiddenException('Solo el administrador de la organización puede crear su primera escuela');
+      throw new ForbiddenException(apiError('onboarding.firstSchoolAdminOnly'));
     }
     const organizationId = caller.organizationId;
 
     const existing = await this.prisma.school.count({ where: { organizationId } });
     if (existing > 0) {
-      throw new ConflictException('La organización ya tiene escuelas');
+      throw new ConflictException(apiError('onboarding.organizationHasSchools'));
     }
 
     return this.prisma.school.create({
@@ -237,14 +240,14 @@ export class OrgOnboardingService {
   // ---------------------------------------------------------------------------
 
   private async findByToken(token: string) {
-    const invitation = token
+    const invitation = isText(token)
       ? await this.prisma.organizationInvitation.findUnique({
           where: { tokenHash: hashInvitationToken(token) },
           include: { organization: { select: { name: true } } },
         })
       : null;
     if (!invitation) {
-      throw new NotFoundException('Este enlace ya no es válido');
+      throw new NotFoundException(apiError('onboarding.invitationLinkInvalid'));
     }
     return invitation;
   }
@@ -255,7 +258,7 @@ export class OrgOnboardingService {
 
   /** BR .5: 410 with the state code that drives the accept page's unusable-link states. */
   private goneFor(state: Exclude<OrgInvitationState, 'VALID'>) {
-    return new GoneException({ statusCode: HttpStatus.GONE, state, message: STATE_MESSAGES[state] });
+    return new GoneException({ statusCode: HttpStatus.GONE, state, ...apiError(STATE_MESSAGES[state]) });
   }
 
   private async deliver(

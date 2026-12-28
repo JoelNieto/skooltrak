@@ -16,6 +16,13 @@ const getBaseURL = () => {
 export const authClient = createAuthClient({
   baseURL: getBaseURL(),
   basePath: '/api/auth',
+  fetchOptions: {
+    // BR-LOC-001.11. This client lives outside Angular's injector: `<html lang>` is the language on
+    // screen (`I18n.activate` keeps it so).
+    onRequest: (context) => {
+      if (typeof document !== 'undefined') context.headers.set('Accept-Language', document.documentElement.lang);
+    },
+  },
   plugins: [organizationClient()],
 });
 

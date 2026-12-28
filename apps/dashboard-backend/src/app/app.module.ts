@@ -1,10 +1,11 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { APP_FILTER } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 
-import { AuthModule } from '@/auth';
+import { ApiExceptionFilter, AuthModule } from '@/auth';
 import { AssignmentSubmissionsModule } from './assignment-submissions/assignment-submissions.module';
 import { AssignmentsModule } from './assignments/assignments.module';
 import { AttendanceModule } from './attendance/attendance.module';
@@ -89,6 +90,6 @@ const openApiExport = process.env['OPENAPI_EXPORT'] === 'true';
     HomeModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, { provide: APP_FILTER, useClass: ApiExceptionFilter }],
 })
 export class AppModule {}

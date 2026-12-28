@@ -20,6 +20,8 @@ import { UpdateOrganizationInput } from './dto/update-organization.input';
 import { Invitation, Member } from './entities/invitation.entity';
 import { OrganizationsService } from './organizations.service';
 import { Request } from 'express';
+import { apiError } from '../errors/api-error';
+import { requireText } from '../pick-fields';
 
 /** Organization plugin methods are not always inferred on `auth.api` across better-auth versions. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -206,9 +208,11 @@ export class OrganizationsController {
     // BR-MOB-001.3: refuse an organization the caller doesn't belong to before calling Better Auth,
     // which clears the session's active organization before it refuses.
     const userId = (req as Request & { user?: { userId?: string } }).user?.userId;
-    if (!userId) throw new UnauthorizedException('No autenticado');
+    if (!userId) throw new UnauthorizedException(apiError('access.notAuthenticated'));
+    // Empty or null clears the active organization; anything else must name one.
+    if (body.organizationId) requireText(body.organizationId, 'organizationId');
     if (body.organizationId && !(await this.organizationsService.isMember(userId, body.organizationId))) {
-      throw new ForbiddenException('No perteneces a esta organización');
+      throw new ForbiddenException(apiError('access.notOrganizationMember'));
     }
     const headers = new Headers();
     // MOB-001-S02: the mobile app's session travels as a bearer session token (not a JWT), which
@@ -229,9 +233,9 @@ export class OrganizationsController {
     } catch (error) {
       // Better Auth refuses an organization the user isn't a member of (BR-MOB-001.3).
       const status = (error as { statusCode?: number; status?: number | string }).statusCode;
-      if (status === 401) throw new UnauthorizedException('No autenticado');
+      if (status === 401) throw new UnauthorizedException(apiError('access.notAuthenticated'));
       if (status === 403 || status === 400) {
-        throw new ForbiddenException('No perteneces a esta organización');
+        throw new ForbiddenException(apiError('access.notOrganizationMember'));
       }
       throw error;
     }

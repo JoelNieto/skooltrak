@@ -5,6 +5,7 @@ import { form, FormField, required } from '@angular/forms/signals';
 import Store from '../../core/store';
 import { SubjectCombobox } from '../../shared/subject-combobox';
 import { CreatedEntity } from '../setup-wizard';
+import { apiErrorMessage } from '../../core/api-error-message';
 
 @Component({
   selector: 'app-courses-step',
@@ -232,7 +233,7 @@ export default class CoursesStep {
         },
         error: (err) => {
           this.saving.set(false);
-          this.toasts.showError(err.message || 'Error al crear el curso');
+          this.toasts.showError(apiErrorMessage(err, 'Error al crear el curso'));
         },
       });
   }

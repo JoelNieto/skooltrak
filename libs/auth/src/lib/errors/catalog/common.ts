@@ -1,0 +1,7 @@
+import type { ErrorNamespace } from './types';
+
+export const COMMON_ERRORS = {
+  internal: { es: 'Error interno del servidor', en: 'Internal server error' },
+  bodyInvalid: { es: 'Los datos enviados no son válidos.', en: "The data sent isn't valid." },
+  fieldInvalid: { es: 'El campo «{{ field }}» no es válido.', en: 'The field “{{ field }}” isn\'t valid.' },
+} satisfies ErrorNamespace;

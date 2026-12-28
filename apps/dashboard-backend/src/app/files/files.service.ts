@@ -16,6 +16,7 @@ import { FetchCourseFilesInput } from './dto/fetch-course-files.input';
 import { RemoveShareInput } from './dto/remove-share.input';
 import { FileShareTargetType, ShareFileInput } from './dto/share-file.input';
 import { UpdateShareInput } from './dto/update-share.input';
+import { pickFields, requireText } from '@/auth/pick-fields';
 
 type AccessContext = {
   schoolIds: string[];
@@ -41,6 +42,14 @@ const FILE_SORTS = {
   size: (d) => ({ size: d }),
   updatedAt: (d) => ({ updatedAt: d }),
 } satisfies ListSorts<Prisma.FileOrderByWithRelationInput>;
+
+/** A share request's own fields; the file and the target must be named. */
+function shareFields<T extends RemoveShareInput, K extends keyof T & string = never>(body: T, extra: K[] = []) {
+  const picked = pickFields(body, ['fileId', 'targetType', 'targetId', ...extra] as (K | keyof RemoveShareInput)[]);
+  requireText(picked.fileId, 'fileId');
+  requireText(picked.targetId, 'targetId');
+  return picked as Pick<T, K | keyof RemoveShareInput>;
+}
 
 @Injectable({ scope: Scope.REQUEST })
 export class FilesService {
@@ -90,7 +99,7 @@ export class FilesService {
 
     return this.prisma.file.create({
       data: {
-        ...createFileInput,
+        ...pickFields(createFileInput, ['name', 'mimeType', 'size', 'storageKey']),
         ownerId: userId,
         organizationId,
       },
@@ -261,7 +270,8 @@ export class FilesService {
 
   async findByCourse(query: FetchCourseFilesInput) {
     const { userId, organizationId } = this.getUserContext();
-    const { search, courseId } = query;
+    const { search } = query;
+    const courseId = requireText(query.courseId, 'courseId');
     Logger.log(`Finding files for course ${courseId} with query: ${JSON.stringify(query)}`, 'FilesService');
     if (!organizationId) {
       throw new ForbiddenException('Organization context is required.');
@@ -330,7 +340,7 @@ export class FilesService {
     }
 
     const course = await this.prisma.course.findFirst({
-      where: { id: input.courseId, organizationId },
+      where: { id: requireText(input.courseId, 'courseId'), organizationId },
       select: { id: true },
     });
 
@@ -358,7 +368,7 @@ export class FilesService {
     }
 
     const accessContext = await this.getAccessContext(userId);
-    const file = await this.getFileOrThrow(input.fileId, organizationId);
+    const file = await this.getFileOrThrow(requireText(input.fileId, 'fileId'), organizationId);
     const access = this.resolvePermission(file, userId, accessContext);
 
     if (!access) {
@@ -395,7 +405,8 @@ export class FilesService {
     return { ...file, access };
   }
 
-  async share(shareFileInput: ShareFileInput) {
+  async share(body: ShareFileInput) {
+    const shareFileInput = shareFields(body, ['permission']);
     const { userId, organizationId } = this.getUserContext();
     if (!organizationId) {
       throw new ForbiddenException('Organization context is required.');
@@ -412,7 +423,8 @@ export class FilesService {
     return this.loadFileWithAccess(shareFileInput.fileId, organizationId);
   }
 
-  async updateShare(updateShareInput: UpdateShareInput) {
+  async updateShare(body: UpdateShareInput) {
+    const updateShareInput = shareFields(body, ['permission']);
     const { userId, organizationId } = this.getUserContext();
     if (!organizationId) {
       throw new ForbiddenException('Organization context is required.');
@@ -429,7 +441,8 @@ export class FilesService {
     return this.loadFileWithAccess(updateShareInput.fileId, organizationId);
   }
 
-  async removeShare(removeShareInput: RemoveShareInput) {
+  async removeShare(body: RemoveShareInput) {
+    const removeShareInput = shareFields(body);
     const { userId, organizationId } = this.getUserContext();
     if (!organizationId) {
       throw new ForbiddenException('Organization context is required.');

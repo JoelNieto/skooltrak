@@ -1,18 +1,19 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { validationMessage } from '../errors/validation';
 
 /** IAM-001 FR .15: the first school of an invited organization. */
 export class CreateFirstSchoolInput {
   @ApiProperty()
   @IsString()
-  @IsNotEmpty({ message: 'Nombre de la escuela requerido' })
+  @IsNotEmpty(validationMessage('validation.schoolNameRequired'))
   @MaxLength(120)
   name: string;
 
   @ApiProperty()
   @IsString()
-  @IsNotEmpty({ message: 'Nombre corto requerido' })
-  @MaxLength(10, { message: 'Máximo 10 caracteres' })
+  @IsNotEmpty(validationMessage('validation.shortNameRequired'))
+  @MaxLength(10, validationMessage('validation.shortNameTooLong'))
   shortName: string;
 
   @ApiProperty({ required: false })

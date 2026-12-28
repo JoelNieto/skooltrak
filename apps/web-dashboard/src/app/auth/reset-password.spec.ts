@@ -1,0 +1,81 @@
+import { Toast } from '#/ui';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import Auth from './auth';
+import ResetPassword from './reset-password';
+
+const SEND = '/api/v1/auth/create-invitation-access-link';
+const REQUESTED = 'Si hay una invitación pendiente para este correo, te enviamos un enlace nuevo. Revisa tu correo.';
+
+describe('ResetPassword with an invalid link', () => {
+  let fixture: ComponentFixture<ResetPassword>;
+  let http: HttpTestingController;
+  const showError = vi.fn();
+  const showSuccess = vi.fn();
+
+  const element = () => fixture.nativeElement as HTMLElement;
+  const text = () => element().textContent?.replace(/\s+/g, ' ') ?? '';
+  const resendButton = () => element().querySelector<HTMLButtonElement>('button[type="button"]');
+
+  const useLink = () => {
+    resendButton()?.click();
+    return http.expectOne(SEND);
+  };
+
+  beforeEach(async () => {
+    showError.mockClear();
+    showSuccess.mockClear();
+    window.history.pushState({}, '', '/reset-password?error=INVALID_TOKEN&email=ana%40example.com');
+    await TestBed.configureTestingModule({
+      imports: [ResetPassword],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: Auth, useValue: {} },
+        { provide: Toast, useValue: { showError, showSuccess } },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(ResetPassword);
+    http = TestBed.inject(HttpTestingController);
+    const [defer] = await fixture.getDeferBlocks();
+    await defer.render(DeferBlockState.Complete);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    http.verify();
+    window.history.pushState({}, '', '/');
+  });
+
+  it('asks for a new set-password link through the signed-out route', () => {
+    const request = useLink();
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ email: 'ana@example.com' });
+
+    request.flush({ sent: true });
+    fixture.detectChanges();
+
+    expect(showSuccess).toHaveBeenCalledWith(REQUESTED);
+    expect(text()).toContain(REQUESTED);
+    expect(text()).toContain('Volver al inicio de sesión');
+    expect(resendButton()).toBeNull();
+  });
+
+  it.each([
+    ['fails', { status: 500, statusText: 'Server Error' }, 'No pudimos enviar el enlace. Intenta de nuevo.'],
+    ['is limited', undefined, 'Demasiados intentos. Espera unos minutos e intenta de nuevo.'],
+  ])('keeps the button when the request %s', (_label, error, message) => {
+    useLink().flush(error ? {} : { sent: false }, error);
+    fixture.detectChanges();
+
+    expect(showError).toHaveBeenCalledWith(message);
+    expect(showSuccess).not.toHaveBeenCalled();
+    expect(text()).not.toContain(REQUESTED);
+    expect(resendButton()?.disabled).toBe(false);
+  });
+});

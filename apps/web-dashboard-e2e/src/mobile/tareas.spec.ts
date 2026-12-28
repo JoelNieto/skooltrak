@@ -1,7 +1,7 @@
 import { expect, Page, test } from '@playwright/test';
 import { E2E_API_PORT, E2E_MOBILE_PORT } from '../../scripts/e2e-env';
 import { data, E2E_PASSWORD, personas } from '../support/fixtures';
-import { signIn, chooseChild, childPill } from './mobile-helpers';
+import { signIn, chooseChild, childPill, goToCursos } from './mobile-helpers';
 
 /**
  * MOB-003-S09: Tareas, week by week. Paula's Ana has, in the teacher's course, an essay overdue by
@@ -18,7 +18,7 @@ const essay = data.studentWork.overdue.title;
 async function openTareas(page: Page) {
   await signIn(page, personas.parent.email);
   await expect(page).toHaveURL(/\/home$/);
-  await page.getByTestId('courses-tab').click();
+  await goToCursos(page);
   await chooseChild(page, new RegExp(ana));
   await page.getByTestId('tareas-link').click();
   await expect(page.getByTestId('tareas')).toBeVisible();

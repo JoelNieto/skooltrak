@@ -27,6 +27,7 @@ describe('formatsFor', () => {
     ['weekdayDate', 'dom, 27 dic', 'Sun, Dec 27'],
     ['weekdayDateTime', 'dom, 27 dic, 8:40 a. m.', 'Sun, Dec 27, 8:40 AM'],
     ['fullDay', 'domingo, 27 de diciembre', 'Sunday, December 27'],
+    ['longDate', '27 de diciembre de 2026', 'December 27, 2026'],
     ['fullDate', 'domingo, 27 de diciembre de 2026', 'Sunday, December 27, 2026'],
     ['monthName', 'diciembre', 'December'],
     ['monthYear', 'diciembre de 2026', 'December 2026'],

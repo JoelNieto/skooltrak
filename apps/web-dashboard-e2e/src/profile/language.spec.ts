@@ -107,10 +107,10 @@ test.describe('Choose my language (LOC-001-S01)', () => {
     await chooseEnglish(page);
 
     await expect(page.getByText(IN_PROGRESS)).toBeVisible();
-    // Notifications is under the menu rather than inside it.
-    await page.getByRole('link', { name: 'Notifications' }).click();
-    await expect(page).toHaveURL(/\/notifications$/);
-    await expect(page.getByRole('heading', { name: 'Notificaciones' })).toBeVisible();
+    // Files isn't translated yet.
+    await menu(page, 'Main menu').getByRole('link', { name: 'Files' }).click();
+    await expect(page).toHaveURL(/\/files$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Archivos' })).toBeVisible();
   });
 
   test('goes back to the organization language @FR-LOC-001.4', async ({ page, request }) => {

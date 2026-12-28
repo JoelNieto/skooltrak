@@ -64,6 +64,7 @@ describe('parent notifications', () => {
           type: 'DIRECT_MESSAGE',
           title: 'Mensaje de Tomás Docente',
           message: 'Sobre Ana Méndez: ¿Podemos hablar mañana?',
+          params: { from: 'Tomás Docente', child: 'Ana Méndez', snippet: '¿Podemos hablar mañana?' },
           relatedId: 'c1',
           organizationId: 'org-1',
           studentId: 'S1',
@@ -86,10 +87,19 @@ describe('parent notifications', () => {
       d.directConversation.findUnique.mockResolvedValue(conversation({ kind: 'SCHOOL_INBOX', student: null }));
       d.notification.findFirst.mockResolvedValue({ id: 'n1' });
       await notifyDirectMessage(d as never, 'c1', 'u-staff');
+      // Only an unread message notification of this conversation is rewritten, never another kind.
+      expect(d.notification.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { recipientId: 'u-paula', type: 'DIRECT_MESSAGE', relatedId: 'c1', read: false } }),
+      );
       expect(d.notification.create).not.toHaveBeenCalled();
       expect(d.notification.update).toHaveBeenCalledWith({
         where: { id: 'n1' },
-        data: expect.objectContaining({ title: 'Mensaje de la escuela', message: '¿Podemos hablar mañana?' }),
+        // LOC-001-S06: the values are rewritten with the text, so both languages show the new message.
+        data: expect.objectContaining({
+          title: 'Mensaje de la escuela',
+          message: '¿Podemos hablar mañana?',
+          params: { from: null, child: null, snippet: '¿Podemos hablar mañana?' },
+        }),
       });
     });
 
@@ -186,6 +196,7 @@ describe('parent notifications', () => {
           type: 'ATTENDANCE_RECORDED',
           title: 'Ausencia registrada',
           message: 'Ana Méndez ausente en Matemáticas el 3 de diciembre.',
+          params: { child: 'Ana Méndez', status: 'ABSENT', subject: 'Matemáticas', date: '2026-12-03' },
           relatedId: 'r1:ABSENT',
           studentId: 'S1',
           link: '/parent/progress?student=S1&course=C1&tab=attendance&org=org-1',

@@ -1,4 +1,5 @@
 import { buildAppLink } from '@/shared';
+import { notificationContent } from '@/shared/notification-texts';
 import {
   BadRequestException,
   ConflictException,
@@ -1043,23 +1044,19 @@ export class AuthService {
       select: { id: true },
     });
 
-    const roleLabels: Record<string, string> = {
-      ORG_ADMIN: 'Administrador',
-      TEACHER: 'Docente',
-      PARENT: 'Padre/Tutor',
-    };
-
-    const roleLabel = roleLabels[requestedRole] || requestedRole;
-    const userName = requestingUser ? `${requestingUser.firstName} ${requestingUser.lastName}` : 'Un usuario';
+    const content = notificationContent('JOIN_REQUEST', {
+      name: requestingUser ? `${requestingUser.firstName} ${requestingUser.lastName}` : null,
+      email: requestingUser?.email ?? null,
+      school: schoolName,
+      role: requestedRole,
+    });
 
     // Create notifications for each admin
     for (const admin of adminUsers) {
       await tx.notification.create({
         data: {
           recipientId: admin.id,
-          type: 'JOIN_REQUEST',
-          title: 'Nueva solicitud de ingreso',
-          message: `${userName} (${requestingUser?.email}) solicita unirse a ${schoolName} como ${roleLabel}.`,
+          ...content,
           relatedId: requestingUserId,
         },
       });
@@ -1107,9 +1104,7 @@ export class AuthService {
         await tx.notification.create({
           data: {
             recipientId: joinRequest.userId,
-            type: 'REQUEST_REJECTED',
-            title: 'Solicitud rechazada',
-            message: `Tu solicitud para unirte a ${joinRequest.school.name} ha sido rechazada.`,
+            ...notificationContent('REQUEST_REJECTED', { school: joinRequest.school.name }),
           },
         });
       });
@@ -1233,9 +1228,7 @@ export class AuthService {
       await tx.notification.create({
         data: {
           recipientId: joinRequest.userId,
-          type: 'REQUEST_APPROVED',
-          title: 'Solicitud aprobada',
-          message: `Tu solicitud para unirte a ${joinRequest.school.name} ha sido aprobada. ¡Bienvenido!`,
+          ...notificationContent('REQUEST_APPROVED', { school: joinRequest.school.name }),
         },
       });
     });

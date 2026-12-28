@@ -43,6 +43,7 @@ import {
   CreateChangeRequestInput,
   MyChangeRequestsView,
 } from './change-request.inputs';
+import { errorSummary } from '../error-summary';
 
 export const REQUEST_DENIED = 'No tienes acceso a esta solicitud.';
 export const REQUEST_REVIEWED = 'Esta solicitud ya fue revisada.';
@@ -325,7 +326,7 @@ export class ChangeRequestsService {
     try {
       await notifyChangeRequestReceived(this.prisma as never, requestId);
     } catch (error) {
-      this.logger.error(`Change request ${requestId}: reviewer notification failed: ${(error as Error).message}`);
+      this.logger.error(`Change request ${requestId}: reviewer notification failed: ${errorSummary(error)}`);
     }
   }
 
@@ -333,7 +334,7 @@ export class ChangeRequestsService {
     try {
       await notifyChangeRequestReviewed(this.prisma as never, requestId, actorUserId);
     } catch (error) {
-      this.logger.error(`Change request ${requestId}: guardian notification failed: ${(error as Error).message}`);
+      this.logger.error(`Change request ${requestId}: guardian notification failed: ${errorSummary(error)}`);
     }
   }
 }

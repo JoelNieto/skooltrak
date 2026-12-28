@@ -1,4 +1,6 @@
+import { notificationContent } from '@/shared/notification-texts';
 import { Prisma } from '@generated/prisma';
+import { errorSummary } from '../error-summary';
 import { notifyGradePublished, notifyInBackground } from '../notifications/parent-notifications';
 import { effectiveGradeMetric, planMetricSelect } from '../study-plans/plan-settings';
 
@@ -8,7 +10,6 @@ import { effectiveGradeMetric, planMetricSelect } from '../study-plans/plan-sett
  * whoever saved or published the score get none. Call it after the write has committed.
  */
 export const LOW_GRADE_ALERT = 'LOW_GRADE_HOMEROOM';
-export const LOW_GRADE_ALERT_TITLE = 'Nota bajo la nota mínima';
 
 type AlertDb = {
   grade: Pick<Prisma.TransactionClient['grade'], 'findUnique'>;
@@ -17,7 +18,6 @@ type AlertDb = {
 
 type Decimalish = { toNumber(): number } | number;
 const num = (v: Decimalish) => (typeof v === 'number' ? v : v.toNumber());
-const oneDecimal = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
 
 export const alertKey = (gradeId: string, studentId: string) => `${gradeId}:${studentId}`;
 
@@ -89,9 +89,14 @@ export async function alertHomeroomTeachers(
       const name = `${sg.student.firstName} ${sg.student.fatherName}`;
       return {
         recipientId: sg.student.classGroup?.teacher?.userId as string,
-        type: LOW_GRADE_ALERT,
-        title: LOW_GRADE_ALERT_TITLE,
-        message: `${name}${group ? ` (${group})` : ''} obtuvo ${oneDecimal(num(sg.score as Decimalish))} en «${grade.title}» de ${grade.course.name}. Nota mínima: ${oneDecimal(pass)}.`,
+        ...notificationContent(LOW_GRADE_ALERT, {
+          student: name,
+          group: group || null,
+          score: num(sg.score as Decimalish),
+          title: grade.title,
+          course: grade.course.name,
+          passMark: pass,
+        }),
         relatedId: alertKey(gradeId, sg.studentId),
       };
     }),
@@ -106,7 +111,7 @@ export function alertInBackground(
   opts: { studentIds?: string[]; actorUserId?: string | null } = {},
 ): void {
   alertHomeroomTeachers(db, gradeId, opts).catch((error) =>
-    console.error(`[HomeroomAlerts] alerts failed for grade ${gradeId}`, error),
+    console.error(`[HomeroomAlerts] alerts failed for grade ${gradeId}: ${errorSummary(error)}`),
   );
   // MOB-003-S05: each child's guardians learn of the published score.
   notifyInBackground(`grade ${gradeId}`, () => notifyGradePublished(db as never, gradeId, opts));

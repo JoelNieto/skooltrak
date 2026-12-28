@@ -1338,6 +1338,8 @@ model Notification {
   type           String // 'JOIN_REQUEST', 'REQUEST_APPROVED', 'REQUEST_REJECTED'
   title          String
   message        String
+  /// LOC-001-S06: the values of the text; null for rows made before.
+  params         Json?
   read           Boolean       @default(false)
   relatedId      String?
   createdAt      DateTime      @default(now())

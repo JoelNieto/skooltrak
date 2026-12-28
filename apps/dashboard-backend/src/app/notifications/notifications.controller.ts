@@ -1,6 +1,7 @@
 import { AuthenticatedRequest, BetterAuthGuard, PermissionsGuard } from '@/auth';
-import { Controller, Get, Param, Patch, Query, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, Patch, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { NotificationList } from './entities/notification.entity';
 import { NotificationsService } from './notifications.service';
 
@@ -19,15 +20,22 @@ export class NotificationsController {
   @ApiQuery({ name: 'take', required: false, description: 'At most 50' })
   list(
     @Req() req: AuthenticatedRequest,
+    @Res({ passthrough: true }) res: Response,
     @Query('unread') unread?: string,
     @Query('type') type?: string,
     @Query('take') take?: string,
   ): Promise<NotificationList> {
-    return this.notifications.list(req.user, {
-      unread: unread === 'true',
-      type: type || undefined,
-      take: take ? Number(take) || undefined : undefined,
-    });
+    // The text depends on the header; appended, so CORS's `Vary: Origin` stays.
+    res.vary('Accept-Language');
+    return this.notifications.list(
+      req.user,
+      {
+        unread: unread === 'true',
+        type: type || undefined,
+        take: take ? Number(take) || undefined : undefined,
+      },
+      req.headers['accept-language'],
+    );
   }
 
   @Patch('read')

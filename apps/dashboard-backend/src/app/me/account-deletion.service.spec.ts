@@ -51,6 +51,10 @@ describe('AccountDeletionService (MOB-001-S04)', () => {
     expect(prisma.notification.createMany).toHaveBeenCalledWith({
       data: [expect.objectContaining({ recipientId: 'u-admin', type: 'ACCOUNT_DELETION_REQUEST', relatedId: 'req-1' })],
     });
+    // LOC-001-S06: the day is Panama's, and the values are saved for the other language.
+    const [[{ data }]] = prisma.notification.createMany.mock.calls as unknown as [[{ data: { message: string; params: unknown }[] }]];
+    expect(data[0].message).toMatch(/pidió eliminar su cuenta\. Se eliminará el 2 de enero de 2027\.$/);
+    expect(data[0].params).toMatchObject({ email: 'paula@familia.test', dueAt: '2027-01-02T15:00:00.000Z' });
     expect(sendEmail).toHaveBeenCalledWith(
       expect.objectContaining({ to: 'paula@familia.test', subject: expect.stringMatching(/^Tu cuenta de Skooltrak se eliminará el /), text: expect.stringContaining('Conservar mi cuenta') }),
     );

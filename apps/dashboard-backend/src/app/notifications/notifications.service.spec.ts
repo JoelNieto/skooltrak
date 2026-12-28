@@ -92,3 +92,52 @@ describe('NotificationsService', () => {
     await expect(service.list(undefined, {})).rejects.toThrow('Not authenticated');
   });
 });
+
+/** LOC-001-S06: the list is written in the reader's language (BR-LOC-001.9, .11). */
+describe('NotificationsService language', () => {
+  const at = new Date('2026-12-27T10:00:00Z');
+  const row = {
+    id: 'n1',
+    type: 'GRADE_PUBLISHED',
+    title: 'Nueva calificación',
+    message: 'Ana obtuvo 4.0 en «Ensayo» de Español.',
+    params: { child: 'Ana', score: 4, title: 'Ensayo', subject: 'Español' },
+    read: false,
+    relatedId: 'G1:S1',
+    createdAt: at,
+    link: null,
+    organization: null,
+    student: null,
+  };
+  const old = { ...row, id: 'n0', params: null, message: 'Texto de antes' };
+  const english = { title: 'New grade', message: 'Ana got 4.0 on “Ensayo” in Español.' };
+  const spanish = { title: row.title, message: row.message };
+
+  async function list(opts: { header?: string; own?: 'es' | 'en'; organization?: string }) {
+    const prisma = {
+      notification: { findMany: jest.fn().mockResolvedValue([row, old]), count: jest.fn().mockResolvedValue(2) },
+      organization: { findUnique: jest.fn().mockResolvedValue({ defaultLanguage: opts.organization ?? 'es' }) },
+    };
+    const user = { userId: 'u-1', organizationId: 'org-1', role: 'PARENT', ...(opts.own ? { language: opts.own } : {}) };
+    const result = await new NotificationsService(prisma as never).list(user as never, {}, opts.header);
+    return { prisma, items: result.notifications };
+  }
+
+  it.each([
+    ['the header', { header: 'en', own: 'es' as const }, english],
+    ['the header over an English choice', { header: 'es', own: 'en' as const, organization: 'en' }, spanish],
+    ['the own choice, for a browser’s list', { header: 'en-US,en;q=0.9', own: 'en' as const }, english],
+    ['the organization default', { organization: 'en' }, english],
+    ['Spanish otherwise', {}, spanish],
+  ])('reads in %s', async (_, opts, expected) => {
+    const { items } = await list(opts);
+    expect(items[0]).toMatchObject(expected);
+  });
+
+  it('@BR-LOC-001.9 keeps the saved text of a row made before, and never returns the values', async () => {
+    const { prisma, items } = await list({ header: 'en' });
+    expect(items[1]).toMatchObject({ title: row.title, message: 'Texto de antes' });
+    for (const item of items) expect(item).not.toHaveProperty('params');
+    expect(prisma.organization.findUnique).not.toHaveBeenCalled();
+  });
+});

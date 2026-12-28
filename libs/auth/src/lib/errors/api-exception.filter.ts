@@ -2,10 +2,10 @@ import { ArgumentsHost, Catch, HttpException, HttpStatus, Inject, IntrinsicExcep
 import { BaseExceptionFilter, ModuleRef } from '@nestjs/core';
 import { STATUS_CODES } from 'node:http';
 import type { AuthenticatedRequest } from '../auth.guard';
-import { DEFAULT_LANGUAGE, Language, resolveLanguage } from '../language/language';
+import type { Language } from '../language/language';
 import { PrismaService } from '../prisma.service';
-import { languageFromHeader } from './accept-language';
 import { API_ERROR, ApiErrorBody, errorText } from './api-error';
+import { requestLanguage } from './request-language';
 import { validationTexts } from './validation-text';
 import type { ValidationErrorBody } from './validation-text';
 
@@ -46,21 +46,7 @@ export class ApiExceptionFilter extends BaseExceptionFilter {
 
   /** The header, else the user's own choice, else their active organization's default, else Spanish. */
   protected async language(request: AuthenticatedRequest): Promise<Language> {
-    const fromHeader = languageFromHeader(request.headers['accept-language']);
-    if (fromHeader) return fromHeader;
-    const { user } = request;
-    if (user?.language) return user.language;
-    if (!user?.organizationId) return DEFAULT_LANGUAGE;
-    try {
-      const prisma = this.moduleRef.get(PrismaService, { strict: false });
-      const organization = await prisma.organization.findUnique({
-        where: { id: user.organizationId },
-        select: { defaultLanguage: true },
-      });
-      return resolveLanguage(null, organization?.defaultLanguage);
-    } catch {
-      return DEFAULT_LANGUAGE;
-    }
+    return requestLanguage(request, () => this.moduleRef.get(PrismaService, { strict: false }));
   }
 
   private async reply(host: ArgumentsHost, build: (language: Language) => HttpException): Promise<void> {

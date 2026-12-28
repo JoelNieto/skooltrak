@@ -64,6 +64,7 @@ describe('alertHomeroomTeachers', () => {
         type: LOW_GRADE_ALERT,
         title: 'Nota bajo la nota mínima',
         message: 'Beto E2E (7°A) obtuvo 2.0 en «Prueba 1» de Matemáticas. Nota mínima: 3.0.',
+        params: { student: 'Beto E2E', group: '7°A', score: 2, title: 'Prueba 1', course: 'Matemáticas', passMark: 3 },
         relatedId: 'G1:S-beto',
       },
     ]);

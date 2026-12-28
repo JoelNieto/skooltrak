@@ -268,4 +268,16 @@ export const data = {
       { organization: 'Organización Oeste E2E', school: 'Colegio Oeste E2E', shortName: 'COE', primaryColor: '#1f5fa2', child: 'Leo' },
     ],
   },
+  /**
+   * LOC-001-S06: only `profile/notification-language.spec.ts` signs in as this guardian, who changes her saved
+   * language and owns the notifications it reads; her school is apart from the main organization.
+   */
+  notificationReader: {
+    email: 'avisos.idioma.e2e@skooltrak.test',
+    firstName: 'Nadia',
+    lastName: 'Lectora',
+    schools: [
+      { organization: 'Organización Este E2E', school: 'Colegio Este E2E', shortName: 'CEE', primaryColor: '#8a4b12', child: 'Nico' },
+    ],
+  },
 } as const;

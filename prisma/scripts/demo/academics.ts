@@ -2,6 +2,7 @@
  * Layer 3: the academic year, day by day — attendance, assignments and hand-ins, grade columns,
  * quizzes, habit evaluations, and the notifications they trigger.
  */
+import { notificationContent } from '../../../libs/shared/src/lib/notification-texts';
 import { addDays, addMinutes, at, daysBetween, localTime, termDays, type Day } from './calendar';
 import type { Ctx } from './context';
 import { APRECIACION_TITLES, ASSIGNMENT_KINDS, GRADE_METRIC, QUIZ_BANK, TERMS, TOPICS, type SubjectKey, type TermKey } from './fixtures';
@@ -30,7 +31,6 @@ export interface DemoAssignment {
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const round1 = (v: number) => Math.round(v * 10) / 10;
 const MATH_RECOVERY: Record<TermKey, number> = { T1: 2.6, T2: 3.3, T3: 3.95 };
-const LOW_GRADE_TITLE = 'Nota bajo la nota mínima';
 
 function score(ctx: Ctx, s: DemoStudent, subject: SubjectKey, term: TermKey, exam: boolean): number {
   let base = s.ability + (s.affinity[subject] ?? 0);
@@ -415,9 +415,14 @@ function lowGradeAlert(
   if (ctx.cutoff.getTime() - g.publishedAt.getTime() > 14 * 24 * 3_600_000) return; // keep the bell recent
   ctx.world.add('notification', {
     recipientId: homeroom,
-    type: 'LOW_GRADE_HOMEROOM',
-    title: LOW_GRADE_TITLE,
-    message: `${g.student.name} (${g.student.group.name}) obtuvo ${g.value.toFixed(1)} en «${g.title}» de ${g.course.name}. Nota mínima: ${GRADE_METRIC.minimumApproval.toFixed(1)}.`,
+    ...notificationContent('LOW_GRADE_HOMEROOM', {
+      student: g.student.name,
+      group: g.student.group.name,
+      score: g.value,
+      title: g.title,
+      course: g.course.name,
+      passMark: GRADE_METRIC.minimumApproval,
+    }),
     read: ctx.cutoff.getTime() - g.publishedAt.getTime() > 5 * 24 * 3_600_000,
     relatedId: `${g.gradeId}:${g.student.id}`,
     createdAt: g.publishedAt,
@@ -440,9 +445,7 @@ export function buildReminders(ctx: Ctx): void {
     }
     ctx.world.add('notification', {
       recipientId: teacher.user.id,
-      type: 'UNPUBLISHED_GRADES_REMINDER',
-      title: 'Calificaciones sin publicar',
-      message: `Tienes ${count.length} calificación(es) sin publicar: ${[...byCourse].map(([n, c]) => `${n} (${c})`).join(', ')}. Publica para que los estudiantes las vean.`,
+      ...notificationContent('UNPUBLISHED_GRADES_REMINDER', { courses: [...byCourse].map(([name, total]) => ({ name, count: total })) }),
       read: false,
       createdAt: sentAt,
     });

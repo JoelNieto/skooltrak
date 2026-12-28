@@ -389,6 +389,22 @@ export const es = {
     home: 'Inicio',
     back: 'Regresar',
   },
+  notifications: {
+    title: 'Notificaciones',
+    home: 'Inicio',
+    upToDate: 'Estás al día.',
+    oneUnread: '1 sin leer',
+    manyUnread: '{{ count }} sin leer',
+    markAllRead: 'Marcar todo como leído',
+    loadFailedTitle: 'No se pudieron cargar tus notificaciones',
+    loadFailed: 'Inténtalo de nuevo más tarde.',
+    emptyTitle: 'Sin notificaciones',
+    empty: 'Aquí verás los avisos que te envíe la plataforma.',
+    unreadItem: 'Sin leer: {{ title }}',
+    new: 'Nueva',
+    markReadFailed: 'No se pudo marcar la notificación como leída',
+    markAllReadFailed: 'No se pudieron marcar las notificaciones como leídas',
+  },
   communication: {
     composer: {
       announcement: 'Escribe un aviso para {{ name }}…',

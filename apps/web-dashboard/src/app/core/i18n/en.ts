@@ -538,6 +538,22 @@ export const en: Translation = {
     home: 'Home',
     back: 'Go back',
   },
+  notifications: {
+    title: 'Notifications',
+    home: 'Home',
+    upToDate: 'You’re all caught up.',
+    oneUnread: '1 unread',
+    manyUnread: '{{ count }} unread',
+    markAllRead: 'Mark all as read',
+    loadFailedTitle: 'Couldn’t load your notifications',
+    loadFailed: 'Try again later.',
+    emptyTitle: 'No notifications',
+    empty: 'Notices from the platform will show here.',
+    unreadItem: 'Unread: {{ title }}',
+    new: 'New',
+    markReadFailed: 'Couldn’t mark the notification as read',
+    markAllReadFailed: 'Couldn’t mark the notifications as read',
+  },
   communication: {
     composer: {
       announcement: 'Write an announcement for {{ name }}…',

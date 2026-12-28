@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
+import { DeviceLanguage } from '../core/device-language';
 import { I18n, provideI18n } from '../core/i18n/i18n';
 import Auth from './auth';
 
@@ -65,6 +66,19 @@ describe('Auth error texts', () => {
 
     expect(showError).toHaveBeenCalledWith("We couldn't connect to Skooltrak. Try again.");
     document.documentElement.lang = 'es';
+  });
+
+  it.each([
+    [null, { token: 'tok', newPassword: 'password-1' }],
+    ['en', { token: 'tok', newPassword: 'password-1', language: 'en' }],
+  ] as const)('sends a new password with the language of the switch only (%s)', (choice, body) => {
+    document.cookie = 'skooltrak-lang=; Path=/; Max-Age=0';
+    if (choice) TestBed.inject(DeviceLanguage).choose(choice);
+
+    void TestBed.inject(Auth).resetPassword('tok', 'password-1');
+
+    expect(TestBed.inject(HttpTestingController).expectOne('/api/v1/auth/reset-password').request.body).toEqual(body);
+    document.cookie = 'skooltrak-lang=; Path=/; Max-Age=0';
   });
 
   it("never shows Angular's text when the current user can't be loaded", async () => {

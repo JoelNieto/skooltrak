@@ -1,5 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsBoolean, IsNotEmpty, IsString } from 'class-validator';
+import type { Language } from '../language/language';
+import { AccountLanguage } from '../language/language.dto';
 
 /** Bodies of the `v1/auth` routes: each value is a non-empty text unless stated otherwise. */
 export class LoginInput {
@@ -24,6 +26,9 @@ export class ResetPasswordInput {
   @IsString()
   @IsNotEmpty()
   newPassword: string;
+
+  @AccountLanguage()
+  language?: Language;
 }
 
 export class EmailInput {

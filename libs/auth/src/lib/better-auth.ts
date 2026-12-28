@@ -1,10 +1,10 @@
-import { buildAppLink } from '@/shared';
 import { PrismaClient } from '@generated/prisma';
 import { PrismaPg } from '@prisma/adapter-pg';
 import * as bcrypt from 'bcrypt';
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { bearer, magicLink, organization } from 'better-auth/plugins';
+import { memberInvitationLink } from './email/invitation-links';
 import { memberInvitationEmail, RESET_PASSWORD_TTL_S, resetPasswordEmail, verifyEmailEmail } from './email/templates';
 import { sendEmail } from './resend.service';
 
@@ -116,7 +116,7 @@ function createProductionAuth() {
       organization({
         sendInvitationEmail: async (data) => {
           console.log('[Better Auth] sendInvitationEmail called');
-          const inviteLink = buildAppLink(`/accept-invitation/${encodeURIComponent(data.id)}`);
+          const inviteLink = await memberInvitationLink(prisma, data.id, data.organization.id);
           try {
             await sendEmail({
               to: data.email,

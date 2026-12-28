@@ -11,7 +11,9 @@ import {
   studentGuard,
   teacherGuard,
 } from './auth/auth.guard';
+import { forgetInvitationLanguage, invitationLinkLanguage } from './core/invitation-language';
 import { languageGuard } from './core/language.guard';
+import { translatedTitle } from './core/title.strategy';
 import { STORE_ROUTES } from './store/store.routes';
 import { manageStoreGuard } from './store/guards/manage-store.guard';
 import { unsavedChangesGuard } from './gradebook/unsaved-changes';
@@ -23,48 +25,52 @@ export const DASHBOARD_ROUTES: Route[] = [
   {
     path: 'login',
     loadComponent: () => import('./auth/login'),
-    title: 'Inicio de sesión | Skooltrak',
+    data: translatedTitle('login.title'),
   },
   {
     path: 'register',
     loadComponent: () => import('./auth/register'),
-    title: 'Registro | Skooltrak',
+    data: translatedTitle('register.title'),
   },
   {
     path: 'forgot-password',
     loadComponent: () => import('./auth/forgot-password'),
-    title: 'Recuperar contraseña | Skooltrak',
+    data: translatedTitle('forgotPassword.title'),
   },
   {
     path: 'reset-password',
     loadComponent: () => import('./auth/reset-password'),
-    title: 'Restablecer contraseña | Skooltrak',
+    data: translatedTitle('resetPassword.title'),
+    canActivate: [invitationLinkLanguage],
+    canDeactivate: [forgetInvitationLanguage],
   },
   {
     path: 'accept-invitation/:id',
     loadComponent: () => import('./auth/accept-invitation'),
-    title: 'Aceptar invitación | Skooltrak',
+    data: translatedTitle('acceptInvitation.title'),
+    canActivate: [invitationLinkLanguage],
+    canDeactivate: [forgetInvitationLanguage],
   },
   {
     // IAM-001: organization admin invitation link (public; the token is the credential).
     path: 'invitacion/:token',
     loadComponent: () => import('./auth/accept-org-invitation'),
-    title: 'Invitación de administrador | Skooltrak',
+    data: translatedTitle('orgInvitation.title'),
   },
   {
     path: 'auth/magic-link',
     loadComponent: () => import('./auth/magic-link-request'),
-    title: 'Acceso sin contraseña | Skooltrak',
+    data: translatedTitle('magicLink.title'),
   },
   {
     path: 'auth/magic-link-callback',
     loadComponent: () => import('./auth/magic-link-callback'),
-    title: 'Verificando acceso | Skooltrak',
+    data: translatedTitle('magicLinkCallback.title'),
   },
   {
     path: 'onboarding/connect-child',
     loadComponent: () => import('./auth/connect-child'),
-    title: 'Vincular estudiante | Skooltrak',
+    data: translatedTitle('connectChild.title'),
   },
   {
     path: 'onboarding',
@@ -616,5 +622,6 @@ export const DASHBOARD_ROUTES: Route[] = [
   {
     path: '**',
     loadComponent: () => import('./not-found'),
+    data: translatedTitle('notFound.title'),
   },
 ];

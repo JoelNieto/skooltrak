@@ -1,10 +1,25 @@
 import { Toast } from '#/ui';
 import { isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { computed, effect, inject, PLATFORM_ID, Service, signal, untracked } from '@angular/core';
+import {
+  afterNextRender,
+  ApplicationRef,
+  computed,
+  effect,
+  inject,
+  linkedSignal,
+  makeStateKey,
+  PLATFORM_ID,
+  Service,
+  signal,
+  TransferState,
+  untracked,
+} from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import Auth from '../auth/auth';
+import { DeviceLanguage, isLanguage } from './device-language';
 import { I18n, Language } from './i18n/i18n';
+import { SignedOutLanguage } from './signed-out-language';
 
 /** What `PATCH /api/v1/auth/me/language` answers, and `GET /api/v1/auth/me` includes. */
 export type UserLanguage = {
@@ -15,9 +30,12 @@ export type UserLanguage = {
 
 export const LANGUAGE_STORAGE_KEY = 'skooltrak-language';
 
+/** The language the server rendered the page in. */
+export const SERVER_LANGUAGE = makeStateKey<Language | null>('skooltrak-server-language');
+
 /**
- * LOC-001-S01: which language the signed-in user sees. It comes from `/auth/me`; the browser only remembers
- * it so the next load doesn't start in Spanish and switch. Signed out, everything is Spanish.
+ * LOC-001: which language is on screen. Signed in, it comes from `/auth/me`; the browser only remembers it
+ * so the next load doesn't start in Spanish and switch. Signed out, `SignedOutLanguage` decides it.
  */
 @Service()
 export class LanguageService {
@@ -26,6 +44,17 @@ export class LanguageService {
   readonly #auth = inject(Auth);
   readonly #toasts = inject(Toast);
   readonly #i18n = inject(I18n);
+  readonly #signedOut = inject(SignedOutLanguage);
+  readonly #state = inject(TransferState);
+
+  /**
+   * On a server-rendered page, the browser starts in the server's language so that hydration matches. The
+   * normal rule takes over once the app is stable, or as soon as the switch is used.
+   */
+  readonly #server = linkedSignal<Language | null, Language | null>({
+    source: inject(DeviceLanguage).choice,
+    computation: (_, previous) => (previous || !this.#browser ? null : this.#state.get(SERVER_LANGUAGE, null)),
+  });
 
   /** A choice on screen that the server hasn't confirmed yet. */
   readonly #pending = signal<{ choice: Language | null } | null>(null);
@@ -39,11 +68,17 @@ export class LanguageService {
   readonly organizationLanguage = computed((): Language => this.#user()?.organizationLanguage ?? 'es');
 
   readonly #target = computed((): Language => {
-    if (!this.#auth.isAuthenticated()) return 'es';
+    const server = this.#server();
+    if (server) return server;
+    if (!this.#auth.isAuthenticated()) return this.#signedOut.language();
     const pending = this.#pending();
-    if (pending) return pending.choice ?? this.organizationLanguage();
+    if (pending) return pending.choice ?? this.#user()?.organizationLanguage ?? this.#signedOut.language();
     const user = this.#user();
-    return user ? (user.effectiveLanguage ?? 'es') : this.#remembered();
+    // Not loaded yet: the remembered language, else the one on screen, so signing in doesn't change it twice.
+    if (!user) return this.#remembered() ?? this.#wanted;
+    // BR-LOC-001.2: no choice and no organization follows the signed-out rule.
+    if (!user.language && user.organizationLanguage === null) return this.#signedOut.language();
+    return user.effectiveLanguage ?? 'es';
   });
 
   /** The last language asked for: a slower download of an earlier one must not win. */
@@ -67,14 +102,21 @@ export class LanguageService {
         this.#remember(null);
         return;
       }
-      const language = this.#user()?.effectiveLanguage;
-      if (language) this.#remember(language);
+      const user = this.#user();
+      if (!user?.effectiveLanguage) return;
+      const signedOutRule = !user.language && user.organizationLanguage === null;
+      this.#remember(signedOutRule ? this.#signedOut.language() : user.effectiveLanguage);
     });
+    if (this.#browser && untracked(this.#server)) {
+      const app = inject(ApplicationRef);
+      afterNextRender(() => void app.whenStable().then(() => this.#server.set(null)));
+    }
   }
 
   /** Resolves once the current user's language is on screen. */
   async ready(): Promise<void> {
     await this.#apply(this.#target());
+    if (!this.#browser) this.#state.set(SERVER_LANGUAGE, this.#i18n.language());
   }
 
   /** LOC-001-S02: an admin saved a new organization default; their own screen follows it unless they chose one. */
@@ -129,12 +171,13 @@ export class LanguageService {
   }
 
   /** Storage can be blocked (private windows, site settings); the language then only loses the head start. */
-  #remembered(): Language {
-    if (!this.#browser) return 'es';
+  #remembered(): Language | null {
+    if (!this.#browser) return null;
     try {
-      return localStorage.getItem(LANGUAGE_STORAGE_KEY) === 'en' ? 'en' : 'es';
+      const stored = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+      return isLanguage(stored) ? stored : null;
     } catch {
-      return 'es';
+      return null;
     }
   }
 

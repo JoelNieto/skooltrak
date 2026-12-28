@@ -5,6 +5,8 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { form, FormField, minLength, required } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { DeviceLanguage } from '../core/device-language';
+import { injectInvitationLanguage } from '../core/invitation-language';
 import Auth from './auth';
 
 type InvitationState = 'VALID' | 'EXPIRED' | 'REVOKED' | 'SUPERSEDED' | 'ACCEPTED';
@@ -16,6 +18,7 @@ interface InvitationPreview {
   lastName?: string;
   email?: string;
   expiresAt?: string;
+  organizationLanguage?: 'es' | 'en';
 }
 
 /**
@@ -123,6 +126,8 @@ export default class AcceptOrgInvitation {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(Auth);
   private readonly toasts = inject(Toast);
+  private readonly device = inject(DeviceLanguage);
+  private readonly showInvitationLanguage = injectInvitationLanguage();
 
   private readonly token = this.route.snapshot.paramMap.get('token') ?? '';
   protected readonly loading = signal(true);
@@ -159,6 +164,8 @@ export default class AcceptOrgInvitation {
       );
       this.preview.set(preview);
       this.model.update((m) => ({ ...m, firstName: preview.firstName ?? '', lastName: preview.lastName ?? '' }));
+      // The loading state stays until the invitation's language is applied.
+      await this.showInvitationLanguage(preview.organizationLanguage);
     } catch {
       this.preview.set(null);
     } finally {
@@ -178,11 +185,12 @@ export default class AcceptOrgInvitation {
     }
 
     this.saving.set(true);
+    const language = this.device.choice();
     try {
       const { accessToken } = await firstValueFrom(
         this.http.post<{ accessToken: string }>(
           `/api/v1/auth/org-invitations/${encodeURIComponent(this.token)}/accept`,
-          this.model(),
+          { ...this.model(), ...(language && { language }) },
         ),
       );
       this.auth.token.set(accessToken);

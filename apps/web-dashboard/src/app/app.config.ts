@@ -8,11 +8,12 @@ import {
   provideZonelessChangeDetection,
 } from '@angular/core';
 import { provideClientHydration, withEventReplay, withNoIncrementalHydration } from '@angular/platform-browser';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { provideRouter, TitleStrategy, withComponentInputBinding } from '@angular/router';
 import { appRoutes } from './app.routes';
 import { provideI18n } from './core/i18n/i18n';
 import { languageInterceptor } from './core/language.interceptor';
 import { LanguageService } from './core/language.service';
+import { TranslatedTitleStrategy } from './core/title.strategy';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -23,6 +24,7 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(withFetch(), withInterceptors([httpBearerInterceptor, languageInterceptor])),
     provideRootEnvironmentInjector(),
     provideI18n(),
+    { provide: TitleStrategy, useExisting: TranslatedTitleStrategy },
     provideAppInitializer(() => inject(LanguageService).ready()),
   ],
 };

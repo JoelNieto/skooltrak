@@ -7,6 +7,7 @@
  */
 
 export * from './acceptOrgInvitationInput';
+export * from './acceptOrgInvitationInputLanguage';
 export * from './approveJoinRequestInput';
 export * from './authSessionControllerAvailableSchoolsParams';
 export * from './avatarUploadUrlInput';
@@ -35,11 +36,13 @@ export * from './permissionsControllerFindAllOrderDirection';
 export * from './permissionsControllerFindAllParams';
 export * from './requestJoinSchoolInput';
 export * from './resetPasswordInput';
+export * from './resetPasswordInputLanguage';
 export * from './schoolsControllerCountOrderDirection';
 export * from './schoolsControllerCountParams';
 export * from './schoolsControllerFindAllOrderDirection';
 export * from './schoolsControllerFindAllParams';
 export * from './signUpInput';
+export * from './signUpInputLanguage';
 export * from './themePreferenceInput';
 export * from './tokenInput';
 export * from './updateGradeMetricInput';

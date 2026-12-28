@@ -12,6 +12,7 @@ import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
 import { AuthService } from '../auth.service';
 import { isText } from '../is-text';
+import { Language, resolveLanguage } from '../language/language';
 import type { AuthUserContext } from '../auth.guard';
 import { AcceptOrgInvitationInput } from '../dto/accept-org-invitation.input';
 import { CreateFirstSchoolInput } from '../dto/create-first-school.input';
@@ -46,6 +47,7 @@ const STATE_MESSAGES = {
 export interface OrgInvitationPreview {
   state: OrgInvitationState;
   organizationName: string;
+  organizationLanguage: Language;
   /** Invitee details are only returned while the link is usable. */
   firstName?: string;
   lastName?: string;
@@ -122,7 +124,12 @@ export class OrgOnboardingService {
   async preview(token: string): Promise<OrgInvitationPreview> {
     const invitation = await this.findByToken(token);
     const state = orgInvitationState(invitation);
-    const base = { state, organizationName: invitation.organization.name };
+    const base = {
+      state,
+      organizationName: invitation.organization.name,
+      // LOC-001-S05: the accept page shows it to a device with no choice of its own (BR-LOC-001.3).
+      organizationLanguage: resolveLanguage(null, invitation.organization.defaultLanguage),
+    };
     if (state !== 'VALID') return base;
     return {
       ...base,
@@ -179,6 +186,7 @@ export class OrgOnboardingService {
           password: hashedPassword,
           color: `hsl(${Math.floor(Math.random() * 360)}, 70%, 80%)`,
           emailVerified: true, // BR .12: the link proved ownership of the address.
+          ...(input.language && { language: input.language }),
           roleId: role.id,
           organizationId: invitation.organizationId,
           onboardingStep: OnboardingStep.SCHOOL_SETUP,
@@ -243,7 +251,7 @@ export class OrgOnboardingService {
     const invitation = isText(token)
       ? await this.prisma.organizationInvitation.findUnique({
           where: { tokenHash: hashInvitationToken(token) },
-          include: { organization: { select: { name: true } } },
+          include: { organization: { select: { name: true, defaultLanguage: true } } },
         })
       : null;
     if (!invitation) {

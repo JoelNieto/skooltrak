@@ -7,6 +7,7 @@ import { email, form, FormField, minLength, required, validate } from '@angular/
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import Auth from './auth';
 import { apiErrorMessage } from '../core/api-error-message';
+import { DeviceLanguage } from '../core/device-language';
 import { INVITATION_LINK_FAILED, INVITATION_LINK_LIMITED } from './invitation-link-messages';
 
 @Component({
@@ -324,6 +325,7 @@ export default class Register {
   private route = inject(ActivatedRoute);
   private toasts = inject(Toast);
   private auth = inject(Auth);
+  private device = inject(DeviceLanguage);
 
   public step = signal<'email' | 'check-inbox' | 'validating' | 'register' | 'error' | 'pending-invitation'>('email');
   public loading = signal(false);
@@ -520,6 +522,7 @@ export default class Register {
     this.loading.set(true);
 
     const { firstName, lastName, password } = this.registerModel();
+    const language = this.device.choice();
 
     this.http
       .post<{ accessToken: string }>('/api/v1/auth/sign-up', {
@@ -528,6 +531,7 @@ export default class Register {
         firstName,
         lastName,
         password,
+        ...(language && { language }),
       })
       .subscribe({
         next: async (res) => {

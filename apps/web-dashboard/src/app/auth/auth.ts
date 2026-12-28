@@ -5,6 +5,7 @@ import { computed, effect, inject, Injector, linkedSignal, PLATFORM_ID, Service,
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { apiErrorMessage } from '../core/api-error-message';
+import { DeviceLanguage } from '../core/device-language';
 import { I18n } from '../core/i18n/i18n';
 import { authClient } from './auth-client';
 import { betterAuthErrorKey } from './better-auth-error';
@@ -230,7 +231,7 @@ export default class Auth {
       if (accessToken) {
         this.token.set(accessToken);
         this.isSigning.set(false);
-        this.#toasts.showSuccess('Bienvenido de nuevo');
+        this.#toasts.showSuccess(this.#injector.get(I18n).t('signIn.welcome'));
         void this.redeemPendingChildConnect();
         this.router.navigate(['/home']);
         return true;
@@ -249,8 +250,9 @@ export default class Auth {
   /** Only a 401 says the credentials are wrong; otherwise the API was not reached, or something else failed. */
   #signInFallback(error: unknown): string {
     const { status } = error as HttpErrorResponse;
-    if (status === 401) return 'Credenciales inválidas';
-    return this.#injector.get(I18n).t(status === 0 ? 'signIn.offline' : 'signIn.failed');
+    const { t } = this.#injector.get(I18n);
+    if (status === 401) return t('signIn.invalidCredentials');
+    return t(status === 0 ? 'signIn.offline' : 'signIn.failed');
   }
 
   public hasPermission(permission: string) {
@@ -307,10 +309,12 @@ export default class Auth {
 
   public async resetPassword(token: string, newPassword: string): Promise<string | null> {
     try {
+      const language = this.#injector.get(DeviceLanguage).choice();
       const result = await firstValueFrom(
         this.http.post<{ accessToken: string }>(
           '/api/v1/auth/reset-password',
-          { token, newPassword },
+          // LOC-001-S05: only a choice made with the switch is sent; the API saves it on a new account.
+          { token, newPassword, ...(language && { language }) },
           { withCredentials: true },
         ),
       );

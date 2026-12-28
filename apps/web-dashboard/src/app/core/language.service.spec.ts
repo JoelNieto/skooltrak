@@ -1,15 +1,19 @@
 import { Toast } from '#/ui';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
+import { signal, TransferState } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import Auth from '../auth/auth';
+import { DeviceLanguage, LANGUAGE_COOKIE } from './device-language';
 import { I18n, provideI18n } from './i18n/i18n';
-import { LANGUAGE_STORAGE_KEY, LanguageService, UserLanguage } from './language.service';
+import { LANGUAGE_STORAGE_KEY, LanguageService, SERVER_LANGUAGE, UserLanguage } from './language.service';
 
 const URL = '/api/v1/auth/me/language';
 const spanish: UserLanguage = { language: null, organizationLanguage: 'es', effectiveLanguage: 'es' };
 const english: UserLanguage = { language: 'en', organizationLanguage: 'es', effectiveLanguage: 'en' };
+
+const clearCookie = () => (document.cookie = `${LANGUAGE_COOKIE}=; Path=/; Max-Age=0`);
+const noOrganization: UserLanguage = { language: null, organizationLanguage: null, effectiveLanguage: 'es' };
 
 describe('LanguageService (LOC-001-S01)', () => {
   const authenticated = signal(true);
@@ -51,6 +55,8 @@ describe('LanguageService (LOC-001-S01)', () => {
 
   beforeEach(() => {
     localStorage.clear();
+    clearCookie();
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['es-PA']);
     authenticated.set(true);
     user.set(spanish);
     document.documentElement.lang = 'es';
@@ -59,6 +65,7 @@ describe('LanguageService (LOC-001-S01)', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     localStorage.clear();
+    clearCookie();
   });
 
   it('shows the language /auth/me answers and remembers it', async () => {
@@ -177,7 +184,7 @@ describe('LanguageService (LOC-001-S01)', () => {
     expect(toasts.showError).not.toHaveBeenCalled();
   });
 
-  it('goes back to Spanish on sign-out and forgets the language', async () => {
+  it('goes back to the signed-out language on sign-out and forgets the saved one', async () => {
     user.set(english);
     create();
     await settle();
@@ -203,4 +210,90 @@ describe('LanguageService (LOC-001-S01)', () => {
 
     expect(i18n.language()).toBe('en');
   });
+
+  describe('signed out and signing in (LOC-001-S05)', () => {
+    const englishBrowser = () => vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-US', 'en']);
+
+    const signedOut = () => {
+      authenticated.set(false);
+      user.set(null);
+    };
+
+    it('follows the browser when signed out', async () => {
+      englishBrowser();
+      signedOut();
+      create();
+      await settle();
+
+      expect(i18n.language()).toBe('en');
+      expect(document.documentElement.lang).toBe('en');
+    });
+
+    it('keeps the language on screen until the account is known', async () => {
+      englishBrowser();
+      signedOut();
+      create();
+      await settle();
+
+      authenticated.set(true);
+      await settle();
+      expect(i18n.language()).toBe('en');
+
+      user.set(english);
+      await settle();
+      expect(i18n.language()).toBe('en');
+    });
+
+    it("@BR-LOC-001.2 shows the organization's default after signing in, whatever the switch said", async () => {
+      signedOut();
+      create();
+      TestBed.inject(DeviceLanguage).choose('en');
+      await settle();
+      expect(i18n.language()).toBe('en');
+
+      authenticated.set(true);
+      user.set(spanish);
+      await settle();
+      expect(i18n.language()).toBe('es');
+    });
+
+    it('@BR-LOC-001.2 follows the signed-out rule with no choice and no organization', async () => {
+      englishBrowser();
+      user.set(noOrganization);
+      create();
+      await settle();
+
+      expect(i18n.language()).toBe('en');
+      expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('en');
+    });
+
+    it('keeps the own choice without an organization', async () => {
+      englishBrowser();
+      user.set({ language: 'es', organizationLanguage: null, effectiveLanguage: 'es' });
+      create();
+      await settle();
+
+      expect(i18n.language()).toBe('es');
+    });
+
+    it('starts in the language the server rendered, until the switch is used', async () => {
+      signedOut();
+      TestBed.configureTestingModule({
+        providers: [{ provide: TransferState, useFactory: () => transferred('en') }],
+      });
+      create();
+      await service.ready();
+      expect(i18n.language()).toBe('en');
+
+      TestBed.inject(DeviceLanguage).choose('es');
+      await settle();
+      expect(i18n.language()).toBe('es');
+    });
+  });
 });
+
+function transferred(language: 'es' | 'en'): TransferState {
+  const state = new TransferState();
+  state.set(SERVER_LANGUAGE, language);
+  return state;
+}

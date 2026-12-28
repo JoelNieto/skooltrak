@@ -2,42 +2,49 @@ import { Alert, BrandLogo, Button, Icon, Loader, Toast, UiField, UiInput } from 
 import { Component, inject, signal } from '@angular/core';
 import { email, form, FormField, minLength, required } from '@angular/forms/signals';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { I18n } from '../core/i18n/i18n';
 import Auth from './auth';
+import { LanguageSwitch } from './language-switch';
 import { LoginHero } from './login-hero';
 
 @Component({
   selector: 'app-login',
-  imports: [Alert, BrandLogo, Button, FormField, Loader, LoginHero, RouterLink, UiField, UiInput, Icon],
+  imports: [Alert, BrandLogo, Button, FormField, Loader, LoginHero, LanguageSwitch, RouterLink, UiField, UiInput, Icon],
   template: `
     <div class="login">
-      @defer {
-        <div class="shell">
-          <header class="top enter" style="--d: 0s">
-            <ui-brand-logo class="brand" />
+      <div class="shell">
+        <header class="top enter" style="--d: 0s">
+          <ui-brand-logo class="brand" />
+          <div class="top-actions">
+            <app-language-switch />
             <a routerLink="/register" class="top-cta">
-              <span class="top-cta-hint">¿Nuevo en Skooltrak?</span>
-              Crear cuenta
+              <span class="top-cta-hint">{{ t('login.newToSkooltrak') }}</span>
+              {{ t('auth.createAccount') }}
             </a>
-          </header>
+          </div>
+        </header>
 
-          <main class="main">
-            <app-login-hero />
+        <main class="main">
+          <app-login-hero />
 
-            <section class="panel-wrap enter" style="--d: 0.2s">
-              <div class="panel">
-                <p class="eyebrow"><span class="eyebrow-dot"></span>Acceso seguro</p>
-                <h2 class="panel-title">Bienvenido de nuevo</h2>
-                <p class="panel-sub">Inicia sesión para continuar en tu cuenta.</p>
+          <section class="panel-wrap enter" style="--d: 0.2s">
+            <div class="panel">
+              <p class="eyebrow"><span class="eyebrow-dot"></span>{{ t('login.secureAccess') }}</p>
+              <h2 class="panel-title">{{ t('login.welcomeBack') }}</h2>
+              <p class="panel-sub">{{ t('login.subtitle') }}</p>
 
-                @if (passwordResetSuccess()) {
-                  <div uiAlert tone="success" class="mt-6">
-                    <ui-icon name="circle-check" />
-                    <span>Tu contraseña ha sido actualizada. Ya puedes iniciar sesión.</span>
-                  </div>
-                }
+              @if (passwordResetSuccess()) {
+                <div uiAlert tone="success" class="mt-6">
+                  <ui-icon name="circle-check" />
+                  <span>{{ t('login.passwordUpdated') }}</span>
+                </div>
+              }
 
+              <!-- Only the form waits for the browser: the rest of the page comes from the server, and what is typed
+                     can't be lost to a late hydration. -->
+              @defer {
                 <form class="form" novalidate (submit)="onSubmit($event)">
-                  <ui-field label="Correo electrónico" [field]="form.email">
+                  <ui-field [label]="t('auth.email')" [field]="form.email">
                     <div class="control">
                       <svg class="ico control-ico" viewBox="0 0 24 24" aria-hidden="true">
                         <rect x="3" y="5" width="18" height="14" rx="2.5" />
@@ -48,7 +55,7 @@ import { LoginHero } from './login-hero';
                         size="lg"
                         type="email"
                         autocomplete="email"
-                        placeholder="tu@correo.com"
+                        [placeholder]="t('auth.emailPlaceholder')"
                         class="control-input"
                         [formField]="form.email"
                       />
@@ -56,7 +63,7 @@ import { LoginHero } from './login-hero';
                   </ui-field>
 
                   <div class="password">
-                    <ui-field label="Contraseña" [field]="form.password">
+                    <ui-field [label]="t('auth.password')" [field]="form.password">
                       <div class="control">
                         <svg class="ico control-ico" viewBox="0 0 24 24" aria-hidden="true">
                           <rect x="4" y="11" width="16" height="10" rx="2.5" />
@@ -77,7 +84,7 @@ import { LoginHero } from './login-hero';
                           iconOnly
                           type="button"
                           class="eye"
-                          [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                          [attr.aria-label]="t(showPassword() ? 'auth.hidePassword' : 'auth.showPassword')"
                           [attr.aria-pressed]="showPassword()"
                           (click)="showPassword.set(!showPassword())"
                         >
@@ -98,59 +105,64 @@ import { LoginHero } from './login-hero';
                         </button>
                       </div>
                     </ui-field>
-                    <a routerLink="/forgot-password" class="lg-link forgot">¿Olvidaste tu contraseña?</a>
+                    <a routerLink="/forgot-password" class="lg-link forgot">{{ t('login.forgotPassword') }}</a>
                   </div>
 
                   <button uiButton variant="primary" size="lg" type="submit" class="cta w-full" [loading]="loading()">
                     @if (loading()) {
-                      Verificando…
+                      {{ t('login.verifying') }}
                     } @else {
-                      Iniciar sesión
+                      {{ t('auth.signIn') }}
                       <svg class="ico arrow" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M5 12h14M13 6l6 6-6 6" />
                       </svg>
                     }
                   </button>
 
-                  <div class="or-divider">o</div>
+                  <div class="or-divider">{{ t('login.or') }}</div>
 
                   <a uiButton size="lg" routerLink="/auth/magic-link" class="alt w-full">
                     <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M3 11.5 21 4l-7.5 18-2.7-7.8L3 11.5Z" />
                       <path d="m10.8 14.2 4.4-4.4" />
                     </svg>
-                    Acceso sin contraseña
+                    {{ t('login.passwordless') }}
                   </a>
                 </form>
-
-                <p class="signup">
-                  ¿No tienes cuenta?
-                  <a routerLink="/register" class="lg-link"
-                    >Regístrate aquí
-                    <svg class="ico arrow" viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M5 12h14M13 6l6 6-6 6" />
-                    </svg>
-                  </a>
-                </p>
-
-                <div class="panel-foot">
-                  <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3Z" />
-                    <path d="m9 12 2 2 4-4" />
-                  </svg>
-                  Conexión cifrada · Sesión protegida
+              } @placeholder {
+                <div class="form form-loading">
+                  <lib-loader />
                 </div>
-              </div>
-            </section>
-          </main>
+              } @error {
+                <div uiAlert tone="danger" class="mt-6">
+                  <ui-icon name="circle-alert" />
+                  <span>{{ t('login.formFailed') }}</span>
+                </div>
+              }
 
-          <footer class="foot enter" style="--d: 0.45s">© 2026 Skooltrak. Todos los derechos reservados.</footer>
-        </div>
-      } @placeholder {
-        <lib-loader />
-      } @error {
-        <div>Error loading login</div>
-      }
+              <p class="signup">
+                {{ t('login.noAccount') }}
+                <a routerLink="/register" class="lg-link"
+                  >{{ t('login.signUpHere') }}
+                  <svg class="ico arrow" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 12h14M13 6l6 6-6 6" />
+                  </svg>
+                </a>
+              </p>
+
+              <div class="panel-foot">
+                <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3Z" />
+                  <path d="m9 12 2 2 4-4" />
+                </svg>
+                {{ t('login.secureSession') }}
+              </div>
+            </div>
+          </section>
+        </main>
+
+        <footer class="foot enter" style="--d: 0.45s">© 2026 Skooltrak. {{ t('auth.allRightsReserved') }}</footer>
+      </div>
     </div>
   `,
   styles: `
@@ -190,6 +202,11 @@ import { LoginHero } from './login-hero';
     }
     .brand {
       height: 2.25rem;
+    }
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
     }
     .top-cta {
       display: inline-flex;
@@ -268,6 +285,12 @@ import { LoginHero } from './login-hero';
       flex-direction: column;
       gap: 1.125rem;
       margin-top: 1.75rem;
+    }
+    /* Holds the form's place, so the card doesn't grow when it arrives. */
+    .form-loading {
+      min-height: 21rem;
+      align-items: center;
+      justify-content: center;
     }
 
     /* uiInput plus a leading icon */
@@ -433,6 +456,21 @@ import { LoginHero } from './login-hero';
       .top-cta-hint {
         display: none;
       }
+      /* The logo, the language switch and the sign-up link share 390px. */
+      .top {
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      .brand {
+        height: 1.375rem;
+      }
+      .top-actions {
+        gap: 0.5rem;
+        margin-inline-start: auto;
+      }
+      .top-cta {
+        padding: 0 0.75rem;
+      }
       .main {
         gap: 1.375rem;
         padding: 1.75rem 0 1.25rem;
@@ -453,6 +491,7 @@ export default class Login {
   private auth = inject(Auth);
   private route = inject(ActivatedRoute);
   private toasts = inject(Toast);
+  protected readonly t = inject(I18n).t;
 
   private loginModel = signal({
     email: '',
@@ -460,10 +499,10 @@ export default class Login {
   });
 
   public form = form(this.loginModel, (schemaPath) => {
-    required(schemaPath.email, { message: 'El correo electrónico es requerido' });
-    required(schemaPath.password, { message: 'La contraseña es requerida' });
-    email(schemaPath.email, { message: 'El correo electrónico no es válido' });
-    minLength(schemaPath.password, 6, { message: 'La contraseña debe tener al menos 6 caracteres' });
+    required(schemaPath.email, { message: () => this.t('auth.emailRequired') });
+    required(schemaPath.password, { message: () => this.t('auth.passwordRequired') });
+    email(schemaPath.email, { message: () => this.t('auth.emailInvalid') });
+    minLength(schemaPath.password, 6, { message: () => this.t('login.passwordTooShort') });
   });
 
   public loading = signal(false);
@@ -484,7 +523,7 @@ export default class Login {
     if (this.form().invalid()) {
       this.form.email().markAsTouched();
       this.form.password().markAsTouched();
-      this.toasts.showError('Llenar todos los campos');
+      this.toasts.showError(this.t('login.fillAllFields'));
       return;
     }
     const { email, password } = this.form().value();

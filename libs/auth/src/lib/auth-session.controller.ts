@@ -72,6 +72,7 @@ export class AuthSessionController {
       (cookieHeader) => {
         res.setHeader('set-cookie', cookieHeader);
       },
+      body.language,
     );
     return { accessToken };
   }

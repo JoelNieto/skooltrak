@@ -7,6 +7,8 @@ export const serverRoutes: ServerRoute[] = [
   {
     path: 'login',
     renderMode: RenderMode.Server,
+    // LOC-001-S05: the page's language depends on these two headers, so no one else may reuse the answer.
+    headers: { Vary: 'Accept-Language, Cookie', 'Cache-Control': 'private, no-store' },
   },
   {
     path: '',

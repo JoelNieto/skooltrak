@@ -5,8 +5,10 @@
  * REST API for dashboard, shell, and store clients
  * OpenAPI spec version: 1.0
  */
+import type { ResetPasswordInputLanguage } from './resetPasswordInputLanguage';
 
 export interface ResetPasswordInput {
   token: string;
   newPassword: string;
+  language?: ResetPasswordInputLanguage;
 }

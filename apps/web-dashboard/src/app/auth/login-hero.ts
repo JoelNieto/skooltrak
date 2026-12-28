@@ -1,16 +1,24 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
+import { I18n, TranslationKey } from '../core/i18n/i18n';
 
 /** Decorative activity lines for the log (aria-hidden; not real data). */
-const LOG_LINES = [
-  { key: 'asistencia.sync', scope: 'grupo 7°A', status: 'ok' },
-  { key: 'calificaciones.push', scope: 'Matemáticas', status: 'ok' },
-  { key: 'mensajes.enviar', scope: 'familias', status: 'entregado' },
-  { key: 'horario.update', scope: 'lunes', status: 'ok' },
-  { key: 'tareas.publicar', scope: 'Ciencias', status: 'ok' },
-  { key: 'reportes.generar', scope: 'periodo', status: 'listo' },
+const LOG_LINES: { key: TranslationKey; scope: TranslationKey; status: TranslationKey }[] = [
+  { key: 'loginHero.logAttendance', scope: 'loginHero.logGroup', status: 'loginHero.logOk' },
+  { key: 'loginHero.logGrades', scope: 'loginHero.logMath', status: 'loginHero.logOk' },
+  { key: 'loginHero.logMessages', scope: 'loginHero.logFamilies', status: 'loginHero.logDelivered' },
+  { key: 'loginHero.logSchedule', scope: 'loginHero.logMonday', status: 'loginHero.logOk' },
+  { key: 'loginHero.logAssignments', scope: 'loginHero.logScience', status: 'loginHero.logOk' },
+  { key: 'loginHero.logReports', scope: 'loginHero.logTerm', status: 'loginHero.logReady' },
 ];
 
-const MODULES = ['Asistencia', 'Calificaciones', 'Mensajes', 'Horarios', 'Tareas', 'Reportes'];
+const MODULES: TranslationKey[] = [
+  'loginHero.attendance',
+  'loginHero.grades',
+  'loginHero.messages',
+  'loginHero.schedules',
+  'loginHero.assignments',
+  'loginHero.reports',
+];
 
 /**
  * The login page's hero: headline, the brand's track motif (desktop), a scrolling activity log
@@ -24,19 +32,19 @@ const MODULES = ['Asistencia', 'Calificaciones', 'Mensajes', 'Horarios', 'Tareas
 @Component({
   selector: 'app-login-hero',
   template: `
-    <p class="hero-eyebrow hero-in" style="--d: 0.06s"><span class="hero-dot"></span>Plataforma escolar inteligente</p>
+    <p class="hero-eyebrow hero-in" style="--d: 0.06s"><span class="hero-dot"></span>{{ t('loginHero.eyebrow') }}</p>
     <h1 class="hero-h1 hero-in" style="--d: 0.14s">
-      Tu escuela, conectada <span class="hero-accent">en tiempo real</span
+      {{ t('loginHero.headline') }} <span class="hero-accent">{{ t('loginHero.headlineAccent') }}</span
       ><span class="hero-caret" aria-hidden="true"></span>
     </h1>
     <p class="hero-sub hero-in" style="--d: 0.22s">
-      Calificaciones, asistencia y comunicación en un solo lugar para docentes, estudiantes y familias.
+      {{ t('loginHero.summary') }}
     </p>
 
     <div class="track hero-in" style="--d: 0.3s" aria-hidden="true">
       @for (lane of lanes; track lane.label) {
         <div class="lane" [class.lane-ink]="lane.ink" [style.width.%]="lane.width" [style.margin-left.%]="lane.offset">
-          {{ lane.label }}
+          {{ t(lane.label) }}
         </div>
       }
       <span class="runner"></span>
@@ -46,9 +54,9 @@ const MODULES = ['Asistencia', 'Calificaciones', 'Mensajes', 'Horarios', 'Tareas
       <div class="log-track">
         @for (row of logRows; track $index) {
           <div class="log-row">
-            <span>›</span><span class="log-key">{{ row.key }}</span
-            ><span>{{ row.scope }}</span
-            ><span class="log-ok">{{ row.status }}</span>
+            <span>›</span><span class="log-key">{{ t(row.key) }}</span
+            ><span>{{ t(row.scope) }}</span
+            ><span class="log-ok">{{ t(row.status) }}</span>
           </div>
         }
       </div>
@@ -57,7 +65,7 @@ const MODULES = ['Asistencia', 'Calificaciones', 'Mensajes', 'Horarios', 'Tareas
     <div class="marquee hero-in" style="--d: 0.26s" aria-hidden="true">
       <div class="marquee-track">
         @for (module of modules; track $index) {
-          <span class="chip"><span class="dot"></span>{{ module }}</span>
+          <span class="chip"><span class="dot"></span>{{ t(module) }}</span>
         }
       </div>
     </div>
@@ -279,10 +287,11 @@ const MODULES = ['Asistencia', 'Calificaciones', 'Mensajes', 'Horarios', 'Tareas
   `,
 })
 export class LoginHero {
-  protected readonly lanes = [
-    { label: 'Asistencia', width: 92, offset: 0, ink: false },
-    { label: 'Calificaciones', width: 76, offset: 12, ink: true },
-    { label: 'Mensajes', width: 60, offset: 4, ink: false },
+  protected readonly t = inject(I18n).t;
+  protected readonly lanes: { label: TranslationKey; width: number; offset: number; ink: boolean }[] = [
+    { label: 'loginHero.attendance', width: 92, offset: 0, ink: false },
+    { label: 'loginHero.grades', width: 76, offset: 12, ink: true },
+    { label: 'loginHero.messages', width: 60, offset: 4, ink: false },
   ];
   // Doubled so the scrolling animations loop without a jump.
   protected readonly logRows = [...LOG_LINES, ...LOG_LINES];

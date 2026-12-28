@@ -7,6 +7,7 @@
  */
 
 export * from './acceptOrgInvitationInput';
+export * from './acceptOrgInvitationInputLanguage';
 export * from './addInboxHandlerInput';
 export * from './addStoreManagerInput';
 export * from './addToCartInput';
@@ -209,6 +210,7 @@ export * from './reopenPeriodInput';
 export * from './reportDirectInput';
 export * from './requestJoinSchoolInput';
 export * from './resetPasswordInput';
+export * from './resetPasswordInputLanguage';
 export * from './resolveDirectReportInput';
 export * from './reviewSubmissionInput';
 export * from './rosterAddInput';
@@ -226,6 +228,7 @@ export * from './setPhotoInput';
 export * from './setStoreEnabledInput';
 export * from './shareFileInput';
 export * from './signUpInput';
+export * from './signUpInputLanguage';
 export * from './slugAvailability';
 export * from './startDirectInput';
 export * from './startInboxInput';

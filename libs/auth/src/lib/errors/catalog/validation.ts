@@ -45,4 +45,5 @@ export const VALIDATION_ERRORS = {
   shortNameTooLong: { es: 'Máximo 10 caracteres', en: 'At most 10 characters' },
   emailInvalid: { es: 'Correo electrónico inválido', en: 'Invalid email address' },
   languageInvalid: { es: 'El idioma debe ser es, en o null', en: 'The language must be es, en or null' },
+  languageUnsupported: { es: 'El idioma debe ser es o en', en: 'The language must be es or en' },
 } satisfies ErrorNamespace;

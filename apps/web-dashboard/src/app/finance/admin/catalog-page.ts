@@ -150,7 +150,7 @@ import { FinanceRefresh } from './finance-shell';
               }
             </select>
           </label>
-          <button uiButton variant="secondary" size="sm" [disabled]="!targets.hasValue()" (click)="assign()">
+          <button uiButton variant="secondary" size="sm" [disabled]="!targets.hasValue() || !itemList.rows()" (click)="assign()">
             <ui-icon name="plus" /> Asignar
           </button>
           <a uiButton variant="primary" size="sm" routerLink="/financial-module/charges/generate" [queryParams]="{ year: year() }">
@@ -254,6 +254,9 @@ export default class CatalogPage {
     return schoolId ? { url: '/api/v1/finance/fee-targets', params: { schoolId } } : undefined;
   });
 
+  /** `targets.value()` throws once its request has failed. */
+  private readonly loadedTargets = computed(() => (this.targets.hasValue() ? this.targets.value() : undefined));
+
   protected readonly assignments = httpResource<FeeAssignment[]>(() => {
     const schoolId = this.store.currentSchoolId();
     const year = this.year();
@@ -268,18 +271,18 @@ export default class CatalogPage {
     sort: { feeItem: (a) => a.feeItem.name, target: (a) => this.targetLabel(a), amount: (a) => a.amount },
   });
 
-  protected readonly years = computed(() => yearOptions(this.targets.value()?.currentYear ?? new Date().getFullYear()));
+  protected readonly years = computed(() => yearOptions(this.loadedTargets()?.currentYear ?? new Date().getFullYear()));
 
   constructor() {
     // Start on the school's current year.
     effect(() => {
-      const current = this.targets.value()?.currentYear;
+      const current = this.loadedTargets()?.currentYear;
       if (current != null) untracked(() => this.year() == null && this.year.set(current));
     });
   }
 
   protected fmt(amount: number) {
-    return this.formats.current().money(amount, this.items.value()?.currencyCode);
+    return this.formats.current().money(amount, this.itemList.rows()?.currencyCode);
   }
 
   protected targetLabel(a: FeeAssignment): string {
@@ -293,11 +296,13 @@ export default class CatalogPage {
   }
 
   protected assign() {
-    const targets = this.targets.value();
+    const targets = this.loadedTargets();
+    // The last loaded concepts: `items.value()` is empty while they reload after a write.
+    const items = this.itemList.rows()?.items;
     const year = this.year();
-    if (!targets || year == null) return;
+    if (!targets || !items || year == null) return;
     this.modal
-      .open(FeeAssignmentForm, { title: 'Asignar concepto', size: 'medium', data: { year, items: this.items.value()?.items ?? [], targets } })
+      .open(FeeAssignmentForm, { title: 'Asignar concepto', size: 'medium', data: { year, items, targets } })
       .closed.subscribe(() => this.refresh.bump());
   }
 

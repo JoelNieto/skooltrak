@@ -11,6 +11,7 @@ import * as bcrypt from 'bcrypt';
 import { randomBytes, randomUUID } from 'crypto';
 import * as jwt from 'jsonwebtoken';
 import { auth, verifyMagicLinkInternally } from './better-auth';
+import { isText } from './is-text';
 import { OnboardingStep, assertTransition } from './onboarding-step';
 import { createOrgAdminRole } from './organizations/org-admin-role';
 import type { Prisma } from '@generated/prisma';
@@ -258,6 +259,10 @@ export class AuthService {
    * Validate that a verification token is valid and not expired.
    */
   async validateEmailToken(token: string, email: string): Promise<boolean> {
+    if (!isText(token) || !isText(email)) {
+      throw new Error('Enlace de verificación inválido');
+    }
+
     const verification = await this.prisma.verification.findFirst({
       where: {
         identifier: `signup:${email}`,
@@ -502,6 +507,10 @@ export class AuthService {
   async signUp(input: SignUpInput) {
     const { token, email, firstName, lastName, password } = input;
 
+    if (!isText(token) || !isText(email)) {
+      throw new Error('Enlace de verificación inválido');
+    }
+
     // Validate the verification token
     const verification = await this.prisma.verification.findFirst({
       where: {
@@ -685,7 +694,7 @@ export class AuthService {
       return this.linkChildByCode(userId, { enrollmentCode: input.enrollmentCode }, { ip });
     }
 
-    if (!schoolId) {
+    if (!isText(schoolId)) {
       throw new Error('schoolId es requerido para este tipo de solicitud');
     }
 
@@ -740,7 +749,7 @@ export class AuthService {
     orgId: string,
     documentId?: string,
   ) {
-    if (!documentId) {
+    if (!isText(documentId)) {
       throw new Error('El documento de identidad es requerido para estudiantes');
     }
 
@@ -837,7 +846,7 @@ export class AuthService {
    * No admin approval required.
    */
   async linkChildByCode(userId: string, input: LinkChildInput, opts?: { ip?: string }) {
-    const enrollmentCode = input.enrollmentCode?.trim().toUpperCase();
+    const enrollmentCode = isText(input.enrollmentCode) ? input.enrollmentCode.trim().toUpperCase() : '';
     if (!enrollmentCode) {
       throw new Error('El código de matrícula es requerido');
     }
@@ -1139,6 +1148,8 @@ export class AuthService {
   // ==========================================
 
   async approveJoinRequest(requestId: string, approve: boolean, adminUserId: string) {
+    if (!isText(requestId)) throw new Error('Solicitud no encontrada');
+
     const joinRequest = await this.prisma.joinRequest.findUnique({
       where: { id: requestId },
       include: {
@@ -1514,23 +1525,22 @@ export class AuthService {
     newPassword: string,
     onSetCookie: (setCookieHeader: string) => void,
   ): Promise<{ accessToken: string }> {
+    if (!isText(token)) {
+      throw new UnauthorizedException('Token inválido o expirado');
+    }
+
+    // A row found by its value counts only as a set-password row, filed under a user's email.
     let verification = await this.prisma.verification.findFirst({
       where: { value: token },
     });
+    let user = verification
+      ? await this.prisma.user.findUnique({ where: { email: verification.identifier } })
+      : null;
 
-    let userEmail: string | null = null;
-    let userId: string | null = null;
-
-    if (verification) {
-      userEmail = verification.identifier;
-    } else {
+    if (!user) {
       verification = await this.prisma.verification.findFirst({
         where: { identifier: `reset-password:${token}` },
       });
-
-      if (verification) {
-        userId = verification.value;
-      }
     }
 
     if (!verification) {
@@ -1542,12 +1552,8 @@ export class AuthService {
       throw new UnauthorizedException('Token inválido o expirado');
     }
 
-    let user;
-    if (userEmail) {
-      user = await this.prisma.user.findUnique({ where: { email: userEmail } });
-    } else if (userId) {
-      user = await this.prisma.user.findUnique({ where: { id: userId } });
-    }
+    // A `reset-password:` row holds the user's id as its value.
+    user ??= await this.prisma.user.findUnique({ where: { id: verification.value } });
 
     if (!user) {
       throw new NotFoundException('Usuario no encontrado');
@@ -1662,6 +1668,10 @@ export class AuthService {
   ): Promise<{ accessToken: string }> {
     const ip = opts?.ip ?? 'unknown';
 
+    if (!isText(token)) {
+      throw new UnauthorizedException('Enlace mágico inválido o expirado');
+    }
+
     const limit = this.authTokens.hitRateLimit(`magic-redeem:${ip}`);
     if (!limit.allowed) {
       throw new HttpException(
@@ -1765,6 +1775,8 @@ export class AuthService {
     organizationId: string,
     createdById: string,
   ): Promise<{ token: string; url: string }> {
+    if (!isText(studentId)) throw new NotFoundException('Estudiante no encontrado');
+
     const student = await this.prisma.student.findUnique({
       where: { id: studentId },
       include: { school: true },
@@ -1807,6 +1819,10 @@ export class AuthService {
     opts?: { ip?: string },
   ): Promise<{ status: string; studentId: string; organizationId: string; schoolId: string }> {
     const ip = opts?.ip ?? 'unknown';
+
+    if (!isText(token)) {
+      throw new UnauthorizedException('Código QR inválido o expirado');
+    }
 
     // Reject staff/students before consuming the single-use token, so a blocked
     // account cannot burn a token intended for a real parent.

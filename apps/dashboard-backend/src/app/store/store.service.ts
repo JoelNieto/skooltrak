@@ -77,6 +77,7 @@ import {
   ticketEventAt,
 } from './store-digital';
 import { randomUUID } from 'node:crypto';
+import { requireText } from '@/auth/pick-fields';
 
 const variantOrder = { sortOrder: 'asc' as const };
 
@@ -762,6 +763,7 @@ export class StoreService {
   }
 
   async clearCart(schoolId: string) {
+    requireText(schoolId, 'schoolId');
     await this.assertAvailable(schoolId);
     const userId = this.ctx.userId;
     await this.prisma.storeCartItem.deleteMany({

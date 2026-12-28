@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsOptional, ValidateIf } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, ValidateIf } from 'class-validator';
 
 /**
  * Join-request payload. The required fields depend on `requestedRole`:
@@ -10,15 +10,19 @@ import { IsNotEmpty, IsOptional, ValidateIf } from 'class-validator';
 export class RequestJoinSchoolInput {
   @IsOptional()
   @ValidateIf((o) => o.requestedRole !== 'PARENT')
+  @IsString()
   @IsNotEmpty()
   schoolId?: string;
 
+  @IsString()
   @IsNotEmpty()
   requestedRole: string;
 
   @IsOptional()
+  @IsString()
   documentId?: string;
 
   @IsOptional()
+  @IsString()
   enrollmentCode?: string;
 }

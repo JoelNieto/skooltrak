@@ -3,6 +3,9 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { CreatePermissionInput } from './dto/create-permission.input';
 import { UpdatePermissionInput } from './dto/update-permission.input';
+import { pickFields, requireText } from '../pick-fields';
+
+const PERMISSION_FIELDS = ['descriptiveId', 'description'] as const;
 
 @Injectable()
 export class PermissionsService {
@@ -10,7 +13,7 @@ export class PermissionsService {
 
   create(createPermissionInput: CreatePermissionInput) {
     return this.prisma.permission.create({
-      data: createPermissionInput,
+      data: pickFields(createPermissionInput, PERMISSION_FIELDS),
     });
   }
 
@@ -46,8 +49,8 @@ export class PermissionsService {
 
   update(id: string, updatePermissionInput: UpdatePermissionInput) {
     return this.prisma.permission.update({
-      where: { id },
-      data: updatePermissionInput,
+      where: { id: requireText(id, 'id') },
+      data: pickFields(updatePermissionInput, PERMISSION_FIELDS),
     });
   }
 

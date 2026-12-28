@@ -1,13 +1,34 @@
 import { FetchDataQueryDto, PaginatedResponseDto } from '@/api-contracts';
+import type { AuthUserContext } from '@/auth';
+import { pickFields, requireIds, requireText } from '@/auth/pick-fields';
 import { Prisma } from '@generated/prisma';
-import { Inject, Injectable, Scope } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException, Scope } from '@nestjs/common';
 import { REQUEST } from '@nestjs/core';
 import { Request } from 'express';
 import { FetchDataInput } from '../fetch-data.input';
 import { listOrderBy, ListSorts } from '../list-order';
+import { requireOrganization } from '../org-scope';
 import { PrismaService } from '../prisma.service';
 import { CreateParentInput } from './dto/create-parent.input';
 import { UpdateParentInput } from './dto/update-parent.input';
+
+export const PARENT_NOT_FOUND = 'Acudiente no encontrado';
+export const STUDENT_NOT_FOUND = 'Estudiante no encontrado';
+
+/** A parent's profile: the columns a request may set, by staff or by the parent. */
+const PARENT_FIELDS = [
+  'firstName',
+  'middleName',
+  'fatherName',
+  'motherName',
+  'documentId',
+  'phone',
+  'email',
+  'relationship',
+  'occupation',
+  'workPhone',
+  'address',
+] as const;
 
 /** The columns the directory sorts by (the table's uiSortHeader keys). */
 const PARENT_SORTS = {
@@ -62,17 +83,21 @@ export class ParentsService {
   ) {}
 
   async create(createParentInput: CreateParentInput) {
-    // A body never picks the household: a new guardian joins the household of the first student they are linked to (PPL-002 FR .9).
-    const { studentIds, householdId: _household, ...rest } = createParentInput as CreateParentInput & { householdId?: string | null };
-    const first = studentIds?.length
-      ? await this.prisma.student.findFirst({ where: { id: studentIds[0], organizationId: this.organizationId() }, select: { householdId: true } })
+    // The organization is the caller's. A body never picks the household: a new guardian joins the household
+    // of the first student they are linked to (PPL-002 FR .9).
+    const organizationId = requireOrganization(this.request.user as AuthUserContext | undefined);
+    const data = pickFields(createParentInput, PARENT_FIELDS);
+    const studentIds = await this.studentsInOrganization(createParentInput.studentIds ?? []);
+    const first = studentIds.length
+      ? await this.prisma.student.findFirst({ where: { id: studentIds[0], organizationId }, select: { householdId: true } })
       : null;
 
     return this.prisma.parent.create({
       data: {
-        ...rest,
+        ...data,
+        organizationId,
         householdId: first?.householdId,
-        students: studentIds?.length ? { connect: studentIds.map((id) => ({ id })) } : undefined,
+        students: studentIds.length ? { connect: studentIds.map((id) => ({ id })) } : undefined,
       },
       include: { students: true },
     });
@@ -134,32 +159,43 @@ export class ParentsService {
   }
 
   async update(id: string, updateParentInput: UpdateParentInput) {
-    // The household is changed through the student's link, never from a body (it could point at another organization's).
-    const { studentIds, householdId: _household, ...rest } = updateParentInput as UpdateParentInput & { householdId?: string | null };
-
-    // If studentIds is provided, update the relationship
-    if (studentIds !== undefined) {
-      return this.prisma.parent.update({
-        where: { id },
-        data: {
-          ...rest,
-          students: {
-            set: studentIds.map((studentId) => ({ id: studentId })),
-          },
-        },
-        include: { students: true },
-      });
-    }
+    // The household is changed through the student's link, never from a body.
+    const data = pickFields(updateParentInput, PARENT_FIELDS);
+    await this.assertParentInOrganization(id);
+    const { studentIds } = updateParentInput;
 
     return this.prisma.parent.update({
       where: { id },
-      data: rest,
+      data:
+        studentIds === undefined
+          ? data
+          : { ...data, students: { set: (await this.studentsInOrganization(studentIds)).map((s) => ({ id: s })) } },
       include: { students: true },
     });
   }
 
-  remove(id: string) {
+  async remove(id: string) {
+    await this.assertParentInOrganization(id);
     return this.prisma.parent.delete({ where: { id } });
+  }
+
+  /** 404 unless the parent is one of the caller's organization. */
+  private async assertParentInOrganization(id: string): Promise<void> {
+    const found = await this.prisma.parent.findFirst({
+      where: { id: requireText(id, 'id'), organizationId: this.organizationId() },
+      select: { id: true },
+    });
+    if (!found) throw new NotFoundException(PARENT_NOT_FOUND);
+  }
+
+  /** The ids sent, once each; 404 unless every one is a student of the caller's organization. */
+  private async studentsInOrganization(value: unknown): Promise<string[]> {
+    const ids = requireIds(value, 'studentIds');
+    if (ids.length) {
+      const found = await this.prisma.student.count({ where: { id: { in: ids }, organizationId: this.organizationId() } });
+      if (found !== ids.length) throw new NotFoundException(STUDENT_NOT_FOUND);
+    }
+    return ids;
   }
 
   /**
@@ -188,14 +224,13 @@ export class ParentsService {
    */
   async updateMyProfile(userId: string, parentId: string, data: Partial<UpdateParentInput>) {
     const parent = await this.prisma.parent.findFirstOrThrow({
-      where: { id: parentId, userId },
+      where: { id: requireText(parentId, 'id'), userId },
     });
-
-    const { studentIds, organizationId, userId: _u, id: _id, ...rest } = data as any;
 
     return this.prisma.parent.update({
       where: { id: parent.id },
-      data: rest,
+      // Only the profile's own fields are saved.
+      data: pickFields(data, PARENT_FIELDS),
       include: { students: true },
     });
   }

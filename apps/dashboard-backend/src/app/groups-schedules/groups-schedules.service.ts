@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma.service';
 import { describeTime, firstClash, isValidRange } from './schedule-conflicts';
 import { CreateGroupsScheduleInput } from './dto/create-groups-schedule.input';
 import { UpdateGroupsScheduleInput } from './dto/update-groups-schedule.input';
+import { pickFields, requireText } from '@/auth/pick-fields';
 export const INVALID_RANGE = 'La hora de fin debe ser posterior a la de inicio (formato HH:mm)';
 
 export interface ScheduleCandidate {
@@ -25,6 +26,19 @@ export interface TeacherBusySlot {
   teacherId: string;
   groupName: string;
 }
+
+/** The columns of a schedule slot a request may set. */
+const SLOT_FIELDS = [
+  'classGroupId',
+  'courseId',
+  'weekday',
+  'location',
+  'remote',
+  'remoteLink',
+  'startTime',
+  'endTime',
+  'recess',
+] as const;
 
 @Injectable()
 export class GroupsSchedulesService {
@@ -114,7 +128,7 @@ export class GroupsSchedulesService {
   }
   create(createGroupsScheduleInput: CreateGroupsScheduleInput) {
     return this.prisma.classGroupWeeklySchedule.create({
-      data: createGroupsScheduleInput,
+      data: pickFields(createGroupsScheduleInput, SLOT_FIELDS),
       include: { classGroup: true, course: true },
     });
   }
@@ -177,8 +191,8 @@ export class GroupsSchedulesService {
 
   update(id: string, updateGroupsScheduleInput: UpdateGroupsScheduleInput) {
     return this.prisma.classGroupWeeklySchedule.update({
-      where: { id },
-      data: updateGroupsScheduleInput,
+      where: { id: requireText(id, 'id') },
+      data: pickFields(updateGroupsScheduleInput, SLOT_FIELDS),
     });
   }
 

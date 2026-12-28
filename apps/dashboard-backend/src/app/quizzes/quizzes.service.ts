@@ -2,18 +2,18 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { CreateQuizInput } from './dto/create-quiz.input';
 import { UpdateQuizInput } from './dto/update-quiz.input';
+import { pickFields, requireText } from '@/auth/pick-fields';
+
+/** What a request may set on a quiz, besides its questions; its organization never changes. */
+const QUIZ_FIELDS = ['title', 'details', 'courseId', 'teacherId'] as const;
 
 @Injectable()
 export class QuizzesService {
   constructor(private readonly prisma: PrismaService) {}
   create(createQuizInput: CreateQuizInput) {
-    const {
-      organizationId,
-      courseId,
-      teacherId,
-      questions = [],
-      ...rest
-    } = createQuizInput;
+    // `organizationId` is the course's (the controller sets it).
+    const { organizationId, courseId, teacherId, ...rest } = pickFields(createQuizInput, [...QUIZ_FIELDS, 'organizationId']);
+    const { questions = [] } = createQuizInput;
 
     const data = {
       ...rest,
@@ -50,16 +50,13 @@ export class QuizzesService {
   }
 
   update(id: string, updateQuizInput: UpdateQuizInput) {
-    const { organizationId, courseId, teacherId, questions, ...rest } =
-      updateQuizInput;
+    const { courseId, teacherId, ...rest } = pickFields(updateQuizInput, QUIZ_FIELDS);
+    const { questions } = updateQuizInput;
 
     const data: any = {
       ...rest,
     };
 
-    if (organizationId) {
-      data.organization = { connect: { id: organizationId } };
-    }
     if (courseId) {
       data.course = { connect: { id: courseId } };
     }
@@ -85,7 +82,7 @@ export class QuizzesService {
       };
     }
 
-    return this.prisma.quiz.update({ where: { id }, data });
+    return this.prisma.quiz.update({ where: { id: requireText(id, 'id') }, data });
   }
 
   remove(id: string) {

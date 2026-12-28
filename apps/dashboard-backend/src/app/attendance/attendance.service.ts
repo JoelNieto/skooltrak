@@ -18,6 +18,7 @@ import { notifyAttendance, notifyInBackground } from '../notifications/parent-no
 import { AttendanceFilterInput } from './dto/attendance-filter.input';
 import { CreateAttendanceSessionInput } from './dto/create-attendance-session.input';
 import { UpdateAttendanceRecordInput } from './dto/update-attendance-record.input';
+import { fieldInvalid, requireText } from '@/auth/pick-fields';
 
 export const ATTENDANCE_DENIED = 'No tienes acceso a la asistencia de este curso';
 export const STUDENT_ATTENDANCE_DENIED = 'No puedes ver la asistencia de este estudiante';
@@ -37,6 +38,12 @@ const ATTENDANCE_SORTS = {
   date: (d) => ({ date: d }),
   classGroup: (d) => [{ classGroup: { name: d } }, { date: 'desc' }],
 } satisfies ListSorts<Prisma.AttendanceSessionOrderByWithRelationInput>;
+
+/** The course is required; an empty class group means all of them. */
+function requireFilterIds({ courseId, classGroupId }: AttendanceFilterInput): void {
+  requireText(courseId, 'courseId');
+  if (classGroupId) requireText(classGroupId, 'classGroupId');
+}
 
 @Injectable({ scope: Scope.REQUEST })
 export class AttendanceService {
@@ -97,6 +104,10 @@ export class AttendanceService {
     const req = this.request;
     const { userId } = req.user as { userId: string };
 
+    requireText(input.courseId, 'courseId');
+    requireText(input.classGroupId, 'classGroupId');
+    if (!Array.isArray(input.records)) throw new BadRequestException(fieldInvalid('records'));
+    input.records.forEach((r) => requireText(r?.studentId, 'studentId'));
     const { organizationId } = await this.assertCourseStaff(input.courseId);
     const group = await this.prisma.classGroup.findFirst({
       where: { id: input.classGroupId, organizationId },
@@ -176,6 +187,7 @@ export class AttendanceService {
   }
 
   async findAll(filter: AttendanceFilterInput) {
+    requireFilterIds(filter);
     const { courseId, classGroupId, startDate, endDate, skip, take } = filter;
     await this.assertCourseStaff(courseId);
 
@@ -212,6 +224,7 @@ export class AttendanceService {
   }
 
   async count(filter: AttendanceFilterInput) {
+    requireFilterIds(filter);
     const { courseId, classGroupId, startDate, endDate } = filter;
     await this.assertCourseStaff(courseId);
 
@@ -251,7 +264,7 @@ export class AttendanceService {
   async updateRecord(input: UpdateAttendanceRecordInput) {
     // Get the session to validate teacher access
     const record = await this.prisma.attendanceRecord.findUnique({
-      where: { id: input.id },
+      where: { id: requireText(input.id, 'id') },
       include: { attendanceSession: true },
     });
 
@@ -274,10 +287,11 @@ export class AttendanceService {
   }
 
   async updateManyRecords(records: UpdateAttendanceRecordInput[]) {
+    if (!Array.isArray(records)) throw new BadRequestException(fieldInvalid('inputs'));
     if (records.length === 0) return [];
 
     // Every record must exist, and the caller must manage the course of each record's session.
-    const ids = [...new Set(records.map((r) => r.id))];
+    const ids = [...new Set(records.map((r) => requireText(r?.id, 'id')))];
     const found = await this.prisma.attendanceRecord.findMany({
       where: { id: { in: ids } },
       select: { attendanceSession: { select: { courseId: true } } },
@@ -370,6 +384,8 @@ export class AttendanceService {
 
   // Get students for attendance form (by course and group)
   async getStudentsForAttendance(courseId: string, classGroupId: string) {
+    requireText(courseId, 'courseId');
+    requireText(classGroupId, 'classGroupId');
     await this.assertCourseStaff(courseId);
     return this.prisma.student.findMany({
       where: {

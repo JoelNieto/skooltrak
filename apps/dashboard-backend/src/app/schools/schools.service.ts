@@ -8,6 +8,7 @@ import { PrismaService } from '../prisma.service';
 import { CreateSchoolInput } from './dto/create-school.input';
 import { SchoolLogoUploadInput } from './dto/school-logo-upload.input';
 import { UpdateSchoolInput } from './dto/update-school.input';
+import { pickFields, requireText } from '@/auth/pick-fields';
 
 /** Rejects anything that isn't an IANA timezone the runtime knows (BR-HOM-001.4). */
 export function assertValidTimezone(timezone: string | undefined | null) {
@@ -21,6 +22,28 @@ export function assertValidTimezone(timezone: string | undefined | null) {
 
 /** Link segments a school can't take: `/store/manage` is the Tiendas page (STO-001), beside `/store/:schoolSlug`. */
 export const RESERVED_SLUGS: ReadonlySet<string> = new Set(['manage']);
+
+/** The columns of a school a request may set; the organization comes from the session. */
+const SCHOOL_FIELDS = [
+  'slug',
+  'name',
+  'shortName',
+  'logo',
+  'address',
+  'city',
+  'state',
+  'zip',
+  'country',
+  'email',
+  'phone',
+  'website',
+  'primaryColor',
+  'secondaryColor',
+  'tertiaryColor',
+  'currentYear',
+  'schoolYearStartMonth',
+  'timezone',
+] as const;
 
 @Injectable({ scope: Scope.REQUEST })
 export class SchoolsService {
@@ -80,11 +103,11 @@ export class SchoolsService {
   async create(createSchoolInput: CreateSchoolInput) {
     const req = this.request;
     const { organizationId } = req.user as { organizationId: string };
-    const { slug: inputSlug, ...rest } = createSchoolInput;
+    const { slug: inputSlug, ...rest } = pickFields(createSchoolInput, SCHOOL_FIELDS);
     assertValidTimezone(rest.timezone);
     const slug =
       (inputSlug?.trim() && !RESERVED_SLUGS.has(inputSlug.trim().toLowerCase()) ? inputSlug.trim() : '') ||
-      (await this.ensureUniqueSlug(createSchoolInput.shortName || createSchoolInput.name));
+      (await this.ensureUniqueSlug(rest.shortName || rest.name));
 
     return this.prisma.school.create({
       data: {
@@ -116,8 +139,7 @@ export class SchoolsService {
   }
 
   async update(id: string, updateSchoolInput: UpdateSchoolInput) {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { id: _id, slug, ...data } = updateSchoolInput;
+    const { slug, ...data } = pickFields(updateSchoolInput, [...SCHOOL_FIELDS, 'gradeGraceDays']);
     assertValidTimezone(data.timezone);
     const nextData = { ...data } as Record<string, unknown>;
     if (slug !== undefined && slug !== null) {
@@ -125,7 +147,7 @@ export class SchoolsService {
       nextData.slug = trimmed ? await this.ensureUniqueSlug(trimmed, id) : null;
     }
     return this.prisma.school.update({
-      where: { id },
+      where: { id: requireText(id, 'id') },
       data: nextData,
     });
   }
@@ -144,7 +166,7 @@ export class SchoolsService {
 
     // Verify school belongs to organization
     const school = await this.prisma.school.findFirst({
-      where: { id: input.schoolId, organizationId },
+      where: { id: requireText(input.schoolId, 'schoolId'), organizationId },
       select: { id: true },
     });
 
@@ -195,7 +217,7 @@ export class SchoolsService {
   updateLogo(id: string, logo: string) {
     return this.prisma.school.update({
       where: { id },
-      data: { logo },
+      data: { logo: requireText(logo, 'logo') },
     });
   }
 

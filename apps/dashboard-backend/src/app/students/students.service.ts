@@ -38,6 +38,7 @@ import {
 } from './student-required';
 import { normalizeEmergencyContacts } from './emergency-contacts';
 import { profileHealth, RawProfileHealth } from './student-health';
+import { pickFields, requireIds } from '@/auth/pick-fields';
 
 export const STUDENT_DENIED = 'No tienes acceso a este estudiante';
 export const PK_NO_ACCESS = 'Los estudiantes de PK no tienen acceso propio.';
@@ -199,6 +200,7 @@ export class StudentsService {
     else if (!household?.name?.trim() || !household.address?.trim()) throw new BadRequestException(HOUSEHOLD_INCOMPLETE);
     // BR .5: 1 to 5 contacts with a name and a phone; a missing or empty list was refused above.
     const contactRows = normalizeEmergencyContacts(emergencyContacts);
+    const guardianIds = await this.guardiansInOrganization(parentIds, organizationId);
     if (email) await this.assertNotPk(classGroupId);
 
     const role = await this.prisma.role.findFirstOrThrow({
@@ -317,7 +319,7 @@ export class StudentsService {
       organizationId,
       schoolId,
       classGroupId: classGroupId || null,
-      parents: parentIds?.length ? { connect: parentIds.map((id) => ({ id })) } : undefined,
+      parents: guardianIds?.length ? { connect: guardianIds.map((id) => ({ id })) } : undefined,
     };
 
     try {
@@ -405,6 +407,21 @@ export class StudentsService {
       this.logger.error(`Prisma error creating student: ${errorSummary(error)}`);
       throw error;
     }
+  }
+
+  /** The guardian ids sent, once each; 404 unless every one is of the organization. */
+  private async guardiansInOrganization(
+    parentIds: string[] | null | undefined,
+    organizationId: string | null | undefined,
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<string[] | undefined> {
+    if (parentIds === undefined || parentIds === null) return undefined;
+    const ids = requireIds(parentIds, 'parentIds');
+    if (ids.length) {
+      const found = await db.parent.count({ where: { id: { in: ids }, organizationId: organizationId ?? '' } });
+      if (found !== ids.length) throw new NotFoundException(PARENT_NOT_FOUND);
+    }
+    return ids;
   }
 
   /** BR .3: a student whose group's plan is a PK level has no login of their own. */
@@ -1104,8 +1121,9 @@ export class StudentsService {
 
     // If parentIds is provided, update the relationship
     if (parentIds !== undefined) {
+      const guardianIds = await this.guardiansInOrganization(parentIds, this.requestActor().organizationId, db);
       updateData.parents = {
-        set: parentIds.map((parentId) => ({ id: parentId })),
+        set: guardianIds?.map((parentId) => ({ id: parentId })),
       };
     }
 
@@ -1216,7 +1234,8 @@ export class StudentsService {
    */
   async attachUser(id: string, input: { email: string; firstName?: string; lastName?: string }) {
     await this.assertInCallerOrganization(id);
-    const email = input.email?.toLowerCase().trim();
+    const names = pickFields(input, ['email', 'firstName', 'lastName']);
+    const email = typeof names.email === 'string' ? names.email.toLowerCase().trim() : '';
     if (!email) {
       throw new ConflictException('El correo es obligatorio para crear el acceso');
     }

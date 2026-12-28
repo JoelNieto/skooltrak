@@ -1,10 +1,14 @@
 import { Prisma } from '@generated/prisma';
-import { Injectable } from '@nestjs/common';
+import { Injectable, BadRequestException } from '@nestjs/common';
 import { AssignmentChannelsService } from '../communication/assignment-channels.service';
 import { PrismaService } from '../prisma.service';
 import { keyPrefix, nextAssignmentKey } from './assignment-key';
-import { CreateAssignmentInput } from './dto/create-assignment.input';
+import { AssignmentDateInput, CreateAssignmentInput } from './dto/create-assignment.input';
 import { UpdateAssignmentInput } from './dto/update-assignment.input';
+import { fieldInvalid, pickFields, requireText } from '@/auth/pick-fields';
+
+/** The columns of an assignment a request may set; its course and school are fixed when it is created. */
+const ASSIGNMENT_FIELDS = ['title', 'details', 'type', 'date', 'requireSubmission', 'teacherId'] as const;
 
 @Injectable()
 export class AssignmentsService {
@@ -15,7 +19,8 @@ export class AssignmentsService {
 
   /** `schoolId` comes from the course, never from the caller. */
   async create(createAssignmentInput: CreateAssignmentInput, schoolId: string) {
-    const { groupDates, ...assignmentData } = createAssignmentInput;
+    const assignmentData = pickFields(createAssignmentInput, [...ASSIGNMENT_FIELDS, 'courseId'], ['date']);
+    const groupDates = pickGroupDates(createAssignmentInput.groupDates);
     // ACA-003 BR .2: the key is numbered and the assignment inserted in one transaction.
     const assignment = await this.prisma.$transaction(async (tx) => {
       const course = await tx.course.findUnique({ where: { id: assignmentData.courseId }, select: { code: true } });
@@ -142,18 +147,14 @@ export class AssignmentsService {
   }
 
   async update(id: string, updateAssignmentInput: UpdateAssignmentInput) {
-    const input = updateAssignmentInput as UpdateAssignmentInput & {
-      groupDates?: { date: Date; classGroupId: string }[];
-    };
     // The course and school never change (the caller's access was checked against them), nor does the key (ACA-003 BR .3).
-    const { id: _id, groupDates, courseId: _courseId, schoolId: _schoolId, key: _key, keyNumber: _keyNumber, ...rest } =
-      input as typeof input & { key?: string; keyNumber?: number };
-    const updateData: Record<string, unknown> = { ...rest };
+    const groupDates = pickGroupDates(updateAssignmentInput.groupDates);
+    const updateData: Record<string, unknown> = pickFields(updateAssignmentInput, ASSIGNMENT_FIELDS, ['date']);
     if (groupDates?.length) {
       (updateData as { dates?: { create: unknown[] } }).dates = { create: groupDates };
     }
     const assignment = await this.prisma.assignment.update({
-      where: { id },
+      where: { id: requireText(id, 'id') },
       data: updateData as never,
       include: { course: true, teacher: true, dates: { include: { classGroup: true } } },
     });
@@ -166,6 +167,17 @@ export class AssignmentsService {
   remove(id: string) {
     return this.prisma.assignment.delete({ where: { id } });
   }
+}
+
+/** The dates per group, each with only its date and group. */
+function pickGroupDates(groupDates: AssignmentDateInput[] | undefined) {
+  if (groupDates === undefined || groupDates === null) return undefined;
+  if (!Array.isArray(groupDates)) throw new BadRequestException(fieldInvalid('groupDates'));
+  return groupDates.map((entry) => {
+    const picked = pickFields(entry, ['date', 'classGroupId'], ['date']);
+    requireText(picked.classGroupId, 'classGroupId');
+    return picked;
+  });
 }
 
 function inGroups(classGroupIds?: string[]): Prisma.AssignmentDateWhereInput {

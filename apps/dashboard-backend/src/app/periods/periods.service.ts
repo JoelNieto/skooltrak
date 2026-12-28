@@ -22,6 +22,7 @@ import {
   loadSchoolPeriods,
   usesCustomPeriods,
 } from './school-periods';
+import { pickFields, requireText } from '@/auth/pick-fields';
 
 export const PERIOD_NOT_FOUND = 'Periodo no encontrado';
 export const PERIOD_NAME_REQUIRED = 'El nombre del periodo es obligatorio';
@@ -38,6 +39,10 @@ const fullName = (u: { firstName: string | null; lastName: string | null }) =>
   [u.firstName, u.lastName].filter(Boolean).join(' ');
 const ymd = (date: Date) => date.toISOString().slice(0, 10);
 
+/** What a global period's form sends; the school is never one of them. */
+const PERIOD_FIELDS = ['name', 'shortName', 'year', 'startDate', 'endDate'] as const;
+const PERIOD_DATES = ['startDate', 'endDate'] as const;
+
 const ownSelect = { id: true, year: true, name: true, shortName: true, startDate: true, endDate: true } as const;
 
 @Injectable()
@@ -49,7 +54,7 @@ export class PeriodsService {
 
   create(createPeriodInput: CreatePeriodInput) {
     return this.prisma.period.create({
-      data: { ...createPeriodInput, schoolId: null },
+      data: { ...pickFields(createPeriodInput, PERIOD_FIELDS, PERIOD_DATES), schoolId: null },
     });
   }
 
@@ -71,8 +76,8 @@ export class PeriodsService {
 
   update(id: string, updatePeriodInput: UpdatePeriodInput) {
     return this.prisma.period.update({
-      where: { id },
-      data: updatePeriodInput,
+      where: { id: requireText(id, 'id') },
+      data: pickFields(updatePeriodInput, PERIOD_FIELDS, PERIOD_DATES),
     });
   }
 

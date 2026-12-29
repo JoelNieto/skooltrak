@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [LOC-001](../frd/LOC-001-interface-language.md) |
 | **Implements** | FR-LOC-001.11 (account and invitation emails) · BR-LOC-001.4, .7, .8, .10 |
-| **Status** | In progress |
+| **Status** | In review |
 | **Branch** | `claude/admiring-johnson-a4bscg` |
 | **Estimate** | 2 days |
 
@@ -60,8 +60,8 @@ Welcome (new account), administrator invitation, member invitation, new password
 - The mobile app's texts (S24). The deletion email quotes its *Conservar mi cuenta* button as the app shows it.
 
 ## Done checklist
-- [ ] Acceptance criteria pass
+- [x] Acceptance criteria pass
 - [x] Spanish emails are the same as before, except the two fixes above
 - [x] The nine emails looked at in both languages, at phone and desktop width
 - [ ] English text reviewed in the PR against the glossary (FRD §7)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] FRD slice table + `capabilities.md` updated

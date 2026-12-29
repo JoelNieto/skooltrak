@@ -23,10 +23,12 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import Auth from '../auth/auth';
-import { loaded } from '../core/loaded';
+import { I18n } from '../core/i18n/i18n';
+import { keptValue, loaded } from '../core/loaded';
 import { ParentContext } from '../parent/parent-context.service';
 import { ALL_AREAS, areaChips, inArea } from './course-areas';
-import { newCount, newMessages, unreadByCourse } from './course-channels';
+import { unreadByCourse } from './course-channels';
+import { COURSES_TEXTS } from './i18n/courses.texts';
 import type { ChannelSummary } from '@/shared';
 import { oneDecimal } from '../core/formatting';
 
@@ -71,9 +73,9 @@ type ParentChild = {
 };
 type ParentChildren = { firstName: string; defaultStudentId: string | null; children: ParentChild[] };
 
-const BAND: Record<'AL_DIA' | 'EN_RIESGO', { label: string; tone: BadgeTone }> = {
-  AL_DIA: { label: 'Al día', tone: 'success' },
-  EN_RIESGO: { label: 'En riesgo', tone: 'danger' },
+const BAND: Record<'AL_DIA' | 'EN_RIESGO', { label: 'onTrack' | 'atRisk'; tone: BadgeTone }> = {
+  AL_DIA: { label: 'onTrack', tone: 'success' },
+  EN_RIESGO: { label: 'atRisk', tone: 'danger' },
 };
 
 /**
@@ -104,24 +106,24 @@ const BAND: Record<'AL_DIA' | 'EN_RIESGO', { label: string; tone: BadgeTone }> =
     UiInputGroup,
   ],
   template: `
-    <ui-breadcrumbs [items]="[{ label: 'Inicio', link: '/' }, { label: 'Cursos' }]" />
+    <ui-breadcrumbs [items]="[{ label: t('home'), link: '/' }, { label: t('courses') }]" />
     <div class="mb-4 flex flex-wrap items-end gap-3">
       <h1 class="me-auto text-2xl font-semibold">{{ title() }}</h1>
       <label uiInputGroup class="w-64!">
         <ui-icon name="search" />
-        <input type="search" placeholder="Buscar..." aria-label="Buscar curso" [(ngModel)]="search" />
+        <input type="search" [placeholder]="t('search')" [attr.aria-label]="t('searchLabel')" [(ngModel)]="search" />
       </label>
     </div>
 
     @if (isParent()) {
       @if (childrenRes.hasValue() && !children().length) {
         <lib-empty-state
-          title="Sin hijos vinculados"
-          description="Vincula a tus hijos con su código de matrícula para ver sus cursos."
+          [title]="t('noChildren')"
+          [description]="t('noChildrenText')"
           icon="users"
         />
       } @else if (children().length > 1) {
-        <div class="mb-4 flex flex-wrap gap-2" role="group" aria-label="Elegir hijo">
+        <div class="mb-4 flex flex-wrap gap-2" role="group" [attr.aria-label]="t('chooseChild')">
           @for (child of children(); track child.studentId) {
             <button
               uiButton
@@ -137,23 +139,19 @@ const BAND: Record<'AL_DIA' | 'EN_RIESGO', { label: string; tone: BadgeTone }> =
         </div>
       }
     }
-    @if (mine.isLoading() && !mine.hasValue()) {
+    @if (mine.isLoading() && !data()) {
       <lib-loader />
     } @else if (childrenRes.error() || mine.error()) {
       <lib-empty-state
-        title="No se pudieron cargar tus cursos"
-        description="Inténtalo de nuevo más tarde."
+        [title]="t('loadFailed')"
+        [description]="t('tryLater')"
         icon="circle-alert"
       />
-    } @else if (mine.value(); as data) {
+    } @else if (data(); as data) {
       @if (!data.courses.length) {
         <lib-empty-state
-          [title]="data.classGroup ? 'No tienes cursos inscritos' : 'Aún no tienes grupo asignado'"
-          [description]="
-            data.classGroup
-              ? 'Cuando te inscriban en un curso, aparecerá aquí.'
-              : 'Tu colegio aún no te asigna a un grupo.'
-          "
+          [title]="data.classGroup ? t('notEnrolled') : t('noGroup')"
+          [description]="data.classGroup ? t('notEnrolledText') : t('noGroupText')"
           icon="book-open"
         />
       } @else {
@@ -161,46 +159,46 @@ const BAND: Record<'AL_DIA' | 'EN_RIESGO', { label: string; tone: BadgeTone }> =
           class="mb-5 grid gap-4 md:grid-cols-3"
           [class.xl:grid-cols-4]="showChannels()"
           role="group"
-          aria-label="Resumen del periodo"
+          [attr.aria-label]="t('periodSummary')"
         >
           <lib-stat-card
-            label="Promedio del periodo"
+            [label]="t('periodAverage')"
             icon="chart-column"
             [value]="data.stats.average.value === null ? '—' : (data.stats.average.value | appNumber: 1 : 1)"
             [helper]="averageHelper(data.stats.average)"
           />
           <lib-stat-card
-            label="Esta semana"
+            [label]="t('thisWeek')"
             icon="calendar-days"
             [value]="data.stats.week.due + ''"
             [helper]="
               data.stats.week.overdue
                 ? data.stats.week.overdue === 1
-                  ? '1 vencida'
-                  : data.stats.week.overdue + ' vencidas'
-                : 'entregas esta semana'
+                  ? t('oneOverdue')
+                  : t('manyOverdue', { count: data.stats.week.overdue })
+                : t('dueThisWeek')
             "
             [color]="data.stats.week.overdue ? 'error' : 'primary'"
           />
           <lib-stat-card
-            label="Completadas"
+            [label]="t('completed')"
             icon="check-check"
-            [value]="data.stats.done + ' de ' + data.stats.total"
-            helper="asignaciones del periodo"
+            [value]="t('doneOfTotal', { done: data.stats.done, total: data.stats.total })"
+            [helper]="t('periodAssignments')"
           />
           @if (showChannels()) {
             <!-- FR-ACA-001.24 -->
             <lib-stat-card
-              label="Nuevo en canales"
+              [label]="t('newInChannels')"
               icon="message-circle"
               [value]="channelsRes.error() ? '—' : channelStat(data).value"
-              [helper]="channelsRes.error() ? 'No se pudieron cargar los canales' : channelStat(data).helper"
+              [helper]="channelsRes.error() ? t('channelsFailed') : channelStat(data).helper"
               [color]="channelStat(data).total && !channelsRes.error() ? 'warning' : 'primary'"
             />
           }
         </div>
         @if (chips().length > 2) {
-          <div class="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filtrar por área">
+          <div class="mb-4 flex flex-wrap gap-2" role="group" [attr.aria-label]="t('filterByArea')">
             @for (chip of chips(); track chip.key) {
               <button uiChip [pressed]="area() === chip.key" (click)="area.set(chip.key)">
                 {{ chip.label }}
@@ -209,7 +207,7 @@ const BAND: Record<'AL_DIA' | 'EN_RIESGO', { label: string; tone: BadgeTone }> =
             }
           </div>
         }
-        <ul class="grid gap-5 md:grid-cols-2 xl:grid-cols-3" aria-label="Mis cursos">
+        <ul class="grid gap-5 md:grid-cols-2 xl:grid-cols-3" [attr.aria-label]="t('myCourses')">
           @for (course of visible(); track course.id) {
             <li>
               <a
@@ -226,7 +224,7 @@ const BAND: Record<'AL_DIA' | 'EN_RIESGO', { label: string; tone: BadgeTone }> =
                   }
                   @if (unread().get(course.id); as n) {
                     <!-- FR-ACA-001.23 -->
-                    <span uiBadge tone="new" size="sm" class="absolute top-2 right-2">{{ newCount(n) }}</span>
+                    <span uiBadge tone="new" size="sm" class="absolute top-2 right-2">{{ n === 1 ? t('oneNew') : t('manyNew', { count: n }) }}</span>
                   }
                 </ui-course-cover>
                 <div uiCardBody class="gap-3 p-4">
@@ -249,12 +247,12 @@ const BAND: Record<'AL_DIA' | 'EN_RIESGO', { label: string; tone: BadgeTone }> =
                       </div>
                       {{ course.teacher.name }}
                     } @else {
-                      <span class="text-ink-muted">Sin docente asignado</span>
+                      <span class="text-ink-muted">{{ t('noTeacher') }}</span>
                     }
                   </div>
                   @if (data.isCurrentPeriod) {
                     <div class="rounded-box bg-surface-0 px-3 py-2 text-sm">
-                      <span class="block text-xs text-ink-muted">Próxima entrega</span>
+                      <span class="block text-xs text-ink-muted">{{ t('nextDue') }}</span>
                       @if (course.next; as next) {
                         <span class="block truncate font-medium text-ink-strong">{{ next.title }}</span>
                         <span
@@ -266,7 +264,7 @@ const BAND: Record<'AL_DIA' | 'EN_RIESGO', { label: string; tone: BadgeTone }> =
                           {{ dueText(next, data.timezone) }}
                         </span>
                       } @else {
-                        <span class="block text-ink-muted">Nada pendiente</span>
+                        <span class="block text-ink-muted">{{ t('nothingDue') }}</span>
                       }
                     </div>
                   }
@@ -274,16 +272,16 @@ const BAND: Record<'AL_DIA' | 'EN_RIESGO', { label: string; tone: BadgeTone }> =
                     <ui-meter
                       [value]="course.progress.done"
                       [max]="course.progress.total"
-                      [label]="course.progress.done + ' de ' + course.progress.total + ' completadas'"
+                      [label]="t('completedOfTotal', { done: course.progress.done, total: course.progress.total })"
                       tone="success"
                     />
                   }
                   <div class="mt-auto flex items-center justify-between gap-2 border-t border-line pt-3">
-                    <span class="text-xs text-ink-muted">Promedio</span>
+                    <span class="text-xs text-ink-muted">{{ t('average') }}</span>
                     @if (!course.scale) {
-                      <span class="text-xs text-ink-muted">Escala de notas no configurada</span>
+                      <span class="text-xs text-ink-muted">{{ t('noScale') }}</span>
                     } @else if (course.average === null) {
-                      <span class="text-sm text-ink-muted">Sin notas</span>
+                      <span class="text-sm text-ink-muted">{{ t('noGrades') }}</span>
                     } @else {
                       <span class="flex items-center gap-2">
                         <span class="font-semibold type-num text-ink-strong">
@@ -291,7 +289,7 @@ const BAND: Record<'AL_DIA' | 'EN_RIESGO', { label: string; tone: BadgeTone }> =
                           <span class="text-xs font-normal text-ink-muted">/ {{ course.scale.maximum }}</span>
                         </span>
                         @if (course.band) {
-                          <span uiBadge size="sm" [tone]="band[course.band].tone">{{ band[course.band].label }}</span>
+                          <span uiBadge size="sm" [tone]="band[course.band].tone">{{ t(band[course.band].label) }}</span>
                         }
                       </span>
                     }
@@ -302,8 +300,8 @@ const BAND: Record<'AL_DIA' | 'EN_RIESGO', { label: string; tone: BadgeTone }> =
           } @empty {
             <li class="col-span-full">
               <lib-empty-state
-                title="No se encontraron cursos"
-                description="Ningún curso coincide con la búsqueda."
+                [title]="t('noneFound')"
+                [description]="t('noneFoundText')"
                 icon="search"
               />
             </li>
@@ -315,6 +313,8 @@ const BAND: Record<'AL_DIA' | 'EN_RIESGO', { label: string; tone: BadgeTone }> =
 })
 export default class MyCoursesPage {
   protected readonly formats = inject(Formats);
+  #i18n = inject(I18n);
+  protected readonly t = this.#i18n.area(COURSES_TEXTS);
   protected readonly band = BAND;
   protected readonly search = signal('');
 
@@ -334,12 +334,14 @@ export default class MyCoursesPage {
     return loaded(this.childrenRes)?.defaultStudentId ?? list[0]?.studentId ?? null;
   });
   protected readonly title = computed(() => {
-    if (!this.isParent()) return 'Mis cursos';
+    if (!this.isParent()) return this.t('myCourses');
     const child = this.children().find((c) => c.studentId === this.childId());
-    return child ? `Cursos de ${child.name.split(' ')[0]}` : 'Cursos';
+    return child ? this.t('coursesOf', { name: child.name.split(' ')[0] }) : this.t('courses');
   });
 
   protected readonly mine = httpResource<MyCourses>(() => {
+    // The API writes each course's days in the language on screen: a switch asks again.
+    this.#i18n.language();
     const params: Record<string, string> = {};
     if (this.isParent()) {
       const childId = this.childId();
@@ -348,6 +350,7 @@ export default class MyCoursesPage {
     }
     return { url: '/api/v1/courses/mine', params };
   });
+  protected readonly data = keptValue(this.mine, () => (this.isParent() ? this.childId() : null));
 
   protected selectChild(child: ParentChild): void {
     this.#ctx.select({
@@ -366,8 +369,8 @@ export default class MyCoursesPage {
     const at = new Date(next.dueAt);
     const formats = this.formats.current();
     const day = formats.weekdayDate(at, { timeZone: timezone });
-    if (next.overdue) return `Vencida desde ${day}`;
-    return `Vence ${day}, ${formats.time(at, { timeZone: timezone })}`;
+    if (next.overdue) return this.t('overdueSince', { day });
+    return this.t('due', { day, time: formats.time(at, { timeZone: timezone }) });
   }
 
   /**
@@ -375,33 +378,56 @@ export default class MyCoursesPage {
    * 4.6, Al día. Próxima: Taller 3, Vence jue 16 abr, 12:00. 3 de 4 completadas."
    */
   protected cardLabel(course: MyCourses['courses'][number], data: MyCourses): string {
-    const parts = [course.teacher ? `${course.name}, Prof. ${course.teacher.name}.` : `${course.name}.`];
-    if (!course.scale) parts.push('Escala de notas no configurada.');
-    else if (course.average === null) parts.push('Sin notas.');
-    else
+    const parts = [
+      course.teacher
+        ? this.t('card.courseTaughtBy', { course: course.name, teacher: course.teacher.name })
+        : this.t('card.course', { course: course.name }),
+    ];
+    if (!course.scale) parts.push(this.t('card.noScale'));
+    else if (course.average === null) parts.push(this.t('card.noGrades'));
+    else {
+      const average = oneDecimal(this.formats.current(), course.average);
       parts.push(
-        `Promedio ${oneDecimal(this.formats.current(), course.average)}${course.band ? `, ${BAND[course.band].label}` : ''}.`,
-      );
-    if (data.isCurrentPeriod) {
-      parts.push(
-        course.next ? `Próxima: ${course.next.title}, ${this.dueText(course.next, data.timezone)}.` : 'Nada pendiente.',
+        course.band
+          ? this.t('card.averageBand', { average, band: this.t(BAND[course.band].label) })
+          : this.t('card.average', { average }),
       );
     }
-    if (course.progress.total) parts.push(`${course.progress.done} de ${course.progress.total} completadas.`);
+    if (data.isCurrentPeriod) {
+      parts.push(
+        course.next
+          ? this.t('card.next', { title: course.next.title, due: this.dueText(course.next, data.timezone) })
+          : this.t('card.nothingDue'),
+      );
+    }
+    if (course.progress.total) {
+      parts.push(this.t('card.completed', { done: course.progress.done, total: course.progress.total }));
+    }
     const unread = this.unread().get(course.id);
-    if (unread) parts.push(newMessages(unread));
+    if (unread) {
+      parts.push(unread === 1 ? this.t('card.oneNewMessage') : this.t('card.manyNewMessages', { count: unread }));
+    }
     return parts.join(' ');
   }
 
   protected averageHelper(average: { previous: number | null; delta: number | null }): string {
-    if (average.delta === null || average.previous === null) return 'del periodo';
+    if (average.delta === null || average.previous === null) return this.t('ofThePeriod');
     const sign = average.delta > 0 ? '+' : average.delta < 0 ? '−' : '±';
     const formats = this.formats.current();
-    return `${sign}${oneDecimal(formats, Math.abs(average.delta))} frente al periodo anterior (${oneDecimal(formats, average.previous)})`;
+    return this.t('versusPrevious', {
+      delta: `${sign}${oneDecimal(formats, Math.abs(average.delta))}`,
+      previous: oneDecimal(formats, average.previous),
+    });
   }
 
   /** FR-ACA-001.7: "Todas" plus one chip per subject area, with counts (BR .14). */
-  protected readonly chips = computed(() => areaChips(this.mine.value()?.courses ?? []));
+  protected readonly chips = computed(() =>
+    areaChips(
+      this.data()?.courses ?? [],
+      { all: this.t('allAreas'), other: this.t('otherAreas') },
+      this.#i18n.language(),
+    ),
+  );
   protected readonly area = signal(ALL_AREAS);
 
   /**
@@ -417,20 +443,19 @@ export default class MyCoursesPage {
   protected readonly unread = computed(() =>
     unreadByCourse(this.channelsRes.hasValue() ? this.channelsRes.value() : []),
   );
-  protected readonly newCount = newCount;
-
   /** FR-ACA-001.24: unread posts across this page's courses, "en {k} curso(s)" or "Nada nuevo". */
   protected channelStat(data: MyCourses): { total: number; value: string; helper: string } {
     const counts = data.courses.map((c) => this.unread().get(c.id) ?? 0).filter((n) => n > 0);
     const total = counts.reduce((sum, n) => sum + n, 0);
-    if (!total) return { total, value: '0', helper: 'Nada nuevo' };
-    return { total, value: `${total}`, helper: counts.length === 1 ? 'en 1 curso' : `en ${counts.length} cursos` };
+    if (!total) return { total, value: '0', helper: this.t('nothingNew') };
+    const helper = counts.length === 1 ? this.t('inOneCourse') : this.t('inManyCourses', { count: counts.length });
+    return { total, value: `${total}`, helper };
   }
 
   protected readonly visible = computed(() => {
     const q = this.search().trim().toLowerCase();
     const area = this.area();
-    return (this.mine.value()?.courses ?? []).filter(
+    return (this.data()?.courses ?? []).filter(
       (c) => inArea(c, area) && (!q || c.name.toLowerCase().includes(q) || c.subject.name.toLowerCase().includes(q)),
     );
   });

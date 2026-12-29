@@ -1,4 +1,5 @@
 import { AuthUserContext } from '@/auth';
+import { apiError, errorText, requestLanguage } from '@/auth/errors';
 import { resolveCourseColor } from '@/shared';
 import { BadRequestException, ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import { averageKey, round1, weightedAverages } from '../home/home-grades';
@@ -14,10 +15,10 @@ import { enrolledCourses } from './course-roster';
 import { MyCourseBand, MyCourseNext, MyCourses } from './entities/my-courses.entity';
 import { effectiveGradeMetric, planMetricSelect } from '../study-plans/plan-settings';
 
-export const NO_STUDENT = 'No student profile in this organization';
+export const NO_STUDENT = errorText('family.noStudentProfile');
 /** BR-ACA-001.2 */
-export const NOT_LINKED = 'No puedes ver la información de este estudiante';
-export const PERIOD_INVALID = 'El periodo no pertenece al año escolar actual';
+export const NOT_LINKED = errorText('family.studentDenied');
+export const PERIOD_INVALID = errorText('family.periodNotCurrentYear');
 
 type Decimalish = { toNumber(): number } | number;
 const num = (v: Decimalish) => (typeof v === 'number' ? v : v.toNumber());
@@ -100,12 +101,12 @@ export class CoursesMineService {
         })
       : null;
     if (own) return own;
-    if (!studentId) throw new ForbiddenException(NO_STUDENT);
+    if (!studentId) throw new ForbiddenException(apiError('family.noStudentProfile'));
     const child = await this.prisma.student.findFirst({
       where: { id: studentId, parents: { some: { userId: user.userId } } },
       select,
     });
-    if (!child) throw new ForbiddenException(NOT_LINKED);
+    if (!child) throw new ForbiddenException(apiError('family.studentDenied'));
     return child;
   }
 
@@ -113,8 +114,12 @@ export class CoursesMineService {
    * A student's own courses, or, for a parent, those of the linked child `studentId` (S05). A student
    * caller's `studentId` is ignored (BR-ACA-001.2).
    */
-  async mine(user: AuthUserContext | undefined, query: { periodId?: string; studentId?: string }): Promise<MyCourses> {
-    if (!user?.userId) throw new ForbiddenException('Not authenticated');
+  async mine(
+    user: AuthUserContext | undefined,
+    query: { periodId?: string; studentId?: string },
+    acceptLanguage?: string,
+  ): Promise<MyCourses> {
+    if (!user?.userId) throw new ForbiddenException(apiError('access.notAuthenticated'));
     const student = await this.resolveStudent(user, query.studentId);
 
     const now = this.clock.now();
@@ -124,7 +129,7 @@ export class CoursesMineService {
     let selected = current;
     if (query.periodId) {
       selected = periods.find((p) => p.id === query.periodId) ?? null;
-      if (!selected) throw new BadRequestException(PERIOD_INVALID);
+      if (!selected) throw new BadRequestException(apiError('family.periodNotCurrentYear'));
     }
     const previous = pickPreviousPeriod(periods, selected);
     const isCurrentPeriod = !!selected && selected.id === current?.id;
@@ -147,7 +152,8 @@ export class CoursesMineService {
     const group = student.classGroup;
     const periodIds = [selected?.id, previous?.id].filter((id): id is string => !!id);
 
-    const [slots, scores, dates] = await Promise.all([
+    const [language, slots, scores, dates] = await Promise.all([
+      requestLanguage({ headers: { 'accept-language': acceptLanguage }, user }, () => this.prisma),
       group && courseIds.length
         ? this.prisma.classGroupWeeklySchedule.findMany({
             where: { classGroupId: group.id, courseId: { in: courseIds } },
@@ -255,7 +261,7 @@ export class CoursesMineService {
               color: teacher.user?.color ?? null,
             }
           : null,
-        schedule: scheduleText(courseSchedule(slots.filter((s) => s.courseId === course.id))),
+        schedule: scheduleText(courseSchedule(slots.filter((s) => s.courseId === course.id), language)),
         average,
         band: courseBand(average, scale?.minimumApproval ?? null),
         scale,

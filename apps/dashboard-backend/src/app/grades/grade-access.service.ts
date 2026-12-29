@@ -1,5 +1,5 @@
 import { AuthUserContext } from '@/auth';
-import { apiError } from '@/auth/errors';
+import { apiError, errorText } from '@/auth/errors';
 import { Prisma } from '@generated/prisma';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { enrolledIn as onRoster } from '../courses/course-roster';
@@ -17,7 +17,7 @@ import { isAdminUser } from './admin-role';
  *   group's rows (ACA-001 BR .16).
  */
 export const WRITE_DENIED = 'Solo puedes calificar tus propios cursos';
-export const READ_DENIED = 'No puedes ver estas calificaciones';
+export const READ_DENIED = errorText('family.gradesDenied');
 export const UNPUBLISH_DENIED = 'Solo un administrador puede despublicar calificaciones';
 export const NOT_ENROLLED = 'El estudiante no pertenece a este curso';
 export const MOVE_DENIED = 'No se puede mover una calificación a otro curso o estudiante';
@@ -69,18 +69,18 @@ export class GradeAccessService {
 
   /** Throws 403 unless the caller may read grades of this course; returns which rows they may see. */
   async readScope(user: AuthUserContext | undefined, courseId: string): Promise<CourseReadScope> {
-    if (!user?.userId) throw new ForbiddenException('Not authenticated');
+    if (!user?.userId) throw new ForbiddenException(apiError('access.notAuthenticated'));
     const course = await this.course(courseId);
     const role = user.role?.toUpperCase();
     const staff: CourseReadScope = { courseId, staff: true, studentIds: null };
 
     if (this.isAdmin(user)) {
-      if (course.organizationId !== user.organizationId) throw new ForbiddenException(READ_DENIED);
+      if (course.organizationId !== user.organizationId) throw new ForbiddenException(apiError('family.gradesDenied'));
       return staff;
     }
 
     if (role === 'TEACHER') {
-      if (course.organizationId !== user.organizationId) throw new ForbiddenException(READ_DENIED);
+      if (course.organizationId !== user.organizationId) throw new ForbiddenException(apiError('family.gradesDenied'));
       if (await this.teachesCourse(user.userId, course.organizationId, course)) return staff;
       // Homeroom teacher: read-only, published grades of their homeroom group's students.
       const homeroom = await this.prisma.student.findMany({
@@ -111,7 +111,7 @@ export class GradeAccessService {
       return this.limitedTo(courseId, children);
     }
 
-    throw new ForbiddenException(READ_DENIED);
+    throw new ForbiddenException(apiError('family.gradesDenied'));
   }
 
   /** Throws 403 unless the caller may read this student's grades in this course. */
@@ -121,7 +121,7 @@ export class GradeAccessService {
     studentId: string,
   ): Promise<CourseReadScope> {
     const scope = await this.readScope(user, courseId);
-    if (!canSeeStudent(scope, studentId)) throw new ForbiddenException(READ_DENIED);
+    if (!canSeeStudent(scope, studentId)) throw new ForbiddenException(apiError('family.gradesDenied'));
     return scope;
   }
 
@@ -132,7 +132,7 @@ export class GradeAccessService {
    * Throws 403 for anyone else.
    */
   async studentCoursesScope(user: AuthUserContext | undefined, studentId: string): Promise<'all' | Set<string>> {
-    if (!user?.userId) throw new ForbiddenException('Not authenticated');
+    if (!user?.userId) throw new ForbiddenException(apiError('access.notAuthenticated'));
     const student = await this.prisma.student.findUnique({
       where: { id: studentId },
       select: {
@@ -142,12 +142,12 @@ export class GradeAccessService {
         classGroup: { select: { teacher: { select: { userId: true } } } },
       },
     });
-    if (!student) throw new NotFoundException('Estudiante no encontrado');
+    if (!student) throw new NotFoundException(apiError('auth.studentNotFound'));
     const role = user.role?.toUpperCase();
 
     if (role === 'STUDENT' && student.userId === user.userId) return 'all';
     if (role === 'PARENT' && student.parents.some((p) => p.userId === user.userId)) return 'all';
-    if (student.organizationId !== user.organizationId) throw new ForbiddenException(READ_DENIED);
+    if (student.organizationId !== user.organizationId) throw new ForbiddenException(apiError('family.gradesDenied'));
     if (this.isAdmin(user)) return 'all';
 
     if (role === 'TEACHER') {
@@ -159,7 +159,7 @@ export class GradeAccessService {
       const taught = new Set((teacher?.courses ?? []).map((c) => c.id));
       if (taught.size) return taught;
     }
-    throw new ForbiddenException(READ_DENIED);
+    throw new ForbiddenException(apiError('family.gradesDenied'));
   }
 
   /** Throws 403 when a non-admin tries to unpublish a published grade (BR-ASM-001.9). */
@@ -174,7 +174,7 @@ export class GradeAccessService {
       where: { id },
       select: { id: true, courseId: true, periodId: true, published: true },
     });
-    if (!grade) throw new NotFoundException('Calificación no encontrada');
+    if (!grade) throw new NotFoundException(apiError('family.gradeNotFound'));
     return grade;
   }
 
@@ -183,13 +183,13 @@ export class GradeAccessService {
       where: { id },
       select: { id: true, studentId: true, gradeId: true, grade: { select: { courseId: true, periodId: true, published: true } } },
     });
-    if (!row) throw new NotFoundException('Calificación no encontrada');
+    if (!row) throw new NotFoundException(apiError('family.gradeNotFound'));
     return row;
   }
 
   async bucketRef(id: string) {
     const bucket = await this.prisma.gradeBucket.findUnique({ where: { id }, select: { id: true, courseId: true } });
-    if (!bucket) throw new NotFoundException('Ponderación no encontrada');
+    if (!bucket) throw new NotFoundException(apiError('family.bucketNotFound'));
     return bucket;
   }
 
@@ -202,7 +202,7 @@ export class GradeAccessService {
   /** A grade's period must be one the course's school uses (its own or the global ones; 400 otherwise). */
   async assertPeriodForCourse(periodId: string, courseId: string): Promise<void> {
     const course = await this.prisma.course.findUnique({ where: { id: courseId }, select: { schoolId: true } });
-    if (!course) throw new NotFoundException('Curso no encontrado');
+    if (!course) throw new NotFoundException(apiError('access.courseNotFound'));
     await assertPeriodForSchool(this.prisma, periodId, course.schoolId);
   }
 
@@ -232,12 +232,12 @@ export class GradeAccessService {
   }
 
   private limitedTo(courseId: string, students: { id: string }[]): CourseReadScope {
-    if (!students.length) throw new ForbiddenException(READ_DENIED);
+    if (!students.length) throw new ForbiddenException(apiError('family.gradesDenied'));
     return { courseId, staff: false, studentIds: students.map((s) => s.id) };
   }
 
   private requireOrganization(user: AuthUserContext | undefined): { userId: string; organizationId: string } {
-    if (!user?.userId) throw new ForbiddenException('Not authenticated');
+    if (!user?.userId) throw new ForbiddenException(apiError('access.notAuthenticated'));
     if (!user.organizationId) throw new ForbiddenException(apiError('access.organizationRequired'));
     return { userId: user.userId, organizationId: user.organizationId };
   }
@@ -247,7 +247,7 @@ export class GradeAccessService {
       where: { id: courseId },
       select: { id: true, organizationId: true, schoolId: true, studyPlanId: true, teacherId: true },
     });
-    if (!course) throw new NotFoundException('Curso no encontrado');
+    if (!course) throw new NotFoundException(apiError('access.courseNotFound'));
     return course;
   }
 

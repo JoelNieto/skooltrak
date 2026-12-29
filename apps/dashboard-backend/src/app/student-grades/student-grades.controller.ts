@@ -1,4 +1,5 @@
 import { AuthenticatedRequest, BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
+import { apiError } from '@/auth/errors';
 import {
   BadRequestException,
   Body,
@@ -14,7 +15,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { canSeeStudent, GradeAccessService, MOVE_DENIED, READ_DENIED } from '../grades/grade-access.service';
+import { canSeeStudent, GradeAccessService, MOVE_DENIED } from '../grades/grade-access.service';
 import { CreateStudentGradeInput } from './dto/create-student-grade.input';
 import { UpdateStudentGradeInput } from './dto/update-student-grade.input';
 import { StudentGradesService } from './student-grades.service';
@@ -79,7 +80,7 @@ export class StudentGradesController {
   async findOne(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     const ref = await this.access.studentGradeRef(id);
     const scope = await this.access.assertCanReadStudent(req.user, ref.grade.courseId, ref.studentId);
-    if (!scope.staff && !ref.grade.published) throw new ForbiddenException(READ_DENIED);
+    if (!scope.staff && !ref.grade.published) throw new ForbiddenException(apiError('family.gradesDenied'));
     return this.studentGradesService.findOne(id);
   }
 

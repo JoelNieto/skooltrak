@@ -159,7 +159,7 @@ export class LanguageService {
 
   #apply(language: Language): Promise<boolean> {
     this.#wanted = language;
-    if (this.#i18n.isLoaded(language)) {
+    if (this.#i18n.isReady(language)) {
       this.#i18n.activate(language);
       return Promise.resolve(true);
     }

@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [LOC-001](../frd/LOC-001-interface-language.md) |
 | **Implements** | FR-LOC-001.7, .8, .9 (these screens and the modules behind them), .10 (the alerts of the guardian's home; completes it) · BR-LOC-001.7, .8, .10, .11 · §8 (texts split by feature) |
-| **Status** | In progress |
+| **Status** | In review |
 | **Branch** | `claude/admiring-johnson-a4bscg` |
 | **Estimate** | 3 days |
 
@@ -67,19 +67,23 @@ The school notices card on Home is shared with the student's home, so it is done
 
 ## Spanish that changes
 - Amounts in the alerts follow BR .7 ("$75.00").
-- The phone's schedule says "1 clase", not "1 clases".
+- The phone's schedule and the teacher's subtitle say "1 clase", not "1 clases".
 - Progress says that the grades couldn't be loaded, with a retry button, when that is what happened. It said there were no published grades.
-- When linking a child fails without an answer from the server, the message is in Spanish. It was a technical text in English.
+- When linking a child fails without an answer from the server, it says "No se pudo vincular al estudiante. Inténtalo de nuevo." It was a technical text in English.
+- When the children or the schedule can't be loaded, Home and Schedule say so. The error didn't draw.
+- Refusals that were in English ("Not authenticated", "No parent profile", "No student profile in this organization") have their Spanish.
 - Tab titles name the screen: "Inicio", "Cursos", "Progreso", "Portal".
 
 ## Out of scope for this slice
-- The course page (S16), assignments, account statement and payments (S13), messages and channels (S12), student record (S17), teachers' directory (S18).
+- The rest of the student record (S17). Its schedule tab uses the same week schedule, so that part already follows the language.
+- The rest of the student's home (S10).
+- The course page (S16), assignments, account statement and payments (S13), messages and channels (S12), teachers' directory (S18).
 - The mobile app (S23–S26).
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Spanish reads as before, except the changes above
-- [ ] Every screen looked at in both languages, at 390 px and desktop width
-- [ ] The first page's download doesn't grow
+- [x] Acceptance criteria pass
+- [x] Spanish reads as before, except the changes above
+- [x] Every screen looked at in both languages, at 390 px and desktop width
+- [x] The first page's download doesn't grow with the screens (+3 kB, the mechanism itself)
 - [ ] English text reviewed in the PR against the glossary (FRD §7)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] FRD slice table + `capabilities.md` updated

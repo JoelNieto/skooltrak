@@ -1,6 +1,7 @@
 import { AuthenticatedRequest, BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
-import { Controller, Get, Param, Query, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import {
   ParentAssignmentDetail,
   ParentCourseDetail,
@@ -32,8 +33,14 @@ export class ParentHomeController {
 
   @Get('child/:studentId')
   @ApiOperation({ summary: 'Parent home: alerts and KPIs of one linked child (FR-HOM-001.19, .20)' })
-  child(@Req() req: AuthenticatedRequest, @Param('studentId') studentId: string): Promise<ParentChildHome> {
-    return this.parentHome.child(req.user, studentId);
+  child(
+    @Req() req: AuthenticatedRequest,
+    @Res({ passthrough: true }) res: Response,
+    @Param('studentId') studentId: string,
+  ): Promise<ParentChildHome> {
+    // The alerts depend on the header; appended, so CORS's `Vary: Origin` stays.
+    res.vary('Accept-Language');
+    return this.parentHome.child(req.user, studentId, req.headers['accept-language']);
   }
 
   @Get('child/:studentId/account')

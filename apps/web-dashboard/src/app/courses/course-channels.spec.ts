@@ -6,7 +6,6 @@ import {
   channelKind,
   courseChannels,
   newCount,
-  newMessages,
   openChannelId,
   toAnswerTotal,
   unreadByCourse,
@@ -131,11 +130,6 @@ describe('unreadByCourse @FR-ACA-001.23 @FR-ACA-001.24', () => {
       channel({ id: 'qa-spanish', scope: 'ASSIGNMENT', assignmentId: 'a3', courseId: 'spanish', unread: 1 }),
     ];
     expect(Object.fromEntries(unreadByCourse(list))).toEqual({ math: 3, spanish: 1 });
-  });
-
-  it('agrees in number for the accessible name', () => {
-    expect(newMessages(1)).toBe('1 mensaje nuevo.');
-    expect(newMessages(4)).toBe('4 mensajes nuevos.');
   });
 });
 

@@ -12,6 +12,7 @@ import {
   teacherGuard,
 } from './auth/auth.guard';
 import { forgetInvitationLanguage, invitationLinkLanguage } from './core/invitation-language';
+import { withTexts } from './core/i18n/with-texts';
 import { languageGuard } from './core/language.guard';
 import { translatedTitle } from './core/title.strategy';
 import { STORE_ROUTES } from './store/store.routes';
@@ -20,6 +21,12 @@ import { unsavedChangesGuard } from './gradebook/unsaved-changes';
 import { studentFormLeaveGuard } from './students/student-form-leave';
 import { teacherFormLeaveGuard } from './teachers/teacher-form-leave';
 import { ownTeacherEditGuard } from './teachers/teacher-own';
+
+// Feature texts, imported dynamically so they stay out of the first page.
+const familyTexts = () => import('./parent/i18n/family.texts').then((m) => m.FAMILY_TEXTS);
+const coursesTexts = () => import('./courses/i18n/courses.texts').then((m) => m.COURSES_TEXTS);
+const scheduleTexts = () => import('./schedule/i18n/schedule.texts').then((m) => m.SCHEDULE_TEXTS);
+const noticesTexts = () => import('./communication/i18n/notices.texts').then((m) => m.NOTICES_TEXTS);
 
 export const DASHBOARD_ROUTES: Route[] = [
   {
@@ -199,11 +206,14 @@ export const DASHBOARD_ROUTES: Route[] = [
         path: 'home',
         canMatch: [studentGuard],
         loadComponent: () => import('./student-home'),
+        ...withTexts(noticesTexts),
       },
       {
         path: 'home',
         canMatch: [parentGuard],
         loadComponent: () => import('./parent-home'),
+        data: translatedTitle('nav.home'),
+        ...withTexts(familyTexts, noticesTexts),
       },
       // COM-004: school office staff's home is the school inbox until they get one of their own (S05).
       {
@@ -215,6 +225,8 @@ export const DASHBOARD_ROUTES: Route[] = [
         path: 'courses',
         canActivate: [permissionGuard('VIEW_COURSES')],
         loadComponent: () => import('./courses/courses'),
+        data: translatedTitle('nav.courses'),
+        ...withTexts(coursesTexts),
       },
       {
         path: 'courses/:id',
@@ -369,22 +381,22 @@ export const DASHBOARD_ROUTES: Route[] = [
         path: 'student/schedule',
         canActivate: [permissionGuard('VIEW_SCHEDULES')],
         loadComponent: () => import('./schedule/my-schedule-page'),
-        data: { audience: 'student' },
-        title: 'Mi horario | Skooltrak',
+        data: { audience: 'student', ...translatedTitle('nav.mySchedule') },
+        ...withTexts(scheduleTexts),
       },
       {
         path: 'teacher/schedule',
         canActivate: [permissionGuard('VIEW_SCHEDULES')],
         loadComponent: () => import('./schedule/my-schedule-page'),
-        data: { audience: 'teacher' },
-        title: 'Mi horario | Skooltrak',
+        data: { audience: 'teacher', ...translatedTitle('nav.mySchedule') },
+        ...withTexts(scheduleTexts),
       },
       {
         path: 'parent/schedule',
         canActivate: [permissionGuard('VIEW_SCHEDULES')],
         loadComponent: () => import('./schedule/my-schedule-page'),
-        data: { audience: 'parent' },
-        title: 'Horario | Skooltrak',
+        data: { audience: 'parent', ...translatedTitle('nav.schedule') },
+        ...withTexts(scheduleTexts),
       },
       {
         path: 'student/assignments',
@@ -482,11 +494,15 @@ export const DASHBOARD_ROUTES: Route[] = [
         path: 'parent/portal',
         canActivate: [permissionGuard('VIEW_GRADES')],
         loadComponent: () => import('./parent/parent-portal'),
+        data: translatedTitle('nav.portal'),
+        ...withTexts(familyTexts),
       },
       {
         path: 'parent/progress',
         canActivate: [permissionGuard('VIEW_GRADES')],
         loadComponent: () => import('./parent/parent-child-progress'),
+        data: translatedTitle('nav.progress'),
+        ...withTexts(familyTexts),
       },
       {
         path: 'parent/notifications',

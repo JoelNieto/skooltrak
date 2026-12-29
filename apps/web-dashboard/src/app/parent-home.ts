@@ -16,7 +16,7 @@ import {
   Formats,
 } from '#/ui';
 import {
-  ACCOUNT_STATUS_LABELS,
+  accountStatusOf,
   assignmentTypeOf,
   attendanceKpi,
   averageKpi,
@@ -36,8 +36,11 @@ import { httpResource } from '@angular/common/http';
 import { Component, computed, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { LinkedChild, ParentContext } from './parent/parent-context.service';
+import { FAMILY_TEXTS } from './parent/i18n/family.texts';
 import { RecentChannelPosts } from './communication/recent-channel-posts';
 import { oneDecimal } from './core/formatting';
+import { I18n } from './core/i18n/i18n';
+import { keptValue, loaded } from './core/loaded';
 
 type ParentChild = ParentChildSummary;
 type ParentChildren = ParentChildrenResponse;
@@ -77,8 +80,8 @@ const ALERT_ICONS: Record<AlertKind, UiIconName> = {
   template: `
     <lib-page-header
       [title]="greeting()"
-      subtitle="Esto es lo que necesitas saber de tus hijos hoy."
-      actionLabel="Escribir a un docente"
+      [subtitle]="t('home.subtitle')"
+      [actionLabel]="t('home.writeToTeacher')"
       actionIcon="square-pen"
       (action)="writeToTeacher()"
     />
@@ -87,23 +90,23 @@ const ALERT_ICONS: Record<AlertKind, UiIconName> = {
       <div class="flex justify-center py-8"><span uiSpinner></span></div>
     } @else if (childrenRes.error()) {
       <div uiAlert tone="danger" role="alert">
-        <span>No se pudieron cargar tus hijos.</span>
-        <button uiButton variant="ghost" size="sm" type="button" (click)="childrenRes.reload()">Reintentar</button>
+        <span>{{ t('home.childrenFailed') }}</span>
+        <button uiButton variant="ghost" size="sm" type="button" (click)="childrenRes.reload()">{{ t('retry') }}</button>
       </div>
     } @else if (children().length === 0) {
       <div uiCard>
         <div uiCardBody>
           <lib-empty-state
-            title="Sin hijos vinculados"
-            description="Vincula a tus hijos con su código de matrícula para ver su progreso."
+            [title]="t('home.noChildren')"
+            [description]="t('home.noChildrenText')"
             icon="users"
-            actionLabel="Vincular hijo"
+            [actionLabel]="t('home.linkChild')"
             (action)="linkChild()"
           />
         </div>
       </div>
     } @else {
-      <div role="group" aria-label="Elegir hijo" class="flex flex-wrap gap-3">
+      <div role="group" [attr.aria-label]="t('chooseChild')" class="flex flex-wrap gap-3">
         @for (child of children(); track child.studentId) {
           <button
             type="button"
@@ -121,12 +124,12 @@ const ALERT_ICONS: Record<AlertKind, UiIconName> = {
             <span class="flex flex-col">
               <span class="font-semibold text-ink-strong">{{ child.name }}</span>
               <span class="text-xs text-ink-muted"
-                >{{ child.classGroup?.name ?? 'Sin grupo' }} · {{ child.school.name }}</span
+                >{{ child.classGroup?.name ?? t('home.noGroup') }} · {{ child.school.name }}</span
               >
             </span>
             @if (child.alertCount > 0) {
               <span uiBadge tone="danger" size="sm">{{
-                child.alertCount === 1 ? '1 alerta' : child.alertCount + ' alertas'
+                child.alertCount === 1 ? t('home.oneAlert') : t('home.manyAlerts', { count: child.alertCount })
               }}</span>
             }
           </button>
@@ -137,23 +140,23 @@ const ALERT_ICONS: Record<AlertKind, UiIconName> = {
         <div uiCardBody>
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 id="alerts-title" class="text-base font-semibold text-ink-strong">
-              Requiere tu atención{{ home.value() ? ' · ' + home.value()?.student?.firstName : '' }}
+              {{ attentionTitle() }}
             </h2>
             <a routerLink="/parent/progress" class="link link-primary text-sm" (click)="rememberSelection()"
-              >Ver progreso</a
+              >{{ t('home.viewProgress') }}</a
             >
           </div>
-          @if (home.isLoading()) {
+          @if (loadingChild()) {
             <div class="flex justify-center py-8"><span uiSpinner></span></div>
           } @else if (home.error()) {
             <div uiAlert tone="danger" role="alert" class="mt-2">
-              <span>No se pudo cargar la información de tu hijo.</span>
-              <button uiButton variant="ghost" size="sm" type="button" (click)="home.reload()">Reintentar</button>
+              <span>{{ t('home.childFailed') }}</span>
+              <button uiButton variant="ghost" size="sm" type="button" (click)="home.reload()">{{ t('retry') }}</button>
             </div>
           } @else if (alerts().length === 0) {
             <lib-empty-state
-              title="Todo al día"
-              description="No hay ausencias, tareas vencidas, notas bajas ni pagos pendientes."
+              [title]="t('home.allClear')"
+              [description]="t('home.allClearText')"
               icon="circle-check-big"
               color="success"
             />
@@ -185,45 +188,45 @@ const ALERT_ICONS: Record<AlertKind, UiIconName> = {
 
       <div class="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <lib-stat-card
-          label="Promedio del periodo"
+          [label]="t('home.periodAverage')"
           [value]="averageValue()"
           [helper]="averageHelper()"
           icon="star"
           color="primary"
         />
         <lib-stat-card
-          label="Asistencia"
+          [label]="t('home.attendance')"
           [value]="attendanceValue()"
           [helper]="attendanceHelper()"
           icon="user-check"
           color="success"
         />
         <lib-stat-card
-          label="Entregas pendientes"
+          [label]="t('home.workDue')"
           [value]="pendingValue()"
           [helper]="pendingHelper()"
           icon="clipboard-list"
           color="warning"
         />
-        @if (home.value()?.kpis?.balance !== null) {
-          <lib-stat-card label="Saldo" [value]="balanceValue()" [helper]="balanceHelper()" icon="wallet" color="info" />
+        @if (childData()?.kpis?.balance !== null) {
+          <lib-stat-card [label]="t('home.balance')" [value]="balanceValue()" [helper]="balanceHelper()" icon="wallet" color="info" />
         }
       </div>
 
-      @if (home.value(); as child) {
+      @if (childData(); as child) {
         <div class="mt-6 flex flex-wrap gap-6">
           <section uiCard bleed class="min-w-0 flex-[999_1_560px]" aria-labelledby="work-title">
             <div uiCardBody>
               <div class="flex items-center justify-between">
-                <h2 id="work-title" class="text-base font-semibold text-ink-strong">Próximas tareas y evaluaciones</h2>
+                <h2 id="work-title" class="text-base font-semibold text-ink-strong">{{ t('home.upcoming') }}</h2>
                 <a routerLink="/parent/progress" class="link link-primary text-sm" (click)="rememberSelection()"
-                  >Ver progreso</a
+                  >{{ t('home.viewProgress') }}</a
                 >
               </div>
               @if (child.work.length === 0) {
                 <lib-empty-state
-                  title="Sin entregas próximas"
-                  description="Las tareas y evaluaciones de las próximas dos semanas aparecerán aquí."
+                  [title]="t('home.nothingSoon')"
+                  [description]="t('home.nothingSoonText')"
                   icon="clipboard-list"
                 />
               } @else {
@@ -249,11 +252,11 @@ const ALERT_ICONS: Record<AlertKind, UiIconName> = {
 
           <section uiCard bleed class="min-w-0 flex-[1_1_340px]" aria-labelledby="grades-title">
             <div uiCardBody>
-              <h2 id="grades-title" class="text-base font-semibold text-ink-strong">Calificaciones recientes</h2>
+              <h2 id="grades-title" class="text-base font-semibold text-ink-strong">{{ t('home.recentGrades') }}</h2>
               @if (child.recentGrades.length === 0) {
                 <lib-empty-state
-                  title="Sin calificaciones publicadas"
-                  description="Las notas que publiquen sus docentes aparecerán aquí."
+                  [title]="t('home.noGrades')"
+                  [description]="t('home.noGradesText')"
                   icon="star"
                 />
               } @else {
@@ -277,12 +280,12 @@ const ALERT_ICONS: Record<AlertKind, UiIconName> = {
           <section uiCard class="min-w-0 flex-[999_1_560px]" aria-labelledby="attendance-title">
             <div uiCardBody>
               <h2 id="attendance-title" class="text-base font-semibold text-ink-strong">
-                Asistencia de {{ currentMonth() }}
+                {{ t('home.attendanceIn', { month: currentMonth() }) }}
               </h2>
               <ui-chart-placeholder
                 class="mt-2"
-                kind="Calendario de calor"
-                description="Un día por celda, coloreado por estado (presente, tarde, ausente, excusa); toca un día para ver cada clase"
+                [kind]="t('home.heatMap')"
+                [description]="t('home.heatMapText')"
                 source="attendance_records"
               />
             </div>
@@ -292,8 +295,8 @@ const ALERT_ICONS: Record<AlertKind, UiIconName> = {
             <section uiCard class="min-w-0 flex-[1_1_340px]" aria-labelledby="account-title">
               <div uiCardBody>
                 <div class="flex items-center justify-between">
-                  <h2 id="account-title" class="text-base font-semibold text-ink-strong">Estado de cuenta</h2>
-                  @if (account.value(); as acc) {
+                  <h2 id="account-title" class="text-base font-semibold text-ink-strong">{{ t('home.accountStatement') }}</h2>
+                  @if (accountData(); as acc) {
                     <span uiBadge [tone]="accountStatus(acc).tone">{{ accountStatus(acc).label }}</span>
                   }
                 </div>
@@ -301,31 +304,33 @@ const ALERT_ICONS: Record<AlertKind, UiIconName> = {
                   <div class="flex justify-center py-6"><span uiSpinner></span></div>
                 } @else if (account.error()) {
                   <div uiAlert tone="danger" role="alert" class="mt-2">
-                    <span>No se pudo cargar el estado de cuenta.</span>
+                    <span>{{ t('home.accountFailed') }}</span>
                     <button uiButton variant="ghost" size="sm" type="button" (click)="account.reload()">
-                      Reintentar
+                      {{ t('retry') }}
                     </button>
                   </div>
-                } @else if (account.value(); as acc) {
+                } @else if (accountData(); as acc) {
                   <dl class="mt-1 flex flex-col">
                     <div class="flex min-h-11 items-center justify-between gap-3 border-b border-line py-2">
-                      <dt class="text-ink-muted">Próximo cargo</dt>
+                      <dt class="text-ink-muted">{{ t('home.nextCharge') }}</dt>
                       <dd class="text-right">
                         @if (acc.nextCharge) {
                           <strong class="block text-ink-strong">{{
                             money(acc.nextCharge.outstanding, acc.currencyCode)
                           }}</strong>
-                          <span class="block text-xs text-ink-muted"
-                            >{{ acc.nextCharge.description || 'Cargo' }} · vence
-                            {{ chargeDate(acc.nextCharge.dueDate) }}</span
-                          >
+                          <span class="block text-xs text-ink-muted">{{
+                            t('home.chargeDue', {
+                              description: acc.nextCharge.description || t('home.charge'),
+                              date: chargeDate(acc.nextCharge.dueDate),
+                            })
+                          }}</span>
                         } @else {
-                          <span class="text-ink-muted">Sin cargos pendientes</span>
+                          <span class="text-ink-muted">{{ t('home.noCharges') }}</span>
                         }
                       </dd>
                     </div>
                     <div class="flex min-h-11 items-center justify-between gap-3 py-2">
-                      <dt class="text-ink-muted">Último pago</dt>
+                      <dt class="text-ink-muted">{{ t('home.lastPayment') }}</dt>
                       <dd class="text-right">
                         @if (acc.lastPayment) {
                           <strong class="block text-ink-strong">{{
@@ -333,7 +338,7 @@ const ALERT_ICONS: Record<AlertKind, UiIconName> = {
                           }}</strong>
                           <span class="block text-xs text-ink-muted">{{ chargeDate(acc.lastPayment.paidAt) }}</span>
                         } @else {
-                          <span class="text-ink-muted">Sin pagos registrados</span>
+                          <span class="text-ink-muted">{{ t('home.noPayments') }}</span>
                         }
                       </dd>
                     </div>
@@ -344,7 +349,7 @@ const ALERT_ICONS: Record<AlertKind, UiIconName> = {
                     routerLink="/parent/finances"
                     class="mt-2 w-full"
                     (click)="rememberSelection()"
-                    >Ver estado de cuenta</a
+                    >{{ t('home.viewAccount') }}</a
                   >
                 }
               </div>
@@ -357,18 +362,16 @@ const ALERT_ICONS: Record<AlertKind, UiIconName> = {
             <div uiCardBody>
               <div class="flex items-center justify-between">
                 <h2 id="teacher-messages-title" class="text-base font-semibold text-ink-strong">
-                  Mensajes de docentes
+                  {{ t('home.messages') }}
                 </h2>
                 <a routerLink="/communication/direct" class="link link-primary text-sm" (click)="rememberSelection()"
-                  >Ir a mensajes</a
+                  >{{ t('home.goToMessages') }}</a
                 >
               </div>
               @if (child.messages.length === 0) {
                 <lib-empty-state
-                  title="Sin mensajes"
-                  description="Cuando un docente te escriba sobre {{
-                    child.student.firstName
-                  }}, el mensaje aparecerá aquí."
+                  [title]="t('home.noMessages')"
+                  [description]="t('home.noMessagesText', { name: child.student.firstName })"
                   icon="mail"
                 />
               } @else {
@@ -383,7 +386,7 @@ const ALERT_ICONS: Record<AlertKind, UiIconName> = {
                         <span
                           class="mt-1.5 size-2 shrink-0 rounded-full"
                           [class]="m.unread ? 'bg-primary' : 'bg-transparent'"
-                          [attr.aria-label]="m.unread ? 'Sin leer' : null"
+                          [attr.aria-label]="m.unread ? t('home.unread') : null"
                           [attr.role]="m.unread ? 'img' : null"
                         ></span>
                         <span class="min-w-0 flex-1">
@@ -410,13 +413,13 @@ const ALERT_ICONS: Record<AlertKind, UiIconName> = {
         <section uiCard class="mt-6" aria-labelledby="trend-title">
           <div uiCardBody>
             <h2 id="trend-title" class="text-base font-semibold text-ink-strong">
-              Evolución de {{ child.student.firstName }}
+              {{ t('home.progressOf', { name: child.student.firstName }) }}
             </h2>
             <ui-chart-placeholder
               class="mt-2 h-56"
               shape="line"
-              kind="Línea"
-              description="Promedio por periodo del estudiante frente a su grupo, con las bandas de aprobación y excelencia de su plan de estudio"
+              [kind]="t('home.line')"
+              [description]="t('home.lineText')"
               source="grade-report / grade_metrics"
             />
           </div>
@@ -429,71 +432,83 @@ export default class ParentHome {
   protected readonly formats = inject(Formats);
   #ctx = inject(ParentContext);
   #router = inject(Router);
+  #i18n = inject(I18n);
+  protected readonly t = this.#i18n.area(FAMILY_TEXTS);
 
   // ── HOM-001-S06: child switcher, alerts and KPIs of the selected child ───
   public childrenRes = httpResource<ParentChildren>(() => '/api/v1/home/parent/children');
-  public children = computed(() => this.childrenRes.value()?.children ?? []);
+  public children = computed(() => loaded(this.childrenRes)?.children ?? []);
 
   /** The context's child while it is still linked, else the default (most alerts, BR-HOM-001.9). */
   public selectedId = computed(() => {
     const list = this.children();
     const chosen = this.#ctx.selectedChild()?.studentId;
     if (chosen && list.some((c) => c.studentId === chosen)) return chosen;
-    return this.childrenRes.value()?.defaultStudentId ?? list[0]?.studentId ?? null;
+    return loaded(this.childrenRes)?.defaultStudentId ?? list[0]?.studentId ?? null;
   });
 
   public home = httpResource<ParentChildHome>(() => {
+    // The API writes the alerts in the language on screen: a switch asks again.
+    this.#i18n.language();
     const id = this.selectedId();
     return id ? `/api/v1/home/parent/child/${id}` : undefined;
   });
 
-  public alerts = computed(() => this.home.value()?.alerts ?? []);
+  protected readonly childData = keptValue(this.home, () => this.selectedId());
+  protected readonly loadingChild = computed(() => this.home.isLoading() && !this.childData());
+
+  public alerts = computed(() => this.childData()?.alerts ?? []);
+
+  protected readonly attentionTitle = computed(() => {
+    const name = this.childData()?.student.firstName;
+    return name ? this.t('home.needsAttentionFor', { name }) : this.t('home.needsAttention');
+  });
 
   public greeting = computed(() => {
-    const name = this.childrenRes.value()?.firstName;
-    return name ? `Hola, ${name}` : 'Hola';
+    const name = loaded(this.childrenRes)?.firstName;
+    return name ? this.t('home.greeting', { name }) : this.t('home.greetingNoName');
   });
 
   public averageValue = computed(() => {
-    if (this.home.isLoading()) return '…';
-    const kpis = this.home.value()?.kpis;
-    return kpis ? averageKpi(kpis).value : '—';
+    if (this.loadingChild()) return '…';
+    const kpis = this.childData()?.kpis;
+    return kpis ? averageKpi(kpis, this.formats.language()).value : '—';
   });
 
   public averageHelper = computed(() => {
-    if (this.home.error()) return 'No se pudo cargar';
-    const kpis = this.home.value()?.kpis;
-    return kpis ? averageKpi(kpis).helper : 'Este periodo';
+    if (this.home.error()) return this.t('home.loadFailed');
+    const kpis = this.childData()?.kpis;
+    return kpis ? averageKpi(kpis, this.formats.language()).helper : this.t('home.thisPeriod');
   });
 
   public attendanceValue = computed(() => {
-    if (this.home.isLoading()) return '…';
-    const kpis = this.home.value()?.kpis;
+    if (this.loadingChild()) return '…';
+    const kpis = this.childData()?.kpis;
     return kpis ? attendanceKpi(kpis, this.formats.language()).value : '—';
   });
 
   public attendanceHelper = computed(() => {
-    const kpis = this.home.value()?.kpis;
-    return kpis ? attendanceKpi(kpis, this.formats.language()).helper : 'Sin periodo activo';
+    const kpis = this.childData()?.kpis;
+    return kpis ? attendanceKpi(kpis, this.formats.language()).helper : this.t('home.noPeriod');
   });
 
   public pendingValue = computed(() =>
-    this.home.isLoading() ? '…' : String(this.home.value()?.kpis.pending.total ?? '—'),
+    this.loadingChild() ? '…' : String(this.childData()?.kpis.pending.total ?? '—'),
   );
 
   public pendingHelper = computed(() => {
-    const kpis = this.home.value()?.kpis;
-    return kpis ? pendingKpi(kpis).helper : 'Nada pendiente';
+    const kpis = this.childData()?.kpis;
+    return kpis ? pendingKpi(kpis, this.formats.language()).helper : this.t('home.nothingDue');
   });
 
   public balanceValue = computed(() => {
-    const home = this.home.value();
-    if (this.home.isLoading()) return '…';
+    const home = this.childData();
+    if (this.loadingChild()) return '…';
     return home ? (balanceKpi(home.kpis, home.currencyCode, this.formats.language())?.value ?? '—') : '—';
   });
 
   public balanceHelper = computed(() => {
-    const home = this.home.value();
+    const home = this.childData();
     return home ? (balanceKpi(home.kpis, home.currencyCode, this.formats.language())?.helper ?? '') : '';
   });
 
@@ -548,23 +563,25 @@ export default class ParentHome {
   /** Only fetched when the child home includes a balance, i.e. the parent may see finances (BR-HOM-001.16). */
   public account = httpResource<ParentAccount>(() => {
     const id = this.selectedId();
-    const balance = this.home.value()?.kpis.balance;
+    const balance = this.childData()?.kpis.balance;
     return id && balance !== undefined && balance !== null ? `/api/v1/home/parent/child/${id}/account` : undefined;
   });
+
+  protected readonly accountData = computed(() => loaded(this.account));
 
   protected readonly bandBadge: Record<string, BadgeTone> = GRADE_BAND_TONES;
   public currentMonth = computed(() => this.formats.current().monthName(new Date(), { timeZone: 'UTC' }));
 
   typeOf(item: WorkItem): { label: string; tone: BadgeTone } {
-    return assignmentTypeOf(item);
+    return assignmentTypeOf(item, this.formats.language());
   }
 
   statusOf(item: WorkItem): { label: string; tone: BadgeTone } {
-    return workStatusOf(item);
+    return workStatusOf(item, this.formats.language());
   }
 
   accountStatus(acc: ParentAccount): { label: string; tone: BadgeTone } {
-    return ACCOUNT_STATUS_LABELS[acc.status];
+    return accountStatusOf(acc.status, this.formats.language());
   }
 
   dueLabel(item: WorkItem): string {

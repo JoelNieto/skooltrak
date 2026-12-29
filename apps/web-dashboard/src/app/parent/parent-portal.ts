@@ -3,6 +3,9 @@ import { HttpClient } from '@angular/common/http';
 import { afterRenderEffect, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { apiErrorMessage } from '../core/api-error-message';
+import { I18n } from '../core/i18n/i18n';
+import { FAMILY_TEXTS } from './i18n/family.texts';
 import { LinkedChild, ParentContext } from './parent-context.service';
 
 interface ParentMeResponse {
@@ -21,15 +24,15 @@ interface ParentMeResponse {
   selector: 'app-parent-portal',
   imports: [Spinner, Card, CardBody, UiInput, Button, FormsModule, PageHeader, Icon, RouterLink],
   template: `
-    <lib-page-header title="Portal de padres" subtitle="Resumen rápido del progreso de tus hijos." />
+    <lib-page-header [title]="t('portal.title')" [subtitle]="t('portal.subtitle')" />
 
     <div uiCard class="mt-6">
       <div uiCardBody>
         <div class="flex items-center justify-between">
-          <h2 class="text-lg font-semibold text-ink-strong">Hijos vinculados</h2>
+          <h2 class="text-lg font-semibold text-ink-strong">{{ t('portal.linkedChildren') }}</h2>
           <button uiButton variant="primary" size="sm" (click)="openAddChild()">
             <ui-icon name="plus" class="text-lg" />
-            Agregar hijo
+            {{ t('portal.addChild') }}
           </button>
         </div>
 
@@ -39,7 +42,7 @@ interface ParentMeResponse {
           </div>
         } @else if (children().length === 0) {
           <div class="py-8 text-center text-ink-muted">
-            Aún no tienes hijos vinculados. Usa "Agregar hijo" con el código de matrícula.
+            {{ t('portal.noChildren') }}
           </div>
         } @else {
           <div class="grid gap-4 md:grid-cols-2 mt-2">
@@ -47,18 +50,18 @@ interface ParentMeResponse {
               <div class="flex flex-col gap-1 border border-line rounded-lg p-4 hover:border-primary transition-colors">
                 <button type="button" class="text-left" (click)="openChild(child)">
                   <p class="font-semibold text-ink-strong">{{ child.name }}</p>
-                  <p class="text-sm text-ink-muted">{{ child.schoolName }}</p>
+                  <p class="text-sm text-ink-muted">{{ child.schoolName || t('portal.school') }}</p>
                   @if (child.classGroupName) {
-                    <p class="text-sm text-ink-muted">Grupo: {{ child.classGroupName }}</p>
+                    <p class="text-sm text-ink-muted">{{ t('portal.group', { name: child.classGroupName }) }}</p>
                   }
                 </button>
                 <!-- PPL-002 §7: guardians open their child's profile from here. -->
                 <a
                   class="link link-primary inline-flex min-h-11 items-center self-start text-sm"
                   [routerLink]="['/students', child.studentId]"
-                  [attr.aria-label]="'Ver perfil de ' + child.name"
+                  [attr.aria-label]="t('portal.viewProfileOf', { name: child.name })"
                 >
-                  Ver perfil
+                  {{ t('portal.viewProfile') }}
                 </a>
               </div>
             }
@@ -71,17 +74,17 @@ interface ParentMeResponse {
       <div class="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50">
         <div uiCard class="w-full max-w-md">
           <div uiCardBody>
-            <h3 class="text-lg font-semibold text-ink-strong">Agregar hijo</h3>
-            <p class="text-sm text-ink-muted">Ingresa el código de matrícula del estudiante.</p>
+            <h3 class="text-lg font-semibold text-ink-strong">{{ t('portal.addChild') }}</h3>
+            <p class="text-sm text-ink-muted">{{ t('portal.enterCode') }}</p>
 
-            <input uiInput class="mt-2 uppercase" placeholder="Código de matrícula" [(ngModel)]="addCode" />
+            <input uiInput class="mt-2 uppercase" [placeholder]="t('portal.code')" [(ngModel)]="addCode" />
 
-            @if (addError()) {
-              <p class="text-error text-sm mt-2">{{ addError() }}</p>
+            @if (addError(); as error) {
+              <p class="text-error text-sm mt-2">{{ error.apiText || t(error.key) }}</p>
             }
 
             <div class="flex justify-end gap-2 mt-4">
-              <button uiButton variant="ghost" size="sm" (click)="closeAddChild()">Cancelar</button>
+              <button uiButton variant="ghost" size="sm" (click)="closeAddChild()">{{ t('portal.cancel') }}</button>
               <button
                 uiButton
                 [loading]="addLoading()"
@@ -91,7 +94,7 @@ interface ParentMeResponse {
                 (click)="submitAddChild()"
               >
                 @if (!addLoading()) {
-                  Vincular
+                  {{ t('portal.link') }}
                 }
               </button>
             </div>
@@ -106,13 +109,15 @@ export default class ParentPortal {
   private toasts = inject(Toast);
   private ctx = inject(ParentContext);
   private router = inject(Router);
+  protected readonly t = inject(I18n).area(FAMILY_TEXTS);
 
   public loading = signal(true);
   public children = signal<LinkedChild[]>([]);
   public showAddChild = signal(false);
   public addCode = '';
   public addLoading = signal(false);
-  public addError = signal('');
+  /** The API's own text, else ours, written when shown. */
+  public addError = signal<{ key: 'portal.codeRequired' | 'portal.linkFailed'; apiText?: string } | null>(null);
 
   constructor() {
     afterRenderEffect(() => {
@@ -131,7 +136,7 @@ export default class ParentPortal {
               studentId: s.id,
               name: `${s.firstName} ${s.fatherName}`,
               schoolId: s.school?.id ?? '',
-              schoolName: s.school?.name ?? 'Escuela',
+              schoolName: s.school?.name ?? '',
               organizationId: p.organizationId,
               classGroupName: s.classGroup?.name ?? null,
             });
@@ -142,14 +147,14 @@ export default class ParentPortal {
       },
       error: () => {
         this.loading.set(false);
-        this.toasts.showError('No se pudieron cargar tus hijos');
+        this.toasts.showError(this.t('portal.childrenFailed'));
       },
     });
   }
 
   openAddChild() {
     this.addCode = '';
-    this.addError.set('');
+    this.addError.set(null);
     this.showAddChild.set(true);
   }
 
@@ -160,23 +165,23 @@ export default class ParentPortal {
   submitAddChild() {
     const code = this.addCode.trim().toUpperCase();
     if (!code) {
-      this.addError.set('El código es requerido');
+      this.addError.set({ key: 'portal.codeRequired' });
       return;
     }
     this.addLoading.set(true);
-    this.addError.set('');
+    this.addError.set(null);
     this.http
       .post<{ status?: string; message?: string }>('/api/v1/auth/link-child', { enrollmentCode: code })
       .subscribe({
         next: (res) => {
           this.addLoading.set(false);
           this.showAddChild.set(false);
-          this.toasts.showSuccess(res?.message || 'Hijo vinculado');
+          this.toasts.showSuccess(res?.message || this.t('portal.linked'));
           this.loadChildren();
         },
         error: (err) => {
           this.addLoading.set(false);
-          this.addError.set(err?.error?.message || err.message || 'Código inválido');
+          this.addError.set({ key: 'portal.linkFailed', apiText: apiErrorMessage(err, '') });
         },
       });
   }

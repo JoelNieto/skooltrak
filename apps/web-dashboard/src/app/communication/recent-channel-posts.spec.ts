@@ -4,6 +4,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { I18n, provideI18n } from '../core/i18n/i18n';
+import { screenText, spanishLeft } from '../testing/screen';
+import { noticesEs } from './i18n/notices.es';
 import { RecentChannelPosts } from './recent-channel-posts';
 
 const HOUR = 60 * 60 * 1000;
@@ -72,7 +75,7 @@ describe('RecentChannelPosts, member variant (COM-005-S07)', () => {
   }
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ providers: [provideI18n(), provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
   });
 
@@ -198,6 +201,32 @@ describe('RecentChannelPosts, member variant (COM-005-S07)', () => {
     expect(text()).not.toContain('6.° A');
   });
 
+  it('reads in English, and says ours when a confirmation gives no reason @FR-LOC-001.7', async () => {
+    await Promise.all([import('../core/i18n/en'), import('./i18n/notices.en')]);
+    const i18n = TestBed.inject(I18n);
+    await i18n.load('en');
+    i18n.activate('en');
+    await create(ParentHost);
+    await load([post('p-wait', { requiresConfirmation: true }), post('p2', { unread: true })], 'st-sofia');
+
+    (el().querySelector('[data-testid="waiting-post"] button') as HTMLButtonElement).click();
+    http.expectOne('/api/v1/communication/channels/ch-6a/posts/p-wait/confirm').error(new ProgressEvent('error'));
+    await settle();
+
+    for (const expected of [
+      'School announcements',
+      'View all',
+      'Needs your confirmation: 6.° A',
+      'Confirm that I read it',
+      'Open announcement',
+      'Latest announcements',
+      'Unread',
+      'Something went wrong. Try again.',
+    ])
+      expect(screenText(el())).toContain(expected);
+    expect(spanishLeft(screenText(el()), noticesEs)).toEqual([]);
+  });
+
   it('waits for the child before loading anything', async () => {
     fixture = TestBed.createComponent(ParentHost);
     (fixture.componentInstance as ParentHost).child.set(null);
@@ -239,7 +268,7 @@ describe('RecentChannelPosts, manager variant (COM-005-S08)', () => {
   }
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ providers: [provideI18n(), provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
   });
 

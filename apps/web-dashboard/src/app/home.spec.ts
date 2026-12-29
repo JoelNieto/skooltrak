@@ -4,6 +4,7 @@ import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import Auth from './auth/auth';
+import { provideI18n } from './core/i18n/i18n';
 import { CommandPalette } from './core/command-palette';
 import Store from './core/store';
 import Home, { AdminAttention, AdminDay } from './home';
@@ -55,6 +56,7 @@ describe('Home (admin)', () => {
     await TestBed.configureTestingModule({
       imports: [Home],
       providers: [
+        provideI18n(),
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),

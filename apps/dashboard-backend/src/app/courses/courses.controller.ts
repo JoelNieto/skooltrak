@@ -10,12 +10,14 @@ import {
   Post,
   Query,
   Req,
+  Res,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { CourseAppearanceService, UploadedCover } from './course-appearance.service';
 import { CourseAppearanceInput } from './dto/course-appearance.input';
 import { CourseCoverStorage } from './course-cover-storage';
@@ -91,10 +93,13 @@ export class CoursesController {
   })
   mine(
     @Req() req: AuthenticatedRequest,
+    @Res({ passthrough: true }) res: Response,
     @Query('periodId') periodId?: string,
     @Query('studentId') studentId?: string,
   ): Promise<MyCourses> {
-    return this.mineService.mine(req.user, { periodId, studentId });
+    // The course days depend on the header; appended, so CORS's `Vary: Origin` stays.
+    res.vary('Accept-Language');
+    return this.mineService.mine(req.user, { periodId, studentId }, req.headers['accept-language']);
   }
 
   @Get('count')

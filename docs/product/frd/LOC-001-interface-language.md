@@ -168,7 +168,7 @@ Each screen slice translates its screens **and** the API errors of the modules b
 **Web dashboard screens**
 | Slice | Title | FRs / BRs | Status |
 |---|---|---|---|
-| [LOC-001-S09](../slices/LOC-001-S09-parent-screens.md) | Parent: home, children's courses, progress, schedule, portal | .7 .8 .9 .10 | In progress |
+| [LOC-001-S09](../slices/LOC-001-S09-parent-screens.md) | Parent: home, children's courses, progress, schedule, portal | .7 .8 .9 .10 | In review |
 | LOC-001-S10 | Student: home, courses, assignments, quizzes, attendance | .7 .9 | Proposed |
 | LOC-001-S11 | Onboarding for families and students | .7 .9 | Proposed |
 | LOC-001-S12 | Channels, direct messages and school inbox | .7 .9 · BR .8 | Proposed |

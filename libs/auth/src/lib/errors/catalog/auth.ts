@@ -71,4 +71,10 @@ export const AUTH_ERRORS = {
     en: "The code doesn't belong to your organization",
   },
   invalidTheme: { es: 'El tema debe ser light, dark o system', en: 'The theme must be light, dark or system' },
+  // Answers of a successful link, shown to the guardian as they are (LOC-001-S09).
+  studentLinked: { es: 'Estudiante vinculado exitosamente', en: 'Student linked' },
+  studentAlreadyLinkedToYou: {
+    es: 'Este estudiante ya está vinculado a tu cuenta',
+    en: 'This student is already linked to your account',
+  },
 } satisfies ErrorNamespace;

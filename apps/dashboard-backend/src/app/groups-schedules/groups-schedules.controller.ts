@@ -6,6 +6,7 @@ import {
   PermissionsGuard,
   RequirePermissions,
 } from '@/auth';
+import { apiError } from '@/auth/errors';
 import {
   BadRequestException,
   Body,
@@ -184,7 +185,7 @@ export class GroupsSchedulesController {
 
   /** Staff of the group's organization, a student of the group, or a parent of one (any organization). */
   private async assertCanReadGroup(user: AuthUserContext | undefined, classGroupId: string): Promise<void> {
-    if (!user?.userId) throw new ForbiddenException('Not authenticated');
+    if (!user?.userId) throw new ForbiddenException(apiError('access.notAuthenticated'));
     const group = await this.group(classGroupId);
     const role = user.role?.toUpperCase() ?? '';
     const sameOrg = user.organizationId === group.organizationId;

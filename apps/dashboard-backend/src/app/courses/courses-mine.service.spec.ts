@@ -182,6 +182,15 @@ describe('CoursesMineService (ACA-001-S02)', () => {
     expect(mine.classGroup).toEqual({ id: 'G7A', name: '7°A' });
   });
 
+  it('@FR-LOC-001.2 writes the course days in the reader’s language', async () => {
+    const { service } = setup();
+    const byHeader = await service.mine(ana, {}, 'en');
+    expect(byHeader.courses.map((c) => c.schedule)).toEqual(['Tue, Thu · Taller', null, 'Mon, Wed, Fri · Aula 7']);
+
+    const bySaved = await service.mine({ ...(ana as object), language: 'en' } as never, {});
+    expect(bySaved.courses[0].schedule).toBe('Tue, Thu · Taller');
+  });
+
   it('shows the period average and band, or none @BR-ACA-001.5', async () => {
     const { service } = setup();
     const mine = await service.mine(ana, {});

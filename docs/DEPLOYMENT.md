@@ -147,8 +147,9 @@ Merging to `main` runs `deploy.yml`:
 3. **Migrate**: `prisma migrate deploy` against Neon, then the idempotent roles/permissions seed.
 4. **Roll out**: copy `compose.yml` and `Caddyfile` to the server, write the SHA to `IMAGE_TAG` in
    `.env`, pull the new images and restart, then reload Caddy so routing changes apply. `--wait`
-   fails the job if a container doesn't become healthy within 3 minutes. The 5 newest images per
-   app stay on the server for rollbacks; older ones are removed.
+   fails the job if a container doesn't become healthy within 3 minutes. Only the 2 newest images
+   per app stay on the server; older ones are removed before the pull, so a full disk can't block
+   it, and again at the end. The log shows the disk space before the pull.
 5. **Mobile live update** (MOB-001-S03): when the `mobile` project changed since the last
    successful deploy (or the run was started by hand), build it for production and upload it to
    Capgo's `production` channel as bundle `<MAJOR.MINOR>.<run number>`, where `MAJOR.MINOR` is
@@ -180,7 +181,7 @@ schema. Keep each migration backward-compatible with the release before it:
   docker compose up -d --wait
   ```
 
-  The last 5 deploys' images are kept on the server. For an older one, `docker compose` has to pull
+  The server keeps the 2 newest images per app. For an older one, `docker compose` has to pull
   it. If the GHCR packages are private, log in first with a personal access token (classic) that has
   only `read:packages`: `docker login ghcr.io -u <github user>`, then `docker logout ghcr.io`
   afterwards.

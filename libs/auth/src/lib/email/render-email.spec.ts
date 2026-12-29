@@ -30,6 +30,7 @@ const base = {
   paragraphs: ['Parrafo'],
   cta: { label: 'Abrir', url: LINK },
   reason: 'Motivo',
+  language: 'es' as const,
 };
 
 describe('renderEmail', () => {
@@ -150,6 +151,7 @@ describe('templates', () => {
 
   it('grade email has the button and the school footer, and keeps the score out', () => {
     const m = gradePublishedEmail({
+      language: 'es',
       studentName: 'Lucía Herrera Pinzón',
       courseName: 'Matemáticas',
       gradeTitle: 'Prueba',
@@ -171,6 +173,7 @@ describe('templates', () => {
 
   it('store order emails carry the number, the pickup code or the reason, and escape names', () => {
     const ready = storeOrderReadyEmail({
+      language: 'es',
       buyerName: 'Ana <b>',
       orderNumber: 'T-0007',
       storeName: 'Tienda Colegio',
@@ -186,6 +189,7 @@ describe('templates', () => {
     expect(ready.html).not.toContain('<b>');
 
     const cancelled = storeOrderCancelledEmail({
+      language: 'es',
       buyerName: 'Ana',
       orderNumber: 'T-0007',
       storeName: 'Tienda Colegio',
@@ -198,6 +202,7 @@ describe('templates', () => {
 
   it('store order ready email, classroom variant: names the child and group, no pickup code', () => {
     const ready = storeOrderReadyEmail({
+      language: 'es',
       buyerName: 'Paula',
       orderNumber: 'T-0012',
       storeName: 'Tienda Colegio',
@@ -215,7 +220,7 @@ describe('templates', () => {
   });
 
   it('store reopened email names the store, escapes names and links to it', () => {
-    const m = storeReopenedEmail({ buyerName: 'Ana <b>', storeName: 'Tienda Colegio', link: LINK, schoolName: 'Colegio' });
+    const m = storeReopenedEmail({ language: 'es', buyerName: 'Ana <b>', storeName: 'Tienda Colegio', link: LINK, schoolName: 'Colegio' });
     expect(m.subject).toBe('La tienda Tienda Colegio ya abrió');
     expect(m.html).toContain('Ir a la tienda');
     expect(m.html).not.toContain('<b>');
@@ -223,11 +228,13 @@ describe('templates', () => {
 
   it('ticket emails print the codes large, escape names, and strike voided codes', () => {
     const codes = storeTicketsEmail({
+      language: 'es',
       buyerName: 'Paula <b>',
       orderNumber: 'T-0021',
       storeName: 'Tienda Colegio',
       productName: 'Entrada E2E',
-      eventDate: 'sábado, 20 de diciembre',
+      eventAt: new Date('2025-12-21T00:00:00Z'),
+      timeZone: 'America/Panama',
       codes: ['ABCD2345', 'WXYZ6789'],
       link: LINK,
     });
@@ -240,12 +247,13 @@ describe('templates', () => {
     expect(codes.text).toContain('sábado, 20 de diciembre');
 
     const voided = storeTicketsVoidedEmail({
+      language: 'es',
       buyerName: 'Paula',
       orderNumber: 'T-0021',
       storeName: 'Tienda Colegio',
       productName: 'Entrada E2E',
       reason: 'La familia no asistirá',
-      refund: 'Devolvemos $10.00 a la tarjeta.',
+      refund: { kind: 'CARD', amount: 10, currencyCode: 'USD' },
       codes: ['ABCD2345'],
       link: LINK,
     });

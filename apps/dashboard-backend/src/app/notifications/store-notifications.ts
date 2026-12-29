@@ -1,4 +1,6 @@
 import {
+  Language,
+  resolveLanguage,
   sendEmail,
   storeOrderCancelledEmail,
   storeOrderReadyEmail,
@@ -23,12 +25,6 @@ type Push = Pick<PushService, 'sendToUser'>;
 export const STORE_ORDER_READY = 'STORE_ORDER_READY';
 /** STO-001-S04 FR .11: the school cancelled the buyer's order, with the reason. */
 export const STORE_ORDER_CANCELLED = 'STORE_ORDER_CANCELLED';
-
-/** "$12.50", or "12.50 PAB" for a school that doesn't bill in dollars. */
-function money(amount: number, currencyCode: string | null | undefined): string {
-  const fixed = amount.toFixed(2);
-  return !currencyCode || currencyCode === 'USD' ? `$${fixed}` : `${fixed} ${currencyCode}`;
-}
 
 /**
  * Tells each manager of the order's school that it arrived, when the store's `notifyManagers` is on:
@@ -164,12 +160,13 @@ const BUYER_ORDER = {
       tickets: { select: { code: true }, orderBy: { code: 'asc' as const } },
     },
   },
-  user: { select: { id: true, email: true, name: true, firstName: true, lastName: true } },
+  user: { select: { id: true, email: true, name: true, firstName: true, lastName: true, language: true } },
   school: {
     select: {
       name: true,
       slug: true,
       organizationId: true,
+      organization: { select: { defaultLanguage: true } },
       timezone: true,
       currencyCode: true,
       storeSettings: { select: { name: true, pickupLocation: true, pickupHours: true } },
@@ -184,7 +181,11 @@ async function notifyBuyer<T extends BuyerType>(
   db: Db,
   orderId: string,
   type: T,
-  compose: (o: NonNullable<Awaited<ReturnType<typeof readBuyerOrder>>>, store: string) => {
+  compose: (
+    o: NonNullable<Awaited<ReturnType<typeof readBuyerOrder>>>,
+    /** Whose email it is; the store's name is null when it has none, for the email to word. */
+    to: { language: Language; storeName: string | null },
+  ) => {
     params: NotificationParams[T];
     /** No email: the notice is in-app and push only. */
     email?: { subject: string; html: string; text?: string };
@@ -194,8 +195,10 @@ async function notifyBuyer<T extends BuyerType>(
   const order = await readBuyerOrder(db, orderId);
   if (!order) return false;
   const { school } = order;
-  const store = school.storeSettings?.name.trim() || 'la tienda';
-  const { params, email } = compose(order, store);
+  const { params, email } = compose(order, {
+    language: resolveLanguage(order.user.language, school.organization.defaultLanguage),
+    storeName: school.storeSettings?.name.trim() || null,
+  });
   const content = notificationContent(type, params);
   const { title, message } = content;
   const path = school.slug ? `/store/${school.slug}/orders/${order.id}` : '/store';
@@ -247,7 +250,7 @@ export function notifyStoreOrderReady(db: Db, orderId: string, deps: BuyerDeps =
     db,
     orderId,
     STORE_ORDER_READY,
-    (order, store) => {
+    (order, to) => {
       const label = formatOrderNumber(order.number);
       if (order.deliveryMethod === 'CLASSROOM') {
         // S08 FR .11: it goes to the child's classroom; there is no pickup code for the buyer.
@@ -256,10 +259,10 @@ export function notifyStoreOrderReady(db: Db, orderId: string, deps: BuyerDeps =
         const mail = storeOrderReadyEmail({
           buyerName: personName(order.user),
           orderNumber: label,
-          storeName: store,
+          ...to,
           pickup: null,
           pickupCode: order.pickupCode,
-          classroom: { child: child ?? 'tu hijo', group },
+          classroom: { child, group },
           link: buyerLink(order),
           schoolName: order.school.name,
         });
@@ -270,7 +273,7 @@ export function notifyStoreOrderReady(db: Db, orderId: string, deps: BuyerDeps =
       const mail = storeOrderReadyEmail({
         buyerName: personName(order.user),
         orderNumber: label,
-        storeName: store,
+        ...to,
         pickup: place,
         pickupCode: order.pickupCode,
         link: buyerLink(order),
@@ -292,19 +295,6 @@ const productNames = (order: { items: { product: { name: string } | null }[] }):
   ...new Set(order.items.map((i) => i.product?.name).filter((n): n is string => !!n)),
 ];
 
-/** "sábado, 20 de diciembre de 2026, 7:00 p. m." on the school's wall clock. */
-function eventDateText(at: Date, timezone: string | null | undefined): string {
-  return new Intl.DateTimeFormat('es', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZone: timezone || 'America/Panama',
-  }).format(at);
-}
-
 /**
  * STO-001-S10 / S20 FR .22: tells the buyer their ticket codes are ready: in-app and push linking to the order, and
  * an email "Tus entradas de {producto}" with the event date and each code printed large.
@@ -319,16 +309,17 @@ export function notifyStoreTicketsReady(
     db,
     orderId,
     STORE_TICKETS_READY,
-    (order, store) => {
+    (order, to) => {
       const names = productNames(order);
       const events = order.items.map((i) => i.product?.eventAt).filter((d): d is Date => !!d);
       const first = events.length ? new Date(Math.min(...events.map((d) => d.getTime()))) : null;
       const mail = storeTicketsEmail({
         buyerName: personName(order.user),
         orderNumber: formatOrderNumber(order.number),
-        storeName: store,
+        ...to,
         productName: names.join(', '),
-        eventDate: first ? eventDateText(first, order.school.timezone) : null,
+        eventAt: first,
+        timeZone: order.school.timezone,
         codes: order.items.flatMap((i) => i.tickets.map((t) => t.code)),
         link: buyerLink(order),
         schoolName: order.school.name,
@@ -353,7 +344,7 @@ export function notifyStoreTicketsVoided(
     db,
     orderId,
     STORE_TICKETS_VOIDED,
-    (order, store) => {
+    (order, to) => {
       const label = formatOrderNumber(order.number);
       const reason = order.cancelReason ?? '';
       const currency = order.school.currencyCode;
@@ -362,10 +353,10 @@ export function notifyStoreTicketsVoided(
       const mail = storeTicketsVoidedEmail({
         buyerName: personName(order.user),
         orderNumber: label,
-        storeName: store,
+        ...to,
         productName: names.join(', '),
         reason,
-        refund: ticketRefundLine(order.paymentMethod, order.paymentStatus, Number(order.total), deps.credited ?? 0, currency),
+        refund: paid,
         codes: order.items.flatMap((i) => i.tickets.map((t) => t.code)),
         link: buyerLink(order),
         schoolName: order.school.name,
@@ -377,7 +368,7 @@ export function notifyStoreTicketsVoided(
 }
 
 /** STO-001-S20: how a cancelled ticket order's money comes back, by how it was paid. */
-function ticketRefund(
+export function ticketRefund(
   method: string,
   paymentStatus: string,
   total: number,
@@ -391,40 +382,19 @@ function ticketRefund(
   return paymentStatus === 'REFUNDED' ? { kind: 'CARD', amount: total, currencyCode: currency } : { kind: 'NONE' };
 }
 
-/** The same as an email's line. */
-export function ticketRefundLine(
-  method: string,
-  paymentStatus: string,
-  total: number,
-  credited: number,
-  currencyCode: string | null | undefined,
-): string {
-  const refund = ticketRefund(method, paymentStatus, total, credited, currencyCode);
-  switch (refund.kind) {
-    case 'CREDIT':
-      return `${money(refund.amount, currencyCode)} quedan como saldo a favor en la cuenta familiar.`;
-    case 'CARD':
-      return `Devolvemos ${money(refund.amount, currencyCode)} a la tarjeta.`;
-    case 'CHARGE_REMOVED':
-      return 'Quitamos el cargo de la cuenta familiar.';
-    default:
-      return 'No se hizo ningún cobro.';
-  }
-}
-
 /** STO-001-S04 FR .11: tells the buyer the order was cancelled, with the manager's reason. */
 export function notifyStoreOrderCancelled(db: Db, orderId: string, deps: BuyerDeps = {}): Promise<boolean> {
   return notifyBuyer(
     db,
     orderId,
     STORE_ORDER_CANCELLED,
-    (order, store) => {
+    (order, to) => {
       const label = formatOrderNumber(order.number);
       const reason = order.cancelReason ?? '';
       const mail = storeOrderCancelledEmail({
         buyerName: personName(order.user),
         orderNumber: label,
-        storeName: store,
+        ...to,
         reason,
         link: buyerLink(order),
         schoolName: order.school.name,
@@ -451,14 +421,20 @@ export async function notifyStoreReopened(db: ReopenDb, schoolId: string, deps: 
     where: { schoolId },
     select: {
       id: true,
-      user: { select: { id: true, email: true, name: true, firstName: true, lastName: true } },
+      user: { select: { id: true, email: true, name: true, firstName: true, lastName: true, language: true } },
     },
   });
   if (subscriptions.length === 0) return 0;
   await db.storeReopenSubscription.deleteMany({ where: { id: { in: subscriptions.map((s) => s.id) } } });
   const school = await db.school.findUnique({
     where: { id: schoolId },
-    select: { name: true, slug: true, organizationId: true, storeSettings: { select: { name: true } } },
+    select: {
+      name: true,
+      slug: true,
+      organizationId: true,
+      organization: { select: { defaultLanguage: true } },
+      storeSettings: { select: { name: true } },
+    },
   });
   if (!school) return 0;
   const store = school.storeSettings?.name.trim() || school.name;
@@ -502,6 +478,7 @@ export async function notifyStoreReopened(db: ReopenDb, schoolId: string, deps: 
           storeName: store,
           link: buildAppLink(path, { organizationId: school.organizationId }),
           schoolName: school.name,
+          language: resolveLanguage(user.language, school.organization.defaultLanguage),
         });
         await (deps.email ?? sendEmail)({ to: user.email, ...mail });
       } catch {

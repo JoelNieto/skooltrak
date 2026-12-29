@@ -1,4 +1,4 @@
-import { confirmationReminderEmail, sendEmail } from '@/auth';
+import { confirmationReminderEmail, Language, resolveLanguage, sendEmail } from '@/auth';
 import { buildAppLink, personName } from '@/shared';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
@@ -28,11 +28,10 @@ export function reminderEmail(input: {
   channel: string;
   publishedAt: Date;
   url: string;
-  timeZone?: string;
   schoolName?: string | null;
+  language: Language;
 }) {
-  const when = new Intl.DateTimeFormat('es', { dateStyle: 'long', timeZone: input.timeZone }).format(input.publishedAt);
-  return confirmationReminderEmail({ name: input.name, channel: input.channel, when, url: input.url, schoolName: input.schoolName });
+  return confirmationReminderEmail(input);
 }
 
 /** BR-COM-003.15: who is due a reminder: the audience, minus who confirmed, was reminded, or wrote it. */
@@ -78,7 +77,7 @@ export class ConfirmationRemindersService {
         id: true,
         authorId: true,
         createdAt: true,
-        channel: true,
+        channel: { include: { organization: { select: { defaultLanguage: true } } } },
       },
     });
     let sent = 0;
@@ -102,7 +101,7 @@ export class ConfirmationRemindersService {
       if (!due.length) continue;
       const users = await this.prisma.user.findMany({
         where: { id: { in: due }, email: { not: '' } },
-        select: { id: true, email: true, name: true, firstName: true, lastName: true },
+        select: { id: true, email: true, name: true, firstName: true, lastName: true, language: true },
       });
       for (const user of users) {
         const { subject, html, text } = reminderEmail({
@@ -110,6 +109,7 @@ export class ConfirmationRemindersService {
           channel: post.channel.name,
           publishedAt: post.createdAt,
           url: buildAppLink(`/communication/channels/${post.channel.id}`, { organizationId: post.channel.organizationId }),
+          language: resolveLanguage(user.language, post.channel.organization.defaultLanguage),
         });
         try {
           const result = (await this.send({ to: user.email, subject, html, text })) as { error?: unknown } | undefined;

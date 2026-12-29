@@ -31,6 +31,7 @@ const channel = {
   audienceParents: true,
   archivedAt: null,
   closesAt: null,
+  organization: { defaultLanguage: 'es' },
 };
 const person = (id: string, email: string) => ({
   id,
@@ -40,13 +41,27 @@ const person = (id: string, email: string) => ({
   lastName: '',
 });
 
-function setup(opts: { confirmed?: string[]; reminded?: string[]; sendFails?: string[] } = {}) {
+function setup(
+  opts: {
+    confirmed?: string[];
+    reminded?: string[];
+    sendFails?: string[];
+    languages?: Record<string, string>;
+    defaultLanguage?: string;
+    publishedAt?: Date;
+  } = {},
+) {
   const reminders: unknown[] = [];
   const sent: { to: string; subject: string; html: string }[] = [];
   const prisma = {
     channelPost: {
       findMany: jest.fn(async () => [
-        { id: 'P1', authorId: 'u-teacher', createdAt: new Date(now.getTime() - REMIND_AFTER_MS - 1), channel },
+        {
+          id: 'P1',
+          authorId: 'u-teacher',
+          createdAt: opts.publishedAt ?? new Date(now.getTime() - REMIND_AFTER_MS - 1),
+          channel: { ...channel, organization: { defaultLanguage: opts.defaultLanguage ?? 'es' } },
+        },
       ]),
     },
     student: {
@@ -68,9 +83,9 @@ function setup(opts: { confirmed?: string[]; reminded?: string[]; sendFails?: st
     },
     user: {
       findMany: jest.fn(async ({ where }) =>
-        [person('u-ana', 'ana@e2e.test'), person('u-paula', 'paula@e2e.test')].filter((u) =>
-          where.id.in.includes(u.id),
-        ),
+        [person('u-ana', 'ana@e2e.test'), person('u-paula', 'paula@e2e.test')]
+          .filter((u) => where.id.in.includes(u.id))
+          .map((u) => ({ ...u, language: opts.languages?.[u.id] ?? null })),
       ),
     },
   };
@@ -128,7 +143,7 @@ describe('Confirmation reminders (COM-003-S05)', () => {
       channel: 'Avisos <7°A>',
       publishedAt: new Date('2026-11-25T12:00:00Z'),
       url: 'https://app.example/communication/channels/CH1',
-      timeZone: 'UTC',
+      language: 'es',
     });
     expect(subject).toBe('Confirma la lectura en «Avisos <7°A>»');
     expect(html).toContain('Hola &lt;b&gt;Paula&lt;/b&gt;,');
@@ -138,5 +153,30 @@ describe('Confirmation reminders (COM-003-S05)', () => {
     expect(html).toContain('25 de noviembre de 2026');
     expect(html).toContain('href="https://app.example/communication/channels/CH1"');
     expect(html).not.toContain('<7°A>');
+  });
+
+  it('writes to each member in their own language, else the channel organization’s @FR-LOC-001.11 @BR-LOC-001.4', async () => {
+    const { service, sent, prisma } = setup({ defaultLanguage: 'en', languages: { 'u-ana': 'es' } });
+    await service.remindDue(now);
+    expect(Object.fromEntries(sent.map((e) => [e.to, e.subject]))).toEqual({
+      'ana@e2e.test': 'Confirma la lectura en «Avisos <7°A>»',
+      'paula@e2e.test': 'Confirm that you read “Avisos <7°A>”',
+    });
+    // One query of each kind for the post, however many people it reminds.
+    expect(prisma.channelPost.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.user.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.channelPost.findMany.mock.calls[0]).toMatchObject([
+      { select: { channel: { include: { organization: { select: { defaultLanguage: true } } } } } },
+    ]);
+    expect(prisma.user.findMany.mock.calls[0][0]).toMatchObject({ select: { language: true } });
+  });
+
+  it('says Panama’s day for a post published at 8 p.m. there @BR-LOC-001.7', async () => {
+    // 8 p.m. of November 24 in Panama is the 25th in UTC.
+    const { service, sent } = setup({ publishedAt: new Date('2026-11-25T01:00:00Z'), languages: { 'u-paula': 'en' } });
+    await service.remindDue(now);
+    const [ana, paula] = sent;
+    expect(ana.html).toContain('24 de noviembre de 2026');
+    expect(paula.html).toContain('November 24, 2026');
   });
 });

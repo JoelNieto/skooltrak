@@ -26,8 +26,8 @@ export interface EmailContent {
   school?: string | null;
   /** Why the recipient got this email. */
   reason: Copy;
-  /** The language of the copy above; the layout's own sentences and `lang` follow it. Spanish if left out. */
-  language?: Language;
+  /** The language of the copy above; the layout's own sentences and `lang` follow it. */
+  language: Language;
 }
 
 export interface RenderedEmail {
@@ -72,8 +72,7 @@ export function emailLogoBase(): string {
 /** Renders one email: HTML (table layout, inline styles, dark mode), plain text, and the subject. */
 export function renderEmail(e: EmailContent): RenderedEmail {
   const logoBase = emailLogoBase();
-  const language = e.language ?? 'es';
-  const layout = LAYOUT[language];
+  const layout = LAYOUT[e.language];
   const url = e.cta ? escapeHtml(e.cta.url) : '';
   const parts: string[] = [];
 
@@ -130,7 +129,7 @@ export function renderEmail(e: EmailContent): RenderedEmail {
   const footer = [p(copyHtml(e.reason), 'muted', C.muted, 12, 18, 8), p(escapeHtml(footerLine), 'muted', C.muted, 12, 18, 8)];
 
   const html = `<!DOCTYPE html>
-<html lang="${language}" xmlns="http://www.w3.org/1999/xhtml">
+<html lang="${e.language}" xmlns="http://www.w3.org/1999/xhtml">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

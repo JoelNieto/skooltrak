@@ -6,6 +6,7 @@ jest.mock('@/auth', () => ({
   ...jest.requireActual('../../../../../libs/auth/src/lib/auth.guard'),
   ...jest.requireActual('../../../../../libs/auth/src/lib/permissions/permissions.constants'),
   ...jest.requireActual('../../../../../libs/auth/src/lib/email/templates'),
+  ...jest.requireActual('../../../../../libs/auth/src/lib/language/language'),
   sendEmail: jest.fn(async () => undefined),
 }));
 jest.mock('@/api-contracts', () => ({ FetchDataQueryDto: class {} }));
@@ -26,6 +27,7 @@ import {
   resolveTransition,
   sameSchoolDay,
 } from './store-orders';
+import { sendEmail } from '@/auth';
 import { StoreService } from './store.service';
 
 /**
@@ -227,6 +229,7 @@ function world() {
     'SCH-A': {
       id: 'SCH-A',
       organizationId: 'org-1',
+      organization: { defaultLanguage: 'es' },
       name: 'Colegio A',
       slug: 'a',
       timezone: 'America/Panama',
@@ -246,6 +249,7 @@ function world() {
     'SCH-B': {
       id: 'SCH-B',
       organizationId: 'org-1',
+      organization: { defaultLanguage: 'es' },
       name: 'Colegio B',
       slug: 'b',
       timezone: 'America/Panama',
@@ -951,6 +955,22 @@ describe('Status change through the service (BR-STO-001.9, .10; FR .10, .11)', (
 });
 
 describe('Buyer notifications (FR-STO-001.11)', () => {
+  it('emails the buyer in their language, not in that of the manager who marks it ready @BR-LOC-001.4', async () => {
+    const w = setup(sofia);
+    const o = w.add({ schoolId: 'SCH-A', number: 1, status: 'PROCESSING' });
+    const send = jest.mocked(sendEmail);
+    send.mockClear();
+    Object.assign(people['u-staff'], { language: 'en' });
+    Object.assign(people['u-parent'], { language: 'es' });
+    try {
+      await w.service.updateOrderStatus({ orderId: o.id, status: 'READY' } as never);
+    } finally {
+      delete (people['u-staff'] as { language?: string }).language;
+      delete (people['u-parent'] as { language?: string }).language;
+    }
+    expect(send.mock.calls.map(([m]) => [m.to, m.subject])).toEqual([['angela@x.test', 'Tu pedido T-0001 está listo']]);
+  });
+
   it('ready and cancelled create one row, one push and one email for the buyer', async () => {
     const w = setup(sofia);
     const o = w.add({ schoolId: 'SCH-A', number: 1, status: 'READY', cancelReason: 'Talla equivocada' });

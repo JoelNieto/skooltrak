@@ -115,6 +115,11 @@ function refundEn(refund: NotificationRefund, f: LanguageFormats): string {
   }
 }
 
+/** The refund sentence of a voided ticket order; the email says the same one. */
+export function refundText(refund: NotificationRefund, language: FormatLanguage): string {
+  return (language === 'en' ? refundEn : refundEs)(refund, formatsFor(language));
+}
+
 function validRefund(v: unknown): boolean {
   if (!isRecord(v)) return false;
   if (oneOf(v['kind'], ['CHARGE_REMOVED', 'NONE'])) return true;

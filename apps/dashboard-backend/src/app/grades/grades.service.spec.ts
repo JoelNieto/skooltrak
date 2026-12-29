@@ -1,4 +1,7 @@
-jest.mock('@/auth', () => ({ sendGradePublishedEmail: jest.fn() }));
+jest.mock('@/auth', () => ({
+  ...jest.requireActual('../../../../../libs/auth/src/lib/language/language'),
+  sendGradePublishedEmail: jest.fn(),
+}));
 jest.mock('@/shared', () => ({
   TransformDateToNoon: () => () => undefined,
   buildAppLink: (path: string, o?: { organizationId?: string }) => `https://app.test${path}${o?.organizationId ? `?org=${o.organizationId}` : ''}`,
@@ -99,14 +102,14 @@ describe('GradesService', () => {
         grade: {
           findUnique: jest.fn().mockResolvedValue({
             title: 'Quiz 1',
-            course: { name: 'Matemática', organizationId: 'org-1', organization: { name: 'Colegio San Andrés' } },
+            course: { name: 'Matemática', organizationId: 'org-1', organization: { name: 'Colegio San Andrés', defaultLanguage: 'es' } },
             studentGrades: [
               {
                 student: {
                   id: 'S1',
                   firstName: 'Ana',
                   fatherName: 'Pérez',
-                  user: { email: 'ana@school.test' },
+                  user: { email: 'ana@school.test', language: null },
                   parents: [{ id: 'P1', email: 'madre@family.test' }],
                 },
               },
@@ -135,14 +138,14 @@ describe('GradesService', () => {
         grade: {
           findUnique: jest.fn().mockResolvedValue({
             title: 'Quiz 1',
-            course: { name: 'Matemática', organizationId: 'org-1', organization: { name: 'Colegio San Andrés' } },
+            course: { name: 'Matemática', organizationId: 'org-1', organization: { name: 'Colegio San Andrés', defaultLanguage: 'es' } },
             studentGrades: [
               {
                 student: {
                   id: 'S1',
                   firstName: 'Ana',
                   fatherName: 'Pérez',
-                  user: { email: 'ana@school.test' },
+                  user: { email: 'ana@school.test', language: null },
                   parents: [{ id: 'P1', email: 'madre@family.test' }],
                 },
               },
@@ -157,6 +160,72 @@ describe('GradesService', () => {
       expect(sendGradePublishedEmail).toHaveBeenCalledWith(
         expect.objectContaining({ to: 'madre@family.test', link: 'https://app.test/parent/progress?org=org-1', schoolName: 'Colegio San Andrés' }),
       );
+    });
+  });
+
+  describe('notifyPublished languages (LOC-001-S08) @FR-LOC-001.11 @BR-LOC-001.4', () => {
+    async function publish(defaultLanguage: string) {
+      jest.mocked(sendGradePublishedEmail).mockReset().mockResolvedValue(undefined as never);
+      const parent = (id: string, language?: string | null) => ({
+        id,
+        email: `${id}@family.test`,
+        user: language === undefined ? null : { language },
+      });
+      const prisma = {
+        grade: {
+          findUnique: jest.fn().mockResolvedValue({
+            title: 'Quiz 1',
+            course: { name: 'Matemática', organizationId: 'org-1', organization: { name: 'Colegio', defaultLanguage } },
+            studentGrades: [
+              {
+                student: {
+                  id: 'S1',
+                  firstName: 'Ana',
+                  user: { email: 'ana@school.test', language: 'es' },
+                  parents: [parent('mum', 'en'), parent('dad', 'es'), parent('gran'), parent('aunt', null)],
+                },
+              },
+              { student: { id: 'S2', firstName: 'Beto', user: null, parents: [parent('other', 'en')] } },
+            ],
+          }),
+        },
+      };
+      await new GradesService(prisma as never).notifyPublished('GR1');
+      const languages = Object.fromEntries(
+        jest.mocked(sendGradePublishedEmail).mock.calls.map(([email]) => [email.to, email.language]),
+      );
+      return { languages, prisma };
+    }
+
+    it('writes to each in their own language, and to who has no account or no choice in the organization’s', async () => {
+      const { languages } = await publish('en');
+      expect(languages).toEqual({
+        'ana@school.test': 'es',
+        'mum@family.test': 'en',
+        'dad@family.test': 'es',
+        'gran@family.test': 'en',
+        'aunt@family.test': 'en',
+        'other@family.test': 'en',
+      });
+      expect((await publish('es')).languages).toMatchObject({ 'gran@family.test': 'es', 'mum@family.test': 'en' });
+    });
+
+    it('reads every language with the grade, in one query', async () => {
+      const { prisma } = await publish('es');
+      expect(prisma.grade.findUnique).toHaveBeenCalledTimes(1);
+      expect(prisma.grade.findUnique.mock.calls[0][0].include).toMatchObject({
+        course: { include: { organization: { select: { name: true, defaultLanguage: true } } } },
+        studentGrades: {
+          include: {
+            student: {
+              include: {
+                user: { select: { email: true, language: true } },
+                parents: { include: { user: { select: { language: true } } } },
+              },
+            },
+          },
+        },
+      });
     });
   });
 });

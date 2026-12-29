@@ -12,7 +12,7 @@ import { AuthSessionController } from '../auth-session.controller';
 import { AuthService } from '../auth.service';
 import { AuthTokenService } from '../auth-token.service';
 import { OrgOnboardingService } from '../org-onboarding/org-onboarding.service';
-import { sendUserInvitation } from '../resend.service';
+import { sendGradePublishedEmail, sendUserInvitation } from '../resend.service';
 import { mkdtempSync, readFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -79,6 +79,17 @@ const request = (acceptLanguage?: string) =>
   ({ headers: acceptLanguage ? { 'accept-language': acceptLanguage } : {}, ip: '1.1.1.1' }) as never;
 
 const SIGN_UP_SUBJECT = { es: 'Confirma tu correo para crear tu cuenta', en: 'Confirm your email to create your account' };
+
+describe('@BR-LOC-001.4 grade published: the language the caller found for the recipient', () => {
+  it.each([
+    ['es', 'Nueva calificación de Ana en Historia'],
+    ['en', 'New grade for Ana in Historia'],
+  ] as const)('sends it in %s', async (language, subject) => {
+    await sendGradePublishedEmail({ to: 'x@example.com', studentName: 'Ana Ruiz', gradeTitle: 'Quiz', courseName: 'Historia', language });
+    expect(sent()).toMatchObject([{ to: 'x@example.com', subject }]);
+    expect(sent()[0].html).toContain(`<html lang="${language}"`);
+  });
+});
 
 describe('@BR-LOC-001.4 sign-up confirmation: the page is all there is', () => {
   it.each([

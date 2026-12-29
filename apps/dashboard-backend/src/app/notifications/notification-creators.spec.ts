@@ -60,7 +60,7 @@ describe('notification creators (LOC-001-S06)', () => {
           student: null,
           items: [],
           user: { id: 'u-parent', email: null, name: 'Paula' },
-          school: { name: 'Colegio', slug: 'colegio', organizationId: 'org-1', storeSettings: null },
+          school: { name: 'Colegio', slug: 'colegio', organizationId: 'org-1', organization: { defaultLanguage: 'es' }, storeSettings: null },
         })),
       },
       notification: { create },

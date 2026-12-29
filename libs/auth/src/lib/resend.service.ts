@@ -4,14 +4,17 @@ import { randomUUID } from 'crypto';
 import { appendFileSync, mkdirSync } from 'fs';
 import { dirname } from 'path';
 import { Resend } from 'resend';
-import { invitationLanguageQuery } from './email/invitation-links';
 import {
   gradePublishedEmail,
   INVITATION_TTL_MS,
+  InvitedRole,
   magicLinkEmail,
   organizationInvitationEmail,
   welcomeEmail,
 } from './email/templates';
+import { errorSummary } from './error-summary';
+import type { Language } from './language/language';
+import { recipientLanguage } from './language/recipient-language';
 
 let resendClient: Resend | undefined;
 
@@ -33,13 +36,7 @@ function emailFilePath(): string | undefined {
   return process.env['EMAIL_SENDER'] === 'file' ? process.env['EMAIL_FILE_PATH'] || undefined : undefined;
 }
 
-/** Accounts created by the school and set up by the invitee (COM-004-S08 adds office staff). */
-export type InvitedRole = 'teacher' | 'student' | 'staff';
-const INVITED_ROLE_LABELS: Record<InvitedRole, string> = {
-  teacher: 'docente',
-  student: 'estudiante',
-  staff: 'personal administrativo',
-};
+export type { InvitedRole } from './email/templates';
 /** The seeded role behind each invited role. */
 export const INVITED_ROLE_NAMES: Record<string, InvitedRole> = { TEACHER: 'teacher', STUDENT: 'student', STAFF: 'staff' };
 
@@ -80,14 +77,16 @@ export async function sendWelcomeEmail({
   role,
   organizationName,
   resetPasswordUrl,
+  language,
 }: {
   to: string;
   name: string;
   role: InvitedRole;
   organizationName: string;
   resetPasswordUrl: string;
+  language?: Language;
 }) {
-  const message = welcomeEmail({ name, roleLabel: INVITED_ROLE_LABELS[role], organizationName, link: resetPasswordUrl });
+  const message = welcomeEmail({ name, role, organizationName, link: resetPasswordUrl, language });
   return sendEmail({ to, ...message });
 }
 
@@ -101,12 +100,16 @@ export async function sendUserInvitation({
   name,
   role,
   organizationName,
+  pageLanguage,
 }: {
   prisma: PrismaClient;
   email: string;
   name: string;
   role: InvitedRole;
-  organizationName: string;
+  /** The account's organization is named when this is left out. */
+  organizationName?: string;
+  /** The signed-out page that asked for the invitation. A signed-in sender has none: it isn't theirs to choose. */
+  pageLanguage?: Language | null;
 }) {
 
   // Generate a unique token for password reset
@@ -125,15 +128,15 @@ export async function sendUserInvitation({
   });
 
   // The account exists by now, so it says which organization the invitation is about.
-  const user = await prisma.user.findUnique({
-    where: { email },
-    select: { organization: { select: { defaultLanguage: true } } },
+  const user = await findInvitee(prisma, email);
+  const language = await recipientLanguage(prisma, {
+    own: user?.language ?? null,
+    organizationDefault: user?.organization?.defaultLanguage ?? null,
+    page: pageLanguage,
   });
 
   // Build the password reset URL (include email for resend flow when link expires)
-  const resetPasswordUrl = buildAppLink('/reset-password', {
-    query: { token, email, ...invitationLanguageQuery(user?.organization?.defaultLanguage) },
-  });
+  const resetPasswordUrl = buildAppLink('/reset-password', { query: { token, email, lang: language } });
 
   // Don't log resetPasswordUrl: the token in it lets anyone set this account's password.
   console.log(`[Email Service] Generated invitation for a ${role}`);
@@ -143,9 +146,23 @@ export async function sendUserInvitation({
     to: email,
     name,
     role,
-    organizationName,
+    organizationName: organizationName || user?.organization?.name || 'Skooltrak',
     resetPasswordUrl,
+    language,
   });
+}
+
+/** A failed lookup never stops the invitation. */
+async function findInvitee(prisma: PrismaClient, email: string) {
+  try {
+    return await prisma.user.findUnique({
+      where: { email },
+      select: { language: true, organization: { select: { name: true, defaultLanguage: true } } },
+    });
+  } catch (error) {
+    console.warn(`[Email Service] Invitee lookup failed: ${errorSummary(error)}`);
+    return null;
+  }
 }
 
 /**
@@ -180,14 +197,16 @@ export async function sendMagicLinkEmail({
   name,
   magicLinkUrl,
   ttlMs,
+  language,
 }: {
   to: string;
   name: string;
   magicLinkUrl: string;
   /** How long the link lives; the email says so. */
   ttlMs?: number;
+  language?: Language;
 }) {
-  const message = magicLinkEmail({ name, link: magicLinkUrl, ttlMs });
+  const message = magicLinkEmail({ name, link: magicLinkUrl, ttlMs, language });
   return sendEmail({ to, ...message });
 }
 
@@ -201,13 +220,15 @@ export async function sendOrganizationInvitationEmail({
   organizationName,
   link,
   expiresAt,
+  language,
 }: {
   to: string;
   firstName: string;
   organizationName: string;
   link: string;
   expiresAt: Date;
+  language?: Language;
 }) {
-  const message = organizationInvitationEmail({ firstName, organizationName, link, expiresAt });
+  const message = organizationInvitationEmail({ firstName, organizationName, link, expiresAt, language });
   return sendEmail({ to, ...message });
 }

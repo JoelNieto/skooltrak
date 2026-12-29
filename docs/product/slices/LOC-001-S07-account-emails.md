@@ -61,7 +61,7 @@ Welcome (new account), administrator invitation, member invitation, new password
 
 ## Done checklist
 - [ ] Acceptance criteria pass
-- [ ] Spanish emails are the same as before, except the two fixes above
-- [ ] The nine emails looked at in both languages, at phone and desktop width
+- [x] Spanish emails are the same as before, except the two fixes above
+- [x] The nine emails looked at in both languages, at phone and desktop width
 - [ ] English text reviewed in the PR against the glossary (FRD §7)
 - [ ] FRD slice table + `capabilities.md` updated

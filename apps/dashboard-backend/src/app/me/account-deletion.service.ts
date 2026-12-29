@@ -1,4 +1,4 @@
-import { accountDeletedEmail, accountDeletionRequestedEmail, AuthUserContext, sendEmail } from '@/auth';
+import { accountDeletedEmail, accountDeletionRequestedEmail, AuthUserContext, recipientLanguage, sendEmail } from '@/auth';
 import { AccountDeletionRequestView } from '@/shared';
 import { notificationContent } from '@/shared/notification-texts';
 import { ForbiddenException, Injectable, Logger, NotFoundException, UnauthorizedException } from '@nestjs/common';
@@ -14,6 +14,7 @@ export const NO_PENDING_REQUEST = 'No tienes una solicitud de eliminación pendi
 export const DELETED_USER_NAME = 'Usuario eliminado';
 
 const DAY = 86_400_000;
+const LANGUAGE_FIELDS = { language: true, organization: { select: { defaultLanguage: true } } } as const;
 
 /**
  * MOB-001-S04: a guardian's account deletion (FR-MOB-001.11, BR .7–.10). Requesting records it, due
@@ -59,11 +60,12 @@ export class AccountDeletionService {
     if (!existing) {
       const account = await this.prisma.user.findUnique({
         where: { id: me.userId },
-        select: { email: true, firstName: true, lastName: true },
+        select: { email: true, firstName: true, lastName: true, ...LANGUAGE_FIELDS },
       });
       if (account) {
         await this.#notifyAdmins(`${account.firstName} ${account.lastName}`.trim(), account.email, request.dueAt, request.id);
-        void this.#email(account.email, accountDeletionRequestedEmail({ firstName: account.firstName, dueAt: request.dueAt, deletedUserName: DELETED_USER_NAME }));
+        const language = await this.#language(account);
+        void this.#email(account.email, accountDeletionRequestedEmail({ firstName: account.firstName, dueAt: request.dueAt, deletedUserName: DELETED_USER_NAME, language }));
       }
     }
     return view(request);
@@ -106,7 +108,12 @@ export class AccountDeletionService {
    * guardian records stay, detached from the account.
    */
   async deleteAccount(requestId: string, userId: string, now = new Date()): Promise<void> {
-    const account = await this.prisma.user.findUnique({ where: { id: userId }, select: { email: true, firstName: true } });
+    // Read before the scrub below, which clears the language and the organization.
+    const account = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { email: true, firstName: true, ...LANGUAGE_FIELDS },
+    });
+    const language = account ? await this.#language(account) : undefined;
     await this.prisma.$transaction([
       this.prisma.session.deleteMany({ where: { userId } }),
       this.prisma.account.deleteMany({ where: { userId } }),
@@ -142,7 +149,7 @@ export class AccountDeletionService {
       }),
       this.prisma.accountDeletionRequest.update({ where: { id: requestId }, data: { status: 'DONE', resolvedAt: now } }),
     ]);
-    if (account) void this.#email(account.email, accountDeletedEmail({ firstName: account.firstName }));
+    if (account) void this.#email(account.email, accountDeletedEmail({ firstName: account.firstName, language }));
   }
 
   /** BR .7: every platform admin hears of a new request. */
@@ -155,6 +162,13 @@ export class AccountDeletionService {
         ...notificationContent('ACCOUNT_DELETION_REQUEST', { name, email, dueAt: dueAt.toISOString() }),
         relatedId: requestId,
       })),
+    });
+  }
+
+  #language(account: { language?: string | null; organization?: { defaultLanguage: string } | null }) {
+    return recipientLanguage(this.prisma, {
+      own: account.language ?? null,
+      organizationDefault: account.organization?.defaultLanguage ?? null,
     });
   }
 

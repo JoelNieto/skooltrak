@@ -25,6 +25,7 @@ import { RequestJoinSchoolInput } from './dto/request-join-school.input';
 import { SignUpInput } from './dto/sign-up.input';
 import { isLanguage, Language, resolveLanguage } from './language/language';
 import { UserLanguage } from './language/language.dto';
+import { recipientLanguage } from './language/recipient-language';
 import { PrismaService } from './prisma.service';
 import { apiError } from './errors/api-error';
 import { AuthTokenService } from './auth-token.service';
@@ -206,7 +207,7 @@ export class AuthService {
    * Send a verification link to an email address (no user exists yet).
    * Stores a token in the Verification table and sends an email via Resend.
    */
-  async sendVerificationLink(email: string): Promise<boolean> {
+  async sendVerificationLink(email: string, opts?: { language?: Language | null }): Promise<boolean> {
     // Check if a user with this email already exists
     const existingUser = await this.prisma.user.findUnique({
       where: { email },
@@ -253,7 +254,8 @@ export class AuthService {
     // Send email via Resend
     await sendEmail({
       to: email,
-      ...signUpVerificationEmail({ link: verificationUrl }),
+      // No account yet: only the page that asked says which language.
+      ...signUpVerificationEmail({ link: verificationUrl, language: await recipientLanguage(this.prisma, { page: opts?.language }) }),
     });
 
     return true;
@@ -311,7 +313,7 @@ export class AuthService {
    * Email a new set-password link for a pending invitation. The link goes only to the email;
    * the answer is the same whether or not there was an invitation to send.
    */
-  async createInvitationAccessLink(email: string, opts?: { ip?: string }): Promise<{ sent: boolean }> {
+  async createInvitationAccessLink(email: string, opts?: { ip?: string; language?: Language | null }): Promise<{ sent: boolean }> {
     const ip = opts?.ip ?? 'unknown';
     const limit = this.authTokens.hitRateLimit(`invitation:${ip}:${email.toLowerCase().trim()}`);
     if (!limit.allowed) {
@@ -343,6 +345,7 @@ export class AuthService {
         name,
         role,
         organizationName: user.organization?.name || 'Skooltrak',
+        pageLanguage: opts?.language,
       });
       await this.setInvitationStatus(user.id, 'SENT');
     } catch (error) {
@@ -1535,7 +1538,7 @@ export class AuthService {
    * account enumeration; the email is only sent when the account exists and is
    * eligible.
    */
-  async requestMagicLink(email: string, opts?: { ip?: string }): Promise<{ sent: boolean }> {
+  async requestMagicLink(email: string, opts?: { ip?: string; language?: Language | null }): Promise<{ sent: boolean }> {
     const ip = opts?.ip ?? 'unknown';
     const normalized = email.toLowerCase().trim();
 
@@ -1564,6 +1567,11 @@ export class AuthService {
         name: `${user.firstName} ${user.lastName}`,
         magicLinkUrl: url,
         ttlMs: MAGIC_LINK_TTL_MS,
+        language: await recipientLanguage(this.prisma, {
+          own: user.language ?? null,
+          organizationId: user.organizationId,
+          page: opts?.language,
+        }),
       });
       await this.audit({ action: 'MAGIC_LINK_ISSUED', userId: user.id, detail: `email=${user.email}`, ip });
     } catch (error) {

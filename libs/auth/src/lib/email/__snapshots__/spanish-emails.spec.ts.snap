@@ -1,0 +1,1065 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the Spanish emails > account deleted is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Eliminamos tu cuenta de Skooltrak</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Ya no puedes iniciar sesión con ella.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">Eliminamos tu cuenta</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Hola María, eliminamos tu cuenta de Skooltrak, como pediste. Ya no puedes iniciar sesión con ella.</p>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Los registros que el colegio tiene sobre tus hijos no cambian. Si necesitas una cuenta de nuevo, pídesela al colegio.</p>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Este es el último correo que enviaremos a esta cuenta.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Skooltrak</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "Eliminamos tu cuenta de Skooltrak",
+  "text": "Eliminamos tu cuenta
+
+Hola María, eliminamos tu cuenta de Skooltrak, como pediste. Ya no puedes iniciar sesión con ella.
+
+Los registros que el colegio tiene sobre tus hijos no cambian. Si necesitas una cuenta de nuevo, pídesela al colegio.
+
+—
+Este es el último correo que enviaremos a esta cuenta.
+Skooltrak",
+}
+`;
+
+exports[`the Spanish emails > deletion requested is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Tu cuenta de Skooltrak se eliminará el 8 de enero de 2027</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Si cambias de opinión, entra antes de esa fecha y elige «Conservar mi cuenta».&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">Tu cuenta se eliminará el 8 de enero de 2027</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Hola María, recibimos tu solicitud y cerramos tu sesión en la app.</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:8px 0 24px 0;"><tr><td style="padding:8px 20px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Fecha de eliminación</td><td class="strong rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">8 de enero de 2027</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Se borra</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">Tu acceso y tus datos personales</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Se queda</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">Los registros del colegio sobre tus hijos</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Tus mensajes</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">En el historial del colegio como «Usuario eliminado»</td></tr></table></td></tr></table>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">¿Cambiaste de opinión? Entra a la app antes de esa fecha y elige «Conservar mi cuenta».</p>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Te escribimos porque se pidió eliminar esta cuenta. Si no fuiste tú, entra ahora y conserva tu cuenta.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Skooltrak</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "Tu cuenta de Skooltrak se eliminará el 8 de enero de 2027",
+  "text": "Tu cuenta se eliminará el 8 de enero de 2027
+
+Hola María, recibimos tu solicitud y cerramos tu sesión en la app.
+
+Fecha de eliminación: 8 de enero de 2027
+Se borra: Tu acceso y tus datos personales
+Se queda: Los registros del colegio sobre tus hijos
+Tus mensajes: En el historial del colegio como «Usuario eliminado»
+
+¿Cambiaste de opinión? Entra a la app antes de esa fecha y elige «Conservar mi cuenta».
+
+—
+Te escribimos porque se pidió eliminar esta cuenta. Si no fuiste tú, entra ahora y conserva tu cuenta.
+Skooltrak",
+}
+`;
+
+exports[`the Spanish emails > magic link is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Tu enlace para entrar a Skooltrak</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Sirve una vez y vence en 15 minutos.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">Tu enlace para entrar</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Hola Ana, usa este botón para entrar a Skooltrak sin contraseña.</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Entrar a Skooltrak</a></td></tr></table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:0 0 24px 0;"><tr><td class="text" style="padding:16px 20px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:21px;color:#26314F;">Funciona una sola vez y vence en <strong>15 minutos</strong>. Si no lo pediste, ignora este correo y no lo reenvíes.</td></tr></table>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Recibiste este correo porque alguien pidió entrar a Skooltrak con esta dirección.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Skooltrak</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "Tu enlace para entrar a Skooltrak",
+  "text": "Tu enlace para entrar
+
+Hola Ana, usa este botón para entrar a Skooltrak sin contraseña.
+
+Entrar a Skooltrak: https://app.skooltrak.test/page?token=abc&email=maria%40ejemplo.com
+
+Funciona una sola vez y vence en 15 minutos. Si no lo pediste, ignora este correo y no lo reenvíes.
+
+—
+Recibiste este correo porque alguien pidió entrar a Skooltrak con esta dirección.
+Skooltrak",
+}
+`;
+
+exports[`the Spanish emails > member invitation with a date is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Ana Gómez te invitó a Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co en Skooltrak</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Acepta la invitación antes del domingo, 27 de diciembre.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">Ana Gómez te invitó a Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Acepta la invitación para unirte a <strong class="strong" style="color:#0B1530;font-weight:600;">Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co</strong> en Skooltrak.</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Aceptar invitación</a></td></tr></table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:0 0 24px 0;"><tr><td class="text" style="padding:16px 20px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:21px;color:#26314F;">La invitación vence el <strong>domingo, 27 de diciembre</strong>. Si vence, pide una nueva a quien te invitó.</td></tr></table>
+      <p class="muted" style="margin:0 0 4px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;color:#475069;">¿El botón no funciona? Copia este enlace en tu navegador:</p><p class="text" style="margin:0;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:12px;line-height:18px;color:#26314F;word-break:break-all;"><a class="link" href="https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com" style="color:#1B4FC3;text-decoration:underline;">https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com</a></p>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Recibiste este correo porque Ana Gómez te invitó desde Skooltrak. Si no conoces a esta persona, ignóralo.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Enviado por Skooltrak en nombre de Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co.</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "Ana Gómez te invitó a Colegio <San> "Andrés" & Co en Skooltrak",
+  "text": "Ana Gómez te invitó a Colegio <San> "Andrés" & Co
+
+Acepta la invitación para unirte a Colegio <San> "Andrés" & Co en Skooltrak.
+
+Aceptar invitación: https://app.skooltrak.test/page?token=abc&email=maria%40ejemplo.com
+
+La invitación vence el domingo, 27 de diciembre. Si vence, pide una nueva a quien te invitó.
+
+—
+Recibiste este correo porque Ana Gómez te invitó desde Skooltrak. Si no conoces a esta persona, ignóralo.
+Enviado por Skooltrak en nombre de Colegio <San> "Andrés" & Co.",
+}
+`;
+
+exports[`the Spanish emails > member invitation without a date is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Ana Gómez te invitó a Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co en Skooltrak</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Acepta la invitación en las próximas 48 horas.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">Ana Gómez te invitó a Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Acepta la invitación para unirte a <strong class="strong" style="color:#0B1530;font-weight:600;">Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co</strong> en Skooltrak.</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Aceptar invitación</a></td></tr></table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:0 0 24px 0;"><tr><td class="text" style="padding:16px 20px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:21px;color:#26314F;">La invitación vence en <strong>48 horas</strong>. Si vence, pide una nueva a quien te invitó.</td></tr></table>
+      <p class="muted" style="margin:0 0 4px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;color:#475069;">¿El botón no funciona? Copia este enlace en tu navegador:</p><p class="text" style="margin:0;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:12px;line-height:18px;color:#26314F;word-break:break-all;"><a class="link" href="https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com" style="color:#1B4FC3;text-decoration:underline;">https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com</a></p>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Recibiste este correo porque Ana Gómez te invitó desde Skooltrak. Si no conoces a esta persona, ignóralo.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Enviado por Skooltrak en nombre de Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co.</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "Ana Gómez te invitó a Colegio <San> "Andrés" & Co en Skooltrak",
+  "text": "Ana Gómez te invitó a Colegio <San> "Andrés" & Co
+
+Acepta la invitación para unirte a Colegio <San> "Andrés" & Co en Skooltrak.
+
+Aceptar invitación: https://app.skooltrak.test/page?token=abc&email=maria%40ejemplo.com
+
+La invitación vence en 48 horas. Si vence, pide una nueva a quien te invitó.
+
+—
+Recibiste este correo porque Ana Gómez te invitó desde Skooltrak. Si no conoces a esta persona, ignóralo.
+Enviado por Skooltrak en nombre de Colegio <San> "Andrés" & Co.",
+}
+`;
+
+exports[`the Spanish emails > organization invitation is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Te invitamos a administrar Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co en Skooltrak</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Crea tu acceso y configura tu escuela en unos 15 minutos. Vence el domingo, 27 de diciembre.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">Hola Ana, tu escuela ya tiene un lugar en Skooltrak</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Te invitamos a administrar <strong class="strong" style="color:#0B1530;font-weight:600;">Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co</strong>. Con el enlace crearás tu acceso y configurarás tu primera escuela: grados, planes de estudio, cursos y grupos. Toma unos 15 minutos.</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Aceptar invitación</a></td></tr></table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:0 0 24px 0;"><tr><td class="text" style="padding:16px 20px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:21px;color:#26314F;">El enlace es personal y vence el <strong>domingo, 27 de diciembre</strong>. Si vence, pide uno nuevo a quien te invitó.</td></tr></table>
+      <p class="muted" style="margin:0 0 4px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;color:#475069;">¿El botón no funciona? Copia este enlace en tu navegador:</p><p class="text" style="margin:0;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:12px;line-height:18px;color:#26314F;word-break:break-all;"><a class="link" href="https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com" style="color:#1B4FC3;text-decoration:underline;">https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com</a></p>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Recibiste este correo porque el equipo de Skooltrak registró tu institución. Si no esperabas esta invitación, ignórala: nadie podrá entrar sin el enlace.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Skooltrak</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "Te invitamos a administrar Colegio <San> "Andrés" & Co en Skooltrak",
+  "text": "Hola Ana, tu escuela ya tiene un lugar en Skooltrak
+
+Te invitamos a administrar Colegio <San> "Andrés" & Co. Con el enlace crearás tu acceso y configurarás tu primera escuela: grados, planes de estudio, cursos y grupos. Toma unos 15 minutos.
+
+Aceptar invitación: https://app.skooltrak.test/page?token=abc&email=maria%40ejemplo.com
+
+El enlace es personal y vence el domingo, 27 de diciembre. Si vence, pide uno nuevo a quien te invitó.
+
+—
+Recibiste este correo porque el equipo de Skooltrak registró tu institución. Si no esperabas esta invitación, ignórala: nadie podrá entrar sin el enlace.
+Skooltrak",
+}
+`;
+
+exports[`the Spanish emails > reset password is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Restablece tu contraseña de Skooltrak</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">El enlace vence en 1 hora. Si no lo pediste, ignora este correo.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">Crea una nueva contraseña</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Hola Pedro, recibimos una solicitud para cambiar la contraseña de tu cuenta.</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Crear nueva contraseña</a></td></tr></table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:0 0 24px 0;"><tr><td class="text" style="padding:16px 20px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:21px;color:#26314F;">El enlace vence en <strong>1 hora</strong> y sirve una sola vez. Si no lo pediste, ignora este correo: tu contraseña no cambia.</td></tr></table>
+      <p class="muted" style="margin:0 0 4px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;color:#475069;">¿El botón no funciona? Copia este enlace en tu navegador:</p><p class="text" style="margin:0;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:12px;line-height:18px;color:#26314F;word-break:break-all;"><a class="link" href="https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com" style="color:#1B4FC3;text-decoration:underline;">https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com</a></p>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Recibiste este correo porque alguien pidió restablecer la contraseña de esta cuenta en Skooltrak.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Skooltrak</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "Restablece tu contraseña de Skooltrak",
+  "text": "Crea una nueva contraseña
+
+Hola Pedro, recibimos una solicitud para cambiar la contraseña de tu cuenta.
+
+Crear nueva contraseña: https://app.skooltrak.test/page?token=abc&email=maria%40ejemplo.com
+
+El enlace vence en 1 hora y sirve una sola vez. Si no lo pediste, ignora este correo: tu contraseña no cambia.
+
+—
+Recibiste este correo porque alguien pidió restablecer la contraseña de esta cuenta en Skooltrak.
+Skooltrak",
+}
+`;
+
+exports[`the Spanish emails > reset password without a name is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Restablece tu contraseña de Skooltrak</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">El enlace vence en 1 hora. Si no lo pediste, ignora este correo.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">Crea una nueva contraseña</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Recibimos una solicitud para cambiar la contraseña de tu cuenta.</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Crear nueva contraseña</a></td></tr></table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:0 0 24px 0;"><tr><td class="text" style="padding:16px 20px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:21px;color:#26314F;">El enlace vence en <strong>1 hora</strong> y sirve una sola vez. Si no lo pediste, ignora este correo: tu contraseña no cambia.</td></tr></table>
+      <p class="muted" style="margin:0 0 4px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;color:#475069;">¿El botón no funciona? Copia este enlace en tu navegador:</p><p class="text" style="margin:0;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:12px;line-height:18px;color:#26314F;word-break:break-all;"><a class="link" href="https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com" style="color:#1B4FC3;text-decoration:underline;">https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com</a></p>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Recibiste este correo porque alguien pidió restablecer la contraseña de esta cuenta en Skooltrak.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Skooltrak</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "Restablece tu contraseña de Skooltrak",
+  "text": "Crea una nueva contraseña
+
+Recibimos una solicitud para cambiar la contraseña de tu cuenta.
+
+Crear nueva contraseña: https://app.skooltrak.test/page?token=abc&email=maria%40ejemplo.com
+
+El enlace vence en 1 hora y sirve una sola vez. Si no lo pediste, ignora este correo: tu contraseña no cambia.
+
+—
+Recibiste este correo porque alguien pidió restablecer la contraseña de esta cuenta en Skooltrak.
+Skooltrak",
+}
+`;
+
+exports[`the Spanish emails > sign-up is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Confirma tu correo para crear tu cuenta</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">El enlace vence en 1 hora.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">Confirma tu correo para seguir</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Empezaste a crear una cuenta en Skooltrak con este correo. Confírmalo para continuar con el registro.</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Confirmar y continuar</a></td></tr></table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:0 0 24px 0;"><tr><td class="text" style="padding:16px 20px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:21px;color:#26314F;">El enlace vence en <strong>1 hora</strong>. Si vence, vuelve a empezar el registro y te enviaremos otro.</td></tr></table>
+      <p class="muted" style="margin:0 0 4px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;color:#475069;">¿El botón no funciona? Copia este enlace en tu navegador:</p><p class="text" style="margin:0;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:12px;line-height:18px;color:#26314F;word-break:break-all;"><a class="link" href="https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com" style="color:#1B4FC3;text-decoration:underline;">https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com</a></p>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Si no pediste una cuenta en Skooltrak, ignora este correo: no se creará nada.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Skooltrak</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "Confirma tu correo para crear tu cuenta",
+  "text": "Confirma tu correo para seguir
+
+Empezaste a crear una cuenta en Skooltrak con este correo. Confírmalo para continuar con el registro.
+
+Confirmar y continuar: https://app.skooltrak.test/page?token=abc&email=maria%40ejemplo.com
+
+El enlace vence en 1 hora. Si vence, vuelve a empezar el registro y te enviaremos otro.
+
+—
+Si no pediste una cuenta en Skooltrak, ignora este correo: no se creará nada.
+Skooltrak",
+}
+`;
+
+exports[`the Spanish emails > verify email is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Confirma tu correo en Skooltrak</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Un clic para activar tu cuenta.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">Confirma tu correo</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Hola Pedro, confirma que este correo es tuyo para terminar de activar tu cuenta.</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Confirmar correo</a></td></tr></table>
+      <p class="muted" style="margin:0 0 4px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;color:#475069;">¿El botón no funciona? Copia este enlace en tu navegador:</p><p class="text" style="margin:0;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:12px;line-height:18px;color:#26314F;word-break:break-all;"><a class="link" href="https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com" style="color:#1B4FC3;text-decoration:underline;">https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com</a></p>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Si no creaste una cuenta en Skooltrak, ignora este correo.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Skooltrak</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "Confirma tu correo en Skooltrak",
+  "text": "Confirma tu correo
+
+Hola Pedro, confirma que este correo es tuyo para terminar de activar tu cuenta.
+
+Confirmar correo: https://app.skooltrak.test/page?token=abc&email=maria%40ejemplo.com
+
+—
+Si no creaste una cuenta en Skooltrak, ignora este correo.
+Skooltrak",
+}
+`;
+
+exports[`the Spanish emails > verify email without a name is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Confirma tu correo en Skooltrak</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Un clic para activar tu cuenta.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">Confirma tu correo</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Confirma que este correo es tuyo para terminar de activar tu cuenta.</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Confirmar correo</a></td></tr></table>
+      <p class="muted" style="margin:0 0 4px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;color:#475069;">¿El botón no funciona? Copia este enlace en tu navegador:</p><p class="text" style="margin:0;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:12px;line-height:18px;color:#26314F;word-break:break-all;"><a class="link" href="https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com" style="color:#1B4FC3;text-decoration:underline;">https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com</a></p>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Si no creaste una cuenta en Skooltrak, ignora este correo.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Skooltrak</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "Confirma tu correo en Skooltrak",
+  "text": "Confirma tu correo
+
+Confirma que este correo es tuyo para terminar de activar tu cuenta.
+
+Confirmar correo: https://app.skooltrak.test/page?token=abc&email=maria%40ejemplo.com
+
+—
+Si no creaste una cuenta en Skooltrak, ignora este correo.
+Skooltrak",
+}
+`;
+
+exports[`the Spanish emails > welcome, staff is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Configura tu cuenta en Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Crea tu contraseña para entrar. El enlace vence en 24 horas.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">Hola Sofía, ya tienes cuenta en Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;"><strong class="strong" style="color:#0B1530;font-weight:600;">Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co</strong> creó tu cuenta de personal administrativo en Skooltrak. Ahí tendrás tus cursos, mensajes y el calendario de la escuela.</p>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Para entrar, crea tu contraseña:</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Crear mi contraseña</a></td></tr></table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:0 0 24px 0;"><tr><td class="text" style="padding:16px 20px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:21px;color:#26314F;">El enlace es personal y vence en <strong>24 horas</strong>. Si vence, podrás pedir otro desde la misma página.</td></tr></table>
+      <p class="muted" style="margin:0 0 4px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;color:#475069;">¿El botón no funciona? Copia este enlace en tu navegador:</p><p class="text" style="margin:0;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:12px;line-height:18px;color:#26314F;word-break:break-all;"><a class="link" href="https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com" style="color:#1B4FC3;text-decoration:underline;">https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com</a></p>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Recibiste este correo porque Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co te registró en Skooltrak. Si no esperabas esta cuenta, ignóralo o avisa a la escuela.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Enviado por Skooltrak en nombre de Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co.</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "Configura tu cuenta en Colegio <San> "Andrés" & Co",
+  "text": "Hola Sofía, ya tienes cuenta en Colegio <San> "Andrés" & Co
+
+Colegio <San> "Andrés" & Co creó tu cuenta de personal administrativo en Skooltrak. Ahí tendrás tus cursos, mensajes y el calendario de la escuela.
+
+Para entrar, crea tu contraseña:
+
+Crear mi contraseña: https://app.skooltrak.test/page?token=abc&email=maria%40ejemplo.com
+
+El enlace es personal y vence en 24 horas. Si vence, podrás pedir otro desde la misma página.
+
+—
+Recibiste este correo porque Colegio <San> "Andrés" & Co te registró en Skooltrak. Si no esperabas esta cuenta, ignóralo o avisa a la escuela.
+Enviado por Skooltrak en nombre de Colegio <San> "Andrés" & Co.",
+}
+`;
+
+exports[`the Spanish emails > welcome, student is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Configura tu cuenta en Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Crea tu contraseña para entrar. El enlace vence en 24 horas.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">Hola Luis, ya tienes cuenta en Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;"><strong class="strong" style="color:#0B1530;font-weight:600;">Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co</strong> creó tu cuenta de estudiante en Skooltrak. Ahí tendrás tus cursos, mensajes y el calendario de la escuela.</p>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Para entrar, crea tu contraseña:</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Crear mi contraseña</a></td></tr></table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:0 0 24px 0;"><tr><td class="text" style="padding:16px 20px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:21px;color:#26314F;">El enlace es personal y vence en <strong>24 horas</strong>. Si vence, podrás pedir otro desde la misma página.</td></tr></table>
+      <p class="muted" style="margin:0 0 4px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;color:#475069;">¿El botón no funciona? Copia este enlace en tu navegador:</p><p class="text" style="margin:0;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:12px;line-height:18px;color:#26314F;word-break:break-all;"><a class="link" href="https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com" style="color:#1B4FC3;text-decoration:underline;">https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com</a></p>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Recibiste este correo porque Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co te registró en Skooltrak. Si no esperabas esta cuenta, ignóralo o avisa a la escuela.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Enviado por Skooltrak en nombre de Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co.</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "Configura tu cuenta en Colegio <San> "Andrés" & Co",
+  "text": "Hola Luis, ya tienes cuenta en Colegio <San> "Andrés" & Co
+
+Colegio <San> "Andrés" & Co creó tu cuenta de estudiante en Skooltrak. Ahí tendrás tus cursos, mensajes y el calendario de la escuela.
+
+Para entrar, crea tu contraseña:
+
+Crear mi contraseña: https://app.skooltrak.test/page?token=abc&email=maria%40ejemplo.com
+
+El enlace es personal y vence en 24 horas. Si vence, podrás pedir otro desde la misma página.
+
+—
+Recibiste este correo porque Colegio <San> "Andrés" & Co te registró en Skooltrak. Si no esperabas esta cuenta, ignóralo o avisa a la escuela.
+Enviado por Skooltrak en nombre de Colegio <San> "Andrés" & Co.",
+}
+`;
+
+exports[`the Spanish emails > welcome, teacher is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Configura tu cuenta en Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Crea tu contraseña para entrar. El enlace vence en 24 horas.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">Hola María, ya tienes cuenta en Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;"><strong class="strong" style="color:#0B1530;font-weight:600;">Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co</strong> creó tu cuenta de docente en Skooltrak. Ahí tendrás tus cursos, mensajes y el calendario de la escuela.</p>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Para entrar, crea tu contraseña:</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Crear mi contraseña</a></td></tr></table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:0 0 24px 0;"><tr><td class="text" style="padding:16px 20px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:21px;color:#26314F;">El enlace es personal y vence en <strong>24 horas</strong>. Si vence, podrás pedir otro desde la misma página.</td></tr></table>
+      <p class="muted" style="margin:0 0 4px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:18px;color:#475069;">¿El botón no funciona? Copia este enlace en tu navegador:</p><p class="text" style="margin:0;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:12px;line-height:18px;color:#26314F;word-break:break-all;"><a class="link" href="https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com" style="color:#1B4FC3;text-decoration:underline;">https://app.skooltrak.test/page?token=abc&amp;email=maria%40ejemplo.com</a></p>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Recibiste este correo porque Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co te registró en Skooltrak. Si no esperabas esta cuenta, ignóralo o avisa a la escuela.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Enviado por Skooltrak en nombre de Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co.</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "Configura tu cuenta en Colegio <San> "Andrés" & Co",
+  "text": "Hola María, ya tienes cuenta en Colegio <San> "Andrés" & Co
+
+Colegio <San> "Andrés" & Co creó tu cuenta de docente en Skooltrak. Ahí tendrás tus cursos, mensajes y el calendario de la escuela.
+
+Para entrar, crea tu contraseña:
+
+Crear mi contraseña: https://app.skooltrak.test/page?token=abc&email=maria%40ejemplo.com
+
+El enlace es personal y vence en 24 horas. Si vence, podrás pedir otro desde la misma página.
+
+—
+Recibiste este correo porque Colegio <San> "Andrés" & Co te registró en Skooltrak. Si no esperabas esta cuenta, ignóralo o avisa a la escuela.
+Enviado por Skooltrak en nombre de Colegio <San> "Andrés" & Co.",
+}
+`;

@@ -56,6 +56,16 @@ export const data = {
     invitee: { email: 'english.invitee.e2e@skooltrak.test', firstName: 'Emma', lastName: 'Invited' },
     token: 'e2e-org-invitation-english-token-0001',
   },
+  /**
+   * LOC-001-S07: what only `src/auth/email-language.spec.ts` uses, in organizations of its own. Someone who chose
+   * English in a school whose default is Spanish, and an account yet to set its password in one whose default is English.
+   */
+  accountEmails: {
+    spanishOrganization: 'Colegio Correos E2E',
+    englishReader: { email: 'english.reader.e2e@skooltrak.test', firstName: 'Erin', lastName: 'Reader' },
+    englishOrganization: 'Night School E2E',
+    pendingInvitee: { email: 'welcome.english.e2e@skooltrak.test', firstName: 'Wendy', lastName: 'Welcome' },
+  },
   courses: {
     teacherOwn: { name: 'Matemáticas 7° E2E', code: 'MATE2E7' },
     otherTeachers: { name: 'Ciencias 8° E2E', code: 'CIEE2E8' },

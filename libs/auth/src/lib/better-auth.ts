@@ -6,6 +6,8 @@ import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { bearer, magicLink, organization } from 'better-auth/plugins';
 import { memberInvitationLink } from './email/invitation-links';
 import { memberInvitationEmail, RESET_PASSWORD_TTL_S, resetPasswordEmail, verifyEmailEmail } from './email/templates';
+import { languageFromHeader } from './errors/accept-language';
+import { recipientLanguage } from './language/recipient-language';
 import { sendEmail } from './resend.service';
 
 function createOpenApiAuthStub(): ReturnType<typeof betterAuth> {
@@ -55,14 +57,21 @@ function createProductionAuth() {
         verify: async ({ password, hash }) => bcrypt.compare(password, hash),
         hash: async (password) => bcrypt.hash(password, 10),
       },
-      sendResetPassword: async ({ user, url }) => {
+      sendResetPassword: async ({ user, url }, request) => {
         // Never log `url`: it carries the reset token, and anyone who can read the logs
         // could use it to take over the account.
         console.log('[Better Auth] sendResetPassword called');
         try {
           await sendEmail({
             to: user.email,
-            ...resetPasswordEmail({ name: user.name, link: url }),
+            ...resetPasswordEmail({
+              name: user.name,
+              link: url,
+              language: await recipientLanguage(prisma, {
+                account: { id: user.id },
+                page: languageFromHeader(request?.headers.get('accept-language')),
+              }),
+            }),
           });
           console.log('[Better Auth] Password reset email sent successfully');
         } catch (error) {
@@ -71,12 +80,19 @@ function createProductionAuth() {
       },
     },
     emailVerification: {
-      sendVerificationEmail: async ({ user, url }) => {
+      sendVerificationEmail: async ({ user, url }, request) => {
         console.log('[Better Auth] sendVerificationEmail called');
         try {
           await sendEmail({
             to: user.email,
-            ...verifyEmailEmail({ name: user.name, link: url }),
+            ...verifyEmailEmail({
+              name: user.name,
+              link: url,
+              language: await recipientLanguage(prisma, {
+                account: { id: user.id },
+                page: languageFromHeader(request?.headers.get('accept-language')),
+              }),
+            }),
           });
           console.log('[Better Auth] Verification email sent successfully');
         } catch (error) {
@@ -116,7 +132,12 @@ function createProductionAuth() {
       organization({
         sendInvitationEmail: async (data) => {
           console.log('[Better Auth] sendInvitationEmail called');
-          const inviteLink = await memberInvitationLink(prisma, data.id, data.organization.id);
+          // The invited person's choice, else the inviting organization's default; never the inviter's.
+          const language = await recipientLanguage(prisma, {
+            account: { email: data.email },
+            organizationId: data.organization.id,
+          });
+          const inviteLink = memberInvitationLink(data.id, language);
           try {
             await sendEmail({
               to: data.email,
@@ -125,6 +146,7 @@ function createProductionAuth() {
                 organizationName: data.organization.name,
                 link: inviteLink,
                 expiresAt: data.invitation?.expiresAt ? new Date(data.invitation.expiresAt) : null,
+                language,
               }),
             });
             console.log('[Better Auth] Invitation email sent successfully');

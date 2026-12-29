@@ -144,14 +144,14 @@ describe('saving the language of the switch (BR-LOC-001.2)', () => {
   );
 });
 
-describe('invitation links carry the organization default (LOC-001-S05)', () => {
+describe("invitation links carry the email's language (LOC-001-S05, -S07)", () => {
   const env = { ...process.env };
   afterEach(() => {
     process.env = { ...env };
     vi.restoreAllMocks();
   });
 
-  async function invitationLink(organization: { defaultLanguage: string } | null) {
+  async function invitationLink(organization: { defaultLanguage: string } | null, language: string | null = null) {
     process.env['DASHBOARD_URL'] = 'https://app.test';
     const directory = await mkdtemp(join(tmpdir(), 'mail-'));
     process.env['EMAIL_SENDER'] = 'file';
@@ -159,7 +159,7 @@ describe('invitation links carry the organization default (LOC-001-S05)', () => 
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     const prisma = {
       verification: { create: vi.fn() },
-      user: { findUnique: vi.fn(async () => ({ organization })) },
+      user: { findUnique: vi.fn(async () => ({ language, organization })) },
     };
     await sendUserInvitation({
       prisma: prisma as never,
@@ -179,16 +179,16 @@ describe('invitation links carry the organization default (LOC-001-S05)', () => 
     expect(link.searchParams.get('email')).toBe('ana@example.com');
   });
 
-  it('adds nothing for an unknown organization', async () => {
-    expect((await invitationLink(null)).searchParams.has('lang')).toBe(false);
+  it("adds the recipient's own choice over the organization default", async () => {
+    expect((await invitationLink({ defaultLanguage: 'es' }, 'en')).searchParams.get('lang')).toBe('en');
   });
 
-  it.each([
-    [{ defaultLanguage: 'en' }, 'https://app.test/accept-invitation/inv-1?lang=en'],
-    [null, 'https://app.test/accept-invitation/inv-1'],
-  ])('links an organization member invitation (%j)', async (organization, expected) => {
+  it('adds lang=es, the language of the email, for an unknown organization', async () => {
+    expect((await invitationLink(null)).searchParams.get('lang')).toBe('es');
+  });
+
+  it.each(['es', 'en'] as const)('links an organization member invitation (%s)', (language) => {
     process.env['DASHBOARD_URL'] = 'https://app.test';
-    const prisma = { organization: { findUnique: vi.fn(async () => organization) } };
-    expect(await memberInvitationLink(prisma as never, 'inv-1', 'org-1')).toBe(expected);
+    expect(memberInvitationLink('inv-1', language)).toBe(`https://app.test/accept-invitation/inv-1?lang=${language}`);
   });
 });

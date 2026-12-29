@@ -17,6 +17,7 @@ import type { AuthenticatedRequest } from './auth.guard';
 import { AllowAnonymous, BetterAuthGuard, PermissionsGuard, RequirePermissions } from './auth.guard';
 import { AuthService } from './auth.service';
 import { Perm } from './permissions/permissions.constants';
+import { languageFromHeader } from './errors/accept-language';
 import { apiError } from './errors/api-error';
 import {
   ApproveJoinRequestInput,
@@ -52,6 +53,11 @@ export class AuthSessionController {
     return req.ip ?? 'unknown';
   }
 
+  /** LOC-001: the language on the signed-out page that asks for an email (BR-LOC-001.4). */
+  private pageLanguage(req: AuthenticatedRequest) {
+    return languageFromHeader(req.headers['accept-language']);
+  }
+
   @Post('login')
   @AllowAnonymous()
   @ApiOperation({ summary: 'Login (JWT + optional session cookie)' })
@@ -80,8 +86,8 @@ export class AuthSessionController {
   @Post('send-verification-link')
   @AllowAnonymous()
   @ApiOperation({ summary: 'Send signup verification link to email' })
-  async sendVerificationLink(@Body() body: EmailInput) {
-    return this.authService.sendVerificationLink(body.email);
+  async sendVerificationLink(@Body() body: EmailInput, @Req() req: AuthenticatedRequest) {
+    return this.authService.sendVerificationLink(body.email, { language: this.pageLanguage(req) });
   }
 
   @Post('validate-email-token')
@@ -102,7 +108,10 @@ export class AuthSessionController {
   @AllowAnonymous()
   @ApiOperation({ summary: 'Email a set-password link for a pending invitation' })
   async createInvitationAccessLink(@Body() body: EmailInput, @Req() req: AuthenticatedRequest) {
-    return this.authService.createInvitationAccessLink(body.email, { ip: this.clientIp(req) });
+    return this.authService.createInvitationAccessLink(body.email, {
+      ip: this.clientIp(req),
+      language: this.pageLanguage(req),
+    });
   }
 
   @Post('sign-up')
@@ -299,7 +308,7 @@ export class AuthSessionController {
   @AllowAnonymous()
   @ApiOperation({ summary: 'Request a passwordless magic-link login email' })
   async requestMagicLink(@Body() body: EmailInput, @Req() req: AuthenticatedRequest) {
-    return this.authService.requestMagicLink(body.email, { ip: this.clientIp(req) });
+    return this.authService.requestMagicLink(body.email, { ip: this.clientIp(req), language: this.pageLanguage(req) });
   }
 
   @Post('magic-link/verify')

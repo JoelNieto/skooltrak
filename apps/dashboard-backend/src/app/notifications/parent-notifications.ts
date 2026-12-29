@@ -1,4 +1,6 @@
-import { gradeText, ORG_PARAM, personName, plainText } from '@/shared';
+import { ORG_PARAM, personName, plainText } from '@/shared';
+import { notificationContent } from '@/shared/notification-texts';
+import { errorSummary } from '../error-summary';
 import { PrismaService } from '../prisma.service';
 import { audienceMembers, channelStudentWhere } from '../communication/channel-audience';
 
@@ -51,7 +53,7 @@ const childName = (s: { firstName: string; fatherName: string }) => `${s.firstNa
 
 /** Runs a notification job without making the caller wait or fail; errors are logged with ids only. */
 export function notifyInBackground(label: string, job: () => Promise<unknown>): void {
-  job().catch((error: Error) => console.error(`[ParentNotifications] ${label} failed: ${error.message}`));
+  job().catch((error) => console.error(`[ParentNotifications] ${label} failed: ${errorSummary(error)}`));
 }
 
 /** The relatedIds of `keys` that already have a notification (the once-only rules). */
@@ -98,11 +100,12 @@ export async function notifyDirectMessage(db: Db, conversationId: string, sender
     }),
   ]);
   // COM-004 BR .14: in a school inbox conversation the guardian never learns who answered.
-  const from = conversation.kind === 'SCHOOL_INBOX' || !sender ? 'la escuela' : personName(sender);
-  const about = conversation.student ? `Sobre ${childName(conversation.student)}: ` : '';
   const content = {
-    title: `Mensaje de ${from}`,
-    message: `${about}${snippet(plainText(conversation.messages[0]?.body ?? ''))}`,
+    ...notificationContent(PARENT_NOTIFICATION.DIRECT_MESSAGE, {
+      from: conversation.kind === 'SCHOOL_INBOX' || !sender ? null : personName(sender),
+      child: conversation.student ? childName(conversation.student) : null,
+      snippet: snippet(plainText(conversation.messages[0]?.body ?? '')),
+    }),
     createdAt: new Date(),
   };
   if (last) {
@@ -112,7 +115,6 @@ export async function notifyDirectMessage(db: Db, conversationId: string, sender
       data: {
         ...content,
         recipientId: conversation.parentUserId,
-        type: PARENT_NOTIFICATION.DIRECT_MESSAGE,
         relatedId: conversation.id,
         organizationId: conversation.organizationId,
         studentId: conversation.studentId,
@@ -176,9 +178,10 @@ export async function notifyConfirmationPost(db: Db, postId: string): Promise<nu
       const mine = childrenOf.get(m.userId) ?? [];
       return {
         recipientId: m.userId,
-        type: PARENT_NOTIFICATION.CHANNEL_CONFIRMATION,
-        title: `Confirma la lectura en «${channel.name}»`,
-        message: snippet(plainText(post.body)),
+        ...notificationContent(PARENT_NOTIFICATION.CHANNEL_CONFIRMATION, {
+          channel: channel.name,
+          snippet: snippet(plainText(post.body)),
+        }),
         relatedId: post.id,
         organizationId: channel.organizationId,
         studentId: mine.length === 1 ? mine[0] : null,
@@ -190,11 +193,6 @@ export async function notifyConfirmationPost(db: Db, postId: string): Promise<nu
 }
 
 // ── Absences and late arrivals ────────────────────────────────────────────
-
-const ATTENDANCE_TEXT: Record<string, { title: string; status: string }> = {
-  ABSENT: { title: 'Ausencia registrada', status: 'ausente' },
-  LATE: { title: 'Tardanza registrada', status: 'llegó tarde' },
-};
 
 export const attendanceKey = (recordId: string, status: string) => `${recordId}:${status}`;
 
@@ -213,16 +211,17 @@ export async function notifyAttendance(db: Db, recordIds: string[], actorUserId?
   const keys = records.map((r) => attendanceKey(r.id, r.status));
   const sent = await alreadySent(db, PARENT_NOTIFICATION.ATTENDANCE_RECORDED, keys);
   const data = records.flatMap((r) => {
-    const text = ATTENDANCE_TEXT[r.status];
     const key = attendanceKey(r.id, r.status);
-    const day = r.attendanceSession.date.toLocaleDateString('es', { day: 'numeric', month: 'long', timeZone: 'UTC' });
     return guardians(r.student)
       .filter((userId) => userId !== actorUserId && !sent.has(`${userId}|${key}`))
       .map((recipientId) => ({
         recipientId,
-        type: PARENT_NOTIFICATION.ATTENDANCE_RECORDED,
-        title: text.title,
-        message: `${childName(r.student)} ${text.status} en ${r.attendanceSession.course.subject.name} el ${day}.`,
+        ...notificationContent(PARENT_NOTIFICATION.ATTENDANCE_RECORDED, {
+          child: childName(r.student),
+          status: r.status as 'ABSENT' | 'LATE',
+          subject: r.attendanceSession.course.subject.name,
+          date: r.attendanceSession.date.toISOString().slice(0, 10),
+        }),
         relatedId: key,
         organizationId: r.attendanceSession.organizationId,
         studentId: r.studentId,
@@ -279,9 +278,12 @@ export async function notifyGradePublished(
       .filter((userId) => userId !== opts.actorUserId && !sent.has(`${userId}|${key}`))
       .map((recipientId) => ({
         recipientId,
-        type: PARENT_NOTIFICATION.GRADE_PUBLISHED,
-        title: 'Nueva calificación',
-        message: `${childName(sg.student)} obtuvo ${gradeText(num(sg.score as Decimalish))} en «${grade.title}» de ${grade.course.subject.name}.`,
+        ...notificationContent(PARENT_NOTIFICATION.GRADE_PUBLISHED, {
+          child: childName(sg.student),
+          score: num(sg.score as Decimalish),
+          title: grade.title,
+          subject: grade.course.subject.name,
+        }),
         relatedId: key,
         organizationId: grade.course.organizationId,
         studentId: sg.studentId,
@@ -321,11 +323,12 @@ export async function notifyPhotoProposalReviewed(db: Db, proposalId: string, ac
   await db.notification.create({
     data: {
       recipientId,
-      type: PARENT_NOTIFICATION.PHOTO_PROPOSAL_REVIEWED,
-      title: approved ? 'Foto aprobada' : 'Foto no aprobada',
-      message: approved
-        ? `Aprobamos la foto de ${name}.`
-        : `No pudimos usar la foto de ${name}.${reason ? ` Motivo: ${snippet(reason)}` : ''}`,
+      // The reason is only part of a rejection.
+      ...notificationContent(PARENT_NOTIFICATION.PHOTO_PROPOSAL_REVIEWED, {
+        name,
+        approved,
+        reason: !approved && reason ? snippet(reason) : null,
+      }),
       relatedId: proposal.id,
       organizationId: proposal.organizationId,
       studentId: proposal.studentId,
@@ -360,11 +363,11 @@ export async function notifyChangeRequestReviewed(db: Db, requestId: string, act
   await db.notification.create({
     data: {
       recipientId,
-      type: PARENT_NOTIFICATION.CHANGE_REQUEST_REVIEWED,
-      title: applied ? 'Solicitud de cambio aplicada' : 'Solicitud de cambio rechazada',
-      message: applied
-        ? `Aplicamos tu solicitud de cambio para ${name}.`
-        : `Rechazamos tu solicitud de cambio para ${name}${reason ? `: ${snippet(reason)}` : '.'}`,
+      ...notificationContent(PARENT_NOTIFICATION.CHANGE_REQUEST_REVIEWED, {
+        name,
+        approved: applied,
+        reason: !applied && reason ? snippet(reason) : null,
+      }),
       relatedId: request.id,
       organizationId: request.organizationId,
       studentId: request.studentId,

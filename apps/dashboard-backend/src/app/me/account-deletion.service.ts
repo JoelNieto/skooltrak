@@ -1,5 +1,6 @@
 import { accountDeletedEmail, accountDeletionRequestedEmail, AuthUserContext, sendEmail } from '@/auth';
 import { AccountDeletionRequestView } from '@/shared';
+import { notificationContent } from '@/shared/notification-texts';
 import { ForbiddenException, Injectable, Logger, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { randomBytes } from 'crypto';
@@ -13,7 +14,6 @@ export const NO_PENDING_REQUEST = 'No tienes una solicitud de eliminación pendi
 export const DELETED_USER_NAME = 'Usuario eliminado';
 
 const DAY = 86_400_000;
-const longDate = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Panama' });
 
 /**
  * MOB-001-S04: a guardian's account deletion (FR-MOB-001.11, BR .7–.10). Requesting records it, due
@@ -152,9 +152,7 @@ export class AccountDeletionService {
     await this.prisma.notification.createMany({
       data: admins.map((a) => ({
         recipientId: a.id,
-        type: 'ACCOUNT_DELETION_REQUEST',
-        title: 'Solicitud de eliminación de cuenta',
-        message: `${name} (${email}) pidió eliminar su cuenta. Se eliminará el ${longDate.format(dueAt)}.`,
+        ...notificationContent('ACCOUNT_DELETION_REQUEST', { name, email, dueAt: dueAt.toISOString() }),
         relatedId: requestId,
       })),
     });

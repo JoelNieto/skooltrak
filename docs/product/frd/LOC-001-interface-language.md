@@ -160,8 +160,8 @@ Each screen slice translates its screens **and** the API errors of the modules b
 | [LOC-001-S02](../slices/LOC-001-S02-organization-default.md) | School admin sets the organization default | .3 .4 · BR .1 .2 .5 .6 | Done |
 | [LOC-001-S03](../slices/LOC-001-S03-shared-components-and-formats.md) | Shared `libs/ui` components, dates, times and money in my language | .7 (part) .8 · BR .7 .12 | Done |
 | [LOC-001-S04](../slices/LOC-001-S04-api-errors.md) | API errors in my language: the mechanism, plus auth, guard and validation errors | .9 · BR .11 | Done |
-| [LOC-001-S05](../slices/LOC-001-S05-signed-out-pages.md) | Signed-out pages and the ES / EN switch | .5 · BR .2 .3 | In review |
-| LOC-001-S06 | In-app notifications composed in the reader's language | .10 · BR .9 | Proposed |
+| [LOC-001-S05](../slices/LOC-001-S05-signed-out-pages.md) | Signed-out pages and the ES / EN switch | .5 · BR .2 .3 | Done |
+| [LOC-001-S06](../slices/LOC-001-S06-notifications.md) | In-app notifications composed in the reader's language | .10 (part) .7 (part) · BR .9 | In review |
 | LOC-001-S07 | Account and invitation emails | .11 · BR .4 | Proposed |
 | LOC-001-S08 | Grade, message-reminder and store emails | .11 · BR .4 | Proposed |
 

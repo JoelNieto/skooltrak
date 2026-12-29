@@ -101,6 +101,11 @@ test.describe('Homeroom alert @FR-ASM-001.14 @BR-ASM-001.12', () => {
       `${ANA} E2E (${data.classGroups.related}) obtuvo 2.0 en «${COLUMN}» de ${data.courses.teacherOwn.name}. Nota mínima: 3.0.`,
     );
     expect(await alertsFor(request, teacher, gradeId)).toEqual([]);
+    // LOC-001-S06: the same alert, made by the app, reads in English when English is asked for.
+    const [english] = await alertsFor(request, { ...homeroom, 'Accept-Language': 'en' } as Bearer, gradeId);
+    expect(english.message).toBe(
+      `${ANA} E2E (${data.classGroups.related}) got 2.0 on “${COLUMN}” in ${data.courses.teacherOwn.name}. Passing grade: 3.0.`,
+    );
 
     // Corrected again, still below the pass mark: no second alert.
     const book = (await (await request.get(`/api/v1/gradebook/${courseId}`, { headers: teacher })).json()) as {

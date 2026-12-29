@@ -19,6 +19,7 @@ import { STUDENT_DENIED } from '../students/students.service';
 import { MyPhotoProposalView, PhotoProposalReviewItem, PhotoProposalView } from './photo-inputs';
 import { canManagePhotos, isFamilyRole } from './photo-permissions';
 import { studentPhotoPrefix } from './student-photos.service';
+import { errorSummary } from '../error-summary';
 
 export const PROPOSAL_DENIED = 'No tienes acceso a esta propuesta.';
 export const PROPOSAL_REVIEWED = 'Esta propuesta ya fue revisada.';
@@ -240,7 +241,7 @@ export class PhotoProposalsService {
     try {
       await notifyPhotoProposalReviewed(this.prisma as never, proposalId, actorUserId);
     } catch (error) {
-      this.logger.error(`Photo proposal ${proposalId}: notification failed: ${(error as Error).message}`);
+      this.logger.error(`Photo proposal ${proposalId}: notification failed: ${errorSummary(error)}`);
     }
   }
 }

@@ -11,6 +11,7 @@ import { execFileSync } from 'child_process';
 import { createHash, randomUUID } from 'crypto';
 import { resolve } from 'path';
 import { Prisma, PrismaClient } from '@generated/prisma';
+import { notificationContent } from '@/shared/notification-texts';
 import { data, E2E_PASSWORD, personas } from '../src/support/fixtures';
 import { assertE2eDatabase, e2eDatabaseUrl } from './e2e-env';
 
@@ -537,6 +538,8 @@ async function seedFixtures(databaseUrl: string) {
     await seedGuardian(prisma, passwordHash, roleId, data.multiSchoolGuardian, 'MOB');
     await seedGuardian(prisma, passwordHash, roleId, data.leavingGuardian, 'DEL');
     await seedLanguageOrganization(prisma, passwordHash, roleId);
+    await seedGuardian(prisma, passwordHash, roleId, data.notificationReader, 'NOT');
+    await seedNotificationsToRead(prisma);
 
     console.log(`✓ Seeded e2e fixtures (org ${org.id})`);
   } finally {
@@ -737,6 +740,46 @@ async function seedGuardian(
       },
     });
   }
+}
+
+/** LOC-001-S06: notifications saved with their values, and one made before them, with its text only. */
+async function seedNotificationsToRead(prisma: PrismaClient) {
+  const reader = await prisma.user.findUniqueOrThrow({
+    where: { email: data.notificationReader.email },
+    select: { id: true, organizationId: true },
+  });
+  const common = { recipientId: reader.id, organizationId: reader.organizationId };
+  await prisma.notification.createMany({
+    data: [
+      {
+        ...common,
+        ...notificationContent('GRADE_PUBLISHED', {
+          child: 'Nico Lectora',
+          score: 4,
+          title: 'Ensayo del río',
+          subject: 'Ciencias Naturales',
+        }),
+        createdAt: new Date('2026-12-05T15:00:00Z'),
+      },
+      {
+        ...common,
+        ...notificationContent('ATTENDANCE_RECORDED', {
+          child: 'Nico Lectora',
+          status: 'ABSENT',
+          subject: 'Ciencias Naturales',
+          date: '2026-12-03',
+        }),
+        createdAt: new Date('2026-12-03T15:00:00Z'),
+      },
+      {
+        ...common,
+        type: 'GRADE_PUBLISHED',
+        title: 'Nueva calificación',
+        message: 'Nico Lectora obtuvo 3.5 en «Mapa de Panamá» de Ciencias Naturales.',
+        createdAt: new Date('2026-11-20T15:00:00Z'),
+      },
+    ],
+  });
 }
 
 /** LOC-001-S02: an organization of its own, with one school, an admin and two teachers. */

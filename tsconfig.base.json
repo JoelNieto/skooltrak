@@ -24,6 +24,7 @@
       "@generated/prisma": ["generated/prisma/client"],
       "@/shared": ["libs/shared/src/index.ts"],
       "#/shared": ["libs/shared/src/index.ts"],
+      "@/shared/notification-texts": ["libs/shared/src/lib/notification-texts.ts"],
       "@/client-auth": ["libs/client-auth/src/index.ts"],
       "#/client-auth": ["libs/client-auth/src/index.ts"],
       "@/api-contracts": ["libs/api-contracts/src/index.ts"]

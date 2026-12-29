@@ -52,6 +52,8 @@ export interface LanguageFormats {
   weekdayDateTime(value: DateInput, options?: DateFormatOptions): string;
   /** "domingo, 27 de diciembre" / "Sunday, December 27" */
   fullDay(value: DateInput, options?: DateFormatOptions): string;
+  /** "27 de diciembre de 2026" / "December 27, 2026" */
+  longDate(value: DateInput, options?: DateFormatOptions): string;
   /** "domingo, 27 de diciembre de 2026" / "Sunday, December 27, 2026" */
   fullDate(value: DateInput, options?: DateFormatOptions): string;
   /** "diciembre" / "December"; short: "dic" / "Dec" */
@@ -182,6 +184,7 @@ function create(language: FormatLanguage): LanguageFormats {
     weekdayDate: (value, options) => day(value, { weekday: 'short', day: 'numeric', month: 'short' }, options),
     weekdayDateTime: (value, options) => withTime(formats.weekdayDate(value, options), value, options),
     fullDay: (value, options) => format(value, { weekday: 'long', day: 'numeric', month: 'long' }, options),
+    longDate: (value, options) => format(value, { day: 'numeric', month: 'long', year: 'numeric' }, options),
     fullDate: (value, options) =>
       format(value, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }, options),
     monthName: (value, options) => day(value, { month: options?.width ?? 'long' }, options),

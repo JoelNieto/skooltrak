@@ -1,6 +1,8 @@
+import { notificationContent } from '@/shared/notification-texts';
 import { Injectable } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { subDays } from 'date-fns';
+import { errorSummary } from '../error-summary';
 import { PrismaService } from '../prisma.service';
 
 const UNPUBLISHED_GRADES_DAYS_THRESHOLD = 2;
@@ -54,24 +56,26 @@ export class UnpublishedGradesReminderService {
       }
     }
 
+    let sent = 0;
     for (const { teacherUserId, courses } of byTeacher.values()) {
-      const totalCount = [...courses.values()].reduce((a, b) => a + b, 0);
-      const courseList = [...courses.entries()]
-        .map(([name, count]) => `${name} (${count})`)
-        .join(', ');
-
-      await this.prisma.notification.create({
-        data: {
-          recipientId: teacherUserId,
-          type: 'UNPUBLISHED_GRADES_REMINDER',
-          title: 'Calificaciones sin publicar',
-          message: `Tienes ${totalCount} calificación(es) sin publicar: ${courseList}. Publica para que los estudiantes las vean.`,
-        },
-      });
+      try {
+        await this.prisma.notification.create({
+          data: {
+            recipientId: teacherUserId,
+            ...notificationContent('UNPUBLISHED_GRADES_REMINDER', {
+              courses: [...courses].map(([name, count]) => ({ name, count })),
+            }),
+          },
+        });
+        sent++;
+      } catch (error) {
+        // One teacher's failure doesn't stop the others; a Prisma error would echo the values.
+        console.error(`[UnpublishedGradesReminder] reminder failed for user ${teacherUserId}: ${errorSummary(error)}`);
+      }
     }
 
     console.log(
-      `[UnpublishedGradesReminder] Sent ${byTeacher.size} reminder(s) for ${unpublishedGrades.length} unpublished grade(s)`,
+      `[UnpublishedGradesReminder] Sent ${sent} reminder(s) for ${unpublishedGrades.length} unpublished grade(s)`,
     );
   }
 }

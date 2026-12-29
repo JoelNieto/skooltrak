@@ -27,14 +27,6 @@ export const REASON_REQUIRED = 'Escribe el motivo del rechazo.';
 export const REASON_INVALID = `El motivo no puede superar los ${REASON_MAX} caracteres.`;
 export const NO_CHANGES = 'No hay cambios que solicitar.';
 
-/** The section as a phrase for a notification ("datos personales de Ana"). */
-export const SECTION_LABELS: Record<ChangeSection, string> = {
-  PERSONAL: 'los datos personales',
-  HOUSEHOLD: 'la dirección y el teléfono del hogar',
-  EMERGENCY_CONTACTS: 'los contactos de emergencia',
-  HEALTH: 'la salud',
-};
-
 export const PERSONAL_FIELDS = ['firstName', 'middleName', 'fatherName', 'motherName', 'preferredName', 'documentId', 'birthDate', 'gender', 'phone'] as const;
 const PERSONAL_REQUIRED = new Set<string>(['firstName', 'fatherName', 'documentId', 'birthDate', 'gender']);
 const PERSONAL_MAX: Record<string, number> = { documentId: 40, phone: 40 };

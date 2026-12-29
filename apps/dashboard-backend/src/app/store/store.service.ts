@@ -76,6 +76,7 @@ import {
   issueTickets,
   ticketEventAt,
 } from './store-digital';
+import { errorSummary } from '../error-summary';
 import { randomUUID } from 'node:crypto';
 import { requireText } from '@/auth/pick-fields';
 
@@ -1142,7 +1143,7 @@ export class StoreService {
     try {
       await notifyStoreOrderNew(this.prisma as never, orderId, this.push);
     } catch (error) {
-      this.logger.error(`Order ${orderId}: manager notification failed: ${(error as Error).message}`);
+      this.logger.error(`Order ${orderId}: manager notification failed: ${errorSummary(error)}`);
     }
   }
 
@@ -1151,7 +1152,7 @@ export class StoreService {
     try {
       await notifyStoreTicketsReady(this.prisma as never, orderId, this.push);
     } catch (error) {
-      this.logger.error(`Order ${orderId}: tickets notification failed: ${(error as Error).message}`);
+      this.logger.error(`Order ${orderId}: tickets notification failed: ${errorSummary(error)}`);
     }
   }
 
@@ -1160,7 +1161,7 @@ export class StoreService {
     try {
       await notifyStoreTicketsVoided(this.prisma as never, orderId, { push: this.push, credited });
     } catch (error) {
-      this.logger.error(`Order ${orderId}: voided tickets notification failed: ${(error as Error).message}`);
+      this.logger.error(`Order ${orderId}: voided tickets notification failed: ${errorSummary(error)}`);
     }
   }
 
@@ -1530,7 +1531,7 @@ export class StoreService {
     try {
       await notifyStoreOrderCancelledByBuyer(this.prisma as never, order.id);
     } catch (error) {
-      this.logger.error(`Order ${order.id}: manager cancel notice failed: ${(error as Error).message}`);
+      this.logger.error(`Order ${order.id}: manager cancel notice failed: ${errorSummary(error)}`);
     }
     return this.storeOrder(order.id);
   }
@@ -1541,7 +1542,7 @@ export class StoreService {
       const notify = kind === 'ready' ? notifyStoreOrderReady : notifyStoreOrderCancelled;
       await notify(this.prisma as never, orderId, { push: this.push });
     } catch (error) {
-      this.logger.error(`Order ${orderId}: ${kind} notification failed: ${(error as Error).message}`);
+      this.logger.error(`Order ${orderId}: ${kind} notification failed: ${errorSummary(error)}`);
     }
   }
 }

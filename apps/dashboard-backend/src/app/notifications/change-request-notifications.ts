@@ -1,5 +1,6 @@
+import { notificationContent } from '@/shared/notification-texts';
 import { PrismaService } from '../prisma.service';
-import { SECTION_LABELS, reviewerPermission } from '../change-requests/change-request-sections';
+import { ChangeSection, reviewerPermission } from '../change-requests/change-request-sections';
 import { notificationLink } from './parent-notifications';
 
 /** The reviewers' side of PPL-002 FR .13: a change request arrived. */
@@ -47,9 +48,7 @@ export async function notifyChangeRequestReceived(db: Db, requestId: string): Pr
     await db.notification.create({
       data: {
         recipientId: reviewer.id,
-        type: CHANGE_REQUEST_RECEIVED,
-        title: 'Nueva solicitud de cambio',
-        message: `${guardian} solicita cambiar ${SECTION_LABELS[request.section]} de ${child}.`,
+        ...notificationContent(CHANGE_REQUEST_RECEIVED, { guardian, child, section: request.section as ChangeSection }),
         relatedId: request.id,
         organizationId: request.organizationId,
         link: notificationLink('/change-requests', request.organizationId),

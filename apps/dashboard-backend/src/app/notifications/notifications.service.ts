@@ -1,4 +1,6 @@
 import { AuthUserContext } from '@/auth';
+import { requestLanguage } from '@/auth/errors';
+import { notificationText } from '@/shared/notification-texts';
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { NotificationList } from './entities/notification.entity';
@@ -13,10 +15,11 @@ export class NotificationsService {
   async list(
     user: AuthUserContext | undefined,
     query: { unread?: boolean; type?: string; take?: number },
+    acceptLanguage?: string,
   ): Promise<NotificationList> {
     const recipientId = requireUser(user);
     const take = Math.min(Math.max(query.take ?? MAX_TAKE, 1), MAX_TAKE);
-    const [rows, unread] = await Promise.all([
+    const [rows, unread, language] = await Promise.all([
       this.prisma.notification.findMany({
         where: { recipientId, ...(query.unread ? { read: false } : {}), ...(query.type ? { type: query.type } : {}) },
         orderBy: { createdAt: 'desc' },
@@ -26,6 +29,7 @@ export class NotificationsService {
           type: true,
           title: true,
           message: true,
+          params: true,
           read: true,
           relatedId: true,
           createdAt: true,
@@ -36,10 +40,13 @@ export class NotificationsService {
         },
       }),
       this.prisma.notification.count({ where: { recipientId, read: false } }),
+      requestLanguage({ headers: { 'accept-language': acceptLanguage }, user }, () => this.prisma),
     ]);
     return {
-      notifications: rows.map(({ organization, student, ...n }) => ({
+      // BR-LOC-001.9: written now, in the reader's language. `params` stays on the server.
+      notifications: rows.map(({ organization, student, params, ...n }) => ({
         ...n,
+        ...notificationText({ ...n, params }, language),
         createdAt: n.createdAt.toISOString(),
         // BR-MOB-003.6, .13: the child's school; else the organization's only school; else the organization.
         school: organization ? { organizationId: organization.id, name: schoolName(organization, student) } : null,

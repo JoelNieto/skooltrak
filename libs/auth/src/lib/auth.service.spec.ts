@@ -302,3 +302,33 @@ describe('AuthService.approveJoinRequest — teacher', () => {
     expect((await approve('STAFF')).mock.calls).toHaveLength(0);
   });
 });
+
+/** LOC-001-S06: the join request's notification saves its values; the role stays a key. */
+describe('AuthService join request notification', () => {
+  it('saves the values and the Spanish text built from them', async () => {
+    const create = vi.fn();
+    const tx = {
+      user: {
+        findUnique: vi.fn().mockResolvedValue({ firstName: 'Nora', lastName: 'Vega', email: 'nora@b.com' }),
+        findMany: vi.fn().mockResolvedValue([{ id: 'u-admin' }]),
+      },
+      notification: { create },
+    };
+    const module = await Test.createTestingModule({
+      providers: [AuthService, { provide: PrismaService, useValue: {} }, { provide: AuthTokenService, useValue: {} }],
+    }).compile();
+
+    await (module.get<AuthService>(AuthService) as any).notifyOrgAdmins(tx, 'org-1', 'u-new', 'Escuela', 'TEACHER');
+
+    expect(create).toHaveBeenCalledWith({
+      data: {
+        recipientId: 'u-admin',
+        relatedId: 'u-new',
+        type: 'JOIN_REQUEST',
+        title: 'Nueva solicitud de ingreso',
+        message: 'Nora Vega (nora@b.com) solicita unirse a Escuela como Docente.',
+        params: { name: 'Nora Vega', email: 'nora@b.com', school: 'Escuela', role: 'TEACHER' },
+      },
+    });
+  });
+});

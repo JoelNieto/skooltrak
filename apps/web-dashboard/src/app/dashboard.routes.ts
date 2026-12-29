@@ -399,7 +399,7 @@ export const DASHBOARD_ROUTES: Route[] = [
       {
         path: 'notifications',
         loadComponent: () => import('./notifications/notifications-page'),
-        title: 'Notificaciones | Skooltrak',
+        data: translatedTitle('notifications.title'),
       },
       {
         path: 'student/attendance',

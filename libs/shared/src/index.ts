@@ -1,6 +1,7 @@
 export * from './lib/shared';
 export * from './lib/date.transform';
 export * from './lib/formats';
+export * from './lib/notification-texts';
 export * from './lib/school-context';
 export * from './lib/course-appearance';
 export * from './lib/grade-average';

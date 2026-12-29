@@ -56,7 +56,7 @@ Grade published, reminder to confirm a post, order ready (pickup and classroom),
 ## Spanish that changes
 - An event's time in the tickets email: "7:00 p. m." instead of "19:00", as everywhere else.
 - The day in the reminder is Panama's; it followed the server's clock.
-- Refunds of a thousand or more: "$1,250.00" instead of "$1250.00", as in the in-app notice.
+- Refunds of a thousand or more: "$1,250.00" instead of "$1250.00", as in the in-app notice. A school that bills in another currency (none can yet) gets the notice's format too: "B/. 1,250.00" instead of "1250.00 PAB".
 
 ## Out of scope for this slice
 - Pushes for the same events (S27): still in Spanish.

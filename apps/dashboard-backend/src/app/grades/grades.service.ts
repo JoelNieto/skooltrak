@@ -1,4 +1,4 @@
-import { sendGradePublishedEmail } from '@/auth';
+import { resolveLanguage, sendGradePublishedEmail } from '@/auth';
 import { buildAppLink, courseAverage } from '@/shared';
 import { errorSummary } from '../error-summary';
 import { ConflictException, Injectable } from '@nestjs/common';
@@ -166,13 +166,13 @@ export class GradesService {
     const grade = await this.prisma.grade.findUnique({
       where: { id: gradeId },
       include: {
-        course: { include: { organization: { select: { name: true } } } },
+        course: { include: { organization: { select: { name: true, defaultLanguage: true } } } },
         studentGrades: {
           include: {
             student: {
               include: {
-                user: true,
-                parents: true,
+                user: { select: { email: true, language: true } },
+                parents: { include: { user: { select: { language: true } } } },
               },
             },
           },
@@ -186,6 +186,7 @@ export class GradesService {
     const gradeTitle = grade.title;
     const schoolName = grade.course.organization.name;
     const organizationId = grade.course.organizationId;
+    const { defaultLanguage } = grade.course.organization;
     // Families have no per-grade page: a student opens their grade report, a guardian their children's progress.
     const parentLink = buildAppLink('/parent/progress', { organizationId });
 
@@ -212,6 +213,7 @@ export class GradesService {
             courseName,
             link: buildAppLink(`/students/${student.id}/grade-report`, { organizationId }),
             schoolName,
+            language: resolveLanguage(student.user.language, defaultLanguage),
           });
           emailsSent.add(student.user.email);
         } catch (error) {
@@ -231,6 +233,7 @@ export class GradesService {
               courseName,
               link: parentLink,
               schoolName,
+              language: resolveLanguage(parent.user?.language, defaultLanguage),
             });
             emailsSent.add(parent.email);
           } catch (error) {

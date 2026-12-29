@@ -1,7 +1,8 @@
 import { formatsFor } from '@/shared/formats';
 import type { Language } from '../language/language';
-import { bold, Copy, firstName, h } from './html';
-import { EmailContent, renderEmail, RenderedEmail } from './render-email';
+import { bold, firstName, h } from './html';
+import { localized } from './localized';
+import type { RenderedEmail } from './render-email';
 
 /** How long each emailed link works. The same constants issue the tokens, so the email never lies. */
 export const INVITATION_TTL_MS = 24 * 60 * 60 * 1000;
@@ -40,32 +41,6 @@ const ROLES = {
 
 /** Accounts created by the school and set up by the invitee (COM-004-S08 adds office staff). */
 export type InvitedRole = keyof typeof ROLES;
-
-/** The words of one email in one language. */
-interface Words {
-  subject: string;
-  preheader: string;
-  heading: string;
-  paragraphs: Copy[];
-  button?: string;
-  box?: Copy;
-  details?: EmailContent['details'];
-  after?: Copy[];
-  reason: Copy;
-}
-
-/**
- * Renders the email in one language. Both are required: the English one has to say everything the Spanish
- * one does.
- */
-function localized<W extends Words>(
-  language: Language = 'es',
-  { url, ...layout }: { url?: string; fallbackLink?: boolean; school?: string },
-  words: { es: () => W; en: () => NoInfer<W> },
-): RenderedEmail {
-  const { button, ...copy }: Words = words[language]();
-  return renderEmail({ ...copy, ...layout, language, ...(button && url ? { cta: { label: button, url } } : {}) });
-}
 
 /** An invited teacher, student or staff member sets their password. */
 export function welcomeEmail(i: {

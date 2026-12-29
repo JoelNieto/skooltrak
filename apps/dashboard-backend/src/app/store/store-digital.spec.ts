@@ -4,6 +4,7 @@ jest.mock('@/auth', () => ({
   ...jest.requireActual('../../../../../libs/auth/src/lib/auth.guard'),
   ...jest.requireActual('../../../../../libs/auth/src/lib/permissions/permissions.constants'),
   ...jest.requireActual('../../../../../libs/auth/src/lib/email/templates'),
+  ...jest.requireActual('../../../../../libs/auth/src/lib/language/language'),
   sendEmail: jest.fn(async () => undefined),
 }));
 jest.mock('@/api-contracts', () => ({ FetchDataQueryDto: class {} }));
@@ -694,7 +695,7 @@ describe('Notices (FR-STO-001.11, .22)', () => {
           cancelReason: 'La familia no asistirá',
           items: [{ product: { name: 'Entrada E2E', eventAt: FUTURE }, tickets: tickets(false) }],
           user: { id: 'u-parent', email: 'a@x.test', name: 'Ángela', firstName: 'Ángela', lastName: 'P' },
-          school: { name: 'Colegio', slug: 'a', organizationId: 'org-1', timezone: 'America/Panama', currencyCode: 'USD', storeSettings: { name: 'Tienda A' } },
+          school: { name: 'Colegio', slug: 'a', organizationId: 'org-1', organization: { defaultLanguage: 'es' }, timezone: 'America/Panama', currencyCode: 'USD', storeSettings: { name: 'Tienda A' } },
           ...over,
         })),
       },
@@ -740,7 +741,8 @@ describe('Notices (FR-STO-001.11, .22)', () => {
   });
 
   it('the refund line by method', () => {
-    const { ticketRefundLine } = actual;
+    const { refundText } = jest.requireActual('@/shared/notification-texts');
+    const ticketRefundLine = (...args: Parameters<typeof actual.ticketRefund>) => refundText(actual.ticketRefund(...args), 'es');
     expect(ticketRefundLine('CARD', 'REFUNDED', 10, 0, 'USD')).toBe('Devolvemos $10.00 a la tarjeta.');
     expect(ticketRefundLine('FAMILY_ACCOUNT', 'PENDING', 10, 0, 'USD')).toBe('Quitamos el cargo de la cuenta familiar.');
     expect(ticketRefundLine('FAMILY_ACCOUNT', 'REFUNDED', 10, 7.5, 'USD')).toBe('$7.50 quedan como saldo a favor en la cuenta familiar.');

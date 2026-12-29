@@ -1,0 +1,1654 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the Spanish school emails > cancelled is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Pedido T-0007 cancelado</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Motivo: Talla &lt;equivocada&gt;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px 0;"><tr><td class="box" style="background:#F4F6FB;border-radius:999px;padding:6px 14px 6px 12px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;font-weight:500;color:#0B1530;"><span class="strong" style="color:#0B1530;"><span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:#F58028;vertical-align:1px;margin-right:8px;"></span>Pedido cancelado</span></td></tr></table>
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">Cancelamos tu pedido T-0007</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Hola Ana, Tienda &lt;Norte&gt; &amp; Co canceló tu pedido. Los artículos volvieron al inventario de la tienda.</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:8px 0 24px 0;"><tr><td style="padding:8px 20px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Pedido</td><td class="strong rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">T-0007</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Motivo</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">Talla &lt;equivocada&gt;</td></tr></table></td></tr></table>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?organizationId=org-1&amp;a=b" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Ver mi pedido</a></td></tr></table>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Recibiste este correo porque hiciste un pedido en Tienda &lt;Norte&gt; &amp; Co.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Enviado por Skooltrak en nombre de Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co.</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "Pedido T-0007 cancelado",
+  "text": "Cancelamos tu pedido T-0007
+
+Hola Ana, Tienda <Norte> & Co canceló tu pedido. Los artículos volvieron al inventario de la tienda.
+
+Pedido: T-0007
+Motivo: Talla <equivocada>
+
+Ver mi pedido: https://app.skooltrak.test/page?organizationId=org-1&a=b
+
+—
+Recibiste este correo porque hiciste un pedido en Tienda <Norte> & Co.
+Enviado por Skooltrak en nombre de Colegio <San> "Andrés" & Co.",
+}
+`;
+
+exports[`the Spanish school emails > grade with a school is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Nueva calificación de Lucía en Matemáticas &lt;7&gt;</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Prueba &quot;1&quot;. Ábrela en Skooltrak para ver el detalle.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px 0;"><tr><td class="box" style="background:#F4F6FB;border-radius:999px;padding:6px 14px 6px 12px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;font-weight:500;color:#0B1530;"><span class="strong" style="color:#0B1530;"><span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:#F58028;vertical-align:1px;margin-right:8px;"></span>Nueva calificación</span></td></tr></table>
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">Hay una nueva calificación de Lucía</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">La docente publicó una calificación. El detalle está en Skooltrak.</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:8px 0 24px 0;"><tr><td style="padding:8px 20px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Estudiante</td><td class="strong rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">Lucía Herrera Pinzón</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Curso</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">Matemáticas &lt;7&gt;</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Evaluación</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">Prueba &quot;1&quot;</td></tr></table></td></tr></table>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?organizationId=org-1&amp;a=b" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Ver calificación</a></td></tr></table>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Recibiste este correo porque eres familiar o estudiante en Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Enviado por Skooltrak en nombre de Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co.</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "Nueva calificación de Lucía en Matemáticas <7>",
+  "text": "Hay una nueva calificación de Lucía
+
+La docente publicó una calificación. El detalle está en Skooltrak.
+
+Estudiante: Lucía Herrera Pinzón
+Curso: Matemáticas <7>
+Evaluación: Prueba "1"
+
+Ver calificación: https://app.skooltrak.test/page?organizationId=org-1&a=b
+
+—
+Recibiste este correo porque eres familiar o estudiante en Colegio <San> "Andrés" & Co.
+Enviado por Skooltrak en nombre de Colegio <San> "Andrés" & Co.",
+}
+`;
+
+exports[`the Spanish school emails > grade without a school is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Nueva calificación de Lucía en Matemáticas &lt;7&gt;</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Prueba &quot;1&quot;. Ábrela en Skooltrak para ver el detalle.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px 0;"><tr><td class="box" style="background:#F4F6FB;border-radius:999px;padding:6px 14px 6px 12px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;font-weight:500;color:#0B1530;"><span class="strong" style="color:#0B1530;"><span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:#F58028;vertical-align:1px;margin-right:8px;"></span>Nueva calificación</span></td></tr></table>
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">Hay una nueva calificación de Lucía</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">La docente publicó una calificación. El detalle está en Skooltrak.</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:8px 0 24px 0;"><tr><td style="padding:8px 20px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Estudiante</td><td class="strong rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">Lucía Herrera Pinzón</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Curso</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">Matemáticas &lt;7&gt;</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Evaluación</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">Prueba &quot;1&quot;</td></tr></table></td></tr></table>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?organizationId=org-1&amp;a=b" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Ver calificación</a></td></tr></table>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Recibiste este correo porque eres familiar o estudiante en esta escuela.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Skooltrak</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "Nueva calificación de Lucía en Matemáticas <7>",
+  "text": "Hay una nueva calificación de Lucía
+
+La docente publicó una calificación. El detalle está en Skooltrak.
+
+Estudiante: Lucía Herrera Pinzón
+Curso: Matemáticas <7>
+Evaluación: Prueba "1"
+
+Ver calificación: https://app.skooltrak.test/page?organizationId=org-1&a=b
+
+—
+Recibiste este correo porque eres familiar o estudiante en esta escuela.
+Skooltrak",
+}
+`;
+
+exports[`the Spanish school emails > ready, classroom with a group is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>El pedido T-0007 de Luis va a su salón</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Lo entregamos en su salón (7°A).&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px 0;"><tr><td class="box" style="background:#F4F6FB;border-radius:999px;padding:6px 14px 6px 12px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;font-weight:500;color:#0B1530;"><span class="strong" style="color:#0B1530;"><span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:#F58028;vertical-align:1px;margin-right:8px;"></span>Pedido listo</span></td></tr></table>
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">El pedido T-0007 va a su salón</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Hola Ana, el pedido de Luis en Tienda &lt;Norte&gt; &amp; Co ya está listo y va a su salón (7°A). No necesitas retirarlo.</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:8px 0 24px 0;"><tr><td style="padding:8px 20px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Pedido</td><td class="strong rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">T-0007</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Para</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">Luis</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Entrega</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">En su salón · 7°A</td></tr></table></td></tr></table>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?organizationId=org-1&amp;a=b" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Ver mi pedido</a></td></tr></table>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Recibiste este correo porque hiciste un pedido en Tienda &lt;Norte&gt; &amp; Co.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Enviado por Skooltrak en nombre de Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co.</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "El pedido T-0007 de Luis va a su salón",
+  "text": "El pedido T-0007 va a su salón
+
+Hola Ana, el pedido de Luis en Tienda <Norte> & Co ya está listo y va a su salón (7°A). No necesitas retirarlo.
+
+Pedido: T-0007
+Para: Luis
+Entrega: En su salón · 7°A
+
+Ver mi pedido: https://app.skooltrak.test/page?organizationId=org-1&a=b
+
+—
+Recibiste este correo porque hiciste un pedido en Tienda <Norte> & Co.
+Enviado por Skooltrak en nombre de Colegio <San> "Andrés" & Co.",
+}
+`;
+
+exports[`the Spanish school emails > ready, classroom without a child is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>El pedido T-0007 de tu hijo va a su salón</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Lo entregamos en su salón.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px 0;"><tr><td class="box" style="background:#F4F6FB;border-radius:999px;padding:6px 14px 6px 12px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;font-weight:500;color:#0B1530;"><span class="strong" style="color:#0B1530;"><span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:#F58028;vertical-align:1px;margin-right:8px;"></span>Pedido listo</span></td></tr></table>
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">El pedido T-0007 va a su salón</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Hola Ana, el pedido de tu hijo en Tienda &lt;Norte&gt; &amp; Co ya está listo y va a su salón. No necesitas retirarlo.</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:8px 0 24px 0;"><tr><td style="padding:8px 20px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Pedido</td><td class="strong rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">T-0007</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Para</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">tu hijo</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Entrega</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">En su salón</td></tr></table></td></tr></table>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?organizationId=org-1&amp;a=b" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Ver mi pedido</a></td></tr></table>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Recibiste este correo porque hiciste un pedido en Tienda &lt;Norte&gt; &amp; Co.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Enviado por Skooltrak en nombre de Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co.</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "El pedido T-0007 de tu hijo va a su salón",
+  "text": "El pedido T-0007 va a su salón
+
+Hola Ana, el pedido de tu hijo en Tienda <Norte> & Co ya está listo y va a su salón. No necesitas retirarlo.
+
+Pedido: T-0007
+Para: tu hijo
+Entrega: En su salón
+
+Ver mi pedido: https://app.skooltrak.test/page?organizationId=org-1&a=b
+
+—
+Recibiste este correo porque hiciste un pedido en Tienda <Norte> & Co.
+Enviado por Skooltrak en nombre de Colegio <San> "Andrés" & Co.",
+}
+`;
+
+exports[`the Spanish school emails > ready, classroom without a group is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>El pedido T-0007 de Luis va a su salón</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Lo entregamos en su salón.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px 0;"><tr><td class="box" style="background:#F4F6FB;border-radius:999px;padding:6px 14px 6px 12px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;font-weight:500;color:#0B1530;"><span class="strong" style="color:#0B1530;"><span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:#F58028;vertical-align:1px;margin-right:8px;"></span>Pedido listo</span></td></tr></table>
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">El pedido T-0007 va a su salón</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Hola Ana, el pedido de Luis en Tienda &lt;Norte&gt; &amp; Co ya está listo y va a su salón. No necesitas retirarlo.</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:8px 0 24px 0;"><tr><td style="padding:8px 20px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Pedido</td><td class="strong rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">T-0007</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Para</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">Luis</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Entrega</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">En su salón</td></tr></table></td></tr></table>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?organizationId=org-1&amp;a=b" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Ver mi pedido</a></td></tr></table>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Recibiste este correo porque hiciste un pedido en Tienda &lt;Norte&gt; &amp; Co.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Enviado por Skooltrak en nombre de Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co.</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "El pedido T-0007 de Luis va a su salón",
+  "text": "El pedido T-0007 va a su salón
+
+Hola Ana, el pedido de Luis en Tienda <Norte> & Co ya está listo y va a su salón. No necesitas retirarlo.
+
+Pedido: T-0007
+Para: Luis
+Entrega: En su salón
+
+Ver mi pedido: https://app.skooltrak.test/page?organizationId=org-1&a=b
+
+—
+Recibiste este correo porque hiciste un pedido en Tienda <Norte> & Co.
+Enviado por Skooltrak en nombre de Colegio <San> "Andrés" & Co.",
+}
+`;
+
+exports[`the Spanish school emails > ready, pickup with a place is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Tu pedido T-0007 está listo</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Código de retiro: 4821.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px 0;"><tr><td class="box" style="background:#F4F6FB;border-radius:999px;padding:6px 14px 6px 12px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;font-weight:500;color:#0B1530;"><span class="strong" style="color:#0B1530;"><span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:#F58028;vertical-align:1px;margin-right:8px;"></span>Pedido listo</span></td></tr></table>
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">Tu pedido T-0007 está listo</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Hola Ana, tu pedido en Tienda &lt;Norte&gt; &amp; Co ya se puede retirar. Muestra el código de retiro en la tienda.</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:8px 0 24px 0;"><tr><td style="padding:8px 20px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Pedido</td><td class="strong rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">T-0007</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Código de retiro</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">4821</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Retiro</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">Biblioteca · 7:30 a 9:00</td></tr></table></td></tr></table>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?organizationId=org-1&amp;a=b" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Ver mi pedido</a></td></tr></table>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Recibiste este correo porque hiciste un pedido en Tienda &lt;Norte&gt; &amp; Co.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Enviado por Skooltrak en nombre de Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co.</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "Tu pedido T-0007 está listo",
+  "text": "Tu pedido T-0007 está listo
+
+Hola Ana, tu pedido en Tienda <Norte> & Co ya se puede retirar. Muestra el código de retiro en la tienda.
+
+Pedido: T-0007
+Código de retiro: 4821
+Retiro: Biblioteca · 7:30 a 9:00
+
+Ver mi pedido: https://app.skooltrak.test/page?organizationId=org-1&a=b
+
+—
+Recibiste este correo porque hiciste un pedido en Tienda <Norte> & Co.
+Enviado por Skooltrak en nombre de Colegio <San> "Andrés" & Co.",
+}
+`;
+
+exports[`the Spanish school emails > ready, pickup without a place is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Tu pedido T-0007 está listo</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Código de retiro: 4821.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px 0;"><tr><td class="box" style="background:#F4F6FB;border-radius:999px;padding:6px 14px 6px 12px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;font-weight:500;color:#0B1530;"><span class="strong" style="color:#0B1530;"><span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:#F58028;vertical-align:1px;margin-right:8px;"></span>Pedido listo</span></td></tr></table>
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">Tu pedido T-0007 está listo</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Hola Ana, tu pedido en Tienda &lt;Norte&gt; &amp; Co ya se puede retirar. Muestra el código de retiro en la tienda.</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:8px 0 24px 0;"><tr><td style="padding:8px 20px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Pedido</td><td class="strong rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">T-0007</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Código de retiro</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">4821</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Retiro</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">En la tienda</td></tr></table></td></tr></table>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?organizationId=org-1&amp;a=b" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Ver mi pedido</a></td></tr></table>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Recibiste este correo porque hiciste un pedido en Tienda &lt;Norte&gt; &amp; Co.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Enviado por Skooltrak en nombre de Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co.</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "Tu pedido T-0007 está listo",
+  "text": "Tu pedido T-0007 está listo
+
+Hola Ana, tu pedido en Tienda <Norte> & Co ya se puede retirar. Muestra el código de retiro en la tienda.
+
+Pedido: T-0007
+Código de retiro: 4821
+Retiro: En la tienda
+
+Ver mi pedido: https://app.skooltrak.test/page?organizationId=org-1&a=b
+
+—
+Recibiste este correo porque hiciste un pedido en Tienda <Norte> & Co.
+Enviado por Skooltrak en nombre de Colegio <San> "Andrés" & Co.",
+}
+`;
+
+exports[`the Spanish school emails > ready, pickup without a store name is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Tu pedido T-0007 está listo</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Código de retiro: 4821.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px 0;"><tr><td class="box" style="background:#F4F6FB;border-radius:999px;padding:6px 14px 6px 12px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;font-weight:500;color:#0B1530;"><span class="strong" style="color:#0B1530;"><span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:#F58028;vertical-align:1px;margin-right:8px;"></span>Pedido listo</span></td></tr></table>
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">Tu pedido T-0007 está listo</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Hola Ana, tu pedido en la tienda ya se puede retirar. Muestra el código de retiro en la tienda.</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:8px 0 24px 0;"><tr><td style="padding:8px 20px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Pedido</td><td class="strong rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">T-0007</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Código de retiro</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">4821</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Retiro</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">En la tienda</td></tr></table></td></tr></table>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?organizationId=org-1&amp;a=b" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Ver mi pedido</a></td></tr></table>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Recibiste este correo porque hiciste un pedido en la tienda.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Enviado por Skooltrak en nombre de Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co.</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "Tu pedido T-0007 está listo",
+  "text": "Tu pedido T-0007 está listo
+
+Hola Ana, tu pedido en la tienda ya se puede retirar. Muestra el código de retiro en la tienda.
+
+Pedido: T-0007
+Código de retiro: 4821
+Retiro: En la tienda
+
+Ver mi pedido: https://app.skooltrak.test/page?organizationId=org-1&a=b
+
+—
+Recibiste este correo porque hiciste un pedido en la tienda.
+Enviado por Skooltrak en nombre de Colegio <San> "Andrés" & Co.",
+}
+`;
+
+exports[`the Spanish school emails > reminder is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Confirma la lectura en «Avisos &lt;7°A&gt;»</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Una publicación del 25 de noviembre de 2026 espera tu confirmación.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">Tienes una lectura por confirmar</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Hola Paula, en el canal <strong class="strong" style="color:#0B1530;font-weight:600;">«Avisos &lt;7°A&gt;»</strong> hay una publicación del 25 de noviembre de 2026 que pide confirmar que la leíste.</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?organizationId=org-1&amp;a=b" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Abrir el canal</a></td></tr></table>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Es el único recordatorio que recibirás sobre esta publicación.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Skooltrak</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "Confirma la lectura en «Avisos <7°A>»",
+  "text": "Tienes una lectura por confirmar
+
+Hola Paula, en el canal «Avisos <7°A>» hay una publicación del 25 de noviembre de 2026 que pide confirmar que la leíste.
+
+Abrir el canal: https://app.skooltrak.test/page?organizationId=org-1&a=b
+
+—
+Es el único recordatorio que recibirás sobre esta publicación.
+Skooltrak",
+}
+`;
+
+exports[`the Spanish school emails > reminder with a school is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Confirma la lectura en «Avisos &lt;7°A&gt;»</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Una publicación del 25 de noviembre de 2026 espera tu confirmación.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">Tienes una lectura por confirmar</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Hola Paula, en el canal <strong class="strong" style="color:#0B1530;font-weight:600;">«Avisos &lt;7°A&gt;»</strong> hay una publicación del 25 de noviembre de 2026 que pide confirmar que la leíste.</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?organizationId=org-1&amp;a=b" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Abrir el canal</a></td></tr></table>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Es el único recordatorio que recibirás sobre esta publicación.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Enviado por Skooltrak en nombre de Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co.</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "Confirma la lectura en «Avisos <7°A>»",
+  "text": "Tienes una lectura por confirmar
+
+Hola Paula, en el canal «Avisos <7°A>» hay una publicación del 25 de noviembre de 2026 que pide confirmar que la leíste.
+
+Abrir el canal: https://app.skooltrak.test/page?organizationId=org-1&a=b
+
+—
+Es el único recordatorio que recibirás sobre esta publicación.
+Enviado por Skooltrak en nombre de Colegio <San> "Andrés" & Co.",
+}
+`;
+
+exports[`the Spanish school emails > reopened is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>La tienda Tienda &lt;Norte&gt; &amp; Co ya abrió</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Ya puedes hacer tu pedido.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px 0;"><tr><td class="box" style="background:#F4F6FB;border-radius:999px;padding:6px 14px 6px 12px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;font-weight:500;color:#0B1530;"><span class="strong" style="color:#0B1530;"><span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:#F58028;vertical-align:1px;margin-right:8px;"></span>Tienda abierta</span></td></tr></table>
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">La tienda Tienda &lt;Norte&gt; &amp; Co ya abrió</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Hola Ana, Tienda &lt;Norte&gt; &amp; Co ya está abierta. Ya puedes hacer tu pedido.</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?organizationId=org-1&amp;a=b" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Ir a la tienda</a></td></tr></table>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Recibiste este correo porque pediste que te avisáramos cuando Tienda &lt;Norte&gt; &amp; Co abriera. Es el único aviso: no volveremos a escribirte por esto.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Enviado por Skooltrak en nombre de Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co.</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "La tienda Tienda <Norte> & Co ya abrió",
+  "text": "La tienda Tienda <Norte> & Co ya abrió
+
+Hola Ana, Tienda <Norte> & Co ya está abierta. Ya puedes hacer tu pedido.
+
+Ir a la tienda: https://app.skooltrak.test/page?organizationId=org-1&a=b
+
+—
+Recibiste este correo porque pediste que te avisáramos cuando Tienda <Norte> & Co abriera. Es el único aviso: no volveremos a escribirte por esto.
+Enviado por Skooltrak en nombre de Colegio <San> "Andrés" & Co.",
+}
+`;
+
+exports[`the Spanish school emails > tickets, one code with an event is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Tus entradas de Entrada &lt;E2E&gt;</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Tu código: ABCD2345.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px 0;"><tr><td class="box" style="background:#F4F6FB;border-radius:999px;padding:6px 14px 6px 12px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;font-weight:500;color:#0B1530;"><span class="strong" style="color:#0B1530;"><span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:#F58028;vertical-align:1px;margin-right:8px;"></span>Entradas listas</span></td></tr></table>
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">Tus entradas de Entrada &lt;E2E&gt;</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Hola Ana, estos son los códigos de tu pedido T-0007 en Tienda &lt;Norte&gt; &amp; Co. Muéstralos en el evento.</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:8px 0 24px 0;"><tr><td style="padding:8px 20px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Pedido</td><td class="strong rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">T-0007</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Evento</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">domingo, 20 de diciembre de 2026, 19:00</td></tr></table></td></tr></table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:8px 0 24px 0;"><tr><td align="center" class="strong" style="padding:10px 0;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:28px;line-height:34px;font-weight:700;letter-spacing:0.14em;color:#0B1530;">ABCD2345</td></tr></table>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?organizationId=org-1&amp;a=b" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Ver mi pedido</a></td></tr></table>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Recibiste este correo porque hiciste un pedido en Tienda &lt;Norte&gt; &amp; Co.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Enviado por Skooltrak en nombre de Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co.</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "Tus entradas de Entrada <E2E>",
+  "text": "Tus entradas de Entrada <E2E>
+
+Hola Ana, estos son los códigos de tu pedido T-0007 en Tienda <Norte> & Co. Muéstralos en el evento.
+
+Pedido: T-0007
+Evento: domingo, 20 de diciembre de 2026, 19:00
+
+ABCD2345
+
+Ver mi pedido: https://app.skooltrak.test/page?organizationId=org-1&a=b
+
+—
+Recibiste este correo porque hiciste un pedido en Tienda <Norte> & Co.
+Enviado por Skooltrak en nombre de Colegio <San> "Andrés" & Co.",
+}
+`;
+
+exports[`the Spanish school emails > tickets, one code without an event is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Tus entradas de Entrada &lt;E2E&gt;</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Tu código: ABCD2345.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px 0;"><tr><td class="box" style="background:#F4F6FB;border-radius:999px;padding:6px 14px 6px 12px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;font-weight:500;color:#0B1530;"><span class="strong" style="color:#0B1530;"><span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:#F58028;vertical-align:1px;margin-right:8px;"></span>Entradas listas</span></td></tr></table>
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">Tus entradas de Entrada &lt;E2E&gt;</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Hola Ana, estos son los códigos de tu pedido T-0007 en Tienda &lt;Norte&gt; &amp; Co. Muéstralos en el evento.</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:8px 0 24px 0;"><tr><td style="padding:8px 20px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Pedido</td><td class="strong rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">T-0007</td></tr></table></td></tr></table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:8px 0 24px 0;"><tr><td align="center" class="strong" style="padding:10px 0;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:28px;line-height:34px;font-weight:700;letter-spacing:0.14em;color:#0B1530;">ABCD2345</td></tr></table>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?organizationId=org-1&amp;a=b" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Ver mi pedido</a></td></tr></table>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Recibiste este correo porque hiciste un pedido en Tienda &lt;Norte&gt; &amp; Co.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Enviado por Skooltrak en nombre de Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co.</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "Tus entradas de Entrada <E2E>",
+  "text": "Tus entradas de Entrada <E2E>
+
+Hola Ana, estos son los códigos de tu pedido T-0007 en Tienda <Norte> & Co. Muéstralos en el evento.
+
+Pedido: T-0007
+
+ABCD2345
+
+Ver mi pedido: https://app.skooltrak.test/page?organizationId=org-1&a=b
+
+—
+Recibiste este correo porque hiciste un pedido en Tienda <Norte> & Co.
+Enviado por Skooltrak en nombre de Colegio <San> "Andrés" & Co.",
+}
+`;
+
+exports[`the Spanish school emails > tickets, several codes with an event is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Tus entradas de Entrada &lt;E2E&gt;</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Tus códigos: ABCD2345, WXYZ6789.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px 0;"><tr><td class="box" style="background:#F4F6FB;border-radius:999px;padding:6px 14px 6px 12px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;font-weight:500;color:#0B1530;"><span class="strong" style="color:#0B1530;"><span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:#F58028;vertical-align:1px;margin-right:8px;"></span>Entradas listas</span></td></tr></table>
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">Tus entradas de Entrada &lt;E2E&gt;</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Hola Ana, estos son los códigos de tu pedido T-0007 en Tienda &lt;Norte&gt; &amp; Co. Muéstralos en el evento.</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:8px 0 24px 0;"><tr><td style="padding:8px 20px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Pedido</td><td class="strong rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">T-0007</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Evento</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">domingo, 20 de diciembre de 2026, 19:00</td></tr></table></td></tr></table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:8px 0 24px 0;"><tr><td align="center" class="strong" style="padding:10px 0;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:28px;line-height:34px;font-weight:700;letter-spacing:0.14em;color:#0B1530;">ABCD2345</td></tr><tr><td align="center" class="strong" style="padding:10px 0;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:28px;line-height:34px;font-weight:700;letter-spacing:0.14em;color:#0B1530;">WXYZ6789</td></tr></table>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?organizationId=org-1&amp;a=b" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Ver mi pedido</a></td></tr></table>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Recibiste este correo porque hiciste un pedido en Tienda &lt;Norte&gt; &amp; Co.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Enviado por Skooltrak en nombre de Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co.</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "Tus entradas de Entrada <E2E>",
+  "text": "Tus entradas de Entrada <E2E>
+
+Hola Ana, estos son los códigos de tu pedido T-0007 en Tienda <Norte> & Co. Muéstralos en el evento.
+
+Pedido: T-0007
+Evento: domingo, 20 de diciembre de 2026, 19:00
+
+ABCD2345
+WXYZ6789
+
+Ver mi pedido: https://app.skooltrak.test/page?organizationId=org-1&a=b
+
+—
+Recibiste este correo porque hiciste un pedido en Tienda <Norte> & Co.
+Enviado por Skooltrak en nombre de Colegio <San> "Andrés" & Co.",
+}
+`;
+
+exports[`the Spanish school emails > tickets, several codes without an event is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Tus entradas de Entrada &lt;E2E&gt;</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Tus códigos: ABCD2345, WXYZ6789.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px 0;"><tr><td class="box" style="background:#F4F6FB;border-radius:999px;padding:6px 14px 6px 12px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;font-weight:500;color:#0B1530;"><span class="strong" style="color:#0B1530;"><span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:#F58028;vertical-align:1px;margin-right:8px;"></span>Entradas listas</span></td></tr></table>
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">Tus entradas de Entrada &lt;E2E&gt;</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Hola Ana, estos son los códigos de tu pedido T-0007 en Tienda &lt;Norte&gt; &amp; Co. Muéstralos en el evento.</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:8px 0 24px 0;"><tr><td style="padding:8px 20px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Pedido</td><td class="strong rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">T-0007</td></tr></table></td></tr></table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:8px 0 24px 0;"><tr><td align="center" class="strong" style="padding:10px 0;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:28px;line-height:34px;font-weight:700;letter-spacing:0.14em;color:#0B1530;">ABCD2345</td></tr><tr><td align="center" class="strong" style="padding:10px 0;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:28px;line-height:34px;font-weight:700;letter-spacing:0.14em;color:#0B1530;">WXYZ6789</td></tr></table>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?organizationId=org-1&amp;a=b" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Ver mi pedido</a></td></tr></table>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Recibiste este correo porque hiciste un pedido en Tienda &lt;Norte&gt; &amp; Co.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Enviado por Skooltrak en nombre de Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co.</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "Tus entradas de Entrada <E2E>",
+  "text": "Tus entradas de Entrada <E2E>
+
+Hola Ana, estos son los códigos de tu pedido T-0007 en Tienda <Norte> & Co. Muéstralos en el evento.
+
+Pedido: T-0007
+
+ABCD2345
+WXYZ6789
+
+Ver mi pedido: https://app.skooltrak.test/page?organizationId=org-1&a=b
+
+—
+Recibiste este correo porque hiciste un pedido en Tienda <Norte> & Co.
+Enviado por Skooltrak en nombre de Colegio <San> "Andrés" & Co.",
+}
+`;
+
+exports[`the Spanish school emails > voided, card is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Entradas anuladas · Pedido T-0007</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Estos códigos ya no son válidos. Motivo: La familia &lt;no&gt; asistirá&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px 0;"><tr><td class="box" style="background:#F4F6FB;border-radius:999px;padding:6px 14px 6px 12px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;font-weight:500;color:#0B1530;"><span class="strong" style="color:#0B1530;"><span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:#F58028;vertical-align:1px;margin-right:8px;"></span>Entradas anuladas</span></td></tr></table>
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">Anulamos tus entradas de Entrada &lt;E2E&gt;</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Hola Ana, Tienda &lt;Norte&gt; &amp; Co canceló tu pedido T-0007. Estos códigos ya no son válidos.</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:8px 0 24px 0;"><tr><td style="padding:8px 20px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Pedido</td><td class="strong rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">T-0007</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Producto</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">Entrada &lt;E2E&gt;</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Motivo</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">La familia &lt;no&gt; asistirá</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Reembolso</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">Devolvemos $10.00 a la tarjeta.</td></tr></table></td></tr></table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:8px 0 24px 0;"><tr><td align="center" class="strong" style="padding:10px 0;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:28px;line-height:34px;font-weight:700;letter-spacing:0.14em;color:#0B1530;"><s>ABCD2345</s></td></tr><tr><td align="center" class="strong" style="padding:10px 0;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:28px;line-height:34px;font-weight:700;letter-spacing:0.14em;color:#0B1530;"><s>WXYZ6789</s></td></tr></table>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?organizationId=org-1&amp;a=b" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Ver mi pedido</a></td></tr></table>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Recibiste este correo porque hiciste un pedido en Tienda &lt;Norte&gt; &amp; Co.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Enviado por Skooltrak en nombre de Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co.</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "Entradas anuladas · Pedido T-0007",
+  "text": "Anulamos tus entradas de Entrada <E2E>
+
+Hola Ana, Tienda <Norte> & Co canceló tu pedido T-0007. Estos códigos ya no son válidos.
+
+Pedido: T-0007
+Producto: Entrada <E2E>
+Motivo: La familia <no> asistirá
+Reembolso: Devolvemos $10.00 a la tarjeta.
+
+ABCD2345
+WXYZ6789
+
+Ver mi pedido: https://app.skooltrak.test/page?organizationId=org-1&a=b
+
+—
+Recibiste este correo porque hiciste un pedido en Tienda <Norte> & Co.
+Enviado por Skooltrak en nombre de Colegio <San> "Andrés" & Co.",
+}
+`;
+
+exports[`the Spanish school emails > voided, card of a thousand or more is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Entradas anuladas · Pedido T-0007</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Estos códigos ya no son válidos. Motivo: La familia &lt;no&gt; asistirá&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px 0;"><tr><td class="box" style="background:#F4F6FB;border-radius:999px;padding:6px 14px 6px 12px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;font-weight:500;color:#0B1530;"><span class="strong" style="color:#0B1530;"><span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:#F58028;vertical-align:1px;margin-right:8px;"></span>Entradas anuladas</span></td></tr></table>
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">Anulamos tus entradas de Entrada &lt;E2E&gt;</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Hola Ana, Tienda &lt;Norte&gt; &amp; Co canceló tu pedido T-0007. Estos códigos ya no son válidos.</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:8px 0 24px 0;"><tr><td style="padding:8px 20px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Pedido</td><td class="strong rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">T-0007</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Producto</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">Entrada &lt;E2E&gt;</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Motivo</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">La familia &lt;no&gt; asistirá</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Reembolso</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">Devolvemos $1250.00 a la tarjeta.</td></tr></table></td></tr></table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:8px 0 24px 0;"><tr><td align="center" class="strong" style="padding:10px 0;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:28px;line-height:34px;font-weight:700;letter-spacing:0.14em;color:#0B1530;"><s>ABCD2345</s></td></tr><tr><td align="center" class="strong" style="padding:10px 0;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:28px;line-height:34px;font-weight:700;letter-spacing:0.14em;color:#0B1530;"><s>WXYZ6789</s></td></tr></table>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?organizationId=org-1&amp;a=b" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Ver mi pedido</a></td></tr></table>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Recibiste este correo porque hiciste un pedido en Tienda &lt;Norte&gt; &amp; Co.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Enviado por Skooltrak en nombre de Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co.</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "Entradas anuladas · Pedido T-0007",
+  "text": "Anulamos tus entradas de Entrada <E2E>
+
+Hola Ana, Tienda <Norte> & Co canceló tu pedido T-0007. Estos códigos ya no son válidos.
+
+Pedido: T-0007
+Producto: Entrada <E2E>
+Motivo: La familia <no> asistirá
+Reembolso: Devolvemos $1250.00 a la tarjeta.
+
+ABCD2345
+WXYZ6789
+
+Ver mi pedido: https://app.skooltrak.test/page?organizationId=org-1&a=b
+
+—
+Recibiste este correo porque hiciste un pedido en Tienda <Norte> & Co.
+Enviado por Skooltrak en nombre de Colegio <San> "Andrés" & Co.",
+}
+`;
+
+exports[`the Spanish school emails > voided, charge removed is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Entradas anuladas · Pedido T-0007</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Estos códigos ya no son válidos. Motivo: La familia &lt;no&gt; asistirá&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px 0;"><tr><td class="box" style="background:#F4F6FB;border-radius:999px;padding:6px 14px 6px 12px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;font-weight:500;color:#0B1530;"><span class="strong" style="color:#0B1530;"><span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:#F58028;vertical-align:1px;margin-right:8px;"></span>Entradas anuladas</span></td></tr></table>
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">Anulamos tus entradas de Entrada &lt;E2E&gt;</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Hola Ana, Tienda &lt;Norte&gt; &amp; Co canceló tu pedido T-0007. Estos códigos ya no son válidos.</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:8px 0 24px 0;"><tr><td style="padding:8px 20px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Pedido</td><td class="strong rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">T-0007</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Producto</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">Entrada &lt;E2E&gt;</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Motivo</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">La familia &lt;no&gt; asistirá</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Reembolso</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">Quitamos el cargo de la cuenta familiar.</td></tr></table></td></tr></table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:8px 0 24px 0;"><tr><td align="center" class="strong" style="padding:10px 0;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:28px;line-height:34px;font-weight:700;letter-spacing:0.14em;color:#0B1530;"><s>ABCD2345</s></td></tr><tr><td align="center" class="strong" style="padding:10px 0;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:28px;line-height:34px;font-weight:700;letter-spacing:0.14em;color:#0B1530;"><s>WXYZ6789</s></td></tr></table>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?organizationId=org-1&amp;a=b" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Ver mi pedido</a></td></tr></table>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Recibiste este correo porque hiciste un pedido en Tienda &lt;Norte&gt; &amp; Co.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Enviado por Skooltrak en nombre de Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co.</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "Entradas anuladas · Pedido T-0007",
+  "text": "Anulamos tus entradas de Entrada <E2E>
+
+Hola Ana, Tienda <Norte> & Co canceló tu pedido T-0007. Estos códigos ya no son válidos.
+
+Pedido: T-0007
+Producto: Entrada <E2E>
+Motivo: La familia <no> asistirá
+Reembolso: Quitamos el cargo de la cuenta familiar.
+
+ABCD2345
+WXYZ6789
+
+Ver mi pedido: https://app.skooltrak.test/page?organizationId=org-1&a=b
+
+—
+Recibiste este correo porque hiciste un pedido en Tienda <Norte> & Co.
+Enviado por Skooltrak en nombre de Colegio <San> "Andrés" & Co.",
+}
+`;
+
+exports[`the Spanish school emails > voided, credit is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Entradas anuladas · Pedido T-0007</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Estos códigos ya no son válidos. Motivo: La familia &lt;no&gt; asistirá&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px 0;"><tr><td class="box" style="background:#F4F6FB;border-radius:999px;padding:6px 14px 6px 12px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;font-weight:500;color:#0B1530;"><span class="strong" style="color:#0B1530;"><span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:#F58028;vertical-align:1px;margin-right:8px;"></span>Entradas anuladas</span></td></tr></table>
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">Anulamos tus entradas de Entrada &lt;E2E&gt;</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Hola Ana, Tienda &lt;Norte&gt; &amp; Co canceló tu pedido T-0007. Estos códigos ya no son válidos.</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:8px 0 24px 0;"><tr><td style="padding:8px 20px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Pedido</td><td class="strong rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">T-0007</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Producto</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">Entrada &lt;E2E&gt;</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Motivo</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">La familia &lt;no&gt; asistirá</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Reembolso</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">$7.50 quedan como saldo a favor en la cuenta familiar.</td></tr></table></td></tr></table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:8px 0 24px 0;"><tr><td align="center" class="strong" style="padding:10px 0;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:28px;line-height:34px;font-weight:700;letter-spacing:0.14em;color:#0B1530;"><s>ABCD2345</s></td></tr><tr><td align="center" class="strong" style="padding:10px 0;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:28px;line-height:34px;font-weight:700;letter-spacing:0.14em;color:#0B1530;"><s>WXYZ6789</s></td></tr></table>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?organizationId=org-1&amp;a=b" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Ver mi pedido</a></td></tr></table>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Recibiste este correo porque hiciste un pedido en Tienda &lt;Norte&gt; &amp; Co.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Enviado por Skooltrak en nombre de Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co.</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "Entradas anuladas · Pedido T-0007",
+  "text": "Anulamos tus entradas de Entrada <E2E>
+
+Hola Ana, Tienda <Norte> & Co canceló tu pedido T-0007. Estos códigos ya no son válidos.
+
+Pedido: T-0007
+Producto: Entrada <E2E>
+Motivo: La familia <no> asistirá
+Reembolso: $7.50 quedan como saldo a favor en la cuenta familiar.
+
+ABCD2345
+WXYZ6789
+
+Ver mi pedido: https://app.skooltrak.test/page?organizationId=org-1&a=b
+
+—
+Recibiste este correo porque hiciste un pedido en Tienda <Norte> & Co.
+Enviado por Skooltrak en nombre de Colegio <San> "Andrés" & Co.",
+}
+`;
+
+exports[`the Spanish school emails > voided, no charge is as it was 1`] = `
+{
+  "html": "<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Entradas anuladas · Pedido T-0007</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+  .logo-dark { display:none; }
+  @media (max-width:600px) {
+    .card { padding:28px 20px !important; }
+    .h1 { font-size:22px !important; line-height:28px !important; }
+    .gutter { padding-left:12px !important; padding-right:12px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background:#0B1530 !important; }
+    .card { background:#131F42 !important; border-color:#24315A !important; }
+    .h1, .strong { color:#F1F5FF !important; }
+    .text { color:#D3DAEC !important; }
+    .muted { color:#A7B0C8 !important; }
+    .box { background:#1B2A55 !important; }
+    .rule { border-color:#24315A !important; }
+    .btn { background:#96C0FE !important; }
+    .btn-a { color:#0B1530 !important; }
+    .link { color:#96C0FE !important; }
+    .logo-light { display:none !important; }
+    .logo-dark { display:block !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#F4F6FB;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">Estos códigos ya no son válidos. Motivo: La familia &lt;no&gt; asistirá&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" style="background:#F4F6FB;">
+<tr><td align="center" class="gutter" style="padding:32px 16px 40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 20px 4px;">
+      <img class="logo-light" src="https://app.skooltrak.test/brand/email/logo-color@2x.png" width="148" height="31" alt="Skooltrak" style="display:block;border:0;width:148px;height:auto;">
+      <img class="logo-dark" src="https://app.skooltrak.test/brand/email/logo-on-dark@2x.png" width="148" height="31" alt="Skooltrak" style="border:0;width:148px;height:auto;">
+    </td></tr>
+    <tr><td class="card" style="background:#FFFFFF;border:1px solid #DCE2EF;border-radius:16px;padding:40px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px 0;"><tr><td class="box" style="background:#F4F6FB;border-radius:999px;padding:6px 14px 6px 12px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;font-weight:500;color:#0B1530;"><span class="strong" style="color:#0B1530;"><span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:#F58028;vertical-align:1px;margin-right:8px;"></span>Entradas anuladas</span></td></tr></table>
+      <h1 class="h1" style="margin:0 0 16px 0;font-family:'Space Grotesk', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-0.01em;color:#0B1530;">Anulamos tus entradas de Entrada &lt;E2E&gt;</h1>
+      <p class="text" style="margin:0 0 16px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:26px;color:#26314F;">Hola Ana, Tienda &lt;Norte&gt; &amp; Co canceló tu pedido T-0007. Estos códigos ya no son válidos.</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:8px 0 24px 0;"><tr><td style="padding:8px 20px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Pedido</td><td class="strong rule" style="padding:12px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">T-0007</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Producto</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">Entrada &lt;E2E&gt;</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Motivo</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">La familia &lt;no&gt; asistirá</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="muted rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:20px;color:#475069;width:38%;vertical-align:top;">Reembolso</td><td class="strong rule" style="padding:12px 0;border-top:1px solid #DCE2EF;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:20px;font-weight:500;color:#0B1530;vertical-align:top;">No se hizo ningún cobro.</td></tr></table></td></tr></table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" style="background:#F4F6FB;border-radius:12px;margin:8px 0 24px 0;"><tr><td align="center" class="strong" style="padding:10px 0;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:28px;line-height:34px;font-weight:700;letter-spacing:0.14em;color:#0B1530;"><s>ABCD2345</s></td></tr><tr><td align="center" class="strong" style="padding:10px 0;font-family:'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:28px;line-height:34px;font-weight:700;letter-spacing:0.14em;color:#0B1530;"><s>WXYZ6789</s></td></tr></table>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr><td class="btn" align="center" bgcolor="#1B4FC3" style="border-radius:999px;background:#1B4FC3;"><a class="btn-a" href="https://app.skooltrak.test/page?organizationId=org-1&amp;a=b" style="display:inline-block;padding:14px 28px;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">Ver mi pedido</a></td></tr></table>
+    </td></tr>
+    <tr><td style="padding:24px 4px 0 4px;">
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Recibiste este correo porque hiciste un pedido en Tienda &lt;Norte&gt; &amp; Co.</p>
+      <p class="muted" style="margin:0 0 8px 0;font-family:Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:18px;color:#475069;">Enviado por Skooltrak en nombre de Colegio &lt;San&gt; &quot;Andrés&quot; &amp; Co.</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>",
+  "subject": "Entradas anuladas · Pedido T-0007",
+  "text": "Anulamos tus entradas de Entrada <E2E>
+
+Hola Ana, Tienda <Norte> & Co canceló tu pedido T-0007. Estos códigos ya no son válidos.
+
+Pedido: T-0007
+Producto: Entrada <E2E>
+Motivo: La familia <no> asistirá
+Reembolso: No se hizo ningún cobro.
+
+ABCD2345
+WXYZ6789
+
+Ver mi pedido: https://app.skooltrak.test/page?organizationId=org-1&a=b
+
+—
+Recibiste este correo porque hiciste un pedido en Tienda <Norte> & Co.
+Enviado por Skooltrak en nombre de Colegio <San> "Andrés" & Co.",
+}
+`;

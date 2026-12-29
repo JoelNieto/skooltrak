@@ -175,6 +175,7 @@ export async function sendGradePublishedEmail({
   courseName,
   link,
   schoolName,
+  language,
 }: {
   to: string;
   studentName: string;
@@ -183,8 +184,16 @@ export async function sendGradePublishedEmail({
   /** Where the recipient sees the grade; the app's root when omitted. */
   link?: string;
   schoolName?: string | null;
+  language: Language;
 }) {
-  const message = gradePublishedEmail({ studentName, gradeTitle, courseName, link: link ?? buildAppLink('/'), schoolName });
+  const message = gradePublishedEmail({
+    studentName,
+    gradeTitle,
+    courseName,
+    link: link ?? buildAppLink('/'),
+    schoolName,
+    language,
+  });
   return sendEmail({ to, ...message });
 }
 

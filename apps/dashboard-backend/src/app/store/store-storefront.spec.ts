@@ -5,6 +5,7 @@ jest.mock('@/auth', () => ({
   ...jest.requireActual('../../../../../libs/auth/src/lib/auth.guard'),
   ...jest.requireActual('../../../../../libs/auth/src/lib/permissions/permissions.constants'),
   ...jest.requireActual('../../../../../libs/auth/src/lib/email/templates'),
+  ...jest.requireActual('../../../../../libs/auth/src/lib/language/language'),
   sendEmail: jest.fn(async () => undefined),
 }));
 jest.mock('@/api-contracts', () => ({ FetchDataQueryDto: class {} }));
@@ -123,7 +124,7 @@ describe('By-link lookup (FR-STO-001.15)', () => {
 function reopenWorld(status: 'PAUSED' | 'OPEN' | 'DRAFT' = 'PAUSED') {
   const settings: Row = { status, name: 'Tienda A', reopensAt: null, pauseMessage: 'Inventario', useSchoolBranding: true };
   const schools: Row = {
-    'SCH-A': { id: 'SCH-A', organizationId: 'org-1', name: 'Colegio A', slug: 'a', timezone: 'America/Panama', storeSettings: settings },
+    'SCH-A': { id: 'SCH-A', organizationId: 'org-1', organization: { defaultLanguage: 'es' }, name: 'Colegio A', slug: 'a', timezone: 'America/Panama', storeSettings: settings },
     'SCH-X': { id: 'SCH-X', organizationId: 'org-2', name: 'Otro', slug: 'x', timezone: 'America/Panama', storeSettings: { status: 'PAUSED', reopensAt: null } },
   };
   const users: Row = {

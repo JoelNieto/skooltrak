@@ -66,6 +66,20 @@ export const data = {
     englishOrganization: 'Night School E2E',
     pendingInvitee: { email: 'welcome.english.e2e@skooltrak.test', firstName: 'Wendy', lastName: 'Welcome' },
   },
+  /**
+   * LOC-001-S08: what only `src/grades/grade-email-language.spec.ts` uses, in an organization of its own whose default
+   * is English: a teacher, a course with one student, and two guardians. One has an account and chose Spanish; the
+   * other has no account.
+   */
+  gradeEmails: {
+    organization: 'Grade Mail Academy E2E',
+    school: 'Grade Mail School E2E',
+    teacher: { email: 'grade.mail.teacher.e2e@skooltrak.test', firstName: 'Gary', lastName: 'Grader' },
+    course: { name: 'Historia Correos E2E', code: 'GMAIL1' },
+    student: { firstName: 'Mila', lastName: 'Correo' },
+    spanishGuardian: { email: 'grade.mail.es.e2e@skooltrak.test', firstName: 'Elsa', lastName: 'Correo' },
+    englishGuardian: { email: 'grade.mail.en.e2e@skooltrak.test', firstName: 'Edgar', lastName: 'Correo' },
+  },
   courses: {
     teacherOwn: { name: 'Matemáticas 7° E2E', code: 'MATE2E7' },
     otherTeachers: { name: 'Ciencias 8° E2E', code: 'CIEE2E8' },

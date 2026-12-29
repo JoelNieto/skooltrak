@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [LOC-001](../frd/LOC-001-interface-language.md) |
 | **Implements** | FR-LOC-001.11 (grade, reminder and store emails; completes it) · BR-LOC-001.4, .7, .8, .10 |
-| **Status** | In review |
+| **Status** | Done (#280) |
 | **Branch** | `claude/admiring-johnson-a4bscg` |
 | **Estimate** | 2 days |
 
@@ -66,5 +66,5 @@ Grade published, reminder to confirm a post, order ready (pickup and classroom),
 - [x] Acceptance criteria pass
 - [x] Spanish emails are the same as before, except the three changes above
 - [x] The seven emails looked at in both languages, at phone and desktop width
-- [ ] English text reviewed in the PR against the glossary (FRD §7)
+- [x] English text reviewed in the PR against the glossary (FRD §7)
 - [x] FRD slice table + `capabilities.md` updated

@@ -163,7 +163,7 @@ Each screen slice translates its screens **and** the API errors of the modules b
 | [LOC-001-S05](../slices/LOC-001-S05-signed-out-pages.md) | Signed-out pages and the ES / EN switch | .5 · BR .2 .3 | Done |
 | [LOC-001-S06](../slices/LOC-001-S06-notifications.md) | In-app notifications composed in the reader's language | .10 (part) .7 (part) · BR .9 | Done |
 | [LOC-001-S07](../slices/LOC-001-S07-account-emails.md) | Account and invitation emails | .11 (part) · BR .4 | Done |
-| [LOC-001-S08](../slices/LOC-001-S08-school-emails.md) | Grade, message-reminder and store emails | .11 · BR .4 | In progress |
+| [LOC-001-S08](../slices/LOC-001-S08-school-emails.md) | Grade, message-reminder and store emails | .11 · BR .4 | In review |
 
 **Web dashboard screens**
 | Slice | Title | FRs / BRs | Status |

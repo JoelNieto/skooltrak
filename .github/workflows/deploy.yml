@@ -105,6 +105,25 @@ jobs:
           set -euo pipefail
           cd ~/skooltrak
 
+          # Keep the 2 newest images per app: a finished deploy leaves the running version and the
+          # one before it; older versions can be pulled again from the registry. An image that a
+          # container uses is never removed, and nothing in here can fail the deploy.
+          prune_images() {
+            local used image
+            used=\$(docker ps -a --format '{{.Image}}') || return 0
+            docker images --format '{{.Repository}}:{{.Tag}}' \
+              | awk -F: '/\/skooltrak-/ { if (++n[\$1] > 2) print }' \
+              | while read -r image; do
+                  grep -qxF -- "\$image" <<<"\$used" || docker rmi "\$image" >/dev/null 2>&1 || true
+                done || true
+            docker image prune -f >/dev/null || true
+          }
+
+          # Free space before anything writes to disk: a full disk would otherwise never recover.
+          df -h /
+          prune_images
+          df -h /
+
           # .env is the one record of what runs, so a later manual \`docker compose up -d\`
           # (e.g. after changing a secret) keeps this version instead of drifting.
           if grep -q '^IMAGE_TAG=' .env; then
@@ -120,14 +139,11 @@ jobs:
 
           # Compose doesn't recreate Caddy when only the Caddyfile changed, and Caddy doesn't
           # watch it, so apply the copy made above explicitly.
-          docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
+          # exec forwards stdin even with -T, and stdin here is this script: without </dev/null
+          # it would swallow the lines below.
+          docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile </dev/null
 
-          # Keep the 5 newest images per app as rollback targets; the running one is never removed.
-          docker images --format '{{.Repository}}:{{.Tag}}' \
-            | grep '/skooltrak-' \
-            | awk -F: '{ if (++n[\$1] > 5) print }' \
-            | xargs -r docker rmi >/dev/null 2>&1 || true
-          docker image prune -f >/dev/null
+          prune_images
           EOF
 
   # MOB-001-S03 (FR-MOB-001.9, .10): the app's web layer reaches phones over the air through Capgo.

@@ -10,12 +10,18 @@ import { storageStatePath } from '../support/fixtures';
  */
 const ME = '**/api/v1/auth/me';
 
-async function typeWrongCode(page: Page) {
+const LABELS = {
+  es: { addChild: 'Agregar hijo', code: 'Código de matrícula', link: 'Vincular' },
+  en: { addChild: 'Add child', code: 'Enrollment code', link: 'Link' },
+};
+
+async function typeWrongCode(page: Page, language: keyof typeof LABELS) {
+  const labels = LABELS[language];
   await page.goto('/parent/portal');
-  await page.getByRole('button', { name: 'Agregar hijo' }).click();
-  await page.getByPlaceholder('Código de matrícula').fill('NOEXISTE');
+  await page.getByRole('button', { name: labels.addChild }).click();
+  await page.getByPlaceholder(labels.code).fill('NOEXISTE');
   const answered = page.waitForResponse((r) => r.url().endsWith('/api/v1/auth/link-child'));
-  await page.getByRole('button', { name: 'Vincular', exact: true }).click();
+  await page.getByRole('button', { name: labels.link, exact: true }).click();
   const response = await answered;
   expect(response.status()).toBe(400);
   return response.request().headers()['accept-language'];
@@ -26,7 +32,7 @@ test.describe('API errors in my language (LOC-001-S04)', () => {
   test.use({ storageState: storageStatePath('parent'), locale: 'en-US' });
 
   test('reads Spanish on a Spanish screen, in a browser set to English @FR-LOC-001.9', async ({ page }) => {
-    expect(await typeWrongCode(page)).toBe('es');
+    expect(await typeWrongCode(page, 'es')).toBe('es');
 
     await expect(page.getByText('Código de matrícula inválido')).toBeVisible();
   });
@@ -42,7 +48,7 @@ test.describe('API errors in my language (LOC-001-S04)', () => {
     await page.goto('/parent/portal');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 
-    expect(await typeWrongCode(page)).toBe('en');
+    expect(await typeWrongCode(page, 'en')).toBe('en');
 
     await expect(page.getByText('Invalid enrollment code')).toBeVisible();
   });

@@ -125,6 +125,36 @@ async function seedFixtures(databaseUrl: string) {
       data: { id: randomUUID(), accountId: invited.id, providerId: 'credential', userId: invited.id, password: '' },
     });
 
+    // LOC-001-S07: the recipients of `src/auth/email-language.spec.ts`, away from the other specs' counts.
+    const emails = data.accountEmails;
+    const spanishSchool = await prisma.organization.create({
+      data: { name: emails.spanishOrganization, slug: 'colegio-correos-e2e', description: '', onboardingCompleted: true },
+    });
+    const englishSchool = await prisma.organization.create({
+      data: {
+        name: emails.englishOrganization,
+        slug: 'night-school-e2e',
+        description: '',
+        onboardingCompleted: true,
+        defaultLanguage: 'en',
+      },
+    });
+    for (const [person, organizationId, account] of [
+      [emails.englishReader, spanishSchool.id, { emailVerified: true, language: 'en' }],
+      [emails.pendingInvitee, englishSchool.id, { emailVerified: false }],
+    ] as const) {
+      await prisma.user.create({
+        data: {
+          ...person,
+          ...account,
+          name: `${person.firstName} ${person.lastName}`,
+          password: '',
+          roleId: await roleId('STUDENT'),
+          organizationId,
+        },
+      });
+    }
+
     const degree = await prisma.degree.create({
       data: { name: data.finance.degree, shortName: 'PRE', schoolId: school.id },
     });

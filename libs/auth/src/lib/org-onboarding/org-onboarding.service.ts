@@ -13,6 +13,7 @@ import { randomUUID } from 'crypto';
 import { AuthService } from '../auth.service';
 import { isText } from '../is-text';
 import { Language, resolveLanguage } from '../language/language';
+import { recipientLanguage } from '../language/recipient-language';
 import type { AuthUserContext } from '../auth.guard';
 import { AcceptOrgInvitationInput } from '../dto/accept-org-invitation.input';
 import { CreateFirstSchoolInput } from '../dto/create-first-school.input';
@@ -105,7 +106,9 @@ export class OrgOnboardingService {
     await this.audit('ORG_INVITATION_CREATED', { actorId, organizationId: organization.id });
 
     if (input.sendEmail !== false) {
-      await this.deliver(invitation.id, { to: email, firstName: invitation.firstName, organizationName: name, token, expiresAt });
+      // The invitee has no account yet: the organization's default is all there is to go by.
+      const language = await recipientLanguage(this.prisma, { organizationDefault: organization.defaultLanguage ?? null });
+      await this.deliver(invitation.id, { to: email, firstName: invitation.firstName, organizationName: name, token, expiresAt, language });
     }
 
     return {
@@ -271,7 +274,7 @@ export class OrgOnboardingService {
 
   private async deliver(
     invitationId: string,
-    params: { to: string; firstName: string; organizationName: string; token: string; expiresAt: Date },
+    params: { to: string; firstName: string; organizationName: string; token: string; expiresAt: Date; language: Language },
   ) {
     let error: string | null = null;
     try {
@@ -281,6 +284,7 @@ export class OrgOnboardingService {
         organizationName: params.organizationName,
         link: orgInvitationLink(params.token),
         expiresAt: params.expiresAt,
+        language: params.language,
       });
       if (result?.error) error = result.error.name ?? 'send_failed';
     } catch (e) {

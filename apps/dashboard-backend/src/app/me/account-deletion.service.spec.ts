@@ -127,4 +127,36 @@ describe('AccountDeletionService (MOB-001-S04)', () => {
     expect(await service.runDue(NOW)).toBe(0);
     expect(sendEmail).not.toHaveBeenCalled();
   });
+
+  /** An account that reads `language` in an organization whose default is `defaultLanguage`, until it is scrubbed. */
+  function readerOf(language: string | null, defaultLanguage: string) {
+    const { service, prisma } = setup();
+    let account = { email: 'paula@familia.test', firstName: 'Paula', lastName: 'Pérez', language, organization: { defaultLanguage } };
+    const reads = prisma.user.findUnique as unknown as jest.Mock;
+    reads.mockImplementation(async () => account);
+    prisma.user.update.mockImplementation(async () => {
+      account = { ...account, language: null, organization: null as never };
+      return {};
+    });
+    prisma.accountDeletionRequest.findMany.mockResolvedValue([{ id: 'req-1', userId: 'u-paula' }]);
+    return { service, prisma };
+  }
+
+  it.each([
+    ['their choice', 'en', 'es', 'We deleted your Skooltrak account'],
+    ['the organization default', null, 'en', 'We deleted your Skooltrak account'],
+    ['their choice of Spanish', 'es', 'en', 'Eliminamos tu cuenta de Skooltrak'],
+  ])('@BR-LOC-001.4 the last email is in %s, read before the account loses it', async (_label, language, fallback, subject) => {
+    const { service } = readerOf(language, fallback);
+    await service.runDue(NOW);
+    expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ subject }));
+  });
+
+  it('@BR-LOC-001.4 the deletion date email is in the guardian’s language', async () => {
+    const { service } = readerOf('en', 'es');
+    await service.request(paula, NOW);
+    expect(sendEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ subject: 'Your Skooltrak account will be deleted on January 2, 2027' }),
+    );
+  });
 });

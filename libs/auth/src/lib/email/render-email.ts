@@ -1,4 +1,5 @@
 import { appBaseUrl } from '@/shared';
+import type { Language } from '../language/language';
 import { Copy, copyHtml, copyText, escapeHtml } from './html';
 
 /** What a template fills in; the renderer owns the layout. All strings are escaped when rendered. */
@@ -21,10 +22,12 @@ export interface EmailContent {
   box?: Copy;
   /** Repeat the button's link as text, for clients that block buttons. */
   fallbackLink?: boolean;
-  /** Shows "Enviado por Skooltrak en nombre de {school}" in the footer. */
+  /** Shows "Enviado por Skooltrak en nombre de {school}" (or its English) in the footer. */
   school?: string | null;
   /** Why the recipient got this email. */
   reason: Copy;
+  /** The language of the copy above; the layout's own sentences and `lang` follow it. Spanish if left out. */
+  language?: Language;
 }
 
 export interface RenderedEmail {
@@ -50,6 +53,17 @@ const FONT_MONO = "'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 
 const p = (inner: string, cls = 'text', color = C.body, size = 16, lh = 26, mb = 16) =>
   `<p class="${cls}" style="margin:0 0 ${mb}px 0;font-family:${FONT_TEXT};font-size:${size}px;line-height:${lh}px;color:${color};">${inner}</p>`;
 
+const LAYOUT: Record<Language, { fallback: string; onBehalfOf: (school: string) => string }> = {
+  es: {
+    fallback: '¿El botón no funciona? Copia este enlace en tu navegador:',
+    onBehalfOf: (school) => `Enviado por Skooltrak en nombre de ${school}.`,
+  },
+  en: {
+    fallback: 'Button not working? Copy this link into your browser:',
+    onBehalfOf: (school) => `Sent by Skooltrak on behalf of ${school}.`,
+  },
+};
+
 /** The email logos live with the web app's brand assets, served at `/brand` on this environment's origin. */
 export function emailLogoBase(): string {
   return `${appBaseUrl()}/brand/email/`;
@@ -58,6 +72,8 @@ export function emailLogoBase(): string {
 /** Renders one email: HTML (table layout, inline styles, dark mode), plain text, and the subject. */
 export function renderEmail(e: EmailContent): RenderedEmail {
   const logoBase = emailLogoBase();
+  const language = e.language ?? 'es';
+  const layout = LAYOUT[language];
   const url = e.cta ? escapeHtml(e.cta.url) : '';
   const parts: string[] = [];
 
@@ -105,16 +121,16 @@ export function renderEmail(e: EmailContent): RenderedEmail {
   }
   if (e.cta && e.fallbackLink) {
     parts.push(
-      p('¿El botón no funciona? Copia este enlace en tu navegador:', 'muted', C.muted, 13, 18, 4) +
+      p(layout.fallback, 'muted', C.muted, 13, 18, 4) +
         `<p class="text" style="margin:0;font-family:${FONT_MONO};font-size:12px;line-height:18px;color:${C.body};word-break:break-all;"><a class="link" href="${url}" style="color:${C.track};text-decoration:underline;">${url}</a></p>`,
     );
   }
 
-  const footerLine = e.school ? `Enviado por Skooltrak en nombre de ${e.school}.` : 'Skooltrak';
+  const footerLine = e.school ? layout.onBehalfOf(e.school) : 'Skooltrak';
   const footer = [p(copyHtml(e.reason), 'muted', C.muted, 12, 18, 8), p(escapeHtml(footerLine), 'muted', C.muted, 12, 18, 8)];
 
   const html = `<!DOCTYPE html>
-<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<html lang="${language}" xmlns="http://www.w3.org/1999/xhtml">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

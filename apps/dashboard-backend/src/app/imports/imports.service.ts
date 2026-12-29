@@ -521,7 +521,6 @@ export class ImportService {
           email,
           name: `${firstName} ${fatherName}`,
           role: 'student',
-          organizationName: '',
         });
         await this.setInvitationStatus(userId_, 'SENT');
       } catch (err) {
@@ -659,7 +658,6 @@ export class ImportService {
           email: personalEmail,
           name: `${firstName} ${fatherName}`,
           role: 'teacher',
-          organizationName: '',
         });
         await this.setInvitationStatus(userId_, 'SENT');
       } catch (err) {

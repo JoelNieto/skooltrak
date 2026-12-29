@@ -46,6 +46,16 @@ describe('renderEmail', () => {
     expect(html).toContain('<title>Asunto</title>');
   });
 
+  it("says its own sentences and `lang` in the copy's language", () => {
+    const english = renderEmail({ ...base, language: 'en', fallbackLink: true, school: 'Colegio San Andrés' });
+    expect(english.html).toContain('<html lang="en"');
+    expect(english.html).toContain('Button not working? Copy this link into your browser:');
+    expect(english.html).toContain('Sent by Skooltrak on behalf of Colegio San Andrés.');
+    expect(english.text).toContain('Sent by Skooltrak on behalf of Colegio San Andrés.');
+    expect(english.html).not.toContain('no funciona');
+    expect(english.html).not.toContain('Enviado por');
+  });
+
   it('escapes every interpolated value, names and organization names included', () => {
     const evil = '<a href=x>Colegio</a> & "Co"';
     const { html, text } = renderEmail({
@@ -108,7 +118,7 @@ describe('renderEmail', () => {
 
 describe('templates', () => {
   it('welcome names the school, role and the 24 h lifetime, and escapes the school', () => {
-    const m = welcomeEmail({ name: 'María Fernanda', roleLabel: 'docente', organizationName: '<i>San</i> Andrés', link: LINK });
+    const m = welcomeEmail({ name: 'María Fernanda', role: 'teacher', organizationName: '<i>San</i> Andrés', link: LINK });
     expect(m.subject).toBe('Configura tu cuenta en <i>San</i> Andrés');
     expect(m.html).toContain('Hola María, ya tienes cuenta en &lt;i&gt;San&lt;/i&gt; Andrés');
     expect(m.html).toContain('cuenta de docente');

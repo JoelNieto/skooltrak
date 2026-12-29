@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [LOC-001](../frd/LOC-001-interface-language.md) |
 | **Implements** | FR-LOC-001.10 (in-app notifications), .7 (the Notifications page) · BR-LOC-001.7, .8, .9, .10, .11 |
-| **Status** | In review |
+| **Status** | Done (#277) |
 | **Branch** | `claude/admiring-johnson-a4bscg` |
 | **Estimate** | 3 days |
 
@@ -57,8 +57,8 @@ Then the page's title, buttons, empty and error messages are in English
 - The mobile app: it asks for Spanish until its screens are translated, so its list doesn't mix languages (S24).
 
 ## Done checklist
-- [ ] Acceptance criteria pass
+- [x] Acceptance criteria pass
 - [x] Spanish texts are the same as before, except store amounts from 1,000 (`$1,250.00`, BR .7)
 - [x] The Notifications page checked at 390 px and desktop width in both languages
-- [ ] English text reviewed in the PR against the glossary (FRD §7)
+- [x] English text reviewed in the PR against the glossary (FRD §7)
 - [x] FRD slice table + `capabilities.md` updated

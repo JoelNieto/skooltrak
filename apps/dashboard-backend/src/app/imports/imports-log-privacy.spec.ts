@@ -69,3 +69,27 @@ describe('import invitation failures', () => {
     expect(everything()).not.toContain(EMAIL);
   });
 });
+
+describe('import invitations', () => {
+  it('@FR-LOC-001.11 leave the organization name and the language to the invitation itself', async () => {
+    jest.mocked(sendUserInvitation).mockResolvedValue(undefined as never);
+    const service = importer();
+    await service.commitStudentRow(
+      row({ firstName: 'Ana', fatherName: 'Castillo', documentId: '8-1-1', birthDate: '2015-05-01', gender: 'F', email: EMAIL }),
+      job,
+      'u-admin',
+    );
+    await service.commitTeacherRow(
+      row({ firstName: 'Luis', fatherName: 'Ruiz', documentId: '8-2-2', birthDate: '1980-01-01', gender: 'M', personalEmail: EMAIL }),
+      job,
+      'u-admin',
+    );
+    const calls = jest.mocked(sendUserInvitation).mock.calls;
+    expect(calls).toHaveLength(2);
+    for (const [input] of calls) {
+      // An empty name here would print as one; the importer's language is not the recipient's.
+      expect(input).not.toHaveProperty('organizationName');
+      expect(input).not.toHaveProperty('pageLanguage');
+    }
+  });
+});

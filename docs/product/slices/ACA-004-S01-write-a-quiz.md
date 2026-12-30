@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [ACA-004](../frd/ACA-004-quizzes.md) |
 | **Implements** | FR-ACA-004.1, .2, .3 (single choice, true or false); BR-ACA-004.1 (*Borrador* only), .3, .6 (delete), .19, .20 |
-| **Status** | Proposed (waits for the FRD's Q4) |
+| **Status** | Ready |
 | **Branch** | `feat/ACA-004-S01-write-a-quiz` |
 | **Estimate** | 3 days |
 

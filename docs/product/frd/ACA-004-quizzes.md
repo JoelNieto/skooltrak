@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft (open: Q1–Q4) |
+| **Status** | Ready (2026-12-30) |
 | **Context** | ACA — Academics (see [capabilities](../capabilities.md#aca-academics)); scores can go to the ASM gradebook |
 | **Owner** | — |
 | **Last updated** | 2026-12-30 |
@@ -20,6 +20,10 @@ When this ships, a teacher writes a quiz, chooses the groups and when it opens a
 2. Closed questions are graded automatically; the teacher grades written answers.
 3. One attempt, with an optional time limit for the whole quiz.
 4. Web first. The mobile app comes later under its own FRD.
+5. Points become a grade in proportion, from the scale's minimum (Q1).
+6. A quiz with no written answers shows its score as soon as it is handed in; the rest wait for the teacher (Q2).
+7. A student who doesn't take a quiz gets no grade until the teacher decides (Q3).
+8. No matching questions in this release (Q4).
 
 ## 2. Personas & access
 No new permission keys.
@@ -28,7 +32,7 @@ No new permission keys.
 |---|---|---|---|
 | Teacher | Write, schedule, grade and publish quizzes; send scores to the gradebook | `MANAGE_QUIZZES` (gradebook: also `MANAGE_GRADES`) | Courses they teach (`assertCourseStaff`) |
 | School admin | The same, for every course | All | Their organization |
-| Student | See the quizzes scheduled for them, take each once, see their own result once published | `VIEW_QUIZZES` + a student record | Self: courses they are enrolled in, schedules of their own class group |
+| Student | See the quizzes scheduled for them, take each once, see their own result (BR .13) | `VIEW_QUIZZES` + a student record | Self: courses they are enrolled in, schedules of their own class group |
 | Guardian | Nothing new. A quiz that counts shows as any other grade (Q6) | — | — |
 | School office staff | Nothing | — | — |
 
@@ -36,7 +40,7 @@ No new permission keys.
 **Writing**
 - **FR-ACA-004.1**: A teacher sees **Quizzes**: the quizzes of their courses with title, course, number of questions, total points and state (BR .1). They can search, filter by course and state, and sort.
 - **FR-ACA-004.2**: A teacher creates a quiz with a title, a course, optional instructions and at least one question. It is saved as a **draft** at any point, even incomplete.
-- **FR-ACA-004.3**: A teacher adds questions of four types: **single choice**, **multiple choice**, **true or false** and **written answer** (Q4). Each has a text, a number of points and, for closed questions, its options and the correct ones. Questions and options can be reordered, copied and removed.
+- **FR-ACA-004.3**: A teacher adds questions of four types: **single choice**, **multiple choice**, **true or false** and **written answer**. Each has a text, a number of points and, for closed questions, its options and the correct ones. Questions and options can be reordered, copied and removed.
 - **FR-ACA-004.4**: A teacher sees a **preview** of the quiz exactly as a student will, without creating an attempt.
 - **FR-ACA-004.5**: A teacher copies a quiz, to the same course or another one they teach. The copy is a draft with no schedule and no results (Q7).
 
@@ -45,7 +49,7 @@ No new permission keys.
 - **FR-ACA-004.7**: A teacher changes or removes a group's schedule, within BR .5.
 
 **Taking it**
-- **FR-ACA-004.8**: A student sees **Quizzes** in three groups: *Abiertos ahora* (with the closing time and *Comenzar*), *Próximos* (with the opening time) and *Anteriores* (handed in or missed, with the result once published).
+- **FR-ACA-004.8**: A student sees **Quizzes** in three groups: *Abiertos ahora* (with the closing time and *Comenzar*), *Próximos* (with the opening time) and *Anteriores* (handed in or missed, with the result when there is one).
 - **FR-ACA-004.9**: Before starting, the student sees the instructions, the number of questions, the total points, the time limit, the closing time and that there is only one attempt. *Comenzar* creates the attempt and starts the clock.
 - **FR-ACA-004.10**: The student answers in any order. Each answer is saved as it is given, and the page says so (*Guardado*). Closing the browser, losing the connection or changing device keeps what was saved, and the student can continue while there is time.
 - **FR-ACA-004.11**: The time left is always visible when there is a limit. It is announced at 5 minutes and at 1 minute.
@@ -56,7 +60,11 @@ No new permission keys.
 - **FR-ACA-004.14**: A teacher grades written answers question by question: the text of the answer, the points and an optional comment, going from one student to the next without leaving the page.
 - **FR-ACA-004.15**: A teacher sees each group's **results**: who handed it in, who is taking it, who hasn't started, the scores, the average and, per question, the share of correct answers. They open any attempt.
 - **FR-ACA-004.16**: A teacher can change the points of any answer, including one graded automatically, and correct a wrong answer key (BR .12).
-- **FR-ACA-004.17**: A teacher publishes the results of a group (*Publicar resultados*). From then on each student of the group sees their score, their answers, the points per question and the comments (Q2). The correct answers follow BR .14.
+- **FR-ACA-004.17**: A student sees their result *(decided 2026-12-30, Q2)*:
+  - **no written answers:** their score as soon as they hand it in;
+  - **with written answers:** their score, points and comments when the teacher publishes the group's results (*Publicar resultados*).
+
+  Which answers were right, and the correct ones, follow BR .14.
 
 **Gradebook**
 - **FR-ACA-004.18**: When writing or scheduling, a teacher marks the quiz as **Cuenta para la nota** and chooses its category and period. Sending the scores creates one **draft column** in the gradebook, named as the quiz, with each student's score converted to the course's scale (BR .15). The teacher publishes it from the gradebook as always (ASM-001 FR .7).
@@ -64,12 +72,12 @@ No new permission keys.
 
 **Around it**
 - **FR-ACA-004.20**: The student's home shows quizzes open now and those opening within 7 days (HOM-001 FR .15). The teacher's *Pendientes* gains quizzes with written answers to grade and quizzes with no schedule (HOM-001 FR .8).
-- **FR-ACA-004.21**: A student gets an in-app notification when a quiz is scheduled for them and when its results are published. Neither says the score.
+- **FR-ACA-004.21**: A student gets an in-app notification when a quiz is scheduled for them and when the teacher publishes its results. Neither says the score.
 - **FR-ACA-004.22**: A teacher gives one student another chance (*Dar otra oportunidad*) or more time: a later closing time, extra minutes or a new attempt, with a reason (BR .9).
 
 ## 4. Business rules
 **Quizzes and schedules**
-- **BR-ACA-004.1**: **State** is worked out, not stored. *Borrador*: no schedule. *Programado*: scheduled, not open for any group. *Abierto*: open for at least one group. *Cerrado*: closed for every group. *Publicado*: results published for every group.
+- **BR-ACA-004.1**: **State** is worked out, not stored. *Borrador*: no schedule. *Programado*: scheduled, not open for any group. *Abierto*: open for at least one group. *Cerrado*: closed for every group. *Publicado*: closed, and the results of every group published; a quiz with no written answers goes from *Cerrado* straight to it.
 - **BR-ACA-004.2**: **Complete before scheduling.** A quiz needs a title, at least one question, points above 0 in every question, and in each closed question at least 2 options with text and a correct one (exactly one for single choice and true or false). Otherwise scheduling is refused with `400` and the list of what is missing. At most 100 questions, and 10 options per question.
 - **BR-ACA-004.3**: **Points** are between 0.5 and 100, in steps of 0.5.
 - **BR-ACA-004.4**: **Schedule.** Closing must be after opening, and in the future, and the group must belong to the course (`400`). A quiz has at most one schedule per group. Times are in the school's timezone.
@@ -81,16 +89,16 @@ No new permission keys.
 - **BR-ACA-004.8**: **The server's clock decides.** An attempt ends at the earliest of its start plus the limit and the group's closing time. The page only shows the count. Answers that arrive up to 10 seconds late are kept, to allow for the connection; later ones are refused with `409 Se acabó el tiempo`. An attempt whose time ran out counts as handed in at its deadline, whether or not the student's page was open.
 - **BR-ACA-004.9**: **One attempt** per student and quiz, guaranteed by the database: two tabs or a double click open the same one. FR .22 is the only exception; the earlier attempt is kept and the latest one counts.
 - **BR-ACA-004.10**: **Automatic grading.** Single choice and true or false: all the points or none. Multiple choice: all the points only when exactly the correct options are chosen. An unanswered question scores 0, a written one too, with nothing for the teacher to grade.
-- **BR-ACA-004.11**: **What the student's page receives.** While the quiz can still be taken, no answer to a student carries the correct options, the points earned or the comments. Before opening, only the title, course, times, number of questions and total points are sent.
-- **BR-ACA-004.12**: **Changing a score.** Points stay between 0 and the question's points (`400`). Correcting the answer key grades that question again for everyone, and keeps scores that a teacher set by hand. After results are published, both need a reason of 3 to 300 characters. Every change by hand is kept with its author, time, previous and new points.
+- **BR-ACA-004.11**: **What the student's page receives.** Until BR .14 allows it, no answer to a student carries the correct options, the points of a single question or the comments. The total score is the only thing sent before, and only as FR .17 says. Before opening, only the title, course, times, number of questions and total points are sent.
+- **BR-ACA-004.12**: **Changing a score.** Points stay between 0 and the question's points (`400`). Correcting the answer key grades that question again for everyone, and keeps scores that a teacher set by hand. Once a student can see the score, both need a reason of 3 to 300 characters. Every change by hand is kept with its author, time, previous and new points.
 
 **Results and grades**
-- **BR-ACA-004.13**: **Publishing** needs the group to be closed and no written answers left to grade: `409 Faltan respuestas por calificar`. It can't be undone by the teacher; an administrator can (as in ASM-001 BR .9).
-- **BR-ACA-004.14**: **Correct answers** are shown to a student only when the results are published **and** the quiz has closed for every group, so one group can't pass them on to another. A teacher can turn them off for a quiz.
-- **BR-ACA-004.15**: **From points to a grade** *(proposal, Q1)*. `minimum + (maximum − minimum) × points ÷ total`, with the course's scale and one decimal (`scoreError` in `libs/shared`). On a 1.0–5.0 scale, 14 of 20 points is 3.8.
+- **BR-ACA-004.13**: **Publishing.** A quiz with written answers needs the group to be closed and none left to grade: `409 Faltan respuestas por calificar`. It can't be undone by the teacher; an administrator can (as in ASM-001 BR .9). A quiz with no written answers has no publishing step: each score shows at hand-in, and the group's results count as published when it closes.
+- **BR-ACA-004.14**: **Right and wrong answers** (the points per question and the correct options) are shown to a student only when the group's results are published **and** the quiz has closed for every group. A student who finishes early sees their score but can't pass the answers on. A teacher can turn them off for a quiz.
+- **BR-ACA-004.15**: **From points to a grade** *(decided 2026-12-30, Q1)*. `minimum + (maximum − minimum) × points ÷ total`, with the course's scale and one decimal (`scoreError` in `libs/shared`). On a 1.0–5.0 scale, 10 of 20 points is 3.0 and 14 of 20 is 3.8.
 - **BR-ACA-004.16**: **Sending to the gradebook.** Only a published group's scores are sent. The category must be the course's, and the period must accept grades (`assertPeriodWritable`; `409` as in ASM-002). The period proposed is the one that contains the closing date. One quiz fills one column at most, and a column comes from a quiz or from an assignment, never both.
 - **BR-ACA-004.17**: **Sending again** never overwrites in silence. It lists the cells that would change, including those edited in the gradebook, and the teacher confirms. If the column is already published, ASM-001 BR .8 applies: a reason, and a revision per cell.
-- **BR-ACA-004.18**: **A student who didn't take it** *(proposal, Q3)*: no score. The cell stays empty and the teacher decides, in the gradebook, on a grade or *Exento*.
+- **BR-ACA-004.18**: **A student who didn't take it** *(decided 2026-12-30, Q3)*: no score. The cell stays empty and the teacher decides, in the gradebook, on a grade or *Exento*.
 
 **Access**
 - **BR-ACA-004.19**: Every read and write is limited to the caller's organization and to the scope in section 2. A teacher only reaches the quizzes of courses they teach; a student only the quizzes scheduled for their group, and only their own attempt. Anything else answers `404 Quiz no encontrado`.
@@ -100,7 +108,7 @@ No new permission keys.
 The current tables are reshaped, not carried along:
 
 - **`Quiz`** keeps its id, title, `details` (instructions), course, teacher and organization. New: `timeLimitMinutes Int?`, `counts Boolean`, `bucketId String?`, `periodId String?`, `showAnswers Boolean`, `archivedAt DateTime?`.
-- **`QuizQuestion`**: new `position Int`; `value` becomes `points Decimal(5,1)`; `timeLimit` per question goes away; the type `MATCH` goes away unless Q4 says otherwise. **`QuizQuestionOption`**: new `position Int`.
+- **`QuizQuestion`**: new `position Int`; `value` becomes `points Decimal(5,1)`; `timeLimit` per question goes away; the type `MATCH` goes away. **`QuizQuestionOption`**: new `position Int`.
 - **`QuizSchedule`**: `opensAt`, `closesAt`, `resultsPublishedAt`, `resultsPublishedById`; `published` goes away; `@@unique([quizId, classGroupId])`.
 - **`QuizAttempt`** replaces `QuizSubmission`: quiz, schedule, student, `number Int`, `startedAt`, `deadlineAt`, `submittedAt?`, `autoSubmitted Boolean`, `score Decimal?`; `@@unique([quizId, studentId, number])`.
 - **`QuizAnswer`** replaces `QuizSubmissionQuestion`: attempt, question, chosen options, `text?`, `points Decimal?`, `gradedById?`, `gradedAt?`, `comment?`; `@@unique([attemptId, questionId])`.
@@ -122,7 +130,7 @@ The current tables are reshaped, not carried along:
 | `GET /api/v1/quizzes/:id/results?classGroupId=` | Results and progress | `MANAGE_QUIZZES` | .15 |
 | `GET /api/v1/quizzes/:id/to-grade?questionId=` · `PATCH /api/v1/quiz-answers/:id` | Grade answers | `MANAGE_QUIZZES` | .14 .16 |
 | `PUT /api/v1/quizzes/:id/questions/:questionId/key` | Correct the answer key | `MANAGE_QUIZZES` | .16 |
-| `POST /api/v1/quizzes/:id/schedules/:classGroupId/publish` | Publish results | `MANAGE_QUIZZES` | .17 |
+| `POST /api/v1/quizzes/:id/schedules/:classGroupId/publish` | Publish results (quizzes with written answers) | `MANAGE_QUIZZES` | .17 |
 | `GET`, `POST /api/v1/quizzes/:id/gradebook` | What would change; send | `MANAGE_QUIZZES` + `MANAGE_GRADES` | .18 .19 |
 | `POST /api/v1/quizzes/:id/extensions` | Another chance or more time | `MANAGE_QUIZZES` | .22 |
 | `GET /api/v1/me/quizzes` · `GET /api/v1/me/quizzes/:id` | The student's list; one quiz before, during and after | `VIEW_QUIZZES` | .8 .9 .17 |
@@ -137,7 +145,7 @@ The student's endpoints are separate from the teacher's, so the answer key never
 ## 7. UX
 - **Teacher:** *Quizzes* in the menu and a *Quizzes* tab on the course page. The quiz page has the tabs *Preguntas*, *Programación* and *Resultados*, with one main action per state: *Programar*, *Calificar respuestas* or *Publicar resultados*.
 - **Student:** *Quizzes* in the menu, plus the home (FR .20). The page to take a quiz hides the menu, shows one column with all the questions and keeps the time and *Entregar* in view. It is designed for 390 px first.
-- **States:** no quizzes (*"Aún no tienes quizzes"*, with *Nuevo quiz* for a teacher); loading; error with *Reintentar*; answer not saved (*"Sin conexión. Tus respuestas se guardarán cuando vuelva."*); handed in; waiting for results (*"Tu docente publicará los resultados"*); missed (*"No presentado"*).
+- **States:** no quizzes (*"Aún no tienes quizzes"*, with *Nuevo quiz* for a teacher); loading; error with *Reintentar*; answer not saved (*"Sin conexión. Tus respuestas se guardarán cuando vuelva."*); handed in; the score at hand-in (*"Verás las respuestas correctas cuando el quiz cierre para todos los grupos"*); waiting for results (*"Tu docente publicará los resultados"*); missed (*"No presentado"*).
 - **Components:** `libs/ui` only: table, page header, tabs, form fields, badge, dialog, meter, editor.
 
 ## 8. Non-functional
@@ -149,17 +157,16 @@ The student's endpoints are separate from the teacher's, so the answer key never
 ## 9. Out of scope
 - Taking a quiz inside the mobile app, and working with no connection at all.
 - Watching the student: camera, blocked browser, detection of other tabs.
-- Several attempts for everyone, a time limit per question, partial points in multiple choice.
+- Matching questions, several attempts for everyone, a time limit per question, partial points in multiple choice.
 - A shared question bank, importing questions, and questions written by AI.
 - Keys for quizzes (`Q-…`, ACA-003 Q5).
 - The assignment type *Quiz* stays: it is for one done on paper or in class.
 
 ## 10. Open questions
-**These block Ready:**
-- [ ] **Q1: From points to a grade.** *Proposal:* the lowest score is the scale's minimum and the rest is proportional (BR .15): on 1.0–5.0, half the points is 3.0. *Alternative:* a share of the maximum, never under the minimum: half the points is 2.5, and passing with 3.0 takes 60 %.
-- [ ] **Q2: When a student sees the result.** *Proposal:* when the teacher publishes the group's results. *Alternative:* the score at once for quizzes with no written answers.
-- [ ] **Q3: A student who doesn't take it.** *Proposal:* the cell stays empty and the teacher decides. *Alternative:* the scale's minimum automatically.
-- [ ] **Q4: Matching questions.** The current form offers *Emparejar*. *Proposal:* leave it out of this release and add it if teachers ask.
+- [x] **Q1: From points to a grade.** **Decided 2026-12-30:** in proportion from the scale's minimum (BR .15). A share of the maximum was discarded.
+- [x] **Q2: When a student sees the result.** **Decided 2026-12-30:** at once for quizzes with no written answers; when the teacher publishes for the rest (FR .17, BR .13).
+- [x] **Q3: A student who doesn't take it.** **Decided 2026-12-30:** the cell stays empty and the teacher decides (BR .18).
+- [x] **Q4: Matching questions.** **Decided 2026-12-30:** out of this release; added if teachers ask.
 
 **With a default that holds unless changed:**
 - [ ] **Q5: Quizzes already written.** Default: they stay as drafts (section 5).
@@ -171,11 +178,11 @@ Every slice ships its texts in Spanish and English and its tests tagged `@FR-ACA
 
 | Slice | Title | FRs | Status |
 |---|---|---|---|
-| [ACA-004-S01](../slices/ACA-004-S01-write-a-quiz.md) | Teacher: list, and writing a quiz with single choice and true or false (replaces the current screens) | .1 .2 .3 (partial) | Proposed |
+| [ACA-004-S01](../slices/ACA-004-S01-write-a-quiz.md) | Teacher: list, and writing a quiz with single choice and true or false (replaces the current screens) | .1 .2 .3 (partial) | Ready |
 | ACA-004-S02 | Teacher: multiple choice and written answers, reorder and copy questions, preview, copy a quiz | .3 .4 .5 | Proposed |
 | ACA-004-S03 | Teacher: schedule per group, time limit, states and what locks | .6 .7 | Proposed |
 | ACA-004-S04 | Student: list, start, answers saved, clock, hand in, time runs out | .8 .9 .10 .11 .12 | Proposed |
-| ACA-004-S05 | Automatic grading, results by group, publish, the student's result | .13 .15 .17 | Proposed |
+| ACA-004-S05 | Automatic grading, the score at hand-in, results by group, publishing, right answers after closing | .13 .15 .17 | Proposed |
 | ACA-004-S06 | Teacher: grade written answers, change a score, correct the answer key | .14 .16 | Proposed |
 | ACA-004-S07 | Scores to the gradebook, and sending again | .18 .19 | Proposed |
 | ACA-004-S08 | Homes, *Pendientes*, course tab and notifications | .20 .21 | Proposed |

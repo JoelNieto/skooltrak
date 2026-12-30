@@ -938,7 +938,7 @@ model AssignmentDate {
 model Quiz {
   id              String           @id @default(cuid())
   title           String
-  details         String
+  details         String           @default("")
   organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   organizationId  String
   course          Course           @relation(fields: [courseId], references: [id], onDelete: Cascade, onUpdate: Cascade)
@@ -959,12 +959,14 @@ model QuizQuestion {
   question            String
   quiz                Quiz                     @relation(fields: [quizId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   quizId              String
-  value               Decimal
+  position            Int
+  /// ACA-004 BR .3: 0.5 to 100 in steps of 0.5; empty while the teacher hasn't set it.
+  points              Decimal?                 @db.Decimal(5, 1)
   type                QuizQuestionType
   options             QuizQuestionOption[]
   submissionQuestions QuizSubmissionQuestion[]
-  timeLimit           Int?
 
+  @@index([quizId, position])
   @@map("quiz_questions")
 }
 
@@ -973,9 +975,11 @@ model QuizQuestionOption {
   option              String
   question            QuizQuestion             @relation(fields: [questionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   questionId          String
+  position            Int
   isCorrect           Boolean
   submissionQuestions QuizSubmissionQuestion[]
 
+  @@index([questionId, position])
   @@map("quiz_question_options")
 }
 
@@ -2092,7 +2096,6 @@ enum QuizQuestionType {
   SINGLE_CHOICE
   MULTIPLE_CHOICE
   TRUE_FALSE
-  MATCH
 }
 
 enum WeekDay {

@@ -97,6 +97,28 @@ export const data = {
     otherTeachers: { name: 'Ciencias 8° E2E', code: 'CIEE2E8' },
   },
   /**
+   * ACA-004-S01: drafts with one single choice question, the first option correct. `teacherOwn` is in
+   * `teacher`'s course; `otherTeachers` in `otherTeacher`'s, which `teacher` must not reach.
+   */
+  quizzes: {
+    teacherOwn: {
+      id: 'cme2equizown000000000001',
+      title: 'Fracciones E2E',
+      details: 'Responde con calma.',
+      question: '¿Cuánto es 1/2 + 1/4?',
+      options: ['3/4', '2/6', '1/8'],
+      points: 2,
+    },
+    otherTeachers: {
+      id: 'cme2equizother0000000001',
+      title: 'Células E2E',
+      details: 'Repaso de la célula.',
+      question: '¿Cuál es la unidad básica de la vida?',
+      options: ['La célula', 'El átomo'],
+      points: 1,
+    },
+  },
+  /**
    * ACA-002 course filters: a second grade (`degree`, beside `finance.degree`) holding one study plan
    * and one course with no teacher. The 7° and 8° courses belong to `finance.degree` and have teachers.
    */

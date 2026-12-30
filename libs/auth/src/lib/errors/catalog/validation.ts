@@ -46,4 +46,11 @@ export const VALIDATION_ERRORS = {
   emailInvalid: { es: 'Correo electrónico inválido', en: 'Invalid email address' },
   languageInvalid: { es: 'El idioma debe ser es, en o null', en: 'The language must be es, en or null' },
   languageUnsupported: { es: 'El idioma debe ser es o en', en: 'The language must be es or en' },
+  quizTitle: { es: 'El título debe tener entre 1 y {{ max }} caracteres', en: 'The title must have between 1 and {{ max }} characters' },
+  quizCourse: { es: 'Elige el curso del quiz', en: "Choose the quiz's course" },
+  quizQuestionType: { es: 'El tipo de pregunta no es válido', en: "The type of question isn't valid" },
+  quizPoints: { es: 'Los puntos van de 0,5 a 100, de medio en medio', en: 'Points go from 0.5 to 100, in steps of 0.5' },
+  quizOptionLength: { es: 'Una opción no puede tener más de {{ max }} caracteres', en: "An option can't have more than {{ max }} characters" },
+  quizTooManyQuestions: { es: 'Un quiz admite hasta {{ max }} preguntas', en: 'A quiz can have up to {{ max }} questions' },
+  quizTooManyOptions: { es: 'Una pregunta admite hasta {{ max }} opciones', en: 'A question can have up to {{ max }} options' },
 } satisfies ErrorNamespace;

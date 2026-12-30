@@ -5,7 +5,52 @@
  * REST API for dashboard, shell, and store clients
  * OpenAPI spec version: 1.0
  */
+import type { QuizzesControllerFindAllOrderBy } from './quizzesControllerFindAllOrderBy';
+import type { QuizzesControllerFindAllOrderDirection } from './quizzesControllerFindAllOrderDirection';
 
 export type QuizzesControllerFindAllParams = {
-organizationId: string;
+/**
+ * Page
+ */
+page?: number;
+/**
+ * Take / page size
+ */
+pageSize?: number;
+/**
+ * Order by field
+ */
+orderBy?: QuizzesControllerFindAllOrderBy;
+/**
+ * Order direction
+ */
+orderDirection?: QuizzesControllerFindAllOrderDirection;
+/**
+ * School ID filter
+ */
+schoolId?: string;
+/**
+ * Organization ID filter (admin)
+ */
+organizationId?: string;
+/**
+ * Search query
+ */
+search?: string;
+/**
+ * Study plan ID filter
+ */
+studyPlanId?: string;
+/**
+ * Course ID filter (e.g. files for course)
+ */
+courseId?: string;
+/**
+ * Degree ID filter (e.g. files for course)
+ */
+degreeId?: string;
+/**
+ * Teacher ID filter (e.g. files for teacher)
+ */
+teacherId?: string;
 };

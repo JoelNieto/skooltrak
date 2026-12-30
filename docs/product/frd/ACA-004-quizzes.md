@@ -82,7 +82,7 @@ No new permission keys.
 - **BR-ACA-004.3**: **Points** are between 0.5 and 100, in steps of 0.5.
 - **BR-ACA-004.4**: **Schedule.** Closing must be after opening, and in the future, and the group must belong to the course (`400`). A quiz has at most one schedule per group. Times are in the school's timezone.
 - **BR-ACA-004.5**: **What can change after the first attempt starts.** The questions, options, points and time limit are locked: `409 Un estudiante ya comenzó este quiz; ya no puedes cambiar las preguntas`. The title, instructions, answer key (BR .12) and closing time can still change. A group's schedule can't be removed once someone in it has started, and its closing time can't move before now.
-- **BR-ACA-004.6**: **Deleting.** A quiz with no attempts can be deleted. One with attempts can't (`409 Este quiz ya tiene respuestas; archívalo`): it can be archived, which hides it from the list and keeps results and grades.
+- **BR-ACA-004.6**: **Deleting.** A quiz with no attempts can be deleted. One with attempts can't (`409 Este quiz ya tiene respuestas; no se puede eliminar`): it can be archived, which hides it from the list and keeps results and grades.
 
 **Attempts**
 - **BR-ACA-004.7**: **Who may start.** A student enrolled in the course, in a group with a schedule, between opening and closing, with no attempt yet. Anything else is refused: not theirs `404 Quiz no encontrado`; not open yet `409 Este quiz todavía no abre`; closed `409 Este quiz ya cerró`.

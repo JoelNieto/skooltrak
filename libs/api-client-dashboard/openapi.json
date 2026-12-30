@@ -10749,6 +10749,145 @@
       }
     },
     "/api/v1/quizzes": {
+      "get": {
+        "operationId": "QuizzesController_findAll",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page",
+            "schema": {
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Take / page size",
+            "schema": {
+              "default": 10,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "orderBy",
+            "required": false,
+            "in": "query",
+            "description": "Order by field",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "title",
+                "course",
+                "questions",
+                "updatedAt"
+              ]
+            }
+          },
+          {
+            "name": "orderDirection",
+            "required": false,
+            "in": "query",
+            "description": "Order direction",
+            "schema": {
+              "default": "asc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "schoolId",
+            "required": false,
+            "in": "query",
+            "description": "School ID filter",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "organizationId",
+            "required": false,
+            "in": "query",
+            "description": "Organization ID filter (admin)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Search query",
+            "schema": {
+              "default": "",
+              "type": "string"
+            }
+          },
+          {
+            "name": "studyPlanId",
+            "required": false,
+            "in": "query",
+            "description": "Study plan ID filter",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "courseId",
+            "required": false,
+            "in": "query",
+            "description": "Course ID filter (e.g. files for course)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "degreeId",
+            "required": false,
+            "in": "query",
+            "description": "Degree ID filter (e.g. files for course)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "teacherId",
+            "required": false,
+            "in": "query",
+            "description": "Teacher ID filter (e.g. files for teacher)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizListPage"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List quizzes (FR-ACA-004.1)",
+        "tags": [
+          "quizzes"
+        ]
+      },
       "post": {
         "operationId": "QuizzesController_create",
         "parameters": [],
@@ -10764,70 +10903,22 @@
         },
         "responses": {
           "201": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Create quiz",
-        "tags": [
-          "quizzes"
-        ]
-      },
-      "get": {
-        "operationId": "QuizzesController_findAll",
-        "parameters": [
-          {
-            "name": "organizationId",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "List quizzes for organization",
-        "tags": [
-          "quizzes"
-        ]
-      },
-      "patch": {
-        "operationId": "QuizzesController_update",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateQuizInput"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizDetail"
+                }
               }
             }
           }
         },
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
         "security": [
           {
             "bearer": []
           }
         ],
-        "summary": "Update quiz",
+        "summary": "Create a draft (FR-ACA-004.2)",
         "tags": [
           "quizzes"
         ]
@@ -10848,7 +10939,14 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizDetail"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -10856,7 +10954,51 @@
             "bearer": []
           }
         ],
-        "summary": "Get quiz by id",
+        "summary": "A quiz with its questions and answer key",
+        "tags": [
+          "quizzes"
+        ]
+      },
+      "patch": {
+        "operationId": "QuizzesController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateQuizInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Save a quiz; `questions`, when sent, is the whole list",
         "tags": [
           "quizzes"
         ]
@@ -10875,7 +11017,14 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizRemoved"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -10883,7 +11032,7 @@
             "bearer": []
           }
         ],
-        "summary": "Delete quiz",
+        "summary": "Delete a quiz with no answers (BR .6)",
         "tags": [
           "quizzes"
         ]
@@ -17798,13 +17947,333 @@
         "type": "object",
         "properties": {}
       },
+      "QuizCourseRef": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "QuizListItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "course": {
+            "$ref": "#/components/schemas/QuizCourseRef"
+          },
+          "questionCount": {
+            "type": "number"
+          },
+          "totalPoints": {
+            "type": "number"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "DRAFT"
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "course",
+          "questionCount",
+          "totalPoints",
+          "state",
+          "updatedAt"
+        ]
+      },
+      "QuizListMeta": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "totalPages": {
+            "type": "number"
+          },
+          "hasNextPage": {
+            "type": "boolean"
+          },
+          "hasPreviousPage": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "pageSize",
+          "totalPages",
+          "hasNextPage",
+          "hasPreviousPage"
+        ]
+      },
+      "QuizListPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuizListItem"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/QuizListMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "QuizOptionView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "option": {
+            "type": "string",
+            "description": "Plain text; `TRUE` or `FALSE` in a true or false question"
+          },
+          "isCorrect": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "option",
+          "isCorrect"
+        ]
+      },
+      "QuizQuestionView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "SINGLE_CHOICE",
+              "MULTIPLE_CHOICE",
+              "TRUE_FALSE",
+              "TEXT"
+            ]
+          },
+          "question": {
+            "type": "string",
+            "description": "Text with format"
+          },
+          "points": {
+            "type": "number",
+            "nullable": true
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuizOptionView"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "question",
+          "points",
+          "options"
+        ]
+      },
+      "QuizDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "details": {
+            "type": "string",
+            "description": "Instructions, as text with format"
+          },
+          "course": {
+            "$ref": "#/components/schemas/QuizCourseRef"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "DRAFT"
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuizQuestionView"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "details",
+          "course",
+          "state",
+          "updatedAt",
+          "questions"
+        ]
+      },
+      "QuizOptionInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id of an option of this question; left out for a new one"
+          },
+          "option": {
+            "type": "string",
+            "description": "Plain text",
+            "maxLength": 500
+          },
+          "isCorrect": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "option",
+          "isCorrect"
+        ]
+      },
+      "QuizQuestionInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id of a question of this quiz; left out for a new one"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "SINGLE_CHOICE",
+              "MULTIPLE_CHOICE",
+              "TRUE_FALSE",
+              "TEXT"
+            ]
+          },
+          "question": {
+            "type": "string",
+            "description": "Text with format; may be empty in a draft"
+          },
+          "points": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0.5,
+            "maximum": 100,
+            "multipleOf": 0.5
+          },
+          "options": {
+            "description": "In order. Ignored for a written answer; for true or false, the true one and then the false one",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuizOptionInput"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "question"
+        ]
+      },
       "CreateQuizInput": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "details": {
+            "type": "string",
+            "description": "Instructions, as text with format"
+          },
+          "questions": {
+            "description": "The whole list, in order",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuizQuestionInput"
+            }
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "courseId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "courseId"
+        ]
       },
       "UpdateQuizInput": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "details": {
+            "type": "string",
+            "description": "Instructions, as text with format"
+          },
+          "questions": {
+            "description": "The whole list, in order",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuizQuestionInput"
+            }
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "courseId": {
+            "type": "string"
+          }
+        }
+      },
+      "QuizRemoved": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
       },
       "CreatePeriodInput": {
         "type": "object",

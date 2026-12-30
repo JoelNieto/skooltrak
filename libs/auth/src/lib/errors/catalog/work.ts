@@ -31,11 +31,23 @@ export const WORK_ERRORS = {
     es: 'No se pueden recibir archivos en este momento',
     en: 'Files can’t be received right now',
   },
-  quizDenied: {
-    es: 'El cuestionario no pertenece a tu organización',
-    en: 'The quiz doesn’t belong to your organization',
+  quizNotFound: { es: 'Quiz no encontrado', en: 'Quiz not found' },
+  quizAnsweredDelete: {
+    es: 'Este quiz ya tiene respuestas; no se puede eliminar',
+    en: 'This quiz already has answers, so it can’t be deleted',
   },
-  quizNotFound: { es: 'Cuestionario no encontrado', en: 'Quiz not found' },
+  quizAnsweredChange: {
+    es: 'Un estudiante ya comenzó este quiz; ya no puedes cambiar las preguntas',
+    en: 'A student has already started this quiz, so you can’t change the questions',
+  },
+  quizItemUnknown: {
+    es: 'Una pregunta u opción está repetida o no es de este quiz',
+    en: 'A question or option is repeated or isn’t part of this quiz',
+  },
+  quizTrueFalseOptions: {
+    es: 'Una pregunta de verdadero o falso solo tiene esas dos opciones',
+    en: 'A true or false question only has those two options',
+  },
   courseAttendanceDenied: {
     es: 'No tienes acceso a la asistencia de este curso',
     en: 'You don’t have access to this course’s attendance',

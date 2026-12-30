@@ -5,5 +5,17 @@
  * REST API for dashboard, shell, and store clients
  * OpenAPI spec version: 1.0
  */
+import type { QuizQuestionInput } from './quizQuestionInput';
 
-export interface CreateQuizInput { [key: string]: unknown }
+export interface CreateQuizInput {
+  /** Instructions, as text with format */
+  details?: string;
+  /** The whole list, in order */
+  questions?: QuizQuestionInput[];
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  title: string;
+  courseId: string;
+}

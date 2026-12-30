@@ -332,7 +332,7 @@ export const data = {
     group: '7°S',
     course: { name: 'Historia Estudio E2E', code: 'HES7', subject: 'Historia' },
     assignment: { title: 'Línea del tiempo', details: 'Dibujen la línea del tiempo.', key: 'HES7-1' },
-    hidden: { id: 'cmenglishhidden000000001', course: 'Música Estudio E2E', code: 'MES7' },
+    hidden: { id: 'cmenglishhidden000000001', course: 'Música Estudio E2E', code: 'MES7', subject: 'Música' },
     quiz: { title: 'Repaso de fechas', question: '¿En qué año ocurrió?', option: 'En 1903' },
     attendanceNote: 'Llegó a tiempo',
   },

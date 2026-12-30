@@ -937,14 +937,15 @@ async function seedEnglishStudent(
   const studyPlan = await prisma.studyPlan.create({
     data: { name: 'Estudio', shortName: 'ES', level: 7, description: 'Estudio', degreeId: degree.id, schoolId },
   });
-  const subject = await prisma.subject.create({
-    data: { organizationId, name: fx.course.subject, code: fx.course.code, area: 'Ciencias' },
-  });
   const teacher = await prisma.teacher.create({
     data: { firstName: 'Tina', fatherName: 'Cronos', organizationId, gender: 'FEMALE' },
   });
-  const courseOf = (name: string, code: string) =>
-    prisma.course.create({
+  // One subject each: a school has one course per subject and study plan.
+  const courseOf = async (name: string, code: string, subjectName: string) => {
+    const subject = await prisma.subject.create({
+      data: { organizationId, name: subjectName, code, area: 'Ciencias' },
+    });
+    return prisma.course.create({
       data: {
         name,
         code,
@@ -956,8 +957,9 @@ async function seedEnglishStudent(
         teacherId: teacher.id,
       },
     });
-  const course = await courseOf(fx.course.name, fx.course.code);
-  const hidden = await courseOf(fx.hidden.course, fx.hidden.code);
+  };
+  const course = await courseOf(fx.course.name, fx.course.code, fx.course.subject);
+  const hidden = await courseOf(fx.hidden.course, fx.hidden.code, fx.hidden.subject);
   const classGroup = await prisma.classGroup.create({
     data: { name: fx.group, organizationId, schoolId, studyPlanId: studyPlan.id, active: true },
   });

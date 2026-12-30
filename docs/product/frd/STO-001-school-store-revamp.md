@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In build |
+| **Status** | Shipped (S01–S20 on `main`, 2026-12-30) |
 | **Context** | STO — School Store (see [capabilities](../capabilities.md#sto-school-store)) |
 | **Owner** | Joel |
 | **Last updated** | 2026-12-30 |

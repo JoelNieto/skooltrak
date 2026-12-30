@@ -6,16 +6,18 @@ import { TextEditor } from './text-editor';
 
 @Component({
   imports: [ReactiveFormsModule, TextEditor],
-  template: `<lib-text-editor [formControl]="control" [placeholder]="placeholder()" [bordered]="true" />`,
+  template: `<lib-text-editor [formControl]="control" [placeholder]="placeholder()" [ariaLabel]="label()" [bordered]="true" />`,
 })
 class Host {
+  label = signal<string | undefined>(undefined);
   control = new FormControl('', { nonNullable: true });
   placeholder = signal('Instrucciones para los estudiantes');
 }
 
-async function setup() {
+async function setup(label?: string) {
   TestBed.configureTestingModule({ imports: [Host] });
   const fixture: ComponentFixture<Host> = TestBed.createComponent(Host);
+  fixture.componentInstance.label.set(label);
   fixture.detectChanges();
   await fixture.whenStable();
   fixture.detectChanges();
@@ -47,6 +49,16 @@ describe('TextEditor', () => {
     editor.commands.insertContent('Hola');
     expect(host.control.value).toBe('<p>Hola</p>');
     expect(host.control.touched).toBe(false);
+  });
+
+  it('reports nothing when only the cursor moves in stored HTML that ends in a list', async () => {
+    const { host, editor, settle } = await setup();
+    host.control.setValue('<ul><li><p>uno</p></li></ul>');
+    await settle();
+    editor.commands.setTextSelection(3);
+    expect(host.control.value).toBe('<ul><li><p>uno</p></li></ul>');
+    editor.commands.insertContent('x');
+    expect(host.control.value).toContain('x');
   });
 
   it('touches the control on blur, once per blur and not on keys', async () => {
@@ -87,6 +99,35 @@ describe('TextEditor', () => {
     const { editor } = await setup();
     expect(editor.view.dom.getAttribute('spellcheck')).toBe('true');
     expect(editor.view.dom.getAttribute('lang')).toBeTruthy();
+  });
+
+  it('names the editable element, whatever happens to the editor afterwards', async () => {
+    const { host, editor, settle } = await setup('Texto de la pregunta 1');
+    const attributes = () =>
+      ['role', 'aria-multiline', 'aria-label', 'spellcheck'].map((name) => editor.view.dom.getAttribute(name));
+    const named = (label: string) => ['textbox', 'true', label, 'true'];
+
+    expect(attributes()).toEqual(named('Texto de la pregunta 1'));
+    editor.commands.insertContent('Hola');
+    expect(attributes()).toEqual(named('Texto de la pregunta 1'));
+    host.control.setValue('<p>Otra</p>');
+    await settle();
+    expect(attributes()).toEqual(named('Texto de la pregunta 1'));
+    host.control.disable();
+    await settle();
+    host.control.enable();
+    await settle();
+    expect(attributes()).toEqual(named('Texto de la pregunta 1'));
+    host.label.set('Text of question 1');
+    await settle();
+    expect(attributes()).toEqual(named('Text of question 1'));
+    expect(editor.view.dom.classList).toContain('outline-none');
+  });
+
+  it('has no name of its own without the input', async () => {
+    const { editor } = await setup();
+    expect(editor.view.dom.hasAttribute('aria-label')).toBe(false);
+    expect(editor.view.dom.hasAttribute('aria-multiline')).toBe(false);
   });
 
   it('uses no daisyUI classes', async () => {

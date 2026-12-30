@@ -47,7 +47,7 @@ const meta: Meta<StoryHost> = {
     docs: {
       description: {
         component:
-          "The rich-text field of the assignment, quiz and grade forms. It stores HTML. Spellcheck is on; the toolbar is `lib-format-toolbar` with the forms' buttons (text · lists · headings 2–3 · quote). H1, H4, H5, highlight, code and tables are not in the toolbar but still render when they are in stored HTML.",
+          "The rich-text field of the assignment, quiz and grade forms. It stores HTML. Spellcheck is on; `ariaLabel` names the editable element; the toolbar is `lib-format-toolbar` with the forms' buttons (text · lists · headings 2–3 · quote). H1, H4, H5, highlight, code and tables are not in the toolbar but still render when they are in stored HTML.",
       },
     },
   },

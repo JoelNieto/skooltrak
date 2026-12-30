@@ -34,13 +34,13 @@ import { applyEach, form, FormField, validate } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import type { QuizCourseRef, QuizDetail } from '@/api-client-dashboard';
 import { isQuizPoints, QUIZ_LIMITS, quizQuestionIssues, QuizQuestionIssue, QuizQuestionKind } from '@/shared';
-import { firstValueFrom, Observable } from 'rxjs';
+import { firstValueFrom, from, Observable } from 'rxjs';
 import { apiErrorMessage } from '../core/api-error-message';
 import { I18n } from '../core/i18n/i18n';
 import { loadErrorText } from '../core/load-error-text';
-import type { LeaveGuarded } from '../students/student-form-leave';
 import { QUIZZES_TEXTS } from './i18n/quizzes.texts';
 import { QuizCourseCombobox } from './quiz-course-combobox';
+import type { QuizLeaveGuarded } from './quiz-editor-leave';
 import {
   applyIds,
   blankQuestion,
@@ -137,7 +137,11 @@ const NEW = 'new';
               {{ t('editor.instructions') }}
               <span class="font-normal text-ink-subtle">({{ t('editor.optional') }})</span>
             </span>
-            <lib-text-editor [formField]="quizForm.details" [bordered]="true" />
+            <lib-text-editor
+              [formField]="quizForm.details"
+              [ariaLabel]="t('editor.instructions')"
+              [bordered]="true"
+            />
           </div>
         </div>
       </section>
@@ -240,7 +244,7 @@ const NEW = 'new';
     }
   `,
 })
-export default class QuizEditor implements LeaveGuarded {
+export default class QuizEditor implements QuizLeaveGuarded {
   readonly id = input.required<string>();
 
   readonly #http = inject(HttpClient);
@@ -255,7 +259,6 @@ export default class QuizEditor implements LeaveGuarded {
   protected readonly limits = QUIZ_LIMITS;
 
   private readonly questionForm = viewChild(QuizQuestionForm);
-  private readonly instructions = viewChild(TextEditor);
 
   protected readonly model = signal<QuizDraftState>(blankQuiz());
   /** The draft as the server has it: what differs from it is unsaved. */
@@ -273,6 +276,10 @@ export default class QuizEditor implements LeaveGuarded {
   readonly #created = signal('');
   #leaving = false;
   #destroyed = false;
+  /** The answer to "leave without saving?", while it is being asked. */
+  #asked: Promise<boolean> | null = null;
+  /** Remembered so that another new quiz on this same page has it too. */
+  #onlyCourse = '';
 
   protected readonly quiz = httpResource<QuizDetail>(() => {
     const id = this.id();
@@ -344,14 +351,6 @@ export default class QuizEditor implements LeaveGuarded {
       const quiz = this.quiz.value();
       untracked(() => this.#load(quiz));
     });
-    effect(() => {
-      const editor = this.instructions()?.editor;
-      if (!editor) return;
-      const element = editor.view.dom;
-      element.setAttribute('role', 'textbox');
-      element.setAttribute('aria-multiline', 'true');
-      element.setAttribute('aria-label', this.t('editor.instructions'));
-    });
   }
 
   /** Another address: an empty draft, or nothing until the quiz arrives. */
@@ -364,7 +363,7 @@ export default class QuizEditor implements LeaveGuarded {
     this.course.set(null);
     this.ready.set(false);
     if (id !== NEW) return;
-    const draft = blankQuiz();
+    const draft = { ...blankQuiz(), courseId: this.#onlyCourse };
     this.#hold(draft, draft.questions[0].key, new Set());
   }
 
@@ -412,6 +411,7 @@ export default class QuizEditor implements LeaveGuarded {
   }
 
   protected chooseOnlyCourse(courseId: string): void {
+    this.#onlyCourse = courseId;
     if (this.id() !== NEW || this.model().courseId) return;
     this.model.update((m) => ({ ...m, courseId }));
     // Chosen for the teacher, so it isn't a change of theirs.
@@ -479,6 +479,7 @@ export default class QuizEditor implements LeaveGuarded {
     }
     const sent = this.model();
     const id = this.savedId();
+    const holding = this.#holding;
     this.saving.set(true);
     try {
       const body = toPayload(sent);
@@ -487,6 +488,8 @@ export default class QuizEditor implements LeaveGuarded {
           ? this.#http.patch<QuizDetail>(`/api/v1/quizzes/${id}`, body)
           : this.#http.post<QuizDetail>('/api/v1/quizzes', body),
       );
+      // The person has gone on to another quiz: what is on the page isn't this one.
+      if (this.#holding !== holding) return this.#toast.showSuccess(this.t('editor.saved'));
       // Ids only: what was typed meanwhile, the open question and the focus stay.
       const ids = savedIds(sent, saved);
       this.model.update((m) => applyIds(m, ids));
@@ -495,16 +498,22 @@ export default class QuizEditor implements LeaveGuarded {
       this.course.set(saved.course);
       this.savedId.set(saved.id);
       this.#toast.showSuccess(this.t('editor.saved'));
-      if (!id && !this.#destroyed) {
-        this.#holding = saved.id;
-        this.#created.set(saved.id);
-        await this.#router.navigate(['/quizzes', saved.id], { replaceUrl: true });
-      }
+      if (!id) await this.#moveTo(saved.id, holding);
     } catch (error) {
       this.#toast.showError(apiErrorMessage(error, this.t('editor.saveFailed')));
     } finally {
       this.saving.set(false);
     }
+  }
+
+  /** The new quiz takes its address, unless the person is leaving. */
+  async #moveTo(id: string, holding: string): Promise<void> {
+    // A second navigation would replace theirs while they answer.
+    if (this.#asked && (await this.#asked)) return;
+    if (this.#destroyed || this.#holding !== holding) return;
+    this.#holding = id;
+    this.#created.set(id);
+    await this.#router.navigate(['/quizzes', id], { replaceUrl: true });
   }
 
   /** To the first field that stops the save, opening its question if it is in one. */
@@ -553,15 +562,24 @@ export default class QuizEditor implements LeaveGuarded {
   }
 
   /** Leaving with unsaved changes asks first; closing or reloading the tab is covered by `beforeunload`. */
-  canLeave(): boolean | Observable<boolean> {
+  canLeave(nextUrl = ''): boolean | Observable<boolean> {
+    // The address of the quiz on the page, which a new one takes after its first save: nothing is left.
+    if (nextUrl.split(/[?#]/)[0] === `/quizzes/${this.#holding}`) return true;
     if (this.#leaving || !this.ready() || !this.dirty()) return true;
-    return this.#confirmation.confirm({
-      title: this.t('editor.leaveTitle'),
-      message: this.t('editor.leaveMessage'),
-      confirmText: this.t('editor.leave'),
-      cancelText: this.t('editor.stay'),
-      severity: 'warning',
+    const answer = firstValueFrom(
+      this.#confirmation.confirm({
+        title: this.t('editor.leaveTitle'),
+        message: this.t('editor.leaveMessage'),
+        confirmText: this.t('editor.leave'),
+        cancelText: this.t('editor.stay'),
+        severity: 'warning',
+      }),
+    ).then(Boolean);
+    this.#asked = answer;
+    void answer.finally(() => {
+      if (this.#asked === answer) this.#asked = null;
     });
+    return from(answer);
   }
 
   protected onBeforeUnload(event: BeforeUnloadEvent): void {

@@ -295,6 +295,38 @@ test.describe('the teacher’s quizzes', () => {
       await expect(page.getByRole('radio', { name: 'Falso' })).toBeChecked();
     });
 
+    test('takes its address after a slow first save, keeping what was typed meanwhile @FR-ACA-004.2', async ({
+      page,
+    }) => {
+      let release: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await page.route('**/api/v1/quizzes', async (route) => {
+        if (route.request().method() === 'POST') await held;
+        await route.continue();
+      });
+      await page.goto('/quizzes/new');
+      await page.getByRole('textbox', { name: 'Título', exact: true }).fill(titleOfThis());
+      const created = page.waitForResponse((r) => r.url().endsWith('/api/v1/quizzes') && r.request().method() === 'POST');
+      await saveButton(page, 'es').click();
+      const option = page.getByRole('textbox', { name: 'Opción 1', exact: true });
+      await option.fill('mientras tanto');
+      release();
+      expect((await created).ok()).toBeTruthy();
+
+      await expect(page).toHaveURL(/\/quizzes\/(?!new)[a-z0-9]+$/);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(option).toHaveValue('mientras tanto');
+      await expect(option).toBeFocused();
+      await expect(page.getByTestId('quiz-save-state')).toHaveText('Cambios sin guardar');
+
+      const patched = page.waitForResponse((r) => r.request().method() === 'PATCH');
+      await saveButton(page, 'es').click();
+      expect((await patched).ok()).toBeTruthy();
+      await page.reload();
+      await page.getByRole('button', { name: /^Pregunta 1/ }).click();
+      await expect(option).toHaveValue('mientras tanto');
+    });
+
     test('asks before being left unsaved @FR-ACA-004.2', async ({ page }) => {
       await page.goto('/quizzes/new');
       await page.getByRole('textbox', { name: 'Título', exact: true }).fill(titleOfThis());

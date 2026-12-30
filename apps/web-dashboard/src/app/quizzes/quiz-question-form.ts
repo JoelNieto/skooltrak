@@ -1,5 +1,5 @@
 import { Button, Icon, TextEditor, UiCheckbox, UiField, UiInput, UiRadio, UiSelect } from '#/ui';
-import { afterNextRender, Component, effect, ElementRef, inject, Injector, input, output, viewChild } from '@angular/core';
+import { afterNextRender, Component, ElementRef, inject, Injector, input, output, viewChild } from '@angular/core';
 import { FieldTree, FormField } from '@angular/forms/signals';
 import { QUIZ_LIMITS, QUIZ_QUESTION_TYPES, QuizQuestionIssue, QuizQuestionKind } from '@/shared';
 import { I18n } from '../core/i18n/i18n';
@@ -42,7 +42,11 @@ import { addOption, changeType, markCorrect, QuestionDraft, removeOption } from 
     </div>
     <div class="flex flex-col gap-1.5">
       <span class="ui-field-label text-sm font-semibold text-ink-strong">{{ t('question.text') }}</span>
-      <lib-text-editor [formField]="field().question" [bordered]="true" />
+      <lib-text-editor
+        [formField]="field().question"
+        [ariaLabel]="t('question.textOf', { number: number() })"
+        [bordered]="true"
+      />
     </div>
 
     @switch (value.type) {
@@ -151,17 +155,6 @@ export class QuizQuestionForm {
   readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly #injector = inject(Injector);
   private readonly textEditor = viewChild.required(TextEditor);
-
-  constructor() {
-    // `lib-text-editor` takes no label: the editable element gets its name here.
-    effect(() => {
-      const label = this.t('question.textOf', { number: this.number() });
-      const element = this.textEditor().editor.view.dom;
-      element.setAttribute('role', 'textbox');
-      element.setAttribute('aria-multiline', 'true');
-      element.setAttribute('aria-label', label);
-    });
-  }
 
   protected typeText(type: QuizQuestionKind): string {
     return this.t(`type.${type}`);

@@ -4,18 +4,18 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
+import { provideRouter, Route, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 import { Confirmation, Toast } from '#/ui';
 import { provideI18n } from '../core/i18n/i18n';
 import { languageInterceptor } from '../core/language.interceptor';
+import { DASHBOARD_ROUTES } from '../dashboard.routes';
 import Store from '../core/store';
 import { RAW_KEY, speakEnglish } from '../testing/language';
 import { differing, screenText, spanishLeft } from '../testing/screen';
 import QuizEditor from './quiz-editor';
-import { quizEditorLeaveGuard } from './quiz-editor-leave';
 
 @Component({ template: 'lista' })
 class Elsewhere {}
@@ -76,6 +76,13 @@ const stored = {
   ],
 };
 
+/** The app's own route, without what belongs to the signed-in shell (permissions, texts, lazy loading). */
+function editorRoute(): Route {
+  const route = DASHBOARD_ROUTES.flatMap((r) => r.children ?? []).find((r) => r.path === 'quizzes/:id') as Route;
+  const { canDeactivate, data, path } = route;
+  return { path, data, canDeactivate, component: QuizEditor };
+}
+
 describe('Quiz editor @FR-ACA-004.2 @FR-ACA-004.3', () => {
   let harness: RouterTestingHarness;
   let http: HttpTestingController;
@@ -120,6 +127,9 @@ describe('Quiz editor @FR-ACA-004.2 @FR-ACA-004.3', () => {
     await settle();
   };
   const rows = () => all('[data-testid="quiz-question"]');
+  /** Tiptap keeps its editor on the editable element. */
+  const editorOf = (element: Element) =>
+    (element as unknown as { editor: { commands: { setTextSelection(at: number): void } } }).editor;
   const header = (n: number) => rows()[n - 1].querySelector('button') as HTMLButtonElement;
   const title = () => q<HTMLInputElement>('input[data-field="title"]');
   const save = () => click(button('Guardar'));
@@ -146,7 +156,7 @@ describe('Quiz editor @FR-ACA-004.2 @FR-ACA-004.3', () => {
         provideRouter(
           [
             { path: 'quizzes', component: Elsewhere },
-            { path: 'quizzes/:id', component: QuizEditor, canDeactivate: [quizEditorLeaveGuard] },
+            editorRoute(),
           ],
           withComponentInputBinding(),
         ),
@@ -249,6 +259,147 @@ describe('Quiz editor @FR-ACA-004.2 @FR-ACA-004.3', () => {
     expect(header(1).getAttribute('aria-expanded')).toBe('true');
     shows('Cambios sin guardar');
     harness.fixture.nativeElement.remove();
+  });
+
+  const newQuizBeingSaved = async () => {
+    await open('/quizzes/new');
+    await type(title(), 'Fracciones');
+    await save();
+    const post = sent('POST');
+    await type(option(1), 'mientras tanto');
+    return post;
+  };
+  const url = () => TestBed.inject(Router).url;
+  const goTo = async (address: string) => {
+    await TestBed.inject(Router).navigateByUrl(address);
+    await settle();
+  };
+
+  it('takes its address after the first save without asking, keeping what was typed meanwhile', async () => {
+    const post = await newQuizBeingSaved();
+    document.body.appendChild(harness.fixture.nativeElement);
+    option(1).focus();
+    const focused = option(1);
+    confirmed = false;
+    post.flush(answerTo(post.request.body as Body));
+    await settle();
+
+    expect(confirm).not.toHaveBeenCalled();
+    expect(url()).toBe('/quizzes/q1');
+    expect(document.activeElement).toBe(focused);
+    expect(focused.value).toBe('mientras tanto');
+    expect(header(1).getAttribute('aria-expanded')).toBe('true');
+    shows('Cambios sin guardar');
+    harness.fixture.nativeElement.remove();
+
+    await goTo('/quizzes');
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(url()).toBe('/quizzes/q1');
+  });
+
+  it('asks when leaving during the first save, and takes its address if the person stays', async () => {
+    const post = await newQuizBeingSaved();
+    const answer = new Subject<boolean>();
+    confirm.mockReturnValueOnce(answer);
+    const leaving = TestBed.inject(Router).navigateByUrl('/quizzes');
+    await settle();
+    post.flush(answerTo(post.request.body as Body));
+    await settle();
+    expect(url()).toBe('/quizzes/new');
+
+    answer.next(false);
+    answer.complete();
+    await leaving;
+    await settle();
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(url()).toBe('/quizzes/q1');
+    expect(option(1).value).toBe('mientras tanto');
+  });
+
+  it('lets the person leave during the first save, and stays gone', async () => {
+    const post = await newQuizBeingSaved();
+    const answer = new Subject<boolean>();
+    confirm.mockReturnValueOnce(answer);
+    const leaving = TestBed.inject(Router).navigateByUrl('/quizzes');
+    await settle();
+    post.flush(answerTo(post.request.body as Body));
+    await settle();
+    answer.next(true);
+    answer.complete();
+    await leaving;
+    await settle();
+    expect(url()).toBe('/quizzes');
+  });
+
+  it.each(['/quizzes/q2', '/quizzes/new'])('asks before going from a changed quiz to %s', async (address) => {
+    await open('/quizzes/q9');
+    await click(header(1));
+    await type(title(), 'Otro');
+    confirmed = false;
+    await goTo(address);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(url()).toBe('/quizzes/q9');
+    expect(title().value).toBe('Otro');
+    expect(header(1).getAttribute('aria-expanded')).toBe('true');
+    http.expectNone(`${QUIZZES}/q2`);
+  });
+
+  it('starts an empty quiz, with the only course, on going from a quiz to a new one', async () => {
+    await open('/quizzes/new');
+    await type(title(), 'Uno');
+    await save();
+    const post = sent('POST');
+    post.flush(answerTo(post.request.body as Body));
+    await settle();
+    await goTo('/quizzes/new');
+
+    expect(confirm).not.toHaveBeenCalled();
+    expect(title().value).toBe('');
+    expect(q<HTMLInputElement>('[data-field="course"] input').value).toBe('Mate 7 · 7°');
+    expect(q('[data-testid="quiz-save-state"]').textContent?.trim()).toBe('');
+  });
+
+  it('leaves another quiz alone when a save answers after the person went on to it', async () => {
+    await open('/quizzes/q9');
+    await type(title(), 'Otro');
+    await save();
+    const patch = sent('PATCH', `${QUIZZES}/q9`);
+    await goTo('/quizzes/new');
+    patch.flush(answerTo(patch.request.body as Body, 'q9'));
+    await settle();
+    expect(url()).toBe('/quizzes/new');
+    expect(title().value).toBe('');
+    expect(button('Más acciones')).toBeUndefined();
+  });
+
+  it('does not count a saved question’s formats as a change', async () => {
+    const formatted = {
+      ...stored,
+      details: '<ul><li><p><strong>Lee</strong></p></li></ul>',
+      questions: [
+        {
+          ...stored.questions[0],
+          question:
+            '<p><strong>Suma</strong></p><table><tbody><tr><th><p>A</p></th></tr><tr><td><p>1</p></td></tr></tbody></table><ul><li><p>uno</p></li></ul>',
+        },
+      ],
+    };
+    await open('/quizzes/q9', oneCourse, formatted);
+    const unsaved = () => q('[data-testid="quiz-save-state"]').textContent?.trim();
+    await click(header(1));
+    const editable = q('[contenteditable][aria-label="Texto de la pregunta 1"]');
+    expect(editable.querySelector('table')).not.toBeNull();
+    // Looking at it: the cursor goes in and moves, and the language changes what the editor is called.
+    editable.dispatchEvent(new FocusEvent('focus'));
+    editable.dispatchEvent(new FocusEvent('blur'));
+    editorOf(editable).commands.setTextSelection(3);
+    await settle();
+    expect(unsaved()).toBe('Todo guardado');
+    await speakEnglish();
+    await settle();
+    expect(unsaved()).toBe('All changes saved');
+    await click(header(1));
+    expect(unsaved()).toBe('All changes saved');
   });
 
   it('opens one question at a time and says what a left one is missing', async () => {

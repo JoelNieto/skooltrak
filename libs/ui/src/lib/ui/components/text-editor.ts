@@ -177,6 +177,11 @@ export class TextEditor implements ControlValueAccessor, OnDestroy {
   bordered = input<boolean>();
   /** Shown while the text is empty. */
   placeholder = input<string>();
+  /**
+   * The accessible name of the editable element, which then also says it is a multiline text box. It goes
+   * through the editor's own props: attributes set on the element from outside are lost when those change.
+   */
+  ariaLabel = input<string>();
   readonly #t = inject(UI_TEXT);
   private readonly placeholderText = computed(() => this.placeholder() ?? this.#t('editor.placeholder'));
   protected readonly disabled = signal(false);
@@ -202,18 +207,29 @@ export class TextEditor implements ControlValueAccessor, OnDestroy {
       TableHeader,
       TableCell,
     ],
-    editorProps: {
-      attributes: {
-        class: 'p-2 focus:border-none outline-none',
-        spellcheck: 'true',
-        lang: document.documentElement.lang || 'es',
-      },
+    editorProps: { attributes: this.attributes() },
+    // Only for what changes the text: moving the cursor in stored HTML that ends in a list or a table makes the
+    // editor add an empty paragraph of its own, which nobody typed.
+    onUpdate: ({ editor, transaction }) => {
+      if (transaction.docChanged) this.onChange(editor.getHTML());
     },
-    onUpdate: ({ editor }) => this.onChange(editor.getHTML()),
     onBlur: () => this.onTouched(),
   });
 
+  private attributes(label?: string): Record<string, string> {
+    return {
+      class: 'p-2 focus:border-none outline-none',
+      spellcheck: 'true',
+      lang: document.documentElement.lang || 'es',
+      ...(label && { role: 'textbox', 'aria-multiline': 'true', 'aria-label': label }),
+    };
+  }
+
   constructor() {
+    effect(() => {
+      const label = this.ariaLabel();
+      if (label && !this.editor.isDestroyed) this.editor.setOptions({ editorProps: { attributes: this.attributes(label) } });
+    });
     // A changed placeholder only shows once the decorations are recomputed.
     effect(() => {
       this.placeholderText();

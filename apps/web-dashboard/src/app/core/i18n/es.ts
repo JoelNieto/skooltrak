@@ -23,7 +23,6 @@ export const es = {
     reportedConversations: 'Conversaciones reportadas',
     studentSection: 'Estudiante',
     schedule: 'Horario',
-    submissions: 'Entregas',
     attendance: 'Asistencia',
     parentsSection: 'Padres',
     portal: 'Portal',
@@ -37,6 +36,7 @@ export const es = {
     finance: 'Finanzas',
     accountsAndCharges: 'Cuentas y cobros',
     notifications: 'Notificaciones',
+    quizzes: 'Quizzes',
   },
   sidebar: {
     switchSchool: 'Cambiar colegio',

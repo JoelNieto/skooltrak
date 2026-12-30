@@ -125,7 +125,7 @@ describe('StudentHomeService (HOM-001-S04)', () => {
       const { service } = build({ student: null });
 
       await expect(service.today(user)).rejects.toThrow(
-        new ForbiddenException('No student profile in this organization'),
+        new ForbiddenException('No tienes un perfil de estudiante en esta organización'),
       );
       await expect(service.today({ ...user, organizationId: null })).rejects.toThrow(ForbiddenException);
     });

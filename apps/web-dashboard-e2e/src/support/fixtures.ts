@@ -319,4 +319,26 @@ export const data = {
     course: { name: 'Ciencias Lectura E2E', code: 'CLE7', subject: 'Ciencias Naturales' },
     charge: { description: 'Matrícula', amount: 75 },
   },
+  /**
+   * LOC-001-S10: only `home/student-english.spec.ts` signs in as this student, who reads English, in an
+   * organization of their own. `hidden` is an assignment of a course they are not enrolled in.
+   */
+  englishStudent: {
+    email: 'student.english.e2e@skooltrak.test',
+    firstName: 'Eddie',
+    lastName: 'Scholar',
+    organization: 'Organización Estudio E2E',
+    school: 'Colegio Estudio E2E',
+    group: '7°S',
+    course: { name: 'Historia Estudio E2E', code: 'HES7', subject: 'Historia' },
+    assignment: { title: 'Línea del tiempo', details: 'Dibujen la línea del tiempo.', key: 'HES7-1' },
+    hidden: { id: 'cmenglishhidden000000001', course: 'Música Estudio E2E', code: 'MES7', subject: 'Música' },
+    quiz: {
+      id: 'cmenglishquiz00000000001',
+      title: 'Repaso de fechas',
+      question: '¿En qué año ocurrió?',
+      option: 'En 1903',
+    },
+    attendanceNote: 'Llegó a tiempo',
+  },
 } as const;

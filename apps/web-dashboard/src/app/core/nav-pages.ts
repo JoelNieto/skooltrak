@@ -182,7 +182,6 @@ export class NavPages {
         title: t('nav.studentSection'),
         items: [
           item('schedule', 'calendar-days', 'student/schedule'),
-          item('submissions', 'file-up', 'student/assignments'),
           item('attendance', 'clipboard-check', 'student/attendance'),
         ],
       });

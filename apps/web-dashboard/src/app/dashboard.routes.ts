@@ -26,6 +26,9 @@ import { ownTeacherEditGuard } from './teachers/teacher-own';
 const familyTexts = () => import('./parent/i18n/family.texts').then((m) => m.FAMILY_TEXTS);
 const coursesTexts = () => import('./courses/i18n/courses.texts').then((m) => m.COURSES_TEXTS);
 const scheduleTexts = () => import('./schedule/i18n/schedule.texts').then((m) => m.SCHEDULE_TEXTS);
+const studentTexts = () => import('./students/i18n/student.texts').then((m) => m.STUDENT_TEXTS);
+const assignmentsTexts = () => import('./assignments/i18n/assignments.texts').then((m) => m.ASSIGNMENTS_TEXTS);
+const quizzesTexts = () => import('./quizzes/i18n/quizzes.texts').then((m) => m.QUIZZES_TEXTS);
 const noticesTexts = () => import('./communication/i18n/notices.texts').then((m) => m.NOTICES_TEXTS);
 
 export const DASHBOARD_ROUTES: Route[] = [
@@ -206,7 +209,8 @@ export const DASHBOARD_ROUTES: Route[] = [
         path: 'home',
         canMatch: [studentGuard],
         loadComponent: () => import('./student-home'),
-        ...withTexts(noticesTexts),
+        data: translatedTitle('nav.home'),
+        ...withTexts(studentTexts, noticesTexts),
       },
       {
         path: 'home',
@@ -260,11 +264,15 @@ export const DASHBOARD_ROUTES: Route[] = [
         path: 'assignments',
         canActivate: [permissionGuard('VIEW_ASSIGNMENTS')],
         loadComponent: () => import('./assignments/assignments'),
+        data: translatedTitle('nav.assignments'),
+        ...withTexts(assignmentsTexts),
       },
       {
         path: 'assignments/:id',
         canActivate: [permissionGuard('VIEW_ASSIGNMENTS')],
         loadComponent: () => import('./assignments/assignment'),
+        data: translatedTitle('nav.assignments'),
+        ...withTexts(assignmentsTexts),
       },
       {
         path: 'teachers',
@@ -299,6 +307,8 @@ export const DASHBOARD_ROUTES: Route[] = [
         path: 'quizzes',
         canActivate: [permissionGuard('VIEW_QUIZZES')],
         loadComponent: () => import('./quizzes/quizzes'),
+        data: translatedTitle('nav.quizzes'),
+        ...withTexts(quizzesTexts),
       },
       {
         path: 'quizzes/new',
@@ -309,6 +319,8 @@ export const DASHBOARD_ROUTES: Route[] = [
         path: 'quizzes/:id',
         canActivate: [permissionGuard('VIEW_QUIZZES')],
         loadComponent: () => import('./quizzes/quiz'),
+        data: translatedTitle('nav.quizzes'),
+        ...withTexts(quizzesTexts),
       },
       {
         path: 'quizzes/:id/edit',
@@ -399,9 +411,9 @@ export const DASHBOARD_ROUTES: Route[] = [
         ...withTexts(scheduleTexts),
       },
       {
+        // The student's assignments are *Asignaciones*; old links and bookmarks land there (LOC-001-S10).
         path: 'student/assignments',
-        canActivate: [permissionGuard('SUBMIT_ASSIGNMENTS')],
-        loadComponent: () => import('./students/student-assignment-submission'),
+        redirectTo: 'assignments',
       },
       {
         // ASM-001-S08: every role's notifications live at /notifications.
@@ -417,6 +429,8 @@ export const DASHBOARD_ROUTES: Route[] = [
         path: 'student/attendance',
         canActivate: [permissionGuard('VIEW_ATTENDANCE')],
         loadComponent: () => import('./students/student-attendance'),
+        data: translatedTitle('nav.attendance'),
+        ...withTexts(studentTexts),
       },
       {
         path: 'teacher/attendance',

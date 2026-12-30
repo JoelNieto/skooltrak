@@ -6,6 +6,7 @@ import { ONBOARDING_ERRORS } from './onboarding';
 import type { ErrorNamespace } from './types';
 import { USER_ERRORS } from './users';
 import { VALIDATION_ERRORS } from './validation';
+import { WORK_ERRORS } from './work';
 
 /**
  * Every API error text. To add an area: create a file that `satisfies ErrorNamespace` and list it
@@ -19,6 +20,7 @@ export const ERROR_CATALOG = {
   onboarding: ONBOARDING_ERRORS,
   users: USER_ERRORS,
   validation: VALIDATION_ERRORS,
+  work: WORK_ERRORS,
 } satisfies Record<string, ErrorNamespace>;
 
 type Catalog = typeof ERROR_CATALOG;

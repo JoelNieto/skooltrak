@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [LOC-001](../frd/LOC-001-interface-language.md) |
 | **Implements** | FR-LOC-001.7, .8, .9 (these screens and the modules behind them), .10 (the alerts of the guardian's home; completes it) · BR-LOC-001.7, .8, .10, .11 · §8 (texts split by feature) |
-| **Status** | In review |
+| **Status** | Done (#281) |
 | **Branch** | `claude/admiring-johnson-a4bscg` |
 | **Estimate** | 3 days |
 
@@ -85,5 +85,5 @@ The school notices card on Home is shared with the student's home, so it is done
 - [x] Spanish reads as before, except the changes above
 - [x] Every screen looked at in both languages, at 390 px and desktop width
 - [x] The first page's download doesn't grow with the screens (+3 kB, the mechanism itself)
-- [ ] English text reviewed in the PR against the glossary (FRD §7)
+- [x] English text reviewed in the PR against the glossary (FRD §7)
 - [x] FRD slice table + `capabilities.md` updated

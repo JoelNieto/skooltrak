@@ -573,6 +573,7 @@ async function seedFixtures(databaseUrl: string) {
     await seedNotificationsToRead(prisma);
     await seedGuardian(prisma, passwordHash, roleId, data.englishFamily, 'ENF');
     await seedEnglishFamily(prisma);
+    await seedEnglishStudent(prisma, passwordHash, roleId);
 
     console.log(`✓ Seeded e2e fixtures (org ${org.id})`);
   } finally {
@@ -880,6 +881,169 @@ async function seedEnglishFamily(prisma: PrismaClient) {
       netAmount: fx.charge.amount,
       dueDate: new Date(Date.now() - 10 * 86_400_000),
       description: fx.charge.description,
+    },
+  });
+}
+
+/** LOC-001-S10: what the English-reading student's screens show (see `data.englishStudent`). */
+async function seedEnglishStudent(
+  prisma: PrismaClient,
+  passwordHash: string,
+  roleId: (name: string) => Promise<string>,
+) {
+  const fx = data.englishStudent;
+  const organization = await prisma.organization.create({
+    data: { name: fx.organization, description: 'Datos de prueba e2e (LOC-001)', onboardingCompleted: true },
+  });
+  const organizationId = organization.id;
+  const school = await prisma.school.create({
+    data: {
+      organizationId,
+      name: fx.school,
+      shortName: 'CES',
+      logo: '',
+      address: 'Calle 4',
+      city: 'Ciudad',
+      state: 'Estado',
+      zip: '0000',
+      country: 'PA',
+      email: 'colegio-estudio@skooltrak.test',
+      phone: '000-0000',
+      website: 'https://skooltrak.test',
+      currentYear: new Date().getFullYear(),
+    },
+  });
+  const schoolId = school.id;
+  const user = await prisma.user.create({
+    data: {
+      email: fx.email,
+      name: `${fx.firstName} ${fx.lastName}`,
+      firstName: fx.firstName,
+      lastName: fx.lastName,
+      password: passwordHash,
+      emailVerified: true,
+      language: 'en',
+      roleId: await roleId('STUDENT'),
+      organizationId,
+      onboardingStep: 'completed',
+    },
+  });
+  await prisma.account.create({
+    data: { id: randomUUID(), accountId: user.id, providerId: 'credential', userId: user.id, password: passwordHash },
+  });
+  await prisma.member.create({ data: { id: randomUUID(), organizationId, userId: user.id, role: 'member' } });
+
+  const degree = await prisma.degree.create({ data: { name: 'Estudio', shortName: 'ES', schoolId } });
+  const studyPlan = await prisma.studyPlan.create({
+    data: { name: 'Estudio', shortName: 'ES', level: 7, description: 'Estudio', degreeId: degree.id, schoolId },
+  });
+  const teacher = await prisma.teacher.create({
+    data: { firstName: 'Tina', fatherName: 'Cronos', organizationId, gender: 'FEMALE' },
+  });
+  // One subject each: a school has one course per subject and study plan.
+  const courseOf = async (name: string, code: string, subjectName: string) => {
+    const subject = await prisma.subject.create({
+      data: { organizationId, name: subjectName, code, area: 'Ciencias' },
+    });
+    return prisma.course.create({
+      data: {
+        name,
+        code,
+        shortName: code,
+        organizationId,
+        schoolId,
+        subjectId: subject.id,
+        studyPlanId: studyPlan.id,
+        teacherId: teacher.id,
+      },
+    });
+  };
+  const course = await courseOf(fx.course.name, fx.course.code, fx.course.subject);
+  const hidden = await courseOf(fx.hidden.course, fx.hidden.code, fx.hidden.subject);
+  const classGroup = await prisma.classGroup.create({
+    data: { name: fx.group, organizationId, schoolId, studyPlanId: studyPlan.id, active: true },
+  });
+  const household = await prisma.household.create({
+    data: { organizationId, name: `Familia ${fx.lastName}`, address: 'Calle 4', phone: '000-0000' },
+  });
+  const student = await prisma.student.create({
+    data: {
+      firstName: fx.firstName,
+      middleName: '',
+      fatherName: fx.lastName,
+      motherName: '',
+      studentCode: 'ALU-2026-0001',
+      documentId: 'E2E-ENS-1',
+      organizationId,
+      schoolId,
+      classGroupId: classGroup.id,
+      userId: user.id,
+      householdId: household.id,
+      birthDate: new Date('2013-04-01'),
+      gender: 'MALE',
+      phone: '000-0000',
+      courseEnrollments: { create: { courseId: course.id, source: 'PLAN' } },
+    },
+  });
+  await prisma.classGroupWeeklySchedule.createMany({
+    data: (['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY'] as const).map((weekday) => ({
+      weekday,
+      classGroupId: classGroup.id,
+      courseId: course.id,
+      location: 'Aula 3',
+      startTime: '07:00',
+      endTime: '07:45',
+    })),
+  });
+
+  // Due within the hour, so that it is in the week *Asignaciones* opens on.
+  const due = new Date(Date.now() + 3_600_000);
+  const assignment = (id: string | undefined, courseId: string, title: string, key: string) =>
+    prisma.assignment.create({
+      data: {
+        id,
+        key,
+        keyNumber: 1,
+        title,
+        details: fx.assignment.details,
+        type: 'HOMEWORK',
+        date: due,
+        requireSubmission: true,
+        schoolId,
+        courseId,
+        teacherId: teacher.id,
+        dates: { create: { classGroupId: classGroup.id, date: due } },
+      },
+    });
+  await assignment(undefined, course.id, fx.assignment.title, fx.assignment.key);
+  await assignment(fx.hidden.id, hidden.id, 'Partitura', `${fx.hidden.code}-1`);
+
+  await prisma.quiz.create({
+    data: {
+      id: fx.quiz.id,
+      title: fx.quiz.title,
+      details: 'Repaso',
+      organizationId,
+      courseId: course.id,
+      teacherId: teacher.id,
+      questions: {
+        create: {
+          question: fx.quiz.question,
+          value: 1,
+          type: 'SINGLE_CHOICE',
+          options: { create: { option: fx.quiz.option, isCorrect: true } },
+        },
+      },
+    },
+  });
+  await prisma.attendanceSession.create({
+    data: {
+      date: new Date(),
+      courseId: course.id,
+      classGroupId: classGroup.id,
+      teacherId: teacher.id,
+      organizationId,
+      records: { create: { studentId: student.id, status: 'PRESENT', comment: fx.attendanceNote } },
     },
   });
 }

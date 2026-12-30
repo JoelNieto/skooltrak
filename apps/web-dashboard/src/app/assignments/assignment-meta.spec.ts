@@ -1,5 +1,8 @@
 import { assignmentTypeInfo, dueParts, dueState } from './assignment-meta';
 import { formatsFor } from '@/shared';
+import { TestBed } from '@angular/core/testing';
+import { I18n, provideI18n } from '../core/i18n/i18n';
+import { ASSIGNMENTS_TEXTS } from './i18n/assignments.texts';
 
 const es = formatsFor('es');
 
@@ -40,5 +43,36 @@ describe('assignmentTypeInfo', () => {
     expect(assignmentTypeInfo('EXAM').label).toBe('Examen');
     expect(assignmentTypeInfo('NEW').label).toBe('Asignación');
     expect(assignmentTypeInfo('UNKNOWN').label).toBe('Asignación');
+  });
+});
+
+describe('the course page and the form on an English screen (until LOC-001-S16)', () => {
+  const en = formatsFor('en');
+
+  it('keep their kinds and due states in Spanish @FR-LOC-001.7', () => {
+    expect(assignmentTypeInfo('HOMEWORK').label).toBe('Tarea');
+    expect(assignmentTypeInfo('NEW').label).toBe('Asignación');
+    expect(dueState('2025-12-02T13:00:00Z', TZ, en, NOW).label).toBe('Vence mañana');
+    expect(dueState('2025-12-15T13:00:00Z', TZ, en, NOW).label).toBe('Vence en 14 días');
+    // As before this slice: the days gone by follow the formats.
+    expect(dueState('2025-11-26T13:00:00Z', TZ, en, NOW).label).toBe('Venció 5 days ago');
+  });
+
+  it('give the screens in English their own words @FR-LOC-001.7', async () => {
+    TestBed.configureTestingModule({ providers: [provideI18n()] });
+    const i18n = TestBed.inject(I18n);
+    const t = i18n.area(ASSIGNMENTS_TEXTS);
+    await i18n.load('en');
+    i18n.activate('en');
+
+    expect(assignmentTypeInfo('HOMEWORK', t).label).toBe('Homework');
+    expect(assignmentTypeInfo('UNKNOWN', t).label).toBe('Assignment');
+    const state = (iso: string) => dueState(iso, TZ, en, NOW, t).label;
+    expect(state('2025-12-01T22:00:00Z')).toBe('Due today');
+    expect(state('2025-12-15T13:00:00Z')).toBe('Due in 14 days');
+    expect(state('2025-12-01T13:00:00Z')).toBe('Was due today');
+    expect(state('2025-11-30T13:00:00Z')).toBe('Was due yesterday');
+    expect(state('2025-11-26T13:00:00Z')).toBe('Was due 5 days ago');
+    document.documentElement.lang = 'es';
   });
 });

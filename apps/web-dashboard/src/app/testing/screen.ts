@@ -36,3 +36,14 @@ export function spanishLeft(screen: string, spanish: object): string[] {
     return new RegExp(`(?<!\\p{L})${pattern}(?!\\p{L})`, 'u').test(screen) ? [value] : [];
   });
 }
+
+/** The texts of `spanish` that English writes differently, so that `spanishLeft` doesn't report shared words. */
+export function differing(spanish: object, english: object): object {
+  return Object.fromEntries(
+    Object.entries(spanish).flatMap(([key, value]: [string, unknown]) => {
+      const other = (english as Record<string, unknown>)[key];
+      if (typeof value === 'object') return [[key, differing(value as object, other as object)]];
+      return value === other ? [] : [[key, value]];
+    }),
+  );
+}

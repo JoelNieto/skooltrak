@@ -15,11 +15,15 @@ import {
   StatCard,
   Formats,
 } from '#/ui';
+import { assignmentTypeOf, HomeAssignmentType, HomeWorkStatus, workStatusOf } from '@/shared';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { RecentChannelPosts } from './communication/recent-channel-posts';
 import { atTime, capitalize, isoDayIn, oneDecimal, theTime } from './core/formatting';
+import { I18n } from './core/i18n/i18n';
+import { loaded } from './core/loaded';
+import { STUDENT_TEXTS } from './students/i18n/student.texts';
 
 type Ref = { id: string; name: string };
 
@@ -48,18 +52,15 @@ type StudentToday = {
   slots: StudentSlot[];
 };
 
-type AssignmentType = 'HOMEWORK' | 'EXAM' | 'QUIZ' | 'PROJECT' | 'PAPER' | 'NEW';
-type WorkStatus = 'CALIFICADA' | 'EXENTA' | 'PENDIENTE' | 'ENTREGADO' | 'VENCIDA' | 'PRESENCIAL';
-
 /** `GET /api/v1/home/student/work` (HOM-001 FR .14). */
 type StudentWorkItem = {
   assignmentId: string;
   title: string;
-  type: AssignmentType;
+  type: HomeAssignmentType;
   requireSubmission: boolean;
   course: Ref;
   dueAt: string;
-  status: WorkStatus;
+  status: HomeWorkStatus;
   /** The published score when CALIFICADA (FR-ACA-001.17). */
   score: number | null;
   submittedAt: string | null;
@@ -87,26 +88,6 @@ type StudentProgress = {
 const BAND_METER: Record<GradeBand, MeterTone> = { EXCELLENT: 'success', PASSING: 'action', BELOW: 'danger' };
 const BAND_BADGE: Record<GradeBand, BadgeTone> = { EXCELLENT: 'success', PASSING: 'action', BELOW: 'danger' };
 
-/** Labels as in the assignment form. */
-const ASSIGNMENT_TYPES: Record<AssignmentType, { label: string; tone: BadgeTone }> = {
-  NEW: { label: 'Nuevo', tone: 'neutral' },
-  HOMEWORK: { label: 'Tarea', tone: 'info' },
-  EXAM: { label: 'Examen', tone: 'warning' },
-  PROJECT: { label: 'Proyecto', tone: 'action' },
-  QUIZ: { label: 'Quiz', tone: 'neutral' },
-  PAPER: { label: 'Ensayo', tone: 'success' },
-};
-
-const WORK_STATUS: Record<WorkStatus, { label: string; tone: BadgeTone }> = {
-  // FR-ACA-001.17: the label of CALIFICADA gets the score ("Calificada · 4.5").
-  CALIFICADA: { label: 'Calificada', tone: 'success' },
-  EXENTA: { label: 'Exenta', tone: 'neutral' },
-  PENDIENTE: { label: 'Pendiente', tone: 'warning' },
-  ENTREGADO: { label: 'Entregado', tone: 'success' },
-  VENCIDA: { label: 'Vencida', tone: 'danger' },
-  PRESENCIAL: { label: 'Presencial', tone: 'neutral' },
-};
-
 @Component({
   selector: 'app-student-home',
   imports: [
@@ -130,24 +111,20 @@ const WORK_STATUS: Record<WorkStatus, { label: string; tone: BadgeTone }> = {
 
     <section uiCard bleed aria-labelledby="today-title">
       <div uiCardBody>
-        <h2 id="today-title" class="sr-only">Hoy</h2>
+        <h2 id="today-title" class="sr-only">{{ t('home.today') }}</h2>
         @if (today.isLoading()) {
           <div class="flex justify-center py-6"><span uiSpinner></span></div>
         } @else if (today.error()) {
           <div uiAlert tone="danger" role="alert">
-            <span>No se pudo cargar tu horario de hoy.</span>
-            <button uiButton variant="ghost" size="sm" type="button" (click)="today.reload()">Reintentar</button>
+            <span>{{ t('home.todayFailed') }}</span>
+            <button uiButton variant="ghost" size="sm" type="button" (click)="today.reload()">{{ t('retry') }}</button>
           </div>
-        } @else if (!today.value()?.classGroup) {
-          <lib-empty-state
-            title="Aún no tienes grupo asignado"
-            description="Cuando te asignen a un grupo verás aquí tu horario."
-            icon="users"
-          />
+        } @else if (!todayData()?.classGroup) {
+          <lib-empty-state [title]="t('home.noGroup')" [description]="t('home.noGroupText')" icon="users" />
         } @else if (classes().length === 0) {
           <lib-empty-state
-            title="No tienes clases hoy"
-            description="Tu horario de la semana aparecerá aquí."
+            [title]="t('home.noClasses')"
+            [description]="t('home.noClassesText')"
             icon="calendar-check"
           />
         } @else {
@@ -160,9 +137,9 @@ const WORK_STATUS: Record<WorkStatus, { label: string; tone: BadgeTone }> = {
               <div class="min-w-0 flex-[1_1_280px]">
                 <p class="flex items-center gap-2 text-sm text-ink-muted">
                   @if (main.state === 'NOW') {
-                    <span uiBadge tone="action" size="sm">Ahora</span> hasta {{ theTime(main.endTime) }}
+                    <span uiBadge tone="action" size="sm">{{ t('home.now') }}</span> {{ untilText(main.endTime) }}
                   } @else {
-                    <span uiBadge tone="neutral" size="sm">Siguiente</span> {{ atTime(main.startTime) }}
+                    <span uiBadge tone="neutral" size="sm">{{ t('home.next') }}</span> {{ atText(main.startTime) }}
                   }
                 </p>
                 <p class="mt-0.5 text-xl font-semibold text-ink-strong">{{ main.course.name }}</p>
@@ -178,22 +155,24 @@ const WORK_STATUS: Record<WorkStatus, { label: string; tone: BadgeTone }> = {
                   rel="noopener noreferrer"
                 >
                   <ui-icon name="video" />
-                  Abrir enlace
+                  {{ t('home.openLink') }}
                 </a>
               }
-              @if (main.state === 'NOW' && today.value()?.next; as next) {
+              @if (main.state === 'NOW' && todayData()?.next; as next) {
                 <div class="min-w-0 flex-[0_1_260px] rounded-field bg-surface-2 px-4 py-3">
-                  <p class="text-xs font-medium text-ink-muted">Siguiente · {{ clock(next.startTime) }}</p>
+                  <p class="text-xs font-medium text-ink-muted">
+                    {{ t('home.nextAt', { time: clock(next.startTime) }) }}
+                  </p>
                   <p class="font-semibold text-ink-strong">{{ next.course.name }}</p>
                   <p class="text-xs text-ink-muted">{{ slotWhere(next) }}</p>
                 </div>
               }
             } @else {
-              <p class="text-ink-muted">Ya terminaron tus clases de hoy.</p>
+              <p class="text-ink-muted">{{ t('home.classesOver') }}</p>
             }
           </div>
 
-          <ol class="mt-4 flex flex-wrap gap-2" aria-label="Clases de hoy">
+          <ol class="mt-4 flex flex-wrap gap-2" [attr.aria-label]="t('home.todayClasses')">
             @for (slot of classes(); track slot.id) {
               <li
                 class="flex min-w-28 flex-[1_1_120px] flex-col rounded-field border px-3 py-2"
@@ -214,7 +193,12 @@ const WORK_STATUS: Record<WorkStatus, { label: string; tone: BadgeTone }> = {
                 <span class="flex items-center gap-1 text-sm font-medium text-ink-strong">
                   {{ slot.course.name }}
                   @if (slot.remote) {
-                    <ui-icon name="video" class="text-base text-ink-muted" aria-label="Clase virtual" role="img" />
+                    <ui-icon
+                      name="video"
+                      class="text-base text-ink-muted"
+                      [attr.aria-label]="t('home.onlineClass')"
+                      role="img"
+                    />
                   }
                 </span>
               </li>
@@ -226,28 +210,28 @@ const WORK_STATUS: Record<WorkStatus, { label: string; tone: BadgeTone }> = {
 
     <div class="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
       <lib-stat-card
-        label="Promedio del periodo"
+        [label]="t('home.periodAverage')"
         [value]="averageValue()"
         [helper]="averageHelper()"
         icon="star"
         color="primary"
       />
       <lib-stat-card
-        label="Asistencia"
+        [label]="t('home.attendance')"
         [value]="attendanceValue()"
         [helper]="attendanceHelper()"
         icon="user-check"
         color="success"
       />
       <lib-stat-card
-        label="Por entregar"
+        [label]="t('home.toHandIn')"
         [value]="toDoValue()"
         [helper]="toDoHelper()"
         icon="clipboard-list"
         color="warning"
       />
       <lib-stat-card
-        label="Avisos nuevos"
+        [label]="t('home.newPosts')"
         [value]="messagesValue()"
         [helper]="messagesHelper()"
         icon="megaphone"
@@ -258,21 +242,21 @@ const WORK_STATUS: Record<WorkStatus, { label: string; tone: BadgeTone }> = {
     <div class="mt-6 flex flex-wrap gap-6">
       <section uiCard bleed class="min-w-0 flex-[999_1_560px]" aria-labelledby="work-title">
         <div uiCardBody>
-          <div class="flex items-center justify-between">
-            <h2 id="work-title" class="text-base font-semibold text-ink-strong">Próximas entregas y evaluaciones</h2>
-            <a routerLink="/student/assignments" class="link link-primary text-sm">Ver todas</a>
+          <div class="flex items-center justify-between gap-3">
+            <h2 id="work-title" class="min-w-0 text-base font-semibold text-ink-strong">{{ t('home.upcoming') }}</h2>
+            <a routerLink="/assignments" class="link link-primary shrink-0 text-sm">{{ t('home.viewAll') }}</a>
           </div>
           @if (work.isLoading()) {
             <div class="flex justify-center py-8"><span uiSpinner></span></div>
           } @else if (work.error()) {
             <div uiAlert tone="danger" role="alert" class="mt-2">
-              <span>No se pudieron cargar tus entregas.</span>
-              <button uiButton variant="ghost" size="sm" type="button" (click)="work.reload()">Reintentar</button>
+              <span>{{ t('home.workFailed') }}</span>
+              <button uiButton variant="ghost" size="sm" type="button" (click)="work.reload()">{{ t('retry') }}</button>
             </div>
           } @else if (workItems().length === 0) {
             <lib-empty-state
-              title="Sin entregas próximas"
-              description="Las tareas y evaluaciones de las próximas dos semanas aparecerán aquí."
+              [title]="t('home.nothingSoon')"
+              [description]="t('home.nothingSoonText')"
               icon="clipboard-list"
             />
           } @else {
@@ -303,12 +287,12 @@ const WORK_STATUS: Record<WorkStatus, { label: string; tone: BadgeTone }> = {
                       size="sm"
                       [routerLink]="['/assignments', item.assignmentId]"
                     >
-                      Entregar
+                      {{ t('home.handIn') }}
                     </a>
                   } @else if (item.submittedAt) {
-                    <a uiButton variant="ghost" size="sm" [routerLink]="['/assignments', item.assignmentId]"
-                      >Ver entrega</a
-                    >
+                    <a uiButton variant="ghost" size="sm" [routerLink]="['/assignments', item.assignmentId]">{{
+                      t('home.viewSubmission')
+                    }}</a>
                   }
                 </li>
               }
@@ -327,33 +311,31 @@ const WORK_STATUS: Record<WorkStatus, { label: string; tone: BadgeTone }> = {
         <div uiCardBody>
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 id="grades-title" class="text-base font-semibold text-ink-strong">
-              Mis calificaciones{{ progress.value()?.period ? ' · ' + progress.value()?.period?.name : '' }}
+              {{ t('home.myGrades') }}{{ progressData()?.period ? ' · ' + progressData()?.period?.name : '' }}
             </h2>
-            @if (progress.value()?.studentId; as studentId) {
-              <a [routerLink]="['/students', studentId, 'grade-report']" class="link link-primary text-sm"
-                >Ver informe completo</a
-              >
+            @if (progressData()?.studentId; as studentId) {
+              <a [routerLink]="['/students', studentId, 'grade-report']" class="link link-primary text-sm">{{
+                t('home.fullReport')
+              }}</a>
             }
           </div>
           @if (progress.isLoading()) {
             <div class="flex justify-center py-8"><span uiSpinner></span></div>
           } @else if (progress.error()) {
             <div uiAlert tone="danger" role="alert" class="mt-2">
-              <span>No se pudieron cargar tus calificaciones.</span>
-              <button uiButton variant="ghost" size="sm" type="button" (click)="progress.reload()">Reintentar</button>
+              <span>{{ t('home.gradesFailed') }}</span>
+              <button uiButton variant="ghost" size="sm" type="button" (click)="progress.reload()">
+                {{ t('retry') }}
+              </button>
             </div>
-          } @else if (!progress.value()?.period) {
+          } @else if (!progressData()?.period) {
             <lib-empty-state
-              title="No hay un periodo activo"
-              description="Tus promedios aparecerán cuando inicie el periodo."
+              [title]="t('home.noActivePeriod')"
+              [description]="t('home.noActivePeriodText')"
               icon="calendar-x"
             />
           } @else if (courseRows().length === 0) {
-            <lib-empty-state
-              title="Sin cursos inscritos"
-              description="Tus cursos y promedios aparecerán aquí."
-              icon="book-open"
-            />
+            <lib-empty-state [title]="t('home.noCourses')" [description]="t('home.noCoursesText')" icon="book-open" />
           } @else {
             <ul class="mt-1 flex flex-col">
               @for (course of courseRows(); track course.id) {
@@ -364,7 +346,13 @@ const WORK_STATUS: Record<WorkStatus, { label: string; tone: BadgeTone }> = {
                       class="flex-1"
                       [value]="course.average"
                       [max]="max"
-                      [label]="course.name + ': ' + gradeText(course.average) + ' de ' + gradeText(max)"
+                      [label]="
+                        t('home.courseGrade', {
+                          course: course.name,
+                          grade: gradeText(course.average),
+                          max: gradeText(max),
+                        })
+                      "
                       [tone]="course.band ? bandMeter[course.band] : 'action'"
                       [showLabel]="false"
                     />
@@ -377,29 +365,28 @@ const WORK_STATUS: Record<WorkStatus, { label: string; tone: BadgeTone }> = {
                 </li>
               }
             </ul>
-            @if (progress.value()?.scale; as scale) {
+            @if (progressData()?.scale; as scale) {
               <p class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-muted">
                 <span class="inline-flex items-center gap-1.5"
-                  ><span class="size-2.5 rounded-sm bg-success" aria-hidden="true"></span>Excelencia ({{
-                    gradeText(scale.minimumExcellence)
-                  }}+)</span
+                  ><span class="size-2.5 rounded-sm bg-success" aria-hidden="true"></span
+                  >{{ t('home.excellent', { grade: gradeText(scale.minimumExcellence) }) }}</span
                 >
                 <span class="inline-flex items-center gap-1.5"
-                  ><span class="size-2.5 rounded-sm bg-primary" aria-hidden="true"></span>Aprobado ({{
-                    gradeText(scale.minimumApproval)
-                  }}+)</span
+                  ><span class="size-2.5 rounded-sm bg-primary" aria-hidden="true"></span
+                  >{{ t('home.passing', { grade: gradeText(scale.minimumApproval) }) }}</span
                 >
                 <span class="inline-flex items-center gap-1.5"
-                  ><span class="size-2.5 rounded-sm bg-error" aria-hidden="true"></span>Bajo el mínimo</span
+                  ><span class="size-2.5 rounded-sm bg-error" aria-hidden="true"></span
+                  >{{ t('home.belowPassing') }}</span
                 >
-                <span>Según la escala de tu plan de estudio</span>
+                <span>{{ t('home.scaleNote') }}</span>
               </p>
             } @else {
-              <p class="mt-2 text-xs text-ink-muted">Escala de notas no configurada</p>
+              <p class="mt-2 text-xs text-ink-muted">{{ t('home.noScale') }}</p>
             }
             @if (recentGrades().length > 0) {
               <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
-                <span class="text-xs font-medium text-ink-muted">Notas recientes:</span>
+                <span class="text-xs font-medium text-ink-muted">{{ t('home.recentGrades') }}</span>
                 @for (g of recentGrades(); track g.id) {
                   <span uiBadge [tone]="g.band ? bandBadge[g.band] : 'neutral'"
                     >{{ g.course.name }} · {{ g.title }} · {{ gradeText(g.score) }}</span
@@ -413,12 +400,12 @@ const WORK_STATUS: Record<WorkStatus, { label: string; tone: BadgeTone }> = {
 
       <section uiCard class="min-w-0 flex-[1_1_340px]" aria-labelledby="progress-title">
         <div uiCardBody>
-          <h2 id="progress-title" class="text-base font-semibold text-ink-strong">Mi progreso</h2>
+          <h2 id="progress-title" class="text-base font-semibold text-ink-strong">{{ t('home.progress') }}</h2>
           <ui-chart-placeholder
             class="mt-2 h-56"
             shape="line"
-            kind="Línea"
-            description="Tu promedio general por periodo y año; toca una materia para ver la suya"
+            [kind]="t('home.line')"
+            [description]="t('home.lineText')"
             source="grade-report"
           />
           <div class="mt-3 flex items-center gap-3 rounded-field bg-surface-2 p-3">
@@ -427,7 +414,7 @@ const WORK_STATUS: Record<WorkStatus, { label: string; tone: BadgeTone }> = {
               class="flex size-9 shrink-0 items-center justify-center rounded-field bg-success/15 text-success"
             />
             <span class="min-w-0 flex-1">
-              <span class="block font-medium text-ink-strong">Hábitos y actitudes</span>
+              <span class="block font-medium text-ink-strong">{{ t('home.habits') }}</span>
               <span class="block text-xs text-ink-muted">{{ habitsText() }}</span>
             </span>
           </div>
@@ -438,25 +425,29 @@ const WORK_STATUS: Record<WorkStatus, { label: string; tone: BadgeTone }> = {
 })
 export default class StudentHome {
   protected readonly formats = inject(Formats);
+  protected readonly t = inject(I18n).area(STUDENT_TEXTS);
   // ── HOM-001-S04: now / next, today's classes, upcoming and overdue work ──
   public today = httpResource<StudentToday>(() => '/api/v1/home/student/today');
   public work = httpResource<StudentWork>(() => '/api/v1/home/student/work');
 
-  public classes = computed(() => (this.today.value()?.slots ?? []).filter((s) => !s.recess));
-  public workItems = computed(() => this.work.value()?.items ?? []);
+  protected readonly todayData = computed(() => loaded(this.today));
+  private readonly workData = computed(() => loaded(this.work));
+  public classes = computed(() => (this.todayData()?.slots ?? []).filter((s) => !s.recess));
+  public workItems = computed(() => this.workData()?.items ?? []);
 
   // ── HOM-001-S05: KPIs, course averages on the study plan scale, habits ───
   public progress = httpResource<StudentProgress>(() => '/api/v1/home/student/progress');
+  protected readonly progressData = computed(() => loaded(this.progress));
 
   protected readonly bandMeter = BAND_METER;
   protected readonly bandBadge = BAND_BADGE;
-  public courseRows = computed(() => this.progress.value()?.courses ?? []);
-  public recentGrades = computed(() => this.progress.value()?.recentGrades ?? []);
-  public scaleMax = computed(() => this.progress.value()?.scale?.maximum ?? null);
+  public courseRows = computed(() => this.progressData()?.courses ?? []);
+  public recentGrades = computed(() => this.progressData()?.recentGrades ?? []);
+  public scaleMax = computed(() => this.progressData()?.scale?.maximum ?? null);
 
   public averageValue = computed(() => {
     if (this.progress.isLoading()) return '…';
-    const p = this.progress.value();
+    const p = this.progressData();
     if (!p || p.average.value === null) return '—';
     return p.scale
       ? `${this.gradeText(p.average.value)} / ${this.gradeText(p.scale.maximum)}`
@@ -464,26 +455,30 @@ export default class StudentHome {
   });
 
   public averageHelper = computed(() => {
-    if (this.progress.error()) return 'No se pudo cargar';
-    const p = this.progress.value();
-    if (!p?.period) return 'Sin periodo activo';
+    if (this.progress.error()) return this.t('home.loadFailed');
+    const p = this.progressData();
+    if (!p?.period) return this.t('home.noPeriod');
     const { delta } = p.average;
     if (delta === null || !p.previousPeriod) return p.period.name;
-    if (delta === 0) return `Igual que en ${p.previousPeriod.name}`;
-    return `${delta > 0 ? '+' : '−'}${this.gradeText(Math.abs(delta))} vs ${p.previousPeriod.name}`;
+    if (delta === 0) return this.t('home.sameAs', { period: p.previousPeriod.name });
+    const signed = `${delta > 0 ? '+' : '−'}${this.gradeText(Math.abs(delta))}`;
+    return this.t('home.versus', { delta: signed, period: p.previousPeriod.name });
   });
 
   public attendanceValue = computed(() => {
     if (this.progress.isLoading()) return '…';
-    const rate = this.progress.value()?.attendance?.rate;
+    const rate = this.progressData()?.attendance?.rate;
     return rate === null || rate === undefined ? '—' : this.formats.current().percent(rate, { maxFractionDigits: 0 });
   });
 
   public attendanceHelper = computed(() => {
-    if (this.progress.error()) return 'No se pudo cargar';
-    const a = this.progress.value()?.attendance;
-    if (!a) return 'Sin periodo activo';
-    return `${plural(a.absences, 'ausencia', 'ausencias')} · ${plural(a.late, 'tardanza', 'tardanzas')} en el periodo`;
+    if (this.progress.error()) return this.t('home.loadFailed');
+    const a = this.progressData()?.attendance;
+    if (!a) return this.t('home.noPeriod');
+    return this.t('home.inPeriod', {
+      absences: this.t(a.absences === 1 ? 'home.oneAbsence' : 'home.manyAbsences', { count: a.absences }),
+      late: this.t(a.late === 1 ? 'home.oneLate' : 'home.manyLate', { count: a.late }),
+    });
   });
 
   public toDoValue = computed(() => {
@@ -493,105 +488,112 @@ export default class StudentHome {
   });
 
   public toDoHelper = computed(() => {
-    if (this.work.error()) return 'No se pudo cargar';
+    if (this.work.error()) return this.t('home.loadFailed');
     const items = this.workItems();
     const overdue = items.filter((i) => i.status === 'VENCIDA').length;
-    if (overdue > 0) return plural(overdue, 'vencida', 'vencidas');
-    const today = this.work.value()?.today;
-    const tz = this.work.value()?.timezone ?? 'UTC';
-    if (!today) return 'Próximas dos semanas';
+    if (overdue > 0) return this.t(overdue === 1 ? 'home.oneOverdue' : 'home.manyOverdue', { count: overdue });
+    const today = this.workData()?.today;
+    const tz = this.workData()?.timezone ?? 'UTC';
+    if (!today) return this.t('home.nextTwoWeeks');
     const tomorrow = new Date(`${today}T12:00:00Z`);
     tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
     const tomorrowKey = tomorrow.toISOString().slice(0, 10);
     const dueTomorrow = items.filter(
       (i) => i.status === 'PENDIENTE' && isoDayIn(new Date(i.dueAt), tz) === tomorrowKey,
     ).length;
-    return dueTomorrow > 0 ? `${dueTomorrow} vence${dueTomorrow === 1 ? '' : 'n'} mañana` : 'Próximas dos semanas';
+    if (dueTomorrow === 0) return this.t('home.nextTwoWeeks');
+    return this.t(dueTomorrow === 1 ? 'home.oneDueTomorrow' : 'home.manyDueTomorrow', { count: dueTomorrow });
   });
 
   public messagesValue = computed(() => {
     if (this.progress.isLoading()) return '…';
-    return String(this.progress.value()?.messages.unread ?? '—');
+    return String(this.progressData()?.messages.unread ?? '—');
   });
 
   public messagesHelper = computed(() => {
-    if (this.progress.error()) return 'No se pudo cargar';
-    const m = this.progress.value()?.messages;
-    if (!m || m.unread === 0) return 'Estás al día';
-    return `${plural(m.unread, 'aviso', 'avisos')} en tus canales`;
+    if (this.progress.error()) return this.t('home.loadFailed');
+    const m = this.progressData()?.messages;
+    if (!m || m.unread === 0) return this.t('home.upToDate');
+    return this.t(m.unread === 1 ? 'home.onePost' : 'home.manyPosts', { count: m.unread });
   });
 
   public habitsText = computed(() => {
-    const h = this.progress.value()?.habits;
-    if (!h || h.total === 0) return 'Aún no hay hábitos publicados en este periodo';
-    const flagged = h.flagged.map((f) => `${f.name}: «${f.value === 'R' ? 'Regular' : 'Por mejorar'}»`).join(' · ');
-    return `${h.satisfactory} de ${h.total} en «Satisfactorio»${flagged ? ' · ' + flagged : ''}`;
+    if (this.progress.error()) return this.t('home.loadFailed');
+    const h = this.progressData()?.habits;
+    if (!h || h.total === 0) return this.t('home.noHabits');
+    const flagged = h.flagged.map((f) =>
+      this.t('home.flaggedHabit', {
+        name: f.name,
+        value: this.t(f.value === 'R' ? 'home.fair' : 'home.needsImprovement'),
+      }),
+    );
+    return [this.t('home.satisfactory', { satisfactory: h.satisfactory, total: h.total }), ...flagged].join(' · ');
   });
 
   protected clock(time: string): string {
     return this.formats.current().clock(time);
   }
 
-  protected theTime(time: string): string {
-    return theTime(this.formats.current(), time);
+  /** Spanish says "hasta las 8:40 a. m."; English takes the bare time. */
+  protected untilText(time: string): string {
+    const spanish = this.formats.language() === 'es';
+    return this.t('home.until', { time: spanish ? theTime(this.formats.current(), time) : this.clock(time) });
   }
 
-  protected atTime(time: string): string {
-    return atTime(this.formats.current(), time);
+  protected atText(time: string): string {
+    if (this.formats.language() === 'es') return atTime(this.formats.current(), time);
+    return this.t('home.at', { time: this.clock(time) });
   }
 
   gradeText(n: number): string {
     return oneDecimal(this.formats.current(), n);
   }
   /** The class in progress, else the next one today. */
-  public highlight = computed(() => this.today.value()?.now ?? this.today.value()?.next ?? null);
+  public highlight = computed(() => this.todayData()?.now ?? this.todayData()?.next ?? null);
 
   public greeting = computed(() => {
-    const name = this.today.value()?.firstName;
-    return name ? `Hola, ${name}` : 'Hola';
+    const name = this.todayData()?.firstName;
+    return name ? this.t('home.greeting', { name }) : this.t('home.greetingNoName');
   });
 
   public headerSubtitle = computed(() => {
-    const today = this.today.value();
-    if (!today) return 'Lo más importante de tu semana académica.';
+    const today = this.todayData();
+    if (!today) return this.t('home.subtitle');
     const date = capitalize(this.formats.current().fullDay(today.date));
     const parts = [today.classGroup ? `${date} · ${today.classGroup.name}` : date];
     const items = this.workItems();
     const overdue = items.filter((i) => i.status === 'VENCIDA').length;
     const pending = items.filter((i) => i.status === 'PENDIENTE').length;
     if (overdue > 0) {
-      parts.push(`Tienes ${plural(overdue, 'entrega vencida', 'entregas vencidas')} y ${pending} por entregar.`);
+      parts.push(this.t(overdue === 1 ? 'home.oneOverdueWork' : 'home.manyOverdueWork', { count: overdue, pending }));
     } else if (pending > 0) {
-      parts.push(`Tienes ${plural(pending, 'entrega', 'entregas')} en las próximas dos semanas.`);
+      parts.push(this.t(pending === 1 ? 'home.onePending' : 'home.manyPending', { count: pending }));
     } else if (this.work.hasValue()) {
-      parts.push('No tienes entregas pendientes.');
+      parts.push(this.t('home.nothingPending'));
     }
     return parts.join(' · ');
   });
 
   slotWhere(slot: StudentSlot): string {
-    const where = slot.remote ? 'Clase virtual' : slot.location || 'Sin aula asignada';
-    return slot.teacherName ? `Prof. ${slot.teacherName} · ${where}` : where;
+    const where = slot.remote ? this.t('home.onlineClass') : slot.location || this.t('home.noRoom');
+    return slot.teacherName ? this.t('home.taughtBy', { teacher: slot.teacherName, where }) : where;
   }
 
   typeOf(item: StudentWorkItem) {
-    return ASSIGNMENT_TYPES[item.type] ?? ASSIGNMENT_TYPES.NEW;
+    return assignmentTypeOf(item, this.formats.language());
   }
 
   statusOf(item: StudentWorkItem) {
-    const status = WORK_STATUS[item.status];
+    // The score is written here, rounded as the rest of this page writes grades.
+    const status = workStatusOf({ status: item.status, score: null }, this.formats.language());
     return item.status === 'CALIFICADA' && item.score !== null
       ? { ...status, label: `${status.label} · ${this.gradeText(item.score)}` }
       : status;
   }
 
   dueLabel(item: StudentWorkItem): string {
-    const timeZone = this.work.value()?.timezone ?? 'UTC';
+    const timeZone = this.workData()?.timezone ?? 'UTC';
     const when = this.formats.current().weekdayDateTime(item.dueAt, { timeZone });
-    return item.status === 'VENCIDA' ? `venció ${when}` : `vence ${when}`;
+    return this.t(item.status === 'VENCIDA' ? 'home.wasDue' : 'home.due', { when });
   }
-}
-
-function plural(n: number, one: string, many: string) {
-  return `${n} ${n === 1 ? one : many}`;
 }

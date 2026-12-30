@@ -5,6 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { TableQuery } from '#/ui';
 import Auth from '../auth/auth';
+import { provideI18n } from '../core/i18n/i18n';
 import Store from '../core/store';
 import Assignments from './assignments';
 
@@ -17,6 +18,7 @@ describe('Assignments', () => {
     await TestBed.configureTestingModule({
       imports: [Assignments],
       providers: [
+        provideI18n(),
         provideRouter([]),
         { provide: Store, useValue: { currentSchoolId: signal('s1'), currentStudentGroupId: signal(undefined) } },
         provideHttpClient(),

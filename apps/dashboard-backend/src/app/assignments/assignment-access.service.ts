@@ -1,13 +1,14 @@
 import { AuthUserContext } from '@/auth';
+import { apiError, errorText } from '@/auth/errors';
 import { Prisma } from '@generated/prisma';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { enrolledCourses, enrolledIn } from '../courses/course-roster';
 import { PrismaService } from '../prisma.service';
 import { normalizeKey } from './assignment-key';
 
-export const NOT_FOUND = 'Asignación no encontrada';
+export const NOT_FOUND = errorText('work.assignmentNotFound');
 export const WRITE_DENIED = 'Solo puedes gestionar las asignaciones de tus propios cursos';
-export const READ_DENIED = 'No tienes acceso a estas asignaciones';
+export const READ_DENIED = errorText('work.assignmentsDenied');
 export const MOVE_DENIED = 'No se puede mover una asignación a otro curso o escuela';
 export const GROUP_MISMATCH = 'El grupo no pertenece a la escuela del curso';
 export const TEACHER_MISMATCH = 'El docente no pertenece a la organización del curso';
@@ -70,7 +71,7 @@ export class AssignmentAccessService {
   /** The class groups whose dates the caller may see in this school (403 when none). */
   async schoolScope(user: AuthUserContext | undefined, schoolId: string): Promise<GroupScope> {
     const school = await this.prisma.school.findUnique({ where: { id: schoolId }, select: { organizationId: true } });
-    if (!school) throw new NotFoundException('Escuela no encontrada');
+    if (!school) throw new NotFoundException(apiError('access.schoolNotFound'));
     return this.scope(user, school.organizationId, { organizationId: school.organizationId, schoolId });
   }
 
@@ -119,7 +120,7 @@ export class AssignmentAccessService {
       where: { id },
       select: { id: true, courseId: true, schoolId: true },
     });
-    if (!assignment) throw new NotFoundException(NOT_FOUND);
+    if (!assignment) throw new NotFoundException(apiError('work.assignmentNotFound'));
     return assignment;
   }
 
@@ -134,9 +135,9 @@ export class AssignmentAccessService {
     key: string,
     schoolId?: string,
   ): Promise<{ ref: { id: string; courseId: string; schoolId: string }; scope: GroupScope }> {
-    if (!user?.userId) throw new ForbiddenException('Not authenticated');
+    if (!user?.userId) throw new ForbiddenException(apiError('access.notAuthenticated'));
     const organizationIds = await this.callerOrganizations(user);
-    if (!organizationIds.length) throw new NotFoundException(NOT_FOUND);
+    if (!organizationIds.length) throw new NotFoundException(apiError('work.assignmentNotFound'));
 
     const matches = await this.prisma.assignment.findMany({
       where: { key: normalizeKey(key), school: { organizationId: { in: organizationIds } } },
@@ -146,15 +147,17 @@ export class AssignmentAccessService {
     if (!ref && schoolId) {
       // A school of another organization is refused outright, even if the caller's own school has the key.
       const school = await this.prisma.school.findUnique({ where: { id: schoolId }, select: { organizationId: true } });
-      if (!school || !organizationIds.includes(school.organizationId)) throw new NotFoundException(NOT_FOUND);
+      if (!school || !organizationIds.includes(school.organizationId))
+        throw new NotFoundException(apiError('work.assignmentNotFound'));
     }
     ref ??= matches.length === 1 ? matches[0] : undefined;
-    if (!ref) throw new NotFoundException(NOT_FOUND);
+    if (!ref) throw new NotFoundException(apiError('work.assignmentNotFound'));
 
     try {
       return { ref, scope: await this.courseScope(user, ref.courseId) };
     } catch (e) {
-      if (e instanceof ForbiddenException || e instanceof NotFoundException) throw new NotFoundException(NOT_FOUND);
+      if (e instanceof ForbiddenException || e instanceof NotFoundException)
+        throw new NotFoundException(apiError('work.assignmentNotFound'));
       throw e;
     }
   }
@@ -196,7 +199,7 @@ export class AssignmentAccessService {
       where: { id: courseId },
       select: { id: true, organizationId: true, schoolId: true, teacherId: true },
     });
-    if (!course) throw new NotFoundException('Curso no encontrado');
+    if (!course) throw new NotFoundException(apiError('access.courseNotFound'));
     return course;
   }
 
@@ -205,7 +208,7 @@ export class AssignmentAccessService {
     organizationId: string,
     students: Prisma.StudentWhereInput,
   ): Promise<GroupScope> {
-    if (!user?.userId) throw new ForbiddenException('Not authenticated');
+    if (!user?.userId) throw new ForbiddenException(apiError('access.notAuthenticated'));
     const role = user.role?.toUpperCase();
     const sameOrg = user.organizationId === organizationId;
     if (sameOrg && (isAdmin(user) || role === 'TEACHER')) return null;
@@ -214,10 +217,10 @@ export class AssignmentAccessService {
     let link: Prisma.StudentWhereInput | null = null;
     if (role === 'STUDENT' && sameOrg) link = { userId: user.userId };
     if (role === 'PARENT') link = { parents: { some: { userId: user.userId } } };
-    if (!link) throw new ForbiddenException(READ_DENIED);
+    if (!link) throw new ForbiddenException(apiError('work.assignmentsDenied'));
 
     const rows = await this.prisma.student.findMany({ where: { ...students, ...link }, select: { classGroupId: true } });
-    if (!rows.length) throw new ForbiddenException(READ_DENIED);
+    if (!rows.length) throw new ForbiddenException(apiError('work.assignmentsDenied'));
     return [...new Set(rows.map((r) => r.classGroupId).filter((id): id is string => !!id))];
   }
 }
@@ -233,7 +236,7 @@ function isAdmin(user: AuthUserContext): boolean {
 export function groupFilter(scope: GroupScope, requested?: string): string[] | undefined {
   if (scope === null) return requested ? [requested] : undefined;
   if (requested) {
-    if (!scope.includes(requested)) throw new ForbiddenException(READ_DENIED);
+    if (!scope.includes(requested)) throw new ForbiddenException(apiError('work.assignmentsDenied'));
     return [requested];
   }
   return scope;

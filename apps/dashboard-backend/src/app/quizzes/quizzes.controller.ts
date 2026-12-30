@@ -1,4 +1,5 @@
 import { AuthenticatedRequest, BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
+import { apiError, errorText } from '@/auth/errors';
 import {
   BadRequestException,
   Body,
@@ -21,7 +22,7 @@ import { CreateQuizInput } from './dto/create-quiz.input';
 import { UpdateQuizInput } from './dto/update-quiz.input';
 import { QuizzesService } from './quizzes.service';
 
-export const QUIZ_DENIED = 'El cuestionario no pertenece a tu organización';
+export const QUIZ_DENIED = errorText('work.quizDenied');
 export const WRITE_DENIED = 'Solo puedes gestionar los cuestionarios de tus propios cursos';
 export const TEACHER_MISMATCH = 'El docente no pertenece a la organización del curso';
 
@@ -53,7 +54,7 @@ export class QuizzesController {
   @ApiOperation({ summary: 'List quizzes for organization' })
   findAll(@Req() req: AuthenticatedRequest, @Query('organizationId') organizationId?: string) {
     const own = requireOrganization(req.user);
-    if (organizationId && organizationId !== own) throw new ForbiddenException(QUIZ_DENIED);
+    if (organizationId && organizationId !== own) throw new ForbiddenException(apiError('work.quizDenied'));
     return this.quizzesService.findAll(own);
   }
 
@@ -61,7 +62,8 @@ export class QuizzesController {
   @ApiOperation({ summary: 'Get quiz by id' })
   async findOne(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     const quiz = await this.ref(id);
-    if (quiz.organizationId !== requireOrganization(req.user)) throw new ForbiddenException(QUIZ_DENIED);
+    if (quiz.organizationId !== requireOrganization(req.user))
+      throw new ForbiddenException(apiError('work.quizDenied'));
     const full = await this.quizzesService.findOne(quiz.id);
     // Only the course's teacher and admins see which options are correct.
     const canManage = await assertCourseStaff(this.prisma, req.user, quiz.courseId, WRITE_DENIED).then(
@@ -78,7 +80,7 @@ export class QuizzesController {
     const quiz = await this.ref(updateQuizInput.id);
     const course = await assertCourseStaff(this.prisma, req.user, quiz.courseId, WRITE_DENIED);
     if (updateQuizInput.organizationId && updateQuizInput.organizationId !== quiz.organizationId) {
-      throw new ForbiddenException(QUIZ_DENIED);
+      throw new ForbiddenException(apiError('work.quizDenied'));
     }
     if (updateQuizInput.courseId && updateQuizInput.courseId !== quiz.courseId) {
       // Moving it needs the same rights on the new course.
@@ -102,7 +104,7 @@ export class QuizzesController {
       where: { id },
       select: { id: true, organizationId: true, courseId: true },
     });
-    if (!quiz) throw new NotFoundException('Cuestionario no encontrado');
+    if (!quiz) throw new NotFoundException(apiError('work.quizNotFound'));
     return quiz;
   }
 

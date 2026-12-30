@@ -1,11 +1,17 @@
 import { Component, computed, input, output, signal, inject } from '@angular/core';
 import { Button, Icon, UiIconName, Formats } from '#/ui';
 import { fileSize } from '../core/formatting';
+import { I18n } from '../core/i18n/i18n';
+import { ASSIGNMENTS_TEXTS } from './i18n/assignments.texts';
 
 export type UploadedFile = {
   file: File;
   preview?: string;
 };
+
+type Refusal = { key: 'dropzone.tooBig' | 'dropzone.badType'; names: string; maxBytes?: number };
+
+const namesOf = (files: File[]) => files.map((f) => f.name).join(', ');
 
 @Component({
   selector: 'app-assignment-dropzone',
@@ -24,10 +30,10 @@ export type UploadedFile = {
       @if (files().length === 0) {
         <div class="flex flex-col items-center gap-2">
           <ui-icon name="cloud-upload" class="text-4xl text-ink-subtle" />
-          <p class="text-ink-muted">Arrastra y suelta archivos aquí o</p>
+          <p class="text-ink-muted">{{ t('dropzone.drop') }}</p>
           <button uiButton variant="primary" size="sm" type="button" (click)="fileInput.click()">
             <ui-icon name="paperclip" class="text-lg" />
-            Seleccionar archivo
+            {{ t('dropzone.choose') }}
           </button>
           <input
             #fileInput
@@ -38,7 +44,7 @@ export type UploadedFile = {
             (change)="onFileSelect($event)"
           />
           @if (maxSize()) {
-            <p class="text-xs text-ink-subtle mt-1">Tamaño máximo: {{ formatBytes(maxSize()!) }}</p>
+            <p class="text-xs text-ink-subtle mt-1">{{ t('dropzone.maxSize', { size: formatBytes(maxSize()!) }) }}</p>
           }
         </div>
       } @else {
@@ -67,7 +73,15 @@ export type UploadedFile = {
                   </p>
                 </div>
               </div>
-              <button uiButton variant="ghost" size="sm" iconOnly type="button" (click)="removeFile(uploadedFile)">
+              <button
+                uiButton
+                variant="ghost"
+                size="sm"
+                iconOnly
+                type="button"
+                (click)="removeFile(uploadedFile)"
+                [attr.aria-label]="t('dropzone.remove', { file: uploadedFile.file.name })"
+              >
                 <ui-icon name="x" />
               </button>
             </div>
@@ -75,7 +89,7 @@ export type UploadedFile = {
           @if (multiple()) {
             <button uiButton variant="secondary" size="sm" type="button" (click)="moreFilesInput.click()">
               <ui-icon name="plus" class="text-lg" />
-              Agregar más archivos
+              {{ t('dropzone.addMore') }}
             </button>
             <input
               #moreFilesInput
@@ -89,13 +103,14 @@ export type UploadedFile = {
         </div>
       }
     </div>
-    @if (error()) {
-      <p class="text-error text-sm mt-2">{{ error() }}</p>
+    @if (errorText(); as message) {
+      <p class="text-error text-sm mt-2">{{ message }}</p>
     }
   `,
 })
 export default class AssignmentDropzone {
   protected readonly formats = inject(Formats);
+  protected readonly t = inject(I18n).area(ASSIGNMENTS_TEXTS);
   accept = input<string>('');
   multiple = input<boolean>(false);
   maxSize = input<number | null>(null); // in bytes
@@ -105,7 +120,12 @@ export default class AssignmentDropzone {
 
   files = signal<UploadedFile[]>([]);
   isDragOver = signal(false);
-  error = signal<string | null>(null);
+  /** What was refused, kept as data so that it is written in the language on screen. */
+  error = signal<Refusal | null>(null);
+  protected readonly errorText = computed(() => {
+    const refusal = this.error();
+    return refusal && this.describe(refusal);
+  });
 
   currentFile = computed(() => this.files()[0]?.file ?? null);
 
@@ -148,9 +168,7 @@ export default class AssignmentDropzone {
     if (maxSizeBytes) {
       const oversizedFiles = newFiles.filter((f) => f.size > maxSizeBytes);
       if (oversizedFiles.length > 0) {
-        const errorMsg = `Archivo demasiado grande: ${oversizedFiles.map((f) => f.name).join(', ')}. Máximo permitido: ${this.formatBytes(maxSizeBytes)}`;
-        this.error.set(errorMsg);
-        this.fileError.emit(errorMsg);
+        this.refuse({ key: 'dropzone.tooBig', names: namesOf(oversizedFiles), maxBytes: maxSizeBytes });
         return;
       }
     }
@@ -171,9 +189,7 @@ export default class AssignmentDropzone {
         });
       });
       if (invalidFiles.length > 0) {
-        const errorMsg = `Tipo de archivo no permitido: ${invalidFiles.map((f) => f.name).join(', ')}`;
-        this.error.set(errorMsg);
-        this.fileError.emit(errorMsg);
+        this.refuse({ key: 'dropzone.badType', names: namesOf(invalidFiles) });
         return;
       }
     }
@@ -187,6 +203,15 @@ export default class AssignmentDropzone {
     }
 
     this.filesChange.emit(this.files());
+  }
+
+  private refuse(refusal: Refusal) {
+    this.error.set(refusal);
+    this.fileError.emit(this.describe(refusal));
+  }
+
+  private describe({ key, names, maxBytes }: Refusal): string {
+    return this.t(key, maxBytes === undefined ? { names } : { names, size: this.formatBytes(maxBytes) });
   }
 
   removeFile(uploadedFile: UploadedFile) {

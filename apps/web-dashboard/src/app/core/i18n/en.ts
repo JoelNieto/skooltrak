@@ -174,7 +174,6 @@ export const en: Translation = {
     reportedConversations: 'Reported conversations',
     studentSection: 'Student',
     schedule: 'Schedule',
-    submissions: 'Submissions',
     attendance: 'Attendance',
     parentsSection: 'Parents',
     portal: 'Portal',
@@ -188,6 +187,7 @@ export const en: Translation = {
     finance: 'Finance',
     accountsAndCharges: 'Accounts and charges',
     notifications: 'Notifications',
+    quizzes: 'Quizzes',
   },
   sidebar: {
     switchSchool: 'Switch school',

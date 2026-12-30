@@ -217,9 +217,14 @@ const ALERT_ICONS: Record<AlertKind, UiIconName> = {
         <div class="mt-6 flex flex-wrap gap-6">
           <section uiCard bleed class="min-w-0 flex-[999_1_560px]" aria-labelledby="work-title">
             <div uiCardBody>
-              <div class="flex items-center justify-between">
-                <h2 id="work-title" class="text-base font-semibold text-ink-strong">{{ t('home.upcoming') }}</h2>
-                <a routerLink="/parent/progress" class="link link-primary text-sm" (click)="rememberSelection()"
+              <div class="flex items-center justify-between gap-3">
+                <h2 id="work-title" class="min-w-0 text-base font-semibold text-ink-strong">
+                  {{ t('home.upcoming') }}
+                </h2>
+                <a
+                  routerLink="/parent/progress"
+                  class="link link-primary shrink-0 text-sm"
+                  (click)="rememberSelection()"
                   >{{ t('home.viewProgress') }}</a
                 >
               </div>

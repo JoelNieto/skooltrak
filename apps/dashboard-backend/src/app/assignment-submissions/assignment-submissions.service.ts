@@ -1,3 +1,4 @@
+import { apiError } from '@/auth/errors';
 import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Prisma } from '@generated/prisma';
@@ -5,6 +6,7 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
   Scope,
 } from '@nestjs/common';
@@ -33,6 +35,8 @@ export class AssignmentSubmissionsService {
     student: true,
     file: true,
   };
+
+  private readonly logger = new Logger(AssignmentSubmissionsService.name);
 
   private storageClient?: { client: S3Client; bucket: string };
 
@@ -68,7 +72,7 @@ export class AssignmentSubmissionsService {
   async createUploadUrl(input: CreateSubmissionUploadInput) {
     const { userId, organizationId } = this.getUserContext();
     if (!organizationId) {
-      throw new ForbiddenException('Organization context is required.');
+      throw new ForbiddenException(apiError('access.organizationRequired'));
     }
 
     const student = await this.prisma.student.findFirst({
@@ -77,7 +81,7 @@ export class AssignmentSubmissionsService {
     });
 
     if (!student) {
-      throw new ForbiddenException('Only students can upload submissions.');
+      throw new ForbiddenException(apiError('work.handInStudentsOnly'));
     }
 
     const assignment = await this.prisma.assignment.findFirst({
@@ -90,11 +94,11 @@ export class AssignmentSubmissionsService {
     });
 
     if (!assignment) {
-      throw new NotFoundException('Assignment not found or does not require submission.');
+      throw new NotFoundException(apiError('work.notHandedInOnline'));
     }
 
     if (assignment.course.enrollments.length === 0) {
-      throw new ForbiddenException('You are not enrolled in this course.');
+      throw new ForbiddenException(apiError('work.notEnrolled'));
     }
 
     const storageKey = this.buildStorageKey(input.assignmentId, student.id, input.fileName);
@@ -113,7 +117,7 @@ export class AssignmentSubmissionsService {
   async createSubmission(input: CreateAssignmentSubmissionInput) {
     const { userId, organizationId } = this.getUserContext();
     if (!organizationId) {
-      throw new ForbiddenException('Organization context is required.');
+      throw new ForbiddenException(apiError('access.organizationRequired'));
     }
 
     const student = await this.prisma.student.findFirst({
@@ -122,7 +126,7 @@ export class AssignmentSubmissionsService {
     });
 
     if (!student) {
-      throw new ForbiddenException('Only students can submit assignments.');
+      throw new ForbiddenException(apiError('work.handInStudentsOnly'));
     }
 
     const assignment = await this.prisma.assignment.findFirst({
@@ -135,11 +139,11 @@ export class AssignmentSubmissionsService {
     });
 
     if (!assignment) {
-      throw new NotFoundException('Assignment not found or does not require submission.');
+      throw new NotFoundException(apiError('work.notHandedInOnline'));
     }
 
     if (assignment.course.enrollments.length === 0) {
-      throw new ForbiddenException('You are not enrolled in this course.');
+      throw new ForbiddenException(apiError('work.notEnrolled'));
     }
 
     // Check if student already has a submission, if so, delete it first
@@ -194,7 +198,7 @@ export class AssignmentSubmissionsService {
   async getMySubmission(assignmentId: string) {
     const { userId, organizationId } = this.getUserContext();
     if (!organizationId) {
-      throw new ForbiddenException('Organization context is required.');
+      throw new ForbiddenException(apiError('access.organizationRequired'));
     }
 
     const student = await this.prisma.student.findFirst({
@@ -220,7 +224,7 @@ export class AssignmentSubmissionsService {
   async getSubmissionsByAssignment(assignmentId: string) {
     const { userId, organizationId } = this.getUserContext();
     if (!organizationId) {
-      throw new ForbiddenException('Organization context is required.');
+      throw new ForbiddenException(apiError('access.organizationRequired'));
     }
 
     // Verify user is a teacher or admin
@@ -235,7 +239,7 @@ export class AssignmentSubmissionsService {
       user?.role?.name === 'TEACHER';
 
     if (!isTeacherOrAdmin) {
-      throw new ForbiddenException('Only teachers and admins can view all submissions.');
+      throw new ForbiddenException(apiError('work.submissionsStaffOnly'));
     }
 
     // Verify assignment exists and user has access
@@ -248,7 +252,7 @@ export class AssignmentSubmissionsService {
     });
 
     if (!assignment) {
-      throw new NotFoundException('Assignment not found.');
+      throw new NotFoundException(apiError('work.assignmentNotFound'));
     }
 
     // Get all submissions for this assignment
@@ -263,7 +267,7 @@ export class AssignmentSubmissionsService {
   async getStudentsForAssignment(assignmentId: string) {
     const { userId, organizationId } = this.getUserContext();
     if (!organizationId) {
-      throw new ForbiddenException('Organization context is required.');
+      throw new ForbiddenException(apiError('access.organizationRequired'));
     }
 
     // First, get the assignment and verify it exists
@@ -276,7 +280,7 @@ export class AssignmentSubmissionsService {
     });
 
     if (!assignment) {
-      throw new NotFoundException('Assignment not found.');
+      throw new NotFoundException(apiError('work.assignmentNotFound'));
     }
 
     // Get students for the course
@@ -308,7 +312,7 @@ export class AssignmentSubmissionsService {
   async deleteSubmission(submissionId: string) {
     const { userId, organizationId } = this.getUserContext();
     if (!organizationId) {
-      throw new ForbiddenException('Organization context is required.');
+      throw new ForbiddenException(apiError('access.organizationRequired'));
     }
 
     const student = await this.prisma.student.findFirst({
@@ -317,7 +321,7 @@ export class AssignmentSubmissionsService {
     });
 
     if (!student) {
-      throw new ForbiddenException('Only students can delete their submissions.');
+      throw new ForbiddenException(apiError('work.deleteStudentsOnly'));
     }
 
     const submission = await this.prisma.assignmentSubmission.findFirst({
@@ -329,7 +333,7 @@ export class AssignmentSubmissionsService {
     });
 
     if (!submission) {
-      throw new NotFoundException('Submission not found or you do not have access.');
+      throw new NotFoundException(apiError('family.submissionNotFound'));
     }
 
     // Delete submission and file
@@ -348,7 +352,7 @@ export class AssignmentSubmissionsService {
   async createDownloadUrl(fileId: string) {
     const { userId, organizationId } = this.getUserContext();
     if (!organizationId) {
-      throw new ForbiddenException('Organization context is required.');
+      throw new ForbiddenException(apiError('access.organizationRequired'));
     }
 
     const file = await this.prisma.file.findFirst({
@@ -356,7 +360,7 @@ export class AssignmentSubmissionsService {
     });
 
     if (!file) {
-      throw new NotFoundException('File not found.');
+      throw new NotFoundException(apiError('work.fileNotFound'));
     }
 
     // Verify access - either the owner, or a teacher/admin
@@ -372,7 +376,7 @@ export class AssignmentSubmissionsService {
       user?.role?.name === 'TEACHER';
 
     if (!isOwner && !isTeacherOrAdmin) {
-      throw new ForbiddenException('You do not have access to this file.');
+      throw new ForbiddenException(apiError('work.fileDenied'));
     }
 
     const safeFileName = file.name.replace(/"/g, '');
@@ -395,7 +399,7 @@ export class AssignmentSubmissionsService {
   async setReviewed(submissionId: string, reviewed: boolean) {
     const { userId, organizationId, role } = this.getUserContext();
     if (!organizationId) {
-      throw new ForbiddenException('Organization context is required.');
+      throw new ForbiddenException(apiError('access.organizationRequired'));
     }
 
     const submission = await this.prisma.assignmentSubmission.findFirst({
@@ -403,12 +407,12 @@ export class AssignmentSubmissionsService {
       select: { id: true, assignment: { select: { course: { select: { teacher: { select: { userId: true } } } } } } },
     });
     if (!submission) {
-      throw new NotFoundException('Entrega no encontrada');
+      throw new NotFoundException(apiError('family.submissionNotFound'));
     }
 
     const isAdmin = ADMIN_ROLES.includes((role ?? '').toUpperCase());
     if (!isAdmin && submission.assignment.course.teacher?.userId !== userId) {
-      throw new ForbiddenException('Solo el docente del curso puede revisar esta entrega');
+      throw new ForbiddenException(apiError('work.reviewTeacherOnly'));
     }
 
     return this.prisma.assignmentSubmission.update({
@@ -427,7 +431,8 @@ export class AssignmentSubmissionsService {
   private getRequiredConfig(key: string) {
     const value = this.config.get<string>(key);
     if (!value) {
-      throw new ForbiddenException(`Missing configuration: ${key}`);
+      this.logger.error(`Missing configuration: ${key}`);
+      throw new ForbiddenException(apiError('work.uploadsUnavailable'));
     }
     return value;
   }

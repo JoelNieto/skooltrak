@@ -30,6 +30,8 @@ import { map, of } from 'rxjs';
 import Auth from '../auth/auth';
 import Store from '../core/store';
 import { KEY_PATTERN } from './assignment-key';
+import { I18n } from '../core/i18n/i18n';
+import { ASSIGNMENTS_TEXTS } from './i18n/assignments.texts';
 
 @Pipe({ name: 'stripHtml', standalone: true })
 export class StripHtmlPipe implements PipeTransform {
@@ -66,10 +68,10 @@ export class StripHtmlPipe implements PipeTransform {
     UiTableToolbar,
   ],
 
-  template: `<ui-breadcrumbs [items]="[{ label: 'Inicio', link: '/' }, { label: 'Asignaciones' }]" />
-    <h1 class="mb-4 text-2xl font-semibold">Asignaciones</h1>
+  template: `<ui-breadcrumbs [items]="[{ label: t('home'), link: '/' }, { label: t('title') }]" />
+    <h1 class="mb-4 text-2xl font-semibold">{{ t('title') }}</h1>
     <ui-table-panel>
-      <ui-table-toolbar label="Filtrar asignaciones">
+      <ui-table-toolbar [label]="t('list.filter')">
         <div class="flex items-center gap-1">
           <button
             uiButton
@@ -77,7 +79,7 @@ export class StripHtmlPipe implements PipeTransform {
             size="sm"
             iconOnly
             type="button"
-            aria-label="Semana anterior"
+            [attr.aria-label]="t('list.previousWeek')"
             (click)="previousWeek()"
           >
             <ui-icon name="chevron-left" />
@@ -91,36 +93,36 @@ export class StripHtmlPipe implements PipeTransform {
             size="sm"
             iconOnly
             type="button"
-            aria-label="Semana siguiente"
+            [attr.aria-label]="t('list.nextWeek')"
             (click)="nextWeek()"
           >
             <ui-icon name="chevron-right" />
           </button>
           <button uiButton size="sm" type="button" (click)="today()">
-            <ui-icon name="calendar-check" class="text-base" /> Hoy
+            <ui-icon name="calendar-check" class="text-base" /> {{ t('list.today') }}
           </button>
         </div>
-        <ui-table-search [query]="query" placeholder="Buscar por título, clave, curso o profesor" />
-        <ui-table-count [total]="view.total()" one="asignación" other="asignaciones" />
+        <ui-table-search [query]="query" [placeholder]="t('list.search')" />
+        <ui-table-count [total]="view.total()" [one]="t('list.one')" [other]="t('list.many')" />
       </ui-table-toolbar>
       @if (outsideWeekKey(); as key) {
         <div uiAlert tone="info" class="mx-4 mb-3" data-testid="key-outside-week">
           <ui-icon name="calendar-x" />
-          <span>{{ key }} no está en esta semana</span>
-          <a uiButton variant="ghost" size="sm" [routerLink]="['/assignments', key]">Abrir {{ key }}</a>
+          <span>{{ t('list.notThisWeek', { key }) }}</span>
+          <a uiButton variant="ghost" size="sm" [routerLink]="['/assignments', key]">{{ t('list.open', { key }) }}</a>
         </div>
       }
       <table uiTable [(sort)]="query.sort" [attr.aria-busy]="assignmentDatesResource.isLoading()">
         <thead>
           <tr>
-            <th uiSortHeader="title">Título</th>
-            <th>Detalles</th>
-            <th uiSortHeader="date">Fecha de entrega</th>
+            <th uiSortHeader="title">{{ t('list.name') }}</th>
+            <th>{{ t('list.details') }}</th>
+            <th uiSortHeader="date">{{ t('list.dueDate') }}</th>
             @if (!isStudent()) {
-              <th uiSortHeader="classGroup">Grupo</th>
+              <th uiSortHeader="classGroup">{{ t('list.group') }}</th>
             }
-            <th uiSortHeader="course">Curso</th>
-            <th uiSortHeader="teacher">Profesor</th>
+            <th uiSortHeader="course">{{ t('list.course') }}</th>
+            <th uiSortHeader="teacher">{{ t('list.teacher') }}</th>
           </tr>
         </thead>
         @switch (assignmentsList.phase()) {
@@ -167,8 +169,8 @@ export class StripHtmlPipe implements PipeTransform {
                     uiTableEmpty
                     [columns]="columns()"
                     icon="calendar-x"
-                    title="No hay asignaciones esta semana"
-                    description="Usa las flechas para ver otras semanas."
+                    [title]="t('list.empty')"
+                    [description]="t('list.emptyText')"
                   ></tr>
                 }
               }
@@ -183,6 +185,7 @@ export default class Assignments {
   private store = inject(Store);
   private http = inject(HttpClient);
   private auth = inject(Auth);
+  protected readonly t = inject(I18n).area(ASSIGNMENTS_TEXTS);
 
   public isStudent = this.auth.isStudent;
   /** Students don't see the group column. */

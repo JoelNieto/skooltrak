@@ -80,6 +80,7 @@ A student's courses, schedule and school announcements were done in S09.
 - An assignment or a quiz that can't be loaded says why. It showed a technical text in English.
 - When a submission can't be deleted or downloaded, or a quiz can't be deleted, the reason shows too. The quiz showed a technical text in English.
 - The API's refusals about hand-ins, which existed only in English, are in Spanish.
+- A quiz shows its description and questions. The page stopped after the title when the quiz came without its course.
 - "Quizzes" instead of "Quizes", on the list and on a quiz. The quiz form keeps its own until S16.
 - The buttons to download, delete and remove a file have names for screen readers.
 - Tab titles name the screen.

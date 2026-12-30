@@ -129,6 +129,25 @@ describe('Quiz', () => {
     inEnglish();
   });
 
+  // `GET /api/v1/quizzes/:id` sends neither the course nor the teacher.
+  const { course: _course, teacher: _teacher, ...sent } = quiz;
+  const forStudent = {
+    ...sent,
+    questions: sent.questions.map((q) => ({ ...q, options: q.options.map(({ id, option }) => ({ id, option })) })),
+  };
+
+  it.each(['es', 'en'])('draws a quiz without its course, in %s @FR-LOC-001.7', async (language) => {
+    if (language === 'en') await speakEnglish();
+    await render(forStudent);
+
+    const [description, count, type] =
+      language === 'en'
+        ? ['Description', 'Questions (5)', 'Single choice']
+        : ['Descripción', 'Preguntas (5)', 'Elección simple'];
+    shows(description, 'Repaso', count, type, '¿Cuánto es 0?', '¿Cuánto es 4?', 'Uno');
+    expect(text()).not.toContain('Mate 7');
+  });
+
   it('writes one second in the singular', async () => {
     await speakEnglish();
     await render({ ...quiz, questions: [{ ...quiz.questions[0], timeLimit: 1 }] });

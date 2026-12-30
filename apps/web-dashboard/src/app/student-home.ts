@@ -242,9 +242,9 @@ const BAND_BADGE: Record<GradeBand, BadgeTone> = { EXCELLENT: 'success', PASSING
     <div class="mt-6 flex flex-wrap gap-6">
       <section uiCard bleed class="min-w-0 flex-[999_1_560px]" aria-labelledby="work-title">
         <div uiCardBody>
-          <div class="flex items-center justify-between">
-            <h2 id="work-title" class="text-base font-semibold text-ink-strong">{{ t('home.upcoming') }}</h2>
-            <a routerLink="/assignments" class="link link-primary text-sm">{{ t('home.viewAll') }}</a>
+          <div class="flex items-center justify-between gap-3">
+            <h2 id="work-title" class="min-w-0 text-base font-semibold text-ink-strong">{{ t('home.upcoming') }}</h2>
+            <a routerLink="/assignments" class="link link-primary shrink-0 text-sm">{{ t('home.viewAll') }}</a>
           </div>
           @if (work.isLoading()) {
             <div class="flex justify-center py-8"><span uiSpinner></span></div>

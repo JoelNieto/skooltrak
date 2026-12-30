@@ -29,7 +29,7 @@ type QuizDetail = {
   id: string;
   title: string;
   details: string;
-  course: { id: string; name: string };
+  course?: { id: string; name: string } | null;
   teacher?: { firstName?: string; fatherName?: string } | null;
   questions: Array<{
     id: string;
@@ -71,9 +71,11 @@ type QuizDetail = {
             <div class="flex justify-between items-start">
               <div>
                 <h1 class="text-xl font-semibold mb-2">{{ quiz.title }}</h1>
-                <a uiBadge tone="action" [routerLink]="['/courses', quiz.course.id]">
-                  {{ quiz.course.name }}
-                </a>
+                @if (quiz.course) {
+                  <a uiBadge tone="action" [routerLink]="['/courses', quiz.course.id]">
+                    {{ quiz.course.name }}
+                  </a>
+                }
                 @if (quiz.teacher) {
                   <p class="mt-2 flex items-center gap-2 text-sm text-ink-muted">
                     <ui-icon name="user" class="text-lg" />

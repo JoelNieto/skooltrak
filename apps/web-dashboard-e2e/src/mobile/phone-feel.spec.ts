@@ -234,3 +234,13 @@ test('a list fades in, and a reload dims the screen but keeps the list @FR-MOB-0
   await expect(first).toBeVisible();
   await expect(content).not.toHaveAttribute('aria-busy', /.*/, { timeout: 10_000 });
 });
+
+test('the page stretches past its ends with the phone’s own effect, except behind the Más grid @FR-MOB-001.22', async ({ page }) => {
+  await signIn(page, personas.parent.email);
+  await expect(page).toHaveURL(/\/home$/);
+  const overscroll = () => page.evaluate(() => [document.documentElement, document.body].map((el) => getComputedStyle(el).overscrollBehaviorY));
+  expect(await overscroll()).toEqual(['auto', 'auto']);
+
+  await openMore(page);
+  expect((await overscroll())[0]).toBe('none');
+});

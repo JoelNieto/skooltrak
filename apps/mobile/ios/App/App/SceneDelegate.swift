@@ -24,10 +24,24 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 }
 
 /// MOB-001-S07: the app's screen, with the plugin that turns iOS's swipe back on and off.
+/// MOB-001-S13, FR-MOB-001.22: the page has iOS's rubber band (Capacitor turns it off), over the
+/// page's own background colour, so no white or black shows behind it while it stretches.
 /// Kept in this file so the Xcode project doesn't need a new file reference.
 class AppViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(SwipeBackPlugin())
+
+        webView?.scrollView.bounces = true
+        webView?.backgroundColor = Self.pageBackground
+        webView?.scrollView.backgroundColor = Self.pageBackground
+    }
+
+    /// The web page's background, `--ui-surface-0` (`libs/ui/src/styles/theme.css`): `--ui-p-paper`
+    /// (#f4f6fb) in light, `--ui-p-night` (#0b1530) in dark. Keep in step with those.
+    private static let pageBackground = UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 11 / 255, green: 21 / 255, blue: 48 / 255, alpha: 1)
+            : UIColor(red: 244 / 255, green: 246 / 255, blue: 251 / 255, alpha: 1)
     }
 }
 

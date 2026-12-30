@@ -5,7 +5,7 @@
 | **Status** | In build |
 | **Context** | MOB — Mobile app (see [capabilities](../capabilities.md#mob-mobile-app)) |
 | **Owner** | Joel |
-| **Last updated** | 2026-12-28 |
+| **Last updated** | 2026-12-30 |
 | **Related** | Technical plan: [`.kilo/plans/mobile-architecture.md`](../../../.kilo/plans/mobile-architecture.md) · [IAM](../capabilities.md#iam-identity--access) · [HOM-001](HOM-001-persona-home-dashboards.md) · [COM-003](COM-003-channels-and-direct.md) · [FIN-001](FIN-001-financing-module.md) · [MOB-002](MOB-002-notifications-and-live-updates.md) · [MOB-003](MOB-003-family-mobile-experience.md) · [MOB-004](MOB-004-deep-links.md) · `apps/mobile` |
 
 ## 1. Problem & outcome
@@ -59,6 +59,7 @@ Role and permissions are the ones already seeded (see [personas](../personas.md)
 - **FR-MOB-001.19**: Changes inside a screen settle in instead of jumping: loaded lists fade in over their placeholder, a reload dims the list until the new one arrives, a chosen child, day, period or filter eases into place, and a badge whose count goes up pops once. With *reduce motion* on, everything changes at once (a reload still dims).
 - **FR-MOB-001.20**: Opening a conversation slides the tab bar away and moves the message box down with it; going back slides it up. A sent message rises into place and the conversation scrolls smoothly to it, but only when the guardian was already at the bottom.
 - **FR-MOB-001.21**: The phone gives a light haptic tap when an action takes effect: a pull to refresh starts, a message or reply is sent (an error tap if it fails), a reading is confirmed, and a child, day or period is chosen.
+- **FR-MOB-001.22**: Scrolling past either end of a page stretches it and it springs back, with the phone's own effect: the rubber band on iOS, the system's overscroll effect on Android (a stretch on Android 12+, a glow on older versions). Nothing moves while the *Más* grid is open. *Decided 2026-12-30.*
 
 ## 4. Business rules
 - **BR-MOB-001.1**: The session credential is stored only in the operating system's secure storage (Keychain on iOS, Keystore on Android). It is never written to web storage, logs or crash reports.
@@ -146,3 +147,4 @@ Prerequisite (platform work, not a slice): build the `staging` and `dev` environ
 | [MOB-001-S10](../slices/MOB-001-S10-screens-settle.md) | What changes on a screen settles in (lists, reloads, choices, badges) | .19 | Done |
 | [MOB-001-S11](../slices/MOB-001-S11-conversations-move.md) | Conversations move smoothly (tab bar, sent messages) | .20 | Done |
 | [MOB-001-S12](../slices/MOB-001-S12-haptics.md) | A light touch back (haptics; needs a store build) | .21 · BR .13 | Done |
+| [MOB-001-S13](../slices/MOB-001-S13-rubber-band.md) | Pages stretch past their ends (rubber band; iOS needs a store build) | .22 | In review |

@@ -151,9 +151,11 @@ export default class Quizzes {
   private toast = inject(Toast);
   protected readonly t = inject(I18n).area(QUIZZES_TEXTS);
 
+  protected readonly canManage = computed(() => this.auth.hasPermission('MANAGE_QUIZZES'));
+
   public quizzesResource = httpResource<QuizListItem[]>(() => {
     const organizationId = this.store.currentOrganizationId();
-    if (!organizationId) return undefined;
+    if (!organizationId || !this.canManage()) return undefined;
     return {
       url: '/api/v1/quizzes',
       params: { organizationId },
@@ -173,8 +175,6 @@ export default class Quizzes {
       createdAt: (q) => q.createdAt,
     },
   });
-
-  protected readonly canManage = computed(() => this.auth.hasPermission('MANAGE_QUIZZES'));
 
   /** The actions in each row's menu (ui-row-actions). */
   protected rowActions(quiz: QuizListItem): UiRowAction[] {

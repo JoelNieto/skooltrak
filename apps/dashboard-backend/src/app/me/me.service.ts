@@ -19,7 +19,8 @@ export class MeService {
 
   /**
    * The schools of the caller's organization for the sidebar. Any signed-in user (parents lack
-   * VIEW_SCHOOLS), so it returns only the branding fields and the store status.
+   * VIEW_SCHOOLS), so it returns only what the web app reads from the current school: its
+   * organization, school year, timezone, branding and store status.
    */
   async mySchools(user: AuthUserContext | undefined): Promise<MeSchool[]> {
     const organizationId = user?.organizationId;
@@ -28,12 +29,17 @@ export class MeService {
       where: { organizationId },
       select: {
         id: true,
+        organizationId: true,
         name: true,
         shortName: true,
         slug: true,
         logo: true,
         city: true,
+        currentYear: true,
+        timezone: true,
         primaryColor: true,
+        secondaryColor: true,
+        tertiaryColor: true,
         storeSettings: { select: { status: true } },
       },
       // Oldest first, so the first school of an organization stays its first (the sidebar picks it).

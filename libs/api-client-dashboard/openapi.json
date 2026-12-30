@@ -17396,6 +17396,9 @@
           "id": {
             "type": "string"
           },
+          "organizationId": {
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
@@ -17418,7 +17421,21 @@
             "type": "string",
             "nullable": true
           },
+          "currentYear": {
+            "type": "number"
+          },
+          "timezone": {
+            "type": "string"
+          },
           "primaryColor": {
+            "type": "string",
+            "nullable": true
+          },
+          "secondaryColor": {
+            "type": "string",
+            "nullable": true
+          },
+          "tertiaryColor": {
             "type": "string",
             "nullable": true
           },
@@ -17434,13 +17451,18 @@
         },
         "required": [
           "id",
+          "organizationId",
           "name",
           "shortName",
           "slug",
           "logo",
           "logoUrl",
           "city",
+          "currentYear",
+          "timezone",
           "primaryColor",
+          "secondaryColor",
+          "tertiaryColor",
           "storeStatus"
         ]
       },

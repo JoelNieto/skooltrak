@@ -125,6 +125,21 @@ async function seedFixtures(databaseUrl: string) {
       data: { id: randomUUID(), accountId: invited.id, providerId: 'credential', userId: invited.id, password: '' },
     });
 
+    // The setup wizard: as sign-up leaves an account, so it can sign in and create its school.
+    const { founder } = data.setupWizard;
+    const founderUser = await prisma.user.create({
+      data: {
+        ...founder,
+        name: `${founder.firstName} ${founder.lastName}`,
+        password: passwordHash,
+        emailVerified: true,
+        onboardingStep: 'choose-path',
+      },
+    });
+    await prisma.account.create({
+      data: { id: randomUUID(), accountId: founderUser.id, providerId: 'credential', userId: founderUser.id, password: passwordHash },
+    });
+
     // LOC-001-S07: the recipients of `src/auth/email-language.spec.ts`, away from the other specs' counts.
     const emails = data.accountEmails;
     const spanishSchool = await prisma.organization.create({

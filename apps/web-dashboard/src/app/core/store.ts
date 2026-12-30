@@ -1,31 +1,19 @@
+import type { MeSchool } from '@/api-client-dashboard';
 import { SchoolContext, type StoreStatus } from '#/shared';
 import { computed, effect, inject, Service, signal, untracked } from '@angular/core';
-import { Prisma } from '@generated/prisma';
 import Auth from '../auth/auth';
 
 export type { StoreStatus };
 
-type BaseSchool = Prisma.SchoolGetPayload<{ include: undefined }>;
+/** Fields a school may lack until the list from `GET /me/schools` loads (the onboarding pages set it first). */
+type ListedOnly = 'logoUrl' | 'storeStatus' | 'timezone';
 
-export type CurrentSchool = Omit<
-  BaseSchool,
-  'primaryColor' | 'secondaryColor' | 'tertiaryColor' | 'schoolYearStartMonth' | 'timezone' | 'gradeGraceDays'
-> & {
-  /** May be missing from some client-constructed objects until synced from API */
-  slug?: string | null;
-  /** STO-001: the school's store status; absent until the school list loads (read as OFF). */
-  storeStatus?: StoreStatus;
-  logoUrl?: string | null;
-  primaryColor?: string | null;
-  secondaryColor?: string | null;
-  tertiaryColor?: string | null;
-  /** Month (1-12) the academic year starts; defaults to 3 (March) when absent */
-  schoolYearStartMonth?: number;
-  /** IANA timezone; the API defaults it to America/Panama */
-  timezone?: string;
-  /** ASM-002 BR .1: days after a period ends that teachers may still grade; defaults to 5 */
-  gradeGraceDays?: number;
-};
+/** Only what `GET /me/schools` and the onboarding pages give: read another field only after the API sends it. */
+export type CurrentSchool = Omit<MeSchool, ListedOnly> &
+  Partial<Pick<MeSchool, ListedOnly>> & {
+    /** Only the onboarding pages give it; `/me/schools` does not. */
+    currencyCode?: string;
+  };
 
 @Service()
 export default class Store {

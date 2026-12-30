@@ -73,27 +73,27 @@ import { apiErrorMessage } from '../../core/api-error-message';
           <div class="flex gap-3 pt-4">
             <button
               uiButton
-              [loading]="saving() && addAnother"
+              [loading]="saving() && addAnother()"
               type="submit"
               class="flex-1"
               [disabled]="saving()"
-              (click)="addAnother = true"
+              (click)="addAnother.set(true)"
             >
-              @if (!(saving() && addAnother)) {
+              @if (!(saving() && addAnother())) {
                 <ui-icon name="plus" class="text-xl" />
               }
               Agregar otro
             </button>
             <button
               uiButton
-              [loading]="saving() && !addAnother"
+              [loading]="saving() && !addAnother()"
               variant="primary"
               type="submit"
               class="flex-1"
               [disabled]="saving()"
-              (click)="addAnother = false"
+              (click)="addAnother.set(false)"
             >
-              @if (saving() && !addAnother) {
+              @if (saving() && !addAnother()) {
                 Guardando...
               } @else {
                 Finalizar
@@ -142,7 +142,7 @@ export default class GroupsStep {
   public skipped = output<void>();
 
   public saving = signal(false);
-  public addAnother = false;
+  public addAnother = signal(false);
 
   // Fetch schools to get the first one if not in store
   public schools = httpResource<Array<{ id: string; name: string }>>(() => '/api/v1/schools', {
@@ -188,8 +188,7 @@ export default class GroupsStep {
     }
 
     const schoolId = this.schoolId();
-    const organizationId = this.store.currentOrganizationId();
-    if (!schoolId || !organizationId) {
+    if (!schoolId) {
       this.toasts.showError('No se encontró la escuela');
       return;
     }
@@ -202,7 +201,6 @@ export default class GroupsStep {
       .post<{ id: string; name: string }>('/api/v1/class-groups', {
         ...formValue,
         schoolId,
-        organizationId,
       })
       .subscribe({
         next: (group) => {
@@ -211,9 +209,9 @@ export default class GroupsStep {
             this.entityCreated.emit({ id: group.id, name: group.name, type: 'group' });
             this.toasts.showSuccess(`Grupo "${group.name}" creado`);
           }
-          this.form().value.set({ active: true, name: '', studyPlanId: '' });
+          this.form().reset({ active: true, name: '', studyPlanId: '' });
 
-          if (!this.addAnother) {
+          if (!this.addAnother()) {
             this.completed.emit();
           }
         },

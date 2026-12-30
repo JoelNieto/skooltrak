@@ -156,10 +156,7 @@ export class StripHtmlPipe implements PipeTransform {
                     </td>
                   }
                   <td>{{ item.assignment.course.name }}</td>
-                  <td>
-                    {{ item.assignment.teacher.firstName }}
-                    {{ item.assignment.teacher.fatherName }}
-                  </td>
+                  <td>{{ teacherName(item.assignment.teacher) ?? '-' }}</td>
                 </tr>
               } @empty {
                 @if (query.filtered()) {
@@ -186,6 +183,7 @@ export default class Assignments {
   private http = inject(HttpClient);
   private auth = inject(Auth);
   protected readonly t = inject(I18n).area(ASSIGNMENTS_TEXTS);
+  protected readonly teacherName = teacherName;
 
   public isStudent = this.auth.isStudent;
   /** Students don't see the group column. */
@@ -243,7 +241,7 @@ export default class Assignments {
               title: string;
               details: string;
               course: { name: string };
-              teacher: { firstName: string; fatherName: string };
+              teacher: { firstName: string; fatherName: string } | null;
             };
           }>
         >(`/api/v1/assignments/dates/by-school`, { params: p })
@@ -282,6 +280,6 @@ export default class Assignments {
   });
 }
 
-function teacherName(t: { firstName: string; fatherName: string }): string {
-  return `${t.firstName} ${t.fatherName}`;
+function teacherName(t: { firstName: string; fatherName: string } | null): string | undefined {
+  return t ? `${t.firstName} ${t.fatherName}` : undefined;
 }

@@ -9,6 +9,7 @@ import type { MeSchoolStoreStatus } from './meSchoolStoreStatus';
 
 export interface MeSchool {
   id: string;
+  organizationId: string;
   name: string;
   shortName: string;
   /** @nullable */
@@ -19,7 +20,13 @@ export interface MeSchool {
   logoUrl: string | null;
   /** @nullable */
   city: string | null;
+  currentYear: number;
+  timezone: string;
   /** @nullable */
   primaryColor: string | null;
+  /** @nullable */
+  secondaryColor: string | null;
+  /** @nullable */
+  tertiaryColor: string | null;
   storeStatus: MeSchoolStoreStatus;
 }

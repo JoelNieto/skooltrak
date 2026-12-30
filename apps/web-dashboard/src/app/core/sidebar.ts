@@ -22,6 +22,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { map, of } from 'rxjs';
 import Auth from '../auth/auth';
+import type { MeSchool } from '@/api-client-dashboard';
 import { CommandPalette } from './command-palette';
 import { I18n, TranslationKey } from './i18n/i18n';
 import { OwnTeacher } from './own-teacher';
@@ -29,20 +30,8 @@ import { NavPages } from './nav-pages';
 import { RailTooltip } from './rail-tooltip';
 import { isValidHex, schoolInitials, schoolRamp } from '@/shared';
 import { SidebarLayout } from './sidebar-layout';
-import Store, { CurrentSchool, StoreStatus } from './store';
+import Store, { CurrentSchool } from './store';
 import { ThemePreference, ThemeService } from './theme.service';
-
-type SidebarSchool = {
-  id: string;
-  name: string;
-  slug?: string | null;
-  shortName?: string | null;
-  city?: string | null;
-  logo?: string | null;
-  logoUrl?: string | null;
-  primaryColor?: string | null;
-  storeStatus?: StoreStatus;
-};
 
 /** Show the switcher's search box once a person belongs to more schools than this. */
 const SEARCH_THRESHOLD = 5;
@@ -77,7 +66,7 @@ const THEMES: { value: ThemePreference; label: TranslationKey; icon: UiIconName 
     }`,
 })
 export class SchoolCrest {
-  readonly school = input.required<SidebarSchool>();
+  readonly school = input.required<CurrentSchool>();
   readonly size = input<'lg' | 'md' | 'sm'>('lg');
 
   protected readonly sizeClass = computed(() => {
@@ -491,7 +480,7 @@ export class Sidebar {
     params: () => this.auth.user()?.id,
     stream: () =>
       // Parents lack VIEW_SCHOOLS, so this is the `me` endpoint: the caller's own organization, with signed logo URLs.
-      this.#http.get<SidebarSchool[]>('/api/v1/me/schools'),
+      this.#http.get<MeSchool[]>('/api/v1/me/schools'),
   });
 
   protected avatarUrl = rxResource({
@@ -510,16 +499,16 @@ export class Sidebar {
    * `value()` throws while the resource is in an error state (e.g. a 403 for roles that may not list
    * schools), so read it only once it has one.
    */
-  protected readonly schoolsList = computed((): SidebarSchool[] => {
+  protected readonly schoolsList = computed((): MeSchool[] => {
     const s = this.schools.hasValue() ? this.schools.value() : undefined;
     return Array.isArray(s) ? s : [];
   });
 
   /** The current school with its sidebar fields (logo URL, city) from the list, falling back to the store. */
-  protected readonly currentSchool = computed((): SidebarSchool | null => {
+  protected readonly currentSchool = computed((): CurrentSchool | null => {
     const current = this.store.currentSchool();
     if (!current) return null;
-    return this.schoolsList().find((s) => s.id === current.id) ?? (current as SidebarSchool);
+    return this.schoolsList().find((s) => s.id === current.id) ?? current;
   });
 
   protected readonly canSwitchSchool = computed(() => this.schoolsList().length > 1);
@@ -620,7 +609,7 @@ export class Sidebar {
     options[next].focus();
   }
 
-  protected chooseSchool(school: SidebarSchool): void {
+  protected chooseSchool(school: MeSchool): void {
     this.pickSchool(school);
     this.closeSwitcher(true);
   }
@@ -630,8 +619,8 @@ export class Sidebar {
     this.theme.setTheme(THEMES[(i + 1) % THEMES.length].value);
   }
 
-  protected pickSchool(school: SidebarSchool) {
-    this.store.currentSchool.set({ ...school, slug: school.slug ?? null } as CurrentSchool);
+  protected pickSchool(school: MeSchool) {
+    this.store.currentSchool.set(school);
   }
 
   protected logout() {

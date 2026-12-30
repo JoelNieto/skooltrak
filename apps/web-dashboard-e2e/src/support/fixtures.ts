@@ -80,6 +80,18 @@ export const data = {
     spanishGuardian: { email: 'grade.mail.es.e2e@skooltrak.test', firstName: 'Elsa', lastName: 'Correo' },
     englishGuardian: { email: 'grade.mail.en.e2e@skooltrak.test', firstName: 'Edgar', lastName: 'Correo' },
   },
+  /**
+   * The new-school setup wizard: what only `src/onboarding/setup-wizard.spec.ts` uses. An account as sign-up leaves it
+   * (no organization, no role). The spec creates its school, in an organization of its own, so no list or count of
+   * the seeded organization includes it.
+   */
+  setupWizard: {
+    founder: { email: 'founder.e2e@skooltrak.test', firstName: 'Fabio', lastName: 'Fundador' },
+    school: { name: 'Instituto Asistente Inicial', shortName: 'IAI' },
+    degree: { name: 'Primaria', shortName: 'PRI' },
+    subject: 'Historia',
+    group: 'Grupo Inicial',
+  },
   courses: {
     teacherOwn: { name: 'Matemáticas 7° E2E', code: 'MATE2E7' },
     otherTeachers: { name: 'Ciencias 8° E2E', code: 'CIEE2E8' },

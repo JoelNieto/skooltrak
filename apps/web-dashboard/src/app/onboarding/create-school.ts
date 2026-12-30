@@ -207,7 +207,7 @@ export default class CreateSchool {
           id: result.schoolId,
           name,
           slug: null,
-          organizationId: '',
+          organizationId: this.auth.user()?.organizationId ?? '',
           shortName,
           logo: '',
           currencyCode: 'USD',

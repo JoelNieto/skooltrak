@@ -85,27 +85,27 @@ import { apiErrorMessage } from '../../core/api-error-message';
           <div class="flex gap-3 pt-4">
             <button
               uiButton
-              [loading]="saving() && addAnother"
+              [loading]="saving() && addAnother()"
               type="submit"
               class="flex-1"
               [disabled]="saving()"
-              (click)="addAnother = true"
+              (click)="addAnother.set(true)"
             >
-              @if (!(saving() && addAnother)) {
+              @if (!(saving() && addAnother())) {
                 <ui-icon name="plus" class="text-xl" />
               }
               Crear y agregar otro nivel
             </button>
             <button
               uiButton
-              [loading]="saving() && !addAnother"
+              [loading]="saving() && !addAnother()"
               variant="primary"
               type="submit"
               class="flex-1"
               [disabled]="saving()"
-              (click)="addAnother = false"
+              (click)="addAnother.set(false)"
             >
-              @if (saving() && !addAnother) {
+              @if (saving() && !addAnother()) {
                 Guardando...
               } @else {
                 Crear y Continuar
@@ -154,7 +154,7 @@ export default class StudyPlansStep {
   public skipped = output<void>();
 
   public saving = signal(false);
-  public addAnother = false;
+  public addAnother = signal(false);
 
   // Fetch schools to get the first one if not in store
   public schools = httpResource<Array<{ id: string; name: string }>>(() => '/api/v1/schools', {
@@ -258,9 +258,9 @@ export default class StudyPlansStep {
           } else {
             this.toasts.showError('El nivel ya tiene esos grados');
           }
-          this.form().value.set({ degreeId: '', fromLevel: 1, toLevel: 6 });
+          this.form().reset({ degreeId: '', fromLevel: 1, toLevel: 6 });
 
-          if (!this.addAnother && created.length) {
+          if (!this.addAnother() && created.length) {
             this.completed.emit();
           }
         },

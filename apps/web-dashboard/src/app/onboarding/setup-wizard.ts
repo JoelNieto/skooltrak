@@ -152,14 +152,18 @@ export default class SetupWizard {
   }
 
   public onStepCompleted() {
-    if (this.currentStep() < this.totalSteps) {
-      this.currentStep.update((step) => step + 1);
-    }
+    this.advance();
   }
 
   public onStepSkipped() {
+    this.advance();
+  }
+
+  private advance() {
     if (this.currentStep() < this.totalSteps) {
       this.currentStep.update((step) => step + 1);
+    } else {
+      this.completeOnboarding();
     }
   }
 
@@ -172,14 +176,16 @@ export default class SetupWizard {
   }
 
   public completeOnboarding() {
+    // The last step and the footer both finish the setup; a second press must not send it again.
+    if (this.completing()) return;
     this.completing.set(true);
 
     this.http.post('/api/v1/auth/complete-onboarding', {}).subscribe({
       next: async () => {
         await this.auth.reloadUser();
-        this.completing.set(false);
         this.toasts.showSuccess('Configuración completada exitosamente');
-        this.router.navigate(['/home']);
+        await this.router.navigate(['/home']);
+        this.completing.set(false);
       },
       error: (err) => {
         this.completing.set(false);

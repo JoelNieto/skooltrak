@@ -1,4 +1,5 @@
 import type { AuthUserContext } from '@/auth';
+import { apiError, errorText } from '@/auth/errors';
 import { Prisma } from '@generated/prisma';
 import {
   BadRequestException,
@@ -20,8 +21,8 @@ import { CreateAttendanceSessionInput } from './dto/create-attendance-session.in
 import { UpdateAttendanceRecordInput } from './dto/update-attendance-record.input';
 import { fieldInvalid, requireText } from '@/auth/pick-fields';
 
-export const ATTENDANCE_DENIED = 'No tienes acceso a la asistencia de este curso';
-export const STUDENT_ATTENDANCE_DENIED = 'No puedes ver la asistencia de este estudiante';
+export const ATTENDANCE_DENIED = errorText('work.courseAttendanceDenied');
+export const STUDENT_ATTENDANCE_DENIED = errorText('work.studentAttendanceDenied');
 export const RECORDS_NOT_ENROLLED = 'Hay estudiantes que no pertenecen a este curso y grupo';
 
 const ADMIN_ROLES = new Set(['ORG_ADMIN', 'ADMIN', 'SYSADMIN']);
@@ -55,7 +56,7 @@ export class AttendanceService {
 
   private caller(): AuthUserContext {
     const user = (this.request as { user?: AuthUserContext }).user;
-    if (!user?.userId) throw new ForbiddenException(ATTENDANCE_DENIED);
+    if (!user?.userId) throw new ForbiddenException(apiError('work.courseAttendanceDenied'));
     return user;
   }
 
@@ -67,10 +68,11 @@ export class AttendanceService {
       where: { id: courseId },
       select: { organizationId: true, teacher: { select: { userId: true } } },
     });
-    if (!course || course.organizationId !== user.organizationId) throw new ForbiddenException(ATTENDANCE_DENIED);
+    if (!course || course.organizationId !== user.organizationId)
+      throw new ForbiddenException(apiError('work.courseAttendanceDenied'));
     if (ADMIN_ROLES.has(user.role?.toUpperCase() ?? '')) return course;
     if (course.teacher?.userId === user.userId) return course;
-    throw new ForbiddenException(ATTENDANCE_DENIED);
+    throw new ForbiddenException(apiError('work.courseAttendanceDenied'));
   }
 
   /**
@@ -85,7 +87,7 @@ export class AttendanceService {
       where: { id: studentId },
       select: { organizationId: true, userId: true, parents: { where: { userId: user.userId }, select: { id: true } } },
     });
-    if (!student) throw new ForbiddenException(STUDENT_ATTENDANCE_DENIED);
+    if (!student) throw new ForbiddenException(apiError('work.studentAttendanceDenied'));
     if (student.userId === user.userId || student.parents.length) return undefined;
     if (ADMIN_ROLES.has(role) && student.organizationId === user.organizationId) return undefined;
     if (role === 'TEACHER' && student.organizationId === user.organizationId) {
@@ -93,11 +95,11 @@ export class AttendanceService {
       try {
         access = await this.students.resolveAccess(studentId);
       } catch {
-        throw new ForbiddenException(STUDENT_ATTENDANCE_DENIED);
+        throw new ForbiddenException(apiError('work.studentAttendanceDenied'));
       }
       return access.homeroom ? undefined : { courseIds: access.courseIds };
     }
-    throw new ForbiddenException(STUDENT_ATTENDANCE_DENIED);
+    throw new ForbiddenException(apiError('work.studentAttendanceDenied'));
   }
 
   async create(input: CreateAttendanceSessionInput) {
@@ -113,7 +115,7 @@ export class AttendanceService {
       where: { id: input.classGroupId, organizationId },
       select: { id: true },
     });
-    if (!group) throw new ForbiddenException(ATTENDANCE_DENIED);
+    if (!group) throw new ForbiddenException(apiError('work.courseAttendanceDenied'));
     const studentIds = [...new Set(input.records.map((r) => r.studentId))];
     const enrolled = await this.prisma.student.count({
       where: { id: { in: studentIds }, classGroupId: input.classGroupId, ...enrolledIn(input.courseId) },

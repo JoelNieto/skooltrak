@@ -78,7 +78,9 @@ A student's courses, schedule and school announcements were done in S09.
 - When a hand-in is refused, the student reads the reason. It said only "Error al entregar la tarea."
 - When a part of Home, or the student's own submission, can't be loaded, it says so, with a retry button. The error didn't draw.
 - An assignment or a quiz that can't be loaded says why. It showed a technical text in English.
-- "Quizzes" instead of "Quizes".
+- When a submission can't be deleted or downloaded, or a quiz can't be deleted, the reason shows too. The quiz showed a technical text in English.
+- The API's refusals about hand-ins, which existed only in English, are in Spanish.
+- "Quizzes" instead of "Quizes", on the list and on a quiz. The quiz form keeps its own until S16.
 - The buttons to download, delete and remove a file have names for screen readers.
 - Tab titles name the screen.
 

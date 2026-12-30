@@ -7,6 +7,7 @@ import { provideI18n } from './i18n/i18n';
 import { CommunicationApi } from '../communication/communication-api';
 import { NotificationsBadge } from '../notifications/notifications-badge';
 import { NavPages } from './nav-pages';
+import { DASHBOARD_ROUTES } from '../dashboard.routes';
 import Store, { CurrentSchool } from './store';
 
 /** The *Tienda* item follows the store status held for the school (STO-001-S07 fix). */
@@ -41,5 +42,47 @@ describe('NavPages Tienda', () => {
 
     store.currentSchool.update((c) => (c ? { ...c, storeStatus: 'OPEN' } : c));
     expect(labels()).toContain('Tienda');
+  });
+});
+
+describe('the student’s menu (LOC-001-S10)', () => {
+  it('has Asignaciones, Horario and Asistencia, and no Entregas, in the sidebar and the palette', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideI18n(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: Auth,
+          useValue: {
+            user: signal({ id: 's1' }),
+            hasPermission: (p: string) => ['VIEW_ASSIGNMENTS', 'SUBMIT_ASSIGNMENTS'].includes(p),
+            isAdmin: () => false,
+            isStudent: () => true,
+            isParent: () => false,
+            isTeacher: () => false,
+          },
+        },
+        { provide: CommunicationApi, useValue: { unread: { hasValue: () => false, value: () => undefined } } },
+        { provide: NotificationsBadge, useValue: { unread: { hasValue: () => false, value: () => 0 } } },
+      ],
+    });
+    const nav = TestBed.inject(NavPages);
+    const menu = nav.sections().flatMap((s) => s.items.map((i) => i.label));
+    const palette = nav.pages().map((p) => p.label);
+
+    for (const labels of [menu, palette]) {
+      expect(labels).toEqual(expect.arrayContaining(['Asignaciones', 'Horario', 'Asistencia']));
+      expect(labels).not.toContain('Entregas');
+    }
+    expect(nav.pages().map((p) => p.link.join('/'))).not.toContain('//student/assignments');
+  });
+
+  it('redirects the old address to the assignments, which keep their own permission check', () => {
+    const children = DASHBOARD_ROUTES.flatMap((route) => route.children ?? []);
+    const old = children.find((route) => route.path === 'student/assignments');
+
+    expect(old).toEqual({ path: 'student/assignments', redirectTo: 'assignments' });
+    expect(children.find((route) => route.path === 'assignments')?.canActivate).toHaveLength(1);
   });
 });

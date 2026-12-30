@@ -16,7 +16,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { AssignmentAccessService, groupFilter, MOVE_DENIED, NOT_FOUND } from './assignment-access.service';
+import { AssignmentAccessService, groupFilter, MOVE_DENIED } from './assignment-access.service';
 import { AssignmentMentionsService } from './assignment-mentions';
 import { AssignmentsService } from './assignments.service';
 import { CreateAssignmentInput } from './dto/create-assignment.input';
@@ -136,7 +136,7 @@ export class AssignmentsController {
   async findByKey(@Req() req: AuthenticatedRequest, @Param('key') key: string, @Query('schoolId') schoolId?: string) {
     const { ref, scope } = await this.access.resolveKey(req.user, key, schoolId || undefined);
     const assignment = await this.assignmentsService.findOne(ref.id, groupFilter(scope));
-    if (!assignment) throw new NotFoundException(NOT_FOUND);
+    if (!assignment) throw new NotFoundException(apiError('work.assignmentNotFound'));
     return assignment;
   }
 

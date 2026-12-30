@@ -1,9 +1,13 @@
 import { AppDatePipe, Alert, Button, Icon, Spinner, Toast, UiIconName, Formats } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
-import { Component, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import AssignmentDropzone, { UploadedFile } from './assignment-dropzone';
 import { fileSize } from '../core/formatting';
+import { apiErrorMessage } from '../core/api-error-message';
+import { I18n } from '../core/i18n/i18n';
+import { loaded } from '../core/loaded';
+import { ASSIGNMENTS_TEXTS } from './i18n/assignments.texts';
 
 interface MySubmission {
   id: string;
@@ -20,12 +24,22 @@ interface MySubmission {
         <div class="flex items-center justify-center py-8">
           <span uiSpinner></span>
         </div>
-      } @else if (submissionResource.value(); as submission) {
+      } @else if (submissionResource.error()) {
+        <!-- Not the dropzone: they may have handed in already. -->
+        <div uiAlert tone="danger" role="alert">
+          <span>{{ t('submission.loadFailed') }}</span>
+          <button uiButton variant="ghost" size="sm" type="button" (click)="submissionResource.reload()">
+            {{ t('retry') }}
+          </button>
+        </div>
+      } @else if (submission(); as submission) {
         <div uiAlert tone="success">
           <ui-icon name="circle-check" />
           <div>
-            <h3 class="font-bold">Entrega completada</h3>
-            <p class="text-sm">Entregaste el {{ submission.submittedAt | appDate: 'dateTime' }}</p>
+            <h3 class="font-bold">{{ t('submission.done') }}</h3>
+            <p class="text-sm">
+              {{ t('submission.submittedOn', { date: (submission.submittedAt | appDate: 'dateTime') }) }}
+            </p>
           </div>
         </div>
         <div class="flex items-center justify-between p-4 bg-surface-0 rounded-lg">
@@ -45,6 +59,7 @@ interface MySubmission {
               variant="ghost"
               size="sm"
               (click)="downloadFile(submission.file.id)"
+              [attr.aria-label]="t('submission.download', { file: submission.file.name })"
               [disabled]="isDownloading()"
             >
               @if (!isDownloading()) {
@@ -58,6 +73,7 @@ interface MySubmission {
               size="sm"
               class="text-error"
               (click)="deleteSubmission(submission.id)"
+              [attr.aria-label]="t('submission.delete', { file: submission.file.name })"
               [disabled]="isDeleting()"
             >
               @if (!isDeleting()) {
@@ -66,7 +82,7 @@ interface MySubmission {
             </button>
           </div>
         </div>
-        <p class="text-sm text-ink-muted">¿Deseas reemplazar tu entrega? Elimina el archivo actual y sube uno nuevo.</p>
+        <p class="text-sm text-ink-muted">{{ t('submission.replace') }}</p>
       } @else {
         <app-assignment-dropzone [maxSize]="maxFileSize" (filesChange)="onFilesChange($event)" />
         @if (selectedFiles().length > 0) {
@@ -79,10 +95,10 @@ interface MySubmission {
             [disabled]="isUploading()"
           >
             @if (isUploading()) {
-              Subiendo...
+              {{ t('submission.uploading') }}
             } @else {
               <ui-icon name="upload" />
-              Entregar tarea
+              {{ t('submission.handIn') }}
             }
           </button>
         }
@@ -96,6 +112,7 @@ export default class AssignmentSubmissionForm {
 
   private http = inject(HttpClient);
   private toast = inject(Toast);
+  protected readonly t = inject(I18n).area(ASSIGNMENTS_TEXTS);
 
   selectedFiles = signal<UploadedFile[]>([]);
   isUploading = signal(false);
@@ -113,6 +130,8 @@ export default class AssignmentSubmissionForm {
     };
   });
 
+  protected readonly submission = computed(() => loaded(this.submissionResource));
+
   onFilesChange(files: UploadedFile[]) {
     this.selectedFiles.set(files);
   }
@@ -120,7 +139,7 @@ export default class AssignmentSubmissionForm {
   async submitAssignment() {
     const files = this.selectedFiles();
     if (files.length === 0) {
-      this.toast.showError('Selecciona un archivo para entregar.');
+      this.toast.showError(this.t('submission.chooseFile'));
       return;
     }
 
@@ -138,13 +157,18 @@ export default class AssignmentSubmissionForm {
         }),
       );
 
-      const response = await fetch(payload.uploadUrl, {
+      // Storage answers in its own words, and a lost connection in the browser's: neither is shown.
+      const stored = await fetch(payload.uploadUrl, {
         method: 'PUT',
         headers: { 'Content-Type': mimeType },
         body: file,
-      });
-      if (!response.ok) {
-        throw new Error('Error al subir el archivo.');
+      }).then(
+        (response) => response.ok,
+        () => false,
+      );
+      if (!stored) {
+        this.toast.showError(this.t('submission.uploadFailed'));
+        return;
       }
 
       await firstValueFrom(
@@ -157,12 +181,12 @@ export default class AssignmentSubmissionForm {
         }),
       );
 
-      this.toast.showSuccess('Tarea entregada correctamente.');
+      this.toast.showSuccess(this.t('submission.handedIn'));
       this.selectedFiles.set([]);
       this.submissionResource.reload();
     } catch (error: unknown) {
       console.error(error);
-      this.toast.showError(error instanceof Error ? error.message : 'Error al entregar la tarea.');
+      this.toast.showError(apiErrorMessage(error, this.t('submission.handInFailed')));
     } finally {
       this.isUploading.set(false);
     }
@@ -173,12 +197,12 @@ export default class AssignmentSubmissionForm {
 
     firstValueFrom(this.http.delete(`/api/v1/assignment-submissions/${submissionId}`))
       .then(() => {
-        this.toast.showSuccess('Entrega eliminada.');
+        this.toast.showSuccess(this.t('submission.deleted'));
         this.submissionResource.reload();
       })
       .catch((error) => {
         console.error(error);
-        this.toast.showError('Error al eliminar la entrega.');
+        this.toast.showError(apiErrorMessage(error, this.t('submission.deleteFailed')));
       })
       .finally(() => this.isDeleting.set(false));
   }
@@ -194,7 +218,7 @@ export default class AssignmentSubmissionForm {
       })
       .catch((error) => {
         console.error(error);
-        this.toast.showError('Error al descargar el archivo.');
+        this.toast.showError(apiErrorMessage(error, this.t('submission.downloadFailed')));
       })
       .finally(() => this.isDownloading.set(false));
   }

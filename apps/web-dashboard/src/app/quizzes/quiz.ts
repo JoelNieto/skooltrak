@@ -18,14 +18,12 @@ import { Component, inject, input } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { filter, switchMap } from 'rxjs';
 import Auth from '../auth/auth';
+import { apiErrorMessage } from '../core/api-error-message';
+import { loadErrorText } from '../core/load-error-text';
+import { I18n } from '../core/i18n/i18n';
+import { QUIZZES_TEXTS } from './i18n/quizzes.texts';
 
-const QUESTION_TYPE_LABELS: Record<string, string> = {
-  TEXT: 'Texto',
-  SINGLE_CHOICE: 'Elección simple',
-  MULTIPLE_CHOICE: 'Elección múltiple',
-  TRUE_FALSE: 'Verdadero o falso',
-  MATCH: 'Emparejar',
-};
+const QUESTION_TYPES = ['TEXT', 'SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'TRUE_FALSE', 'MATCH'] as const;
 
 type QuizDetail = {
   id: string;
@@ -62,7 +60,12 @@ type QuizDetail = {
     @defer {
       @if (quizResource.hasValue()) {
         @let quiz = quizResource.value()!;
-        <ui-breadcrumbs [items]="[{ label: 'Inicio', link: '/' }, { label: 'Quizes', link: '/quizzes' }]" />
+        <ui-breadcrumbs
+          [items]="[
+            { label: t('home'), link: '/' },
+            { label: t('title'), link: '/quizzes' },
+          ]"
+        />
         <div uiCard class="mt-4">
           <div uiCardBody>
             <div class="flex justify-between items-start">
@@ -81,13 +84,13 @@ type QuizDetail = {
               @if (auth.hasPermission('MANAGE_QUIZZES')) {
                 <div class="flex items-center gap-2" data-testid="quiz-header">
                   <ui-row-actions
-                    [actions]="[{ id: 'delete', label: 'Eliminar', icon: 'trash-2', tone: 'danger' }]"
-                    triggerText="Más acciones"
+                    [actions]="[{ id: 'delete', label: t('delete'), icon: 'trash-2', tone: 'danger' }]"
+                    [triggerText]="t('moreActions')"
                     (action)="deleteQuiz(quiz)"
                   />
                   <a uiButton variant="primary" [routerLink]="['/quizzes', quiz.id, 'edit']">
                     <ui-icon name="pencil" />
-                    Editar
+                    {{ t('edit') }}
                   </a>
                 </div>
               }
@@ -96,7 +99,7 @@ type QuizDetail = {
         </div>
         <div uiCard class="mt-4">
           <div uiCardBody>
-            <h3 uiCardTitle>Descripción</h3>
+            <h3 uiCardTitle>{{ t('description') }}</h3>
             <lib-editor-viewer class="type-body" [innerHTML]="quiz.details" />
           </div>
         </div>
@@ -104,23 +107,23 @@ type QuizDetail = {
           <div uiCardBody>
             <h3 uiCardTitle class="flex items-center gap-2">
               <ui-icon name="clipboard-list" />
-              Preguntas ({{ quiz.questions.length }})
+              {{ t('questions', { count: quiz.questions.length }) }}
             </h3>
             <div class="flex flex-col gap-4">
               @for (q of quiz.questions; track q.id; let i = $index) {
                 <div uiCard class="bg-surface-0">
                   <div uiCardBody class="py-4">
                     <div class="flex justify-between items-start">
-                      <h4 class="font-semibold">Pregunta {{ i + 1 }}</h4>
+                      <h4 class="font-semibold">{{ t('question', { number: i + 1 }) }}</h4>
                       <span uiBadge size="sm">
-                        {{ QUESTION_TYPE_LABELS[q.type] ?? q.type }}
+                        {{ typeLabel(q.type) }}
                       </span>
                     </div>
                     <div class="prose prose-sm max-w-none" [innerHTML]="q.question"></div>
                     @if (q.timeLimit && q.timeLimit > 0) {
                       <p class="text-sm text-ink-muted">
                         <ui-icon name="timer" class="text-base align-middle" />
-                        {{ q.timeLimit }} segundos
+                        {{ t(q.timeLimit === 1 ? 'oneSecond' : 'manySeconds', { count: q.timeLimit }) }}
                       </p>
                     }
                     @if (q.options?.length) {
@@ -131,7 +134,7 @@ type QuizDetail = {
                             @if (opt.isCorrect) {
                               <span uiBadge tone="success" size="sm" class="gap-1">
                                 <ui-icon name="circle-check" class="text-sm!" />
-                                Correcta
+                                {{ t('correct') }}
                               </span>
                             }
                           </li>
@@ -145,12 +148,9 @@ type QuizDetail = {
           </div>
         </div>
       } @else if (quizResource.error()) {
-        <lib-error
-          (retry)="quizResource.reload()"
-          [description]="$safeNavigationMigration(quizResource.error()?.message)"
-        />
+        <lib-error (retry)="quizResource.reload()" [description]="loadError()" />
       } @else {
-        <div>No se encontró el quiz</div>
+        <div>{{ t('notFound') }}</div>
       }
     } @placeholder (minimum 1s) {
       <lib-loader />
@@ -160,24 +160,36 @@ type QuizDetail = {
   `,
 })
 export default class Quiz {
-  readonly QUESTION_TYPE_LABELS = QUESTION_TYPE_LABELS;
   public id = input.required<string>();
   private http = inject(HttpClient);
   private router = inject(Router);
   public auth = inject(Auth);
   private confirmation = inject(Confirmation);
   private toast = inject(Toast);
+  #i18n = inject(I18n);
+  protected readonly t = this.#i18n.area(QUIZZES_TEXTS);
 
   public quizResource = httpResource<QuizDetail>(() => {
     if (!this.id()) return undefined;
     return `/api/v1/quizzes/${this.id()}`;
   });
 
+  protected readonly loadError = loadErrorText(
+    () => this.quizResource.error(),
+    this.#i18n.language,
+    () => this.t('loadFailed'),
+  );
+
+  protected typeLabel(type: string): string {
+    const known = QUESTION_TYPES.find((t) => t === type);
+    return known ? this.t(`type.${known}`) : type;
+  }
+
   deleteQuiz(quiz: { id: string; title: string }) {
     this.confirmation
       .confirm({
-        title: 'Eliminar quiz',
-        message: `¿Estás seguro de eliminar "${quiz.title}"?`,
+        title: this.t('deleteTitle'),
+        message: this.t('deleteConfirm', { title: quiz.title }),
       })
       .pipe(
         filter((result) => result),
@@ -185,11 +197,11 @@ export default class Quiz {
       )
       .subscribe({
         next: () => {
-          this.toast.showSuccess('Quiz eliminado correctamente');
+          this.toast.showSuccess(this.t('deleted'));
           this.router.navigate(['/quizzes']);
         },
-        error: (err: { message?: string }) => {
-          this.toast.showError(err.message || 'Error al eliminar el quiz');
+        error: (err: unknown) => {
+          this.toast.showError(apiErrorMessage(err, this.t('deleteFailed')));
         },
       });
   }

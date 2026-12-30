@@ -20,6 +20,9 @@ import { RouterLink } from '@angular/router';
 import Auth from '../auth/auth';
 import Store from '../core/store';
 import { isValidId } from '../core/validators';
+import { loadErrorText } from '../core/load-error-text';
+import { I18n } from '../core/i18n/i18n';
+import { ASSIGNMENTS_TEXTS } from './i18n/assignments.texts';
 import { KEY_PATTERN } from './assignment-key';
 import { assignmentTypeInfo, dueParts, dueState } from './assignment-meta';
 import AssignmentSubmissionForm from './assignment-submission-form';
@@ -60,7 +63,12 @@ type AssignmentDetail = {
     @defer {
       @if (vm(); as vm) {
         @let assignment = vm.assignment;
-        <ui-breadcrumbs [items]="[{ label: 'Inicio', link: '/' }, { label: 'Asignaciones', link: '/assignments' }]" />
+        <ui-breadcrumbs
+          [items]="[
+            { label: t('home'), link: '/' },
+            { label: t('title'), link: '/assignments' },
+          ]"
+        />
 
         <!-- Header: course colour, type, title, teacher and the next due date at a glance. -->
         <section uiCard class="mt-4 overflow-hidden" aria-labelledby="assignment-title">
@@ -84,10 +92,10 @@ type AssignmentDetail = {
                 </div>
                 <!-- ACA-003 FR .2: the key above the title, with a button to copy it. -->
                 <div class="flex items-center gap-1">
-                  <span uiBadge class="font-mono" aria-label="Clave de la asignación">{{ assignment.key }}</span>
+                  <span uiBadge class="font-mono" [attr.aria-label]="t('detail.key')">{{ assignment.key }}</span>
                   <button uiButton variant="ghost" size="sm" type="button" (click)="copyKey(assignment.key)">
                     <ui-icon name="copy" />
-                    Copiar clave
+                    {{ t('detail.copyKey') }}
                   </button>
                 </div>
                 <h1 id="assignment-title" class="text-2xl font-bold text-ink-strong md:text-3xl">{{ assignment.title }}</h1>
@@ -99,12 +107,12 @@ type AssignmentDetail = {
                         aria-hidden="true"
                         >{{ teacher.initials }}</span
                       >
-                      Prof. {{ teacher.name }}
+                      {{ t('detail.teacher', { name: teacher.name }) }}
                     </span>
                   }
                   <span class="flex items-center gap-1.5">
                     <ui-icon [name]="assignment.requireSubmission ? 'cloud-upload' : 'clipboard-check'" class="text-ink-muted" />
-                    {{ assignment.requireSubmission ? 'Entrega en línea' : 'Sin entrega en línea' }}
+                    {{ assignment.requireSubmission ? t('detail.online') : t('detail.notOnline') }}
                   </span>
                 </div>
               </div>
@@ -113,7 +121,7 @@ type AssignmentDetail = {
             @if (vm.next; as next) {
               <div class="flex shrink-0 flex-col gap-1 rounded-xl bg-surface-0 px-4 py-3 md:min-w-56 md:text-right">
                 <span class="text-xs font-semibold text-ink-muted">
-                  {{ vm.dueRows.length > 1 ? 'Próxima entrega' : 'Fecha de entrega' }}
+                  {{ vm.dueRows.length > 1 ? t('detail.nextDueDate') : t('detail.dueDate') }}
                 </span>
                 <span class="font-semibold text-ink-strong first-letter:uppercase">{{ next.day }}</span>
                 <span class="flex items-center gap-2 text-sm text-ink md:justify-end">
@@ -132,12 +140,12 @@ type AssignmentDetail = {
               <div uiCardBody class="gap-3">
                 <h2 id="instructions-title" class="flex items-center gap-2 text-lg font-semibold text-ink-strong">
                   <ui-icon name="file-text" class="text-ink-muted" />
-                  Instrucciones
+                  {{ t('detail.instructions') }}
                 </h2>
                 @if (vm.hasDetails) {
                   <lib-editor-viewer class="type-body" [innerHTML]="assignment.details" />
                 } @else {
-                  <p class="text-ink-muted">El docente no agregó instrucciones para esta asignación.</p>
+                  <p class="text-ink-muted">{{ t('detail.noInstructions') }}</p>
                 }
               </div>
             </section>
@@ -147,7 +155,7 @@ type AssignmentDetail = {
                 <div uiCardBody class="gap-3">
                   <h2 id="submissions-title" class="flex items-center gap-2 text-lg font-semibold text-ink-strong">
                     <ui-icon name="clipboard-check" class="text-ink-muted" />
-                    Entregas
+                    {{ t('detail.submissions') }}
                   </h2>
                   <app-assignment-submissions-list [assignmentId]="assignment.id" />
                 </div>
@@ -162,7 +170,7 @@ type AssignmentDetail = {
                 <div uiCardBody class="gap-3">
                   <h2 id="my-submission-title" class="flex items-center gap-2 text-lg font-semibold text-ink-strong">
                     <ui-icon name="cloud-upload" class="text-action" />
-                    Tu entrega
+                    {{ t('detail.yourSubmission') }}
                   </h2>
                   <app-assignment-submission-form [assignmentId]="assignment.id" />
                 </div>
@@ -173,7 +181,7 @@ type AssignmentDetail = {
               <div uiCardBody class="gap-3">
                 <h2 id="dates-title" class="flex items-center gap-2 text-lg font-semibold text-ink-strong">
                   <ui-icon name="calendar-clock" class="text-ink-muted" />
-                  {{ vm.dueRows.length > 1 ? 'Fechas por grupo' : 'Fecha de entrega' }}
+                  {{ vm.dueRows.length > 1 ? t('detail.datesByGroup') : t('detail.dueDate') }}
                 </h2>
                 @if (vm.dueRows.length) {
                   <ul class="flex flex-col divide-y divide-line">
@@ -191,7 +199,7 @@ type AssignmentDetail = {
                     }
                   </ul>
                 } @else {
-                  <p class="text-sm text-ink-muted">Sin fecha asignada.</p>
+                  <p class="text-sm text-ink-muted">{{ t('detail.noDate') }}</p>
                 }
               </div>
             </section>
@@ -201,20 +209,20 @@ type AssignmentDetail = {
                 <div uiCardBody class="gap-3">
                   <h2 id="qa-title" class="flex items-center gap-2 text-lg font-semibold text-ink-strong">
                     <ui-icon name="messages-square" class="text-ink-muted" />
-                    Preguntas
+                    {{ t('detail.questions') }}
                   </h2>
                   <p class="text-sm text-ink">
                     @if (channel.closed) {
-                      El canal de preguntas ya cerró. Puedes leer las respuestas.
+                      {{ t('detail.channelClosed') }}
                     } @else if (auth.isStudent()) {
-                      ¿Tienes dudas? Pregunta en el canal; todo el grupo ve las respuestas.
+                      {{ t('detail.ask') }}
                     } @else {
-                      Responde las dudas de los estudiantes en el canal de la asignación.
+                      {{ t('detail.answer') }}
                     }
                   </p>
                   <a uiButton size="sm" [routerLink]="['/communication/channels', channel.id]">
                     <ui-icon name="message-circle" />
-                    {{ channel.closed ? 'Ver preguntas' : 'Abrir el canal' }}
+                    {{ channel.closed ? t('detail.viewQuestions') : t('detail.openChannel') }}
                   </a>
                 </div>
               </section>
@@ -226,17 +234,17 @@ type AssignmentDetail = {
         <lib-empty-state
           class="mt-4"
           icon="search-x"
-          title="Asignación no encontrada"
-          description="Puede que se haya eliminado o que no tengas acceso."
+          [title]="t('detail.notFound')"
+          [description]="t('detail.notFoundText')"
         />
       } @else if (assignmentResource.error()) {
-        <lib-error (retry)="assignmentResource.reload()" [description]="assignmentResource.error()?.message" />
+        <lib-error (retry)="assignmentResource.reload()" [description]="loadError()" />
       } @else if (!assignmentResource.isLoading()) {
         <lib-empty-state
           class="mt-4"
           icon="search-x"
-          title="No se encontró la asignación"
-          description="Puede que se haya eliminado o que no tengas acceso."
+          [title]="t('detail.missing')"
+          [description]="t('detail.notFoundText')"
         />
       }
     } @placeholder (minimum 1s) {
@@ -252,6 +260,8 @@ export default class Assignment {
   public auth = inject(Auth);
   private store = inject(Store);
   private toast = inject(Toast);
+  #i18n = inject(I18n);
+  protected readonly t = this.#i18n.area(ASSIGNMENTS_TEXTS);
 
   /** The route parameter is an assignment key (`MAT7-12`, any case) rather than an id (ACA-003 FR .3). */
   private readonly isKey = computed(() => KEY_PATTERN.test(this.id() ?? ''));
@@ -265,14 +275,14 @@ export default class Assignment {
         params: schoolId ? { schoolId } : undefined,
       };
     }
-    return {
-      url: `/api/v1/assignments/${this.id()}`,
-      error: (err: Error) => {
-        console.error(err);
-        return new Error('Error al cargar la asignación');
-      },
-    };
+    return { url: `/api/v1/assignments/${this.id()}` };
   });
+
+  protected readonly loadError = loadErrorText(
+    () => this.assignmentResource.error(),
+    this.#i18n.language,
+    () => this.t('detail.loadFailed'),
+  );
 
   protected readonly notFound = computed(() => {
     const error = this.assignmentResource.error();
@@ -282,9 +292,9 @@ export default class Assignment {
   protected async copyKey(key: string) {
     try {
       await navigator.clipboard.writeText(key);
-      this.toast.showSuccess('Clave copiada');
+      this.toast.showSuccess(this.t('detail.keyCopied'));
     } catch {
-      this.toast.showError('No se pudo copiar la clave');
+      this.toast.showError(this.t('detail.keyCopyFailed'));
     }
   }
 
@@ -304,7 +314,11 @@ export default class Assignment {
       : assignment.date
         ? [{ id: 'default', date: assignment.date, group: null }]
         : [];
-    const dueRows = sources.map((s) => ({ ...s, ...dueParts(s.date, tz, formats), state: dueState(s.date, tz, formats, now) }));
+    const dueRows = sources.map((s) => ({
+      ...s,
+      ...dueParts(s.date, tz, formats),
+      state: dueState(s.date, tz, formats, now, this.t),
+    }));
     const next = dueRows.find((r) => !r.state.past) ?? dueRows[dueRows.length - 1] ?? null;
 
     const teacher = assignment.teacher;
@@ -314,7 +328,7 @@ export default class Assignment {
     return {
       assignment,
       color: courseColorVar(resolveCourseColor(assignment.course.id, assignment.course.color)),
-      type: assignmentTypeInfo(assignment.type),
+      type: assignmentTypeInfo(assignment.type, this.t),
       teacher: teacherName
         ? { name: teacherName, initials: teacherName.split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase() }
         : null,

@@ -2,6 +2,14 @@ import { BadgeTone, UiIconName } from '#/ui';
 import { AssignmentType, WORK_TYPES } from '../courses/course-work';
 import { LanguageFormats } from '@/shared';
 import { isoDayIn } from '../core/formatting';
+import type { AreaT } from '../core/i18n/i18n';
+import type { assignmentsEs } from './i18n/assignments.es';
+
+/**
+ * The assignments area's `t`, for the screens that follow the reader's language. Without it everything reads in
+ * Spanish, as the course page and the form do until LOC-001-S16.
+ */
+type Words = AreaT<typeof assignmentsEs>;
 
 export type { AssignmentType };
 
@@ -15,10 +23,14 @@ export const ASSIGNMENT_TYPE_OPTIONS: { value: AssignmentType; label: string; ic
   { value: 'NEW', label: 'Otra', icon: WORK_TYPES.NEW.icon, hint: 'Cualquier otra actividad' },
 ];
 
-export function assignmentTypeInfo(type: AssignmentType | string | null | undefined): { label: string; icon: UiIconName } {
+export function assignmentTypeInfo(
+  type: AssignmentType | string | null | undefined,
+  t?: Words,
+): { label: string; icon: UiIconName } {
   const option = ASSIGNMENT_TYPE_OPTIONS.find((o) => o.value === type);
-  if (!option || option.value === 'NEW') return { label: WORK_TYPES.NEW.label, icon: WORK_TYPES.NEW.icon };
-  return { label: option.label, icon: option.icon };
+  const known = !option || option.value === 'NEW' ? 'NEW' : option.value;
+  const { label, icon } = known === 'NEW' || !option ? WORK_TYPES.NEW : option;
+  return { label: t ? t(`type.${known}`) : label, icon };
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -34,20 +46,22 @@ export function dueState(
   timeZone: string,
   formats: LanguageFormats,
   now = new Date(),
+  t?: Words,
 ): { label: string; tone: BadgeTone; past: boolean } {
   const date = new Date(iso);
   const past = date.getTime() < now.getTime();
   const days = dayDiff(date, now, timeZone);
   if (past) {
-    if (days === 0) return { label: 'Venció hoy', tone: 'danger', past };
-    if (days === -1) return { label: 'Venció ayer', tone: 'danger', past };
+    if (days === 0) return { label: t ? t('due.wasToday') : 'Venció hoy', tone: 'danger', past };
+    if (days === -1) return { label: t ? t('due.wasYesterday') : 'Venció ayer', tone: 'danger', past };
     // The calendar days gone by, in the reader's words.
-    return { label: `Venció ${formats.ago(new Date(now.getTime() + days * DAY), now)}`, tone: 'neutral', past };
+    const ago = formats.ago(new Date(now.getTime() + days * DAY), now);
+    return { label: t ? t('due.wasAgo', { ago }) : `Venció ${ago}`, tone: 'neutral', past };
   }
-  if (days === 0) return { label: 'Vence hoy', tone: 'danger', past };
-  if (days === 1) return { label: 'Vence mañana', tone: 'warning', past };
-  if (days <= 7) return { label: `Vence en ${days} días`, tone: 'warning', past };
-  return { label: `Vence en ${days} días`, tone: 'info', past };
+  if (days === 0) return { label: t ? t('due.today') : 'Vence hoy', tone: 'danger', past };
+  if (days === 1) return { label: t ? t('due.tomorrow') : 'Vence mañana', tone: 'warning', past };
+  const label = t ? t('due.inDays', { days }) : `Vence en ${days} días`;
+  return { label, tone: days <= 7 ? 'warning' : 'info', past };
 }
 
 /** "jueves, 4 de diciembre" and "8:00 a. m." in school time. */

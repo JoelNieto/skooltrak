@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Toast } from '#/ui';
 import Auth from '../auth/auth';
+import { provideI18n } from '../core/i18n/i18n';
 import Store from '../core/store';
 import Assignment from './assignment';
 
@@ -31,6 +32,7 @@ async function setup(role: 'TEACHER' | 'PARENT', routeParam: string = DETAIL.id,
   TestBed.configureTestingModule({
     imports: [Assignment],
     providers: [
+      provideI18n(),
       provideRouter([]),
       provideHttpClient(),
       provideHttpClientTesting(),

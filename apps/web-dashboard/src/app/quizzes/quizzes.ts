@@ -28,6 +28,9 @@ import { filter, switchMap } from 'rxjs';
 import { StripHtmlPipe } from '../assignments/assignments';
 import Auth from '../auth/auth';
 import Store from '../core/store';
+import { apiErrorMessage } from '../core/api-error-message';
+import { I18n } from '../core/i18n/i18n';
+import { QUIZZES_TEXTS } from './i18n/quizzes.texts';
 
 type QuizListItem = {
   id: string;
@@ -60,27 +63,29 @@ type QuizListItem = {
     UiTableToolbar,
   ],
   template: `
-    <ui-breadcrumbs [items]="[{ label: 'Inicio', link: '/' }, { label: 'Quizes' }]" />
+    <ui-breadcrumbs [items]="[{ label: t('home'), link: '/' }, { label: t('title') }]" />
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <h1 class="text-2xl font-semibold">Quizes</h1>
+      <h1 class="text-2xl font-semibold">{{ t('title') }}</h1>
       @if (canManage()) {
-        <a uiButton variant="primary" routerLink="new">Nuevo quiz</a>
+        <a uiButton variant="primary" routerLink="new">{{ t('newQuiz') }}</a>
       }
     </div>
     <ui-table-panel>
-      <ui-table-toolbar label="Filtrar quizzes">
-        <ui-table-search [query]="query" placeholder="Buscar por título, curso o profesor" />
-        <ui-table-count [total]="view.total()" one="quiz" other="quizzes" />
+      <ui-table-toolbar [label]="t('filter')">
+        <ui-table-search [query]="query" [placeholder]="t('search')" />
+        <ui-table-count [total]="view.total()" [one]="t('one')" [other]="t('many')" />
       </ui-table-toolbar>
       <table uiTable [(sort)]="query.sort" [attr.aria-busy]="quizzesResource.isLoading()">
         <thead>
           <tr>
-            <th uiSortHeader="title">Título</th>
-            <th>Descripción</th>
-            <th uiSortHeader="course">Curso</th>
-            <th uiSortHeader="teacher">Profesor</th>
-            <th uiSortHeader="createdAt">Creado</th>
-            <th class="w-12"><span class="sr-only">Acciones</span></th>
+            <th uiSortHeader="title">{{ t('name') }}</th>
+            <th>{{ t('description') }}</th>
+            <th uiSortHeader="course">{{ t('course') }}</th>
+            <th uiSortHeader="teacher">{{ t('teacher') }}</th>
+            <th uiSortHeader="createdAt">{{ t('created') }}</th>
+            <th class="w-12">
+              <span class="sr-only">{{ t('actions') }}</span>
+            </th>
           </tr>
         </thead>
         @switch (quizzesList.phase()) {
@@ -113,7 +118,7 @@ type QuizListItem = {
                     @if (canManage()) {
                       <ui-row-actions
                         [actions]="rowActions(item)"
-                        [label]="'Acciones para ' + item.title"
+                        [label]="t('actionsFor', { title: item.title })"
                         (action)="onRowAction($event, item)"
                       />
                     }
@@ -123,9 +128,9 @@ type QuizListItem = {
                 @if (query.filtered()) {
                   <tr uiTableNoResults [columns]="6" (clear)="query.clear()"></tr>
                 } @else {
-                  <tr uiTableEmpty [columns]="6" icon="list-checks" title="Aún no hay quizzes">
+                  <tr uiTableEmpty [columns]="6" icon="list-checks" [title]="t('empty')">
                     @if (canManage()) {
-                      <a uiButton size="sm" routerLink="new">Nuevo quiz</a>
+                      <a uiButton size="sm" routerLink="new">{{ t('newQuiz') }}</a>
                     }
                   </tr>
                 }
@@ -144,6 +149,7 @@ export default class Quizzes {
   public auth = inject(Auth);
   private confirmation = inject(Confirmation);
   private toast = inject(Toast);
+  protected readonly t = inject(I18n).area(QUIZZES_TEXTS);
 
   public quizzesResource = httpResource<QuizListItem[]>(() => {
     const organizationId = this.store.currentOrganizationId();
@@ -173,9 +179,9 @@ export default class Quizzes {
   /** The actions in each row's menu (ui-row-actions). */
   protected rowActions(quiz: QuizListItem): UiRowAction[] {
     return [
-      { id: 'view', label: 'Ver', icon: 'eye', link: ['/quizzes', quiz.id] },
-      { id: 'edit', label: 'Editar', icon: 'pencil', link: ['/quizzes', quiz.id, 'edit'] },
-      { id: 'delete', label: 'Eliminar', icon: 'trash-2', tone: 'danger' },
+      { id: 'view', label: this.t('view'), icon: 'eye', link: ['/quizzes', quiz.id] },
+      { id: 'edit', label: this.t('edit'), icon: 'pencil', link: ['/quizzes', quiz.id, 'edit'] },
+      { id: 'delete', label: this.t('delete'), icon: 'trash-2', tone: 'danger' },
     ];
   }
 
@@ -187,8 +193,8 @@ export default class Quizzes {
     if (!quiz.id) return;
     this.confirmation
       .confirm({
-        title: 'Eliminar quiz',
-        message: `¿Estás seguro de eliminar "${quiz.title ?? 'este quiz'}"?`,
+        title: this.t('deleteTitle'),
+        message: this.t('deleteConfirm', { title: quiz.title ?? this.t('thisQuiz') }),
       })
       .pipe(
         filter((result) => result),
@@ -196,11 +202,11 @@ export default class Quizzes {
       )
       .subscribe({
         next: () => {
-          this.toast.showSuccess('Quiz eliminado correctamente');
+          this.toast.showSuccess(this.t('deleted'));
           this.quizzesResource.reload();
         },
-        error: (err: { message?: string }) => {
-          this.toast.showError(err.message || 'Error al eliminar el quiz');
+        error: (err: unknown) => {
+          this.toast.showError(apiErrorMessage(err, this.t('deleteFailed')));
         },
       });
   }

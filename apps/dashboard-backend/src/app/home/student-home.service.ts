@@ -340,14 +340,14 @@ export class StudentHomeService {
       where: { id: studentId },
       select: { ...STUDENT_SELECT, organizationId: true, userId: true },
     });
-    if (!student) throw new ForbiddenException('No puedes ver la información de este estudiante');
+    if (!student) throw new ForbiddenException(apiError('family.studentDenied'));
     const { organizationId, userId, ...rest } = student;
     return { organizationId, userId, student: rest, local: schoolLocalTime(this.clock.now(), rest.school.timezone) };
   }
 
   /** BR-HOM-001.8: the caller's own Student record in their organization. */
   private async context(user: AuthUserContext | undefined): Promise<StudentContext> {
-    if (!user?.userId) throw new ForbiddenException('Not authenticated');
+    if (!user?.userId) throw new ForbiddenException(apiError('access.notAuthenticated'));
     const organizationId = user.organizationId;
     if (!organizationId) throw new ForbiddenException(apiError('access.organizationRequired'));
 
@@ -355,7 +355,7 @@ export class StudentHomeService {
       where: { userId: user.userId, organizationId },
       select: STUDENT_SELECT,
     });
-    if (!student) throw new ForbiddenException('No student profile in this organization');
+    if (!student) throw new ForbiddenException(apiError('family.noStudentProfile'));
 
     return {
       organizationId,

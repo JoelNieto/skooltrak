@@ -108,7 +108,7 @@ No new permission keys.
 The current tables are reshaped, not carried along:
 
 - **`Quiz`** keeps its id, title, `details` (instructions), course, teacher and organization. New: `timeLimitMinutes Int?`, `counts Boolean`, `bucketId String?`, `periodId String?`, `showAnswers Boolean`, `archivedAt DateTime?`.
-- **`QuizQuestion`**: new `position Int`; `value` becomes `points Decimal(5,1)`; `timeLimit` per question goes away; the type `MATCH` goes away. **`QuizQuestionOption`**: new `position Int`.
+- **`QuizQuestion`**: new `position Int`; `value` becomes `points Decimal(5,1)?`, empty until the teacher sets it; `timeLimit` per question goes away; the type `MATCH` goes away. **`QuizQuestionOption`**: new `position Int`.
 - **`QuizSchedule`**: `opensAt`, `closesAt`, `resultsPublishedAt`, `resultsPublishedById`; `published` goes away; `@@unique([quizId, classGroupId])`.
 - **`QuizAttempt`** replaces `QuizSubmission`: quiz, schedule, student, `number Int`, `startedAt`, `deadlineAt`, `submittedAt?`, `autoSubmitted Boolean`, `score Decimal?`; `@@unique([quizId, studentId, number])`.
 - **`QuizAnswer`** replaces `QuizSubmissionQuestion`: attempt, question, chosen options, `text?`, `points Decimal?`, `gradedById?`, `gradedAt?`, `comment?`; `@@unique([attemptId, questionId])`.
@@ -178,9 +178,9 @@ Every slice ships its texts in Spanish and English and its tests tagged `@FR-ACA
 
 | Slice | Title | FRs | Status |
 |---|---|---|---|
-| [ACA-004-S01](../slices/ACA-004-S01-write-a-quiz.md) | Teacher: list, and writing a quiz with single choice and true or false (replaces the current screens) | .1 .2 .3 (partial) | Ready |
-| ACA-004-S02 | Teacher: multiple choice and written answers, reorder and copy questions, preview, copy a quiz | .3 .4 .5 | Proposed |
-| ACA-004-S03 | Teacher: schedule per group, time limit, states and what locks | .6 .7 | Proposed |
+| [ACA-004-S01](../slices/ACA-004-S01-write-a-quiz.md) | Teacher: list, and writing a quiz with the four types of question (replaces the current screens) | .1 .2 .3 (partial) | In progress |
+| ACA-004-S02 | Teacher: reorder and copy questions, preview, copy a quiz | .3 .4 .5 | Proposed |
+| ACA-004-S03 | Teacher: schedule per group, time limit, states (and the filter by state) and what locks | .6 .7 | Proposed |
 | ACA-004-S04 | Student: list, start, answers saved, clock, hand in, time runs out | .8 .9 .10 .11 .12 | Proposed |
 | ACA-004-S05 | Automatic grading, the score at hand-in, results by group, publishing, right answers after closing | .13 .15 .17 | Proposed |
 | ACA-004-S06 | Teacher: grade written answers, change a score, correct the answer key | .14 .16 | Proposed |

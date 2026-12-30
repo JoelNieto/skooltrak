@@ -119,6 +119,8 @@ async function save(page: Page, language: Language = 'es') {
   await saveButton(page, language).click();
   expect((await saved).ok()).toBeTruthy();
   await expect(page.getByText(TEXTS[language].saved).last()).toBeVisible();
+  // The message shows before a new quiz takes its address.
+  await expect(page).toHaveURL(/\/quizzes\/(?!new)[a-z0-9]+$/);
 }
 
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -170,7 +172,10 @@ for (const language of ['es', 'en'] as const) {
           await tappable(page.getByRole('button', { name: t.question }));
         }
         await save(page, language);
-        await expect(page).toHaveURL(/\/quizzes\/(?!new)[a-z0-9]+$/);
+        if (width === 390) {
+          // One row, now that the menu is there too.
+          expect((await page.getByTestId('quiz-bar').boundingBox())?.height).toBeLessThan(80);
+        }
 
         await page.locator('ui-breadcrumbs').getByRole('link', { name: 'Quizzes' }).click();
         const row = rowOf(page, title);

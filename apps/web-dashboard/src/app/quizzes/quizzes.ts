@@ -105,9 +105,9 @@ const SORTS = [
               </select>
             </ui-field>
           </ui-filter-menu>
-          <label class="flex items-center gap-2 text-sm sm:hidden">
-            <span>{{ t('list.sortBy') }}</span>
-            <select uiSelect size="sm" class="min-h-11 w-auto" (change)="sortBy($event)">
+          <label class="flex flex-1 items-center gap-2 text-sm sm:hidden">
+            <span class="whitespace-nowrap">{{ t('list.sortBy') }}</span>
+            <select uiSelect size="sm" class="min-h-11 min-w-0 flex-1" (change)="sortBy($event)">
               @for (sort of sorts; track sort.key) {
                 <option [value]="sort.key" [selected]="sort.key === query.order().active">{{ t(sort.label) }}</option>
               }

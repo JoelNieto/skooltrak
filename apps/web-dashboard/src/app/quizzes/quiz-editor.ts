@@ -98,12 +98,15 @@ const NEW = 'new';
       </div>
 
       <div
-        class="sticky top-0 z-30 -mx-4 mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line bg-surface-0 px-4 py-2"
+        class="sticky top-0 z-30 -mx-4 mb-4 flex items-center gap-x-4 gap-y-1 border-b border-line bg-surface-0 px-4 py-2 sm:flex-wrap"
         data-testid="quiz-bar"
       >
-        <p class="text-sm font-medium" data-testid="quiz-totals">{{ totals() }}</p>
-        <p class="text-sm text-ink-muted" data-testid="quiz-save-state">{{ saveState() }}</p>
-        <div class="ml-auto flex items-center gap-2">
+        <!-- One column beside the buttons on a phone; from sm up both lines sit in the bar itself. -->
+        <div class="flex min-w-0 flex-col sm:contents">
+          <p class="text-sm font-medium" data-testid="quiz-totals">{{ totals() }}</p>
+          <p class="text-sm text-ink-muted" data-testid="quiz-save-state">{{ saveState() }}</p>
+        </div>
+        <div class="ml-auto flex shrink-0 items-center gap-2">
           @if (savedId()) {
             <ui-row-actions
               class="max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"

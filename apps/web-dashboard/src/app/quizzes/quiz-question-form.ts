@@ -136,7 +136,7 @@ import { addOption, changeType, markCorrect, QuestionDraft, removeOption } from 
     }
 
     <button uiButton variant="danger" size="sm" type="button" class="self-end max-sm:min-h-11" (click)="remove.emit()">
-      <ui-icon name="trash-2" /> {{ t('question.remove') }}
+      <ui-icon name="trash-2" class="text-base" /> {{ t('question.remove') }}
     </button>
   `,
 })

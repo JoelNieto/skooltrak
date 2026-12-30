@@ -38,6 +38,11 @@ Given a student who reads in English
 When they open an assignment or a quiz they may not see
 Then the refusal is in English, and says the same as for one that doesn't exist where it did so before
 
+@FR-LOC-001.7
+Given a student with a link to the old Entregas page
+When they open it, or "Ver todas" on Home
+Then they are in Asignaciones, and the menu has no Entregas
+
 @BR-LOC-001.10
 Given a text of these screens without its English version
 Then the build or the unit tests fail
@@ -66,6 +71,9 @@ A student's courses, schedule and school announcements were done in S09.
 - Shared screens are translated whole, with what teachers and administrators see on them. The list of submissions a teacher reviews and the forms to create assignments and quizzes are S16.
 - **Errors** of the student's home, reading assignments, hand-ins, quizzes and a student's attendance join the S04 catalog. Status codes don't change.
 
+## *Entregas* goes away
+*Entregas* (`/student/assignments`) showed sample work, never the school's, and its upload button did nothing. It leaves the student's menu, "Ver todas" on Home opens *Asignaciones*, where students do hand in their work, and the old address leads there (decided 2026-12-30).
+
 ## Spanish that changes
 - When a hand-in is refused, the student reads the reason. It said only "Error al entregar la tarea."
 - When a part of Home, or the student's own submission, can't be loaded, it says so, with a retry button. The error didn't draw.
@@ -75,7 +83,6 @@ A student's courses, schedule and school announcements were done in S09.
 - Tab titles name the screen.
 
 ## Out of scope for this slice
-- *Entregas* (`/student/assignments`), which shows sample work and isn't connected to the school's data.
 - The course page, submissions review, forms (S16); student record and grade report (S17); the mobile app (S23–S26).
 
 ## Done checklist

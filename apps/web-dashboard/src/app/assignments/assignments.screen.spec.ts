@@ -5,6 +5,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import type { TableQuery } from '#/ui';
 import { vi } from 'vitest';
 import Auth from '../auth/auth';
 import { provideI18n } from '../core/i18n/i18n';
@@ -91,6 +92,47 @@ describe('Assignments, the screen', () => {
 
     await render(new Failure());
     shows('No se pudo cargar la información');
+  });
+
+  const unassigned = {
+    ...row,
+    id: 'd2',
+    assignment: { ...row.assignment, id: 'a2', key: 'MAT7-13', title: 'Lectura', teacher: null },
+  };
+
+  it.each([
+    ['Spanish', '2 asignaciones', '1 asignación'],
+    ['English', '2 assignments', '1 assignment'],
+  ])('lists, searches and sorts an assignment without a teacher in %s', async (language, both, one) => {
+    if (language === 'English') await speakEnglish();
+    await render([unassigned, row]);
+    const { query } = fixture.componentInstance as unknown as { query: TableQuery };
+    const cells = () =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr td:last-child')).map((td) =>
+        td.textContent?.trim(),
+      );
+    const sortBy = (direction: 'asc' | 'desc') => {
+      query.sort.set({ active: 'teacher', direction });
+      fixture.detectChanges();
+    };
+    const search = async (value: string) => {
+      query.search.set(value);
+      TestBed.tick();
+      await vi.waitFor(() => expect(query.term()).toBe(value), { timeout: 3000 });
+      fixture.detectChanges();
+    };
+
+    shows(both, 'Lectura');
+    // Rows without a teacher go last in both directions.
+    sortBy('asc');
+    expect(cells()).toEqual(['Ana Ruiz', '-']);
+    sortBy('desc');
+    expect(cells()).toEqual(['Ana Ruiz', '-']);
+    await search('ruiz');
+    shows(one);
+    expect(cells()).toEqual(['Ana Ruiz']);
+    await search('lectura');
+    expect(cells()).toEqual(['-']);
   });
 
   const inEnglish = () => {

@@ -87,6 +87,26 @@ describe('Quizzes', () => {
     );
   });
 
+  it('asks for the organization’s quizzes when the person manages them', async () => {
+    fixture = TestBed.createComponent(Quizzes);
+    fixture.detectChanges();
+    TestBed.tick();
+
+    const request = TestBed.inject(HttpTestingController).expectOne((r) => r.url === LIST);
+    expect(request.request.params.get('organizationId')).toBe('o1');
+  });
+
+  it('asks for nothing and lists nothing for a student', async () => {
+    manages = false;
+    const requests = vi.spyOn(TestBed.inject(HttpTestingController), 'match');
+    await render();
+
+    expect(requests.mock.results.flatMap((result) => result.value)).toEqual([]);
+    shows('0 quizzes', 'Aún no hay quizzes');
+    expect(text()).not.toContain('Fracciones');
+    expect(text()).not.toContain('Nuevo quiz');
+  });
+
   it('says there are none, in Spanish', async () => {
     await render([]);
     shows('Aún no hay quizzes', 'Nuevo quiz');

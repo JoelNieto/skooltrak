@@ -37,6 +37,9 @@
       "#/client-auth": [
         "libs/client-auth/src/index.ts"
       ],
+      "@/api-client-dashboard": [
+        "libs/api-client-dashboard/src/index.ts"
+      ],
       "@/api-contracts": [
         "libs/api-contracts/src/index.ts"
       ]

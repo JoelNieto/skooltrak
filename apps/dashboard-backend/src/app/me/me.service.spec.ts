@@ -87,8 +87,13 @@ describe('MeService.mySchools (sidebar school list)', () => {
     shortName: id,
     slug: `slug-${id}`,
     logo,
+    organizationId: 'org-1',
     city: 'Panamá',
+    currentYear: 2026,
+    timezone: 'America/Panama',
     primaryColor: '#123456',
+    secondaryColor: '#654321',
+    tertiaryColor: null,
     storeSettings: status ? { status } : null,
   });
 
@@ -114,16 +119,16 @@ describe('MeService.mySchools (sidebar school list)', () => {
     expect(result.map((s) => s.storeStatus)).toEqual(['OPEN', 'PAUSED', 'OFF']);
   });
 
-  it('returns only the branding fields and a signed logo URL', async () => {
+  it('returns only the fields the web app reads and a signed logo URL', async () => {
     const { service, findMany } = build([row('a', 'OPEN')]);
     const [school] = await service.mySchools({ organizationId: 'org-1' } as never);
     expect(Object.keys(school).sort()).toEqual(
-      ['city', 'id', 'logo', 'logoUrl', 'name', 'primaryColor', 'shortName', 'slug', 'storeStatus'].sort(),
+      ['city', 'currentYear', 'id', 'logo', 'logoUrl', 'name', 'organizationId', 'primaryColor', 'secondaryColor', 'shortName', 'slug', 'storeStatus', 'tertiaryColor', 'timezone'].sort(),
     );
     expect(school.logoUrl).toBe('https://cdn/logos/a.png');
     const select = (findMany.mock.calls[0] as unknown as [{ select: Record<string, unknown> }])[0].select;
     expect(Object.keys(select).sort()).toEqual(
-      ['city', 'id', 'logo', 'name', 'primaryColor', 'shortName', 'slug', 'storeSettings'].sort(),
+      ['city', 'currentYear', 'id', 'logo', 'name', 'organizationId', 'primaryColor', 'secondaryColor', 'shortName', 'slug', 'storeSettings', 'tertiaryColor', 'timezone'].sort(),
     );
   });
 

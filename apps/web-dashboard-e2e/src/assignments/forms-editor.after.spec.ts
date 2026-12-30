@@ -43,6 +43,10 @@ test.describe('Forms editor @FR-COM-005.21', () => {
     }
 
     await dialog.getByPlaceholder('Ej.: Lectura del capítulo 3').fill(TITLE);
+    // The list of teachers needs the school's organization, which comes with `GET /me/schools`.
+    await dialog
+      .getByRole('combobox', { name: /^Profesor/ })
+      .selectOption({ label: `${personas.teacher.firstName} ${personas.teacher.lastName}` });
     await editor.click();
     await toolbar.getByRole('button', { name: 'Negrita', exact: true }).click();
     await expect(toolbar.getByRole('button', { name: 'Negrita', exact: true })).toHaveAttribute('aria-pressed', 'true');

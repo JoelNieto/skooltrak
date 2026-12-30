@@ -1,4 +1,5 @@
 import { AuthUserContext, AvatarService } from '@/auth';
+import { apiError, errorText } from '@/auth/errors';
 import { CourseColorKey, DEFAULT_SUBJECT_ICON, resolveCourseColor } from '@/shared';
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { enrolledCourses } from '../courses/course-roster';
@@ -25,12 +26,12 @@ import { linkedChildOrThrow } from './parent-home.service';
 import { StudentContext, StudentHomeService, workStatus } from './student-home.service';
 import { SubmissionFileStorage } from './submission-file-storage';
 
-export const COURSE_NOT_FOUND = 'Curso no encontrado';
-export const PERIOD_NOT_FOUND = 'Periodo no encontrado';
-export const ASSIGNMENT_NOT_FOUND = 'Tarea no encontrada';
-export const SUBMISSION_NOT_FOUND = 'Entrega no encontrada';
-export const WEEK_OUT_OF_YEAR = 'Semana fuera del año escolar';
-export const WEEK_INVALID = 'Semana inválida';
+export const COURSE_NOT_FOUND = errorText('access.courseNotFound');
+export const PERIOD_NOT_FOUND = errorText('family.periodNotFound');
+export const ASSIGNMENT_NOT_FOUND = errorText('family.assignmentNotFound');
+export const SUBMISSION_NOT_FOUND = errorText('family.submissionNotFound');
+export const WEEK_OUT_OF_YEAR = errorText('family.weekOutOfYear');
+export const WEEK_INVALID = errorText('family.weekInvalid');
 
 /** Statuses that count as handed in for the course's *entregas* figure (FR-MOB-003.13). */
 const HANDED_IN = new Set(['ENTREGADO', 'CALIFICADA', 'EXENTA']);
@@ -135,14 +136,14 @@ export class ParentCoursesService {
     let monday = current;
     if (week) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(week) || Number.isNaN(utcDate(week).getTime()) || isoDay(utcDate(week)) !== week) {
-        throw new BadRequestException(WEEK_INVALID);
+        throw new BadRequestException(apiError('family.weekInvalid'));
       }
       monday = mondayOf(week);
     }
     const bounds = yearWeeks(scope.periods);
     // The current week always answers (a school between years still shows it); any other must be in the year.
     if (monday !== current && bounds && (monday < bounds.first || monday > bounds.last)) {
-      throw new NotFoundException(WEEK_OUT_OF_YEAR);
+      throw new NotFoundException(apiError('family.weekOutOfYear'));
     }
 
     const courses: CourseRow[] = await this.prisma.course.findMany({
@@ -190,7 +191,7 @@ export class ParentCoursesService {
       where: { id: courseId, organizationId: ctx.organizationId, ...enrolledCourses({ id: ctx.student.id }) },
       select: COURSE_SELECT,
     });
-    if (!course) throw new NotFoundException(COURSE_NOT_FOUND);
+    if (!course) throw new NotFoundException(apiError('access.courseNotFound'));
 
     const group = ctx.student.classGroup;
     const teacherUserId = course.teacher?.userId ?? null;
@@ -314,13 +315,13 @@ export class ParentCoursesService {
     const { ctx } = await this.child(user, studentId);
     const { assignment } = await this.childAssignment(ctx, assignmentId);
     const file = assignment.submissions[0]?.file;
-    if (!file) throw new NotFoundException(SUBMISSION_NOT_FOUND);
+    if (!file) throw new NotFoundException(apiError('family.submissionNotFound'));
     return { fileName: file.name, downloadUrl: await this.files.downloadUrl(file.storageKey, file.name) };
   }
 
   /** The linked child (403 otherwise) and how the page names them. */
   private async child(user: AuthUserContext | undefined, studentId: string): Promise<{ ctx: StudentContext; student: ParentCourseStudent }> {
-    if (!user?.userId) throw new ForbiddenException('Not authenticated');
+    if (!user?.userId) throw new ForbiddenException(apiError('access.notAuthenticated'));
     const linked = await linkedChildOrThrow(this.prisma, user.userId, studentId);
     const ctx = await this.studentHome.contextForStudent(linked.id);
     return {
@@ -332,7 +333,7 @@ export class ParentCoursesService {
   /** BR-MOB-003.11: the assignment's date for the child's group, with only the child's own submission. */
   private async childAssignment(ctx: StudentContext, assignmentId: string) {
     const group = ctx.student.classGroup;
-    if (!group) throw new NotFoundException(ASSIGNMENT_NOT_FOUND);
+    if (!group) throw new NotFoundException(apiError('family.assignmentNotFound'));
     const due = await this.prisma.assignmentDate.findFirst({
       where: {
         assignmentId,
@@ -368,7 +369,7 @@ export class ParentCoursesService {
         },
       },
     });
-    if (!due) throw new NotFoundException(ASSIGNMENT_NOT_FOUND);
+    if (!due) throw new NotFoundException(apiError('family.assignmentNotFound'));
     return due;
   }
 
@@ -393,7 +394,7 @@ export class ParentCoursesService {
   }
 
   private async scope(user: AuthUserContext | undefined, studentId: string, periodId?: string): Promise<Scope> {
-    if (!user?.userId) throw new ForbiddenException('Not authenticated');
+    if (!user?.userId) throw new ForbiddenException(apiError('access.notAuthenticated'));
     const linked = await linkedChildOrThrow(this.prisma, user.userId, studentId);
     const ctx = await this.studentHome.contextForStudent(linked.id);
     const group = ctx.student.classGroup;
@@ -411,7 +412,7 @@ export class ParentCoursesService {
     let period: EffectivePeriod | null;
     if (periodId) {
       period = periods.find((p) => p.id === periodId) ?? null;
-      if (!period) throw new NotFoundException(PERIOD_NOT_FOUND);
+      if (!period) throw new NotFoundException(apiError('family.periodNotFound'));
     } else {
       // BR-HOM-001.3: the period containing today, else the most recently ended one.
       const current = pickCurrentPeriod(periods, ctx.local.date);

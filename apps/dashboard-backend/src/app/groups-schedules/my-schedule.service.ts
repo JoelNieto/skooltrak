@@ -1,13 +1,13 @@
 import { AuthUserContext } from '@/auth';
+import { apiError, errorText } from '@/auth/errors';
 import { WeekDay } from '@generated/prisma';
 import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import { DEFAULT_SUBJECT_ICON } from '@/shared';
-import { NO_STUDENT, NOT_LINKED } from '../courses/courses-mine.service';
 import { Clock, CLOCK, schoolLocalTime } from '../home/home-time';
 import { PrismaService } from '../prisma.service';
 import { teacherCourseWhere } from '../teachers/teacher-scope';
 
-export const NO_SCHEDULE_PROFILE = 'No tienes un horario en esta organización';
+export const NO_SCHEDULE_PROFILE = errorText('family.noSchedule');
 
 export interface MyScheduleSlot {
   id: string;
@@ -134,10 +134,10 @@ export class MyScheduleService {
    * organization); otherwise the caller's classes as a teacher. A student's `studentId` is ignored.
    */
   async mine(user: AuthUserContext | undefined, studentId?: string): Promise<MySchedule> {
-    if (!user?.userId) throw new ForbiddenException('Not authenticated');
+    if (!user?.userId) throw new ForbiddenException(apiError('access.notAuthenticated'));
     const student = await this.resolveStudent(user, studentId);
     if (student) return this.studentSchedule(student);
-    if (studentId) throw new ForbiddenException(NOT_LINKED);
+    if (studentId) throw new ForbiddenException(apiError('family.studentDenied'));
 
     const teacher = user.organizationId
       ? await this.prisma.teacher.findFirst({
@@ -146,7 +146,9 @@ export class MyScheduleService {
         })
       : null;
     if (!teacher)
-      throw new ForbiddenException(user.role?.toUpperCase() === 'STUDENT' ? NO_STUDENT : NO_SCHEDULE_PROFILE);
+      throw new ForbiddenException(
+        apiError(user.role?.toUpperCase() === 'STUDENT' ? 'family.noStudentProfile' : 'family.noSchedule'),
+      );
 
     const rows = (await this.prisma.classGroupWeeklySchedule.findMany({
       where: {

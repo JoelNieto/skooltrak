@@ -3,7 +3,7 @@ import { DEFAULT_LANGUAGE, Language, resolveLanguage } from '../language/languag
 import type { PrismaService } from '../prisma.service';
 import { languageFromHeader } from './accept-language';
 
-type LanguageRequest = {
+export type LanguageRequest = {
   headers: { 'accept-language'?: unknown };
   user?: Pick<AuthUserContext, 'language' | 'organizationId'>;
 };

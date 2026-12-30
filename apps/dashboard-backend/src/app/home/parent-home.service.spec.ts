@@ -114,7 +114,7 @@ describe('ParentHomeService (HOM-001-S06)', () => {
     it('refuses a user without parent records', async () => {
       const { service } = build({ parents: [] });
 
-      await expect(service.children(parentUser)).rejects.toThrow(new ForbiddenException('No parent profile'));
+      await expect(service.children(parentUser)).rejects.toThrow(new ForbiddenException('No tienes un perfil de acudiente en esta organización'));
     });
   });
 
@@ -278,6 +278,13 @@ describe('ParentHomeService (HOM-001-S06)', () => {
       expect(home.alerts[1].action.label).toBe('Ver notas');
       expect(home.alerts[1].action.link).toMatch(/^\/parent\/progress\?student=st-sofia&course=[^&]+&tab=grades&/);
       expect(home.alerts[2].action).toEqual({ label: 'Ver estado de cuenta', link: '/parent/finances' });
+      expect(home.alerts.slice(2).map((a) => [a.detail, a.action.label])).toEqual([
+        ['Mensualidad noviembre · $200.00', 'Ver estado de cuenta'],
+        ['Vencida 0 · Ciencias', 'Ver progreso'],
+        ['Mensualidad diciembre · $285.00 · vence jueves, 19 nov', 'Ver estado de cuenta'],
+        ['Registradas por sus docentes', 'Ver progreso'],
+      ]);
+      expect(home.alerts[0].action).toEqual({ label: 'Ver mensajes', link: '/communication/direct' });
       expect(home.kpis).toEqual({
         average: { value: 3.6, max: 5, delta: -0.3, previousPeriodName: 'I Trimestre' },
         attendance: { rate: 0.92, absences: 1, late: 3 },
@@ -303,6 +310,69 @@ describe('ParentHomeService (HOM-001-S06)', () => {
       const { service } = build({ linked, facts: { 'st-sofia': { late: 2 } } });
 
       expect((await service.child(parentUser, 'st-sofia')).alerts).toEqual([]);
+    });
+  });
+
+  describe('in the reader’s language (LOC-001-S09)', () => {
+    const linked = kid('st-sofia', 'Sofía');
+    const staffUser = { name: 'Carlos Méndez', firstName: 'Carlos', lastName: 'Méndez' };
+    const facts = {
+      'st-sofia': {
+        below: true,
+        overdue: 2,
+        late: 4,
+        absences: [
+          { attendanceSession: { date: new Date('2026-11-13T00:00:00Z'), course: { subject: { name: 'Ciencias' } } } },
+        ],
+        charges: [
+          { netAmount: decimal(200), paidAmount: decimal(0), dueDate: new Date('2026-11-01'), description: '' },
+          { netAmount: decimal(285), paidAmount: decimal(0), dueDate: new Date('2026-11-19'), description: '' },
+        ],
+      },
+    };
+    const threads = [
+      {
+        id: 't-inbox',
+        kind: 'SCHOOL_INBOX',
+        parentLastReadAt: null,
+        staffUser,
+        messages: [{ body: 'Hola', createdAt: new Date('2026-11-14T10:00:00Z'), senderId: 'u-staff', sender: staffUser }],
+      },
+    ];
+
+    it('@FR-LOC-001.2 @BR-LOC-001.11 writes the alerts and the school inbox in the header’s language', async () => {
+      const { service } = build({ linked, facts, threads });
+
+      const home = await service.child({ ...parentUser, language: 'es' } as never, 'st-sofia', 'en');
+
+      expect(home.alerts.map((a) => [a.title, a.detail, a.action.label])).toEqual([
+        ['Unexcused absence', 'Friday, Nov 13 · Ciencias', 'View messages'],
+        ['Low grade in Matemáticas', 'Average 2.8 · 3.0 needed to pass', 'View grades'],
+        ['Overdue payment', 'Charge · $200.00', 'View account statement'],
+        ['2 overdue assignments', 'Vencida 0 · Ciencias', 'View progress'],
+        ['Payment due soon', 'Charge · $285.00 · due Thursday, Nov 19', 'View account statement'],
+        ['4 late arrivals this week', 'Recorded by their teachers', 'View progress'],
+      ]);
+      expect([home.messages[0].title, home.messages[0].senderName]).toEqual(['School staff', 'School staff']);
+
+      const spanish = await service.child(parentUser, 'st-sofia', 'es');
+      expect(spanish.alerts.map((a) => [a.kind, a.tone, a.action.link])).toEqual(
+        home.alerts.map((a) => [a.kind, a.tone, a.action.link]),
+      );
+      expect(spanish.alerts[2].detail).toBe('Cargo · $200.00');
+      expect(spanish.messages[0].senderName).toBe('Personal de la escuela');
+    });
+
+    it.each([
+      ['en', 'Unexcused absence'],
+      ['es', 'Ausencia sin justificar'],
+      [undefined, 'Ausencia sin justificar'],
+    ])('uses the saved language %s when the request names none', async (language, title) => {
+      const { service } = build({ linked, facts });
+
+      const home = await service.child({ ...parentUser, organizationId: undefined, language } as never, 'st-sofia');
+
+      expect(home.alerts[0].title).toBe(title);
     });
   });
 });

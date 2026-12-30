@@ -3,8 +3,10 @@ import { RecentChannelPost, whenText } from '@/shared';
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { errorMessage } from './channel-form';
+import { apiErrorMessage } from '../core/api-error-message';
+import { I18n } from '../core/i18n/i18n';
 import { CommunicationApi } from './communication-api';
+import { NOTICES_TEXTS } from './i18n/notices.texts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** COM-005 FR .19: a post waiting for confirmation is highlighted for 30 days. */
@@ -97,8 +99,8 @@ const WAITING_WINDOW_MS = 30 * DAY_MS;
       <section uiCard aria-labelledby="family-posts-title" [attr.aria-busy]="loading()">
         <div uiCardBody>
           <div class="flex items-center justify-between gap-3">
-            <h2 id="family-posts-title" class="text-lg font-semibold text-ink-strong">Avisos de la escuela</h2>
-            <a routerLink="/communication/channels" class="link link-primary text-sm">Ver todos</a>
+            <h2 id="family-posts-title" class="text-lg font-semibold text-ink-strong">{{ t('title') }}</h2>
+            <a routerLink="/communication/channels" class="link link-primary text-sm">{{ t('viewAll') }}</a>
           </div>
 
           @if (loading()) {
@@ -115,15 +117,15 @@ const WAITING_WINDOW_MS = 30 * DAY_MS;
             </div>
           } @else if (posts.error()) {
             <div class="mt-2 flex flex-wrap items-center gap-3" role="alert">
-              <p class="text-sm text-ink">No pudimos cargar los avisos.</p>
-              <button uiButton variant="secondary" size="sm" type="button" (click)="posts.reload()">Reintentar</button>
+              <p class="text-sm text-ink">{{ t('loadFailed') }}</p>
+              <button uiButton variant="secondary" size="sm" type="button" (click)="posts.reload()">{{ t('retry') }}</button>
             </div>
           } @else if (!waiting() && !rest().length) {
-            <lib-empty-state title="No hay avisos recientes" description="Las publicaciones de la escuela aparecerán aquí." icon="megaphone" />
+            <lib-empty-state [title]="t('none')" [description]="t('noneText')" icon="megaphone" />
           } @else {
             @if (waiting(); as w) {
-              <article class="mt-2 rounded-xl border border-new bg-new/10 p-4" data-testid="waiting-post" [attr.aria-label]="'Necesita tu confirmación: ' + w.channelName">
-                <p class="mb-2"><span uiBadge tone="new" size="sm">Necesita tu confirmación</span></p>
+              <article class="mt-2 rounded-xl border border-new bg-new/10 p-4" data-testid="waiting-post" [attr.aria-label]="t('needsConfirmationIn', { channel: w.channelName })">
+                <p class="mb-2"><span uiBadge tone="new" size="sm">{{ t('needsConfirmation') }}</span></p>
                 <div class="flex items-center gap-3">
                   <ui-channel-tile [scope]="w.channelScope" [targetName]="w.targetName" [courseColor]="w.courseColor" [courseIcon]="w.courseIcon" [compact]="true" />
                   <span class="min-w-0 flex-1">
@@ -134,19 +136,19 @@ const WAITING_WINDOW_MS = 30 * DAY_MS;
                 <p class="mt-2 text-sm text-ink line-clamp-3">{{ w.body }}</p>
                 <div class="mt-3 flex flex-wrap items-center gap-2">
                   <button uiButton variant="primary" size="sm" type="button" [loading]="confirming() === w.id" (click)="confirm(w)">
-                    <ui-icon name="check" /> Confirmar lectura
+                    <ui-icon name="check" /> {{ t('confirm') }}
                   </button>
-                  <a uiButton variant="secondary" size="sm" [routerLink]="['/communication/channels', w.channelId]" [queryParams]="{ post: w.id }">Abrir el aviso</a>
+                  <a uiButton variant="secondary" size="sm" [routerLink]="['/communication/channels', w.channelId]" [queryParams]="{ post: w.id }">{{ t('open') }}</a>
                 </div>
                 @if (confirmError(); as e) {
                   @if (e.id === w.id) {
-                    <p class="mt-2 text-sm text-error" role="alert">{{ e.message }}</p>
+                    <p class="mt-2 text-sm text-error" role="alert">{{ e.apiText || t('failed') }}</p>
                   }
                 }
               </article>
             }
             @if (rest().length) {
-              <ul class="mt-2 grid grid-cols-1 gap-1" aria-label="Últimos avisos">
+              <ul class="mt-2 grid grid-cols-1 gap-1" [attr.aria-label]="t('latest')">
                 @for (p of rest(); track p.id) {
                   <li>
                     <a
@@ -160,7 +162,7 @@ const WAITING_WINDOW_MS = 30 * DAY_MS;
                           <span class="truncate text-ink-strong" [class.font-semibold]="p.unread" [class.font-medium]="!p.unread">{{ p.channelName }}</span>
                           @if (p.unread) {
                             <span class="size-2 shrink-0 rounded-full bg-new" data-testid="unread-dot"></span>
-                            <span class="sr-only">Sin leer</span>
+                            <span class="sr-only">{{ t('unread') }}</span>
                           }
                           <span class="ml-auto shrink-0 text-xs text-ink-muted">{{ when(p.createdAt) }}</span>
                         </span>
@@ -180,6 +182,7 @@ const WAITING_WINDOW_MS = 30 * DAY_MS;
 export class RecentChannelPosts {
   protected readonly formats = inject(Formats);
   readonly #api = inject(CommunicationApi);
+  protected readonly t = inject(I18n).area(NOTICES_TEXTS);
 
   readonly variant = input<'member' | 'manager'>('member');
   /** How many posts to ask for (the manager card shows 3). */
@@ -199,7 +202,8 @@ export class RecentChannelPosts {
   /** Posts confirmed from this card, until the next load brings the server's own answer. */
   readonly #confirmed = signal<Record<string, string>>({});
   readonly confirming = signal<string | null>(null);
-  readonly confirmError = signal<{ id: string; message: string } | null>(null);
+  /** `apiText` is empty when the API gave no reason: ours is written when shown. */
+  readonly confirmError = signal<{ id: string; apiText: string } | null>(null);
 
   readonly loading = computed(() => this.studentId() === null || this.posts.status() === 'loading');
 
@@ -237,7 +241,7 @@ export class RecentChannelPosts {
       this.#confirmed.update((m) => ({ ...m, [post.id]: confirmedAt }));
       this.#api.refreshUnread();
     } catch (e) {
-      this.confirmError.set({ id: post.id, message: errorMessage(e) });
+      this.confirmError.set({ id: post.id, apiText: apiErrorMessage(e, '') });
     } finally {
       this.confirming.set(null);
     }

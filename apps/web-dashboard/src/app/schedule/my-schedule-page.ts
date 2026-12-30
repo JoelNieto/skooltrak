@@ -1,7 +1,10 @@
 import { Button, EmptyState, Icon, Loader, PageHeader } from '#/ui';
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { I18n } from '../core/i18n/i18n';
+import { loaded } from '../core/loaded';
 import { ParentContext } from '../parent/parent-context.service';
+import { SCHEDULE_TEXTS } from './i18n/schedule.texts';
 import { MySchedule, WeekSchedule } from './week-schedule';
 
 type Ref = { id: string; name: string };
@@ -25,14 +28,14 @@ export type ScheduleAudience = 'student' | 'parent' | 'teacher';
       <div class="flex flex-wrap items-start justify-between gap-3">
         <lib-page-header [title]="title()" [subtitle]="subtitle()" />
         @if (schedule.hasValue() && schedule.value()?.slots?.length) {
-          <button uiButton type="button" iconOnly aria-label="Imprimir horario" class="print:hidden" (click)="print()">
+          <button uiButton type="button" iconOnly [attr.aria-label]="t('print')" class="print:hidden" (click)="print()">
             <ui-icon name="printer" class="text-lg" />
           </button>
         }
       </div>
 
       @if (audience() === 'parent' && children().length > 1) {
-        <div class="flex flex-wrap gap-2 print:hidden" role="group" aria-label="Elegir hijo">
+        <div class="flex flex-wrap gap-2 print:hidden" role="group" [attr.aria-label]="t('chooseChild')">
           @for (child of children(); track child.studentId) {
             <button
               uiButton
@@ -50,35 +53,32 @@ export type ScheduleAudience = 'student' | 'parent' | 'teacher';
 
       @if (audience() === 'parent' && childrenRes.hasValue() && !children().length) {
         <lib-empty-state
-          title="Sin hijos vinculados"
-          description="Vincula a tus hijos con su código de matrícula para ver su horario."
+          [title]="t('noChildren')"
+          [description]="t('noChildrenText')"
           icon="users"
         />
       } @else if (schedule.isLoading() && !schedule.hasValue()) {
         <lib-loader />
       } @else if (schedule.error()) {
         <lib-empty-state
-          title="No se pudo cargar el horario"
-          description="Intenta de nuevo en unos minutos."
+          [title]="t('loadFailed')"
+          [description]="t('tryLater')"
           icon="calendar-x"
         />
       } @else if (schedule.value(); as data) {
         @if (data.kind === 'STUDENT' && !data.group) {
           <lib-empty-state
-            title="Sin grupo asignado"
-            [description]="
-              (audience() === 'parent' ? data.name + ' aún no tiene' : 'Aún no tienes') +
-              ' un grupo. El horario aparecerá cuando la escuela lo asigne.'
-            "
+            [title]="t('noGroup')"
+            [description]="audience() === 'parent' ? t('childNoGroup', { name: data.name }) : t('youNoGroup')"
             icon="calendar-days"
           />
         } @else if (!data.slots.length) {
           <lib-empty-state
-            title="Aún no hay horario"
+            [title]="t('noSchedule')"
             [description]="
               data.kind === 'TEACHER'
-                ? 'Tus clases aparecerán aquí cuando la escuela arme los horarios de tus grupos.'
-                : 'Cuando la escuela publique el horario de ' + data.group?.name + ' lo verás aquí.'
+                ? t('teacherNoSchedule')
+                : t('groupNoSchedule', { group: data.group?.name ?? '' })
             "
             icon="calendar-days"
           />
@@ -98,17 +98,18 @@ export default class MySchedulePage {
   readonly audience = input<ScheduleAudience>('student');
 
   #ctx = inject(ParentContext);
+  protected readonly t = inject(I18n).area(SCHEDULE_TEXTS);
 
   readonly childrenRes = httpResource<ParentChildren>(() =>
     this.audience() === 'parent' ? '/api/v1/home/parent/children' : undefined,
   );
-  protected readonly children = computed(() => this.childrenRes.value()?.children ?? []);
+  protected readonly children = computed(() => loaded(this.childrenRes)?.children ?? []);
   /** The shared switcher's child while still linked, else the parent home's default (BR-HOM-001.9). */
   protected readonly childId = computed(() => {
     const list = this.children();
     const chosen = this.#ctx.selectedChild()?.studentId;
     if (chosen && list.some((c) => c.studentId === chosen)) return chosen;
-    return this.childrenRes.value()?.defaultStudentId ?? list[0]?.studentId ?? null;
+    return loaded(this.childrenRes)?.defaultStudentId ?? list[0]?.studentId ?? null;
   });
 
   readonly schedule = httpResource<MySchedule>(() => {
@@ -118,22 +119,27 @@ export default class MySchedulePage {
   });
 
   protected readonly title = computed(() => {
-    if (this.audience() === 'teacher') return 'Mi horario';
+    if (this.audience() === 'teacher') return this.t('mySchedule');
     if (this.audience() === 'parent') {
       const child = this.children().find((c) => c.studentId === this.childId());
-      return child ? `Horario de ${child.name.split(' ')[0]}` : 'Horario';
+      return child ? this.t('scheduleOf', { name: child.name.split(' ')[0] }) : this.t('schedule');
     }
-    return 'Mi horario';
+    return this.t('mySchedule');
   });
 
   protected readonly subtitle = computed(() => {
-    const data = this.schedule.value();
+    const data = loaded(this.schedule);
     if (!data) return '';
     if (data.kind === 'TEACHER') {
+      const count = data.slots.length;
       const groups = new Set(data.slots.map((s) => s.group.id)).size;
-      return `${data.name} · ${data.slots.length} clases en ${groups} grupo${groups === 1 ? '' : 's'} por semana`;
+      return this.t('teacherWeek', {
+        name: data.name,
+        classes: count === 1 ? this.t('oneClass') : this.t('manyClasses', { count }),
+        groups: groups === 1 ? this.t('oneGroup') : this.t('manyGroups', { count: groups }),
+      });
     }
-    return data.group ? `${data.name} · ${data.group.name} · se repite cada semana` : data.name;
+    return data.group ? this.t('studentWeek', { name: data.name, group: data.group.name }) : data.name;
   });
 
   protected selectChild(child: ParentChild) {

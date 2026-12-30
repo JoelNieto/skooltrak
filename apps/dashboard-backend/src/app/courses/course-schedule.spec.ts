@@ -37,6 +37,13 @@ describe('courseSchedule', () => {
     expect(scheduleText(courseSchedule([slot('MONDAY', { location: '' })]))).toBe('Lun');
   });
 
+  it('writes the days and "Virtual" in English when asked @FR-LOC-001.2', () => {
+    const weekdays = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY'] as const;
+    expect(courseSchedule(weekdays.map((d) => slot(d)), 'en')?.days).toBe('Every day');
+    expect(courseSchedule([slot('SUNDAY'), slot('SATURDAY')], 'en')?.days).toBe('Sat, Sun');
+    expect(courseSchedule([slot('MONDAY', { remote: true, location: '' })], 'en')?.place).toBe('Online');
+  });
+
   it('skips recess, and has no text without classes', () => {
     expect(courseSchedule([slot('MONDAY', { recess: true })])).toBeNull();
     expect(scheduleText(null)).toBeNull();

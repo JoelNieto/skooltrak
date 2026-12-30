@@ -206,7 +206,7 @@ describe('shared helpers (LOC-001)', () => {
     expect(deliveryText({ deliveryMethod: 'DIGITAL', items: [{ product: { eventAt: earlier } }] }, 'en')).toContain(
       'Tue Dec 1',
     );
-    expect(workDueLabel({ status: 'PENDIENTE', dueAt: earlier }, 'en')).toBe('vence Tue, Dec 1');
+    expect(workDueLabel({ status: 'PENDIENTE', dueAt: earlier }, 'en')).toBe('due Tue, Dec 1');
     expect(attendanceKpi(kpis, 'es').value).toBe('93%');
     expect(balanceKpi(kpis, 'USD', 'es')?.value).toBe('$12.50');
   });

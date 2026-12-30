@@ -27,7 +27,10 @@ import { isLanguage, Language, resolveLanguage } from './language/language';
 import { UserLanguage } from './language/language.dto';
 import { recipientLanguage } from './language/recipient-language';
 import { PrismaService } from './prisma.service';
-import { apiError } from './errors/api-error';
+import { apiError, errorText } from './errors/api-error';
+import type { ErrorKey } from './errors/catalog';
+import { requestLanguage } from './errors/request-language';
+import type { LanguageRequest } from './errors/request-language';
 import { AuthTokenService } from './auth-token.service';
 import { MAGIC_LINK_TTL_MS, SIGNUP_VERIFICATION_TTL_MS, signUpVerificationEmail } from './email/templates';
 import { INVITED_ROLE_NAMES, InvitedRole, sendEmail, sendMagicLinkEmail, sendUserInvitation } from './resend.service';
@@ -776,7 +779,7 @@ export class AuthService {
    * and federates the global User into that Organization via a per-org Parent profile.
    * No admin approval required.
    */
-  async linkChildByCode(userId: string, input: LinkChildInput, opts?: { ip?: string }) {
+  async linkChildByCode(userId: string, input: LinkChildInput, opts?: { ip?: string; request?: LanguageRequest }) {
     const enrollmentCode = isText(input.enrollmentCode) ? input.enrollmentCode.trim().toUpperCase() : '';
     if (!enrollmentCode) {
       throw new BadRequestException(apiError('auth.enrollmentCodeRequired'));
@@ -835,7 +838,7 @@ export class AuthService {
       throw new ConflictException(apiError('auth.studentGuardianLimit'));
     }
 
-    return this.linkParentToStudent(userId, student.id, input, { ip });
+    return this.linkParentToStudent(userId, student.id, input, { ip, request: opts?.request });
   }
 
   /**
@@ -871,9 +874,12 @@ export class AuthService {
     userId: string,
     studentId: string,
     input: LinkChildInput,
-    opts?: { ip?: string },
+    opts?: { ip?: string; request?: LanguageRequest },
   ) {
     const ip = opts?.ip ?? 'unknown';
+    // What the success message is written in; Spanish for the flows that don't pass the request.
+    const written = async (key: ErrorKey) =>
+      errorText(key, undefined, opts?.request ? await requestLanguage(opts.request, () => this.prisma) : undefined);
 
     const student = await this.prisma.student.findUniqueOrThrow({
       where: { id: studentId },
@@ -925,7 +931,7 @@ export class AuthService {
     if (alreadyLinked) {
       return {
         status: 'LINKED',
-        message: 'Este estudiante ya está vinculado a tu cuenta',
+        message: await written('auth.studentAlreadyLinkedToYou'),
         studentId: student.id,
         organizationId: orgId,
         schoolId: student.schoolId,
@@ -1019,7 +1025,7 @@ export class AuthService {
 
     return {
       status: 'LINKED',
-      message: 'Estudiante vinculado exitosamente',
+      message: await written('auth.studentLinked'),
       studentId: student.id,
       organizationId: orgId,
       schoolId: student.schoolId,

@@ -82,11 +82,6 @@ export function unreadByCourse(list: readonly ChannelSummary[]): Map<string, num
   return byCourse;
 }
 
-/** FR-ACA-001.23: "1 mensaje nuevo." / "3 mensajes nuevos." for a card's accessible name. */
-export function newMessages(n: number): string {
-  return n === 1 ? '1 mensaje nuevo.' : `${n} mensajes nuevos.`;
-}
-
 /**
  * FR-ACA-001.25 (Q9 (a)): where "Preguntar en el curso" goes. The course's open channels where the
  * viewer may reply: a *Conversación del curso* (public replies) first, else a *Preguntas al docente*

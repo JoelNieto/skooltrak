@@ -1,4 +1,5 @@
 import { courseAverage, meanOf } from '@/shared';
+import { apiError } from '@/auth/errors';
 import { BadRequestException, ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import { pickCurrentPeriod } from '../home/home-period';
 import { EnrollmentStatus } from '@generated/prisma';
@@ -10,7 +11,7 @@ import { CourseViewer } from './course-access.service';
 import { CourseCoverStorage } from './course-cover-storage';
 import { enrolledIn } from './course-roster';
 import { courseSchedule } from './course-schedule';
-import { courseBand, PERIOD_INVALID } from './courses-mine.service';
+import { courseBand } from './courses-mine.service';
 import { COURSE_DENIED, withResolvedColor } from './courses.service';
 import {
   CourseGradesSummary,
@@ -159,7 +160,7 @@ export class CoursePageService {
     let selected = pickCurrentPeriod(periods, schoolLocalTime(this.clock.now(), course.school.timezone).date);
     if (periodId) {
       selected = periods.find((p) => p.id === periodId) ?? null;
-      if (!selected) throw new BadRequestException(PERIOD_INVALID);
+      if (!selected) throw new BadRequestException(apiError('family.periodNotCurrentYear'));
     }
 
     const metric = effectiveGradeMetric(course.studyPlan);

@@ -4,6 +4,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import Auth from '../auth/auth';
+import { provideI18n } from '../core/i18n/i18n';
 import MyCoursesPage from './my-courses';
 
 describe('MyCoursesPage', () => {
@@ -11,6 +12,7 @@ describe('MyCoursesPage', () => {
     TestBed.configureTestingModule({
       imports: [MyCoursesPage],
       providers: [
+        provideI18n(),
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),

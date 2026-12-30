@@ -1,5 +1,6 @@
-import { ORG_PARAM, personName, preview, SCHOOL_STAFF_NAME } from '@/shared';
-import type { AuthUserContext } from '@/auth';
+import { formatsFor, ORG_PARAM, personName, preview } from '@/shared';
+import type { AuthUserContext, Language } from '@/auth';
+import { apiError, requestLanguage } from '@/auth/errors';
 import { AttendanceStatus } from '@generated/prisma';
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
@@ -15,6 +16,7 @@ import {
   ParentThread,
 } from './entities/parent-home.entity';
 import { addDays, utcDate } from './home-time';
+import { ALERT_TEXTS } from './parent-alert-texts';
 import { StudentContext, StudentHomeService } from './student-home.service';
 
 /** BR-HOM-001.9 / FR-HOM-001.19 windows, fixed in v1 (Q5). */
@@ -39,7 +41,6 @@ interface FinanceFacts {
   lastPayment: { amount: number; paidAt: Date } | null;
 }
 
-const NOT_LINKED = 'No puedes ver la información de este estudiante';
 /** `Perm.VIEW_FINANCIALS` */
 const VIEW_FINANCIALS = 'VIEW_FINANCIALS';
 
@@ -84,7 +85,7 @@ export class ParentHomeService {
       }),
       this.prisma.user.findUnique({ where: { id: userId }, select: { firstName: true, name: true } }),
     ]);
-    if (!parents.length) throw new ForbiddenException('No parent profile');
+    if (!parents.length) throw new ForbiddenException(apiError('family.noGuardianProfile'));
 
     const byId = new Map(parents.flatMap((p) => p.students).map((s) => [s.id, s]));
     const finance = canSeeFinance(user);
@@ -112,13 +113,22 @@ export class ParentHomeService {
   }
 
   /** FR-HOM-001.19 alerts and FR-HOM-001.20 KPIs of one linked child. */
-  async child(user: AuthUserContext | undefined, studentId: string): Promise<ParentChildHome> {
+  async child(
+    user: AuthUserContext | undefined,
+    studentId: string,
+    acceptLanguage?: string,
+  ): Promise<ParentChildHome> {
     const userId = requireUser(user);
     const linked = await this.linkedChild(userId, studentId);
 
+    // BR-LOC-001.11: what the API writes here is in the language of the request.
+    const language = await requestLanguage(
+      { headers: { 'accept-language': acceptLanguage }, user },
+      () => this.prisma,
+    );
     const [facts, messages] = await Promise.all([
       this.facts(linked.id, canSeeFinance(user)),
-      this.childThreads(userId, linked.id),
+      this.childThreads(userId, linked.id, language),
     ]);
     const { progress, work, finance } = facts;
     const kpis: ParentKpis = {
@@ -147,7 +157,7 @@ export class ParentHomeService {
         school: linked.school,
       },
       currencyCode: facts.currencyCode,
-      alerts: buildAlerts(facts),
+      alerts: buildAlerts(facts, language),
       kpis,
       work: work.items,
       recentGrades: progress.recentGrades,
@@ -187,7 +197,8 @@ export class ParentHomeService {
     return linkedChildOrThrow(this.prisma, userId, studentId);
   }
 
-  private async childThreads(userId: string, studentId: string): Promise<ParentThread[]> {
+  private async childThreads(userId: string, studentId: string, language: Language): Promise<ParentThread[]> {
+    const schoolStaff = ALERT_TEXTS[language].schoolStaff;
     const conversations = await this.prisma.directConversation.findMany({
       where: { parentUserId: userId, studentId, messages: { some: {} } },
       orderBy: { lastMessageAt: 'desc' },
@@ -210,8 +221,8 @@ export class ParentHomeService {
       return {
         id: c.id,
         // COM-004 BR .14: a school inbox conversation is with "Personal de la escuela", never a person.
-        title: c.kind === 'SCHOOL_INBOX' ? SCHOOL_STAFF_NAME : personName(c.staffUser),
-        senderName: c.kind === 'SCHOOL_INBOX' && last.senderId !== userId ? SCHOOL_STAFF_NAME : personName(last.sender),
+        title: c.kind === 'SCHOOL_INBOX' ? schoolStaff : personName(c.staffUser),
+        senderName: c.kind === 'SCHOOL_INBOX' && last.senderId !== userId ? schoolStaff : personName(last.sender),
         lastMessageAt: last.createdAt.toISOString(),
         preview: preview(last.body, PREVIEW_LENGTH),
         unread: last.senderId !== userId && (!c.parentLastReadAt || last.createdAt > c.parentLastReadAt),
@@ -300,21 +311,27 @@ function courseGradesLink(ctx: StudentContext, courseId: string): string {
 }
 
 /** FR-HOM-001.19: danger alerts first, then warnings. */
-export function buildAlerts(facts: ChildFacts): ParentAlert[] {
+export function buildAlerts(facts: ChildFacts, language: Language = 'es'): ParentAlert[] {
   const alerts: ParentAlert[] = [];
-  const money = new Intl.NumberFormat('es-MX', { style: 'currency', currency: facts.currencyCode });
-  const day = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const texts = ALERT_TEXTS[language];
+  const money = (amount: number) => formatsFor(language).money(amount, facts.currencyCode);
+  const day = new Intl.DateTimeFormat(language === 'en' ? 'en-US' : 'es', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  });
   // COM-003: parents answer direct messages; staff start them (BR .1).
-  const write = { label: 'Ver mensajes', link: '/communication/direct' };
-  const progressLink = { label: 'Ver progreso', link: '/parent/progress' };
-  const account = { label: 'Ver estado de cuenta', link: '/parent/finances' };
+  const write = { label: texts.viewMessages, link: '/communication/direct' };
+  const progressLink = { label: texts.viewProgress, link: '/parent/progress' };
+  const account = { label: texts.viewAccount, link: '/parent/finances' };
 
   if (facts.absences.length) {
     const latest = facts.absences[0];
     alerts.push({
       kind: 'ABSENCE',
       tone: 'danger',
-      title: facts.absences.length === 1 ? 'Ausencia sin justificar' : `${facts.absences.length} ausencias sin justificar`,
+      title: texts.absences(facts.absences.length),
       detail: `${capitalize(day.format(latest.date))} · ${latest.course}`,
       action: write,
     });
@@ -326,10 +343,10 @@ export function buildAlerts(facts: ChildFacts): ParentAlert[] {
       alerts.push({
         kind: 'BELOW_PASS',
         tone: 'danger',
-        title: `Nota baja en ${course.subjectName}`,
-        detail: `Promedio ${course.average?.toFixed(1)} · mínimo para aprobar ${scale.minimumApproval.toFixed(1)}`,
+        title: texts.lowGrade(course.subjectName),
+        detail: texts.lowGradeDetail(course.average?.toFixed(1) ?? '', scale.minimumApproval.toFixed(1)),
         // The course's published grades (as a grade notification opens them), not the message list.
-        action: { label: 'Ver notas', link: courseGradesLink(facts.ctx, course.id) },
+        action: { label: texts.viewGrades, link: courseGradesLink(facts.ctx, course.id) },
       });
     }
   }
@@ -340,8 +357,11 @@ export function buildAlerts(facts: ChildFacts): ParentAlert[] {
     alerts.push({
       kind: 'CHARGE_OVERDUE',
       tone: 'danger',
-      title: facts.finance.overdue.length === 1 ? 'Pago vencido' : `${facts.finance.overdue.length} pagos vencidos`,
-      detail: facts.finance.overdue.length === 1 ? `${first.description || 'Cargo'} · ${money.format(total)}` : `${money.format(total)} pendientes`,
+      title: texts.overduePayments(facts.finance.overdue.length),
+      detail:
+        facts.finance.overdue.length === 1
+          ? `${first.description || texts.charge} · ${money(total)}`
+          : texts.outstanding(money(total)),
       action: account,
     });
   }
@@ -352,7 +372,7 @@ export function buildAlerts(facts: ChildFacts): ParentAlert[] {
     alerts.push({
       kind: 'OVERDUE_WORK',
       tone: 'warning',
-      title: overdueWork.length === 1 ? 'Tarea vencida' : `${overdueWork.length} tareas vencidas`,
+      title: texts.overdueWork(overdueWork.length),
       detail: `${oldest.title} · ${oldest.course.subjectName}`,
       action: progressLink,
     });
@@ -360,11 +380,12 @@ export function buildAlerts(facts: ChildFacts): ParentAlert[] {
 
   if (facts.finance?.dueSoon.length) {
     const next = facts.finance.dueSoon[0];
+    const when = day.format(next.dueDate);
     alerts.push({
       kind: 'CHARGE_DUE_SOON',
       tone: 'warning',
-      title: 'Pago próximo a vencer',
-      detail: `${next.description || 'Cargo'} · ${money.format(next.outstanding)} · vence ${day.format(next.dueDate)}`,
+      title: texts.paymentDueSoon,
+      detail: `${next.description || texts.charge} · ${money(next.outstanding)} · ${texts.due(when)}`,
       action: account,
     });
   }
@@ -373,8 +394,8 @@ export function buildAlerts(facts: ChildFacts): ParentAlert[] {
     alerts.push({
       kind: 'LATE',
       tone: 'warning',
-      title: `${facts.lateThisWeek} tardanzas esta semana`,
-      detail: 'Registradas por sus docentes',
+      title: texts.lateThisWeek(facts.lateThisWeek),
+      detail: texts.recordedByTeachers,
       action: progressLink,
     });
   }
@@ -397,12 +418,12 @@ export async function linkedChildOrThrow(prisma: PrismaService, userId: string, 
       school: { select: { id: true, name: true } },
     },
   });
-  if (!linked) throw new ForbiddenException(NOT_LINKED);
+  if (!linked) throw new ForbiddenException(apiError('family.studentDenied'));
   return linked;
 }
 
 function requireUser(user: AuthUserContext | undefined): string {
-  if (!user?.userId) throw new ForbiddenException('Not authenticated');
+  if (!user?.userId) throw new ForbiddenException(apiError('access.notAuthenticated'));
   return user.userId;
 }
 

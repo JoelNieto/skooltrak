@@ -1,4 +1,5 @@
 import { AuthenticatedRequest, BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
+import { apiError } from '@/auth/errors';
 import {
   BadRequestException,
   Body,
@@ -17,7 +18,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CoursesService } from '../courses/courses.service';
 import { CreateGradeInput } from './dto/create-grade.input';
 import { UpdateGradeInput } from './dto/update-grade.input';
-import { GradeAccessService, MOVE_DENIED, READ_DENIED, scopeGrade } from './grade-access.service';
+import { GradeAccessService, MOVE_DENIED, scopeGrade } from './grade-access.service';
 import { GradesService } from './grades.service';
 
 /**
@@ -122,7 +123,7 @@ export class GradesController {
     const scope = await this.access.readScope(req.user, ref.courseId);
     const grade = await this.gradesService.findOne(id);
     const scoped = grade ? scopeGrade(grade, scope) : null;
-    if (!scoped) throw new ForbiddenException(READ_DENIED);
+    if (!scoped) throw new ForbiddenException(apiError('family.gradesDenied'));
     return scoped;
   }
 }

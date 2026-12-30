@@ -16,6 +16,8 @@ import {
 } from '../groups/schedule-grid';
 import { COMPACT_BLOCK_PX, SlotBlockText } from '../groups/slot-block-text';
 import { clockRange, todayWord } from '../core/formatting';
+import { I18n } from '../core/i18n/i18n';
+import { SCHEDULE_TEXTS } from './i18n/schedule.texts';
 
 /** One slot of `GET /groups-schedules/mine`. */
 export interface MyScheduleSlot {
@@ -63,7 +65,7 @@ const PX_PER_MINUTE = 1.6;
   template: `
     <div class="flex flex-wrap items-start gap-6">
       <section
-        aria-label="Horario de la semana"
+        [attr.aria-label]="t('weekLabel')"
         class="hidden min-w-0 flex-[999_1_640px] overflow-x-auto rounded-2xl border border-line bg-surface-1 p-4 md:block print:block"
       >
         <div [style.min-width.px]="days().length * 120 + 72">
@@ -127,10 +129,10 @@ const PX_PER_MINUTE = 1.6;
                       @if (b.now) {
                         <span
                           class="rounded-full bg-[var(--ui-new)] px-1.5 text-[10px] font-semibold text-[var(--ui-new-content)]"
-                          >Ahora</span
+                          >{{ t('now') }}</span
                         >
                       } @else if (b.slot.remote) {
-                        <span class="rounded-full bg-surface-1 px-1.5 text-[10px] font-semibold text-ink">Remoto</span>
+                        <span class="rounded-full bg-surface-1 px-1.5 text-[10px] font-semibold text-ink">{{ t('remote') }}</span>
                       }
                     </app-slot-block-text>
                   </button>
@@ -140,7 +142,7 @@ const PX_PER_MINUTE = 1.6;
                     class="pointer-events-none absolute -left-1 right-0 z-[2] h-0.5 bg-[var(--ui-new)]"
                     [style.top.px]="nowTop()"
                     role="img"
-                    [attr.aria-label]="'Ahora, ' + clock(now()?.time)"
+                    [attr.aria-label]="t('nowAt', { time: clock(now()?.time) })"
                   >
                     <span class="absolute -top-1 -left-0.5 size-2.5 rounded-full bg-[var(--ui-new)]"></span>
                   </div>
@@ -152,11 +154,11 @@ const PX_PER_MINUTE = 1.6;
       </section>
 
       <!-- Phone: one day at a time (Mobile artboard) -->
-      <section aria-label="Horario del día" class="flex w-full flex-col gap-3 md:hidden print:hidden">
+      <section [attr.aria-label]="t('dayScheduleLabel')" class="flex w-full flex-col gap-3 md:hidden print:hidden">
         <div
           class="grid gap-1 rounded-full bg-surface-2 p-1"
           role="group"
-          aria-label="Día"
+          [attr.aria-label]="t('dayPicker')"
           [style.grid-template-columns]="'repeat(' + days().length + ', minmax(0, 1fr))'"
         >
           @for (day of days(); track day.key) {
@@ -177,7 +179,9 @@ const PX_PER_MINUTE = 1.6;
           <h3 class="font-display text-lg font-medium text-ink-strong">
             {{ dayName(mobileDay()) }}{{ mobileDay() === today() ? ' · ' + todayWord() : '' }}
           </h3>
-          <span class="text-xs font-medium text-ink-muted">{{ mobileCount() }} clases</span>
+          <span class="text-xs font-medium text-ink-muted">{{
+            mobileCount() === 1 ? t('oneClass') : t('manyClasses', { count: mobileCount() })
+          }}</span>
         </div>
         @for (row of mobileRows(); track row.key) {
           @if (row.slot) {
@@ -207,7 +211,7 @@ const PX_PER_MINUTE = 1.6;
                   <span
                     class="shrink-0 rounded-full bg-[var(--ui-new)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--ui-new-content)]"
                   >
-                    Ahora
+                    {{ t('now') }}
                   </span>
                 }
               </button>
@@ -221,7 +225,7 @@ const PX_PER_MINUTE = 1.6;
           }
         } @empty {
           <p class="rounded-2xl border border-line bg-surface-1 p-6 text-center text-sm text-ink-muted">
-            Sin clases este día.
+            {{ t('noClasses') }}
           </p>
         }
       </section>
@@ -229,7 +233,7 @@ const PX_PER_MINUTE = 1.6;
       <aside class="flex min-w-0 flex-[1_1_300px] flex-col gap-4 print:hidden">
         @if (selected(); as sel) {
           <section
-            aria-label="Clase seleccionada"
+            [attr.aria-label]="t('selectedClass')"
             class="flex flex-col gap-4 rounded-2xl border border-line bg-surface-1 p-6"
           >
             <div class="flex flex-col gap-2">
@@ -254,20 +258,20 @@ const PX_PER_MINUTE = 1.6;
                 <ui-icon [name]="sel.slot.remote ? 'video' : 'map-pin'" class="text-lg text-ink-muted" />
                 @if (sel.slot.remote && sel.slot.remoteLink) {
                   <a class="link link-hover text-action" [href]="sel.slot.remoteLink" target="_blank" rel="noopener">
-                    Remoto · abrir enlace
+                    {{ t('remoteOpen') }}
                   </a>
                 } @else {
                   {{ sel.where }}
                 }
               </div>
             </div>
-            <a uiButton size="sm" class="self-start" [routerLink]="['/courses', sel.slot.course.id]">Ir al curso</a>
+            <a uiButton size="sm" class="self-start" [routerLink]="['/courses', sel.slot.course.id]">{{ t('goToCourse') }}</a>
           </section>
         }
 
         @if (next(); as n) {
           <section
-            aria-label="Siguiente clase"
+            [attr.aria-label]="t('nextClass')"
             class="flex flex-col gap-1 rounded-2xl border border-line bg-surface-1 px-6 py-5"
           >
             <span class="text-xs font-semibold text-ink-muted">{{ n.label }}</span>
@@ -277,12 +281,12 @@ const PX_PER_MINUTE = 1.6;
         }
 
         <section
-          aria-label="Horas por semana"
+          [attr.aria-label]="t('hoursPerWeek')"
           class="flex flex-col gap-2.5 rounded-2xl border border-line bg-surface-1 px-6 py-5"
         >
           <div class="flex items-baseline justify-between gap-2">
             <h3 class="font-display text-lg font-medium text-ink-strong">
-              {{ perspective() === 'teacher' ? 'Clases por grupo' : 'Horas por semana' }}
+              {{ perspective() === 'teacher' ? t('classesPerGroup') : t('hoursPerWeek') }}
             </h3>
             <span class="text-xs font-medium whitespace-nowrap text-ink-muted">{{ total() }}</span>
           </div>
@@ -305,6 +309,7 @@ const PX_PER_MINUTE = 1.6;
 })
 export class WeekSchedule {
   protected readonly formats = inject(Formats);
+  protected readonly t = inject(I18n).area(SCHEDULE_TEXTS);
   protected readonly compactPx = COMPACT_BLOCK_PX;
   readonly slots = input<MyScheduleSlot[]>([]);
   /** The school's local day and time; null hides the "now" marks. */
@@ -364,12 +369,12 @@ export class WeekSchedule {
       ...b,
       label:
         toMinutes(b.endTime) - toMinutes(b.startTime) >= 30 && toMinutes(b.startTime) >= 11 * 60
-          ? 'Almuerzo'
-          : 'Recreo',
+          ? this.t('lunch')
+          : this.t('recess'),
     }));
     const saved = this.slots()
       .filter((s) => s.recess)
-      .map((s) => ({ startTime: s.startTime, endTime: s.endTime, label: 'Recreo' }));
+      .map((s) => ({ startTime: s.startTime, endTime: s.endTime, label: this.t('recess') }));
     const unique = new Map([...inferred, ...saved].map((b) => [b.startTime, b]));
     return [...unique.values()].map((b) => ({
       ...b,
@@ -389,10 +394,10 @@ export class WeekSchedule {
     return (slot.course.subject?.code || slot.course.shortName || slot.course.code || '').slice(0, 6).toUpperCase();
   }
   private place(slot: MyScheduleSlot) {
-    return slot.remote ? 'Remoto' : slot.location || 'Sin ubicación';
+    return slot.remote ? this.t('remote') : slot.location || this.t('noLocation');
   }
   private who(slot: MyScheduleSlot) {
-    return this.perspective() === 'teacher' ? slot.group.name : slot.teacherName || 'Sin docente';
+    return this.perspective() === 'teacher' ? slot.group.name : slot.teacherName || this.t('noTeacher');
   }
   /** Second line of a class: "Aula 12 · Prof." for a student, "7°A · Aula 12" for a teacher. */
   private meta(slot: MyScheduleSlot) {
@@ -439,7 +444,13 @@ export class WeekSchedule {
       height,
       left,
       width,
-      aria: `${name}, ${this.dayName(slot.weekday)} ${this.clock(slot.startTime)} a ${this.clock(slot.endTime)}, ${this.who(slot)}`,
+      aria: this.t('block', {
+        name,
+        day: this.dayName(slot.weekday),
+        start: this.clock(slot.startTime),
+        end: this.clock(slot.endTime),
+        who: this.who(slot),
+      }),
     };
   }
 
@@ -510,7 +521,7 @@ export class WeekSchedule {
     if (!slot) return null;
     const live = toMinutes(slot.startTime) <= minutes;
     return {
-      label: live ? 'Ahora' : 'Siguiente clase',
+      label: live ? this.t('now') : this.t('nextClass'),
       name: this.name(slot),
       detail: `${this.clock(slot.startTime)} – ${this.clock(slot.endTime)} · ${this.meta(slot)}`,
     };
@@ -530,7 +541,7 @@ export class WeekSchedule {
             key,
             minutes,
             code: teacher ? s.group.name : this.code(s),
-            name: teacher ? `${count} clase${count === 1 ? '' : 's'}` : this.name(s),
+            name: !teacher ? this.name(s) : count === 1 ? this.t('oneClass') : this.t('manyClasses', { count }),
             chip: teacher ? 'var(--ui-surface-2)' : this.color(s, 26),
             hours: formatDuration(minutes),
           },
@@ -539,7 +550,7 @@ export class WeekSchedule {
       .sort((a, b) => b.minutes - a.minutes || a.code.localeCompare(b.code));
   });
   protected readonly total = computed(
-    () => `${formatDuration(this.load().reduce((sum, r) => sum + r.minutes, 0))} en total`,
+    () => this.t('total', { duration: formatDuration(this.load().reduce((sum, r) => sum + r.minutes, 0)) }),
   );
 
   protected clock(time: string | undefined): string {

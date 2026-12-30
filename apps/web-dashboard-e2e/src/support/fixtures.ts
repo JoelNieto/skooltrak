@@ -304,4 +304,19 @@ export const data = {
       { organization: 'Organización Este E2E', school: 'Colegio Este E2E', shortName: 'CEE', primaryColor: '#8a4b12', child: 'Nico' },
     ],
   },
+  /**
+   * LOC-001-S09: only `home/family-english.spec.ts` signs in as this guardian, who reads English. Her child, with
+   * a group, a course, a weekly schedule and an overdue charge, is in a school apart from the main organization.
+   */
+  englishFamily: {
+    email: 'family.english.e2e@skooltrak.test',
+    firstName: 'Ellen',
+    lastName: 'Reader',
+    schools: [
+      { organization: 'Organización Lectura E2E', school: 'Colegio Lectura E2E', shortName: 'CLE', primaryColor: '#2f6f4f', child: 'Emil' },
+    ],
+    group: '7°L',
+    course: { name: 'Ciencias Lectura E2E', code: 'CLE7', subject: 'Ciencias Naturales' },
+    charge: { description: 'Matrícula', amount: 75 },
+  },
 } as const;

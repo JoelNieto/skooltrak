@@ -1,5 +1,6 @@
 import { FetchDataQueryDto } from '@/api-contracts';
 import { AuthenticatedRequest, AuthUserContext, BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
+import { apiError } from '@/auth/errors';
 import {
   BadRequestException,
   Body,
@@ -18,7 +19,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
-import { canSeeStudent, GradeAccessService, READ_DENIED } from '../grades/grade-access.service';
+import { canSeeStudent, GradeAccessService } from '../grades/grade-access.service';
 import { GradesService } from '../grades/grades.service';
 import { CreateStudentInput } from './dto/create-student.input';
 import { EmergencyContactInput } from './dto/emergency-contact.input';
@@ -119,7 +120,7 @@ export class StudentsController {
     const courses = await this.studentsService.getStudentsGrades(id, periodId);
     if (scope === 'all') return courses;
     const visible = courses.filter((course) => scope.has(course.id));
-    if (!visible.length) throw new ForbiddenException(READ_DENIED);
+    if (!visible.length) throw new ForbiddenException(apiError('family.gradesDenied'));
     return visible;
   }
 

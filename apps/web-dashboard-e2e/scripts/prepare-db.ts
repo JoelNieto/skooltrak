@@ -571,6 +571,8 @@ async function seedFixtures(databaseUrl: string) {
     await seedGradeEmailOrganization(prisma, passwordHash, roleId);
     await seedGuardian(prisma, passwordHash, roleId, data.notificationReader, 'NOT');
     await seedNotificationsToRead(prisma);
+    await seedGuardian(prisma, passwordHash, roleId, data.englishFamily, 'ENF');
+    await seedEnglishFamily(prisma);
 
     console.log(`✓ Seeded e2e fixtures (org ${org.id})`);
   } finally {
@@ -810,6 +812,75 @@ async function seedNotificationsToRead(prisma: PrismaClient) {
         createdAt: new Date('2026-11-20T15:00:00Z'),
       },
     ],
+  });
+}
+
+/** LOC-001-S09: what the English-reading guardian's five screens show (see `data.englishFamily`). */
+async function seedEnglishFamily(prisma: PrismaClient) {
+  const fx = data.englishFamily;
+  const { id: userId, organizationId } = await prisma.user.update({
+    where: { email: fx.email },
+    data: { language: 'en' },
+    select: { id: true, organizationId: true },
+  });
+  if (!organizationId) throw new Error(`${userId} has no organization`);
+  const student = await prisma.student.findFirstOrThrow({
+    where: { organizationId },
+    select: { id: true, schoolId: true },
+  });
+  const { schoolId } = student;
+
+  const degree = await prisma.degree.create({ data: { name: 'Lectura', shortName: 'LE', schoolId } });
+  const studyPlan = await prisma.studyPlan.create({
+    data: { name: 'Lectura', shortName: 'LE', level: 7, description: 'Lectura', degreeId: degree.id, schoolId },
+  });
+  const subject = await prisma.subject.create({
+    data: { organizationId, name: fx.course.subject, code: fx.course.code, area: 'Ciencias' },
+  });
+  const course = await prisma.course.create({
+    data: {
+      name: fx.course.name,
+      code: fx.course.code,
+      shortName: fx.course.code,
+      organizationId,
+      schoolId,
+      subjectId: subject.id,
+      studyPlanId: studyPlan.id,
+    },
+  });
+  const classGroup = await prisma.classGroup.create({
+    data: { name: fx.group, organizationId, schoolId, studyPlanId: studyPlan.id, active: true },
+  });
+  await prisma.student.update({
+    where: { id: student.id },
+    data: { classGroupId: classGroup.id, courseEnrollments: { create: { courseId: course.id, source: 'PLAN' } } },
+  });
+  await prisma.classGroupWeeklySchedule.createMany({
+    data: (['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY'] as const).map((weekday) => ({
+      weekday,
+      classGroupId: classGroup.id,
+      courseId: course.id,
+      location: 'Aula 2',
+      startTime: '07:00',
+      endTime: '07:45',
+    })),
+  });
+
+  const account = await prisma.familyAccount.create({
+    data: { organizationId, schoolId, number: 1, students: { create: [{ studentId: student.id, schoolId }] } },
+  });
+  await prisma.charge.create({
+    data: {
+      organizationId,
+      schoolId,
+      accountId: account.id,
+      studentId: student.id,
+      year: new Date().getFullYear(),
+      grossAmount: fx.charge.amount,
+      netAmount: fx.charge.amount,
+      dueDate: new Date(Date.now() - 10 * 86_400_000),
+      description: fx.charge.description,
+    },
   });
 }
 

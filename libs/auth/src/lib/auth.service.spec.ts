@@ -167,6 +167,30 @@ describe('AuthService.linkChildByCode', () => {
     expect(prisma.calls.parentCreate).toBe(0);
   });
 
+  it.each([
+    [undefined, 'Estudiante vinculado exitosamente', 'Este estudiante ya está vinculado a tu cuenta'],
+    ['en', 'Student linked', 'This student is already linked to your account'],
+    ['es', 'Estudiante vinculado exitosamente', 'Este estudiante ya está vinculado a tu cuenta'],
+  ])('answers in the language of the request (%s) @BR-LOC-001.11', async (header, linked, already) => {
+    const request = { headers: { 'accept-language': header } };
+    const link = async (parents: { id: string; userId: string }[], existingParent: object | null) => {
+      (service as any).prisma = makePrismaMock({
+        student: studentInOrg('org-1', parents),
+        existingParent: existingParent as never,
+        createdParentId: 'parent-new',
+      });
+      return service.linkChildByCode('user-1', validInput, { request });
+    };
+
+    expect((await link([], null)).message).toBe(linked);
+    const again = await link([{ id: 'p-existing', userId: 'user-1' }], {
+      id: 'p-existing',
+      userId: 'user-1',
+      organizationId: 'org-1',
+    });
+    expect(again.message).toBe(already);
+  });
+
   it('creates a new per-org parent profile and links the student', async () => {
     const prisma = makePrismaMock({
       student: studentInOrg('org-1', []),

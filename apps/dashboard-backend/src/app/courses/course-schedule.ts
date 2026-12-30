@@ -1,3 +1,4 @@
+import type { Language } from '@/auth';
 import { WeekDay } from '@generated/prisma';
 
 /**
@@ -9,14 +10,33 @@ import { WeekDay } from '@generated/prisma';
  */
 
 const ORDER: WeekDay[] = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
-const SHORT: Record<WeekDay, string> = {
-  MONDAY: 'Lun',
-  TUESDAY: 'Mar',
-  WEDNESDAY: 'Mié',
-  THURSDAY: 'Jue',
-  FRIDAY: 'Vie',
-  SATURDAY: 'Sáb',
-  SUNDAY: 'Dom',
+const WORDS: Record<Language, { short: Record<WeekDay, string>; everyDay: string; online: string }> = {
+  es: {
+    short: {
+      MONDAY: 'Lun',
+      TUESDAY: 'Mar',
+      WEDNESDAY: 'Mié',
+      THURSDAY: 'Jue',
+      FRIDAY: 'Vie',
+      SATURDAY: 'Sáb',
+      SUNDAY: 'Dom',
+    },
+    everyDay: 'Todos los días',
+    online: 'Virtual',
+  },
+  en: {
+    short: {
+      MONDAY: 'Mon',
+      TUESDAY: 'Tue',
+      WEDNESDAY: 'Wed',
+      THURSDAY: 'Thu',
+      FRIDAY: 'Fri',
+      SATURDAY: 'Sat',
+      SUNDAY: 'Sun',
+    },
+    everyDay: 'Every day',
+    online: 'Online',
+  },
 };
 const WEEKDAYS: WeekDay[] = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY'];
 
@@ -37,17 +57,18 @@ export interface CourseSchedule {
 
 const clock = (hhmm: string) => hhmm.replace(/^0(\d)/, '$1');
 
-export function courseSchedule(slots: ScheduleSlot[]): CourseSchedule | null {
+export function courseSchedule(slots: ScheduleSlot[], language: Language = 'es'): CourseSchedule | null {
+  const words = WORDS[language];
   const classes = slots.filter((s) => !s.recess);
   if (!classes.length) return null;
 
   const days = ORDER.filter((d) => classes.some((s) => s.weekday === d));
   const everyWeekday = WEEKDAYS.every((d) => days.includes(d));
-  const dayText = everyWeekday ? 'Todos los días' : days.map((d) => SHORT[d]).join(', ');
+  const dayText = everyWeekday ? words.everyDay : days.map((d) => words.short[d]).join(', ');
 
   let place: string | null = null;
   if (classes.every((s) => s.remote)) {
-    place = 'Virtual';
+    place = words.online;
   } else {
     const counts = new Map<string, number>();
     for (const s of classes) {

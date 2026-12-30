@@ -301,7 +301,7 @@ export class AuthSessionController {
     if (!userId) {
       throw new UnauthorizedException(apiError('access.notAuthenticated'));
     }
-    return this.authService.linkChildByCode(userId, input, { ip: this.clientIp(req) });
+    return this.authService.linkChildByCode(userId, input, { ip: this.clientIp(req), request: req });
   }
 
   @Post('magic-link/request')

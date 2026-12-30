@@ -15,7 +15,7 @@ test.describe('New school setup wizard', () => {
   test('creates a school and finishes the five steps', async ({ page }) => {
     await page.goto('/login');
     await page.getByLabel('Correo electrónico').fill(fx.founder.email);
-    await page.getByLabel('Contraseña', { exact: true }).fill(E2E_PASSWORD);
+    await page.getByRole('textbox', { name: 'Contraseña' }).fill(E2E_PASSWORD);
     await page.getByRole('button', { name: 'Iniciar sesión' }).click();
 
     await page.getByRole('link', { name: /Crear una Escuela/ }).click();

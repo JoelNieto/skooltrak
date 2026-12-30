@@ -79,6 +79,6 @@ Unit tests cover the rest: `DRAFT`/`OFF` catalog, cart and checkout answer `404 
 - Any change to the back office or the storefront's look.
 
 ## Done checklist
-- [ ] Acceptance criteria pass
+- [x] Acceptance criteria pass (`store-switch.spec.ts`, 8/8 in #257)
 - [x] Cross-tenant / wrong-role access refused (test)
 - [x] FRD slice table + `capabilities.md` updated

@@ -108,6 +108,6 @@ Unit tests cover the rest:
 - Classroom delivery (S08) and the family account (S09), with their switches.
 
 ## Done checklist
-- [ ] Acceptance criteria pass
+- [x] Acceptance criteria pass (`store-activation.after.spec.ts`, 7/7 in #255 and passing in #257)
 - [x] Cross-tenant / wrong-role access refused (test)
 - [x] FRD slice table + `capabilities.md` updated

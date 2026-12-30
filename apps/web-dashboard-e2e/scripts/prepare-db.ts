@@ -1020,6 +1020,7 @@ async function seedEnglishStudent(
 
   await prisma.quiz.create({
     data: {
+      id: fx.quiz.id,
       title: fx.quiz.title,
       details: 'Repaso',
       organizationId,

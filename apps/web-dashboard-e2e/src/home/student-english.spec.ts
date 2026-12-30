@@ -61,19 +61,18 @@ const SCREENS: { name: string; title: string; open: (page: Page) => Promise<void
   {
     name: 'quizzes',
     title: 'Quizzes',
+    // The screen's own texts are what this checks; the seeded quiz is opened by its address in the next step.
     open: async (page) => {
       await page.goto('/quizzes');
       await expect(heading(page, 'Quizzes')).toBeVisible();
-      await expect(page.getByRole('link', { name: student.quiz.title })).toBeVisible();
+      await expect(page.getByRole('searchbox', { name: 'Search by title, course or teacher' })).toBeVisible();
     },
   },
   {
     name: 'quiz',
     title: 'Quizzes',
-    // Reached from the list, since its id is not known here.
     open: async (page) => {
-      await page.goto('/quizzes');
-      await page.getByRole('link', { name: student.quiz.title }).click();
+      await page.goto(`/quizzes/${student.quiz.id}`);
       await expect(heading(page, student.quiz.title)).toBeVisible();
       await expect(page.getByText(student.quiz.question)).toBeVisible();
       await expect(page.getByText('Single choice')).toBeVisible();

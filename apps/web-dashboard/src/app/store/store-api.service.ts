@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import type { Observable } from 'rxjs';
+import type { StoreCheckoutOptionsData } from '#/shared';
 import type { StoreStatus } from '../core/store';
 import type { StoreDeliveryMethodValue, StoreOrderStatusValue, StorePaymentMethodValue, StorePaymentStatusValue } from './store-format';
 
@@ -237,27 +238,8 @@ export type StoreProductStats = {
   openBySize: Record<string, number>;
 };
 
-/** A child the caller can buy for (STO-001-S08 BR .12) and how the store can deliver their order (BR .13). */
-export type StoreChild = {
-  id: string;
-  firstName: string;
-  classGroupName: string | null;
-  deliveryMethods: StoreDeliveryMethodValue[];
-};
-
-/** `GET /api/v1/store/checkout/options`: payment, the children (the "Comprando para" chips) and "Para mí". */
-export type StoreCheckoutOptionsView = {
-  methods: StorePaymentMethodValue[];
-  /** STO-001-S10: the cart has a digital line, so pay at pickup isn't offered. */
-  hasDigital: boolean;
-  /** STO-001-S09 BR .14: why the family account isn't offered, when the store has it on. */
-  familyAccountUnavailable: string | null;
-  children: StoreChild[];
-  canBuyForMe: boolean;
-  selfDeliveryMethods: StoreDeliveryMethodValue[];
-  pickupLocation: string | null;
-  pickupHours: string | null;
-};
+/** `GET /api/v1/store/checkout/options`, shared with the family app (STO-001-S12). */
+export type StoreCheckoutOptionsView = StoreCheckoutOptionsData;
 
 /** One order per child; what checkout answers. */
 export type StoreCheckoutDelivery = { studentId: string | null; method: StoreDeliveryMethodValue };

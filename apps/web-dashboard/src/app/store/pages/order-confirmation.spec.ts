@@ -4,7 +4,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import OrderConfirmation, { nextSteps } from './order-confirmation';
+import { nextSteps } from '../store-format';
+import OrderConfirmation from './order-confirmation';
 
 /** STO-001-S16 FR .18: ¡Pedido recibido!, the number and what happens next. */
 describe('OrderConfirmation (STO-001-S16)', () => {

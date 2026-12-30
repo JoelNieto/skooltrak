@@ -125,7 +125,7 @@ Code: `store`; routes `/store`, `/store/:schoolSlug`
 | Activation assistant, draft/open/pause, settings and link | Shipped (S02) | [STO-001](frd/STO-001-school-store-revamp.md) |
 | Store managers per school (`OPERATE_STORE`) | Shipped (S03) | [STO-001](frd/STO-001-school-store-revamp.md) |
 | Buy for a child, classroom delivery or pickup with a code, charge to the family account, digital tickets | Shipped (S08–S10, S20) | [STO-001](frd/STO-001-school-store-revamp.md) |
-| Store in the family app | Browsing and Mis pedidos shipped (S11); buying planned (S12) | [STO-001](frd/STO-001-school-store-revamp.md) |
+| Store in the family app | Shipped (browsing and Mis pedidos S11; buying S12) | [STO-001](frd/STO-001-school-store-revamp.md) |
 
 ## HOM: Home dashboards
 Read-only views that combine data from the other contexts into one home per persona. HOM owns no data of its own.

@@ -3,10 +3,8 @@ import { computed, EnvironmentInjector, inject, Service, signal } from '@angular
 import { rxResource } from '@angular/core/rxjs-interop';
 import { catchError, of } from 'rxjs';
 import { StoreApiService, type StoreCheckoutOptionsView } from './store-api.service';
+import { FOR_ME } from './store-format';
 import { Storefront } from './storefront.service';
-
-/** The chip of "Para mí" in the choice (teachers and staff, or a teacher who is also a guardian). */
-export const FOR_ME = 'me';
 
 const key = (schoolId: string) => `store-buying-for:${schoolId}`;
 

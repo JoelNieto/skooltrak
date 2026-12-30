@@ -134,6 +134,17 @@ export const appRoutes: Route[] = [
         title: 'Producto · Skooltrak',
         loadComponent: () => import('./store/store-product').then((m) => m.StoreProductPage),
       },
+      // STO-001-S12: cart and checkout on one screen, then the confirmation.
+      {
+        path: 'store/:slug/cart',
+        title: 'Carrito · Skooltrak',
+        loadComponent: () => import('./store/store-cart-page').then((m) => m.StoreCartPage),
+      },
+      {
+        path: 'store/:slug/confirmation',
+        title: 'Pedido recibido · Skooltrak',
+        loadComponent: () => import('./store/store-confirmation').then((m) => m.StoreConfirmation),
+      },
       {
         path: 'store/:slug/orders',
         title: 'Mis pedidos · Skooltrak',

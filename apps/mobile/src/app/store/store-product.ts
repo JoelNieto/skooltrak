@@ -5,28 +5,51 @@ import { Chip } from '#/ui/chip';
 import { EmptyState } from '#/ui/empty-state';
 import { Icon } from '#/ui/icon';
 import { Skeleton } from '#/ui/skeleton';
-import { eventText, formatMoney, isDigitalProduct, isEventEnded, lowStockNote, ORG_PARAM } from '@/shared';
+import { eventText, formatMoney, isDigitalProduct, isEventEnded, lowStockNote } from '@/shared';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, input, linkedSignal } from '@angular/core';
+import { Component, computed, effect, inject, input, linkedSignal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Connectivity, OFFLINE_ACTION } from '../core/connectivity';
-import { openExternal, webAppLink } from '../core/external-link';
-import { MySchools } from '../core/my-schools';
+import { RouterLink } from '@angular/router';
+import { Connectivity } from '../core/connectivity';
+import { Haptics } from '../core/haptics';
 import { refreshable } from '../core/screen-refresh';
+import { BuyingFor } from './buying-for';
 import { StoreApi } from './store-api';
 import { StoreBar } from './store-bar';
+import { StoreCart } from './store-cart';
+import { storeErrorText } from './store-errors';
+import { BuyingForChips, CartLink, Quantity, StoreActions } from './store-parts';
 import { StorePhoto } from './store-photo';
 
 /**
  * STO-001-S11, FR-STO-001.23 / .15: one product, full screen (no tabs): photo, price, description and
- * sizes, or an event ticket's date. Buying happens on the web until S12 (*Comprar en la web*).
+ * sizes, or an event ticket's date. STO-001-S12: who it is for (FR .16), how many, and *Agregar al carrito*.
  */
 @Component({
   selector: 'mob-store-product',
-  imports: [Alert, Badge, Button, Chip, EmptyState, Icon, Skeleton, StoreBar, StorePhoto],
+  imports: [
+    Alert,
+    Badge,
+    Button,
+    BuyingForChips,
+    CartLink,
+    Chip,
+    EmptyState,
+    Icon,
+    Quantity,
+    RouterLink,
+    Skeleton,
+    StoreActions,
+    StoreBar,
+    StorePhoto,
+  ],
   template: `
     <div class="page" data-testid="store-product">
-      <mob-store-bar title="Producto" [fallback]="'/store/' + slug()" />
+      <mob-store-bar title="Producto" [fallback]="'/store/' + slug()">
+        @if (school.hasValue() && school.value().canBuy) {
+          <mob-cart-link [slug]="slug()" />
+        }
+      </mob-store-bar>
 
       @if (failed()) {
         <div uiAlert tone="danger" class="mx">
@@ -84,24 +107,46 @@ import { StorePhoto } from './store-photo';
         </div>
 
         @if (canBuy()) {
-          <div class="bottom">
-            @if (connectivity.offline()) {
-              <p class="offline" data-testid="offline-note">{{ offlineAction }}</p>
-            }
-            <button
-              uiButton
-              variant="primary"
-              size="lg"
-              type="button"
-              class="w-full"
-              data-testid="buy-web"
-              [disabled]="connectivity.offline()"
-              (click)="buyOnWeb()"
-            >
-              <ui-icon name="external-link" />
-              Comprar en la web
-            </button>
-          </div>
+          <mob-buying-for class="mx empty:hidden" />
+          @if (buying.nobody()) {
+            <p class="mx sub" data-testid="no-children">No tienes hijos con matrícula activa en este colegio.</p>
+          } @else {
+            <mob-store-actions>
+              @if (cart.options.error() && !connectivity.offline()) {
+                <div uiAlert tone="danger">
+                  <ui-icon name="circle-alert" />
+                  <span>No se pudo cargar para quién puedes comprar.</span>
+                  <button uiButton variant="ghost" size="sm" type="button" (click)="cart.reload()">Reintentar</button>
+                </div>
+              }
+              @if (result(); as r) {
+                @if (r.error) {
+                  <div uiAlert tone="danger" role="alert" data-testid="add-error"><ui-icon name="circle-alert" />{{ r.error }}</div>
+                } @else {
+                  <p class="added" role="status" data-testid="added">
+                    <span>Añadido al carrito</span>
+                    <a uiButton variant="ghost" size="sm" [routerLink]="['/store', slug(), 'cart']" data-testid="view-cart">Ver carrito</a>
+                  </p>
+                }
+              }
+              <div class="buy">
+                <mob-quantity [value]="quantity()" [max]="stock()" [disabled]="cart.writing()" (changed)="quantity.set($event)" />
+                <button
+                  uiButton
+                  variant="primary"
+                  size="lg"
+                  type="button"
+                  class="flex-1"
+                  data-testid="add-to-cart"
+                  [loading]="cart.writing()"
+                  [disabled]="connectivity.offline() || cart.writing() || !buying.studentId()"
+                  (click)="add()"
+                >
+                  Agregar al carrito
+                </button>
+              </div>
+            </mob-store-actions>
+          }
         }
       } @else {
         <div class="mx skeletons" aria-busy="true" aria-label="Cargando producto">
@@ -116,7 +161,9 @@ import { StorePhoto } from './store-photo';
       display: flex;
       flex-direction: column;
       gap: 0.75rem;
-      padding: 0.5rem 0 7rem;
+      /* The whole screen, so the bar rests at the bottom under a short page. */
+      min-height: calc(100dvh - env(safe-area-inset-top));
+      padding-top: 0.5rem;
     }
     .mx {
       margin: 0 1rem;
@@ -170,19 +217,19 @@ import { StorePhoto } from './store-photo';
       font-weight: 600;
       color: var(--color-warning);
     }
-    .bottom {
-      position: fixed;
-      inset: auto 0 0 0;
-      z-index: 9;
-      padding: 0.75rem 1rem calc(env(safe-area-inset-bottom) + 0.75rem);
-      border-top: 1px solid var(--ui-line);
-      background: var(--ui-surface-1);
-    }
-    .offline {
-      margin-bottom: 0.5rem;
-      font-size: 0.8125rem;
+    .sub {
+      font-size: 0.875rem;
       color: var(--ui-ink-muted);
-      text-align: center;
+    }
+    .buy,
+    .added {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .added {
+      justify-content: space-between;
+      font-weight: 600;
     }
   `,
 })
@@ -192,9 +239,10 @@ export class StoreProductPage {
   readonly productId = input.required<string>();
 
   readonly #api = inject(StoreApi);
-  readonly #schools = inject(MySchools);
+  readonly #haptics = inject(Haptics);
   protected readonly connectivity = inject(Connectivity);
-  protected readonly offlineAction = OFFLINE_ACTION;
+  protected readonly cart = inject(StoreCart);
+  protected readonly buying = inject(BuyingFor);
 
   /** The store gives the currency and whether it is paused. */
   protected readonly school = rxResource({
@@ -227,6 +275,14 @@ export class StoreProductPage {
     const variants = this.view()?.variants ?? [];
     return (variants.find((v) => v.stock > 0) ?? variants[0])?.id ?? null;
   });
+  protected readonly stock = computed(() => this.view()?.variants.find((v) => v.id === this.variantId())?.stock ?? 0);
+  /** Back to 1 with another size. */
+  protected readonly quantity = linkedSignal<string | null, number>({ source: this.variantId, computation: () => 1 });
+  /** How the last *Agregar* went; another size or child clears it. */
+  protected readonly result = linkedSignal<string, { error: string | null } | null>({
+    source: () => `${this.variantId()}|${this.buying.studentId()}`,
+    computation: () => null,
+  });
   protected readonly digital = computed(() => isDigitalProduct(this.view()));
   protected readonly ended = computed(() => {
     const p = this.view();
@@ -245,7 +301,11 @@ export class StoreProductPage {
   });
 
   constructor() {
-    refreshable(this.school, this.product);
+    refreshable(this.school, this.product, this.cart.cart, this.cart.options);
+    effect(() => {
+      const school = this.school.hasValue() ? this.school.value() : null;
+      if (school?.canBuy) untracked(() => this.cart.open(school.id));
+    });
   }
 
   protected retry(): void {
@@ -253,10 +313,21 @@ export class StoreProductPage {
     this.product.reload();
   }
 
-  protected buyOnWeb(): void {
-    const organizationId = this.#schools.active()?.organizationId;
-    const query = organizationId ? `?${new URLSearchParams({ [ORG_PARAM]: organizationId })}` : '';
-    void openExternal(webAppLink(`/store/${encodeURIComponent(this.slug())}/product/${encodeURIComponent(this.productId())}${query}`));
+  /** FR .16: for the chosen child. The page stays; the API's refusal (stock, event passed) shows in its words. */
+  protected async add(): Promise<void> {
+    const variantId = this.variantId();
+    const studentId = this.buying.studentId();
+    if (!variantId || !studentId || this.cart.writing()) return;
+    this.result.set(null);
+    try {
+      await this.cart.add(variantId, this.quantity(), studentId);
+      this.quantity.set(1);
+      this.result.set({ error: null });
+      this.#haptics.success();
+    } catch (error) {
+      this.result.set({ error: storeErrorText(error, 'No se pudo agregar al carrito. Intenta de nuevo.') });
+      this.#haptics.error();
+    }
   }
 }
 

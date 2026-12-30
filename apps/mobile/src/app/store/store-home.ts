@@ -7,7 +7,7 @@ import { UiInput } from '#/ui/field';
 import { Icon } from '#/ui/icon';
 import { eventText, formatMoney, reopenDay, StoreCatalogProduct, storePickupText } from '@/shared';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, linkedSignal, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { switchMap, timer } from 'rxjs';
@@ -16,6 +16,8 @@ import { ListSkeleton } from '../core/list-skeleton';
 import { refreshable } from '../core/screen-refresh';
 import { StoreApi } from './store-api';
 import { StoreBar } from './store-bar';
+import { StoreCart } from './store-cart';
+import { BuyingForChips, CartLink } from './store-parts';
 import { StorePhoto } from './store-photo';
 import { nextEvent, productBadge } from './store-views';
 
@@ -25,11 +27,11 @@ export const STORE_SEARCH_DEBOUNCE_MS = 200;
 /**
  * STO-001-S11, FR-STO-001.23: a school's store: what it is and how orders arrive, the next event,
  * categories, search and the products. While paused (FR .20) the catalog stays and offers
- * *Avisarme cuando abra*. Nothing is bought here yet (S12).
+ * *Avisarme cuando abra*. STO-001-S12: who the guardian buys for (FR .16) and the cart with its count.
  */
 @Component({
   selector: 'mob-store-home',
-  imports: [Alert, Badge, Button, Chip, EmptyState, Icon, ListSkeleton, RouterLink, StoreBar, StorePhoto, UiInput],
+  imports: [Alert, Badge, Button, BuyingForChips, CartLink, Chip, EmptyState, Icon, ListSkeleton, RouterLink, StoreBar, StorePhoto, UiInput],
   template: `
     <div class="page" data-testid="store-home">
       <mob-store-bar [title]="title()">
@@ -38,6 +40,9 @@ export const STORE_SEARCH_DEBOUNCE_MS = 200;
             <ui-icon name="receipt" />
             Mis pedidos
           </a>
+          @if (canBuy()) {
+            <mob-cart-link [slug]="slug()" />
+          }
         }
       </mob-store-bar>
 
@@ -120,6 +125,10 @@ export const STORE_SEARCH_DEBOUNCE_MS = 200;
               }
             </div>
           </div>
+        }
+
+        @if (canBuy()) {
+          <mob-buying-for class="mx empty:hidden" />
         }
 
         @if (banner(); as event) {
@@ -313,6 +322,7 @@ export class StoreHome {
   });
   readonly #school = computed(() => (this.school.error() ? undefined : this.school.value()));
   protected readonly schoolId = computed(() => this.#school()?.id);
+  protected readonly canBuy = computed(() => !!this.#school()?.canBuy);
   protected readonly unavailable = computed(() => {
     const error = this.school.error();
     return error instanceof HttpErrorResponse && error.status === 404;
@@ -372,7 +382,12 @@ export class StoreHome {
   protected readonly day = reopenDay;
 
   constructor() {
-    refreshable(this.school, this.categories, this.all, this.filtered);
+    const cart = inject(StoreCart);
+    refreshable(this.school, this.categories, this.all, this.filtered, cart.cart, cart.options);
+    effect(() => {
+      const schoolId = this.schoolId();
+      if (schoolId && this.canBuy()) untracked(() => cart.open(schoolId));
+    });
   }
 
   protected price(amount: unknown): string {

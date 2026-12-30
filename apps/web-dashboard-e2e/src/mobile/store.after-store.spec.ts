@@ -209,7 +209,7 @@ test('Más offers one Tienda, with its catalog and a product @FR-STO-001.23 @FR-
   await card(page, polo.name).click();
   await expect(page.getByTestId(`size-${polo.size}`)).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByTestId('stock-note')).toHaveText('Quedan 3 en talla M.');
-  await expect(page.getByTestId('buy-web')).toContainText('Comprar en la web');
+  await expect(page.getByTestId('add-to-cart')).toHaveText('Agregar al carrito');
   // Full screen: the tabs slide away.
   await expect(page.getByTestId('more-tab')).toBeHidden();
 });
@@ -244,7 +244,7 @@ test('a paused store still shows its products and takes the reopen notice @FR-ST
     await expect(page.getByTestId('reopen-subscribed')).toHaveText('Te avisaremos cuando abra');
     await card(page, polo.name).click();
     await expect(page.getByTestId('stock-note')).toBeVisible();
-    await expect(page.getByTestId('buy-web')).toHaveCount(0);
+    await expect(page.getByTestId('add-to-cart')).toHaveCount(0);
   } finally {
     await openStore(request, admin);
   }

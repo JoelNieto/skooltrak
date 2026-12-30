@@ -6,34 +6,7 @@ import { RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { StoreApiService, StoreOrderDetail } from '../store-api.service';
 import { StoreTickets } from '../store-tickets';
-import { deliveryText, FAMILY_ACCOUNT_STATEMENT_LINK, orderForText, PAYMENT_METHOD_LABEL } from '../store-format';
-
-/**
- * STO-001-S16 FR .18 / STO-001-S08: what happens next, from how each order is delivered and how it is paid.
- * A classroom order goes to the child's class; a pickup order is told when it is ready, at the pickup place.
- */
-export function nextSteps(
-  o: Pick<StoreOrderDetail, 'paymentMethod' | 'paymentStatus' | 'pickup'> &
-    Partial<Pick<StoreOrderDetail, 'deliveryMethod'>>,
-): string[] {
-  const steps: string[] = [];
-  if (o.deliveryMethod === 'DIGITAL') {
-    // STO-001-S10: the codes show on the order; there is nothing to pick up.
-    if (o.paymentStatus === 'PAID' || o.paymentMethod === 'FAMILY_ACCOUNT')
-      steps.push('Tus entradas ya están listas: guarda los códigos.');
-  } else if (o.deliveryMethod === 'CLASSROOM') {
-    steps.push('Lo entregamos en su salón cuando esté listo.');
-  } else if (o.pickup?.enabled) {
-    const place = o.pickup.location?.trim() || 'la tienda';
-    const hours = o.pickup.hours?.trim();
-    steps.push(`Te avisaremos cuando esté listo para retirar en ${place}${hours ? ` (${hours})` : ''}.`);
-  }
-  if (o.paymentMethod === 'FAMILY_ACCOUNT')
-    steps.push('Se cargó a tu cuenta familiar. Puedes pagarlo desde Estado de cuenta.');
-  else if (o.paymentMethod === 'COUNTER') steps.push('Pagas al retirarlo.');
-  else if (o.paymentMethod === 'CARD' && o.paymentStatus === 'PAID') steps.push('Pagado con tarjeta.');
-  return steps;
-}
+import { deliveryText, FAMILY_ACCOUNT_STATEMENT_LINK, nextSteps, orderForText, PAYMENT_METHOD_LABEL } from '../store-format';
 
 @Component({
   selector: 'app-order-confirmation',

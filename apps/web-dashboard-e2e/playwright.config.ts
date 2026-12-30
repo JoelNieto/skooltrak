@@ -255,7 +255,7 @@ export default defineConfig({
     },
     // STO-001-S11: the store in Paula's app. It changes the stock, the status and the orders of "Colegio E2E", so it
     // runs after the last desktop store spec; and it notifies Paula, so also after `mobile-after`, which counts her
-    // unread notifications.
+    // unread notifications. STO-001-S12 buys there too; one worker keeps the two specs apart.
     {
       name: 'after-store-mobile',
       workers: 1,

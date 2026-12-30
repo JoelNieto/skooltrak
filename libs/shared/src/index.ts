@@ -21,3 +21,4 @@ export * from './lib/message-format';
 export * from './lib/store-template';
 export * from './lib/store-format';
 export * from './lib/store';
+export * from './lib/store-buying';

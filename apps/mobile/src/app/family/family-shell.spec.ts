@@ -112,8 +112,10 @@ describe('a conversation fills the screen (FR-MOB-003.18)', () => {
     expect(isFullScreen('/messages/channels/c1?org=o')).toBe(true);
   });
 
-  it('@FR-STO-001.23 hides the tabs on a store product, not on the store or an order', () => {
+  it('@FR-STO-001.23 hides the tabs on a store product, the cart and the confirmation, not on the store or an order', () => {
     expect(isFullScreen('/store/colegio-e2e/products/p1')).toBe(true);
+    expect(isFullScreen('/store/colegio-e2e/cart')).toBe(true);
+    expect(isFullScreen('/store/colegio-e2e/confirmation?ids=o1,o2')).toBe(true);
     expect(isFullScreen('/store/colegio-e2e')).toBe(false);
     expect(isFullScreen('/store/colegio-e2e/orders/o1')).toBe(false);
   });

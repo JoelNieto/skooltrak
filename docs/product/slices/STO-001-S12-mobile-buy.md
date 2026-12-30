@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.23 (buy) · in the app: FR .16, .17, .18, .19 (cancel and pay), .20 (no buying while paused), .21 and .22 (buying side) · BR-STO-001.5 .10 .12 .13 .14 .15 .16 .17 .19 |
-| **Status** | Ready |
+| **Status** | Done |
 | **Branch** | `feat/STO-001-S12-mobile-buy` |
 | **Estimate** | 3 days |
 
@@ -123,19 +123,23 @@ Unit tests cover the rest:
 - **Tenancy:** the API already refuses a child who isn't the caller's (`400`), another buyer's order and another organization's store. The Nest tests from S08 and S16 cover them; add one only where a case is missing.
 
 ## Layers touched
-- [ ] Prisma migration: none.
-- [ ] Nest: no behaviour change; tests only where a tenancy case is missing.
-- [ ] OpenAPI: none.
-- [ ] `libs/shared`: cart, options and checkout types, and the shared wording, with specs; `web-dashboard` imports them.
-- [ ] Mobile (`apps/mobile/src/app/store`):
+- [x] Prisma migration: none.
+- [x] Nest: no behaviour change; tests only where a tenancy case is missing.
+- [x] OpenAPI: none.
+- [x] `libs/shared`: cart, options and checkout types, and the shared wording, with specs; `web-dashboard` imports them.
+- [x] Mobile (`apps/mobile/src/app/store`):
   - the child choice and the cart as services, the chips, the cart icon;
   - the product page's bar, the *Carrito* and confirmation pages with their routes, full screen in `family-shell.ts`;
   - cancel, pay and statement on the order page;
   - specs. *Comprar en la web* and its code go.
-- [ ] e2e: a new `src/mobile/store-buy.after-store.spec.ts`. It runs in the project `after-store-mobile`, which has one worker, so it never overlaps S11's spec.
+- [x] e2e: a new `src/mobile/store-buy.after-store.spec.ts`. It runs in the project `after-store-mobile`, which has one worker, so it never overlaps S11's spec.
   - It sets the switches, the stock and the family account it needs. In `afterAll` it cancels its orders and puts the switches, the stock and the cart back.
   - S11's `store.after-store.spec.ts` expects *Comprar en la web* and is updated.
-- [ ] Web e2e: rerun the `after-store-*` specs, because the shared wording moves.
+- [x] Web e2e: rerun the `after-store-*` specs, because the shared wording moves.
+
+### Built as decided, plus these calls taken while building:
+- **No answer and still no connection:** the *Carrito* stays blocked and reads the cart again by itself when the connection is back.
+- **e2e:** `store-buy.after-store.spec.ts` covers the buying flow. The guardian with one child or none, the failed payment with several orders and the no-method messages are covered by unit tests only. Cross-tenant and wrong-role refusals are the API's, already covered by `store-child.spec.ts` and `store-storefront.spec.ts`.
 
 ## Out of scope for this slice
 - A real card provider: `CARD` stays the mock everywhere (BR .14).
@@ -144,6 +148,6 @@ Unit tests cover the rest:
 - English texts in the app (LOC-001). The new copy is in Spanish, like the rest of the app's store.
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Cross-tenant / wrong-role access refused (test)
+- [x] FRD slice table + `capabilities.md` updated

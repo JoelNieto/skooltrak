@@ -178,7 +178,7 @@ Every slice ships its texts in Spanish and English and its tests tagged `@FR-ACA
 
 | Slice | Title | FRs | Status |
 |---|---|---|---|
-| [ACA-004-S01](../slices/ACA-004-S01-write-a-quiz.md) | Teacher: list, and writing a quiz with the four types of question (replaces the current screens) | .1 .2 .3 (partial) | In progress |
+| [ACA-004-S01](../slices/ACA-004-S01-write-a-quiz.md) | Teacher: list, and writing a quiz with the four types of question (replaces the current screens) | .1 .2 .3 (partial) | In review |
 | ACA-004-S02 | Teacher: reorder and copy questions, preview, copy a quiz | .3 .4 .5 | Proposed |
 | ACA-004-S03 | Teacher: schedule per group, time limit, states (and the filter by state) and what locks | .6 .7 | Proposed |
 | ACA-004-S04 | Student: list, start, answers saved, clock, hand in, time runs out | .8 .9 .10 .11 .12 | Proposed |

@@ -1,5 +1,5 @@
 /** Fixtures for the store specs. Not part of the app bundle. */
-import { StoreBuyerOrder, StoreBySlug, StoreCatalogProduct } from '@/shared';
+import { StoreBuyerOrder, StoreBySlug, StoreCartLine, StoreCatalogProduct, StoreCheckoutOptionsData } from '@/shared';
 import { TestBed } from '@angular/core/testing';
 
 export function product(patch: Partial<StoreCatalogProduct>): StoreCatalogProduct {
@@ -65,6 +65,40 @@ export function order(patch: Partial<StoreBuyerOrder> = {}): StoreBuyerOrder {
     pickupCode: '2290',
     currencyCode: 'USD',
     items: [{ id: 'i1', quantity: 1, unitPrice: '12.5', variantLabel: 'M', product: { name: 'Polo', eventAt: null }, tickets: [] }],
+    ...patch,
+  };
+}
+
+/** A line of one Polo in M for Ana. */
+export function cartLine(patch: Partial<StoreCartLine> = {}, item: Partial<StoreCartLine['variant']['product']> = {}): StoreCartLine {
+  return {
+    id: 'l1',
+    studentId: 'ana',
+    student: { id: 'ana', firstName: 'Ana' },
+    quantity: 1,
+    variant: {
+      label: 'M',
+      stock: 3,
+      product: { name: 'Polo', price: '12.5', imageUrl: null, fulfillment: 'PICKUP', eventAt: null, ...item },
+    },
+    ...patch,
+  };
+}
+
+/** Ana (classroom or pickup) and Beto (pickup), card and pay at pickup. */
+export function checkoutOptions(patch: Partial<StoreCheckoutOptionsData> = {}): StoreCheckoutOptionsData {
+  return {
+    methods: ['CARD', 'COUNTER'],
+    hasDigital: false,
+    familyAccountUnavailable: null,
+    children: [
+      { id: 'ana', firstName: 'Ana', classGroupName: '7°A', deliveryMethods: ['CLASSROOM', 'PICKUP'] },
+      { id: 'beto', firstName: 'Beto', classGroupName: null, deliveryMethods: ['PICKUP'] },
+    ],
+    canBuyForMe: false,
+    selfDeliveryMethods: [],
+    pickupLocation: 'Biblioteca',
+    pickupHours: '7:30 a 9:00',
     ...patch,
   };
 }

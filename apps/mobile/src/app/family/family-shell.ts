@@ -15,9 +15,12 @@ import { PullToRefresh } from './pull-to-refresh';
 import { BadgePop, BadgePulse } from './badge-pop';
 import { MoreGrid } from './more-grid';
 
-/** A direct conversation or a channel opened from Mensajes (not a course's Canal), or a store product (STO-001-S11). */
+/**
+ * A direct conversation or a channel opened from Mensajes (not a course's Canal), or a store's product
+ * (STO-001-S11), cart or confirmation (S12).
+ */
 export function isFullScreen(url: string): boolean {
-  return /^\/(messages\/(direct|channels)|store\/[^/?#]+\/products)\/[^/?#]+/.test(url);
+  return /^\/(messages\/(direct|channels)\/[^/?#]+|store\/[^/?#]+\/(products\/[^/?#]+|(cart|confirmation)(?=[?#]|$)))/.test(url);
 }
 
 /**

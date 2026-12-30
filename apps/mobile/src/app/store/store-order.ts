@@ -7,29 +7,42 @@ import {
   buyerPaymentText,
   buyerPaymentTone,
   buyerStatusText,
+  canPayOrder,
   deliveryText,
   formatMoney,
+  isChargedToAccount,
+  isNewOrder,
   ORDER_STATUS_TONE,
   orderForText,
+  PAYMENT_FAILED_TEXT,
   PAYMENT_METHOD_LABEL,
+  StoreBuyerOrder,
   StoreBuyerOrderItem,
 } from '@/shared';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { firstValueFrom, Observable } from 'rxjs';
+import { Connectivity, OFFLINE_ACTION } from '../core/connectivity';
+import { Haptics } from '../core/haptics';
 import { refreshable } from '../core/screen-refresh';
 import { StoreApi } from './store-api';
 import { StoreBar } from './store-bar';
-import { orderDate, TRACKER_STEPS, trackerStep } from './store-views';
+import { StatementLink } from './statement-link';
+import { storeErrorText } from './store-errors';
+import { OrderTickets, OrderTracker, StoreConfirm } from './store-parts';
+import { orderDate } from './store-views';
 
 /**
- * STO-001-S11, FR-STO-001.19: one order, read only: where it stands, the pickup code (BR .16) or the
+ * STO-001-S11, FR-STO-001.19: one order: where it stands, the pickup code (BR .16) or the
  * ticket codes (BR .17), its lines, delivery and payment. It loads by order id alone, so a
- * notification still opens it after the store is switched off (BR .2). Cancelling and paying: S12.
+ * notification still opens it after the store is switched off (BR .2).
+ * STO-001-S12: cancelling while it is *Nuevo* (BR .10), paying an unpaid card order (BR .19) and the way to the
+ * statement of one charged to the family account.
  */
 @Component({
   selector: 'mob-store-order',
-  imports: [Alert, Button, Icon, Skeleton, StoreBar, UiStatus],
+  imports: [Alert, Button, Icon, OrderTickets, OrderTracker, Skeleton, StatementLink, StoreBar, StoreConfirm, UiStatus],
   template: `
     <div class="page" data-testid="store-order">
       <mob-store-bar [title]="title()" [fallback]="'/store/' + slug() + '/orders'" />
@@ -50,13 +63,10 @@ import { orderDate, TRACKER_STEPS, trackerStep } from './store-views';
           <span uiStatus [tone]="statusTone[o.status]" data-testid="order-status">{{ statusText(o) }}</span>
         </div>
 
-        @if (step() !== null) {
-          <ol class="mx tracker" aria-label="Seguimiento" data-testid="tracker">
-            @for (label of steps; track label; let i = $index) {
-              <li [class.reached]="i <= step()!" [attr.aria-current]="i === step() ? 'step' : null">{{ label }}</li>
-            }
-          </ol>
+        @if (pago() === 'fallido' && canPay(o)) {
+          <div uiAlert tone="warning" class="mx" data-testid="payment-failed"><ui-icon name="circle-alert" />{{ failedText }}</div>
         }
+        <mob-order-tracker class="mx empty:hidden" [order]="o" />
         @if (o.status === 'CANCELLED') {
           <div uiAlert tone="danger" class="mx" data-testid="order-cancelled">
             <ui-icon name="circle-alert" />
@@ -86,18 +96,7 @@ import { orderDate, TRACKER_STEPS, trackerStep } from './store-views';
               <p class="sub">
                 {{ item.variantLabel ? 'Talla ' + item.variantLabel + ' · ' : '' }}{{ item.quantity }} × {{ money(item.unitPrice) }}
               </p>
-              @if (item.tickets.length) {
-                <ul class="tickets" aria-label="Códigos de las entradas">
-                  @for (t of item.tickets; track t.id) {
-                    <li data-testid="ticket-code">
-                      <span class="ticket type-num" [class.void]="t.voidedAt">{{ t.code }}</span>
-                      @if (t.voidedAt) {
-                        <span class="voided" data-testid="ticket-voided">Anulada</span>
-                      }
-                    </li>
-                  }
-                </ul>
-              }
+              <mob-order-tickets [items]="[item]" />
             </li>
           }
         </ul>
@@ -126,6 +125,55 @@ import { orderDate, TRACKER_STEPS, trackerStep } from './store-views';
             <dd data-testid="order-payment"><span uiStatus [tone]="paymentTone(o)">{{ paymentText(o) }}</span></dd>
           </div>
         </dl>
+
+        @if (error(); as text) {
+          <div uiAlert tone="danger" class="mx" role="alert" data-testid="order-error"><ui-icon name="circle-alert" />{{ text }}</div>
+        }
+        @if (charged(o) || canPay(o) || canCancel(o)) {
+          <div class="mx actions">
+            @if (charged(o)) {
+              <mob-statement-link />
+            }
+            @if ((canPay(o) || canCancel(o)) && connectivity.offline()) {
+              <p class="sub" data-testid="offline-note">{{ offlineAction }}</p>
+            }
+            @if (canPay(o)) {
+              <button
+                uiButton
+                variant="primary"
+                type="button"
+                class="min-h-11 w-full"
+                data-testid="pay-order"
+                [loading]="busy() === 'pay'"
+                [disabled]="!!busy() || connectivity.offline()"
+                (click)="pay(o)"
+              >
+                Pagar {{ money(o.total) }}
+              </button>
+            }
+            @if (canCancel(o)) {
+              <button
+                uiButton
+                variant="ghost"
+                type="button"
+                class="min-h-11 w-full"
+                data-testid="cancel-order"
+                [loading]="busy() === 'cancel'"
+                [disabled]="!!busy() || connectivity.offline()"
+                (click)="asking.set(true)"
+              >
+                Cancelar pedido
+              </button>
+            }
+          </div>
+          <mob-store-confirm
+            title="Cancelar pedido"
+            action="Cancelar pedido"
+            [text]="'¿Cancelar el pedido ' + o.numberLabel + '?'"
+            [(open)]="asking"
+            (confirmed)="cancel(o)"
+          />
+        }
       } @else {
         <div class="mx skeletons" aria-busy="true" aria-label="Cargando pedido">
           <div uiSkeleton class="block h-16 w-full"></div>
@@ -162,27 +210,6 @@ import { orderDate, TRACKER_STEPS, trackerStep } from './store-views';
     .strong {
       font-weight: 600;
     }
-    .tracker {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 0.25rem;
-      padding: 0;
-      list-style: none;
-      font-size: 0.75rem;
-      color: var(--ui-ink-muted);
-      text-align: center;
-    }
-    .tracker li {
-      padding-top: 0.5rem;
-      border-top: 4px solid var(--ui-line);
-    }
-    .tracker li.reached {
-      border-color: var(--ui-action);
-      color: var(--ui-ink-strong);
-    }
-    .tracker li[aria-current] {
-      font-weight: 700;
-    }
     .box {
       border: 1px solid var(--ui-line);
       border-radius: var(--radius-box);
@@ -205,27 +232,6 @@ import { orderDate, TRACKER_STEPS, trackerStep } from './store-views';
     .item {
       padding: 0.75rem 1rem;
     }
-    .tickets {
-      margin: 0.25rem 0 0;
-      padding: 0;
-      list-style: none;
-    }
-    .ticket {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 1.25rem;
-      font-weight: 700;
-      letter-spacing: 0.15em;
-    }
-    .void {
-      text-decoration: line-through;
-      opacity: 0.6;
-    }
-    .voided {
-      margin-left: 0.5rem;
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: var(--color-error);
-    }
     .facts > div {
       display: flex;
       align-items: baseline;
@@ -238,6 +244,7 @@ import { orderDate, TRACKER_STEPS, trackerStep } from './store-views';
       text-align: right;
       overflow-wrap: anywhere;
     }
+    .actions,
     .skeletons {
       display: flex;
       flex-direction: column;
@@ -249,8 +256,18 @@ export class StoreOrderPage {
   /** Route parameters (`store/:slug/orders/:orderId`). */
   readonly slug = input.required<string>();
   readonly orderId = input.required<string>();
+  /** `?pago=fallido`: the cart sends the guardian here when the card payment didn't go through. */
+  readonly pago = input<string | undefined>();
 
   readonly #api = inject(StoreApi);
+  readonly #haptics = inject(Haptics);
+  protected readonly connectivity = inject(Connectivity);
+  protected readonly offlineAction = OFFLINE_ACTION;
+  protected readonly failedText = PAYMENT_FAILED_TEXT;
+
+  protected readonly busy = signal<'pay' | 'cancel' | null>(null);
+  protected readonly asking = signal(false);
+  protected readonly error = signal<string | null>(null);
 
   protected readonly order = rxResource({
     params: () => this.orderId(),
@@ -261,17 +278,12 @@ export class StoreOrderPage {
     const o = this.#order();
     return o ? `Pedido ${o.numberLabel}` : 'Pedido';
   });
-  protected readonly step = computed(() => {
-    const o = this.#order();
-    return o ? trackerStep(o) : null;
-  });
   /** Unknown, or not the caller's (BR-STO-001.8): retrying can't help. */
   protected readonly missing = computed(() => {
     const error = this.order.error();
     return error instanceof HttpErrorResponse && (error.status === 404 || error.status === 403);
   });
 
-  protected readonly steps = TRACKER_STEPS;
   protected readonly date = orderDate;
   protected readonly forText = orderForText;
   protected readonly statusText = buyerStatusText;
@@ -280,9 +292,37 @@ export class StoreOrderPage {
   protected readonly methods = PAYMENT_METHOD_LABEL;
   protected readonly paymentText = buyerPaymentText;
   protected readonly paymentTone = buyerPaymentTone;
+  protected readonly charged = isChargedToAccount;
+  protected readonly canPay = canPayOrder;
+  protected readonly canCancel = (o: StoreBuyerOrder) => isNewOrder(o.status);
 
   constructor() {
     refreshable(this.order);
+  }
+
+  protected pay(o: StoreBuyerOrder): Promise<void> {
+    return this.#act('pay', this.#api.pay([o.id]), 'No se pudo completar el pago. Intenta de nuevo.');
+  }
+
+  protected cancel(o: StoreBuyerOrder): Promise<void> {
+    return this.#act('cancel', this.#api.cancelOrder(o.id), 'No se pudo cancelar el pedido. Intenta de nuevo.');
+  }
+
+  /** Reloads whatever the answer: a refusal means the school moved the order meanwhile. */
+  async #act(kind: 'pay' | 'cancel', request: Observable<unknown>, failed: string): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(kind);
+    this.error.set(null);
+    try {
+      await firstValueFrom(request);
+      this.#haptics.success();
+    } catch (error) {
+      this.error.set(storeErrorText(error, failed));
+      this.#haptics.error();
+    } finally {
+      this.busy.set(null);
+      this.order.reload();
+    }
   }
 
   protected money(amount: unknown): string {

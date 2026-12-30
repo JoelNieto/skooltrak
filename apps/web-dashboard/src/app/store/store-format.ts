@@ -16,12 +16,19 @@ import {
   reopenDay as sharedReopenDay,
 } from '#/shared';
 
-/** Shared with the family app (STO-001-S11): they live in `libs/shared`. */
+/** Shared with the family app (STO-001-S11, S12): they live in `libs/shared`. */
 export {
   buyerPaymentText,
   buyerPaymentTone,
   buyerStatusText,
+  canPayOrder,
+  deliveryGroups,
   digitalEventPending,
+  digitalGroups,
+  FAMILY_ACCOUNT_STATEMENT_LINK,
+  FOR_ME,
+  forText,
+  groupByChild,
   isChargedToAccount,
   isDigitalProduct,
   isEventEnded,
@@ -30,10 +37,15 @@ export {
   isOpenOrder,
   LOW_STOCK_MAX,
   lowStockNote,
+  nextSteps,
+  noMethodsText,
+  STORE_NOTE_MAX,
   ORDER_STATUS_LABEL,
   ORDER_STATUS_TONE,
   orderForText,
   orderTicketCodes,
+  PAYMENT_FAILED_TEXT,
+  PAYMENT_METHOD_HINT,
   PAYMENT_METHOD_LABEL,
   storePickupText,
 } from '#/shared';
@@ -76,32 +88,10 @@ export const PAYMENT_STATUS_LABEL: Record<StorePaymentStatusValue, string> = {
   REFUNDED: 'Reembolsado',
 };
 
-/** What the buyer is told about each method on the checkout page. */
-export const PAYMENT_METHOD_HINT: Record<StorePaymentMethodValue, string> = {
-  FAMILY_ACCOUNT: 'Se carga a tu cuenta familiar.',
-  CARD: 'Pagas ahora con tu tarjeta.',
-  COUNTER: 'Pagas cuando retires tu pedido.',
-};
-
-/** STO-001-S16: a card order that is still unpaid, and neither cancelled nor delivered, shows *Pagar* (BR .19). */
-export function canPayOrder(o: BuyerOrderPayment): boolean {
-  return (
-    (o.paymentMethod ?? 'CARD') === 'CARD' &&
-    (o.paymentStatus === 'PENDING' || o.paymentStatus === 'FAILED') &&
-    o.status !== 'CANCELLED' &&
-    o.status !== 'DELIVERED'
-  );
-}
-
-/** Where the family pays what the store charged to its account (STO-001-S09). */
-export const FAMILY_ACCOUNT_STATEMENT_LINK = '/parent/finances';
-
 /** The back office's wording for the payment of an order; a family-account order that owes reads as its charge (STO-001-S09). */
 export function managerPaymentText(o: BuyerOrderPayment): string {
   return isChargedToAccount(o) ? 'Cargo pendiente en cuenta familiar' : PAYMENT_STATUS_LABEL[o.paymentStatus];
 }
-
-export const PAYMENT_FAILED_TEXT = 'El pago no se completó. Puedes intentarlo de nuevo desde tu pedido.';
 
 export const PAYMENT_STATUS_TONE: Record<StorePaymentStatusValue, StatusToneName> = {
   PENDING: 'warning',
@@ -192,11 +182,6 @@ export function ticketRefundText(
       : 'Quitamos el cargo de la cuenta familiar.';
   }
   return o.paymentStatus === 'PAID' ? `Devolvemos ${formats.money(o.total, o.currencyCode)} a la tarjeta.` : '';
-}
-
-/** "Para Ana", or "Para mí" for the caller's own lines (teachers and staff). */
-export function forText(studentName: string | null | undefined): string {
-  return studentName ? `Para ${studentName}` : 'Para mí';
 }
 
 /** "2 × Polo E2E (M)": one article line on the printed delivery list and label (STO-001-S18). */

@@ -47,9 +47,13 @@ export class StoreBar {
   readonly title = input.required<string>();
   /** Where back goes when the screen was opened from a notification or a link. */
   readonly fallback = input('/home');
+  /** Where back always goes, whatever is behind the screen (the confirmation never returns to the cart). */
+  readonly backTo = input<string | null>(null);
   readonly #router = inject(Router);
 
   protected back(): void {
-    goBack(this.#router, this.fallback());
+    const to = this.backTo();
+    if (to) void this.#router.navigateByUrl(to, { replaceUrl: true });
+    else goBack(this.#router, this.fallback());
   }
 }

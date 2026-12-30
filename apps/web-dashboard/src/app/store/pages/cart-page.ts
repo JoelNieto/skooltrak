@@ -2,10 +2,10 @@ import { SchoolContext } from '#/shared';
 import { Alert, Button, Card, CardBody, Toast, UiSelect, Formats } from '#/ui';
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { BuyingFor, FOR_ME } from '../buying-for.service';
+import { BuyingFor } from '../buying-for.service';
 import { CartLine, CartService } from '../cart.service';
 import { StoreApiService } from '../store-api.service';
-import { forText } from '../store-format';
+import { FOR_ME, groupByChild } from '../store-format';
 import { Storefront } from '../storefront.service';
 
 @Component({
@@ -117,16 +117,7 @@ export default class CartPage {
   protected lines = () => this.cart.lines();
 
   /** STO-001-S08: the lines under "Para Ana", "Para Beto" and "Para mí" (last). */
-  protected readonly groups = computed(() => {
-    const byKey = new Map<string, { key: string; title: string; lines: CartLine[] }>();
-    for (const line of this.cart.lines()) {
-      const key = line.studentId ?? FOR_ME;
-      const group = byKey.get(key) ?? { key, title: forText(line.student?.firstName), lines: [] };
-      group.lines.push(line);
-      byKey.set(key, group);
-    }
-    return [...byKey.values()].sort((a, b) => (a.key === FOR_ME ? 1 : b.key === FOR_ME ? -1 : a.title.localeCompare(b.title)));
-  });
+  protected readonly groups = computed(() => groupByChild(this.cart.lines()));
 
   /** Where a line can move to: the caller's children, and "Para mí" when they can buy for themselves. */
   protected readonly moveChoices = this.buyingFor.choices;

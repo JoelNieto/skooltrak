@@ -3,8 +3,10 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { Subject } from 'rxjs';
 import { Connectivity } from '../core/connectivity';
 import { MySchools } from '../core/my-schools';
+import { Session } from '../core/session';
 import { StoreBar } from './store-bar';
 import { STORE_SEARCH_DEBOUNCE_MS, StoreHome } from './store-home';
 import { StoreOrderPage } from './store-order';
@@ -27,6 +29,7 @@ describe('Store screens (STO-001-S11)', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: Connectivity, useValue: { offline } },
+        { provide: Session, useValue: { signedOut: new Subject<void>() } },
         { provide: MySchools, useValue: { active: signal({ organizationId: 'org-1' }) } },
       ],
     });
@@ -165,8 +168,7 @@ describe('Store screens (STO-001-S11)', () => {
       return el;
     }
 
-    it('@FR-STO-001.15 chooses the first size with stock, notes what is left and buys on the web', async () => {
-      const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    it('@FR-STO-001.15 chooses the first size with stock, and notes what is left', async () => {
       const el = await page(
         product({
           variants: [
@@ -178,18 +180,12 @@ describe('Store screens (STO-001-S11)', () => {
       expect((byId(el, 'size-S') as HTMLButtonElement).disabled).toBe(true);
       expect(byId(el, 'size-M')?.getAttribute('aria-checked')).toBe('true');
       expect(byId(el, 'stock-note')?.textContent).toContain('Quedan 3 en talla M.');
-      byId(el, 'buy-web')!.click();
-      expect(open).toHaveBeenCalledWith(
-        expect.stringContaining('/store/colegio-e2e/product/p1?org=org-1'),
-        '_blank',
-        'noopener',
-      );
     });
 
-    it('disables Comprar en la web offline', async () => {
+    it('disables Agregar al carrito offline', async () => {
       offline.set(true);
       const el = await page(product({}));
-      expect((byId(el, 'buy-web') as HTMLButtonElement).disabled).toBe(true);
+      expect((byId(el, 'add-to-cart') as HTMLButtonElement).disabled).toBe(true);
     });
 
     it.each([
@@ -199,7 +195,7 @@ describe('Store screens (STO-001-S11)', () => {
     ])('has no buy bar when %s', async (_, body, store) => {
       const el = await page(body, store);
       expect(byId(el, 'store-product')?.textContent).toContain('Polo');
-      expect(byId(el, 'buy-web')).toBeNull();
+      expect(byId(el, 'add-to-cart')).toBeNull();
     });
 
     it('@BR-STO-001.17 shows a ticket with its date and no sizes', async () => {
@@ -211,7 +207,7 @@ describe('Store screens (STO-001-S11)', () => {
     it('says a product that can’t be bought is not available', async () => {
       const el = await page(null);
       expect(byId(el, 'product-unavailable')).not.toBeNull();
-      expect(byId(el, 'buy-web')).toBeNull();
+      expect(byId(el, 'add-to-cart')).toBeNull();
     });
   });
 

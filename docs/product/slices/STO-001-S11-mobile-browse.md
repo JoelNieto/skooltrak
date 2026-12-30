@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [STO-001](../frd/STO-001-school-store-revamp.md) |
 | **Implements** | FR-STO-001.23 (browse) · in the app: FR .15, .20 (paused store and *Avisarme cuando abra*), .19 (reading orders and codes) · BR-STO-001.2 .3 .16 .17 .18 |
-| **Status** | In review |
+| **Status** | Done |
 | **Branch** | `feat/STO-001-S11-mobile-browse` |
 | **Estimate** | 3 days |
 

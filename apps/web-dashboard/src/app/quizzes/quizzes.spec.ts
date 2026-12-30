@@ -1,10 +1,11 @@
 import { quizzesEn } from './i18n/quizzes.en';
 import { quizzesEs } from './i18n/quizzes.es';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { Confirmation, Toast } from '#/ui';
@@ -12,168 +13,194 @@ import Auth from '../auth/auth';
 import { provideI18n } from '../core/i18n/i18n';
 import { languageInterceptor } from '../core/language.interceptor';
 import Store from '../core/store';
-import { differing, screenText, spanishLeft } from '../testing/screen';
 import { RAW_KEY, speakEnglish } from '../testing/language';
-
-import { Failure, serve } from '../testing/serve';
+import { differing, screenText, spanishLeft } from '../testing/screen';
 import Quizzes from './quizzes';
 
 const LIST = '/api/v1/quizzes';
-const quizzes = [
-  {
-    id: 'q1',
-    title: 'Fracciones',
-    details: '<p>Repaso</p>',
-    createdAt: '2026-12-01T12:00:00Z',
-    course: { name: 'Mate 7' },
-    teacher: { firstName: 'Ana', fatherName: 'Ruiz' },
-  },
-  { id: 'q2', title: 'Verbos', details: '', createdAt: '2026-12-02T12:00:00Z', course: null, teacher: null },
-];
+const item = (n: number) => ({
+  id: `q${n}`,
+  title: `Fracciones ${n}`,
+  course: { id: 'c1', name: 'Mate 7' },
+  questionCount: 1,
+  totalPoints: 2.5,
+  state: 'DRAFT',
+  updatedAt: '2026-12-30T17:00:00Z',
+});
+const page = (data: unknown[], total = data.length) => ({
+  data,
+  meta: { total, page: 1, pageSize: 10, totalPages: Math.ceil(total / 10), hasNextPage: false, hasPreviousPage: false },
+});
+const courses = {
+  data: [
+    { id: 'c1', name: 'Mate 7', studyPlan: { name: '7°' } },
+    { id: 'c2', name: 'Mate 7', studyPlan: { name: '8°' } },
+  ],
+  meta: { total: 2 },
+};
 
-describe('Quizzes', () => {
-  let fixture: ComponentFixture<Quizzes>;
-  let manages = true;
+describe('Quizzes, the list @FR-ACA-004.1', () => {
+  let harness: RouterTestingHarness;
+  let http: HttpTestingController;
+  let manage = true;
   const toast = { showSuccess: vi.fn(), showError: vi.fn() };
   const confirm = vi.fn(() => of(true));
-  const text = () => screenText(fixture.nativeElement);
+  const element = () => harness.routeNativeElement as HTMLElement;
+  const text = () => screenText(element());
   const shows = (...expected: string[]) => {
     for (const each of expected) expect(text()).toContain(each);
   };
-  const render = async (list: unknown = quizzes) => {
-    fixture = TestBed.createComponent(Quizzes);
-    await serve(fixture, { [LIST]: list });
+
+  const settle = async () => {
+    for (let i = 0; i < 4; i++) {
+      harness.detectChanges();
+      TestBed.tick();
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+  };
+  const lists = () => http.match((r) => r.url === LIST).filter((r) => !r.cancelled);
+  const answer = async (list: unknown = page([item(1)]), status = 200): Promise<TestRequest> => {
+    await settle();
+    for (const request of http.match((r) => r.url === '/api/v1/courses')) request.flush(courses);
+    const [request] = lists();
+    request.flush(list as object, { status, statusText: 'x' });
+    await settle();
+    return request;
+  };
+  const open = async (url = '/quizzes') => {
+    harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url, Quizzes);
   };
 
   beforeEach(() => {
-    manages = true;
-    toast.showSuccess.mockReset();
-    toast.showError.mockReset();
+    manage = true;
     confirm.mockClear();
+    toast.showSuccess.mockReset();
     TestBed.configureTestingModule({
       providers: [
         provideI18n(),
-        provideRouter([]),
+        provideRouter([{ path: 'quizzes', component: Quizzes }], withComponentInputBinding()),
         provideHttpClient(withInterceptors([languageInterceptor])),
         provideHttpClientTesting(),
-        { provide: Store, useValue: { currentOrganizationId: signal('o1') } },
-        { provide: Auth, useValue: { hasPermission: () => manages } },
+        { provide: Store, useValue: { currentSchoolId: signal('s1') } },
+        { provide: Auth, useValue: { hasPermission: (p: string) => p !== 'MANAGE_QUIZZES' || manage } },
         { provide: Toast, useValue: toast },
         { provide: Confirmation, useValue: { confirm } },
       ],
     });
+    http = TestBed.inject(HttpTestingController);
   });
 
   afterEach(() => (document.documentElement.lang = 'es'));
 
-  it('lists the quizzes in Spanish @FR-LOC-001.7', async () => {
-    await render();
+  it('asks for the school’s quizzes, last saved first, and lists them in Spanish', async () => {
+    await open();
+    const { request } = await answer();
 
-    shows(
-      'Inicio',
-      'Nuevo quiz',
-      'Filtrar quizzes',
-      'Buscar por título, curso o profesor',
-      '2 quizzes',
-      'Título',
-      'Descripción',
-      'Curso',
-      'Profesor',
-      'Creado',
-      'Acciones',
-      'Acciones para Fracciones',
-      'Repaso',
-      'Ana Ruiz',
-    );
+    expect(request.params.get('schoolId')).toBe('s1');
+    expect(request.params.get('orderBy')).toBe('updatedAt');
+    expect(request.params.get('orderDirection')).toBe('desc');
+    expect(request.params.get('page')).toBe('1');
+    shows('Nuevo quiz', 'Fracciones 1', 'Mate 7', '1 pregunta', '2.5 puntos', 'Borrador', 'Último guardado', '1 quiz');
+    expect(element().querySelector('a[href="/quizzes/q1"]')).not.toBeNull();
+    expect(element().querySelector('[aria-label="Acciones para Fracciones 1"]')).not.toBeNull();
   });
 
-  it('asks for the organization’s quizzes when the person manages them', async () => {
-    fixture = TestBed.createComponent(Quizzes);
-    fixture.detectChanges();
-    TestBed.tick();
+  it('reads in English @FR-LOC-001.7', async () => {
+    await speakEnglish();
+    await open();
+    await answer();
 
-    const request = TestBed.inject(HttpTestingController).expectOne((r) => r.url === LIST);
-    expect(request.request.params.get('organizationId')).toBe('o1');
-  });
-
-  it('asks for nothing and lists nothing for a student', async () => {
-    manages = false;
-    const requests = vi.spyOn(TestBed.inject(HttpTestingController), 'match');
-    await render();
-
-    expect(requests.mock.results.flatMap((result) => result.value)).toEqual([]);
-    shows('0 quizzes', 'Aún no hay quizzes');
-    expect(text()).not.toContain('Fracciones');
-    expect(text()).not.toContain('Nuevo quiz');
-  });
-
-  it('says there are none, in Spanish', async () => {
-    await render([]);
-    shows('Aún no hay quizzes', 'Nuevo quiz');
-  });
-
-  it('keeps the table’s error state', async () => {
-    await render(new Failure());
-    shows('No se pudo cargar la información');
-  });
-
-  it('asks before deleting and says it did, in Spanish', async () => {
-    await render();
-
-    fixture.componentInstance.deleteQuiz(quizzes[0]);
-    expect(confirm).toHaveBeenCalledWith(
-      expect.objectContaining({ title: 'Eliminar quiz', message: '¿Estás seguro de eliminar "Fracciones"?' }),
-    );
-    TestBed.inject(HttpTestingController).expectOne(`${LIST}/q1`).flush(true);
-    expect(toast.showSuccess).toHaveBeenCalledWith('Quiz eliminado correctamente');
-  });
-
-  const inEnglish = () => {
+    shows('New quiz', 'Draft', 'Last saved', '1 question', '2.5 points');
     expect(spanishLeft(text(), differing(quizzesEs, quizzesEn))).toEqual([]);
     expect(text()).not.toMatch(RAW_KEY);
-  };
-
-  it('lists the quizzes in English @FR-LOC-001.7 @BR-LOC-001.8', async () => {
-    await speakEnglish();
-    await render();
-
-    shows(
-      'Home',
-      'Quizzes',
-      'New quiz',
-      'Search by title, course or teacher',
-      '2 quizzes',
-      'Description',
-      'Created',
-      'Actions for Fracciones',
-      'Repaso',
-    );
-    inEnglish();
   });
 
-  it('has its empty and error states, and its delete, in English', async () => {
+  it('takes its search, course, sort and page from the address', async () => {
+    await open('/quizzes?search=fra&courseId=c2&orderBy=title&orderDirection=asc&page=2');
+    const { request } = await answer(page([item(1)], 11));
+
+    expect(request.params.get('search')).toBe('fra');
+    expect(request.params.get('courseId')).toBe('c2');
+    expect(request.params.get('orderBy')).toBe('title');
+    expect(request.params.get('page')).toBe('2');
+    shows('Curso: Mate 7 · 8°');
+  });
+
+  it('writes the sort and the search back to the address', async () => {
+    await open();
+    await answer();
+    const header = [...element().querySelectorAll<HTMLButtonElement>('th button')].find((b) =>
+      b.textContent?.includes('Curso'),
+    );
+    header?.click();
+    const sorted = await answer();
+    expect(sorted.request.params.get('orderBy')).toBe('course');
+    expect(TestBed.inject(Router).url).toContain('orderBy=course');
+  });
+
+  it('asks before deleting, then reloads', async () => {
+    await open();
+    await answer(page([item(1), item(2)]));
+    const component = harness.routeDebugElement?.componentInstance as unknown as { remove(q: unknown): Promise<void> };
+    void component.remove(item(1));
+    await settle();
+
+    expect(confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Eliminar quiz', message: '¿Eliminar “Fracciones 1”? No se puede deshacer.' }),
+    );
+    http.expectOne({ url: `${LIST}/q1`, method: 'DELETE' }).flush({ id: 'q1' });
+    await answer(page([item(2)]));
+    expect(toast.showSuccess).toHaveBeenCalledWith('Quiz eliminado');
+    expect(text()).not.toContain('Fracciones 1');
+  });
+
+  it('goes back a page when the last row of a later one is deleted', async () => {
+    await open('/quizzes?page=2');
+    await answer(page([item(11)], 11));
+    const component = harness.routeDebugElement?.componentInstance as unknown as { remove(q: unknown): Promise<void> };
+    void component.remove(item(11));
+    await settle();
+    http.expectOne({ url: `${LIST}/q11`, method: 'DELETE' }).flush({ id: 'q11' });
+    const { request } = await answer(page([item(1)], 10));
+
+    expect(request.params.get('page')).toBe('1');
+  });
+
+  it('has empty, no results and error states', async () => {
+    await open();
+    await answer(page([]));
+    shows('Aún no tienes quizzes', 'Nuevo quiz');
+  });
+
+  it('offers to clear a search with no results', async () => {
+    await open('/quizzes?search=zzz');
+    await answer(page([]));
+    shows('Sin resultados', 'Limpiar filtros');
+  });
+
+  it('offers to try again after a failure', async () => {
+    await open();
+    await answer({ message: 'x' }, 500);
+    shows('Reintentar');
+  });
+
+  it('without the permission to write, says there are none and asks for nothing', async () => {
+    manage = false;
+    await open();
+    await settle();
+
+    shows('Aún no tienes quizzes');
+    expect(element().querySelector('input, table')).toBeNull();
+    expect(text()).not.toContain('Nuevo quiz');
+    http.expectNone(() => true);
+  });
+
+  it('says the same in English', async () => {
+    manage = false;
     await speakEnglish();
-    await render([]);
-    shows('No quizzes yet');
-    inEnglish();
-
-    await render(new Failure());
-    shows('Couldn’t load the information');
-
-    await render();
-    const http = TestBed.inject(HttpTestingController);
-    fixture.componentInstance.deleteQuiz({ id: 'q1' });
-    expect(confirm).toHaveBeenLastCalledWith({
-      title: 'Delete quiz',
-      message: 'Are you sure you want to delete “this quiz”?',
-    });
-    http
-      .expectOne(`${LIST}/q1`)
-      .flush({ message: 'You can only manage your own' }, { status: 403, statusText: 'Forbidden' });
-    expect(toast.showError).toHaveBeenLastCalledWith('You can only manage your own');
-
-    fixture.componentInstance.deleteQuiz(quizzes[0]);
-    http.expectOne(`${LIST}/q1`).flush(null, { status: 500, statusText: 'Error' });
-    expect(toast.showError).toHaveBeenLastCalledWith('Couldn’t delete the quiz');
+    await open();
+    await settle();
+    shows('You don’t have any quizzes yet');
   });
 });

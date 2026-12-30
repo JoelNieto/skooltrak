@@ -363,6 +363,8 @@ export const data = {
     lastName: 'Scholar',
     organization: 'Organización Estudio E2E',
     school: 'Colegio Estudio E2E',
+    /** ACA-004-S01: teaches `course` and `hidden`, and reads English; only `quizzes/quizzes.spec.ts` signs in as her. */
+    teacher: { email: 'teacher.english.e2e@skooltrak.test', firstName: 'Tina', lastName: 'Cronos' },
     group: '7°S',
     course: { name: 'Historia Estudio E2E', code: 'HES7', subject: 'Historia' },
     assignment: { title: 'Línea del tiempo', details: 'Dibujen la línea del tiempo.', key: 'HES7-1' },

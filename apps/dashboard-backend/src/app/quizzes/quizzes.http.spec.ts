@@ -140,17 +140,17 @@ describe('/v1/quizzes over HTTP (ACA-004-S01)', () => {
   it.each([
     [{ ...base, title: '   ' }, 'El título debe tener entre 1 y 200 caracteres', 'The title must have between 1 and 200 characters'],
     [{ ...base, title: 'a'.repeat(201) }, 'El título debe tener entre 1 y 200 caracteres', 'The title must have between 1 and 200 characters'],
-    [{ title: 'Q' }, 'Elige el curso del quiz', "Choose the quiz's course"],
-    [inQuestion({ type: 'MATCH' }), 'questions.0.El tipo de pregunta no es válido', "questions.0.The type of question isn't valid"],
+    [{ title: 'Q' }, 'Elige el curso del quiz', 'Choose the quiz’s course'],
+    [inQuestion({ type: 'MATCH' }), 'questions.0.El tipo de pregunta no es válido', 'questions.0.The type of question isn’t valid'],
     ...[0, 0.25, 0.7, 100.5, -1, '2'].map((points) => [
       inQuestion({ points }),
-      'questions.0.Los puntos van de 0,5 a 100, de medio en medio',
+      'questions.0.Los puntos van de 0.5 a 100, de medio en medio',
       'questions.0.Points go from 0.5 to 100, in steps of 0.5',
     ]),
     [
       inQuestion({ options: [{ option: 'a'.repeat(501), isCorrect: true }] }),
       'questions.0.options.0.Una opción no puede tener más de 500 caracteres',
-      "questions.0.options.0.An option can't have more than 500 characters",
+      'questions.0.options.0.An option can’t have more than 500 characters',
     ],
     [
       inQuestion({ options: Array(11).fill(question.options[0]) }),

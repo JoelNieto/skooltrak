@@ -154,7 +154,7 @@ export class QuizResults {
   @ApiProperty({ type: Number, nullable: true, description: 'In points, of the attempts handed in with a score' })
   average: number | null;
 
-  @ApiProperty({ type: () => [QuizResultsStudent], description: 'By surname' })
+  @ApiProperty({ type: () => [QuizResultsStudent], description: 'By first name, then surnames, as the gradebook lists them' })
   students: QuizResultsStudent[];
 
   @ApiProperty({ type: () => [QuizResultsQuestion] })

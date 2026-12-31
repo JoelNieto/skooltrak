@@ -28,7 +28,7 @@ export interface QuizResults {
      * @nullable
      */
   average: number | null;
-  /** By surname */
+  /** By first name, then surnames, as the gradebook lists them */
   students: QuizResultsStudent[];
   questions: QuizResultsQuestion[];
   publish: QuizResultsPublishing;

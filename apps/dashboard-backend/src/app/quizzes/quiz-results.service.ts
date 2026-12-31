@@ -46,10 +46,11 @@ type Schedule = Quiz['schedules'][number];
 
 const PERSON = { id: true, firstName: true, fatherName: true, motherName: true } satisfies Prisma.StudentSelect;
 
-const BY_SURNAME = [
+/** As the gradebook and Participantes list them. */
+const BY_NAME = [
+  { firstName: 'asc' as const },
   { fatherName: 'asc' as const },
   { motherName: 'asc' as const },
-  { firstName: 'asc' as const },
   { id: 'asc' as const },
 ];
 
@@ -295,7 +296,7 @@ export class QuizResultsService {
           { classGroupId, ...enrolledIn(quiz.courseId), quizAttempts: { none: { quizId: quiz.id } } },
         ],
       },
-      orderBy: BY_SURNAME,
+      orderBy: BY_NAME,
       select: {
         ...PERSON,
         quizAttempts: {

@@ -249,7 +249,7 @@ describe('quiz scores and results (ACA-004-S05)', () => {
   describe('the results of a group (FR-ACA-004.15)', () => {
     it('lists who handed in, who is taking it and who hasn’t started, with the scores per question', async () => {
       seed({ written: true, groups: ['GB', 'GA'] });
-      // Ana and Bruno of 7° A, by surname; Sara handed in.
+      // Ana and Bruno of 7° A, by first name; Sara handed in.
       store.rows().students[2].classGroupId = 'GA';
       store.rows().enrollments[2].excluded = false;
       store.rows().enrollments.push({ courseId: 'C1', studentId: 's-out', excluded: false });
@@ -291,6 +291,23 @@ describe('quiz scores and results (ACA-004-S05)', () => {
       const later = await results.results(ana, 'quiz', 'GA');
       expect(later.students.map((s) => s.status)).toEqual(['HANDED_IN', 'MISSED', 'HANDED_IN']);
       expect(later.publish).toMatchObject({ canPublish: true, reasons: [] });
+    });
+
+    it('lists them by first name and then surnames, as the gradebook', async () => {
+      seed();
+      const [sara, , eva, omar] = store.rows().students;
+      Object.assign(sara, { firstName: 'Ana', fatherName: 'Zamora', motherName: null });
+      Object.assign(eva, { firstName: 'Ana', fatherName: 'Arias', motherName: 'Solís', classGroupId: 'GA' });
+      Object.assign(omar, { firstName: 'Ana', fatherName: 'Arias', motherName: 'Batista' });
+      store.rows().enrollments[2].excluded = false;
+      store.rows().enrollments.push({ courseId: 'C1', studentId: 's-out', excluded: false });
+
+      const page = await results.results(ana, 'quiz');
+      expect(page.students.map((s) => [s.fatherName, s.motherName])).toEqual([
+        ['Arias', 'Batista'],
+        ['Arias', 'Solís'],
+        ['Zamora', null],
+      ]);
     });
 
     it('keeps with the group whoever started there and moved, and not in the new one', async () => {

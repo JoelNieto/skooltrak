@@ -19031,7 +19031,7 @@
             "description": "In points, of the attempts handed in with a score"
           },
           "students": {
-            "description": "By surname",
+            "description": "By first name, then surnames, as the gradebook lists them",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/QuizResultsStudent"

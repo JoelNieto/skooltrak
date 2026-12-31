@@ -26,9 +26,11 @@ import Store from '../core/store';
 import { ThemeService } from '../core/theme.service';
 import { QUIZZES_TEXTS } from './i18n/quizzes.texts';
 import { QuizClock } from './quiz-clock';
+import { GradedQuestion, QuizGradedQuestion } from './quiz-graded-question';
 import type { QuizLeaveGuarded } from './quiz-editor-leave';
 import { RICH_TEXT_CLASS } from './quiz-paper';
 import { differsFromReader } from './quiz-schedule-state';
+import { scorePercent, scoreText } from './quiz-score';
 import { QuizFinished, QuizTakeRunning } from './quiz-take-running';
 import { keepFresh } from './student-quiz-state';
 
@@ -40,7 +42,7 @@ const MINUTE = 60_000;
  */
 @Component({
   selector: 'app-quiz-take',
-  imports: [Alert, Button, EditorViewer, Icon, QuizTakeRunning, RouterLink, Skeleton],
+  imports: [Alert, Button, EditorViewer, Icon, QuizGradedQuestion, QuizTakeRunning, RouterLink, Skeleton],
   host: { class: 'block min-h-dvh bg-surface-0' },
   template: `
     <main class="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 pt-2 pb-16">
@@ -57,6 +59,22 @@ const MINUTE = 60_000;
               <p class="font-medium [overflow-wrap:anywhere]">{{ quiz.title }}</p>
               <p class="text-ink-muted [overflow-wrap:anywhere]">{{ quiz.course.name }}</p>
             </div>
+            @if (quiz.result; as result) {
+              @if (score(); as score) {
+                <div class="flex flex-col rounded-xl border border-line bg-surface-1 p-4" data-testid="take-score">
+                  <p class="text-sm text-ink-muted">{{ t('take.yourScore') }}</p>
+                  <p class="flex flex-wrap items-baseline gap-x-3">
+                    <span class="text-4xl font-semibold tabular-nums">{{ score.points }}</span>
+                    <span class="text-xl text-ink-muted">{{ score.percent }}</span>
+                  </p>
+                </div>
+                @if (result.answers === 'LATER') {
+                  <p>{{ t('take.answersLater') }}</p>
+                }
+              } @else {
+                <div uiAlert tone="info" data-testid="take-waiting">{{ t('student.waiting') }}</div>
+              }
+            }
             <div class="flex flex-col gap-1">
               <p>{{ t('student.handedIn', { when: date(quiz.attempt?.submittedAt ?? quiz.closesAt) }) }}</p>
               <p>{{ answeredText() }}</p>
@@ -73,6 +91,9 @@ const MINUTE = 60_000;
               </div>
             }
             <p>{{ t('take.teacherSees') }}</p>
+            @for (question of review(); track question.id) {
+              <app-quiz-graded-question [question]="question" own />
+            }
             <a uiButton variant="primary" class="min-h-11 self-start" routerLink="/quizzes">{{ t('editor.back') }}</a>
           }
           @default {
@@ -206,6 +227,21 @@ export default class QuizTake implements QuizLeaveGuarded {
     if (left >= quiz.timeLimitMinutes * MINUTE) return null;
     return Math.max(1, Math.floor(left / MINUTE));
   });
+  /** Null without one to read: not handed in, or waiting for the teacher. */
+  protected readonly score = computed(() => {
+    const quiz = this.detail();
+    const score = quiz?.result?.status === 'SCORED' ? quiz.result.score : undefined;
+    if (!quiz || score === undefined) return null;
+    const formats = this.#formats.current();
+    return {
+      points: scoreText(formats, score, quiz.totalPoints),
+      percent: scorePercent(formats, score, quiz.totalPoints),
+    };
+  });
+  /** Sent only once the right answers may be read (BR .14). */
+  protected readonly review = computed((): GradedQuestion[] =>
+    (this.detail()?.review ?? []).map((question, i) => ({ ...question, number: i + 1 })),
+  );
   protected readonly answeredText = computed(() => {
     const quiz = this.detail();
     if (!quiz) return '';

@@ -46,6 +46,17 @@ export type PaperAnswers = Readonly<Record<string, PaperAnswer>>;
 export const RICH_TEXT_CLASS =
   'type-body block min-w-0 [overflow-wrap:anywhere] [&_pre]:overflow-x-auto [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto [&_table]:[overflow-wrap:normal] [&_td]:border [&_td]:border-line [&_td]:px-2 [&_th]:border [&_th]:border-line [&_th]:px-2';
 
+/** True or false is stored as two fixed words, written in the reader's language. */
+export function optionLabel(
+  type: QuizQuestionKind,
+  text: string,
+  t: (key: 'question.true' | 'question.false' | 'paper.emptyOption') => string,
+): string {
+  if (type === 'TRUE_FALSE' && text === 'TRUE') return t('question.true');
+  if (type === 'TRUE_FALSE' && text === 'FALSE') return t('question.false');
+  return text || t('paper.emptyOption');
+}
+
 const NO_ANSWER: PaperAnswer = { chosen: [], written: '' };
 
 /** From here on a written answer says how much room is left. */
@@ -286,11 +297,8 @@ export class QuizPaper {
     return this.t(points === 1 ? 'count.onePoint' : 'count.manyPoints', { count });
   }
 
-  /** True or false is stored as two fixed words, written in the reader's language. */
   protected optionText(type: QuizQuestionKind, text: string): string {
-    if (type === 'TRUE_FALSE' && text === 'TRUE') return this.t('question.true');
-    if (type === 'TRUE_FALSE' && text === 'FALSE') return this.t('question.false');
-    return text || this.t('paper.emptyOption');
+    return optionLabel(type, text, this.t);
   }
 
   protected answerOf(key: string): PaperAnswer {

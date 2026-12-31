@@ -3,6 +3,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 const db = vi.hoisted(() => ({
   user: { findUnique: vi.fn() },
   organization: { findUnique: vi.fn() },
+  client: undefined as object | undefined,
 }));
 const sendEmail = vi.hoisted(() => vi.fn());
 
@@ -15,6 +16,9 @@ vi.mock('@generated/prisma', () => ({
   PrismaClient: class {
     user = db.user;
     organization = db.organization;
+    constructor(options: object) {
+      db.client = options;
+    }
   },
 }));
 vi.mock('@prisma/adapter-pg', () => ({ PrismaPg: class {} }));
@@ -49,6 +53,10 @@ beforeEach(() => {
   sendEmail.mockReset();
   db.user.findUnique.mockReset();
   db.organization.findUnique.mockReset();
+});
+
+it('reads whole rows for sign-in and password changes (its client omits nothing)', () => {
+  expect(db.client).not.toHaveProperty('omit');
 });
 
 describe.each([

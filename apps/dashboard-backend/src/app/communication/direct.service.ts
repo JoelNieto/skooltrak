@@ -407,14 +407,13 @@ export class DirectService {
     const reachable = reachableStudentWhere(staff);
 
     if (input.studentId) {
+      // One lookup within the caller's reach: any student outside it is simply not found.
       const student = await this.prisma.student.findFirst({
-        where: { id: input.studentId, organizationId: staff.organizationId },
-        select: { id: true, parents: { where: { userId: input.parentUserId }, select: { id: true } } },
+        where: { AND: [{ id: input.studentId, organizationId: staff.organizationId }, reachable] },
+        select: { parents: { where: { userId: input.parentUserId }, select: { id: true } } },
       });
       if (!student) throw new NotFoundException(apiError('auth.studentNotFound'));
       if (!student.parents.length) throw new BadRequestException(apiError('communication.guardianNotLinked'));
-      const inReach = await this.prisma.student.count({ where: { AND: [{ id: student.id }, reachable] } });
-      if (!inReach) throw new ForbiddenException(apiError('communication.guardianNotReachable'));
     } else {
       const parent = await this.prisma.parent.count({
         where: { userId: input.parentUserId, organizationId: staff.organizationId, students: { some: reachable } },

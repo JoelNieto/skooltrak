@@ -49,7 +49,10 @@ function setup(opts: { existing?: boolean } = {}) {
     },
     course: { findMany: jest.fn(async () => []) },
     student: {
-      findFirst: jest.fn(async ({ where }) => (['st-1', 'st-9'].includes(where.id) ? { id: where.id, parents: [{ id: 'p1' }] } : null)),
+      findFirst: jest.fn(async ({ where }) => {
+        const { id } = where.AND[0];
+        return ['st-1', 'st-9'].includes(id) && reaches(where, id) ? { parents: [{ id: 'p1' }] } : null;
+      }),
       count: jest.fn(async ({ where }) => (reaches(where, where.AND[0].id) ? 1 : 0)),
     },
     parent: { count: jest.fn(async () => 1) },
@@ -97,7 +100,7 @@ describe('DirectService (COM-003)', () => {
 
   it("limits teachers to their students' parents; admins reach the organization @BR-COM-003.8", async () => {
     const { service, created } = setup();
-    await expect(service.start(teacher, { parentUserId: 'u-parent', studentId: 'st-9' })).rejects.toMatchObject({ status: 403, message: errorText('communication.guardianNotReachable') });
+    await expect(service.start(teacher, { parentUserId: 'u-parent', studentId: 'st-9' })).rejects.toMatchObject({ status: 404, message: errorText('auth.studentNotFound') });
     await service.start(teacher, { parentUserId: 'u-parent', studentId: 'st-1' });
     await service.start(admin, { parentUserId: 'u-parent', studentId: 'st-9' });
     expect(created).toEqual([
@@ -108,7 +111,7 @@ describe('DirectService (COM-003)', () => {
 
   it('requires the parent to be linked to the child @BR-COM-003.8', async () => {
     const { service, prisma } = setup();
-    prisma.student.findFirst.mockResolvedValueOnce({ id: 'st-1', parents: [] } as never);
+    prisma.student.findFirst.mockResolvedValueOnce({ parents: [] } as never);
     await expect(service.start(teacher, { parentUserId: 'u-other', studentId: 'st-1' })).rejects.toMatchObject({ status: 400, message: errorText('communication.guardianNotLinked') });
   });
 

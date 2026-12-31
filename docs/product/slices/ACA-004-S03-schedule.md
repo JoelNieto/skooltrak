@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [ACA-004](../frd/ACA-004-quizzes.md) |
 | **Implements** | FR-ACA-004.6, .7, .1 (filter by state); BR-ACA-004.1 (all but *Publicado*), .2, .4, .5, .6 (no attempts), .19 |
-| **Status** | In progress |
+| **Status** | In review |
 | **Branch** | `claude/admiring-johnson-a4bscg` |
 | **Estimate** | 3 days |
 
@@ -61,11 +61,11 @@ Then it is refused and nothing changes
 `QuizSchedule`: `startDate` and `dueDate` are renamed `opensAt` and `closesAt`, `published` goes away, and there is one schedule per quiz and group. Rows that exist are kept; if a group has several for one quiz, they become one, from the earliest opening to the latest closing. `Quiz` gains `timeLimitMinutes`. The submission tables stay until S04.
 
 ## Layers touched
-- [ ] Prisma migration, with its tests on a real PostgreSQL
-- [ ] Nest: `PUT /api/v1/quizzes/:id/schedules`, `DELETE /api/v1/quizzes/:id/schedules/:classGroupId`, `timeLimitMinutes` in `PATCH`, `state` in the list and its filter
-- [ ] OpenAPI → `bun run openapi`
-- [ ] Angular: tabs, the schedule tab, its dialog, the state in the list and its filter
-- [ ] Tests: Nest unit and http, web unit, Playwright tagged `@FR-ACA-004.6`, `.7`, `.1`, in Spanish and English, at 390 px and desktop
+- [x] Prisma migration, with its tests on a real PostgreSQL
+- [x] Nest: `PUT /api/v1/quizzes/:id/schedules`, `DELETE /api/v1/quizzes/:id/schedules/:classGroupId`, `timeLimitMinutes` in `PATCH`, `state` in the list and its filter
+- [x] OpenAPI → `bun run openapi`
+- [x] Angular: tabs, the schedule tab, its dialog, the state in the list and its filter
+- [x] Tests: Nest unit and http, web unit, Playwright tagged `@FR-ACA-004.6`, `.7`, `.1`, in Spanish and English, at 390 px and desktop
 
 ## Out of scope for this slice
 - Everything the student sees (S04), including the quizzes opening for them.
@@ -73,7 +73,7 @@ Then it is refused and nothing changes
 - Archiving a quiz with attempts (S05).
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test)
-- [ ] Every screen looked at in both languages, at 390 px and desktop width
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Cross-tenant / wrong-role access refused (test)
+- [x] Every screen looked at in both languages, at 390 px and desktop width
+- [x] FRD slice table + `capabilities.md` updated

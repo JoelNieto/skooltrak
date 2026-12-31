@@ -378,13 +378,20 @@ describe('A quiz’s results @FR-ACA-004.15 @FR-ACA-004.17', () => {
     const link = () => element().querySelector<HTMLAnchorElement>('[data-testid="results-grade"]');
     const totals = (leftToGrade: number) => ({ students: 4, handedIn: 2, inProgress: 0, notStarted: 2, leftToGrade });
 
+    const follows = (first: Element | null, then: Element | null) =>
+      !!first && !!then && !!(first.compareDocumentPosition(then) & Node.DOCUMENT_POSITION_FOLLOWING);
+
     it('is the main action while answers wait, before publishing', async () => {
       await open();
-      await answer(results({ totals: totals(2) }));
+      const publish = { ...results().publish, canPublish: false, reasons: ['LEFT_TO_GRADE'] };
+      await answer(results({ totals: totals(2), publish }));
       expect(link()?.textContent?.trim()).toBe('Calificar respuestas');
       expect(link()?.getAttribute('href')).toBe('/quizzes/q9/grade?group=ga');
       expect(link()?.classList).toContain('btn-primary');
-      expect(button('Publicar resultados').classList).not.toContain('btn-primary');
+      expect(button('Publicar resultados').classList).toContain('btn-primary');
+      expect(button('Publicar resultados').disabled).toBe(true);
+      expect(follows(element().querySelector('#results-publish-why'), link())).toBe(true);
+      expect(follows(link(), button('Publicar resultados'))).toBe(true);
     });
 
     it('is a normal button to review them once none waits', async () => {
@@ -393,6 +400,13 @@ describe('A quiz’s results @FR-ACA-004.15 @FR-ACA-004.17', () => {
       expect(link()?.textContent?.trim()).toBe('Revisar respuestas escritas');
       expect(link()?.classList).not.toContain('btn-primary');
       expect(button('Publicar resultados').classList).toContain('btn-primary');
+      expect(follows(button('Publicar resultados'), link())).toBe(true);
+    });
+
+    it('can still review them once published', async () => {
+      await open();
+      await answer(results({ publish: published }));
+      expect(link()?.textContent?.trim()).toBe('Revisar respuestas escritas');
     });
 
     it('isn’t offered without written answers', async () => {

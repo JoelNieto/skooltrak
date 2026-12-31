@@ -156,20 +156,8 @@ const PROGRESS_LOOK: Record<QuizStudentProgress, { tone: BadgeTone; icon: UiIcon
                   </ul>
                 </div>
               }
-              <button
-                uiButton
-                [variant]="data.totals.leftToGrade ? 'secondary' : 'primary'"
-                type="button"
-                class="min-h-11"
-                [loading]="busy()"
-                [disabled]="!data.publish.canPublish"
-                [attr.aria-describedby]="reasons().length ? 'results-publish-why' : null"
-                (click)="publish()"
-              >
-                {{ t('publish.action') }}
-              </button>
             }
-            <!-- While answers wait, grading them is the main action. -->
+            <!-- While answers wait, grading them comes first. -->
             @if (data.totals.leftToGrade) {
               <a
                 uiButton
@@ -181,7 +169,22 @@ const PROGRESS_LOOK: Record<QuizStudentProgress, { tone: BadgeTone; icon: UiIcon
               >
                 <ui-icon name="pencil" class="text-sm" /> {{ t('grade.action') }}
               </a>
-            } @else if (answeredWritten()) {
+            }
+            @if (data.hasWritten && !data.publish.published) {
+              <button
+                uiButton
+                variant="primary"
+                type="button"
+                class="min-h-11"
+                [loading]="busy()"
+                [disabled]="!data.publish.canPublish"
+                [attr.aria-describedby]="reasons().length ? 'results-publish-why' : null"
+                (click)="publish()"
+              >
+                {{ t('publish.action') }}
+              </button>
+            }
+            @if (!data.totals.leftToGrade && answeredWritten()) {
               <a
                 uiButton
                 class="min-h-11"

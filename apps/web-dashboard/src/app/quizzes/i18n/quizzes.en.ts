@@ -120,7 +120,7 @@ export const quizzesEn: typeof quizzesEs = {
     moveUp: 'Move up',
     moveDown: 'Move down',
     moveTop: 'Move to the top',
-    moveBottom: 'Move to the end',
+    moveBottom: 'Move to the bottom',
     duplicate: 'Duplicate',
     moveUpOf: 'Move question {{ number }} up',
     moveDownOf: 'Move question {{ number }} down',

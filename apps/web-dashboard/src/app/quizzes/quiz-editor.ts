@@ -230,7 +230,7 @@ const NEW = 'new';
                   variant="ghost"
                   iconOnly
                   type="button"
-                  class="size-11 max-sm:hidden"
+                  class="size-11 max-sm:hidden disabled:opacity-40"
                   data-move="up"
                   [disabled]="i === 0"
                   [attr.aria-label]="t('question.moveUpOf', { number: i + 1 })"
@@ -243,7 +243,7 @@ const NEW = 'new';
                   variant="ghost"
                   iconOnly
                   type="button"
-                  class="size-11 max-sm:hidden"
+                  class="size-11 max-sm:hidden disabled:opacity-40"
                   data-move="down"
                   [disabled]="i === model().questions.length - 1"
                   [attr.aria-label]="t('question.moveDownOf', { number: i + 1 })"

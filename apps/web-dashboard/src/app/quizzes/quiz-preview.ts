@@ -8,11 +8,11 @@ import { PaperAnswers, PaperQuestion, QuizPaper, RICH_TEXT_CLASS } from './quiz-
 @Component({
   selector: 'app-quiz-preview',
   imports: [Alert, Button, EditorViewer, Icon, QuizPaper],
-  host: { class: 'mx-auto flex w-full max-w-3xl flex-col gap-4' },
+  host: { class: 'mx-auto mt-3 flex w-full max-w-3xl flex-col gap-4' },
   template: `
     <div uiAlert tone="info" class="flex flex-col items-start gap-2">
       <p>{{ t('preview.banner') }}</p>
-      <button uiButton type="button" class="max-sm:min-h-11" (click)="back.emit()">
+      <button uiButton type="button" class="bg-surface-1 max-sm:min-h-11" (click)="back.emit()">
         <ui-icon name="arrow-left" /> {{ t('preview.back') }}
       </button>
     </div>

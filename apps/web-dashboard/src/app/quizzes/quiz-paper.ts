@@ -85,7 +85,7 @@ const NO_ANSWER: PaperAnswer = { chosen: [], written: '' };
             @for (option of question.options; track option.key) {
               <label
                 [for]="'paper-option-' + option.key"
-                class="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-line px-3 py-2 hover:bg-surface-2"
+                class="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-line-control px-3 py-2 hover:bg-surface-0 has-checked:border-action has-checked:bg-action-subtle"
               >
                 @if (question.type === 'MULTIPLE_CHOICE') {
                   <input
@@ -97,10 +97,11 @@ const NO_ANSWER: PaperAnswer = { chosen: [], written: '' };
                     (change)="toggle(question.key, option.key, $event)"
                   />
                 } @else {
+                  <!-- A radio of an unanswered group is :indeterminate, which the theme leaves in the action colour. -->
                   <input
                     type="radio"
                     uiRadio
-                    class="shrink-0"
+                    class="shrink-0 not-checked:[--input-color:var(--ui-line-control)]!"
                     [id]="'paper-option-' + option.key"
                     [name]="'paper-' + question.key"
                     [checked]="answerOf(question.key).chosen.includes(option.key)"

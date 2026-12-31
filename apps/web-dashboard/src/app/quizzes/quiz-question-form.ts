@@ -134,7 +134,7 @@ export function focusMoved(row: Element | null, used: 'up' | 'down' | null): voi
                   variant="ghost"
                   iconOnly
                   type="button"
-                  class="size-11 shrink-0 max-sm:hidden"
+                  class="size-11 shrink-0 max-sm:hidden disabled:opacity-40"
                   data-move="up"
                   [disabled]="i === 0"
                   [attr.aria-label]="t('question.moveOptionUp', { number: i + 1 })"
@@ -147,7 +147,7 @@ export function focusMoved(row: Element | null, used: 'up' | 'down' | null): voi
                   variant="ghost"
                   iconOnly
                   type="button"
-                  class="size-11 shrink-0 max-sm:hidden"
+                  class="size-11 shrink-0 max-sm:hidden disabled:opacity-40"
                   data-move="down"
                   [disabled]="last"
                   [attr.aria-label]="t('question.moveOptionDown', { number: i + 1 })"
@@ -166,12 +166,15 @@ export function focusMoved(row: Element | null, used: 'up' | 'down' | null): voi
                 >
                   <ui-icon name="x" />
                 </button>
-                <ui-row-actions
-                  class="shrink-0 sm:hidden [&_button]:size-11"
-                  [actions]="optionActions(i, last)"
-                  [label]="t('question.optionActions', { number: i + 1 })"
-                  (action)="onOptionAction($event, option.key, i)"
-                />
+                <!-- Hidden by the wrapper: the component's own display wins over a utility on it. -->
+                <div class="shrink-0 sm:hidden">
+                  <ui-row-actions
+                    class="[&_button]:size-11"
+                    [actions]="optionActions(i, last)"
+                    [label]="t('question.optionActions', { number: i + 1 })"
+                    (action)="onOptionAction($event, option.key, i)"
+                  />
+                </div>
               }
             </div>
           }

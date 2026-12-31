@@ -507,8 +507,10 @@ for (const language of ['es', 'en'] as const) {
         if (phone) {
           await tappable(page.getByRole('button', { name: a.optionMenu(1), exact: true }));
           await fits(page);
+          await expect(page.getByRole('button', { name: a.optionDown(1), exact: true })).toBeHidden();
           await menuItem(page, a.optionMenu(1), a.down);
         } else {
+          await expect(page.getByRole('button', { name: a.optionMenu(1), exact: true })).toBeHidden();
           await page.getByRole('button', { name: a.optionDown(1), exact: true }).click();
         }
         await expect(page.getByTestId('quiz-announcement')).toHaveText(a.optionMoved);

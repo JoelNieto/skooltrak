@@ -1,20 +1,27 @@
 import { BrandLogo, Button, Icon, Spinner, Toast } from '#/ui';
 import { HttpClient } from '@angular/common/http';
-import { afterRenderEffect, Component, inject, OnDestroy, signal } from '@angular/core';
+import { afterNextRender, Component, computed, inject, OnDestroy, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import Auth from '../auth/auth';
+import { LanguageSwitch } from '../auth/language-switch';
+import { I18n } from '../core/i18n/i18n';
+import { ONBOARDING_TEXTS } from './i18n/onboarding.texts';
+import { roleLabel } from './role-labels';
 
 @Component({
   selector: 'app-waiting-approval',
-  imports: [Spinner, Button, BrandLogo, Icon],
+  imports: [LanguageSwitch, Spinner, Button, BrandLogo, Icon],
   template: `
     <div class="min-h-screen flex flex-col bg-surface-0">
-      <header class="p-4 md:p-6 flex items-center justify-between">
+      <header class="p-4 md:p-6 flex flex-wrap items-center justify-between gap-2">
         <ui-brand-logo class="h-8 md:h-10" />
-        <button uiButton variant="ghost" size="sm" (click)="logout()">
-          <ui-icon name="log-out" />
-          Cerrar sesión
-        </button>
+        <div class="flex items-center gap-2 ml-auto">
+          <app-language-switch account />
+          <button uiButton variant="ghost" size="sm" class="min-h-11" (click)="logout()">
+            <ui-icon name="log-out" />
+            {{ t('waitingApproval.logout') }}
+          </button>
+        </div>
       </header>
 
       <main class="flex-1 flex flex-col items-center justify-center p-6">
@@ -26,14 +33,14 @@ import Auth from '../auth/auth';
           </div>
 
           <div class="space-y-2">
-            <h1 class="text-2xl md:text-3xl font-bold text-ink-strong">Esperando Aprobación</h1>
+            <h1 class="text-2xl md:text-3xl font-bold text-ink-strong">{{ t('waitingApproval.heading') }}</h1>
             @if (schoolName()) {
               <p class="text-ink-muted">
-                Tu solicitud para unirte a <strong>{{ schoolName() }}</strong> como
-                <strong>{{ roleLabel() }}</strong> ha sido enviada.
+                {{ t('waitingApproval.requestTo') }} <strong>{{ schoolName() }}</strong> {{ t('waitingApproval.as') }}
+                <strong>{{ roleLabel() }}</strong> {{ t('waitingApproval.hasBeenSent') }}
               </p>
             } @else {
-              <p class="text-ink-muted">Tu solicitud ha sido enviada al administrador de la escuela.</p>
+              <p class="text-ink-muted">{{ t('waitingApproval.sentToAdmin') }}</p>
             }
           </div>
 
@@ -41,18 +48,18 @@ import Auth from '../auth/auth';
             <div class="flex items-start gap-3 text-left">
               <ui-icon name="clock" class="text-warning mt-0.5" />
               <div>
-                <p class="font-medium text-ink-strong">Solicitud en revisión</p>
+                <p class="font-medium text-ink-strong">{{ t('waitingApproval.reviewTitle') }}</p>
                 <p class="text-sm text-ink-muted">
-                  El administrador de la escuela revisará tu solicitud y te notificará cuando sea aprobada.
+                  {{ t('waitingApproval.reviewText') }}
                 </p>
               </div>
             </div>
             <div class="flex items-start gap-3 text-left">
               <ui-icon name="bell" class="text-primary mt-0.5" />
               <div>
-                <p class="font-medium text-ink-strong">Te avisaremos</p>
+                <p class="font-medium text-ink-strong">{{ t('waitingApproval.notifyTitle') }}</p>
                 <p class="text-sm text-ink-muted">
-                  Verificamos automáticamente cada 30 segundos. También recibirás una notificación.
+                  {{ t('waitingApproval.notifyText') }}
                 </p>
               </div>
             </div>
@@ -61,7 +68,7 @@ import Auth from '../auth/auth';
           @if (checking()) {
             <div class="flex items-center justify-center gap-2 text-ink-subtle">
               <span uiSpinner size="xs"></span>
-              <span class="text-sm">Verificando estado...</span>
+              <span class="text-sm">{{ t('waitingApproval.checking') }}</span>
             </div>
           }
         </div>
@@ -69,8 +76,8 @@ import Auth from '../auth/auth';
 
       <footer class="p-4 md:p-6 flex justify-center border-t border-line bg-surface-1/80 backdrop-blur-sm">
         <p class="text-sm text-ink-muted">
-          ¿Necesitas ayuda?
-          <a href="mailto:soporte@skooltrak.com" class="link link-primary">Contactar soporte</a>
+          {{ t('needHelp') }}
+          <a href="mailto:soporte@skooltrak.com" class="link link-primary">{{ t('contactSupport') }}</a>
         </p>
       </footer>
     </div>
@@ -96,22 +103,18 @@ export default class WaitingApproval implements OnDestroy {
   private router = inject(Router);
   private auth = inject(Auth);
   private toasts = inject(Toast);
+  protected readonly t = inject(I18n).area(ONBOARDING_TEXTS);
 
   public schoolName = signal('');
   public requestedRole = signal('');
   public checking = signal(false);
   private pollInterval: ReturnType<typeof setInterval> | null = null;
 
-  private roleLabels: Record<string, string> = {
-    ORG_ADMIN: 'Administrador',
-    TEACHER: 'Docente',
-    PARENT: 'Padre/Tutor',
-  };
-
-  public roleLabel = () => this.roleLabels[this.requestedRole()] || this.requestedRole();
+  public roleLabel = computed(() => roleLabel(this.t, this.requestedRole()));
 
   constructor() {
-    afterRenderEffect(() => {
+    // Not a reactive effect: the request reads the language, and a switch must not start a second poll.
+    afterNextRender(() => {
       this.checkStatus();
       // Poll every 30 seconds
       this.pollInterval = setInterval(() => this.checkStatus(), 30000);
@@ -142,10 +145,10 @@ export default class WaitingApproval implements OnDestroy {
             this.requestedRole.set(request.requestedRole);
 
             if (request.status === 'APPROVED') {
-              this.toasts.showSuccess('Tu solicitud ha sido aprobada. ¡Bienvenido!');
+              this.toasts.showSuccess(this.t('waitingApproval.approved'));
               window.location.href = '/home';
             } else if (request.status === 'REJECTED') {
-              this.toasts.showError('Tu solicitud ha sido rechazada.');
+              this.toasts.showError(this.t('waitingApproval.rejected'));
               this.router.navigate(['/onboarding/choose-path']);
             }
           }

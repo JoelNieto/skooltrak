@@ -522,6 +522,15 @@ export const en: Translation = {
     failed: 'Couldn’t sign you in. Try again.',
     invalid: 'Invalid or expired link',
   },
+  onboardingTitles: {
+    choosePath: 'Choose a path',
+    joinSchool: 'Find a school',
+    selectRole: 'Choose a role',
+    confirmRequest: 'Confirm request',
+    verifyStudent: 'Student verification',
+    verifyParent: 'Link a child',
+    waitingApproval: 'Waiting for approval',
+  },
   connectChild: {
     title: 'Link a student',
     linking: 'Linking student...',

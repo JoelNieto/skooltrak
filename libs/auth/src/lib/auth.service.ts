@@ -611,7 +611,7 @@ export class AuthService {
   async requestJoinSchool(
     userId: string,
     input: RequestJoinSchoolInput,
-    opts?: { ip?: string },
+    opts?: { ip?: string; request?: LanguageRequest },
   ) {
     const { schoolId, requestedRole, documentId } = input;
     const ip = opts?.ip ?? 'unknown';
@@ -625,7 +625,7 @@ export class AuthService {
       if (!input.enrollmentCode) {
         throw new BadRequestException(apiError('auth.enrollmentCodeNeeded'));
       }
-      return this.linkChildByCode(userId, { enrollmentCode: input.enrollmentCode }, { ip });
+      return this.linkChildByCode(userId, { enrollmentCode: input.enrollmentCode }, { ip, request: opts?.request });
     }
 
     if (!isText(schoolId)) {
@@ -666,11 +666,11 @@ export class AuthService {
           detail: `schoolId=${schoolId}`,
           ip,
         });
-        return this.handleStudentJoin(userId, school, orgId, documentId);
+        return this.handleStudentJoin(userId, school, orgId, documentId, opts?.request);
 
       case 'TEACHER':
       case 'ORG_ADMIN':
-        return this.handleAdminTeacherJoin(userId, school, orgId, requestedRole, documentId);
+        return this.handleAdminTeacherJoin(userId, school, orgId, requestedRole, documentId, opts?.request);
 
       default:
         throw new BadRequestException(apiError('auth.invalidRole'));
@@ -682,6 +682,7 @@ export class AuthService {
     school: { id: string; name: string },
     orgId: string,
     documentId?: string,
+    request?: LanguageRequest,
   ) {
     if (!isText(documentId)) {
       throw new BadRequestException(apiError('auth.documentRequired'));
@@ -737,7 +738,7 @@ export class AuthService {
 
     await this.transitionOnboardingStep(userId, OnboardingStep.COMPLETED);
 
-    return { status: 'LINKED', message: 'Cuenta vinculada exitosamente' };
+    return { status: 'LINKED', message: await this.written('auth.joinAccountLinked', request) };
   }
 
   // NOTE: The document-based, approval-required parent join path
@@ -752,6 +753,7 @@ export class AuthService {
     orgId: string,
     requestedRole: string,
     documentId?: string,
+    request?: LanguageRequest,
   ) {
     await this.prisma.$transaction(async (tx) => {
       await tx.joinRequest.create({
@@ -770,7 +772,12 @@ export class AuthService {
 
     await this.transitionOnboardingStep(userId, OnboardingStep.WAITING_APPROVAL);
 
-    return { status: 'PENDING', message: 'Solicitud enviada. Esperando aprobación del administrador.' };
+    return { status: 'PENDING', message: await this.written('auth.joinRequestSent', request) };
+  }
+
+  /** A success message in the request's language; Spanish for the flows that don't pass the request. */
+  private async written(key: ErrorKey, request?: LanguageRequest): Promise<string> {
+    return errorText(key, undefined, request ? await requestLanguage(request, () => this.prisma) : undefined);
   }
 
   /**
@@ -877,9 +884,6 @@ export class AuthService {
     opts?: { ip?: string; request?: LanguageRequest },
   ) {
     const ip = opts?.ip ?? 'unknown';
-    // What the success message is written in; Spanish for the flows that don't pass the request.
-    const written = async (key: ErrorKey) =>
-      errorText(key, undefined, opts?.request ? await requestLanguage(opts.request, () => this.prisma) : undefined);
 
     const student = await this.prisma.student.findUniqueOrThrow({
       where: { id: studentId },
@@ -931,7 +935,7 @@ export class AuthService {
     if (alreadyLinked) {
       return {
         status: 'LINKED',
-        message: await written('auth.studentAlreadyLinkedToYou'),
+        message: await this.written('auth.studentAlreadyLinkedToYou', opts?.request),
         studentId: student.id,
         organizationId: orgId,
         schoolId: student.schoolId,
@@ -1025,7 +1029,7 @@ export class AuthService {
 
     return {
       status: 'LINKED',
-      message: await written('auth.studentLinked'),
+      message: await this.written('auth.studentLinked', opts?.request),
       studentId: student.id,
       organizationId: orgId,
       schoolId: student.schoolId,

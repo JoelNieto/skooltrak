@@ -1,10 +1,14 @@
 import { Alert, BrandLogo, Button, Icon, Toast, UiField, UiInput, UiSelect } from '#/ui';
 import { HttpClient } from '@angular/common/http';
-import { afterRenderEffect, Component, inject, signal } from '@angular/core';
+import { afterRenderEffect, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { form, FormField, required } from '@angular/forms/signals';
 import { ActivatedRoute, Router } from '@angular/router';
 import Auth from '../auth/auth';
-import { apiErrorMessage } from '../core/api-error-message';
+import { apiErrorMessage, ShownError, shownError } from '../core/api-error-message';
+import { LanguageSwitch } from '../auth/language-switch';
+import { AreaT, I18n } from '../core/i18n/i18n';
+import type { onboardingEs } from './i18n/onboarding.es';
+import { ONBOARDING_TEXTS } from './i18n/onboarding.texts';
 
 interface LinkChildPayload {
   enrollmentCode: string;
@@ -16,13 +20,16 @@ interface LinkChildPayload {
   relationship: 'PARENT' | 'GUARDIAN' | 'OTHER';
 }
 
+type ParentTextKey = Parameters<AreaT<typeof onboardingEs>>[0];
+
 @Component({
   selector: 'app-verify-parent',
-  imports: [Alert, UiField, UiInput, UiSelect, Button, BrandLogo, FormField, Icon],
+  imports: [LanguageSwitch, Alert, UiField, UiInput, UiSelect, Button, BrandLogo, FormField, Icon],
   template: `
     <div class="min-h-screen flex flex-col bg-surface-0">
-      <header class="p-4 md:p-6 flex items-center justify-between">
+      <header class="p-4 md:p-6 flex items-center justify-between gap-2">
         <ui-brand-logo class="h-8 md:h-10" />
+        <app-language-switch account />
       </header>
 
       <main class="flex-1 flex flex-col items-center justify-center p-6">
@@ -34,59 +41,58 @@ interface LinkChildPayload {
           </div>
 
           <div class="space-y-2">
-            <h1 class="text-2xl md:text-3xl font-bold text-ink-strong">Vincula a tu hijo/a</h1>
+            <h1 class="text-2xl md:text-3xl font-bold text-ink-strong">{{ t('verifyParent.heading') }}</h1>
             <p class="text-ink-muted">
-              Ingresa el código de matrícula que te proporcionó la escuela. Tu cuenta quedará vinculada de inmediato,
-              sin esperar aprobación.
+              {{ t('verifyParent.intro') }}
             </p>
           </div>
 
           <form (submit)="link($event)" class="space-y-4 text-left">
-            <ui-field label="Código de matrícula" [field]="form.enrollmentCode">
+            <ui-field [label]="t('verifyParent.enrollmentCode')" [field]="form.enrollmentCode">
               <input
                 uiInput
                 type="text"
                 id="enrollmentCode"
                 class="uppercase"
-                placeholder="Ej: A1B2C3D4"
+                [placeholder]="t('verifyParent.enrollmentCodePlaceholder')"
                 [formField]="form.enrollmentCode"
               />
             </ui-field>
 
             <div class="grid grid-cols-2 gap-3">
-              <ui-field label="Nombres" [field]="form.firstName">
+              <ui-field [label]="t('verifyParent.firstName')" [field]="form.firstName">
                 <input uiInput id="firstName" [formField]="form.firstName" />
               </ui-field>
-              <ui-field label="Apellidos" [field]="form.fatherName">
+              <ui-field [label]="t('verifyParent.lastName')" [field]="form.fatherName">
                 <input uiInput id="fatherName" [formField]="form.fatherName" />
               </ui-field>
             </div>
 
-            <ui-field label="Documento de identidad" [field]="form.documentId">
+            <ui-field [label]="t('verifyParent.documentId')" [field]="form.documentId">
               <input uiInput id="documentId" [formField]="form.documentId" />
             </ui-field>
 
             <div class="grid grid-cols-2 gap-3">
-              <ui-field label="Teléfono" [field]="form.phone">
+              <ui-field [label]="t('verifyParent.phone')" [field]="form.phone">
                 <input uiInput id="phone" [formField]="form.phone" />
               </ui-field>
-              <ui-field label="Correo" [field]="form.email">
+              <ui-field [label]="t('verifyParent.email')" [field]="form.email">
                 <input uiInput id="email" type="email" [formField]="form.email" />
               </ui-field>
             </div>
 
-            <ui-field label="Parentesco" [field]="form.relationship">
+            <ui-field [label]="t('verifyParent.relationship')" [field]="form.relationship">
               <select uiSelect id="relationship" [formField]="form.relationship">
-                <option value="PARENT">Padre/Madre</option>
-                <option value="GUARDIAN">Tutor legal</option>
-                <option value="OTHER">Otro</option>
+                <option value="PARENT">{{ t('verifyParent.relationshipParent') }}</option>
+                <option value="GUARDIAN">{{ t('verifyParent.relationshipGuardian') }}</option>
+                <option value="OTHER">{{ t('verifyParent.relationshipOther') }}</option>
               </select>
             </ui-field>
 
-            @if (errorMessage()) {
+            @if (errorText()) {
               <div uiAlert tone="danger">
                 <ui-icon name="circle-alert" />
-                <span>{{ errorMessage() }}</span>
+                <span>{{ errorText() }}</span>
               </div>
             }
 
@@ -100,15 +106,15 @@ interface LinkChildPayload {
                 [disabled]="loading()"
               >
                 @if (loading()) {
-                  Vinculando...
+                  {{ t('verifyParent.linking') }}
                 } @else {
                   <ui-icon name="link" />
-                  Vincular cuenta
+                  {{ t('verifyParent.submit') }}
                 }
               </button>
               <button uiButton variant="ghost" size="sm" type="button" class="w-full" (click)="goBack()">
                 <ui-icon name="arrow-left" class="text-lg" />
-                Volver
+                {{ t('back') }}
               </button>
             </div>
           </form>
@@ -138,11 +144,17 @@ export default class VerifyParent {
   private http = inject(HttpClient);
   private toasts = inject(Toast);
   private auth = inject(Auth);
+  private i18n = inject(I18n);
+  protected readonly t = this.i18n.area(ONBOARDING_TEXTS);
 
   public schoolId = signal('');
   public schoolName = signal('');
   public loading = signal(false);
-  public errorMessage = signal('');
+  public failure = signal<ShownError<ParentTextKey> | null>(null);
+  protected readonly errorText = computed(() => {
+    const failure = this.failure();
+    return failure ? shownError(failure, this.i18n, this.t) : '';
+  });
 
   linkModel = signal<LinkChildPayload>({
     enrollmentCode: '',
@@ -155,30 +167,34 @@ export default class VerifyParent {
   });
 
   public form = form(this.linkModel, (schemaPath) => {
-    required(schemaPath.enrollmentCode, { message: 'El código de matrícula es requerido' });
-    required(schemaPath.firstName, { message: 'El nombre es requerido' });
-    required(schemaPath.fatherName, { message: 'El apellido es requerido' });
-    required(schemaPath.documentId, { message: 'El documento de identidad es requerido' });
-    required(schemaPath.phone, { message: 'El teléfono es requerido' });
-    required(schemaPath.email, { message: 'El correo es requerido' });
-    required(schemaPath.relationship, { message: 'El parentesco es requerido' });
+    required(schemaPath.enrollmentCode, { message: () => this.t('verifyParent.enrollmentCodeRequired') });
+    required(schemaPath.firstName, { message: () => this.t('verifyParent.firstNameRequired') });
+    required(schemaPath.fatherName, { message: () => this.t('verifyParent.lastNameRequired') });
+    required(schemaPath.documentId, { message: () => this.t('verifyParent.documentIdRequired') });
+    required(schemaPath.phone, { message: () => this.t('verifyParent.phoneRequired') });
+    required(schemaPath.email, { message: () => this.t('verifyParent.emailRequired') });
+    required(schemaPath.relationship, { message: () => this.t('verifyParent.relationshipRequired') });
   });
 
   constructor() {
     afterRenderEffect(() => {
       this.schoolId.set(this.route.snapshot.queryParamMap.get('schoolId') || '');
       this.schoolName.set(this.route.snapshot.queryParamMap.get('schoolName') || '');
+    });
 
-      // Pre-populate form with user's existing data
+    // Pre-populate with the account's data, once, when it arrives; what was typed stays.
+    const prefill = effect(() => {
       const user = this.auth.user();
-      if (user) {
-        this.linkModel.set({
-          ...this.linkModel(),
-          firstName: user.firstName || '',
-          fatherName: user.lastName || '',
-          email: user.email || '',
-        });
-      }
+      if (!user) return;
+      untracked(() =>
+        this.linkModel.update((model) => ({
+          ...model,
+          firstName: model.firstName || user.firstName || '',
+          fatherName: model.fatherName || user.lastName || '',
+          email: model.email || user.email || '',
+        })),
+      );
+      prefill.destroy();
     });
   }
 
@@ -189,7 +205,8 @@ export default class VerifyParent {
     }
 
     this.loading.set(true);
-    this.errorMessage.set('');
+    this.failure.set(null);
+    const language = this.i18n.language();
 
     const raw = this.form().value();
     const payload = {
@@ -205,14 +222,14 @@ export default class VerifyParent {
     this.http.post<{ status?: string; message?: string }>('/api/v1/auth/link-child', payload).subscribe({
       next: async (result) => {
         this.loading.set(false);
-        this.toasts.showSuccess(result?.message || 'Cuenta vinculada exitosamente');
+        this.toasts.showSuccess(result?.message || this.t('verifyParent.linked'));
         // Refresh user state so the guard sees onboardingStep = 'completed'
         await this.auth.reloadUser();
         this.router.navigate(['/home']);
       },
       error: (err) => {
         this.loading.set(false);
-        this.errorMessage.set(apiErrorMessage(err, 'Error al vincular la cuenta'));
+        this.failure.set({ key: 'verifyParent.failed', apiText: apiErrorMessage(err, ''), language });
       },
     });
   }

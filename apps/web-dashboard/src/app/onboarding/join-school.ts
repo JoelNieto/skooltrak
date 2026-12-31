@@ -3,6 +3,9 @@ import { HttpClient } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { apiErrorMessage } from '../core/api-error-message';
+import { LanguageSwitch } from '../auth/language-switch';
+import { I18n } from '../core/i18n/i18n';
+import { ONBOARDING_TEXTS } from './i18n/onboarding.texts';
 
 type AvailableSchool = {
   id: string;
@@ -14,23 +17,24 @@ type AvailableSchool = {
 
 @Component({
   selector: 'app-join-school',
-  imports: [Card, CardBody, UiInput, Button, BrandLogo, Loader, Icon],
+  imports: [LanguageSwitch, Card, CardBody, UiInput, Button, BrandLogo, Loader, Icon],
   template: `
     <div class="min-h-screen flex flex-col bg-surface-0">
-      <header class="p-4 md:p-6 flex items-center justify-between">
+      <header class="p-4 md:p-6 flex items-center justify-between gap-2">
         <ui-brand-logo class="h-8 md:h-10" />
+        <app-language-switch account />
       </header>
 
       <main class="flex-1 flex flex-col items-center p-6 overflow-y-auto">
         <div class="w-full max-w-3xl space-y-6 animate-fade-in">
           <div class="text-center space-y-2">
-            <h1 class="text-2xl md:text-3xl font-bold text-ink-strong">Selecciona tu Escuela</h1>
-            <p class="text-ink-muted">Escribe al menos 3 caracteres para buscar tu escuela</p>
+            <h1 class="text-2xl md:text-3xl font-bold text-ink-strong">{{ t('joinSchool.heading') }}</h1>
+            <p class="text-ink-muted">{{ t('joinSchool.hint') }}</p>
           </div>
 
           <!-- Search -->
           <div>
-            <input uiInput type="text" placeholder="Buscar escuela..." (input)="onSearch($event)" />
+            <input uiInput type="text" [placeholder]="t('joinSchool.placeholder')" (input)="onSearch($event)" />
           </div>
 
           @if (loading()) {
@@ -40,7 +44,7 @@ type AvailableSchool = {
           } @else if (searched() && filteredSchools().length === 0) {
             <div class="text-center py-12">
               <ui-icon name="school" class="text-6xl text-ink-subtle" />
-              <p class="mt-4 text-ink-muted">No se encontraron escuelas</p>
+              <p class="mt-4 text-ink-muted">{{ t('joinSchool.none') }}</p>
             </div>
           } @else if (searched()) {
             <div class="grid gap-4">
@@ -67,14 +71,14 @@ type AvailableSchool = {
           } @else {
             <div class="text-center py-12">
               <ui-icon name="search" class="text-6xl text-ink-subtle" />
-              <p class="mt-4 text-ink-subtle">Comienza a escribir para buscar escuelas</p>
+              <p class="mt-4 text-ink-subtle">{{ t('joinSchool.start') }}</p>
             </div>
           }
 
           <div class="text-center">
             <button uiButton variant="ghost" size="sm" (click)="goBack()">
               <ui-icon name="arrow-left" class="text-lg" />
-              Volver
+              {{ t('back') }}
             </button>
           </div>
         </div>
@@ -101,6 +105,7 @@ export default class JoinSchool {
   private http = inject(HttpClient);
   private router = inject(Router);
   private toasts = inject(Toast);
+  protected readonly t = inject(I18n).area(ONBOARDING_TEXTS);
 
   public loading = signal(true);
   public schools = signal<AvailableSchool[]>([]);
@@ -132,7 +137,7 @@ export default class JoinSchool {
       },
       error: (err) => {
         this.loading.set(false);
-        this.toasts.showError(apiErrorMessage(err, 'Error al buscar escuelas'));
+        this.toasts.showError(apiErrorMessage(err, this.t('joinSchool.failed')));
       },
     });
   }

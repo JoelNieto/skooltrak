@@ -1,16 +1,21 @@
 import { BrandLogo, Button, Icon, Toast } from '#/ui';
 import { HttpClient } from '@angular/common/http';
-import { afterRenderEffect, Component, inject, signal } from '@angular/core';
+import { afterRenderEffect, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { apiErrorMessage } from '../core/api-error-message';
+import { LanguageSwitch } from '../auth/language-switch';
+import { I18n } from '../core/i18n/i18n';
+import { ONBOARDING_TEXTS } from './i18n/onboarding.texts';
+import { roleLabel } from './role-labels';
 
 @Component({
   selector: 'app-confirm-request',
-  imports: [Button, BrandLogo, Icon],
+  imports: [LanguageSwitch, Button, BrandLogo, Icon],
   template: `
     <div class="min-h-screen flex flex-col bg-surface-0">
-      <header class="p-4 md:p-6 flex items-center justify-between">
+      <header class="p-4 md:p-6 flex items-center justify-between gap-2">
         <ui-brand-logo class="h-8 md:h-10" />
+        <app-language-switch account />
       </header>
 
       <main class="flex-1 flex flex-col items-center justify-center p-6">
@@ -22,13 +27,14 @@ import { apiErrorMessage } from '../core/api-error-message';
           </div>
 
           <div class="space-y-2">
-            <h1 class="text-2xl md:text-3xl font-bold text-ink-strong">Confirmar Solicitud</h1>
+            <h1 class="text-2xl md:text-3xl font-bold text-ink-strong">{{ t('confirmRequest.heading') }}</h1>
             <p class="text-ink-muted">
-              Estás solicitando unirte a <strong>{{ schoolName() }}</strong> como <strong>{{ roleLabel() }}</strong
+              {{ t('confirmRequest.prompt') }} <strong>{{ schoolName() }}</strong> {{ t('confirmRequest.as') }}
+              <strong>{{ roleLabel() }}</strong
               >.
             </p>
             <p class="text-ink-subtle text-sm">
-              El administrador de la escuela recibirá tu solicitud y deberá aprobarla.
+              {{ t('confirmRequest.approval') }}
             </p>
           </div>
 
@@ -42,15 +48,15 @@ import { apiErrorMessage } from '../core/api-error-message';
               [disabled]="loading()"
             >
               @if (loading()) {
-                Enviando...
+                {{ t('confirmRequest.sending') }}
               } @else {
                 <ui-icon name="send" />
-                Enviar Solicitud
+                {{ t('confirmRequest.submit') }}
               }
             </button>
             <button uiButton variant="ghost" size="sm" (click)="goBack()">
               <ui-icon name="arrow-left" class="text-lg" />
-              Volver
+              {{ t('back') }}
             </button>
           </div>
         </div>
@@ -78,18 +84,14 @@ export default class ConfirmRequest {
   private router = inject(Router);
   private http = inject(HttpClient);
   private toasts = inject(Toast);
+  protected readonly t = inject(I18n).area(ONBOARDING_TEXTS);
 
   public schoolId = signal('');
   public schoolName = signal('');
   public role = signal('');
   public loading = signal(false);
 
-  private roleLabels: Record<string, string> = {
-    ORG_ADMIN: 'Administrador',
-    TEACHER: 'Docente',
-  };
-
-  public roleLabel = () => this.roleLabels[this.role()] || this.role();
+  public roleLabel = computed(() => roleLabel(this.t, this.role()));
 
   constructor() {
     afterRenderEffect(() => {
@@ -114,12 +116,12 @@ export default class ConfirmRequest {
       .subscribe({
         next: (res) => {
           this.loading.set(false);
-          this.toasts.showSuccess(res.message || 'Solicitud enviada');
+          this.toasts.showSuccess(res.message || this.t('confirmRequest.sent'));
           this.router.navigate(['/onboarding/waiting-approval']);
         },
         error: (err) => {
           this.loading.set(false);
-          this.toasts.showError(apiErrorMessage(err, 'Error al enviar la solicitud'));
+          this.toasts.showError(apiErrorMessage(err, this.t('confirmRequest.failed')));
         },
       });
   }

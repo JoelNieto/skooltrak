@@ -4,14 +4,19 @@ import type { I18n, Language, TranslationKey } from './i18n/i18n';
  * A failure that stays on screen. The API's text is in the language the request asked for, so it is shown only
  * while that is the language on screen; after a switch, `key`, our own text, is.
  */
-export interface ShownError {
-  key: TranslationKey;
+export interface ShownError<K extends string = TranslationKey> {
+  key: K;
   apiText?: string;
   language?: Language;
 }
 
-export function shownError({ key, apiText, language }: ShownError, i18n: I18n): string {
-  return apiText && language === i18n.language() ? apiText : i18n.t(key);
+/** A screen whose texts are an area passes that area's `t`; its keys are the area's. */
+export function shownError<K extends string = TranslationKey>(
+  { key, apiText, language }: ShownError<K>,
+  i18n: I18n,
+  t = i18n.t as unknown as (key: K) => string,
+): string {
+  return apiText && language === i18n.language() ? apiText : t(key);
 }
 
 /**

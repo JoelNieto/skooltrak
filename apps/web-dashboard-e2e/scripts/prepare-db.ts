@@ -617,6 +617,7 @@ async function seedFixtures(databaseUrl: string) {
     await seedGuardian(prisma, passwordHash, roleId, data.englishFamily, 'ENF');
     await seedEnglishFamily(prisma);
     await seedEnglishStudent(prisma, passwordHash, roleId);
+    await seedEnglishOnboarding(prisma, passwordHash);
 
     console.log(`✓ Seeded e2e fixtures (org ${org.id})`);
   } finally {
@@ -1366,6 +1367,77 @@ async function seedOrgInvitation(
       invitedById: sysadmin.id,
       sentAt: new Date(),
       sendAttempts: 1,
+    },
+  });
+}
+
+/** LOC-001-S11: accounts without a school, and a school to join (see `data.englishOnboarding`). */
+async function seedEnglishOnboarding(prisma: PrismaClient, passwordHash: string) {
+  const fx = data.englishOnboarding;
+  const organization = await prisma.organization.create({
+    data: { name: fx.organization, description: 'Datos de prueba e2e (LOC-001)', onboardingCompleted: true },
+  });
+  const school = await prisma.school.create({
+    data: {
+      organizationId: organization.id,
+      name: fx.school.name,
+      shortName: 'CIE',
+      logo: '',
+      address: 'Calle 5',
+      city: fx.school.city,
+      state: 'Estado',
+      zip: '0000',
+      country: 'PA',
+      email: 'colegio-ingreso@skooltrak.test',
+      phone: '000-0000',
+      website: 'https://skooltrak.test',
+      currentYear: new Date().getFullYear(),
+    },
+  });
+  const account = async (
+    person: { email: string; firstName: string; lastName: string },
+    fields: { language?: string; onboardingStep: string },
+  ) => {
+    const user = await prisma.user.create({
+      data: {
+        ...person,
+        name: `${person.firstName} ${person.lastName}`,
+        password: passwordHash,
+        emailVerified: true,
+        ...fields,
+      },
+    });
+    await prisma.account.create({
+      data: { id: randomUUID(), accountId: user.id, providerId: 'credential', userId: user.id, password: passwordHash },
+    });
+    return user;
+  };
+  await account(fx.reader, { language: 'en', onboardingStep: 'choose-path' });
+  await account(fx.switcher, { onboardingStep: 'choose-path' });
+  await account(fx.guardian, { language: 'en', onboardingStep: 'choose-path' });
+  const waiting = await account(fx.waiting, { language: 'en', onboardingStep: 'waiting-approval' });
+  await prisma.joinRequest.create({
+    data: { userId: waiting.id, schoolId: school.id, requestedRole: 'TEACHER', status: 'PENDING' },
+  });
+  const household = await prisma.household.create({
+    data: { organizationId: organization.id, name: `Familia ${fx.child.lastName}`, address: 'Calle 5', phone: '000-0000' },
+  });
+  await prisma.student.create({
+    data: {
+      householdId: household.id,
+      firstName: fx.child.firstName,
+      middleName: '',
+      fatherName: fx.child.lastName,
+      motherName: '',
+      studentCode: 'ALU-2026-0001',
+      documentId: 'E2E-ING-1',
+      organizationId: organization.id,
+      schoolId: school.id,
+      birthDate: new Date('2014-05-01'),
+      gender: 'MALE',
+      phone: '000-0000',
+      enrollmentCode: fx.child.enrollmentCode,
+      enrollmentCodeGeneratedAt: new Date(),
     },
   });
 }

@@ -59,6 +59,7 @@ const quiz = (change: object = {}) => ({
   state: 'DRAFT',
   updatedAt: '2026-12-30T00:00:00Z',
   timeLimitMinutes: null as number | null,
+  oneAtATime: false,
   timezone: 'America/Panama',
   started: false,
   groups: [group('ga', '7° A'), group('gb', '7° B')],
@@ -99,7 +100,16 @@ describe('the school’s clock in the page @BR-ACA-004.4', () => {
       options: [],
       stash: { choice: [], trueFalse: [] },
     };
-    expect(missingItems({ title: ' ', courseId: '', details: '', timeLimitMinutes: null, questions: [bare] })).toEqual([
+    expect(
+      missingItems({
+        title: ' ',
+        courseId: '',
+        details: '',
+        timeLimitMinutes: null,
+        oneAtATime: false,
+        questions: [bare],
+      }),
+    ).toEqual([
       { key: null, number: 0, codes: ['NO_TITLE'] },
       { key: 'k', number: 1, codes: ['NO_TEXT', 'NO_POINTS'] },
     ]);
@@ -398,11 +408,39 @@ describe('Scheduling a quiz @FR-ACA-004.6 @FR-ACA-004.7', () => {
     );
     expect(timeLimit().disabled).toBe(true);
     expect(text()).toContain('el tiempo límite no se puede cambiar');
+    expect(q<HTMLFieldSetElement>('[data-testid="quiz-layout"]').disabled).toBe(true);
+    expect(text()).toContain('cómo ven las preguntas no se puede cambiar');
     expect(button('Quitar el horario de 7° A')).toBeUndefined();
     expect(button('Quitar el horario de 7° B')).toBeDefined();
     await click(button('Cambiar horario de 7° A'));
     expect(field('opens').readOnly).toBe(true);
     expect(field('closes').readOnly).toBe(false);
+  });
+
+  it('chooses how students see the questions, saved with the draft and previewed unsaved @FR-ACA-004.23', async () => {
+    await open();
+    const layout = () => [...q('[data-testid="quiz-layout"]').querySelectorAll<HTMLInputElement>('input')];
+    expect(q('[data-testid="quiz-layout"]').textContent).toContain('Cómo ven las preguntas');
+    expect(layout().map((r) => r.labels?.[0].textContent?.trim())).toEqual(['Todas en una página', 'De una en una']);
+    expect(layout().map((r) => r.checked)).toEqual([true, false]);
+
+    await click(layout()[1]);
+    expect(layout().map((r) => r.checked)).toEqual([false, true]);
+    expect(text()).toContain('Cambios sin guardar');
+    await click(button('Vista previa'));
+    expect(q('app-quiz-preview').textContent).toContain('Pregunta 1 de 1');
+    expect(q('app-quiz-preview [data-testid="paper-strip"]')).not.toBeNull();
+    await click(button('Volver a editar'));
+
+    await click(button('Guardar'));
+    const patch = http.expectOne({ method: 'PATCH', url: QUIZ });
+    expect(patch.request.body.oneAtATime).toBe(true);
+  });
+
+  it('previews all the questions on one page unless chosen otherwise @FR-ACA-004.23', async () => {
+    await open(quiz(), '/quizzes/q9?preview=true');
+    expect(q('app-quiz-preview [data-testid="paper-strip"]')).toBeNull();
+    expect(q('app-quiz-preview').textContent).not.toContain(' de 1');
   });
 
   it('offers only to remove a group that left the course, and explains a course with none', async () => {

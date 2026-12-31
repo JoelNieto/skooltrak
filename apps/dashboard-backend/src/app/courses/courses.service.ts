@@ -19,6 +19,7 @@ import { PLAN_METRIC_INCLUDE, withEffectiveMetric } from '../study-plans/plan-se
 import { uniqueCourseCode } from './course-code';
 import { listOrderBy, ListSorts } from '../list-order';
 import { pickFields, requireText } from '@/auth/pick-fields';
+import { assertNoQuizAttempts } from '../quizzes/quiz-delete-guard';
 
 /** `teacherId` value of the course filters that means "courses without a teacher" (ACA-002 BR .5). */
 export const NO_TEACHER = 'none';
@@ -430,6 +431,7 @@ export class CoursesService {
 
   async remove(id: string) {
     await this.assertInOrganization(id, this.organizationId());
+    await assertNoQuizAttempts(this.prisma, 'course', id);
     return this.prisma.course.delete({ where: { id } });
   }
 }

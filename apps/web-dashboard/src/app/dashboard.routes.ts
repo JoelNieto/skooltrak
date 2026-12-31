@@ -150,6 +150,15 @@ export const DASHBOARD_ROUTES: Route[] = [
   },
 
   {
+    // ACA-004 FR .9: taking a quiz, outside the shell so that nothing but the quiz is on screen.
+    path: 'quizzes/:id/take',
+    canActivate: [authGuard, onboardingCompletedGuard, languageGuard, permissionGuard('VIEW_QUIZZES')],
+    canDeactivate: [quizEditorLeaveGuard],
+    loadComponent: () => import('./quizzes/quiz-take'),
+    data: translatedTitle('nav.quizzes'),
+    ...withTexts(quizzesTexts),
+  },
+  {
     path: '',
     canActivate: [authGuard, onboardingCompletedGuard, languageGuard],
     canActivateChild: [authGuard],

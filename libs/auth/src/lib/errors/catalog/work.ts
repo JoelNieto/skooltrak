@@ -36,6 +36,10 @@ export const WORK_ERRORS = {
     es: 'Este quiz ya tiene respuestas; no se puede eliminar',
     en: 'This quiz already has answers, so it can’t be deleted',
   },
+  quizAnswersBlockDelete: {
+    es: 'Tiene quizzes con respuestas de estudiantes; no se puede eliminar',
+    en: 'It has quizzes with student answers, so it can’t be deleted',
+  },
   quizAnsweredChange: {
     es: 'Un estudiante ya comenzó este quiz; ya no puedes cambiar las preguntas',
     en: 'A student has already started this quiz, so you can’t change the questions',

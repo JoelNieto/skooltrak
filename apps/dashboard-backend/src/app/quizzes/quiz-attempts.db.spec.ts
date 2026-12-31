@@ -1,7 +1,9 @@
 import { PrismaClient } from '@generated/prisma';
+import { ConflictException } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Client } from 'pg';
 import { QuizDeadlinesService } from './quiz-deadlines.service';
+import { assertNoQuizAttempts } from './quiz-delete-guard';
 import { admin, session } from './quiz-store.fake';
 import { QuizzesService } from './quizzes.service';
 import { StudentQuizzesService } from './student-quizzes.service';
@@ -157,6 +159,22 @@ describeDb('quiz attempts against Postgres', () => {
       (value) => ({ value, error: undefined }),
       (error: Error) => ({ value: undefined, error }),
     );
+
+  it('refuses deleting what an attempt hangs from, and nothing else @BR-ACA-004.6', async () => {
+    await students.start(user(0), quizId);
+    const quiz = await prisma.quiz.findUniqueOrThrow({ where: { id: quizId }, include: { course: true } });
+    const { id: courseId, studyPlanId, schoolId } = quiz.course;
+    const under = [
+      ['course', courseId],
+      ['classGroup', `${tag}-group`],
+      ['studyPlan', studyPlanId],
+      ['school', schoolId],
+    ] as const;
+    for (const [holder, id] of under) {
+      await expect(assertNoQuizAttempts(prisma, holder, id)).rejects.toThrow(ConflictException);
+      await expect(assertNoQuizAttempts(prisma, holder, `${tag}-other`)).resolves.toBeUndefined();
+    }
+  });
 
   it('gives one attempt to many simultaneous starts of one student', async () => {
     const started = await Promise.all(Array.from({ length: 10 }, () => students.start(user(0), quizId)));

@@ -9,6 +9,7 @@ import { CreateSchoolInput } from './dto/create-school.input';
 import { SchoolLogoUploadInput } from './dto/school-logo-upload.input';
 import { UpdateSchoolInput } from './dto/update-school.input';
 import { pickFields, requireText } from '@/auth/pick-fields';
+import { assertNoQuizAttempts } from '../quizzes/quiz-delete-guard';
 
 /** Rejects anything that isn't an IANA timezone the runtime knows (BR-HOM-001.4). */
 export function assertValidTimezone(timezone: string | undefined | null) {
@@ -152,7 +153,8 @@ export class SchoolsService {
     });
   }
 
-  remove(id: string) {
+  async remove(id: string) {
+    await assertNoQuizAttempts(this.prisma, 'school', id);
     return this.prisma.school.delete({ where: { id } });
   }
 

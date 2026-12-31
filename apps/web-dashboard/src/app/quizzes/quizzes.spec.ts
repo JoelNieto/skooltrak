@@ -53,6 +53,7 @@ describe('Quizzes, the list @FR-ACA-004.1', () => {
   let harness: RouterTestingHarness;
   let http: HttpTestingController;
   let manage = true;
+  let student = false;
   const toast = { showSuccess: vi.fn(), showError: vi.fn() };
   const confirm = vi.fn(() => of(true));
   const element = () => harness.routeNativeElement as HTMLElement;
@@ -84,6 +85,7 @@ describe('Quizzes, the list @FR-ACA-004.1', () => {
 
   beforeEach(() => {
     manage = true;
+    student = false;
     confirm.mockClear();
     toast.showSuccess.mockReset();
     TestBed.configureTestingModule({
@@ -93,7 +95,7 @@ describe('Quizzes, the list @FR-ACA-004.1', () => {
         provideHttpClient(withInterceptors([languageInterceptor])),
         provideHttpClientTesting(),
         { provide: Store, useValue: { currentSchoolId: signal('s1') } },
-        { provide: Auth, useValue: { hasPermission: (p: string) => p !== 'MANAGE_QUIZZES' || manage } },
+        { provide: Auth, useValue: { hasPermission: (p: string) => p !== 'MANAGE_QUIZZES' || manage, isStudent: () => student } },
         { provide: Toast, useValue: toast },
         { provide: Confirmation, useValue: { confirm } },
       ],
@@ -195,7 +197,7 @@ describe('Quizzes, the list @FR-ACA-004.1', () => {
     shows('Reintentar');
   });
 
-  it('without the permission to write, says there are none and asks for nothing', async () => {
+  it('without the permission to write, and not a student, says there are none and asks for nothing', async () => {
     manage = false;
     await open();
     await settle();
@@ -204,6 +206,20 @@ describe('Quizzes, the list @FR-ACA-004.1', () => {
     expect(element().querySelector('input, table')).toBeNull();
     expect(text()).not.toContain('Nuevo quiz');
     http.expectNone(() => true);
+  });
+
+  it('gives a student their own list, never the teacher’s @FR-ACA-004.8', async () => {
+    manage = false;
+    student = true;
+    await open();
+    await settle();
+
+    http.expectNone((r) => r.url === LIST);
+    http.expectOne('/api/v1/me/quizzes').flush({ now: '2026-12-31T12:00:00Z', timezone: 'America/Panama', data: [] });
+    await settle();
+    shows('Aún no tienes quizzes', 'Aquí aparecen los quizzes cuando tu docente los programa.');
+    expect(element().querySelector('input, table')).toBeNull();
+    expect(text()).not.toContain('Nuevo quiz');
   });
 
   it('says the same in English', async () => {

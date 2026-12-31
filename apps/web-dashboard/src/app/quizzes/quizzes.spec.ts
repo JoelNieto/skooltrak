@@ -278,9 +278,16 @@ describe('Quizzes, the list @FR-ACA-004.1', () => {
   });
 
   it('ignores a state the address makes up', async () => {
-    await open('/quizzes?state=PUBLISHED');
+    await open('/quizzes?state=ARCHIVED');
     const { request } = await answer();
     expect(request.params.has('state')).toBe(false);
+  });
+
+  it('filters by and names the published state', async () => {
+    await open('/quizzes?state=PUBLISHED');
+    const { request } = await answer(page([{ ...item(1), state: 'PUBLISHED' }]));
+    expect(request.params.get('state')).toBe('PUBLISHED');
+    shows('Publicado');
   });
 
   it('names the states in English @FR-LOC-001.7', async () => {

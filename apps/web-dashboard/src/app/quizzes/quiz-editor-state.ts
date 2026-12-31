@@ -33,6 +33,8 @@ export interface QuizDraftState {
   timeLimitMinutes: number | null;
   /** FR-ACA-004.23: the students see one question at a time. */
   oneAtATime: boolean;
+  /** The students see the right answers once they may (BR .14). */
+  showAnswers: boolean;
   questions: QuestionDraft[];
 }
 
@@ -57,6 +59,7 @@ export const blankQuiz = (): QuizDraftState => ({
   details: '',
   timeLimitMinutes: null,
   oneAtATime: false,
+  showAnswers: true,
   questions: [blankQuestion()],
 });
 
@@ -67,6 +70,7 @@ export function fromDetail(quiz: QuizDetail): QuizDraftState {
     details: quiz.details,
     timeLimitMinutes: quiz.timeLimitMinutes,
     oneAtATime: quiz.oneAtATime,
+    showAnswers: quiz.showAnswers,
     questions: quiz.questions.map((q) => ({
       key: newKey(),
       id: q.id,
@@ -225,6 +229,7 @@ export const toPayload = (quiz: QuizDraftState): CreateQuizInput => ({
   details: quiz.details,
   timeLimitMinutes: quiz.timeLimitMinutes,
   oneAtATime: quiz.oneAtATime,
+  showAnswers: quiz.showAnswers,
   questions: quiz.questions.map(toQuestionInput),
 });
 

@@ -19,6 +19,8 @@ export interface UpdateQuizInput {
   timeLimitMinutes?: number | null;
   /** Students see one question at a time instead of all on one page */
   oneAtATime?: boolean;
+  /** Whether students are shown the right answers once they may see them */
+  showAnswers?: boolean;
   /** The whole list, in order */
   questions?: QuizQuestionInput[];
   /**

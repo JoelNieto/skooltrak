@@ -27,6 +27,12 @@ export type QuizScheduleData = {
   timezone: string;
   /** A student of the group has started, so its opening stays. */
   openingLocked: boolean;
+  /** Groups whose published results keep their times. */
+  published: string[];
+  /** Students are shown the right answers once they may. */
+  answersShown: boolean;
+  /** The latest closing of the quiz's schedules, or null without one. */
+  lastClosing: string | null;
   dirty: Signal<boolean>;
   save: () => Promise<void>;
 };
@@ -48,13 +54,13 @@ export type QuizScheduleData = {
           <label
             class="flex min-h-11 gap-3 py-1"
             [class.items-center]="!current"
-            [class.cursor-pointer]="!data().fixed && !current?.started"
+            [class.cursor-pointer]="!data().fixed && !current?.started && !data().published.includes(group.id)"
           >
             <input
               type="checkbox"
               uiCheckbox
               [checked]="model().classGroupIds.includes(group.id)"
-              [disabled]="data().fixed || !!current?.started"
+              [disabled]="data().fixed || !!current?.started || data().published.includes(group.id)"
               (change)="choose(group.id, $event)"
             />
             <span class="flex min-w-0 flex-col gap-1">
@@ -67,7 +73,9 @@ export type QuizScheduleData = {
                     [closesAt]="current.closesAt"
                     [timeZone]="data().timezone"
                   />
-                  @if (current.started) {
+                  @if (data().published.includes(group.id)) {
+                    <span>{{ t('dialog.publishedGroup') }}</span>
+                  } @else if (current.started) {
                     <span>{{ t('dialog.startedGroup') }}</span>
                   }
                 </span>
@@ -102,6 +110,13 @@ export type QuizScheduleData = {
           [formField]="scheduleForm.closesAt"
         />
       </ui-field>
+      <!-- In the dialog itself: there is one modal at a time, so a confirmation would take its place. -->
+      @if (reopening()) {
+        <div uiAlert tone="warning" role="alert" class="flex flex-col items-start gap-1" data-testid="schedule-reopens">
+          <p class="font-semibold">{{ t('dialog.reopenTitle') }}</p>
+          <p>{{ t('dialog.reopenMessage') }}</p>
+        </div>
+      }
       @if (error()) {
         <div uiAlert tone="danger">{{ error() }}</div>
       }
@@ -120,7 +135,13 @@ export type QuizScheduleData = {
           {{ t('dialog.cancel') }}
         </button>
         <button uiButton variant="primary" type="submit" class="max-sm:min-h-11" [loading]="busy()">
-          {{ data().dirty() ? t('dialog.saveAndSubmit') : t('dialog.submit') }}
+          {{
+            reopening()
+              ? t('dialog.reopenConfirm')
+              : data().dirty()
+                ? t('dialog.saveAndSubmit')
+                : t('dialog.submit')
+          }}
         </button>
       </div>
     </form>
@@ -135,6 +156,8 @@ export class QuizScheduleDialog implements OnInit {
   protected readonly t = inject(I18n).area(QUIZZES_TEXTS);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
+  /** The warning is on screen: saving now is the confirmation. */
+  protected readonly reopening = signal(false);
   protected readonly model = signal({ classGroupIds: [] as string[], opensAt: '', closesAt: '' });
   readonly #tried = signal(false);
   protected readonly elsewhere = computed(() => differsFromReader(this.data().timezone));
@@ -200,8 +223,14 @@ export class QuizScheduleDialog implements OnInit {
     const body = this.model();
     this.busy.set(true);
     this.error.set('');
-    let fallback = this.t('editor.saveFailed');
+    let fallback = this.t('dialog.failed');
     try {
+      if (!this.reopening() && (await this.#mayHaveSeenAnswers())) {
+        this.reopening.set(true);
+        this.busy.set(false);
+        return;
+      }
+      fallback = this.t('editor.saveFailed');
       if (data.dirty()) await data.save();
       fallback = this.t('dialog.failed');
       const quiz = await firstValueFrom(this.#http.put<QuizDetail>(`/api/v1/quizzes/${data.quizId}/schedules`, body));
@@ -211,4 +240,19 @@ export class QuizScheduleDialog implements OnInit {
       this.busy.set(false);
     }
   }
+
+  /**
+   * Whether the times being saved open again a quiz whose right answers students could already read
+   * (BR .14). Read again from the server: they may have answered since the page was.
+   */
+  async #mayHaveSeenAnswers(): Promise<boolean> {
+    const { quizId, answersShown, lastClosing } = this.data();
+    // Any closing that is accepted is in the future: it reopens a quiz that had closed for every group.
+    if (!answersShown || !lastClosing || Date.parse(lastClosing) > Date.now()) return false;
+    const quiz = await firstValueFrom(this.#http.get<QuizDetail>(`/api/v1/quizzes/${quizId}`));
+    if (!quiz.started || !quiz.showAnswers) return false;
+    const written = quiz.questions.some((q) => q.type === 'TEXT');
+    return !written || quiz.groups.some((group) => group.schedule?.published);
+  }
+
 }

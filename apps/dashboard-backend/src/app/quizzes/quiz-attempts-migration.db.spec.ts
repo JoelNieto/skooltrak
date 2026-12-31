@@ -141,6 +141,10 @@ describeDb('the ACA-004-S04 migration against Postgres', () => {
       `ALTER TABLE quiz_attempts ADD CONSTRAINT "quiz_attempts_studentId_fkey" FOREIGN KEY ("studentId")
        REFERENCES students(id) ON DELETE CASCADE ON UPDATE CASCADE`,
     );
+    const later = readdirSync(MIGRATIONS)
+      .filter((name) => statSync(join(MIGRATIONS, name)).isDirectory() && name > TARGET)
+      .sort();
+    for (const name of later) await db.query(migration(name));
     // Every migration so far is applied to this schema, which the diff reads as the database.
     const target = new URL(url as string);
     target.searchParams.set('schema', SCHEMA);

@@ -45,6 +45,8 @@ test.describe('New school setup wizard', () => {
     await page.getByLabel('Asignatura').click();
     await page.getByLabel('Asignatura').fill(fx.subject);
     await page.getByRole('option', { name: /Crear asignatura/ }).click();
+    // The input already holds the typed name, so only the toast shows that the subject was really created.
+    await expect(page.getByText(`Asignatura "${fx.subject}" creada`)).toBeVisible();
     await expect(page.getByLabel('Asignatura')).toHaveValue(fx.subject);
     await page.getByRole('button', { name: 'Guardar y Continuar' }).click();
 

@@ -181,10 +181,13 @@ import type {
   ProcessStorePaymentInput,
   ProposePhotoInput,
   PublishGradesInput,
+  QuizAttemptDetail,
   QuizDetail,
   QuizListPage,
   QuizRemoved,
+  QuizResults,
   QuizzesControllerFindAllParams,
+  QuizzesControllerResultsParams,
   ReasonInput,
   RegisterDeviceInput,
   RegisterPaymentInput,
@@ -11006,6 +11009,160 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
 
     return this.http.delete<TData>(
       `/api/v1/quizzes/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary How one scheduled group did, the first by name unless said (FR-ACA-004.15)
+ */
+ quizzesControllerResults<TData = QuizResults>(id: string,
+    params?: QuizzesControllerResultsParams, options?: HttpClientBodyOptions): Observable<TData>;
+ quizzesControllerResults<TData = QuizResults>(id: string,
+    params?: QuizzesControllerResultsParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ quizzesControllerResults<TData = QuizResults>(id: string,
+    params?: QuizzesControllerResultsParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  quizzesControllerResults<TData = QuizResults>(
+    id: string,
+    params?: QuizzesControllerResultsParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/quizzes/${id}/results`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/quizzes/${id}/results`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/quizzes/${id}/results`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
+    );
+  }
+
+/**
+ * @summary One handed-in attempt with its answers (FR-ACA-004.15)
+ */
+ quizzesControllerAttempt<TData = QuizAttemptDetail>(id: string,
+    attemptId: string, options?: HttpClientBodyOptions): Observable<TData>;
+ quizzesControllerAttempt<TData = QuizAttemptDetail>(id: string,
+    attemptId: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ quizzesControllerAttempt<TData = QuizAttemptDetail>(id: string,
+    attemptId: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  quizzesControllerAttempt<TData = QuizAttemptDetail>(
+    id: string,
+    attemptId: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/quizzes/${id}/attempts/${attemptId}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/quizzes/${id}/attempts/${attemptId}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/quizzes/${id}/attempts/${attemptId}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Publish a group’s results (FR-ACA-004.17, BR .13)
+ */
+ quizzesControllerPublish<TData = QuizResults>(id: string,
+    classGroupId: string, options?: HttpClientBodyOptions): Observable<TData>;
+ quizzesControllerPublish<TData = QuizResults>(id: string,
+    classGroupId: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ quizzesControllerPublish<TData = QuizResults>(id: string,
+    classGroupId: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  quizzesControllerPublish<TData = QuizResults>(
+    id: string,
+    classGroupId: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/quizzes/${id}/schedules/${classGroupId}/publish`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/quizzes/${id}/schedules/${classGroupId}/publish`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/quizzes/${id}/schedules/${classGroupId}/publish`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Take a group’s published results back; administrators only (BR .13)
+ */
+ quizzesControllerUnpublish<TData = QuizResults>(id: string,
+    classGroupId: string, options?: HttpClientBodyOptions): Observable<TData>;
+ quizzesControllerUnpublish<TData = QuizResults>(id: string,
+    classGroupId: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ quizzesControllerUnpublish<TData = QuizResults>(id: string,
+    classGroupId: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  quizzesControllerUnpublish<TData = QuizResults>(
+    id: string,
+    classGroupId: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(
+      `/api/v1/quizzes/${id}/schedules/${classGroupId}/publish`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(
+      `/api/v1/quizzes/${id}/schedules/${classGroupId}/publish`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.delete<TData>(
+      `/api/v1/quizzes/${id}/schedules/${classGroupId}/publish`,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

@@ -166,4 +166,19 @@ describe('A student’s quizzes @FR-ACA-004.8', () => {
       vi.useRealTimers();
     }
   });
+
+  it('says the score of what was handed in, or that it waits for the teacher @FR-ACA-004.17', async () => {
+    const handed = attempt({ submittedAt: at(-30) });
+    await open([
+      item('scored', 'HANDED_IN', { attempt: handed, result: { status: 'SCORED', score: 1.5, answers: 'LATER' } }),
+      item('waiting', 'HANDED_IN', { attempt: handed, result: { status: 'WAITING', answers: 'LATER' } }),
+      item('gone', 'MISSED'),
+    ]);
+    const result = (id: string) =>
+      card(id).querySelector('[data-testid="student-quiz-result"]')?.textContent?.trim();
+    expect(result('scored')).toBe('Puntaje: 1.5 / 2.5');
+    expect(result('waiting')).toBe('Tu docente publicará los resultados');
+    expect(result('gone')).toBeUndefined();
+    expect(card('gone').textContent).toContain('No presentado');
+  });
 });

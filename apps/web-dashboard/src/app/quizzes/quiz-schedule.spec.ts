@@ -60,6 +60,7 @@ const quiz = (change: object = {}) => ({
   updatedAt: '2026-12-30T00:00:00Z',
   timeLimitMinutes: null as number | null,
   oneAtATime: false,
+  showAnswers: true,
   timezone: 'America/Panama',
   started: false,
   groups: [group('ga', '7° A'), group('gb', '7° B')],
@@ -107,6 +108,7 @@ describe('the school’s clock in the page @BR-ACA-004.4', () => {
         details: '',
         timeLimitMinutes: null,
         oneAtATime: false,
+        showAnswers: true,
         questions: [bare],
       }),
     ).toEqual([
@@ -466,5 +468,99 @@ describe('Scheduling a quiz @FR-ACA-004.6 @FR-ACA-004.7', () => {
       [],
     );
     expect(screen).not.toMatch(RAW_KEY);
+  });
+
+  describe('showing the right answers (BR .14)', () => {
+    const box = () => q<HTMLInputElement>('[data-testid="quiz-show-answers"] input');
+
+    it('is on, says when they show, and saves like the rest, also once started', async () => {
+      await open(quiz({ started: true }));
+      expect(box().checked).toBe(true);
+      expect(box().disabled).toBe(false);
+      expect(text()).toContain('Los estudiantes las ven cuando el quiz cierra para todos los grupos.');
+      await click(box());
+      await click(button('Guardar'));
+      const request = http.expectOne({ method: 'PATCH', url: QUIZ });
+      expect(request.request.body).toMatchObject({ showAnswers: false, oneAtATime: false });
+    });
+
+    it('also waits for publishing with written answers', async () => {
+      await open(quiz({ questions: [{ ...question, type: 'TEXT', options: [] }] }));
+      expect(text()).toContain('cuando se publican sus resultados y el quiz cierra para todos los grupos');
+    });
+  });
+
+  describe('a group with published results', () => {
+    const published = group('ga', '7° A', {
+      opensAt: '2026-12-01T13:00:00.000Z',
+      closesAt: '2026-12-01T14:00:00.000Z',
+      state: 'PUBLISHED',
+      published: true,
+    } as Partial<Schedule>);
+    const written = [{ ...question, type: 'TEXT', options: [] }];
+
+    it('keeps its times with written answers, and says who can take them back', async () => {
+      await open(quiz({ questions: written, groups: [published, group('gb', '7° B')] }));
+      expect(card('7° A').textContent).toContain('Un administrador puede retirarlos en Resultados.');
+      expect(card('7° A').querySelectorAll('button')).toHaveLength(0);
+      await click(button('Programar'));
+      expect(boxes()[0].disabled).toBe(true);
+      expect(dialog().textContent).toContain('el horario no se puede cambiar');
+    });
+
+    it('can still change without written answers', async () => {
+      await open(quiz({ groups: [published] }));
+      expect(card('7° A').textContent).not.toContain('retirarlos');
+      expect(card('7° A').querySelectorAll('button')).toHaveLength(2);
+    });
+  });
+
+  describe('opening again a quiz that had closed for everyone', () => {
+    const closed = group('ga', '7° A', {
+      opensAt: '2026-12-01T13:00:00.000Z',
+      closesAt: '2026-12-01T14:00:00.000Z',
+      state: 'CLOSED',
+    });
+    const reopen = async (value: object) => {
+      await open(value);
+      await click(button('Programar'));
+      await submit();
+    };
+    const schedules = () => http.match({ method: 'PUT', url: SCHEDULES });
+    const again = async (value: object) => {
+      http.expectOne({ method: 'GET', url: QUIZ }).flush(value);
+      await settle();
+    };
+    const value = (change: object = {}) =>
+      quiz({ started: true, state: 'CLOSED', groups: [closed, group('gb', '7° B')], ...change });
+
+    it('warns that the right answers may have been seen, and saves only when confirmed', async () => {
+      await reopen(value());
+      await again(value());
+      expect(dialog().querySelector('[data-testid="schedule-reopens"]')?.textContent).toContain(
+        'Respuestas ya visibles',
+      );
+      expect(schedules()).toHaveLength(0);
+      expect(button('Programar de todos modos', dialog())).toBeDefined();
+      await submit();
+      expect(schedules()).toHaveLength(1);
+    });
+
+    const warning = () => dialog().querySelector('[data-testid="schedule-reopens"]');
+
+    it.each([
+      ['nobody started', { started: false }],
+      ['written results not published', { questions: [{ ...question, type: 'TEXT', options: [] }] }],
+    ])('says nothing when %s', async (_, change) => {
+      await reopen(value(change));
+      await again(value(change));
+      expect(schedules()).toHaveLength(1);
+    });
+
+    it('says nothing when the right answers are not shown', async () => {
+      await reopen(value({ showAnswers: false }));
+      expect(warning()).toBeNull();
+      expect(schedules()).toHaveLength(1);
+    });
   });
 });

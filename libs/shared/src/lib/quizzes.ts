@@ -26,6 +26,25 @@ export const QUIZ_LIMITS = {
   answerLength: 10_000,
 } as const;
 
+/** Where a student of a group is with a quiz, in the group's results (FR .15). */
+export const QUIZ_STUDENT_PROGRESS = ['NOT_STARTED', 'IN_PROGRESS', 'HANDED_IN', 'MISSED'] as const;
+export type QuizStudentProgress = (typeof QUIZ_STUDENT_PROGRESS)[number];
+
+/** Why a group's results can't be published (BR .13). */
+export const QUIZ_PUBLISH_REASONS = ['NO_WRITTEN', 'NOT_CLOSED', 'IN_PROGRESS', 'LEFT_TO_GRADE'] as const;
+export type QuizPublishReason = (typeof QUIZ_PUBLISH_REASONS)[number];
+
+/** Whether a student reads their score yet (FR .17). */
+export const QUIZ_RESULT_STATUSES = ['SCORED', 'WAITING'] as const;
+export type QuizResultStatus = (typeof QUIZ_RESULT_STATUSES)[number];
+
+/** Whether a student reads the right answers (BR .14): now, not yet, or never for this quiz. */
+export const QUIZ_ANSWERS_VISIBILITY = ['SHOWN', 'LATER', 'NEVER'] as const;
+export type QuizAnswersVisibility = (typeof QUIZ_ANSWERS_VISIBILITY)[number];
+
+/** A quiz with a written question waits for the teacher to publish its results (BR .13). */
+export const hasWrittenQuestion = (questions: readonly { type: string }[]) => questions.some((q) => q.type === 'TEXT');
+
 /** A whole number of minutes, 1 to 600 (FR .6). */
 export function isQuizTimeLimit(minutes: unknown): minutes is number {
   return (

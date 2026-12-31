@@ -13,4 +13,6 @@ export interface QuizGroupSchedule {
   state: QuizGroupScheduleState;
   /** A student of the group has started the quiz */
   started: boolean;
+  /** The group’s results are out: published by a teacher for a quiz with written questions, or else the group has closed */
+  published: boolean;
 }

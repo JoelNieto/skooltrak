@@ -3,11 +3,12 @@ import { Prisma } from '@generated/prisma';
 import { ConflictException } from '@nestjs/common';
 
 /** What can be deleted with quizzes or their schedules under it. */
-export type QuizHolder = 'course' | 'classGroup' | 'studyPlan' | 'school';
+export type QuizHolder = 'course' | 'classGroup' | 'studyPlan' | 'school' | 'subject' | 'degree';
 
 /**
  * The attempts a delete would take with it, along the database's cascades: a course has quizzes, a class
- * group has schedules, a study plan has courses and groups, and a school has all of them.
+ * group has schedules, a study plan has courses and groups, a subject has courses, a degree has study
+ * plans, and a school has all of them.
  */
 const ATTEMPTS_UNDER: Record<QuizHolder, (id: string) => Prisma.QuizAttemptWhereInput> = {
   course: (courseId) => ({ quiz: { courseId } }),
@@ -17,6 +18,10 @@ const ATTEMPTS_UNDER: Record<QuizHolder, (id: string) => Prisma.QuizAttemptWhere
   }),
   school: (schoolId) => ({
     OR: [{ quiz: { course: { schoolId } } }, { schedule: { classGroup: { schoolId } } }],
+  }),
+  subject: (subjectId) => ({ quiz: { course: { subjectId } } }),
+  degree: (degreeId) => ({
+    OR: [{ quiz: { course: { studyPlan: { degreeId } } } }, { schedule: { classGroup: { studyPlan: { degreeId } } } }],
   }),
 };
 

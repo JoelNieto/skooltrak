@@ -5,6 +5,7 @@ import { ForbiddenException, Inject, Injectable, Scope } from '@nestjs/common';
 import { REQUEST } from '@nestjs/core';
 import { Request } from 'express';
 import { PrismaService } from '../prisma.service';
+import { assertNoQuizAttempts } from '../quizzes/quiz-delete-guard';
 import { CreateSubjectInput } from './dto/create-subject.input';
 import { UpdateSubjectInput } from './dto/update-subject.input';
 import { listOrderBy, ListSorts } from '../list-order';
@@ -162,6 +163,7 @@ export class SubjectsService {
 
   async remove(id: string) {
     await this.assertInOrganization(id);
+    await assertNoQuizAttempts(this.prisma, 'subject', id);
     return this.prisma.subject.delete({ where: { id } });
   }
 }

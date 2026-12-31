@@ -162,13 +162,18 @@ describeDb('quiz attempts against Postgres', () => {
 
   it('refuses deleting what an attempt hangs from, and nothing else @BR-ACA-004.6', async () => {
     await students.start(user(0), quizId);
-    const quiz = await prisma.quiz.findUniqueOrThrow({ where: { id: quizId }, include: { course: true } });
-    const { id: courseId, studyPlanId, schoolId } = quiz.course;
+    const quiz = await prisma.quiz.findUniqueOrThrow({
+      where: { id: quizId },
+      include: { course: { include: { studyPlan: true } } },
+    });
+    const { id: courseId, studyPlanId, schoolId, subjectId, studyPlan } = quiz.course;
     const under = [
       ['course', courseId],
       ['classGroup', `${tag}-group`],
       ['studyPlan', studyPlanId],
       ['school', schoolId],
+      ['subject', subjectId],
+      ['degree', studyPlan.degreeId],
     ] as const;
     for (const [holder, id] of under) {
       await expect(assertNoQuizAttempts(prisma, holder, id)).rejects.toThrow(ConflictException);

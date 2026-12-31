@@ -1,8 +1,10 @@
 import { ConflictException } from '@nestjs/common';
 import { ClassGroupsService } from '../class-groups/class-groups.service';
 import { CoursesService } from '../courses/courses.service';
+import { DegreesService } from '../degrees/degrees.service';
 import { SchoolsService } from '../schools/schools.service';
 import { StudyPlansService } from '../study-plans/study-plans.service';
+import { SubjectsService } from '../subjects/subjects.service';
 
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 // The `@/shared` barrel also exports Angular code.
@@ -43,6 +45,23 @@ const SERVICES: {
     where: { OR: [{ quiz: { course: { schoolId: 'x' } } }, { schedule: { classGroup: { schoolId: 'x' } } }] },
     remove: (prisma) =>
       new SchoolsService(prisma as never, { get: () => undefined } as never, request as never).remove('x'),
+  },
+  {
+    name: 'a subject',
+    model: 'subject',
+    where: { quiz: { course: { subjectId: 'x' } } },
+    remove: (prisma) => new SubjectsService(prisma as never, request as never).remove('x'),
+  },
+  {
+    name: 'a degree',
+    model: 'degree',
+    where: {
+      OR: [
+        { quiz: { course: { studyPlan: { degreeId: 'x' } } } },
+        { schedule: { classGroup: { studyPlan: { degreeId: 'x' } } } },
+      ],
+    },
+    remove: (prisma) => new DegreesService(prisma as never).remove('x'),
   },
 ];
 

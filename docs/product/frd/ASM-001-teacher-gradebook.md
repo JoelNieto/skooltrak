@@ -172,7 +172,7 @@ Side effects: published-grade emails (existing) and the homeroom in-app notifica
 - The assignment form redesign, including *"counts toward the average"* when creating an assignment (step 5 of the plan). Linking happens from the gradebook here (FR .11).
 - A per-cell or per-column *"Avisar a la familia al publicar"* toggle. Publishing always notifies the student and every parent (decided 2026-11-19, Q4). Translating comments waits for COM translation.
 - Locking a period after its end date, grade appeals, and approval of grade changes.
-- Habit evaluations and quizzes in the gradebook.
+- Habit evaluations in the gradebook. (Quizzes arrive with ACA-004-S07.)
 
 ## 10. Open questions
 All answered on 2026-11-19.

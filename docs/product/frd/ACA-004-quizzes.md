@@ -132,7 +132,7 @@ The current tables are reshaped, not carried along:
 | `GET /api/v1/quizzes/:id/to-grade?questionId=` · `PATCH /api/v1/quiz-answers/:id` | Grade answers | `MANAGE_QUIZZES` | .14 .16 |
 | `PUT /api/v1/quizzes/:id/questions/:questionId/key` | Correct the answer key | `MANAGE_QUIZZES` | .16 |
 | `POST /api/v1/quizzes/:id/schedules/:classGroupId/publish` | Publish results (quizzes with written answers) | `MANAGE_QUIZZES` | .17 |
-| `GET`, `POST /api/v1/quizzes/:id/gradebook` | What would change; send | `MANAGE_QUIZZES` + `MANAGE_GRADES` | .18 .19 |
+| `GET`, `PATCH`, `POST /api/v1/quizzes/:id/gradebook` | What would change; category and period; send | `MANAGE_QUIZZES` + `MANAGE_GRADES` | .18 .19 |
 | `POST /api/v1/quizzes/:id/extensions` | Another chance or more time | `MANAGE_QUIZZES` | .22 |
 | `GET /api/v1/me/quizzes` · `GET /api/v1/me/quizzes/:id` | The student's list; one quiz before, during and after | `VIEW_QUIZZES` | .8 .9 .17 |
 | `POST /api/v1/me/quizzes/:id/attempt` | Start, or continue | `VIEW_QUIZZES` | .9 .10 |
@@ -185,7 +185,7 @@ Every slice ships its texts in Spanish and English and its tests tagged `@FR-ACA
 | [ACA-004-S03](../slices/ACA-004-S03-schedule.md) | Teacher: schedule per group, time limit, states (and the filter by state) and what locks | .6 .7 | Done (#290) |
 | [ACA-004-S04](../slices/ACA-004-S04-take-a-quiz.md) | Teacher: all the questions or one at a time. Student: list, start, answers saved, clock, hand in, time runs out | .23 .8 .9 .10 .11 .12 | Done (#292) |
 | [ACA-004-S05](../slices/ACA-004-S05-results.md) | Automatic grading, the score at hand-in, results by group, publishing, right answers after closing | .13 .15 .17 | Done (#295) |
-| [ACA-004-S06](../slices/ACA-004-S06-grade-answers.md) | Teacher: grade written answers, change a score, correct the answer key | .14 .16 | In review |
-| ACA-004-S07 | Scores to the gradebook, and sending again | .18 .19 | Proposed |
+| [ACA-004-S06](../slices/ACA-004-S06-grade-answers.md) | Teacher: grade written answers, change a score, correct the answer key | .14 .16 | Done (#299) |
+| [ACA-004-S07](../slices/ACA-004-S07-gradebook.md) | Scores to the gradebook, and sending again | .18 .19 | In progress |
 | ACA-004-S08 | Homes, *Pendientes*, course tab and notifications | .20 .21 | Proposed |
 | ACA-004-S09 | Another chance or more time for one student | .22 | Proposed |

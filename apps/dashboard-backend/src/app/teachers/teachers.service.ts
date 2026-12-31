@@ -9,6 +9,7 @@ import { randomBytes, randomUUID } from 'crypto';
 import { Request } from 'express';
 import { normalizeOfficeHours } from '../communication/office-hours';
 import { ACTIVE_ENROLLMENT, enrolledCourses } from '../courses/course-roster';
+import { emailUnavailable, rethrowEmailTaken } from '../email-unavailable';
 import { errorSummary } from '../error-summary';
 import { requireOrganization } from '../org-scope';
 import { PrismaService } from '../prisma.service';
@@ -52,7 +53,6 @@ import { UpdateTeacherInput } from './dto/update-teacher.input';
 import { UpdateTeacherEducationInput } from './dto/update-teacher-education.input';
 import { UpdateTeacherPrivateInput } from './dto/update-teacher-private.input';
 import { listOrderBy, ListSorts } from '../list-order';
-import { apiError } from '@/auth/errors';
 import { pickFields } from '@/auth/pick-fields';
 
 export const TEACHER_ORG_DENIED = 'El docente no pertenece a tu organización';
@@ -183,14 +183,11 @@ export class TeachersService {
       include: { teacher: true },
     });
 
-    if (existingUser?.teacher) {
-      throw new ConflictException('Teacher already exists, contact support');
-    }
-    // An account of another organization is never taken over (its role, organization and password
-    // would all change).
-    if (existingUser?.organizationId && existingUser.organizationId !== createTeacherInput.organizationId) {
-      throw new ConflictException(apiError('communication.emailInOtherOrganization'));
-    }
+    // A teacher's account is not reused, and an account of another organization is never taken over
+    // (its role, organization and password would all change).
+    const otherOrganization =
+      !!existingUser?.organizationId && existingUser.organizationId !== createTeacherInput.organizationId;
+    if (existingUser?.teacher || otherOrganization) throw emailUnavailable();
 
     let userId: string;
     if (existingUser) {
@@ -239,7 +236,7 @@ export class TeachersService {
           emailVerified: false, // Will be verified when user clicks the email link
           onboardingStep: OnboardingStep.COMPLETED, // Admin-created teachers skip onboarding
         },
-      });
+      }).catch(rethrowEmailTaken);
       userId = user.id;
 
       await this.prisma.account.create({

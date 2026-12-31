@@ -20,6 +20,7 @@ import { randomBytes, randomUUID } from 'crypto';
 import { Request } from 'express';
 import * as QRCode from 'qrcode';
 import { ACTIVE_ENROLLMENT, enrolledCourses, enrolledIn, syncStudentPlan } from '../courses/course-roster';
+import { emailUnavailable, isOfAnotherOrganization, rethrowEmailTaken } from '../email-unavailable';
 import { errorSummary } from '../error-summary';
 import { PrismaService } from '../prisma.service';
 import { listProfileReads, recordProfileReads } from '../profile-access/profile-access-log';
@@ -228,8 +229,9 @@ export class StudentsService {
         })
       : null;
 
-    if (existingUser?.student) {
-      throw new ConflictException('Student already exists, contact support');
+    // An account with a student record is not reused, nor is another organization's.
+    if (existingUser && (existingUser.student || isOfAnotherOrganization(existingUser, organizationId))) {
+      throw emailUnavailable();
     }
 
     let user: { id: string } | undefined;
@@ -282,7 +284,7 @@ export class StudentsService {
             emailVerified: false, // Will be verified when user clicks the email link
             onboardingStep: OnboardingStep.COMPLETED, // Admin-created students skip onboarding
           },
-        });
+        }).catch(rethrowEmailTaken);
 
         await this.prisma.account.create({
           data: {
@@ -1263,9 +1265,7 @@ export class StudentsService {
       where: { email },
       select: { id: true },
     });
-    if (existing) {
-      throw new ConflictException('Ya existe un usuario con ese correo');
-    }
+    if (existing) throw emailUnavailable();
 
     const role = await this.prisma.role.findFirstOrThrow({
       where: { organizationId: null, name: 'STUDENT' },
@@ -1289,7 +1289,7 @@ export class StudentsService {
           emailVerified: false,
           onboardingStep: OnboardingStep.COMPLETED,
         },
-      });
+      }).catch(rethrowEmailTaken);
 
       await tx.account.create({
         data: {

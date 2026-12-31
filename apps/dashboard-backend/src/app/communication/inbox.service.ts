@@ -22,6 +22,7 @@ import {
 import * as bcrypt from 'bcrypt';
 import { randomBytes, randomUUID } from 'crypto';
 import { AssignmentMentionsService, MENTION_SELECT, mentionsCreate } from '../assignments/assignment-mentions';
+import { emailUnavailable, rethrowEmailTaken } from '../email-unavailable';
 import { PrismaService } from '../prisma.service';
 import { PushService } from '../push/push.service';
 import { isAdminRole, requireUser, roleOf } from './communication-access';
@@ -433,11 +434,8 @@ export class InboxService {
       select: { id: true, organizationId: true, role: { select: { name: true } } },
     });
     if (existing) {
-      if (existing.organizationId && existing.organizationId !== admin.organizationId) {
-        throw new ConflictException(apiError('communication.emailInOtherOrganization'));
-      }
       if (existing.organizationId !== admin.organizationId || existing.role?.name !== STAFF_ROLE) {
-        throw new ConflictException(apiError('communication.emailHasOtherRole'));
+        throw emailUnavailable();
       }
       return this.addHandler(user, schoolId, existing.id);
     }
@@ -463,7 +461,7 @@ export class InboxService {
           onboardingStep: OnboardingStep.COMPLETED,
         },
         select: { id: true },
-      });
+      }).catch(rethrowEmailTaken);
       await tx.account.create({
         data: { id: randomUUID(), accountId: account.id, providerId: 'credential', userId: account.id, password },
       });

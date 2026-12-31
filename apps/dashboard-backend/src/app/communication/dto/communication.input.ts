@@ -1,3 +1,4 @@
+import { validationMessage } from '@/auth/errors';
 import { ChannelReplyVisibilityKey, CREATABLE_CHANNEL_SCOPES, CreatableChannelScopeKey } from '@/shared';
 import { IsBoolean, IsEmail, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
@@ -7,7 +8,7 @@ const VISIBILITIES: ChannelReplyVisibilityKey[] = ['PUBLIC', 'PRIVATE'];
 export class UpdateChannelInput {
   @IsOptional()
   @IsString()
-  @IsNotEmpty({ message: 'El nombre es obligatorio' })
+  @IsNotEmpty(validationMessage('communication.nameRequired'))
   @MaxLength(120)
   name?: string;
 
@@ -54,7 +55,7 @@ export class CreateChannelInput {
   targetId?: string;
 
   @IsString()
-  @IsNotEmpty({ message: 'El nombre es obligatorio' })
+  @IsNotEmpty(validationMessage('communication.nameRequired'))
   @MaxLength(120)
   name: string;
 
@@ -84,7 +85,7 @@ export class CreateChannelInput {
 
 export class CreateChannelPostInput {
   @IsString()
-  @IsNotEmpty({ message: 'El mensaje no puede estar vacío' })
+  @IsNotEmpty(validationMessage('communication.emptyMessage'))
   @MaxLength(10000)
   body: string;
 
@@ -95,7 +96,7 @@ export class CreateChannelPostInput {
 
 export class CreateChannelReplyInput {
   @IsString()
-  @IsNotEmpty({ message: 'La respuesta no puede estar vacía' })
+  @IsNotEmpty(validationMessage('communication.emptyReply'))
   @MaxLength(5000)
   body: string;
 
@@ -131,12 +132,12 @@ export class StartTeacherDirectInput {
 
   /** The child the conversation is about (required, BR-COM-004.2). */
   @IsString()
-  @IsNotEmpty({ message: 'Elige a tu acudido' })
+  @IsNotEmpty(validationMessage('communication.chooseChild'))
   studentId: string;
 
   /** The first message (required, BR-COM-004.3). */
   @IsString()
-  @IsNotEmpty({ message: 'El mensaje no puede estar vacío' })
+  @IsNotEmpty(validationMessage('communication.emptyMessage'))
   @MaxLength(5000)
   body: string;
 }
@@ -149,28 +150,28 @@ export class DirectPreferencesInput {
 
   @IsOptional()
   @IsString()
-  @MaxLength(120, { message: 'El horario de atención debe tener hasta 120 caracteres' })
+  @MaxLength(120, validationMessage('communication.officeHoursLength', { max: 120 }))
   officeHours?: string | null;
 }
 
 /** `POST /v1/communication/direct/inbox` (FR-COM-004.7): a parent writes to the school's inbox. */
 export class StartInboxInput {
   @IsString()
-  @IsNotEmpty({ message: 'Elige a tu acudido' })
+  @IsNotEmpty(validationMessage('communication.chooseChild'))
   studentId: string;
 
   /** COM-004 FR .7, BR .13: one of the school's active categories. */
   @IsString()
-  @IsNotEmpty({ message: 'Elige una categoría' })
+  @IsNotEmpty(validationMessage('communication.categoryRequired'))
   categoryId: string;
 
   @IsString()
-  @MinLength(3, { message: 'El asunto debe tener entre 3 y 120 caracteres' })
-  @MaxLength(120, { message: 'El asunto debe tener entre 3 y 120 caracteres' })
+  @MinLength(3, validationMessage('communication.subjectLength', { min: 3, max: 120 }))
+  @MaxLength(120, validationMessage('communication.subjectLength', { min: 3, max: 120 }))
   subject: string;
 
   @IsString()
-  @IsNotEmpty({ message: 'El mensaje no puede estar vacío' })
+  @IsNotEmpty(validationMessage('communication.emptyMessage'))
   @MaxLength(5000)
   body: string;
 }
@@ -185,7 +186,7 @@ export class AssignInboxInput {
 /** `POST /v1/communication/inbox/schools/:schoolId/categories` (FR-COM-004.16). */
 export class CreateInboxCategoryInput {
   @IsString()
-  @IsNotEmpty({ message: 'Indica el nombre' })
+  @IsNotEmpty(validationMessage('communication.categoryNameRequired'))
   @MaxLength(40)
   name: string;
 
@@ -225,16 +226,16 @@ export class UpdateInboxConversationInput {
 /** `POST /v1/communication/inbox/schools/:schoolId/invitations` (FR-COM-004.17). */
 export class InviteStaffInput {
   @IsString()
-  @IsNotEmpty({ message: 'Indica el nombre' })
+  @IsNotEmpty(validationMessage('communication.firstNameRequired'))
   @MaxLength(80)
   firstName: string;
 
   @IsString()
-  @IsNotEmpty({ message: 'Indica el apellido' })
+  @IsNotEmpty(validationMessage('communication.lastNameRequired'))
   @MaxLength(80)
   lastName: string;
 
-  @IsEmail({}, { message: 'Indica un correo válido' })
+  @IsEmail({}, validationMessage('communication.emailInvalid'))
   @MaxLength(254)
   email: string;
 }
@@ -249,7 +250,7 @@ export class AddInboxHandlerInput {
 /** `POST /v1/communication/direct/:id/report` (FR-COM-003.20). */
 export class ReportDirectInput {
   @IsString()
-  @IsNotEmpty({ message: 'Indica el motivo del reporte' })
+  @IsNotEmpty(validationMessage('communication.reportReasonRequired'))
   @MaxLength(1000)
   reason: string;
 }
@@ -257,14 +258,14 @@ export class ReportDirectInput {
 /** `POST /v1/communication/direct/reports/:reportId/resolve` (FR-COM-003.20). */
 export class ResolveDirectReportInput {
   @IsString()
-  @IsNotEmpty({ message: 'Indica cómo se resolvió el reporte' })
+  @IsNotEmpty(validationMessage('communication.resolutionRequired'))
   @MaxLength(1000)
   resolution: string;
 }
 
 export class SendDirectMessageInput {
   @IsString()
-  @IsNotEmpty({ message: 'El mensaje no puede estar vacío' })
+  @IsNotEmpty(validationMessage('communication.emptyMessage'))
   @MaxLength(5000)
   body: string;
 }

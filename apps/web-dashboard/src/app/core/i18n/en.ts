@@ -564,6 +564,21 @@ export const en: Translation = {
     markAllReadFailed: 'Couldn’t mark the notifications as read',
   },
   communication: {
+    titles: {
+      channels: 'Channels',
+      newChannel: 'New channel',
+      editChannel: 'Edit channel',
+      members: 'Members',
+      channel: 'Channel',
+      direct: 'Direct messages',
+      inbox: 'School inbox',
+      directReports: 'Reported conversations',
+    },
+    somethingWrong: 'Something went wrong. Please try again.',
+    mentions: {
+      hint: 'Type # to mention an assignment',
+      empty: 'No matching assignments',
+    },
     composer: {
       announcement: 'Write an announcement for {{ name }}…',
       replyTo: 'Reply to {{ name }}…',

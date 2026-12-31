@@ -3,6 +3,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { I18n, provideI18n } from '../core/i18n/i18n';
+import { CHANNELS_TEXTS } from './i18n/channels.texts';
 import ChannelMembersPage, { matchesMember, memberLine } from './channel-members';
 
 const URL = '/api/v1/communication/channels/CH1/members';
@@ -28,7 +30,7 @@ describe('Channel members page (COM-005-S10)', () => {
   let http: HttpTestingController;
 
   async function setup(data: ChannelMembers | 'error' | null) {
-    TestBed.configureTestingModule({ imports: [ChannelMembersPage], providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ imports: [ChannelMembersPage], providers: [provideI18n(), provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(ChannelMembersPage);
     fixture.componentRef.setInput('id', 'CH1');
@@ -139,8 +141,10 @@ describe('Channel members page (COM-005-S10)', () => {
   });
 
   it('describes members and matches children', () => {
-    expect(memberLine(student('s', 'A', '7.° B'))).toBe('Estudiante · 7.° B');
-    expect(memberLine(parent('p', 'P', ['X', 'Y']))).toBe('Acudiente de X, Y');
+    TestBed.configureTestingModule({ providers: [provideI18n()] });
+    const t = TestBed.inject(I18n).area(CHANNELS_TEXTS);
+    expect(memberLine(student('s', 'A', '7.° B'), t)).toBe('Estudiante · 7.° B');
+    expect(memberLine(parent('p', 'P', ['X', 'Y']), t)).toBe('Acudiente de X, Y');
     expect(matchesMember(parent('p', 'P', ['Álvaro']), 'alvaro')).toBe(true);
     expect(matchesMember(parent('p', 'P', ['Álvaro']), 'zzz')).toBe(false);
   });

@@ -3,6 +3,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { I18n, provideI18n } from '../core/i18n/i18n';
+import { CHANNELS_TEXTS, ChannelsT } from './i18n/channels.texts';
 import Auth from '../auth/auth';
 import Channels from './channels';
 import { audienceText, closesText, filterCounts, groupChannels, matchesSearch, metaText, replyRuleText, whenText } from './channels-model';
@@ -110,7 +112,7 @@ describe('Channels list (COM-005-S04)', () => {
   async function setup(list: ChannelSummary[] | null, user: Partial<typeof auth> = {}) {
     TestBed.configureTestingModule({
       imports: [Channels],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), { provide: Auth, useValue: { ...auth, ...user } }],
+      providers: [provideI18n(), provideRouter([]), provideHttpClient(), provideHttpClientTesting(), { provide: Auth, useValue: { ...auth, ...user } }],
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(Channels);
@@ -498,6 +500,13 @@ describe('Channels list (COM-005-S04)', () => {
 });
 
 describe('channels model', () => {
+  let t: ChannelsT;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideI18n()] });
+    t = TestBed.inject(I18n).area(CHANNELS_TEXTS);
+  });
+
   it('counts per filter (BR-COM-005.6)', () => {
     expect(filterCounts(teacherList)).toEqual({ all: 3, toAnswer: 2, unconfirmed: 1, archived: 1 });
     // archived channels count nowhere but Archivados, even with replies waiting
@@ -505,21 +514,21 @@ describe('channels model', () => {
   });
 
   it('names who is addressed and who may reply (FR-COM-005.12)', () => {
-    expect(audienceText(ch({}))).toBe('Estudiantes y acudientes');
-    expect(audienceText(ch({ audienceStudents: false }))).toBe('Acudientes');
-    expect(audienceText(ch({ audienceParents: false }))).toBe('Estudiantes');
-    expect(replyRuleText(ch({ studentsCanReply: true, parentsCanReply: true, replyVisibility: 'PUBLIC' }))).toBe('Responden todos, en público');
-    expect(replyRuleText(ch({}))).toBe('Responden acudientes, en privado');
-    expect(replyRuleText(ch({ studentsCanReply: true, parentsCanReply: false, replyVisibility: 'PUBLIC' }))).toBe('Responden estudiantes, en público');
-    expect(replyRuleText(ch({ parentsCanReply: false }))).toBe('Solo avisos');
+    expect(audienceText(ch({}), t)).toBe('Estudiantes y acudientes');
+    expect(audienceText(ch({ audienceStudents: false }), t)).toBe('Acudientes');
+    expect(audienceText(ch({ audienceParents: false }), t)).toBe('Estudiantes');
+    expect(replyRuleText(ch({ studentsCanReply: true, parentsCanReply: true, replyVisibility: 'PUBLIC' }), t)).toBe('Responden todos, en público');
+    expect(replyRuleText(ch({}), t)).toBe('Responden acudientes, en privado');
+    expect(replyRuleText(ch({ studentsCanReply: true, parentsCanReply: false, replyVisibility: 'PUBLIC' }), t)).toBe('Responden estudiantes, en público');
+    expect(replyRuleText(ch({ parentsCanReply: false }), t)).toBe('Solo avisos');
     // a side outside the audience can't reply, whatever the stored flag says
-    expect(replyRuleText(ch({ audienceParents: false, parentsCanReply: true }))).toBe('Solo avisos');
+    expect(replyRuleText(ch({ audienceParents: false, parentsCanReply: true }), t)).toBe('Solo avisos');
   });
 
   it('builds the meta line, with the school only when asked and not for a school channel', () => {
-    expect(metaText(ch({}), false)).toBe('Grupo · 6.° A · Estudiantes y acudientes · Responden acudientes, en privado');
-    expect(metaText(ch({}), true)).toBe('Grupo · 6.° A · Colegio Central · Estudiantes y acudientes · Responden acudientes, en privado');
-    expect(metaText(ch({ scope: 'SCHOOL', targetName: 'Colegio Central' }), true)).toBe(
+    expect(metaText(ch({}), false, t)).toBe('Grupo · 6.° A · Estudiantes y acudientes · Responden acudientes, en privado');
+    expect(metaText(ch({}), true, t)).toBe('Grupo · 6.° A · Colegio Central · Estudiantes y acudientes · Responden acudientes, en privado');
+    expect(metaText(ch({ scope: 'SCHOOL', targetName: 'Colegio Central' }), true, t)).toBe(
       'Escuela · Colegio Central · Estudiantes y acudientes · Responden acudientes, en privado',
     );
   });
@@ -533,7 +542,7 @@ describe('channels model', () => {
 
   it('groups in the BR-COM-005.5 order', () => {
     const levels = ['ORGANIZATION', 'SCHOOL', 'STUDY_PLAN', 'ASSIGNMENT', 'COURSE', 'CLASS_GROUP'] as const;
-    expect(groupChannels(levels.map((scope) => ch({ id: scope, scope }))).map((g) => g.title)).toEqual([
+    expect(groupChannels(levels.map((scope) => ch({ id: scope, scope })), t).map((g) => g.title)).toEqual([
       'Grupos',
       'Cursos',
       'Preguntas de asignaciones',
@@ -551,8 +560,8 @@ describe('channels model', () => {
     expect(whenText(new Date(2026, 10, 1, 10, 0).toISOString(), es, now)).toBe('1 nov');
     expect(whenText(new Date(2025, 10, 1, 10, 0).toISOString(), es, now)).toBe('1 nov 2025');
     expect(whenText(null, es, now)).toBe('');
-    expect(closesText(ch({ scope: 'ASSIGNMENT', closesAt: new Date(2026, 11, 15, 12).toISOString() }), es)).toBe('Cierra el 15 dic');
-    expect(closesText(ch({ scope: 'ASSIGNMENT', closesAt: new Date(2026, 11, 15, 12).toISOString(), archived: true }), es)).toBeNull();
-    expect(closesText(ch({ scope: 'COURSE' }), es)).toBeNull();
+    expect(closesText(ch({ scope: 'ASSIGNMENT', closesAt: new Date(2026, 11, 15, 12).toISOString() }), es, t)).toBe('Cierra el 15 dic');
+    expect(closesText(ch({ scope: 'ASSIGNMENT', closesAt: new Date(2026, 11, 15, 12).toISOString(), archived: true }), es, t)).toBeNull();
+    expect(closesText(ch({ scope: 'COURSE' }), es, t)).toBeNull();
   });
 });

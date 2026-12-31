@@ -1,23 +1,22 @@
 import { AuthenticatedRequest, BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
+import { apiError } from '@/auth/errors';
 import { ChannelAttention, ChannelMembers, CommunicationUnread, CREATABLE_CHANNEL_SCOPES, CreatableChannelScopeKey } from '@/shared';
-import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { ChannelsService } from './channels.service';
 import { DirectService } from './direct.service';
 import { InboxService } from './inbox.service';
-import {
-  CreateChannelInput,
-  CreateChannelPostInput,
-  CreateChannelReplyInput,
-  DirectPreferencesInput,
-  ReportDirectInput,
-  ResolveDirectReportInput,
-  SendDirectMessageInput,
-  StartDirectInput,
-  StartInboxInput,
-  StartTeacherDirectInput,
-  UpdateChannelInput,
-} from './dto/communication.input';
+import { CreateChannelInput, CreateChannelPostInput, CreateChannelReplyInput, DirectPreferencesInput, ReportDirectInput, ResolveDirectReportInput, SendDirectMessageInput, StartDirectInput, StartInboxInput, StartTeacherDirectInput, UpdateChannelInput } from './dto/communication.input';
+
+/**
+ * BR-LOC-001.11: these answers carry labels in the request's language. Appended, so CORS's
+ * `Vary: Origin` stays.
+ */
+function byLanguage(req: AuthenticatedRequest, res: Response): string | undefined {
+  res.vary('Accept-Language');
+  return req.headers['accept-language'];
+}
 
 /** COM-003: channels (one-to-many) and direct messages (staff ↔ parent). */
 @ApiTags('communication')
@@ -66,7 +65,7 @@ export class CommunicationController {
   @ApiOperation({ summary: 'Replies waiting for an answer and posts to confirm, for managers (COM-005 FR .13)' })
   attention(@Req() req: AuthenticatedRequest, @Query('take') take?: string): Promise<ChannelAttention> {
     const n = take === undefined || take === '' ? 3 : Number(take);
-    if (!Number.isInteger(n) || n < 1 || n > 10) throw new BadRequestException('take debe estar entre 1 y 10');
+    if (!Number.isInteger(n) || n < 1 || n > 10) throw new BadRequestException(apiError('communication.takeRange', { min: 1, max: 10 }));
     return this.channels.attention(req.user, n);
   }
 
@@ -76,7 +75,7 @@ export class CommunicationController {
   @ApiQuery({ name: 'schoolId', required: false })
   @ApiOperation({ summary: 'What the caller may target at a level (BR-COM-003.2)' })
   targets(@Req() req: AuthenticatedRequest, @Query('scope') scope: string, @Query('schoolId') schoolId?: string) {
-    if (!(CREATABLE_CHANNEL_SCOPES as readonly string[]).includes(scope)) throw new BadRequestException('Nivel inválido');
+    if (!(CREATABLE_CHANNEL_SCOPES as readonly string[]).includes(scope)) throw new BadRequestException(apiError('communication.invalidLevel'));
     return this.channels.targets(req.user, scope as CreatableChannelScopeKey, schoolId);
   }
 
@@ -168,8 +167,8 @@ export class CommunicationController {
   @Get('direct')
   @RequirePermissions(Perm.COMMUNICATION_DIRECT)
   @ApiOperation({ summary: "The caller's direct conversations (FR-COM-003.14)" })
-  listDirect(@Req() req: AuthenticatedRequest) {
-    return this.direct.list(req.user);
+  listDirect(@Req() req: AuthenticatedRequest, @Res({ passthrough: true }) res: Response) {
+    return this.direct.list(req.user, byLanguage(req, res));
   }
 
   @Get('direct/recipients')
@@ -183,8 +182,8 @@ export class CommunicationController {
   @Post('direct')
   @RequirePermissions(Perm.COMMUNICATION_DIRECT)
   @ApiOperation({ summary: 'Start or reopen a conversation with a parent (FR-COM-003.12)' })
-  startDirect(@Req() req: AuthenticatedRequest, @Body() input: StartDirectInput) {
-    return this.direct.start(req.user, input);
+  startDirect(@Req() req: AuthenticatedRequest, @Res({ passthrough: true }) res: Response, @Body() input: StartDirectInput) {
+    return this.direct.start(req.user, input, byLanguage(req, res));
   }
 
   // COM-004-S01. Declared before `direct/:id` so "teachers" isn't read as an id.
@@ -193,15 +192,15 @@ export class CommunicationController {
   @ApiQuery({ name: 'studentId', required: true })
   @ApiOperation({ summary: "Teachers a parent may write to about a child (FR-COM-004.1, BR-COM-004.1)" })
   directTeachers(@Req() req: AuthenticatedRequest, @Query('studentId') studentId: string) {
-    if (!studentId) throw new BadRequestException('Elige a tu acudido');
+    if (!studentId) throw new BadRequestException(apiError('communication.chooseChild'));
     return this.direct.teachers(req.user, studentId);
   }
 
   @Post('direct/teachers')
   @RequirePermissions(Perm.COMMUNICATION_DIRECT)
   @ApiOperation({ summary: "A parent starts or reopens a conversation with a child's teacher (FR-COM-004.2)" })
-  startTeacherDirect(@Req() req: AuthenticatedRequest, @Body() input: StartTeacherDirectInput) {
-    return this.direct.startWithTeacher(req.user, input);
+  startTeacherDirect(@Req() req: AuthenticatedRequest, @Res({ passthrough: true }) res: Response, @Body() input: StartTeacherDirectInput) {
+    return this.direct.startWithTeacher(req.user, input, byLanguage(req, res));
   }
 
   // COM-004-S07. Declared before `direct/:id` so "preferences" isn't read as an id.
@@ -225,30 +224,30 @@ export class CommunicationController {
   @ApiQuery({ name: 'studentId', required: true })
   @ApiOperation({ summary: "The school inbox a parent may write to about a child (FR-COM-004.7, BR-COM-004.4)" })
   directSchools(@Req() req: AuthenticatedRequest, @Query('studentId') studentId: string) {
-    if (!studentId) throw new BadRequestException('Elige a tu acudido');
+    if (!studentId) throw new BadRequestException(apiError('communication.chooseChild'));
     return this.direct.inboxSchools(req.user, studentId);
   }
 
   @Post('direct/inbox')
   @RequirePermissions(Perm.COMMUNICATION_DIRECT)
   @ApiOperation({ summary: 'A parent writes to "Personal de la escuela" (FR-COM-004.7)' })
-  startInbox(@Req() req: AuthenticatedRequest, @Body() input: StartInboxInput) {
-    return this.direct.startInbox(req.user, input);
+  startInbox(@Req() req: AuthenticatedRequest, @Res({ passthrough: true }) res: Response, @Body() input: StartInboxInput) {
+    return this.direct.startInbox(req.user, input, byLanguage(req, res));
   }
 
   // FR-COM-003.20, BR .14 (S04). Declared before `direct/:id` so "reports" isn't read as an id.
   @Get('direct/reports')
   @RequirePermissions(Perm.COMMUNICATION_DIRECT)
   @ApiOperation({ summary: "The organization's reported direct conversations, for admins (FR-COM-003.20)" })
-  listDirectReports(@Req() req: AuthenticatedRequest) {
-    return this.direct.reports(req.user);
+  listDirectReports(@Req() req: AuthenticatedRequest, @Res({ passthrough: true }) res: Response) {
+    return this.direct.reports(req.user, byLanguage(req, res));
   }
 
   @Get('direct/reports/conversations/:id')
   @RequirePermissions(Perm.COMMUNICATION_DIRECT)
   @ApiOperation({ summary: 'A reported conversation, read-only and logged, for admins (BR-COM-003.14)' })
-  reviewDirect(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
-    return this.direct.review(req.user, id);
+  reviewDirect(@Req() req: AuthenticatedRequest, @Res({ passthrough: true }) res: Response, @Param('id') id: string) {
+    return this.direct.review(req.user, id, byLanguage(req, res));
   }
 
   @Post('direct/reports/:reportId/resolve')
@@ -256,24 +255,30 @@ export class CommunicationController {
   @ApiOperation({ summary: 'Resolve a report with a note (FR-COM-003.20)' })
   resolveDirectReport(
     @Req() req: AuthenticatedRequest,
+    @Res({ passthrough: true }) res: Response,
     @Param('reportId') reportId: string,
     @Body() input: ResolveDirectReportInput,
   ) {
-    return this.direct.resolve(req.user, reportId, input);
+    return this.direct.resolve(req.user, reportId, input, byLanguage(req, res));
   }
 
   @Post('direct/:id/report')
   @RequirePermissions(Perm.COMMUNICATION_DIRECT)
   @ApiOperation({ summary: 'Report a direct conversation, as a participant (FR-COM-003.20)' })
-  reportDirect(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() input: ReportDirectInput) {
-    return this.direct.report(req.user, id, input);
+  reportDirect(
+    @Req() req: AuthenticatedRequest,
+    @Res({ passthrough: true }) res: Response,
+    @Param('id') id: string,
+    @Body() input: ReportDirectInput,
+  ) {
+    return this.direct.report(req.user, id, input, byLanguage(req, res));
   }
 
   @Get('direct/:id')
   @RequirePermissions(Perm.COMMUNICATION_DIRECT)
   @ApiOperation({ summary: 'A conversation with its messages; marks it read (FR-COM-003.13)' })
-  getDirect(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
-    return this.direct.get(req.user, id);
+  getDirect(@Req() req: AuthenticatedRequest, @Res({ passthrough: true }) res: Response, @Param('id') id: string) {
+    return this.direct.get(req.user, id, byLanguage(req, res));
   }
 
   @Post('direct/:id/messages')

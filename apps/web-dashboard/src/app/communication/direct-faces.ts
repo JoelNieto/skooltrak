@@ -1,5 +1,6 @@
 import { avatarColor, AvatarColor, AvatarShape } from '#/ui';
 import { CommPerson, dayLabel, DirectConversationSummary, DirectMessage, SCHOOL_STAFF, FormatLanguage } from '@/shared';
+import type { DirectT } from './i18n/direct.texts';
 
 /** What a `ui-avatar` needs for a person, a student or a school crest (COM-006 FR .1–.3). */
 export interface Face {
@@ -43,8 +44,8 @@ export function senderFace(sender: CommPerson, school: DirectConversationSummary
 }
 
 /** The header chip (FR .2): "Sobre Sofía Herrera · 6.° A", without the group when there is none. */
-export function studentChip(s: Pick<Student, 'name' | 'group'>): string {
-  return s.group ? `Sobre ${s.name} · ${s.group}` : `Sobre ${s.name}`;
+export function studentChip(s: Pick<Student, 'name' | 'group'>, t: DirectT): string {
+  return s.group ? t('aboutGroup', { name: s.name, group: s.group }) : t('about', { name: s.name });
 }
 
 export interface ThreadItem {

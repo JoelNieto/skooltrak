@@ -1,4 +1,5 @@
 import { AuthUserContext } from '@/auth';
+import { apiError } from '@/auth/errors';
 import {
   ChannelAttention,
   ChannelDetail,
@@ -27,35 +28,12 @@ import { linkedChildOrThrow } from '../home/parent-home.service';
 import { PrismaService } from '../prisma.service';
 import { notifyConfirmationPost, notifyInBackground } from '../notifications/parent-notifications';
 import { teacherClassGroupWhere } from '../teachers/teacher-scope';
-import {
-  audienceMembers,
-  channelStudentWhere,
-  isClosed,
-  MemberContext,
-  memberCanReply,
-  memberChannelWhere,
-  channelChildren,
-  memberContext,
-  MemberKind,
-  memberKinds,
-  unreadChannelPostCount,
-} from './channel-audience';
+import { audienceMembers, channelStudentWhere, isClosed, MemberContext, memberCanReply, memberChannelWhere, channelChildren, memberContext, MemberKind, memberKinds, unreadChannelPostCount } from './channel-audience';
 import { CONFIRMATION_WINDOW_DAYS, ChannelFigures, LastPostRow, managerFigures } from './channel-figures';
 import { managedChannelWhere, requireStaff, requireUser, StaffCaller, staffCaller } from './communication-access';
 import { CreateChannelInput, CreateChannelPostInput, CreateChannelReplyInput, UpdateChannelInput } from './dto/communication.input';
 import { countToAnswer, replyAuthor, waitingReplies } from './to-answer';
 
-export const CHANNEL_NOT_FOUND = 'Canal no encontrado';
-export const POST_NOT_FOUND = 'Publicación no encontrada';
-export const ADMIN_LEVEL_ONLY = 'Solo los administradores pueden crear canales de organización, escuela o plan de estudio';
-export const TARGET_DENIED = 'Solo puedes crear canales para tus cursos o grupos';
-export const TARGET_REQUIRED = 'Selecciona a quién va dirigido el canal';
-export const AUDIENCE_REQUIRED = 'El canal debe dirigirse a estudiantes, acudientes o ambos';
-export const ARCHIVED = 'El canal está archivado';
-export const REPLIES_DISABLED = 'No puedes responder en este canal';
-export const NO_CONFIRMATION = 'Esta publicación no requiere confirmación de lectura';
-export const MEMBERS_DENIED = 'No puedes ver los miembros de este canal';
-export const THREAD_REQUIRED = 'Indica a qué miembro respondes';
 
 const PERSON = { select: { id: true, name: true, firstName: true, lastName: true } } as const;
 
@@ -471,7 +449,7 @@ export class ChannelsService {
   /** FR .1–.4, BR .1 / .2. */
   async create(user: AuthUserContext | undefined, input: CreateChannelInput): Promise<ChannelSummary> {
     const staff = await requireStaff(this.prisma, user);
-    if (!input.audienceStudents && !input.audienceParents) throw new BadRequestException(AUDIENCE_REQUIRED);
+    if (!input.audienceStudents && !input.audienceParents) throw new BadRequestException(apiError('communication.audienceRequired'));
     const target = await this.resolveTarget(staff, input.scope, input.targetId);
 
     const channel = await this.prisma.channel.create({
@@ -499,7 +477,7 @@ export class ChannelsService {
     const { channel } = await this.manage(user, channelId);
     const audienceStudents = input.audienceStudents ?? channel.audienceStudents;
     const audienceParents = input.audienceParents ?? channel.audienceParents;
-    if (!audienceStudents && !audienceParents) throw new BadRequestException(AUDIENCE_REQUIRED);
+    if (!audienceStudents && !audienceParents) throw new BadRequestException(apiError('communication.audienceRequired'));
     const updated = await this.prisma.channel.update({
       where: { id: channelId },
       data: {
@@ -520,7 +498,7 @@ export class ChannelsService {
   /** FR .6. */
   async createPost(user: AuthUserContext | undefined, channelId: string, input: CreateChannelPostInput): Promise<ChannelPost> {
     const { channel, staff } = await this.manage(user, channelId);
-    if (isClosed(channel)) throw new ForbiddenException(ARCHIVED);
+    if (isClosed(channel)) throw new ForbiddenException(apiError('communication.archived'));
     const body = input.body.trim();
     // ACA-003 BR .9: the author's mentions, stored in the same write as the post.
     const mentioned = await this.mentions.resolveForAuthor(user, body, channel.schoolId);
@@ -680,7 +658,7 @@ export class ChannelsService {
   async members(user: AuthUserContext | undefined, channelId: string): Promise<ChannelMembers> {
     const me = requireUser(user);
     const { role, channel } = await this.access(me, channelId);
-    if (role !== 'MANAGER') throw new ForbiddenException(MEMBERS_DENIED);
+    if (role !== 'MANAGER') throw new ForbiddenException(apiError('communication.membersDenied'));
     const studentWhere = channelStudentWhere(channel);
     const byName = (a: ChannelMember, b: ChannelMember) => a.name.localeCompare(b.name, 'es');
     const [students, parents] = await Promise.all([
@@ -765,9 +743,9 @@ export class ChannelsService {
   async confirm(user: AuthUserContext | undefined, channelId: string, postId: string): Promise<{ confirmedAt: string }> {
     const me = requireUser(user);
     const access = await this.access(me, channelId);
-    if (access.role === 'MANAGER') throw new ForbiddenException('Solo los miembros del canal confirman la lectura');
+    if (access.role === 'MANAGER') throw new ForbiddenException(apiError('communication.confirmMembersOnly'));
     const post = await this.findPost(channelId, postId);
-    if (!post.requiresConfirmation) throw new BadRequestException(NO_CONFIRMATION);
+    if (!post.requiresConfirmation) throw new BadRequestException(apiError('communication.noConfirmation'));
     const existing = await this.prisma.channelPostRead.findUnique({
       where: { postId_userId: { postId, userId: me.userId } },
       select: { confirmedAt: true },
@@ -843,19 +821,19 @@ export class ChannelsService {
     const access = await this.access(me, channelId);
     await this.findPost(channelId, postId);
     const { channel } = access;
-    if (isClosed(channel)) throw new ForbiddenException(ARCHIVED);
+    if (isClosed(channel)) throw new ForbiddenException(apiError('communication.archived'));
     const isPrivate = channel.replyVisibility === 'PRIVATE';
 
     let threadUserId: string | null = null;
     if (access.role === 'MANAGER') {
       if (isPrivate) {
-        if (!input.threadUserId) throw new BadRequestException(THREAD_REQUIRED);
+        if (!input.threadUserId) throw new BadRequestException(apiError('communication.threadRequired'));
         const audience = await audienceMembers(this.prisma, channel);
-        if (!audience.has(input.threadUserId)) throw new BadRequestException(THREAD_REQUIRED);
+        if (!audience.has(input.threadUserId)) throw new BadRequestException(apiError('communication.threadRequired'));
         threadUserId = input.threadUserId;
       }
     } else {
-      if (!memberCanReply(channel, access.kinds)) throw new ForbiddenException(REPLIES_DISABLED);
+      if (!memberCanReply(channel, access.kinds)) throw new ForbiddenException(apiError('communication.repliesDisabled'));
       threadUserId = isPrivate ? me.userId : null;
     }
 
@@ -1036,20 +1014,20 @@ export class ChannelsService {
   /** BR .3 / .4: manager if the caller could create it, member if in its audience; 404 otherwise. */
   private async access(me: AuthUserContext, channelId: string): Promise<Access> {
     const channel = await this.prisma.channel.findUnique({ where: { id: channelId }, include: CHANNEL_INCLUDE });
-    if (!channel) throw new NotFoundException(CHANNEL_NOT_FOUND);
+    if (!channel) throw new NotFoundException(apiError('communication.channelNotFound'));
     const staff = await staffCaller(this.prisma, me);
     if (staff && (await this.manages(staff, channelId))) return { role: 'MANAGER', channel, staff };
     const ctx: MemberContext = await memberContext(this.prisma, me.userId);
     const kinds = memberKinds(channel, ctx);
-    if (!kinds.size) throw new NotFoundException(CHANNEL_NOT_FOUND);
+    if (!kinds.size) throw new NotFoundException(apiError('communication.channelNotFound'));
     return { role: 'MEMBER', channel, kinds, ctx };
   }
 
   private async manage(user: AuthUserContext | undefined, channelId: string) {
     const staff = await requireStaff(this.prisma, user);
     const channel = await this.prisma.channel.findUnique({ where: { id: channelId }, include: CHANNEL_INCLUDE });
-    if (!channel || channel.organizationId !== staff.organizationId) throw new NotFoundException(CHANNEL_NOT_FOUND);
-    if (!(await this.manages(staff, channelId))) throw new ForbiddenException(TARGET_DENIED);
+    if (!channel || channel.organizationId !== staff.organizationId) throw new NotFoundException(apiError('communication.channelNotFound'));
+    if (!(await this.manages(staff, channelId))) throw new ForbiddenException(apiError('communication.targetDenied'));
     return { channel, staff };
   }
 
@@ -1083,7 +1061,7 @@ export class ChannelsService {
       where: { id: postId, channelId, deletedAt: null },
       select: { id: true, requiresConfirmation: true },
     });
-    if (!post) throw new NotFoundException(POST_NOT_FOUND);
+    if (!post) throw new NotFoundException(apiError('communication.postNotFound'));
     return post;
   }
 
@@ -1095,16 +1073,16 @@ export class ChannelsService {
   ): Promise<Pick<Prisma.ChannelUncheckedCreateInput, 'schoolId' | 'studyPlanId' | 'classGroupId' | 'courseId'>> {
     const org = staff.organizationId;
     if (scope === 'ORGANIZATION') {
-      if (!staff.admin) throw new ForbiddenException(ADMIN_LEVEL_ONLY);
+      if (!staff.admin) throw new ForbiddenException(apiError('communication.adminLevelOnly'));
       return {};
     }
-    if (!targetId) throw new BadRequestException(TARGET_REQUIRED);
-    if (!staff.admin && (scope === 'SCHOOL' || scope === 'STUDY_PLAN')) throw new ForbiddenException(ADMIN_LEVEL_ONLY);
+    if (!targetId) throw new BadRequestException(apiError('communication.targetRequired'));
+    if (!staff.admin && (scope === 'SCHOOL' || scope === 'STUDY_PLAN')) throw new ForbiddenException(apiError('communication.adminLevelOnly'));
 
     switch (scope) {
       case 'SCHOOL': {
         const school = await this.prisma.school.findFirst({ where: { id: targetId, organizationId: org }, select: { id: true } });
-        if (!school) throw new NotFoundException(TARGET_REQUIRED);
+        if (!school) throw new NotFoundException(apiError('communication.targetRequired'));
         return { schoolId: school.id };
       }
       case 'STUDY_PLAN': {
@@ -1112,7 +1090,7 @@ export class ChannelsService {
           where: { id: targetId, school: { organizationId: org } },
           select: { id: true, schoolId: true },
         });
-        if (!plan) throw new NotFoundException(TARGET_REQUIRED);
+        if (!plan) throw new NotFoundException(apiError('communication.targetRequired'));
         return { schoolId: plan.schoolId, studyPlanId: plan.id };
       }
       case 'CLASS_GROUP': {
@@ -1125,8 +1103,8 @@ export class ChannelsService {
           select: { id: true, schoolId: true },
         });
         if (!group) {
-          if (staff.admin) throw new NotFoundException(TARGET_REQUIRED);
-          throw new ForbiddenException(TARGET_DENIED);
+          if (staff.admin) throw new NotFoundException(apiError('communication.targetRequired'));
+          throw new ForbiddenException(apiError('communication.targetDenied'));
         }
         return { schoolId: group.schoolId, classGroupId: group.id };
       }
@@ -1135,9 +1113,9 @@ export class ChannelsService {
           where: { id: targetId, organizationId: org },
           select: { id: true, schoolId: true, teacherId: true },
         });
-        if (!course) throw new NotFoundException(TARGET_REQUIRED);
+        if (!course) throw new NotFoundException(apiError('communication.targetRequired'));
         if (!staff.admin && (!staff.teacherId || course.teacherId !== staff.teacherId))
-          throw new ForbiddenException(TARGET_DENIED);
+          throw new ForbiddenException(apiError('communication.targetDenied'));
         return { schoolId: course.schoolId, courseId: course.id };
       }
     }

@@ -1,12 +1,12 @@
+import { errorText } from '@/auth/errors';
 import { SCHOOL_STAFF } from '@/shared';
-import { NotFoundException } from '@nestjs/common';
 import { noMentions } from './test-mentions';
 
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 
 import { StudentPhotoAccessService } from '../profile-photos/student-photo-access.service';
 import { colorFromId, DirectAvatarsService } from './direct-avatars';
-import { CONVERSATION_NOT_FOUND, DirectService } from './direct.service';
+import { DirectService } from './direct.service';
 
 /**
  * COM-006-S01: avatars in direct messages. The resolver runs for real, over a fake database, with the
@@ -299,7 +299,7 @@ describe('direct avatars: one batch per kind (BR-COM-006.3)', () => {
 describe('direct avatars: tenancy is unchanged', () => {
   it('answers 404 to a teacher of another organization opening the conversation', async () => {
     const { service, prisma } = setup(world({ conversations: [baseConversation()] }));
-    await expect(service.get(foreignTeacher, 'D1')).rejects.toThrow(new NotFoundException(CONVERSATION_NOT_FOUND));
+    await expect(service.get(foreignTeacher, 'D1')).rejects.toMatchObject({ status: 404, message: errorText('communication.conversationNotFound') });
     // And nothing was resolved for them.
     expect(prisma.user.findMany).not.toHaveBeenCalled();
     expect(prisma.student.findMany).not.toHaveBeenCalled();

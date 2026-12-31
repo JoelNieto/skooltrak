@@ -1,8 +1,21 @@
+import type { Language } from '@/auth';
+import { CommPerson, SCHOOL_STAFF, SCHOOL_STAFF_NAME } from '@/shared';
 import { ACTIVE_ENROLLMENT } from '../courses/course-roster';
 import { PrismaService } from '../prisma.service';
 
 /** COM-006 BR .5: a label is plain text of at most this many characters. */
 export const LABEL_MAX = 80;
+
+/** LOC-001-S12: what the API writes around the entered names, in the reader's language. */
+const LABEL_TEXTS: Record<Language, { homeroom: (group: string) => string; guardian: string; schoolStaff: string }> = {
+  es: { homeroom: (group) => `Consejero/a de ${group}`, guardian: 'Acudiente', schoolStaff: SCHOOL_STAFF_NAME },
+  en: { homeroom: (group) => `Homeroom teacher of ${group}`, guardian: 'Guardian', schoolStaff: 'School staff' },
+};
+
+/** COM-004 BR .14: who a parent sees instead of any handler. The id is the same in every language. */
+export function schoolStaffPerson(language: Language): CommPerson {
+  return { ...SCHOOL_STAFF, name: LABEL_TEXTS[language].schoolStaff };
+}
 
 /** Cuts the text to `max` characters, ending in "…" when it was longer. */
 export function clipLabel(text: string, max = LABEL_MAX): string {
@@ -14,14 +27,14 @@ export function clipLabel(text: string, max = LABEL_MAX): string {
  * COM-006 BR .5: what a parent sees under a teacher's name: "Consejero/a de {grupo}" first when the
  * teacher is the child's homeroom teacher, then the courses the teacher teaches the child.
  */
-export function teacherLabel(homeroomOf: string | null, courses: readonly string[]): string | null {
-  const parts = [...(homeroomOf ? [`Consejero/a de ${homeroomOf}`] : []), ...courses];
+export function teacherLabel(homeroomOf: string | null, courses: readonly string[], language: Language): string | null {
+  const parts = [...(homeroomOf ? [LABEL_TEXTS[language].homeroom(homeroomOf)] : []), ...courses];
   return parts.length ? clipLabel(parts.join(', ')) : null;
 }
 
 /** COM-006 BR .5: what staff see under a parent's name. The school is cut first so the prefix always shows. */
-export function guardianLabel(school: string | null | undefined): string {
-  const prefix = 'Acudiente';
+export function guardianLabel(school: string | null | undefined, language: Language): string {
+  const prefix = LABEL_TEXTS[language].guardian;
   return school ? clipLabel(`${prefix} · ${school}`) : prefix;
 }
 
@@ -41,6 +54,7 @@ export interface TeacherPair {
 export async function teacherLabels(
   prisma: PrismaService,
   pairs: readonly TeacherPair[],
+  language: Language,
 ): Promise<Map<string, string | null>> {
   const labels = new Map<string, string | null>();
   if (!pairs.length) return labels;
@@ -64,7 +78,7 @@ export async function teacherLabels(
     const id = teacherId.get(`${p.organizationId}:${p.teacherUserId}`);
     const taught = id ? courses.filter((c) => c.teacherId === id && c.enrollments.some((e) => e.studentId === p.studentId)).map((c) => c.name) : [];
     const homeroom = id && p.group?.teacherId === id ? p.group.name : null;
-    labels.set(pairKey(p), teacherLabel(homeroom, taught));
+    labels.set(pairKey(p), teacherLabel(homeroom, taught, language));
   }
   return labels;
 }

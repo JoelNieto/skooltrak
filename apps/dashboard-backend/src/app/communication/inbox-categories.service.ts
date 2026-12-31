@@ -1,24 +1,16 @@
-import { AuthUserContext } from '@/auth';
+import { AuthUserContext, Language, resolveLanguage } from '@/auth';
+import { apiError } from '@/auth/errors';
 import { InboxCategory, InboxCategoryOption, personName } from '@/shared';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { requireSchoolAdmin } from './communication-access';
 
 /** COM-004 FR .16: every school starts with these, in this order, none with a default assignee. */
-export const DEFAULT_INBOX_CATEGORIES = [
-  'Pagos y estado de cuenta',
-  'Matrícula y documentos',
-  'Horarios y calendario',
-  'Transporte',
-  'Otros',
-];
+export const DEFAULT_INBOX_CATEGORIES: Record<Language, readonly string[]> = {
+  es: ['Pagos y estado de cuenta', 'Matrícula y documentos', 'Horarios y calendario', 'Transporte', 'Otros'],
+  en: ['Payments and account statement', 'Enrollment and documents', 'Schedules and calendar', 'Transportation', 'Other'],
+};
 
-export const CATEGORY_NOT_FOUND = 'Categoría no encontrada';
-export const CATEGORY_NAME_TAKEN = 'Ya existe una categoría con ese nombre';
-export const CATEGORY_IN_USE = 'La categoría tiene conversaciones: desactívala en lugar de eliminarla';
-export const LAST_ACTIVE_CATEGORY = 'La escuela debe tener al menos una categoría activa';
-export const NAME_LENGTH = 'El nombre debe tener entre 1 y 40 caracteres';
-export const NOT_A_SCHOOL_HANDLER = 'La persona no atiende la bandeja de esta escuela';
 
 const PERSON = { select: { id: true, name: true, firstName: true, lastName: true } } as const;
 
@@ -26,11 +18,19 @@ const PERSON = { select: { id: true, name: true, firstName: true, lastName: true
  * COM-004 FR .16: the school's categories, creating the defaults the first time they're needed. That
  * covers new schools and the ones that existed before categories, without touching how schools are
  * created. Safe to run twice at once: names are unique per school.
+ *
+ * BR-LOC-001.4: many people read them, so they are written in the organization's default language.
+ * Once stored they stay as written.
  */
 export async function ensureInboxCategories(prisma: PrismaService, schoolId: string): Promise<void> {
   if (await prisma.schoolInboxCategory.count({ where: { schoolId } })) return;
+  const school = await prisma.school.findUnique({
+    where: { id: schoolId },
+    select: { organization: { select: { defaultLanguage: true } } },
+  });
+  const names = DEFAULT_INBOX_CATEGORIES[resolveLanguage(null, school?.organization.defaultLanguage)];
   await prisma.schoolInboxCategory.createMany({
-    data: DEFAULT_INBOX_CATEGORIES.map((name, position) => ({ schoolId, name, position })),
+    data: names.map((name, position) => ({ schoolId, name, position })),
     skipDuplicates: true,
   });
 }
@@ -107,7 +107,7 @@ export class InboxCategoriesService {
       const others = await this.prisma.schoolInboxCategory.count({
         where: { schoolId, active: true, id: { not: categoryId } },
       });
-      if (!others) throw new BadRequestException(LAST_ACTIVE_CATEGORY);
+      if (!others) throw new BadRequestException(apiError('communication.lastActiveCategory'));
     }
     if (input.active !== undefined) data.active = input.active;
     if (input.defaultAssigneeUserId !== undefined) {
@@ -124,12 +124,12 @@ export class InboxCategoriesService {
     await requireSchoolAdmin(this.prisma, user, schoolId);
     const category = await this.found(schoolId, categoryId);
     const used = await this.prisma.directConversation.count({ where: { categoryId } });
-    if (used) throw new ConflictException(CATEGORY_IN_USE);
+    if (used) throw new ConflictException(apiError('communication.categoryInUse'));
     if (category.active) {
       const others = await this.prisma.schoolInboxCategory.count({
         where: { schoolId, active: true, id: { not: categoryId } },
       });
-      if (!others) throw new BadRequestException(LAST_ACTIVE_CATEGORY);
+      if (!others) throw new BadRequestException(apiError('communication.lastActiveCategory'));
     }
     await this.prisma.schoolInboxCategory.delete({ where: { id: categoryId } });
     return this.list(user, schoolId);
@@ -149,7 +149,7 @@ export class InboxCategoriesService {
 
   private validName(raw: string): string {
     const name = (raw ?? '').trim();
-    if (!name || name.length > 40) throw new BadRequestException(NAME_LENGTH);
+    if (!name || name.length > 40) throw new BadRequestException(apiError('communication.categoryNameLength', { min: 1, max: 40 }));
     return name;
   }
 
@@ -157,18 +157,18 @@ export class InboxCategoriesService {
     const taken = await this.prisma.schoolInboxCategory.count({
       where: { schoolId, name: { equals: name, mode: 'insensitive' } },
     });
-    if (taken) throw new ConflictException(CATEGORY_NAME_TAKEN);
+    if (taken) throw new ConflictException(apiError('communication.categoryNameTaken'));
   }
 
   /** BR .13: a default assignee is one of the school's handlers. */
   private async assertHandler(schoolId: string, userId: string) {
     const handler = await this.prisma.schoolInboxHandler.count({ where: { schoolId, userId } });
-    if (!handler) throw new BadRequestException(NOT_A_SCHOOL_HANDLER);
+    if (!handler) throw new BadRequestException(apiError('communication.notSchoolHandler'));
   }
 
   private async found(schoolId: string, categoryId: string) {
     const category = await this.prisma.schoolInboxCategory.findFirst({ where: { id: categoryId, schoolId } });
-    if (!category) throw new NotFoundException(CATEGORY_NOT_FOUND);
+    if (!category) throw new NotFoundException(apiError('communication.categoryNotFound'));
     return category;
   }
 

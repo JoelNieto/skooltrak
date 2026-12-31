@@ -12,12 +12,12 @@ describe('AssignmentChannelsService', () => {
     title: 'Fracciones',
     schoolId: 'S1',
     courseId: 'C1',
-    course: { organizationId: 'org-1' },
+    course: { organizationId: 'org-1', organization: { defaultLanguage: 'es' } },
     teacher: { userId: 'u-teacher' },
     dates: [{ date: new Date('2026-12-01T12:00:00Z') }, { date: new Date('2026-12-04T12:00:00Z') }],
   };
 
-  function setup(opts: { existing?: { id: string } | null; createFails?: unknown } = {}) {
+  function setup(opts: { existing?: { id: string } | null; createFails?: unknown; language?: string } = {}) {
     const channels: unknown[] = [];
     const posts: unknown[] = [];
     const tx = {
@@ -38,7 +38,12 @@ describe('AssignmentChannelsService', () => {
           .mockResolvedValue({ id: 'CH-RACE' }),
         updateMany: jest.fn(async () => ({ count: 1 })),
       },
-      assignment: { findUnique: jest.fn(async () => assignment) },
+      assignment: {
+        findUnique: jest.fn(async () => ({
+          ...assignment,
+          course: { organizationId: 'org-1', organization: { defaultLanguage: opts.language ?? 'es' } },
+        })),
+      },
       assignmentDate: { findMany: jest.fn(async () => [{ date: new Date('2026-12-10T00:00:00Z') }]) },
       $transaction: jest.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
     };
@@ -72,11 +77,20 @@ describe('AssignmentChannelsService', () => {
       }),
     ]);
     expect(posts).toEqual([
-      { channelId: 'CH-A1', authorId: 'u-teacher', body: assignmentQuestionsPost('Fracciones'), pinned: true },
+      { channelId: 'CH-A1', authorId: 'u-teacher', body: assignmentQuestionsPost('Fracciones', 'es'), pinned: true },
     ]);
-    expect(assignmentQuestionsPost('Fracciones')).toBe(
+    expect(assignmentQuestionsPost('Fracciones', 'es')).toBe(
       'Preguntas sobre «Fracciones». Pregunten aquí; todos ven las respuestas.',
     );
+  });
+
+  it.each([
+    ['es', 'Preguntas sobre «Fracciones». Pregunten aquí; todos ven las respuestas.'],
+    ['en', 'Questions about “Fracciones”. Ask here; everyone can see the answers.'],
+  ])("writes the opening post in the organization's default language, %s @BR-LOC-001.4", async (language, body) => {
+    const { service, posts } = setup({ language });
+    await service.ensureFor('A1');
+    expect(posts).toEqual([expect.objectContaining({ body })]);
   });
 
   it('is idempotent: an assignment keeps its one channel @BR-COM-003.10', async () => {

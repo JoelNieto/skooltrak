@@ -1,6 +1,7 @@
 import { ACCESS_ERRORS } from './access';
 import { AUTH_ERRORS } from './auth';
 import { COMMON_ERRORS } from './common';
+import { COMMUNICATION_ERRORS } from './communication';
 import { FAMILY_ERRORS } from './family';
 import { ONBOARDING_ERRORS } from './onboarding';
 import type { ErrorNamespace } from './types';
@@ -16,6 +17,7 @@ export const ERROR_CATALOG = {
   access: ACCESS_ERRORS,
   auth: AUTH_ERRORS,
   common: COMMON_ERRORS,
+  communication: COMMUNICATION_ERRORS,
   family: FAMILY_ERRORS,
   onboarding: ONBOARDING_ERRORS,
   users: USER_ERRORS,

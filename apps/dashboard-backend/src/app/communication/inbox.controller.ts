@@ -1,4 +1,5 @@
 import { AuthenticatedRequest, BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
+import { apiError } from '@/auth/errors';
 import {
   BadRequestException,
   Body,
@@ -14,15 +15,7 @@ import {
 } from '@nestjs/common';
 import { INBOX_FILTERS, InboxFilterKey } from '@/shared';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
-import {
-  AddInboxHandlerInput,
-  AssignInboxInput,
-  CreateInboxCategoryInput,
-  InviteStaffInput,
-  SendDirectMessageInput,
-  UpdateInboxCategoryInput,
-  UpdateInboxConversationInput,
-} from './dto/communication.input';
+import { AddInboxHandlerInput, AssignInboxInput, CreateInboxCategoryInput, InviteStaffInput, SendDirectMessageInput, UpdateInboxCategoryInput, UpdateInboxConversationInput } from './dto/communication.input';
 import { InboxCategoriesService } from './inbox-categories.service';
 import { InboxService } from './inbox.service';
 
@@ -67,7 +60,7 @@ export class InboxController {
   @ApiQuery({ name: 'schoolId', required: true })
   @ApiOperation({ summary: 'Categories of a school the caller handles (FR-COM-004.9, .12)' })
   categoryOptions(@Req() req: AuthenticatedRequest, @Query('schoolId') schoolId: string) {
-    if (!schoolId) throw new BadRequestException('Indica la escuela');
+    if (!schoolId) throw new BadRequestException(apiError('communication.schoolRequired'));
     return this.inbox.categoryOptions(req.user, schoolId);
   }
 
@@ -112,7 +105,7 @@ export class InboxController {
   @ApiQuery({ name: 'schoolId', required: true })
   @ApiOperation({ summary: 'Handlers of a school the caller handles, to assign to (FR-COM-004.10)' })
   assignees(@Req() req: AuthenticatedRequest, @Query('schoolId') schoolId: string) {
-    if (!schoolId) throw new BadRequestException('Indica la escuela');
+    if (!schoolId) throw new BadRequestException(apiError('communication.schoolRequired'));
     return this.inbox.assignees(req.user, schoolId);
   }
 

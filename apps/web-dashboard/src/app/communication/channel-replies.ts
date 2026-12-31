@@ -3,9 +3,12 @@ import { ChannelReceipt, ChannelReplyThread, ChannelReplyVisibilityKey } from '@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, output, resource, signal } from '@angular/core';
 import Auth from '../auth/auth';
+import { shownError, ShownError } from '../core/api-error-message';
 import { I18n } from '../core/i18n/i18n';
-import { errorMessage } from './channel-form';
+import { loadErrorText } from '../core/load-error-text';
+import { actionError } from './action-error';
 import { CommunicationApi } from './communication-api';
+import { CHANNELS_TEXTS } from './i18n/channels.texts';
 
 /**
  * COM-003 FR .10 / BR .5: a post's replies. PUBLIC channels show one list; PRIVATE channels show the
@@ -14,13 +17,18 @@ import { CommunicationApi } from './communication-api';
 @Component({
   selector: 'app-channel-replies',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppDatePipe, MessageBubble, Composer, Spinner],
+  imports: [AppDatePipe, MessageBubble, Composer, Spinner, Button],
   template: `
     @if (threads.isLoading() && !threads.hasValue()) {
       <div class="flex justify-center py-4"><span uiSpinner size="sm"></span></div>
+    } @else if (threads.error()) {
+      <div class="flex flex-wrap items-center gap-2">
+        <p class="text-sm text-error" role="alert">{{ threadsError() }}</p>
+        <button uiButton variant="ghost" size="sm" type="button" (click)="threads.reload()">{{ t('retry') }}</button>
+      </div>
     } @else {
       @if (visibility() === 'PRIVATE' && manager()) {
-        <p class="text-xs text-ink-muted mb-2">Respuestas privadas: cada miembro solo ve su conversación contigo.</p>
+        <p class="text-xs text-ink-muted mb-2">{{ t('replies.privateNote') }}</p>
       }
       @for (thread of visibleThreads(); track thread.member?.id ?? 'public') {
         <div class="rounded-lg border border-line bg-surface-0 mb-3" [id]="'thread-' + (thread.member?.id ?? 'public')">
@@ -32,25 +40,25 @@ import { CommunicationApi } from './communication-api';
               <lib-message-bubble
                 [body]="r.body"
                 [mentions]="r.mentions"
-                [senderName]="(r.author?.name ?? '—') + (r.fromManager ? ' · Administrador del canal' : '')"
+                [senderName]="r.fromManager ? t('replies.fromManager', { name: r.author?.name ?? '—' }) : (r.author?.name ?? '—')"
                 [sentAt]="r.createdAt | appDate: 'dateTime'"
                 [mine]="r.author?.id === me()"
               />
             } @empty {
-              <p class="text-sm text-ink-muted">Sin respuestas todavía.</p>
+              <p class="text-sm text-ink-muted">{{ t('replies.none') }}</p>
             }
           </div>
           @if (canReply() && (visibility() === 'PUBLIC' || !manager() || thread.member)) {
             <lib-composer
               size="reply"
               class="block"
-              [label]="manager() && thread.member ? t('communication.composer.replyTo', { name: thread.member.name }) : t('communication.composer.reply')"
-              [placeholder]="manager() && thread.member ? t('communication.composer.replyTo', { name: thread.member.name }) : t('communication.composer.reply')"
+              [label]="replyLabel(manager() ? thread.member?.name : undefined)"
+              [placeholder]="replyLabel(manager() ? thread.member?.name : undefined)"
               [audienceNote]="audienceNote(thread.member?.name)"
               [maxLength]="5000"
               [mentions]="mentions()"
               [busy]="busy()[key(thread.member?.id)] ?? false"
-              [error]="errors()[key(thread.member?.id)] ?? null"
+              [error]="errorText(key(thread.member?.id))"
               [value]="drafts()[key(thread.member?.id)] ?? ''"
               (valueChange)="setDraft(thread.member?.id, $event)"
               (submitted)="send($event.body, manager() ? thread.member?.id : undefined, thread.member?.id)"
@@ -59,7 +67,7 @@ import { CommunicationApi } from './communication-api';
         </div>
       } @empty {
         @if (!canReply()) {
-          <p class="text-sm text-ink-muted">Sin respuestas todavía.</p>
+          <p class="text-sm text-ink-muted">{{ t('replies.none') }}</p>
         }
       }
       @if (showStarter()) {
@@ -67,13 +75,13 @@ import { CommunicationApi } from './communication-api';
           <lib-composer
             size="reply"
             class="block"
-            [label]="t('communication.composer.reply')"
-            [placeholder]="t('communication.composer.reply')"
+            [label]="replyLabel(undefined)"
+            [placeholder]="replyLabel(undefined)"
             [audienceNote]="audienceNote(undefined)"
             [maxLength]="5000"
             [mentions]="mentions()"
             [busy]="busy()[key(undefined)] ?? false"
-            [error]="errors()[key(undefined)] ?? null"
+            [error]="errorText(key(undefined))"
             [value]="drafts()[key(undefined)] ?? ''"
             (valueChange)="setDraft(undefined, $event)"
             (submitted)="send($event.body)"
@@ -84,7 +92,8 @@ import { CommunicationApi } from './communication-api';
   `,
 })
 export class ChannelReplies {
-  protected readonly t = inject(I18n).t;
+  #i18n = inject(I18n);
+  protected readonly t = this.#i18n.area(CHANNELS_TEXTS);
   #api = inject(CommunicationApi);
   #auth = inject(Auth);
 
@@ -106,6 +115,12 @@ export class ChannelReplies {
     loader: ({ params }): Promise<ChannelReplyThread[]> => this.#api.replies(params.channel, params.post),
   });
 
+  protected readonly threadsError = loadErrorText(
+    () => this.threads.error(),
+    this.#i18n.language,
+    () => this.t('replies.loadError'),
+  );
+
   constructor() {
     const document = inject(DOCUMENT);
     let focused: string | null = null;
@@ -117,7 +132,7 @@ export class ChannelReplies {
     });
   }
 
-  readonly visibleThreads = computed(() => (this.threads.value() ?? []).filter((t) => t.replies.length || t.member === null));
+  readonly visibleThreads = computed(() => ((this.threads.hasValue() ? this.threads.value() : null) ?? []).filter((t) => t.replies.length || t.member === null));
 
   /** A member (or a public channel) with nothing yet: a composer to start. */
   readonly showStarter = computed(
@@ -126,7 +141,7 @@ export class ChannelReplies {
 
   /** One draft, error and busy flag per conversation (a member's id, or `public`), kept until the server saved. */
   readonly drafts = signal<Record<string, string>>({});
-  readonly errors = signal<Record<string, string | null>>({});
+  readonly errors = signal<Record<string, ShownError | null>>({});
   readonly busy = signal<Record<string, boolean>>({});
 
   key(memberId: string | undefined): string {
@@ -137,11 +152,20 @@ export class ChannelReplies {
     this.drafts.update((d) => ({ ...d, [this.key(memberId)]: value }));
   }
 
+  protected replyLabel(member: string | undefined): string {
+    return member ? this.#i18n.t('communication.composer.replyTo', { name: member }) : this.#i18n.t('communication.composer.reply');
+  }
+
+  protected errorText(key: string): string | null {
+    const error = this.errors()[key];
+    return error ? shownError(error, this.#i18n) : null;
+  }
+
   /** COM-005 FR .9: who will see the reply. `member` is the name of the conversation's member, if any. */
   audienceNote(member: string | undefined): string {
-    if (this.visibility() === 'PUBLIC') return 'Todos los miembros del canal ven tu respuesta';
-    if (this.manager() && member) return `Conversación privada con ${member} · solo la ven ${member} y los docentes del canal`;
-    return 'Tu respuesta solo la ven los docentes del canal';
+    if (this.visibility() === 'PUBLIC') return this.t('replies.publicAudience');
+    if (this.manager() && member) return this.t('replies.privateWith', { name: member });
+    return this.t('replies.privateMine');
   }
 
   /** Clears the draft only once the server saved the reply; a failure keeps it and shows the error in the box. */
@@ -149,13 +173,14 @@ export class ChannelReplies {
     const key = this.key(memberId);
     this.busy.update((b) => ({ ...b, [key]: true }));
     this.errors.update((e) => ({ ...e, [key]: null }));
+    const language = this.#i18n.language();
     try {
       await this.#api.reply(this.channelId(), this.postId(), body, threadUserId);
       this.setDraft(memberId, '');
       this.threads.reload();
       this.changed.emit();
     } catch (e) {
-      this.errors.update((all) => ({ ...all, [key]: errorMessage(e) }));
+      this.errors.update((all) => ({ ...all, [key]: actionError(e, language) }));
     } finally {
       this.busy.update((b) => ({ ...b, [key]: false }));
     }
@@ -171,25 +196,28 @@ export class ChannelReplies {
     @if (receipts.isLoading() && !receipts.hasValue()) {
       <div class="flex justify-center py-4"><span uiSpinner size="sm"></span></div>
     } @else if (receipts.error()) {
-      <p class="text-sm text-error">No se pudo cargar el detalle.</p>
+      <div class="flex flex-wrap items-center gap-2">
+        <p class="text-sm text-error" role="alert">{{ receiptsError() }}</p>
+        <button uiButton variant="ghost" size="sm" type="button" (click)="receipts.reload()">{{ t('retry') }}</button>
+      </div>
     } @else {
       <div class="flex flex-wrap items-center gap-2 mb-2">
         <button uiButton size="sm" type="button" [variant]="pendingOnly() ? 'secondary' : 'primary'" (click)="pendingOnly.set(false)">
-          Todos ({{ all().length }})
+          {{ t('receipts.all', { count: all().length }) }}
         </button>
         <button uiButton size="sm" type="button" [variant]="pendingOnly() ? 'primary' : 'secondary'" (click)="pendingOnly.set(true)">
-          {{ requiresConfirmation() ? 'Sin confirmar' : 'Sin leer' }} ({{ pending().length }})
+          {{ t(requiresConfirmation() ? 'receipts.notConfirmed' : 'receipts.notRead', { count: pending().length }) }}
         </button>
       </div>
       <div class="overflow-x-auto">
         <table uiTable>
-          <caption class="sr-only">Lecturas de la publicación</caption>
+          <caption class="sr-only">{{ t('receipts.caption') }}</caption>
           <thead>
             <tr>
-              <th scope="col">Nombre</th>
-              <th scope="col">Leído</th>
+              <th scope="col">{{ t('receipts.name') }}</th>
+              <th scope="col">{{ t('receipt.read') }}</th>
               @if (requiresConfirmation()) {
-                <th scope="col">Confirmado</th>
+                <th scope="col">{{ t('receipt.confirmed') }}</th>
               }
             </tr>
           </thead>
@@ -199,7 +227,7 @@ export class ChannelReplies {
                 <td>
                   <span class="text-ink-strong">{{ r.user.name }}</span>
                   <span class="block text-xs text-ink-muted">
-                    {{ r.kind === 'STUDENT' ? 'Estudiante' : 'Acudiente' + (r.students.length ? ' de ' + r.students.join(', ') : '') }}
+                    {{ personLine(r) }}
                   </span>
                 </td>
                 <td>{{ r.readAt ? (r.readAt | appDate: 'dateTime') : '—' }}</td>
@@ -208,7 +236,7 @@ export class ChannelReplies {
                 }
               </tr>
             } @empty {
-              <tr><td class="text-ink-muted" colspan="3">Nadie en esta lista.</td></tr>
+              <tr><td class="text-ink-muted" colspan="3">{{ t('receipts.empty') }}</td></tr>
             }
           </tbody>
         </table>
@@ -218,6 +246,8 @@ export class ChannelReplies {
 })
 export class ChannelReceipts {
   #api = inject(CommunicationApi);
+  #i18n = inject(I18n);
+  protected readonly t = this.#i18n.area(CHANNELS_TEXTS);
 
   readonly channelId = input.required<string>();
   readonly postId = input.required<string>();
@@ -232,9 +262,20 @@ export class ChannelReceipts {
     loader: ({ params }): Promise<ChannelReceipt[]> => this.#api.receipts(params.channel, params.post),
   });
 
+  protected readonly receiptsError = loadErrorText(
+    () => this.receipts.error(),
+    this.#i18n.language,
+    () => this.t('receipts.loadError'),
+  );
+
   readonly all = computed(() => this.receipts.value() ?? []);
   readonly pending = computed(() =>
     this.all().filter((r) => (this.requiresConfirmation() ? !r.confirmedAt : !r.readAt)),
   );
   readonly rows = computed(() => (this.pendingOnly() ? this.pending() : this.all()));
+
+  protected personLine(r: ChannelReceipt): string {
+    if (r.kind === 'STUDENT') return this.t('person.student');
+    return r.students.length ? this.t('person.parentOf', { children: r.students.join(', ') }) : this.t('person.parent');
+  }
 }

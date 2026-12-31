@@ -1,17 +1,18 @@
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 
-import { clipLabel, guardianLabel, LABEL_MAX, pairKey, teacherLabel, teacherLabels } from './direct-labels';
+import { SCHOOL_STAFF } from '@/shared';
+import { clipLabel, guardianLabel, LABEL_MAX, pairKey, schoolStaffPerson, teacherLabel, teacherLabels } from './direct-labels';
 
 describe('direct labels (COM-006 BR .5)', () => {
   it('puts the homeroom first, then the courses @BR-COM-006.5', () => {
-    expect(teacherLabel('6.° A', ['Ciencias', 'Matemáticas'])).toBe('Consejero/a de 6.° A, Ciencias, Matemáticas');
-    expect(teacherLabel(null, ['Ciencias'])).toBe('Ciencias');
-    expect(teacherLabel('6.° A', [])).toBe('Consejero/a de 6.° A');
-    expect(teacherLabel(null, [])).toBeNull();
+    expect(teacherLabel('6.° A', ['Ciencias', 'Matemáticas'], 'es')).toBe('Consejero/a de 6.° A, Ciencias, Matemáticas');
+    expect(teacherLabel(null, ['Ciencias'], 'es')).toBe('Ciencias');
+    expect(teacherLabel('6.° A', [], 'es')).toBe('Consejero/a de 6.° A');
+    expect(teacherLabel(null, [], 'es')).toBeNull();
   });
 
   it('cuts to 80 characters with an ellipsis @BR-COM-006.5', () => {
-    const long = teacherLabel('6.° A', ['Matemáticas aplicadas', 'Ciencias naturales y ambiente', 'Educación física y salud', 'Artes plásticas']) as string;
+    const long = teacherLabel('6.° A', ['Matemáticas aplicadas', 'Ciencias naturales y ambiente', 'Educación física y salud', 'Artes plásticas'], 'es') as string;
     expect(long).toHaveLength(LABEL_MAX);
     expect(long.endsWith('…')).toBe(true);
     expect(clipLabel('x'.repeat(80))).toHaveLength(80);
@@ -19,11 +20,20 @@ describe('direct labels (COM-006 BR .5)', () => {
   });
 
   it('names the guardian by their school, cutting a long school name @BR-COM-006.5', () => {
-    expect(guardianLabel('Colegio San José')).toBe('Acudiente · Colegio San José');
-    expect(guardianLabel(null)).toBe('Acudiente');
-    const label = guardianLabel('Instituto '.repeat(12));
+    expect(guardianLabel('Colegio San José', 'es')).toBe('Acudiente · Colegio San José');
+    expect(guardianLabel(null, 'es')).toBe('Acudiente');
+    const label = guardianLabel('Instituto '.repeat(12), 'es');
     expect(label.startsWith('Acudiente · Instituto')).toBe(true);
     expect(label).toHaveLength(LABEL_MAX);
+  });
+
+  it('writes its own words in English and leaves the entered names as written @BR-LOC-001.8', () => {
+    expect(teacherLabel('6.° A', ['Ciencias'], 'en')).toBe('Homeroom teacher of 6.° A, Ciencias');
+    expect(teacherLabel(null, ['Ciencias'], 'en')).toBe('Ciencias');
+    expect(guardianLabel('Colegio San José', 'en')).toBe('Guardian · Colegio San José');
+    expect(guardianLabel(null, 'en')).toBe('Guardian');
+    expect(schoolStaffPerson('en')).toEqual({ ...SCHOOL_STAFF, name: 'School staff' });
+    expect(schoolStaffPerson('es')).toEqual(SCHOOL_STAFF);
   });
 
   describe('teacherLabels', () => {
@@ -61,7 +71,7 @@ describe('direct labels (COM-006 BR .5)', () => {
         pair('u-t2', 'st-1'),
         pair('u-unknown', 'st-1'),
       ];
-      const labels = await teacherLabels(prisma as never, pairs);
+      const labels = await teacherLabels(prisma as never, pairs, 'es');
       expect(labels.get(pairKey(pairs[0]))).toBe('Consejero/a de 6.° A, Ciencias, Matemáticas');
       expect(labels.get(pairKey(pairs[1]))).toBe('Ciencias');
       expect(labels.get(pairKey(pairs[2]))).toBe('Inglés');
@@ -73,13 +83,13 @@ describe('direct labels (COM-006 BR .5)', () => {
 
     it('does not filter by acceptsParentMessages @BR-COM-006.5', async () => {
       const prisma = setup();
-      await teacherLabels(prisma as never, [pair('u-t1', 'st-1')]);
+      await teacherLabels(prisma as never, [pair('u-t1', 'st-1')], 'es');
       expect(JSON.stringify(prisma.teacher.findMany.mock.calls[0])).not.toContain('acceptsParentMessages');
     });
 
     it('asks nothing for no pairs', async () => {
       const prisma = setup();
-      await teacherLabels(prisma as never, []);
+      await teacherLabels(prisma as never, [], 'es');
       expect(prisma.teacher.findMany).not.toHaveBeenCalled();
     });
   });

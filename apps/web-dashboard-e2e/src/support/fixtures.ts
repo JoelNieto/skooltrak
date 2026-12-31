@@ -410,4 +410,27 @@ export const data = {
     guardian: { email: 'messages.guardian.e2e@skooltrak.test', firstName: 'Grace', lastName: 'Parent', role: 'PARENT' },
     student: { email: 'messages.student.e2e@skooltrak.test', firstName: 'Sam', lastName: 'Parent', role: 'STUDENT' },
   },
+  /**
+   * LOC-001-S13: only `finance/finances-english.after.spec.ts` uses these, in an organization of their own whose
+   * default language is English. The guardian and the finance administrator both read English. Charge descriptions,
+   * the note, the void reason and the reference are what people wrote, so they stay as written.
+   */
+  englishFinances: {
+    organization: 'Organización Finanzas E2E',
+    school: 'Colegio Finanzas E2E',
+    admin: { email: 'finance.admin.english.e2e@skooltrak.test', firstName: 'Adele', lastName: 'Treasurer', role: 'ORG_ADMIN' },
+    guardian: { email: 'finance.guardian.english.e2e@skooltrak.test', firstName: 'Grace', lastName: 'Payer', role: 'PARENT' },
+    student: { firstName: 'Nico', lastName: 'Payer' },
+    charges: {
+      pending: { description: 'Mensualidad — marzo E2E', amount: 100, inDays: 20 },
+      overdue: { description: 'Matrícula atrasada E2E', amount: 150, inDays: -15 },
+      partial: { description: 'Uniforme deportivo E2E', amount: 80, inDays: 25 },
+      paid: { description: 'Laboratorio anual E2E', amount: 60, inDays: -40 },
+    },
+    /** R-000001, at the front desk: part of `partial`. */
+    offline: { amount: 30, reference: 'ACH-E2E-0001', note: 'Entregado en ventanilla' },
+    /** R-000003, by card against `pending`, then voided by the administrator. */
+    voidReason: 'Cobro duplicado',
+    refundRef: 'mock_refund_e2e_0001',
+  },
 } as const;

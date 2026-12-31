@@ -1,5 +1,5 @@
 import { NgClass } from '@angular/common';
-import { Component, ElementRef, input, output, viewChild, ViewContainerRef, inject } from '@angular/core';
+import { Component, computed, ElementRef, input, output, viewChild, ViewContainerRef, inject } from '@angular/core';
 import { Button } from './button';
 import { Icon } from './icon';
 import { UI_TEXT } from '../i18n/ui-i18n';
@@ -22,7 +22,7 @@ import { UI_TEXT } from '../i18n/ui-i18n';
       }"
     >
       <header class="flex shrink-0 items-start gap-4 px-6 pt-6 pb-4">
-        <h3 class="min-w-0 flex-1 text-lg font-bold">{{ title() }}</h3>
+        <h3 class="min-w-0 flex-1 text-lg font-bold">{{ titleText() }}</h3>
         @if (showCloseButton()) {
           <form method="dialog" class="-mt-1 -mr-2 shrink-0">
             <button uiButton variant="ghost" size="sm" iconOnly [attr.aria-label]="t('common.close')">
@@ -41,7 +41,12 @@ import { UI_TEXT } from '../i18n/ui-i18n';
 })
 export class Modal {
   protected readonly t = inject(UI_TEXT);
-  public title = input<string>();
+  /** A function (a signal, say) is read again when what it reads changes, as on a language switch. */
+  public title = input<string | (() => string)>();
+  protected readonly titleText = computed(() => {
+    const title = this.title();
+    return typeof title === 'function' ? title() : title;
+  });
   public size = input<'small' | 'medium' | 'large' | 'full'>();
   public showCloseButton = input<boolean>();
   dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');

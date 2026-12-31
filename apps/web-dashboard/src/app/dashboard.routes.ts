@@ -14,6 +14,7 @@ import {
 import { forgetInvitationLanguage, invitationLinkLanguage } from './core/invitation-language';
 import { withTexts } from './core/i18n/with-texts';
 import { languageGuard } from './core/language.guard';
+import { TranslationKey } from './core/i18n/i18n';
 import { translatedTitle } from './core/title.strategy';
 import { STORE_ROUTES } from './store/store.routes';
 import { manageStoreGuard } from './store/guards/manage-store.guard';
@@ -35,6 +36,7 @@ const channelsTexts = () => import('./communication/i18n/channels.texts').then((
 const directTexts = () => import('./communication/i18n/direct.texts').then((m) => m.DIRECT_TEXTS);
 const inboxTexts = () => import('./communication/i18n/inbox.texts').then((m) => m.INBOX_TEXTS);
 const noticesTexts = () => import('./communication/i18n/notices.texts').then((m) => m.NOTICES_TEXTS);
+const financeTexts = () => import('./finance/i18n/finance.texts').then((m) => m.FINANCE_TEXTS);
 
 export const DASHBOARD_ROUTES: Route[] = [
   {
@@ -271,7 +273,12 @@ export const DASHBOARD_ROUTES: Route[] = [
           { path: 'accounts', loadComponent: () => import('./finance/admin/accounts-page') },
           { path: 'accounts/:id', loadComponent: () => import('./finance/admin/account-page') },
           { path: 'payments', loadComponent: () => import('./finance/admin/payments-page') },
-          { path: 'payments/:id', loadComponent: () => import('./finance/receipt-view') },
+          {
+            path: 'payments/:id',
+            loadComponent: () => import('./finance/receipt-view'),
+            data: translatedTitle('financeTitles.receipt'),
+            ...withTexts(financeTexts),
+          },
           {
             path: 'catalog',
             canActivate: [permissionGuard('MANAGE_FINANCIALS')],
@@ -563,17 +570,26 @@ export const DASHBOARD_ROUTES: Route[] = [
         path: 'parent/finances',
         canActivate: [permissionGuard('VIEW_FINANCIALS')],
         loadComponent: () => import('./parent/parent-finances'),
+        data: translatedTitle('nav.accountStatement'),
+        ...withTexts(financeTexts),
       },
       {
         path: 'parent/finances/pay',
         canActivate: [permissionGuard('PAY_FINANCIALS')],
         loadComponent: () => import('./parent/parent-pay'),
+        data: translatedTitle('financeTitles.pay'),
+        ...withTexts(financeTexts),
       },
       {
         path: 'parent/finances/receipts/:id',
         canActivate: [permissionGuard('VIEW_FINANCIALS')],
         loadComponent: () => import('./finance/receipt-view'),
-        data: { backLink: '/parent/finances', backLabel: 'Estado de cuenta' },
+        data: {
+          ...translatedTitle('financeTitles.receipt'),
+          backLink: '/parent/finances',
+          backLabel: 'nav.accountStatement' satisfies TranslationKey,
+        },
+        ...withTexts(financeTexts),
       },
       {
         path: 'profile',

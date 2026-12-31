@@ -3,6 +3,7 @@ import { AUTH_ERRORS } from './auth';
 import { COMMON_ERRORS } from './common';
 import { COMMUNICATION_ERRORS } from './communication';
 import { FAMILY_ERRORS } from './family';
+import { FINANCE_ERRORS } from './finance';
 import { ONBOARDING_ERRORS } from './onboarding';
 import type { ErrorNamespace } from './types';
 import { USER_ERRORS } from './users';
@@ -19,6 +20,7 @@ export const ERROR_CATALOG = {
   common: COMMON_ERRORS,
   communication: COMMUNICATION_ERRORS,
   family: FAMILY_ERRORS,
+  finance: FINANCE_ERRORS,
   onboarding: ONBOARDING_ERRORS,
   users: USER_ERRORS,
   validation: VALIDATION_ERRORS,

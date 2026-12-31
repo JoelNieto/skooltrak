@@ -21,7 +21,9 @@ export class FinanceRefresh {
   selector: 'app-finance-shell',
   imports: [PageHeader, RouterLink, RouterLinkActive, RouterOutlet],
   template: `
+    <!-- Not printed: a receipt is printed from inside this shell, in its reader's language (LOC-001-S13). -->
     <lib-page-header
+      class="print:hidden"
       [breadcrumbs]="[{ label: 'Inicio', link: '/' }, { label: 'Finanzas' }]"
       title="Finanzas"
       subtitle="Cobros y cuentas familiares del colegio."
@@ -29,7 +31,7 @@ export class FinanceRefresh {
       actionIcon="plus"
       (action)="newCharge()"
     />
-    <nav class="flex flex-wrap gap-1 border-b border-line mb-6" aria-label="Secciones de finanzas">
+    <nav class="flex flex-wrap gap-1 border-b border-line mb-6 print:hidden" aria-label="Secciones de finanzas">
       @for (tab of tabs(); track tab.link) {
         <a
           [routerLink]="tab.link"

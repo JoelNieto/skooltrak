@@ -1,4 +1,5 @@
-import { AuthUserContext } from '@/auth';
+import { AuthUserContext, Language } from '@/auth';
+import { apiError, errorText, requestLanguage } from '@/auth/errors';
 import { PaymentMethod, PaymentStatus, Prisma } from '@generated/prisma';
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { CLOCK, Clock, schoolLocalTime } from '../home/home-time';
@@ -7,13 +8,20 @@ import { fromCents, outstandingCents } from './charge-status';
 import { CheckoutError, planCheckout } from './checkout-plan';
 import { CheckoutInput } from './dto/checkout.input';
 import { CheckoutResult } from './entities/payments.entity';
-import { ACCOUNT_DENIED } from './finance-access';
-import { PAYMENT_PROVIDER, PaymentProvider } from './payment-provider';
+import { CARD_DECLINED, INSUFFICIENT_FUNDS, PAYMENT_PROVIDER, PaymentProvider } from './payment-provider';
 import { PaymentsService } from './payments.service';
 import { syncStoreOrderPayment } from './store-charges';
 
-export const CARD_EXPIRED = 'La tarjeta está vencida';
-export const IDEMPOTENCY_KEY_TAKEN = 'Este intento de pago ya fue usado';
+/**
+ * A stored decline reason in the reader's language. `payments.note` keeps the provider's Spanish text; one
+ * the provider's constants don't name is shown as stored.
+ */
+function declineText(note: string | null, language: Language): string {
+  if (note === null) return errorText('finance.paymentDeclined', undefined, language);
+  if (note === CARD_DECLINED) return errorText('finance.cardDeclined', undefined, language);
+  if (note === INSUFFICIENT_FUNDS) return errorText('finance.insufficientFunds', undefined, language);
+  return note;
+}
 
 const isUniqueViolation = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002';
 
@@ -36,9 +44,9 @@ export class CheckoutService {
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
-  async checkout(user: AuthUserContext | undefined, input: CheckoutInput): Promise<CheckoutResult> {
+  async checkout(user: AuthUserContext | undefined, input: CheckoutInput, acceptLanguage?: string): Promise<CheckoutResult> {
     const userId = user?.userId;
-    if (!userId) throw new ForbiddenException(ACCOUNT_DENIED);
+    if (!userId) throw new ForbiddenException(apiError('finance.accountDenied'));
 
     const account = await this.prisma.familyAccount.findUnique({
       where: { id: input.accountId },
@@ -50,18 +58,18 @@ export class CheckoutService {
         students: { select: { student: { select: { parents: { select: { userId: true } } } } } },
       },
     });
-    if (!account) throw new NotFoundException('Cuenta no encontrada');
+    if (!account) throw new NotFoundException(apiError('finance.accountNotFound'));
     // Only the account's guardians pay it, whatever their permissions (BR-FIN-001.11).
     if (!account.students.some((l) => l.student.parents.some((p) => p.userId === userId))) {
-      throw new ForbiddenException(ACCOUNT_DENIED);
+      throw new ForbiddenException(apiError('finance.accountDenied'));
     }
 
-    const previous = await this.outcomeOf(user, input.idempotencyKey);
+    const previous = await this.outcomeOf(user, input.idempotencyKey, acceptLanguage);
     if (previous) return previous;
 
     const today = schoolLocalTime(this.clock.now(), account.school.timezone).date;
     const expiry = `${input.card.expYear}-${String(input.card.expMonth).padStart(2, '0')}`;
-    if (expiry < today.slice(0, 7)) throw new BadRequestException(CARD_EXPIRED);
+    if (expiry < today.slice(0, 7)) throw new BadRequestException(apiError('finance.cardExpired'));
 
     const lines = input.lines.map((l) => ({ chargeId: l.chargeId, amount: Math.round(l.amount * 100) }));
     const { schoolId } = account;
@@ -107,9 +115,9 @@ export class CheckoutService {
           );
         } catch (e) {
           if (!(e instanceof CheckoutError)) throw e;
-          if (e.kind === 'forbidden') throw new ForbiddenException(e.message);
-          if (e.kind === 'conflict') throw new ConflictException(e.message);
-          throw new BadRequestException(e.message);
+          if (e.kind === 'forbidden') throw new ForbiddenException(apiError(e.key));
+          if (e.kind === 'conflict') throw new ConflictException(apiError(e.key));
+          throw new BadRequestException(apiError(e.key));
         }
 
         const result = await this.provider.charge({ amount: total, card: input.card, idempotencyKey: input.idempotencyKey });
@@ -157,25 +165,36 @@ export class CheckoutService {
     } catch (e) {
       // A concurrent retry with the same key: the first attempt has committed by now.
       if (isUniqueViolation(e)) {
-        const first = await this.outcomeOf(user, input.idempotencyKey);
+        const first = await this.outcomeOf(user, input.idempotencyKey, acceptLanguage);
         if (first) return first;
       }
       throw e;
     }
-    return this.outcomeOfPayment(user, paymentId);
+    return this.outcomeOfPayment(user, paymentId, acceptLanguage);
   }
 
   /** The result of an earlier attempt with this key, or null when there was none. */
-  private async outcomeOf(user: AuthUserContext | undefined, idempotencyKey: string): Promise<CheckoutResult | null> {
+  private async outcomeOf(
+    user: AuthUserContext | undefined,
+    idempotencyKey: string,
+    acceptLanguage: string | undefined,
+  ): Promise<CheckoutResult | null> {
     const existing = await this.prisma.payment.findUnique({ where: { idempotencyKey }, select: { id: true, payerUserId: true } });
     if (!existing) return null;
-    if (existing.payerUserId !== user?.userId) throw new ConflictException(IDEMPOTENCY_KEY_TAKEN);
-    return this.outcomeOfPayment(user, existing.id);
+    if (existing.payerUserId !== user?.userId) throw new ConflictException(apiError('finance.attemptUsed'));
+    return this.outcomeOfPayment(user, existing.id, acceptLanguage);
   }
 
-  private async outcomeOfPayment(user: AuthUserContext | undefined, paymentId: string): Promise<CheckoutResult> {
+  private async outcomeOfPayment(
+    user: AuthUserContext | undefined,
+    paymentId: string,
+    acceptLanguage: string | undefined,
+  ): Promise<CheckoutResult> {
     const payment = await this.prisma.payment.findUniqueOrThrow({ where: { id: paymentId }, select: { status: true, note: true } });
-    if (payment.status === PaymentStatus.FAILED) return { status: 'DECLINED', message: payment.note ?? 'Pago rechazado' };
-    return { status: 'COMPLETED', receipt: await this.payments.receipt(user, paymentId) };
+    if (payment.status === PaymentStatus.FAILED) {
+      const language = await requestLanguage({ headers: { 'accept-language': acceptLanguage }, user }, () => this.prisma);
+      return { status: 'DECLINED', message: declineText(payment.note, language) };
+    }
+    return { status: 'COMPLETED', receipt: await this.payments.receipt(user, paymentId, acceptLanguage) };
   }
 }

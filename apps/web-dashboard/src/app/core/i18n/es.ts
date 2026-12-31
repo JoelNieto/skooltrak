@@ -414,6 +414,10 @@ export const es = {
     markReadFailed: 'No se pudo marcar la notificación como leída',
     markAllReadFailed: 'No se pudieron marcar las notificaciones como leídas',
   },
+  financeTitles: {
+    pay: 'Pagar',
+    receipt: 'Recibo',
+  },
   communication: {
     titles: {
       channels: 'Canales',

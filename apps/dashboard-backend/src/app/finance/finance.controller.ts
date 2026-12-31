@@ -1,8 +1,9 @@
 import { AuthenticatedRequest, BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
 import { createValidationPipe } from '@/auth/errors';
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Patch, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { PaymentMethod } from '@generated/prisma';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { PrismaService } from '../prisma.service';
 import { AccountsService } from './accounts.service';
 import { ChargesService } from './charges.service';
@@ -26,6 +27,15 @@ import { FeesService } from './fees.service';
 import { GenerationService } from './generation.service';
 import { PaymentsService } from './payments.service';
 import { CheckoutService } from './checkout.service';
+
+/**
+ * BR-LOC-001.11: these answers carry names or reasons in the request's language. Appended, so CORS's
+ * `Vary: Origin` stays.
+ */
+function byLanguage(req: AuthenticatedRequest, res: Response): string | undefined {
+  res.vary('Accept-Language');
+  return req.headers['accept-language'];
+}
 
 /**
  * Family accounts and charges (FIN-001). Staff routes are scoped to a school of the caller's
@@ -57,6 +67,7 @@ export class FinanceController {
   @ApiQuery({ name: 'orderDirection', required: false, enum: ['asc', 'desc'] })
   async listAccounts(
     @Req() req: AuthenticatedRequest,
+    @Res({ passthrough: true }) res: Response,
     @Query('schoolId') schoolId: string,
     @Query('q') q?: string,
     @Query('overdue') overdue?: string,
@@ -69,28 +80,33 @@ export class FinanceController {
   ): Promise<FinanceAccountList> {
     await assertFinanceStaffOfSchool(this.prisma, req.user, schoolId);
     const size = pageSize ?? take;
-    return this.accounts.list(schoolId, {
-      q: search ?? q,
-      overdue: overdue === 'true',
-      page: page ? Number(page) || 1 : 1,
-      take: size ? Number(size) || undefined : undefined,
-      orderBy,
-      orderDirection: orderDirection === 'desc' || orderDirection === 'asc' ? orderDirection : undefined,
-    });
+    return this.accounts.list(
+      schoolId,
+      {
+        q: search ?? q,
+        overdue: overdue === 'true',
+        page: page ? Number(page) || 1 : 1,
+        take: size ? Number(size) || undefined : undefined,
+        orderBy,
+        orderDirection: orderDirection === 'desc' || orderDirection === 'asc' ? orderDirection : undefined,
+      },
+      req.user,
+      byLanguage(req, res),
+    );
   }
 
   @Get('accounts/:id')
   @RequirePermissions(Perm.VIEW_FINANCIALS)
   @ApiOperation({ summary: 'Family account with its charges (FR-FIN-001.3, .12)' })
-  account(@Req() req: AuthenticatedRequest, @Param('id') id: string): Promise<FinanceAccountDetail> {
-    return this.accounts.detail(req.user, id);
+  account(@Req() req: AuthenticatedRequest, @Res({ passthrough: true }) res: Response, @Param('id') id: string): Promise<FinanceAccountDetail> {
+    return this.accounts.detail(req.user, id, byLanguage(req, res));
   }
 
   @Get('me/accounts')
   @RequirePermissions(Perm.VIEW_FINANCIALS)
   @ApiOperation({ summary: "The caller's family accounts, one per school of a linked child (FR-FIN-001.12)" })
-  myAccounts(@Req() req: AuthenticatedRequest): Promise<FinanceAccountDetail[]> {
-    return this.accounts.mine(req.user);
+  myAccounts(@Req() req: AuthenticatedRequest, @Res({ passthrough: true }) res: Response): Promise<FinanceAccountDetail[]> {
+    return this.accounts.mine(req.user, byLanguage(req, res));
   }
 
   @Post('charges')
@@ -215,10 +231,14 @@ export class FinanceController {
   @Post('payments')
   @RequirePermissions(Perm.MANAGE_FINANCIALS)
   @ApiOperation({ summary: 'Register a transfer/ACH or Yappy payment on a family account (FR-FIN-001.14)' })
-  async registerPayment(@Req() req: AuthenticatedRequest, @Body() input: RegisterPaymentInput): Promise<PaymentReceipt> {
+  async registerPayment(
+    @Req() req: AuthenticatedRequest,
+    @Res({ passthrough: true }) res: Response,
+    @Body() input: RegisterPaymentInput,
+  ): Promise<PaymentReceipt> {
     const schoolId = await this.payments.accountSchool(input.accountId);
     const organizationId = await assertFinanceStaffOfSchool(this.prisma, req.user, schoolId, true);
-    return this.payments.register(req.user, organizationId, input);
+    return this.payments.register(req.user, organizationId, input, byLanguage(req, res));
   }
 
   @Get('payments')
@@ -233,6 +253,7 @@ export class FinanceController {
   @ApiQuery({ name: 'orderDirection', required: false, enum: ['asc', 'desc'] })
   async listPayments(
     @Req() req: AuthenticatedRequest,
+    @Res({ passthrough: true }) res: Response,
     @Query('schoolId') schoolId: string,
     @Query('method') method?: string,
     @Query('from') from?: string,
@@ -245,31 +266,41 @@ export class FinanceController {
   ): Promise<FinancePaymentList> {
     await assertFinanceStaffOfSchool(this.prisma, req.user, schoolId);
     const size = pageSize ?? take;
-    return this.payments.list(schoolId, {
-      method: method && method in PaymentMethod ? (method as PaymentMethod) : undefined,
-      from,
-      to,
-      page: page ? Number(page) || 1 : 1,
-      take: size ? Number(size) || undefined : undefined,
-      orderBy,
-      orderDirection: orderDirection === 'desc' || orderDirection === 'asc' ? orderDirection : undefined,
-    });
+    return this.payments.list(
+      schoolId,
+      {
+        method: method && method in PaymentMethod ? (method as PaymentMethod) : undefined,
+        from,
+        to,
+        page: page ? Number(page) || 1 : 1,
+        take: size ? Number(size) || undefined : undefined,
+        orderBy,
+        orderDirection: orderDirection === 'desc' || orderDirection === 'asc' ? orderDirection : undefined,
+      },
+      req.user,
+      byLanguage(req, res),
+    );
   }
 
   @Post('payments/:id/void')
   @HttpCode(200)
   @RequirePermissions(Perm.MANAGE_FINANCIALS)
   @ApiOperation({ summary: 'Void a completed payment with a reason; its charges owe again (FR-FIN-001.16)' })
-  async voidPayment(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() input: ReasonInput): Promise<PaymentReceipt> {
+  async voidPayment(
+    @Req() req: AuthenticatedRequest,
+    @Res({ passthrough: true }) res: Response,
+    @Param('id') id: string,
+    @Body() input: ReasonInput,
+  ): Promise<PaymentReceipt> {
     const organizationId = await assertFinanceStaffOfSchool(this.prisma, req.user, await this.payments.paymentSchool(id), true);
-    return this.payments.voidPayment(req.user, organizationId, id, input.reason);
+    return this.payments.voidPayment(req.user, organizationId, id, input.reason, byLanguage(req, res));
   }
 
   @Get('payments/:id/receipt')
   @RequirePermissions(Perm.VIEW_FINANCIALS)
   @ApiOperation({ summary: "A payment's receipt: staff of the organization or guardians of the account (FR-FIN-001.15)" })
-  receipt(@Req() req: AuthenticatedRequest, @Param('id') id: string): Promise<PaymentReceipt> {
-    return this.payments.receipt(req.user, id);
+  receipt(@Req() req: AuthenticatedRequest, @Res({ passthrough: true }) res: Response, @Param('id') id: string): Promise<PaymentReceipt> {
+    return this.payments.receipt(req.user, id, byLanguage(req, res));
   }
 
   // Family checkout (FR-FIN-001.13)
@@ -280,9 +311,10 @@ export class FinanceController {
   @ApiOperation({ summary: "Pay charges of the caller's family account by card (mock provider) (FR-FIN-001.13)" })
   checkout(
     @Req() req: AuthenticatedRequest,
+    @Res({ passthrough: true }) res: Response,
     // Unknown properties are refused, so a card number or CVV can never be sent (BR-FIN-001.12).
     @Body(createValidationPipe({ whitelist: true, forbidNonWhitelisted: true })) input: CheckoutInput,
   ): Promise<CheckoutResult> {
-    return this.checkouts.checkout(req.user, input);
+    return this.checkouts.checkout(req.user, input, byLanguage(req, res));
   }
 }

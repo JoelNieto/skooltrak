@@ -1,9 +1,9 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@generated/prisma';
+import { apiError } from '@/auth/errors';
 
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 
-import { ACCOUNT_DENIED, FINANCE_DENIED } from './finance-access';
 import { CHARGE_EXCEEDED } from './payment-allocation';
 import { MockCardProvider } from './payment-provider';
 import {
@@ -200,8 +200,8 @@ describe('PaymentsService.receipt (FR-FIN-001.15)', () => {
   });
 
   it('refuses other guardians and staff of another organization', async () => {
-    await expect(setup().service.receipt(user('u-other', 'PARENT', null), 'pay-1')).rejects.toThrow(new ForbiddenException(ACCOUNT_DENIED));
-    await expect(setup().service.receipt(user('u-admin9', 'ORG_ADMIN', 'org-2'), 'pay-1')).rejects.toThrow(new ForbiddenException(FINANCE_DENIED));
+    await expect(setup().service.receipt(user('u-other', 'PARENT', null), 'pay-1')).rejects.toThrow(new ForbiddenException(apiError('finance.accountDenied')));
+    await expect(setup().service.receipt(user('u-admin9', 'ORG_ADMIN', 'org-2'), 'pay-1')).rejects.toThrow(new ForbiddenException(apiError('finance.denied')));
   });
 });
 

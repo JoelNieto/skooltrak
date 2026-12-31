@@ -7,6 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { syncStudentPlan } from '../courses/course-roster';
+import { emailUnavailable, isOfAnotherOrganization, rethrowEmailTaken } from '../email-unavailable';
 import { errorSummary } from '../error-summary';
 import { PrismaService } from '../prisma.service';
 import { OnboardingStep, sendUserInvitation } from '@/auth';
@@ -371,6 +372,21 @@ export class ImportService {
     });
 
     if (existingStudent) {
+      // Only attach a login when the row carries a real email and the student
+      // has none yet. Class-group moves are intentionally not handled here so
+      // the importer cannot bypass class-group history (see plan item B16).
+      // The account is checked before anything of the row is written.
+      const emailOwner =
+        email && !existingStudent.userId
+          ? await this.prisma.user.findUnique({
+              where: { email },
+              include: { student: true },
+            })
+          : null;
+      if (emailOwner && (emailOwner.student || isOfAnotherOrganization(emailOwner, job.organizationId))) {
+        throw emailUnavailable();
+      }
+
       await this.prisma.student.update({
         where: { id: existingStudent.id },
         data: {
@@ -383,23 +399,11 @@ export class ImportService {
         },
       });
 
-      // Only attach a login when the row carries a real email and the student
-      // has none yet. Class-group moves are intentionally not handled here so
-      // the importer cannot bypass class-group history (see plan item B16).
-      if (email && !existingStudent.userId) {
-        const emailOwner = await this.prisma.user.findUnique({
-          where: { email },
-          include: { student: true },
+      if (emailOwner) {
+        await this.prisma.student.update({
+          where: { id: existingStudent.id },
+          data: { userId: emailOwner.id },
         });
-        if (emailOwner?.student && emailOwner.student.id !== existingStudent.id) {
-          throw new Error('El usuario ya tiene un perfil de estudiante');
-        }
-        if (emailOwner && !emailOwner.student) {
-          await this.prisma.student.update({
-            where: { id: existingStudent.id },
-            data: { userId: emailOwner.id },
-          });
-        }
       }
 
       return 'UPDATE';
@@ -415,8 +419,8 @@ export class ImportService {
       : null;
 
     let userId_ = existingUser?.id;
-    if (existingUser?.student) {
-      throw new Error('El usuario ya tiene un perfil de estudiante');
+    if (existingUser && (existingUser.student || isOfAnotherOrganization(existingUser, job.organizationId))) {
+      throw emailUnavailable();
     }
 
     if (!userId_) {
@@ -432,6 +436,10 @@ export class ImportService {
           emailVerified: false,
           onboardingStep: OnboardingStep.COMPLETED,
         },
+      }).catch((error) => {
+        // Without an email in the row the address is the importer's own, so the error stays as it is.
+        if (email) rethrowEmailTaken(error);
+        throw error;
       });
       userId_ = user.id;
 
@@ -555,6 +563,18 @@ export class ImportService {
     });
 
     if (existingTeacher) {
+      // The account is checked before anything of the row is written.
+      const emailOwner =
+        personalEmail && !existingTeacher.userId
+          ? await this.prisma.user.findUnique({
+              where: { email: personalEmail },
+              include: { teacher: true },
+            })
+          : null;
+      if (emailOwner && (emailOwner.teacher || isOfAnotherOrganization(emailOwner, job.organizationId))) {
+        throw emailUnavailable();
+      }
+
       // Phone and personal email live in the teacher's private record (PPL-003 BR .5).
       await this.prisma.teacher.update({
         where: { id: existingTeacher.id },
@@ -572,20 +592,11 @@ export class ImportService {
         },
       });
 
-      if (personalEmail && !existingTeacher.userId) {
-        const emailOwner = await this.prisma.user.findUnique({
-          where: { email: personalEmail },
-          include: { teacher: true },
+      if (emailOwner) {
+        await this.prisma.teacher.update({
+          where: { id: existingTeacher.id },
+          data: { userId: emailOwner.id },
         });
-        if (emailOwner?.teacher && emailOwner.teacher.id !== existingTeacher.id) {
-          throw new Error('El usuario ya tiene un perfil de profesor');
-        }
-        if (emailOwner && !emailOwner.teacher) {
-          await this.prisma.teacher.update({
-            where: { id: existingTeacher.id },
-            data: { userId: emailOwner.id },
-          });
-        }
       }
 
       return 'UPDATE';
@@ -601,8 +612,8 @@ export class ImportService {
       : null;
 
     let userId_ = existingUser?.id;
-    if (existingUser?.teacher) {
-      throw new Error('El usuario ya tiene un perfil de profesor');
+    if (existingUser && (existingUser.teacher || isOfAnotherOrganization(existingUser, job.organizationId))) {
+      throw emailUnavailable();
     }
 
     if (!userId_) {
@@ -618,6 +629,10 @@ export class ImportService {
           emailVerified: false,
           onboardingStep: OnboardingStep.COMPLETED,
         },
+      }).catch((error) => {
+        // Without an email in the row the address is the importer's own, so the error stays as it is.
+        if (personalEmail) rethrowEmailTaken(error);
+        throw error;
       });
       userId_ = user.id;
 

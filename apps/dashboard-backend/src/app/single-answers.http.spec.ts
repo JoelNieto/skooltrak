@@ -10,6 +10,7 @@ import { PrismaService as AuthPrismaService } from '../../../../libs/auth/src/li
 import { DirectService } from './communication/direct.service';
 import { InboxService } from './communication/inbox.service';
 import { noMentions } from './communication/test-mentions';
+import { StudentsService } from './students/students.service';
 import { TeachersService } from './teachers/teachers.service';
 
 /**
@@ -19,12 +20,18 @@ import { TeachersService } from './teachers/teachers.service';
 jest.mock('../../../../libs/auth/src/lib/prisma.service', () => ({ PrismaService: class {} }));
 jest.mock('./prisma.service', () => ({ PrismaService: class {} }));
 
-type Account = { id: string; organizationId: string | null; role: { name: string } | null; teacher: object | null };
-const account = (organizationId: string | null, role: string | null, teacher: object | null = null): Account => ({
+type Account = { id: string; organizationId: string | null; role: { name: string } | null; teacher: object | null; student: object | null };
+const account = (
+  organizationId: string | null,
+  role: string | null,
+  teacher: object | null = null,
+  student: object | null = null,
+): Account => ({
   id: 'u-x',
   organizationId,
   role: role ? { name: role } : null,
   teacher,
+  student,
 });
 const ACCOUNTS: Record<string, Account> = {
   'other-organization@x.test': account('org-2', 'STAFF'),
@@ -33,6 +40,9 @@ const ACCOUNTS: Record<string, Account> = {
   'teacher@x.test': account('org-1', 'TEACHER', { id: 'T1' }),
   'teacher-elsewhere@x.test': account('org-2', 'TEACHER', { id: 'T2' }),
   'teacher-no-organization@x.test': account(null, null, { id: 'T3' }),
+  'student@x.test': account('org-1', 'STUDENT', null, { id: 'ST1' }),
+  'student-elsewhere@x.test': account('org-2', 'STUDENT', null, { id: 'ST2' }),
+  'student-no-organization@x.test': account(null, null, null, { id: 'ST3' }),
 };
 
 /** Another request takes the email between the lookup and the write. */
@@ -78,6 +88,18 @@ const directPrisma = {
   },
 };
 
+/** Enough of the database to reach the account checks of a new student and of a new student login. */
+const studentPrisma = {
+  ...prisma,
+  household: { findFirst: async () => ({ id: 'H1' }) },
+  classGroup: { findFirst: async () => ({ id: 'G1' }), findUnique: async () => null },
+  student: {
+    findUnique: async () => ({ organizationId: 'org-1' }),
+    findUniqueOrThrow: async () => ({ id: 'st-1', userId: null, organizationId: 'org-1', classGroupId: null }),
+  },
+};
+const students = () => new StudentsService(studentPrisma as never, {} as never, { user: admin } as never);
+
 @Controller('probe')
 class ProbeController {
   @Post('invite')
@@ -97,6 +119,29 @@ class ProbeController {
       firstName: 'Marta',
       fatherName: 'Ruiz',
     } as never);
+  }
+
+  @Post('student')
+  @AllowAnonymous()
+  student(@Body() body: { email: string }) {
+    return students().create({
+      email: body.email,
+      firstName: 'Ana',
+      fatherName: 'Ruiz',
+      documentId: '8-1-1',
+      birthDate: '2015-05-01',
+      gender: 'FEMALE',
+      schoolId: 'S1',
+      classGroupId: 'G1',
+      householdId: 'H1',
+      emergencyContacts: [{ name: 'Rosa', relationship: 'Tía', phone: '6000-0102' }],
+    } as never);
+  }
+
+  @Post('attach')
+  @AllowAnonymous()
+  attach(@Body() body: { email: string }) {
+    return students().attachUser('st-1', body);
   }
 
   @Post('direct')
@@ -164,6 +209,28 @@ describe('One answer for every case', () => {
       'new@x.test',
     ])('refuses to create a teacher with %s', async (email) => {
       expect(await call('teacher', language, { email })).toEqual(refused);
+    });
+
+    it.each([
+      'other-organization@x.test',
+      'teacher-elsewhere@x.test',
+      'student@x.test',
+      'student-elsewhere@x.test',
+      'student-no-organization@x.test',
+      'new@x.test',
+    ])('refuses to create a student with %s', async (email) => {
+      expect(await call('student', language, { email })).toEqual(refused);
+    });
+
+    it.each([
+      'other-organization@x.test',
+      'no-organization@x.test',
+      'other-role@x.test',
+      'student@x.test',
+      'student-elsewhere@x.test',
+      'new@x.test',
+    ])('refuses a student login with %s', async (email) => {
+      expect(await call('attach', language, { email })).toEqual(refused);
     });
 
     const notFound = {

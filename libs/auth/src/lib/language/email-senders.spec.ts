@@ -169,8 +169,8 @@ describe('@BR-LOC-001.4 invitations to set a password', () => {
   it("resent by someone signed in, ignores the sender's language", async () => {
     const organization = { name: 'Colegio', defaultLanguage: null as unknown as string };
     const { controller } = setup(user({ organization }));
-    // The route takes no request at all: the header of an English-reading sender has no way in.
-    await expect(controller.resendInvitation({ email: 'ana@example.com' })).resolves.toBe(true);
+    const sender = { headers: { 'accept-language': 'en' }, user: { userId: 'u-admin', role: 'ORG_ADMIN', organizationId: 'org-1' } };
+    await expect(controller.resendInvitation(sender as never, { email: 'ana@example.com' })).resolves.toBe(true);
     expect(sent()[0].subject).toBe(ES);
     expect(lang()).toBe('es');
   });

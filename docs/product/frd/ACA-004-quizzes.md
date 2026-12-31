@@ -40,7 +40,7 @@ No new permission keys.
 **Writing**
 - **FR-ACA-004.1**: A teacher sees **Quizzes**: the quizzes of their courses with title, course, number of questions, total points and state (BR .1). They can search, filter by course and state, and sort.
 - **FR-ACA-004.2**: A teacher creates a quiz with a title, a course, optional instructions and at least one question. It is saved as a **draft** at any point, even incomplete.
-- **FR-ACA-004.3**: A teacher adds questions of four types: **single choice**, **multiple choice**, **true or false** and **written answer**. Each has a text, a number of points and, for closed questions, its options and the correct ones. Questions and options can be reordered, copied and removed.
+- **FR-ACA-004.3**: A teacher adds questions of four types: **single choice**, **multiple choice**, **true or false** and **written answer**. Each has a text, a number of points and, for closed questions, its options and the correct ones. Questions and options can be reordered and removed, and questions copied.
 - **FR-ACA-004.4**: A teacher sees a **preview** of the quiz exactly as a student will, without creating an attempt.
 - **FR-ACA-004.5**: A teacher copies a quiz, to the same course or another one they teach. The copy is a draft with no schedule and no results (Q7).
 
@@ -178,8 +178,8 @@ Every slice ships its texts in Spanish and English and its tests tagged `@FR-ACA
 
 | Slice | Title | FRs | Status |
 |---|---|---|---|
-| [ACA-004-S01](../slices/ACA-004-S01-write-a-quiz.md) | Teacher: list, and writing a quiz with the four types of question (replaces the current screens) | .1 .2 .3 (partial) | In review |
-| ACA-004-S02 | Teacher: reorder and copy questions, preview, copy a quiz | .3 .4 .5 | Proposed |
+| [ACA-004-S01](../slices/ACA-004-S01-write-a-quiz.md) | Teacher: list, and writing a quiz with the four types of question (replaces the current screens) | .1 .2 .3 (partial) | Done (#287) |
+| [ACA-004-S02](../slices/ACA-004-S02-reorder-preview-copy.md) | Teacher: reorder and copy questions, preview, copy a quiz | .3 .4 .5 | In progress |
 | ACA-004-S03 | Teacher: schedule per group, time limit, states (and the filter by state) and what locks | .6 .7 | Proposed |
 | ACA-004-S04 | Student: list, start, answers saved, clock, hand in, time runs out | .8 .9 .10 .11 .12 | Proposed |
 | ACA-004-S05 | Automatic grading, the score at hand-in, results by group, publishing, right answers after closing | .13 .15 .17 | Proposed |

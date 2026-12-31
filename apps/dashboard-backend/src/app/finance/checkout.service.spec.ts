@@ -1,12 +1,11 @@
 import { BadRequestException, ConflictException, ForbiddenException, ValidationPipe } from '@nestjs/common';
 import { Prisma } from '@generated/prisma';
+import { apiError } from '@/auth/errors';
 
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 
-import { CARD_EXPIRED, CheckoutService, IDEMPOTENCY_KEY_TAKEN } from './checkout.service';
-import { CHECKOUT_ALREADY_PAID, CHECKOUT_FOREIGN_CHARGE } from './checkout-plan';
+import { CheckoutService } from './checkout.service';
 import { CheckoutInput } from './dto/checkout.input';
-import { ACCOUNT_DENIED } from './finance-access';
 import { MockCardProvider } from './payment-provider';
 
 /** FR-FIN-001.13 family checkout, against an in-memory stand-in for Prisma. */
@@ -134,22 +133,22 @@ describe('CheckoutService (FR-FIN-001.13)', () => {
     await expect(declined.service.checkout(parent, input())).resolves.toEqual({ status: 'DECLINED', message: 'Fondos insuficientes' });
 
     const other = setup({ existing: { id: 'pay-3', payerUserId: 'u-someone', status: 'COMPLETED' } });
-    await expect(other.service.checkout(parent, input())).rejects.toThrow(new ConflictException(IDEMPOTENCY_KEY_TAKEN));
+    await expect(other.service.checkout(parent, input())).rejects.toThrow(new ConflictException(apiError('finance.attemptUsed')));
   });
 
   it('refuses a charge paid meanwhile, another account and an expired card', async () => {
-    await expect(setup({ paid: 285 }).service.checkout(parent, input())).rejects.toThrow(new ConflictException(CHECKOUT_ALREADY_PAID));
+    await expect(setup({ paid: 285 }).service.checkout(parent, input())).rejects.toThrow(new ConflictException(apiError('finance.checkoutAlreadyPaid')));
     await expect(setup().service.checkout(parent, input('4242', [{ chargeId: 'otra', amount: 150 }]))).rejects.toThrow(
-      new ForbiddenException(CHECKOUT_FOREIGN_CHARGE),
+      new ForbiddenException(apiError('finance.checkoutForeignCharge')),
     );
     await expect(setup().service.checkout(parent, { ...input(), card: { ...input().card, expMonth: 10, expYear: 2026 } })).rejects.toThrow(
-      new BadRequestException(CARD_EXPIRED),
+      new BadRequestException(apiError('finance.cardExpired')),
     );
   });
 
   it("refuses anyone who isn't a guardian of the account, admins included", async () => {
     const admin = { userId: 'u-admin', role: 'ORG_ADMIN', organizationId: 'org-1', permissions: [] } as never;
-    await expect(setup().service.checkout(admin, input())).rejects.toThrow(new ForbiddenException(ACCOUNT_DENIED));
+    await expect(setup().service.checkout(admin, input())).rejects.toThrow(new ForbiddenException(apiError('finance.accountDenied')));
   });
 });
 

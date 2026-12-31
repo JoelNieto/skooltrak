@@ -35,6 +35,7 @@ const channelsTexts = () => import('./communication/i18n/channels.texts').then((
 const directTexts = () => import('./communication/i18n/direct.texts').then((m) => m.DIRECT_TEXTS);
 const inboxTexts = () => import('./communication/i18n/inbox.texts').then((m) => m.INBOX_TEXTS);
 const noticesTexts = () => import('./communication/i18n/notices.texts').then((m) => m.NOTICES_TEXTS);
+const financeTexts = () => import('./finance/i18n/finance.texts').then((m) => m.FINANCE_TEXTS);
 
 export const DASHBOARD_ROUTES: Route[] = [
   {
@@ -554,11 +555,15 @@ export const DASHBOARD_ROUTES: Route[] = [
         path: 'parent/finances',
         canActivate: [permissionGuard('VIEW_FINANCIALS')],
         loadComponent: () => import('./parent/parent-finances'),
+        data: translatedTitle('nav.accountStatement'),
+        ...withTexts(financeTexts),
       },
       {
         path: 'parent/finances/pay',
         canActivate: [permissionGuard('PAY_FINANCIALS')],
         loadComponent: () => import('./parent/parent-pay'),
+        data: translatedTitle('financeTitles.pay'),
+        ...withTexts(financeTexts),
       },
       {
         path: 'parent/finances/receipts/:id',

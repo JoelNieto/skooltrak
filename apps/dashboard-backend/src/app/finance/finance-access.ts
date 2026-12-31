@@ -1,10 +1,8 @@
 import { AuthUserContext, Perm } from '@/auth';
+import { apiError } from '@/auth/errors';
 import { ForbiddenException } from '@nestjs/common';
 import { assertSchoolInOrganization } from '../org-scope';
 import { PrismaService } from '../prisma.service';
-
-export const FINANCE_DENIED = 'No tienes acceso a las finanzas de esta organización';
-export const ACCOUNT_DENIED = 'No tienes acceso a esta cuenta';
 
 const ADMIN_ROLES = new Set(['ORG_ADMIN', 'ADMIN', 'SYSADMIN']);
 
@@ -33,6 +31,7 @@ export async function assertFinanceStaffOfSchool(
   schoolId: string | undefined,
   manage = false,
 ): Promise<string> {
-  if (!(manage ? isFinanceManager(user) : isFinanceStaff(user))) throw new ForbiddenException(FINANCE_DENIED);
+  if (!(manage ? isFinanceManager(user) : isFinanceStaff(user)))
+    throw new ForbiddenException(apiError('finance.denied'));
   return assertSchoolInOrganization(prisma, user, schoolId);
 }

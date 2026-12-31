@@ -1,4 +1,5 @@
-import { AuthUserContext } from '@/auth';
+import { AuthUserContext, Language } from '@/auth';
+import { apiError, requestLanguage } from '@/auth/errors';
 import { Prisma } from '@generated/prisma';
 import { ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { CLOCK, Clock, daysBetween, schoolLocalTime } from '../home/home-time';
@@ -12,7 +13,8 @@ import {
   FinanceAccountSummary,
   FinanceCharge,
 } from './entities/finance.entity';
-import { ACCOUNT_DENIED, FINANCE_DENIED, isFinanceStaff } from './finance-access';
+import { familyName } from './family-name';
+import { isFinanceStaff } from './finance-access';
 import { accountPayments } from './payments.service';
 
 const ACCOUNT_INCLUDE = {
@@ -102,7 +104,7 @@ export class AccountsService {
       }),
       this.prisma.familyAccountStudent.findMany({ where: { schoolId }, select: { studentId: true, accountId: true } }),
     ]);
-    if (!school) throw new NotFoundException('Escuela no encontrada');
+    if (!school) throw new NotFoundException(apiError('access.schoolNotFound'));
     const plan = planAccountSync(
       students.map((s) => ({ id: s.id, createdAt: s.createdAt, parentIds: s.parents.map((p) => p.id) })),
       // Payments and saldo a favor pin an account like charges do (FIN-001-S03).
@@ -143,6 +145,8 @@ export class AccountsService {
   async list(
     schoolId: string,
     filters: ListOrderQuery & { q?: string; overdue?: boolean; page?: number; take?: number },
+    user?: AuthUserContext,
+    acceptLanguage?: string,
   ): Promise<FinanceAccountList> {
     await this.sync(schoolId);
     const school = await this.prisma.school.findUniqueOrThrow({
@@ -172,8 +176,15 @@ export class AccountsService {
 
     const take = Math.min(Math.max(filters.take ?? PAGE_SIZE, 1), 100);
     const page = Math.max(filters.page ?? 1, 1);
+    // Names are sorted in Spanish, so pages hold the same accounts in every language; the page is then
+    // named in the reader's.
+    const language = await this.language(user, acceptLanguage);
+    const byId = new Map(accounts.map((a) => [a.id, a]));
     return {
-      items: items.slice((page - 1) * take, page * take),
+      items: items.slice((page - 1) * take, page * take).map((item) => {
+        const first = byId.get(item.id)?.students[0]?.student;
+        return first ? { ...item, name: familyName(first, language) } : item;
+      }),
       total: items.length,
       page,
       take,
@@ -182,23 +193,23 @@ export class AccountsService {
   }
 
   /** FR-FIN-001.3 / .12: finance staff of the account's organization, or one of its guardians. */
-  async detail(user: AuthUserContext | undefined, accountId: string): Promise<FinanceAccountDetail> {
+  async detail(user: AuthUserContext | undefined, accountId: string, acceptLanguage?: string): Promise<FinanceAccountDetail> {
     const before = await this.prisma.familyAccount.findUnique({ where: { id: accountId }, include: ACCOUNT_INCLUDE });
-    if (!before) throw new NotFoundException('Cuenta no encontrada');
+    if (!before) throw new NotFoundException(apiError('finance.accountNotFound'));
     if (isFinanceStaff(user)) {
-      if (user?.organizationId !== before.organizationId) throw new ForbiddenException(FINANCE_DENIED);
+      if (user?.organizationId !== before.organizationId) throw new ForbiddenException(apiError('finance.denied'));
     } else if (!isGuardian(before, user?.userId)) {
-      throw new ForbiddenException(ACCOUNT_DENIED);
+      throw new ForbiddenException(apiError('finance.accountDenied'));
     }
     await this.sync(before.schoolId);
     // The sync may have moved students in or out; an account it emptied no longer exists.
     const account = await this.prisma.familyAccount.findUnique({ where: { id: accountId }, include: ACCOUNT_INCLUDE });
-    if (!account) throw new NotFoundException('Cuenta no encontrada');
-    return this.detailOf(account);
+    if (!account) throw new NotFoundException(apiError('finance.accountNotFound'));
+    return this.detailOf(account, await this.language(user, acceptLanguage));
   }
 
   /** FR-FIN-001.12: every account (one per school) holding a child linked to the caller. */
-  async mine(user: AuthUserContext | undefined): Promise<FinanceAccountDetail[]> {
+  async mine(user: AuthUserContext | undefined, acceptLanguage?: string): Promise<FinanceAccountDetail[]> {
     if (!user?.userId) return [];
     const students = await this.prisma.student.findMany({
       where: { parents: { some: { userId: user.userId } } },
@@ -211,7 +222,8 @@ export class AccountsService {
       include: ACCOUNT_INCLUDE,
       orderBy: [{ school: { name: 'asc' } }, { number: 'asc' }],
     });
-    return Promise.all(accounts.map((a) => this.detailOf(a)));
+    const language = await this.language(user, acceptLanguage);
+    return Promise.all(accounts.map((a) => this.detailOf(a, language)));
   }
 
   /** The account a student belongs to in their school, creating it when needed. */
@@ -225,14 +237,18 @@ export class AccountsService {
     return link.accountId;
   }
 
-  private async detailOf(account: AccountRow): Promise<FinanceAccountDetail> {
+  private language(user: AuthUserContext | undefined, acceptLanguage: string | undefined): Promise<Language> {
+    return requestLanguage({ headers: { 'accept-language': acceptLanguage }, user }, () => this.prisma);
+  }
+
+  private async detailOf(account: AccountRow, language: Language): Promise<FinanceAccountDetail> {
     const today = this.today(account.school.timezone);
     const [charges, payments] = await Promise.all([
       this.prisma.charge.findMany({
         where: { accountId: account.id },
         orderBy: [{ dueDate: 'asc' }, { createdAt: 'asc' }],
       }),
-      accountPayments(this.prisma, account.id),
+      accountPayments(this.prisma, account.id, language),
     ]);
     const rows: FinanceCharge[] = charges.map((c) => ({
       id: c.id,
@@ -251,7 +267,7 @@ export class AccountsService {
       cancelReason: c.cancelReason,
     }));
     const totals = totalsOf(charges, today);
-    const summary = this.summary(account, totals, today);
+    const summary = this.summary(account, totals, today, language);
     return {
       ...summary,
       school: { id: account.school.id, name: account.school.name, currencyCode: account.school.currencyCode },
@@ -260,7 +276,12 @@ export class AccountsService {
     };
   }
 
-  private summary(account: AccountRow, totals: Totals | undefined, today: string): FinanceAccountSummary {
+  private summary(
+    account: AccountRow,
+    totals: Totals | undefined,
+    today: string,
+    language: Language = 'es',
+  ): FinanceAccountSummary {
     const students = account.students.map((l) => l.student);
     const first = students[0];
     const guardians = new Map<string, FinanceAccountSummary['guardians'][number]>();
@@ -270,7 +291,7 @@ export class AccountsService {
     return {
       id: account.id,
       number: accountNumber(account.number),
-      name: first ? `Familia ${[first.fatherName, first.motherName].filter(Boolean).join(' ')}` : accountNumber(account.number),
+      name: first ? familyName(first, language) : accountNumber(account.number),
       students: students.map((s) => ({
         id: s.id,
         name: `${s.firstName} ${s.fatherName}`.trim(),

@@ -11,10 +11,11 @@ jest.mock('@/auth', () => ({
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 
 import { DEFAULT_ROLE_PERMISSIONS, Perm } from '@/auth';
+import { apiError } from '@/auth/errors';
 import { SCHOOL_DENIED } from '../org-scope';
 import { AccountsService } from './accounts.service';
 import { FinanceController } from './finance.controller';
-import { ACCOUNT_DENIED, FINANCE_DENIED, isFinanceManager, isFinanceStaff } from './finance-access';
+import { isFinanceManager, isFinanceStaff } from './finance-access';
 
 /**
  * Finance routes check the caller's organization, and keep guardians to accounts holding one of
@@ -109,7 +110,8 @@ function setup() {
   return { controller, list, charges, accountsService, fees, generation, payments, checkouts };
 }
 
-const req = (u: unknown) => ({ user: u }) as never;
+const req = (u: unknown) => ({ user: u, headers: {} }) as never;
+const res = { vary: jest.fn() } as never;
 const chargeInput = (schoolId: string) => ({ schoolId, studentId: 'st', description: 'Excursión', amount: 25, dueDate: '2026-12-15' });
 
 describe('finance access (FIN-001-S01)', () => {
@@ -126,41 +128,41 @@ describe('finance access (FIN-001-S01)', () => {
   describe('GET /finance/accounts (FR-FIN-001.2)', () => {
     it('lists accounts for staff of the school', async () => {
       const { controller, list } = setup();
-      await controller.listAccounts(req(accountant), 'SCH1', 'gonzález', 'true');
-      expect(list).toHaveBeenCalledWith('SCH1', { q: 'gonzález', overdue: true, page: 1, take: undefined });
+      await controller.listAccounts(req(accountant), res, 'SCH1', 'gonzález', 'true');
+      expect(list).toHaveBeenCalledWith('SCH1', { q: 'gonzález', overdue: true, page: 1, take: undefined }, accountant, undefined);
     });
 
     it("refuses another organization's school", async () => {
       const { controller, list } = setup();
-      await expect(controller.listAccounts(req(admin), 'SCH9')).rejects.toThrow(new ForbiddenException(SCHOOL_DENIED));
+      await expect(controller.listAccounts(req(admin), res, 'SCH9')).rejects.toThrow(new ForbiddenException(SCHOOL_DENIED));
       expect(list).not.toHaveBeenCalled();
     });
 
     it('refuses parents and staff without VIEW_FINANCIALS', async () => {
       const { controller } = setup();
-      await expect(controller.listAccounts(req(parent), 'SCH1')).rejects.toThrow(new ForbiddenException(FINANCE_DENIED));
-      await expect(controller.listAccounts(req(teacher), 'SCH1')).rejects.toThrow(new ForbiddenException(FINANCE_DENIED));
+      await expect(controller.listAccounts(req(parent), res, 'SCH1')).rejects.toThrow(new ForbiddenException(apiError('finance.denied')));
+      await expect(controller.listAccounts(req(teacher), res, 'SCH1')).rejects.toThrow(new ForbiddenException(apiError('finance.denied')));
     });
   });
 
   describe('GET /finance/accounts/:id (FR-FIN-001.3, .12)', () => {
     it('serves staff of the organization and the guardians of the account', async () => {
       const { controller } = setup();
-      await expect(controller.account(req(admin), 'A1')).resolves.toMatchObject({ number: 'C-0001', name: 'Familia González Ríos' });
-      await expect(controller.account(req(parent), 'A1')).resolves.toMatchObject({
+      await expect(controller.account(req(admin), res, 'A1')).resolves.toMatchObject({ number: 'C-0001', name: 'Familia González Ríos' });
+      await expect(controller.account(req(parent), res, 'A1')).resolves.toMatchObject({
         guardians: [{ id: 'p1', name: 'Ana Ríos', relationship: 'Madre' }],
       });
     });
 
     it('refuses a parent who is not a guardian of the account', async () => {
       const { controller } = setup();
-      await expect(controller.account(req(otherParent), 'A1')).rejects.toThrow(new ForbiddenException(ACCOUNT_DENIED));
+      await expect(controller.account(req(otherParent), res, 'A1')).rejects.toThrow(new ForbiddenException(apiError('finance.accountDenied')));
     });
 
     it("refuses staff of another organization", async () => {
       const { controller } = setup();
-      await expect(controller.account(req(otherAdmin), 'A1')).rejects.toThrow(new ForbiddenException(FINANCE_DENIED));
-      await expect(controller.account(req(admin), 'A9')).rejects.toThrow(new ForbiddenException(FINANCE_DENIED));
+      await expect(controller.account(req(otherAdmin), res, 'A1')).rejects.toThrow(new ForbiddenException(apiError('finance.denied')));
+      await expect(controller.account(req(admin), res, 'A9')).rejects.toThrow(new ForbiddenException(apiError('finance.denied')));
     });
   });
 
@@ -174,10 +176,10 @@ describe('finance access (FIN-001-S01)', () => {
     it('refuses staff without MANAGE_FINANCIALS, parents and other organizations', async () => {
       const { controller, charges } = setup();
       await expect(controller.createCharge(req(accountant), chargeInput('SCH1'))).rejects.toThrow(
-        new ForbiddenException(FINANCE_DENIED),
+        new ForbiddenException(apiError('finance.denied')),
       );
       await expect(controller.createCharge(req(parent), chargeInput('SCH1'))).rejects.toThrow(
-        new ForbiddenException(FINANCE_DENIED),
+        new ForbiddenException(apiError('finance.denied')),
       );
       await expect(controller.createCharge(req(admin), chargeInput('SCH9'))).rejects.toThrow(
         new ForbiddenException(SCHOOL_DENIED),
@@ -210,10 +212,10 @@ describe('finance access (FIN-001-S01)', () => {
     it('refuses staff without MANAGE_FINANCIALS, parents and teachers', async () => {
       const { controller, fees, generation } = setup();
       for (const u of [accountant, parent, teacher]) {
-        await expect(controller.feeItems(req(u), 'SCH1')).rejects.toThrow(new ForbiddenException(FINANCE_DENIED));
-        await expect(controller.createFeeItem(req(u), feeInput('SCH1'))).rejects.toThrow(new ForbiddenException(FINANCE_DENIED));
-        await expect(controller.previewGeneration(req(u), genInput('SCH1'))).rejects.toThrow(new ForbiddenException(FINANCE_DENIED));
-        await expect(controller.students(req(u), 'SCH1', 'ana')).rejects.toThrow(new ForbiddenException(FINANCE_DENIED));
+        await expect(controller.feeItems(req(u), 'SCH1')).rejects.toThrow(new ForbiddenException(apiError('finance.denied')));
+        await expect(controller.createFeeItem(req(u), feeInput('SCH1'))).rejects.toThrow(new ForbiddenException(apiError('finance.denied')));
+        await expect(controller.previewGeneration(req(u), genInput('SCH1'))).rejects.toThrow(new ForbiddenException(apiError('finance.denied')));
+        await expect(controller.students(req(u), 'SCH1', 'ana')).rejects.toThrow(new ForbiddenException(apiError('finance.denied')));
       }
       expect(fees.listItems).not.toHaveBeenCalled();
       expect(fees.createItem).not.toHaveBeenCalled();
@@ -242,25 +244,30 @@ describe('finance access (FIN-001-S01)', () => {
 
     it('lets finance managers register payments and staff list them', async () => {
       const { controller, payments } = setup();
-      await controller.registerPayment(req(manager), paymentInput('A1'));
-      expect(payments.register).toHaveBeenCalledWith(manager, 'org-1', paymentInput('A1'));
-      await controller.listPayments(req(accountant), 'SCH1', 'YAPPY', '2026-11-01', '2026-11-30');
-      expect(payments.list).toHaveBeenCalledWith('SCH1', { method: 'YAPPY', from: '2026-11-01', to: '2026-11-30', page: 1, take: undefined });
+      await controller.registerPayment(req(manager), res, paymentInput('A1'));
+      expect(payments.register).toHaveBeenCalledWith(manager, 'org-1', paymentInput('A1'), undefined);
+      await controller.listPayments(req(accountant), res, 'SCH1', 'YAPPY', '2026-11-01', '2026-11-30');
+      expect(payments.list).toHaveBeenCalledWith(
+        'SCH1',
+        { method: 'YAPPY', from: '2026-11-01', to: '2026-11-30', page: 1, take: undefined },
+        accountant,
+        undefined,
+      );
     });
 
     it('refuses registering to staff without MANAGE_FINANCIALS, parents and other organizations', async () => {
       const { controller, payments } = setup();
-      await expect(controller.registerPayment(req(accountant), paymentInput('A1'))).rejects.toThrow(new ForbiddenException(FINANCE_DENIED));
-      await expect(controller.registerPayment(req(parent), paymentInput('A1'))).rejects.toThrow(new ForbiddenException(FINANCE_DENIED));
-      await expect(controller.registerPayment(req(teacher), paymentInput('A1'))).rejects.toThrow(new ForbiddenException(FINANCE_DENIED));
-      await expect(controller.registerPayment(req(admin), paymentInput('A9'))).rejects.toThrow(new ForbiddenException(SCHOOL_DENIED));
+      await expect(controller.registerPayment(req(accountant), res, paymentInput('A1'))).rejects.toThrow(new ForbiddenException(apiError('finance.denied')));
+      await expect(controller.registerPayment(req(parent), res, paymentInput('A1'))).rejects.toThrow(new ForbiddenException(apiError('finance.denied')));
+      await expect(controller.registerPayment(req(teacher), res, paymentInput('A1'))).rejects.toThrow(new ForbiddenException(apiError('finance.denied')));
+      await expect(controller.registerPayment(req(admin), res, paymentInput('A9'))).rejects.toThrow(new ForbiddenException(SCHOOL_DENIED));
       expect(payments.register).not.toHaveBeenCalled();
     });
 
     it("refuses the payments list to parents and to another organization's school", async () => {
       const { controller, payments } = setup();
-      await expect(controller.listPayments(req(parent), 'SCH1')).rejects.toThrow(new ForbiddenException(FINANCE_DENIED));
-      await expect(controller.listPayments(req(admin), 'SCH9')).rejects.toThrow(new ForbiddenException(SCHOOL_DENIED));
+      await expect(controller.listPayments(req(parent), res, 'SCH1')).rejects.toThrow(new ForbiddenException(apiError('finance.denied')));
+      await expect(controller.listPayments(req(admin), res, 'SCH9')).rejects.toThrow(new ForbiddenException(SCHOOL_DENIED));
       expect(payments.list).not.toHaveBeenCalled();
     });
   });
@@ -276,27 +283,27 @@ describe('finance access (FIN-001-S01)', () => {
     it('hands the caller to the checkout, which checks the guardian', async () => {
       const { controller, checkouts } = setup();
       const body = { accountId: 'A1', idempotencyKey: 'key-12345', lines: [], card: {} } as never;
-      await controller.checkout(req(parent), body);
-      expect(checkouts.checkout).toHaveBeenCalledWith(parent, body);
+      await controller.checkout(req(parent), res, body);
+      expect(checkouts.checkout).toHaveBeenCalledWith(parent, body, undefined);
     });
   });
 
   describe('void and cancel (FIN-001-S05)', () => {
     it('lets finance managers void payments and cancel charges of their organization', async () => {
       const { controller, payments, charges } = setup();
-      await controller.voidPayment(req(manager), 'pay-1', { reason: 'Duplicado' });
+      await controller.voidPayment(req(manager), res, 'pay-1', { reason: 'Duplicado' });
       await controller.cancelCharge(req(admin), 'ch-1', { reason: 'Beca' });
-      expect(payments.voidPayment).toHaveBeenCalledWith(manager, 'org-1', 'pay-1', 'Duplicado');
+      expect(payments.voidPayment).toHaveBeenCalledWith(manager, 'org-1', 'pay-1', 'Duplicado', undefined);
       expect(charges.cancel).toHaveBeenCalledWith(admin, 'org-1', 'ch-1', 'Beca');
     });
 
     it('refuses staff without MANAGE_FINANCIALS, parents, teachers and other organizations', async () => {
       const { controller, payments, charges } = setup();
       for (const u of [accountant, parent, teacher]) {
-        await expect(controller.voidPayment(req(u), 'pay-1', { reason: 'x' })).rejects.toThrow(new ForbiddenException(FINANCE_DENIED));
-        await expect(controller.cancelCharge(req(u), 'ch-1', { reason: 'x' })).rejects.toThrow(new ForbiddenException(FINANCE_DENIED));
+        await expect(controller.voidPayment(req(u), res, 'pay-1', { reason: 'x' })).rejects.toThrow(new ForbiddenException(apiError('finance.denied')));
+        await expect(controller.cancelCharge(req(u), 'ch-1', { reason: 'x' })).rejects.toThrow(new ForbiddenException(apiError('finance.denied')));
       }
-      await expect(controller.voidPayment(req(admin), 'pay-9', { reason: 'x' })).rejects.toThrow(new ForbiddenException(SCHOOL_DENIED));
+      await expect(controller.voidPayment(req(admin), res, 'pay-9', { reason: 'x' })).rejects.toThrow(new ForbiddenException(SCHOOL_DENIED));
       await expect(controller.cancelCharge(req(admin), 'ch-9', { reason: 'x' })).rejects.toThrow(new ForbiddenException(SCHOOL_DENIED));
       expect(payments.voidPayment).not.toHaveBeenCalled();
       expect(charges.cancel).not.toHaveBeenCalled();

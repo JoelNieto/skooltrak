@@ -563,6 +563,16 @@ export const en: Translation = {
     markReadFailed: 'Couldn’t mark the notification as read',
     markAllReadFailed: 'Couldn’t mark the notifications as read',
   },
+  storeTitles: {
+    schools: 'School stores',
+    catalog: 'Store',
+    product: 'Product',
+    cart: 'Cart',
+    checkout: 'Checkout',
+    confirmation: 'Order placed',
+    orders: 'My orders',
+    order: 'Order',
+  },
   financeTitles: {
     pay: 'Pay',
     receipt: 'Receipt',

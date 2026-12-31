@@ -1,3 +1,4 @@
+import { provideI18n } from '../../core/i18n/i18n';
 import { Confirmation, Modal, Toast } from '#/ui';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -89,7 +90,7 @@ describe('StoreProductsPage (STO-001-S05)', () => {
     options: { rows?: StoreProductRow[]; denied?: boolean; settings?: object; url?: string; admin?: boolean } = {},
   ) {
     TestBed.configureTestingModule({
-      providers: [
+      providers: [provideI18n(), 
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([{ path: '**', children: [] }]),

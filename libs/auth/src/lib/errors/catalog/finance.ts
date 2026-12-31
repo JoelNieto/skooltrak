@@ -20,7 +20,7 @@ export const FINANCE_ERRORS = {
   checkoutForeignCharge: { es: 'Los cargos deben ser de tu cuenta', en: 'The charges must be from your account' },
   checkoutAlreadyPaid: { es: 'Uno de los cargos ya fue pagado', en: 'One of the charges has already been paid' },
   checkoutRepeated: { es: 'Un cargo aparece más de una vez', en: 'A charge is listed more than once' },
-  checkoutCancelled: { es: 'Uno de los cargos fue cancelado', en: 'One of the charges was cancelled' },
+  checkoutCancelled: { es: 'Uno de los cargos fue cancelado', en: 'One of the charges was canceled' },
   checkoutLineInvalid: { es: 'Cada monto debe ser mayor que cero', en: 'Each amount must be more than zero' },
 
   // Voiding a payment

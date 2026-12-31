@@ -10,6 +10,7 @@ jest.mock('@/api-contracts', () => ({ FetchDataQueryDto: class {} }));
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 jest.mock('../schools/schools.service', () => ({ SchoolsService: class {}, RESERVED_SLUGS: new Set(['manage']) }));
 
+import { apiError } from '@/auth/errors';
 import {
   BadRequestException,
   ForbiddenException,
@@ -339,7 +340,7 @@ describe('Access', () => {
       NotFoundException,
     );
     await expect(setup().service.removeProductPhoto('NOPE')).rejects.toThrow(
-      new NotFoundException('Producto no encontrado.'),
+      new NotFoundException(apiError('store.productNotFound')),
     );
   });
 });

@@ -1,3 +1,4 @@
+import { provideI18n } from '../../core/i18n/i18n';
 import { SchoolContext } from '#/shared';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -62,7 +63,7 @@ describe('OrderConfirmation (STO-001-S16)', () => {
   const orderB = { ...orderA, id: 'o2', numberLabel: 'T-0013', total: '5', deliveryMethod: 'PICKUP', studentName: 'Beto', classGroupName: null };
 
   it('shows a row per order, the total, the method and what happens next', async () => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    TestBed.configureTestingModule({ providers: [provideI18n(), provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
     TestBed.inject(SchoolContext).currencyCode.set('USD');
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(OrderConfirmation);
@@ -90,7 +91,7 @@ describe('OrderConfirmation (STO-001-S16)', () => {
 
   it('links to the store orders and catalog, not to a path under the confirmation route', async () => {
     TestBed.configureTestingModule({
-      providers: [
+      providers: [provideI18n(), 
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter(

@@ -1,3 +1,4 @@
+import { provideI18n } from '../../core/i18n/i18n';
 import { SchoolContext } from '#/shared';
 import { Toast } from '#/ui';
 import { provideHttpClient } from '@angular/common/http';
@@ -42,7 +43,7 @@ describe('ProductDetail (STO-001-S07)', () => {
 
   async function render(product = polo, setup: (s: Storefront) => void = () => undefined) {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: Toast, useValue: toast }],
+      providers: [provideI18n(), provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: Toast, useValue: toast }],
     });
     TestBed.inject(SchoolContext).currencyCode.set('USD');
     const storefront = TestBed.inject(Storefront);

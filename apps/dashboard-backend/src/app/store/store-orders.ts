@@ -1,9 +1,8 @@
+import { apiError } from '@/auth/errors';
 import { $Enums, Prisma } from '@generated/prisma';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import { localMidnight, schoolLocalTime } from '../home/home-time';
-import { DIGITAL_EVENT_PASSED } from './store-digital';
-import { STORE_ORDER_IN_PREPARATION, STORE_TRANSITION_DENIED } from './store-access';
 
 type Status = $Enums.StoreOrderStatus;
 
@@ -89,13 +88,13 @@ export function resolveTransition(
   ctx: { now: Date; timezone: string | null | undefined; userId: string; reason?: string | null },
 ): Transition {
   const actions = orderActions(order, ctx.now, ctx.timezone);
-  const denied = () => new ConflictException(STORE_TRANSITION_DENIED);
+  const denied = () => new ConflictException(apiError('store.transitionDenied'));
 
   if (to === 'CANCELLED') {
     if (!actions.cancel) {
       // STO-001-S20 BR .17: a delivered ticket order whose event has started says why.
       if (order.deliveryMethod === 'DIGITAL' && order.status === 'DELIVERED' && order.eventAt) {
-        throw new ConflictException(DIGITAL_EVENT_PASSED);
+        throw new ConflictException(apiError('store.eventPassed'));
       }
       throw denied();
     }
@@ -145,9 +144,9 @@ export function resolveTransition(
 export function resolveBuyerCancel(order: OrderForTransition, ctx: { now: Date; userId: string }): Transition {
   if (!isNew(order.status)) {
     if (order.status === 'PROCESSING' || order.status === 'READY') {
-      throw new ConflictException(STORE_ORDER_IN_PREPARATION);
+      throw new ConflictException(apiError('store.orderInPreparation'));
     }
-    throw new ConflictException(STORE_TRANSITION_DENIED);
+    throw new ConflictException(apiError('store.transitionDenied'));
   }
   const patch: TransitionPatch = { status: 'CANCELLED', cancelledAt: ctx.now, cancelledById: ctx.userId };
   if (order.paymentStatus === 'PAID' && (order.paymentMethod ?? 'CARD') === 'CARD') patch.paymentStatus = 'REFUNDED';
@@ -219,6 +218,10 @@ export async function moveStock(tx: StockTx, direction: 'take' | 'give', lines: 
       where: { id: line.variantId, stock: { gte: line.quantity } },
       data: { stock: { decrement: line.quantity } },
     });
-    if (count === 0) throw new ConflictException(`Stock insuficiente para: ${line.label ?? 'el producto'}`);
+    if (count === 0) {
+      throw new ConflictException(
+        line.label ? apiError('store.stockShort', { item: line.label }) : apiError('store.stockShortUnnamed'),
+      );
+    }
   }
 }

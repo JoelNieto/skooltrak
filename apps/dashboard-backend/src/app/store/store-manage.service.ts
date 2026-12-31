@@ -1,3 +1,4 @@
+import { apiError } from '@/auth/errors';
 import { $Enums, Prisma } from '@generated/prisma';
 import {
   BadRequestException,
@@ -27,8 +28,6 @@ import {
   OPEN_ORDER_STATUSES,
   STORE_ADMINS_ONLY_SWITCH,
   STORE_ADMINS_ONLY_TEMPLATE,
-  STORE_SCHOOL_DENIED,
-  STORE_TRANSITION_DENIED,
   StoreCaller,
 } from './store-access';
 import {
@@ -88,7 +87,7 @@ export class StoreManageService {
         storeSettings: true,
       },
     });
-    if (!school) throw new ForbiddenException(STORE_SCHOOL_DENIED);
+    if (!school) throw new ForbiddenException(apiError('store.schoolDenied'));
     return school;
   }
 
@@ -192,7 +191,7 @@ export class StoreManageService {
    */
   async applyTemplate(schoolId: string): Promise<{ created: number; skipped: number }> {
     const inOrg = await this.prisma.school.count({ where: { id: schoolId, organizationId: this.orgId } });
-    if (!inOrg) throw new NotFoundException(STORE_SCHOOL_DENIED);
+    if (!inOrg) throw new NotFoundException(apiError('store.schoolDenied'));
     if (!isStoreAdmin(this.caller)) throw new ForbiddenException(STORE_ADMINS_ONLY_TEMPLATE);
     return this.prisma.$transaction(async (tx) => {
       const categories = await tx.storeCategory.findMany({
@@ -392,7 +391,7 @@ export class StoreManageService {
       (current === 'DRAFT' && target === 'OPEN') ||
       (current === 'OPEN' && target === 'PAUSED') ||
       (current === 'PAUSED' && target === 'OPEN');
-    if (!allowed) throw new ConflictException(STORE_TRANSITION_DENIED);
+    if (!allowed) throw new ConflictException(apiError('store.transitionDenied'));
 
     if (target === 'PAUSED') {
       const message = input.pauseMessage?.trim() ?? '';

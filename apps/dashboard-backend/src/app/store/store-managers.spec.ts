@@ -10,6 +10,7 @@ jest.mock('@/api-contracts', () => ({ FetchDataQueryDto: class {} }));
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 jest.mock('../schools/schools.service', () => ({ SchoolsService: class {}, RESERVED_SLUGS: new Set(['manage']) }));
 
+import { errorText } from '@/auth/errors';
 import { BadRequestException, ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { PermissionsGuard } from '@/auth';
@@ -242,7 +243,7 @@ describe('assertCanOperate (BR-STO-001.8)', () => {
     await expect(assertCanOperate(w.prisma as never, admin, 'SCH-B')).resolves.toBeUndefined();
     await expect(assertCanOperate(w.prisma as never, sofia, 'SCH-A')).resolves.toBeUndefined();
     await expect(assertCanOperate(w.prisma as never, sofia, 'SCH-B')).rejects.toThrow(
-      'No eres encargado de esta tienda.',
+      errorText('store.notManager'),
     );
   });
 
@@ -257,7 +258,7 @@ describe('assertCanOperate (BR-STO-001.8)', () => {
 });
 
 describe('A manager of school A on school B (BR-STO-001.8)', () => {
-  const denied = 'No eres encargado de esta tienda.';
+  const denied = errorText('store.notManager');
 
   it('gets 403 on settings, link check, status and managers', async () => {
     const { manage, managersService, managers } = setup(sofia);
@@ -330,7 +331,7 @@ describe('Manager powers (BR-STO-001.1)', () => {
     await expect(manage.changeStatus('SCH-A', { status: 'OPEN' } as never)).resolves.toMatchObject({ status: 'OPEN' });
     // open a draft needs its link, a product, ... (BR .5): the transition itself is allowed, the 409 is S02's
     await expect(manage.changeStatus('SCH-B', { status: 'PAUSED', pauseMessage: 'x' } as never)).rejects.toThrow(
-      'Cambio de estado no permitido.',
+      errorText('store.transitionDenied'),
     );
   });
 
@@ -428,7 +429,7 @@ describe('Preview of a draft store', () => {
     const w = world();
     w.managers.push({ schoolId: 'SCH-B', userId: 'u-staff', createdAt: 1 });
     await expect(assertStoreAvailable(w.prisma as never, sofia, 'SCH-B')).resolves.toBe('DRAFT');
-    await expect(assertStoreAvailable(w.prisma as never, teacher, 'SCH-B')).rejects.toThrow('Tienda no disponible.');
+    await expect(assertStoreAvailable(w.prisma as never, teacher, 'SCH-B')).rejects.toThrow(errorText('store.unavailable'));
   });
 
   it('the by-link lookup answers canOperate', async () => {

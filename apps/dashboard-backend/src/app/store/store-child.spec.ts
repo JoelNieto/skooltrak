@@ -10,6 +10,7 @@ jest.mock('@/api-contracts', () => ({ FetchDataQueryDto: class {} }));
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 jest.mock('../schools/schools.service', () => ({ SchoolsService: class {}, RESERVED_SLUGS: new Set(['manage']) }));
 
+import { apiError, errorText } from '@/auth/errors';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { StoreManageService } from './store-manage.service';
 import { StoreService } from './store.service';
@@ -20,7 +21,7 @@ import { StoreService } from './store.service';
  * docs/product/slices/STO-001-S08-buy-for-a-child.md
  */
 
-const NOT_YOURS = 'Ese estudiante no está vinculado a tu cuenta en esta escuela.';
+const NOT_YOURS = errorText('store.notYourChild');
 type Row = Record<string, any>;
 const request = (user: unknown) => ({ user }) as never;
 const parent = { userId: 'u-parent', organizationId: 'org-1', role: 'PARENT', permissions: ['VIEW_STORE'] };
@@ -204,7 +205,7 @@ describe('Cart lines per child', () => {
     await w.service.addToCart(ana('V1', 3));
     await expect(
       w.service.addToCart({ variantId: 'V1', quantity: 3, studentId: 'S-BETO' } as never),
-    ).rejects.toThrow(new ConflictException('Stock insuficiente para: Polo (M)'));
+    ).rejects.toThrow(new ConflictException(apiError('store.stockShort', { item: 'Polo (M)' })));
     await expect(w.service.addToCart({ variantId: 'V1', quantity: 2, studentId: 'S-BETO' } as never)).resolves.toBeDefined();
   });
 
@@ -246,7 +247,7 @@ describe('Checkout options and delivery per child (BR-STO-001.13)', () => {
     await w.service.addToCart(ana());
     await expect(
       w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD', deliveries: [{ studentId: 'S-ANA', method: 'CLASSROOM' }] } as never),
-    ).rejects.toThrow(new ConflictException('No hay una forma de entrega disponible para Ana.'));
+    ).rejects.toThrow(new ConflictException(apiError('store.noDeliveryFor', { name: 'Ana' })));
   });
 
   it('a child without a group gets pickup only, and nothing when pickup is off too (409)', async () => {
@@ -254,11 +255,11 @@ describe('Checkout options and delivery per child (BR-STO-001.13)', () => {
     await w.service.addToCart({ variantId: 'V1', quantity: 1, studentId: 'S-NOGROUP' } as never);
     await expect(
       w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD', deliveries: [{ studentId: 'S-NOGROUP', method: 'CLASSROOM' }] } as never),
-    ).rejects.toThrow('No hay una forma de entrega disponible para Dani.');
+    ).rejects.toThrow(errorText('store.noDeliveryFor', { name: 'Dani' }));
     w.settings.pickupEnabled = false;
     await expect(
       w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD', deliveries: [{ studentId: 'S-NOGROUP', method: 'PICKUP' }] } as never),
-    ).rejects.toThrow(new ConflictException('No hay una forma de entrega disponible para Dani.'));
+    ).rejects.toThrow(new ConflictException(apiError('store.noDeliveryFor', { name: 'Dani' })));
     expect(w.orders).toHaveLength(0);
   });
 
@@ -268,11 +269,11 @@ describe('Checkout options and delivery per child (BR-STO-001.13)', () => {
     expect(await w.service.checkoutOptions('SCH-A')).toMatchObject({ canBuyForMe: true, selfDeliveryMethods: ['PICKUP'] });
     await expect(
       w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'COUNTER', deliveries: [{ studentId: null, method: 'CLASSROOM' }] } as never),
-    ).rejects.toThrow('No hay una forma de entrega disponible para ti.');
+    ).rejects.toThrow(errorText('store.noDeliveryForMe'));
     w.settings.pickupEnabled = false;
     await expect(
       w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'COUNTER', deliveries: [{ studentId: null, method: 'PICKUP' }] } as never),
-    ).rejects.toThrow(new ConflictException('No hay una forma de entrega disponible para ti.'));
+    ).rejects.toThrow(new ConflictException(apiError('store.noDeliveryForMe')));
   });
 });
 
@@ -338,12 +339,12 @@ describe('One order per child, one payment (BR-STO-001.16, .19)', () => {
     const { orders } = await w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD', deliveries: both } as never);
     const ids = orders.map((o) => o.id);
     w.orders[1].paymentStatus = 'PAID';
-    await expect(w.service.processPayment({ orderIds: ids } as never)).rejects.toThrow('Este pedido no se puede pagar.');
+    await expect(w.service.processPayment({ orderIds: ids } as never)).rejects.toThrow(errorText('store.orderNotPayable'));
     expect(w.orders[0].paymentStatus).toBe('PENDING');
     w.orders[1].paymentStatus = 'PENDING';
     const paid = await w.service.processPayment({ orderIds: ids } as never);
     expect(paid.orders.map((o) => [o.paymentStatus, o.status])).toEqual([['PAID', 'CONFIRMED'], ['PAID', 'CONFIRMED']]);
-    await expect(w.service.processPayment({ orderIds: [...ids, 'nope'] } as never)).rejects.toThrow('Pedido no encontrado.');
+    await expect(w.service.processPayment({ orderIds: [...ids, 'nope'] } as never)).rejects.toThrow(errorText('store.orderNotFound'));
   });
 });
 

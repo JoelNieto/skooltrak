@@ -433,4 +433,38 @@ export const data = {
     voidReason: 'Cobro duplicado',
     refundRef: 'mock_refund_e2e_0001',
   },
+  /**
+   * LOC-001-S14: only `store/store-english.after.spec.ts` uses these, in an organization of their own whose default
+   * language is English, with an open store. Everyone reads English. Names, the pickup place and hours, the note and
+   * the cancellation reason are what people wrote, so they stay as written.
+   */
+  englishStore: {
+    organization: 'Organización Tienda Azul E2E',
+    school: 'Colegio Tienda Azul E2E',
+    slug: 'colegio-tienda-azul-e2e',
+    store: { name: 'Kiosco Azul E2E', pickupLocation: 'Biblioteca Azul', pickupHours: '7:30 – 9:00' },
+    admin: { email: 'store.admin.english.e2e@skooltrak.test', firstName: 'Alma', lastName: 'Keeper', role: 'ORG_ADMIN' },
+    guardian: { email: 'store.guardian.english.e2e@skooltrak.test', firstName: 'Gina', lastName: 'Shopper', role: 'PARENT' },
+    staff: { email: 'store.staff.english.e2e@skooltrak.test', firstName: 'Stan', lastName: 'Desk', role: 'STAFF' },
+    student: { email: 'store.student.english.e2e@skooltrak.test', firstName: 'Simon', lastName: 'Learner', role: 'STUDENT' },
+    child: { firstName: 'Mateo', lastName: 'Shopper', group: '7°B Azul' },
+    category: 'Uniformes Azules',
+    shirt: { name: 'Camiseta Azul E2E', description: 'Algodón peinado', price: 12, sizes: { S: 20, M: 2, L: 0 } },
+    cap: { name: 'Gorra Azul E2E', price: 8 },
+    festival: { name: 'Festival Azul E2E', price: 5, size: 'Única', inDays: 30, stock: 50 },
+    /** The guardian's orders T-0001 to T-0006, and the staff member's T-0007. */
+    orders: {
+      unpaid: 1,
+      preparing: 2,
+      ready: 3,
+      delivered: 4,
+      canceled: 5,
+      tickets: 6,
+      own: 7,
+    },
+    pickupCode: '4821',
+    cancelReason: 'Sin tela azul',
+    codes: ['AZUL7K2P', 'AZUL9M4Q'],
+    note: 'Sin apuro, gracias',
+  },
 } as const;

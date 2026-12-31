@@ -15,4 +15,9 @@ describe('apiErrorMessage', () => {
     }
     expect(apiErrorMessage(undefined, 'Error al guardar')).toBe('Error al guardar');
   });
+
+  it('is the fallback when the request got no answer, not the browser’s text', () => {
+    const offline = new HttpErrorResponse({ status: 0, url: '/api/v1/x', error: new TypeError('Failed to fetch') });
+    expect(apiErrorMessage(offline, 'No se pudo cargar')).toBe('No se pudo cargar');
+  });
 });

@@ -1,3 +1,4 @@
+import { provideI18n } from '../../core/i18n/i18n';
 import { SchoolContext } from '#/shared';
 import { Confirmation, Toast } from '#/ui';
 import { provideHttpClient } from '@angular/common/http';
@@ -29,6 +30,7 @@ describe('OrderDetail (STO-001-S16)', () => {
   async function render(order: Record<string, unknown>, query: Record<string, string> = {}) {
     TestBed.configureTestingModule({
       providers: [
+        provideI18n(),
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),

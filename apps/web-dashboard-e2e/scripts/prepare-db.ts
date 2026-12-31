@@ -620,6 +620,7 @@ async function seedFixtures(databaseUrl: string) {
     await seedEnglishOnboarding(prisma, passwordHash);
     await seedEnglishMessages(prisma, passwordHash, roleId);
     await seedEnglishFinances(prisma, passwordHash, roleId);
+    await seedEnglishStore(prisma, passwordHash, roleId);
 
     console.log(`✓ Seeded e2e fixtures (org ${org.id})`);
   } finally {
@@ -1745,6 +1746,205 @@ async function seedEnglishFinances(
     new Date(),
   );
   await prisma.financeSettings.create({ data: { schoolId, receiptSeq: 3 } });
+}
+
+/** LOC-001-S14: a store read and bought from in English (see `data.englishStore`). */
+async function seedEnglishStore(
+  prisma: PrismaClient,
+  passwordHash: string,
+  roleId: (name: string) => Promise<string>,
+) {
+  const fx = data.englishStore;
+  const organization = await prisma.organization.create({
+    data: {
+      name: fx.organization,
+      description: 'Datos de prueba e2e (LOC-001)',
+      onboardingCompleted: true,
+      defaultLanguage: 'en',
+    },
+  });
+  const organizationId = organization.id;
+  const school = await prisma.school.create({
+    data: {
+      organizationId,
+      name: fx.school,
+      slug: fx.slug,
+      shortName: 'CTA',
+      logo: '',
+      address: 'Calle 9',
+      city: 'Ciudad',
+      state: 'Estado',
+      zip: '0000',
+      country: 'PA',
+      email: 'colegio-tienda@skooltrak.test',
+      phone: '000-0000',
+      website: 'https://skooltrak.test',
+      currentYear: new Date().getFullYear(),
+    },
+  });
+  const schoolId = school.id;
+  const account = async (person: { email: string; firstName: string; lastName: string; role: string }) => {
+    const { role, ...names } = person;
+    const user = await prisma.user.create({
+      data: {
+        ...names,
+        name: `${person.firstName} ${person.lastName}`,
+        password: passwordHash,
+        emailVerified: true,
+        language: 'en',
+        roleId: await roleId(role),
+        organizationId,
+        onboardingStep: 'completed',
+      },
+    });
+    await prisma.account.create({
+      data: { id: randomUUID(), accountId: user.id, providerId: 'credential', userId: user.id, password: passwordHash },
+    });
+    await prisma.member.create({
+      data: { id: randomUUID(), organizationId, userId: user.id, role: role === 'ORG_ADMIN' ? 'owner' : 'member' },
+    });
+    return user.id;
+  };
+  await account(fx.admin);
+  const guardianId = await account(fx.guardian);
+  const staffId = await account(fx.staff);
+  await account(fx.student);
+
+  const degree = await prisma.degree.create({ data: { name: 'Azul', shortName: 'AZ', schoolId } });
+  const studyPlan = await prisma.studyPlan.create({
+    data: { name: 'Azul', shortName: 'AZ', level: 7, description: 'Azul', degreeId: degree.id, schoolId },
+  });
+  const group = await prisma.classGroup.create({
+    data: { name: fx.child.group, organizationId, schoolId, studyPlanId: studyPlan.id, active: true },
+  });
+  const household = await prisma.household.create({
+    data: { organizationId, name: `Familia ${fx.child.lastName}`, address: 'Calle 9', phone: '000-0000' },
+  });
+  const student = await prisma.student.create({
+    data: {
+      firstName: fx.child.firstName,
+      middleName: '',
+      fatherName: fx.child.lastName,
+      motherName: '',
+      studentCode: 'ALU-2026-0001',
+      documentId: 'E2E-STORE-EN-1',
+      organizationId,
+      schoolId,
+      householdId: household.id,
+      classGroupId: group.id,
+      birthDate: new Date('2013-04-01'),
+      gender: 'MALE',
+      phone: '000-0000',
+    },
+  });
+  await prisma.parent.create({
+    data: {
+      firstName: fx.guardian.firstName,
+      fatherName: fx.guardian.lastName,
+      documentId: 'E2E-STORE-EN-PAR-1',
+      phone: '000-0000',
+      email: fx.guardian.email,
+      relationship: 'Madre',
+      organizationId,
+      userId: guardianId,
+      students: { connect: { id: student.id } },
+    },
+  });
+  await prisma.familyAccount.create({
+    data: { organizationId, schoolId, number: 1, students: { create: [{ studentId: student.id, schoolId }] } },
+  });
+
+  await prisma.storeSettings.create({
+    data: {
+      schoolId,
+      status: 'OPEN',
+      ...fx.store,
+      classroomDeliveryEnabled: true,
+      chargeToAccountEnabled: true,
+      orderSequence: fx.orders.own,
+    },
+  });
+  const category = await prisma.storeCategory.create({ data: { schoolId, name: fx.category, sortOrder: 0 } });
+  const eventAt = new Date(Date.now() + fx.festival.inDays * 86_400_000);
+  const product = (input: {
+    name: string;
+    price: number;
+    description?: string;
+    fulfillment?: 'DIGITAL';
+    eventAt?: Date;
+    sizes: Record<string, number>;
+  }) => {
+    const { sizes, ...rest } = input;
+    return prisma.storeProduct.create({
+      data: {
+        ...rest,
+        schoolId,
+        categoryId: category.id,
+        // Older than the *New* badge's window.
+        firstVisibleAt: new Date(Date.now() - 90 * 86_400_000),
+        variants: { create: Object.entries(sizes).map(([label, stock], sortOrder) => ({ label, stock, sortOrder })) },
+      },
+      include: { variants: true },
+    });
+  };
+  const shirt = await product({
+    name: fx.shirt.name,
+    description: fx.shirt.description,
+    price: fx.shirt.price,
+    sizes: fx.shirt.sizes,
+  });
+  await product({ name: fx.cap.name, price: fx.cap.price, sizes: { Única: 0 } });
+  const festival = await product({
+    name: fx.festival.name,
+    price: fx.festival.price,
+    fulfillment: 'DIGITAL',
+    eventAt,
+    sizes: { [fx.festival.size]: fx.festival.stock },
+  });
+
+  const now = new Date();
+  const child = { studentId: student.id, classGroupName: group.name };
+  const orders: (Partial<Prisma.StoreOrderUncheckedCreateInput> & { number: number; userId?: string })[] = [
+    { number: fx.orders.unpaid, ...child, status: 'PENDING', paymentStatus: 'PENDING', paymentMethod: 'CARD', notes: fx.note },
+    { number: fx.orders.preparing, ...child, status: 'PROCESSING', paymentMethod: 'FAMILY_ACCOUNT', deliveryMethod: 'CLASSROOM' },
+    { number: fx.orders.ready, ...child, status: 'READY', paymentStatus: 'PAID', readyAt: now },
+    { number: fx.orders.delivered, ...child, status: 'DELIVERED', paymentStatus: 'PAID', readyAt: now, deliveredAt: now },
+    { number: fx.orders.canceled, ...child, status: 'CANCELLED', paymentStatus: 'REFUNDED', cancelledAt: now, cancelReason: fx.cancelReason },
+    { number: fx.orders.tickets, ...child, status: 'DELIVERED', paymentStatus: 'PAID', deliveryMethod: 'DIGITAL', deliveredAt: now },
+    { number: fx.orders.own, userId: staffId, status: 'PENDING', paymentStatus: 'PENDING', paymentMethod: 'COUNTER' },
+  ];
+  // One at a time, so the creation times follow the order numbers.
+  for (const { userId = guardianId, ...order } of orders) {
+    const digital = order.deliveryMethod === 'DIGITAL';
+    const of = digital ? festival : shirt;
+    const quantity = digital ? fx.codes.length : 1;
+    const created = await prisma.storeOrder.create({
+      data: {
+        ...order,
+        schoolId,
+        userId,
+        pickupCode: order.number === fx.orders.ready ? fx.pickupCode : `100${order.number}`,
+        total: Number(of.price) * quantity,
+        items: {
+          create: [
+            {
+              productId: of.id,
+              variantId: of.variants[0].id,
+              variantLabel: of.variants[0].label,
+              quantity,
+              unitPrice: of.price,
+            },
+          ],
+        },
+      },
+      include: { items: true },
+    });
+    if (digital) {
+      await prisma.storeTicket.createMany({
+        data: fx.codes.map((code) => ({ schoolId, orderItemId: created.items[0].id, code })),
+      });
+    }
+  }
 }
 
 async function main() {

@@ -1,3 +1,4 @@
+import { apiError } from '@/auth/errors';
 import { $Enums, Prisma } from '@generated/prisma';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
@@ -6,9 +7,6 @@ import { randomInt } from 'node:crypto';
 export const DIGITAL_EVENT_REQUIRED = 'Indica la fecha del evento.';
 export const DIGITAL_ONLY_UNICA = 'Un producto digital solo tiene la talla Única.';
 export const DIGITAL_TYPE_LOCKED = 'No se puede cambiar el tipo: el producto ya tiene pedidos.';
-export const DIGITAL_EVENT_PASSED = 'El evento ya pasó.';
-/** STO-001-S10 BR .14: a cart with digital lines can't be paid at pickup. */
-export const DIGITAL_PAYMENT_METHOD = 'Las entradas digitales se pagan con tarjeta o cuenta familiar.';
 
 /** The one size of a digital product. */
 export const DIGITAL_SIZE = 'Única';
@@ -27,7 +25,7 @@ export const eventEnded = (product: ProductLike, now: Date = new Date()): boolea
 
 /** 409 when the product is digital and its event has passed. */
 export function assertEventOpen(product: ProductLike, now: Date = new Date()): void {
-  if (eventEnded(product, now)) throw new ConflictException(DIGITAL_EVENT_PASSED);
+  if (eventEnded(product, now)) throw new ConflictException(apiError('store.eventPassed'));
 }
 
 /**

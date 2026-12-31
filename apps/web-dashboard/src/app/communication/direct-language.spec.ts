@@ -152,6 +152,15 @@ describe('Direct messages in English and Spanish (LOC-001-S12)', () => {
     })) as unknown as typeof window.matchMedia;
   };
 
+  /** Renders and leaves what it asks for unanswered. */
+  function ask(component: Type<unknown>, inputs: Record<string, unknown>) {
+    const created = TestBed.createComponent(component);
+    fixture = created;
+    for (const [name, value] of Object.entries(inputs)) created.componentRef.setInput(name, value);
+    created.detectChanges();
+    TestBed.tick();
+  }
+
   async function render(component: Type<unknown>, answers: Record<string, unknown>, inputs: Record<string, unknown> = {}) {
     const created = TestBed.createComponent(component);
     fixture = created;
@@ -183,6 +192,39 @@ describe('Direct messages in English and Spanish (LOC-001-S12)', () => {
       shows('Hola profe', 'Marta Herrera');
       expect((fixture.componentInstance as Direct).replyDraft()).toBe('A medias');
       inEnglish();
+    });
+
+    it('keeps the list, the open conversation and the draft when a poll fails', async () => {
+      width(1400);
+      await speakEnglish();
+      await render(Direct, page(conversation()), { id: 'D1' });
+      const direct = fixture.componentInstance as Direct;
+      direct.replyDraft.set('Halfway');
+      direct.list.reload();
+      direct.conversation.reload();
+      await serve(fixture, { [API]: new Failure(), [`${API}/D1`]: new Failure() });
+      shows('Marta Herrera', 'Hola profe');
+      expect(screen()).not.toContain('Couldn’t load');
+      expect(element().querySelector('lib-composer')).not.toBeNull();
+      expect(direct.replyDraft()).toBe('Halfway');
+    });
+
+    it('asks again in the new language once a request in flight settles', async () => {
+      width(1400);
+      ask(Direct, { id: 'D1' });
+      await speakEnglish();
+      fixture.detectChanges();
+      TestBed.tick();
+      // The first requests are still unanswered: they were asked for in Spanish.
+      const after = conversation({ counterpartLabel: 'Guardian · Colegio San Agustín' });
+      const http = TestBed.inject(HttpTestingController);
+      for (const request of http.match(() => true)) {
+        if (request.cancelled) continue;
+        expect(request.request.headers.get('Accept-Language')).toBe('es');
+        request.flush(request.request.url === API ? [conversation()] : conversation());
+      }
+      await serve(fixture, page(after));
+      shows('Guardian · Colegio San Agustín');
     });
 
     it('writes one message and who else started it @FR-LOC-001.7', async () => {
@@ -426,6 +468,21 @@ describe('Direct messages in English and Spanish (LOC-001-S12)', () => {
       shows('School staff · Liceo · Marta Herrera', 'About Sofía Herrera', 'No messages.', 'Recorded access');
       expect(screen()).not.toContain('Personal de la escuela');
       inEnglish();
+    });
+
+    it('asks for the list again after a switch mid-request, reading the conversation once', async () => {
+      ask(DirectReports, { id: 'D1' });
+      await speakEnglish();
+      fixture.detectChanges();
+      TestBed.tick();
+      const http = TestBed.inject(HttpTestingController);
+      http.expectOne(REPORTS).flush([report()]);
+      http.expectOne(REVIEW).flush(review);
+      await sleep(0);
+      TestBed.tick();
+      await sleep(0);
+      expect(http.expectOne(REPORTS).request.headers.get('Accept-Language')).toBe('en');
+      http.expectNone(REVIEW);
     });
 
     it.each([

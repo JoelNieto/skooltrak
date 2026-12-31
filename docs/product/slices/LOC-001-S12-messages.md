@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [LOC-001](../frd/LOC-001-interface-language.md) |
 | **Implements** | FR-LOC-001.7, .9 (these screens and the module behind them) · BR-LOC-001.4, .7, .8, .10, .11 |
-| **Status** | In progress |
+| **Status** | In review |
 | **Branch** | `claude/keen-mccarthy-thhrud` |
 | **Estimate** | 3 days |
 
@@ -74,14 +74,16 @@ Then the build or the unit tests fail
 
 ## Spanish that changes
 - When a list, conversation or search can't be loaded it says so, with a retry button. Several showed the empty message, as if there was nothing.
+- When a background refresh fails, the open list, conversation or channel stays on screen, with what was being typed.
+- With a single reply waiting, the panel's link reads "Ver", not "Ver las 1".
 - Tab titles name the screen.
 
 ## Out of scope for this slice
 - The latest-posts card on the administrator's home, and the inbox settings (S19); the course page (S16); the mobile app (S24); pushes (S27).
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Spanish reads as before, except the changes above
-- [ ] Every screen looked at in both languages, at 390 px and desktop width
+- [x] Acceptance criteria pass
+- [x] Spanish reads as before, except the changes above
+- [x] Every screen looked at in both languages, at 390 px and desktop width
 - [ ] English text reviewed in the PR against the glossary (FRD §7)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] FRD slice table + `capabilities.md` updated

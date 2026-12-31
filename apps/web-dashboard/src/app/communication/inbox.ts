@@ -33,6 +33,7 @@ import { loadErrorText } from '../core/load-error-text';
 import { actionError, actionErrorText, isRefusal } from './action-error';
 import { injectAssignmentMentions } from './assignment-mention-source';
 import { CommunicationApi } from './communication-api';
+import { lastLoaded } from './last-loaded';
 import { INBOX_TEXTS, InboxT } from './i18n/inbox.texts';
 
 const API = '/api/v1/communication/inbox';
@@ -148,9 +149,9 @@ export function eventText(e: InboxEvent, t: InboxT, parentId?: string): string {
             </select>
           }
         </div>
-        @if (list.isLoading() && !list.hasValue()) {
+        @if (list.isLoading() && !rows()) {
           <div class="flex justify-center py-8"><span uiSpinner></span></div>
-        } @else if (list.error()) {
+        } @else if (list.error() && !rows()) {
           <div class="p-2">
             <lib-empty-state
               [title]="t('list.loadError')"
@@ -216,9 +217,9 @@ export function eventText(e: InboxEvent, t: InboxT, parentId?: string): string {
 
       <section class="flex-1 border border-line rounded-lg flex flex-col bg-surface-1 min-w-0 min-h-96">
         @if (id()) {
-          @if (conversation.isLoading() && !conversation.hasValue()) {
+          @if (conversation.isLoading() && !current()) {
             <div class="flex justify-center py-12"><span uiSpinner></span></div>
-          } @else if (conversation.error()) {
+          } @else if (conversation.error() && !current()) {
             <div class="p-4">
               <lib-empty-state
                 [title]="refused() ? t('thread.unavailable') : t('thread.loadError')"
@@ -412,29 +413,26 @@ export default class Inbox {
   });
   readonly assigning = signal(false);
   readonly reassignTo = signal('');
+  protected readonly listParams = computed(() => ({
+    q: this.query().trim(),
+    schoolId: this.schoolId(),
+    filter: this.filter(),
+    categoryId: this.filterSchoolId() ? this.categoryId() : '',
+  }));
 
   readonly schools = httpResource<{ id: string; name: string }[]>(() => `${API}/schools`, { defaultValue: [] });
-  readonly list = httpResource<InboxConversationSummary[]>(
-    () => ({
-      url: API,
-      params: {
-        q: this.query().trim(),
-        schoolId: this.schoolId(),
-        filter: this.filter(),
-        categoryId: this.filterSchoolId() ? this.categoryId() : '',
-      },
-    }),
-    { defaultValue: [] },
-  );
+  /** No `defaultValue`: a failed or unfinished load is told apart from an empty inbox. */
+  readonly list = httpResource<InboxConversationSummary[]>(() => ({ url: API, params: this.listParams() }));
   readonly conversation = httpResource<InboxConversationDetail>(() => {
     const id = this.id();
     return id ? `${API}/${id}` : undefined;
   });
-  /** `value()` throws once a load has failed, so everything reads through `hasValue()`. */
+  /** `value()` throws once a load has failed, so everything reads through `hasValue()` or `lastLoaded`. */
   protected readonly schoolList = computed(() => (this.schools.hasValue() ? this.schools.value() : []));
-  protected readonly rows = computed(() => (this.list.hasValue() ? this.list.value() : []));
+  /** The filtered list, kept when a poll fails; never another filter's rows. */
+  protected readonly rows = lastLoaded(() => JSON.stringify(this.listParams()), this.list);
   protected readonly filterCategoryList = computed(() => (this.filterCategories.hasValue() ? this.filterCategories.value() : []));
-  protected readonly current = computed(() => (this.conversation.hasValue() ? this.conversation.value() : undefined));
+  protected readonly current = lastLoaded(() => this.id() ?? '', this.conversation);
   /** Refused or not there: said without telling which. Anything else is a load that failed. */
   protected readonly refused = computed(() => isRefusal(this.conversation.error()));
   protected readonly loadErrorLine = loadErrorText(

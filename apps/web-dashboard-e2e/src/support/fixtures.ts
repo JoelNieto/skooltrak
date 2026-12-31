@@ -393,4 +393,21 @@ export const data = {
     guardian: { email: 'onboarding.guardian.e2e@skooltrak.test', firstName: 'Gina', lastName: 'Guardian' },
     child: { firstName: 'Nico', lastName: 'Guardian', enrollmentCode: 'E2EINGRESO' },
   },
+  /**
+   * LOC-001-S12: only `communication/messages-english.after.spec.ts` uses these, in an organization of their own
+   * whose default language is English and which is seeded with no channels, messages or inbox categories. All read
+   * English except `spanishAdmin`.
+   */
+  englishMessages: {
+    organization: 'Organización Mensajes E2E',
+    school: 'Colegio Mensajes E2E',
+    group: '8°M',
+    course: { name: 'Biología Mensajes E2E', code: 'BME8', subject: 'Biología' },
+    admin: { email: 'messages.admin.e2e@skooltrak.test', firstName: 'Alice', lastName: 'Principal', role: 'ORG_ADMIN' },
+    spanishAdmin: { email: 'messages.admin.es.e2e@skooltrak.test', firstName: 'Elsa', lastName: 'Directora', role: 'ORG_ADMIN' },
+    teacher: { email: 'messages.teacher.e2e@skooltrak.test', firstName: 'Terry', lastName: 'Biologist', role: 'TEACHER' },
+    staff: { email: 'messages.staff.e2e@skooltrak.test', firstName: 'Stella', lastName: 'Office', role: 'STAFF' },
+    guardian: { email: 'messages.guardian.e2e@skooltrak.test', firstName: 'Grace', lastName: 'Parent', role: 'PARENT' },
+    student: { email: 'messages.student.e2e@skooltrak.test', firstName: 'Sam', lastName: 'Parent', role: 'STUDENT' },
+  },
 } as const;

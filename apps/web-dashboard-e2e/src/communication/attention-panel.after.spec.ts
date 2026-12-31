@@ -116,7 +116,9 @@ test.describe('as the teacher', () => {
   test('"Ver las N" applies the Por responder filter @FR-COM-005.13 @BR-COM-005.6', async ({ page, request }) => {
     const { toAnswer } = await attention(request, teacher);
     await page.goto('/communication/channels');
-    await card(page, 'Esperan tu respuesta').getByRole('button', { name: `Ver las ${toAnswer.total}` }).click();
+    // One waiting reply reads "Ver" (LOC-001-S12).
+    const name = toAnswer.total === 1 ? 'Ver' : `Ver las ${toAnswer.total}`;
+    await card(page, 'Esperan tu respuesta').getByRole('button', { name, exact: true }).click();
     await expect(page).toHaveURL(/filter=toAnswer/);
     await expect(page.getByRole('tab', { name: /^Por responder/ })).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('main a[href^="/communication/channels/"]:not([href*="?"])').filter({ hasText: CHANNEL })).toBeVisible();

@@ -45,6 +45,7 @@ import { ChannelReceipts, ChannelReplies } from './channel-replies';
 import { closesText, groupChannels, managerRepliesLabel, missingCount, reachChip, replyRuleText, audienceText, reachSentence } from './channels-model';
 import { CommunicationApi } from './communication-api';
 import { CHANNELS_TEXTS } from './i18n/channels.texts';
+import { lastLoaded } from './last-loaded';
 
 const REFRESH_MS = 30_000;
 
@@ -78,9 +79,9 @@ const REFRESH_MS = 30_000;
     RouterLink,
   ],
   template: `
-    @if (detail.isLoading() && !detail.hasValue()) {
+    @if (detail.isLoading() && !shown()) {
       <div class="flex justify-center py-12"><span uiSpinner></span></div>
-    } @else if (detail.error()) {
+    } @else if (detail.error() && !shown()) {
       <lib-empty-state
         [title]="refused() ? t('detail.unavailable') : t('detail.loadError')"
         [description]="refused() ? t('detail.unavailableHint') : loadErrorLine()"
@@ -89,7 +90,7 @@ const REFRESH_MS = 30_000;
         [actionLabel]="t('retry')"
         (action)="detail.reload()"
       />
-    } @else if (detail.value(); as c) {
+    } @else if (shown(); as c) {
       <ng-template #chips let-c>
         <div class="flex flex-wrap gap-2" data-testid="channel-chips">
           <span uiBadge size="sm">{{ level(c) }}</span>
@@ -124,7 +125,7 @@ const REFRESH_MS = 30_000;
               <ui-icon name="chevron-left" />
               {{ t('detail.allChannels') }}
             </a>
-            @if (channels.error()) {
+            @if (channels.error() && !channelList()) {
               <div class="flex flex-wrap items-center gap-2 px-4 py-3">
                 <p class="text-sm text-error" role="alert">{{ railErrorLine() }}</p>
                 <button uiButton variant="ghost" size="sm" type="button" (click)="channels.reload()">{{ t('retry') }}</button>
@@ -457,9 +458,9 @@ export default class Channel {
     loader: ({ params }): Promise<ChannelDetail> => this.#api.channel(params.id),
   });
 
-  /** `value()` throws once the load has failed, so everything outside the template reads this. */
-  readonly #channel = computed(() => (this.detail.hasValue() ? this.detail.value() : undefined));
-  readonly manager = computed(() => this.#channel()?.role === 'MANAGER');
+  /** The channel on screen, kept when a poll fails; everything reads this, as `value()` then throws. */
+  protected readonly shown = lastLoaded(() => this.id(), this.detail);
+  readonly manager = computed(() => this.shown()?.role === 'MANAGER');
   /** Refused or not there: said without telling which. Anything else is a load that failed. */
   protected readonly refused = computed(() => {
     const error = this.detail.error();
@@ -472,23 +473,21 @@ export default class Channel {
   );
 
   /** FR-COM-005.14: the caller's channels for the rail (the list call of COM-005-S04); none when embedded. */
-  readonly channels = httpResource<ChannelSummary[]>(
-    () => (this.embedded() ? undefined : '/api/v1/communication/channels'),
-    { defaultValue: [] },
-  );
+  readonly channels = httpResource<ChannelSummary[]>(() => (this.embedded() ? undefined : '/api/v1/communication/channels'));
+  protected readonly channelList = lastLoaded(() => '', this.channels);
   protected readonly railErrorLine = loadErrorText(
     () => this.channels.error(),
     this.#i18n.language,
     () => this.t('list.loadError'),
   );
   readonly rail = computed(() => {
-    const list = this.channels.hasValue() ? this.channels.value() : [];
+    const list = this.channelList() ?? [];
     return groupChannels(list.filter((c) => !c.archived || c.id === this.id()), this.t).flatMap((g) => g.items);
   });
 
   /** ACA-003 FR .8, BR .11: `#` suggestions in posts and replies, the channel's course ranked first. */
   protected readonly mentions = injectAssignmentMentions(() => {
-    const c = this.#channel();
+    const c = this.shown();
     return { courseId: c?.courseId, schoolId: c?.schoolId };
   });
 
@@ -496,7 +495,7 @@ export default class Channel {
     // FR .8: opening the channel marks its posts read.
     let markedFor: string | null = null;
     effect(() => {
-      const c = this.#channel();
+      const c = this.shown();
       if (!c || c.role !== 'MEMBER' || markedFor === c.id) return;
       markedFor = c.id;
       this.unreadIds.set(new Set(c.posts.filter((p) => !p.readAt).map((p) => p.id)));
@@ -505,7 +504,7 @@ export default class Channel {
     // COM-005 FR .13: arriving from the attention panel opens the post once, when it is there.
     let openedFor: string | null = null;
     effect(() => {
-      const c = this.#channel();
+      const c = this.shown();
       const target = this.post();
       if (!c || !target || openedFor === `${c.id}:${target}`) return;
       const found = c.posts.find((p) => p.id === target);

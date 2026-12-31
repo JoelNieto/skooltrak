@@ -237,6 +237,41 @@ describe('School inbox in English and Spanish (LOC-001-S12)', () => {
     shows('Certificado');
   });
 
+  it('keeps the rows, the conversation and the draft when a poll fails', async () => {
+    await speakEnglish();
+    await render(answers(), 'I1');
+    const inbox = fixture.componentInstance;
+    inbox.replyDraft.set('Halfway');
+    inbox.list.reload();
+    inbox.conversation.reload();
+    await serve(fixture, { [API]: new Failure(), [`${API}/I1`]: new Failure() });
+    shows('Certificado', 'About Sofía');
+    expect(screen()).not.toContain('Couldn’t load');
+    expect(element().querySelector('lib-composer')).not.toBeNull();
+    expect(inbox.replyDraft()).toBe('Halfway');
+  });
+
+  it('never shows the rows of one filter as another’s', async () => {
+    await speakEnglish();
+    await render(answers());
+    click('Resolved');
+    fixture.detectChanges();
+    expect(screen()).not.toContain('Certificado');
+    expect(screen()).not.toContain('No messages in the inbox.');
+    await serve(fixture, { [API]: new Failure() });
+    shows('Couldn’t load the conversations', 'Try again');
+    expect(screen()).not.toContain('Certificado');
+  });
+
+  it('drops a conversation the API now refuses', async () => {
+    await speakEnglish();
+    await render(answers(), 'I1');
+    fixture.componentInstance.conversation.reload();
+    await serve(fixture, { ...answers(), [`${API}/I1`]: new Failure(403) });
+    shows('Conversation not available');
+    expect(screen()).not.toContain('About Sofía');
+  });
+
   it.each([
     [404, 'Conversation not available'],
     [500, 'Couldn’t load the conversation'],

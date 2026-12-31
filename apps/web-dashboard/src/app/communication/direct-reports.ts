@@ -244,7 +244,7 @@ export default class DirectReports {
   constructor() {
     // The API writes "School staff" in the reader's language. Only the list is asked again: reading the
     // conversation would record another access.
-    onLanguageChange(() => this.reports.reload());
+    onLanguageChange(this.reports);
   }
 
   protected reasonOf(report: DirectReport): string {

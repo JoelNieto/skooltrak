@@ -264,6 +264,23 @@ describe('Channels in English and Spanish (LOC-001-S12)', () => {
       shows('Sexto A');
     });
 
+    it('keeps the channel, the rail and the draft when a poll fails', async () => {
+      await speakEnglish();
+      await render(Channel, answers, { id: 'c1' });
+      const channel = fixture.componentInstance as Channel;
+      channel.draft.set('Halfway');
+      channel.detail.reload();
+      channel.channels.reload();
+      await serve(fixture, { [`${API}/channels/c1`]: new Failure(), [`${API}/channels`]: new Failure() });
+      shows('Gira al Biomuseo', 'Sexto A');
+      expect(screen()).not.toContain('Couldn’t load');
+      expect(element().querySelector('lib-composer')).not.toBeNull();
+      expect(channel.draft()).toBe('Halfway');
+      channel.detail.reload();
+      await serve(fixture, { [`${API}/channels/c1`]: new Failure(404) });
+      shows('Channel not available');
+    });
+
     it('asks in English before deleting a post', async () => {
       await speakEnglish();
       const confirm = vi.spyOn(TestBed.inject(Confirmation), 'confirm').mockReturnValue(of(false));

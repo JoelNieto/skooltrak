@@ -39,6 +39,7 @@ import { shownError, ShownError } from '../core/api-error-message';
 import { I18n } from '../core/i18n/i18n';
 import { loadErrorText } from '../core/load-error-text';
 import { actionError, isRefusal } from './action-error';
+import { lastLoaded } from './last-loaded';
 import { injectAssignmentMentions } from './assignment-mention-source';
 import { CommunicationApi } from './communication-api';
 import { mediaQuery } from '../core/media-query';
@@ -236,9 +237,9 @@ function matchesDirectSearch(c: DirectConversationSummary, term: string): boolea
           </div>
         }
         @if (id()) {
-          @if (conversation.isLoading() && !conversation.hasValue()) {
+          @if (conversation.isLoading() && !current()) {
             <div class="flex justify-center py-12"><span uiSpinner></span></div>
-          } @else if (conversation.error()) {
+          } @else if (conversation.error() && !current()) {
             <div class="p-4">
               <lib-empty-state
                 [title]="refused() ? t('thread.unavailable') : t('thread.loadError')"
@@ -516,8 +517,8 @@ export default class Direct {
     return id ? `${API}/direct/${id}` : undefined;
   });
 
-  /** `value()` throws once the load has failed, so everything reads this. */
-  protected readonly current = computed(() => (this.conversation.hasValue() ? this.conversation.value() : undefined));
+  /** The open conversation, kept when a poll fails; everything reads this, as `value()` then throws. */
+  protected readonly current = lastLoaded(() => this.id() ?? '', this.conversation);
   /** Refused or not there: said without telling which. Anything else is a load that failed. */
   protected readonly refused = computed(() => isRefusal(this.conversation.error()));
   protected readonly loadErrorLine = loadErrorText(
@@ -561,10 +562,8 @@ export default class Direct {
 
   constructor() {
     // The API writes names and labels in the reader's language: ask again, keeping what is on screen.
-    onLanguageChange(() => {
-      this.list.reload();
-      this.conversation.reload();
-    });
+    onLanguageChange(this.list);
+    onLanguageChange(this.conversation);
     // Opening a conversation marks it read on the server; refresh the list and the sidebar badge.
     effect(() => {
       if (this.conversation.hasValue()) {

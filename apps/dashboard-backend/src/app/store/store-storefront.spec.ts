@@ -12,6 +12,7 @@ jest.mock('@/api-contracts', () => ({ FetchDataQueryDto: class {} }));
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 jest.mock('../schools/schools.service', () => ({ SchoolsService: class {}, RESERVED_SLUGS: new Set(['manage']) }));
 
+import { apiError, errorText } from '@/auth/errors';
 import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { notifyStoreReopened } from '../notifications/store-notifications';
 import { catalogFlags, sizeRange } from './store-catalog';
@@ -29,8 +30,8 @@ import { StoreService } from './store.service';
 type Row = Record<string, any>;
 const NOW = new Date('2026-12-12T15:00:00.000Z');
 const DAY = 24 * 60 * 60 * 1000;
-const STUDENT_MSG = 'Los estudiantes no pueden comprar en la tienda.';
-const NOT_PAYABLE = 'Este pedido no se puede pagar.';
+const STUDENT_MSG = errorText('store.studentsCantBuy');
+const NOT_PAYABLE = errorText('store.orderNotPayable');
 
 const request = (user: unknown) => ({ user }) as never;
 const parent = { userId: 'u-parent', organizationId: 'org-1', role: 'PARENT', permissions: ['VIEW_STORE'] };
@@ -195,7 +196,7 @@ describe('Avisarme cuando abra (BR-STO-001.6)', () => {
   it('409 when the store is not paused', async () => {
     const w = reopenWorld('OPEN');
     const service = new StoreService(w.prisma as never, request(parent));
-    await expect(service.subscribeReopen('SCH-A')).rejects.toThrow(new ConflictException('La tienda no está en pausa.'));
+    await expect(service.subscribeReopen('SCH-A')).rejects.toThrow(new ConflictException(apiError('store.notPaused')));
   });
 
   it('403 for a student, 404 for a school of another organization', async () => {

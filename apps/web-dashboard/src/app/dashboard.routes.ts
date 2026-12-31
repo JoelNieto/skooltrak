@@ -16,7 +16,7 @@ import { withTexts } from './core/i18n/with-texts';
 import { languageGuard } from './core/language.guard';
 import { TranslationKey } from './core/i18n/i18n';
 import { translatedTitle } from './core/title.strategy';
-import { STORE_ROUTES } from './store/store.routes';
+import { STORE_ROUTES, storeTexts } from './store/store.routes';
 import { manageStoreGuard } from './store/guards/manage-store.guard';
 import { quizEditorLeaveGuard } from './quizzes/quiz-editor-leave';
 import { unsavedChangesGuard } from './gradebook/unsaved-changes';
@@ -182,6 +182,8 @@ export const DASHBOARD_ROUTES: Route[] = [
             path: '',
             pathMatch: 'full',
             loadComponent: () => import('./store/pages/school-picker-standalone'),
+            data: translatedTitle('storeTitles.schools'),
+            ...withTexts(storeTexts),
           },
           // Before ':schoolSlug': "manage" is a reserved school link (STO-001-S01).
           {

@@ -2,7 +2,12 @@ import { SchoolContext } from '#/shared';
 import { Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
-import { catchError, distinctUntilChanged, filter, map, of, switchMap } from 'rxjs';
+import { BehaviorSubject, catchError, combineLatest, distinctUntilChanged, filter, map, of, switchMap } from 'rxjs';
+import { isRefusal } from '../../communication/action-error';
+import { apiErrorMessage, ShownError, shownError } from '../../core/api-error-message';
+import { AreaT, I18n } from '../../core/i18n/i18n';
+import { storeEs } from '../i18n/store.es';
+import { STORE_TEXTS } from '../i18n/store.texts';
 import { BuyingFor } from '../buying-for.service';
 import { CartService } from '../cart.service';
 import { StoreApiService } from '../store-api.service';
@@ -20,9 +25,13 @@ import {
   UiRowAction,
   UiRowActions,
   Formats,
+  UiTable,
+  UiTableError,
 } from '#/ui';
 import { reopenDay, storePickupText } from '../store-format';
 import { Storefront } from '../storefront.service';
+
+type StoreKey = Parameters<AreaT<typeof storeEs>>[0];
 
 @Component({
   selector: 'app-store-layout',
@@ -37,6 +46,8 @@ import { Storefront } from '../storefront.service';
     RouterLink,
     Icon,
     UiRowActions,
+    UiTable,
+    UiTableError,
   ],
   template: `
     <div class="layout-padding pb-10" [attr.data-store-brand]="info()?.useSchoolBranding === false ? 'off' : null">
@@ -47,16 +58,24 @@ import { Storefront } from '../storefront.service';
           data-testid="store-unavailable"
           icon="store"
           color="neutral"
-          title="Esta tienda no está disponible."
-          description="Si crees que es un error, consulta con el colegio."
+          [title]="t('layout.unavailableTitle')"
+          [description]="t('layout.unavailableText')"
         />
       } @else {
+        @if (loadFailure()) {
+          <div uiCard class="mb-6" data-testid="store-load-error">
+            <table uiTable>
+              <tbody><tr uiTableError [columns]="1" [title]="loadError()" (retry)="retry()"></tr></tbody>
+            </table>
+          </div>
+        }
+        @if (!loadFailure() || onOrders()) {
         <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div class="flex min-w-0 flex-1 items-center gap-3">
             @if (info()?.useSchoolBranding !== false && schoolLogoUrl()) {
               <img
                 [src]="schoolLogoUrl()!"
-                [alt]="schoolName() ?? 'Escuela'"
+                [alt]="schoolName() ?? t('layout.school')"
                 class="h-12 w-12 shrink-0 rounded-lg border border-line bg-surface-0 object-contain"
                 data-testid="store-logo"
               />
@@ -70,12 +89,12 @@ import { Storefront } from '../storefront.service';
             }
             <div class="min-w-0">
               <h1 class="truncate text-xl sm:text-2xl font-semibold text-ink-strong">
-                {{ storeName() ?? schoolName() ?? 'Tienda escolar' }}
+                {{ storeName() ?? schoolName() ?? t('layout.schoolStore') }}
               </h1>
               @if (info()?.description) {
                 <p class="text-sm text-ink-muted" data-testid="store-description">{{ info()!.description }}</p>
               } @else {
-                <p class="text-sm text-ink-muted">Tienda escolar</p>
+                <p class="text-sm text-ink-muted">{{ t('layout.schoolStore') }}</p>
               }
               @if (pickup() || info()?.classroomDeliveryEnabled || info()?.cardEnabled) {
                 <p class="flex flex-wrap gap-x-4 text-sm text-ink-muted" data-testid="store-how">
@@ -83,10 +102,10 @@ import { Storefront } from '../storefront.service';
                     <span data-testid="store-pickup">{{ pickup }}</span>
                   }
                   @if (info()?.classroomDeliveryEnabled) {
-                    <span data-testid="store-classroom">En su salón</span>
+                    <span data-testid="store-classroom">{{ t('layout.classroom') }}</span>
                   }
                   @if (info()?.cardEnabled) {
-                    <span data-testid="store-card">Pago con tarjeta</span>
+                    <span data-testid="store-card">{{ t('layout.card') }}</span>
                   }
                 </p>
               }
@@ -94,18 +113,18 @@ import { Storefront } from '../storefront.service';
           </div>
           <div class="flex flex-wrap items-center gap-2 sm:shrink-0" data-testid="store-header">
             @if (canManage() || storefront.canOperate()) {
-              <ui-row-actions [actions]="manageActions" triggerText="Más acciones" (action)="onMenuAction($event)" />
+              <ui-row-actions [actions]="manageActions()" [triggerText]="t('layout.moreActions')" (action)="onMenuAction($event)" />
             }
             @if (storefront.canBuy()) {
               <a uiButton variant="secondary" routerLink="orders" class="max-sm:btn-sm flex-1 gap-1 sm:flex-none" data-testid="my-orders-link">
                 <ui-icon name="receipt" class="text-lg" />
-                Mis pedidos
+                {{ t('layout.myOrders') }}
               </a>
             }
             @if (!unavailable() && storefront.canBuy()) {
               <a uiButton variant="primary" routerLink="cart" class="max-sm:btn-sm flex-1 gap-1 sm:flex-none">
                 <ui-icon name="shopping-cart" class="text-lg" />
-                Carrito
+                {{ t('layout.cart') }}
                 @if (cartCount() > 0) {
                   <span uiBadge>{{ cartCount() }}</span>
                 }
@@ -117,9 +136,9 @@ import { Storefront } from '../storefront.service';
           <!-- STO-001-S08 FR .16: who the guardian is buying for; a single child has no choice. -->
           <div class="mb-6 flex flex-wrap items-center gap-2" data-testid="buying-for">
             @if (buyingFor.choices().length === 1) {
-              <span class="text-sm font-medium text-ink-strong">Comprando para {{ buyingFor.choices()[0].label }}</span>
+              <span class="text-sm font-medium text-ink-strong">{{ t('layout.buyingFor', { name: buyingFor.choices()[0].label }) }}</span>
             } @else {
-              <span class="text-sm font-medium text-ink-strong" id="buying-for-label">Comprando para:</span>
+              <span class="text-sm font-medium text-ink-strong" id="buying-for-label">{{ t('layout.buyingForChoose') }}</span>
               <div role="radiogroup" aria-labelledby="buying-for-label" class="flex flex-wrap gap-2">
                 @for (c of buyingFor.choices(); track c.id) {
                   <button
@@ -143,9 +162,9 @@ import { Storefront } from '../storefront.service';
             <div>
               <p class="font-medium">
                 @if (info()!.reopensAt) {
-                  En pausa hasta el {{ reopenDay(info()!.reopensAt!) }}
+                  {{ t('layout.pausedUntil', { date: reopenDay(info()!.reopensAt!) }) }}
                 } @else {
-                  En pausa
+                  {{ t('layout.paused') }}
                 }
               </p>
               @if (info()!.pauseMessage) {
@@ -155,7 +174,7 @@ import { Storefront } from '../storefront.service';
             @if (storefront.canBuy()) {
               @if (info()!.reopenSubscribed) {
                 <div class="flex flex-wrap items-center gap-2">
-                  <span class="text-sm font-medium" data-testid="reopen-subscribed">Te avisaremos cuando abra</span>
+                  <span class="text-sm font-medium" data-testid="reopen-subscribed">{{ t('layout.willNotify') }}</span>
                   <button
                     uiButton
                     size="sm"
@@ -165,7 +184,7 @@ import { Storefront } from '../storefront.service';
                     [disabled]="subscribing()"
                     (click)="setReopenNotice(false)"
                   >
-                    Cancelar aviso
+                    {{ t('layout.cancelNotice') }}
                   </button>
                 </div>
               } @else {
@@ -179,7 +198,7 @@ import { Storefront } from '../storefront.service';
                   (click)="setReopenNotice(true)"
                 >
                   <ui-icon name="bell" />
-                  Avisarme cuando abra
+                  {{ t('layout.notifyMe') }}
                 </button>
               }
             }
@@ -187,26 +206,31 @@ import { Storefront } from '../storefront.service';
         } @else if (info()?.status === 'DRAFT') {
           <div uiAlert tone="info" class="mb-6" data-testid="store-draft">
             <ui-icon name="info" />
-            <span>Borrador · las familias aún no la ven</span>
+            <span>{{ t('layout.draft') }}</span>
           </div>
         }
         <router-outlet />
+        }
       }
     </div>
   `,
 })
 export default class StoreLayout {
   protected readonly formats = inject(Formats);
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.area(STORE_TEXTS);
   readonly breadcrumbs = computed<BreadcrumbItem[]>(() => {
     const school = this.schoolName();
     return [
-      { label: 'Inicio', link: '/' },
-      { label: 'Tiendas', link: '/store' },
+      { label: this.t('layout.home'), link: '/' },
+      { label: this.t('layout.stores'), link: '/store' },
       ...(school ? [{ label: school }] : []),
     ];
   });
 
-  protected readonly manageActions: UiRowAction[] = [{ id: 'admin', label: 'Administrar tienda', icon: 'settings' }];
+  protected readonly manageActions = computed<UiRowAction[]>(() => [
+    { id: 'admin', label: this.t('layout.manage'), icon: 'settings' },
+  ]);
   protected onMenuAction(id: string) {
     if (id === 'admin') void this.router.navigate(['admin'], { relativeTo: this.route });
   }
@@ -217,7 +241,7 @@ export default class StoreLayout {
   protected readonly info = this.storefront.info;
   protected readonly reopenDay = (at: string | Date) => reopenDay(at, this.formats.language());
   protected readonly storeName = computed(() => this.info()?.name ?? null);
-  protected readonly pickup = computed(() => storePickupText(this.info()));
+  protected readonly pickup = computed(() => storePickupText(this.info(), this.i18n.language()));
   private readonly toast = inject(Toast);
   protected readonly subscribing = signal(false);
 
@@ -226,6 +250,7 @@ export default class StoreLayout {
     const schoolId = this.schoolContext.currentSchoolId();
     if (!schoolId) return;
     this.subscribing.set(true);
+    const language = this.i18n.language();
     const call = subscribe ? this.api.subscribeStoreReopen(schoolId) : this.api.unsubscribeStoreReopen(schoolId);
     call.subscribe({
       next: (r) => {
@@ -234,7 +259,8 @@ export default class StoreLayout {
       },
       error: (e) => {
         this.subscribing.set(false);
-        this.toast.showError(e?.error?.message ?? 'No pudimos guardar tu aviso.');
+        const failure: ShownError<StoreKey> = { key: 'layout.noticeFailed', apiText: apiErrorMessage(e, ''), language };
+        this.toast.showError(shownError(failure, this.i18n, this.t));
       },
     });
   }
@@ -253,22 +279,27 @@ export default class StoreLayout {
       }
     });
     const paramRoute = this.route.parent ?? this.route;
-    paramRoute.paramMap
+    const slugs = paramRoute.paramMap.pipe(
+      map((pm) => pm.get('schoolSlug')),
+      filter((s): s is string => !!s),
+      distinctUntilChanged(),
+    );
+    combineLatest([slugs, this.attempts])
       .pipe(
-        map((pm) => pm.get('schoolSlug')),
-        filter((s): s is string => !!s),
-        distinctUntilChanged(),
-        switchMap((slug) =>
+        switchMap(([slug]) =>
           this.api.publicSchoolBySlug(slug).pipe(
             map((school) => {
+              this.loadFailure.set(null);
               this.unavailable.set(false);
               this.storefront.info.set(school?.store ?? null);
               this.storefront.canOperate.set(!!school?.canOperate);
               this.storefront.canBuy.set(school?.canBuy !== false);
               return school;
             }),
-            catchError(() => {
-              this.unavailable.set(true);
+            catchError((error: unknown) => {
+              // Refused or not found is "not available"; anything else failed and can be asked again.
+              this.loadFailure.set(isRefusal(error) ? null : { error, language: this.i18n.language() });
+              this.unavailable.set(isRefusal(error));
               this.storefront.info.set(null);
               this.storefront.canOperate.set(false);
               return of(null);
@@ -295,6 +326,17 @@ export default class StoreLayout {
       });
   }
 
+  private readonly attempts = new BehaviorSubject(0);
+  protected retry(): void {
+    this.attempts.next(this.attempts.value + 1);
+  }
+  protected readonly loadFailure = signal<{ error: unknown; language: string } | null>(null);
+  protected readonly loadError = computed(() => {
+    const failure = this.loadFailure();
+    const ours = this.t('layout.loadFailed');
+    return failure && failure.language === this.i18n.language() ? apiErrorMessage(failure.error, ours) : ours;
+  });
+
   /** The link doesn't resolve to a store this user may see (off, in draft, or another organization's). */
   protected readonly unavailable = signal(false);
   private readonly url = toSignal(
@@ -305,7 +347,8 @@ export default class StoreLayout {
     { initialValue: this.router.url },
   );
   /** Orders stay reachable whatever the store's status (BR-STO-001.2), so only the other pages give way. */
-  protected readonly showUnavailable = computed(() => this.unavailable() && !/\/orders(\/|\?|$)/.test(this.url()));
+  protected readonly onOrders = computed(() => /\/orders(\/|\?|$)/.test(this.url()));
+  protected readonly showUnavailable = computed(() => this.unavailable() && !this.onOrders());
   protected readonly schoolName = signal<string | null>(null);
   protected readonly schoolLogoUrl = signal<string | null>(null);
 

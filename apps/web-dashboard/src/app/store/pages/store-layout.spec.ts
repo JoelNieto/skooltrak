@@ -1,3 +1,4 @@
+import { provideI18n } from '../../core/i18n/i18n';
 import { SchoolContext } from '#/shared';
 import { Toast } from '#/ui';
 import { provideHttpClient } from '@angular/common/http';
@@ -34,7 +35,7 @@ describe('StoreLayout (STO-001-S07)', () => {
 
   async function render(over: { store?: Record<string, unknown>; canBuy?: boolean } = {}) {
     TestBed.configureTestingModule({
-      providers: [
+      providers: [provideI18n(), 
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),

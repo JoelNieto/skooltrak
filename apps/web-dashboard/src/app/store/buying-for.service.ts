@@ -2,6 +2,8 @@ import { SchoolContext } from '#/shared';
 import { computed, EnvironmentInjector, inject, Service, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { catchError, of } from 'rxjs';
+import { I18n } from '../core/i18n/i18n';
+import { STORE_TEXTS } from './i18n/store.texts';
 import { StoreApiService, type StoreCheckoutOptionsView } from './store-api.service';
 import { FOR_ME } from './store-format';
 import { Storefront } from './storefront.service';
@@ -18,6 +20,7 @@ export class BuyingFor {
   private readonly api = inject(StoreApiService);
   private readonly school = inject(SchoolContext);
   private readonly storefront = inject(Storefront);
+  private readonly t = inject(I18n).area(STORE_TEXTS);
 
   private readonly tick = signal(0);
   private readonly picked = signal<string | null>(null);
@@ -46,7 +49,7 @@ export class BuyingFor {
   /** The chips: each buyable child, then "Para mí" when the caller can buy for themselves. */
   readonly choices = computed(() => [
     ...this.children().map((c) => ({ id: c.id, label: c.firstName })),
-    ...(this.canBuyForMe() && this.children().length > 0 ? [{ id: FOR_ME, label: 'Para mí' }] : []),
+    ...(this.canBuyForMe() && this.children().length > 0 ? [{ id: FOR_ME, label: this.t('forMe') }] : []),
   ]);
 
   /** Chips show for a guardian (a single child shows its name, with no choice). Teachers and staff see nothing. */

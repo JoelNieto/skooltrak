@@ -1,7 +1,8 @@
 import { BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards, UseInterceptors, UploadedFile } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, Res, UseGuards, UseInterceptors, UploadedFile } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import type { Request, Response } from 'express';
 import { AddToCartInput } from './dto/add-to-cart.input';
 import { CheckoutStoreInput } from './dto/checkout-store.input';
 import { CreateStoreCategoryInput } from './dto/create-store-category.input';
@@ -111,8 +112,14 @@ export class StoreController {
   @RequirePermissions(Perm.VIEW_STORE)
   @ApiOperation({ summary: 'Payment methods offered to me in this store' })
   @ApiOkResponse({ type: StoreCheckoutOptions })
-  storeCheckoutOptions(@Query('schoolId') schoolId: string) {
-    return this.storeService.checkoutOptions(schoolId);
+  storeCheckoutOptions(
+    @Query('schoolId') schoolId: string,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    // BR-LOC-001.11: the reason is in the request's language. Appended, so CORS's `Vary: Origin` stays.
+    res.vary('Accept-Language');
+    return this.storeService.checkoutOptions(schoolId, req.headers['accept-language']);
   }
 
   @Post('checkout')

@@ -6,7 +6,7 @@ export const financeEn: typeof financeEs = {
     PARTIAL: 'Partly paid',
     OVERDUE: 'Overdue',
     PAID: 'Paid',
-    CANCELLED: 'Cancelled',
+    CANCELLED: 'Canceled',
   },
   method: {
     CARD: 'Card',

@@ -11,6 +11,7 @@ jest.mock('@/api-contracts', () => ({ FetchDataQueryDto: class {} }));
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 jest.mock('../schools/schools.service', () => ({ SchoolsService: class {}, RESERVED_SLUGS: new Set(['manage']) }));
 
+import { apiError, errorText } from '@/auth/errors';
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { StoreService } from './store.service';
 
@@ -275,7 +276,7 @@ describe('Hidden products and categories (BR-STO-001.11)', () => {
     for (const variantId of ['V-HID', 'V-CAT']) {
       const err = await service.addToCart({ variantId, quantity: 1, studentId: 'S1' } as never).catch((e) => e);
       expect(err).toBeInstanceOf(ConflictException);
-      expect(err.message).toBe('Producto no disponible.');
+      expect(err.message).toBe(errorText('store.productUnavailable'));
     }
   });
 
@@ -284,17 +285,17 @@ describe('Hidden products and categories (BR-STO-001.11)', () => {
     carts.push({ id: 'CI-2', userId: 'u-parent', variantId: 'V-CAT', quantity: 1 });
     expect(variants.some((v) => v.id === 'V-CAT')).toBe(true);
     await expect(service.updateCartItem({ cartItemId: 'CI-2', quantity: 1 } as never)).rejects.toThrow(
-      new ConflictException('Producto no disponible.'),
+      new ConflictException(apiError('store.productUnavailable')),
     );
   });
 
   it('too little stock answers 409 with the product and size, in the cart add and update', async () => {
     const { service } = setup(parent);
     await expect(service.addToCart({ variantId: 'V-POLO-M', quantity: 3, studentId: 'S1' } as never)).rejects.toThrow(
-      new ConflictException('Stock insuficiente para: Polo (M)'),
+      new ConflictException(apiError('store.stockShort', { item: 'Polo (M)' })),
     );
     await expect(service.updateCartItem({ cartItemId: 'CI-1', quantity: 4 } as never)).rejects.toThrow(
-      new ConflictException('Stock insuficiente para: Polo (M)'),
+      new ConflictException(apiError('store.stockShort', { item: 'Polo (M)' })),
     );
     await expect(service.addToCart({ variantId: 'V-POLO-M', quantity: 2, studentId: 'S1' } as never)).resolves.toBeDefined();
   });
@@ -337,6 +338,6 @@ describe('Access (BR-STO-001.8)', () => {
     const outsider = setup(otherAdmin);
     await expect(outsider.service.storeProductsAdmin('SCH-A')).rejects.toThrow(ForbiddenException);
     await expect(outsider.service.storeCategoriesAdmin('SCH-A')).rejects.toThrow(ForbiddenException);
-    await expect(outsider.service.deleteProduct('P-HIDDEN')).rejects.toThrow('Producto no encontrado.');
+    await expect(outsider.service.deleteProduct('P-HIDDEN')).rejects.toThrow(errorText('store.productNotFound'));
   });
 });

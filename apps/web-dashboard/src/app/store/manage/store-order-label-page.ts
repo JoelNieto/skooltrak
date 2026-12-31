@@ -4,7 +4,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { StoreApiService, StoreOrderDetail } from '../store-api.service';
-import { deliveryText, itemLineText, labelForText } from '../store-format';
+import { adminDeliveryText, itemLineText, labelForText } from '../store-format';
 import { loadStorePrintHeader } from './store-print-header';
 
 /**
@@ -101,8 +101,8 @@ export default class StoreOrderLabelPage {
 
   /** "En su salón · 7°A" or "Retiro en la tienda · Biblioteca". */
   protected deliveryLine(o: StoreOrderDetail): string {
-    if (o.deliveryMethod === 'CLASSROOM') return deliveryText(o, this.formats.language());
-    return [deliveryText(o, this.formats.language()), o.pickup?.location].filter((p): p is string => !!p?.trim()).join(' · ');
+    if (o.deliveryMethod === 'CLASSROOM') return adminDeliveryText(o, this.formats.language());
+    return [adminDeliveryText(o, this.formats.language()), o.pickup?.location].filter((p): p is string => !!p?.trim()).join(' · ');
   }
 
   protected line = (i: StoreOrderDetail['items'][number]) =>

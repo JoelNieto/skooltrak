@@ -1,9 +1,8 @@
+import { apiError } from '@/auth/errors';
 import { ChargeSource, Prisma } from '@generated/prisma';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { cents, fromCents } from './charge-status';
 
-/** STO-001-S09 BR .15: what the store's cancel answers when the order's charge already has a payment on it. */
-export const STORE_CHARGE_PAID = 'No se puede cancelar: el cargo ya fue pagado.';
 /** STO-001-S09: what Finanzas answers when the charge's order was already handed over. */
 export const STORE_ORDER_DELIVERED = 'El pedido de este cargo ya fue entregado.';
 /** STO-001-S09: the cancel reason of an order whose charge was cancelled in Finanzas. */
@@ -48,7 +47,7 @@ export async function createStoreCharge(tx: Tx, input: StoreChargeInput): Promis
     where: { id: input.accountId, schoolId: input.schoolId, organizationId: input.organizationId },
     select: { id: true },
   });
-  if (!account) throw new NotFoundException('Cuenta no encontrada');
+  if (!account) throw new NotFoundException(apiError('finance.accountNotFound'));
   return tx.charge.create({
     data: {
       organizationId: input.organizationId,
@@ -123,7 +122,7 @@ export async function cancelChargeOfOrder(
     },
   });
   if (charge.cancelledAt) return { credited: 0 };
-  if (charge.allocations.length > 0 && !options.refundPaid) throw new ConflictException(STORE_CHARGE_PAID);
+  if (charge.allocations.length > 0 && !options.refundPaid) throw new ConflictException(apiError('store.chargePaid'));
   const now = new Date();
   let credited = 0;
   if (charge.allocations.length > 0) {

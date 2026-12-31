@@ -1,3 +1,4 @@
+import { provideI18n } from '../../core/i18n/i18n';
 import { SchoolContext } from '#/shared';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -25,7 +26,7 @@ describe('CartPage (STO-001-S16)', () => {
   };
 
   async function render(paused = false) {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    TestBed.configureTestingModule({ providers: [provideI18n(), provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
     TestBed.inject(SchoolContext).currentSchoolId.set('s1');
     TestBed.inject(SchoolContext).currencyCode.set('USD');
     TestBed.inject(Storefront).info.set({ status: paused ? 'PAUSED' : 'OPEN' } as never);

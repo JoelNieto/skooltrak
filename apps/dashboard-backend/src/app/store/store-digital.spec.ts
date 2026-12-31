@@ -24,6 +24,7 @@ jest.mock('../notifications/store-notifications', () => ({
   notifyStoreTicketsVoided: jest.fn(async () => true),
 }));
 
+import { apiError, errorText } from '@/auth/errors';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { cancelChargeOfOrder, createStoreCharge } from '../finance/store-charges';
 import {
@@ -37,10 +38,8 @@ import { catalogFlags } from './store-catalog';
 import {
   assertEventOpen,
   checkDigitalShape,
-  DIGITAL_EVENT_PASSED,
   DIGITAL_EVENT_REQUIRED,
   DIGITAL_ONLY_UNICA,
-  DIGITAL_PAYMENT_METHOD,
   DIGITAL_TYPE_LOCKED,
   issueTickets,
   newTicketCode,
@@ -120,7 +119,7 @@ describe('A digital product needs a date and only Única (BR-STO-001.17)', () =>
   });
 
   it('answers 409 for an event that has passed, and not for one that has not', () => {
-    expect(() => assertEventOpen({ fulfillment: 'DIGITAL', eventAt: PAST })).toThrow(new ConflictException(DIGITAL_EVENT_PASSED));
+    expect(() => assertEventOpen({ fulfillment: 'DIGITAL', eventAt: PAST })).toThrow(new ConflictException(apiError('store.eventPassed')));
     expect(() => assertEventOpen({ fulfillment: 'DIGITAL', eventAt: FUTURE })).not.toThrow();
     expect(() => assertEventOpen({ fulfillment: 'PICKUP', eventAt: null })).not.toThrow();
   });
@@ -165,14 +164,14 @@ describe('Payment methods and order actions of digital orders (BR-STO-001.14, .1
     const patch = resolveTransition({ ...delivered, eventAt: FUTURE }, 'CANCELLED', ctx).patch;
     expect(patch).toMatchObject({ status: 'CANCELLED', cancelReason: 'La familia no asistirá', paymentStatus: 'REFUNDED' });
     expect(() => resolveTransition({ ...delivered, eventAt: FUTURE }, 'CANCELLED', { ...ctx, reason: ' x ' })).toThrow(BadRequestException);
-    expect(() => resolveTransition({ ...delivered, eventAt: PAST }, 'CANCELLED', ctx)).toThrow(new ConflictException(DIGITAL_EVENT_PASSED));
+    expect(() => resolveTransition({ ...delivered, eventAt: PAST }, 'CANCELLED', ctx)).toThrow(new ConflictException(apiError('store.eventPassed')));
   });
 
   it('S20: a delivered physical order still cannot be cancelled', () => {
     const order = { paymentStatus: 'PAID' as const, paymentMethod: 'CARD' as const, deliveryMethod: 'PICKUP' as const, status: 'DELIVERED' as const, deliveredAt: now, eventAt: FUTURE };
     expect(orderActions(order, now, null).cancel).toBe(false);
     expect(() => resolveTransition(order, 'CANCELLED', { now, timezone: null, userId: 'u', reason: 'Prueba' })).toThrow(
-      new ConflictException('Cambio de estado no permitido.'),
+      new ConflictException(apiError('store.transitionDenied')),
     );
   });
 
@@ -369,7 +368,7 @@ describe('Checkout splits physical and digital orders (BR-STO-001.16)', () => {
   it('a physical line with `deliveries` omitted still gets the delivery error', async () => {
     const w = setup();
     w.carts.push(line('POLO', 1, 'S-ANA'), line('TICKET', 1, 'S-ANA'));
-    await expect(w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD' } as never)).rejects.toThrow('Elige cómo recibir cada pedido.');
+    await expect(w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD' } as never)).rejects.toThrow(errorText('store.deliveryRequired'));
   });
 
   it('refuses a delivery entry for a child with only digital lines', async () => {
@@ -416,7 +415,7 @@ describe('Payment methods with digital lines (BR-STO-001.14)', () => {
     w.carts.push(line('TICKET', 1, 'S-ANA'));
     await expect(w.service.checkoutOptions('SCH-A')).resolves.toMatchObject({ methods: [], hasDigital: true });
     for (const paymentMethod of ['COUNTER', 'CARD', undefined]) {
-      await expect(w.service.checkout({ schoolId: 'SCH-A', paymentMethod } as never)).rejects.toThrow(new ConflictException(DIGITAL_PAYMENT_METHOD));
+      await expect(w.service.checkout({ schoolId: 'SCH-A', paymentMethod } as never)).rejects.toThrow(new ConflictException(apiError('store.digitalPayment')));
     }
     expect(w.stock.TICKET).toBe(8);
   });
@@ -435,9 +434,9 @@ describe('The event date (BR-STO-001.17)', () => {
   it('refuses to add tickets for a past event, and blocks a line already in the cart at checkout', async () => {
     const w = setup();
     w.digital.eventAt = PAST;
-    await expect(w.service.addToCart({ variantId: 'TICKET', quantity: 1, studentId: 'S-ANA' } as never)).rejects.toThrow(new ConflictException(DIGITAL_EVENT_PASSED));
+    await expect(w.service.addToCart({ variantId: 'TICKET', quantity: 1, studentId: 'S-ANA' } as never)).rejects.toThrow(new ConflictException(apiError('store.eventPassed')));
     w.carts.push(line('TICKET', 1, 'S-ANA'));
-    await expect(w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD' } as never)).rejects.toThrow(new ConflictException(DIGITAL_EVENT_PASSED));
+    await expect(w.service.checkout({ schoolId: 'SCH-A', paymentMethod: 'CARD' } as never)).rejects.toThrow(new ConflictException(apiError('store.eventPassed')));
     expect(w.stock.TICKET).toBe(8);
   });
 });
@@ -622,7 +621,7 @@ describe('Cancelling a ticket order (BR-STO-001.10, .17; S20)', () => {
     const w = setup();
     const order = await paidByCard(w);
     w.digital.eventAt = PAST;
-    await expect(cancel(w, order.id)).rejects.toThrow(new ConflictException(DIGITAL_EVENT_PASSED));
+    await expect(cancel(w, order.id)).rejects.toThrow(new ConflictException(apiError('store.eventPassed')));
     expect(w.orders[0].status).toBe('DELIVERED');
     expect(w.tickets.some((t) => t.voidedAt)).toBe(false);
     expect(w.stock.TICKET).toBe(6);
@@ -672,9 +671,9 @@ describe('Cancelling a ticket order (BR-STO-001.10, .17; S20)', () => {
     const otherSchoolManager = { userId: 'u-mgr', organizationId: 'org-1', role: 'TEACHER', permissions: ['OPERATE_STORE'] };
     for (const user of [teacherUser, parentUser, otherSchoolManager]) {
       const service = new StoreService(w.prisma as never, { user } as never);
-      await expect(service.updateOrderStatus({ orderId: order.id, status: 'CANCELLED', reason: 'Prueba' } as never)).rejects.toThrow('No eres encargado de esta tienda.');
+      await expect(service.updateOrderStatus({ orderId: order.id, status: 'CANCELLED', reason: 'Prueba' } as never)).rejects.toThrow(errorText('store.notManager'));
     }
-    await expect(cancel(w, 'nope')).rejects.toThrow('Pedido no encontrado.');
+    await expect(cancel(w, 'nope')).rejects.toThrow(errorText('store.orderNotFound'));
     expect(w.orders[0].status).toBe('DELIVERED');
   });
 });

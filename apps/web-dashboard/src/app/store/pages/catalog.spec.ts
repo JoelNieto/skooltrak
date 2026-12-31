@@ -1,3 +1,4 @@
+import { provideI18n } from '../../core/i18n/i18n';
 import { SchoolContext } from '#/shared';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -22,7 +23,7 @@ describe('Catalog (STO-001-S07)', () => {
   });
 
   async function render(products: unknown[]) {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    TestBed.configureTestingModule({ providers: [provideI18n(), provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
     const school = TestBed.inject(SchoolContext);
     school.currentSchoolId.set('s1');
     school.currencyCode.set('USD');

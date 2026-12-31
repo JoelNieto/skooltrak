@@ -1,8 +1,12 @@
+import { provideI18n } from '../core/i18n/i18n';
+import { provideI18n } from '../core/i18n/i18n';
 import { TestBed } from '@angular/core/testing';
 import { StoreProductPhoto } from './store-product-photo';
 
 /** STO-001-S15 FR .13: the photo, the placeholder, and the fallback when the link fails. */
 describe('StoreProductPhoto (STO-001-S15)', () => {
+  beforeEach(() => TestBed.configureTestingModule({ providers: [provideI18n()] }));
+
   function render(src: string | null) {
     const fixture = TestBed.createComponent(StoreProductPhoto);
     fixture.componentRef.setInput('src', src);

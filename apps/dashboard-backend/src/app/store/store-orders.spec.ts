@@ -13,6 +13,7 @@ jest.mock('@/api-contracts', () => ({ FetchDataQueryDto: class {} }));
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 jest.mock('../schools/schools.service', () => ({ SchoolsService: class {}, RESERVED_SLUGS: new Set(['manage']) }));
 
+import { apiError, errorText } from '@/auth/errors';
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import {
   notifyStoreOrderCancelled,
@@ -35,7 +36,7 @@ import { StoreService } from './store.service';
  * docs/product/slices/STO-001-S04-orders-board.md
  */
 
-const DENIED = 'Cambio de estado no permitido.';
+const DENIED = errorText('store.transitionDenied');
 const NOW = new Date('2026-12-10T15:00:00.000Z');
 const base = { paymentStatus: 'PENDING' as const, paymentMethod: 'CARD' as const, deliveredAt: null as Date | null };
 const ctx = { now: NOW, timezone: 'America/Panama', userId: 'u-staff' };
@@ -186,7 +187,7 @@ describe('Guarded stock (BR-STO-001.10, .11)', () => {
     const tx = stockTx(stock);
     await moveStock(tx as never, 'take', [{ variantId: 'V1', quantity: 1, label: 'Polo (M)' }]);
     await expect(moveStock(tx as never, 'take', [{ variantId: 'V1', quantity: 1, label: 'Polo (M)' }])).rejects.toThrow(
-      new ConflictException('Stock insuficiente para: Polo (M)'),
+      new ConflictException(apiError('store.stockShort', { item: 'Polo (M)' })),
     );
     expect(stock.V1).toBe(0);
   });
@@ -532,7 +533,7 @@ describe('Checkout numbers, pickup code and guarded stock (BR-STO-001.11, .16)',
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     const failed = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
     expect(failed.reason).toBeInstanceOf(ConflictException);
-    expect(failed.reason.message).toBe('Stock insuficiente para: Polo (L)');
+    expect(failed.reason.message).toBe(errorText('store.stockShort', { item: 'Polo (L)' }));
     expect(w.stock.V2).toBe(0);
   });
 
@@ -947,7 +948,7 @@ describe('Status change through the service (BR-STO-001.9, .10; FR .10, .11)', (
     function shapeFor(x: Order) {
       return { ...x, user: people[x.userId], school: { timezone: null, currencyCode: null, storeSettings: null } };
     }
-    await expect(w.service.processPayment({ orderIds: [o.id] } as never)).rejects.toThrow('Este pedido no se puede pagar.');
+    await expect(w.service.processPayment({ orderIds: [o.id] } as never)).rejects.toThrow(errorText('store.orderNotPayable'));
     o.status = 'PROCESSING';
     await w.service.processPayment({ orderIds: [o.id] } as never);
     expect(w.prisma.storeOrder.update.mock.calls[0][0].data).toEqual({ paymentStatus: 'PAID' });
@@ -1033,7 +1034,7 @@ describe('Buyer notifications (FR-STO-001.11)', () => {
 });
 
 describe('Payment methods and the note (BR-STO-001.14; S16)', () => {
-  const NO_METHOD = 'No hay un método de pago disponible para ti en esta tienda.';
+  const NO_METHOD = errorText('store.noPaymentMethod');
   const cardOff = (w: ReturnType<typeof setup>) => {
     w.prisma.school.findFirst.mockImplementation(async ({ where }: any) => ({
       ...(where.id === 'SCH-A' ? { storeSettings: { status: 'OPEN', reopensAt: null, cardEnabled: false } } : null),
@@ -1130,8 +1131,8 @@ describe('Buyer cancel (BR-STO-001.10; S16)', () => {
   });
 
   it.each([
-    ['PROCESSING', 'El pedido ya está en preparación.'],
-    ['READY', 'El pedido ya está en preparación.'],
+    ['PROCESSING', errorText('store.orderInPreparation')],
+    ['READY', errorText('store.orderInPreparation')],
     ['DELIVERED', DENIED],
     ['CANCELLED', DENIED],
   ])('refuses a %s order with 409 "%s" and leaves the stock', async (status, message) => {

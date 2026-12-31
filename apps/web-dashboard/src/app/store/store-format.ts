@@ -44,7 +44,9 @@ export {
   ORDER_STATUS_TONE,
   orderForText,
   orderTicketCodes,
-  PAYMENT_FAILED_TEXT,
+  paymentFailedText,
+  paymentMethodHint,
+  paymentMethodLabel,
   PAYMENT_METHOD_HINT,
   PAYMENT_METHOD_LABEL,
   storePickupText,
@@ -67,6 +69,10 @@ export const reopenDay = (reopensAt: string | Date, language: FormatLanguage) =>
 
 export const deliveryText = (order: Parameters<typeof sharedDeliveryText>[0], language: FormatLanguage) =>
   sharedDeliveryText(order, language);
+
+/** The administration's (LOC-001 S21): Spanish words, with the event's date in the reader's language. */
+export const adminDeliveryText = (order: Parameters<typeof sharedDeliveryText>[0], language: FormatLanguage) =>
+  sharedDeliveryText(order, 'es', language);
 
 /** The toast after the starter template (STO-001-S06 FR .14). */
 export function templateToast(r: { created: number; skipped: number }): string {

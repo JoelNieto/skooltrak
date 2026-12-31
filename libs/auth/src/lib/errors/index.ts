@@ -7,3 +7,4 @@ export type { ErrorParams } from './api-error';
 export type { ErrorKey } from './catalog';
 export { createValidationPipe, validationMessage } from './validation';
 export { requestLanguage } from './request-language';
+export type { LanguageRequest } from './request-language';

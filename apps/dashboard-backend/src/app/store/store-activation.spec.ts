@@ -9,6 +9,7 @@ jest.mock('@/auth', () => ({
 jest.mock('@/api-contracts', () => ({ FetchDataQueryDto: class {} }));
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 
+import { apiError } from '@/auth/errors';
 import { BadRequestException, ConflictException, ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { PermissionsGuard } from '@/auth';
@@ -445,7 +446,7 @@ describe('Pausing and resuming (FR-STO-001.6, BR-STO-001.1)', () => {
   ])('%s to %s answers 409 "Cambio de estado no permitido."', async (schoolId, target) => {
     const { service } = manage();
     await expect(service.changeStatus(schoolId, { status: target as Status, pauseMessage: 'Hola' })).rejects.toThrow(
-      new ConflictException('Cambio de estado no permitido.'),
+      new ConflictException(apiError('store.transitionDenied')),
     );
   });
 });
@@ -523,7 +524,7 @@ describe('Storefront data on the by-link lookup (FR-STO-001.7 / .20)', () => {
     await expect(shop.addToCart({ variantId: 'V-PAUSED', quantity: 1, studentId: 'S1' } as never)).resolves.toBeDefined();
     w.settings['SCH-PAUSED'].reopensAt = new Date(Date.now() + day);
     await expect(shop.addToCart({ variantId: 'V-PAUSED', quantity: 1 } as never)).rejects.toThrow(
-      new ConflictException('La tienda está en pausa.'),
+      new ConflictException(apiError('store.paused')),
     );
   });
 });

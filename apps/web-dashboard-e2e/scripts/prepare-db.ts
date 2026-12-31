@@ -209,6 +209,34 @@ async function seedFixtures(databaseUrl: string) {
       },
     });
 
+    // ACA-004-S01: a draft of the teacher's, and one of a course they don't teach.
+    for (const [quiz, course, teacherId] of [
+      [data.quizzes.teacherOwn, teacherCourse, users.teacher.teacherId],
+      [data.quizzes.otherTeachers, otherTeachersCourse, users.otherTeacher.teacherId],
+    ] as const) {
+      await prisma.quiz.create({
+        data: {
+          id: quiz.id,
+          title: quiz.title,
+          details: `<p>${quiz.details}</p>`,
+          organizationId: org.id,
+          courseId: course.id,
+          teacherId,
+          questions: {
+            create: {
+              type: 'SINGLE_CHOICE',
+              question: `<p>${quiz.question}</p>`,
+              points: quiz.points,
+              position: 0,
+              options: {
+                create: quiz.options.map((option, position) => ({ option, position, isCorrect: position === 0 })),
+              },
+            },
+          },
+        },
+      });
+    }
+
     // ACA-002: a second grade with one plan and one course that has no teacher.
     const secondaryDegree = await prisma.degree.create({
       data: { name: data.courseFilters.degree, shortName: 'SEC', schoolId: school.id },
@@ -952,8 +980,31 @@ async function seedEnglishStudent(
   const studyPlan = await prisma.studyPlan.create({
     data: { name: 'Estudio', shortName: 'ES', level: 7, description: 'Estudio', degreeId: degree.id, schoolId },
   });
+  // ACA-004-S01: she signs in too, to write quizzes in English for her two courses.
+  const teacherUser = await prisma.user.create({
+    data: {
+      ...fx.teacher,
+      name: `${fx.teacher.firstName} ${fx.teacher.lastName}`,
+      password: passwordHash,
+      emailVerified: true,
+      language: 'en',
+      roleId: await roleId('TEACHER'),
+      organizationId,
+      onboardingStep: 'completed',
+    },
+  });
+  await prisma.account.create({
+    data: { id: randomUUID(), accountId: teacherUser.id, providerId: 'credential', userId: teacherUser.id, password: passwordHash },
+  });
+  await prisma.member.create({ data: { id: randomUUID(), organizationId, userId: teacherUser.id, role: 'member' } });
   const teacher = await prisma.teacher.create({
-    data: { firstName: 'Tina', fatherName: 'Cronos', organizationId, gender: 'FEMALE' },
+    data: {
+      userId: teacherUser.id,
+      firstName: fx.teacher.firstName,
+      fatherName: fx.teacher.lastName,
+      organizationId,
+      gender: 'FEMALE',
+    },
   });
   // One subject each: a school has one course per subject and study plan.
   const courseOf = async (name: string, code: string, subjectName: string) => {
@@ -1044,9 +1095,10 @@ async function seedEnglishStudent(
       questions: {
         create: {
           question: fx.quiz.question,
-          value: 1,
+          points: 1,
+          position: 0,
           type: 'SINGLE_CHOICE',
-          options: { create: { option: fx.quiz.option, isCorrect: true } },
+          options: { create: { option: fx.quiz.option, position: 0, isCorrect: true } },
         },
       },
     },

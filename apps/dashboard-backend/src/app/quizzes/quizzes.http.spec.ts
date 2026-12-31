@@ -1,0 +1,204 @@
+import { ApiExceptionFilter, AuthModule } from '@/auth';
+import { createValidationPipe } from '@/auth/errors';
+import { INestApplication, Logger } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { APP_FILTER } from '@nestjs/core';
+import { Test } from '@nestjs/testing';
+import { json } from 'express';
+import * as jwt from 'jsonwebtoken';
+import { AddressInfo } from 'node:net';
+// Deep import on purpose: the `@/auth` barrel does not export the service being replaced.
+// eslint-disable-next-line @nx/enforce-module-boundaries
+import { PrismaService as AuthPrismaService } from '../../../../../libs/auth/src/lib/prisma.service';
+import { PrismaService } from '../prisma.service';
+import { useQuizBodyLimit } from './quiz-body-limit';
+import { quizStore } from './quiz-store.fake';
+import { QuizzesController } from './quizzes.controller';
+import { QuizzesService } from './quizzes.service';
+
+jest.mock('../../../../../libs/auth/src/lib/prisma.service', () => ({ PrismaService: class {} }));
+jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
+
+const PEOPLE = {
+  'u-ana': ['TEACHER', ['MANAGE_QUIZZES', 'VIEW_QUIZZES']],
+  'u-student': ['STUDENT', ['VIEW_QUIZZES']],
+} as const;
+
+const authPrisma = {
+  user: {
+    findUnique: async ({ where }: { where: { id: keyof typeof PEOPLE } }) => {
+      const [name, permissions] = PEOPLE[where.id];
+      return {
+        id: where.id,
+        organizationId: 'org-1',
+        language: null,
+        banned: false,
+        banExpires: null,
+        role: { name, permissions: permissions.map((descriptiveId) => ({ descriptiveId })) },
+      };
+    },
+  },
+  organization: { findUnique: async () => ({ defaultLanguage: 'es' }) },
+};
+
+describe('/v1/quizzes over HTTP (ACA-004-S01)', () => {
+  let app: INestApplication;
+  let baseUrl: string;
+  const store = quizStore();
+
+  const call = async (
+    method: string,
+    path: string,
+    body?: object,
+    { user = 'u-ana', language = 'es' }: { user?: string; language?: string } = {},
+  ) => {
+    const response = await fetch(`${baseUrl}/v1/quizzes${path}`, {
+      method,
+      headers: {
+        authorization: `Bearer ${jwt.sign({ userId: user }, 'test-secret')}`,
+        'content-type': 'application/json',
+        'accept-language': language,
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const text = await response.text();
+    return { status: response.status, body: text.startsWith('{') ? JSON.parse(text) : text };
+  };
+
+  beforeAll(async () => {
+    process.env['JWT_SECRET'] = 'test-secret';
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const moduleRef = await Test.createTestingModule({
+      imports: [ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true, ignoreEnvVars: true }), AuthModule],
+      controllers: [QuizzesController],
+      providers: [
+        QuizzesService,
+        { provide: PrismaService, useValue: store.prisma },
+        { provide: APP_FILTER, useClass: ApiExceptionFilter },
+      ],
+    })
+      .overrideProvider(AuthPrismaService)
+      .useValue(authPrisma)
+      .compile();
+    // As `main.ts` does: the quiz parser first, then the 100 KB one that the auth module installs.
+    app = moduleRef.createNestApplication({ bodyParser: false });
+    useQuizBodyLimit(app, '/v1/quizzes');
+    app.use(json());
+    app.useGlobalPipes(createValidationPipe());
+    await app.listen(0);
+    baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    jest.restoreAllMocks();
+  });
+
+  const question = {
+    type: 'SINGLE_CHOICE',
+    question: '<p>¿1 + 1?</p>',
+    points: 1,
+    options: [
+      { option: ' 2 ', isCorrect: true },
+      { option: '3', isCorrect: false },
+    ],
+  };
+
+  it('creates, reads, saves, lists and deletes', async () => {
+    const created = await call('POST', '', { title: '  Fracciones  ', courseId: 'C1', questions: [question] });
+    expect(created).toMatchObject({
+      status: 201,
+      body: { title: 'Fracciones', state: 'DRAFT', course: { id: 'C1', name: 'Matemáticas 7' } },
+    });
+    expect(created.body.questions[0].options.map((o: { option: string }) => o.option)).toEqual(['2', '3']);
+
+    const { id } = created.body;
+    expect((await call('GET', `/${id}`)).body).toEqual(created.body);
+    const saved = await call('PATCH', `/${id}`, { questions: created.body.questions, details: '<p>a</p>' });
+    expect(saved).toMatchObject({ status: 200, body: { questions: created.body.questions, details: '<p>a</p>' } });
+    expect((await call('GET', '?search=frac&orderBy=title&pageSize=5&courseId=C1&schoolId=SCH1')).body).toMatchObject({
+      data: [{ id, questionCount: 1, totalPoints: 1 }],
+      meta: { total: 1, page: 1, pageSize: 5 },
+    });
+    expect(await call('DELETE', `/${id}`)).toMatchObject({ status: 200, body: { id } });
+    expect(await call('GET', `/${id}`, undefined, { language: 'en' })).toMatchObject({
+      status: 404,
+      body: { message: 'Quiz not found' },
+    });
+  });
+
+  it('refuses whoever can’t manage quizzes, on every endpoint', async () => {
+    for (const [method, path] of [['GET', ''], ['GET', '/x'], ['POST', ''], ['PATCH', '/x'], ['DELETE', '/x']]) {
+      const body = method === 'POST' || method === 'PATCH' ? { title: 'Q', courseId: 'C1' } : undefined;
+      expect([method, path, (await call(method, path, body, { user: 'u-student' })).status]).toEqual([method, path, 403]);
+    }
+  });
+
+  const base = { title: 'Q', courseId: 'C1' };
+  const inQuestion = (change: object) => ({ ...base, questions: [{ ...question, ...change }] });
+
+  it.each([
+    [{ ...base, title: '   ' }, 'El título debe tener entre 1 y 200 caracteres', 'The title must have between 1 and 200 characters'],
+    [{ ...base, title: 'a'.repeat(201) }, 'El título debe tener entre 1 y 200 caracteres', 'The title must have between 1 and 200 characters'],
+    [{ title: 'Q' }, 'Elige el curso del quiz', 'Choose the quiz’s course'],
+    [inQuestion({ type: 'MATCH' }), 'questions.0.El tipo de pregunta no es válido', 'questions.0.The type of question isn’t valid'],
+    ...[0, 0.25, 0.7, 100.5, -1, '2'].map((points) => [
+      inQuestion({ points }),
+      'questions.0.Los puntos van de 0.5 a 100, de medio en medio',
+      'questions.0.Points go from 0.5 to 100, in steps of 0.5',
+    ]),
+    [
+      inQuestion({ options: [{ option: 'a'.repeat(501), isCorrect: true }] }),
+      'questions.0.options.0.Una opción no puede tener más de 500 caracteres',
+      'questions.0.options.0.An option can’t have more than 500 characters',
+    ],
+    [
+      inQuestion({ options: Array(11).fill(question.options[0]) }),
+      'questions.0.Una pregunta admite hasta 10 opciones',
+      'questions.0.A question can have up to 10 options',
+    ],
+    [
+      { ...base, questions: Array(101).fill(question) },
+      'Un quiz admite hasta 100 preguntas',
+      'A quiz can have up to 100 questions',
+    ],
+    [
+      inQuestion({ options: [{ option: 'a' }] }),
+      'questions.0.options.0.isCorrect debe ser verdadero o falso',
+      'questions.0.options.0.isCorrect must be true or false',
+    ],
+    [{ ...base, questions: 'x' }, 'questions debe ser una lista', 'questions must be a list'],
+    [{ ...base, details: null }, 'details debe ser un texto', 'details must be text'],
+  ] as [object, string, string][])('refuses %# in both languages', async (body, es, en) => {
+    store.writes.length = 0;
+    const inSpanish = await call('POST', '', body);
+    expect(inSpanish.status).toBe(400);
+    expect(inSpanish.body.message).toContain(es);
+    expect((await call('POST', '', body, { language: 'en' })).body.message).toContain(en);
+    expect(store.writes).toEqual([]);
+  });
+
+  it('refuses nulls and a list that holds something else when saving', async () => {
+    store.seed({ id: 'q-patch' });
+    for (const body of [{ title: null }, { courseId: null }, { questions: null }, { questions: [null] }, { questions: [1] }]) {
+      expect([body, (await call('PATCH', '/q-patch', body)).status]).toEqual([body, 400]);
+    }
+    expect(await call('PATCH', '/q-patch', { title: 'Sí' })).toMatchObject({ status: 200, body: { title: 'Sí' } });
+  });
+
+  it('takes the largest quiz that can be written, over 100 KB', async () => {
+    const questions = Array.from({ length: 100 }, (_, i) => ({
+      ...question,
+      question: `<p>${`Pregunta ${i} con <strong>formato</strong>. `.repeat(20)}</p>`,
+      options: Array.from({ length: 10 }, (_, n) => ({ option: 'ñ'.repeat(498) + n, isCorrect: n === 0 })),
+    }));
+    const body = { ...base, questions };
+    expect(Buffer.byteLength(JSON.stringify(body))).toBeGreaterThan(1_000_000);
+
+    const created = await call('POST', '', body);
+    expect(created.status).toBe(201);
+    expect(created.body.questions).toHaveLength(100);
+    expect((await call('PATCH', `/${created.body.id}`, { questions: created.body.questions })).status).toBe(200);
+    expect((await call('POST', '', { ...base, details: 'a'.repeat(2_100_000) })).status).toBe(413);
+  });
+});

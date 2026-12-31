@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 
 // The `@/auth` barrel pulls in better-auth's ESM build, which this Jest setup can't parse. The
 // controllers only need the guards, decorators and Perm enum, so serve those from source.
@@ -8,29 +8,23 @@ jest.mock('@/auth', () => ({
   ...jest.requireActual('../../../../libs/auth/src/lib/auth.guard'),
   ...jest.requireActual('../../../../libs/auth/src/lib/permissions/permissions.constants'),
 }));
-jest.mock('@/api-contracts', () => ({ FetchDataQueryDto: class {} }));
 jest.mock('./prisma.service', () => ({ PrismaService: class {} }));
 jest.mock('./class-groups/class-groups.service', () => ({ ClassGroupsService: class {} }));
-jest.mock('./quizzes/quizzes.service', () => ({ QuizzesService: class {} }));
 
 import { Perm, PERMISSIONS_KEY } from '@/auth';
 import { ClassGroupsController, GROUP_DENIED, PLAN_MISMATCH } from './class-groups/class-groups.controller';
 import { SCHOOL_DENIED } from './org-scope';
-import {
-  QUIZ_DENIED,
-  QuizzesController,
-  TEACHER_MISMATCH,
-  withoutAnswers,
-  WRITE_DENIED,
-} from './quizzes/quizzes.controller';
+import { admin as quizAdmin, ana, beto, guardian, otherAdmin, quizStore, student as quizStudent } from './quizzes/quiz-store.fake';
+import { QuizzesController } from './quizzes/quizzes.controller';
+import { QuizzesService } from './quizzes/quizzes.service';
 
 /**
  * Class groups and quizzes check permission, organization and (quizzes) course ownership. Runs the
- * real controllers against an in-memory stand-in for the Prisma lookups they make.
+ * real controllers (and the quizzes' service) against in-memory stand-ins for the Prisma lookups.
  */
 
-// Org 1: school SCH1, plan P1, group G1, course C1 taught by teacher-1, quiz Q1.
-// Org 2: school SCH9, plan P9, group G9, course C9, quiz Q9.
+// Org 1: school SCH1, plan P1, group G1, course C1 taught by teacher-1.
+// Org 2: school SCH9, plan P9, group G9, course C9. Quizzes have their own rows (quiz-store.fake).
 const schools = [
   { id: 'SCH1', organizationId: 'org-1' },
   { id: 'SCH9', organizationId: 'org-2' },
@@ -52,11 +46,6 @@ const teachers = [
   { id: 'teacher-2', userId: 'u-teacher2', organizationId: 'org-1' },
   { id: 'teacher-9', userId: 'u-teacher9', organizationId: 'org-2' },
 ];
-const quizzes = [
-  { id: 'Q1', organizationId: 'org-1', courseId: 'C1' },
-  { id: 'Q9', organizationId: 'org-2', courseId: 'C9' },
-];
-
 const byId =
   <T extends { id: string }>(rows: T[]) =>
   async ({ where }: { where: { id: string } }) =>
@@ -75,7 +64,6 @@ const prisma = {
   school: { findUnique: byId(schools) },
   classGroup: { findUnique: byId(groups) },
   course: { findUnique: byId(courses) },
-  quiz: { findUnique: byId(quizzes) },
   studyPlan: { count: countWhere(plans) },
   teacher: {
     count: countWhere(teachers),
@@ -88,7 +76,6 @@ const user = (userId: string, role: string, organizationId: string | null = 'org
   ({ user: { userId, role, organizationId, permissions: [] } }) as never;
 const admin = user('u-admin', 'ORG_ADMIN');
 const teacher = user('u-teacher', 'TEACHER');
-const colleague = user('u-teacher2', 'TEACHER');
 const student = user('u-s1', 'STUDENT');
 
 const mockService = () =>
@@ -144,46 +131,68 @@ describe('Class group and quiz access', () => {
     expect(service['update']).toHaveBeenCalledTimes(1);
   });
 
-  it("quizzes: reads stay in the caller's organization", async () => {
-    const service = mockService();
-    service['findOne'] = jest.fn(async () => ({ id: 'Q1', questions: [] }));
-    const controller = new QuizzesController(service as never, prisma as never);
-    expect(perms(QuizzesController)).toEqual([Perm.VIEW_QUIZZES]);
-    for (const write of [controller.create, controller.update, controller.remove]) {
-      expect(perms(write)).toEqual([Perm.MANAGE_QUIZZES]);
-    }
+  /** The real controller and service over a quiz of C1 (Ana's course), one of C2 and one of another organization. */
+  const quizzes = () => {
+    const store = quizStore();
+    store.seed({ id: 'Q1' });
+    store.seed({ id: 'Q2', courseId: 'C2' });
+    store.seed({ id: 'Q9', courseId: 'C9' });
+    store.seedQuestion({ id: 'q', quizId: 'Q1', type: 'SINGLE_CHOICE', question: '<p>?</p>', points: 1, position: 0 }, [
+      { id: 'o1', option: 'A', isCorrect: true, position: 0 },
+    ]);
+    const controller = new QuizzesController(new QuizzesService(store.prisma));
+    const as = (user: unknown) => ({ user }) as never;
+    return { store, controller, as };
+  };
 
-    expect(() => controller.findAll(teacher, 'org-2')).toThrow(new ForbiddenException(QUIZ_DENIED));
-    await controller.findAll(teacher);
-    expect(service['findAll']).toHaveBeenCalledWith('org-1');
-    await expect(controller.findOne(student, 'Q9')).rejects.toThrow(ForbiddenException);
-    await controller.findOne(student, 'Q1');
-    expect(service['findOne']).toHaveBeenCalledWith('Q1');
+  it("quizzes: reads need MANAGE_QUIZZES and stay in the caller's organization and courses", async () => {
+    const { controller, as } = quizzes();
+    expect(perms(QuizzesController)).toEqual([Perm.MANAGE_QUIZZES]);
+    // No endpoint asks for less than the class does.
+    for (const each of [controller.findAll, controller.findOne, controller.create, controller.update, controller.remove]) {
+      expect(perms(each)).toBeUndefined();
+    }
+    const ids = async (user: unknown) => (await controller.findAll(as(user), {} as never)).data.map((q) => q.id);
+
+    expect(await ids(ana)).toEqual(['Q1']);
+    expect(await ids(beto)).toEqual(['Q2']);
+    expect((await ids(quizAdmin)).sort()).toEqual(['Q1', 'Q2']);
+    expect(await ids(otherAdmin)).toEqual(['Q9']);
+    for (const [user, id] of [[ana, 'Q9'], [ana, 'Q2'], [quizStudent, 'Q1'], [quizAdmin, 'Q9'], [ana, 'none']] as const) {
+      await expect(controller.findOne(as(user), id)).rejects.toThrow(new NotFoundException('Quiz no encontrado'));
+    }
   });
 
   it("quiz writes need the course's teacher or an admin", async () => {
-    const service = mockService();
-    const controller = new QuizzesController(service as never, prisma as never);
-    const input = { title: 'Q', courseId: 'C1', teacherId: 'teacher-1', organizationId: 'org-2' };
+    const { store, controller, as } = quizzes();
+    const input = { title: 'Q', courseId: 'C1', teacherId: 't-beto', organizationId: 'org-2' };
 
-    await controller.create(teacher, input as never);
-    expect(service['create']).toHaveBeenCalledWith({ ...input, organizationId: 'org-1' });
-    for (const u of [colleague, student, user('u-admin9', 'ORG_ADMIN', 'org-2')]) {
-      await expect(controller.create(u, input as never)).rejects.toThrow(new ForbiddenException(WRITE_DENIED));
-      await expect(controller.update(u, { id: 'Q1', title: 'x' } as never)).rejects.toThrow(ForbiddenException);
-      await expect(controller.remove(u, 'Q1')).rejects.toThrow(ForbiddenException);
+    for (const user of [beto, quizStudent, guardian, otherAdmin]) {
+      await expect(controller.create(as(user), input as never)).rejects.toThrow(
+        new NotFoundException('Curso no encontrado'),
+      );
+      await expect(controller.update(as(user), 'Q1', { title: 'x' })).rejects.toThrow(NotFoundException);
+      await expect(controller.remove(as(user), 'Q1')).rejects.toThrow(NotFoundException);
     }
-    await expect(controller.create(admin, { ...input, teacherId: 'teacher-9' } as never)).rejects.toThrow(
-      new BadRequestException(TEACHER_MISMATCH),
-    );
-    await expect(controller.update(teacher, { id: 'Q1', courseId: 'C9' } as never)).rejects.toThrow(ForbiddenException);
-    await expect(controller.update(admin, { id: 'Q1', organizationId: 'org-2' } as never)).rejects.toThrow(
-      ForbiddenException,
-    );
-    await controller.update(admin, { id: 'Q1', title: 'Nuevo' } as never);
-    await controller.remove(teacher, 'Q1');
-    expect(service['update']).toHaveBeenCalledTimes(1);
-    expect(service['remove']).toHaveBeenCalledTimes(1);
+    await expect(controller.update(as(ana), 'Q1', { courseId: 'C9' })).rejects.toThrow(NotFoundException);
+    expect(store.writes).toEqual([]);
+
+    await controller.create(as(ana), input as never);
+    expect(store.rows().quizzes[store.rows().quizzes.length - 1]).toMatchObject({ organizationId: 'org-1', teacherId: 't-ana' });
+    await controller.update(as(quizAdmin), 'Q1', { title: 'Nuevo', organizationId: 'org-2' } as never);
+    expect(store.rows().quizzes[0]).toMatchObject({ title: 'Nuevo', organizationId: 'org-1' });
+    await controller.remove(as(ana), 'Q1');
+    expect(store.rows().quizzes.map((q) => q.id)).not.toContain('Q1');
+  });
+
+  it("only the course's teacher and admins see a quiz's correct options", async () => {
+    const { controller, as } = quizzes();
+    for (const user of [ana, quizAdmin]) {
+      expect((await controller.findOne(as(user), 'Q1')).questions[0].options[0].isCorrect).toBe(true);
+    }
+    for (const user of [quizStudent, guardian, beto]) {
+      await expect(controller.findOne(as(user), 'Q1')).rejects.toThrow(NotFoundException);
+    }
   });
 
   it('students only see their own group, without classmates\' document ids', async () => {
@@ -211,19 +220,5 @@ describe('Class group and quiz access', () => {
     expect(service['findAll']).toHaveBeenLastCalledWith({}, 'org-1', undefined);
     expect((await controller.findAllBySchoolId(student, 'SCH1')).map((g) => g.id)).toEqual(['G1']);
     expect((await controller.findAllBySchoolId(teacher, 'SCH1')).map((g) => g.id)).toEqual(['G1', 'G2']);
-  });
-
-  it("only the course's teacher and admins see a quiz's correct options", async () => {
-    const service = mockService();
-    const quiz = { id: 'Q1', questions: [{ id: 'q', options: [{ id: 'o1', option: 'A', isCorrect: true }] }] };
-    service['findOne'] = jest.fn(async () => quiz);
-    const controller = new QuizzesController(service as never, prisma as never);
-
-    for (const u of [teacher, admin]) expect(await controller.findOne(u, 'Q1')).toBe(quiz);
-    for (const u of [student, colleague]) {
-      const seen = await controller.findOne(u, 'Q1');
-      expect(seen).toEqual(withoutAnswers(quiz));
-      expect(seen?.questions[0].options[0]).not.toHaveProperty('isCorrect');
-    }
   });
 });

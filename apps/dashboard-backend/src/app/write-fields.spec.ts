@@ -323,20 +323,21 @@ describe("writes take only the record's own fields", () => {
   });
 
   it('quizzes.create and quizzes.update', async () => {
-    const { prisma, args } = fakePrisma();
+    const stored = { id: 'q-1', title: 'Old', details: '', courseId: 'c-1', updatedAt: date, questions: [] };
+    const { prisma, args } = fakePrisma({
+      'course.findFirst': { id: 'c-1', organizationId: 'org-1', teacherId: 't-1' },
+      'quiz.create': { id: 'q-1' },
+      'quiz.updateMany': { count: 1 },
+      'quiz.findFirst': { ...stored, course: { id: 'c-1', name: 'C', teacherId: 't-1' }, _count: { quizSubmissions: 0 } },
+    });
     const service = new QuizzesService(prisma);
-    const extra = { ...EXTRA, schedules: { create: {} }, quizSubmissions: { deleteMany: {} } };
+    const admin = { userId: 'u-a', role: 'ORG_ADMIN', organizationId: 'org-1', permissions: [] };
+    const extra = { ...EXTRA, teacherId: 't-x', schedules: { create: {} }, quizSubmissions: { deleteMany: {} } };
     const fields = { title: 'Q', details: 'd' };
     const relations = { course: { connect: { id: 'c-1' } }, teacher: { connect: { id: 't-1' } } };
 
-    await service.create({ ...extra, ...fields, organizationId: 'org-1', courseId: 'c-1', teacherId: 't-1' } as never);
-    await service.update('q-1', {
-      ...extra,
-      ...fields,
-      organizationId: 'org-1',
-      courseId: 'c-1',
-      teacherId: 't-1',
-    } as never);
+    await service.create(admin, { ...extra, ...fields, courseId: 'c-1' } as never);
+    await service.update(admin, 'q-1', { ...extra, ...fields, courseId: 'c-1' } as never);
 
     expect(args('quiz.create').data).toEqual({
       ...fields,
@@ -345,6 +346,7 @@ describe("writes take only the record's own fields", () => {
       questions: { create: [] },
     });
     expect(args('quiz.update').data).toEqual({ ...fields, ...relations });
+    expect(args('quiz.updateMany').data).toEqual({ updatedAt: expect.anything() });
   });
 
   it('teachers.update writes the teacher columns and the private record', async () => {

@@ -29,6 +29,23 @@ export async function assertSchoolInOrganization(
 const ADMIN_ROLES = new Set(['ORG_ADMIN', 'ADMIN', 'SYSADMIN']);
 
 /**
+ * The courses the caller works on as staff, as a filter: an admin, all of their organization's; a
+ * teacher, those they teach now. For reads that answer "not found" both for a course that isn't the
+ * caller's and for one that doesn't exist.
+ */
+export async function staffCourseScope(
+  prisma: PrismaService,
+  user: AuthUserContext | undefined,
+): Promise<{ organizationId: string; teacherId?: { in: string[] } }> {
+  const organizationId = requireOrganization(user);
+  if (ADMIN_ROLES.has(user?.role?.toUpperCase() ?? '')) return { organizationId };
+  const teacher = user?.userId
+    ? await prisma.teacher.findFirst({ where: { userId: user.userId, organizationId }, select: { id: true } })
+    : null;
+  return { organizationId, teacherId: { in: teacher ? [teacher.id] : [] } };
+}
+
+/**
  * Throws 403 (`message`) unless the caller is an admin of the course's organization or the course's
  * teacher. Returns the course.
  */

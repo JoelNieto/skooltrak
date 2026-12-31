@@ -180,6 +180,9 @@ import type {
   ProcessStorePaymentInput,
   ProposePhotoInput,
   PublishGradesInput,
+  QuizDetail,
+  QuizListPage,
+  QuizRemoved,
   QuizzesControllerFindAllParams,
   ReasonInput,
   RegisterDeviceInput,
@@ -10822,12 +10825,48 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
   }
 
 /**
- * @summary Create quiz
+ * @summary List quizzes (FR-ACA-004.1)
  */
- quizzesControllerCreate<TData = void>(createQuizInput: CreateQuizInput, options?: HttpClientBodyOptions): Observable<TData>;
- quizzesControllerCreate<TData = void>(createQuizInput: CreateQuizInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- quizzesControllerCreate<TData = void>(createQuizInput: CreateQuizInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  quizzesControllerCreate<TData = void>(
+ quizzesControllerFindAll<TData = QuizListPage>(params?: QuizzesControllerFindAllParams, options?: HttpClientBodyOptions): Observable<TData>;
+ quizzesControllerFindAll<TData = QuizListPage>(params?: QuizzesControllerFindAllParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ quizzesControllerFindAll<TData = QuizListPage>(params?: QuizzesControllerFindAllParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  quizzesControllerFindAll<TData = QuizListPage>(
+    params?: QuizzesControllerFindAllParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/quizzes`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/quizzes`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/quizzes`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
+    );
+  }
+
+/**
+ * @summary Create a draft (FR-ACA-004.2)
+ */
+ quizzesControllerCreate<TData = QuizDetail>(createQuizInput: CreateQuizInput, options?: HttpClientBodyOptions): Observable<TData>;
+ quizzesControllerCreate<TData = QuizDetail>(createQuizInput: CreateQuizInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ quizzesControllerCreate<TData = QuizDetail>(createQuizInput: CreateQuizInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  quizzesControllerCreate<TData = QuizDetail>(
     createQuizInput: CreateQuizInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.post<TData>(
@@ -10859,85 +10898,12 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
   }
 
 /**
- * @summary List quizzes for organization
+ * @summary A quiz with its questions and answer key
  */
- quizzesControllerFindAll<TData = void>(params: QuizzesControllerFindAllParams, options?: HttpClientBodyOptions): Observable<TData>;
- quizzesControllerFindAll<TData = void>(params: QuizzesControllerFindAllParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- quizzesControllerFindAll<TData = void>(params: QuizzesControllerFindAllParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  quizzesControllerFindAll<TData = void>(
-    params: QuizzesControllerFindAllParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
-
-    if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/api/v1/quizzes`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-        params: filteredParams,}
-    );
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/api/v1/quizzes`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-        params: filteredParams,}
-    );
-    }
-
-    return this.http.get<TData>(
-      `/api/v1/quizzes`,{
-    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-        params: filteredParams,}
-    );
-  }
-
-/**
- * @summary Update quiz
- */
- quizzesControllerUpdate<TData = void>(updateQuizInput: UpdateQuizInput, options?: HttpClientBodyOptions): Observable<TData>;
- quizzesControllerUpdate<TData = void>(updateQuizInput: UpdateQuizInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- quizzesControllerUpdate<TData = void>(updateQuizInput: UpdateQuizInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  quizzesControllerUpdate<TData = void>(
-    updateQuizInput: UpdateQuizInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.patch<TData>(
-      `/api/v1/quizzes`,
-      updateQuizInput,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      }
-    );
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.patch<TData>(
-      `/api/v1/quizzes`,
-      updateQuizInput,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      }
-    );
-    }
-
-    return this.http.patch<TData>(
-      `/api/v1/quizzes`,
-      updateQuizInput,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
-  }
-
-/**
- * @summary Get quiz by id
- */
- quizzesControllerFindOne<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
- quizzesControllerFindOne<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- quizzesControllerFindOne<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  quizzesControllerFindOne<TData = void>(
+ quizzesControllerFindOne<TData = QuizDetail>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ quizzesControllerFindOne<TData = QuizDetail>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ quizzesControllerFindOne<TData = QuizDetail>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  quizzesControllerFindOne<TData = QuizDetail>(
     id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.get<TData>(
@@ -10966,12 +10932,53 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
   }
 
 /**
- * @summary Delete quiz
+ * @summary Save a quiz; `questions`, when sent, is the whole list
  */
- quizzesControllerRemove<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
- quizzesControllerRemove<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- quizzesControllerRemove<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  quizzesControllerRemove<TData = void>(
+ quizzesControllerUpdate<TData = QuizDetail>(id: string,
+    updateQuizInput: UpdateQuizInput, options?: HttpClientBodyOptions): Observable<TData>;
+ quizzesControllerUpdate<TData = QuizDetail>(id: string,
+    updateQuizInput: UpdateQuizInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ quizzesControllerUpdate<TData = QuizDetail>(id: string,
+    updateQuizInput: UpdateQuizInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  quizzesControllerUpdate<TData = QuizDetail>(
+    id: string,
+    updateQuizInput: UpdateQuizInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.patch<TData>(
+      `/api/v1/quizzes/${id}`,
+      updateQuizInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.patch<TData>(
+      `/api/v1/quizzes/${id}`,
+      updateQuizInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.patch<TData>(
+      `/api/v1/quizzes/${id}`,
+      updateQuizInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Delete a quiz with no answers (BR .6)
+ */
+ quizzesControllerRemove<TData = QuizRemoved>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ quizzesControllerRemove<TData = QuizRemoved>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ quizzesControllerRemove<TData = QuizRemoved>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  quizzesControllerRemove<TData = QuizRemoved>(
     id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.delete<TData>(

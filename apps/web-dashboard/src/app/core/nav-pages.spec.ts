@@ -86,3 +86,38 @@ describe('the student’s menu (LOC-001-S10)', () => {
     expect(children.find((route) => route.path === 'assignments')?.canActivate).toHaveLength(1);
   });
 });
+
+describe('Quizzes in the menu (ACA-004)', () => {
+  const pagesWith = (permissions: string[]) => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideI18n(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: Auth,
+          useValue: {
+            user: signal({ id: 't1' }),
+            hasPermission: (p: string) => permissions.includes(p),
+            isAdmin: () => false,
+            isStudent: () => false,
+            isParent: () => false,
+            isTeacher: () => true,
+          },
+        },
+        { provide: CommunicationApi, useValue: { unread: { hasValue: () => false, value: () => undefined } } },
+        { provide: NotificationsBadge, useValue: { unread: { hasValue: () => false, value: () => 0 } } },
+      ],
+    });
+    return TestBed.inject(NavPages).pages().map((p) => p.label);
+  };
+
+  it('follows Asignaciones for someone who writes quizzes @FR-ACA-004.1', () => {
+    const labels = pagesWith(['VIEW_ASSIGNMENTS', 'VIEW_QUIZZES', 'MANAGE_QUIZZES']);
+    expect(labels.indexOf('Quizzes')).toBe(labels.indexOf('Asignaciones') + 1);
+  });
+
+  it('is not there for someone who may only see them', () => {
+    expect(pagesWith(['VIEW_ASSIGNMENTS', 'VIEW_QUIZZES'])).not.toContain('Quizzes');
+  });
+});

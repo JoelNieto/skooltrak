@@ -24,7 +24,6 @@ import { AssignmentsService } from './assignments.service';
 jest.mock('../../../../../libs/auth/src/lib/prisma.service', () => ({ PrismaService: class {} }));
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 jest.mock('../students/students.service', () => ({ StudentsService: class {} }));
-jest.mock('../quizzes/quizzes.service', () => ({ QuizzesService: class {} }));
 jest.mock('./assignments.service', () => ({ AssignmentsService: class {} }));
 jest.mock('./assignment-mentions', () => ({ AssignmentMentionsService: class {} }));
 jest.mock('../notifications/parent-notifications', () => ({}));
@@ -39,7 +38,7 @@ const authPrisma = {
       banExpires: null,
       role: {
         name: 'STUDENT',
-        permissions: ['VIEW_ASSIGNMENTS', 'SUBMIT_ASSIGNMENTS', 'VIEW_QUIZZES', 'VIEW_ATTENDANCE'].map(
+        permissions: ['VIEW_ASSIGNMENTS', 'SUBMIT_ASSIGNMENTS', 'MANAGE_QUIZZES', 'VIEW_ATTENDANCE'].map(
           (descriptiveId) => ({
             descriptiveId,
           }),
@@ -66,10 +65,9 @@ const prisma = {
     findMany: async () => [],
     findUnique: async () => null,
   },
-  quiz: {
-    findUnique: async ({ where }: { where: { id: string } }) =>
-      where.id === 'q-other' ? { id: 'q-other', organizationId: 'org-2', courseId: 'c' } : null,
-  },
+  /** The student is nobody's teacher, so no quiz answers them, whether or not it exists. */
+  teacher: { findFirst: async () => null },
+  quiz: { findFirst: async () => null },
   assignmentSubmission: { findFirst: async () => null },
   file: {
     findFirst: async ({ where }: { where: { id: string } }) =>
@@ -108,7 +106,7 @@ describe('refusals of student work in the reader’s language (LOC-001-S10)', ()
         AttendanceService,
         { provide: AssignmentsService, useValue: {} },
         { provide: AssignmentMentionsService, useValue: {} },
-        { provide: QuizzesService, useValue: {} },
+        QuizzesService,
         { provide: StudentsService, useValue: {} },
         { provide: PrismaService, useValue: prisma },
         { provide: APP_FILTER, useClass: ApiExceptionFilter },
@@ -137,13 +135,8 @@ describe('refusals of student work in the reader’s language (LOC-001-S10)', ()
       'You don’t have access to these assignments',
     ],
     ['assignments/a-none', 404, 'Asignación no encontrada', 'Assignment not found'],
-    [
-      'quizzes/q-other',
-      403,
-      'El cuestionario no pertenece a tu organización',
-      'The quiz doesn’t belong to your organization',
-    ],
-    ['quizzes/q-none', 404, 'Cuestionario no encontrado', 'Quiz not found'],
+    ['quizzes/q-other', 404, 'Quiz no encontrado', 'Quiz not found'],
+    ['quizzes/q-none', 404, 'Quiz no encontrado', 'Quiz not found'],
     [
       'attendance/records/by-student/st-other',
       403,

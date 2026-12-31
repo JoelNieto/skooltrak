@@ -17,6 +17,7 @@ import { languageGuard } from './core/language.guard';
 import { translatedTitle } from './core/title.strategy';
 import { STORE_ROUTES } from './store/store.routes';
 import { manageStoreGuard } from './store/guards/manage-store.guard';
+import { quizEditorLeaveGuard } from './quizzes/quiz-editor-leave';
 import { unsavedChangesGuard } from './gradebook/unsaved-changes';
 import { studentFormLeaveGuard } from './students/student-form-leave';
 import { teacherFormLeaveGuard } from './teachers/teacher-form-leave';
@@ -310,23 +311,16 @@ export const DASHBOARD_ROUTES: Route[] = [
         data: translatedTitle('nav.quizzes'),
         ...withTexts(quizzesTexts),
       },
-      {
-        path: 'quizzes/new',
-        canActivate: [permissionGuard('MANAGE_QUIZZES')],
-        loadComponent: () => import('./quizzes/quiz-form'),
-      },
+      // `quizzes/new` too: one route, so the first save changes the address without leaving the page.
       {
         path: 'quizzes/:id',
-        canActivate: [permissionGuard('VIEW_QUIZZES')],
-        loadComponent: () => import('./quizzes/quiz'),
+        canActivate: [permissionGuard('MANAGE_QUIZZES')],
+        canDeactivate: [quizEditorLeaveGuard],
+        loadComponent: () => import('./quizzes/quiz-editor'),
         data: translatedTitle('nav.quizzes'),
         ...withTexts(quizzesTexts),
       },
-      {
-        path: 'quizzes/:id/edit',
-        canActivate: [permissionGuard('MANAGE_QUIZZES')],
-        loadComponent: () => import('./quizzes/quiz-form'),
-      },
+      { path: 'quizzes/:id/edit', redirectTo: 'quizzes/:id' },
       {
         path: 'files',
         canActivate: [permissionGuard('VIEW_FILES')],

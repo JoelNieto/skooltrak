@@ -5,9 +5,7 @@ import { QuizzesService } from './quizzes.service';
 
 @Module({
   controllers: [QuizzesController],
-  providers: [
-    QuizzesService,
-  ],
+  providers: [QuizzesService],
   imports: [PrismaModule],
 })
 export class QuizzesModule {}

@@ -1,0 +1,89 @@
+/** Quizzes (ACA-004): the types of question, the limits and what a quiz still needs (BR .2, .3). */
+import { hasRichText } from './rich-text';
+
+export const QUIZ_QUESTION_TYPES = ['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'TRUE_FALSE', 'TEXT'] as const;
+export type QuizQuestionKind = (typeof QUIZ_QUESTION_TYPES)[number];
+
+/** The stored options of a true or false question, in order. Each screen writes them in the reader's language. */
+export const TRUE_FALSE_OPTIONS = ['TRUE', 'FALSE'] as const;
+
+export const QUIZ_LIMITS = {
+  questions: 100,
+  options: 10,
+  /** Options a closed question needs before it can be scheduled. */
+  minOptions: 2,
+  minPoints: 0.5,
+  maxPoints: 100,
+  pointsStep: 0.5,
+  titleLength: 200,
+  optionLength: 500,
+} as const;
+
+/** 0.5 to 100, in steps of 0.5 (BR .3). */
+export function isQuizPoints(points: unknown): points is number {
+  return (
+    typeof points === 'number' &&
+    points >= QUIZ_LIMITS.minPoints &&
+    points <= QUIZ_LIMITS.maxPoints &&
+    Number.isInteger(points / QUIZ_LIMITS.pointsStep)
+  );
+}
+
+export type QuizQuestionIssue =
+  | 'NO_TEXT'
+  | 'NO_POINTS'
+  | 'TOO_FEW_OPTIONS'
+  | 'EMPTY_OPTION'
+  | 'NO_CORRECT_OPTION'
+  | 'MANY_CORRECT_OPTIONS'
+  | 'REPEATED_OPTIONS';
+
+export type QuizIssueCode = 'NO_TITLE' | 'NO_QUESTIONS' | QuizQuestionIssue;
+
+export interface QuizIssue {
+  code: QuizIssueCode;
+  /** The index of the question, when the issue is one of a question. */
+  question?: number;
+}
+
+export interface QuizQuestionDraft {
+  type: QuizQuestionKind;
+  question?: string | null;
+  points?: number | null;
+  options?: readonly { option?: string | null; isCorrect?: boolean | null }[] | null;
+}
+
+export interface QuizDraft {
+  title?: string | null;
+  questions?: readonly QuizQuestionDraft[] | null;
+}
+
+export function quizQuestionIssues(question: QuizQuestionDraft): QuizQuestionIssue[] {
+  const issues: QuizQuestionIssue[] = [];
+  if (!hasRichText(question.question)) issues.push('NO_TEXT');
+  if (!isQuizPoints(question.points)) issues.push('NO_POINTS');
+  if (question.type === 'TEXT') return issues;
+
+  const options = question.options ?? [];
+  const texts = options.map((o) => (o.option ?? '').trim().toLocaleLowerCase('es'));
+  const written = texts.filter(Boolean);
+  const correct = options.filter((o) => o.isCorrect).length;
+  if (options.length < QUIZ_LIMITS.minOptions) issues.push('TOO_FEW_OPTIONS');
+  if (written.length < texts.length) issues.push('EMPTY_OPTION');
+  if (!correct) issues.push('NO_CORRECT_OPTION');
+  if (correct > 1 && question.type !== 'MULTIPLE_CHOICE') issues.push('MANY_CORRECT_OPTIONS');
+  if (new Set(written).size < written.length) issues.push('REPEATED_OPTIONS');
+  return issues;
+}
+
+/** Everything a quiz still needs before it can be scheduled; empty when it is complete. */
+export function quizIssues(quiz: QuizDraft): QuizIssue[] {
+  const issues: QuizIssue[] = [];
+  const questions = quiz.questions ?? [];
+  if (!quiz.title?.trim()) issues.push({ code: 'NO_TITLE' });
+  if (!questions.length) issues.push({ code: 'NO_QUESTIONS' });
+  questions.forEach((question, index) => {
+    for (const code of quizQuestionIssues(question)) issues.push({ code, question: index });
+  });
+  return issues;
+}

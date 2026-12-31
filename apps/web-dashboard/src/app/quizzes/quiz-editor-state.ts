@@ -1,0 +1,220 @@
+/**
+ * The state rules of the quiz editor (ACA-004), apart from the component: adding, removing and changing
+ * questions, what is sent, how the saved answer's ids are taken and whether anything is unsaved.
+ */
+import type { CreateQuizInput, QuizDetail, QuizQuestionInput } from '@/api-client-dashboard';
+import { cleanRichText, isQuizPoints, QUIZ_LIMITS, QuizQuestionKind, TRUE_FALSE_OPTIONS } from '@/shared';
+
+/** `key` names a row on this page for as long as it lives; `id` is the server's ('' until saved). */
+export interface OptionDraft {
+  key: string;
+  id: string;
+  option: string;
+  isCorrect: boolean;
+}
+
+export interface QuestionDraft {
+  key: string;
+  id: string;
+  type: QuizQuestionKind;
+  question: string;
+  points: number | null;
+  options: OptionDraft[];
+  /** Options of the other kinds, so that changing the type back brings them again. */
+  stash: { choice: OptionDraft[]; trueFalse: OptionDraft[] };
+}
+
+export interface QuizDraftState {
+  title: string;
+  courseId: string;
+  details: string;
+  questions: QuestionDraft[];
+}
+
+let lastKey = 0;
+const newKey = () => `k${++lastKey}`;
+
+export const blankOption = (option = ''): OptionDraft => ({ key: newKey(), id: '', option, isCorrect: false });
+
+export const blankQuestion = (): QuestionDraft => ({
+  key: newKey(),
+  id: '',
+  type: 'SINGLE_CHOICE',
+  question: '',
+  points: 1,
+  options: [blankOption(), blankOption()],
+  stash: { choice: [], trueFalse: [] },
+});
+
+export const blankQuiz = (): QuizDraftState => ({
+  title: '',
+  courseId: '',
+  details: '',
+  questions: [blankQuestion()],
+});
+
+export function fromDetail(quiz: QuizDetail): QuizDraftState {
+  return {
+    title: quiz.title,
+    courseId: quiz.course.id,
+    details: quiz.details,
+    questions: quiz.questions.map((q) => ({
+      key: newKey(),
+      id: q.id,
+      type: q.type,
+      question: q.question,
+      points: q.points,
+      options: q.options.map((o) => ({ key: newKey(), id: o.id, option: o.option, isCorrect: o.isCorrect })),
+      stash: { choice: [], trueFalse: [] },
+    })),
+  };
+}
+
+export function updateQuestion(
+  quiz: QuizDraftState,
+  key: string,
+  change: (question: QuestionDraft) => QuestionDraft,
+): QuizDraftState {
+  return { ...quiz, questions: quiz.questions.map((q) => (q.key === key ? change(q) : q)) };
+}
+
+export const removeQuestion = (quiz: QuizDraftState, key: string): QuizDraftState => ({
+  ...quiz,
+  questions: quiz.questions.filter((q) => q.key !== key),
+});
+
+const isChoice = (type: QuizQuestionKind) => type === 'SINGLE_CHOICE' || type === 'MULTIPLE_CHOICE';
+
+/** Single choice keeps only the first correct option. */
+function onlyFirstCorrect(options: OptionDraft[]): OptionDraft[] {
+  const first = options.findIndex((o) => o.isCorrect);
+  return options.map((o, i) => (o.isCorrect && i !== first ? { ...o, isCorrect: false } : o));
+}
+
+/** Changes the type keeping what can be kept. */
+export function changeType(question: QuestionDraft, type: QuizQuestionKind): QuestionDraft {
+  if (type === question.type) return question;
+  const stash = { ...question.stash };
+  if (isChoice(question.type) && !isChoice(type)) stash.choice = question.options;
+  if (question.type === 'TRUE_FALSE') stash.trueFalse = question.options;
+
+  let options: OptionDraft[] = [];
+  if (isChoice(type)) {
+    options = isChoice(question.type) ? question.options : stash.choice;
+    if (!isChoice(question.type) && !options.length) options = [blankOption(), blankOption()];
+    if (type === 'SINGLE_CHOICE') options = onlyFirstCorrect(options);
+  } else if (type === 'TRUE_FALSE') {
+    options = stash.trueFalse.length ? stash.trueFalse : TRUE_FALSE_OPTIONS.map((option) => blankOption(option));
+  }
+  return { ...question, type, options, stash };
+}
+
+export function addOption(question: QuestionDraft): QuestionDraft {
+  if (question.options.length >= QUIZ_LIMITS.options) return question;
+  return { ...question, options: [...question.options, blankOption()] };
+}
+
+export const removeOption = (question: QuestionDraft, key: string): QuestionDraft => ({
+  ...question,
+  options: question.options.filter((o) => o.key !== key),
+});
+
+/** A radio moves the mark; a checkbox of multiple choice sets or takes its own. */
+export function markCorrect(question: QuestionDraft, key: string, checked: boolean): QuestionDraft {
+  const many = question.type === 'MULTIPLE_CHOICE';
+  return {
+    ...question,
+    options: question.options.map((o) => ({
+      ...o,
+      isCorrect: o.key === key ? checked : many ? o.isCorrect : false,
+    })),
+  };
+}
+
+/** Whether deleting it would lose something the teacher wrote. */
+export function hasContent(question: QuestionDraft): boolean {
+  const written = [...question.options, ...question.stash.choice].some(
+    (o) => !TRUE_FALSE_OPTIONS.some((fixed) => fixed === o.option) && o.option.trim() !== '',
+  );
+  return written || cleanRichText(question.question) !== '';
+}
+
+const toQuestionInput = (q: QuestionDraft): QuizQuestionInput => ({
+  ...(q.id && { id: q.id }),
+  type: q.type,
+  question: q.question,
+  points: q.points,
+  options:
+    q.type === 'TEXT'
+      ? []
+      : q.options.map((o) => ({ ...(o.id && { id: o.id }), option: o.option, isCorrect: o.isCorrect })),
+});
+
+export const toPayload = (quiz: QuizDraftState): CreateQuizInput => ({
+  title: quiz.title.trim(),
+  courseId: quiz.courseId,
+  details: quiz.details,
+  questions: quiz.questions.map(toQuestionInput),
+});
+
+/** The server's ids of what was sent, by key. It answers in the order sent. */
+export function savedIds(sent: QuizDraftState, saved: QuizDetail): Map<string, string> {
+  const ids = new Map<string, string>();
+  sent.questions.forEach((question, i) => {
+    const stored = saved.questions[i];
+    if (!stored) return;
+    ids.set(question.key, stored.id);
+    if (question.type === 'TEXT') return;
+    question.options.forEach((option, j) => {
+      const id = stored.options[j]?.id;
+      if (id) ids.set(option.key, id);
+    });
+  });
+  return ids;
+}
+
+/**
+ * The draft, as it is now, with the server's ids. What wasn't sent has none: whatever it had before
+ * was deleted by this save.
+ */
+export function applyIds(quiz: QuizDraftState, ids: ReadonlyMap<string, string>): QuizDraftState {
+  const option = (o: OptionDraft) => ({ ...o, id: ids.get(o.key) ?? '' });
+  return {
+    ...quiz,
+    questions: quiz.questions.map((q) => ({
+      ...q,
+      id: ids.get(q.key) ?? '',
+      options: q.options.map(option),
+      stash: { choice: q.stash.choice.map(option), trueFalse: q.stash.trueFalse.map(option) },
+    })),
+  };
+}
+
+/** What a save would write, as one string: two drafts with the same one have nothing unsaved between them. */
+export function snapshot(quiz: QuizDraftState): string {
+  const payload = toPayload(quiz);
+  return JSON.stringify({
+    ...payload,
+    details: cleanRichText(payload.details),
+    questions: payload.questions?.map((q) => ({
+      ...q,
+      question: cleanRichText(q.question),
+      options: q.options?.map((o) => ({ ...o, option: o.option.trim() })),
+    })),
+  });
+}
+
+export const totalPoints = (quiz: QuizDraftState): number =>
+  quiz.questions.reduce((sum, q) => sum + (isQuizPoints(q.points) ? q.points : 0), 0);
+
+const UNESCAPE: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&nbsp;': ' ' };
+
+/** The words of a text with format, on one line. */
+export function plainText(html: string): string {
+  return cleanRichText(html)
+    .replace(/<\/(p|h\d|li|pre|blockquote|td|th|tr)>|<(br|hr)>/g, ' ')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&(amp|lt|gt|nbsp);/g, (entity) => UNESCAPE[entity])
+    .replace(/\s+/g, ' ')
+    .trim();
+}

@@ -1,12 +1,20 @@
 import {
   AppDatePipe,
+  Badge,
   Breadcrumbs,
   Button,
   Confirmation,
+  EmptyState,
+  Formats,
+  PageHeader,
   Toast,
+  UiField,
+  UiFilterChip,
+  UiFilterMenu,
   UiPaginator,
   UiRowAction,
   UiRowActions,
+  UiSelect,
   UiSortHeader,
   UiTable,
   UiTableCount,
@@ -17,40 +25,49 @@ import {
   UiTableSearch,
   UiTableSkeleton,
   UiTableToolbar,
-  clientRows,
   listState,
   tableQuery,
 } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { filter, switchMap } from 'rxjs';
-import { StripHtmlPipe } from '../assignments/assignments';
+import { Router, RouterLink } from '@angular/router';
+import type { QuizListItem, QuizListPage } from '@/api-client-dashboard';
+import { firstValueFrom } from 'rxjs';
 import Auth from '../auth/auth';
-import Store from '../core/store';
 import { apiErrorMessage } from '../core/api-error-message';
+import { toFetchQueryRecord } from '../core/fetch-query-params';
 import { I18n } from '../core/i18n/i18n';
+import { loaded } from '../core/loaded';
+import { PaginatedResponse } from '../core/pagination-meta';
+import Store from '../core/store';
 import { QUIZZES_TEXTS } from './i18n/quizzes.texts';
+import { CourseOption, courseLabel } from './quiz-course-combobox';
 
-type QuizListItem = {
-  id: string;
-  title: string;
-  details: string;
-  createdAt: string;
-  course?: { name?: string | null } | null;
-  teacher?: { firstName?: string; fatherName?: string } | null;
-};
+/** The sorts of the list, each with the direction it starts in on a phone, where the headers are hidden. */
+const SORTS = [
+  { key: 'updatedAt', direction: 'desc', label: 'list.saved' },
+  { key: 'title', direction: 'asc', label: 'list.name' },
+  { key: 'course', direction: 'asc', label: 'list.course' },
+  { key: 'questions', direction: 'desc', label: 'list.questions' },
+] as const;
 
+/** FR-ACA-004.1: the quizzes of the courses the person works on. */
 @Component({
   selector: 'app-quizzes',
   imports: [
     AppDatePipe,
+    Badge,
     Breadcrumbs,
     Button,
+    EmptyState,
+    PageHeader,
     RouterLink,
-    StripHtmlPipe,
+    UiField,
+    UiFilterChip,
+    UiFilterMenu,
     UiPaginator,
     UiRowActions,
+    UiSelect,
     UiSortHeader,
     UiTable,
     UiTableCount,
@@ -63,155 +80,220 @@ type QuizListItem = {
     UiTableToolbar,
   ],
   template: `
-    <ui-breadcrumbs [items]="[{ label: t('home'), link: '/' }, { label: t('title') }]" />
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <h1 class="text-2xl font-semibold">{{ t('title') }}</h1>
-      @if (canManage()) {
-        <a uiButton variant="primary" routerLink="new">{{ t('newQuiz') }}</a>
-      }
-    </div>
-    <ui-table-panel>
-      <ui-table-toolbar [label]="t('filter')">
-        <ui-table-search [query]="query" [placeholder]="t('search')" />
-        <ui-table-count [total]="view.total()" [one]="t('one')" [other]="t('many')" />
-      </ui-table-toolbar>
-      <table uiTable [(sort)]="query.sort" [attr.aria-busy]="quizzesResource.isLoading()">
-        <thead>
-          <tr>
-            <th uiSortHeader="title">{{ t('name') }}</th>
-            <th>{{ t('description') }}</th>
-            <th uiSortHeader="course">{{ t('course') }}</th>
-            <th uiSortHeader="teacher">{{ t('teacher') }}</th>
-            <th uiSortHeader="createdAt">{{ t('created') }}</th>
-            <th class="w-12">
-              <span class="sr-only">{{ t('actions') }}</span>
-            </th>
-          </tr>
-        </thead>
-        @switch (quizzesList.phase()) {
-          @case ('skeleton') {
-            <tbody uiTableSkeleton [rows]="query.pageSize()" [columns]="6"></tbody>
-          }
-          @case ('error') {
-            <tbody>
-              <tr uiTableError [columns]="6" (retry)="quizzesResource.reload()"></tr>
-            </tbody>
-          }
-          @case ('ready') {
-            <tbody>
-              @for (item of view.rows(); track item.id) {
-                <tr>
-                  <td>
-                    <a [routerLink]="['/quizzes', item.id]" class="link link-primary">
-                      {{ item.title }}
-                    </a>
-                  </td>
-                  <td class="max-w-[24rem] truncate">
-                    {{ item.details | stripHtml }}
-                  </td>
-                  <td>{{ item.course?.name ?? '-' }}</td>
-                  <td>
-                    {{ item.teacher ? item.teacher.firstName + ' ' + item.teacher.fatherName : '-' }}
-                  </td>
-                  <td>{{ item.createdAt | appDate: 'dateTime' }}</td>
-                  <td>
-                    @if (canManage()) {
-                      <ui-row-actions
-                        [actions]="rowActions(item)"
-                        [label]="t('actionsFor', { title: item.title })"
-                        (action)="onRowAction($event, item)"
-                      />
-                    }
-                  </td>
-                </tr>
-              } @empty {
-                @if (query.filtered()) {
-                  <tr uiTableNoResults [columns]="6" (clear)="query.clear()"></tr>
-                } @else {
-                  <tr uiTableEmpty [columns]="6" icon="list-checks" [title]="t('empty')">
-                    @if (canManage()) {
-                      <a uiButton size="sm" routerLink="new">{{ t('newQuiz') }}</a>
-                    }
-                  </tr>
+    @if (!canManage()) {
+      <ui-breadcrumbs [items]="[{ label: t('home'), link: '/' }, { label: t('title') }]" />
+      <h1 class="mb-4 text-2xl font-semibold">{{ t('title') }}</h1>
+      <lib-empty-state icon="list-checks" [title]="t('list.empty')" />
+    } @else {
+      <lib-page-header
+        [title]="t('title')"
+        [breadcrumbs]="[{ label: t('home'), link: '/' }, { label: t('title') }]"
+        [actionLabel]="t('newQuiz')"
+        actionIcon="plus"
+        (action)="create()"
+      />
+      <ui-table-panel>
+        <ui-table-toolbar [label]="t('list.filter')">
+          <ui-table-search [query]="query" [placeholder]="t('list.search')" />
+          <ui-filter-menu [activeCount]="query.activeFilters()" (clear)="query.clearFilters()">
+            <ui-field [label]="t('list.course')">
+              <select uiSelect (change)="filterCourse($event)">
+                <option value="" [selected]="!query.filters.courseId()">{{ t('list.allCourses') }}</option>
+                @for (course of courseOptions(); track course.id) {
+                  <option [value]="course.id" [selected]="course.id === query.filters.courseId()">{{ course.label }}</option>
                 }
+              </select>
+            </ui-field>
+          </ui-filter-menu>
+          <label class="flex flex-1 items-center gap-2 text-sm sm:hidden">
+            <span class="whitespace-nowrap">{{ t('list.sortBy') }}</span>
+            <select uiSelect size="sm" class="min-h-11 min-w-0 flex-1" (change)="sortBy($event)">
+              @for (sort of sorts; track sort.key) {
+                <option [value]="sort.key" [selected]="sort.key === query.order().active">{{ t(sort.label) }}</option>
               }
-            </tbody>
+            </select>
+          </label>
+          <ui-table-count [total]="total()" [one]="t('list.one')" [other]="t('list.many')" />
+          @if (query.activeFilters()) {
+            <ng-container uiToolbarChips>
+              <ui-filter-chip
+                [label]="t('list.courseChip', { name: courseName() })"
+                (remove)="query.filters.courseId.set('')"
+              />
+              <button uiButton variant="ghost" size="sm" type="button" (click)="query.clear()">
+                {{ t('list.clearFilters') }}
+              </button>
+            </ng-container>
           }
+        </ui-table-toolbar>
+        <table uiTable [(sort)]="query.sort" [attr.aria-busy]="quizzes.isLoading()">
+          <thead>
+            <tr>
+              <th uiSortHeader="title">{{ t('list.name') }}</th>
+              <th uiSortHeader="course" class="max-sm:hidden">{{ t('list.course') }}</th>
+              <th uiSortHeader="questions" class="max-sm:hidden">{{ t('list.questions') }}</th>
+              <th class="max-sm:hidden">{{ t('list.points') }}</th>
+              <th class="max-sm:hidden">{{ t('list.state') }}</th>
+              <th uiSortHeader="updatedAt" class="max-sm:hidden">{{ t('list.saved') }}</th>
+              <th><span class="sr-only">{{ t('list.actions') }}</span></th>
+            </tr>
+          </thead>
+          @switch (list.phase()) {
+            @case ('skeleton') {
+              <tbody uiTableSkeleton [rows]="query.pageSize()" [columns]="7"></tbody>
+            }
+            @case ('error') {
+              <tbody><tr uiTableError [columns]="7" (retry)="quizzes.reload()"></tr></tbody>
+            }
+            @case ('ready') {
+              <tbody>
+                @for (quiz of list.rows()?.data; track quiz.id) {
+                  <tr data-testid="quiz-row">
+                    <td class="max-sm:w-full max-sm:[overflow-wrap:anywhere]">
+                      <a
+                        class="link link-primary max-sm:inline-flex max-sm:min-h-11 max-sm:items-center"
+                        [routerLink]="['/quizzes', quiz.id]"
+                        >{{ quiz.title }}</a
+                      >
+                      <div class="flex flex-wrap items-center gap-x-2 text-sm text-ink-muted sm:hidden">
+                        <span>{{ quiz.course.name }}</span>
+                        <span>{{ questionsText(quiz.questionCount) }}</span>
+                        <span>{{ pointsText(quiz.totalPoints) }}</span>
+                        <span uiBadge size="sm">{{ t('draft') }}</span>
+                      </div>
+                    </td>
+                    <td class="max-sm:hidden">{{ quiz.course.name }}</td>
+                    <td class="max-sm:hidden">{{ number(quiz.questionCount) }}</td>
+                    <td class="max-sm:hidden">{{ number(quiz.totalPoints) }}</td>
+                    <td class="max-sm:hidden"><span uiBadge>{{ t('draft') }}</span></td>
+                    <td class="whitespace-nowrap max-sm:hidden">{{ quiz.updatedAt | appDate: 'dateTime' }}</td>
+                    <td class="text-right">
+                      <ui-row-actions
+                        class="max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
+                        [actions]="actions(quiz)"
+                        [label]="t('list.actionsFor', { title: quiz.title })"
+                        (action)="remove(quiz)"
+                      />
+                    </td>
+                  </tr>
+                } @empty {
+                  @if (query.filtered()) {
+                    <tr uiTableNoResults [columns]="7" (clear)="query.clear()"></tr>
+                  } @else {
+                    <tr uiTableEmpty [columns]="7" icon="list-checks" [title]="t('list.empty')">
+                      <button uiButton variant="primary" size="sm" type="button" class="max-sm:min-h-11" (click)="create()">
+                        {{ t('newQuiz') }}
+                      </button>
+                    </tr>
+                  }
+                }
+              </tbody>
+            }
+          }
+        </table>
+        <!-- Only with a total: without one it would take the address's page to be past the end. -->
+        @if (total() !== undefined) {
+          <ui-paginator [query]="query" [total]="total() ?? 0" />
         }
-      </table>
-      <ui-paginator [query]="query" [total]="view.total()" />
-    </ui-table-panel>
+      </ui-table-panel>
+    }
   `,
 })
 export default class Quizzes {
-  public store = inject(Store);
-  private http = inject(HttpClient);
-  public auth = inject(Auth);
-  private confirmation = inject(Confirmation);
-  private toast = inject(Toast);
+  readonly #auth = inject(Auth);
+  readonly #store = inject(Store);
+  readonly #http = inject(HttpClient);
+  readonly #router = inject(Router);
+  readonly #toast = inject(Toast);
+  readonly #confirmation = inject(Confirmation);
+  readonly #formats = inject(Formats);
   protected readonly t = inject(I18n).area(QUIZZES_TEXTS);
+  protected readonly sorts = SORTS;
 
-  protected readonly canManage = computed(() => this.auth.hasPermission('MANAGE_QUIZZES'));
+  protected readonly canManage = computed(() => this.#auth.hasPermission('MANAGE_QUIZZES'));
 
-  public quizzesResource = httpResource<QuizListItem[]>(() => {
-    const organizationId = this.store.currentOrganizationId();
-    if (!organizationId || !this.canManage()) return undefined;
+  protected readonly query = tableQuery({
+    sort: { active: 'updatedAt', direction: 'desc' },
+    filters: { courseId: '' },
+    url: { sortKeys: SORTS.map((s) => s.key) },
+  });
+
+  protected readonly quizzes = httpResource<QuizListPage>(() => {
+    const schoolId = this.#store.currentSchoolId();
+    if (!schoolId || !this.canManage()) return undefined;
     return {
       url: '/api/v1/quizzes',
-      params: { organizationId },
+      params: toFetchQueryRecord({ ...this.query.params(), schoolId, ...this.query.filterValues() }),
     };
   });
+  protected readonly list = listState(this.quizzes);
+  protected readonly total = computed(() => this.list.rows()?.meta.total);
 
-  /** quizzes with smooth loading: rows stay while the list reloads after a delete. */
-  protected readonly quizzesList = listState(this.quizzesResource);
-  /** Newest first. The organization's quizzes come in full; search, sort and pages apply here. */
-  protected readonly query = tableQuery({ sort: { active: 'createdAt', direction: 'desc' } });
-  protected readonly view = clientRows(this.quizzesList.rows, this.query, {
-    search: (q) => [q.title, q.course?.name, teacherName(q)],
-    sort: {
-      title: (q) => q.title,
-      course: (q) => q.course?.name,
-      teacher: (q) => teacherName(q),
-      createdAt: (q) => q.createdAt,
-    },
+  readonly #courses = httpResource<PaginatedResponse<CourseOption>>(() => {
+    const schoolId = this.#store.currentSchoolId();
+    if (!schoolId || !this.canManage()) return undefined;
+    return { url: '/api/v1/courses', params: toFetchQueryRecord({ schoolId, orderBy: 'name', pageSize: 100 }) };
+  });
+  protected readonly courseOptions = computed(() =>
+    (loaded(this.#courses)?.data ?? []).map((course) => ({ id: course.id, label: courseLabel(course) })),
+  );
+  protected readonly courseName = computed(() => {
+    const id = this.query.filters.courseId();
+    return (
+      this.courseOptions().find((c) => c.id === id)?.label ?? this.list.rows()?.data[0]?.course.name ?? '…'
+    );
   });
 
-  /** The actions in each row's menu (ui-row-actions). */
-  protected rowActions(quiz: QuizListItem): UiRowAction[] {
+  protected number(value: number): string {
+    return this.#formats.current().number(value);
+  }
+
+  protected questionsText(count: number): string {
+    return this.t(count === 1 ? 'count.oneQuestion' : 'count.manyQuestions', { count: this.number(count) });
+  }
+
+  protected pointsText(points: number): string {
+    return this.t(points === 1 ? 'count.onePoint' : 'count.manyPoints', { count: this.number(points) });
+  }
+
+  protected filterCourse(event: Event): void {
+    this.query.filters.courseId.set((event.target as HTMLSelectElement).value);
+  }
+
+  protected sortBy(event: Event): void {
+    const sort = SORTS.find((s) => s.key === (event.target as HTMLSelectElement).value);
+    if (sort) this.query.sort.set({ active: sort.key, direction: sort.direction });
+  }
+
+  protected actions(quiz: QuizListItem): UiRowAction[] {
     return [
-      { id: 'view', label: this.t('view'), icon: 'eye', link: ['/quizzes', quiz.id] },
-      { id: 'edit', label: this.t('edit'), icon: 'pencil', link: ['/quizzes', quiz.id, 'edit'] },
-      { id: 'delete', label: this.t('delete'), icon: 'trash-2', tone: 'danger' },
+      { id: 'edit', label: this.t('list.edit'), icon: 'pencil', link: ['/quizzes', quiz.id] },
+      { id: 'delete', label: this.t('remove.action'), icon: 'trash-2', tone: 'danger' },
     ];
   }
 
-  protected onRowAction(action: string, quiz: QuizListItem): void {
-    if (action === 'delete') this.deleteQuiz(quiz);
+  protected create(): void {
+    void this.#router.navigate(['/quizzes', 'new']);
   }
 
-  deleteQuiz(quiz: { id?: string; title?: string }) {
-    if (!quiz.id) return;
-    this.confirmation
-      .confirm({
-        title: this.t('deleteTitle'),
-        message: this.t('deleteConfirm', { title: quiz.title ?? this.t('thisQuiz') }),
-      })
-      .pipe(
-        filter((result) => result),
-        switchMap(() => this.http.delete(`/api/v1/quizzes/${quiz.id}`)),
-      )
-      .subscribe({
-        next: () => {
-          this.toast.showSuccess(this.t('deleted'));
-          this.quizzesResource.reload();
-        },
-        error: (err: unknown) => {
-          this.toast.showError(apiErrorMessage(err, this.t('deleteFailed')));
-        },
-      });
+  protected async remove(quiz: QuizListItem): Promise<void> {
+    const confirmed = await firstValueFrom(
+      this.#confirmation.confirm({
+        title: this.t('remove.title'),
+        message: this.t('remove.confirm', { title: quiz.title }),
+        confirmText: this.t('remove.action'),
+      }),
+    );
+    if (!confirmed) return;
+    try {
+      await firstValueFrom(this.#http.delete(`/api/v1/quizzes/${quiz.id}`));
+      this.#toast.showSuccess(this.t('remove.done'));
+      const page = this.query.page();
+      // The last row of a later page: that page is gone.
+      if (page > 1 && this.list.rows()?.data.length === 1) this.query.page.set(page - 1);
+      else this.quizzes.reload();
+    } catch (error) {
+      this.#toast.showError(apiErrorMessage(error, this.t('remove.failed')));
+    }
   }
-}
-
-function teacherName(q: QuizListItem): string | undefined {
-  return q.teacher ? `${q.teacher.firstName} ${q.teacher.fatherName}` : undefined;
 }

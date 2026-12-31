@@ -454,6 +454,7 @@ export function buildReminders(ctx: Ctx): void {
 
 // ── Quizzes ────────────────────────────────────────────────────────────────────────────────
 
+/** Drafts only: no screen shows schedules or submissions yet, and submissions would lock the quizzes. */
 export function buildQuizzes(ctx: Ctx): void {
   const rng = ctx.rng.fork('quizzes');
   const w = ctx.world;
@@ -464,54 +465,38 @@ export function buildQuizzes(ctx: Ctx): void {
       const days = termDays(term).filter((d) => meetsOn(course, d));
       for (const at_ of [0.25, 0.65]) {
         const day = days[Math.floor(days.length * at_)];
-        const start = at(day, '07:00');
-        const createdAt = addMinutes(start, -rng.int(60 * 24, 60 * 24 * 4));
+        const createdAt = addMinutes(at(day, '07:00'), -rng.int(60 * 24, 60 * 24 * 4));
         if (!happened(ctx, createdAt)) continue;
         n++;
         const quiz = w.add('quiz', {
           title: `Quiz ${n}: ${TOPICS[course.subject][(n + course.level) % TOPICS[course.subject].length]}`,
-          details: 'Quiz en línea de 5 preguntas. Tienes hasta el cierre para responderlo una vez.',
+          details: '<p>Quiz de 5 preguntas. Lee cada una con calma antes de responder.</p>',
           organizationId: ctx.orgId,
           courseId: course.id,
           teacherId: course.teacher.id,
           createdAt,
           updatedAt: createdAt,
         });
-        const questions = rng.sample(bank, 5).map((q) => {
-          const question = w.add('quizQuestion', { question: q.q, quizId: quiz.id, value: 1, type: q.options.length === 2 ? 'TRUE_FALSE' : 'SINGLE_CHOICE', timeLimit: null });
-          const options = q.options.map((o, i) => w.add('quizQuestionOption', { option: o, questionId: question.id, isCorrect: i === q.correct }));
-          return { id: question.id, options, correct: q.correct };
-        });
-        const due = at(addDays(day, 2), '23:59');
-        w.add('quizSchedule', { quizId: quiz.id, classGroupId: course.group.id, startDate: start, dueDate: due, published: true, createdAt, updatedAt: createdAt });
-
-        for (const s of activeStudents(ctx, course.group, day)) {
-          if (!s.user || !rng.chance(0.92)) continue;
-          const doneAt = addMinutes(start, rng.int(60 * 6, 60 * 60));
-          if (!happened(ctx, doneAt)) continue;
-          const pCorrect = clamp(0.15 + ((s.ability + (s.affinity[course.subject] ?? 0) - 1) / 4) * 0.85, 0.2, 0.97);
-          const answers = questions.map((q) => {
-            const right = rng.chance(s.profile === 'mathRecovery' && course.subject === 'MAT' ? pCorrect - 0.15 : pCorrect);
-            const chosen = right ? q.options[q.correct] : rng.pick(q.options.filter((_, i) => i !== q.correct));
-            return { q, chosen, right };
+        rng.sample(bank, 5).forEach((q, position) => {
+          // The bank's two-option questions are true or false, written true first.
+          const trueFalse = q.options.length === 2;
+          const question = w.add('quizQuestion', {
+            question: `<p>${escapeHtml(q.q)}</p>`,
+            quizId: quiz.id,
+            points: 1,
+            position,
+            type: trueFalse ? 'TRUE_FALSE' : 'SINGLE_CHOICE',
           });
-          const total = answers.filter((a) => a.right).length;
-          const sub = w.add('quizSubmission', { quizId: quiz.id, studentId: s.id, classGroupId: course.group.id, score: total, createdAt: doneAt, updatedAt: doneAt });
-          for (const a of answers) {
-            const sq = w.add('quizSubmissionQuestion', {
-              quizSubmissionId: sub.id,
-              quizQuestionId: a.q.id,
-              answer: String(a.chosen.option),
-              isCorrect: a.right,
-              score: a.right ? 1 : 0,
-            });
-            w.join('_QuizQuestionOptionToQuizSubmissionQuestion', a.chosen.id, sq.id);
-          }
-        }
+          (trueFalse ? ['TRUE', 'FALSE'] : q.options).forEach((option, i) =>
+            w.add('quizQuestionOption', { option, questionId: question.id, position: i, isCorrect: i === q.correct }),
+          );
+        });
       }
     }
   }
 }
+
+const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 // ── Habit evaluations ──────────────────────────────────────────────────────────────────────
 

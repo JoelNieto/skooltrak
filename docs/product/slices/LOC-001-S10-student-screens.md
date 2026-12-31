@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [LOC-001](../frd/LOC-001-interface-language.md) |
 | **Implements** | FR-LOC-001.7, .9 (these screens and the modules behind them) · BR-LOC-001.7, .8, .10 |
-| **Status** | In review |
+| **Status** | Done (merged 2026-12-30, #283) |
 | **Branch** | `claude/admiring-johnson-a4bscg` |
 | **Estimate** | 3 days |
 

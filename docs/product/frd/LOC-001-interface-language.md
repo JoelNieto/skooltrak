@@ -170,7 +170,7 @@ Each screen slice translates its screens **and** the API errors of the modules b
 |---|---|---|---|
 | [LOC-001-S09](../slices/LOC-001-S09-parent-screens.md) | Parent: home, children's courses, progress, schedule, portal | .7 .8 .9 .10 | Done |
 | [LOC-001-S10](../slices/LOC-001-S10-student-screens.md) | Student: home, assignments, quizzes, attendance | .7 .9 | Done |
-| [LOC-001-S11](../slices/LOC-001-S11-onboarding.md) | Onboarding for families and students | .1 (part) .7 .9 | In review |
+| [LOC-001-S11](../slices/LOC-001-S11-onboarding.md) | Onboarding for families and students | .1 (part) .7 .9 | Done |
 | LOC-001-S12 | Channels, direct messages and school inbox | .7 .9 · BR .8 | Proposed |
 | LOC-001-S13 | Family finances, checkout and receipt | .7 .9 .13 | Proposed |
 | LOC-001-S14 | Store for buyers | .7 .9 | Proposed |

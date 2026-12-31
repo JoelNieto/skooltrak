@@ -10,7 +10,7 @@ import { STATE_LOOK } from './quiz-schedule-state';
   selector: 'app-quiz-state-badge',
   imports: [Badge, Icon],
   template: `<span uiBadge class="gap-1 whitespace-nowrap" [tone]="look().tone" [size]="size()">
-    <ui-icon [name]="look().icon" />
+    <ui-icon [name]="look().icon" [class]="size() === 'sm' ? 'text-xs' : 'text-sm'" />
     {{ text() }}
   </span>`,
 })

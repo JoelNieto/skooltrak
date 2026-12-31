@@ -172,188 +172,188 @@ type Tab = 'questions' | 'schedule';
       </div>
 
       <div uiTabs class="flex flex-col gap-4">
-      <div
-        uiTabList
-        variant="line"
-        class="[&_button]:min-h-11"
-        [selectedTab]="activeTab()"
-        (selectedTabChange)="selectTab($event)"
-        [attr.aria-label]="t('tabs.label')"
-      >
-        <button uiTab value="questions">{{ t('tabs.questions') }}</button>
-        <button uiTab value="schedule">{{ t('tabs.schedule') }}</button>
-      </div>
-
-      <!-- Both panels are always rendered, outside their templates: the draft, the open question and the
-           fields have somewhere to be while the other tab shows. -->
-      <div uiTabPanel value="questions">
-        <ng-template uiTabContent />
-      <section uiCard class="mb-4">
-        <div uiCardBody class="flex flex-col gap-4">
-          <h2 class="text-lg font-semibold">{{ t('editor.details') }}</h2>
-          <ui-field [label]="t('editor.name')" [field]="quizForm.title" required>
-            <input uiInput type="text" class="w-full max-sm:h-11" data-field="title" [formField]="quizForm.title" />
-          </ui-field>
-          <ui-field
-            [label]="t('editor.course')"
-            [field]="quizForm.courseId"
-            [hint]="scheduled() ? t('schedule.courseLocked') : undefined"
-            required
-          >
-            <!-- A scheduled quiz keeps its course (BR .4): its name, to read. -->
-            @if (scheduled()) {
-              <input uiInput type="text" class="w-full max-sm:h-11" data-field="course" readonly [value]="courseName()" />
-            } @else {
-              <app-quiz-course-combobox
-                data-field="course"
-                [course]="course()"
-                [formField]="quizForm.courseId"
-                (only)="chooseOnlyCourse($event)"
-              />
-            }
-          </ui-field>
-          <div class="flex flex-col gap-1.5">
-            <span class="text-sm font-semibold text-ink-strong">
-              {{ t('editor.instructions') }}
-              <span class="font-normal text-ink-subtle">({{ t('editor.optional') }})</span>
-            </span>
-            <lib-text-editor
-              [formField]="quizForm.details"
-              [ariaLabel]="t('editor.instructions')"
-              [bordered]="true"
-            />
-          </div>
+        <div
+          uiTabList
+          variant="line"
+          class="[&_button]:min-h-11"
+          [selectedTab]="activeTab()"
+          (selectedTabChange)="selectTab($event)"
+          [attr.aria-label]="t('tabs.label')"
+        >
+          <button uiTab value="questions">{{ t('tabs.questions') }}</button>
+          <button uiTab value="schedule">{{ t('tabs.schedule') }}</button>
         </div>
-      </section>
 
-      <section class="flex flex-col gap-3">
-        <h2 class="text-lg font-semibold">{{ t('editor.questions') }}</h2>
-        @if (incomplete().length) {
-          <button
-            uiButton
-            type="button"
-            class="self-start max-sm:min-h-11"
-            data-testid="quiz-incomplete"
-            (click)="open(incomplete()[0])"
-          >
-            <ui-icon name="circle-alert" />
-            {{
-              incomplete().length === 1
-                ? t('editor.oneIncomplete')
-                : t('editor.manyIncomplete', { count: incomplete().length })
-            }}
-          </button>
-        }
-        <ol class="flex flex-col gap-3">
-          @for (question of model().questions; track question.key; let i = $index) {
-            <li uiCard data-testid="quiz-question">
-              <div class="flex scroll-mt-20 items-start" [id]="'quiz-head-' + question.key">
-              <h3 class="min-w-0 flex-1">
-                <button
-                  type="button"
-                  class="flex min-h-11 w-full cursor-pointer items-start gap-2 p-4 text-left"
-                  [id]="'quiz-question-' + question.key"
-                  [attr.aria-expanded]="openKey() === question.key"
-                  [attr.aria-controls]="openKey() === question.key ? 'quiz-panel-' + question.key : null"
-                  (click)="toggle(question.key)"
-                >
-                  <ui-icon [name]="openKey() === question.key ? 'chevron-down' : 'chevron-right'" class="mt-1" />
-                  <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span class="font-semibold">{{ t('question.number', { number: i + 1 }) }}</span>
-                    <span class="text-sm text-ink-muted">
-                      {{ typeText(question.type) }} · {{ pointsText(question.points) }}
-                    </span>
-                    @if (openKey() !== question.key) {
-                      @if (excerpt(question); as text) {
-                        <span class="truncate text-sm">{{ text }}</span>
-                      }
-                      @for (issue of issuesOf(question); track issue) {
-                        <span class="text-sm font-medium text-warning">
-                          {{ issueText(issue) }}
-                        </span>
-                      }
-                    }
-                  </span>
-                </button>
-              </h3>
-              <div class="flex shrink-0 items-center pt-2 pr-2">
-                <button
-                  uiButton
-                  variant="ghost"
-                  iconOnly
-                  type="button"
-                  class="size-11 max-sm:hidden disabled:opacity-40"
-                  data-move="up"
-                  [disabled]="i === 0"
-                  [attr.aria-label]="t('question.moveUpOf', { number: i + 1 })"
-                  (click)="move(question.key, i - 1, 'up')"
-                >
-                  <ui-icon name="arrow-up" />
-                </button>
-                <button
-                  uiButton
-                  variant="ghost"
-                  iconOnly
-                  type="button"
-                  class="size-11 max-sm:hidden disabled:opacity-40"
-                  data-move="down"
-                  [disabled]="i === model().questions.length - 1"
-                  [attr.aria-label]="t('question.moveDownOf', { number: i + 1 })"
-                  (click)="move(question.key, i + 1, 'down')"
-                >
-                  <ui-icon name="arrow-down" />
-                </button>
-                <ui-row-actions
-                  class="[&_button]:min-h-11 [&_button]:min-w-11"
-                  [actions]="questionActions(i)"
-                  [label]="t('question.actionsFor', { number: i + 1 })"
-                  (action)="onQuestionAction($event, question, i)"
+        <!-- Both panels are always rendered, outside their templates: the draft, the open question and the
+             fields have somewhere to be while the other tab shows. -->
+        <div uiTabPanel value="questions">
+          <ng-template uiTabContent />
+          <section uiCard class="mb-4">
+            <div uiCardBody class="flex flex-col gap-4">
+              <h2 class="text-lg font-semibold">{{ t('editor.details') }}</h2>
+              <ui-field [label]="t('editor.name')" [field]="quizForm.title" required>
+                <input uiInput type="text" class="w-full max-sm:h-11" data-field="title" [formField]="quizForm.title" />
+              </ui-field>
+              <ui-field
+                [label]="t('editor.course')"
+                [field]="quizForm.courseId"
+                [hint]="scheduled() ? t('schedule.courseLocked') : undefined"
+                required
+              >
+                <!-- A scheduled quiz keeps its course (BR .4): its name, to read. -->
+                @if (scheduled()) {
+                  <input uiInput type="text" class="w-full max-sm:h-11" data-field="course" readonly [value]="courseName()" />
+                } @else {
+                  <app-quiz-course-combobox
+                    data-field="course"
+                    [course]="course()"
+                    [formField]="quizForm.courseId"
+                    (only)="chooseOnlyCourse($event)"
+                  />
+                }
+              </ui-field>
+              <div class="flex flex-col gap-1.5">
+                <span class="text-sm font-semibold text-ink-strong">
+                  {{ t('editor.instructions') }}
+                  <span class="font-normal text-ink-subtle">({{ t('editor.optional') }})</span>
+                </span>
+                <lib-text-editor
+                  [formField]="quizForm.details"
+                  [ariaLabel]="t('editor.instructions')"
+                  [bordered]="true"
                 />
               </div>
-              </div>
-              @if (openKey() === question.key) {
-                <div uiCardBody class="pt-0" [id]="'quiz-panel-' + question.key">
-                  <app-quiz-question-form
-                    [field]="quizForm.questions[i]"
-                    [number]="i + 1"
-                    [issues]="issuesOf(question)"
-                    (edit)="edit(question.key, $event)"
-                    (moved)="announceMove('question.optionMoved', $event.number, $event.position)"
-                  />
-                </div>
-              }
-            </li>
-          } @empty {
-            <li class="text-sm text-ink-muted">{{ t('editor.noQuestions') }}</li>
-          }
-        </ol>
-        @if (model().questions.length < limits.questions) {
-          <button uiButton type="button" class="self-start max-sm:min-h-11" data-add-question (click)="addQuestion()">
-            <ui-icon name="plus" /> {{ t('editor.addQuestion') }}
-          </button>
-        } @else {
-          <button uiButton type="button" class="self-start max-sm:min-h-11" disabled>
-            <ui-icon name="plus" /> {{ t('editor.addQuestion') }}
-          </button>
-          <p class="text-sm text-ink-muted">{{ t('editor.questionLimit', { max: limits.questions }) }}</p>
-        }
-      </section>
-      </div>
+            </div>
+          </section>
 
-      <div uiTabPanel value="schedule">
-        <ng-template uiTabContent />
-        <app-quiz-schedule-tab
-          [quiz]="detail()"
-          [timeLimit]="quizForm.timeLimitMinutes"
-          [missing]="missing()"
-          [courseChanged]="courseChanged()"
-          [saving]="saving()"
-          (save)="save()"
-          (schedule)="openScheduler($event)"
-          (remove)="unschedule($event)"
-          (fix)="fix($event)"
-        />
-      </div>
+          <section class="flex flex-col gap-3">
+            <h2 class="text-lg font-semibold">{{ t('editor.questions') }}</h2>
+            @if (incomplete().length) {
+              <button
+                uiButton
+                type="button"
+                class="self-start max-sm:min-h-11"
+                data-testid="quiz-incomplete"
+                (click)="open(incomplete()[0])"
+              >
+                <ui-icon name="circle-alert" />
+                {{
+                  incomplete().length === 1
+                    ? t('editor.oneIncomplete')
+                    : t('editor.manyIncomplete', { count: incomplete().length })
+                }}
+              </button>
+            }
+            <ol class="flex flex-col gap-3">
+              @for (question of model().questions; track question.key; let i = $index) {
+                <li uiCard data-testid="quiz-question">
+                  <div class="flex scroll-mt-20 items-start" [id]="'quiz-head-' + question.key">
+                  <h3 class="min-w-0 flex-1">
+                    <button
+                      type="button"
+                      class="flex min-h-11 w-full cursor-pointer items-start gap-2 p-4 text-left"
+                      [id]="'quiz-question-' + question.key"
+                      [attr.aria-expanded]="openKey() === question.key"
+                      [attr.aria-controls]="openKey() === question.key ? 'quiz-panel-' + question.key : null"
+                      (click)="toggle(question.key)"
+                    >
+                      <ui-icon [name]="openKey() === question.key ? 'chevron-down' : 'chevron-right'" class="mt-1" />
+                      <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span class="font-semibold">{{ t('question.number', { number: i + 1 }) }}</span>
+                        <span class="text-sm text-ink-muted">
+                          {{ typeText(question.type) }} · {{ pointsText(question.points) }}
+                        </span>
+                        @if (openKey() !== question.key) {
+                          @if (excerpt(question); as text) {
+                            <span class="truncate text-sm">{{ text }}</span>
+                          }
+                          @for (issue of issuesOf(question); track issue) {
+                            <span class="text-sm font-medium text-warning">
+                              {{ issueText(issue) }}
+                            </span>
+                          }
+                        }
+                      </span>
+                    </button>
+                  </h3>
+                  <div class="flex shrink-0 items-center pt-2 pr-2">
+                    <button
+                      uiButton
+                      variant="ghost"
+                      iconOnly
+                      type="button"
+                      class="size-11 max-sm:hidden disabled:opacity-40"
+                      data-move="up"
+                      [disabled]="i === 0"
+                      [attr.aria-label]="t('question.moveUpOf', { number: i + 1 })"
+                      (click)="move(question.key, i - 1, 'up')"
+                    >
+                      <ui-icon name="arrow-up" />
+                    </button>
+                    <button
+                      uiButton
+                      variant="ghost"
+                      iconOnly
+                      type="button"
+                      class="size-11 max-sm:hidden disabled:opacity-40"
+                      data-move="down"
+                      [disabled]="i === model().questions.length - 1"
+                      [attr.aria-label]="t('question.moveDownOf', { number: i + 1 })"
+                      (click)="move(question.key, i + 1, 'down')"
+                    >
+                      <ui-icon name="arrow-down" />
+                    </button>
+                    <ui-row-actions
+                      class="[&_button]:min-h-11 [&_button]:min-w-11"
+                      [actions]="questionActions(i)"
+                      [label]="t('question.actionsFor', { number: i + 1 })"
+                      (action)="onQuestionAction($event, question, i)"
+                    />
+                  </div>
+                  </div>
+                  @if (openKey() === question.key) {
+                    <div uiCardBody class="pt-0" [id]="'quiz-panel-' + question.key">
+                      <app-quiz-question-form
+                        [field]="quizForm.questions[i]"
+                        [number]="i + 1"
+                        [issues]="issuesOf(question)"
+                        (edit)="edit(question.key, $event)"
+                        (moved)="announceMove('question.optionMoved', $event.number, $event.position)"
+                      />
+                    </div>
+                  }
+                </li>
+              } @empty {
+                <li class="text-sm text-ink-muted">{{ t('editor.noQuestions') }}</li>
+              }
+            </ol>
+            @if (model().questions.length < limits.questions) {
+              <button uiButton type="button" class="self-start max-sm:min-h-11" data-add-question (click)="addQuestion()">
+                <ui-icon name="plus" /> {{ t('editor.addQuestion') }}
+              </button>
+            } @else {
+              <button uiButton type="button" class="self-start max-sm:min-h-11" disabled>
+                <ui-icon name="plus" /> {{ t('editor.addQuestion') }}
+              </button>
+              <p class="text-sm text-ink-muted">{{ t('editor.questionLimit', { max: limits.questions }) }}</p>
+            }
+          </section>
+        </div>
+
+        <div uiTabPanel value="schedule">
+          <ng-template uiTabContent />
+          <app-quiz-schedule-tab
+            [quiz]="detail()"
+            [timeLimit]="quizForm.timeLimitMinutes"
+            [missing]="missing()"
+            [courseChanged]="courseChanged()"
+            [saving]="saving()"
+            (save)="save()"
+            (schedule)="openScheduler($event)"
+            (remove)="unschedule($event)"
+            (fix)="fix($event)"
+          />
+        </div>
       </div>
       </div>
     } @else if (quiz.error()) {
@@ -791,7 +791,7 @@ export default class QuizEditor implements QuizLeaveGuarded {
     this.#scheduler.open(
       {
         quizId: saved.id,
-        groups: groups.map(({ id, name }) => ({ id, name })),
+        groups: groups.map(({ id, name, schedule }) => ({ id, name, schedule })),
         selected: group ? [group.id] : groups.filter((each) => !each.schedule).map((each) => each.id),
         fixed: !!group,
         ...times,
@@ -940,9 +940,9 @@ export default class QuizEditor implements QuizLeaveGuarded {
         throw error;
       })
       .finally(() => {
-      this.saving.set(false);
-      this.#saveInFlight = null;
-    });
+        this.saving.set(false);
+        this.#saveInFlight = null;
+      });
     this.#saveInFlight = write;
     return write;
   }

@@ -260,6 +260,48 @@ describe('Scheduling a quiz @FR-ACA-004.6 @FR-ACA-004.7', () => {
     expect([field('opens').value, field('closes').value]).toEqual(['2099-01-12T08:00', '2099-01-12T09:00']);
   });
 
+  it('shows a scheduled group’s times in the main dialog, and says which it replaces', async () => {
+    await open(
+      quiz({ state: 'SCHEDULED', groups: [group('ga', '7° A', {}), group('gb', '7° B', {}), group('gc', '7° C')] }),
+    );
+    await click(q('[data-schedule="all"]'));
+    const labelled = (box: HTMLInputElement) => box.closest('label')?.textContent?.replace(/\s+/g, ' ').trim();
+    const replaces = () => dialog().querySelector('[data-testid="schedule-replaces"]')?.textContent?.trim();
+
+    expect(boxes().map((b) => b.checked)).toEqual([false, false, true]);
+    expect(labelled(boxes()[0])).toMatch(/7° A +Programado +Abre .*8:00.a\..m\. · Cierra .*9:00/);
+    expect(labelled(boxes()[2])).toBe('7° C');
+    expect(replaces()).toBe('');
+
+    await click(boxes()[0]);
+    expect(replaces()).toBe('Se reemplazará el horario de 7° A.');
+    await click(boxes()[1]);
+    expect(replaces()).toBe('Se reemplazará el horario de 7° A y 7° B.');
+  });
+
+  it('says the school’s timezone in the dialog when the computer’s differs', async () => {
+    await open();
+    await click(q('[data-schedule="all"]'));
+    const differs = new Intl.DateTimeFormat().resolvedOptions().timeZone !== 'America/Panama';
+    expect(screenText(dialog()).includes('Las horas son las de la escuela (America/Panama).')).toBe(differs);
+  });
+
+  it('cannot tick a started group from the main button, and says why', async () => {
+    await open(quiz({ started: true, groups: [group('ga', '7° A', { started: true }), group('gb', '7° B')] }));
+    await click(q('[data-schedule="all"]'));
+    expect(boxes().map((b) => [b.checked, b.disabled])).toEqual([
+      [false, true],
+      [true, false],
+    ]);
+    expect(screenText(dialog())).toContain('Un estudiante ya comenzó: cambia su horario desde su fila.');
+  });
+
+  it('keeps the badge’s icon the size of its text', async () => {
+    await open(quiz({ state: 'OPEN', groups: [group('ga', '7° A', { state: 'OPEN' })] }));
+    expect(q('h1').parentElement?.querySelector('app-quiz-state-badge ui-icon')?.classList).toContain('text-sm');
+    expect(card('7° A').querySelector('app-quiz-state-badge ui-icon')?.classList).toContain('text-xs');
+  });
+
   it('says next to the fields what is wrong, sending nothing', async () => {
     await open();
     await click(q('[data-schedule="all"]'));

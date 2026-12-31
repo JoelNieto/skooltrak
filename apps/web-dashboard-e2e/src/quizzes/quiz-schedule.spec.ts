@@ -25,6 +25,8 @@ const TEXTS = {
     submit: 'Programar',
     saveAndSubmit: 'Guardar y programar',
     done: 'Quiz programado',
+    replaces: 'Se reemplazará el horario de',
+    cancel: 'Cancelar',
     removed: 'Horario quitado',
     order: 'El cierre debe ser después de la apertura',
     timeLimit: 'Tiempo límite',
@@ -52,6 +54,8 @@ const TEXTS = {
     submit: 'Schedule',
     saveAndSubmit: 'Save and schedule',
     done: 'Quiz scheduled',
+    replaces: 'This replaces the current times of',
+    cancel: 'Cancel',
     removed: 'Schedule removed',
     order: 'The closing time must be after the opening time',
     timeLimit: 'Time limit',
@@ -178,6 +182,30 @@ for (const language of ['es', 'en'] as const) {
           await expect(card(page, group)).toContainText(/8:00.*9:00/);
           await expect(card(page, group).getByText(t.states.SCHEDULED, { exact: true })).toBeVisible();
         }
+        // The badges are as tall as their text: the icon doesn't stick out.
+        for (const badge of await page.locator('app-quiz-state-badge:visible [uiBadge]').all()) {
+          const pill = (await badge.boundingBox())?.height ?? 0;
+          const icon = (await badge.locator('svg').boundingBox())?.height ?? Infinity;
+          expect(icon).toBeLessThan(pill);
+          expect(pill).toBeLessThanOrEqual(26);
+        }
+
+        // Opened again from the main button, each scheduled group says its times, and ticking it replaces them.
+        await main.click();
+        const replaces = dialog.getByTestId('schedule-replaces');
+        await expect(replaces).toHaveText('');
+        for (const group of author.groups) {
+          const box = dialog.getByRole('checkbox', { name: group });
+          await expect(box).not.toBeChecked();
+          await expect(box).toHaveAccessibleName(/8:00.*9:00/);
+          await box.check();
+        }
+        await expect(replaces).toContainText(t.replaces);
+        for (const group of author.groups) await expect(replaces).toContainText(group);
+        await expect(dialog.getByText('America/Panama')).toBeVisible();
+        if (phone) await fits(page);
+        await dialog.getByRole('button', { name: t.cancel, exact: true }).click();
+        await expect(dialog).toHaveCount(0);
         await expect(page.getByRole('heading', { level: 1 }).locator('..')).toContainText(t.states.SCHEDULED);
         if (phone) {
           await fits(page);

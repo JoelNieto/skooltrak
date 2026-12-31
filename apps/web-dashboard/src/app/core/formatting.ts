@@ -1,3 +1,4 @@
+/// <reference lib="es2021.intl" />
 import { LanguageFormats } from '@/shared';
 
 /**
@@ -73,3 +74,8 @@ export function fileSize(formats: LanguageFormats, bytes: number): string {
 /** A score or an average, always with one decimal: "4.0". */
 export const oneDecimal = (formats: LanguageFormats, value: number) =>
   formats.number(value, { minFractionDigits: 1, maxFractionDigits: 1 });
+
+/** "A", "A y B", "A, B y C" in the reader's language. */
+export function listOf(items: readonly string[], locale: string): string {
+  return new Intl.ListFormat(locale, { type: 'conjunction' }).format(items);
+}

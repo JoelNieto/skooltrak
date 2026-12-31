@@ -1,18 +1,18 @@
-import { Alert, Button, Card, CardBody, EmptyState, Formats, Icon, UiField, UiInput } from '#/ui';
+import { Alert, Button, Card, CardBody, EmptyState, Icon, UiField, UiInput } from '#/ui';
 import { Component, computed, inject, input, output } from '@angular/core';
 import { FieldTree, FormField } from '@angular/forms/signals';
-import type { QuizDetail, QuizGroup, QuizGroupSchedule } from '@/api-client-dashboard';
+import type { QuizDetail, QuizGroup } from '@/api-client-dashboard';
 import type { QuizIssueCode } from '@/shared';
-import { readerTimeZone } from '../core/formatting';
 import { I18n } from '../core/i18n/i18n';
 import { QUIZZES_TEXTS } from './i18n/quizzes.texts';
-import { MissingItem } from './quiz-schedule-state';
+import { differsFromReader, MissingItem } from './quiz-schedule-state';
 import { QuizStateBadge } from './quiz-state-badge';
+import { QuizWindow } from './quiz-window';
 
 /** The *Programación* tab: the time limit and each group's schedule (FR-ACA-004.6, .7). */
 @Component({
   selector: 'app-quiz-schedule-tab',
-  imports: [Alert, Button, Card, CardBody, EmptyState, FormField, Icon, QuizStateBadge, UiField, UiInput],
+  imports: [Alert, Button, Card, CardBody, EmptyState, FormField, Icon, QuizStateBadge, QuizWindow, UiField, UiInput],
   host: { class: 'flex flex-col gap-4' },
   template: `
     @if (!quiz()) {
@@ -118,7 +118,15 @@ import { QuizStateBadge } from './quiz-state-badge';
                       }
                     </div>
                     <p class="text-sm text-ink-muted">
-                      {{ group.schedule ? windowText(group.schedule) : t('schedule.none') }}
+                      @if (group.schedule; as times) {
+                        <app-quiz-window
+                          [opensAt]="times.opensAt"
+                          [closesAt]="times.closesAt"
+                          [timeZone]="quiz()!.timezone"
+                        />
+                      } @else {
+                        {{ t('schedule.none') }}
+                      }
                     </p>
                     @if (!group.inCourse) {
                       <p class="text-sm text-ink-muted">{{ t('schedule.outside') }}</p>
@@ -179,21 +187,13 @@ export class QuizScheduleTab {
   readonly remove = output<QuizGroup>();
   readonly fix = output<MissingItem>();
 
-  readonly #formats = inject(Formats);
   protected readonly t = inject(I18n).area(QUIZZES_TEXTS);
 
-  /** The person's computer is set to another timezone than the school's. */
   protected readonly elsewhere = computed(() => {
     const zone = this.quiz()?.timezone;
-    return !!zone && zone !== readerTimeZone();
+    return !!zone && differsFromReader(zone);
   });
   protected readonly incompleteCount = computed(() => this.missing().filter((item) => item.key).length);
-
-  protected windowText({ opensAt, closesAt }: QuizGroupSchedule): string {
-    const { timezone: timeZone } = this.quiz() as QuizDetail;
-    const when = (iso: string) => this.#formats.current().weekdayDateTime(iso, { timeZone });
-    return this.t('schedule.window', { opens: when(opensAt), closes: when(closesAt) });
-  }
 
   protected itemText({ key, number, codes }: MissingItem): string {
     const issues = codes.map((code: QuizIssueCode) => this.t(`issue.${code}`)).join(' · ');

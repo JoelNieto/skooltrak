@@ -35,7 +35,8 @@ export const quizzesEs = {
     removed: 'Horario quitado',
     removeFailed: 'No se pudo quitar el horario',
     none: 'Sin programar',
-    window: 'Abre {{ opens }} · Cierra {{ closes }}',
+    opens: 'Abre {{ when }}',
+    closes: 'Cierra {{ when }}',
     startedNote: 'Un estudiante ya comenzó: el horario no se puede quitar.',
     outside: 'Este grupo ya no es del curso: solo puedes quitar su horario.',
     noGroups: 'Este curso no tiene grupos',
@@ -59,6 +60,8 @@ export const quizzesEs = {
     closesPast: 'El cierre debe ser en el futuro',
     openingLocked: 'Un estudiante ya comenzó: la apertura no se puede cambiar.',
     done: 'Quiz programado',
+    replaces: 'Se reemplazará el horario de {{ groups }}.',
+    startedGroup: 'Un estudiante ya comenzó: cambia su horario desde su fila.',
     failed: 'No se pudo programar el quiz',
   },
   list: {

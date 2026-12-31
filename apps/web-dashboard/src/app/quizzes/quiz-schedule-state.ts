@@ -2,7 +2,7 @@
 import type { QuizDetailState } from '@/api-client-dashboard';
 import type { BadgeTone, UiIconName } from '#/ui';
 import { quizIssues, QuizIssueCode } from '@/shared';
-import { wallClockIn } from '../core/formatting';
+import { readerTimeZone, wallClockIn } from '../core/formatting';
 import type { QuizDraftState } from './quiz-editor-state';
 
 export const QUIZ_STATES: readonly QuizDetailState[] = ['DRAFT', 'SCHEDULED', 'OPEN', 'CLOSED'];
@@ -14,6 +14,9 @@ export const STATE_LOOK: Record<QuizDetailState, { tone: BadgeTone; icon: UiIcon
   OPEN: { tone: 'success', icon: 'circle-check' },
   CLOSED: { tone: 'neutral', icon: 'circle-minus' },
 };
+
+/** The person's computer is set to another timezone than the school's: the screen says whose times these are. */
+export const differsFromReader = (timeZone: string): boolean => timeZone !== readerTimeZone();
 
 const HOUR = 3_600_000;
 

@@ -36,7 +36,8 @@ export const quizzesEn: typeof quizzesEs = {
     removed: 'Schedule removed',
     removeFailed: 'Couldn’t remove the schedule',
     none: 'Not scheduled',
-    window: 'Opens {{ opens }} · Closes {{ closes }}',
+    opens: 'Opens {{ when }}',
+    closes: 'Closes {{ when }}',
     startedNote: 'A student has already started, so the schedule can’t be removed.',
     outside: 'This group is no longer part of the course, so you can only remove its schedule.',
     noGroups: 'This course has no groups',
@@ -60,6 +61,8 @@ export const quizzesEn: typeof quizzesEs = {
     closesPast: 'The closing time must be in the future',
     openingLocked: 'A student has already started, so the opening time can’t change.',
     done: 'Quiz scheduled',
+    replaces: 'This replaces the current times of {{ groups }}.',
+    startedGroup: 'A student has already started. Change its times from its own row.',
     failed: 'Couldn’t schedule the quiz',
   },
   list: {

@@ -414,6 +414,16 @@ export const es = {
     markReadFailed: 'No se pudo marcar la notificación como leída',
     markAllReadFailed: 'No se pudieron marcar las notificaciones como leídas',
   },
+  storeTitles: {
+    schools: 'Tiendas escolares',
+    catalog: 'Tienda',
+    product: 'Producto',
+    cart: 'Carrito',
+    checkout: 'Confirmar pedido',
+    confirmation: 'Pedido recibido',
+    orders: 'Mis pedidos',
+    order: 'Pedido',
+  },
   financeTitles: {
     pay: 'Pagar',
     receipt: 'Recibo',

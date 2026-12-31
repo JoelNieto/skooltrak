@@ -1,6 +1,7 @@
+import { apiError } from '@/auth/errors';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@generated/prisma';
-import { cancelChargeOfOrder, createStoreCharge, storeChargeDescription, STORE_CHARGE_PAID, syncStoreOrderPayment } from './store-charges';
+import { cancelChargeOfOrder, createStoreCharge, storeChargeDescription, syncStoreOrderPayment } from './store-charges';
 
 /** STO-001-S09: the finance helpers the store calls, against an in-memory stand-in for the transaction. */
 const d = (n: number) => new Prisma.Decimal(n);
@@ -132,7 +133,7 @@ describe('cancelChargeOfOrder (BR .10)', () => {
 
   it('refuses with 409 when a payment is applied, and changes nothing', async () => {
     const tx = setup({ allocations: paid(5) });
-    await expect(cancelChargeOfOrder(tx as never, 'ORD-1', 'x', 'u')).rejects.toThrow(new ConflictException(STORE_CHARGE_PAID));
+    await expect(cancelChargeOfOrder(tx as never, 'ORD-1', 'x', 'u')).rejects.toThrow(new ConflictException(apiError('store.chargePaid')));
     expect(tx.charge.update).not.toHaveBeenCalled();
     expect(tx.creditEntry.create).not.toHaveBeenCalled();
   });

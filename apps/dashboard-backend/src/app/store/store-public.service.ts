@@ -1,3 +1,4 @@
+import { apiError } from '@/auth/errors';
 import { $Enums, Prisma } from '@generated/prisma';
 import { ForbiddenException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { REQUEST } from '@nestjs/core';
@@ -10,7 +11,6 @@ import {
   isStoreAdmin,
   isStudentCaller,
   isStoreManagerOf,
-  STORE_UNAVAILABLE,
   StoreCaller,
   visibleStoreStatuses,
 } from './store-access';
@@ -39,7 +39,7 @@ export class StorePublicService {
 
   private get orgId(): string {
     const id = this.caller?.organizationId;
-    if (!id) throw new ForbiddenException('Organización requerida.');
+    if (!id) throw new ForbiddenException(apiError('store.organizationRequired'));
     return id;
   }
 
@@ -97,7 +97,7 @@ export class StorePublicService {
       },
     });
     if (!school?.slug) {
-      throw new NotFoundException(STORE_UNAVAILABLE);
+      throw new NotFoundException(apiError('store.unavailable'));
     }
     const logoUrl = school.logo?.trim() ? await this.schoolsService.getLogoUrl(school.logo) : null;
     const userId = this.caller?.userId;

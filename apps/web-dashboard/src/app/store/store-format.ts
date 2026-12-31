@@ -65,8 +65,12 @@ export const eventText = (eventAt: string | Date | null | undefined, language: F
 
 export const reopenDay = (reopensAt: string | Date, language: FormatLanguage) => sharedReopenDay(reopensAt, language);
 
+/**
+ * The words stay Spanish, with the date in the reader's language: the order screens (LOC-001-S14 part 2) and the
+ * administration (S21) that call this are not translated yet.
+ */
 export const deliveryText = (order: Parameters<typeof sharedDeliveryText>[0], language: FormatLanguage) =>
-  sharedDeliveryText(order, language);
+  sharedDeliveryText(order, 'es', language);
 
 /** The toast after the starter template (STO-001-S06 FR .14). */
 export function templateToast(r: { created: number; skipped: number }): string {

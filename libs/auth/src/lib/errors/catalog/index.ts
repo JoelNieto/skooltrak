@@ -5,6 +5,7 @@ import { COMMUNICATION_ERRORS } from './communication';
 import { FAMILY_ERRORS } from './family';
 import { FINANCE_ERRORS } from './finance';
 import { ONBOARDING_ERRORS } from './onboarding';
+import { STORE_ERRORS } from './store';
 import type { ErrorNamespace } from './types';
 import { USER_ERRORS } from './users';
 import { VALIDATION_ERRORS } from './validation';
@@ -22,6 +23,7 @@ export const ERROR_CATALOG = {
   family: FAMILY_ERRORS,
   finance: FINANCE_ERRORS,
   onboarding: ONBOARDING_ERRORS,
+  store: STORE_ERRORS,
   users: USER_ERRORS,
   validation: VALIDATION_ERRORS,
   work: WORK_ERRORS,

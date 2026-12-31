@@ -1,5 +1,7 @@
 import type { StoreCheckoutOptionsData } from './store';
+import type { FormatLanguage } from './formats';
 import {
+  forText,
   isDigitalProduct,
   type BuyerOrderPayment,
   type StoreDeliveryMethodValue,
@@ -20,20 +22,73 @@ export const FOR_ME = 'me';
 /** Where the family pays what the store charged to its account (STO-001-S09), in the web app. */
 export const FAMILY_ACCOUNT_STATEMENT_LINK = '/parent/finances';
 
-export const PAYMENT_FAILED_TEXT = 'El pago no se completó. Puedes intentarlo de nuevo desde tu pedido.';
-
-/** What the buyer is told about each method at checkout. */
-export const PAYMENT_METHOD_HINT: Record<StorePaymentMethodValue, string> = {
-  FAMILY_ACCOUNT: 'Se carga a tu cuenta familiar.',
-  CARD: 'Pagas ahora con tu tarjeta.',
-  COUNTER: 'Pagas cuando retires tu pedido.',
+/**
+ * The wording of this file in both languages (LOC-001-S14). Every helper takes the language last and writes Spanish
+ * without it, as the family app still reads.
+ */
+const WORDS = {
+  es: {
+    paymentFailed: 'El pago no se completó. Puedes intentarlo de nuevo desde tu pedido.',
+    hint: {
+      FAMILY_ACCOUNT: 'Se carga a tu cuenta familiar.',
+      CARD: 'Pagas ahora con tu tarjeta.',
+      COUNTER: 'Pagas cuando retires tu pedido.',
+    },
+    digitalMethods: 'Las entradas digitales se pagan con tarjeta o cuenta familiar.',
+    noMethods: 'No hay un método de pago disponible para ti en esta tienda.',
+    ticketsReady: 'Tus entradas ya están listas: guarda los códigos.',
+    toClassroom: 'Lo entregamos en su salón cuando esté listo.',
+    willTell: (place: string, hours: string | undefined) =>
+      `Te avisaremos cuando esté listo para retirar en ${place}${hours ? ` (${hours})` : ''}.`,
+    theStore: 'la tienda',
+    charged: 'Se cargó a tu cuenta familiar. Puedes pagarlo desde Estado de cuenta.',
+    payOnPickup: 'Pagas al retirarlo.',
+    paidByCard: 'Pagado con tarjeta.',
+    inClassroom: (group: string) => `En su salón · ${group}`,
+    storePickup: (place: string) => `Retiro en la tienda${place ? ` · ${place}` : ''}`,
+    blocked: (name: string | null) => `Retiro en la tienda no está disponible para ${name ?? 'este estudiante'}`,
+    blockedForMe: 'Retiro en la tienda no está disponible para ti',
+  },
+  en: {
+    paymentFailed: 'The payment didn’t go through. You can try again from your order.',
+    hint: {
+      FAMILY_ACCOUNT: 'It’s charged to your family account.',
+      CARD: 'You pay now with your card.',
+      COUNTER: 'You pay when you pick up your order.',
+    },
+    digitalMethods: 'Digital tickets are paid by card or family account.',
+    noMethods: 'There’s no payment method for you in this store.',
+    ticketsReady: 'Your tickets are ready: save the codes.',
+    toClassroom: 'We’ll deliver it to their classroom when it’s ready.',
+    willTell: (place: string, hours: string | undefined) =>
+      `We’ll tell you when it’s ready for pickup at ${place}${hours ? ` (${hours})` : ''}.`,
+    theStore: 'the store',
+    charged: 'It was charged to your family account. You can pay it from Account statement.',
+    payOnPickup: 'You pay when you pick it up.',
+    paidByCard: 'Paid by card.',
+    inClassroom: (group: string) => `To their classroom · ${group}`,
+    storePickup: (place: string) => `Pickup at the store${place ? ` · ${place}` : ''}`,
+    blocked: (name: string | null) => `Pickup at the store isn’t available for ${name ?? 'this student'}`,
+    blockedForMe: 'Pickup at the store isn’t available for you',
+  },
 };
 
+export const PAYMENT_FAILED_TEXT = WORDS.es.paymentFailed;
+
+export function paymentFailedText(language: FormatLanguage = 'es'): string {
+  return WORDS[language].paymentFailed;
+}
+
+/** What the buyer is told about each method at checkout. */
+export const PAYMENT_METHOD_HINT: Record<StorePaymentMethodValue, string> = WORDS.es.hint;
+
+export function paymentMethodHint(method: StorePaymentMethodValue, language: FormatLanguage = 'es'): string {
+  return WORDS[language].hint[method];
+}
+
 /** Why checkout offers no payment method; a cart with a ticket can't be paid at pickup (STO-001-S10). */
-export function noMethodsText(hasDigital: boolean): string {
-  return hasDigital
-    ? 'Las entradas digitales se pagan con tarjeta o cuenta familiar.'
-    : 'No hay un método de pago disponible para ti en esta tienda.';
+export function noMethodsText(hasDigital: boolean, language: FormatLanguage = 'es'): string {
+  return hasDigital ? WORDS[language].digitalMethods : WORDS[language].noMethods;
 }
 
 /** STO-001-S16: a card order that is still unpaid, and neither cancelled nor delivered, shows *Pagar* (BR .19). */
@@ -46,11 +101,6 @@ export function canPayOrder(o: BuyerOrderPayment): boolean {
   );
 }
 
-/** "Para Ana", or "Para mí" for the caller's own lines (teachers and staff). */
-export function forText(studentName: string | null | undefined): string {
-  return studentName ? `Para ${studentName}` : 'Para mí';
-}
-
 /**
  * STO-001-S16 FR .18 / STO-001-S08: what happens next, from how each order is delivered and how it is paid.
  * A classroom order goes to the child's class; a pickup order is told when it is ready, at the pickup place.
@@ -60,23 +110,22 @@ export function nextSteps(
     deliveryMethod?: StoreDeliveryMethodValue | null;
     pickup?: { enabled: boolean; location?: string | null; hours?: string | null } | null;
   },
+  language: FormatLanguage = 'es',
 ): string[] {
+  const words = WORDS[language];
   const steps: string[] = [];
   if (o.deliveryMethod === 'DIGITAL') {
     // STO-001-S10: the codes show on the order; there is nothing to pick up.
     if (o.paymentStatus === 'PAID' || o.paymentMethod === 'FAMILY_ACCOUNT')
-      steps.push('Tus entradas ya están listas: guarda los códigos.');
+      steps.push(words.ticketsReady);
   } else if (o.deliveryMethod === 'CLASSROOM') {
-    steps.push('Lo entregamos en su salón cuando esté listo.');
+    steps.push(words.toClassroom);
   } else if (o.pickup?.enabled) {
-    const place = o.pickup.location?.trim() || 'la tienda';
-    const hours = o.pickup.hours?.trim();
-    steps.push(`Te avisaremos cuando esté listo para retirar en ${place}${hours ? ` (${hours})` : ''}.`);
+    steps.push(words.willTell(o.pickup.location?.trim() || words.theStore, o.pickup.hours?.trim()));
   }
-  if (o.paymentMethod === 'FAMILY_ACCOUNT')
-    steps.push('Se cargó a tu cuenta familiar. Puedes pagarlo desde Estado de cuenta.');
-  else if (o.paymentMethod === 'COUNTER') steps.push('Pagas al retirarlo.');
-  else if (o.paymentMethod === 'CARD' && o.paymentStatus === 'PAID') steps.push('Pagado con tarjeta.');
+  if (o.paymentMethod === 'FAMILY_ACCOUNT') steps.push(words.charged);
+  else if (o.paymentMethod === 'COUNTER') steps.push(words.payOnPickup);
+  else if (o.paymentMethod === 'CARD' && o.paymentStatus === 'PAID') steps.push(words.paidByCard);
   return steps;
 }
 
@@ -97,12 +146,15 @@ export interface LineGroup<T> {
 }
 
 /** The cart's lines by child, by first name, with "Para mí" last (STO-001-S08). */
-export function groupByChild<T extends BuyableLine>(lines: readonly T[]): LineGroup<T>[] {
+export function groupByChild<T extends BuyableLine>(
+  lines: readonly T[],
+  language: FormatLanguage = 'es',
+): LineGroup<T>[] {
   const groups = new Map<string, LineGroup<T>>();
   for (const line of lines) {
     const key = line.studentId ?? FOR_ME;
     const name = line.student?.firstName ?? null;
-    const group = groups.get(key) ?? { key, name, title: forText(name), lines: [] };
+    const group = groups.get(key) ?? { key, name, title: forText(name, language), lines: [] };
     group.lines.push(line);
     groups.set(key, group);
   }
@@ -114,8 +166,11 @@ export function groupByChild<T extends BuyableLine>(lines: readonly T[]): LineGr
 const isTicket = (line: BuyableLine) => isDigitalProduct(line.variant?.product);
 
 /** STO-001-S10: who the digital orders are for; they take no delivery choice. */
-export function digitalGroups<T extends BuyableLine>(lines: readonly T[]): LineGroup<T>[] {
-  return groupByChild(lines.filter(isTicket));
+export function digitalGroups<T extends BuyableLine>(
+  lines: readonly T[],
+  language: FormatLanguage = 'es',
+): LineGroup<T>[] {
+  return groupByChild(lines.filter(isTicket), language);
 }
 
 type PhysicalDelivery = Exclude<StoreDeliveryMethodValue, 'DIGITAL'>;
@@ -142,10 +197,12 @@ export function deliveryGroups(
   lines: readonly BuyableLine[],
   options: StoreCheckoutOptionsData | null | undefined,
   picked: Readonly<Record<string, StoreDeliveryMethodValue>>,
+  language: FormatLanguage = 'es',
 ): DeliveryGroup[] {
+  const words = WORDS[language];
   const hours = options?.pickupHours?.trim();
   const place = [options?.pickupLocation?.trim(), hours ? `(${hours})` : ''].filter(Boolean).join(' ');
-  return groupByChild(lines.filter((l) => !isTicket(l))).map(({ key, name, title }) => {
+  return groupByChild(lines.filter((l) => !isTicket(l)), language).map(({ key, name, title }) => {
     const child = options?.children.find((c) => c.id === key);
     const offered = key === FOR_ME ? (options?.selfDeliveryMethods ?? []) : (child?.deliveryMethods ?? []);
     const methods = offered.filter((m): m is PhysicalDelivery => m === 'CLASSROOM' || m === 'PICKUP');
@@ -156,10 +213,10 @@ export function deliveryGroups(
       methods,
       method: methods.find((m) => m === picked[key]) ?? methods[0] ?? null,
       labels: {
-        CLASSROOM: `En su salón · ${child?.classGroupName ?? ''}`,
-        PICKUP: `Retiro en la tienda${place ? ` · ${place}` : ''}`,
+        CLASSROOM: words.inClassroom(child?.classGroupName ?? ''),
+        PICKUP: words.storePickup(place),
       },
-      blocked: `Retiro en la tienda no está disponible para ${key === FOR_ME ? 'ti' : (name ?? 'este estudiante')}`,
+      blocked: key === FOR_ME ? words.blockedForMe : words.blocked(name),
     };
   });
 }

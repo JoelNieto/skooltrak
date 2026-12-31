@@ -1,10 +1,11 @@
+import { apiError } from '@/auth/errors';
 import { Prisma } from '@generated/prisma';
 import { ConflictException, ForbiddenException, Inject, Injectable, Scope } from '@nestjs/common';
 import { REQUEST } from '@nestjs/core';
 import { Request } from 'express';
 import { personName } from '@/shared';
 import { PrismaService } from '../prisma.service';
-import { assertCanOperate, effectiveStoreStatus, isStoreAdmin, OPEN_ORDER_STATUSES, STORE_SCHOOL_DENIED, StoreCaller } from './store-access';
+import { assertCanOperate, effectiveStoreStatus, isStoreAdmin, OPEN_ORDER_STATUSES, StoreCaller } from './store-access';
 import { formatOrderNumber, NEW_STATUSES, orderActions } from './store-orders';
 import { STORE_OFF } from './store-settings';
 import { visibleProductWhere } from './store-visibility';
@@ -38,7 +39,7 @@ export class StoreSummaryService {
       where: { id: schoolId, organizationId: this.caller.organizationId ?? '' },
       select: { id: true, name: true, timezone: true, currencyCode: true, storeSettings: true },
     });
-    if (!school) throw new ForbiddenException(STORE_SCHOOL_DENIED);
+    if (!school) throw new ForbiddenException(apiError('store.schoolDenied'));
     const now = new Date();
     const status = effectiveStoreStatus(school.storeSettings, now);
     if (status === 'OFF') throw new ConflictException(STORE_OFF);

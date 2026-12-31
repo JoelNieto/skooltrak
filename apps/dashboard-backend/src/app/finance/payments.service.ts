@@ -1,5 +1,5 @@
 import { AuthUserContext, Language } from '@/auth';
-import { apiError, requestLanguage } from '@/auth/errors';
+import { apiError, errorText, requestLanguage } from '@/auth/errors';
 import { PaymentMethod, PaymentStatus, Prisma } from '@generated/prisma';
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { CLOCK, Clock, schoolLocalTime } from '../home/home-time';
@@ -18,10 +18,10 @@ export const REFERENCE_TAKEN = 'Referencia ya registrada';
 export const REFERENCE_REQUIRED = 'La referencia es obligatoria';
 export const RECEIVED_AT_FUTURE = 'La fecha de recepción no puede ser futura';
 export const RECEIVED_AT_INVALID = 'La fecha de recepción no es válida';
-export const VOID_REASON_REQUIRED = 'Indica el motivo de la anulación';
-export const PAYMENT_ALREADY_VOIDED = 'El pago ya está anulado';
-export const PAYMENT_NOT_COMPLETED = 'Solo se anulan pagos completados';
-export const PAYMENT_CREDIT_USED = 'El saldo a favor de este pago ya fue usado';
+export const VOID_REASON_REQUIRED = errorText('finance.voidReasonRequired');
+export const PAYMENT_ALREADY_VOIDED = errorText('finance.paymentAlreadyVoided');
+export const PAYMENT_NOT_COMPLETED = errorText('finance.paymentNotCompleted');
+export const PAYMENT_CREDIT_USED = errorText('finance.paymentCreditUsed');
 
 const PAGE_SIZE = 25;
 
@@ -242,7 +242,7 @@ export class PaymentsService {
     acceptLanguage?: string,
   ): Promise<PaymentReceipt> {
     const reason = (reasonInput ?? '').trim();
-    if (!reason) throw new BadRequestException(VOID_REASON_REQUIRED);
+    if (!reason) throw new BadRequestException(apiError('finance.voidReasonRequired'));
     const found = await this.prisma.payment.findUnique({ where: { id: paymentId }, select: { schoolId: true, organizationId: true } });
     if (!found || found.organizationId !== organizationId) throw new NotFoundException(apiError('finance.paymentNotFound'));
     const { schoolId } = found;
@@ -265,8 +265,8 @@ export class PaymentsService {
           creditEntries: { select: { amount: true } },
         },
       });
-      if (payment.status === PaymentStatus.VOIDED) throw new ConflictException(PAYMENT_ALREADY_VOIDED);
-      if (payment.status !== PaymentStatus.COMPLETED) throw new BadRequestException(PAYMENT_NOT_COMPLETED);
+      if (payment.status === PaymentStatus.VOIDED) throw new ConflictException(apiError('finance.paymentAlreadyVoided'));
+      if (payment.status !== PaymentStatus.COMPLETED) throw new BadRequestException(apiError('finance.paymentNotCompleted'));
 
       const chargeIds = [...new Set(payment.allocations.map((a) => a.chargeId))];
       if (chargeIds.length) await tx.$queryRaw`SELECT "id" FROM "charges" WHERE "id" IN (${Prisma.join(chargeIds)}) FOR UPDATE`;
@@ -275,7 +275,7 @@ export class PaymentsService {
 
       // Saldo a favor this payment still holds; it must still be on the account (BR-FIN-001.17).
       const credit = payment.creditEntries.reduce((sum, c) => sum + cents(c.amount), 0);
-      if (credit > 0 && cents(account.creditBalance) < credit) throw new ConflictException(PAYMENT_CREDIT_USED);
+      if (credit > 0 && cents(account.creditBalance) < credit) throw new ConflictException(apiError('finance.paymentCreditUsed'));
 
       const now = this.clock.now();
       if (payment.allocations.length) {

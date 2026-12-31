@@ -1,6 +1,6 @@
 /**
- * LOC-001-S13: the family's account statement and payment page, and the finance labels the staff screens
- * read too (in Spanish until S20).
+ * LOC-001-S13: the family's account statement, payment page and receipt (which finance staff open too), and
+ * the finance labels the staff screens read too (in Spanish until S20).
  */
 export const financeEs = {
   status: {
@@ -76,5 +76,44 @@ export const financeEs = {
       expired: 'La tarjeta está vencida',
       cvv: 'El CVV no es válido',
     },
+  },
+  receipt: {
+    breadcrumbs: 'Ruta',
+    payments: 'Pagos',
+    void: 'Anular pago',
+    print: 'Imprimir',
+    title: 'Recibo de pago',
+    tabTitle: 'Recibo {{ number }}',
+    voidedBadge: 'ANULADO',
+    voidedOn: 'Anulado el {{ date }}: “{{ reason }}”.',
+    voidedOnBy: 'Anulado el {{ date }} por {{ person }}: “{{ reason }}”.',
+    testRefund: 'Reembolso de prueba {{ ref }}.',
+    paidBy: 'Pagado por',
+    date: 'Fecha',
+    method: 'Método',
+    reference: 'Referencia',
+    item: 'Concepto',
+    student: 'Estudiante',
+    amount: 'Monto',
+    note: 'Nota: {{ note }}',
+    recordedOn: 'Registrado el {{ date }}.',
+    recordedOnBy: 'Registrado el {{ date }} por {{ person }}.',
+    loadFailed: 'No pudimos cargar el recibo',
+    notFound: 'No encontramos este recibo',
+    denied: 'No tienes acceso a este recibo',
+  },
+  voidDialog: {
+    title: 'Anular pago {{ number }}',
+    message:
+      'Los cargos que pagó vuelven a quedar pendientes y se quita el saldo a favor que generó. El recibo conserva su número y se marca como ANULADO.',
+    messageCard:
+      'Los cargos que pagó vuelven a quedar pendientes y se quita el saldo a favor que generó. Se registrará un reembolso de prueba a la tarjeta. El recibo conserva su número y se marca como ANULADO.',
+    confirm: 'Anular pago',
+  },
+  /** The reason dialog's own words. */
+  reasonDialog: {
+    reason: 'Motivo',
+    back: 'Volver',
+    failed: 'No se pudo completar la acción',
   },
 };

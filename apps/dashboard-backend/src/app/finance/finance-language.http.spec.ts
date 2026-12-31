@@ -92,6 +92,24 @@ const charges = [
 
 /** Payments written by the checkout, kept so a retry with the same key finds them. */
 const payments = new Map<string, Record<string, unknown>>([
+  ...(
+    [
+      ['pay-voided', 'VOIDED', 0],
+      ['pay-pending', 'PENDING', 0],
+      ['pay-spent', 'COMPLETED', 20],
+    ] as const
+  ).map(([id, status, credit]): [string, Record<string, unknown>] => [
+    id,
+    {
+      id,
+      status,
+      schoolId: 's-1',
+      organizationId: 'org-1',
+      accountId: 'A1',
+      allocations: [],
+      creditEntries: credit ? [{ amount: d(credit) }] : [],
+    },
+  ]),
   ['taken', { id: 'taken', idempotencyKey: 'key-of-another', payerUserId: 'u-other', status: 'FAILED', note: null }],
   ['silent', { id: 'silent', idempotencyKey: 'key-no-reason', payerUserId: 'u-parent', status: 'FAILED', note: null }],
   [
@@ -108,6 +126,7 @@ const payments = new Map<string, Record<string, unknown>>([
 
 const tx = {
   payment: {
+    findUniqueOrThrow: async ({ where }: { where: { id: string } }) => payments.get(where.id),
     create: async ({ data }: { data: Record<string, unknown> }) => {
       const id = `pay-${payments.size}`;
       payments.set(id, { ...data, id });
@@ -117,7 +136,8 @@ const tx = {
       Object.assign(payments.get(where.id) as object, data),
   },
   $executeRaw: async () => 1,
-  $queryRaw: async () => [],
+  /** The account's locked row, with no credit balance left. */
+  $queryRaw: async () => [{ creditBalance: d(0) }],
   charge: {
     findMany: async ({ where }: { where: { id: { in: string[] } } }) =>
       charges.filter((c) => where.id.in.includes(c.id)),
@@ -322,6 +342,35 @@ describe('family finances in the reader’s language (LOC-001-S13)', () => {
     expect((await checkout('en', { key: 'key-no-reason' })).body.message).toBe('Payment declined');
     expect((await checkout('es', { key: 'key-no-reason' })).body.message).toBe('Pago rechazado');
     expect((await checkout('en', { key: 'key-unknown-reason' })).body.message).toBe('Banco no disponible');
+  });
+
+  it.each([
+    ['pay-voided', 409, 'El pago ya está anulado', 'The payment has already been voided'],
+    ['pay-pending', 400, 'Solo se anulan pagos completados', 'Only completed payments can be voided'],
+    [
+      'pay-spent',
+      409,
+      'El saldo a favor de este pago ya fue usado',
+      'The credit balance from this payment has already been used',
+    ],
+    ['none', 404, 'Pago no encontrado', 'Payment not found'],
+  ])('@FR-LOC-001.9 refuses to void %s', async (id, status, es, en) => {
+    await inBoth(
+      (language) =>
+        call(`payments/${id}/void`, language, { user: 'u-admin', method: 'POST', body: { reason: 'Duplicado' } }),
+      status,
+      es,
+      en,
+    );
+  });
+
+  it('@FR-LOC-001.9 asks for the reason of a void, and limits it', async () => {
+    const voidWith = (reason: unknown) => (language?: string) =>
+      call('payments/pay-voided/void', language, { user: 'u-admin', method: 'POST', body: { reason } });
+
+    await inBoth(voidWith('   '), 400, 'Indica el motivo de la anulación', 'Give the reason for voiding the payment');
+    const long = await voidWith('x'.repeat(501))('en');
+    expect(long).toMatchObject({ status: 400, body: { message: [errorText('validation.maxLength', { field: 'reason', max: 500 }, 'en')] } });
   });
 
   it('keeps the provider’s constants as the Spanish texts of the catalog', () => {

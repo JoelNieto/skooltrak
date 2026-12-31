@@ -565,6 +565,7 @@ export const en: Translation = {
   },
   financeTitles: {
     pay: 'Pay',
+    receipt: 'Receipt',
   },
   communication: {
     titles: {

@@ -23,6 +23,15 @@ export const FINANCE_ERRORS = {
   checkoutCancelled: { es: 'Uno de los cargos fue cancelado', en: 'One of the charges was cancelled' },
   checkoutLineInvalid: { es: 'Cada monto debe ser mayor que cero', en: 'Each amount must be more than zero' },
 
+  // Voiding a payment
+  voidReasonRequired: { es: 'Indica el motivo de la anulación', en: 'Give the reason for voiding the payment' },
+  paymentAlreadyVoided: { es: 'El pago ya está anulado', en: 'The payment has already been voided' },
+  paymentNotCompleted: { es: 'Solo se anulan pagos completados', en: 'Only completed payments can be voided' },
+  paymentCreditUsed: {
+    es: 'El saldo a favor de este pago ya fue usado',
+    en: 'The credit balance from this payment has already been used',
+  },
+
   // Why a card was declined
   cardDeclined: { es: 'Tarjeta rechazada', en: 'Card declined' },
   insufficientFunds: { es: 'Fondos insuficientes', en: 'Insufficient funds' },

@@ -619,6 +619,7 @@ async function seedFixtures(databaseUrl: string) {
     await seedEnglishStudent(prisma, passwordHash, roleId);
     await seedEnglishOnboarding(prisma, passwordHash);
     await seedEnglishMessages(prisma, passwordHash, roleId);
+    await seedEnglishFinances(prisma, passwordHash, roleId);
 
     console.log(`✓ Seeded e2e fixtures (org ${org.id})`);
   } finally {
@@ -1575,6 +1576,175 @@ async function seedEnglishMessages(
       students: { connect: { id: student.id } },
     },
   });
+}
+
+/** LOC-001-S13: a family that reads its finances in English (see `data.englishFinances`). */
+async function seedEnglishFinances(
+  prisma: PrismaClient,
+  passwordHash: string,
+  roleId: (name: string) => Promise<string>,
+) {
+  const fx = data.englishFinances;
+  const organization = await prisma.organization.create({
+    data: {
+      name: fx.organization,
+      description: 'Datos de prueba e2e (LOC-001)',
+      onboardingCompleted: true,
+      defaultLanguage: 'en',
+    },
+  });
+  const organizationId = organization.id;
+  const school = await prisma.school.create({
+    data: {
+      organizationId,
+      name: fx.school,
+      shortName: 'CFE',
+      logo: '',
+      address: 'Calle 7',
+      city: 'Ciudad',
+      state: 'Estado',
+      zip: '0000',
+      country: 'PA',
+      email: 'colegio-finanzas@skooltrak.test',
+      phone: '000-0000',
+      website: 'https://skooltrak.test',
+      currentYear: new Date().getFullYear(),
+    },
+  });
+  const schoolId = school.id;
+  const account = async (person: { email: string; firstName: string; lastName: string; role: string }) => {
+    const { role, ...names } = person;
+    const user = await prisma.user.create({
+      data: {
+        ...names,
+        name: `${person.firstName} ${person.lastName}`,
+        password: passwordHash,
+        emailVerified: true,
+        language: 'en',
+        roleId: await roleId(role),
+        organizationId,
+        onboardingStep: 'completed',
+      },
+    });
+    await prisma.account.create({
+      data: { id: randomUUID(), accountId: user.id, providerId: 'credential', userId: user.id, password: passwordHash },
+    });
+    await prisma.member.create({
+      data: { id: randomUUID(), organizationId, userId: user.id, role: role === 'ORG_ADMIN' ? 'owner' : 'member' },
+    });
+    return user.id;
+  };
+  const adminId = await account(fx.admin);
+  const guardianId = await account(fx.guardian);
+
+  const household = await prisma.household.create({
+    data: { organizationId, name: `Familia ${fx.student.lastName}`, address: 'Calle 7', phone: '000-0000' },
+  });
+  const student = await prisma.student.create({
+    data: {
+      firstName: fx.student.firstName,
+      middleName: '',
+      fatherName: fx.student.lastName,
+      motherName: '',
+      studentCode: 'ALU-2026-0001',
+      documentId: 'E2E-FIN-EN-1',
+      organizationId,
+      schoolId,
+      householdId: household.id,
+      birthDate: new Date('2013-04-01'),
+      gender: 'MALE',
+      phone: '000-0000',
+    },
+  });
+  await prisma.parent.create({
+    data: {
+      firstName: fx.guardian.firstName,
+      fatherName: fx.guardian.lastName,
+      documentId: 'E2E-FIN-EN-PAR-1',
+      phone: '000-0000',
+      email: fx.guardian.email,
+      relationship: 'Madre',
+      organizationId,
+      userId: guardianId,
+      students: { connect: { id: student.id } },
+    },
+  });
+  const familyAccount = await prisma.familyAccount.create({
+    data: { organizationId, schoolId, number: 1, students: { create: [{ studentId: student.id, schoolId }] } },
+  });
+  const accountId = familyAccount.id;
+
+  const day = (offset: number) => {
+    const at = new Date(Date.now() + offset * 86_400_000);
+    return new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()));
+  };
+  const charge = async (of: { description: string; amount: number; inDays: number }, paidAmount = 0) => {
+    const created = await prisma.charge.create({
+      data: {
+        organizationId,
+        schoolId,
+        accountId,
+        studentId: student.id,
+        year: new Date().getFullYear(),
+        grossAmount: of.amount,
+        netAmount: of.amount,
+        paidAmount,
+        dueDate: day(of.inDays),
+        description: of.description,
+      },
+    });
+    return created.id;
+  };
+  const pending = await charge(fx.charges.pending);
+  await charge(fx.charges.overdue);
+  const partial = await charge(fx.charges.partial, fx.offline.amount);
+  const paid = await charge(fx.charges.paid, fx.charges.paid.amount);
+
+  const card = { method: 'CARD', cardBrand: 'visa', cardLast4: '4242', provider: 'mock', payerUserId: guardianId } as const;
+  const payment = (
+    receiptNumber: number,
+    amount: number,
+    chargeId: string,
+    rest: Omit<Prisma.PaymentUncheckedCreateInput, 'organizationId' | 'schoolId' | 'accountId' | 'amount' | 'receivedAt' | 'receiptNumber'>,
+    reversedAt?: Date,
+  ) =>
+    prisma.payment.create({
+      data: {
+        ...rest,
+        organizationId,
+        schoolId,
+        accountId,
+        amount,
+        receivedAt: day(-3),
+        receiptNumber,
+        allocations: { create: [{ chargeId, amount, reversedAt }] },
+      },
+    });
+  await payment(1, fx.offline.amount, partial, {
+    method: 'BANK_TRANSFER',
+    status: 'COMPLETED',
+    reference: fx.offline.reference,
+    note: fx.offline.note,
+    createdById: adminId,
+  });
+  await payment(2, fx.charges.paid.amount, paid, { ...card, status: 'COMPLETED', providerRef: 'mock_e2e_0002', createdById: guardianId });
+  await payment(
+    3,
+    fx.charges.pending.amount,
+    pending,
+    {
+      ...card,
+      status: 'VOIDED',
+      providerRef: 'mock_e2e_0003',
+      createdById: guardianId,
+      voidedAt: new Date(),
+      voidedById: adminId,
+      voidReason: fx.voidReason,
+      refundRef: fx.refundRef,
+    },
+    new Date(),
+  );
+  await prisma.financeSettings.create({ data: { schoolId, receiptSeq: 3 } });
 }
 
 async function main() {

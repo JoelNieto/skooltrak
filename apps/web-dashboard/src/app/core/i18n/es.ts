@@ -416,6 +416,7 @@ export const es = {
   },
   financeTitles: {
     pay: 'Pagar',
+    receipt: 'Recibo',
   },
   communication: {
     titles: {

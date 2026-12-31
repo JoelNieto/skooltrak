@@ -8,6 +8,12 @@ export type CardBrand = 'visa' | 'mastercard' | 'amex' | 'other';
 /** Proper names, the same in every language; an unknown brand is named by the screen. */
 export const CARD_BRAND_LABEL: Record<Exclude<CardBrand, 'other'>, string> = { visa: 'Visa', mastercard: 'Mastercard', amex: 'American Express' };
 
+/** The brand as it is written; `other` is the screen's own word for an unknown one. */
+export function cardBrandName(brand: string, other: string): string {
+  if (brand === 'other') return other;
+  return (CARD_BRAND_LABEL as Record<string, string>)[brand] ?? brand;
+}
+
 /** Digits only. */
 export function cardDigits(value: string): string {
   return (value ?? '').replace(/\D/g, '');

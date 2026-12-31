@@ -37,7 +37,7 @@ export class Modal {
     component: Type<C>,
     options: {
       data?: Record<string, unknown>;
-      title?: string;
+      title?: string | (() => string);
       showCloseButton?: boolean;
       injector?: Injector;
       size?: 'small' | 'medium' | 'large' | 'full';

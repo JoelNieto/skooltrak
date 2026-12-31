@@ -213,7 +213,7 @@ export interface PaymentReceipt extends FinancePayment {
   refundRef: string | null;
 }
 
-/** In Spanish, for the staff screens and the receipt; a translated screen reads `method.<method>`. */
+/** In Spanish, for the staff screens; a translated screen reads `method.<method>`. */
 export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = financeEs.method;
 
 /**

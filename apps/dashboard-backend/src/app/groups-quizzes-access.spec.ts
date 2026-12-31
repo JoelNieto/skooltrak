@@ -15,7 +15,9 @@ import { Perm, PERMISSIONS_KEY } from '@/auth';
 import { ClassGroupsController, GROUP_DENIED, PLAN_MISMATCH } from './class-groups/class-groups.controller';
 import { SCHOOL_DENIED } from './org-scope';
 import { admin as quizAdmin, ana, beto, guardian, otherAdmin, quizStore, student as quizStudent } from './quizzes/quiz-store.fake';
+import { QuizGradingService } from './quizzes/quiz-grading.service';
 import { QuizResultsService } from './quizzes/quiz-results.service';
+import { QuizAnswersController } from './quizzes/quiz-answers.controller';
 import { QuizzesController } from './quizzes/quizzes.controller';
 import { QuizzesService } from './quizzes/quizzes.service';
 
@@ -141,7 +143,11 @@ describe('Class group and quiz access', () => {
     store.seedQuestion({ id: 'q', quizId: 'Q1', type: 'SINGLE_CHOICE', question: '<p>?</p>', points: 1, position: 0 }, [
       { id: 'o1', option: 'A', isCorrect: true, position: 0 },
     ]);
-    const controller = new QuizzesController(new QuizzesService(store.prisma), new QuizResultsService(store.prisma));
+    const controller = new QuizzesController(
+      new QuizzesService(store.prisma),
+      new QuizResultsService(store.prisma),
+      new QuizGradingService(store.prisma),
+    );
     const as = (user: unknown) => ({ user }) as never;
     return { store, controller, as };
   };
@@ -149,9 +155,10 @@ describe('Class group and quiz access', () => {
   it("quizzes: reads need MANAGE_QUIZZES and stay in the caller's organization and courses", async () => {
     const { controller, as } = quizzes();
     expect(perms(QuizzesController)).toEqual([Perm.MANAGE_QUIZZES]);
+    expect(perms(QuizAnswersController)).toEqual([Perm.MANAGE_QUIZZES]);
     // No endpoint asks for less than the class does.
-    const { results, attempt, publish, unpublish } = controller;
-    for (const each of [controller.findAll, controller.findOne, controller.create, controller.update, controller.remove, results, attempt, publish, unpublish]) {
+    const { results, attempt, publish, unpublish, toGrade, previewKey, correctKey } = controller;
+    for (const each of [controller.findAll, controller.findOne, controller.create, controller.update, controller.remove, results, attempt, publish, unpublish, toGrade, previewKey, correctKey]) {
       expect(perms(each)).toBeUndefined();
     }
     const ids = async (user: unknown) => (await controller.findAll(as(user), {} as never)).data.map((q) => q.id);

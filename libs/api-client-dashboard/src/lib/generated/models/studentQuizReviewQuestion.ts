@@ -25,4 +25,9 @@ export interface StudentQuizReviewQuestion {
      */
   answerText: string | null;
   options: StudentQuizReviewOption[];
+  /**
+     * The teacher’s comment
+     * @nullable
+     */
+  comment: string | null;
 }

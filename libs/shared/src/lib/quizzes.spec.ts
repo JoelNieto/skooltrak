@@ -1,4 +1,5 @@
 import {
+  isQuizAnswerPoints,
   isQuizPoints,
   QUIZ_LIMITS,
   QUIZ_QUESTION_TYPES,
@@ -65,5 +66,14 @@ describe('what a quiz still needs (ACA-004 BR .2)', () => {
       { code: 'NO_POINTS', question: 1 },
     ]);
     expect(quizIssues({ title: 'Q', questions: [complete] })).toEqual([]);
+  });
+});
+
+describe('the points a teacher gives an answer (ACA-004 BR .12)', () => {
+  it('go from 0 to what the question is worth, with one decimal at most', () => {
+    for (const points of [0, 0.1, 0.7, 1, 2.4, 2.5]) expect(isQuizAnswerPoints(points, 2.5)).toBe(true);
+    for (const points of [-0.1, 2.6, 1.25, Number.NaN, Infinity, '1', null]) {
+      expect(isQuizAnswerPoints(points, 2.5)).toBe(false);
+    }
   });
 });

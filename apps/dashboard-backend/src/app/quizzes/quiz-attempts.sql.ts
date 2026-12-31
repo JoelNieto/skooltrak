@@ -13,12 +13,17 @@ export const isOutOfTime = (deadlineAt: Date, now: Date) => now.getTime() > dead
 type Db = Pick<Prisma.TransactionClient, '$executeRaw' | '$queryRaw'>;
 
 /** Hands in, at its deadline, every attempt whose time and grace are over; or only those given. */
-export function handInExpired(db: Db, now: Date, only: { studentId?: string; scheduleId?: string; id?: string } = {}) {
+export function handInExpired(
+  db: Db,
+  now: Date,
+  only: { studentId?: string; scheduleId?: string; id?: string; quizId?: string } = {},
+) {
   const cutoff = new Date(now.getTime() - GRACE_MS);
   let filter = Prisma.empty;
   if (only.id) filter = Prisma.sql`AND "id" = ${only.id}`;
   else if (only.studentId) filter = Prisma.sql`AND "studentId" = ${only.studentId}`;
   else if (only.scheduleId) filter = Prisma.sql`AND "scheduleId" = ${only.scheduleId}`;
+  else if (only.quizId) filter = Prisma.sql`AND "quizId" = ${only.quizId}`;
   return db.$executeRaw`UPDATE "quiz_attempts"
     SET "submittedAt" = "deadlineAt", "autoSubmitted" = true, "updatedAt" = ${now}
     WHERE "submittedAt" IS NULL AND "deadlineAt" < ${cutoff} ${filter}`;
@@ -49,6 +54,23 @@ export function moveDeadlines(
 export function shareQuiz(db: Db, id: string, organizationId: string) {
   return db.$queryRaw<{ id: string }[]>`SELECT "id" FROM "quizzes"
     WHERE "id" = ${id} AND "organizationId" = ${organizationId} FOR SHARE`;
+}
+
+/*
+ * Locks are taken in one order: the quiz's row first, then attempts and answers. Whoever grades shares
+ * the quiz's row, so that no grading crosses a change of points, of the answer key or of publishing.
+ */
+
+/** Shares the row of the quiz of an attempt until the transaction ends. */
+export function shareQuizOfAttempt(db: Db, attemptId: string) {
+  return db.$queryRaw<{ id: string }[]>`SELECT q."id" FROM "quizzes" q
+    WHERE q."id" = (SELECT "quizId" FROM "quiz_attempts" WHERE "id" = ${attemptId}) FOR SHARE OF q`;
+}
+
+/** Holds the quiz's row, as writing to it does, without writing to it. */
+export function lockQuiz(db: Db, id: string, organizationId: string) {
+  return db.$queryRaw<{ id: string }[]>`SELECT "id" FROM "quizzes"
+    WHERE "id" = ${id} AND "organizationId" = ${organizationId} FOR NO KEY UPDATE`;
 }
 
 export interface LockedAttempt {

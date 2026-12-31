@@ -13,6 +13,7 @@ import { AssignmentSubmissionsService } from '../assignment-submissions/assignme
 import { AttendanceController } from '../attendance/attendance.controller';
 import { AttendanceService } from '../attendance/attendance.service';
 import { PrismaService } from '../prisma.service';
+import { QuizGradingService } from '../quizzes/quiz-grading.service';
 import { QuizResultsService } from '../quizzes/quiz-results.service';
 import { QuizzesController } from '../quizzes/quizzes.controller';
 import { QuizzesService } from '../quizzes/quizzes.service';
@@ -109,6 +110,7 @@ describe('refusals of student work in the reader’s language (LOC-001-S10)', ()
         { provide: AssignmentMentionsService, useValue: {} },
         QuizzesService,
         QuizResultsService,
+        QuizGradingService,
         { provide: StudentsService, useValue: {} },
         { provide: PrismaService, useValue: prisma },
         { provide: APP_FILTER, useClass: ApiExceptionFilter },

@@ -124,6 +124,27 @@ export const WORK_ERRORS = {
     es: 'Solo un administrador puede retirar los resultados publicados',
     en: 'Only an administrator can take back published results',
   },
+  quizAnswerPoints: {
+    es: 'Los puntos van de 0 a {{ max }}, con un decimal como máximo',
+    en: 'Points go from 0 to {{ max }}, with one decimal at most',
+  },
+  quizAnswerChanged: {
+    es: 'Esta respuesta cambió mientras la calificabas; revisa los puntos antes de guardar',
+    en: 'This answer changed while you were grading it. Check the points before saving',
+  },
+  quizReasonRequired: {
+    es: 'Escribe el motivo del cambio, entre {{ min }} y {{ max }} caracteres',
+    en: 'Give the reason for the change, between {{ min }} and {{ max }} characters',
+  },
+  quizKeyWritten: {
+    es: 'Una pregunta escrita no tiene respuestas correctas',
+    en: 'A written question has no correct answers',
+  },
+  quizKeyNoCorrect: { es: 'Marca al menos una opción correcta', en: 'Mark at least one correct option' },
+  quizKeyOneCorrect: {
+    es: 'Esta pregunta admite una sola opción correcta',
+    en: 'This question takes only one correct option',
+  },
   courseAttendanceDenied: {
     es: 'No tienes acceso a la asistencia de este curso',
     en: 'You don’t have access to this course’s attendance',

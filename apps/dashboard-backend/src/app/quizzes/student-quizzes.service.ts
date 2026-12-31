@@ -24,9 +24,11 @@ import {
   StudentQuizResult,
   StudentQuizReviewQuestion,
   StudentQuizStatus,
+  StudentQuizWrittenAnswer,
 } from './entities/student-quiz.entity';
 import { handIn, handInExpired, isOutOfTime, lockAttempt, shareQuiz } from './quiz-attempts.sql';
 import { gradeAttempt, gradePending, settle } from './quiz-grading';
+import { studentSeesScore } from './quiz-state';
 
 const PAST_LIMIT = 100;
 
@@ -36,8 +38,8 @@ const TRANSACTION = { maxWait: 10_000, timeout: 10_000 };
 const IN_ORDER = [{ position: 'asc' as const }, { id: 'asc' as const }];
 
 /**
- * No query here selects whether an option is correct (BR-ACA-004.11); only the review does, once BR .14
- * allows it.
+ * No query here selects whether an option is correct, the points of an answer or a comment (BR-ACA-004.11);
+ * only the review and the written answers do, once BR .14 allows it.
  */
 const header = (studentId: string) =>
   ({
@@ -77,21 +79,28 @@ interface Me {
 
 const isUniqueViolation = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002';
 
+const isScored = (questions: Header['questions'], attempt: Header['attempts'][number]) =>
+  attempt.score !== null && studentSeesScore(hasWrittenQuestion(questions), attempt, attempt.schedule);
+
+/** BR .14: the score is out and no group can still answer, the seconds of grace included. */
+const isReleased = (
+  { questions, schedules }: Pick<Header, 'questions' | 'schedules'>,
+  attempt: Header['attempts'][number],
+  now: Date,
+) => isScored(questions, attempt) && schedules.every((schedule) => isOutOfTime(schedule.closesAt, now));
+
 /**
  * What a student reads of a handed-in quiz (FR .17, BR .13, .14). The score needs, with written questions,
- * the group's results published. The right answers need the score, too, and that no group can still
- * answer: each has closed, the seconds of grace included.
+ * the group's results published. The right answers need what `isReleased` says, too.
  */
 function resultOf(
   { showAnswers, questions, schedules }: Header,
   attempt: Header['attempts'][number],
   now: Date,
 ): StudentQuizResult {
-  const scored =
-    attempt.score !== null && (!hasWrittenQuestion(questions) || !!attempt.schedule.resultsPublishedAt);
-  const closed = schedules.every((schedule) => isOutOfTime(schedule.closesAt, now));
+  const scored = isScored(questions, attempt);
   let answers: StudentQuizResult['answers'] = 'NEVER';
-  if (showAnswers) answers = scored && closed ? 'SHOWN' : 'LATER';
+  if (showAnswers) answers = isReleased({ questions, schedules }, attempt, now) ? 'SHOWN' : 'LATER';
   return scored ? { status: 'SCORED', score: Number(attempt.score), answers } : { status: 'WAITING', answers };
 }
 
@@ -258,6 +267,8 @@ export class StudentQuizzesService {
     if (!attempt) throw new NotFoundException(apiError('work.quizNotFound'));
     const now = this.clock.now();
     await this.prisma.$transaction(async (tx) => {
+      // Shared by the whole class; it only waits while the teacher is writing points or the key.
+      await shareQuiz(tx, attempt.quizId, me.organizationId);
       await handIn(tx, id, now);
       await gradeAttempt(tx, id, now);
     }, TRANSACTION);
@@ -280,7 +291,7 @@ export class StudentQuizzesService {
       }),
       this.prisma.quizAnswer.findMany({
         where: { attemptId },
-        select: { questionId: true, text: true, points: true, options: { select: { id: true } } },
+        select: { questionId: true, text: true, points: true, comment: true, options: { select: { id: true } } },
       }),
     ]);
     const given = new Map(answers.map((a) => [a.questionId, a]));
@@ -296,6 +307,34 @@ export class StudentQuizzesService {
         optionIds: q.options.map((o) => o.id).filter((option) => chosen.has(option)),
         answerText: answer?.text ?? null,
         options: q.options.map((o) => ({ id: o.id, text: o.option, isCorrect: o.isCorrect })),
+        comment: answer?.comment ?? null,
+      };
+    });
+  }
+
+  /** The written questions alone, graded. Call it only when `isReleased`. */
+  private async written(quizId: string, attemptId: string): Promise<StudentQuizWrittenAnswer[]> {
+    const [questions, answers] = await Promise.all([
+      this.prisma.quizQuestion.findMany({
+        where: { quizId, type: 'TEXT' },
+        orderBy: IN_ORDER,
+        select: { id: true, question: true, points: true },
+      }),
+      this.prisma.quizAnswer.findMany({
+        where: { attemptId },
+        select: { questionId: true, text: true, points: true, comment: true },
+      }),
+    ]);
+    const given = new Map(answers.map((a) => [a.questionId, a]));
+    return questions.map((q) => {
+      const answer = given.get(q.id);
+      return {
+        id: q.id,
+        text: cleanRichText(q.question),
+        points: Number(q.points ?? 0),
+        answerText: answer?.text ?? null,
+        earned: Number(answer?.points ?? 0),
+        comment: answer?.comment ?? null,
       };
     });
   }
@@ -374,6 +413,11 @@ export class StudentQuizzesService {
     };
     if (item.result?.answers === 'SHOWN' && item.attempt) {
       return { ...detail, review: await this.review(id, item.attempt.id) };
+    }
+    // With the right answers turned off, their written answers still come back graded, and nothing else.
+    const [latest] = quiz.attempts;
+    if (item.result?.answers === 'NEVER' && hasWrittenQuestion(quiz.questions) && isReleased(quiz, latest, now)) {
+      return { ...detail, written: await this.written(id, latest.id) };
     }
     if (item.status !== 'IN_PROGRESS' || !item.attempt) return detail;
 

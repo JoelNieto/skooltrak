@@ -11141,6 +11141,166 @@
         ]
       }
     },
+    "/api/v1/quizzes/{id}/to-grade": {
+      "get": {
+        "operationId": "QuizzesController_toGrade",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "classGroupId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "questionId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizToGrade"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The written answers of one group, question by question (FR-ACA-004.14)",
+        "tags": [
+          "quizzes"
+        ]
+      }
+    },
+    "/api/v1/quizzes/{id}/questions/{questionId}/key/preview": {
+      "post": {
+        "operationId": "QuizzesController_previewKey",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "questionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuizKeyInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizKeyEffect"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "What correcting the answer key would change; writes nothing (FR-ACA-004.16)",
+        "tags": [
+          "quizzes"
+        ]
+      }
+    },
+    "/api/v1/quizzes/{id}/questions/{questionId}/key": {
+      "put": {
+        "operationId": "QuizzesController_correctKey",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "questionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuizKeyInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizKeyEffect"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Correct the answer key and grade the question again (FR-ACA-004.16, BR .12)",
+        "tags": [
+          "quizzes"
+        ]
+      }
+    },
     "/api/v1/quizzes/{id}/schedules/{classGroupId}/publish": {
       "post": {
         "operationId": "QuizzesController_publish",
@@ -11358,6 +11518,52 @@
           }
         ],
         "summary": "Remove a group’s schedule (FR-ACA-004.7)",
+        "tags": [
+          "quizzes"
+        ]
+      }
+    },
+    "/api/v1/quiz-answers/{id}": {
+      "patch": {
+        "operationId": "QuizAnswersController_grade",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GradeQuizAnswerInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizGradedAnswer"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Grade an answer of a handed-in attempt, or change its grade (BR .12)",
         "tags": [
           "quizzes"
         ]
@@ -19098,6 +19304,39 @@
           "name"
         ]
       },
+      "QuizScoreChange": {
+        "type": "object",
+        "properties": {
+          "previous": {
+            "type": "number",
+            "nullable": true,
+            "description": "Null for the first grading of a written answer"
+          },
+          "points": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "author": {
+            "type": "string",
+            "nullable": true,
+            "description": "The name of who made the change"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "previous",
+          "points",
+          "reason",
+          "author",
+          "createdAt"
+        ]
+      },
       "QuizAttemptQuestion": {
         "type": "object",
         "properties": {
@@ -19148,6 +19387,42 @@
             "items": {
               "$ref": "#/components/schemas/QuizOptionView"
             }
+          },
+          "answerId": {
+            "type": "string",
+            "nullable": true,
+            "description": "What `PATCH /quiz-answers/:id` takes; null without an answer"
+          },
+          "version": {
+            "type": "string",
+            "nullable": true,
+            "description": "To send back when grading it"
+          },
+          "comment": {
+            "type": "string",
+            "nullable": true
+          },
+          "gradedByHand": {
+            "type": "boolean",
+            "description": "A person set the points, which a change of the answer key keeps"
+          },
+          "gradedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When a person set the points"
+          },
+          "gradedBy": {
+            "type": "string",
+            "nullable": true,
+            "description": "The name of who set the points"
+          },
+          "history": {
+            "description": "The changes of its points, newest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuizScoreChange"
+            }
           }
         },
         "required": [
@@ -19160,7 +19435,14 @@
           "answered",
           "optionIds",
           "answerText",
-          "options"
+          "options",
+          "answerId",
+          "version",
+          "comment",
+          "gradedByHand",
+          "gradedAt",
+          "gradedBy",
+          "history"
         ]
       },
       "QuizAttemptDetail": {
@@ -19201,6 +19483,10 @@
           "leftToGrade": {
             "type": "integer"
           },
+          "reasonRequired": {
+            "type": "boolean",
+            "description": "The student can see the score: changing points needs a reason"
+          },
           "questions": {
             "type": "array",
             "items": {
@@ -19218,7 +19504,242 @@
           "score",
           "totalPoints",
           "leftToGrade",
+          "reasonRequired",
           "questions"
+        ]
+      },
+      "QuizToGradeGroup": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "QuizToGradeQuestion": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer",
+            "description": "Its place in the quiz, from 1"
+          },
+          "text": {
+            "type": "string",
+            "description": "Text with format"
+          },
+          "points": {
+            "type": "number",
+            "description": "What the question is worth"
+          },
+          "answers": {
+            "type": "integer",
+            "description": "Handed-in answers of the group that aren’t blank"
+          },
+          "leftToGrade": {
+            "type": "integer",
+            "description": "Of those, how many wait to be graded"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "text",
+          "points",
+          "answers",
+          "leftToGrade"
+        ]
+      },
+      "QuizToGradeStudent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "fatherName": {
+            "type": "string"
+          },
+          "motherName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "firstName",
+          "fatherName",
+          "motherName"
+        ]
+      },
+      "QuizToGradeAnswer": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "attemptId": {
+            "type": "string"
+          },
+          "student": {
+            "$ref": "#/components/schemas/QuizToGradeStudent"
+          },
+          "text": {
+            "type": "string",
+            "description": "The student’s written answer"
+          },
+          "points": {
+            "type": "number",
+            "nullable": true,
+            "description": "Null while it waits to be graded"
+          },
+          "comment": {
+            "type": "string",
+            "nullable": true
+          },
+          "gradedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When a person set the points"
+          },
+          "gradedBy": {
+            "type": "string",
+            "nullable": true,
+            "description": "The name of who set the points"
+          },
+          "version": {
+            "type": "string",
+            "description": "To send back when grading it"
+          }
+        },
+        "required": [
+          "id",
+          "attemptId",
+          "student",
+          "text",
+          "points",
+          "comment",
+          "gradedAt",
+          "gradedBy",
+          "version"
+        ]
+      },
+      "QuizToGrade": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "description": "The scheduled groups, by name",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuizToGradeGroup"
+            }
+          },
+          "classGroupId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The group of these answers; null with none scheduled"
+          },
+          "reasonRequired": {
+            "type": "boolean",
+            "description": "The group’s students can see their scores: changing points needs a reason"
+          },
+          "leftToGrade": {
+            "type": "integer",
+            "description": "Written answers of the group that wait to be graded"
+          },
+          "questions": {
+            "description": "The written questions, in order",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuizToGradeQuestion"
+            }
+          },
+          "questionId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The question of `answers`"
+          },
+          "answers": {
+            "description": "In the order of the students in the results",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuizToGradeAnswer"
+            }
+          }
+        },
+        "required": [
+          "groups",
+          "classGroupId",
+          "reasonRequired",
+          "leftToGrade",
+          "questions",
+          "questionId",
+          "answers"
+        ]
+      },
+      "QuizKeyInput": {
+        "type": "object",
+        "properties": {
+          "correctOptionIds": {
+            "maxItems": 10,
+            "description": "The options that are correct",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 3,
+            "maxLength": 300,
+            "description": "Needed once a student can see the score"
+          }
+        },
+        "required": [
+          "correctOptionIds"
+        ]
+      },
+      "QuizKeyEffect": {
+        "type": "object",
+        "properties": {
+          "changed": {
+            "type": "integer",
+            "description": "Handed-in answers whose points change"
+          },
+          "up": {
+            "type": "integer"
+          },
+          "down": {
+            "type": "integer"
+          },
+          "keptByHand": {
+            "type": "integer",
+            "description": "Handed-in answers to the question that keep points set by hand"
+          },
+          "reasonRequired": {
+            "type": "boolean",
+            "description": "A student can see their score: the change needs a reason"
+          }
+        },
+        "required": [
+          "changed",
+          "up",
+          "down",
+          "keptByHand",
+          "reasonRequired"
         ]
       },
       "QuizOptionInput": {
@@ -19419,6 +19940,106 @@
         },
         "required": [
           "id"
+        ]
+      },
+      "GradeQuizAnswerInput": {
+        "type": "object",
+        "properties": {
+          "points": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Up to what the question is worth, with one decimal at most"
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Plain text; left out, it stays, and empty clears it"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 3,
+            "maxLength": 300,
+            "description": "Needed once a student can see the score"
+          },
+          "version": {
+            "type": "string",
+            "description": "The `version` of the answer as it was read"
+          }
+        },
+        "required": [
+          "points",
+          "version"
+        ]
+      },
+      "QuizLeftToGrade": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "integer",
+            "description": "Answers to this question, in the group"
+          },
+          "group": {
+            "type": "integer",
+            "description": "Written answers of the group"
+          }
+        },
+        "required": [
+          "question",
+          "group"
+        ]
+      },
+      "QuizGradedAnswer": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "attemptId": {
+            "type": "string"
+          },
+          "points": {
+            "type": "number",
+            "nullable": true
+          },
+          "comment": {
+            "type": "string",
+            "nullable": true
+          },
+          "gradedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When a person set the points"
+          },
+          "gradedBy": {
+            "type": "string",
+            "nullable": true,
+            "description": "The name of who set the points"
+          },
+          "version": {
+            "type": "string",
+            "description": "Its new version"
+          },
+          "score": {
+            "type": "number",
+            "nullable": true,
+            "description": "The attempt’s; null while an answer waits"
+          },
+          "leftToGrade": {
+            "$ref": "#/components/schemas/QuizLeftToGrade"
+          }
+        },
+        "required": [
+          "id",
+          "attemptId",
+          "points",
+          "comment",
+          "gradedAt",
+          "gradedBy",
+          "version",
+          "score",
+          "leftToGrade"
         ]
       },
       "StudentQuizCourse": {
@@ -19738,6 +20359,11 @@
             "items": {
               "$ref": "#/components/schemas/StudentQuizReviewOption"
             }
+          },
+          "comment": {
+            "type": "string",
+            "nullable": true,
+            "description": "The teacher’s comment"
           }
         },
         "required": [
@@ -19748,7 +20374,46 @@
           "earned",
           "optionIds",
           "answerText",
-          "options"
+          "options",
+          "comment"
+        ]
+      },
+      "StudentQuizWrittenAnswer": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string",
+            "description": "The question, as text with format"
+          },
+          "points": {
+            "type": "number",
+            "description": "What the question is worth"
+          },
+          "answerText": {
+            "type": "string",
+            "nullable": true,
+            "description": "The student’s written answer"
+          },
+          "earned": {
+            "type": "number",
+            "description": "The points the student got"
+          },
+          "comment": {
+            "type": "string",
+            "nullable": true,
+            "description": "The teacher’s comment"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "points",
+          "answerText",
+          "earned",
+          "comment"
         ]
       },
       "StudentQuizDetail": {
@@ -19843,6 +20508,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/StudentQuizReviewQuestion"
+            }
+          },
+          "written": {
+            "description": "Their written answers, graded; only when `result.answers` is `NEVER`, the results are out and the quiz has closed for every group",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudentQuizWrittenAnswer"
             }
           }
         },

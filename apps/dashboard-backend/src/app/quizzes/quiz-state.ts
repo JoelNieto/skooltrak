@@ -28,6 +28,26 @@ const timeState = ({ opensAt, closesAt }: ScheduleTimes, now: Date) => {
 export const resultsArePublished = (schedule: ScheduleResults, hasWritten: boolean, now: Date) =>
   hasWritten ? !!schedule.resultsPublishedAt : schedule.closesAt <= now;
 
+/** Whether a group's scores are out to those who handed in: with written questions, once published. */
+export const scoresAreOut = (hasWritten: boolean, { resultsPublishedAt }: { resultsPublishedAt?: Date | null }) =>
+  !hasWritten || !!resultsPublishedAt;
+
+/**
+ * Whether the student of an attempt can see its score (FR .17): handed in, and the group's scores out. From
+ * then on a change of score needs a reason (BR .12).
+ */
+export const studentSeesScore = (
+  hasWritten: boolean,
+  { submittedAt }: { submittedAt: Date | null },
+  schedule: { resultsPublishedAt?: Date | null },
+) => submittedAt !== null && scoresAreOut(hasWritten, schedule);
+
+/** The attempts that `studentSeesScore` is true of, as a filter. */
+export const scoreSeenWhere = (hasWritten: boolean): Prisma.QuizAttemptWhereInput => ({
+  submittedAt: { not: null },
+  ...(hasWritten && { schedule: { resultsPublishedAt: { not: null } } }),
+});
+
 export function scheduleState(schedule: ScheduleResults, hasWritten: boolean, now: Date): QuizScheduleState {
   const state = timeState(schedule, now);
   return state === 'CLOSED' && resultsArePublished(schedule, hasWritten, now) ? 'PUBLISHED' : state;

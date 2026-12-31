@@ -7,6 +7,7 @@
  */
 import type { QuizAttemptQuestionType } from './quizAttemptQuestionType';
 import type { QuizOptionView } from './quizOptionView';
+import type { QuizScoreChange } from './quizScoreChange';
 
 export interface QuizAttemptQuestion {
   id: string;
@@ -29,4 +30,30 @@ export interface QuizAttemptQuestion {
      */
   answerText: string | null;
   options: QuizOptionView[];
+  /**
+     * What `PATCH /quiz-answers/:id` takes; null without an answer
+     * @nullable
+     */
+  answerId: string | null;
+  /**
+     * To send back when grading it
+     * @nullable
+     */
+  version: string | null;
+  /** @nullable */
+  comment: string | null;
+  /** A person set the points, which a change of the answer key keeps */
+  gradedByHand: boolean;
+  /**
+     * When a person set the points
+     * @nullable
+     */
+  gradedAt: string | null;
+  /**
+     * The name of who set the points
+     * @nullable
+     */
+  gradedBy: string | null;
+  /** The changes of its points, newest first */
+  history: QuizScoreChange[];
 }

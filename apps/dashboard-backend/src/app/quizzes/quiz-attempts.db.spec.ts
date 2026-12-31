@@ -5,6 +5,7 @@ import { Client } from 'pg';
 import { QuizDeadlinesService } from './quiz-deadlines.service';
 import { assertNoQuizAttempts } from './quiz-delete-guard';
 import { gradePending } from './quiz-grading';
+import { QuizGradingService } from './quiz-grading.service';
 import { QuizResultsService } from './quiz-results.service';
 import { QUIZ_STATES, quizState, quizStateWhere } from './quiz-state';
 import { admin, session } from './quiz-store.fake';
@@ -608,6 +609,286 @@ describeDb('quiz attempts against Postgres', () => {
         for (const { id } of quizzes) found.set(id, [...(found.get(id) ?? []), state]);
       }
       expect(expected.map(([id]) => [id, found.get(id)])).toEqual(expected.map(([id, state]) => [id, [state]]));
+    }, 60_000);
+  });
+
+  describe('grading by hand and the answer key (ACA-004-S06)', () => {
+    const quiz = `${tag}-marked`;
+    const single = `${quiz}-single`;
+    const many = `${quiz}-many`;
+    const written = `${quiz}-text`;
+    const option = (question: string, n: number) => `${question}-${n}`;
+    let grading: QuizGradingService;
+    let ids: string[];
+
+    const attemptOf = (n = 0) =>
+      prisma.quizAttempt.findFirstOrThrow({
+        where: { quizId: quiz, studentId: ids[n] },
+        include: { answers: { include: { revisions: { orderBy: { createdAt: 'asc' } } } } },
+      });
+    const answerOf = async (question: string, n = 0) => {
+      const answer = (await attemptOf(n)).answers.find((a) => a.questionId === question)!;
+      return { ...answer, points: answer.points === null ? null : Number(answer.points) };
+    };
+    const scoreOf = async (n = 0) => {
+      const { score } = await attemptOf(n);
+      return score === null ? null : Number(score);
+    };
+    const version = async (question: string, n = 0) => {
+      const detail = await results.attempt(staff, quiz, (await attemptOf(n)).id);
+      return detail.questions.find((q) => q.id === question)!.version as string;
+    };
+    /** The call, ready to make: the version is read before anyone holds a lock. */
+    const grade = async (question: string, points: number, reason?: string, n = 0) => {
+      const [{ id }, read] = [await answerOf(question, n), await version(question, n)];
+      return () => grading.grade(staff, id, { points, reason, version: read });
+    };
+    const correct = (ids: string[], reason?: string, question = single) =>
+      grading.correctKey(staff, quiz, question, { correctOptionIds: ids, reason });
+
+    /** Student `n` answers, by default the first option and a written answer, and doesn't hand in. */
+    const answer = async (n: number, choice = 0, text: string | null = 'porque sí') => {
+      const id = (await students.start(user(n), quiz)).attempt?.id as string;
+      await students.saveAnswer(user(n), id, single, { optionIds: [option(single, choice)] });
+      if (text !== null) await students.saveAnswer(user(n), id, written, { text });
+      return id;
+    };
+    const handIn = async (n: number, choice = 0, text: string | null = 'porque sí') =>
+      students.submit(user(n), await answer(n, choice, text));
+    const closed = () => (now = new Date(CLOSES.getTime() + 60_000));
+
+    /** Holds the quiz's row as a write of the teacher does, queues both in that order, and lets go. */
+    const behindTheQuiz = async <A, B>(first: () => Promise<A>, second: () => Promise<B>) => {
+      await holder.query('BEGIN');
+      await holder.query('SELECT id FROM quizzes WHERE id = $1 FOR UPDATE', [quiz]);
+      const one = settled(first());
+      await waiting(1);
+      const two = settled(second());
+      await waiting(2);
+      await holder.query('COMMIT');
+      return [await one, await two] as const;
+    };
+
+    beforeAll(async () => {
+      grading = new QuizGradingService(prisma as never, clock);
+      ids = await Promise.all(
+        Array.from({ length: STUDENTS }, (_, n) =>
+          prisma.student.findFirstOrThrow({ where: { userId: `${tag}-u${n}` }, select: { id: true } }).then((s) => s.id),
+        ),
+      );
+      await prisma.quiz.create({ data: { id: quiz, title: quiz, organizationId: org, courseId } });
+      const questions = [
+        { id: single, type: 'SINGLE_CHOICE', options: 3, correct: 1 },
+        { id: many, type: 'MULTIPLE_CHOICE', options: 4, correct: 2 },
+        { id: written, type: 'TEXT', options: 0, correct: 0 },
+      ] as const;
+      for (const [position, { id, type, options, correct }] of questions.entries()) {
+        await prisma.quizQuestion.create({
+          data: {
+            id,
+            quizId: quiz,
+            type,
+            question: '<p>a</p>',
+            points: 2,
+            position,
+            options: {
+              create: Array.from({ length: options }, (_, n) => ({
+                id: option(id, n),
+                option: `${n}`,
+                isCorrect: n < correct,
+                position: n,
+              })),
+            },
+          },
+        });
+      }
+    });
+
+    beforeEach(async () => {
+      await prisma.quizAttempt.deleteMany({ where: { quizId: quiz } });
+      await prisma.quizSchedule.deleteMany({ where: { quizId: quiz } });
+      await prisma.quizSchedule.create({ data: { quizId: quiz, classGroupId: group, opensAt: OPENS, closesAt: CLOSES } });
+      for (const [question, right] of [
+        [single, [0]],
+        [many, [0, 1]],
+      ] as const) {
+        await prisma.quizQuestionOption.updateMany({ where: { questionId: question }, data: { isCorrect: false } });
+        await prisma.quizQuestionOption.updateMany({
+          where: { id: { in: right.map((n) => option(question, n)) } },
+          data: { isCorrect: true },
+        });
+      }
+    });
+
+    it('lists, grades, works out the score and keeps who did what', async () => {
+      await handIn(0);
+      await handIn(1, 1, null);
+      const page = await grading.toGrade(staff, quiz);
+      expect(page).toMatchObject({ classGroupId: group, leftToGrade: 1, questionId: written });
+      expect(page.answers).toHaveLength(1);
+      const saved = await grading.grade(staff, page.answers[0].id, {
+        points: 1.5,
+        comment: 'Bien',
+        version: page.answers[0].version,
+      });
+      expect(saved).toMatchObject({ score: 3.5, gradedBy: 'Ana Ríos', leftToGrade: { question: 0, group: 0 } });
+      expect(await scoreOf()).toBe(3.5);
+      const given = await answerOf(written);
+      expect(given).toMatchObject({ points: 1.5, comment: 'Bien', gradedById: staff.userId, gradedAt: now });
+      expect(given.revisions).toMatchObject([{ previous: null, reason: null, authorId: staff.userId, createdAt: now }]);
+      expect((await grading.toGrade(staff, quiz)).answers[0]).toMatchObject({ points: 1.5, version: saved.version });
+    });
+
+    it('grades a closed question again in every attempt, but not what was set by hand', async () => {
+      // 0 and 1 chose the right option, 2 and 3 another; 4 has no answer to it and 5 is still answering.
+      await handIn(0);
+      await handIn(1, 0, null);
+      await handIn(2, 1, null);
+      await handIn(3, 2, null);
+      await students.submit(user(4), (await students.start(user(4), quiz)).attempt?.id as string);
+      await answer(5, 1, null);
+      await (await grade(single, 1.5, undefined, 1))();
+
+      // The quiz has written questions and nothing is published: no reason is needed yet.
+      const effect = { changed: 2, up: 1, down: 1, keptByHand: 1, reasonRequired: false };
+      expect(await grading.previewKey(staff, quiz, single, { correctOptionIds: [option(single, 1)] })).toEqual(effect);
+      expect(await correct([option(single, 1)], 'Era la segunda')).toEqual(effect);
+
+      expect([await scoreOf(0), await scoreOf(1), await scoreOf(2), await scoreOf(3), await scoreOf(4)]).toEqual([
+        // Waiting for the written answer.
+        null,
+        1.5,
+        2,
+        0,
+        0,
+      ]);
+      expect((await answerOf(single, 0)).revisions).toMatchObject([{ reason: 'Era la segunda', authorId: staff.userId }]);
+      expect(Number((await answerOf(single, 2)).revisions[0].previous)).toBe(0);
+      expect((await answerOf(single, 3)).revisions).toEqual([]);
+      expect((await answerOf(single, 1)).points).toBe(1.5);
+      expect((await answerOf(single, 5)).points).toBeNull();
+      expect(await correct([option(single, 1)])).toMatchObject({ changed: 0 });
+      await students.submit(user(5), (await attemptOf(5)).id);
+      expect((await answerOf(single, 5)).points).toBe(2);
+    });
+
+    it('takes exactly the correct options of a multiple choice', async () => {
+      const chosen = [[0, 1], [0], [1, 2], [2, 3]];
+      for (const [n, options] of chosen.entries()) {
+        const id = (await students.start(user(n), quiz)).attempt?.id as string;
+        await students.saveAnswer(user(n), id, many, { optionIds: options.map((o) => option(many, o)) });
+        await students.submit(user(n), id);
+      }
+      const key = [option(many, 1), option(many, 2)];
+      expect(await correct(key, undefined, many)).toMatchObject({ changed: 2, up: 1, down: 1 });
+      expect([await scoreOf(0), await scoreOf(1), await scoreOf(2), await scoreOf(3)]).toEqual([0, 0, 2, 0]);
+    });
+
+    it('lets one of two graders of the same answer save, and tells the other', async () => {
+      await handIn(0);
+      const [first, second] = await behindTheQuiz(await grade(written, 1), await grade(written, 2));
+      expect(first.error).toBeUndefined();
+      expect(second.error?.message).toContain('cambió mientras la calificabas');
+      expect((await answerOf(written)).points).toBe(1);
+      expect((await answerOf(written)).revisions).toHaveLength(1);
+    });
+
+    it('keeps a grade by hand that comes before the key correction, and refuses one that comes after', async () => {
+      await handIn(0);
+      const [graded, corrected] = await behindTheQuiz(await grade(single, 1), () => correct([option(single, 1)]));
+      expect([graded.error, corrected.error]).toEqual([undefined, undefined]);
+      expect(corrected.value).toMatchObject({ changed: 0, keptByHand: 1 });
+      expect((await answerOf(single)).points).toBe(1);
+
+      // The key is now the second option: who chose the first has 0, and 2 once it is put back.
+      await handIn(1);
+      const late = await grade(single, 1, undefined, 1);
+      const [, refused] = await behindTheQuiz(() => correct([option(single, 0)]), late);
+      expect(refused.error?.message).toContain('cambió mientras la calificabas');
+      expect((await answerOf(single, 1)).points).toBe(2);
+    });
+
+    it('never leaves an attempt graded with the old key, whoever comes first', async () => {
+      const past = new Date(CLOSES.getTime() + 60_000);
+      // The correction was sent before the time ran out, so it doesn't hand the attempt in itself.
+      const early = new QuizGradingService(prisma as never, { now: () => START });
+      for (const [name, run] of [
+        ['the student handing in', (id: string) => students.submit(user(0), id)],
+        ['the job', () => job.handInOutOfTime()],
+      ] as const) {
+        for (const correctionFirst of [true, false]) {
+          await prisma.quizAttempt.deleteMany({ where: { quizId: quiz } });
+          await prisma.quizQuestionOption.updateMany({
+            where: { questionId: single },
+            data: { isCorrect: false },
+          });
+          await prisma.quizQuestionOption.update({ where: { id: option(single, 0) }, data: { isCorrect: true } });
+          now = START;
+          const id = await answer(0, 0, null);
+          if (name === 'the job') now = past;
+          const hand = () => run(id);
+          const sent = correctionFirst ? early : grading;
+          const fix = () =>
+            sent.correctKey(staff, quiz, single, { correctOptionIds: [option(single, 1)], reason: 'Era la segunda' });
+          let outcomes: readonly { error?: Error }[];
+          if (correctionFirst) {
+            outcomes = await behindTheQuiz<unknown, unknown>(fix, hand);
+          } else {
+            // Grading holds the quiz's row, shared, and waits for the answer; then the correction waits.
+            await holder.query('BEGIN');
+            await holder.query('SELECT id FROM quiz_answers WHERE "attemptId" = $1 FOR UPDATE', [id]);
+            const first = settled<unknown>(hand());
+            await waiting(1);
+            const second = settled<unknown>(fix());
+            await waiting(2);
+            await holder.query('COMMIT');
+            outcomes = [await first, await second];
+          }
+          expect(outcomes.map((o) => o.error)).toEqual([undefined, undefined]);
+          expect([name, correctionFirst, (await answerOf(single)).points, await scoreOf()]).toEqual([
+            name,
+            correctionFirst,
+            0,
+            0,
+          ]);
+        }
+      }
+    });
+
+    it('asks for a reason by the state the change commits with, around publishing and taking back', async () => {
+      await handIn(0, 0, ' x ');
+      await (await grade(written, 1))();
+      closed();
+      const publish = () => results.publish(staff, quiz, group);
+      const unpublish = () => results.unpublish(staff, quiz, group);
+
+      // Publishing first: the change, which saw nothing published when it was sent, needs a reason.
+      const [, refused] = await behindTheQuiz(publish, await grade(written, 2));
+      expect(refused.error?.message).toContain('Escribe el motivo');
+      expect((await answerOf(written)).points).toBe(1);
+      const [, keyRefused] = await behindTheQuiz(publish, () => correct([option(single, 1)]));
+      expect(keyRefused.error?.message).toContain('Escribe el motivo');
+
+      // Taking them back first: no reason needed.
+      const [, saved] = await behindTheQuiz(unpublish, await grade(written, 2));
+      expect(saved.error).toBeUndefined();
+      await publish();
+      const [, keyed] = await behindTheQuiz(unpublish, () => correct([option(single, 1)]));
+      expect(keyed.error).toBeUndefined();
+
+      // The change first: publishing then carries it.
+      const [change, published] = await behindTheQuiz(await grade(written, 0.5), publish);
+      expect([change.error, published.error]).toEqual([undefined, undefined]);
+      expect((await students.findOne(user(0), quiz)).result).toMatchObject({ status: 'SCORED', score: 0.5 });
+    });
+
+    it('corrects the key of 40 attempts while they are handed in, without deadlocks', async () => {
+      const started = await Promise.all(Array.from({ length: STUDENTS }, (_, n) => answer(n)));
+      await Promise.all(started.slice(0, 20).map((id, n) => students.submit(user(n), id)));
+      const rest = started.slice(20).map((id, n) => students.submit(user(n + 20), id));
+      await Promise.all([...rest, correct([option(single, 1)], 'Era la segunda'), job.handInOutOfTime()]);
+      const rows = await prisma.quizAnswer.findMany({ where: { questionId: single, attempt: { quizId: quiz } } });
+      expect(rows.map((a) => Number(a.points))).toEqual(Array(STUDENTS).fill(0));
     }, 60_000);
   });
 });

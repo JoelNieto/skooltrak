@@ -19,9 +19,10 @@ import { PrismaService } from '../prisma.service';
 import { QuizAttemptDetail, QuizResults, QuizResultsStudent } from './entities/quiz-results.entity';
 import { handInExpired } from './quiz-attempts.sql';
 import { gradeAttempt, settle } from './quiz-grading';
-import { resultsArePublished, scheduleState } from './quiz-state';
+import { resultsArePublished, scheduleState, studentSeesScore } from './quiz-state';
+import { answerVersion } from './quiz-version';
 
-const IN_ORDER = [{ position: 'asc' as const }, { id: 'asc' as const }];
+export const IN_ORDER = [{ position: 'asc' as const }, { id: 'asc' as const }];
 
 const QUIZ = {
   id: true,
@@ -41,10 +42,10 @@ const QUIZ = {
   },
 } satisfies Prisma.QuizSelect;
 
-type Quiz = Prisma.QuizGetPayload<{ select: typeof QUIZ }>;
-type Schedule = Quiz['schedules'][number];
+export type StaffQuiz = Prisma.QuizGetPayload<{ select: typeof QUIZ }>;
+export type StaffSchedule = StaffQuiz['schedules'][number];
 
-const PERSON = { id: true, firstName: true, fatherName: true, motherName: true } satisfies Prisma.StudentSelect;
+export const PERSON = { id: true, firstName: true, fatherName: true, motherName: true } satisfies Prisma.StudentSelect;
 
 /** As the gradebook and Participantes list them. */
 const BY_NAME = [
@@ -55,11 +56,68 @@ const BY_NAME = [
 ];
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
-const numberOrNull = (value: unknown) => (value === null ? null : Number(value));
-const totalPointsOf = (quiz: Quiz) => sum(quiz.questions.map((q) => Number(q.points ?? 0)));
-const byName = (a: Schedule, b: Schedule) =>
+export const numberOrNull = (value: unknown) => (value === null ? null : Number(value));
+const totalPointsOf = (quiz: StaffQuiz) => sum(quiz.questions.map((q) => Number(q.points ?? 0)));
+export const byName = (a: StaffSchedule, b: StaffSchedule) =>
   a.classGroup.name.localeCompare(b.classGroup.name, 'es', { numeric: true }) ||
   a.classGroupId.localeCompare(b.classGroupId);
+
+/** The filter that finds this quiz only if it is the caller's to work on. */
+export async function scopedQuiz(prisma: PrismaService, user: AuthUserContext | undefined, id: string) {
+  const scope = await staffCourseScope(prisma, user);
+  return { id: requireText(id, 'id'), organizationId: scope.organizationId, course: scope };
+}
+
+export async function loadQuiz(db: Prisma.TransactionClient, where: Prisma.QuizWhereInput): Promise<StaffQuiz> {
+  const quiz = await db.quiz.findFirst({ where, select: QUIZ });
+  if (!quiz) throw new NotFoundException(apiError('work.quizNotFound'));
+  return quiz;
+}
+
+export function scheduleOf(quiz: StaffQuiz, classGroupId: string): StaffSchedule {
+  const group = requireText(classGroupId, 'classGroupId');
+  const schedule = quiz.schedules.find((s) => s.classGroupId === group);
+  if (!schedule) throw new NotFoundException(apiError('work.quizScheduleNotFound'));
+  return schedule;
+}
+
+/**
+ * The group's students enrolled in the course, and whoever started the quiz with the group's schedule
+ * and has since moved. A student who started it with another group's schedule is in that group's.
+ */
+export function studentsOf(db: Prisma.TransactionClient, quiz: StaffQuiz, { id: scheduleId, classGroupId }: StaffSchedule) {
+  return db.student.findMany({
+    where: {
+      organizationId: quiz.organizationId,
+      OR: [
+        { quizAttempts: { some: { scheduleId } } },
+        { classGroupId, ...enrolledIn(quiz.courseId), quizAttempts: { none: { quizId: quiz.id } } },
+      ],
+    },
+    orderBy: BY_NAME,
+    select: {
+      ...PERSON,
+      quizAttempts: {
+        where: { scheduleId },
+        orderBy: { number: 'desc' },
+        take: 1,
+        select: {
+          id: true,
+          startedAt: true,
+          submittedAt: true,
+          autoSubmitted: true,
+          score: true,
+          gradedAt: true,
+          answers: { select: { questionId: true, points: true } },
+        },
+      },
+    },
+  });
+}
+
+/** A person's name as the staff read who did something. */
+export const fullName = (user: { firstName: string; lastName: string } | null | undefined) =>
+  user ? `${user.firstName} ${user.lastName}`.trim() : null;
 
 /**
  * The staff's side of a quiz's results (ACA-004 FR .15, .17): what each group did, one attempt, and
@@ -74,22 +132,22 @@ export class QuizResultsService {
 
   /** The results of one scheduled group, the first by name unless said. */
   async results(user: AuthUserContext | undefined, id: string, classGroupId?: string): Promise<QuizResults> {
-    const quiz = await this.load(this.prisma, await this.scoped(user, id));
+    const quiz = await loadQuiz(this.prisma, await scopedQuiz(this.prisma, user, id));
     const schedules = [...quiz.schedules].sort(byName);
-    const schedule = classGroupId ? this.scheduleOf(quiz, classGroupId) : schedules[0];
+    const schedule = classGroupId ? scheduleOf(quiz, classGroupId) : schedules[0];
     const now = this.clock.now();
     const written = hasWrittenQuestion(quiz.questions);
 
-    let students: Awaited<ReturnType<QuizResultsService['studentsOf']>> = [];
+    let students: Awaited<ReturnType<typeof studentsOf>> = [];
     if (schedule) {
       await settle(this.prisma, now, { scheduleId: schedule.id });
-      students = await this.studentsOf(quiz, schedule);
+      students = await studentsOf(this.prisma, quiz, schedule);
     }
 
     const rows: QuizResultsStudent[] = students.map(({ id: studentId, quizAttempts: [attempt], ...person }) => {
       let status: QuizStudentProgress;
       if (attempt) status = attempt.submittedAt ? 'HANDED_IN' : 'IN_PROGRESS';
-      else status = now < (schedule as Schedule).closesAt ? 'NOT_STARTED' : 'MISSED';
+      else status = now < (schedule as StaffSchedule).closesAt ? 'NOT_STARTED' : 'MISSED';
       return {
         studentId,
         ...person,
@@ -163,7 +221,7 @@ export class QuizResultsService {
       publish: {
         published,
         publishedAt: written ? (schedule?.resultsPublishedAt ?? null) : null,
-        publishedBy: by ? `${by.firstName} ${by.lastName}`.trim() : null,
+        publishedBy: fullName(by),
         canPublish: !!schedule && !published && !reasons.length,
         reasons,
       },
@@ -172,7 +230,7 @@ export class QuizResultsService {
 
   /** One handed-in attempt with its answers. A teacher doesn't watch them being typed. */
   async attempt(user: AuthUserContext | undefined, id: string, attemptId: string): Promise<QuizAttemptDetail> {
-    const quiz = await this.load(this.prisma, await this.scoped(user, id));
+    const quiz = await loadQuiz(this.prisma, await scopedQuiz(this.prisma, user, id));
     const where = { id: requireText(attemptId, 'attemptId'), quizId: quiz.id };
     const found = await this.prisma.quizAttempt.findFirst({ where, select: { id: true } });
     if (!found) throw new NotFoundException(apiError('work.quizNotFound'));
@@ -187,8 +245,29 @@ export class QuizResultsService {
         score: true,
         gradedAt: true,
         student: { select: PERSON },
-        schedule: { select: { classGroupId: true, classGroup: { select: { name: true } } } },
-        answers: { select: { questionId: true, text: true, points: true, options: { select: { id: true } } } },
+        schedule: { select: { classGroupId: true, resultsPublishedAt: true, classGroup: { select: { name: true } } } },
+        answers: {
+          select: {
+            id: true,
+            questionId: true,
+            text: true,
+            points: true,
+            comment: true,
+            gradedAt: true,
+            gradedBy: { select: { firstName: true, lastName: true } },
+            options: { select: { id: true } },
+            revisions: {
+              orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+              select: {
+                previous: true,
+                points: true,
+                reason: true,
+                createdAt: true,
+                author: { select: { firstName: true, lastName: true } },
+              },
+            },
+          },
+        },
       },
     });
     if (!attempt) throw new NotFoundException(apiError('work.quizNotFound'));
@@ -217,6 +296,7 @@ export class QuizResultsService {
       score: numberOrNull(attempt.score),
       totalPoints: totalPointsOf(quiz),
       leftToGrade: attempt.gradedAt ? attempt.answers.filter((a) => a.points === null).length : 0,
+      reasonRequired: studentSeesScore(hasWrittenQuestion(quiz.questions), attempt, schedule),
       questions: questions.map((q, index) => {
         const answer = given.get(q.id);
         const chosen = new Set(answer?.options.map((o) => o.id));
@@ -231,6 +311,19 @@ export class QuizResultsService {
           optionIds: q.options.map((o) => o.id).filter((option) => chosen.has(option)),
           answerText: answer?.text ?? null,
           options: q.options,
+          answerId: answer?.id ?? null,
+          version: answer ? answerVersion(numberOrNull(answer.points), answer.comment) : null,
+          comment: answer?.comment ?? null,
+          gradedByHand: !!answer?.gradedAt,
+          gradedAt: answer?.gradedAt ?? null,
+          gradedBy: fullName(answer?.gradedBy),
+          history: (answer?.revisions ?? []).map((revision) => ({
+            previous: numberOrNull(revision.previous),
+            points: Number(revision.points),
+            reason: revision.reason,
+            author: fullName(revision.author),
+            createdAt: revision.createdAt,
+          })),
         };
       }),
     };
@@ -242,7 +335,7 @@ export class QuizResultsService {
    */
   async publish(user: AuthUserContext | undefined, id: string, classGroupId: string): Promise<QuizResults> {
     await this.holding(user, id, async (tx, quiz) => {
-      const schedule = this.scheduleOf(quiz, classGroupId);
+      const schedule = scheduleOf(quiz, classGroupId);
       if (!hasWrittenQuestion(quiz.questions)) throw new ConflictException(apiError('work.quizNothingToPublish'));
       if (schedule.resultsPublishedAt) return;
       const now = this.clock.now();
@@ -270,7 +363,7 @@ export class QuizResultsService {
   async unpublish(user: AuthUserContext | undefined, id: string, classGroupId: string): Promise<QuizResults> {
     await this.holding(user, id, async (tx, quiz) => {
       if (!isAdminUser(user)) throw new ForbiddenException(apiError('work.quizUnpublishAdmin'));
-      const schedule = this.scheduleOf(quiz, classGroupId);
+      const schedule = scheduleOf(quiz, classGroupId);
       if (!schedule.resultsPublishedAt) return;
       await tx.quizSchedule.update({
         where: { id: schedule.id },
@@ -280,73 +373,20 @@ export class QuizResultsService {
     return this.results(user, id, classGroupId);
   }
 
-  private scheduleOf(quiz: Quiz, classGroupId: string): Schedule {
-    const group = requireText(classGroupId, 'classGroupId');
-    const schedule = quiz.schedules.find((s) => s.classGroupId === group);
-    if (!schedule) throw new NotFoundException(apiError('work.quizScheduleNotFound'));
-    return schedule;
-  }
-
-  /**
-   * The group's students enrolled in the course, and whoever started the quiz with the group's schedule
-   * and has since moved. A student who started it with another group's schedule is in that group's.
-   */
-  private studentsOf(quiz: Quiz, { id: scheduleId, classGroupId }: Schedule) {
-    return this.prisma.student.findMany({
-      where: {
-        organizationId: quiz.organizationId,
-        OR: [
-          { quizAttempts: { some: { scheduleId } } },
-          { classGroupId, ...enrolledIn(quiz.courseId), quizAttempts: { none: { quizId: quiz.id } } },
-        ],
-      },
-      orderBy: BY_NAME,
-      select: {
-        ...PERSON,
-        quizAttempts: {
-          where: { scheduleId },
-          orderBy: { number: 'desc' },
-          take: 1,
-          select: {
-            id: true,
-            startedAt: true,
-            submittedAt: true,
-            autoSubmitted: true,
-            score: true,
-            gradedAt: true,
-            answers: { select: { questionId: true, points: true } },
-          },
-        },
-      },
-    });
-  }
-
-  /** The filter that finds this quiz only if it is the caller's to work on. */
-  private async scoped(user: AuthUserContext | undefined, id: string): Promise<Prisma.QuizWhereInput> {
-    const scope = await staffCourseScope(this.prisma, user);
-    return { id: requireText(id, 'id'), organizationId: scope.organizationId, course: scope };
-  }
-
   /** A transaction that holds the quiz's row, so publishing never crosses a change of its schedules. */
   private async holding(
     user: AuthUserContext | undefined,
     id: string,
-    work: (tx: Prisma.TransactionClient, quiz: Quiz) => Promise<void>,
+    work: (tx: Prisma.TransactionClient, quiz: StaffQuiz) => Promise<void>,
   ): Promise<void> {
-    const where = await this.scoped(user, id);
+    const where = await scopedQuiz(this.prisma, user, id);
     await this.prisma.$transaction(
       async (tx) => {
         const { count } = await tx.quiz.updateMany({ where, data: { updatedAt: new Date() } });
         if (!count) throw new NotFoundException(apiError('work.quizNotFound'));
-        await work(tx, await this.load(tx, where));
+        await work(tx, await loadQuiz(tx, where));
       },
       { timeout: 30_000 },
     );
-  }
-
-  private async load(db: Prisma.TransactionClient, where: Prisma.QuizWhereInput): Promise<Quiz> {
-    const quiz = await db.quiz.findFirst({ where, select: QUIZ });
-    if (!quiz) throw new NotFoundException(apiError('work.quizNotFound'));
-    return quiz;
   }
 }

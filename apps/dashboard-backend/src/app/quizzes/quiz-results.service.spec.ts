@@ -139,8 +139,8 @@ describe('quiz scores and results (ACA-004-S05)', () => {
     const hidden = async () => {
       store.selects.length = 0;
       const responses = await everything();
-      expect(responses).not.toMatch(/isCorrect|earned|review/);
-      expect(JSON.stringify(store.selects)).not.toContain('isCorrect');
+      expect(responses).not.toMatch(/isCorrect|earned|comment|review|written/);
+      expect(JSON.stringify(store.selects)).not.toMatch(/isCorrect|comment/);
     };
 
     it('has no result until handed in', async () => {
@@ -178,11 +178,12 @@ describe('quiz scores and results (ACA-004-S05)', () => {
             { id: 'one-0', text: '0', isCorrect: true },
             { id: 'one-1', text: '1', isCorrect: false },
           ],
+          comment: null,
         },
         expect.objectContaining({ id: 'many', earned: 0, optionIds: ['many-0'] }),
       ]);
       // The list never carries the review.
-      expect(JSON.stringify(await students.findAll(sara))).not.toMatch(/isCorrect|review/);
+      expect(JSON.stringify(await students.findAll(sara))).not.toMatch(/isCorrect|earned|comment|review|written/);
     });
 
     it('hides them again when the quiz opens again, for a moved closing or a new group', async () => {

@@ -24,7 +24,17 @@ export const QUIZ_LIMITS = {
   scheduleGroups: 100,
   /** A student’s written answer. */
   answerLength: 10_000,
+  /** A teacher’s comment on an answer. */
+  commentLength: 1000,
+  /** Why a score that a student can see is changed (BR .12). */
+  minReasonLength: 3,
+  maxReasonLength: 300,
 } as const;
+
+/** The points a teacher gives an answer: 0 to what the question is worth, with one decimal at most (BR .12). */
+export function isQuizAnswerPoints(points: unknown, max: number): points is number {
+  return typeof points === 'number' && points >= 0 && points <= max && Math.round(points * 10) / 10 === points;
+}
 
 /** Where a student of a group is with a quiz, in the group's results (FR .15). */
 export const QUIZ_STUDENT_PROGRESS = ['NOT_STARTED', 'IN_PROGRESS', 'HANDED_IN', 'MISSED'] as const;

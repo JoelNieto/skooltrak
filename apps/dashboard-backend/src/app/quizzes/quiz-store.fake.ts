@@ -61,6 +61,18 @@ export interface FakeAnswer {
   text: string | null;
   optionIds: string[];
   points: number | null;
+  gradedAt?: Date | null;
+  gradedById?: string | null;
+  comment?: string | null;
+}
+export interface FakeRevision {
+  id: string;
+  answerId: string;
+  previous: number | null;
+  points: number;
+  reason: string | null;
+  authorId: string | null;
+  createdAt: Date;
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -137,6 +149,7 @@ function matches(row: any, where: Where = {}): boolean {
     if ('lte' in expected) return value <= expected.lte && (!('gt' in expected) || value > expected.gt);
     if ('gt' in expected) return value > expected.gt;
     if ('in' in expected) return expected.in.includes(value);
+    if ('notIn' in expected) return !expected.notIn.includes(value);
     if ('contains' in expected) return String(value).toLowerCase().includes(expected.contains.toLowerCase());
     return matches(value, expected);
   });
@@ -182,6 +195,7 @@ export function quizStore() {
     enrollments: enrollments(),
     attempts: [] as FakeAttempt[],
     answers: [] as FakeAnswer[],
+    revisions: [] as FakeRevision[],
   };
   /** The `select` of every query that had one. */
   const selects: unknown[] = [];
@@ -215,10 +229,29 @@ export function quizStore() {
     resultsPublishedBy: s.resultsPublishedById ? (users[s.resultsPublishedById] ?? null) : null,
     classGroup: { name: data.classGroups.find((g) => g.id === s.classGroupId)?.name },
   });
+  const userOf = (id: string | null | undefined) => (id ? (users[id] ?? null) : null);
   const answerRow = (answer: FakeAnswer) => ({
     ...answer,
+    gradedAt: answer.gradedAt ?? null,
+    gradedBy: userOf(answer.gradedById),
+    comment: answer.comment ?? null,
     options: answer.optionIds.map((id) => data.options.find((o) => o.id === id)),
+    // Newest first, as the only query of them asks.
+    revisions: data.revisions
+      .filter((r) => r.answerId === answer.id)
+      .reverse()
+      .map((r) => ({ ...r, author: userOf(r.authorId) })),
   });
+  /** An answer with what is above it, for the filters and selects that go up. */
+  const answerInContext = (answer: FakeAnswer) => {
+    const attempt = data.attempts.find((a) => a.id === answer.attemptId) as FakeAttempt;
+    const quiz = data.quizzes.find((q) => q.id === attempt.quizId) as FakeQuiz;
+    return {
+      ...answerRow(answer),
+      attempt: { ...attempt, quiz: loaded(quiz) },
+      question: data.questions.find((q) => q.id === answer.questionId),
+    };
+  };
   const attemptRow = (attempt: FakeAttempt) => {
     const schedule = data.schedules.find((s) => scheduleId(s) === attempt.scheduleId);
     return {
@@ -258,6 +291,18 @@ export function quizStore() {
     data.options = data.options.filter((o) => !ids.includes(o.questionId));
   };
 
+  /** BR .10, with the options given as the correct ones. */
+  const exactly = (answer: FakeAnswer, correct: string[]) =>
+    answer.optionIds.length > 0 &&
+    correct.length === answer.optionIds.length &&
+    correct.every((option) => answer.optionIds.includes(option));
+  const keyOf = (questionId: string) =>
+    data.options.filter((o) => o.questionId === questionId && o.isCorrect).map((o) => o.id);
+  const graded = (questionId: string) =>
+    data.answers.filter(
+      (a) => a.questionId === questionId && data.attempts.find((at) => at.id === a.attemptId)?.gradedAt,
+    );
+
   /** What `gradeAttempt` writes; the statement itself is checked against PostgreSQL. */
   const grade = (id: string, now: Date) => {
     const attempt = data.attempts.find((a) => a.id === id && a.submittedAt !== null && a.gradedAt === null);
@@ -266,11 +311,7 @@ export function quizStore() {
     const given = data.answers.filter((a) => a.attemptId === id);
     for (const answer of given) {
       const question = data.questions.find((q) => q.id === answer.questionId) as FakeQuestion;
-      const correct = data.options.filter((o) => o.questionId === question.id && o.isCorrect).map((o) => o.id);
-      const right =
-        answer.optionIds.length > 0 &&
-        correct.length === answer.optionIds.length &&
-        correct.every((option) => answer.optionIds.includes(option));
+      const right = exactly(answer, keyOf(question.id));
       if (question.type !== 'TEXT') answer.points = right ? Number(question.points) : 0;
       else answer.points = answer.text?.trim() ? null : 0;
     }
@@ -285,6 +326,52 @@ export function quizStore() {
     const { sql, values } = Prisma.sql(strings, ...(parts as never[])) as { sql: string; values: any[] };
     const open = data.attempts.filter((a) => a.submittedAt === null);
     if (sql.includes('WITH due')) return grade(values[0], values[1]);
+    if (sql.includes('FOR SHARE OF q')) return [];
+    if (sql.includes('FOR NO KEY UPDATE')) {
+      const [id, organizationId] = values;
+      return data.quizzes.filter((q) => q.id === id && q.organizationId === organizationId).map((q) => ({ id: q.id }));
+    }
+    if (sql.includes('AS "keptByHand"')) {
+      const questionId = values[values.length - 1];
+      const correct = values.slice(0, -1) as string[];
+      const worth = Number(data.questions.find((q) => q.id === questionId)?.points);
+      const effect = { up: 0, down: 0, keptByHand: 0 };
+      for (const answer of graded(questionId)) {
+        const points = exactly(answer, correct) ? worth : 0;
+        if (answer.gradedAt) effect.keptByHand++;
+        else if (points > (answer.points as number)) effect.up++;
+        else if (points < (answer.points as number)) effect.down++;
+      }
+      return [effect];
+    }
+    if (sql.includes('INSERT INTO "quiz_score_revisions"')) {
+      const [questionId, , reason, authorId, createdAt] = values;
+      const worth = Number(data.questions.find((q) => q.id === questionId)?.points);
+      let changed = 0;
+      for (const answer of graded(questionId).filter((a) => !a.gradedAt)) {
+        const points = exactly(answer, keyOf(questionId)) ? worth : 0;
+        const previous = answer.points;
+        if (points === previous) continue;
+        answer.points = points;
+        data.revisions.push({ id: `rv${++next}`, answerId: answer.id, previous, points, reason, authorId, createdAt });
+        changed++;
+      }
+      writes.push('regrade');
+      return changed;
+    }
+    if (sql.includes('SET "score" = s."score"')) {
+      const [, id] = values;
+      const ids = sql.includes('"questionId" =')
+        ? data.answers.filter((a) => a.questionId === id).map((a) => a.attemptId)
+        : [id];
+      for (const attempt of data.attempts.filter((a) => ids.includes(a.id) && a.gradedAt)) {
+        const given = data.answers.filter((a) => a.attemptId === attempt.id);
+        if (!given.length) continue;
+        const waiting = given.some((a) => a.points === null);
+        attempt.score = waiting ? null : given.reduce((total, a) => total + (a.points as number), 0);
+      }
+      return ids.length;
+    }
     if (sql.includes('FOR SHARE')) {
       const [id, organizationId] = values;
       return data.quizzes.filter((q) => q.id === id && q.organizationId === organizationId).map((q) => ({ id: q.id }));
@@ -353,7 +440,7 @@ export function quizStore() {
           .sort((a, b) => a.id.localeCompare(b.id))
           .slice(0, take)
           .map((a) => project(a, select)),
-      count: async ({ where }: any) => data.attempts.filter((a) => matches(a, where)).length,
+      count: async ({ where }: any) => data.attempts.map(attemptRow).filter((a) => matches(a, where)).length,
       create: async ({ data: input }: any) => {
         wrote('quizAttempt.create');
         if (data.attempts.some((a) => a.quizId === input.quizId && a.studentId === input.studentId)) {
@@ -373,16 +460,25 @@ export function quizStore() {
       },
     },
     quizAnswer: {
+      findFirst: async ({ where, select }: any) => {
+        selects.push(select);
+        const found = data.answers.map(answerInContext).find((a) => matches(a, where));
+        return found ? project(found, select) : null;
+      },
       findMany: async ({ where, select }: any) => {
         selects.push(select);
         return data.answers
+          .map(answerInContext)
           .filter((a) => matches(a, where))
-          .map((a) => project({ ...a, options: a.optionIds.map((id) => data.options.find((o) => o.id === id)) }, select));
+          .map((a) => project(a, select));
       },
-      count: async ({ where }: any) =>
-        data.answers
-          .map((a) => ({ ...a, attempt: data.attempts.find((at) => at.id === a.attemptId) }))
-          .filter((a) => matches(a, where)).length,
+      count: async ({ where }: any) => data.answers.map(answerInContext).filter((a) => matches(a, where)).length,
+      update: async ({ where, data: input, select }: any) => {
+        wrote('quizAnswer.update');
+        const answer = data.answers.find((a) => a.id === where.id) as FakeAnswer;
+        Object.assign(answer, input);
+        return project(answerRow(answer), select);
+      },
       upsert: async ({ where, create, update }: any) => {
         wrote('quizAnswer.upsert');
         const found = data.answers.find((a) => matches(a, where.attemptId_questionId));
@@ -396,6 +492,12 @@ export function quizStore() {
       deleteMany: async ({ where }: any) => {
         wrote('quizAnswer.deleteMany');
         data.answers = data.answers.filter((a) => !matches(a, where));
+      },
+    },
+    quizScoreRevision: {
+      create: async ({ data: input }: any) => {
+        wrote('quizScoreRevision.create');
+        data.revisions.push({ id: `rv${++next}`, ...input });
       },
     },
     teacher: { findFirst: async ({ where }: { where: Where }) => teachers.find((t) => matches(t, where)) ?? null },
@@ -521,6 +623,10 @@ export function quizStore() {
       },
     },
     quizQuestionOption: {
+      updateMany: async ({ where, data: input }: any) => {
+        wrote('quizQuestionOption.updateMany');
+        for (const option of data.options.filter((o) => matches(o, where))) Object.assign(option, input);
+      },
       createMany: async ({ data: input }: any) => {
         wrote('quizQuestionOption.createMany');
         for (const { questionId, ...option } of input) addOption(questionId, option);

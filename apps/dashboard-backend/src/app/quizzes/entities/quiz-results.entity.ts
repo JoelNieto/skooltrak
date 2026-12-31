@@ -177,6 +177,23 @@ export class QuizAttemptGroup {
   name: string;
 }
 
+export class QuizScoreChange {
+  @ApiProperty({ type: Number, nullable: true, description: 'Null for the first grading of a written answer' })
+  previous: number | null;
+
+  @ApiProperty()
+  points: number;
+
+  @ApiProperty({ type: String, nullable: true })
+  reason: string | null;
+
+  @ApiProperty({ type: String, nullable: true, description: 'The name of who made the change' })
+  author: string | null;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  createdAt: Date;
+}
+
 export class QuizAttemptQuestion {
   @ApiProperty()
   id: string;
@@ -207,6 +224,27 @@ export class QuizAttemptQuestion {
 
   @ApiProperty({ type: () => [QuizOptionView] })
   options: QuizOptionView[];
+
+  @ApiProperty({ type: String, nullable: true, description: 'What `PATCH /quiz-answers/:id` takes; null without an answer' })
+  answerId: string | null;
+
+  @ApiProperty({ type: String, nullable: true, description: 'To send back when grading it' })
+  version: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  comment: string | null;
+
+  @ApiProperty({ description: 'A person set the points, which a change of the answer key keeps' })
+  gradedByHand: boolean;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true, description: 'When a person set the points' })
+  gradedAt: Date | null;
+
+  @ApiProperty({ type: String, nullable: true, description: 'The name of who set the points' })
+  gradedBy: string | null;
+
+  @ApiProperty({ type: () => [QuizScoreChange], description: 'The changes of its points, newest first' })
+  history: QuizScoreChange[];
 }
 
 export class QuizAttemptDetail {
@@ -236,6 +274,9 @@ export class QuizAttemptDetail {
 
   @ApiProperty({ type: 'integer' })
   leftToGrade: number;
+
+  @ApiProperty({ description: 'The student can see the score: changing points needs a reason' })
+  reasonRequired: boolean;
 
   @ApiProperty({ type: () => [QuizAttemptQuestion] })
   questions: QuizAttemptQuestion[];

@@ -135,6 +135,7 @@ import type {
   FinanceControllerListPaymentsParams,
   FinanceControllerStudentsParams,
   GenerateChargesInput,
+  GradeQuizAnswerInput,
   GradeReportControllerGetGradeReportParams,
   GradebookControllerCourseParams,
   GradebookControllerCoursesParams,
@@ -183,11 +184,16 @@ import type {
   PublishGradesInput,
   QuizAttemptDetail,
   QuizDetail,
+  QuizGradedAnswer,
+  QuizKeyEffect,
+  QuizKeyInput,
   QuizListPage,
   QuizRemoved,
   QuizResults,
+  QuizToGrade,
   QuizzesControllerFindAllParams,
   QuizzesControllerResultsParams,
+  QuizzesControllerToGradeParams,
   ReasonInput,
   RegisterDeviceInput,
   RegisterPaymentInput,
@@ -11094,6 +11100,136 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
   }
 
 /**
+ * @summary The written answers of one group, question by question (FR-ACA-004.14)
+ */
+ quizzesControllerToGrade<TData = QuizToGrade>(id: string,
+    params?: QuizzesControllerToGradeParams, options?: HttpClientBodyOptions): Observable<TData>;
+ quizzesControllerToGrade<TData = QuizToGrade>(id: string,
+    params?: QuizzesControllerToGradeParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ quizzesControllerToGrade<TData = QuizToGrade>(id: string,
+    params?: QuizzesControllerToGradeParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  quizzesControllerToGrade<TData = QuizToGrade>(
+    id: string,
+    params?: QuizzesControllerToGradeParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/quizzes/${id}/to-grade`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/quizzes/${id}/to-grade`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/quizzes/${id}/to-grade`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
+    );
+  }
+
+/**
+ * @summary What correcting the answer key would change; writes nothing (FR-ACA-004.16)
+ */
+ quizzesControllerPreviewKey<TData = QuizKeyEffect>(id: string,
+    questionId: string,
+    quizKeyInput: QuizKeyInput, options?: HttpClientBodyOptions): Observable<TData>;
+ quizzesControllerPreviewKey<TData = QuizKeyEffect>(id: string,
+    questionId: string,
+    quizKeyInput: QuizKeyInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ quizzesControllerPreviewKey<TData = QuizKeyEffect>(id: string,
+    questionId: string,
+    quizKeyInput: QuizKeyInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  quizzesControllerPreviewKey<TData = QuizKeyEffect>(
+    id: string,
+    questionId: string,
+    quizKeyInput: QuizKeyInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/quizzes/${id}/questions/${questionId}/key/preview`,
+      quizKeyInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/quizzes/${id}/questions/${questionId}/key/preview`,
+      quizKeyInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/quizzes/${id}/questions/${questionId}/key/preview`,
+      quizKeyInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Correct the answer key and grade the question again (FR-ACA-004.16, BR .12)
+ */
+ quizzesControllerCorrectKey<TData = QuizKeyEffect>(id: string,
+    questionId: string,
+    quizKeyInput: QuizKeyInput, options?: HttpClientBodyOptions): Observable<TData>;
+ quizzesControllerCorrectKey<TData = QuizKeyEffect>(id: string,
+    questionId: string,
+    quizKeyInput: QuizKeyInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ quizzesControllerCorrectKey<TData = QuizKeyEffect>(id: string,
+    questionId: string,
+    quizKeyInput: QuizKeyInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  quizzesControllerCorrectKey<TData = QuizKeyEffect>(
+    id: string,
+    questionId: string,
+    quizKeyInput: QuizKeyInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(
+      `/api/v1/quizzes/${id}/questions/${questionId}/key`,
+      quizKeyInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(
+      `/api/v1/quizzes/${id}/questions/${questionId}/key`,
+      quizKeyInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.put<TData>(
+      `/api/v1/quizzes/${id}/questions/${questionId}/key`,
+      quizKeyInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
  * @summary Publish a group’s results (FR-ACA-004.17, BR .13)
  */
  quizzesControllerPublish<TData = QuizResults>(id: string,
@@ -11283,6 +11419,47 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
 
     return this.http.delete<TData>(
       `/api/v1/quizzes/${id}/schedules/${classGroupId}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Grade an answer of a handed-in attempt, or change its grade (BR .12)
+ */
+ quizAnswersControllerGrade<TData = QuizGradedAnswer>(id: string,
+    gradeQuizAnswerInput: GradeQuizAnswerInput, options?: HttpClientBodyOptions): Observable<TData>;
+ quizAnswersControllerGrade<TData = QuizGradedAnswer>(id: string,
+    gradeQuizAnswerInput: GradeQuizAnswerInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ quizAnswersControllerGrade<TData = QuizGradedAnswer>(id: string,
+    gradeQuizAnswerInput: GradeQuizAnswerInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  quizAnswersControllerGrade<TData = QuizGradedAnswer>(
+    id: string,
+    gradeQuizAnswerInput: GradeQuizAnswerInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.patch<TData>(
+      `/api/v1/quiz-answers/${id}`,
+      gradeQuizAnswerInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.patch<TData>(
+      `/api/v1/quiz-answers/${id}`,
+      gradeQuizAnswerInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.patch<TData>(
+      `/api/v1/quiz-answers/${id}`,
+      gradeQuizAnswerInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

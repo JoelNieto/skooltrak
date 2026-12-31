@@ -24,7 +24,7 @@ import {
 } from 'class-validator';
 
 /** Plain text as it is stored: without outer spaces, nor the character the database can't hold. */
-const plainText = ({ value }: { value: unknown }) =>
+export const plainText = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.split('\u0000').join('').trim() : value;
 
 /** Left out, not sent as null. */

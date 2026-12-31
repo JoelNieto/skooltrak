@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [ACA-004](../frd/ACA-004-quizzes.md) |
 | **Implements** | FR-ACA-004.8 (no result yet), .9, .10, .11, .12, .23; BR-ACA-004.5, .7, .8, .9, .11, .19 |
-| **Status** | In progress |
+| **Status** | In review |
 | **Branch** | `claude/admiring-johnson-a4bscg` |
 | **Estimate** | 3 days |
 
@@ -72,6 +72,7 @@ Then the teacher can't change the questions, the time limit or the way they are 
 - **Without a time limit** the page shows the closing time, and the time left during the last hour.
 - **The page to take it** has its own address and hides the menu.
 - **The score** arrives with S05: for now the student reads that the quiz was handed in, and when.
+- **Deleting** a course, class group, study plan, subject, degree or school with answered quizzes is refused with a message.
 - **What someone could read before starting** is only the title, course, times, number of questions, points, limit and, once it is open, the instructions.
 
 ## Data
@@ -81,19 +82,19 @@ Then the teacher can't change the questions, the time limit or the way they are 
 - `quiz_submissions` and `quiz_submission_questions` are removed: no screen could ever fill them. Their rows in production are counted and reported before this is merged (FRD section 5).
 
 ## Layers touched
-- [ ] Prisma migration, with its tests on a real PostgreSQL
-- [ ] Nest: `GET /api/v1/me/quizzes`, `GET /api/v1/me/quizzes/:id`, `POST /api/v1/me/quizzes/:id/attempt`, `PUT /api/v1/me/quiz-attempts/:id/answers/:questionId`, `POST /api/v1/me/quiz-attempts/:id/submit`; `oneAtATime`; a job every minute that hands in what ran out of time
-- [ ] OpenAPI → `bun run openapi`
-- [ ] Angular: the student's list, the page to take a quiz, the menu entry, the teacher's choice and the preview
-- [ ] Tests: Nest unit and http, web unit, Playwright tagged `@FR-ACA-004.8` to `.12` and `.23`, in Spanish and English, at 390 px and desktop
-- [ ] 40 students starting within 10 seconds and saving every 5: 95 % of saves under 500 ms
+- [x] Prisma migration, with its tests on a real PostgreSQL
+- [x] Nest: `GET /api/v1/me/quizzes`, `GET /api/v1/me/quizzes/:id`, `POST /api/v1/me/quizzes/:id/attempt`, `PUT /api/v1/me/quiz-attempts/:id/answers/:questionId`, `POST /api/v1/me/quiz-attempts/:id/submit`; `oneAtATime`; a job every minute that hands in what ran out of time
+- [x] OpenAPI → `bun run openapi`
+- [x] Angular: the student's list, the page to take a quiz, the menu entry, the teacher's choice and the preview
+- [x] Tests: Nest unit and http, web unit, Playwright tagged `@FR-ACA-004.8` to `.12` and `.23`, in Spanish and English, at 390 px and desktop
+- [x] 40 students starting within 10 seconds and saving every 5: 95 % of saves under 500 ms (measured against the built API: 33 ms; 289 ms when all 40 start at the same moment)
 
 ## Out of scope for this slice
 - Grading and results (S05, S06), the home and notifications (S08), another chance (S09).
 - The mobile app.
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test)
-- [ ] Every screen looked at in both languages, at 390 px and desktop width
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Cross-tenant / wrong-role access refused (test)
+- [x] Every screen looked at in both languages, at 390 px and desktop width
+- [x] FRD slice table + `capabilities.md` updated

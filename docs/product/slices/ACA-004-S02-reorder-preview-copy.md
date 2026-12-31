@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [ACA-004](../frd/ACA-004-quizzes.md) |
 | **Implements** | FR-ACA-004.3 (reorder and copy), .4, .5; BR-ACA-004.2 (limits), .19, .20 |
-| **Status** | In progress |
+| **Status** | Done (#288) |
 | **Branch** | `claude/admiring-johnson-a4bscg` |
 | **Estimate** | 2 days |
 
@@ -51,11 +51,11 @@ Then it is refused with 404 and nothing is created
 - **Copying a quiz with unsaved changes** saves it first, and the button says so: *Guardar y copiar*.
 
 ## Layers touched
-- [ ] Prisma migration: none
-- [ ] Nest (`apps/dashboard-backend/src/app/quizzes`): `POST /api/v1/quizzes/:id/copy` with title and course
-- [ ] OpenAPI → `bun run openapi`
-- [ ] Angular: actions of a question and an option, `quiz-paper` (the student's view of the questions), the preview, the copy dialog in the list and the editor
-- [ ] Tests: Nest unit and http (other organization, other teacher's course, student), web unit, Playwright tagged `@FR-ACA-004.3`, `.4`, `.5`, in Spanish and English, at 390 px and desktop
+- [x] Prisma migration: none
+- [x] Nest (`apps/dashboard-backend/src/app/quizzes`): `POST /api/v1/quizzes/:id/copy` with title and course
+- [x] OpenAPI → `bun run openapi`
+- [x] Angular: actions of a question and an option, `quiz-paper` (the student's view of the questions), the preview, the copy dialog in the list and the editor
+- [x] Tests: Nest unit and http (other organization, other teacher's course, student), web unit, Playwright tagged `@FR-ACA-004.3`, `.4`, `.5`, in Spanish and English, at 390 px and desktop
 
 ## Out of scope for this slice
 - Scheduling, the time limit and the filter by state (S03).
@@ -63,7 +63,7 @@ Then it is refused with 404 and nothing is created
 - Hiding the menu while taking a quiz (S04).
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test)
-- [ ] Every screen looked at in both languages, at 390 px and desktop width
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Cross-tenant / wrong-role access refused (test)
+- [x] Every screen looked at in both languages, at 390 px and desktop width
+- [x] FRD slice table + `capabilities.md` updated

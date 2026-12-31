@@ -80,7 +80,7 @@ No new permission keys.
 - **BR-ACA-004.1**: **State** is worked out, not stored. *Borrador*: no schedule. *Programado*: scheduled, not open for any group. *Abierto*: open for at least one group. *Cerrado*: closed for every group. *Publicado*: closed, and the results of every group published; a quiz with no written answers goes from *Cerrado* straight to it.
 - **BR-ACA-004.2**: **Complete before scheduling.** A quiz needs a title, at least one question, points above 0 in every question, and in each closed question at least 2 options with text and a correct one (exactly one for single choice and true or false). Otherwise scheduling is refused with `400` and the list of what is missing. At most 100 questions, and 10 options per question.
 - **BR-ACA-004.3**: **Points** are between 0.5 and 100, in steps of 0.5.
-- **BR-ACA-004.4**: **Schedule.** Closing must be after opening, and in the future, and the group must belong to the course (`400`). A quiz has at most one schedule per group. Times are in the school's timezone.
+- **BR-ACA-004.4**: **Schedule.** Closing must be after opening, and in the future, and the group must belong to the course (`400`). A quiz has at most one schedule per group. Times are in the school's timezone. While a quiz is scheduled it stays complete (BR .2) and its course can't change.
 - **BR-ACA-004.5**: **What can change after the first attempt starts.** The questions, options, points and time limit are locked: `409 Un estudiante ya comenzó este quiz; ya no puedes cambiar las preguntas`. The title, instructions, answer key (BR .12) and closing time can still change. A group's schedule can't be removed once someone in it has started, and its closing time can't move before now.
 - **BR-ACA-004.6**: **Deleting.** A quiz with no attempts can be deleted. One with attempts can't (`409 Este quiz ya tiene respuestas; no se puede eliminar`): it can be archived, which hides it from the list and keeps results and grades.
 
@@ -126,7 +126,7 @@ The current tables are reshaped, not carried along:
 | `POST /api/v1/quizzes` · `PATCH`, `DELETE /api/v1/quizzes/:id` | Create, save, delete | `MANAGE_QUIZZES` | .2 .3 |
 | `GET /api/v1/quizzes/:id` | Quiz with its answer key (staff) | `MANAGE_QUIZZES` | .2 .4 |
 | `POST /api/v1/quizzes/:id/copy` · `/archive` | Copy, archive | `MANAGE_QUIZZES` | .5 |
-| `PUT`, `DELETE /api/v1/quizzes/:id/schedules/:classGroupId` | Schedule a group | `MANAGE_QUIZZES` | .6 .7 |
+| `PUT /api/v1/quizzes/:id/schedules` · `DELETE /api/v1/quizzes/:id/schedules/:classGroupId` | Schedule one or more groups; remove one | `MANAGE_QUIZZES` | .6 .7 |
 | `GET /api/v1/quizzes/:id/results?classGroupId=` | Results and progress | `MANAGE_QUIZZES` | .15 |
 | `GET /api/v1/quizzes/:id/to-grade?questionId=` · `PATCH /api/v1/quiz-answers/:id` | Grade answers | `MANAGE_QUIZZES` | .14 .16 |
 | `PUT /api/v1/quizzes/:id/questions/:questionId/key` | Correct the answer key | `MANAGE_QUIZZES` | .16 |
@@ -179,8 +179,8 @@ Every slice ships its texts in Spanish and English and its tests tagged `@FR-ACA
 | Slice | Title | FRs | Status |
 |---|---|---|---|
 | [ACA-004-S01](../slices/ACA-004-S01-write-a-quiz.md) | Teacher: list, and writing a quiz with the four types of question (replaces the current screens) | .1 .2 .3 (partial) | Done (#287) |
-| [ACA-004-S02](../slices/ACA-004-S02-reorder-preview-copy.md) | Teacher: reorder and copy questions, preview, copy a quiz | .3 .4 .5 | In progress |
-| ACA-004-S03 | Teacher: schedule per group, time limit, states (and the filter by state) and what locks | .6 .7 | Proposed |
+| [ACA-004-S02](../slices/ACA-004-S02-reorder-preview-copy.md) | Teacher: reorder and copy questions, preview, copy a quiz | .3 .4 .5 | Done (#288) |
+| [ACA-004-S03](../slices/ACA-004-S03-schedule.md) | Teacher: schedule per group, time limit, states (and the filter by state) and what locks | .6 .7 | In progress |
 | ACA-004-S04 | Student: list, start, answers saved, clock, hand in, time runs out | .8 .9 .10 .11 .12 | Proposed |
 | ACA-004-S05 | Automatic grading, the score at hand-in, results by group, publishing, right answers after closing | .13 .15 .17 | Proposed |
 | ACA-004-S06 | Teacher: grade written answers, change a score, correct the answer key | .14 .16 | Proposed |

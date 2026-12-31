@@ -4,6 +4,12 @@ import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { map, of } from 'rxjs';
+import { isRefusal } from '../../communication/action-error';
+import { lastLoaded } from '../../communication/last-loaded';
+import { apiErrorMessage } from '../../core/api-error-message';
+import { I18n } from '../../core/i18n/i18n';
+import { loadErrorText } from '../../core/load-error-text';
+import { STORE_TEXTS } from '../i18n/store.texts';
 import { StoreApiService, StoreOrderDetail } from '../store-api.service';
 import { StoreTickets } from '../store-tickets';
 import {
@@ -77,25 +83,34 @@ type OrdersTab = 'open' | 'past';
   ],
   template: `
     <a uiButton variant="ghost" size="sm" [routerLink]="['..']" class="mb-2" data-testid="back-to-store"
-      >← Volver a la tienda</a
+      >{{ t('orders.back') }}</a
     >
-    <h2 class="text-xl font-semibold mb-4">Mis pedidos</h2>
+    <h2 class="text-xl font-semibold mb-4">{{ t('orders.title') }}</h2>
     @if (!school.currentSchoolId()) {
-      <div uiAlert tone="warning">Selecciona una escuela.</div>
+      <div uiAlert tone="warning">{{ t('cart.chooseSchool') }}</div>
+    } @else if (refused()) {
+      <p class="text-ink-muted mb-4" role="alert">{{ loadError() }}</p>
     } @else {
+      @if (stale()) {
+        <div uiCard class="mb-4">
+          <table uiTable>
+            <tbody><tr uiTableError [columns]="1" [title]="loadError()" (retry)="orders.reload()"></tr></tbody>
+          </table>
+        </div>
+      }
       <div uiTabs class="mb-3">
         <div
           uiTabList
           variant="pill"
           [selectedTab]="tab()"
           (selectedTabChange)="selectTab($event)"
-          aria-label="Pedidos"
+          [attr.aria-label]="t('orders.list')"
         >
           <button uiTab value="open" data-testid="tab-open">
-            En curso <span uiTabCount>{{ counts().open }}</span>
+            {{ t('orders.open') }} <span uiTabCount>{{ counts().open }}</span>
           </button>
           <button uiTab value="past" data-testid="tab-past">
-            Anteriores <span uiTabCount>{{ counts().past }}</span>
+            {{ t('orders.past') }} <span uiTabCount>{{ counts().past }}</span>
           </button>
         </div>
       </div>
@@ -111,28 +126,28 @@ type OrdersTab = 'open' | 'past';
             [disabled]="payingId() !== null"
             (click)="pay(o)"
           >
-            Pagar
+            {{ t('orders.pay') }}
           </button>
         }
         @if (charged(o)) {
           <a
             [routerLink]="statementLink"
-            class="link link-primary text-sm whitespace-nowrap"
+            class="link link-primary text-sm w-20 text-right whitespace-normal"
             data-testid="view-statement"
-            >Ver estado de cuenta</a
+            >{{ t('confirmation.viewStatement') }}</a
           >
         }
-        <a [routerLink]="[o.id]" class="link link-primary text-sm whitespace-nowrap">Detalle</a>
+        <a [routerLink]="[o.id]" class="link link-primary text-sm whitespace-nowrap">{{ t('orders.detail') }}</a>
       </ng-template>
       <ng-template #ticketsAndCode let-o>
         @if (o.status === 'READY' && o.pickupCode && o.deliveryMethod !== 'CLASSROOM') {
-          <p class="mt-1 text-xs text-ink-muted">Muestra este código en la tienda</p>
-          <p class="type-num font-semibold" data-testid="pickup-code">Código {{ o.pickupCode }}</p>
+          <p class="mt-1 text-xs text-ink-muted">{{ t('orders.showCode') }}</p>
+          <p class="type-num font-semibold" data-testid="pickup-code">{{ t('orders.code', { code: o.pickupCode }) }}</p>
         }
-        <app-store-tickets [items]="o.items" />
+        <app-store-tickets translated [items]="o.items" />
       </ng-template>
       @if (compact()) {
-        @switch (ordersList.phase()) {
+        @switch (phase()) {
           @case ('skeleton') {
             <div class="flex flex-col gap-3" [attr.aria-busy]="true">
               @for (n of [1, 2, 3]; track n) {
@@ -142,12 +157,12 @@ type OrdersTab = 'open' | 'past';
           }
           @case ('error') {
             <div uiAlert tone="danger" class="flex items-center gap-3">
-              <span>No pudimos cargar tus pedidos.</span>
-              <button uiButton size="sm" variant="secondary" type="button" (click)="orders.reload()">Reintentar</button>
+              <span>{{ loadError() }}</span>
+              <button uiButton size="sm" variant="secondary" type="button" (click)="orders.reload()">{{ t('orders.retry') }}</button>
             </div>
           }
           @case ('ready') {
-            <ul class="flex flex-col gap-3" aria-label="Pedidos">
+            <ul class="flex flex-col gap-3" [attr.aria-label]="t('orders.list')">
               @for (o of view.rows(); track o.id) {
                 <li uiCard data-testid="order-row">
                   <div uiCardBody class="gap-3 p-4">
@@ -159,9 +174,9 @@ type OrdersTab = 'open' | 'past';
                       <p class="type-num text-base font-semibold text-ink-strong">{{ formatPrice(o.total) }}</p>
                     </div>
                     <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-                      <dt class="text-ink-muted">Para</dt>
+                      <dt class="text-ink-muted">{{ t('orders.for') }}</dt>
                       <dd data-testid="order-for">{{ forName(o) }}</dd>
-                      <dt class="text-ink-muted">Estado</dt>
+                      <dt class="text-ink-muted">{{ t('orders.status') }}</dt>
                       <dd>
                         <span uiStatus [tone]="statusTone(o.status)">{{ statusText(o) }}</span>
                         <ng-container
@@ -169,9 +184,9 @@ type OrdersTab = 'open' | 'past';
                           [ngTemplateOutletContext]="{ $implicit: o }"
                         />
                       </dd>
-                      <dt class="text-ink-muted">Entrega</dt>
+                      <dt class="text-ink-muted">{{ t('orders.delivery') }}</dt>
                       <dd data-testid="order-delivery">{{ deliveryLabel(o) }}</dd>
-                      <dt class="text-ink-muted">Pago</dt>
+                      <dt class="text-ink-muted">{{ t('orders.payment') }}</dt>
                       <dd>
                         <span uiStatus [tone]="paymentTone(o)">{{ paymentText(o) }}</span>
                       </dd>
@@ -185,7 +200,7 @@ type OrdersTab = 'open' | 'past';
                 <li uiCard>
                   <div uiCardBody class="items-center p-6 text-center">
                     <p class="font-medium text-ink-strong">{{ emptyText() }}</p>
-                    <p class="text-sm text-ink-muted">Tus compras en la tienda aparecerán aquí.</p>
+                    <p class="text-sm text-ink-muted">{{ t('orders.emptyText') }}</p>
                   </div>
                 </li>
               }
@@ -198,17 +213,17 @@ type OrdersTab = 'open' | 'past';
           <table uiTable [(sort)]="query.sort" [attr.aria-busy]="orders.isLoading()">
             <thead>
               <tr>
-                <th uiSortHeader="number">Pedido</th>
-                <th uiSortHeader="createdAt">Fecha</th>
-                <th>Para</th>
-                <th uiSortHeader="status">Estado</th>
-                <th>Entrega</th>
-                <th uiSortHeader="paymentStatus">Pago</th>
-                <th uiSortHeader="total" uiNum>Total</th>
-                <th class="w-px"><span class="sr-only">Acciones</span></th>
+                <th uiSortHeader="number">{{ t('orders.order') }}</th>
+                <th uiSortHeader="createdAt">{{ t('orders.date') }}</th>
+                <th>{{ t('orders.for') }}</th>
+                <th uiSortHeader="status">{{ t('orders.status') }}</th>
+                <th>{{ t('orders.delivery') }}</th>
+                <th uiSortHeader="paymentStatus">{{ t('orders.payment') }}</th>
+                <th uiSortHeader="total" uiNum>{{ t('orders.total') }}</th>
+                <th class="w-px"><span class="sr-only">{{ t('orders.actions') }}</span></th>
               </tr>
             </thead>
-            @switch (ordersList.phase()) {
+            @switch (phase()) {
               @case ('skeleton') {
                 <tbody uiTableSkeleton [rows]="query.pageSize()" [columns]="8"></tbody>
               }
@@ -234,7 +249,7 @@ type OrdersTab = 'open' | 'past';
                           [ngTemplateOutletContext]="{ $implicit: o }"
                         />
                       </td>
-                      <td data-testid="order-delivery">{{ deliveryLabel(o) }}</td>
+                      <td class="min-w-36 whitespace-normal" data-testid="order-delivery">{{ deliveryLabel(o) }}</td>
                       <td>
                         <span uiStatus [tone]="paymentTone(o)">{{ paymentText(o) }}</span>
                       </td>
@@ -251,7 +266,7 @@ type OrdersTab = 'open' | 'past';
                       [columns]="8"
                       icon="shopping-cart"
                       [title]="emptyText()"
-                      description="Tus compras en la tienda aparecerán aquí."
+                      [description]="t('orders.emptyText')"
                     ></tr>
                   }
                 </tbody>
@@ -269,6 +284,8 @@ export default class OrdersList {
   protected readonly school = inject(SchoolContext);
   private readonly api = inject(StoreApiService);
   private readonly toast = inject(Toast);
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.area(STORE_TEXTS);
 
   protected orders = rxResource({
     params: () => ({ schoolId: this.school.currentSchoolId() }),
@@ -281,7 +298,17 @@ export default class OrdersList {
   });
 
   /** orders with smooth loading. */
-  protected readonly ordersList = listState(this.orders);
+  private readonly ordersList = listState(this.orders);
+  /** Stays on screen while the orders are asked for again, and if that fails. */
+  private readonly loaded = lastLoaded(() => this.school.currentSchoolId() ?? '', this.orders);
+  protected readonly refused = computed(() => isRefusal(this.orders.error()));
+  protected readonly stale = computed(() => !!this.orders.error() && this.loaded() !== undefined);
+  protected readonly phase = computed(() => (this.stale() ? 'ready' : this.ordersList.phase()));
+  protected readonly loadError = loadErrorText(
+    () => this.orders.error(),
+    this.i18n.language,
+    () => this.t('orders.loadFailed'),
+  );
 
   /** Phones and small tablets read each order as a card; the table is for wider screens. */
   protected readonly compact = (() => {
@@ -300,7 +327,7 @@ export default class OrdersList {
 
   /** Newest first. The orders come in full; sort and pages apply here, and the tab picks the rows. */
   protected readonly query = tableQuery({ sort: { active: 'createdAt', direction: 'desc' } });
-  protected readonly view = clientRows(this.ordersList.rows, this.query, {
+  protected readonly view = clientRows(this.loaded, this.query, {
     sort: {
       number: (o) => Number(o.number),
       createdAt: (o) => o.createdAt,
@@ -312,13 +339,13 @@ export default class OrdersList {
   });
 
   protected readonly counts = computed(() => {
-    const rows = this.ordersList.rows() ?? [];
+    const rows = this.loaded() ?? [];
     const open = rows.filter((o) => isInProgress(o)).length;
     return { open, past: rows.length - open };
   });
 
   protected readonly emptyText = computed(() =>
-    this.tab() === 'open' ? 'No tienes pedidos en curso.' : 'Aún no tienes pedidos anteriores.',
+    this.t(this.tab() === 'open' ? 'orders.noneOpen' : 'orders.nonePast'),
   );
 
   protected selectTab(value: string | undefined) {
@@ -326,12 +353,12 @@ export default class OrdersList {
     this.query.page.set(1);
   }
 
-  protected statusText = buyerStatusText;
+  protected statusText = (o: Parameters<typeof buyerStatusText>[0]) => buyerStatusText(o, this.i18n.language());
   /** "Ana", "Mí" for the caller's own orders (teachers and staff), "—" for a guardian's order without a child. */
-  protected forName = (o: StoreOrderDetail) => o.studentName ?? (o.forSelf === false ? '—' : 'Mí');
+  protected forName = (o: StoreOrderDetail) => o.studentName ?? (o.forSelf === false ? '—' : this.t('orders.me'));
   protected deliveryLabel = (o: Parameters<typeof deliveryText>[0]) => deliveryText(o, this.formats.language());
   protected statusTone = (s: StoreOrderStatusValue) => ORDER_STATUS_TONE[s];
-  protected paymentText = buyerPaymentText;
+  protected paymentText = (o: Parameters<typeof buyerPaymentText>[0]) => buyerPaymentText(o, this.i18n.language());
   protected paymentTone = buyerPaymentTone;
   protected canPay = canPayOrder;
   protected charged = isChargedToAccount;
@@ -339,16 +366,17 @@ export default class OrdersList {
 
   /** The same mock payment as the checkout (BR .19 is enforced by the API). */
   protected pay(order: StoreOrderDetail) {
+    if (this.payingId() !== null) return;
     this.payingId.set(order.id);
     this.api.processStorePayment({ orderIds: [order.id], simulateSuccess: true }).subscribe({
       next: () => {
         this.payingId.set(null);
-        this.toast.showSuccess('¡Pago exitoso!');
+        this.toast.showSuccess(this.t('orders.paid'));
         this.orders.reload();
       },
-      error: (e: Error) => {
+      error: (e: unknown) => {
         this.payingId.set(null);
-        this.toast.showError(e.message);
+        this.toast.showError(apiErrorMessage(e, this.t('orders.payFailed')));
       },
     });
   }

@@ -4,8 +4,8 @@
 |---|---|
 | **FRD** | [LOC-001](../frd/LOC-001-interface-language.md) |
 | **Implements** | FR-LOC-001.7, .9 (the store's buyer screens and the API behind them) · BR-LOC-001.7, .8, .10, .11 |
-| **Status** | In progress |
-| **Estimate** | 6 days, in two pull requests: API and browsing; checkout and orders |
+| **Status** | In review |
+| **Estimate** | 6 days, built in two parts: API and browsing; checkout and orders |
 
 ## User-visible outcome
 "As someone who reads Skooltrak in English, I can browse my school's store, buy and follow my orders without meeting a word of Spanish that the school didn't write."
@@ -58,14 +58,15 @@ Then the build or the unit tests fail
 ## Spanish that changes
 - A catalog, product, cart, order or payment method that can't be loaded says so, with a retry button. They looked empty or missing.
 - When a request fails without an answer, the message is in plain words.
-- Tab titles name the screen.
+- Tab titles name the screen, and an order's carries its number.
+- In the orders table, long delivery texts and "Ver estado de cuenta" can wrap, so the actions stay in view.
 
 ## Out of scope for this slice
 - The store's administration, printed sheets and labels (S21); the store in the mobile app.
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Spanish reads as before, except the changes above
-- [ ] Every screen looked at in both languages, at 390 px and desktop width
+- [x] Acceptance criteria pass
+- [x] Spanish reads as before, except the changes above
+- [x] Every screen looked at in both languages, at 390 px and desktop width
 - [ ] English text reviewed in the PR against the glossary (FRD §7)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] FRD slice table + `capabilities.md` updated

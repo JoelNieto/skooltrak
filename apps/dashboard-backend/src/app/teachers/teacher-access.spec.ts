@@ -112,8 +112,28 @@ describe('Teacher access', () => {
       },
     };
     const service = new TeachersService(db as never, {} as never);
-    await expect(service.create({ email: 'admin@org2.test', organizationId: 'org-1' } as never)).rejects.toMatchObject({ status: 409, message: errorText('communication.emailInOtherOrganization') });
+    await expect(service.create({ email: 'admin@org2.test', organizationId: 'org-1' } as never)).rejects.toMatchObject({ status: 409, message: errorText('communication.emailUnavailable') });
     expect(db.user.update).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['without an organization', null],
+    ['of the same organization without a teacher record', 'org-1'],
+  ])('creates the teacher on an existing account %s', async (_, organizationId) => {
+    const db = {
+      role: { findFirstOrThrow: jest.fn(async () => ({ id: 'role-teacher', permissions: [] })) },
+      organization: { findUnique: jest.fn(async () => ({ name: 'Org 1' })) },
+      user: { findUnique: jest.fn(async () => ({ id: 'u9', organizationId, teacher: null })), update: jest.fn() },
+      account: { findFirst: jest.fn(async () => null), create: jest.fn() },
+      teacher: { create: jest.fn(async () => ({ id: 'T-new' })) },
+      invitationStatus: { upsert: jest.fn() },
+      onboardingAuditLog: { create: jest.fn() },
+    };
+    const service = new TeachersService(db as never, { user: { role: 'ORG_ADMIN', permissions: [] } } as never);
+    await expect(service.create({ email: 'ana@x.test', organizationId: 'org-1' } as never)).resolves.toEqual({ id: 'T-new' });
+    expect(db.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'u9' }, data: expect.objectContaining({ organizationId: 'org-1' }) }),
+    );
   });
 
   it('keeps personal details out of every default read: they are not Teacher columns any more (BR .5)', () => {

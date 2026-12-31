@@ -32,6 +32,7 @@ jest.mock('../courses/course-roster', () => ({
   syncStudentPlan: jest.fn(async () => undefined),
 }));
 
+import { errorText } from '@/auth/errors';
 import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import { formatStudentCode, nextStudentCode } from './student-code';
 import { isPkPlan } from './student-level';
@@ -345,7 +346,7 @@ describe('attach user', () => {
   it('goes on for other levels', async () => {
     const prisma = attachable(false);
     // The fake email is taken, which is the next check after the PK rule.
-    await expect(build(prisma).attachUser('ana', { email: 'ana@x.com' })).rejects.toThrow('Ya existe un usuario con ese correo');
+    await expect(build(prisma).attachUser('ana', { email: 'ana@x.com' })).rejects.toMatchObject({ status: 409, message: errorText('communication.emailUnavailable') });
   });
 });
 

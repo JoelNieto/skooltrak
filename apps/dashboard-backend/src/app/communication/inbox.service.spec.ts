@@ -649,9 +649,9 @@ describe('InboxService (COM-004-S02)', () => {
 
     it('never takes over another account @BR-COM-004.15', async () => {
       const { service, created } = setup();
-      await expect(service.inviteStaff(admin, 'S1', { ...invite, email: 'luis@colegio.test' })).rejects.toMatchObject({ status: 409, message: errorText('communication.emailHasOtherRole') });
-      await expect(service.inviteStaff(admin, 'S1', { ...invite, email: 'nueva@gmail.test' })).rejects.toMatchObject({ status: 409, message: errorText('communication.emailHasOtherRole') });
-      await expect(service.inviteStaff(admin, 'S1', { ...invite, email: 'otra@colegio.test' })).rejects.toMatchObject({ status: 409, message: errorText('communication.emailInOtherOrganization') });
+      await expect(service.inviteStaff(admin, 'S1', { ...invite, email: 'luis@colegio.test' })).rejects.toMatchObject({ status: 409, message: errorText('communication.emailUnavailable') });
+      await expect(service.inviteStaff(admin, 'S1', { ...invite, email: 'nueva@gmail.test' })).rejects.toMatchObject({ status: 409, message: errorText('communication.emailUnavailable') });
+      await expect(service.inviteStaff(admin, 'S1', { ...invite, email: 'otra@colegio.test' })).rejects.toMatchObject({ status: 409, message: errorText('communication.emailUnavailable') });
       expect(created).toEqual([]);
     });
 

@@ -48,6 +48,10 @@ const answerTo = (body: Body, id = 'q1') => ({
   course: { id: body.courseId, name: 'Mate 7' },
   state: 'DRAFT',
   updatedAt: '2026-12-30T00:00:00Z',
+  timeLimitMinutes: null,
+  timezone: 'America/Panama',
+  started: false,
+  groups: [],
   questions: body.questions.map((q, i) => ({
     ...q,
     id: q.id ?? `p${i}`,
@@ -62,6 +66,10 @@ const stored = {
   course: { id: 'c1', name: 'Mate 7' },
   state: 'DRAFT',
   updatedAt: '2026-12-30T00:00:00Z',
+  timeLimitMinutes: null,
+  timezone: 'America/Panama',
+  started: false,
+  groups: [],
   questions: [
     {
       id: 'p1',

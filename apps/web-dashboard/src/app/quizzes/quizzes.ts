@@ -1,6 +1,5 @@
 import {
   AppDatePipe,
-  Badge,
   Breadcrumbs,
   Button,
   Confirmation,
@@ -31,7 +30,7 @@ import {
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import type { QuizListItem, QuizListPage } from '@/api-client-dashboard';
+import type { QuizDetailState, QuizListItem, QuizListPage } from '@/api-client-dashboard';
 import { firstValueFrom } from 'rxjs';
 import Auth from '../auth/auth';
 import { apiErrorMessage } from '../core/api-error-message';
@@ -43,6 +42,8 @@ import Store from '../core/store';
 import { QUIZZES_TEXTS } from './i18n/quizzes.texts';
 import { quizCopier } from './quiz-copy';
 import { CourseOption, courseLabel } from './quiz-course-combobox';
+import { QUIZ_STATES } from './quiz-schedule-state';
+import { QuizStateBadge } from './quiz-state-badge';
 
 /** The sorts of the list, each with the direction it starts in on a phone, where the headers are hidden. */
 const SORTS = [
@@ -57,11 +58,11 @@ const SORTS = [
   selector: 'app-quizzes',
   imports: [
     AppDatePipe,
-    Badge,
     Breadcrumbs,
     Button,
     EmptyState,
     PageHeader,
+    QuizStateBadge,
     RouterLink,
     UiField,
     UiFilterChip,
@@ -105,6 +106,14 @@ const SORTS = [
                 }
               </select>
             </ui-field>
+            <ui-field [label]="t('list.state')">
+              <select uiSelect (change)="filterState($event)">
+                <option value="" [selected]="!stateFilter()">{{ t('list.allStates') }}</option>
+                @for (state of states; track state) {
+                  <option [value]="state" [selected]="state === stateFilter()">{{ stateText(state) }}</option>
+                }
+              </select>
+            </ui-field>
           </ui-filter-menu>
           <label class="flex flex-1 items-center gap-2 text-sm sm:hidden">
             <span class="whitespace-nowrap">{{ t('list.sortBy') }}</span>
@@ -117,10 +126,18 @@ const SORTS = [
           <ui-table-count [total]="total()" [one]="t('list.one')" [other]="t('list.many')" />
           @if (query.activeFilters()) {
             <ng-container uiToolbarChips>
-              <ui-filter-chip
-                [label]="t('list.courseChip', { name: courseName() })"
-                (remove)="query.filters.courseId.set('')"
-              />
+              @if (query.filters.courseId()) {
+                <ui-filter-chip
+                  [label]="t('list.courseChip', { name: courseName() })"
+                  (remove)="query.filters.courseId.set('')"
+                />
+              }
+              @if (stateFilter(); as state) {
+                <ui-filter-chip
+                  [label]="t('list.stateChip', { name: stateText(state) })"
+                  (remove)="query.filters.state.set('')"
+                />
+              }
               <button uiButton variant="ghost" size="sm" type="button" (click)="query.clear()">
                 {{ t('list.clearFilters') }}
               </button>
@@ -160,13 +177,13 @@ const SORTS = [
                         <span>{{ quiz.course.name }}</span>
                         <span>{{ questionsText(quiz.questionCount) }}</span>
                         <span>{{ pointsText(quiz.totalPoints) }}</span>
-                        <span uiBadge size="sm">{{ t('draft') }}</span>
+                        <app-quiz-state-badge size="sm" [state]="quiz.state" />
                       </div>
                     </td>
                     <td class="max-sm:hidden">{{ quiz.course.name }}</td>
                     <td class="max-sm:hidden">{{ number(quiz.questionCount) }}</td>
                     <td class="max-sm:hidden">{{ number(quiz.totalPoints) }}</td>
-                    <td class="max-sm:hidden"><span uiBadge>{{ t('draft') }}</span></td>
+                    <td class="max-sm:hidden"><app-quiz-state-badge [state]="quiz.state" /></td>
                     <td class="whitespace-nowrap max-sm:hidden">{{ quiz.updatedAt | appDate: 'dateTime' }}</td>
                     <td class="text-right">
                       <ui-row-actions
@@ -216,16 +233,25 @@ export default class Quizzes {
 
   protected readonly query = tableQuery({
     sort: { active: 'updatedAt', direction: 'desc' },
-    filters: { courseId: '' },
+    filters: { courseId: '', state: '' },
     url: { sortKeys: SORTS.map((s) => s.key) },
   });
+
+  protected readonly states = QUIZ_STATES;
+  /** The address may carry anything; only a state filters. */
+  protected readonly stateFilter = computed(() => QUIZ_STATES.find((state) => state === this.query.filters.state()));
 
   protected readonly quizzes = httpResource<QuizListPage>(() => {
     const schoolId = this.#store.currentSchoolId();
     if (!schoolId || !this.canManage()) return undefined;
     return {
       url: '/api/v1/quizzes',
-      params: toFetchQueryRecord({ ...this.query.params(), schoolId, ...this.query.filterValues() }),
+      params: toFetchQueryRecord({
+        ...this.query.params(),
+        schoolId,
+        courseId: this.query.filters.courseId(),
+        state: this.stateFilter() ?? '',
+      }),
     };
   });
   protected readonly list = listState(this.quizzes);
@@ -260,6 +286,14 @@ export default class Quizzes {
 
   protected filterCourse(event: Event): void {
     this.query.filters.courseId.set((event.target as HTMLSelectElement).value);
+  }
+
+  protected stateText(state: QuizDetailState): string {
+    return this.t(`list.states.${state}`);
+  }
+
+  protected filterState(event: Event): void {
+    this.query.filters.state.set((event.target as HTMLSelectElement).value);
   }
 
   protected sortBy(event: Event): void {

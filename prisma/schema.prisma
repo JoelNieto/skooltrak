@@ -939,6 +939,8 @@ model Quiz {
   id              String           @id @default(cuid())
   title           String
   details         String           @default("")
+  /// ACA-004 FR .6: minutes to answer, for every group; empty for no limit.
+  timeLimitMinutes Int?
   organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   organizationId  String
   course          Course           @relation(fields: [courseId], references: [id], onDelete: Cascade, onUpdate: Cascade)
@@ -989,12 +991,12 @@ model QuizSchedule {
   quizId       String
   classGroup   ClassGroup @relation(fields: [classGroupId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   classGroupId String
-  startDate    DateTime
-  dueDate      DateTime
-  published    Boolean
+  opensAt      DateTime
+  closesAt     DateTime
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 
+  @@unique([quizId, classGroupId])
   @@map("quiz_schedules")
 }
 

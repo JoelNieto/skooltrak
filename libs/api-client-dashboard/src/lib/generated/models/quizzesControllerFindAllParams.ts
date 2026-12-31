@@ -7,6 +7,7 @@
  */
 import type { QuizzesControllerFindAllOrderBy } from './quizzesControllerFindAllOrderBy';
 import type { QuizzesControllerFindAllOrderDirection } from './quizzesControllerFindAllOrderDirection';
+import type { QuizzesControllerFindAllState } from './quizzesControllerFindAllState';
 
 export type QuizzesControllerFindAllParams = {
 /**
@@ -53,4 +54,5 @@ degreeId?: string;
  * Teacher ID filter (e.g. files for teacher)
  */
 teacherId?: string;
+state?: QuizzesControllerFindAllState;
 };

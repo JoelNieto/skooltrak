@@ -7,6 +7,7 @@
  */
 import type { QuizCourseRef } from './quizCourseRef';
 import type { QuizDetailState } from './quizDetailState';
+import type { QuizGroup } from './quizGroup';
 import type { QuizQuestionView } from './quizQuestionView';
 
 export interface QuizDetail {
@@ -18,4 +19,12 @@ export interface QuizDetail {
   state: QuizDetailState;
   updatedAt: string;
   questions: QuizQuestionView[];
+  /** @nullable */
+  timeLimitMinutes: number | null;
+  /** The school’s IANA timezone, in which the schedules are read and written */
+  timezone: string;
+  /** A student has started the quiz: the questions and time limit are locked */
+  started: boolean;
+  /** The course’s class groups, by name */
+  groups: QuizGroup[];
 }

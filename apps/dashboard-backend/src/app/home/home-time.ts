@@ -84,15 +84,10 @@ export function schoolLocalTime(now: Date, timezone: string | null | undefined):
   };
 }
 
-/**
- * The UTC instant at which `date` (`YYYY-MM-DD`) starts on the school's wall clock, for range
- * filters on `DateTime` columns such as `AssignmentDate.date`. An unknown timezone falls back to UTC.
- */
-export function localMidnight(date: string, timezone: string | null | undefined): Date {
-  const tz = isValidTimezone(timezone) ? timezone : FALLBACK_TIMEZONE;
-  const guess = utcDate(date);
+/** How far ahead of UTC the wall clock of a valid timezone is at `instant`, in ms. Whole seconds only. */
+function offsetAt(instant: Date, timeZone: string): number {
   const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: tz,
+    timeZone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -100,11 +95,37 @@ export function localMidnight(date: string, timezone: string | null | undefined)
     minute: '2-digit',
     second: '2-digit',
     hourCycle: 'h23',
-  }).formatToParts(guess);
+  }).formatToParts(instant);
   const n = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value ?? 0);
-  const wallClockAsUtc = Date.UTC(n('year'), n('month') - 1, n('day'), n('hour'), n('minute'), n('second'));
-  const offset = wallClockAsUtc - guess.getTime();
-  return new Date(guess.getTime() - offset);
+  return Date.UTC(n('year'), n('month') - 1, n('day'), n('hour'), n('minute'), n('second')) - instant.getTime();
+}
+
+/**
+ * The UTC instant at which `date` (`YYYY-MM-DD`) starts on the school's wall clock, for range
+ * filters on `DateTime` columns such as `AssignmentDate.date`. An unknown timezone falls back to UTC.
+ */
+export function localMidnight(date: string, timezone: string | null | undefined): Date {
+  const tz = isValidTimezone(timezone) ? timezone : FALLBACK_TIMEZONE;
+  const guess = utcDate(date);
+  return new Date(guess.getTime() - offsetAt(guess, tz));
+}
+
+/**
+ * The UTC instant of a time on the school's wall clock (`YYYY-MM-DDTHH:mm`), or null when the text
+ * isn't a date and time of the calendar. A time the clocks skip moves forward by what they skip; a
+ * time they repeat is its first occurrence. An unknown timezone falls back to UTC.
+ */
+export function localInstant(local: string, timezone: string | null | undefined): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local)) return null;
+  const wall = new Date(`${local}:00.000Z`);
+  if (Number.isNaN(wall.getTime()) || wall.toISOString().slice(0, 16) !== local) return null;
+  const tz = isValidTimezone(timezone) ? timezone : FALLBACK_TIMEZONE;
+  // The offsets in force before and after any change of the clocks near that time.
+  const [before, after] = [-1, 1].map((days) => offsetAt(new Date(wall.getTime() + days * 86_400_000), tz));
+  const found = [before, after]
+    .map((offset) => wall.getTime() - offset)
+    .filter((instant) => instant + offsetAt(new Date(instant), tz) === wall.getTime());
+  return new Date(found.length ? Math.min(...found) : wall.getTime() - before);
 }
 
 /** Whole days from `from` to `to` (both `YYYY-MM-DD`); negative when `to` is earlier. */

@@ -200,6 +200,7 @@ import type {
   RosterAddInput,
   SaveCellsInput,
   SaveHabitEvaluationInput,
+  ScheduleQuizInput,
   SchoolHabitMetric,
   SchoolHabitMetrics,
   SchoolLogoUploadInput,
@@ -11042,6 +11043,85 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
     return this.http.post<TData>(
       `/api/v1/quizzes/${id}/copy`,
       copyQuizInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Schedule one or more class groups of the course (FR-ACA-004.6, .7)
+ */
+ quizzesControllerSchedule<TData = QuizDetail>(id: string,
+    scheduleQuizInput: ScheduleQuizInput, options?: HttpClientBodyOptions): Observable<TData>;
+ quizzesControllerSchedule<TData = QuizDetail>(id: string,
+    scheduleQuizInput: ScheduleQuizInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ quizzesControllerSchedule<TData = QuizDetail>(id: string,
+    scheduleQuizInput: ScheduleQuizInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  quizzesControllerSchedule<TData = QuizDetail>(
+    id: string,
+    scheduleQuizInput: ScheduleQuizInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(
+      `/api/v1/quizzes/${id}/schedules`,
+      scheduleQuizInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(
+      `/api/v1/quizzes/${id}/schedules`,
+      scheduleQuizInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.put<TData>(
+      `/api/v1/quizzes/${id}/schedules`,
+      scheduleQuizInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Remove a group’s schedule (FR-ACA-004.7)
+ */
+ quizzesControllerUnschedule<TData = QuizDetail>(id: string,
+    classGroupId: string, options?: HttpClientBodyOptions): Observable<TData>;
+ quizzesControllerUnschedule<TData = QuizDetail>(id: string,
+    classGroupId: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ quizzesControllerUnschedule<TData = QuizDetail>(id: string,
+    classGroupId: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  quizzesControllerUnschedule<TData = QuizDetail>(
+    id: string,
+    classGroupId: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(
+      `/api/v1/quizzes/${id}/schedules/${classGroupId}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(
+      `/api/v1/quizzes/${id}/schedules/${classGroupId}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.delete<TData>(
+      `/api/v1/quizzes/${id}/schedules/${classGroupId}`,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

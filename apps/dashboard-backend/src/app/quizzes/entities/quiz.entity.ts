@@ -1,9 +1,8 @@
 import { QUIZ_QUESTION_TYPES, QuizQuestionKind } from '@/shared';
 import { ApiProperty } from '@nestjs/swagger';
+import { QUIZ_STATES, QuizScheduleState, QuizState } from '../quiz-state';
 
-/** Worked out from the schedules (BR .1); every quiz is a draft until they exist. */
-export const QUIZ_STATES = ['DRAFT'] as const;
-export type QuizState = (typeof QUIZ_STATES)[number];
+const SCHEDULE_STATES = QUIZ_STATES.filter((state) => state !== 'DRAFT');
 
 export class QuizCourseRef {
   @ApiProperty()
@@ -92,6 +91,34 @@ export class QuizQuestionView {
   options: QuizOptionView[];
 }
 
+export class QuizGroupSchedule {
+  @ApiProperty({ type: String, format: 'date-time' })
+  opensAt: Date;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  closesAt: Date;
+
+  @ApiProperty({ enum: SCHEDULE_STATES })
+  state: QuizScheduleState;
+
+  @ApiProperty({ description: 'A student of the group has started the quiz' })
+  started: boolean;
+}
+
+export class QuizGroup {
+  @ApiProperty()
+  id: string;
+
+  @ApiProperty()
+  name: string;
+
+  @ApiProperty({ description: 'False for a scheduled group that is no longer in the course’s study plan' })
+  inCourse: boolean;
+
+  @ApiProperty({ type: () => QuizGroupSchedule, nullable: true })
+  schedule: QuizGroupSchedule | null;
+}
+
 export class QuizDetail {
   @ApiProperty()
   id: string;
@@ -113,6 +140,18 @@ export class QuizDetail {
 
   @ApiProperty({ type: () => [QuizQuestionView] })
   questions: QuizQuestionView[];
+
+  @ApiProperty({ type: 'integer', nullable: true })
+  timeLimitMinutes: number | null;
+
+  @ApiProperty({ description: 'The school’s IANA timezone, in which the schedules are read and written' })
+  timezone: string;
+
+  @ApiProperty({ description: 'A student has started the quiz: the questions and time limit are locked' })
+  started: boolean;
+
+  @ApiProperty({ type: () => [QuizGroup], description: 'The course’s class groups, by name' })
+  groups: QuizGroup[];
 }
 
 export class QuizRemoved {

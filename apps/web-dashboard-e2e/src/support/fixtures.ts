@@ -366,6 +366,8 @@ export const data = {
     /** ACA-004-S01: teaches `course` and `hidden`, and reads English; only `quizzes/quizzes.spec.ts` signs in as her. */
     teacher: { email: 'teacher.english.e2e@skooltrak.test', firstName: 'Tina', lastName: 'Cronos' },
     group: '7°S',
+    /** ACA-004-S03: a second group of the same study plan, with no students, to schedule quizzes for. */
+    otherGroup: '7°T',
     course: { name: 'Historia Estudio E2E', code: 'HES7', subject: 'Historia' },
     assignment: { title: 'Línea del tiempo', details: 'Dibujen la línea del tiempo.', key: 'HES7-1' },
     hidden: { id: 'cmenglishhidden000000001', course: 'Música Estudio E2E', code: 'MES7', subject: 'Música' },

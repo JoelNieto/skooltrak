@@ -328,12 +328,19 @@ describe("writes take only the record's own fields", () => {
       'course.findFirst': { id: 'c-1', organizationId: 'org-1', teacherId: 't-1' },
       'quiz.create': { id: 'q-1' },
       'quiz.updateMany': { count: 1 },
-      'quiz.findFirst': { ...stored, course: { id: 'c-1', name: 'C', teacherId: 't-1' }, _count: { quizSubmissions: 0 } },
+      'quiz.findFirst': {
+        ...stored,
+        course: { id: 'c-1', name: 'C', teacherId: 't-1', school: { timezone: 'UTC' } },
+        schedules: [],
+        quizSubmissions: [],
+        _count: { quizSubmissions: 0 },
+      },
+      'classGroup.findMany': [],
     });
     const service = new QuizzesService(prisma);
     const admin = { userId: 'u-a', role: 'ORG_ADMIN', organizationId: 'org-1', permissions: [] };
     const extra = { ...EXTRA, teacherId: 't-x', schedules: { create: {} }, quizSubmissions: { deleteMany: {} } };
-    const fields = { title: 'Q', details: 'd' };
+    const fields = { title: 'Q', details: 'd', timeLimitMinutes: 30 };
     const relations = { course: { connect: { id: 'c-1' } }, teacher: { connect: { id: 't-1' } } };
 
     await service.create(admin, { ...extra, ...fields, courseId: 'c-1' } as never);
@@ -347,6 +354,45 @@ describe("writes take only the record's own fields", () => {
     });
     expect(args('quiz.update').data).toEqual({ ...fields, ...relations });
     expect(args('quiz.updateMany').data).toEqual({ updatedAt: expect.anything() });
+  });
+
+  it('quizzes.schedule writes each group’s times and nothing else that was sent', async () => {
+    const question = { type: 'TEXT', question: '<p>a</p>', points: 1, options: [] };
+    const { prisma, args } = fakePrisma({
+      'quiz.updateMany': { count: 1 },
+      'quiz.findFirst': {
+        id: 'q-1',
+        title: 'Q',
+        details: '',
+        organizationId: 'org-1',
+        courseId: 'c-1',
+        updatedAt: date,
+        course: { id: 'c-1', name: 'C', teacherId: 't-1', studyPlanId: 'p-1', school: { timezone: 'UTC' } },
+        questions: [question],
+        schedules: [],
+        quizSubmissions: [],
+        _count: { quizSubmissions: 0 },
+      },
+      'classGroup.count': 1,
+      'classGroup.findMany': [],
+    });
+    const service = new QuizzesService(prisma, { now: () => new Date('2027-01-01T00:00:00Z') });
+    const admin = { userId: 'u-a', role: 'ORG_ADMIN', organizationId: 'org-1', permissions: [] };
+
+    await service.schedule(admin, 'q-1', {
+      ...EXTRA,
+      quizId: 'q-x',
+      classGroupIds: ['g-1'],
+      opensAt: '2027-01-02T08:00',
+      closesAt: '2027-01-02T09:00',
+    } as never);
+
+    const times = { opensAt: new Date('2027-01-02T08:00:00Z'), closesAt: new Date('2027-01-02T09:00:00Z') };
+    expect(args('quizSchedule.upsert')).toEqual({
+      where: { quizId_classGroupId: { quizId: 'q-1', classGroupId: 'g-1' } },
+      create: { quizId: 'q-1', classGroupId: 'g-1', ...times },
+      update: times,
+    });
   });
 
   it('teachers.update writes the teacher columns and the private record', async () => {

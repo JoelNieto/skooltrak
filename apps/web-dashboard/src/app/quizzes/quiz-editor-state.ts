@@ -29,6 +29,8 @@ export interface QuizDraftState {
   title: string;
   courseId: string;
   details: string;
+  /** Minutes to answer; null for no limit. */
+  timeLimitMinutes: number | null;
   questions: QuestionDraft[];
 }
 
@@ -51,6 +53,7 @@ export const blankQuiz = (): QuizDraftState => ({
   title: '',
   courseId: '',
   details: '',
+  timeLimitMinutes: null,
   questions: [blankQuestion()],
 });
 
@@ -59,6 +62,7 @@ export function fromDetail(quiz: QuizDetail): QuizDraftState {
     title: quiz.title,
     courseId: quiz.course.id,
     details: quiz.details,
+    timeLimitMinutes: quiz.timeLimitMinutes,
     questions: quiz.questions.map((q) => ({
       key: newKey(),
       id: q.id,
@@ -215,6 +219,7 @@ export const toPayload = (quiz: QuizDraftState): CreateQuizInput => ({
   title: quiz.title.trim(),
   courseId: quiz.courseId,
   details: quiz.details,
+  timeLimitMinutes: quiz.timeLimitMinutes,
   questions: quiz.questions.map(toQuestionInput),
 });
 

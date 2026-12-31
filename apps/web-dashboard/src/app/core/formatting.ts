@@ -1,3 +1,4 @@
+/// <reference lib="es2021.intl" />
 import { LanguageFormats } from '@/shared';
 
 /**
@@ -12,6 +13,28 @@ import { LanguageFormats } from '@/shared';
 export function isoDayIn(date: Date, timeZone?: string): string {
   // eslint-disable-next-line no-restricted-syntax -- an ISO key, not a date shown to a person
   return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+}
+
+/**
+ * What a `datetime-local` field holds (`YYYY-MM-DDTHH:mm`) for an instant on the clock of a time zone.
+ * A value to compare or send, never text shown to a person. The other way round is the API's job.
+ */
+export function wallClockIn(date: Date, timeZone: string): string {
+  // eslint-disable-next-line no-restricted-syntax -- an ISO key, not a date shown to a person
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? '00';
+  return `${isoDayIn(date, timeZone)}T${part('hour')}:${part('minute')}`;
+}
+
+/** The time zone the reader's computer is set to. */
+export function readerTimeZone(): string {
+  // eslint-disable-next-line no-restricted-syntax -- reads a setting, formats nothing
+  return new Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
 export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -51,3 +74,8 @@ export function fileSize(formats: LanguageFormats, bytes: number): string {
 /** A score or an average, always with one decimal: "4.0". */
 export const oneDecimal = (formats: LanguageFormats, value: number) =>
   formats.number(value, { minFractionDigits: 1, maxFractionDigits: 1 });
+
+/** "A", "A y B", "A, B y C" in the reader's language. */
+export function listOf(items: readonly string[], locale: string): string {
+  return new Intl.ListFormat(locale, { type: 'conjunction' }).format(items);
+}

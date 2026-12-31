@@ -10,6 +10,13 @@ import type { QuizQuestionInput } from './quizQuestionInput';
 export interface CreateQuizInput {
   /** Instructions, as text with format */
   details?: string;
+  /**
+     * Minutes to answer; null for no limit
+     * @minimum 1
+     * @maximum 600
+     * @nullable
+     */
+  timeLimitMinutes?: number | null;
   /** The whole list, in order */
   questions?: QuizQuestionInput[];
   /**

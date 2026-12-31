@@ -46,12 +46,13 @@ No new permission keys.
 
 **Scheduling**
 - **FR-ACA-004.6**: A teacher schedules a quiz for one or more class groups of the course. Each group has its own opening and closing time. An optional time limit in minutes applies to the whole quiz.
+- **FR-ACA-004.23**: The teacher chooses, for each quiz, how students see the questions: **all on one page** or **one at a time** *(decided 2026-12-31, Q8)*. A new quiz starts with all on one page. The preview shows the way chosen, and a copy keeps it.
 - **FR-ACA-004.7**: A teacher changes or removes a group's schedule, within BR .5.
 
 **Taking it**
 - **FR-ACA-004.8**: A student sees **Quizzes** in three groups: *Abiertos ahora* (with the closing time and *Comenzar*), *Próximos* (with the opening time) and *Anteriores* (handed in or missed, with the result when there is one).
 - **FR-ACA-004.9**: Before starting, the student sees the instructions, the number of questions, the total points, the time limit, the closing time and that there is only one attempt. *Comenzar* creates the attempt and starts the clock.
-- **FR-ACA-004.10**: The student answers in any order. Each answer is saved as it is given, and the page says so (*Guardado*). Closing the browser, losing the connection or changing device keeps what was saved, and the student can continue while there is time.
+- **FR-ACA-004.10**: The student answers in any order. One at a time, they go back and forward, jump to any question and see which ones have no answer. Each answer is saved as it is given, and the page says so (*Guardado*). Closing the browser, losing the connection or changing device keeps what was saved, and the student can continue while there is time.
 - **FR-ACA-004.11**: The time left is always visible when there is a limit. It is announced at 5 minutes and at 1 minute.
 - **FR-ACA-004.12**: The student hands it in with *Entregar*, after a summary that lists the unanswered questions. When time runs out, what was saved is handed in by itself.
 
@@ -80,8 +81,8 @@ No new permission keys.
 - **BR-ACA-004.1**: **State** is worked out, not stored. *Borrador*: no schedule. *Programado*: scheduled, not open for any group. *Abierto*: open for at least one group. *Cerrado*: closed for every group. *Publicado*: closed, and the results of every group published; a quiz with no written answers goes from *Cerrado* straight to it.
 - **BR-ACA-004.2**: **Complete before scheduling.** A quiz needs a title, at least one question, points above 0 in every question, and in each closed question at least 2 options with text and a correct one (exactly one for single choice and true or false). Otherwise scheduling is refused with `400` and the list of what is missing. At most 100 questions, and 10 options per question.
 - **BR-ACA-004.3**: **Points** are between 0.5 and 100, in steps of 0.5.
-- **BR-ACA-004.4**: **Schedule.** Closing must be after opening, and in the future, and the group must belong to the course (`400`). A quiz has at most one schedule per group. Times are in the school's timezone.
-- **BR-ACA-004.5**: **What can change after the first attempt starts.** The questions, options, points and time limit are locked: `409 Un estudiante ya comenzó este quiz; ya no puedes cambiar las preguntas`. The title, instructions, answer key (BR .12) and closing time can still change. A group's schedule can't be removed once someone in it has started, and its closing time can't move before now.
+- **BR-ACA-004.4**: **Schedule.** Closing must be after opening, and in the future, and the group must belong to the course (`400`). A quiz has at most one schedule per group. Times are in the school's timezone. While a quiz is scheduled it stays complete (BR .2) and its course can't change.
+- **BR-ACA-004.5**: **What can change after the first attempt starts.** The questions, options, points, time limit and way of showing the questions (FR .23) are locked: `409 Un estudiante ya comenzó este quiz; ya no puedes cambiar las preguntas`. The title, instructions, answer key (BR .12) and closing time can still change. A group's schedule can't be removed once someone in it has started, and its closing time can't move before now.
 - **BR-ACA-004.6**: **Deleting.** A quiz with no attempts can be deleted. One with attempts can't (`409 Este quiz ya tiene respuestas; no se puede eliminar`): it can be archived, which hides it from the list and keeps results and grades.
 
 **Attempts**
@@ -107,7 +108,7 @@ No new permission keys.
 ## 5. Data
 The current tables are reshaped, not carried along:
 
-- **`Quiz`** keeps its id, title, `details` (instructions), course, teacher and organization. New: `timeLimitMinutes Int?`, `counts Boolean`, `bucketId String?`, `periodId String?`, `showAnswers Boolean`, `archivedAt DateTime?`.
+- **`Quiz`** keeps its id, title, `details` (instructions), course, teacher and organization. New: `timeLimitMinutes Int?`, `oneAtATime Boolean @default(false)` (FR .23), `counts Boolean`, `bucketId String?`, `periodId String?`, `showAnswers Boolean`, `archivedAt DateTime?`.
 - **`QuizQuestion`**: new `position Int`; `value` becomes `points Decimal(5,1)?`, empty until the teacher sets it; `timeLimit` per question goes away; the type `MATCH` goes away. **`QuizQuestionOption`**: new `position Int`.
 - **`QuizSchedule`**: `opensAt`, `closesAt`, `resultsPublishedAt`, `resultsPublishedById`; `published` goes away; `@@unique([quizId, classGroupId])`.
 - **`QuizAttempt`** replaces `QuizSubmission`: quiz, schedule, student, `number Int`, `startedAt`, `deadlineAt`, `submittedAt?`, `autoSubmitted Boolean`, `score Decimal?`; `@@unique([quizId, studentId, number])`.
@@ -126,7 +127,7 @@ The current tables are reshaped, not carried along:
 | `POST /api/v1/quizzes` · `PATCH`, `DELETE /api/v1/quizzes/:id` | Create, save, delete | `MANAGE_QUIZZES` | .2 .3 |
 | `GET /api/v1/quizzes/:id` | Quiz with its answer key (staff) | `MANAGE_QUIZZES` | .2 .4 |
 | `POST /api/v1/quizzes/:id/copy` · `/archive` | Copy, archive | `MANAGE_QUIZZES` | .5 |
-| `PUT`, `DELETE /api/v1/quizzes/:id/schedules/:classGroupId` | Schedule a group | `MANAGE_QUIZZES` | .6 .7 |
+| `PUT /api/v1/quizzes/:id/schedules` · `DELETE /api/v1/quizzes/:id/schedules/:classGroupId` | Schedule one or more groups; remove one | `MANAGE_QUIZZES` | .6 .7 |
 | `GET /api/v1/quizzes/:id/results?classGroupId=` | Results and progress | `MANAGE_QUIZZES` | .15 |
 | `GET /api/v1/quizzes/:id/to-grade?questionId=` · `PATCH /api/v1/quiz-answers/:id` | Grade answers | `MANAGE_QUIZZES` | .14 .16 |
 | `PUT /api/v1/quizzes/:id/questions/:questionId/key` | Correct the answer key | `MANAGE_QUIZZES` | .16 |
@@ -169,6 +170,7 @@ The student's endpoints are separate from the teacher's, so the answer key never
 - [x] **Q4: Matching questions.** **Decided 2026-12-30:** out of this release; added if teachers ask.
 
 **With a default that holds unless changed:**
+- [x] **Q8: All the questions or one at a time.** **Decided 2026-12-31:** the teacher chooses for each quiz (FR .23).
 - [ ] **Q5: Quizzes already written.** Default: they stay as drafts (section 5).
 - [ ] **Q6: Guardians.** Default: they see the grade when the quiz counts, as with any other, and not the quiz itself.
 - [ ] **Q7: Reuse.** Default: a teacher copies their own quizzes; sharing with colleagues comes later.
@@ -179,9 +181,9 @@ Every slice ships its texts in Spanish and English and its tests tagged `@FR-ACA
 | Slice | Title | FRs | Status |
 |---|---|---|---|
 | [ACA-004-S01](../slices/ACA-004-S01-write-a-quiz.md) | Teacher: list, and writing a quiz with the four types of question (replaces the current screens) | .1 .2 .3 (partial) | Done (#287) |
-| [ACA-004-S02](../slices/ACA-004-S02-reorder-preview-copy.md) | Teacher: reorder and copy questions, preview, copy a quiz | .3 .4 .5 | In progress |
-| ACA-004-S03 | Teacher: schedule per group, time limit, states (and the filter by state) and what locks | .6 .7 | Proposed |
-| ACA-004-S04 | Student: list, start, answers saved, clock, hand in, time runs out | .8 .9 .10 .11 .12 | Proposed |
+| [ACA-004-S02](../slices/ACA-004-S02-reorder-preview-copy.md) | Teacher: reorder and copy questions, preview, copy a quiz | .3 .4 .5 | Done (#288) |
+| [ACA-004-S03](../slices/ACA-004-S03-schedule.md) | Teacher: schedule per group, time limit, states (and the filter by state) and what locks | .6 .7 | In progress |
+| ACA-004-S04 | Teacher: all the questions or one at a time. Student: list, start, answers saved, clock, hand in, time runs out | .23 .8 .9 .10 .11 .12 | Proposed |
 | ACA-004-S05 | Automatic grading, the score at hand-in, results by group, publishing, right answers after closing | .13 .15 .17 | Proposed |
 | ACA-004-S06 | Teacher: grade written answers, change a score, correct the answer key | .14 .16 | Proposed |
 | ACA-004-S07 | Scores to the gradebook, and sending again | .18 .19 | Proposed |

@@ -245,4 +245,33 @@ describe('Quizzes, the list @FR-ACA-004.1', () => {
     expect(navigate).toHaveBeenCalledWith(['/quizzes', 'z1']);
     document.querySelectorAll('lib-modal').forEach((m) => m.remove());
   });
+
+  it('shows each quiz’s state and filters by it, in the address @FR-ACA-004.6', async () => {
+    await open('/quizzes?state=OPEN');
+    const { request } = await answer(page([{ ...item(1), state: 'OPEN' }]));
+
+    expect(request.params.get('state')).toBe('OPEN');
+    expect(element().querySelector('[data-testid="quiz-row"]')?.textContent).toContain('Abierto');
+    shows('Estado: Abiertos');
+
+    element().querySelector<HTMLButtonElement>('ui-filter-chip button')?.click();
+    const again = await answer(page([{ ...item(1), state: 'CLOSED' }, { ...item(2), state: 'SCHEDULED' }]));
+    expect(again.request.params.has('state')).toBe(false);
+    expect(TestBed.inject(Router).url).toBe('/quizzes');
+    shows('Cerrado', 'Programado');
+  });
+
+  it('ignores a state the address makes up', async () => {
+    await open('/quizzes?state=PUBLISHED');
+    const { request } = await answer();
+    expect(request.params.has('state')).toBe(false);
+  });
+
+  it('names the states in English @FR-LOC-001.7', async () => {
+    await speakEnglish();
+    await open('/quizzes?state=SCHEDULED');
+    await answer(page([{ ...item(1), state: 'SCHEDULED' }, { ...item(2), state: 'OPEN' }, { ...item(3), state: 'CLOSED' }]));
+    shows('Status: Scheduled', 'Scheduled', 'Open', 'Closed');
+    expect(spanishLeft(text(), differing(quizzesEs, quizzesEn))).toEqual([]);
+  });
 });

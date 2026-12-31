@@ -13,6 +13,15 @@ export interface FakeQuiz {
   updatedAt: Date;
   /** How many submissions it has. */
   submissions: number;
+  /** The class groups somebody has started it in. */
+  startedGroups: string[];
+  timeLimitMinutes: number | null;
+}
+export interface FakeSchedule {
+  quizId: string;
+  classGroupId: string;
+  opensAt: Date;
+  closesAt: Date;
 }
 export interface FakeQuestion {
   id: string;
@@ -33,12 +42,20 @@ export interface FakeOption {
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Where = Record<string, any>;
 
-// Org 1: courses C1 (Ana), C2 (Beto) and C3 (no teacher). Org 2: C9 (Nora).
+// Org 1: courses C1 (Ana, plan P1), C2 (Beto) and C3 (no teacher). Org 2: C9 (Nora).
 const courses = () => [
-  { id: 'C1', name: 'Matemáticas 7', organizationId: 'org-1', schoolId: 'SCH1', teacherId: 't-ana' },
-  { id: 'C2', name: 'Ciencias 8', organizationId: 'org-1', schoolId: 'SCH2', teacherId: 't-beto' },
-  { id: 'C3', name: 'Historia 9', organizationId: 'org-1', schoolId: 'SCH1', teacherId: null },
-  { id: 'C9', name: 'Matemáticas 7', organizationId: 'org-2', schoolId: 'SCH9', teacherId: 't-nora' },
+  { id: 'C1', name: 'Matemáticas 7', organizationId: 'org-1', schoolId: 'SCH1', teacherId: 't-ana', studyPlanId: 'P1' },
+  { id: 'C2', name: 'Ciencias 8', organizationId: 'org-1', schoolId: 'SCH2', teacherId: 't-beto', studyPlanId: 'P2' },
+  { id: 'C3', name: 'Historia 9', organizationId: 'org-1', schoolId: 'SCH1', teacherId: null, studyPlanId: 'P3' },
+  { id: 'C9', name: 'Matemáticas 7', organizationId: 'org-2', schoolId: 'SCH9', teacherId: 't-nora', studyPlanId: 'P9' },
+];
+const TIMEZONES: Record<string, string> = { SCH1: 'America/Panama', SCH2: 'America/New_York', SCH9: 'UTC' };
+// GA and GB are C1's groups, GX C2's; GZ is another organization's, even in C1's plan.
+const classGroups = () => [
+  { id: 'GB', name: '7° B', organizationId: 'org-1', studyPlanId: 'P1' },
+  { id: 'GA', name: '7° A', organizationId: 'org-1', studyPlanId: 'P1' },
+  { id: 'GX', name: '8° A', organizationId: 'org-1', studyPlanId: 'P2' },
+  { id: 'GZ', name: '7° Z', organizationId: 'org-2', studyPlanId: 'P1' },
 ];
 const teachers = [
   { id: 't-ana', userId: 'u-ana', organizationId: 'org-1' },
@@ -62,8 +79,19 @@ export const otherAdmin = session('u-admin9', 'ORG_ADMIN', 'org-2');
 function matches(row: any, where: Where = {}): boolean {
   return Object.entries(where).every(([key, expected]) => {
     if (key === 'OR') return (expected as Where[]).some((option) => matches(row, option));
+    if (key === 'AND') return (expected as Where[]).every((each) => matches(row, each));
     const value = row[key];
     if (expected === null || typeof expected !== 'object') return value === expected;
+    if ('some' in expected || 'none' in expected || 'every' in expected) {
+      const list = value as any[];
+      return (
+        (!expected.some || list.some((item) => matches(item, expected.some))) &&
+        (!expected.none || !list.some((item) => matches(item, expected.none))) &&
+        (!expected.every || list.every((item) => matches(item, expected.every)))
+      );
+    }
+    if ('lte' in expected) return value <= expected.lte && (!('gt' in expected) || value > expected.gt);
+    if ('gt' in expected) return value > expected.gt;
     if ('in' in expected) return expected.in.includes(value);
     if ('contains' in expected) return String(value).toLowerCase().includes(expected.contains.toLowerCase());
     return matches(value, expected);
@@ -87,6 +115,8 @@ export function quizStore() {
     quizzes: [] as FakeQuiz[],
     questions: [] as FakeQuestion[],
     options: [] as FakeOption[],
+    schedules: [] as FakeSchedule[],
+    classGroups: classGroups(),
   };
   let next = 0;
   /** Every write, as `model.method`. */
@@ -98,9 +128,17 @@ export function quizStore() {
     writes.push(name);
   };
 
+  const courseOf = (id: string) => {
+    const course = data.courses.find((c) => c.id === id);
+    return course && { ...course, school: { timezone: TIMEZONES[course.schoolId] } };
+  };
   const loaded = (quiz: FakeQuiz) => ({
     ...quiz,
-    course: data.courses.find((c) => c.id === quiz.courseId),
+    course: courseOf(quiz.courseId),
+    schedules: data.schedules
+      .filter((s) => s.quizId === quiz.id)
+      .map((s) => ({ ...s, classGroup: { name: data.classGroups.find((g) => g.id === s.classGroupId)?.name } })),
+    quizSubmissions: quiz.startedGroups.map((classGroupId) => ({ classGroupId })),
     questions: data.questions
       .filter((q) => q.quizId === quiz.id)
       .sort(byPosition)
@@ -142,12 +180,13 @@ export function quizStore() {
           return 0;
         });
         return copy(
-          sorted.slice(skip, skip + take).map(({ id, title, updatedAt, course, questions }) => ({
+          sorted.slice(skip, skip + take).map(({ id, title, updatedAt, course, questions, schedules }) => ({
             id,
             title,
             updatedAt,
             course: { id: course?.id, name: course?.name },
             questions: questions.map(({ points }) => ({ points })),
+            schedules: schedules.map(({ opensAt, closesAt }) => ({ opensAt, closesAt })),
           })),
         );
       },
@@ -164,6 +203,8 @@ export function quizStore() {
           teacherId: input.teacher?.connect.id ?? null,
           updatedAt: new Date(),
           submissions: 0,
+          startedGroups: [],
+          timeLimitMinutes: input.timeLimitMinutes ?? null,
         });
         for (const question of input.questions.create) addQuestion(id, question);
         return { id };
@@ -187,6 +228,29 @@ export function quizStore() {
         wrote('quiz.delete');
         removeQuestions(data.questions.filter((q) => q.quizId === where.id).map((q) => q.id));
         data.quizzes = data.quizzes.filter((q) => q.id !== where.id);
+        data.schedules = data.schedules.filter((s) => s.quizId !== where.id);
+      },
+    },
+    classGroup: {
+      findMany: async ({ where }: { where: Where }) =>
+        copy(
+          data.classGroups
+            .filter((g) => matches(g, where))
+            .sort((a, b) => a.name.localeCompare(b.name))
+            .map(({ id, name }) => ({ id, name })),
+        ),
+      count: async ({ where }: { where: Where }) => data.classGroups.filter((g) => matches(g, where)).length,
+    },
+    quizSchedule: {
+      upsert: async ({ where, create, update }: any) => {
+        wrote('quizSchedule.upsert');
+        const found = data.schedules.find((s) => matches(s, where.quizId_classGroupId));
+        if (found) Object.assign(found, update);
+        else data.schedules.push({ ...create });
+      },
+      deleteMany: async ({ where }: any) => {
+        wrote('quizSchedule.deleteMany');
+        data.schedules = data.schedules.filter((s) => !matches(s, where));
       },
     },
     quizQuestion: {
@@ -245,8 +309,13 @@ export function quizStore() {
         teacherId: course?.teacherId ?? null,
         updatedAt: new Date('2026-12-01T12:00:00Z'),
         submissions: 0,
+        startedGroups: [],
+        timeLimitMinutes: null,
         ...quiz,
       });
+    },
+    seedSchedule(schedule: FakeSchedule) {
+      data.schedules.push(schedule);
     },
     seedQuestion(question: FakeQuestion, options: Omit<FakeOption, 'questionId'>[] = []) {
       data.questions.push(question);

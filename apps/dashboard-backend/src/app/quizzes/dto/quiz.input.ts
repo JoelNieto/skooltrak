@@ -7,15 +7,20 @@ import {
   IsArray,
   IsBoolean,
   IsIn,
+  IsInt,
   IsNotEmpty,
   IsObject,
   IsOptional,
   IsString,
   Length,
+  Max,
   MaxLength,
+  Min,
   ValidateBy,
   ValidateIf,
   ValidateNested,
+  ArrayMinSize,
+  ArrayUnique,
 } from 'class-validator';
 
 /** Plain text as it is stored: without outer spaces, nor the character the database can't hold. */
@@ -24,6 +29,23 @@ const plainText = ({ value }: { value: unknown }) =>
 
 /** Left out, not sent as null. */
 const Sent = () => ValidateIf((_, value) => value !== undefined);
+
+const TimeLimit = () => {
+  const message = validationMessage('validation.quizTimeLimit', { max: QUIZ_LIMITS.maxTimeLimit });
+  return (target: object, property: string) => {
+    ApiPropertyOptional({
+      type: 'integer',
+      nullable: true,
+      minimum: QUIZ_LIMITS.minTimeLimit,
+      maximum: QUIZ_LIMITS.maxTimeLimit,
+      description: 'Minutes to answer; null for no limit',
+    })(target, property);
+    IsOptional()(target, property);
+    IsInt(message)(target, property);
+    Min(QUIZ_LIMITS.minTimeLimit, message)(target, property);
+    Max(QUIZ_LIMITS.maxTimeLimit, message)(target, property);
+  };
+};
 
 const TitleLength = () =>
   Length(1, QUIZ_LIMITS.titleLength, validationMessage('validation.quizTitle', { max: QUIZ_LIMITS.titleLength }));
@@ -92,6 +114,9 @@ class QuizContentInput {
   @IsString()
   details?: string;
 
+  @TimeLimit()
+  timeLimitMinutes?: number | null;
+
   @ApiPropertyOptional({ type: () => [QuizQuestionInput], description: 'The whole list, in order' })
   @Sent()
   @IsArray()
@@ -134,3 +159,24 @@ export class UpdateQuizInput extends QuizContentInput {
 
 /** Where a copy goes and what it is called; the rest comes from the quiz copied. */
 export class CopyQuizInput extends PickType(CreateQuizInput, ['title', 'courseId']) {}
+
+const Groups = () => validationMessage('validation.quizGroups', { max: QUIZ_LIMITS.scheduleGroups });
+
+/** One opening and closing time for several groups, on the school's clock. */
+export class ScheduleQuizInput {
+  @ApiProperty({ type: [String], minItems: 1, maxItems: QUIZ_LIMITS.scheduleGroups, uniqueItems: true })
+  @IsArray(Groups())
+  @ArrayMinSize(1, Groups())
+  @ArrayMaxSize(QUIZ_LIMITS.scheduleGroups, Groups())
+  @ArrayUnique(Groups())
+  @IsString({ each: true, ...Groups() })
+  classGroupIds: string[];
+
+  @ApiProperty({ example: '2027-01-12T08:00', description: 'School-local, `YYYY-MM-DDTHH:mm`' })
+  @IsString()
+  opensAt: string;
+
+  @ApiProperty({ example: '2027-01-12T09:00', description: 'School-local, `YYYY-MM-DDTHH:mm`' })
+  @IsString()
+  closesAt: string;
+}

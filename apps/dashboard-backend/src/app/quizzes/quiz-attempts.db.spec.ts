@@ -868,6 +868,10 @@ describeDb('quiz attempts against Postgres', () => {
       expect((await answerOf(written)).points).toBe(1);
       const [, keyRefused] = await behindTheQuiz(publish, () => correct([option(single, 1)]));
       expect(keyRefused.error?.message).toContain('Escribe el motivo');
+      // Nobody answered the multiple choice, so no score moves and no reason is asked for.
+      const still = await grading.previewKey(staff, quiz, many, { correctOptionIds: [option(many, 2)] });
+      expect(still).toMatchObject({ changed: 0, reasonRequired: false });
+      await expect(correct([option(many, 2)], undefined, many)).resolves.toEqual(still);
 
       // Taking them back first: no reason needed.
       const [, saved] = await behindTheQuiz(unpublish, await grade(written, 2));

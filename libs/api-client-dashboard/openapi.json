@@ -19391,7 +19391,7 @@
           "answerId": {
             "type": "string",
             "nullable": true,
-            "description": "What `PATCH /quiz-answers/:id` takes; null without an answer"
+            "description": "What `PATCH /quiz-answers/:id` takes; null when the question wasn’t answered"
           },
           "version": {
             "type": "string",
@@ -20384,6 +20384,10 @@
           "id": {
             "type": "string"
           },
+          "number": {
+            "type": "integer",
+            "description": "The question’s place in the quiz, from 1"
+          },
           "text": {
             "type": "string",
             "description": "The question, as text with format"
@@ -20409,6 +20413,7 @@
         },
         "required": [
           "id",
+          "number",
           "text",
           "points",
           "answerText",

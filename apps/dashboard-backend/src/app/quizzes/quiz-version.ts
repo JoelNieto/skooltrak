@@ -9,3 +9,7 @@ export const answerVersion = (points: number | null, comment: string | null) =>
     .update(JSON.stringify([points, comment]))
     .digest('hex')
     .slice(0, 16);
+
+/** Whether there is an answer to grade: a written one that isn't blank, or a closed one with an option chosen. */
+export const wasAnswered = (type: string | undefined, answer: { text: string | null; options: unknown[] }) =>
+  type === 'TEXT' ? !!answer.text?.trim() : answer.options.length > 0;

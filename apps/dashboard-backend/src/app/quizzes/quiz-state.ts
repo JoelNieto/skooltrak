@@ -42,12 +42,6 @@ export const studentSeesScore = (
   schedule: { resultsPublishedAt?: Date | null },
 ) => submittedAt !== null && scoresAreOut(hasWritten, schedule);
 
-/** The attempts that `studentSeesScore` is true of, as a filter. */
-export const scoreSeenWhere = (hasWritten: boolean): Prisma.QuizAttemptWhereInput => ({
-  submittedAt: { not: null },
-  ...(hasWritten && { schedule: { resultsPublishedAt: { not: null } } }),
-});
-
 export function scheduleState(schedule: ScheduleResults, hasWritten: boolean, now: Date): QuizScheduleState {
   const state = timeState(schedule, now);
   return state === 'CLOSED' && resultsArePublished(schedule, hasWritten, now) ? 'PUBLISHED' : state;

@@ -317,6 +317,34 @@ describe('grading written answers and the answer key (ACA-004-S06)', () => {
     });
   });
 
+  describe('a question without an answer (BR .10)', () => {
+    const UNANSWERED = refused(409, 'El estudiante no respondió esta pregunta');
+
+    it('has nothing to grade, for a blank written answer or a closed one with no option chosen', async () => {
+      seed();
+      const attemptId = await handIn({ why: { text: 'porque sí' } });
+      // Saving an emptied answer removes its row; a row that is there all the same counts as none.
+      store
+        .rows()
+        .answers.push(
+          { id: 'blank', attemptId, questionId: 'how', text: '   ', optionIds: [], points: 0 },
+          { id: 'none-chosen', attemptId, questionId: 'one', text: null, optionIds: [], points: 0 },
+        );
+      const writes = store.writes.length;
+      for (const id of ['blank', 'none-chosen']) {
+        await expect(grading.grade(ana, id, { points: 1, version: 'x' })).rejects.toMatchObject(UNANSWERED);
+      }
+      expect(store.writes).toHaveLength(writes);
+      const { questions } = await results.attempt(ana, 'quiz', attemptId);
+      expect(questions.map((q) => [q.id, q.answerId, q.version])).toEqual([
+        ['one', null, null],
+        ['many', null, null],
+        ['why', expect.any(String), expect.any(String)],
+        ['how', null, null],
+      ]);
+    });
+  });
+
   describe('the answer key (FR-ACA-004.16, BR .12)', () => {
     const effect = (correctOptionIds: string[], question = 'one', user = ana) =>
       grading.previewKey(user, 'quiz', question, { correctOptionIds });
@@ -375,7 +403,7 @@ describe('grading written answers and the answer key (ACA-004-S06)', () => {
     it('writes nothing when nothing changes', async () => {
       await two();
       const writes = store.writes.length;
-      expect(await correct(['one-0'])).toEqual({ changed: 0, up: 0, down: 0, keptByHand: 0, reasonRequired: true });
+      expect(await correct(['one-0'])).toEqual({ changed: 0, up: 0, down: 0, keptByHand: 0, reasonRequired: false });
       expect(store.writes).toHaveLength(writes);
     });
 
@@ -399,6 +427,31 @@ describe('grading written answers and the answer key (ACA-004-S06)', () => {
       await results.publish(ana, 'quiz', 'GB');
       expect(await effect(['one-1'])).toMatchObject({ reasonRequired: true });
       await expect(correct(['one-1'])).rejects.toMatchObject(REASON);
+    });
+
+    it('asks for no reason when nobody’s points change, though scores are seen', async () => {
+      seed({ written: false });
+      await handIn({ many: { optionIds: ['many-1'] } });
+      const none = { changed: 0, up: 0, down: 0, keptByHand: 0, reasonRequired: false };
+      expect(await effect(['many-0'], 'many')).toEqual(none);
+      expect(await correct(['many-0'], {}, 'many')).toEqual(none);
+      expect(
+        store
+          .rows()
+          .options.filter((o) => o.questionId === 'many' && o.isCorrect)
+          .map((o) => o.id),
+      ).toEqual(['many-0']);
+      expect(revisions()).toEqual([]);
+    });
+
+    it('asks for none when the points that change are all of students who can’t see their score', async () => {
+      await two(true);
+      closed();
+      await results.publish(ana, 'quiz', 'GB');
+      // Sara, of the group still to be published, chose the only option whose points change.
+      await grade('one', 1, { reason: 'Media respuesta' }, ana, 's-beto');
+      expect(await effect(['one-1'])).toMatchObject({ changed: 1, keptByHand: 1, reasonRequired: false });
+      await expect(correct(['one-1'])).resolves.toMatchObject({ changed: 1, reasonRequired: false });
     });
 
     it('takes a multiple choice with several, and the unanswered stay at 0', async () => {
@@ -482,8 +535,8 @@ describe('grading written answers and the answer key (ACA-004-S06)', () => {
       const shown = await read();
       expect(shown).not.toHaveProperty('review');
       expect(shown.written).toEqual([
-        { id: 'why', text: '<p>why</p>', points: 2, answerText: 'porque sí', earned: 1.5, comment: 'Casi' },
-        { id: 'how', text: '<p>how</p>', points: 2, answerText: null, earned: 0, comment: null },
+        { id: 'why', number: 3, text: '<p>why</p>', points: 2, answerText: 'porque sí', earned: 1.5, comment: 'Casi' },
+        { id: 'how', number: 4, text: '<p>how</p>', points: 2, answerText: null, earned: 0, comment: null },
       ]);
       expect(JSON.stringify(shown)).not.toMatch(/isCorrect|<p>one/);
       expect(JSON.stringify(store.selects)).not.toContain('isCorrect');

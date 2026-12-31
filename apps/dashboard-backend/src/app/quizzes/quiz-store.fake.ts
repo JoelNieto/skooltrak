@@ -333,14 +333,21 @@ export function quizStore() {
     }
     if (sql.includes('AS "keptByHand"')) {
       const questionId = values[values.length - 1];
-      const correct = values.slice(0, -1) as string[];
+      const [hasWritten, ...correct] = values.slice(0, -1) as [boolean, ...string[]];
       const worth = Number(data.questions.find((q) => q.id === questionId)?.points);
-      const effect = { up: 0, down: 0, keptByHand: 0 };
+      const effect = { up: 0, down: 0, keptByHand: 0, seen: 0 };
       for (const answer of graded(questionId)) {
         const points = exactly(answer, correct) ? worth : 0;
-        if (answer.gradedAt) effect.keptByHand++;
-        else if (points > (answer.points as number)) effect.up++;
+        if (answer.gradedAt) {
+          effect.keptByHand++;
+          continue;
+        }
+        if (points > (answer.points as number)) effect.up++;
         else if (points < (answer.points as number)) effect.down++;
+        else continue;
+        const attempt = data.attempts.find((a) => a.id === answer.attemptId);
+        const schedule = data.schedules.find((s) => scheduleId(s) === attempt?.scheduleId);
+        if (attempt?.submittedAt && (!hasWritten || schedule?.resultsPublishedAt)) effect.seen++;
       }
       return [effect];
     }

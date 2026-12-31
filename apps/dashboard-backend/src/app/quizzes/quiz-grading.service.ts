@@ -29,8 +29,8 @@ import {
   StaffQuiz,
   studentsOf,
 } from './quiz-results.service';
-import { scoresAreOut, scoreSeenWhere, studentSeesScore } from './quiz-state';
-import { answerVersion } from './quiz-version';
+import { scoresAreOut, studentSeesScore } from './quiz-state';
+import { answerVersion, wasAnswered } from './quiz-version';
 
 const TRANSACTION = { maxWait: 10_000, timeout: 30_000 };
 
@@ -156,6 +156,8 @@ export class QuizGradingService {
             gradedBy: { select: { firstName: true, lastName: true } },
             questionId: true,
             attemptId: true,
+            text: true,
+            options: { select: { id: true } },
             attempt: { select: { submittedAt: true, gradedAt: true, score: true } },
           },
         });
@@ -171,6 +173,10 @@ export class QuizGradingService {
       }
 
       const question = quiz.questions.find((q) => q.id === questionId);
+      // Nothing was answered: it stays at 0, and there is nothing to grade (BR .10).
+      if (!wasAnswered(question?.type, answer)) {
+        throw new ConflictException(apiError('work.quizAnswerUnanswered'));
+      }
       const max = Number(question?.points ?? 0);
       const { points } = input;
       if (!isQuizAnswerPoints(points, max)) {
@@ -316,9 +322,7 @@ export class QuizGradingService {
     questionId: string,
     correct: string[],
   ): Promise<QuizKeyEffect> {
-    const { up, down, keptByHand } = await keyEffect(db, questionId, correct);
-    const written = hasWrittenQuestion(quiz.questions);
-    const seen = await db.quizAttempt.count({ where: { quizId: quiz.id, ...scoreSeenWhere(written) } });
+    const { up, down, keptByHand, seen } = await keyEffect(db, questionId, correct, hasWrittenQuestion(quiz.questions));
     return { changed: up + down, up, down, keptByHand, reasonRequired: seen > 0 };
   }
 

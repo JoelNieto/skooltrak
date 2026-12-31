@@ -357,6 +357,15 @@ export const DASHBOARD_ROUTES: Route[] = [
         data: translatedTitle('nav.quizzes'),
         ...withTexts(quizzesTexts),
       },
+      {
+        // ACA-004 FR .14: the written answers of a group, one at a time.
+        path: 'quizzes/:id/grade',
+        canActivate: [permissionGuard('MANAGE_QUIZZES')],
+        canDeactivate: [quizEditorLeaveGuard],
+        loadComponent: () => import('./quizzes/quiz-grade'),
+        data: translatedTitle('nav.quizzes'),
+        ...withTexts(quizzesTexts),
+      },
       { path: 'quizzes/:id/edit', redirectTo: 'quizzes/:id' },
       {
         path: 'files',

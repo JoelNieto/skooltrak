@@ -316,9 +316,9 @@ export class StudentQuizzesService {
   private async written(quizId: string, attemptId: string): Promise<StudentQuizWrittenAnswer[]> {
     const [questions, answers] = await Promise.all([
       this.prisma.quizQuestion.findMany({
-        where: { quizId, type: 'TEXT' },
+        where: { quizId },
         orderBy: IN_ORDER,
-        select: { id: true, question: true, points: true },
+        select: { id: true, type: true, question: true, points: true },
       }),
       this.prisma.quizAnswer.findMany({
         where: { attemptId },
@@ -326,16 +326,21 @@ export class StudentQuizzesService {
       }),
     ]);
     const given = new Map(answers.map((a) => [a.questionId, a]));
-    return questions.map((q) => {
+    // Numbered among all the questions, as the student saw them.
+    return questions.flatMap((q, index) => {
+      if (q.type !== 'TEXT') return [];
       const answer = given.get(q.id);
-      return {
-        id: q.id,
-        text: cleanRichText(q.question),
-        points: Number(q.points ?? 0),
-        answerText: answer?.text ?? null,
-        earned: Number(answer?.points ?? 0),
-        comment: answer?.comment ?? null,
-      };
+      return [
+        {
+          id: q.id,
+          number: index + 1,
+          text: cleanRichText(q.question),
+          points: Number(q.points ?? 0),
+          answerText: answer?.text ?? null,
+          earned: Number(answer?.points ?? 0),
+          comment: answer?.comment ?? null,
+        },
+      ];
     });
   }
 

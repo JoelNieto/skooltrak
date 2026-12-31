@@ -8,6 +8,8 @@
 
 export interface StudentQuizWrittenAnswer {
   id: string;
+  /** The question’s place in the quiz, from 1 */
+  number: number;
   /** The question, as text with format */
   text: string;
   /** What the question is worth */

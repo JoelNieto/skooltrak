@@ -20,7 +20,7 @@ import { QuizAttemptDetail, QuizResults, QuizResultsStudent } from './entities/q
 import { handInExpired } from './quiz-attempts.sql';
 import { gradeAttempt, settle } from './quiz-grading';
 import { resultsArePublished, scheduleState, studentSeesScore } from './quiz-state';
-import { answerVersion } from './quiz-version';
+import { answerVersion, wasAnswered } from './quiz-version';
 
 export const IN_ORDER = [{ position: 'asc' as const }, { id: 'asc' as const }];
 
@@ -299,6 +299,7 @@ export class QuizResultsService {
       reasonRequired: studentSeesScore(hasWrittenQuestion(quiz.questions), attempt, schedule),
       questions: questions.map((q, index) => {
         const answer = given.get(q.id);
+        const gradable = answer && wasAnswered(q.type, answer) ? answer : null;
         const chosen = new Set(answer?.options.map((o) => o.id));
         return {
           id: q.id,
@@ -311,8 +312,8 @@ export class QuizResultsService {
           optionIds: q.options.map((o) => o.id).filter((option) => chosen.has(option)),
           answerText: answer?.text ?? null,
           options: q.options,
-          answerId: answer?.id ?? null,
-          version: answer ? answerVersion(numberOrNull(answer.points), answer.comment) : null,
+          answerId: gradable?.id ?? null,
+          version: gradable ? answerVersion(numberOrNull(gradable.points), gradable.comment) : null,
           comment: answer?.comment ?? null,
           gradedByHand: !!answer?.gradedAt,
           gradedAt: answer?.gradedAt ?? null,

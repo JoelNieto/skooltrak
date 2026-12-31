@@ -158,7 +158,7 @@ const PROGRESS_LOOK: Record<QuizStudentProgress, { tone: BadgeTone; icon: UiIcon
               }
               <button
                 uiButton
-                variant="primary"
+                [variant]="data.totals.leftToGrade ? 'secondary' : 'primary'"
                 type="button"
                 class="min-h-11"
                 [loading]="busy()"
@@ -168,6 +168,29 @@ const PROGRESS_LOOK: Record<QuizStudentProgress, { tone: BadgeTone; icon: UiIcon
               >
                 {{ t('publish.action') }}
               </button>
+            }
+            <!-- While answers wait, grading them is the main action. -->
+            @if (data.totals.leftToGrade) {
+              <a
+                uiButton
+                variant="primary"
+                class="min-h-11"
+                data-testid="results-grade"
+                [routerLink]="['/quizzes', quiz()!.id, 'grade']"
+                [queryParams]="{ group: selected() }"
+              >
+                <ui-icon name="pencil" class="text-sm" /> {{ t('grade.action') }}
+              </a>
+            } @else if (answeredWritten()) {
+              <a
+                uiButton
+                class="min-h-11"
+                data-testid="results-grade"
+                [routerLink]="['/quizzes', quiz()!.id, 'grade']"
+                [queryParams]="{ group: selected() }"
+              >
+                {{ t('grade.review') }}
+              </a>
             }
           </div>
         </section>
@@ -348,6 +371,11 @@ export class QuizResultsTab {
     const zone = this.quiz()?.timezone;
     return !!zone && differsFromReader(zone);
   });
+
+  /** Some student handed in a written question with a row: there is something to read again. */
+  protected readonly answeredWritten = computed(
+    () => !!this.shown()?.questions.some((q) => q.type === 'TEXT' && q.answered),
+  );
 
   protected readonly figures = computed(() => {
     const data = this.shown();

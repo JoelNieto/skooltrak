@@ -524,6 +524,47 @@ describe('Taking a quiz @FR-ACA-004.9 @FR-ACA-004.10 @FR-ACA-004.11 @FR-ACA-004.
       expect(text()).not.toContain('Tu docente verá tus respuestas.');
     });
 
+    const written = [
+      {
+        id: 'p2',
+        number: 4,
+        text: '<p>Segunda</p>',
+        points: 2,
+        answerText: 'Porque sí',
+        earned: 1.5,
+        comment: 'Te faltó un paso',
+      },
+    ];
+
+    it('shows the teacher’s comment under the answer in the review @FR-ACA-004.14', async () => {
+      const commented = review.map((question, i) => ({ ...question, comment: i ? 'Repasa esto' : null }));
+      await open(done({ status: 'SCORED', score: 1, answers: 'SHOWN' }, { review: commented }));
+      shows('Comentario de tu docente', 'Repasa esto');
+      expect(element().querySelectorAll('[data-testid="graded-comment"]')).toHaveLength(1);
+    });
+
+    it('gives the written answers back when the right ones are off @FR-ACA-004.14', async () => {
+      await open(done({ status: 'SCORED', score: 1, answers: 'NEVER' }, { written }));
+      shows(
+        'Tus respuestas escritas',
+        'Pregunta 4',
+        'Segunda',
+        'Porque sí',
+        'Puntos: 1.5 / 2',
+        'Comentario de tu docente',
+        'Te faltó un paso',
+      );
+      expect(text()).not.toContain('Tu docente verá tus respuestas.');
+      expect(text()).not.toContain('Respuesta correcta');
+    });
+
+    it('gives them back in English', async () => {
+      await speakEnglish();
+      await open(done({ status: 'SCORED', score: 1, answers: 'NEVER' }, { written }));
+      shows('Your written answers', 'Your teacher’s comment', 'Your answer', 'Points: 1.5 / 2');
+      expect(text()).not.toMatch(RAW_KEY);
+    });
+
     it('reads in English', async () => {
       await speakEnglish();
       await open(done({ status: 'SCORED', score: 1, answers: 'SHOWN' }, { review }));

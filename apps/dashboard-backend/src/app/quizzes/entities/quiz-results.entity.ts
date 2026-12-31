@@ -225,7 +225,7 @@ export class QuizAttemptQuestion {
   @ApiProperty({ type: () => [QuizOptionView] })
   options: QuizOptionView[];
 
-  @ApiProperty({ type: String, nullable: true, description: 'What `PATCH /quiz-answers/:id` takes; null without an answer' })
+  @ApiProperty({ type: String, nullable: true, description: 'What `PATCH /quiz-answers/:id` takes; null when the question wasn’t answered' })
   answerId: string | null;
 
   @ApiProperty({ type: String, nullable: true, description: 'To send back when grading it' })

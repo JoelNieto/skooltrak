@@ -17,6 +17,8 @@ export interface GradedQuestion {
   earned: number | null;
   optionIds: readonly string[];
   answerText: string | null;
+  /** The teacher's comment. */
+  comment?: string | null;
   options: readonly { id: string; text: string; isCorrect: boolean }[];
 }
 
@@ -89,6 +91,13 @@ const LOOK: Record<Verdict, { icon: UiIconName; class: string }> = {
         }
       </ul>
     }
+    @if (question().comment; as comment) {
+      <div class="flex flex-col gap-1" data-testid="graded-comment">
+        <p class="text-sm font-semibold">{{ t(own() ? 'graded.teacherComment' : 'graded.studentComment') }}</p>
+        <p class="whitespace-pre-wrap [overflow-wrap:anywhere]">{{ comment }}</p>
+      </div>
+    }
+    <ng-content />
   `,
 })
 export class QuizGradedQuestion {

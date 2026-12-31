@@ -204,6 +204,15 @@ export function markCorrect(question: QuestionDraft, key: string, checked: boole
   };
 }
 
+/** The draft with the answer key of a saved question as the server now has it (FR .16). */
+export function withKey(quiz: QuizDraftState, questionId: string, correct: ReadonlySet<string>): QuizDraftState {
+  const mark = (option: OptionDraft) => ({ ...option, isCorrect: correct.has(option.id) });
+  return {
+    ...quiz,
+    questions: quiz.questions.map((q) => (q.id === questionId ? { ...q, options: q.options.map(mark) } : q)),
+  };
+}
+
 /** Whether deleting it would lose something the teacher wrote. */
 export function hasContent(question: QuestionDraft): boolean {
   const written = [...question.options, ...question.stash.choice].some(

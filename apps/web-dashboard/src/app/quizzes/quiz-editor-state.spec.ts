@@ -24,6 +24,7 @@ import {
   toPayload,
   totalPoints,
   updateQuestion,
+  withKey,
 } from './quiz-editor-state';
 
 const texts = (q: QuestionDraft) => q.options.map((o) => o.option);
@@ -278,5 +279,22 @@ describe('what a student reads @FR-ACA-004.4', () => {
   it('cuts the title of a copy at 200, never in the middle of a character', () => {
     expect(cutTitle('a'.repeat(210))).toHaveLength(200);
     expect(cutTitle(`${'a'.repeat(199)}\u{1F600}`)).toBe('a'.repeat(199));
+  });
+});
+
+describe('a corrected answer key @FR-ACA-004.16', () => {
+  it('moves only the marks of its question', () => {
+    const draft = blankQuiz();
+    const question = draft.questions[0];
+    const [a, b] = question.options;
+    const saved = {
+      ...draft,
+      title: 'Escrito',
+      questions: [{ ...question, id: 'p1', options: [{ ...a, id: 'a', isCorrect: true }, { ...b, id: 'b' }] }],
+    };
+    const changed = withKey(saved, 'p1', new Set(['b']));
+    expect(changed.questions[0].options.map((o) => o.isCorrect)).toEqual([false, true]);
+    expect([changed.title, changed.questions[0].options.map((o) => o.key)]).toEqual(['Escrito', [a.key, b.key]]);
+    expect(withKey(saved, 'other', new Set(['b']))).toEqual(saved);
   });
 });

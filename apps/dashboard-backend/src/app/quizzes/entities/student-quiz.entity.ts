@@ -181,6 +181,9 @@ export class StudentQuizWrittenAnswer {
   @ApiProperty()
   id: string;
 
+  @ApiProperty({ type: 'integer', description: 'The question’s place in the quiz, from 1' })
+  number: number;
+
   @ApiProperty({ description: 'The question, as text with format' })
   text: string;
 

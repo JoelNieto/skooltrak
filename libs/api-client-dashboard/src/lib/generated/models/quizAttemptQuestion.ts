@@ -31,7 +31,7 @@ export interface QuizAttemptQuestion {
   answerText: string | null;
   options: QuizOptionView[];
   /**
-     * What `PATCH /quiz-answers/:id` takes; null without an answer
+     * What `PATCH /quiz-answers/:id` takes; null when the question wasn’t answered
      * @nullable
      */
   answerId: string | null;

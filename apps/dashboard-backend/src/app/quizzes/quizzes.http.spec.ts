@@ -413,6 +413,19 @@ describe('/v1/quizzes over HTTP (ACA-004-S01)', () => {
       );
     });
 
+    it('refuses to grade what wasn’t answered, in both languages', async () => {
+      store.rows().answers.push({ id: 'blank', attemptId: 'ga', questionId: 'gt', text: ' ', optionIds: [], points: 0 });
+      const body = { points: 1, version: 'x' };
+      expect(await patch('blank', body)).toMatchObject({
+        status: 409,
+        body: { message: 'El estudiante no respondió esta pregunta' },
+      });
+      expect((await patch('blank', body, { language: 'en' })).body.message).toBe(
+        'The student didn’t answer this question',
+      );
+      store.rows().answers.pop();
+    });
+
     it('lists, grades and corrects the key', async () => {
       const listed = await toGrade();
       expect(listed).toMatchObject({ status: 200, body: { leftToGrade: 1, answers: [{ id: 'written' }] } });

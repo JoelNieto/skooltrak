@@ -132,6 +132,10 @@ export const WORK_ERRORS = {
     es: 'Esta respuesta cambió mientras la calificabas; revisa los puntos antes de guardar',
     en: 'This answer changed while you were grading it. Check the points before saving',
   },
+  quizAnswerUnanswered: {
+    es: 'El estudiante no respondió esta pregunta',
+    en: 'The student didn’t answer this question',
+  },
   quizReasonRequired: {
     es: 'Escribe el motivo del cambio, entre {{ min }} y {{ max }} caracteres',
     en: 'Give the reason for the change, between {{ min }} and {{ max }} characters',

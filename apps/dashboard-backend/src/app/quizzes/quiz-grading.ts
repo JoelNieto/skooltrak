@@ -72,6 +72,8 @@ export interface KeyEffect {
   up: number;
   down: number;
   keptByHand: number;
+  /** Of the answers that change, those whose student can see the score. */
+  seen: number;
 }
 
 /** What grading a closed question again with these correct options would do to the graded attempts. */
@@ -79,14 +81,19 @@ export async function keyEffect(
   db: Pick<Prisma.TransactionClient, '$queryRaw'>,
   questionId: string,
   correctOptionIds: string[],
+  hasWritten: boolean,
 ): Promise<KeyEffect> {
   const key = Prisma.sql`(o."id" IN (${Prisma.join(correctOptionIds)}))`;
   const [effect] = await db.$queryRaw<KeyEffect[]>`SELECT
       (COUNT(*) FILTER (WHERE a."gradedAt" IS NULL AND k."points" > a."points"))::int AS "up",
       (COUNT(*) FILTER (WHERE a."gradedAt" IS NULL AND k."points" < a."points"))::int AS "down",
-      (COUNT(*) FILTER (WHERE a."gradedAt" IS NOT NULL))::int AS "keptByHand"
+      (COUNT(*) FILTER (WHERE a."gradedAt" IS NOT NULL))::int AS "keptByHand",
+      (COUNT(*) FILTER (WHERE a."gradedAt" IS NULL AND k."points" <> a."points"
+        AND t."submittedAt" IS NOT NULL
+        AND (NOT ${hasWritten}::boolean OR s."resultsPublishedAt" IS NOT NULL)))::int AS "seen"
     FROM "quiz_answers" a
     JOIN "quiz_attempts" t ON t."id" = a."attemptId" AND t."gradedAt" IS NOT NULL
+    JOIN "quiz_schedules" s ON s."id" = t."scheduleId"
     JOIN "quiz_questions" q ON q."id" = a."questionId"
     CROSS JOIN LATERAL (SELECT CASE WHEN ${exactly(key)} THEN COALESCE(q."points", 0) ELSE 0 END AS "points") k
     WHERE a."questionId" = ${questionId}`;

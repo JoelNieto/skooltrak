@@ -1,6 +1,9 @@
-import { afterRenderEffect, Component, inject, signal } from '@angular/core';
+import { afterRenderEffect, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { BrandLogo, Button, Card, CardBody, Icon, UiIconName } from '#/ui';
+import { LanguageSwitch } from '../auth/language-switch';
+import { I18n } from '../core/i18n/i18n';
+import { ONBOARDING_TEXTS } from './i18n/onboarding.texts';
 
 interface RoleOption {
   id: string;
@@ -12,11 +15,12 @@ interface RoleOption {
 
 @Component({
   selector: 'app-select-role',
-  imports: [Card, CardBody, Button, BrandLogo, Icon],
+  imports: [LanguageSwitch, Card, CardBody, Button, BrandLogo, Icon],
   template: `
     <div class="min-h-screen flex flex-col bg-surface-0">
-      <header class="p-4 md:p-6 flex items-center justify-between">
+      <header class="p-4 md:p-6 flex items-center justify-between gap-2">
         <ui-brand-logo class="h-8 md:h-10" />
+        <app-language-switch account />
       </header>
 
       <main class="flex-1 flex flex-col items-center justify-center p-6">
@@ -28,14 +32,14 @@ interface RoleOption {
           </div>
 
           <div class="space-y-2">
-            <h1 class="text-2xl md:text-3xl font-bold text-ink-strong">¿Cuál es tu rol?</h1>
+            <h1 class="text-2xl md:text-3xl font-bold text-ink-strong">{{ t('selectRole.heading') }}</h1>
             <p class="text-ink-muted">
-              Selecciona tu rol en <strong>{{ schoolName() }}</strong>
+              {{ t('selectRole.prompt') }} <strong>{{ schoolName() }}</strong>
             </p>
           </div>
 
           <div class="grid md:grid-cols-2 gap-4">
-            @for (role of roles; track role.id) {
+            @for (role of roles(); track role.id) {
               <button uiCard class="text-left w-full" (click)="selectRole(role.id)">
                 <div uiCardBody class="items-center text-center space-y-3">
                   <div
@@ -53,7 +57,7 @@ interface RoleOption {
 
           <button uiButton variant="ghost" size="sm" (click)="goBack()">
             <ui-icon name="arrow-left" class="text-lg" />
-            Cambiar escuela
+            {{ t('selectRole.changeSchool') }}
           </button>
         </div>
       </main>
@@ -78,40 +82,41 @@ interface RoleOption {
 export default class SelectRole {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  protected readonly t = inject(I18n).area(ONBOARDING_TEXTS);
 
   public schoolId = signal('');
   public schoolName = signal('');
 
-  public roles: RoleOption[] = [
+  public readonly roles = computed((): RoleOption[] => [
     {
       id: 'ORG_ADMIN',
-      label: 'Administrador',
-      description: 'Gestionar la escuela, docentes y estudiantes',
+      label: this.t('role.orgAdmin'),
+      description: this.t('selectRole.orgAdminText'),
       icon: 'shield-user',
       color: '#ef4444',
     },
     {
       id: 'TEACHER',
-      label: 'Docente',
-      description: 'Dar clases, calificar y gestionar cursos',
+      label: this.t('role.teacher'),
+      description: this.t('selectRole.teacherText'),
       icon: 'school',
       color: '#3b82f6',
     },
     {
       id: 'STUDENT',
-      label: 'Estudiante',
-      description: 'Acceder a cursos, tareas y calificaciones',
+      label: this.t('role.student'),
+      description: this.t('selectRole.studentText'),
       icon: 'user',
       color: '#22c55e',
     },
     {
       id: 'PARENT',
-      label: 'Padre / Tutor',
-      description: 'Ver el progreso académico de tus hijos',
+      label: this.t('role.parent'),
+      description: this.t('selectRole.parentText'),
       icon: 'users-round',
       color: '#f59e0b',
     },
-  ];
+  ]);
 
   constructor() {
     afterRenderEffect(() => {

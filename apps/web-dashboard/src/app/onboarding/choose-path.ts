@@ -1,14 +1,18 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Badge, BrandLogo, Card, CardBody, CardTitle, Icon } from '#/ui';
+import { LanguageSwitch } from '../auth/language-switch';
+import { I18n } from '../core/i18n/i18n';
+import { ONBOARDING_TEXTS } from './i18n/onboarding.texts';
 
 @Component({
   selector: 'app-choose-path',
-  imports: [Badge, Card, CardBody, CardTitle, BrandLogo, RouterLink, Icon],
+  imports: [LanguageSwitch, Badge, Card, CardBody, CardTitle, BrandLogo, RouterLink, Icon],
   template: `
     <div class="min-h-screen flex flex-col bg-surface-0">
-      <header class="p-4 md:p-6 flex items-center justify-between">
+      <header class="p-4 md:p-6 flex items-center justify-between gap-2">
         <ui-brand-logo class="h-8 md:h-10" />
+        <app-language-switch account />
       </header>
 
       <main class="flex-1 flex flex-col items-center justify-center p-6">
@@ -20,8 +24,8 @@ import { Badge, BrandLogo, Card, CardBody, CardTitle, Icon } from '#/ui';
           </div>
 
           <div class="space-y-2">
-            <h1 class="text-2xl md:text-3xl font-bold text-ink-strong">¿Qué deseas hacer?</h1>
-            <p class="text-ink-muted">Elige cómo deseas usar Skooltrak</p>
+            <h1 class="text-2xl md:text-3xl font-bold text-ink-strong">{{ t('choosePath.heading') }}</h1>
+            <p class="text-ink-muted">{{ t('choosePath.subtitle') }}</p>
           </div>
 
           <div class="grid md:grid-cols-2 gap-6">
@@ -31,11 +35,11 @@ import { Badge, BrandLogo, Card, CardBody, CardTitle, Icon } from '#/ui';
                 <div class="w-16 h-16 rounded-full bg-action-subtle flex items-center justify-center">
                   <ui-icon name="building" class="text-4xl text-primary" />
                 </div>
-                <h2 uiCardTitle>Crear una Escuela</h2>
+                <h2 uiCardTitle>{{ t('choosePath.createTitle') }}</h2>
                 <p class="text-ink-muted text-sm">
-                  Registra tu institución educativa y configura cursos, grados y grupos.
+                  {{ t('choosePath.createText') }}
                 </p>
-                <div uiBadge tone="action">Administrador</div>
+                <div uiBadge tone="action">{{ t('role.orgAdmin') }}</div>
               </div>
             </a>
 
@@ -45,11 +49,11 @@ import { Badge, BrandLogo, Card, CardBody, CardTitle, Icon } from '#/ui';
                 <div class="w-16 h-16 rounded-full bg-secondary/10 flex items-center justify-center">
                   <ui-icon name="user-round-plus" class="text-4xl text-secondary" />
                 </div>
-                <h2 uiCardTitle>Unirse a una Escuela</h2>
+                <h2 uiCardTitle>{{ t('choosePath.joinTitle') }}</h2>
                 <p class="text-ink-muted text-sm">
-                  Busca tu escuela y únete como docente, estudiante o padre de familia.
+                  {{ t('choosePath.joinText') }}
                 </p>
-                <div uiBadge>Docente / Estudiante / Padre</div>
+                <div uiBadge>{{ t('choosePath.joinRoles') }}</div>
               </div>
             </a>
           </div>
@@ -58,8 +62,8 @@ import { Badge, BrandLogo, Card, CardBody, CardTitle, Icon } from '#/ui';
 
       <footer class="p-4 md:p-6 flex justify-center border-t border-line bg-surface-1/80 backdrop-blur-sm">
         <p class="text-sm text-ink-muted">
-          ¿Necesitas ayuda?
-          <a href="mailto:soporte@skooltrak.com" class="link link-primary">Contactar soporte</a>
+          {{ t('needHelp') }}
+          <a href="mailto:soporte@skooltrak.com" class="link link-primary">{{ t('contactSupport') }}</a>
         </p>
       </footer>
     </div>
@@ -80,4 +84,6 @@ import { Badge, BrandLogo, Card, CardBody, CardTitle, Icon } from '#/ui';
     }
   `,
 })
-export default class ChoosePath {}
+export default class ChoosePath {
+  protected readonly t = inject(I18n).area(ONBOARDING_TEXTS);
+}

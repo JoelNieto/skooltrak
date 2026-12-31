@@ -62,6 +62,15 @@ describe('LanguageSwitch (FR-LOC-001.5)', () => {
     expect(showError).toHaveBeenCalledWith('No se pudo cambiar el idioma. Inténtalo de nuevo.');
   });
 
+  it('@FR-LOC-001.1 shows for someone signed in where the screen asks for the account switch', () => {
+    authenticated.set(true);
+    fixture.componentRef.setInput('account', true);
+    fixture.detectChanges();
+
+    expect(buttons().map((b) => b.textContent?.trim())).toEqual(['ES', 'EN']);
+    expect(element().classList).not.toContain('hidden');
+  });
+
   it('renders nothing for someone signed in', () => {
     authenticated.set(true);
     fixture.detectChanges();

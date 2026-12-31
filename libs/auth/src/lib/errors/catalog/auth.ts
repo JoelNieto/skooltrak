@@ -77,4 +77,10 @@ export const AUTH_ERRORS = {
     es: 'Este estudiante ya está vinculado a tu cuenta',
     en: 'This student is already linked to your account',
   },
+  // Answers of the onboarding requests (LOC-001-S11).
+  joinAccountLinked: { es: 'Cuenta vinculada exitosamente', en: 'Account linked' },
+  joinRequestSent: {
+    es: 'Solicitud enviada. Esperando aprobación del administrador.',
+    en: "Request sent. Waiting for the administrator's approval.",
+  },
 } satisfies ErrorNamespace;

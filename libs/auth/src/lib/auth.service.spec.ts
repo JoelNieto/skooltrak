@@ -356,3 +356,47 @@ describe('AuthService join request notification', () => {
     });
   });
 });
+
+describe('AuthService.requestJoinSchool: the success message', () => {
+  const found = (value: unknown) => ({ findUnique: async () => value, findFirst: async () => value });
+  const done = async () => ({});
+
+  const join = async (requestedRole: 'STUDENT' | 'TEACHER', header: string | undefined) => {
+    const prisma: Record<string, unknown> = {
+      user: { ...found({ id: 'user-1' }), update: done },
+      school: found({ id: 'school-1', name: 'Escuela', organizationId: 'org-1' }),
+      student: { ...found({ id: 'student-1', userId: null }), update: done },
+      role: found({ id: 'role-1' }),
+      member: { create: done, findMany: async () => [] },
+      joinRequest: { create: done },
+      notification: { create: done, createMany: done },
+      auditLog: { create: done },
+    };
+    prisma['$transaction'] = async (run: (tx: unknown) => Promise<unknown>) => run(prisma);
+    const service = new AuthService(prisma as never, {} as AuthTokenService);
+    vi.spyOn(service as never, 'transitionOnboardingStep').mockResolvedValue(undefined as never);
+    vi.spyOn(service as never, 'notifyOrgAdmins').mockResolvedValue(undefined as never);
+    vi.spyOn(service as never, 'audit').mockResolvedValue(undefined as never);
+    return service.requestJoinSchool(
+      'user-1',
+      { schoolId: 'school-1', requestedRole, documentId: '8-123-4567' },
+      { request: { headers: { 'accept-language': header } } },
+    );
+  };
+
+  it.each([
+    [undefined, 'Cuenta vinculada exitosamente'],
+    ['es', 'Cuenta vinculada exitosamente'],
+    ['en', 'Account linked'],
+  ])('a linked student reads it in the language of the request (%s) @FR-LOC-001.9', async (header, message) => {
+    expect(await join('STUDENT', header)).toEqual({ status: 'LINKED', message });
+  });
+
+  it.each([
+    [undefined, 'Solicitud enviada. Esperando aprobación del administrador.'],
+    ['es', 'Solicitud enviada. Esperando aprobación del administrador.'],
+    ['en', "Request sent. Waiting for the administrator's approval."],
+  ])('a teacher reads it in the language of the request (%s) @FR-LOC-001.9', async (header, message) => {
+    expect(await join('TEACHER', header)).toEqual({ status: 'PENDING', message });
+  });
+});

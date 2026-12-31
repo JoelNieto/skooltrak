@@ -377,4 +377,18 @@ export const data = {
     },
     attendanceNote: 'Llegó a tiempo',
   },
+  /**
+   * LOC-001-S11: onboarding, in an organization of its own. These accounts have no school, and each test that
+   * changes one has its own: `reader` changes nothing, `waiting` has a request pending, `switcher` (no choice
+   * of language) picks English, and `guardian` links `child`, once per seeded database.
+   */
+  englishOnboarding: {
+    organization: 'Organización Ingreso E2E',
+    school: { name: 'Colegio Ingreso E2E', city: 'Penonomé' },
+    reader: { email: 'onboarding.reader.e2e@skooltrak.test', firstName: 'Rita', lastName: 'Reader' },
+    waiting: { email: 'onboarding.waiting.e2e@skooltrak.test', firstName: 'Walt', lastName: 'Waiting' },
+    switcher: { email: 'onboarding.switcher.e2e@skooltrak.test', firstName: 'Susana', lastName: 'Cambio' },
+    guardian: { email: 'onboarding.guardian.e2e@skooltrak.test', firstName: 'Gina', lastName: 'Guardian' },
+    child: { firstName: 'Nico', lastName: 'Guardian', enrollmentCode: 'E2EINGRESO' },
+  },
 } as const;

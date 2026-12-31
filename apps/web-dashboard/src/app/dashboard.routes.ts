@@ -30,6 +30,7 @@ const scheduleTexts = () => import('./schedule/i18n/schedule.texts').then((m) =>
 const studentTexts = () => import('./students/i18n/student.texts').then((m) => m.STUDENT_TEXTS);
 const assignmentsTexts = () => import('./assignments/i18n/assignments.texts').then((m) => m.ASSIGNMENTS_TEXTS);
 const quizzesTexts = () => import('./quizzes/i18n/quizzes.texts').then((m) => m.QUIZZES_TEXTS);
+const onboardingTexts = () => import('./onboarding/i18n/onboarding.texts').then((m) => m.ONBOARDING_TEXTS);
 const noticesTexts = () => import('./communication/i18n/notices.texts').then((m) => m.NOTICES_TEXTS);
 
 export const DASHBOARD_ROUTES: Route[] = [
@@ -85,12 +86,13 @@ export const DASHBOARD_ROUTES: Route[] = [
   },
   {
     path: 'onboarding',
-    canActivate: [onboardingGuard],
+    canActivate: [onboardingGuard, languageGuard],
     children: [
       {
         path: 'choose-path',
         loadComponent: () => import('./onboarding/choose-path'),
-        title: 'Elige tu camino | Skooltrak',
+        data: translatedTitle('onboardingTitles.choosePath'),
+        ...withTexts(onboardingTexts),
       },
       {
         path: 'create-school',
@@ -100,32 +102,38 @@ export const DASHBOARD_ROUTES: Route[] = [
       {
         path: 'join-school',
         loadComponent: () => import('./onboarding/join-school'),
-        title: 'Unirse a escuela | Skooltrak',
+        data: translatedTitle('onboardingTitles.joinSchool'),
+        ...withTexts(onboardingTexts),
       },
       {
         path: 'select-role',
         loadComponent: () => import('./onboarding/select-role'),
-        title: 'Seleccionar rol | Skooltrak',
+        data: translatedTitle('onboardingTitles.selectRole'),
+        ...withTexts(onboardingTexts),
       },
       {
         path: 'confirm-request',
         loadComponent: () => import('./onboarding/confirm-request'),
-        title: 'Confirmar solicitud | Skooltrak',
+        data: translatedTitle('onboardingTitles.confirmRequest'),
+        ...withTexts(onboardingTexts),
       },
       {
         path: 'verify-student',
         loadComponent: () => import('./onboarding/verify-student'),
-        title: 'Verificación de estudiante | Skooltrak',
+        data: translatedTitle('onboardingTitles.verifyStudent'),
+        ...withTexts(onboardingTexts),
       },
       {
         path: 'verify-parent',
         loadComponent: () => import('./onboarding/verify-parent'),
-        title: 'Verificación de padre | Skooltrak',
+        data: translatedTitle('onboardingTitles.verifyParent'),
+        ...withTexts(onboardingTexts),
       },
       {
         path: 'waiting-approval',
         loadComponent: () => import('./onboarding/waiting-approval'),
-        title: 'Esperando aprobación | Skooltrak',
+        data: translatedTitle('onboardingTitles.waitingApproval'),
+        ...withTexts(onboardingTexts),
       },
       {
         path: 'setup',

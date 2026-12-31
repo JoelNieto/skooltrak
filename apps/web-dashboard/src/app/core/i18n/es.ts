@@ -373,6 +373,15 @@ export const es = {
     failed: 'No se pudo iniciar sesión. Intenta nuevamente.',
     invalid: 'Enlace inválido o expirado',
   },
+  onboardingTitles: {
+    choosePath: 'Elige tu camino',
+    joinSchool: 'Unirse a escuela',
+    selectRole: 'Seleccionar rol',
+    confirmRequest: 'Confirmar solicitud',
+    verifyStudent: 'Verificación de estudiante',
+    verifyParent: 'Verificación de padre',
+    waitingApproval: 'Esperando aprobación',
+  },
   connectChild: {
     title: 'Vincular estudiante',
     linking: 'Vinculando estudiante...',

@@ -3,8 +3,9 @@ import { data, E2E_PASSWORD, personas, storageStatePath } from '../support/fixtu
 import { MIN_TAP_TARGET } from '../support/tap-target';
 
 /**
- * ACA-004-S01 — a teacher writes a quiz.
+ * ACA-004-S01 — a teacher writes a quiz. ACA-004-S02 — they reorder, preview and copy it.
  * docs/product/slices/ACA-004-S01-write-a-quiz.md
+ * docs/product/slices/ACA-004-S02-reorder-preview-copy.md
  *
  * `teacher` (Spanish) has one course; the teacher of `englishStudent`'s organization reads English and has two.
  * Every test writes quizzes with titles of its own and deletes them, and never changes the seeded ones.
@@ -390,3 +391,233 @@ test.describe('a student', () => {
     expect(calls).toEqual([]);
   });
 });
+
+const ACTIONS = {
+  es: {
+    question: (n: number) => new RegExp(`^Pregunta ${n}`),
+    text: (n: number) => `Texto de la pregunta ${n}`,
+    questionMenu: (n: number) => `Acciones para la pregunta ${n}`,
+    optionMenu: (n: number) => `Acciones para la opción ${n}`,
+    upOf: (n: number) => `Subir la pregunta ${n}`,
+    optionDown: (n: number) => `Bajar la opción ${n}`,
+    up: 'Subir',
+    down: 'Bajar',
+    duplicate: 'Duplicar',
+    moved: 'Pregunta 3 movida a la posición 2',
+    optionMoved: 'Opción 1 movida a la posición 2',
+    preview: 'Vista previa',
+    banner: 'Vista previa: así verán el quiz tus estudiantes. Lo que respondas aquí no se guarda.',
+    back: 'Volver a editar',
+    unsaved: 'Cambios sin guardar',
+    copy: 'Copiar',
+    copyQuiz: 'Copiar quiz',
+    saveAndCopy: 'Guardar y copiar',
+    copyOf: (title: string) => `Copia de ${title}`,
+    copied: 'Quiz copiado',
+    actionsFor: (title: string) => `Acciones para ${title}`,
+  },
+  en: {
+    question: (n: number) => new RegExp(`^Question ${n}`),
+    text: (n: number) => `Text of question ${n}`,
+    questionMenu: (n: number) => `Actions for question ${n}`,
+    optionMenu: (n: number) => `Actions for option ${n}`,
+    upOf: (n: number) => `Move question ${n} up`,
+    optionDown: (n: number) => `Move option ${n} down`,
+    up: 'Move up',
+    down: 'Move down',
+    duplicate: 'Duplicate',
+    moved: 'Question 3 moved to position 2',
+    optionMoved: 'Option 1 moved to position 2',
+    preview: 'Preview',
+    banner: 'Preview: this is how your students will see the quiz. Your answers here aren’t saved.',
+    back: 'Back to editing',
+    unsaved: 'Unsaved changes',
+    copy: 'Copy',
+    copyQuiz: 'Copy quiz',
+    saveAndCopy: 'Save and copy',
+    copyOf: (title: string) => `Copy of ${title}`,
+    copied: 'Quiz copied',
+    actionsFor: (title: string) => `Actions for ${title}`,
+  },
+};
+
+/** A saved quiz of three questions, the first with its first option correct. Returns its id. */
+async function threeQuestions(request: APIRequestContext, email: string, course: string, title: string) {
+  const id = await courseId(request, email, course);
+  const headers = { Authorization: `Bearer ${await bearer(request, email)}` };
+  const questions = ['Primera', 'Segunda', 'Tercera'].map((question) => ({
+    type: 'SINGLE_CHOICE',
+    question: `<p>${question}</p>`,
+    points: 1,
+    options: ['Uno', 'Dos', 'Tres'].map((option, i) => ({ option, isCorrect: i === 0 })),
+  }));
+  const response = await request.post('/api/v1/quizzes', { headers, data: { title, courseId: id, questions } });
+  expect(response.ok()).toBeTruthy();
+  return ((await response.json()) as { id: string }).id;
+}
+
+for (const language of ['es', 'en'] as const) {
+  for (const width of [1280, 390]) {
+    const t = TEXTS[language];
+    const a = ACTIONS[language];
+    const author = AUTHORS[language];
+    const phone = width === 390;
+
+    test.describe(`reordering, previewing and copying, ${language} at ${width}px`, () => {
+      const titleOfThis = () => `Orden ${language} ${width} ${test.info().testId}`;
+      let id = '';
+
+      test.beforeEach(async ({ page, request }) => {
+        await page.setViewportSize({ width, height: 800 });
+        id = await threeQuestions(request, author.email, author.course, titleOfThis());
+        await signIn(page, request, author.email);
+        await page.goto(`/quizzes/${id}`);
+        await expect(page.getByTestId('quiz-question')).toHaveCount(3);
+      });
+      test.afterEach(async ({ request }) => cleanUp(request, author.email, titleOfThis()));
+
+      const menuItem = async (page: Page, menu: string, item: string) => {
+        await page.getByRole('button', { name: menu, exact: true }).click();
+        await page.getByRole('menuitem', { name: item, exact: true }).click();
+      };
+      const openPreview = async (page: Page) => {
+        if (phone) return menuItem(page, t.more, a.preview);
+        await page.getByRole('button', { name: a.preview, exact: true }).click();
+      };
+      const option = (page: Page, n: number) => page.getByRole('textbox', { name: t.option(n), exact: true });
+      const barIsOneRow = async (page: Page) =>
+        expect((await page.getByTestId('quiz-bar').boundingBox())?.height).toBeLessThan(80);
+
+      test('reorders questions and options, also after reloading @FR-ACA-004.3', async ({ page }) => {
+        const questions = page.getByTestId('quiz-question');
+        if (phone) {
+          await barIsOneRow(page);
+          await fits(page);
+          await tappable(page.getByRole('button', { name: a.questionMenu(3), exact: true }));
+          await menuItem(page, a.questionMenu(3), a.up);
+          await expect(page.getByRole('button', { name: a.questionMenu(2), exact: true })).toBeFocused();
+        } else {
+          await page.getByRole('button', { name: a.upOf(3), exact: true }).click();
+          await expect(page.getByRole('button', { name: a.upOf(2), exact: true })).toBeFocused();
+        }
+        await expect(page.getByTestId('quiz-announcement')).toHaveText(a.moved);
+        await expect(questions).toContainText(['Primera', 'Tercera', 'Segunda']);
+
+        await page.getByRole('button', { name: a.question(1) }).click();
+        if (phone) {
+          await tappable(page.getByRole('button', { name: a.optionMenu(1), exact: true }));
+          await fits(page);
+          await expect(page.getByRole('button', { name: a.optionDown(1), exact: true })).toBeHidden();
+          await menuItem(page, a.optionMenu(1), a.down);
+        } else {
+          await expect(page.getByRole('button', { name: a.optionMenu(1), exact: true })).toBeHidden();
+          await page.getByRole('button', { name: a.optionDown(1), exact: true }).click();
+        }
+        await expect(page.getByTestId('quiz-announcement')).toHaveText(a.optionMoved);
+        await expect(option(page, 2)).toHaveValue('Uno');
+        await expect(page.getByRole('radio', { name: t.correct(2) })).toBeChecked();
+        await save(page, language);
+        await page.reload();
+
+        await expect(questions).toContainText(['Primera', 'Tercera', 'Segunda']);
+        await page.getByRole('button', { name: a.question(1) }).click();
+        await expect(option(page, 1)).toHaveValue('Dos');
+        await expect(option(page, 2)).toHaveValue('Uno');
+        await expect(page.getByRole('radio', { name: t.correct(2) })).toBeChecked();
+      });
+
+      test('duplicates a question @FR-ACA-004.3', async ({ page }) => {
+        await menuItem(page, a.questionMenu(1), a.duplicate);
+        await expect(page.getByRole('textbox', { name: a.text(2) })).toBeFocused();
+        await expect(page.getByTestId('quiz-question')).toHaveCount(4);
+        await option(page, 1).fill('Cambiada');
+        await save(page, language);
+        await page.reload();
+
+        await expect(page.getByTestId('quiz-question')).toContainText(['Primera', 'Primera', 'Segunda', 'Tercera']);
+        await page.getByRole('button', { name: a.question(1) }).click();
+        await expect(option(page, 1)).toHaveValue('Uno');
+        await page.getByRole('button', { name: a.question(2) }).click();
+        await expect(option(page, 1)).toHaveValue('Cambiada');
+        await expect(page.getByRole('radio', { name: t.correct(1) })).toBeChecked();
+      });
+
+      test('previews what isn’t saved, and comes back with the browser @FR-ACA-004.4', async ({ page }) => {
+        const writes: string[] = [];
+        page.on('request', (r) => {
+          if (r.url().includes('/api/v1/quizzes') && r.method() !== 'GET') writes.push(r.method());
+        });
+        const title = page.getByRole('textbox', { name: t.title, exact: true });
+        const changed = `${titleOfThis()} cambiado`;
+        await title.fill(changed);
+        await openPreview(page);
+
+        await expect(page).toHaveURL(/\?preview=true$/);
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await expect(page.getByRole('heading', { level: 1, name: changed })).toBeFocused();
+        await expect(page.getByText(a.banner)).toBeVisible();
+        const questions = page.getByTestId('paper-question');
+        await expect(questions).toHaveCount(3);
+        await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
+        await questions.first().getByText('Dos', { exact: true }).click();
+        await expect(questions.first().getByRole('radio', { name: 'Dos' })).toBeChecked();
+        if (phone) {
+          await fits(page);
+          await tappable(questions.first().locator('label').first());
+          await tappable(page.getByRole('button', { name: a.back }));
+        }
+
+        await page.goBack();
+        await expect(title).toHaveValue(changed);
+        await expect(page.getByTestId('quiz-save-state')).toHaveText(a.unsaved);
+        await openPreview(page);
+        await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
+        await page.getByRole('button', { name: a.back }).click();
+        await expect(page).toHaveURL(new RegExp(`/quizzes/${id}$`));
+        await expect(title).toHaveValue(changed);
+        expect(writes).toEqual([]);
+      });
+
+      test('copies it from the editor and from the list @FR-ACA-004.5', async ({ page, request }) => {
+        // The English teacher has a second course to copy to.
+        const target = language === 'en' ? english.hidden.course : author.course;
+        const title = titleOfThis();
+        const changed = `${title} v2`;
+        await page.getByRole('textbox', { name: t.title, exact: true }).fill(changed);
+        await menuItem(page, t.more, a.copy);
+        const dialog = page.getByRole('dialog');
+        const copyTitle = dialog.getByRole('textbox', { name: t.title });
+        await expect(copyTitle).toHaveValue(a.copyOf(changed));
+        if (language === 'en') {
+          await dialog.getByRole('combobox', { name: t.course }).click();
+          await page.getByRole('option', { name: `${target} · Estudio` }).click();
+        }
+        const submit = dialog.getByRole('button', { name: a.saveAndCopy });
+        if (phone) {
+          await fits(page);
+          await tappable(submit);
+        }
+        await submit.click();
+
+        await expect(page.getByText(a.copied)).toBeVisible();
+        await expect(page).not.toHaveURL(new RegExp(`/quizzes/${id}$`));
+        await expect(page.getByRole('textbox', { name: t.title, exact: true })).toHaveValue(a.copyOf(changed));
+        await expect(page.getByRole('combobox', { name: t.course })).toHaveValue(new RegExp(target));
+        await expect(page.getByTestId('quiz-question')).toContainText(['Primera', 'Segunda', 'Tercera']);
+        await expect(page.locator('app-quiz-editor').getByText(t.draft, { exact: true })).toBeVisible();
+
+        const headers = { Authorization: `Bearer ${await bearer(request, author.email)}` };
+        const original = await (await request.get(`/api/v1/quizzes/${id}`, { headers })).json();
+        expect(original).toMatchObject({ title: changed, course: { name: author.course } });
+
+        await page.goto(`/quizzes?search=${encodeURIComponent(title)}`);
+        await menuItem(page, a.actionsFor(changed), a.copy);
+        await copyTitle.fill(`${title} lista`);
+        await dialog.getByRole('button', { name: a.copyQuiz }).click();
+        await expect(page).toHaveURL(/\/quizzes\/(?!new)[a-z0-9]+$/);
+        await expect(page.getByRole('textbox', { name: t.title, exact: true })).toHaveValue(`${title} lista`);
+        await expect(page.getByTestId('quiz-question')).toHaveCount(3);
+      });
+    });
+  }
+}

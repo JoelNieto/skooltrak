@@ -40,6 +40,16 @@ const courses = {
 };
 
 describe('Quizzes, the list @FR-ACA-004.1', () => {
+  // jsdom has no modal <dialog>: a stand-in for the copy dialog.
+  beforeAll(() => {
+    const proto = HTMLDialogElement.prototype;
+    proto.showModal = function (this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    };
+    proto.close = function (this: HTMLDialogElement) {
+      this.removeAttribute('open');
+    };
+  });
   let harness: RouterTestingHarness;
   let http: HttpTestingController;
   let manage = true;
@@ -202,5 +212,37 @@ describe('Quizzes, the list @FR-ACA-004.1', () => {
     await open();
     await settle();
     shows('You don’t have any quizzes yet');
+  });
+
+  it('copies a quiz from its row and opens the copy @FR-ACA-004.5', async () => {
+    await open();
+    await answer();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const component = harness.routeDebugElement?.componentInstance as unknown as {
+      onAction(action: string, quiz: unknown): void;
+    };
+    element().querySelector<HTMLButtonElement>('[aria-label="Acciones para Fracciones 1"]')?.click();
+    await settle();
+    const entry = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (i) => i.textContent?.trim() === 'Copiar',
+    );
+    expect(entry).toBeDefined();
+    component.onAction('copy', item(1));
+    await settle();
+    for (const request of http.match((r) => r.url === '/api/v1/courses')) request.flush(courses);
+    await settle();
+
+    const dialog = document.querySelector('app-quiz-copy-dialog') as HTMLElement;
+    expect(dialog.querySelector<HTMLInputElement>('input[data-field="copy-title"]')?.value).toBe('Copia de Fracciones 1');
+    dialog.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
+    await settle();
+    const post = http.expectOne({ url: `${LIST}/q1/copy`, method: 'POST' });
+    expect(post.request.body).toEqual({ title: 'Copia de Fracciones 1', courseId: 'c1' });
+    post.flush({ id: 'z1' });
+    await settle();
+
+    expect(toast.showSuccess).toHaveBeenCalledWith('Quiz copiado');
+    expect(navigate).toHaveBeenCalledWith(['/quizzes', 'z1']);
+    document.querySelectorAll('lib-modal').forEach((m) => m.remove());
   });
 });

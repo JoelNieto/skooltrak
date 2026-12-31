@@ -9,7 +9,7 @@ import { listOrderBy, ListSorts } from '../list-order';
 import { staffCourseScope } from '../org-scope';
 import { PrismaService } from '../prisma.service';
 import { QuizListQueryDto } from './dto/quiz-list-query.dto';
-import { CreateQuizInput, UpdateQuizInput } from './dto/quiz.input';
+import { CopyQuizInput, CreateQuizInput, UpdateQuizInput } from './dto/quiz.input';
 import { QuizDetail, QuizListPage, QuizRemoved } from './entities/quiz.entity';
 import { hasChanges, NewQuestion, QuestionChanges, questionChanges } from './quiz-questions';
 
@@ -98,6 +98,19 @@ export class QuizzesService {
       select: { id: true },
     });
     return this.findOne(user, id);
+  }
+
+  /** A new draft with the details and questions of one of the caller's quizzes, in one of their courses. */
+  async copy(user: AuthUserContext | undefined, id: string, input: CopyQuizInput): Promise<QuizDetail> {
+    const source = await this.load(this.prisma, await this.scoped(user, id));
+    // Without their ids, so `create` writes them as new ones.
+    const questions = source.questions.map((q) => ({
+      type: q.type as QuizQuestionKind,
+      question: q.question,
+      points: q.points === null ? null : Number(q.points),
+      options: q.options.map(({ option, isCorrect }) => ({ option, isCorrect })),
+    }));
+    return this.create(user, { title: input.title, courseId: input.courseId, details: source.details, questions });
   }
 
   async update(user: AuthUserContext | undefined, id: string, input: UpdateQuizInput): Promise<QuizDetail> {

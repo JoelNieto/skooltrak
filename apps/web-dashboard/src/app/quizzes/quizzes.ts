@@ -41,6 +41,7 @@ import { loaded } from '../core/loaded';
 import { PaginatedResponse } from '../core/pagination-meta';
 import Store from '../core/store';
 import { QUIZZES_TEXTS } from './i18n/quizzes.texts';
+import { quizCopier } from './quiz-copy';
 import { CourseOption, courseLabel } from './quiz-course-combobox';
 
 /** The sorts of the list, each with the direction it starts in on a phone, where the headers are hidden. */
@@ -172,7 +173,7 @@ const SORTS = [
                         class="max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
                         [actions]="actions(quiz)"
                         [label]="t('list.actionsFor', { title: quiz.title })"
-                        (action)="remove(quiz)"
+                        (action)="onAction($event, quiz)"
                       />
                     </td>
                   </tr>
@@ -209,6 +210,7 @@ export default class Quizzes {
   readonly #formats = inject(Formats);
   protected readonly t = inject(I18n).area(QUIZZES_TEXTS);
   protected readonly sorts = SORTS;
+  readonly #copy = quizCopier();
 
   protected readonly canManage = computed(() => this.#auth.hasPermission('MANAGE_QUIZZES'));
 
@@ -268,8 +270,16 @@ export default class Quizzes {
   protected actions(quiz: QuizListItem): UiRowAction[] {
     return [
       { id: 'edit', label: this.t('list.edit'), icon: 'pencil', link: ['/quizzes', quiz.id] },
+      { id: 'copy', label: this.t('copy.action'), icon: 'copy' },
       { id: 'delete', label: this.t('remove.action'), icon: 'trash-2', tone: 'danger' },
     ];
+  }
+
+  protected onAction(action: string, quiz: QuizListItem): void {
+    if (action === 'delete') void this.remove(quiz);
+    if (action === 'copy') {
+      this.#copy.open({ id: quiz.id, title: quiz.title, courseId: quiz.course.id, course: quiz.course });
+    }
   }
 
   protected create(): void {

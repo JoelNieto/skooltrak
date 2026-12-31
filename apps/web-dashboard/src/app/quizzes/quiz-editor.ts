@@ -15,6 +15,7 @@ import {
   UiRowAction,
   UiRowActions,
 } from '#/ui';
+import { Location } from '@angular/common';
 import { HttpClient, HttpErrorResponse, httpResource } from '@angular/common/http';
 import {
   afterNextRender,
@@ -33,11 +34,12 @@ import {
 import { applyEach, form, FormField, validate } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import type { QuizCourseRef, QuizDetail } from '@/api-client-dashboard';
-import { isQuizPoints, QUIZ_LIMITS, quizQuestionIssues, QuizQuestionIssue, QuizQuestionKind } from '@/shared';
+import { cleanRichText, isQuizPoints, QUIZ_LIMITS, quizQuestionIssues, QuizQuestionIssue, QuizQuestionKind } from '@/shared';
 import { firstValueFrom, from, Observable } from 'rxjs';
 import { apiErrorMessage } from '../core/api-error-message';
 import { I18n } from '../core/i18n/i18n';
 import { loadErrorText } from '../core/load-error-text';
+import { mediaQuery } from '../core/media-query';
 import { QUIZZES_TEXTS } from './i18n/quizzes.texts';
 import { QuizCourseCombobox } from './quiz-course-combobox';
 import type { QuizLeaveGuarded } from './quiz-editor-leave';
@@ -45,19 +47,24 @@ import {
   applyIds,
   blankQuestion,
   blankQuiz,
+  duplicateQuestion,
   fromDetail,
   hasContent,
+  moveQuestion,
   plainText,
   QuestionDraft,
   QuizDraftState,
   removeQuestion,
   savedIds,
   snapshot,
+  toPaper,
   toPayload,
   totalPoints,
   updateQuestion,
 } from './quiz-editor-state';
-import { QuizQuestionForm } from './quiz-question-form';
+import { quizCopier } from './quiz-copy';
+import { QuizPreview } from './quiz-preview';
+import { focusMoved, QuizQuestionForm } from './quiz-question-form';
 
 /** The address of a quiz not saved yet. */
 const NEW = 'new';
@@ -74,6 +81,7 @@ const NEW = 'new';
     FormField,
     Icon,
     QuizCourseCombobox,
+    QuizPreview,
     QuizQuestionForm,
     RouterLink,
     Skeleton,
@@ -92,6 +100,19 @@ const NEW = 'new';
       ]"
     />
     @if (ready()) {
+      @if (previewing()) {
+        <app-quiz-preview
+          [quizTitle]="heading()"
+          [course]="courseName()"
+          [instructions]="instructions()"
+          [totals]="totals()"
+          [questions]="paper()"
+          (back)="closePreview()"
+        />
+      }
+      <!-- Hidden rather than removed while previewing: the editors, the scroll and the focus have somewhere to return. -->
+      <div [hidden]="previewing()">
+      <p class="sr-only" aria-live="polite" data-testid="quiz-announcement">{{ announcement() }}</p>
       <div class="mb-3 flex flex-wrap items-center gap-2">
         <h1 class="min-w-0 text-2xl font-semibold [overflow-wrap:anywhere]">{{ heading() }}</h1>
         <span uiBadge>{{ t('draft') }}</span>
@@ -107,14 +128,18 @@ const NEW = 'new';
           <p class="text-sm text-ink-muted" data-testid="quiz-save-state">{{ saveState() }}</p>
         </div>
         <div class="ml-auto flex shrink-0 items-center gap-2">
-          @if (savedId()) {
-            <ui-row-actions
-              class="max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
-              [actions]="actions()"
-              [label]="t('editor.moreActions')"
-              (action)="remove()"
-            />
+          @if (!phone()) {
+            <button uiButton type="button" data-preview-button (click)="openPreview()">
+              <ui-icon name="eye" /> {{ t('preview.action') }}
+            </button>
           }
+          <ui-row-actions
+            class="max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11"
+            data-bar-menu
+            [actions]="actions()"
+            [label]="t('editor.moreActions')"
+            (action)="onAction($event)"
+          />
           <button uiButton variant="primary" type="button" class="max-sm:min-h-11" [loading]="saving()" (click)="save()">
             {{ t('editor.save') }}
           </button>
@@ -170,7 +195,8 @@ const NEW = 'new';
         <ol class="flex flex-col gap-3">
           @for (question of model().questions; track question.key; let i = $index) {
             <li uiCard data-testid="quiz-question">
-              <h3>
+              <div class="flex scroll-mt-20 items-start" [id]="'quiz-head-' + question.key">
+              <h3 class="min-w-0 flex-1">
                 <button
                   type="button"
                   class="flex min-h-11 w-full cursor-pointer items-start gap-2 p-4 text-left"
@@ -186,7 +212,7 @@ const NEW = 'new';
                       {{ typeText(question.type) }} · {{ pointsText(question.points) }}
                     </span>
                     @if (openKey() !== question.key) {
-                      @if (preview(question); as text) {
+                      @if (excerpt(question); as text) {
                         <span class="truncate text-sm">{{ text }}</span>
                       }
                       @for (issue of issuesOf(question); track issue) {
@@ -198,6 +224,41 @@ const NEW = 'new';
                   </span>
                 </button>
               </h3>
+              <div class="flex shrink-0 items-center pt-2 pr-2">
+                <button
+                  uiButton
+                  variant="ghost"
+                  iconOnly
+                  type="button"
+                  class="size-11 max-sm:hidden disabled:opacity-40"
+                  data-move="up"
+                  [disabled]="i === 0"
+                  [attr.aria-label]="t('question.moveUpOf', { number: i + 1 })"
+                  (click)="move(question.key, i - 1, 'up')"
+                >
+                  <ui-icon name="arrow-up" />
+                </button>
+                <button
+                  uiButton
+                  variant="ghost"
+                  iconOnly
+                  type="button"
+                  class="size-11 max-sm:hidden disabled:opacity-40"
+                  data-move="down"
+                  [disabled]="i === model().questions.length - 1"
+                  [attr.aria-label]="t('question.moveDownOf', { number: i + 1 })"
+                  (click)="move(question.key, i + 1, 'down')"
+                >
+                  <ui-icon name="arrow-down" />
+                </button>
+                <ui-row-actions
+                  class="[&_button]:min-h-11 [&_button]:min-w-11"
+                  [actions]="questionActions(i)"
+                  [label]="t('question.actionsFor', { number: i + 1 })"
+                  (action)="onQuestionAction($event, question, i)"
+                />
+              </div>
+              </div>
               @if (openKey() === question.key) {
                 <div uiCardBody class="pt-0" [id]="'quiz-panel-' + question.key">
                   <app-quiz-question-form
@@ -205,7 +266,7 @@ const NEW = 'new';
                     [number]="i + 1"
                     [issues]="issuesOf(question)"
                     (edit)="edit(question.key, $event)"
-                    (remove)="removeQuestion(question, i)"
+                    (moved)="announceMove('question.optionMoved', $event.number, $event.position)"
                   />
                 </div>
               }
@@ -225,6 +286,7 @@ const NEW = 'new';
           <p class="text-sm text-ink-muted">{{ t('editor.questionLimit', { max: limits.questions }) }}</p>
         }
       </section>
+      </div>
     } @else if (quiz.error()) {
       <div class="flex flex-col items-start gap-3 py-6" role="alert">
         <p class="text-lg font-semibold">{{ errorText() }}</p>
@@ -249,6 +311,8 @@ const NEW = 'new';
 })
 export default class QuizEditor implements QuizLeaveGuarded {
   readonly id = input.required<string>();
+  /** `?preview=true`: the address of the preview, so that the browser's Back returns to writing. */
+  readonly preview = input<string>();
 
   readonly #http = inject(HttpClient);
   readonly #router = inject(Router);
@@ -262,6 +326,29 @@ export default class QuizEditor implements QuizLeaveGuarded {
   protected readonly limits = QUIZ_LIMITS;
 
   private readonly questionForm = viewChild(QuizQuestionForm);
+  private readonly courseField = viewChild(QuizCourseCombobox);
+  private readonly previewPage = viewChild(QuizPreview);
+  readonly #location = inject(Location);
+  readonly #copy = quizCopier();
+  /** Below Tailwind's `sm` the preview is in the bar's menu, not a button. */
+  protected readonly phone = mediaQuery('(max-width: 639.98px)');
+  /** A new quiz that was reloaded on its preview has nothing to show: its draft is gone. */
+  readonly #stalePreview = signal(false);
+  protected readonly previewing = computed(
+    () => this.preview() === 'true' && this.ready() && !this.#stalePreview(),
+  );
+  protected readonly announcement = signal('');
+  /** The preview's history entry was added by this page, so going back leaves it. */
+  #openedPreview = false;
+  #wasPreviewing = false;
+  #scroll = 0;
+  /** A first save that answered during the preview: the address changes once it is closed. */
+  #pendingAddress: { id: string; holding: string } | null = null;
+  #saveInFlight: Promise<void> | null = null;
+
+  protected readonly courseName = computed(() => this.courseField()?.selectedName() ?? '');
+  protected readonly instructions = computed(() => cleanRichText(this.model().details));
+  protected readonly paper = computed(() => toPaper(this.model()));
 
   protected readonly model = signal<QuizDraftState>(blankQuiz());
   /** The draft as the server has it: what differs from it is unsaved. */
@@ -340,7 +427,9 @@ export default class QuizEditor implements QuizLeaveGuarded {
       .map((q) => q.key),
   );
   protected readonly actions = computed((): UiRowAction[] => [
-    { id: 'delete', label: this.t('remove.action'), icon: 'trash-2', tone: 'danger' },
+    { id: 'preview', label: this.t('preview.action'), icon: 'eye', hidden: !this.phone() },
+    { id: 'copy', label: this.t('copy.action'), icon: 'copy', hidden: !this.savedId() },
+    { id: 'delete', label: this.t('remove.action'), icon: 'trash-2', tone: 'danger', hidden: !this.savedId() },
   ]);
 
   constructor() {
@@ -354,6 +443,13 @@ export default class QuizEditor implements QuizLeaveGuarded {
       const quiz = this.quiz.value();
       untracked(() => this.#load(quiz));
     });
+    effect(() => {
+      const on = this.previewing();
+      untracked(() => this.#showPreview(on));
+    });
+    effect(() => {
+      if (this.preview() !== 'true') untracked(() => this.#stalePreview.set(false));
+    });
   }
 
   /** Another address: an empty draft, or nothing until the quiz arrives. */
@@ -365,7 +461,17 @@ export default class QuizEditor implements QuizLeaveGuarded {
     this.savedId.set('');
     this.course.set(null);
     this.ready.set(false);
+    this.#copy.close();
+    this.announcement.set('');
+    this.#pendingAddress = null;
+    this.#openedPreview = false;
+    this.#wasPreviewing = false;
+    this.#scroll = 0;
     if (id !== NEW) return;
+    if (this.preview() === 'true') {
+      this.#stalePreview.set(true);
+      void this.#router.navigate(['/quizzes', NEW], { replaceUrl: true });
+    }
     const draft = { ...blankQuiz(), courseId: this.#onlyCourse };
     this.#hold(draft, draft.questions[0].key, new Set());
   }
@@ -399,7 +505,7 @@ export default class QuizEditor implements QuizLeaveGuarded {
     return this.#reviewed().has(question.key) ? quizQuestionIssues(question) : [];
   }
 
-  protected preview(question: QuestionDraft): string {
+  protected excerpt(question: QuestionDraft): string {
     return plainText(question.question);
   }
 
@@ -452,6 +558,116 @@ export default class QuizEditor implements QuizLeaveGuarded {
     this.open(question.key);
   }
 
+  protected questionActions(index: number): UiRowAction[] {
+    const first = index === 0;
+    const last = index === this.model().questions.length - 1;
+    const full = this.model().questions.length >= QUIZ_LIMITS.questions;
+    return [
+      { id: 'up', label: this.t('question.moveUp'), icon: 'arrow-up', disabled: first },
+      { id: 'down', label: this.t('question.moveDown'), icon: 'arrow-down', disabled: last },
+      { id: 'top', label: this.t('question.moveTop'), icon: 'arrow-up', disabled: first },
+      { id: 'bottom', label: this.t('question.moveBottom'), icon: 'arrow-down', disabled: last },
+      { id: 'duplicate', label: this.t('question.duplicate'), icon: 'copy', disabled: full },
+      { id: 'delete', label: this.t('question.remove'), icon: 'trash-2', tone: 'danger' },
+    ];
+  }
+
+  protected onQuestionAction(action: string, question: QuestionDraft, index: number): void {
+    const { key } = question;
+    if (action === 'up') this.move(key, index - 1, null);
+    if (action === 'down') this.move(key, index + 1, null);
+    if (action === 'top') this.move(key, 0, null);
+    if (action === 'bottom') this.move(key, this.model().questions.length - 1, null);
+    if (action === 'duplicate') this.#duplicate(key, index);
+    if (action === 'delete') void this.removeQuestion(question, index);
+  }
+
+  protected move(key: string, to: number, used: 'up' | 'down' | null): void {
+    const from = this.model().questions.findIndex((q) => q.key === key);
+    this.model.update((m) => moveQuestion(m, key, to));
+    this.announceMove('question.moved', from + 1, to + 1);
+    this.#afterRender(() => {
+      const head = this.#host.nativeElement.querySelector(`#quiz-head-${key}`);
+      head?.scrollIntoView?.({ block: 'nearest' });
+      focusMoved(head, used);
+    });
+  }
+
+  protected announceMove(text: 'question.moved' | 'question.optionMoved', number: number, position: number): void {
+    // Emptied first: a live region says nothing when the same words are written again.
+    this.announcement.set('');
+    this.#afterRender(() => this.announcement.set(this.t(text, { number, position })));
+  }
+
+  #duplicate(key: string, index: number): void {
+    const next = duplicateQuestion(this.model(), key);
+    if (next === this.model()) return;
+    this.model.set(next);
+    this.open(next.questions[index + 1].key);
+  }
+
+  protected onAction(action: string): void {
+    if (action === 'preview') this.openPreview();
+    if (action === 'copy') this.#openCopy();
+    if (action === 'delete') void this.remove();
+  }
+
+  protected openPreview(): void {
+    this.#scroll = this.#scroller()?.scrollTop ?? 0;
+    this.#openedPreview = true;
+    void this.#router.navigate(['/quizzes', this.id()], { queryParams: { preview: true } });
+  }
+
+  protected closePreview(): void {
+    if (this.#openedPreview) this.#location.back();
+    // Reloaded on the preview: there is no earlier entry of this page to go back to.
+    else void this.#router.navigate(['/quizzes', this.id()], { replaceUrl: true });
+  }
+
+  /** Focus and scroll on the way in and out of the preview. */
+  #showPreview(on: boolean): void {
+    if (on === this.#wasPreviewing) return;
+    this.#wasPreviewing = on;
+    if (!on) {
+      const pending = this.#pendingAddress;
+      this.#pendingAddress = null;
+      if (pending) void this.#moveTo(pending.id, pending.holding);
+    }
+    this.#afterRender(() => {
+      const scroller = this.#scroller();
+      if (scroller) scroller.scrollTop = on ? 0 : this.#scroll;
+      if (on) return this.previewPage()?.focus();
+      const host = this.#host.nativeElement;
+      (
+        host.querySelector<HTMLElement>('[data-preview-button]') ??
+        host.querySelector<HTMLElement>('[data-bar-menu] button')
+      )?.focus({ preventScroll: true });
+    });
+  }
+
+  /** The app's page scrolls inside `main`, not the document. */
+  #scroller(): HTMLElement | null {
+    return this.#host.nativeElement.closest('main');
+  }
+
+  #openCopy(): void {
+    // What can't be saved can't be copied: the first wrong field gets the focus, as when saving.
+    if (this.dirty() && !this.#checkFields()) return;
+    const { title, courseId } = this.model();
+    this.#copy.open({
+      id: this.savedId(),
+      title: title.trim(),
+      courseId,
+      course: this.course(),
+      dirty: this.dirty,
+      save: async () => {
+        // A save already on its way goes first; what it didn't take is saved after it.
+        await this.#saveInFlight?.catch(() => undefined);
+        if (this.dirty()) await this.#persist();
+      },
+    });
+  }
+
   protected async removeQuestion(question: QuestionDraft, index: number): Promise<void> {
     if (hasContent(question)) {
       const confirmed = await firstValueFrom(
@@ -463,7 +679,7 @@ export default class QuizEditor implements QuizLeaveGuarded {
       );
       if (!confirmed) return;
     }
-    this.openKey.set(null);
+    if (this.openKey() === question.key) this.openKey.set(null);
     this.model.update((m) => removeQuestion(m, question.key));
     const next = this.model().questions[Math.min(index, this.model().questions.length - 1)];
     this.#afterRender(() =>
@@ -474,39 +690,54 @@ export default class QuizEditor implements QuizLeaveGuarded {
   }
 
   protected async save(): Promise<void> {
-    if (this.saving() || !this.ready()) return;
-    this.quizForm().markAsTouched();
-    if (this.quizForm().invalid()) {
-      this.#focusInvalid();
-      return;
+    if (this.saving() || !this.ready() || !this.#checkFields()) return;
+    try {
+      await this.#persist();
+    } catch (error) {
+      this.#toast.showError(apiErrorMessage(error, this.t('editor.saveFailed')));
     }
+  }
+
+  /** Whether the fields allow a save; the first that doesn't gets the focus. */
+  #checkFields(): boolean {
+    this.quizForm().markAsTouched();
+    if (!this.quizForm().invalid()) return true;
+    this.#focusInvalid();
+    return false;
+  }
+
+  /** Writes the draft as it is now. Rejects when the API does. */
+  #persist(): Promise<void> {
+    const write = this.#write().finally(() => {
+      this.saving.set(false);
+      this.#saveInFlight = null;
+    });
+    this.#saveInFlight = write;
+    return write;
+  }
+
+  async #write(): Promise<void> {
     const sent = this.model();
     const id = this.savedId();
     const holding = this.#holding;
     this.saving.set(true);
-    try {
-      const body = toPayload(sent);
-      const saved = await firstValueFrom(
-        id
-          ? this.#http.patch<QuizDetail>(`/api/v1/quizzes/${id}`, body)
-          : this.#http.post<QuizDetail>('/api/v1/quizzes', body),
-      );
-      // The person has gone on to another quiz: what is on the page isn't this one.
-      if (this.#holding !== holding) return this.#toast.showSuccess(this.t('editor.saved'));
-      // Ids only: what was typed meanwhile, the open question and the focus stay.
-      const ids = savedIds(sent, saved);
-      this.model.update((m) => applyIds(m, ids));
-      this.#baseline.set(applyIds(sent, ids));
-      this.#reviewed.update((seen) => new Set([...seen, ...sent.questions.map((q) => q.key)]));
-      this.course.set(saved.course);
-      this.savedId.set(saved.id);
-      this.#toast.showSuccess(this.t('editor.saved'));
-      if (!id) await this.#moveTo(saved.id, holding);
-    } catch (error) {
-      this.#toast.showError(apiErrorMessage(error, this.t('editor.saveFailed')));
-    } finally {
-      this.saving.set(false);
-    }
+    const body = toPayload(sent);
+    const saved = await firstValueFrom(
+      id
+        ? this.#http.patch<QuizDetail>(`/api/v1/quizzes/${id}`, body)
+        : this.#http.post<QuizDetail>('/api/v1/quizzes', body),
+    );
+    // The person has gone on to another quiz: what is on the page isn't this one.
+    if (this.#holding !== holding) return this.#toast.showSuccess(this.t('editor.saved'));
+    // Ids only: what was typed meanwhile, the open question and the focus stay.
+    const ids = savedIds(sent, saved);
+    this.model.update((m) => applyIds(m, ids));
+    this.#baseline.set(applyIds(sent, ids));
+    this.#reviewed.update((seen) => new Set([...seen, ...sent.questions.map((q) => q.key)]));
+    this.course.set(saved.course);
+    this.savedId.set(saved.id);
+    this.#toast.showSuccess(this.t('editor.saved'));
+    if (!id) await this.#moveTo(saved.id, holding);
   }
 
   /** The new quiz takes its address, unless the person is leaving. */
@@ -514,6 +745,11 @@ export default class QuizEditor implements QuizLeaveGuarded {
     // A second navigation would replace theirs while they answer.
     if (this.#asked && (await this.#asked)) return;
     if (this.#destroyed || this.#holding !== holding) return;
+    // Changing it under the preview would leave the entry behind it at the address of an empty quiz.
+    if (this.preview() === 'true') {
+      this.#pendingAddress = { id, holding };
+      return;
+    }
     this.#holding = id;
     this.#created.set(id);
     await this.#router.navigate(['/quizzes', id], { replaceUrl: true });

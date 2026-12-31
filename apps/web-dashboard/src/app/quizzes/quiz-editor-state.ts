@@ -1,9 +1,10 @@
 /**
- * The state rules of the quiz editor (ACA-004), apart from the component: adding, removing and changing
- * questions, what is sent, how the saved answer's ids are taken and whether anything is unsaved.
+ * The state rules of the quiz editor (ACA-004), apart from the component: adding, removing, moving, copying
+ * and changing questions, what is sent, how the saved answer's ids are taken and whether anything is unsaved.
  */
 import type { CreateQuizInput, QuizDetail, QuizQuestionInput } from '@/api-client-dashboard';
 import { cleanRichText, isQuizPoints, QUIZ_LIMITS, QuizQuestionKind, TRUE_FALSE_OPTIONS } from '@/shared';
+import type { PaperQuestion } from './quiz-paper';
 
 /** `key` names a row on this page for as long as it lives; `id` is the server's ('' until saved). */
 export interface OptionDraft {
@@ -82,6 +83,66 @@ export const removeQuestion = (quiz: QuizDraftState, key: string): QuizDraftStat
   ...quiz,
   questions: quiz.questions.filter((q) => q.key !== key),
 });
+
+/** The list with the item at `from` moved to `to`; the same list when there is nowhere to go. */
+function moved<T>(list: T[], from: number, to: number): T[] {
+  if (from < 0 || to < 0 || to >= list.length || from === to) return list;
+  const next = [...list];
+  next.splice(to, 0, ...next.splice(from, 1));
+  return next;
+}
+
+export function moveQuestion(quiz: QuizDraftState, key: string, to: number): QuizDraftState {
+  const from = quiz.questions.findIndex((q) => q.key === key);
+  return { ...quiz, questions: moved(quiz.questions, from, to) };
+}
+
+export function moveOption(question: QuestionDraft, key: string, to: number): QuestionDraft {
+  const from = question.options.findIndex((o) => o.key === key);
+  return { ...question, options: moved(question.options, from, to) };
+}
+
+/**
+ * A new question with the same content, not saved yet. Written field by field: a spread would also copy
+ * what signal forms keeps on the object to tell the items of a list apart.
+ */
+function copyQuestion({ type, question, points, options, stash }: QuestionDraft): QuestionDraft {
+  const option = ({ option: text, isCorrect }: OptionDraft): OptionDraft => ({ ...blankOption(text), isCorrect });
+  return {
+    key: newKey(),
+    id: '',
+    type,
+    question,
+    points,
+    options: options.map(option),
+    stash: { choice: stash.choice.map(option), trueFalse: stash.trueFalse.map(option) },
+  };
+}
+
+/** The copy goes right after the question. Nothing changes at the limit of questions. */
+export function duplicateQuestion(quiz: QuizDraftState, key: string): QuizDraftState {
+  const at = quiz.questions.findIndex((q) => q.key === key);
+  if (at < 0 || quiz.questions.length >= QUIZ_LIMITS.questions) return quiz;
+  const questions = [...quiz.questions];
+  questions.splice(at + 1, 0, copyQuestion(questions[at]));
+  return { ...quiz, questions };
+}
+
+/** The questions as a student reads them: no answer key. */
+export function toPaper(quiz: QuizDraftState): PaperQuestion[] {
+  return quiz.questions.map((q, i) => ({
+    key: q.key,
+    number: i + 1,
+    type: q.type,
+    text: cleanRichText(q.question),
+    points: isQuizPoints(q.points) ? q.points : null,
+    options: q.type === 'TEXT' ? [] : q.options.map((o) => ({ key: o.key, text: o.option.trim() })),
+  }));
+}
+
+/** "Copy of …" may pass the limit of a title, and a cut must not leave half a character. */
+export const cutTitle = (title: string): string =>
+  title.slice(0, QUIZ_LIMITS.titleLength).replace(/[\uD800-\uDBFF]$/, '').trim();
 
 const isChoice = (type: QuizQuestionKind) => type === 'SINGLE_CHOICE' || type === 'MULTIPLE_CHOICE';
 

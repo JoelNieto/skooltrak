@@ -250,6 +250,86 @@ describe('QuizzesService', () => {
     });
   });
 
+  describe('copying (FR-ACA-004.5)', () => {
+    let source: QuizDetail;
+    beforeEach(async () => {
+      source = await service.create(ana, {
+        title: 'Fracciones',
+        courseId: 'C1',
+        details: '<p>Lee bien</p>',
+        questions: [single, written, trueFalse],
+      } as never);
+      store.rows().courses[1].teacherId = 't-ana';
+      store.writes.length = 0;
+    });
+    const content = (quiz: QuizDetail) =>
+      quiz.questions.map(({ type, question, points, options }) => ({
+        type,
+        question,
+        points,
+        options: options.map(({ option, isCorrect }) => [option, isCorrect]),
+      }));
+    const everyId = (quiz: QuizDetail) => [quiz.id, ...quiz.questions.flatMap((q) => [q.id, ...q.options.map((o) => o.id)])];
+
+    it('copies details, questions and options in order, with new ids and the correct ones kept', async () => {
+      const before = copy(store.rows());
+      const made = await service.copy(ana, source.id, { title: 'Copia', courseId: 'C2' });
+
+      expect(made).toMatchObject({
+        title: 'Copia',
+        details: '<p>Lee bien</p>',
+        course: { id: 'C2', name: 'Ciencias 8' },
+        state: 'DRAFT',
+      });
+      expect(content(made)).toEqual(content(source));
+      expect(everyId(made).filter((id) => everyId(source).includes(id))).toEqual([]);
+      expect(store.writes).toEqual(['quiz.create']);
+      // The original is as it was.
+      expect(store.rows().quizzes[0]).toEqual(before.quizzes[0]);
+      expect(store.rows().questions.slice(0, 3)).toEqual(before.questions);
+      expect(store.rows().options.slice(0, before.options.length)).toEqual(before.options);
+    });
+
+    it('takes the teacher and organization of the target course, and no submissions', async () => {
+      store.rows().quizzes[0].submissions = 2;
+      const made = await service.copy(admin, source.id, { title: 'Copia', courseId: 'C3' });
+      expect(store.rows().quizzes.find((q) => q.id === made.id)).toMatchObject({
+        courseId: 'C3',
+        organizationId: 'org-1',
+        teacherId: null,
+        submissions: 0,
+      });
+    });
+
+    it('copies an incomplete draft', async () => {
+      store.seed({ id: 'empty' });
+      store.seedQuestion({ id: 'bare', quizId: 'empty', type: 'SINGLE_CHOICE', question: '', points: null, position: 0 });
+      const made = await service.copy(ana, 'empty', { title: 'Copia', courseId: 'C1' });
+      expect(content(made)).toEqual([{ type: 'SINGLE_CHOICE', question: '', points: null, options: [] }]);
+    });
+
+    it.each([
+      ['a teacher of another course', beto],
+      ['an administrator of another organization', otherAdmin],
+      ['a student', student],
+      ['a guardian', guardian],
+    ])('refuses the source to %s', async (_name, user) => {
+      store.rows().courses[1].teacherId = 't-beto';
+      await expect(service.copy(user, source.id, { title: 'x', courseId: 'C2' })).rejects.toMatchObject(
+        notFound('Quiz no encontrado'),
+      );
+      expect(store.writes).toEqual([]);
+    });
+
+    it.each(['C3', 'C9', 'C-none'])('refuses %s, a course that isn’t the caller’s, as the target', async (courseId) => {
+      await expect(service.copy(ana, source.id, { title: 'x', courseId })).rejects.toMatchObject(
+        notFound('Curso no encontrado'),
+      );
+      expect(store.writes).toEqual([]);
+      expect(store.rows().quizzes).toHaveLength(1);
+    });
+  });
+
   describe('access (BR .19)', () => {
     beforeEach(() => {
       store.seed({ id: 'mine' });

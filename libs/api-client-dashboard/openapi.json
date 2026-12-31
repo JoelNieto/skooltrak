@@ -11038,6 +11038,52 @@
         ]
       }
     },
+    "/api/v1/quizzes/{id}/copy": {
+      "post": {
+        "operationId": "QuizzesController_copy",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyQuizInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Copy a quiz, as a draft, to a course (FR-ACA-004.5)",
+        "tags": [
+          "quizzes"
+        ]
+      }
+    },
     "/api/v1/grade-metrics": {
       "get": {
         "operationId": "GradeMetricsController_findAll",
@@ -18226,6 +18272,23 @@
               "$ref": "#/components/schemas/QuizQuestionInput"
             }
           },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "courseId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "courseId"
+        ]
+      },
+      "CopyQuizInput": {
+        "type": "object",
+        "properties": {
           "title": {
             "type": "string",
             "minLength": 1,

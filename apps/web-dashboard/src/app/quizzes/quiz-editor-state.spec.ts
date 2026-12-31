@@ -6,9 +6,13 @@ import {
   blankQuestion,
   blankQuiz,
   changeType,
+  cutTitle,
+  duplicateQuestion,
   fromDetail,
   hasContent,
   markCorrect,
+  moveOption,
+  moveQuestion,
   plainText,
   QuestionDraft,
   QuizDraftState,
@@ -16,6 +20,7 @@ import {
   removeQuestion,
   savedIds,
   snapshot,
+  toPaper,
   toPayload,
   totalPoints,
   updateQuestion,
@@ -190,5 +195,80 @@ describe('quiz editor state @FR-ACA-004.2 @FR-ACA-004.3', () => {
       'Suma & resta 1 < 2',
     );
     expect(plainText('<p></p>')).toBe('');
+  });
+});
+
+describe('moving and copying @FR-ACA-004.3', () => {
+  const three = (): QuizDraftState => ({
+    ...blankQuiz(),
+    questions: ['a', 'b', 'c'].map((key) => ({ ...blankQuestion(), key })),
+  });
+  const keys = (quiz: QuizDraftState) => quiz.questions.map((q) => q.key);
+
+  it('moves a question to any place, and nowhere past the ends', () => {
+    const quiz = three();
+    expect(keys(moveQuestion(quiz, 'c', 1))).toEqual(['a', 'c', 'b']);
+    expect(keys(moveQuestion(quiz, 'c', 0))).toEqual(['c', 'a', 'b']);
+    expect(keys(moveQuestion(quiz, 'a', 2))).toEqual(['b', 'c', 'a']);
+    for (const same of [moveQuestion(quiz, 'a', -1), moveQuestion(quiz, 'c', 3), moveQuestion(quiz, 'x', 0)]) {
+      expect(keys(same)).toEqual(['a', 'b', 'c']);
+    }
+    expect(snapshot(moveQuestion(quiz, 'a', 0))).toBe(snapshot(quiz));
+  });
+
+  it('moves an option with its mark', () => {
+    const question = markCorrect(written(), 'o0', true);
+    const moved = moveOption(question, 'o0', 1);
+    expect(texts(moved)).toEqual(['B', 'A', 'C']);
+    expect(correct(moved)).toEqual([false, true, false]);
+    expect(moveOption(question, 'o2', 3).options).toBe(question.options);
+  });
+
+  it('puts an independent copy right after, without ids and with keys of its own', () => {
+    const marked = Symbol('identity');
+    const source = fromDetail(detail);
+    const first = source.questions[0];
+    Object.assign(first, { [marked]: 1 });
+    Object.assign(first.options[0], { [marked]: 2 });
+    const stashed = changeType(first, 'TRUE_FALSE');
+    const quiz = duplicateQuestion({ ...source, questions: [stashed, blankQuestion()] }, stashed.key);
+    const [original, made] = quiz.questions;
+
+    expect(quiz.questions).toHaveLength(3);
+    expect(made).toMatchObject({ type: 'TRUE_FALSE', question: original.question, points: 2, id: '' });
+    const all = (q: QuestionDraft) => [q, ...q.options, ...q.stash.choice, ...q.stash.trueFalse];
+    expect(all(made).map((each) => each.id)).toEqual(all(made).map(() => ''));
+    const keysBefore = all(original).map((each) => each.key);
+    expect(all(made).filter((each) => keysBefore.includes(each.key))).toEqual([]);
+    expect(all(made).some((each) => marked in each)).toBe(false);
+    expect(made.stash.choice.map((o) => [o.option, o.isCorrect])).toEqual([
+      ['Uno', true],
+      ['Dos', false],
+    ]);
+    expect(changeType(made, 'SINGLE_CHOICE').options.map((o) => o.option)).toEqual(['Uno', 'Dos']);
+  });
+
+  it('copies no more once there are 100 questions', () => {
+    const full = { ...blankQuiz(), questions: Array.from({ length: QUIZ_LIMITS.questions }, blankQuestion) };
+    expect(duplicateQuestion(full, full.questions[0].key)).toBe(full);
+    const almost = removeQuestion(full, full.questions[99].key);
+    expect(duplicateQuestion(almost, almost.questions[0].key).questions).toHaveLength(100);
+  });
+});
+
+describe('what a student reads @FR-ACA-004.4', () => {
+  it('has no answer key', () => {
+    const quiz = fromDetail(detail);
+    const paper = toPaper({ ...quiz, questions: [...quiz.questions, { ...blankQuestion(), type: 'TEXT', points: 0.3 }] });
+    expect(paper.map((q) => [q.number, q.points, q.options.map((o) => o.text)])).toEqual([
+      [1, 2, ['Uno', 'Dos']],
+      [2, null, []],
+    ]);
+    expect(JSON.stringify(paper)).not.toContain('isCorrect');
+  });
+
+  it('cuts the title of a copy at 200, never in the middle of a character', () => {
+    expect(cutTitle('a'.repeat(210))).toHaveLength(200);
+    expect(cutTitle(`${'a'.repeat(199)}\u{1F600}`)).toBe('a'.repeat(199));
   });
 });

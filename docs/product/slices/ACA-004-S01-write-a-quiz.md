@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [ACA-004](../frd/ACA-004-quizzes.md) |
 | **Implements** | FR-ACA-004.1 (the filter by state comes with S03), .2, .3 (the four types; reorder and copy come with S02); BR-ACA-004.1 (*Borrador* only), .2 (what is missing, shown while writing), .3, .6 (delete), .19, .20 |
-| **Status** | In review |
+| **Status** | Done (#287) |
 | **Branch** | `claude/admiring-johnson-a4bscg` |
 | **Estimate** | 3 days |
 

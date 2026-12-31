@@ -128,7 +128,7 @@ describe('/v1/quizzes over HTTP (ACA-004-S01)', () => {
   });
 
   it('refuses whoever can’t manage quizzes, on every endpoint', async () => {
-    for (const [method, path] of [['GET', ''], ['GET', '/x'], ['POST', ''], ['PATCH', '/x'], ['DELETE', '/x']]) {
+    for (const [method, path] of [['GET', ''], ['GET', '/x'], ['POST', ''], ['POST', '/x/copy'], ['PATCH', '/x'], ['DELETE', '/x']]) {
       const body = method === 'POST' || method === 'PATCH' ? { title: 'Q', courseId: 'C1' } : undefined;
       expect([method, path, (await call(method, path, body, { user: 'u-student' })).status]).toEqual([method, path, 403]);
     }
@@ -184,6 +184,31 @@ describe('/v1/quizzes over HTTP (ACA-004-S01)', () => {
       expect([body, (await call('PATCH', '/q-patch', body)).status]).toEqual([body, 400]);
     }
     expect(await call('PATCH', '/q-patch', { title: 'Sí' })).toMatchObject({ status: 200, body: { title: 'Sí' } });
+  });
+
+  it('copies a quiz', async () => {
+    const source = await call('POST', '', { title: 'Original', courseId: 'C1', questions: [question] });
+    const made = await call('POST', `/${source.body.id}/copy`, { title: '  Copia  ', courseId: 'C1' });
+    expect(made).toMatchObject({ status: 201, body: { title: 'Copia', state: 'DRAFT' } });
+    expect(made.body.id).not.toBe(source.body.id);
+    expect(made.body.questions[0]).toMatchObject({ question: question.question, points: 1 });
+    expect(await call('POST', '/none/copy', { title: 'x', courseId: 'C1' })).toMatchObject({ status: 404 });
+    expect(await call('POST', `/${source.body.id}/copy`, { title: 'x', courseId: 'C9' })).toMatchObject({ status: 404 });
+  });
+
+  it.each([
+    [{ courseId: 'C1' }, 'El título debe tener entre 1 y 200 caracteres', 'The title must have between 1 and 200 characters'],
+    [{ title: '  ', courseId: 'C1' }, 'El título debe tener entre 1 y 200 caracteres', 'The title must have between 1 and 200 characters'],
+    [{ title: 'a'.repeat(201), courseId: 'C1' }, 'El título debe tener entre 1 y 200 caracteres', 'The title must have between 1 and 200 characters'],
+    [{ title: 'Q' }, 'Elige el curso del quiz', 'Choose the quiz’s course'],
+    [{ title: 'Q', courseId: '' }, 'Elige el curso del quiz', 'Choose the quiz’s course'],
+  ])('refuses to copy with %# in both languages', async (body, es, en) => {
+    store.writes.length = 0;
+    const inSpanish = await call('POST', '/x/copy', body);
+    expect(inSpanish.status).toBe(400);
+    expect(inSpanish.body.message).toContain(es);
+    expect((await call('POST', '/x/copy', body, { language: 'en' })).body.message).toContain(en);
+    expect(store.writes).toEqual([]);
   });
 
   it('takes the largest quiz that can be written, over 100 KB', async () => {

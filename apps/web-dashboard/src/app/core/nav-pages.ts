@@ -149,8 +149,10 @@ export class NavPages {
       ...(can('VIEW_PARENTS') ? [item('parents', 'users-round', 'parents')] : []),
       ...(can('VIEW_TEACHERS') ? [item('teachers', 'school', 'teachers')] : []),
       ...(can('VIEW_ASSIGNMENTS') ? [item('assignments', 'bookmark', 'assignments')] : []),
-      // ACA-004: writing quizzes. Students get an entry once they can take them (S04).
-      ...(can('MANAGE_QUIZZES') ? [item('quizzes', 'list-checks', 'quizzes')] : []),
+      // ACA-004: teachers write quizzes, students take theirs.
+      ...(can('MANAGE_QUIZZES') || (auth.isStudent() && can('VIEW_QUIZZES'))
+        ? [item('quizzes', 'list-checks', 'quizzes')]
+        : []),
       ...(can('VIEW_CLASS_GROUPS') ? [item('groups', 'users', 'groups')] : []),
       // Admins and managers reach their stores from Tiendas (STO-001-S01, S03); families only where it is open.
       ...[

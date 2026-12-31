@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [ACA-004](../frd/ACA-004-quizzes.md) |
 | **Implements** | FR-ACA-004.6, .7, .1 (filter by state); BR-ACA-004.1 (all but *Publicado*), .2, .4, .5, .6 (no attempts), .19 |
-| **Status** | In review |
+| **Status** | Done (#290) |
 | **Branch** | `claude/admiring-johnson-a4bscg` |
 | **Estimate** | 3 days |
 

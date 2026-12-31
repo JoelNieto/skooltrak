@@ -20,6 +20,7 @@ function setup(user: Row = { userId: 'u-admin1', organizationId: 'org-1', role: 
   const matches = (row: Row, where: Row) =>
     Object.entries(where).every(([k, v]) => v === undefined || k === 'OR' || row[k] === v);
   const prisma = {
+    quizAttempt: { findFirst: jest.fn().mockResolvedValue(null) },
     subject: {
       findFirst: jest.fn(async ({ where }: { where: Row }) => subjects.find((s) => matches(s, where)) ?? null),
       create: jest.fn(async ({ data }: { data: Row }) => {

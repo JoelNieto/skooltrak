@@ -232,7 +232,7 @@ describe('QuizzesService', () => {
     });
 
     it('doesn’t change the questions, nor delete, once it has answers (BR .5, .6)', async () => {
-      store.rows().quizzes[0].submissions = 1;
+      store.seedAttempt({ quizId: quiz.id });
       const questions = sent(quiz);
       questions[0].points = 9;
       await expect(save({ questions })).rejects.toThrow(
@@ -291,13 +291,12 @@ describe('QuizzesService', () => {
     });
 
     it('takes the teacher and organization of the target course, and no submissions', async () => {
-      store.rows().quizzes[0].submissions = 2;
+      for (const studentId of ['s-sara', 's-beto']) store.seedAttempt({ quizId: source.id, studentId });
       const made = await service.copy(admin, source.id, { title: 'Copia', courseId: 'C3' });
       expect(store.rows().quizzes.find((q) => q.id === made.id)).toMatchObject({
         courseId: 'C3',
         organizationId: 'org-1',
         teacherId: null,
-        submissions: 0,
       });
     });
 
@@ -446,8 +445,7 @@ describe('QuizzesService', () => {
       service.schedule(user, quiz.id, { classGroupIds, ...times, ...change });
     const scheduleOf = (detail: QuizDetail, id: string) => detail.groups.find((g) => g.id === id)?.schedule;
     const stored = () => store.rows().schedules.map((s) => [s.classGroupId, s.opensAt.toISOString(), s.closesAt.toISOString()]);
-    const row = () => store.rows().quizzes.find((q) => q.id === quiz.id) as { submissions: number; startedGroups: string[] };
-    const start = (classGroupId: string) => Object.assign(row(), { submissions: 1, startedGroups: [classGroupId] });
+    const start = (group: string) => store.seedAttempt({ quizId: quiz.id, group });
 
     it('lists the course’s groups by name, none scheduled', () => {
       expect(quiz).toMatchObject({ state: 'DRAFT', timezone: 'America/Panama', timeLimitMinutes: null, started: false });
@@ -637,8 +635,7 @@ describe('QuizzesService', () => {
       store.seed({ id: 'ny', courseId: 'C2' });
       store.seedQuestion({ id: 'qn', quizId: 'ny', type: 'TEXT', question: '<p>a</p>', points: 1, position: 0 });
       store.seedSchedule({ quizId: 'ny', classGroupId: 'GX', opensAt: second, closesAt: new Date('2027-11-08T00:00:00Z') });
-      const ny = store.rows().quizzes.find((q) => q.id === 'ny') as { submissions: number; startedGroups: string[] };
-      Object.assign(ny, { submissions: 1, startedGroups: ['GX'] });
+      store.seedAttempt({ quizId: 'ny', group: 'GX' });
       await service.schedule(beto, 'ny', { classGroupIds: ['GX'], opensAt: '2027-11-07T01:30', closesAt: '2027-11-09T08:00' });
       expect(store.rows().schedules.find((s) => s.quizId === 'ny')?.opensAt).toEqual(second);
     });

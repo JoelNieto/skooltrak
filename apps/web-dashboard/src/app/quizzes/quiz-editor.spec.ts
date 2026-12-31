@@ -49,6 +49,7 @@ const answerTo = (body: Body, id = 'q1') => ({
   state: 'DRAFT',
   updatedAt: '2026-12-30T00:00:00Z',
   timeLimitMinutes: null,
+  oneAtATime: false,
   timezone: 'America/Panama',
   started: false,
   groups: [],
@@ -67,6 +68,7 @@ const stored = {
   state: 'DRAFT',
   updatedAt: '2026-12-30T00:00:00Z',
   timeLimitMinutes: null,
+  oneAtATime: false,
   timezone: 'America/Panama',
   started: false,
   groups: [],
@@ -142,7 +144,9 @@ describe('Quiz editor @FR-ACA-004.2 @FR-ACA-004.3', () => {
     await settle();
   };
   const option = (n: number) => q<HTMLInputElement>(`input[aria-label="Opción ${n}"]`);
-  const marks = () => all<HTMLInputElement>('input[type="radio"], input[type="checkbox"]');
+  /** The marks of the questions; the *Programación* tab has radios of its own. */
+  const marks = () =>
+    all<HTMLInputElement>('[data-testid="quiz-question"] :is(input[type="radio"], input[type="checkbox"])');
   const checked = () => marks().map((m) => m.checked);
   const select = async (value: string) => {
     const element = q<HTMLSelectElement>('select');

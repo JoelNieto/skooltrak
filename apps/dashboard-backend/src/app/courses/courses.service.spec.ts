@@ -81,6 +81,7 @@ const fixture = () => ({
   ] as Row[],
   student: [] as Row[],
   courseEnrollment: [] as Row[],
+  quizAttempt: [] as Row[],
 });
 
 /** Matches the subset of Prisma `where` the service uses: equality, `OR` (ignored), `school.organizationId`. */
@@ -148,6 +149,7 @@ function prismaStub(db: ReturnType<typeof fixture>) {
     classGroup: model('classGroup'),
     student: model('student'),
     courseEnrollment: model('courseEnrollment'),
+    quizAttempt: model('quizAttempt'),
     // Both forms: an array of queries, or an interactive callback that gets the same client.
     $transaction: jest.fn((arg: Promise<unknown>[] | ((tx: unknown) => Promise<unknown>)) =>
       typeof arg === 'function' ? arg(stub) : Promise.all(arg),

@@ -61,6 +61,8 @@ describe('TranslatedTitleStrategy (LOC-001-S05)', () => {
       'auth/magic-link',
       'auth/magic-link-callback',
       'onboarding/connect-child',
+      // ACA-004: signed in, but outside the shell, so it is titled here too.
+      'quizzes/:id/take',
       '**',
     ]);
   });

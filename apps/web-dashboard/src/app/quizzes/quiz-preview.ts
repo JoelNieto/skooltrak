@@ -29,7 +29,7 @@ import { PaperAnswers, PaperQuestion, QuizPaper, RICH_TEXT_CLASS } from './quiz-
     }
     <p class="text-sm font-medium" data-testid="preview-totals">{{ totals() }}</p>
     @if (questions().length) {
-      <app-quiz-paper [questions]="questions()" [(answers)]="answers" />
+      <app-quiz-paper [questions]="questions()" [oneAtATime]="oneAtATime()" [(answers)]="answers" />
     } @else {
       <p class="text-ink-muted">{{ t('editor.noQuestions') }}</p>
     }
@@ -42,6 +42,7 @@ export class QuizPreview {
   readonly instructions = input('');
   readonly totals = input.required<string>();
   readonly questions = input.required<readonly PaperQuestion[]>();
+  readonly oneAtATime = input(false);
   readonly back = output<void>();
 
   protected readonly t = inject(I18n).area(QUIZZES_TEXTS);

@@ -144,10 +144,13 @@ export class QuizDetail {
   @ApiProperty({ type: 'integer', nullable: true })
   timeLimitMinutes: number | null;
 
+  @ApiProperty({ description: 'Students see one question at a time instead of all on one page' })
+  oneAtATime: boolean;
+
   @ApiProperty({ description: 'The school’s IANA timezone, in which the schedules are read and written' })
   timezone: string;
 
-  @ApiProperty({ description: 'A student has started the quiz: the questions and time limit are locked' })
+  @ApiProperty({ description: 'A student has started the quiz: the questions, time limit and `oneAtATime` are locked' })
   started: boolean;
 
   @ApiProperty({ type: () => [QuizGroup], description: 'The course’s class groups, by name' })

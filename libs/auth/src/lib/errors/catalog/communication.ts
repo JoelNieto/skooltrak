@@ -132,13 +132,9 @@ export const COMMUNICATION_ERRORS = {
   firstNameRequired: { es: 'Indica el nombre', en: 'Enter the first name' },
   lastNameRequired: { es: 'Indica el apellido', en: 'Enter the last name' },
   emailInvalid: { es: 'Indica un correo válido', en: 'Enter a valid email' },
-  emailHasOtherRole: {
-    es: 'Ese correo ya tiene una cuenta con otro rol',
-    en: 'That email already has an account with another role',
-  },
-  emailInOtherOrganization: {
-    es: 'Ese correo ya pertenece a una cuenta de otra organización',
-    en: 'That email already belongs to an account in another organization',
+  emailUnavailable: {
+    es: 'No se puede usar este correo. Revisa que esté bien escrito o usa otro.',
+    en: 'This email can’t be used. Check the spelling or use another one.',
   },
 
   // Inbox categories

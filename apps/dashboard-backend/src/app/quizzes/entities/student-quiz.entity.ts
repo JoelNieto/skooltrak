@@ -1,6 +1,6 @@
 /**
  * What a student's page receives (BR-ACA-004.11). Apart from the staff's types on purpose: only
- * `review` carries the answer key, and it is sent when BR .14 allows it.
+ * `review` carries the answer key; it, and the points and comments of `written`, are sent when BR .14 allows it.
  */
 import {
   QUIZ_ANSWERS_VISIBILITY,
@@ -172,6 +172,32 @@ export class StudentQuizReviewQuestion {
 
   @ApiProperty({ type: () => [StudentQuizReviewOption] })
   options: StudentQuizReviewOption[];
+
+  @ApiProperty({ type: String, nullable: true, description: 'The teacher’s comment' })
+  comment: string | null;
+}
+
+export class StudentQuizWrittenAnswer {
+  @ApiProperty()
+  id: string;
+
+  @ApiProperty({ type: 'integer', description: 'The question’s place in the quiz, from 1' })
+  number: number;
+
+  @ApiProperty({ description: 'The question, as text with format' })
+  text: string;
+
+  @ApiProperty({ description: 'What the question is worth' })
+  points: number;
+
+  @ApiProperty({ type: String, nullable: true, description: 'The student’s written answer' })
+  answerText: string | null;
+
+  @ApiProperty({ description: 'The points the student got' })
+  earned: number;
+
+  @ApiProperty({ type: String, nullable: true, description: 'The teacher’s comment' })
+  comment: string | null;
 }
 
 export class StudentQuizDetail extends StudentQuizItem {
@@ -198,6 +224,13 @@ export class StudentQuizDetail extends StudentQuizItem {
     description: 'The graded quiz, only when `result.answers` is `SHOWN`',
   })
   review?: StudentQuizReviewQuestion[];
+
+  @ApiPropertyOptional({
+    type: () => [StudentQuizWrittenAnswer],
+    description:
+      'Their written answers, graded; only when `result.answers` is `NEVER`, the results are out and the quiz has closed for every group',
+  })
+  written?: StudentQuizWrittenAnswer[];
 }
 
 export class StudentQuizAnswerSaved {

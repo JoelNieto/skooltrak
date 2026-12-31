@@ -1041,4 +1041,154 @@ describe('Quiz editor @FR-ACA-004.2 @FR-ACA-004.3', () => {
       expect(button('Más acciones')).toBeUndefined();
     });
   });
+
+  describe('correcting the answer key @FR-ACA-004.16', () => {
+    const KEY = `${QUIZZES}/q9/questions/p1/key`;
+    const started = { ...stored, started: true };
+    const effect = { changed: 4, up: 3, down: 1, keptByHand: 2, reasonRequired: false };
+    const dialog = () => document.querySelector('app-quiz-key-dialog') as HTMLElement;
+    const inDialog = <T extends Element = HTMLInputElement>(selector: string) =>
+      dialog().querySelector<T>(selector) as T;
+    const radios = () => [...dialog().querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+    const submit = async () => {
+      inDialog<HTMLFormElement>('form').requestSubmit();
+      await settle();
+    };
+    const said = () => dialog().textContent?.replace(/\s+/g, ' ') ?? '';
+    const fix = () => button('Cambiar la respuesta correcta de la pregunta 1');
+    const previewed = async (value: object) => {
+      const request = http.expectOne({ method: 'POST', url: `${KEY}/preview` });
+      request.flush(value);
+      await settle();
+      return request.request.body;
+    };
+    const corrected = async (value: object = effect, status = 200) => {
+      const request = http.expectOne({ method: 'PUT', url: KEY });
+      request.flush(value, { status, statusText: 'x' });
+      await settle();
+      return request.request.body;
+    };
+
+    afterEach(() => document.querySelectorAll('lib-modal').forEach((m) => m.remove()));
+
+    it('is offered only for the closed questions of a quiz that has started', async () => {
+      await open('/quizzes/q9');
+      expect(fix()).toBeUndefined();
+    });
+
+    it('is not offered for a written question', async () => {
+      const written = { id: 'p2', type: 'TEXT', question: '<p>Explica</p>', points: 1, options: [] };
+      await open('/quizzes/q9', oneCourse, { ...started, questions: [...stored.questions, written] });
+      expect(fix()).toBeDefined();
+      expect(button('Cambiar la respuesta correcta de la pregunta 2')).toBeUndefined();
+    });
+
+    it('says in the same dialog what would change, and keeps the choice on going back', async () => {
+      await open('/quizzes/q9', oneCourse, started);
+      await click(fix());
+      expect(radios().map((r) => r.checked)).toEqual([true, false]);
+      await submit();
+      expect(said()).toContain('Marca una respuesta distinta de la actual');
+      http.expectNone(`${KEY}/preview`);
+
+      await click(radios()[1]);
+      await submit();
+      expect(await previewed(effect)).toEqual({ correctOptionIds: ['b'] });
+      expect(said()).toContain('Cambian los puntos de 4 respuestas: 3 suben y 1 baja');
+      expect(said()).toContain('2 respuestas conservan los puntos puestos a mano');
+      expect(said()).toContain('Cambiar y volver a calificar');
+      expect(document.querySelectorAll('lib-modal')).toHaveLength(1);
+      expect(inDialog('[data-field="reason"]')).toBeNull();
+
+      await click([...dialog().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Volver') as HTMLElement);
+      expect(radios().map((r) => r.checked)).toEqual([false, true]);
+      http.expectNone(KEY);
+    });
+
+    it.each([
+      [{ changed: 1, up: 1, down: 0, keptByHand: 1 }, 'Cambian los puntos de 1 respuesta: 1 sube', '1 respuesta conserva'],
+      [{ changed: 2, up: 0, down: 2, keptByHand: 0 }, 'Cambian los puntos de 2 respuestas: 2 bajan', 'bajan'],
+      [{ changed: 0, up: 0, down: 0, keptByHand: 0 }, 'Ningún puntaje cambia', 'Cambiar'],
+    ])('counts %j', async (counts, first, second) => {
+      await open('/quizzes/q9', oneCourse, started);
+      await click(fix());
+      await click(radios()[1]);
+      await submit();
+      await previewed({ ...counts, reasonRequired: false });
+      expect(said()).toContain(first);
+      expect(said()).toContain(second);
+      expect(said().includes('volver a calificar')).toBe(counts.changed > 0);
+    });
+
+    it('asks for the reason when a student sees their score, also when that happens meanwhile', async () => {
+      await open('/quizzes/q9', oneCourse, started);
+      await click(fix());
+      await click(radios()[1]);
+      await submit();
+      await previewed(effect);
+      await submit();
+      await corrected({ code: 'QUIZ_REASON_REQUIRED', message: 'Escribe el motivo del cambio' }, 400);
+      expect(said()).toContain('Escribe el motivo del cambio');
+      await submit();
+      http.expectNone(KEY);
+      await type(inDialog('[data-field="reason"]'), 'Marqué la que no era');
+      await submit();
+      expect(await corrected()).toEqual({ correctOptionIds: ['b'], reason: 'Marqué la que no era' });
+      expect(dialog()).toBeNull();
+    });
+
+    it('shows the new key keeping what is unsaved, and a later save sends it', async () => {
+      await open('/quizzes/q9', oneCourse, started);
+      await type(title(), 'Fracciones 2');
+      await click(header(1));
+      await click(fix());
+      await click(radios()[1]);
+      await submit();
+      await previewed(effect);
+      await submit();
+      await corrected();
+
+      expect(toast.showSuccess).toHaveBeenCalledWith('Respuesta correcta cambiada');
+      expect(checked()).toEqual([false, true]);
+      expect(title().value).toBe('Fracciones 2');
+      shows('Cambios sin guardar');
+
+      await save();
+      const patch = sent('PATCH', `${QUIZZES}/q9`);
+      const body = patch.request.body as Body;
+      expect(body.title).toBe('Fracciones 2');
+      expect(body.questions[0].options.map((o) => [o.id, o.isCorrect])).toEqual([
+        ['a', false],
+        ['b', true],
+      ]);
+      patch.flush({ ...answerTo(body, 'q9'), started: true });
+      await settle();
+      shows('Todo guardado');
+    });
+
+    it('leaves nothing unsaved by itself', async () => {
+      await open('/quizzes/q9', oneCourse, started);
+      await click(fix());
+      await click(radios()[1]);
+      await submit();
+      await previewed(effect);
+      await submit();
+      await corrected();
+      expect(text()).not.toContain('Cambios sin guardar');
+    });
+
+    it('reads in English', async () => {
+      await open('/quizzes/q9', oneCourse, started);
+      await speakEnglish();
+      await settle();
+      await click(button('Change the right answer to question 1'));
+      await click(radios()[1]);
+      await submit();
+      await previewed(effect);
+      expect(said()).toContain('The points of 4 answers change: 3 go up and 1 goes down');
+      expect(said()).toContain('2 answers keep the points set by hand');
+      expect(said()).toContain('Change and grade again');
+      document.documentElement.lang = 'es';
+    });
+  });
 });

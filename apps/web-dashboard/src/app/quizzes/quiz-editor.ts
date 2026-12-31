@@ -74,7 +74,9 @@ import {
   toPayload,
   totalPoints,
   updateQuestion,
+  withKey,
 } from './quiz-editor-state';
+import { quizKeyCorrector } from './quiz-key';
 import { quizCopier } from './quiz-copy';
 import { QuizPreview } from './quiz-preview';
 import { focusMoved, QuizQuestionForm } from './quiz-question-form';
@@ -315,6 +317,22 @@ type Tab = 'questions' | 'schedule' | 'results';
                     />
                   </div>
                   </div>
+                  <!-- A started quiz keeps its questions, but its answer key can be fixed (BR .5). -->
+                  @if (fixable().get(question.id); as stored) {
+                    <div class="pr-4 pb-3 pl-10">
+                      <button
+                        uiButton
+                        type="button"
+                        class="max-sm:min-h-11"
+                        data-fix-key
+                        [disabled]="saving()"
+                        [attr.aria-label]="t('key.actionFor', { number: i + 1 })"
+                        (click)="fixKey(stored, i + 1)"
+                      >
+                        {{ t('key.action') }}
+                      </button>
+                    </div>
+                  }
                   @if (openKey() === question.key) {
                     <div uiCardBody class="pt-0" [id]="'quiz-panel-' + question.key">
                       <app-quiz-question-form
@@ -425,6 +443,7 @@ export default class QuizEditor implements QuizLeaveGuarded {
   readonly #scheduler = quizScheduler();
   readonly #location = inject(Location);
   readonly #copy = quizCopier();
+  readonly #keys = quizKeyCorrector();
   /** Below Tailwind's `sm` the preview is in the bar's menu, not a button. */
   protected readonly phone = mediaQuery('(max-width: 639.98px)');
   /** A new quiz that was reloaded on its preview has nothing to show: its draft is gone. */
@@ -464,6 +483,12 @@ export default class QuizEditor implements QuizLeaveGuarded {
   protected readonly activeTab = computed((): Tab => {
     const tab = this.tab();
     return tab === 'questions' || tab === 'schedule' || tab === 'results' ? tab : this.#defaultTab();
+  });
+  /** The closed questions whose answer key can be corrected: those of a quiz that has started. */
+  protected readonly fixable = computed(() => {
+    const quiz = this.detail();
+    const closed = quiz?.started ? quiz.questions.filter((q) => q.type !== 'TEXT') : [];
+    return new Map(closed.map((q) => [q.id, q]));
   });
   protected readonly written = computed(() => this.model().questions.some((q) => q.type === 'TEXT'));
   /** Where each tab was scrolled to when it was left. */
@@ -588,6 +613,7 @@ export default class QuizEditor implements QuizLeaveGuarded {
     this.course.set(null);
     this.ready.set(false);
     this.#copy.close();
+    this.#keys.close();
     this.announcement.set('');
     this.#pendingAddress = null;
     this.#openedPreview = false;
@@ -895,6 +921,31 @@ export default class QuizEditor implements QuizLeaveGuarded {
         host.querySelector<HTMLElement>(`[data-schedule="${target}"]`) ??
         host.querySelector<HTMLElement>('[data-schedule]')
       )?.focus();
+    });
+  }
+
+  protected fixKey(question: QuizDetail['questions'][number], number: number): void {
+    const holding = this.#holding;
+    this.#keys.open({ quizId: this.savedId(), question }, number, (correct) => {
+      this.#toast.showSuccess(this.t('key.done'));
+      if (this.#holding !== holding) return;
+      const ids = new Set(correct);
+      // Only the key moves, in the draft and in what it is compared with: the rest stays as typed, and a
+      // later save sends the key the server has.
+      this.model.update((m) => withKey(m, question.id, ids));
+      this.#baseline.update((m) => withKey(m, question.id, ids));
+      this.detail.update(
+        (quiz) =>
+          quiz && {
+            ...quiz,
+            questions: quiz.questions.map((q) =>
+              q.id === question.id
+                ? { ...q, options: q.options.map((o) => ({ ...o, isCorrect: ids.has(o.id) })) }
+                : q,
+            ),
+          },
+      );
+      this.#announce(() => this.t('key.done'));
     });
   }
 

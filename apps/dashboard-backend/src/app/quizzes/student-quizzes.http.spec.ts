@@ -149,7 +149,7 @@ describe('/v1/me/quizzes over HTTP (ACA-004-S04)', () => {
     expect((await call('POST', 'quizzes/quiz/attempt', undefined, { language: 'en' })).body.message).toBe(
       'You’ve already handed in this quiz',
     );
-    expect(texts.join('')).not.toMatch(/isCorrect/);
+    expect(texts.join('')).not.toMatch(/isCorrect|earned|comment/);
   });
 
   it('sends the score of a handed-in quiz without written answers, and the key only once it may', async () => {
@@ -169,12 +169,12 @@ describe('/v1/me/quizzes over HTTP (ACA-004-S04)', () => {
     });
     await call('GET', 'quizzes');
     await call('GET', 'quizzes/closed');
-    expect(texts.join('')).not.toMatch(/isCorrect|earned|review/);
+    expect(texts.join('')).not.toMatch(/isCorrect|earned|comment|review|written/);
 
     store.rows().schedules.find((s) => s.quizId === 'closed')!.closesAt = new Date('2020-01-02T00:00:00Z');
     expect((await call('GET', 'quizzes/closed')).body).toMatchObject({
       result: { answers: 'SHOWN' },
-      review: [{ id: 'c1', earned: 1, options: [{ id: 'c1-a', isCorrect: true }] }],
+      review: [{ id: 'c1', earned: 1, comment: null, options: [{ id: 'c1-a', isCorrect: true }] }],
     });
   });
 

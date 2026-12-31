@@ -56,5 +56,7 @@ export const VALIDATION_ERRORS = {
   quizTimeLimit: { es: 'El tiempo límite va de 1 a {{ max }} minutos, sin decimales', en: 'The time limit goes from 1 to {{ max }} whole minutes' },
   quizGroups: { es: 'Elige entre 1 y {{ max }} grupos, sin repetir', en: 'Choose between 1 and {{ max }} groups, without repeating any' },
   quizAnswerLength: { es: 'La respuesta no puede tener más de {{ max }} caracteres', en: 'The answer can’t have more than {{ max }} characters' },
+  quizPointsNumber: { es: 'Los puntos deben ser un número', en: 'Points must be a number' },
+  quizCommentLength: { es: 'El comentario no puede tener más de {{ max }} caracteres', en: 'The comment can’t have more than {{ max }} characters' },
   quizAnswerOptions: { es: 'Elige hasta {{ max }} opciones', en: 'Choose up to {{ max }} options' },
 } satisfies ErrorNamespace;

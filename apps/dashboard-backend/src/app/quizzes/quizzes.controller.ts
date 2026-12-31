@@ -1,10 +1,13 @@
 import { AuthenticatedRequest, BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { QuizKeyInput } from './dto/quiz-grading.input';
 import { QuizListQueryDto } from './dto/quiz-list-query.dto';
 import { CopyQuizInput, CreateQuizInput, ScheduleQuizInput, UpdateQuizInput } from './dto/quiz.input';
+import { QuizKeyEffect, QuizToGrade } from './entities/quiz-grading.entity';
 import { QuizAttemptDetail, QuizResults } from './entities/quiz-results.entity';
 import { QuizDetail, QuizListPage, QuizRemoved } from './entities/quiz.entity';
+import { QuizGradingService } from './quiz-grading.service';
 import { QuizResultsService } from './quiz-results.service';
 import { QuizzesService } from './quizzes.service';
 
@@ -21,6 +24,7 @@ export class QuizzesController {
   constructor(
     private readonly quizzesService: QuizzesService,
     private readonly resultsService: QuizResultsService,
+    private readonly gradingService: QuizGradingService,
   ) {}
 
   @Get()
@@ -58,6 +62,45 @@ export class QuizzesController {
     @Param('attemptId') attemptId: string,
   ): Promise<QuizAttemptDetail> {
     return this.resultsService.attempt(req.user, id, attemptId);
+  }
+
+  @Get(':id/to-grade')
+  @ApiOperation({ summary: 'The written answers of one group, question by question (FR-ACA-004.14)' })
+  @ApiQuery({ name: 'classGroupId', required: false })
+  @ApiQuery({ name: 'questionId', required: false })
+  @ApiOkResponse({ type: QuizToGrade })
+  toGrade(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Query('classGroupId') classGroupId?: string,
+    @Query('questionId') questionId?: string,
+  ): Promise<QuizToGrade> {
+    return this.gradingService.toGrade(req.user, id, classGroupId, questionId);
+  }
+
+  @Post(':id/questions/:questionId/key/preview')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'What correcting the answer key would change; writes nothing (FR-ACA-004.16)' })
+  @ApiOkResponse({ type: QuizKeyEffect })
+  previewKey(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Param('questionId') questionId: string,
+    @Body() input: QuizKeyInput,
+  ): Promise<QuizKeyEffect> {
+    return this.gradingService.previewKey(req.user, id, questionId, input);
+  }
+
+  @Put(':id/questions/:questionId/key')
+  @ApiOperation({ summary: 'Correct the answer key and grade the question again (FR-ACA-004.16, BR .12)' })
+  @ApiOkResponse({ type: QuizKeyEffect })
+  correctKey(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Param('questionId') questionId: string,
+    @Body() input: QuizKeyInput,
+  ): Promise<QuizKeyEffect> {
+    return this.gradingService.correctKey(req.user, id, questionId, input);
   }
 
   @Post(':id/schedules/:classGroupId/publish')

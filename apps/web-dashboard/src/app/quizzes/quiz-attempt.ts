@@ -1,8 +1,15 @@
-import { Alert, Breadcrumbs, Button, Formats, Icon, Skeleton } from '#/ui';
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, computed, inject, input } from '@angular/core';
+import { Alert, Breadcrumbs, Button, Formats, Icon, Modal, Skeleton, Toast } from '#/ui';
+import { HttpClient, HttpErrorResponse, httpResource } from '@angular/common/http';
+import { Component, computed, DestroyRef, inject, Injector, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { QuizAttemptDetail, QuizDetail } from '@/api-client-dashboard';
+import type {
+  QuizAttemptDetail,
+  QuizAttemptQuestion,
+  QuizDetail,
+  QuizGradedAnswer,
+  QuizScoreChange,
+} from '@/api-client-dashboard';
+import { firstValueFrom } from 'rxjs';
 import { I18n } from '../core/i18n/i18n';
 import { loadErrorText } from '../core/load-error-text';
 import { loaded } from '../core/loaded';
@@ -10,8 +17,10 @@ import { QUIZZES_TEXTS } from './i18n/quizzes.texts';
 import { GradedQuestion, QuizGradedQuestion } from './quiz-graded-question';
 import { differsFromReader } from './quiz-schedule-state';
 import { scorePercent, scoreText } from './quiz-score';
+import { QuizScoreData, QuizScoreDialog } from './quiz-score-dialog';
+import type { SavedScore } from './quiz-score-editor';
 
-/** FR-ACA-004.15: one handed-in attempt, as the teacher reads it. */
+/** FR-ACA-004.15, .16: one handed-in attempt, as the teacher reads it and changes its points. */
 @Component({
   selector: 'app-quiz-attempt',
   imports: [Alert, Breadcrumbs, Button, Icon, QuizGradedQuestion, RouterLink, Skeleton],
@@ -49,8 +58,40 @@ import { scorePercent, scoreText } from './quiz-score';
       @if (attempt.autoSubmitted) {
         <div uiAlert tone="info">{{ t('attempt.timeRanOut') }}</div>
       }
-      @for (question of questions(); track question.id) {
-        <app-quiz-graded-question [question]="question" />
+      @for (row of questions(); track row.view.id) {
+        <app-quiz-graded-question [question]="row.view">
+          @if (row.byHand) {
+            <p class="text-sm text-ink-muted" data-testid="graded-by-hand">{{ row.byHand }}</p>
+          }
+          @if (row.history.length) {
+            <details data-testid="graded-history">
+              <summary class="min-h-11 cursor-pointer py-2.5 text-sm font-semibold">{{ t('change.history') }}</summary>
+              <ol class="flex flex-col gap-2">
+                @for (change of row.history; track $index) {
+                  <li class="flex flex-col rounded-lg border border-line px-3 py-2 text-sm [overflow-wrap:anywhere]">
+                    <span class="font-medium">{{ change.points }}</span>
+                    <span class="text-ink-muted">{{ change.who }}</span>
+                    @if (change.reason) {
+                      <span>{{ t('change.reason', { reason: change.reason }) }}</span>
+                    }
+                  </li>
+                }
+              </ol>
+            </details>
+          }
+          @if (row.action) {
+            <button
+              uiButton
+              type="button"
+              class="min-h-11 self-start"
+              [attr.aria-label]="row.actionLabel"
+              [attr.data-change]="row.view.number"
+              (click)="change(row.source)"
+            >
+              <ui-icon name="pencil" class="text-sm" /> {{ row.action }}
+            </button>
+          }
+        </app-quiz-graded-question>
       }
     } @else if (attempt.error()) {
       <div class="flex flex-col items-start gap-3 py-6" role="alert">
@@ -77,6 +118,13 @@ export default class QuizAttempt {
   readonly #formats = inject(Formats);
   readonly #i18n = inject(I18n);
   protected readonly t = this.#i18n.area(QUIZZES_TEXTS);
+
+  readonly #http = inject(HttpClient);
+  readonly #modal = inject(Modal);
+  readonly #toast = inject(Toast);
+  readonly #injector = inject(Injector);
+  /** Closes the dialog that is open with the page. */
+  #dismiss: (() => void) | null = null;
 
   protected readonly attempt = httpResource<QuizAttemptDetail>(
     () => `/api/v1/quizzes/${this.id()}/attempts/${this.attemptId()}`,
@@ -118,10 +166,96 @@ export default class QuizAttempt {
     const formats = this.#formats.current();
     return `${this.t('results.score')}: ${scoreText(formats, score, totalPoints)} · ${scorePercent(formats, score, totalPoints)}`;
   });
-  protected readonly questions = computed((): GradedQuestion[] =>
-    (loaded(this.attempt)?.questions ?? []).map((question) => ({
-      ...question,
-      options: question.options.map(({ id, option, isCorrect }) => ({ id, text: option, isCorrect })),
-    })),
+  protected readonly questions = computed(() =>
+    (loaded(this.attempt)?.questions ?? []).map((question) => {
+      const { number, type, earned } = question;
+      const grading = type === 'TEXT' && earned === null;
+      return {
+        source: question,
+        view: {
+          ...question,
+          options: question.options.map(({ id, option, isCorrect }) => ({ id, text: option, isCorrect })),
+        } satisfies GradedQuestion,
+        byHand: this.#byHand(question),
+        history: question.history.map((change) => this.#change(change)),
+        // Without an answer there is nothing to grade.
+        action: question.answerId ? this.t(grading ? 'change.grade' : 'change.action') : '',
+        actionLabel: this.t(grading ? 'change.gradeFor' : 'change.actionFor', { number }),
+      };
+    }),
   );
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.#dismiss?.());
+  }
+
+  #when(instant: string): string {
+    return this.#formats.current().weekdayDateTime(instant, { timeZone: this.timeZone() });
+  }
+
+  #byHand({ gradedByHand, gradedAt, gradedBy }: QuizAttemptQuestion): string {
+    if (!gradedByHand || !gradedAt) return '';
+    const when = this.#when(gradedAt);
+    return gradedBy ? this.t('change.byHand', { name: gradedBy, when }) : this.t('change.byHandWhen', { when });
+  }
+
+  #change({ previous, points, reason, author, createdAt }: QuizScoreChange) {
+    const number = (value: number) => this.#formats.current().number(value);
+    const before = previous === null ? this.t('graded.waiting') : number(previous);
+    const after = this.t(points === 1 ? 'count.onePoint' : 'count.manyPoints', { count: number(points) });
+    return {
+      points: `${before} → ${after}`,
+      who: [author, this.#when(createdAt)].filter(Boolean).join(' · '),
+      reason,
+    };
+  }
+
+  /** The answer's grade, as the attempt has it. */
+  #scoreOf({ answerId, version, earned, comment }: QuizAttemptQuestion): SavedScore {
+    return { id: answerId as string, version: version as string, points: earned, comment };
+  }
+
+  protected change(question: QuizAttemptQuestion): void {
+    const attempt = loaded(this.attempt);
+    const quiz = loaded(this.#quiz);
+    if (!attempt || !quiz) return;
+    const written = quiz.questions.some((q) => q.type === 'TEXT');
+    // A written answer is read with the right answers turned off too.
+    let commentHint: QuizScoreData['commentHint'] = written ? 'score.whenPublished' : 'score.whenClosed';
+    if (question.type !== 'TEXT' && !quiz.showAnswers) commentHint = 'score.never';
+    const data: QuizScoreData = {
+      answer: this.#scoreOf(question),
+      max: question.points,
+      reasonRequired: attempt.reasonRequired,
+      commentHint,
+      reload: async () => {
+        const fresh = await this.#refresh();
+        const now = fresh.questions.find((q) => q.id === question.id);
+        return now?.answerId ? this.#scoreOf(now) : null;
+      },
+    };
+    const ref = this.#modal.open<QuizGradedAnswer | false, QuizScoreDialog>(QuizScoreDialog, {
+      title: this.t('change.title', { number: question.number }),
+      size: 'small',
+      data,
+      injector: this.#injector,
+    });
+    this.#dismiss = () => ref.close(false);
+    ref.closed.subscribe((graded) => {
+      this.#dismiss = null;
+      if (!graded) return;
+      this.#toast.showSuccess(this.t('grade.saved'));
+      // In place: the page keeps what is on it, and so the scroll.
+      void this.#refresh().catch(() => this.attempt.reload());
+    });
+  }
+
+  async #refresh(): Promise<QuizAttemptDetail> {
+    const id = this.attemptId();
+    const fresh = await firstValueFrom(
+      this.#http.get<QuizAttemptDetail>(`/api/v1/quizzes/${this.id()}/attempts/${id}`),
+    );
+    if (id === this.attemptId()) this.attempt.set(fresh);
+    return fresh;
+  }
 }

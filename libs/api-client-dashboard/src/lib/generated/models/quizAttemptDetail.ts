@@ -21,5 +21,7 @@ export interface QuizAttemptDetail {
   score: number | null;
   totalPoints: number;
   leftToGrade: number;
+  /** The student can see the score: changing points needs a reason */
+  reasonRequired: boolean;
   questions: QuizAttemptQuestion[];
 }

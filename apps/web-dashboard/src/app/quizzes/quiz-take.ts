@@ -90,11 +90,20 @@ const MINUTE = 60_000;
                 {{ t(quiz.attempt?.autoSubmitted ? 'take.lost' : 'take.elsewhere') }}
               </div>
             }
-            @if (!quiz.review) {
+            @if (!quiz.review && !written().length) {
               <p>{{ t('take.teacherSees') }}</p>
             }
             @for (question of review(); track question.id) {
               <app-quiz-graded-question [question]="question" own />
+            }
+            <!-- With the right answers turned off, only what their teacher graded by hand comes back. -->
+            @if (written().length) {
+              <section class="flex flex-col gap-3" data-testid="take-written">
+                <h2 class="text-lg font-semibold">{{ t('take.written') }}</h2>
+                @for (question of written(); track question.id) {
+                  <app-quiz-graded-question [question]="question" own />
+                }
+              </section>
             }
             <a uiButton variant="primary" class="min-h-11 self-start" routerLink="/quizzes">{{ t('editor.back') }}</a>
           }
@@ -243,6 +252,9 @@ export default class QuizTake implements QuizLeaveGuarded {
   /** Sent only once the right answers may be read (BR .14). */
   protected readonly review = computed((): GradedQuestion[] =>
     (this.detail()?.review ?? []).map((question, i) => ({ ...question, number: i + 1 })),
+  );
+  protected readonly written = computed((): GradedQuestion[] =>
+    (this.detail()?.written ?? []).map((question) => ({ ...question, type: 'TEXT', optionIds: [], options: [] })),
   );
   protected readonly answeredText = computed(() => {
     const quiz = this.detail();

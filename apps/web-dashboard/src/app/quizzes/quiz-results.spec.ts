@@ -374,6 +374,48 @@ describe('A quiz’s results @FR-ACA-004.15 @FR-ACA-004.17', () => {
     });
   });
 
+  describe('grading', () => {
+    const link = () => element().querySelector<HTMLAnchorElement>('[data-testid="results-grade"]');
+    const totals = (leftToGrade: number) => ({ students: 4, handedIn: 2, inProgress: 0, notStarted: 2, leftToGrade });
+
+    const follows = (first: Element | null, then: Element | null) =>
+      !!first && !!then && !!(first.compareDocumentPosition(then) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+    it('is the main action while answers wait, before publishing', async () => {
+      await open();
+      const publish = { ...results().publish, canPublish: false, reasons: ['LEFT_TO_GRADE'] };
+      await answer(results({ totals: totals(2), publish }));
+      expect(link()?.textContent?.trim()).toBe('Calificar respuestas');
+      expect(link()?.getAttribute('href')).toBe('/quizzes/q9/grade?group=ga');
+      expect(link()?.classList).toContain('btn-primary');
+      expect(button('Publicar resultados').classList).toContain('btn-primary');
+      expect(button('Publicar resultados').disabled).toBe(true);
+      expect(follows(element().querySelector('#results-publish-why'), link())).toBe(true);
+      expect(follows(link(), button('Publicar resultados'))).toBe(true);
+    });
+
+    it('is a normal button to review them once none waits', async () => {
+      await open();
+      await answer(results());
+      expect(link()?.textContent?.trim()).toBe('Revisar respuestas escritas');
+      expect(link()?.classList).not.toContain('btn-primary');
+      expect(button('Publicar resultados').classList).toContain('btn-primary');
+      expect(follows(button('Publicar resultados'), link())).toBe(true);
+    });
+
+    it('can still review them once published', async () => {
+      await open();
+      await answer(results({ publish: published }));
+      expect(link()?.textContent?.trim()).toBe('Revisar respuestas escritas');
+    });
+
+    it('isn’t offered without written answers', async () => {
+      await open();
+      await answer(results({ hasWritten: false, questions: [] }));
+      expect(link()).toBeNull();
+    });
+  });
+
   describe('publishing', () => {
     it('explains each reason and keeps the button off', async () => {
       await open(quiz({ state: 'OPEN' }), '/quizzes/q9?tab=results');
@@ -465,6 +507,13 @@ describe('A quiz’s results @FR-ACA-004.15 @FR-ACA-004.17', () => {
         { id: `${id}-a`, option: 'Primera', isCorrect: true },
         { id: `${id}-b`, option: 'Segunda', isCorrect: false },
       ],
+      answerId: `an-${id}` as string | null,
+      version: `v-${id}` as string | null,
+      comment: null as string | null,
+      gradedByHand: false,
+      gradedAt: null as string | null,
+      gradedBy: null as string | null,
+      history: [] as object[],
       ...change,
     });
     const attempt = (change: object = {}) => ({
@@ -477,11 +526,12 @@ describe('A quiz’s results @FR-ACA-004.15 @FR-ACA-004.17', () => {
       score: null,
       totalPoints: 10,
       leftToGrade: 1,
+      reasonRequired: false,
       questions: [
         question('uno', 1, { earned: 2, optionIds: ['uno-a'] }),
         question('dos', 2, { optionIds: ['dos-b'] }),
         question('tres', 3, { type: 'MULTIPLE_CHOICE', earned: 1, optionIds: ['tres-a'] }),
-        question('cuatro', 4, { answered: false }),
+        question('cuatro', 4, { answered: false, answerId: null, version: null }),
         question('cinco', 5, { type: 'TEXT', earned: null, answerText: 'Línea uno\nLínea dos', options: [] }),
       ],
       ...change,
@@ -520,6 +570,101 @@ describe('A quiz’s results @FR-ACA-004.15 @FR-ACA-004.17', () => {
       shows('Puntaje: 8.5 / 10 · 85%');
       const back = element().querySelector('[data-testid="attempt-back"]') as HTMLAnchorElement;
       expect(back.getAttribute('href')).toBe('/quizzes/q9?tab=results&group=ga');
+    });
+
+    const byHand = {
+      earned: 1.5,
+      optionIds: ['uno-a'],
+      comment: 'Casi\ntodo',
+      gradedByHand: true,
+      gradedAt: '2026-12-30T14:27:00.000Z',
+      gradedBy: 'Tina Cronos',
+      history: [
+        { previous: 2, points: 1.5, reason: 'Faltó un paso', author: 'Tina Cronos', createdAt: '2026-12-30T14:27:00.000Z' },
+        { previous: null, points: 2, reason: null, author: null, createdAt: '2026-12-29T14:00:00.000Z' },
+      ],
+    };
+    const graded = (n: number) => all('app-quiz-graded-question')[n];
+    const changer = (n: number) => graded(n).querySelector<HTMLButtonElement>('[data-change]') as HTMLButtonElement;
+    const dialog = () => document.querySelector('app-quiz-score-dialog') as HTMLElement;
+    const field = (name: string) => dialog()?.querySelector(`[data-field="${name}"]`) as HTMLInputElement;
+    const type = async (name: string, value: string) => {
+      field(name).value = value;
+      field(name).dispatchEvent(new Event('input'));
+      await settle();
+    };
+    const submit = async () => {
+      (dialog().querySelector('form') as HTMLFormElement).requestSubmit();
+      await settle();
+    };
+    const patch = () => http.expectOne({ method: 'PATCH', url: '/api/v1/quiz-answers/an-uno' });
+
+    it('shows who set points by hand, the comment and the history', async () => {
+      await openAttempt(attempt({ questions: [question('uno', 1, byHand)] }));
+      shows('Puntos puestos por Tina Cronos', '9:27', 'Historial de cambios', '2 → 1.5 puntos', 'Por calificar → 2 puntos');
+      shows('Motivo: Faltó un paso', 'Comentario para el estudiante', 'Casi');
+      expect(graded(0).querySelector('details')?.open).toBe(false);
+    });
+
+    it('offers to change what was answered, and to grade a written answer that waits', async () => {
+      await openAttempt(attempt());
+      expect(changer(0).textContent?.trim()).toBe('Cambiar puntos');
+      expect(changer(4).textContent?.trim()).toBe('Calificar');
+      expect(changer(4).getAttribute('aria-label')).toBe('Calificar la pregunta 5');
+      expect(graded(3).querySelector('[data-change]')).toBeNull();
+    });
+
+    it('changes the points in a dialog, with a reason, and reads the attempt again', async () => {
+      await openAttempt(attempt({ reasonRequired: true, questions: [question('uno', 1, { earned: 2 })] }));
+      await click(changer(0));
+      expect(document.querySelector('lib-modal')?.textContent).toContain('Puntos de la pregunta 1');
+      expect(field('points').value).toBe('2');
+      await type('points', '1,5');
+      await submit();
+      http.expectNone((r) => r.method === 'PATCH');
+      await type('reason', 'Faltó un paso');
+      await submit();
+      const request = patch();
+      expect(request.request.body).toEqual({ points: 1.5, comment: '', version: 'v-uno', reason: 'Faltó un paso' });
+      request.flush({ id: 'an-uno', points: 1.5, comment: null, version: 'w', leftToGrade: { question: 0, group: 0 } });
+      await settle();
+      const before = graded(0);
+      http.expectOne(ATTEMPT).flush(attempt({ score: 7, leftToGrade: 0, questions: [question('uno', 1, byHand)] }));
+      await settle();
+      expect(dialog()).toBeNull();
+      expect(toast.showSuccess).toHaveBeenCalledWith('Calificación guardada');
+      shows('Puntaje: 7 / 10', 'Puntos: 1.5 / 2', 'Historial de cambios');
+      // In place: the same question, not a page drawn again.
+      expect(graded(0)).toBe(before);
+    });
+
+    it.each([
+      [true, 'El estudiante lo lee cuando se publican los resultados'],
+      [false, 'El estudiante no lo verá: las respuestas correctas están desactivadas.'],
+    ])('says whether a comment on a closed question is read (answers shown: %s)', async (showAnswers, hint) => {
+      harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/quizzes/q9/attempts/at1', QuizAttempt);
+      await settle();
+      http.expectOne(QUIZ).flush(quiz({ showAnswers }));
+      http.expectOne(ATTEMPT).flush(attempt());
+      await settle();
+      await click(changer(0));
+      expect(dialog().textContent).toContain(hint);
+    });
+
+    it('shows what someone else saved in the dialog, reading the attempt again', async () => {
+      await openAttempt(attempt({ questions: [question('uno', 1, { earned: 2 })] }));
+      await click(changer(0));
+      await type('points', '1');
+      await submit();
+      patch().flush({ code: 'QUIZ_ANSWER_CHANGED' }, { status: 409, statusText: 'x' });
+      await settle();
+      http.expectOne(ATTEMPT).flush(attempt({ questions: [question('uno', 1, { earned: 0, version: 'other' })] }));
+      await settle();
+      expect(dialog().textContent).toContain('Otra persona cambió esta respuesta: ahora tiene 0 puntos');
+      expect(field('points').value).toBe('1');
+      await submit();
+      expect(patch().request.body.version).toBe('other');
     });
 
     it.each([

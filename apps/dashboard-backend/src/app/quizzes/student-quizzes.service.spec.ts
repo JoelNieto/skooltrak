@@ -234,9 +234,9 @@ describe('StudentQuizzesService (ACA-004-S04)', () => {
       responses.push(await service.start(sara, 'quiz'));
       responses.push(await save('one', { optionIds: ['quiz-one-0'] }));
       responses.push(await service.findOne(sara, 'quiz'), await service.submit(sara, attempt().id));
-      expect(JSON.stringify(responses)).not.toMatch(/isCorrect|correct/i);
+      expect(JSON.stringify(responses)).not.toMatch(/isCorrect|correct|earned|comment/i);
       expect(store.selects.length).toBeGreaterThan(5);
-      expect(JSON.stringify(store.selects)).not.toContain('isCorrect');
+      expect(JSON.stringify(store.selects)).not.toMatch(/isCorrect|comment/);
     });
   });
 

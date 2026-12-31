@@ -184,8 +184,8 @@ Every slice ships its texts in Spanish and English and its tests tagged `@FR-ACA
 | [ACA-004-S02](../slices/ACA-004-S02-reorder-preview-copy.md) | Teacher: reorder and copy questions, preview, copy a quiz | .3 .4 .5 | Done (#288) |
 | [ACA-004-S03](../slices/ACA-004-S03-schedule.md) | Teacher: schedule per group, time limit, states (and the filter by state) and what locks | .6 .7 | Done (#290) |
 | [ACA-004-S04](../slices/ACA-004-S04-take-a-quiz.md) | Teacher: all the questions or one at a time. Student: list, start, answers saved, clock, hand in, time runs out | .23 .8 .9 .10 .11 .12 | Done (#292) |
-| [ACA-004-S05](../slices/ACA-004-S05-results.md) | Automatic grading, the score at hand-in, results by group, publishing, right answers after closing | .13 .15 .17 | In review |
-| ACA-004-S06 | Teacher: grade written answers, change a score, correct the answer key | .14 .16 | Proposed |
+| [ACA-004-S05](../slices/ACA-004-S05-results.md) | Automatic grading, the score at hand-in, results by group, publishing, right answers after closing | .13 .15 .17 | Done (#295) |
+| [ACA-004-S06](../slices/ACA-004-S06-grade-answers.md) | Teacher: grade written answers, change a score, correct the answer key | .14 .16 | In review |
 | ACA-004-S07 | Scores to the gradebook, and sending again | .18 .19 | Proposed |
 | ACA-004-S08 | Homes, *Pendientes*, course tab and notifications | .20 .21 | Proposed |
 | ACA-004-S09 | Another chance or more time for one student | .22 | Proposed |

@@ -12,6 +12,7 @@ import type { StudentQuizDetailStatus } from './studentQuizDetailStatus';
 import type { StudentQuizQuestion } from './studentQuizQuestion';
 import type { StudentQuizResult } from './studentQuizResult';
 import type { StudentQuizReviewQuestion } from './studentQuizReviewQuestion';
+import type { StudentQuizWrittenAnswer } from './studentQuizWrittenAnswer';
 
 export interface StudentQuizDetail {
   id: string;
@@ -42,4 +43,6 @@ export interface StudentQuizDetail {
   answers?: StudentQuizAnswer[];
   /** The graded quiz, only when `result.answers` is `SHOWN` */
   review?: StudentQuizReviewQuestion[];
+  /** Their written answers, graded; only when `result.answers` is `NEVER`, the results are out and the quiz has closed for every group */
+  written?: StudentQuizWrittenAnswer[];
 }

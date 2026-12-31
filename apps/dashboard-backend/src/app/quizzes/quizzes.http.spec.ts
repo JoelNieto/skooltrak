@@ -11,7 +11,9 @@ import { AddressInfo } from 'node:net';
 // eslint-disable-next-line @nx/enforce-module-boundaries
 import { PrismaService as AuthPrismaService } from '../../../../../libs/auth/src/lib/prisma.service';
 import { PrismaService } from '../prisma.service';
+import { QuizAnswersController } from './quiz-answers.controller';
 import { useQuizBodyLimit } from './quiz-body-limit';
+import { QuizGradingService } from './quiz-grading.service';
 import { QuizResultsService } from './quiz-results.service';
 import { quizStore } from './quiz-store.fake';
 import { QuizzesController } from './quizzes.controller';
@@ -72,10 +74,11 @@ describe('/v1/quizzes over HTTP (ACA-004-S01)', () => {
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const moduleRef = await Test.createTestingModule({
       imports: [ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true, ignoreEnvVars: true }), AuthModule],
-      controllers: [QuizzesController],
+      controllers: [QuizzesController, QuizAnswersController],
       providers: [
         QuizzesService,
         QuizResultsService,
+        QuizGradingService,
         { provide: PrismaService, useValue: store.prisma },
         { provide: APP_FILTER, useClass: ApiExceptionFilter },
       ],
@@ -131,7 +134,7 @@ describe('/v1/quizzes over HTTP (ACA-004-S01)', () => {
   });
 
   it('refuses whoever can’t manage quizzes, on every endpoint', async () => {
-    for (const [method, path] of [['GET', ''], ['GET', '/x'], ['POST', ''], ['POST', '/x/copy'], ['PATCH', '/x'], ['DELETE', '/x'], ['PUT', '/x/schedules'], ['DELETE', '/x/schedules/GA'], ['GET', '/x/results'], ['GET', '/x/attempts/y'], ['POST', '/x/schedules/GA/publish'], ['DELETE', '/x/schedules/GA/publish']]) {
+    for (const [method, path] of [['GET', ''], ['GET', '/x'], ['POST', ''], ['POST', '/x/copy'], ['PATCH', '/x'], ['DELETE', '/x'], ['PUT', '/x/schedules'], ['DELETE', '/x/schedules/GA'], ['GET', '/x/results'], ['GET', '/x/attempts/y'], ['POST', '/x/schedules/GA/publish'], ['DELETE', '/x/schedules/GA/publish'], ['GET', '/x/to-grade'], ['POST', '/x/questions/y/key/preview'], ['PUT', '/x/questions/y/key']]) {
       const body = method === 'POST' || method === 'PATCH' || method === 'PUT' ? { title: 'Q', courseId: 'C1' } : undefined;
       expect([method, path, (await call(method, path, body, { user: 'u-student' })).status]).toEqual([method, path, 403]);
     }
@@ -380,6 +383,113 @@ describe('/v1/quizzes over HTTP (ACA-004-S01)', () => {
       expect((await call('PATCH', `/${id}`, { showAnswers: false })).body.showAnswers).toBe(false);
       expect((await call('PATCH', `/${id}`, { showAnswers: 'no' })).status).toBe(400);
       expect((await call('PATCH', `/${id}`, { showAnswers: null })).status).toBe(400);
+    });
+  });
+
+  describe('grading (ACA-004-S06)', () => {
+    /** `/v1/quiz-answers` hangs beside the quizzes. */
+    const patch = (id: string, body: object, options?: { user?: string; language?: string }) =>
+      call('PATCH', `/../quiz-answers/${id}`, body, options);
+    const toGrade = () => call('GET', '/graded/to-grade?classGroupId=GA&questionId=gt');
+    const key = (path: string, body: object, user?: string) =>
+      call(path.endsWith('preview') ? 'POST' : 'PUT', `/graded/questions/gs/${path}`, body, { user });
+
+    beforeAll(() => {
+      const handedIn = new Date('2027-01-10T14:00:00Z');
+      store.seed({ id: 'graded' });
+      store.seedQuestion({ id: 'gt', quizId: 'graded', type: 'TEXT', question: '<p>a</p>', points: 2, position: 0 });
+      store.seedQuestion(
+        { id: 'gs', quizId: 'graded', type: 'SINGLE_CHOICE', question: '<p>b</p>', points: 1, position: 1 },
+        [
+          { id: 'gs-a', option: 'a', isCorrect: true, position: 0 },
+          { id: 'gs-b', option: 'b', isCorrect: false, position: 1 },
+        ],
+      );
+      store.seedSchedule({ quizId: 'graded', classGroupId: 'GA', opensAt: handedIn, closesAt: handedIn });
+      store.seedAttempt({ id: 'ga', quizId: 'graded', submittedAt: handedIn, gradedAt: handedIn });
+      store.rows().answers.push(
+        { id: 'written', attemptId: 'ga', questionId: 'gt', text: 'porque sí', optionIds: [], points: null },
+        { id: 'closed', attemptId: 'ga', questionId: 'gs', text: null, optionIds: ['gs-b'], points: 0 },
+      );
+    });
+
+    it('refuses to grade what wasn’t answered, in both languages', async () => {
+      store.rows().answers.push({ id: 'blank', attemptId: 'ga', questionId: 'gt', text: ' ', optionIds: [], points: 0 });
+      const body = { points: 1, version: 'x' };
+      expect(await patch('blank', body)).toMatchObject({
+        status: 409,
+        body: { message: 'El estudiante no respondió esta pregunta' },
+      });
+      expect((await patch('blank', body, { language: 'en' })).body.message).toBe(
+        'The student didn’t answer this question',
+      );
+      store.rows().answers.pop();
+    });
+
+    it('lists, grades and corrects the key', async () => {
+      const listed = await toGrade();
+      expect(listed).toMatchObject({ status: 200, body: { leftToGrade: 1, answers: [{ id: 'written' }] } });
+      const { version } = listed.body.answers[0];
+      const graded = await patch('written', { points: 1.5, comment: ' Bien ', version });
+      expect(graded).toMatchObject({
+        status: 200,
+        body: { points: 1.5, comment: 'Bien', score: 1.5, gradedBy: 'Ana Ríos', leftToGrade: { question: 0, group: 0 } },
+      });
+      expect(await patch('written', { points: 2, version }, { language: 'en' })).toMatchObject({
+        status: 409,
+        body: { code: 'QUIZ_ANSWER_CHANGED', message: expect.stringContaining('This answer changed') },
+      });
+      expect(await key('key/preview', { correctOptionIds: ['gs-b'] })).toMatchObject({
+        status: 200,
+        body: { changed: 1, up: 1, down: 0, keptByHand: 0, reasonRequired: false },
+      });
+      expect(await key('key', { correctOptionIds: ['gs-b'] })).toMatchObject({ status: 200, body: { changed: 1 } });
+      expect((await call('GET', '/graded/attempts/ga')).body).toMatchObject({
+        score: 2.5,
+        reasonRequired: false,
+        questions: [{ answerId: 'written', history: [{ previous: null, points: 1.5 }] }, { history: [{ points: 1 }] }],
+      });
+    });
+
+    it.each([
+      [{ points: '1' }, 'Los puntos deben ser un número', 'Points must be a number'],
+      [{}, 'Los puntos deben ser un número', 'Points must be a number'],
+      [
+        { points: 2.5 },
+        'Los puntos van de 0 a 2, con un decimal como máximo',
+        'Points go from 0 to 2, with one decimal at most',
+      ],
+      [
+        { points: 1, comment: 'a'.repeat(1001) },
+        'El comentario no puede tener más de 1000 caracteres',
+        'The comment can’t have more than 1000 characters',
+      ],
+    ] as [object, string, string][])('refuses the grade %# in both languages', async (body, es, en) => {
+      const version = (await toGrade()).body.answers[0].version;
+      const inSpanish = await patch('written', { version, ...body });
+      expect(inSpanish.status).toBe(400);
+      expect(inSpanish.body.message).toContain(es);
+      expect((await patch('written', { version, ...body }, { language: 'en' })).body.message).toContain(en);
+    });
+
+    it('takes a comment of 1000 characters once trimmed, and refuses a grade without its version', async () => {
+      const { version } = (await toGrade()).body.answers[0];
+      expect((await patch('written', { points: 1.5, comment: ` ${'a'.repeat(1000)} `, version })).status).toBe(200);
+      expect((await patch('written', { points: 1.5 })).status).toBe(400);
+    });
+
+    it('is refused to a student, and finds nothing for another teacher', async () => {
+      const body = { points: 0, version: 'x', correctOptionIds: ['gs-a'] };
+      expect((await patch('written', body, { user: 'u-student' })).status).toBe(403);
+      const another = { user: 'u-beto' };
+      for (const response of [
+        await patch('written', body, another),
+        await call('GET', '/graded/to-grade', undefined, another),
+        await key('key/preview', body, 'u-beto'),
+        await key('key', body, 'u-beto'),
+      ]) {
+        expect(response).toMatchObject({ status: 404, body: { message: 'Quiz no encontrado' } });
+      }
     });
   });
 });

@@ -145,7 +145,7 @@ The student's endpoints are separate from the teacher's, so the answer key never
 
 ## 7. UX
 - **Teacher:** *Quizzes* in the menu and a *Quizzes* tab on the course page. The quiz page has the tabs *Preguntas*, *Programación* and *Resultados*, with one main action per state: *Programar*, *Calificar respuestas* or *Publicar resultados*.
-- **Student:** *Quizzes* in the menu, plus the home (FR .20). The page to take a quiz hides the menu, shows one column with all the questions and keeps the time and *Entregar* in view. It is designed for 390 px first.
+- **Student:** *Quizzes* in the menu, plus the home (FR .20). The page to take a quiz hides the menu, shows one column with all the questions or one at a time (FR .23) and keeps the time and *Entregar* in view. It is designed for 390 px first.
 - **States:** no quizzes (*"Aún no tienes quizzes"*, with *Nuevo quiz* for a teacher); loading; error with *Reintentar*; answer not saved (*"Sin conexión. Tus respuestas se guardarán cuando vuelva."*); handed in; the score at hand-in (*"Verás las respuestas correctas cuando el quiz cierre para todos los grupos"*); waiting for results (*"Tu docente publicará los resultados"*); missed (*"No presentado"*).
 - **Components:** `libs/ui` only: table, page header, tabs, form fields, badge, dialog, meter, editor.
 
@@ -168,9 +168,9 @@ The student's endpoints are separate from the teacher's, so the answer key never
 - [x] **Q2: When a student sees the result.** **Decided 2026-12-30:** at once for quizzes with no written answers; when the teacher publishes for the rest (FR .17, BR .13).
 - [x] **Q3: A student who doesn't take it.** **Decided 2026-12-30:** the cell stays empty and the teacher decides (BR .18).
 - [x] **Q4: Matching questions.** **Decided 2026-12-30:** out of this release; added if teachers ask.
+- [x] **Q8: All the questions or one at a time.** **Decided 2026-12-31:** the teacher chooses for each quiz (FR .23).
 
 **With a default that holds unless changed:**
-- [x] **Q8: All the questions or one at a time.** **Decided 2026-12-31:** the teacher chooses for each quiz (FR .23).
 - [ ] **Q5: Quizzes already written.** Default: they stay as drafts (section 5).
 - [ ] **Q6: Guardians.** Default: they see the grade when the quiz counts, as with any other, and not the quiz itself.
 - [ ] **Q7: Reuse.** Default: a teacher copies their own quizzes; sharing with colleagues comes later.
@@ -182,8 +182,8 @@ Every slice ships its texts in Spanish and English and its tests tagged `@FR-ACA
 |---|---|---|---|
 | [ACA-004-S01](../slices/ACA-004-S01-write-a-quiz.md) | Teacher: list, and writing a quiz with the four types of question (replaces the current screens) | .1 .2 .3 (partial) | Done (#287) |
 | [ACA-004-S02](../slices/ACA-004-S02-reorder-preview-copy.md) | Teacher: reorder and copy questions, preview, copy a quiz | .3 .4 .5 | Done (#288) |
-| [ACA-004-S03](../slices/ACA-004-S03-schedule.md) | Teacher: schedule per group, time limit, states (and the filter by state) and what locks | .6 .7 | In progress |
-| ACA-004-S04 | Teacher: all the questions or one at a time. Student: list, start, answers saved, clock, hand in, time runs out | .23 .8 .9 .10 .11 .12 | Proposed |
+| [ACA-004-S03](../slices/ACA-004-S03-schedule.md) | Teacher: schedule per group, time limit, states (and the filter by state) and what locks | .6 .7 | Done (#290) |
+| [ACA-004-S04](../slices/ACA-004-S04-take-a-quiz.md) | Teacher: all the questions or one at a time. Student: list, start, answers saved, clock, hand in, time runs out | .23 .8 .9 .10 .11 .12 | In progress |
 | ACA-004-S05 | Automatic grading, the score at hand-in, results by group, publishing, right answers after closing | .13 .15 .17 | Proposed |
 | ACA-004-S06 | Teacher: grade written answers, change a score, correct the answer key | .14 .16 | Proposed |
 | ACA-004-S07 | Scores to the gradebook, and sending again | .18 .19 | Proposed |

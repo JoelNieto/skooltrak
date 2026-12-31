@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [ACA-004](../frd/ACA-004-quizzes.md) |
 | **Implements** | FR-ACA-004.14, .16, .17 (points and comments); BR-ACA-004.5 (the answer key), .11, .12, .13, .14, .19 |
-| **Status** | In progress |
+| **Status** | In review |
 | **Branch** | `claude/admiring-johnson-a4bscg` |
 | **Estimate** | 3 days |
 
@@ -60,6 +60,9 @@ Then grading answers "Quiz no encontrado" or is refused
 - **Points set by hand** win over the key, now and later. The teacher is told how many were kept.
 - **Changes after publishing** show to students at once; results stay published.
 - **History:** each answer shows its changes to the staff, in the attempt.
+- **The reason for a new answer key** is asked for only when a score that a student can see changes.
+- **A key that changes no points** leaves no record in the history.
+- **While answers wait to be graded,** *Calificar respuestas* comes before *Publicar resultados*, which stays disabled.
 
 ## Data
 - `QuizAnswer` gains `gradedById?`, `gradedAt?` (set only by a person) and `comment?`.
@@ -67,18 +70,18 @@ Then grading answers "Quiz no encontrado" or is refused
 - Nothing is removed.
 
 ## Layers touched
-- [ ] Prisma migration, with its tests on a real PostgreSQL
-- [ ] Nest: `GET /api/v1/quizzes/:id/to-grade`, `PATCH /api/v1/quiz-answers/:id`, `PUT /api/v1/quizzes/:id/questions/:questionId/key` (and what it would change), the history in the attempt, comments in the student's review
-- [ ] OpenAPI → `bun run openapi`
-- [ ] Angular: *Calificar respuestas* from *Resultados*, changing points in an attempt, correcting the key in *Preguntas*; the student's comments
-- [ ] Tests: Nest unit and http, races on PostgreSQL, web unit, Playwright tagged `@FR-ACA-004.14` and `.16`, in Spanish and English, at 390 px and desktop
+- [x] Prisma migration, with its tests on a real PostgreSQL
+- [x] Nest: `GET /api/v1/quizzes/:id/to-grade`, `PATCH /api/v1/quiz-answers/:id`, `PUT /api/v1/quizzes/:id/questions/:questionId/key` (and what it would change), the history in the attempt, comments in the student's review
+- [x] OpenAPI → `bun run openapi`
+- [x] Angular: *Calificar respuestas* from *Resultados*, changing points in an attempt, correcting the key in *Preguntas*; the student's comments
+- [x] Tests: Nest unit and http, races on PostgreSQL, web unit, Playwright tagged `@FR-ACA-004.14` and `.16`, in Spanish and English, at 390 px and desktop
 
 ## Out of scope for this slice
 - The gradebook (S07), the homes and notifications (S08), another chance (S09).
 - Rubrics, and suggestions by a machine.
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test)
-- [ ] Every screen looked at in both languages, at 390 px and desktop width
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Cross-tenant / wrong-role access refused (test)
+- [x] Every screen looked at in both languages, at 390 px and desktop width
+- [x] FRD slice table + `capabilities.md` updated

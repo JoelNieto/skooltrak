@@ -1,9 +1,6 @@
-import { PrismaClient } from '@generated/prisma';
-import { APIRequestContext, expect, Page, test } from '@playwright/test';
-import { PrismaPg } from '@prisma/adapter-pg';
-import { e2eDatabaseUrl } from '../../scripts/e2e-env';
-import { data, personas } from '../support/fixtures';
-import { bearer, cleanUp, courseId, fits, signIn, tappable } from './quiz-helpers';
+import { expect, Page, test } from '@playwright/test';
+import { personas } from '../support/fixtures';
+import { database, fits, Language, PEOPLE, remove, scheduledQuiz, signIn, tappable } from './quiz-helpers';
 
 /**
  * ACA-004-S04 — a student takes a quiz.
@@ -17,8 +14,6 @@ import { bearer, cleanUp, courseId, fits, signIn, tappable } from './quiz-helper
  * time is in whole minutes, so the test brings an attempt's deadline near in the database. The server and
  * the page then run as always: the next save brings the new deadline and the real clock reaches it.
  */
-const english = data.englishStudent;
-
 const TEXTS = {
   es: {
     open: 'Abiertos ahora',
@@ -79,77 +74,6 @@ const TEXTS = {
     quizSaved: 'Quiz saved',
   },
 };
-
-type Language = keyof typeof TEXTS;
-
-const PEOPLE: Record<Language, { student: string; teacher: string; course: string; group: string }> = {
-  es: {
-    student: personas.student.email,
-    teacher: personas.teacher.email,
-    course: data.courses.teacherOwn.name,
-    group: data.classGroups.related,
-  },
-  en: { student: english.email, teacher: english.teacher.email, course: english.course.name, group: english.group },
-};
-
-const choices = (...texts: string[]) => texts.map((option, i) => ({ option, isCorrect: i === 0 }));
-
-/** One question of each type. */
-const QUESTIONS = [
-  { type: 'SINGLE_CHOICE', question: '<p>¿Cuánto es 1 + 1?</p>', points: 1, options: choices('Dos', 'Tres') },
-  { type: 'MULTIPLE_CHOICE', question: '<p>¿Cuáles son pares?</p>', points: 2, options: choices('Cuatro', 'Cinco') },
-  { type: 'TRUE_FALSE', question: '<p>El cero es par.</p>', points: 1, options: choices('TRUE', 'FALSE') },
-  { type: 'TEXT', question: '<p>Explica por qué.</p>', points: 1, options: [] },
-];
-
-interface Wanted {
-  title: string;
-  opensAt?: string;
-  oneAtATime?: boolean;
-  timeLimitMinutes?: number | null;
-}
-
-/** Writes a quiz and schedules it for the student's group, as the teacher. Returns its id. */
-async function scheduledQuiz(
-  request: APIRequestContext,
-  language: Language,
-  { title, opensAt = '2020-01-12T08:00', oneAtATime = false, timeLimitMinutes = 30 }: Wanted,
-) {
-  const { teacher, course, group } = PEOPLE[language];
-  const id = await courseId(request, teacher, course);
-  const headers = { Authorization: `Bearer ${await bearer(request, teacher)}` };
-  const created = await request.post('/api/v1/quizzes', {
-    headers,
-    data: { title, courseId: id, questions: QUESTIONS, oneAtATime, timeLimitMinutes },
-  });
-  expect(created.ok()).toBeTruthy();
-  const quiz = (await created.json()) as { id: string; groups: { id: string; name: string }[] };
-  const scheduled = await request.put(`/api/v1/quizzes/${quiz.id}/schedules`, {
-    headers,
-    data: {
-      classGroupIds: [quiz.groups.find((each) => each.name === group)?.id],
-      opensAt,
-      closesAt: '2099-01-12T09:00',
-    },
-  });
-  expect(scheduled.ok()).toBeTruthy();
-  return quiz.id;
-}
-
-async function database<T>(run: (prisma: PrismaClient) => Promise<T>): Promise<T> {
-  const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: e2eDatabaseUrl() }) });
-  try {
-    return await run(prisma);
-  } finally {
-    await prisma.$disconnect();
-  }
-}
-
-/** Removes the quizzes of a test, their attempts first. */
-async function remove(request: APIRequestContext, language: Language, title: string) {
-  await database((prisma) => prisma.quizAttempt.deleteMany({ where: { quiz: { title: { startsWith: title } } } }));
-  await cleanUp(request, PEOPLE[language].teacher, title);
-}
 
 /** The attempt of a quiz ends this many seconds from now. */
 async function endsIn(quizId: string, seconds: number) {

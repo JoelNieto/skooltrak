@@ -8,6 +8,7 @@ import { loaded } from '../core/loaded';
 import { QUIZZES_TEXTS } from './i18n/quizzes.texts';
 import { QuizClock } from './quiz-clock';
 import { differsFromReader } from './quiz-schedule-state';
+import { scoreText } from './quiz-score';
 import { keepFresh } from './student-quiz-state';
 
 /** When each quiz of the list changes by itself: it opens, it closes or its time runs out (and the grace). */
@@ -48,6 +49,9 @@ const MINUTE = 60_000;
                     <p class="text-sm text-ink-muted [overflow-wrap:anywhere]">{{ quiz.course.name }}</p>
                     <p class="text-sm text-ink-muted">{{ facts(quiz) }}</p>
                     <p class="text-sm font-medium">{{ when(quiz) }}</p>
+                    @if (result(quiz); as result) {
+                      <p class="text-sm font-semibold" data-testid="student-quiz-result">{{ result }}</p>
+                    }
                     @if (timeLeft(quiz); as left) {
                       <p class="flex items-center gap-1 text-sm font-medium"><ui-icon name="timer" /> {{ left }}</p>
                     }
@@ -166,6 +170,13 @@ export class StudentQuizzes {
     if (quiz.status !== 'HANDED_IN') return this.t('schedule.closes', { when: date(quiz.closesAt) });
     const handedIn = this.t('student.handedIn', { when: date(quiz.attempt?.submittedAt ?? quiz.closesAt) });
     return quiz.attempt?.autoSubmitted ? `${handedIn} · ${this.t('student.byTime')}` : handedIn;
+  }
+
+  /** The score of a handed-in quiz, or that it waits for the teacher (FR .17). */
+  protected result({ result, totalPoints }: StudentQuizItem): string {
+    if (!result) return '';
+    if (result.status === 'WAITING' || result.score === undefined) return this.t('student.waiting');
+    return this.t('student.score', { score: scoreText(this.#formats.current(), result.score, totalPoints) });
   }
 
   /** Of an attempt in progress: always with a time limit, else in the last hour. */

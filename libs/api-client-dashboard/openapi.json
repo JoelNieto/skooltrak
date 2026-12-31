@@ -10875,7 +10875,8 @@
                 "DRAFT",
                 "SCHEDULED",
                 "OPEN",
-                "CLOSED"
+                "CLOSED",
+                "PUBLISHED"
               ]
             }
           }
@@ -11047,6 +11048,180 @@
           }
         ],
         "summary": "Delete a quiz with no answers (BR .6)",
+        "tags": [
+          "quizzes"
+        ]
+      }
+    },
+    "/api/v1/quizzes/{id}/results": {
+      "get": {
+        "operationId": "QuizzesController_results",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "classGroupId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizResults"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "How one scheduled group did, the first by name unless said (FR-ACA-004.15)",
+        "tags": [
+          "quizzes"
+        ]
+      }
+    },
+    "/api/v1/quizzes/{id}/attempts/{attemptId}": {
+      "get": {
+        "operationId": "QuizzesController_attempt",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "attemptId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizAttemptDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "One handed-in attempt with its answers (FR-ACA-004.15)",
+        "tags": [
+          "quizzes"
+        ]
+      }
+    },
+    "/api/v1/quizzes/{id}/schedules/{classGroupId}/publish": {
+      "post": {
+        "operationId": "QuizzesController_publish",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "classGroupId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizResults"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Publish a group’s results (FR-ACA-004.17, BR .13)",
+        "tags": [
+          "quizzes"
+        ]
+      },
+      "delete": {
+        "operationId": "QuizzesController_unpublish",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "classGroupId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizResults"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take a group’s published results back; administrators only (BR .13)",
         "tags": [
           "quizzes"
         ]
@@ -18325,7 +18500,8 @@
               "DRAFT",
               "SCHEDULED",
               "OPEN",
-              "CLOSED"
+              "CLOSED",
+              "PUBLISHED"
             ]
           },
           "updatedAt": {
@@ -18466,19 +18642,25 @@
             "enum": [
               "SCHEDULED",
               "OPEN",
-              "CLOSED"
+              "CLOSED",
+              "PUBLISHED"
             ]
           },
           "started": {
             "type": "boolean",
             "description": "A student of the group has started the quiz"
+          },
+          "published": {
+            "type": "boolean",
+            "description": "The group’s results are out: published by a teacher for a quiz with written questions, or else the group has closed"
           }
         },
         "required": [
           "opensAt",
           "closesAt",
           "state",
-          "started"
+          "started",
+          "published"
         ]
       },
       "QuizGroup": {
@@ -18533,7 +18715,8 @@
               "DRAFT",
               "SCHEDULED",
               "OPEN",
-              "CLOSED"
+              "CLOSED",
+              "PUBLISHED"
             ]
           },
           "updatedAt": {
@@ -18553,6 +18736,10 @@
           "oneAtATime": {
             "type": "boolean",
             "description": "Students see one question at a time instead of all on one page"
+          },
+          "showAnswers": {
+            "type": "boolean",
+            "description": "Whether students are shown the right answers once they may see them"
           },
           "timezone": {
             "type": "string",
@@ -18580,9 +18767,458 @@
           "questions",
           "timeLimitMinutes",
           "oneAtATime",
+          "showAnswers",
           "timezone",
           "started",
           "groups"
+        ]
+      },
+      "QuizResultsGroup": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "opensAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closesAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "OPEN",
+              "CLOSED",
+              "PUBLISHED"
+            ]
+          },
+          "published": {
+            "type": "boolean",
+            "description": "The group’s results are out"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "opensAt",
+          "closesAt",
+          "state",
+          "published"
+        ]
+      },
+      "QuizResultsTotals": {
+        "type": "object",
+        "properties": {
+          "students": {
+            "type": "integer"
+          },
+          "handedIn": {
+            "type": "integer"
+          },
+          "inProgress": {
+            "type": "integer",
+            "description": "Taking it now"
+          },
+          "notStarted": {
+            "type": "integer",
+            "description": "Without an attempt, whether there is still time or not"
+          },
+          "leftToGrade": {
+            "type": "integer",
+            "description": "Written answers that wait to be graded"
+          }
+        },
+        "required": [
+          "students",
+          "handedIn",
+          "inProgress",
+          "notStarted",
+          "leftToGrade"
+        ]
+      },
+      "QuizResultsStudent": {
+        "type": "object",
+        "properties": {
+          "firstName": {
+            "type": "string"
+          },
+          "fatherName": {
+            "type": "string"
+          },
+          "motherName": {
+            "type": "string",
+            "nullable": true
+          },
+          "studentId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NOT_STARTED",
+              "IN_PROGRESS",
+              "HANDED_IN",
+              "MISSED"
+            ]
+          },
+          "attemptId": {
+            "type": "string",
+            "nullable": true
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "autoSubmitted": {
+            "type": "boolean",
+            "description": "Handed in because the time ran out"
+          },
+          "answeredCount": {
+            "type": "integer"
+          },
+          "score": {
+            "type": "number",
+            "nullable": true,
+            "description": "Null until handed in and fully graded"
+          },
+          "leftToGrade": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "firstName",
+          "fatherName",
+          "motherName",
+          "studentId",
+          "status",
+          "attemptId",
+          "startedAt",
+          "submittedAt",
+          "autoSubmitted",
+          "answeredCount",
+          "score",
+          "leftToGrade"
+        ]
+      },
+      "QuizResultsQuestion": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer",
+            "description": "Its place in the quiz, from 1"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "SINGLE_CHOICE",
+              "MULTIPLE_CHOICE",
+              "TRUE_FALSE",
+              "TEXT"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "description": "Text with format"
+          },
+          "points": {
+            "type": "number"
+          },
+          "correctShare": {
+            "type": "number",
+            "nullable": true,
+            "description": "From 0 to 1, over the attempts handed in: the share of right answers, or the average of the points of a written question. Null with nothing to count, and while any answer to the question waits to be graded"
+          },
+          "answered": {
+            "type": "integer",
+            "description": "Attempts handed in that answered it"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "type",
+          "text",
+          "points",
+          "correctShare",
+          "answered"
+        ]
+      },
+      "QuizResultsPublishing": {
+        "type": "object",
+        "properties": {
+          "published": {
+            "type": "boolean"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "publishedBy": {
+            "type": "string",
+            "nullable": true,
+            "description": "The name of who published"
+          },
+          "canPublish": {
+            "type": "boolean"
+          },
+          "reasons": {
+            "type": "array",
+            "description": "Why it can’t be published",
+            "items": {
+              "type": "string",
+              "enum": [
+                "NO_WRITTEN",
+                "NOT_CLOSED",
+                "IN_PROGRESS",
+                "LEFT_TO_GRADE"
+              ]
+            }
+          }
+        },
+        "required": [
+          "published",
+          "publishedAt",
+          "publishedBy",
+          "canPublish",
+          "reasons"
+        ]
+      },
+      "QuizResults": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "description": "The scheduled groups, by name",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuizResultsGroup"
+            }
+          },
+          "classGroupId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The group of these results; null with none scheduled"
+          },
+          "hasWritten": {
+            "type": "boolean",
+            "description": "The quiz has a written question, so its results are published by hand"
+          },
+          "totalPoints": {
+            "type": "number"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/QuizResultsTotals"
+          },
+          "average": {
+            "type": "number",
+            "nullable": true,
+            "description": "In points, of the attempts handed in with a score"
+          },
+          "students": {
+            "description": "By first name, then surnames, as the gradebook lists them",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuizResultsStudent"
+            }
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuizResultsQuestion"
+            }
+          },
+          "publish": {
+            "$ref": "#/components/schemas/QuizResultsPublishing"
+          }
+        },
+        "required": [
+          "groups",
+          "classGroupId",
+          "hasWritten",
+          "totalPoints",
+          "totals",
+          "average",
+          "students",
+          "questions",
+          "publish"
+        ]
+      },
+      "QuizAttemptStudent": {
+        "type": "object",
+        "properties": {
+          "firstName": {
+            "type": "string"
+          },
+          "fatherName": {
+            "type": "string"
+          },
+          "motherName": {
+            "type": "string",
+            "nullable": true
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "firstName",
+          "fatherName",
+          "motherName",
+          "id"
+        ]
+      },
+      "QuizAttemptGroup": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "QuizAttemptQuestion": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "SINGLE_CHOICE",
+              "MULTIPLE_CHOICE",
+              "TRUE_FALSE",
+              "TEXT"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "description": "Text with format"
+          },
+          "points": {
+            "type": "number"
+          },
+          "earned": {
+            "type": "number",
+            "nullable": true,
+            "description": "Null while a written answer waits to be graded"
+          },
+          "answered": {
+            "type": "boolean"
+          },
+          "optionIds": {
+            "description": "The options the student chose",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "answerText": {
+            "type": "string",
+            "nullable": true,
+            "description": "The student’s written answer"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuizOptionView"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "type",
+          "text",
+          "points",
+          "earned",
+          "answered",
+          "optionIds",
+          "answerText",
+          "options"
+        ]
+      },
+      "QuizAttemptDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "student": {
+            "$ref": "#/components/schemas/QuizAttemptStudent"
+          },
+          "classGroup": {
+            "description": "The group whose schedule it was started in",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/QuizAttemptGroup"
+              }
+            ]
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "autoSubmitted": {
+            "type": "boolean"
+          },
+          "score": {
+            "type": "number",
+            "nullable": true
+          },
+          "totalPoints": {
+            "type": "number"
+          },
+          "leftToGrade": {
+            "type": "integer"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuizAttemptQuestion"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "student",
+          "classGroup",
+          "startedAt",
+          "submittedAt",
+          "autoSubmitted",
+          "score",
+          "totalPoints",
+          "leftToGrade",
+          "questions"
         ]
       },
       "QuizOptionInput": {
@@ -18664,6 +19300,10 @@
             "type": "boolean",
             "description": "Students see one question at a time instead of all on one page"
           },
+          "showAnswers": {
+            "type": "boolean",
+            "description": "Whether students are shown the right answers once they may see them"
+          },
           "questions": {
             "description": "The whole list, in order",
             "type": "array",
@@ -18719,6 +19359,10 @@
           "oneAtATime": {
             "type": "boolean",
             "description": "Students see one question at a time instead of all on one page"
+          },
+          "showAnswers": {
+            "type": "boolean",
+            "description": "Whether students are shown the right answers once they may see them"
           },
           "questions": {
             "description": "The whole list, in order",
@@ -18828,6 +19472,36 @@
           "answeredCount"
         ]
       },
+      "StudentQuizResult": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCORED",
+              "WAITING"
+            ],
+            "description": "`WAITING`: the teacher hasn’t published the results"
+          },
+          "score": {
+            "type": "number",
+            "description": "The total, in points; only when `SCORED`"
+          },
+          "answers": {
+            "type": "string",
+            "enum": [
+              "SHOWN",
+              "LATER",
+              "NEVER"
+            ],
+            "description": "The right answers: `SHOWN` in `review`; `LATER`, once the results are out and the quiz has closed for every group; `NEVER`, the teacher turned them off"
+          }
+        },
+        "required": [
+          "status",
+          "answers"
+        ]
+      },
       "StudentQuizItem": {
         "type": "object",
         "properties": {
@@ -18873,6 +19547,14 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/StudentQuizAttempt"
+              }
+            ]
+          },
+          "result": {
+            "description": "Once handed in",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StudentQuizResult"
               }
             ]
           }
@@ -18992,6 +19674,83 @@
           "text"
         ]
       },
+      "StudentQuizReviewOption": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string",
+            "description": "Plain text; `TRUE` or `FALSE` in a true or false question"
+          },
+          "isCorrect": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "isCorrect"
+        ]
+      },
+      "StudentQuizReviewQuestion": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "SINGLE_CHOICE",
+              "MULTIPLE_CHOICE",
+              "TRUE_FALSE",
+              "TEXT"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "description": "Text with format"
+          },
+          "points": {
+            "type": "number",
+            "description": "What the question is worth"
+          },
+          "earned": {
+            "type": "number",
+            "description": "The points the student got"
+          },
+          "optionIds": {
+            "description": "The options the student chose",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "answerText": {
+            "type": "string",
+            "nullable": true,
+            "description": "The student’s written answer"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudentQuizReviewOption"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "text",
+          "points",
+          "earned",
+          "optionIds",
+          "answerText",
+          "options"
+        ]
+      },
       "StudentQuizDetail": {
         "type": "object",
         "properties": {
@@ -19040,6 +19799,14 @@
               }
             ]
           },
+          "result": {
+            "description": "Once handed in",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StudentQuizResult"
+              }
+            ]
+          },
           "now": {
             "type": "string",
             "format": "date-time",
@@ -19069,6 +19836,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/StudentQuizAnswer"
+            }
+          },
+          "review": {
+            "description": "The graded quiz, only when `result.answers` is `SHOWN`",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudentQuizReviewQuestion"
             }
           }
         },

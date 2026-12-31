@@ -122,6 +122,11 @@ class QuizContentInput {
   @IsBoolean()
   oneAtATime?: boolean;
 
+  @ApiPropertyOptional({ description: 'Whether students are shown the right answers once they may see them' })
+  @Sent()
+  @IsBoolean()
+  showAnswers?: boolean;
+
   @ApiPropertyOptional({ type: () => [QuizQuestionInput], description: 'The whole list, in order' })
   @Sent()
   @IsArray()

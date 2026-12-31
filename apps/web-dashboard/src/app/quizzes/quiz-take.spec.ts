@@ -463,4 +463,72 @@ describe('Taking a quiz @FR-ACA-004.9 @FR-ACA-004.10 @FR-ACA-004.11 @FR-ACA-004.
       expect(screen).not.toMatch(RAW_KEY);
     });
   });
+
+  describe('the result @FR-ACA-004.17', () => {
+    const review = [
+      {
+        id: 'p1',
+        type: 'SINGLE_CHOICE',
+        text: '<p>Primera</p>',
+        points: 1,
+        earned: 1,
+        optionIds: ['o1'],
+        answerText: null,
+        options: [
+          { id: 'o1', text: 'Uno', isCorrect: true },
+          { id: 'o2', text: 'Dos', isCorrect: false },
+        ],
+      },
+      { id: 'p2', type: 'TEXT', text: '<p>Segunda</p>', points: 1, earned: 0, optionIds: [], answerText: null, options: [] },
+    ];
+    const done = (result: object, change: object = {}) => ({ ...handedIn(), result, ...change });
+    const score = () => element().querySelector('[data-testid="take-score"]')?.textContent?.replace(/\s+/g, ' ').trim();
+    const questions_ = () => element().querySelectorAll('app-quiz-graded-question');
+
+    it('shows the score at once, and says when the right answers come', async () => {
+      await open(done({ status: 'SCORED', score: 1.5, answers: 'LATER' }));
+      expect(score()?.replace(/\u00a0/g, ' ')).toBe('Tu puntaje1.5 / 275%');
+      shows('Verás las respuestas correctas cuando el quiz cierre para todos los grupos');
+      shows('Tu docente verá tus respuestas.');
+      expect(questions_()).toHaveLength(0);
+    });
+
+    it('takes it from the answer to handing in', async () => {
+      await open(running());
+      await click(button('Entregar'));
+      await click(button('Entregar', dialog()));
+      http.expectOne({ method: 'POST', url: `${ATTEMPT}/submit` }).flush(done({ status: 'SCORED', score: 1, answers: 'LATER' }));
+      await wait();
+      expect(score()).toContain('1 / 2');
+      http.verify();
+    });
+
+    it('says nothing of the answers when they are never shown', async () => {
+      await open(done({ status: 'SCORED', score: 1, answers: 'NEVER' }));
+      expect(text()).not.toContain('respuestas correctas');
+      expect(questions_()).toHaveLength(0);
+    });
+
+    it('has no score while it waits for the teacher', async () => {
+      await open(done({ status: 'WAITING', answers: 'LATER' }));
+      shows('Tu docente publicará los resultados');
+      expect(score()).toBeUndefined();
+      expect(text()).not.toContain('Verás las respuestas correctas');
+    });
+
+    it('goes through each question once the right answers may be read', async () => {
+      await open(done({ status: 'SCORED', score: 1, answers: 'SHOWN' }, { review }));
+      expect(questions_()).toHaveLength(2);
+      shows('Correcta', 'Tu respuesta', 'Respuesta correcta', 'Puntos: 1 / 1', 'Sin responder', 'Puntos: 0 / 1');
+      expect(text()).not.toContain('Verás las respuestas correctas');
+      expect(text()).not.toContain('Tu docente verá tus respuestas.');
+    });
+
+    it('reads in English', async () => {
+      await speakEnglish();
+      await open(done({ status: 'SCORED', score: 1, answers: 'SHOWN' }, { review }));
+      shows('Your score', '50%', 'Your answer', 'Right answer', 'Not answered');
+      expect(text()).not.toMatch(RAW_KEY);
+    });
+  });
 });

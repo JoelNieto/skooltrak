@@ -78,6 +78,7 @@ import {
 import { quizCopier } from './quiz-copy';
 import { QuizPreview } from './quiz-preview';
 import { focusMoved, QuizQuestionForm } from './quiz-question-form';
+import { QuizResultsTab } from './quiz-results-tab';
 import { quizScheduler } from './quiz-schedule';
 import { MissingItem, missingItems, nextWindow } from './quiz-schedule-state';
 import { QuizScheduleTab } from './quiz-schedule-tab';
@@ -86,9 +87,9 @@ import { QuizStateBadge } from './quiz-state-badge';
 /** The address of a quiz not saved yet. */
 const NEW = 'new';
 
-type Tab = 'questions' | 'schedule';
+type Tab = 'questions' | 'schedule' | 'results';
 
-/** Writing a quiz, new or saved (FR-ACA-004.2, .3), and scheduling it (FR .6, .7). */
+/** Writing a quiz, new or saved (FR-ACA-004.2, .3), scheduling it (FR .6, .7) and its results (FR .15). */
 @Component({
   selector: 'app-quiz-editor',
   imports: [
@@ -101,6 +102,7 @@ type Tab = 'questions' | 'schedule';
     QuizCourseCombobox,
     QuizPreview,
     QuizQuestionForm,
+    QuizResultsTab,
     QuizScheduleTab,
     QuizStateBadge,
     RouterLink,
@@ -183,10 +185,11 @@ type Tab = 'questions' | 'schedule';
         >
           <button uiTab value="questions">{{ t('tabs.questions') }}</button>
           <button uiTab value="schedule">{{ t('tabs.schedule') }}</button>
+          <button uiTab value="results">{{ t('tabs.results') }}</button>
         </div>
 
-        <!-- Both panels are always rendered, outside their templates: the draft, the open question and the
-             fields have somewhere to be while the other tab shows. -->
+        <!-- The panels of the draft are always rendered, outside their templates: the draft, the open question
+             and the fields have somewhere to be while another tab shows. -->
         <div uiTabPanel value="questions">
           <ng-template uiTabContent />
           <section uiCard class="mb-4">
@@ -347,6 +350,8 @@ type Tab = 'questions' | 'schedule';
             [quiz]="detail()"
             [timeLimit]="quizForm.timeLimitMinutes"
             [oneAtATime]="quizForm.oneAtATime"
+            [showAnswers]="quizForm.showAnswers"
+            [written]="written()"
             [missing]="missing()"
             [courseChanged]="courseChanged()"
             [saving]="saving()"
@@ -355,6 +360,20 @@ type Tab = 'questions' | 'schedule';
             (remove)="unschedule($event)"
             (fix)="fix($event)"
           />
+        </div>
+
+        <div uiTabPanel value="results">
+          <ng-template uiTabContent />
+          <!-- Only while it shows, so that coming back to it reads the results again. -->
+          @if (activeTab() === 'results') {
+            <app-quiz-results-tab
+              [quiz]="detail()"
+              [groupId]="group()"
+              (groupChange)="selectGroup($event)"
+              (schedule)="selectTab('schedule')"
+              (changed)="reloadDetail()"
+            />
+          }
         </div>
       </div>
       </div>
@@ -386,6 +405,8 @@ export default class QuizEditor implements QuizLeaveGuarded {
   readonly preview = input<string>();
   /** `?tab=schedule`: in the address, so that a reload and the browser's Back keep the place. */
   readonly tab = input<string>();
+  /** `?group=`: the group of the results. */
+  readonly group = input<string>();
 
   readonly #http = inject(HttpClient);
   readonly #router = inject(Router);
@@ -438,7 +459,13 @@ export default class QuizEditor implements QuizLeaveGuarded {
   /** The quiz as the server last answered it: its state, groups and locks. The draft is apart. */
   protected readonly detail = signal<QuizDetail | null>(null);
   protected readonly scheduled = computed(() => !!this.detail()?.groups.some((group) => group.schedule));
-  protected readonly activeTab = computed((): Tab => (this.tab() === 'schedule' ? 'schedule' : 'questions'));
+  /** The tab without `?tab=`: a quiz that had closed when it was read opens on its results. */
+  readonly #defaultTab = signal<Tab>('questions');
+  protected readonly activeTab = computed((): Tab => {
+    const tab = this.tab();
+    return tab === 'questions' || tab === 'schedule' || tab === 'results' ? tab : this.#defaultTab();
+  });
+  protected readonly written = computed(() => this.model().questions.some((q) => q.type === 'TEXT'));
   /** Where each tab was scrolled to when it was left. */
   #tabScroll: Partial<Record<Tab, number>> = {};
   #shownTab: Tab | null = null;
@@ -568,6 +595,7 @@ export default class QuizEditor implements QuizLeaveGuarded {
     this.#scroll = 0;
     this.#scheduler.close();
     this.detail.set(null);
+    this.#defaultTab.set('questions');
     this.#tabScroll = {};
     this.#shownTab = null;
     if (id !== NEW) return;
@@ -586,6 +614,7 @@ export default class QuizEditor implements QuizLeaveGuarded {
     this.savedId.set(quiz.id);
     this.course.set(quiz.course);
     this.detail.set(quiz);
+    this.#defaultTab.set(quiz.state === 'CLOSED' || quiz.state === 'PUBLISHED' ? 'results' : 'questions');
     this.#hold(draft, null, new Set(draft.questions.map((q) => q.key)));
   }
 
@@ -740,12 +769,29 @@ export default class QuizEditor implements QuizLeaveGuarded {
   }
 
   protected selectTab(tab: string | undefined): void {
-    const next: Tab = tab === 'schedule' ? 'schedule' : 'questions';
+    const next: Tab = tab === 'schedule' || tab === 'results' ? tab : 'questions';
     if (next !== this.activeTab()) void this.#goToTab(next);
   }
 
-  #tabParams(tab: Tab): { tab?: Tab } {
-    return tab === 'schedule' ? { tab } : {};
+  protected selectGroup(group: string): void {
+    void this.#router.navigate(['/quizzes', this.id()], {
+      queryParams: { ...this.#tabParams('results'), group },
+      replaceUrl: true,
+    });
+  }
+
+  /** Reads the quiz's state and locks again. The draft stays as it is. */
+  protected async reloadDetail(): Promise<void> {
+    const holding = this.#holding;
+    const quiz = await firstValueFrom(this.#http.get<QuizDetail>(`/api/v1/quizzes/${this.savedId()}`)).catch(
+      () => null,
+    );
+    if (quiz && this.#holding === holding) this.detail.set(quiz);
+  }
+
+  #tabParams(tab: Tab): { tab?: Tab; group?: string } {
+    const group = this.group();
+    return { ...(tab !== this.#defaultTab() && { tab }), ...(tab === 'results' && group && { group }) };
   }
 
   async #goToTab(tab: Tab): Promise<void> {
@@ -795,6 +841,11 @@ export default class QuizEditor implements QuizLeaveGuarded {
         quizId: saved.id,
         groups: groups.map(({ id, name, schedule }) => ({ id, name, schedule })),
         selected: group ? [group.id] : groups.filter((each) => !each.schedule).map((each) => each.id),
+        // Published results keep their group's times until an administrator takes them back.
+        published: groups.filter((each) => this.written() && each.schedule?.published).map((each) => each.id),
+        answersShown: saved.showAnswers,
+        // ISO instants: they sort as the times they stand for.
+        lastClosing: saved.groups.flatMap((each) => each.schedule?.closesAt ?? []).sort().reverse()[0] ?? null,
         fixed: !!group,
         ...times,
         timezone: saved.timezone,

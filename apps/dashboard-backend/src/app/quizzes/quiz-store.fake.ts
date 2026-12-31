@@ -14,6 +14,7 @@ export interface FakeQuiz {
   updatedAt: Date;
   timeLimitMinutes: number | null;
   oneAtATime: boolean;
+  showAnswers: boolean;
 }
 export interface FakeSchedule {
   /** `<quiz>-<group>` when not given. */
@@ -22,6 +23,8 @@ export interface FakeSchedule {
   classGroupId: string;
   opensAt: Date;
   closesAt: Date;
+  resultsPublishedAt?: Date | null;
+  resultsPublishedById?: string | null;
 }
 export interface FakeQuestion {
   id: string;
@@ -48,6 +51,8 @@ export interface FakeAttempt {
   deadlineAt: Date;
   submittedAt: Date | null;
   autoSubmitted: boolean;
+  score: number | null;
+  gradedAt: Date | null;
 }
 export interface FakeAnswer {
   id: string;
@@ -55,6 +60,7 @@ export interface FakeAnswer {
   questionId: string;
   text: string | null;
   optionIds: string[];
+  points: number | null;
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -83,12 +89,16 @@ const teachers = [
 
 // Students of org 1 at SCH1, and one of org 2. `s-exempt` is excluded from C1; `s-out` has no enrollment.
 const students = () => [
-  { id: 's-sara', userId: 'u-student', organizationId: 'org-1', classGroupId: 'GA' as string | null, schoolId: 'SCH1' },
-  { id: 's-beto', userId: 'u-student-b', organizationId: 'org-1', classGroupId: 'GB' as string | null, schoolId: 'SCH1' },
-  { id: 's-exempt', userId: 'u-exempt', organizationId: 'org-1', classGroupId: 'GA' as string | null, schoolId: 'SCH1' },
-  { id: 's-out', userId: 'u-out', organizationId: 'org-1', classGroupId: 'GA' as string | null, schoolId: 'SCH1' },
-  { id: 's-nora', userId: 'u-student9', organizationId: 'org-2', classGroupId: 'GA' as string | null, schoolId: 'SCH9' },
+  { id: 's-sara', firstName: 'Sara', fatherName: 'Zamora', motherName: null as string | null, userId: 'u-student', organizationId: 'org-1', classGroupId: 'GA' as string | null, schoolId: 'SCH1' },
+  { id: 's-beto', firstName: 'Beto', fatherName: 'Arias', motherName: null as string | null, userId: 'u-student-b', organizationId: 'org-1', classGroupId: 'GB' as string | null, schoolId: 'SCH1' },
+  { id: 's-exempt', firstName: 'Eva', fatherName: 'Exenta', motherName: null as string | null, userId: 'u-exempt', organizationId: 'org-1', classGroupId: 'GA' as string | null, schoolId: 'SCH1' },
+  { id: 's-out', firstName: 'Omar', fatherName: 'Ortiz', motherName: null as string | null, userId: 'u-out', organizationId: 'org-1', classGroupId: 'GA' as string | null, schoolId: 'SCH1' },
+  { id: 's-nora', firstName: 'Nora', fatherName: 'Nieto', motherName: null as string | null, userId: 'u-student9', organizationId: 'org-2', classGroupId: 'GA' as string | null, schoolId: 'SCH9' },
 ];
+const users: Record<string, { firstName: string; lastName: string }> = {
+  'u-ana': { firstName: 'Ana', lastName: 'Ríos' },
+  'u-admin': { firstName: 'Aldo', lastName: 'Mena' },
+};
 const enrollments = () => [
   { courseId: 'C1', studentId: 's-sara', excluded: false },
   { courseId: 'C1', studentId: 's-beto', excluded: false },
@@ -123,6 +133,7 @@ function matches(row: any, where: Where = {}): boolean {
         (!expected.every || list.every((item) => matches(item, expected.every)))
       );
     }
+    if ('not' in expected) return value !== expected.not;
     if ('lte' in expected) return value <= expected.lte && (!('gt' in expected) || value > expected.gt);
     if ('gt' in expected) return value > expected.gt;
     if ('in' in expected) return expected.in.includes(value);
@@ -178,7 +189,7 @@ export function quizStore() {
   /** Every write, as `model.method`. */
   const writes: string[] = [];
   /** Set to `model.method` to make that write fail. */
-  const failure: { on?: string } = {};
+  const failure: { on?: string; grading?: string } = {};
   const wrote = (name: string) => {
     if (failure.on === name) throw new Error(`fail ${name}`);
     writes.push(name);
@@ -197,21 +208,35 @@ export function quizStore() {
     );
   };
   const scheduleId = (s: FakeSchedule) => s.id ?? `${s.quizId}-${s.classGroupId}`;
-  const attemptRow = (attempt: FakeAttempt) => ({
-    ...attempt,
-    schedule: data.schedules.find((s) => scheduleId(s) === attempt.scheduleId),
-    answers: data.answers.filter((a) => a.attemptId === attempt.id),
+  const scheduleRow = (s: FakeSchedule) => ({
+    ...s,
+    id: scheduleId(s),
+    resultsPublishedAt: s.resultsPublishedAt ?? null,
+    resultsPublishedBy: s.resultsPublishedById ? (users[s.resultsPublishedById] ?? null) : null,
+    classGroup: { name: data.classGroups.find((g) => g.id === s.classGroupId)?.name },
+  });
+  const answerRow = (answer: FakeAnswer) => ({
+    ...answer,
+    options: answer.optionIds.map((id) => data.options.find((o) => o.id === id)),
+  });
+  const attemptRow = (attempt: FakeAttempt) => {
+    const schedule = data.schedules.find((s) => scheduleId(s) === attempt.scheduleId);
+    return {
+      ...attempt,
+      schedule: schedule && scheduleRow(schedule),
+      student: data.students.find((s) => s.id === attempt.studentId),
+      answers: data.answers.filter((a) => a.attemptId === attempt.id).map(answerRow),
+    };
+  };
+  const studentRow = (student: ReturnType<typeof students>[number]) => ({
+    ...student,
+    courseEnrollments: data.enrollments.filter((e) => e.studentId === student.id),
+    quizAttempts: data.attempts.filter((a) => a.studentId === student.id).map(attemptRow),
   });
   const loaded = (quiz: FakeQuiz) => ({
     ...quiz,
     course: courseOf(quiz.courseId),
-    schedules: data.schedules
-      .filter((s) => s.quizId === quiz.id)
-      .map((s) => ({
-        ...s,
-        id: scheduleId(s),
-        classGroup: { name: data.classGroups.find((g) => g.id === s.classGroupId)?.name },
-      })),
+    schedules: data.schedules.filter((s) => s.quizId === quiz.id).map(scheduleRow),
     attempts: data.attempts.filter((a) => a.quizId === quiz.id).map(attemptRow),
     questions: data.questions
       .filter((q) => q.quizId === quiz.id)
@@ -233,10 +258,33 @@ export function quizStore() {
     data.options = data.options.filter((o) => !ids.includes(o.questionId));
   };
 
-  /** The statements of `quiz-attempts.sql.ts`, told apart by their text. */
+  /** What `gradeAttempt` writes; the statement itself is checked against PostgreSQL. */
+  const grade = (id: string, now: Date) => {
+    const attempt = data.attempts.find((a) => a.id === id && a.submittedAt !== null && a.gradedAt === null);
+    if (!attempt) return 0;
+    if (failure.grading === id) throw new Error('fail grading');
+    const given = data.answers.filter((a) => a.attemptId === id);
+    for (const answer of given) {
+      const question = data.questions.find((q) => q.id === answer.questionId) as FakeQuestion;
+      const correct = data.options.filter((o) => o.questionId === question.id && o.isCorrect).map((o) => o.id);
+      const right =
+        answer.optionIds.length > 0 &&
+        correct.length === answer.optionIds.length &&
+        correct.every((option) => answer.optionIds.includes(option));
+      if (question.type !== 'TEXT') answer.points = right ? Number(question.points) : 0;
+      else answer.points = answer.text?.trim() ? null : 0;
+    }
+    const waiting = given.some((a) => a.points === null);
+    attempt.score = waiting ? null : given.reduce((total, a) => total + (a.points as number), 0);
+    attempt.gradedAt = now;
+    return 1;
+  };
+
+  /** The statements of `quiz-attempts.sql.ts` and `quiz-grading.ts`, told apart by their text. */
   const raw = (strings: TemplateStringsArray, ...parts: unknown[]) => {
     const { sql, values } = Prisma.sql(strings, ...(parts as never[])) as { sql: string; values: any[] };
     const open = data.attempts.filter((a) => a.submittedAt === null);
+    if (sql.includes('WITH due')) return grade(values[0], values[1]);
     if (sql.includes('FOR SHARE')) {
       const [id, organizationId] = values;
       return data.quizzes.filter((q) => q.id === id && q.organizationId === organizationId).map((q) => ({ id: q.id }));
@@ -281,6 +329,17 @@ export function quizStore() {
         const found = data.students.find((s) => matches(s, where));
         return found ? project({ ...found, school: { timezone: TIMEZONES[found.schoolId] } }, select) : null;
       },
+      findMany: async ({ where, select, orderBy }: any) => {
+        selects.push(select);
+        const keys = (orderBy as object[]).map((order) => Object.keys(order)[0]);
+        return data.students
+          .map(studentRow)
+          .filter((s) => matches(s, where))
+          .sort((a: any, b: any) =>
+            keys.reduce((order, key) => order || String(a[key] ?? '').localeCompare(String(b[key] ?? '')), 0),
+          )
+          .map((s) => project(s, select));
+      },
     },
     quizAttempt: {
       findFirst: async ({ where, select }: any) => {
@@ -288,13 +347,28 @@ export function quizStore() {
         const [found] = data.attempts.filter((a) => matches(a, where)).sort((a, b) => b.number - a.number);
         return found ? project(attemptRow(found), select) : null;
       },
+      findMany: async ({ where, select, take }: any) =>
+        data.attempts
+          .filter((a) => matches(a, where))
+          .sort((a, b) => a.id.localeCompare(b.id))
+          .slice(0, take)
+          .map((a) => project(a, select)),
+      count: async ({ where }: any) => data.attempts.filter((a) => matches(a, where)).length,
       create: async ({ data: input }: any) => {
         wrote('quizAttempt.create');
         if (data.attempts.some((a) => a.quizId === input.quizId && a.studentId === input.studentId)) {
           throw new Prisma.PrismaClientKnownRequestError('Unique', { code: 'P2002', clientVersion: 'test' });
         }
         const id = `at${++next}`;
-        data.attempts.push({ id, number: 1, submittedAt: null, autoSubmitted: false, ...input });
+        data.attempts.push({
+          id,
+          number: 1,
+          submittedAt: null,
+          autoSubmitted: false,
+          score: null,
+          gradedAt: null,
+          ...input,
+        });
         return { id };
       },
     },
@@ -305,7 +379,10 @@ export function quizStore() {
           .filter((a) => matches(a, where))
           .map((a) => project({ ...a, options: a.optionIds.map((id) => data.options.find((o) => o.id === id)) }, select));
       },
-      count: async ({ where }: any) => data.answers.filter((a) => matches(a, where)).length,
+      count: async ({ where }: any) =>
+        data.answers
+          .map((a) => ({ ...a, attempt: data.attempts.find((at) => at.id === a.attemptId) }))
+          .filter((a) => matches(a, where)).length,
       upsert: async ({ where, create, update }: any) => {
         wrote('quizAnswer.upsert');
         const found = data.answers.find((a) => matches(a, where.attemptId_questionId));
@@ -313,7 +390,7 @@ export function quizStore() {
         if (found) Object.assign(found, { text: update.text, optionIds: ids(update.options.set) });
         else {
           const { options, ...answer } = create;
-          data.answers.push({ id: `an${++next}`, ...answer, optionIds: ids(options.connect) });
+          data.answers.push({ id: `an${++next}`, points: null, ...answer, optionIds: ids(options.connect) });
         }
       },
       deleteMany: async ({ where }: any) => {
@@ -362,6 +439,7 @@ export function quizStore() {
           updatedAt: new Date(),
           timeLimitMinutes: input.timeLimitMinutes ?? null,
           oneAtATime: input.oneAtATime ?? false,
+          showAnswers: input.showAnswers ?? true,
         });
         for (const question of input.questions.create) addQuestion(id, question);
         return { id };
@@ -399,6 +477,10 @@ export function quizStore() {
       count: async ({ where }: { where: Where }) => data.classGroups.filter((g) => matches(g, where)).length,
     },
     quizSchedule: {
+      update: async ({ where, data: input }: any) => {
+        wrote('quizSchedule.update');
+        Object.assign(data.schedules.find((s) => scheduleId(s) === where.id) as FakeSchedule, input);
+      },
       upsert: async ({ where, create, update }: any) => {
         wrote('quizSchedule.upsert');
         const found = data.schedules.find((s) => matches(s, where.quizId_classGroupId));
@@ -482,6 +564,7 @@ export function quizStore() {
         updatedAt: new Date('2026-12-01T12:00:00Z'),
         timeLimitMinutes: null,
         oneAtATime: false,
+        showAnswers: true,
         ...quiz,
       });
     },
@@ -501,6 +584,8 @@ export function quizStore() {
         deadlineAt: new Date(startedAt.getTime() + 3_600_000),
         submittedAt: null,
         autoSubmitted: false,
+        score: null,
+        gradedAt: null,
         ...attempt,
       });
     },

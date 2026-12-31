@@ -350,6 +350,13 @@ export const DASHBOARD_ROUTES: Route[] = [
         data: translatedTitle('nav.quizzes'),
         ...withTexts(quizzesTexts),
       },
+      {
+        path: 'quizzes/:id/attempts/:attemptId',
+        canActivate: [permissionGuard('MANAGE_QUIZZES')],
+        loadComponent: () => import('./quizzes/quiz-attempt'),
+        data: translatedTitle('nav.quizzes'),
+        ...withTexts(quizzesTexts),
+      },
       { path: 'quizzes/:id/edit', redirectTo: 'quizzes/:id' },
       {
         path: 'files',

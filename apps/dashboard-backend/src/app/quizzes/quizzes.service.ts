@@ -2,7 +2,7 @@ import { PaginatedResponseDto } from '@/api-contracts';
 import type { AuthUserContext } from '@/auth';
 import { apiError } from '@/auth/errors';
 import { requireText } from '@/auth/pick-fields';
-import { cleanRichText, quizIssues, QuizQuestionKind } from '@/shared';
+import { cleanRichText, hasWrittenQuestion, quizIssues, QuizQuestionKind } from '@/shared';
 import { Prisma } from '@generated/prisma';
 import {
   BadRequestException,
@@ -21,7 +21,8 @@ import { QuizListQueryDto } from './dto/quiz-list-query.dto';
 import { CopyQuizInput, CreateQuizInput, ScheduleQuizInput, UpdateQuizInput } from './dto/quiz.input';
 import { QuizDetail, QuizListPage, QuizRemoved } from './entities/quiz.entity';
 import { hasChanges, NewQuestion, QuestionChanges, questionChanges } from './quiz-questions';
-import { quizState, quizStateWhere, scheduleState } from './quiz-state';
+import { gradePending } from './quiz-grading';
+import { quizState, quizStateWhere, resultsArePublished, scheduleState } from './quiz-state';
 
 const SORTS = {
   title: (d) => ({ title: d }),
@@ -38,7 +39,14 @@ const WITH_QUESTIONS = {
   },
   questions: { orderBy: IN_ORDER, include: { options: { orderBy: IN_ORDER } } },
   schedules: {
-    select: { id: true, classGroupId: true, opensAt: true, closesAt: true, classGroup: { select: { name: true } } },
+    select: {
+      id: true,
+      classGroupId: true,
+      opensAt: true,
+      closesAt: true,
+      resultsPublishedAt: true,
+      classGroup: { select: { name: true } },
+    },
   },
   attempts: { select: { scheduleId: true }, distinct: ['scheduleId'] },
   _count: { select: { attempts: true } },
@@ -110,8 +118,8 @@ export class QuizzesService {
           title: true,
           updatedAt: true,
           course: { select: { id: true, name: true } },
-          questions: { select: { points: true } },
-          schedules: { select: { opensAt: true, closesAt: true } },
+          questions: { select: { points: true, type: true } },
+          schedules: { select: { opensAt: true, closesAt: true, resultsPublishedAt: true } },
         },
       }),
       this.prisma.quiz.count({ where }),
@@ -120,7 +128,7 @@ export class QuizzesService {
       ...quiz,
       questionCount: questions.length,
       totalPoints: questions.reduce((sum, q) => sum + Number(q.points ?? 0), 0),
-      state: quizState(schedules, now),
+      state: quizState(schedules, hasWrittenQuestion(questions), now),
     }));
     return new PaginatedResponseDto(data, total, page, pageSize);
   }
@@ -138,6 +146,7 @@ export class QuizzesService {
         details: cleanRichText(input.details),
         ...(input.timeLimitMinutes != null && { timeLimitMinutes: input.timeLimitMinutes }),
         ...(input.oneAtATime !== undefined && { oneAtATime: input.oneAtATime }),
+        ...(input.showAnswers !== undefined && { showAnswers: input.showAnswers }),
         organization: { connect: { id: course.organizationId } },
         course: { connect: { id: course.id } },
         ...(course.teacherId && { teacher: { connect: { id: course.teacherId } } }),
@@ -148,7 +157,7 @@ export class QuizzesService {
     return this.findOne(user, id);
   }
 
-  /** A new draft with the details, time limit, way of showing and questions of one of the caller's quizzes, in one of their courses. */
+  /** A new draft with the details, time limit, way of showing, choice about the right answers and questions of one of the caller's quizzes, in one of their courses. */
   async copy(user: AuthUserContext | undefined, id: string, input: CopyQuizInput): Promise<QuizDetail> {
     const source = await this.load(this.prisma, await this.scoped(user, id));
     // Without their ids, so `create` writes them as new ones.
@@ -158,9 +167,9 @@ export class QuizzesService {
       points: q.points === null ? null : Number(q.points),
       options: q.options.map(({ option, isCorrect }) => ({ option, isCorrect })),
     }));
-    const { details, timeLimitMinutes, oneAtATime } = source;
+    const { details, timeLimitMinutes, oneAtATime, showAnswers } = source;
     const { title, courseId } = input;
-    return this.create(user, { title, courseId, details, timeLimitMinutes, oneAtATime, questions });
+    return this.create(user, { title, courseId, details, timeLimitMinutes, oneAtATime, showAnswers, questions });
   }
 
   async update(user: AuthUserContext | undefined, id: string, input: UpdateQuizInput): Promise<QuizDetail> {
@@ -192,6 +201,7 @@ export class QuizzesService {
           ...(input.details !== undefined && { details: cleanRichText(input.details) }),
           ...(limit !== undefined && { timeLimitMinutes: limit }),
           ...(oneAtATime !== undefined && { oneAtATime }),
+          ...(input.showAnswers !== undefined && { showAnswers: input.showAnswers }),
           course: { connect: { id: course.id } },
           teacher: course.teacherId ? { connect: { id: course.teacherId } } : { disconnect: true },
         },
@@ -210,9 +220,11 @@ export class QuizzesService {
 
   /** Creates or changes the schedules of the groups sent, all or none; the others stay (FR .6, .7). */
   async schedule(user: AuthUserContext | undefined, id: string, input: ScheduleQuizInput): Promise<QuizDetail> {
-    return this.holding(user, id, async (tx, quiz) => {
+    const moved: string[] = [];
+    const detail = await this.holding(user, id, async (tx, quiz) => {
       const issues = issuesOf(quiz);
       if (issues.length) throw new BadRequestException({ ...apiError('work.quizIncomplete'), issues });
+      const written = hasWrittenQuestion(quiz.questions);
       const { timezone } = quiz.course.school;
       const typed = { opensAt: localInstant(input.opensAt, timezone), closesAt: localInstant(input.closesAt, timezone) };
       if (!typed.opensAt || !typed.closesAt) throw new BadRequestException(apiError('work.quizBadTime'));
@@ -235,6 +247,13 @@ export class QuizzesService {
         const [opensAt, closesAt] = (['opensAt', 'closesAt'] as const).map((key) =>
           current && onSchoolClock(current[key], timezone) === input[key] ? current[key] : (typed[key] as Date),
         );
+        // Published results lock the group's times; without written answers there is nothing published.
+        const changed =
+          current &&
+          (opensAt.getTime() !== current.opensAt.getTime() || closesAt.getTime() !== current.closesAt.getTime());
+        if (changed && written && current.resultsPublishedAt) {
+          throw new ConflictException(apiError('work.quizPublishedTimes'));
+        }
         if (closesAt <= opensAt) throw new BadRequestException(apiError('work.quizClosesBeforeOpens'));
         if (closesAt <= now) throw new BadRequestException(apiError('work.quizClosesPast'));
         if (current && started.has(classGroupId) && opensAt.getTime() !== current.opensAt.getTime()) {
@@ -252,18 +271,23 @@ export class QuizzesService {
         if (current && started.has(classGroupId) && closesAt.getTime() !== current.closesAt.getTime()) {
           // Those already out of time are handed in first, so a later closing doesn't bring them back.
           await handInExpired(tx, now, { scheduleId: current.id });
+          moved.push(current.id);
           await moveDeadlines(tx, { scheduleId: current.id, limit: quiz.timeLimitMinutes, closesAt, now });
         }
       }
       return this.view(tx, await this.load(tx, { id: quiz.id }));
     });
+    for (const scheduleId of moved) await gradePending(this.prisma, this.clock.now(), { scheduleId });
+    return detail;
   }
 
   async unschedule(user: AuthUserContext | undefined, id: string, classGroupId: string): Promise<QuizDetail> {
     const group = requireText(classGroupId, 'classGroupId');
     return this.holding(user, id, async (tx, quiz) => {
-      if (!quiz.schedules.some((s) => s.classGroupId === group)) {
-        throw new NotFoundException(apiError('work.quizScheduleNotFound'));
+      const current = quiz.schedules.find((s) => s.classGroupId === group);
+      if (!current) throw new NotFoundException(apiError('work.quizScheduleNotFound'));
+      if (hasWrittenQuestion(quiz.questions) && current.resultsPublishedAt) {
+        throw new ConflictException(apiError('work.quizPublishedRemove'));
       }
       if (startedGroups(quiz).has(group)) {
         throw new ConflictException(apiError('work.quizStartedRemove'));
@@ -351,6 +375,7 @@ export class QuizzesService {
       .filter((s) => !inCourse.has(s.classGroupId))
       .map((s) => ({ id: s.classGroupId, name: s.classGroup.name }));
     const started = startedGroups(quiz);
+    const written = hasWrittenQuestion(quiz.questions);
     const groups = [...planned, ...moved]
       .sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true }))
       .map(({ id, name }) => {
@@ -363,8 +388,9 @@ export class QuizzesService {
             ? {
                 opensAt: schedule.opensAt,
                 closesAt: schedule.closesAt,
-                state: scheduleState(schedule, now),
+                state: scheduleState(schedule, written, now),
                 started: started.has(id),
+                published: resultsArePublished(schedule, written, now),
               }
             : null,
         };
@@ -375,10 +401,11 @@ export class QuizzesService {
       // Every answer has the same formats, whenever the text was saved.
       details: cleanRichText(quiz.details),
       course: { id: quiz.course.id, name: quiz.course.name },
-      state: quizState(quiz.schedules, now),
+      state: quizState(quiz.schedules, written, now),
       updatedAt: quiz.updatedAt,
       timeLimitMinutes: quiz.timeLimitMinutes,
       oneAtATime: quiz.oneAtATime,
+      showAnswers: quiz.showAnswers,
       timezone: schoolLocalTime(now, quiz.course.school.timezone).timezone,
       started: quiz._count.attempts > 0,
       groups,

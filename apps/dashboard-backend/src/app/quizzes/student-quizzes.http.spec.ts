@@ -152,6 +152,32 @@ describe('/v1/me/quizzes over HTTP (ACA-004-S04)', () => {
     expect(texts.join('')).not.toMatch(/isCorrect/);
   });
 
+  it('sends the score of a handed-in quiz without written answers, and the key only once it may', async () => {
+    texts.length = 0;
+    store.seed({ id: 'closed' });
+    store.seedQuestion({ id: 'c1', quizId: 'closed', type: 'SINGLE_CHOICE', question: '<p>c</p>', points: 1, position: 0 }, [
+      { id: 'c1-a', option: 'sí', isCorrect: true, position: 0 },
+    ]);
+    const schedule = { quizId: 'closed', classGroupId: 'GA', opensAt: new Date('2020-01-01T00:00:00Z') };
+    store.seedSchedule({ ...schedule, closesAt: new Date('2099-01-01T00:00:00Z') });
+    const { id } = (await call('POST', 'quizzes/closed/attempt')).body.attempt;
+    await call('PUT', `quiz-attempts/${id}/answers/c1`, { optionIds: ['c1-a'] });
+    expect((await call('POST', `quiz-attempts/${id}/submit`)).body.result).toEqual({
+      status: 'SCORED',
+      score: 1,
+      answers: 'LATER',
+    });
+    await call('GET', 'quizzes');
+    await call('GET', 'quizzes/closed');
+    expect(texts.join('')).not.toMatch(/isCorrect|earned|review/);
+
+    store.rows().schedules.find((s) => s.quizId === 'closed')!.closesAt = new Date('2020-01-02T00:00:00Z');
+    expect((await call('GET', 'quizzes/closed')).body).toMatchObject({
+      result: { answers: 'SHOWN' },
+      review: [{ id: 'c1', earned: 1, options: [{ id: 'c1-a', isCorrect: true }] }],
+    });
+  });
+
   const options = ['Elige hasta 10 opciones', 'Choose up to 10 options'];
   it.each([
     [{ optionIds: 'o1' }, ...options],

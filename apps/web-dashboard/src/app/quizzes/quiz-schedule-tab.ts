@@ -1,4 +1,16 @@
-import { Alert, Button, Card, CardBody, EmptyState, Icon, UiField, UiInput, UiRadio } from '#/ui';
+import {
+  Alert,
+  Button,
+  Card,
+  CardBody,
+  EmptyState,
+  Icon,
+  UiCheckbox,
+  UiChoice,
+  UiField,
+  UiInput,
+  UiRadio,
+} from '#/ui';
 import { Component, computed, inject, input, output } from '@angular/core';
 import { FieldTree, FormField } from '@angular/forms/signals';
 import type { QuizDetail, QuizGroup } from '@/api-client-dashboard';
@@ -22,6 +34,8 @@ import { QuizWindow } from './quiz-window';
     Icon,
     QuizStateBadge,
     QuizWindow,
+    UiCheckbox,
+    UiChoice,
     UiField,
     UiInput,
     UiRadio,
@@ -83,6 +97,14 @@ import { QuizWindow } from './quiz-window';
               <p class="text-sm text-ink-muted">{{ t('schedule.layoutLocked') }}</p>
             }
           </fieldset>
+          <ui-choice
+            class="[&_label]:flex [&_label]:min-h-11 [&_label]:items-center [&>input]:mt-3 [&>div]:pt-0"
+            data-testid="quiz-show-answers"
+            [label]="t('schedule.showAnswers')"
+            [hint]="t(written() ? 'schedule.showAnswersWritten' : 'schedule.showAnswersHint')"
+          >
+            <input type="checkbox" uiCheckbox [formField]="showAnswers()" />
+          </ui-choice>
         </div>
       </section>
 
@@ -163,12 +185,16 @@ import { QuizWindow } from './quiz-window';
                     @if (!group.inCourse) {
                       <p class="text-sm text-ink-muted">{{ t('schedule.outside') }}</p>
                     }
-                    @if (group.schedule?.started) {
+                    @if (published(group)) {
+                      <p class="text-sm text-ink-muted" data-testid="quiz-group-published">
+                        {{ t('schedule.publishedNote') }}
+                      </p>
+                    } @else if (group.schedule?.started) {
                       <p class="text-sm text-ink-muted">{{ t('schedule.startedNote') }}</p>
                     }
                   </div>
                   <div class="flex flex-wrap gap-2">
-                    @if (group.inCourse && !missing().length) {
+                    @if (group.inCourse && !missing().length && !published(group)) {
                       <button
                         uiButton
                         type="button"
@@ -182,7 +208,7 @@ import { QuizWindow } from './quiz-window';
                         {{ t(group.schedule ? 'schedule.change' : 'schedule.action') }}
                       </button>
                     }
-                    @if (group.schedule && !group.schedule.started) {
+                    @if (group.schedule && !group.schedule.started && !published(group)) {
                       <button
                         uiButton
                         variant="ghost"
@@ -210,6 +236,10 @@ export class QuizScheduleTab {
   readonly timeLimit = input.required<FieldTree<number | null>>();
   /** FR-ACA-004.23. */
   readonly oneAtATime = input.required<FieldTree<boolean>>();
+  /** BR .14. */
+  readonly showAnswers = input.required<FieldTree<boolean>>();
+  /** The draft has a written question. */
+  readonly written = input(false);
   readonly missing = input.required<MissingItem[]>();
   /** The draft is of another course than the saved one, whose groups these are. */
   readonly courseChanged = input(false);
@@ -232,6 +262,11 @@ export class QuizScheduleTab {
     return !!zone && differsFromReader(zone);
   });
   protected readonly incompleteCount = computed(() => this.missing().filter((item) => item.key).length);
+
+  /** Published results lock a group's times; without written answers there is nothing published by hand. */
+  protected published(group: QuizGroup): boolean {
+    return !!group.schedule?.published && !!this.quiz()?.questions.some((q) => q.type === 'TEXT');
+  }
 
   protected itemText({ key, number, codes }: MissingItem): string {
     const issues = codes.map((code: QuizIssueCode) => this.t(`issue.${code}`)).join(' · ');

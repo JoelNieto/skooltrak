@@ -5,7 +5,7 @@ import { quizIssues, QuizIssueCode } from '@/shared';
 import { readerTimeZone, wallClockIn } from '../core/formatting';
 import type { QuizDraftState } from './quiz-editor-state';
 
-export const QUIZ_STATES: readonly QuizDetailState[] = ['DRAFT', 'SCHEDULED', 'OPEN', 'CLOSED'];
+export const QUIZ_STATES: readonly QuizDetailState[] = ['DRAFT', 'SCHEDULED', 'OPEN', 'CLOSED', 'PUBLISHED'];
 
 /** An icon and a tone per state, next to its name. Never the accent, which is for what waits for the person. */
 export const STATE_LOOK: Record<QuizDetailState, { tone: BadgeTone; icon: UiIconName }> = {
@@ -13,6 +13,7 @@ export const STATE_LOOK: Record<QuizDetailState, { tone: BadgeTone; icon: UiIcon
   SCHEDULED: { tone: 'info', icon: 'calendar-clock' },
   OPEN: { tone: 'success', icon: 'circle-check' },
   CLOSED: { tone: 'neutral', icon: 'circle-minus' },
+  PUBLISHED: { tone: 'success', icon: 'circle-check-big' },
 };
 
 /** The person's computer is set to another timezone than the school's: the screen says whose times these are. */

@@ -87,6 +87,7 @@ model User {
   updatedAt              DateTime                   @updatedAt
   student                Student?
   teacher                Teacher?
+  publishedQuizResults   QuizSchedule[]
   parents                Parent[]
   filesOwned             File[]
   fileShares             FileShareUser[]
@@ -942,6 +943,8 @@ model Quiz {
   timeLimitMinutes Int?
   /// ACA-004 FR .23: the students see one question at a time instead of all on one page.
   oneAtATime       Boolean        @default(false)
+  /// ACA-004 BR .14: whether students are shown the right answers once they may see them.
+  showAnswers      Boolean        @default(true)
   organization     Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   organizationId   String
   course           Course         @relation(fields: [courseId], references: [id], onDelete: Cascade, onUpdate: Cascade)
@@ -987,16 +990,20 @@ model QuizQuestionOption {
 }
 
 model QuizSchedule {
-  id           String        @id @default(cuid())
-  quiz         Quiz          @relation(fields: [quizId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  quizId       String
-  classGroup   ClassGroup    @relation(fields: [classGroupId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  classGroupId String
-  opensAt      DateTime
-  closesAt     DateTime
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
-  attempts     QuizAttempt[]
+  id                   String        @id @default(cuid())
+  quiz                 Quiz          @relation(fields: [quizId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  quizId               String
+  classGroup           ClassGroup    @relation(fields: [classGroupId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  classGroupId         String
+  opensAt              DateTime
+  closesAt             DateTime
+  /// ACA-004 BR .13: set for a quiz with written answers; without them the results are out once it closes.
+  resultsPublishedAt   DateTime?
+  resultsPublishedBy   User?         @relation(fields: [resultsPublishedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  resultsPublishedById String?
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+  attempts             QuizAttempt[]
 
   @@unique([quizId, classGroupId])
   @@map("quiz_schedules")
@@ -1036,12 +1043,17 @@ model QuizAttempt {
   deadlineAt    DateTime
   submittedAt   DateTime?
   autoSubmitted Boolean      @default(false)
+  /// ACA-004 BR .10: the sum of the points; empty while a written answer waits to be graded.
+  score         Decimal?     @db.Decimal(6, 1)
+  /// When the closed questions were graded.
+  gradedAt      DateTime?
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
   answers       QuizAnswer[]
 
   @@unique([quizId, studentId, number])
   @@index([submittedAt, deadlineAt])
+  @@index([gradedAt, submittedAt])
   @@index([scheduleId])
   @@index([studentId])
   @@map("quiz_attempts")
@@ -1057,6 +1069,8 @@ model QuizAnswer {
   /// Plain text, for a written answer.
   text       String?
   options    QuizQuestionOption[]
+  /// Empty until the answer is graded.
+  points     Decimal?             @db.Decimal(5, 1)
   createdAt  DateTime             @default(now())
   updatedAt  DateTime             @updatedAt
 

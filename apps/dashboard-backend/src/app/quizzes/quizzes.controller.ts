@@ -1,9 +1,11 @@
 import { AuthenticatedRequest, BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
-import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { QuizListQueryDto } from './dto/quiz-list-query.dto';
 import { CopyQuizInput, CreateQuizInput, ScheduleQuizInput, UpdateQuizInput } from './dto/quiz.input';
+import { QuizAttemptDetail, QuizResults } from './entities/quiz-results.entity';
 import { QuizDetail, QuizListPage, QuizRemoved } from './entities/quiz.entity';
+import { QuizResultsService } from './quiz-results.service';
 import { QuizzesService } from './quizzes.service';
 
 /**
@@ -16,7 +18,10 @@ import { QuizzesService } from './quizzes.service';
 @RequirePermissions(Perm.MANAGE_QUIZZES)
 @Controller('v1/quizzes')
 export class QuizzesController {
-  constructor(private readonly quizzesService: QuizzesService) {}
+  constructor(
+    private readonly quizzesService: QuizzesService,
+    private readonly resultsService: QuizResultsService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'List quizzes (FR-ACA-004.1)' })
@@ -30,6 +35,52 @@ export class QuizzesController {
   @ApiOkResponse({ type: QuizDetail })
   findOne(@Req() req: AuthenticatedRequest, @Param('id') id: string): Promise<QuizDetail> {
     return this.quizzesService.findOne(req.user, id);
+  }
+
+  @Get(':id/results')
+  @ApiOperation({ summary: 'How one scheduled group did, the first by name unless said (FR-ACA-004.15)' })
+  @ApiQuery({ name: 'classGroupId', required: false })
+  @ApiOkResponse({ type: QuizResults })
+  results(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Query('classGroupId') classGroupId?: string,
+  ): Promise<QuizResults> {
+    return this.resultsService.results(req.user, id, classGroupId);
+  }
+
+  @Get(':id/attempts/:attemptId')
+  @ApiOperation({ summary: 'One handed-in attempt with its answers (FR-ACA-004.15)' })
+  @ApiOkResponse({ type: QuizAttemptDetail })
+  attempt(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Param('attemptId') attemptId: string,
+  ): Promise<QuizAttemptDetail> {
+    return this.resultsService.attempt(req.user, id, attemptId);
+  }
+
+  @Post(':id/schedules/:classGroupId/publish')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Publish a group’s results (FR-ACA-004.17, BR .13)' })
+  @ApiOkResponse({ type: QuizResults })
+  publish(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Param('classGroupId') classGroupId: string,
+  ): Promise<QuizResults> {
+    return this.resultsService.publish(req.user, id, classGroupId);
+  }
+
+  @Delete(':id/schedules/:classGroupId/publish')
+  @ApiOperation({ summary: 'Take a group’s published results back; administrators only (BR .13)' })
+  @ApiOkResponse({ type: QuizResults })
+  unpublish(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Param('classGroupId') classGroupId: string,
+  ): Promise<QuizResults> {
+    return this.resultsService.unpublish(req.user, id, classGroupId);
   }
 
   @Post()

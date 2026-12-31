@@ -8,6 +8,7 @@
 import type { StudentQuizAttempt } from './studentQuizAttempt';
 import type { StudentQuizCourse } from './studentQuizCourse';
 import type { StudentQuizItemStatus } from './studentQuizItemStatus';
+import type { StudentQuizResult } from './studentQuizResult';
 
 export interface StudentQuizItem {
   id: string;
@@ -22,4 +23,6 @@ export interface StudentQuizItem {
   status: StudentQuizItemStatus;
   /** Once started */
   attempt?: StudentQuizAttempt;
+  /** Once handed in */
+  result?: StudentQuizResult;
 }

@@ -26,6 +26,7 @@ function service(rows: Rows = {}): AuthService {
   return new AuthService(prisma as PrismaService, {} as AuthTokenService);
 }
 
+const admin = { userId: 'a', organizationId: 'org-1', role: 'ORG_ADMIN' };
 const later = new Date(Date.now() + 60_000);
 const earlier = new Date(Date.now() - 60_000);
 const student = { school: { organizationId: 'org-1' }, enrollmentCode: 'ABC', parents: [] };
@@ -53,16 +54,16 @@ const CASES: [string, () => Promise<unknown>, number, ErrorKey][] = [
     409,
     'auth.emailRegistered',
   ],
-  ['resend to an unknown user', () => service().resendUserInvitation('a@x.com'), 404, 'access.userNotFound'],
+  ['resend to an unknown user', () => service().resendUserInvitation('a@x.com', admin), 404, 'access.userNotFound'],
   [
     'resend to a registered user',
-    () => service({ 'user.findUnique': { emailVerified: true } }).resendUserInvitation('a@x.com'),
+    () => service({ 'user.findUnique': { organizationId: 'org-1', emailVerified: true } }).resendUserInvitation('a@x.com', admin),
     409,
     'auth.registrationCompleted',
   ],
   [
     'resend to a role without invitations',
-    () => service({ 'user.findUnique': { emailVerified: false } }).resendUserInvitation('a@x.com'),
+    () => service({ 'user.findUnique': { organizationId: 'org-1', emailVerified: false } }).resendUserInvitation('a@x.com', admin),
     403,
     'auth.invitationNotResendable',
   ],

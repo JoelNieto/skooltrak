@@ -13,6 +13,8 @@ import {
 import * as bcrypt from 'bcrypt';
 import { randomBytes, randomUUID } from 'crypto';
 import * as jwt from 'jsonwebtoken';
+import { hasPermissionBypass } from './auth.guard';
+import type { AuthUserContext } from './auth.guard';
 import { auth, verifyMagicLinkInternally } from './better-auth';
 import { isText } from './is-text';
 import { OnboardingStep, assertTransition } from './onboarding-step';
@@ -26,6 +28,7 @@ import { SignUpInput } from './dto/sign-up.input';
 import { isLanguage, Language, resolveLanguage } from './language/language';
 import { UserLanguage } from './language/language.dto';
 import { recipientLanguage } from './language/recipient-language';
+import { Perm } from './permissions/permissions.constants';
 import { PrismaService } from './prisma.service';
 import { apiError, errorText } from './errors/api-error';
 import type { ErrorKey } from './errors/catalog';
@@ -51,6 +54,28 @@ const LINK_CHILD_WINDOW_MS = 15 * 60 * 1000;
  * blocked so they cannot demote themselves or create spurious parent profiles.
  */
 const PARENT_LINKABLE_ROLES = new Set<string>(['PARENT']);
+
+/** The permission that governs inviting each kind of person. Office staff have none: administrators only. */
+const INVITE_PERMISSIONS: Partial<Record<InvitedRole, Perm>> = {
+  student: Perm.MANAGE_STUDENTS,
+  teacher: Perm.MANAGE_TEACHERS,
+};
+
+/**
+ * Whether the caller may manage the invitation of this account: same organization, and either an
+ * administrator or a holder of the permission for that kind of person. The kind is the invited role,
+ * or the account's profile when its role isn't one (a teacher with a custom role).
+ */
+function mayManageInvitation(
+  caller: AuthUserContext | undefined,
+  account: { organizationId: string | null; role: { name: string } | null; teacher: object | null; student: object | null },
+): boolean {
+  if (!caller?.organizationId || account.organizationId !== caller.organizationId) return false;
+  if (hasPermissionBypass(caller.role)) return true;
+  const kind = INVITED_ROLE_NAMES[account.role?.name ?? ''] ?? (account.teacher ? 'teacher' : account.student ? 'student' : null);
+  const permission = kind ? INVITE_PERMISSIONS[kind] : undefined;
+  return !!permission && !!caller.permissions?.includes(permission);
+}
 
 @Injectable()
 export class AuthService {
@@ -366,15 +391,16 @@ export class AuthService {
   }
 
   /**
-   * Resend invitation email for a user with pending setup (student/teacher).
+   * Resend invitation email for a user with pending setup (student/teacher/office staff). An account the
+   * caller may not manage is answered as one that doesn't exist.
    */
-  async resendUserInvitation(email: string): Promise<boolean> {
+  async resendUserInvitation(email: string, caller: AuthUserContext | undefined): Promise<boolean> {
     const user = await this.prisma.user.findUnique({
       where: { email: email.toLowerCase().trim() },
       include: { role: true, organization: true, student: true, teacher: true },
     });
 
-    if (!user) {
+    if (!user || !mayManageInvitation(caller, user)) {
       throw new NotFoundException(apiError('access.userNotFound'));
     }
 
@@ -411,7 +437,7 @@ export class AuthService {
       await this.setInvitationStatus(user.id, 'SENT');
       await this.audit({
         action: 'RESEND_INVITATION',
-        actorId: user.id,
+        actorId: caller?.userId,
         userId: user.id,
         organizationId: user.organizationId,
         detail: `email=${user.email}`,
@@ -420,6 +446,7 @@ export class AuthService {
       await this.setInvitationStatus(user.id, 'FAILED', (error as Error).message);
       await this.audit({
         action: 'INVITATION_EMAIL_FAILED',
+        actorId: caller?.userId,
         userId: user.id,
         organizationId: user.organizationId,
         detail: `resend: ${(error as Error).message}`,

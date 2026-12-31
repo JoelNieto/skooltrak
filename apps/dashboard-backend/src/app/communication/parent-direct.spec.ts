@@ -1,24 +1,10 @@
+import { errorText } from '@/auth/errors';
 import { noMentions } from './test-mentions';
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 
-import { NO_STUDENTS_DIRECT } from './communication-access';
 import { SCHOOL_STAFF } from '@/shared';
-import {
-  CATEGORY_REQUIRED,
-  CONVERSATION_CLOSED,
-  DirectService,
-  EMPTY_MESSAGE,
-  INBOX_UNAVAILABLE,
-  OFFICE_HOURS_LENGTH,
-  SUBJECT_LENGTH,
-  PARENTS_ONLY,
-  STUDENT_NOT_FOUND,
-  TEACHER_NOT_ACCEPTING,
-  TEACHER_NOT_REACHABLE,
-  TEACHERS_ONLY,
-} from './direct.service';
+import { DirectService } from './direct.service';
 
 /**
  * COM-004-S01: a parent writes to a child's teacher. Paula (u-parent) is linked to Ana (st-1, org-1).
@@ -232,17 +218,17 @@ describe('DirectService: parent writes to a teacher (COM-004-S01)', () => {
 
   it('hides children the parent is not linked to, or who are not active @BR-COM-004.1', async () => {
     const { service, state } = setup();
-    await expect(service.teachers(paula, 'st-9')).rejects.toThrow(new NotFoundException(STUDENT_NOT_FOUND));
-    await expect(service.teachers(otherParent, 'st-1')).rejects.toThrow(new NotFoundException(STUDENT_NOT_FOUND));
+    await expect(service.teachers(paula, 'st-9')).rejects.toMatchObject({ status: 404, message: errorText('auth.studentNotFound') });
+    await expect(service.teachers(otherParent, 'st-1')).rejects.toMatchObject({ status: 404, message: errorText('auth.studentNotFound') });
     state.active = false;
-    await expect(service.teachers(paula, 'st-1')).rejects.toThrow(new NotFoundException(STUDENT_NOT_FOUND));
+    await expect(service.teachers(paula, 'st-1')).rejects.toMatchObject({ status: 404, message: errorText('auth.studentNotFound') });
   });
 
   it('is only for parents @BR-COM-004.2 @BR-COM-003.7', async () => {
     const { service } = setup();
-    await expect(service.teachers(ana, 'st-1')).rejects.toThrow(new ForbiddenException(NO_STUDENTS_DIRECT));
-    await expect(service.teachers(luis, 'st-1')).rejects.toThrow(new ForbiddenException(PARENTS_ONLY));
-    await expect(service.startWithTeacher(luis, start)).rejects.toThrow(new ForbiddenException(PARENTS_ONLY));
+    await expect(service.teachers(ana, 'st-1')).rejects.toMatchObject({ status: 403, message: errorText('communication.noStudentsDirect') });
+    await expect(service.teachers(luis, 'st-1')).rejects.toMatchObject({ status: 403, message: errorText('communication.guardiansOnly') });
+    await expect(service.startWithTeacher(luis, start)).rejects.toMatchObject({ status: 403, message: errorText('communication.guardiansOnly') });
   });
 
   it('starts the conversation about the child, with the first message @FR-COM-004.2', async () => {
@@ -284,18 +270,10 @@ describe('DirectService: parent writes to a teacher (COM-004-S01)', () => {
 
   it('refuses teachers who do not teach the child, and empty messages @BR-COM-004.1 @BR-COM-004.3', async () => {
     const { service, conversations } = setup();
-    await expect(service.startWithTeacher(paula, { ...start, teacherUserId: 'u-omar' })).rejects.toThrow(
-      new ForbiddenException(TEACHER_NOT_REACHABLE),
-    );
-    await expect(service.startWithTeacher(paula, { ...start, teacherUserId: 'u-unknown' })).rejects.toThrow(
-      new ForbiddenException(TEACHER_NOT_REACHABLE),
-    );
-    await expect(service.startWithTeacher(paula, { ...start, studentId: 'st-9' })).rejects.toThrow(
-      new NotFoundException(STUDENT_NOT_FOUND),
-    );
-    await expect(service.startWithTeacher(paula, { ...start, body: '   ' })).rejects.toThrow(
-      new BadRequestException(EMPTY_MESSAGE),
-    );
+    await expect(service.startWithTeacher(paula, { ...start, teacherUserId: 'u-omar' })).rejects.toMatchObject({ status: 403, message: errorText('communication.teacherNotReachable') });
+    await expect(service.startWithTeacher(paula, { ...start, teacherUserId: 'u-unknown' })).rejects.toMatchObject({ status: 403, message: errorText('communication.teacherNotReachable') });
+    await expect(service.startWithTeacher(paula, { ...start, studentId: 'st-9' })).rejects.toMatchObject({ status: 404, message: errorText('auth.studentNotFound') });
+    await expect(service.startWithTeacher(paula, { ...start, body: '   ' })).rejects.toMatchObject({ status: 400, message: errorText('communication.emptyMessage') });
     expect(conversations).toEqual([]);
   });
 
@@ -306,10 +284,8 @@ describe('DirectService: parent writes to a teacher (COM-004-S01)', () => {
     state.taught.delete('T-luis');
     await expect(service.get(paula, id)).resolves.toMatchObject({ open: false });
     await expect(service.get(luis, id)).resolves.toMatchObject({ open: false, side: 'STAFF' });
-    await expect(service.send(paula, id, { body: 'Hola' })).rejects.toThrow(
-      new ForbiddenException(CONVERSATION_CLOSED),
-    );
-    await expect(service.send(luis, id, { body: 'Hola' })).rejects.toThrow(new ForbiddenException(CONVERSATION_CLOSED));
+    await expect(service.send(paula, id, { body: 'Hola' })).rejects.toMatchObject({ status: 403, message: errorText('communication.conversationClosed') });
+    await expect(service.send(luis, id, { body: 'Hola' })).rejects.toMatchObject({ status: 403, message: errorText('communication.conversationClosed') });
 
     state.taught.add('T-luis');
     await expect(service.send(paula, id, { body: 'Hola' })).resolves.toMatchObject({ id: expect.any(String) });
@@ -319,7 +295,7 @@ describe('DirectService: parent writes to a teacher (COM-004-S01)', () => {
     const { service, state } = setup();
     const { id } = await service.startWithTeacher(paula, start);
     state.linked = false;
-    await expect(service.send(luis, id, { body: 'Hola' })).rejects.toThrow(new ForbiddenException(CONVERSATION_CLOSED));
+    await expect(service.send(luis, id, { body: 'Hola' })).rejects.toMatchObject({ status: 403, message: errorText('communication.conversationClosed') });
     state.linked = true;
     state.active = false;
     await expect(service.get(luis, id)).resolves.toMatchObject({ open: false });
@@ -370,7 +346,7 @@ describe('DirectService: parent writes to the school inbox (COM-004-S02)', () =>
     ]);
     state.handlers = 0;
     await expect(service.inboxSchools(paula, 'st-1')).resolves.toEqual([]);
-    await expect(service.startInbox(paula, ask)).rejects.toThrow(new ForbiddenException(INBOX_UNAVAILABLE));
+    await expect(service.startInbox(paula, ask)).rejects.toMatchObject({ status: 403, message: errorText('communication.inboxUnavailable') });
   });
 
   it('starts a new conversation with the school for every question @FR-COM-004.7 @BR-COM-004.5', async () => {
@@ -402,20 +378,12 @@ describe('DirectService: parent writes to the school inbox (COM-004-S02)', () =>
 
   it('checks the child, the subject and the message @BR-COM-004.4 @BR-COM-004.5', async () => {
     const { service, conversations } = setup();
-    await expect(service.startInbox(paula, { ...ask, studentId: 'st-9' })).rejects.toThrow(
-      new NotFoundException(STUDENT_NOT_FOUND),
-    );
-    await expect(service.startInbox(otherParent, ask)).rejects.toThrow(new NotFoundException(STUDENT_NOT_FOUND));
-    await expect(service.startInbox(paula, { ...ask, subject: ' ab ' })).rejects.toThrow(
-      new BadRequestException(SUBJECT_LENGTH),
-    );
-    await expect(service.startInbox(paula, { ...ask, subject: 'x'.repeat(121) })).rejects.toThrow(
-      new BadRequestException(SUBJECT_LENGTH),
-    );
-    await expect(service.startInbox(paula, { ...ask, body: ' ' })).rejects.toThrow(
-      new BadRequestException(EMPTY_MESSAGE),
-    );
-    await expect(service.startInbox(luis, ask)).rejects.toThrow(new ForbiddenException(PARENTS_ONLY));
+    await expect(service.startInbox(paula, { ...ask, studentId: 'st-9' })).rejects.toMatchObject({ status: 404, message: errorText('auth.studentNotFound') });
+    await expect(service.startInbox(otherParent, ask)).rejects.toMatchObject({ status: 404, message: errorText('auth.studentNotFound') });
+    await expect(service.startInbox(paula, { ...ask, subject: ' ab ' })).rejects.toMatchObject({ status: 400, message: errorText('communication.subjectLength', { min: 3, max: 120 }) });
+    await expect(service.startInbox(paula, { ...ask, subject: 'x'.repeat(121) })).rejects.toMatchObject({ status: 400, message: errorText('communication.subjectLength', { min: 3, max: 120 }) });
+    await expect(service.startInbox(paula, { ...ask, body: ' ' })).rejects.toMatchObject({ status: 400, message: errorText('communication.emptyMessage') });
+    await expect(service.startInbox(luis, ask)).rejects.toMatchObject({ status: 403, message: errorText('communication.guardiansOnly') });
     expect(conversations).toEqual([]);
   });
 
@@ -436,9 +404,7 @@ describe('DirectService: parent writes to the school inbox (COM-004-S02)', () =>
     const { id } = await service.startInbox(paula, ask);
     state.active = false;
     await expect(service.get(paula, id)).resolves.toMatchObject({ open: false });
-    await expect(service.send(paula, id, { body: 'Hola' })).rejects.toThrow(
-      new ForbiddenException(CONVERSATION_CLOSED),
-    );
+    await expect(service.send(paula, id, { body: 'Hola' })).rejects.toMatchObject({ status: 403, message: errorText('communication.conversationClosed') });
   });
 
   it('shows the parent Recibido, En atención or Resuelto @FR-COM-004.8', async () => {
@@ -481,9 +447,7 @@ describe('DirectService: parent writes to the school inbox (COM-004-S02)', () =>
   it('needs an active category of the school @FR-COM-004.7 @BR-COM-004.13', async () => {
     const { service, conversations } = setup();
     for (const categoryId of ['K3', 'nope', '']) {
-      await expect(service.startInbox(paula, { ...ask, categoryId })).rejects.toThrow(
-        new BadRequestException(CATEGORY_REQUIRED),
-      );
+      await expect(service.startInbox(paula, { ...ask, categoryId })).rejects.toMatchObject({ status: 400, message: errorText('communication.categoryRequired') });
     }
     expect(conversations).toEqual([]);
     await service.startInbox(paula, ask);
@@ -524,7 +488,7 @@ describe('DirectService: teacher preferences (COM-004-S07)', () => {
   it('refuses new conversations with an opted-out teacher, but lets existing ones go on @BR-COM-004.12', async () => {
     const { service, state, conversations } = setup();
     state.accepts['u-luis'] = false;
-    await expect(service.startWithTeacher(paula, start)).rejects.toThrow(new ForbiddenException(TEACHER_NOT_ACCEPTING));
+    await expect(service.startWithTeacher(paula, start)).rejects.toMatchObject({ status: 403, message: errorText('communication.teacherNotAccepting') });
     expect(conversations).toEqual([]);
 
     state.accepts['u-luis'] = true;
@@ -554,16 +518,12 @@ describe('DirectService: teacher preferences (COM-004-S07)', () => {
       acceptsParentMessages: false,
       officeHours: null,
     });
-    await expect(service.updatePreferences(luis, { officeHours: 'x'.repeat(121) })).rejects.toThrow(
-      new BadRequestException(OFFICE_HOURS_LENGTH),
-    );
+    await expect(service.updatePreferences(luis, { officeHours: 'x'.repeat(121) })).rejects.toMatchObject({ status: 400, message: errorText('communication.officeHoursLength', { max: 120 }) });
   });
 
   it('is for teachers only @FR-COM-004.5', async () => {
     const { service } = setup();
-    await expect(service.preferences(paula)).rejects.toThrow(new ForbiddenException(TEACHERS_ONLY));
-    await expect(service.updatePreferences(ana, { acceptsParentMessages: false })).rejects.toThrow(
-      new ForbiddenException(TEACHERS_ONLY),
-    );
+    await expect(service.preferences(paula)).rejects.toMatchObject({ status: 403, message: errorText('communication.teachersOnly') });
+    await expect(service.updatePreferences(ana, { acceptsParentMessages: false })).rejects.toMatchObject({ status: 403, message: errorText('communication.teachersOnly') });
   });
 });

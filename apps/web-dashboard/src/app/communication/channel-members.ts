@@ -1,15 +1,17 @@
 import { Avatar, EmptyState, PageHeader, Skeleton, tableQuery, UiTab, UiTabCount, UiTabList, UiTableSearch, UiTabs } from '#/ui';
-import { ChannelMember, ChannelMembers, reachText } from '@/shared';
+import { ChannelMember, ChannelMembers } from '@/shared';
 import { httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { fold } from './channels-model';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { I18n } from '../core/i18n/i18n';
+import { fold, reachSentence } from './channels-model';
+import { CHANNELS_TEXTS, ChannelsT } from './i18n/channels.texts';
 
 type MemberTab = 'all' | 'students' | 'parents';
 
 /** FR-COM-005.22: *Estudiante · 6.° A* or *Acudiente de Ana, Beto*. */
-export function memberLine(m: ChannelMember): string {
-  if (m.kind === 'STUDENT') return m.group ? `Estudiante · ${m.group}` : 'Estudiante';
-  return m.children.length ? `Acudiente de ${m.children.map((c) => c.name).join(', ')}` : 'Acudiente';
+export function memberLine(m: ChannelMember, t: ChannelsT): string {
+  if (m.kind === 'STUDENT') return m.group ? t('person.studentOfGroup', { group: m.group }) : t('person.student');
+  return m.children.length ? t('person.parentOf', { children: m.children.map((c) => c.name).join(', ') }) : t('person.parent');
 }
 
 /** The search matches the member's name or a child's name, ignoring case and accents. */
@@ -31,26 +33,26 @@ export function matchesMember(m: ChannelMember, term: string): boolean {
   template: `
     <lib-page-header
       [breadcrumbs]="[
-        { label: 'Inicio', link: '/' },
-        { label: 'Canales', link: '/communication/channels' },
-        { label: data()?.channelName ?? 'Canal', link: '/communication/channels/' + id() },
-        { label: 'Miembros' },
+        { label: t('home'), link: '/' },
+        { label: t('channels'), link: '/communication/channels' },
+        { label: data()?.channelName ?? t('channel'), link: '/communication/channels/' + id() },
+        { label: t('members') },
       ]"
-      title="Miembros"
+      [title]="t('members')"
       [subtitle]="reach() ?? ''"
     />
 
     @if (members.error()) {
       <lib-empty-state
-        title="No se pudieron cargar los miembros"
-        description="Revisa tu conexión e inténtalo de nuevo."
+        [title]="t('membersPage.loadError')"
+        [description]="t('checkConnection')"
         icon="circle-alert"
         color="warning"
-        actionLabel="Reintentar"
+        [actionLabel]="t('retry')"
         (action)="members.reload()"
       />
     } @else if (members.isLoading() && !data()) {
-      <section class="overflow-hidden rounded-xl border border-line bg-surface-1" aria-label="Cargando miembros" aria-busy="true">
+      <section class="overflow-hidden rounded-xl border border-line bg-surface-1" [attr.aria-label]="t('membersPage.loading')" aria-busy="true">
         <ul class="divide-y divide-line">
           @for (n of [1, 2, 3, 4, 5]; track n) {
             <li class="flex items-center gap-3 px-5 py-3.5">
@@ -64,16 +66,16 @@ export function matchesMember(m: ChannelMember, term: string): boolean {
         </ul>
       </section>
     } @else if (!everyone().length) {
-      <lib-empty-state title="Este canal no llega a nadie todavía" description="Cuando haya estudiantes o acudientes con cuenta en su audiencia, aparecerán aquí." icon="users-round" color="neutral" />
+      <lib-empty-state [title]="t('membersPage.none')" [description]="t('membersPage.noneHint')" icon="users-round" color="neutral" />
     } @else {
       <div class="mb-4 flex flex-wrap items-center gap-3">
-        <ui-table-search [query]="query" placeholder="Buscar por nombre o por hijo" label="Buscar miembro" class="min-w-64 flex-1 sm:max-w-sm" />
+        <ui-table-search [query]="query" [placeholder]="t('membersPage.searchPlaceholder')" [label]="t('membersPage.searchLabel')" class="min-w-64 flex-1 sm:max-w-sm" />
         <div uiTabs>
-          <div uiTabList variant="pill" [selectedTab]="tab()" (selectedTabChange)="setTab($event)" aria-label="Filtrar miembros">
-            @for (t of tabs(); track t.value) {
-              <button uiTab [value]="t.value">
-                {{ t.label }}
-                <span uiTabCount>{{ t.count }}</span>
+          <div uiTabList variant="pill" [selectedTab]="tab()" (selectedTabChange)="setTab($event)" [attr.aria-label]="t('membersPage.filterLabel')">
+            @for (option of tabs(); track option.value) {
+              <button uiTab [value]="option.value">
+                {{ option.label }}
+                <span uiTabCount>{{ option.count }}</span>
               </button>
             }
           </div>
@@ -82,11 +84,11 @@ export function matchesMember(m: ChannelMember, term: string): boolean {
 
       @if (!visible().length) {
         <lib-empty-state
-          [title]="'Ningún miembro coincide con «' + query.term() + '»'"
-          description="Prueba con otro nombre o el de su hijo."
+          [title]="t('membersPage.noMatch', { term: query.term() })"
+          [description]="t('membersPage.noMatchHint')"
           icon="search-x"
           color="neutral"
-          actionLabel="Limpiar búsqueda"
+          [actionLabel]="t('clearSearch')"
           (action)="query.search.set('')"
         />
       } @else {
@@ -108,6 +110,7 @@ export function matchesMember(m: ChannelMember, term: string): boolean {
 export default class ChannelMembersPage {
   /** Route param on /communication/channels/:id/members. */
   readonly id = input.required<string>();
+  protected readonly t = inject(I18n).area(CHANNELS_TEXTS);
 
   readonly members = httpResource<ChannelMembers>(() => `/api/v1/communication/channels/${this.id()}/members`);
   readonly data = computed(() => (this.members.hasValue() ? this.members.value() : null));
@@ -122,16 +125,16 @@ export default class ChannelMembersPage {
   readonly everyone = computed(() => [...(this.data()?.students ?? []), ...(this.data()?.parents ?? [])]);
   readonly reach = computed(() => {
     const d = this.data();
-    return d ? reachText({ students: d.students?.length ?? null, parents: d.parents?.length ?? null }) : null;
+    return d ? reachSentence({ students: d.students?.length ?? null, parents: d.parents?.length ?? null }, this.t) : null;
   });
 
   /** A side the channel doesn't address has no tab. */
   readonly tabs = computed<{ value: MemberTab; label: string; count: number }[]>(() => {
     const d = this.data();
     return [
-      { value: 'all', label: 'Todos', count: this.everyone().length },
-      ...(d?.students ? [{ value: 'students' as const, label: 'Estudiantes', count: d.students.length }] : []),
-      ...(d?.parents ? [{ value: 'parents' as const, label: 'Acudientes', count: d.parents.length }] : []),
+      { value: 'all', label: this.t('membersPage.all'), count: this.everyone().length },
+      ...(d?.students ? [{ value: 'students' as const, label: this.t('membersPage.students'), count: d.students.length }] : []),
+      ...(d?.parents ? [{ value: 'parents' as const, label: this.t('membersPage.parents'), count: d.parents.length }] : []),
     ];
   });
   readonly tab = computed<MemberTab>(() => {
@@ -145,7 +148,9 @@ export default class ChannelMembersPage {
     return list.filter((m) => matchesMember(m, this.query.term()));
   });
 
-  line = memberLine;
+  protected line(m: ChannelMember) {
+    return memberLine(m, this.t);
+  }
 
   setTab(value: string | undefined) {
     this.query.filters.tab.set(value === 'students' || value === 'parents' ? value : 'all');

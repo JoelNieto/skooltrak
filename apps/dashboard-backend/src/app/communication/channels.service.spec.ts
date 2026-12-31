@@ -1,22 +1,13 @@
+import { errorText } from '@/auth/errors';
 import { noMentions } from './test-mentions';
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 
 import { channelChildren, channelStudentWhere, isClosed, memberCanReply, memberChannelWhere, MemberContext, memberKinds } from './channel-audience';
-import {
-  ADMIN_LEVEL_ONLY,
-  ARCHIVED,
-  AUDIENCE_REQUIRED,
-  CHANNEL_NOT_FOUND,
-  ChannelsService,
-  NO_CONFIRMATION,
-  REPLIES_DISABLED,
-  TARGET_DENIED,
-} from './channels.service';
-import { managedChannelWhere, STAFF_ONLY } from './communication-access';
+import { ChannelsService } from './channels.service';
+import { managedChannelWhere } from './communication-access';
 import { CreateChannelInput } from './dto/communication.input';
 
 /**
@@ -119,16 +110,14 @@ describe('ChannelsService (COM-003)', () => {
   describe('creating', () => {
     it('refuses parents and students @BR-COM-003.1', async () => {
       const { service } = setup();
-      await expect(service.create(parent, input())).rejects.toThrow(new ForbiddenException(STAFF_ONLY));
-      await expect(service.create(student, input())).rejects.toThrow(new ForbiddenException(STAFF_ONLY));
+      await expect(service.create(parent, input())).rejects.toMatchObject({ status: 403, message: errorText('communication.staffOnly') });
+      await expect(service.create(student, input())).rejects.toMatchObject({ status: 403, message: errorText('communication.staffOnly') });
     });
 
     it('keeps organization, school and plan channels for admins @BR-COM-003.2', async () => {
       const { service } = setup();
       for (const scope of ['ORGANIZATION', 'SCHOOL', 'STUDY_PLAN']) {
-        await expect(service.create(teacher, input({ scope, targetId: 'S1' }))).rejects.toThrow(
-          new ForbiddenException(ADMIN_LEVEL_ONLY),
-        );
+        await expect(service.create(teacher, input({ scope, targetId: 'S1' }))).rejects.toMatchObject({ status: 403, message: errorText('communication.adminLevelOnly') });
       }
       await expect(service.create(admin, input({ scope: 'ORGANIZATION', targetId: undefined }))).resolves.toEqual(
         expect.objectContaining({ role: 'MANAGER' }),
@@ -143,16 +132,14 @@ describe('ChannelsService (COM-003)', () => {
         expect.objectContaining({ scope: 'COURSE', courseId: 'C1', schoolId: 'S1', organizationId: 'org-1', createdById: 'u-teacher' }),
         expect.objectContaining({ scope: 'CLASS_GROUP', classGroupId: 'G1', schoolId: 'S1' }),
       ]);
-      await expect(service.create(teacher, input({ scope: 'COURSE', targetId: 'C2' }))).rejects.toThrow(
-        new ForbiddenException(TARGET_DENIED),
-      );
+      await expect(service.create(teacher, input({ scope: 'COURSE', targetId: 'C2' }))).rejects.toMatchObject({ status: 403, message: errorText('communication.targetDenied') });
     });
 
     it('needs an audience, and only lets an included audience reply @FR-COM-003.2 @FR-COM-003.3', async () => {
       const { service, created } = setup();
       await expect(
         service.create(admin, input({ audienceStudents: false, audienceParents: false })),
-      ).rejects.toThrow(new BadRequestException(AUDIENCE_REQUIRED));
+      ).rejects.toMatchObject({ status: 400, message: errorText('communication.audienceRequired') });
       await service.create(
         admin,
         input({ audienceStudents: false, studentsCanReply: true, parentsCanReply: true, replyVisibility: 'PUBLIC' }),
@@ -206,7 +193,7 @@ describe('ChannelsService (COM-003)', () => {
 
     it('hides a channel from people outside its audience @BR-COM-003.4', async () => {
       const { service } = setup({ channel: channel({ classGroupId: 'G9' }) });
-      await expect(service.get(parent, 'CH1')).rejects.toThrow(new NotFoundException(CHANNEL_NOT_FOUND));
+      await expect(service.get(parent, 'CH1')).rejects.toMatchObject({ status: 404, message: errorText('communication.channelNotFound') });
     });
   });
 
@@ -222,12 +209,10 @@ describe('ChannelsService (COM-003)', () => {
     });
 
     it('refuses replies when the audience may not reply or the channel is archived @BR-COM-003.5', async () => {
-      await expect(setup().service.reply(student, 'CH1', 'POST1', { body: 'Hola' })).rejects.toThrow(
-        new ForbiddenException(REPLIES_DISABLED),
-      );
+      await expect(setup().service.reply(student, 'CH1', 'POST1', { body: 'Hola' })).rejects.toMatchObject({ status: 403, message: errorText('communication.repliesDisabled') });
       await expect(
         setup({ channel: channel({ archivedAt: new Date() }) }).service.reply(parent, 'CH1', 'POST1', { body: 'Hola' }),
-      ).rejects.toThrow(new ForbiddenException(ARCHIVED));
+      ).rejects.toMatchObject({ status: 403, message: errorText('communication.archived') });
     });
 
     it('records a confirmation once, and only on posts that ask for it @FR-COM-003.8 @BR-COM-003.6', async () => {
@@ -240,29 +225,25 @@ describe('ChannelsService (COM-003)', () => {
         }),
       ]);
       const plain = setup({ post: { id: 'POST1', requiresConfirmation: false } });
-      await expect(plain.service.confirm(parent, 'CH1', 'POST1')).rejects.toThrow(new BadRequestException(NO_CONFIRMATION));
+      await expect(plain.service.confirm(parent, 'CH1', 'POST1')).rejects.toMatchObject({ status: 400, message: errorText('communication.noConfirmation') });
     });
   });
 
   describe('managing', () => {
     it("refuses a teacher who doesn't manage the channel @BR-COM-003.3", async () => {
       const { service } = setup({ manages: false });
-      await expect(service.createPost(teacher, 'CH1', { body: 'Hola' })).rejects.toThrow(
-        new ForbiddenException(TARGET_DENIED),
-      );
-      await expect(service.receipts(teacher, 'CH1', 'POST1')).rejects.toThrow(new ForbiddenException(TARGET_DENIED));
+      await expect(service.createPost(teacher, 'CH1', { body: 'Hola' })).rejects.toMatchObject({ status: 403, message: errorText('communication.targetDenied') });
+      await expect(service.receipts(teacher, 'CH1', 'POST1')).rejects.toMatchObject({ status: 403, message: errorText('communication.targetDenied') });
     });
 
     it("hides another organization's channel from its admins @BR-COM-003.3", async () => {
       const { service } = setup({ manages: true });
-      await expect(service.createPost(user('u-admin2', 'ORG_ADMIN', 'org-2'), 'CH1', { body: 'Hola' })).rejects.toThrow(
-        new NotFoundException(CHANNEL_NOT_FOUND),
-      );
+      await expect(service.createPost(user('u-admin2', 'ORG_ADMIN', 'org-2'), 'CH1', { body: 'Hola' })).rejects.toMatchObject({ status: 404, message: errorText('communication.channelNotFound') });
     });
 
     it('does not post to an archived channel @FR-COM-003.5', async () => {
       const { service } = setup({ manages: true, channel: channel({ archivedAt: new Date() }) });
-      await expect(service.createPost(admin, 'CH1', { body: 'Hola' })).rejects.toThrow(new ForbiddenException(ARCHIVED));
+      await expect(service.createPost(admin, 'CH1', { body: 'Hola' })).rejects.toMatchObject({ status: 403, message: errorText('communication.archived') });
     });
   });
 
@@ -295,9 +276,7 @@ describe('ChannelsService (COM-003)', () => {
 
     it("refuses a manager of another organization @BR-COM-003.3", async () => {
       const { service } = setup({ manages: false });
-      await expect(service.get(user('u-admin2', 'ORG_ADMIN', 'org-2'), 'CH1')).rejects.toThrow(
-        new NotFoundException(CHANNEL_NOT_FOUND),
-      );
+      await expect(service.get(user('u-admin2', 'ORG_ADMIN', 'org-2'), 'CH1')).rejects.toMatchObject({ status: 404, message: errorText('communication.channelNotFound') });
     });
   });
 
@@ -382,9 +361,7 @@ describe('ChannelsService (COM-003)', () => {
 
     it("refuses a manager of another organization @BR-COM-003.3", async () => {
       const { service } = withReplies({ manages: false }, [reply('P1', 'PARENT', 'u-parent')]);
-      await expect(service.get(user('u-admin2', 'ORG_ADMIN', 'org-2'), 'CH1')).rejects.toThrow(
-        new NotFoundException(CHANNEL_NOT_FOUND),
-      );
+      await expect(service.get(user('u-admin2', 'ORG_ADMIN', 'org-2'), 'CH1')).rejects.toMatchObject({ status: 404, message: errorText('communication.channelNotFound') });
     });
   });
 
@@ -541,12 +518,10 @@ describe('ChannelsService (COM-003)', () => {
       ).toBe(false);
 
       const closed = qa({ closesAt: new Date(Date.now() - 60_000) });
-      await expect(setup({ channel: closed }).service.reply(student, 'CH1', 'POST1', { body: 'Hola' })).rejects.toThrow(
-        new ForbiddenException(ARCHIVED),
-      );
+      await expect(setup({ channel: closed }).service.reply(student, 'CH1', 'POST1', { body: 'Hola' })).rejects.toMatchObject({ status: 403, message: errorText('communication.archived') });
       await expect(
         setup({ manages: true, channel: closed }).service.createPost(admin, 'CH1', { body: 'Hola' }),
-      ).rejects.toThrow(new ForbiddenException(ARCHIVED));
+      ).rejects.toMatchObject({ status: 403, message: errorText('communication.archived') });
     });
 
     it('lets students reply in public under the opening post while open @FR-COM-003.17', async () => {

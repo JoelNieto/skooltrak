@@ -31,6 +31,7 @@ const studentTexts = () => import('./students/i18n/student.texts').then((m) => m
 const assignmentsTexts = () => import('./assignments/i18n/assignments.texts').then((m) => m.ASSIGNMENTS_TEXTS);
 const quizzesTexts = () => import('./quizzes/i18n/quizzes.texts').then((m) => m.QUIZZES_TEXTS);
 const onboardingTexts = () => import('./onboarding/i18n/onboarding.texts').then((m) => m.ONBOARDING_TEXTS);
+const channelsTexts = () => import('./communication/i18n/channels.texts').then((m) => m.CHANNELS_TEXTS);
 const noticesTexts = () => import('./communication/i18n/notices.texts').then((m) => m.NOTICES_TEXTS);
 
 export const DASHBOARD_ROUTES: Route[] = [
@@ -246,6 +247,8 @@ export const DASHBOARD_ROUTES: Route[] = [
         canActivate: [permissionGuard('VIEW_COURSES')],
         canDeactivate: [unsavedChangesGuard],
         loadComponent: () => import('./courses/course'),
+        // Its Canales tab embeds a channel.
+        ...withTexts(channelsTexts),
       },
       {
         path: 'financial-module',
@@ -452,26 +455,36 @@ export const DASHBOARD_ROUTES: Route[] = [
         path: 'communication/channels',
         canActivate: [permissionGuard('COMMUNICATION_VIEW')],
         loadComponent: () => import('./communication/channels'),
+        data: translatedTitle('communication.titles.channels'),
+        ...withTexts(channelsTexts),
       },
       {
         path: 'communication/channels/new',
         canActivate: [permissionGuard('COMMUNICATION_CHANNELS')],
         loadComponent: () => import('./communication/channel-form'),
+        data: translatedTitle('communication.titles.newChannel'),
+        ...withTexts(channelsTexts),
       },
       {
         path: 'communication/channels/:id/edit',
         canActivate: [permissionGuard('COMMUNICATION_CHANNELS')],
         loadComponent: () => import('./communication/channel-form'),
+        data: translatedTitle('communication.titles.editChannel'),
+        ...withTexts(channelsTexts),
       },
       {
         path: 'communication/channels/:id/members',
         canActivate: [permissionGuard('COMMUNICATION_CHANNELS')],
         loadComponent: () => import('./communication/channel-members'),
+        data: translatedTitle('communication.titles.members'),
+        ...withTexts(channelsTexts),
       },
       {
         path: 'communication/channels/:id',
         canActivate: [permissionGuard('COMMUNICATION_VIEW')],
         loadComponent: () => import('./communication/channel'),
+        data: translatedTitle('communication.titles.channel'),
+        ...withTexts(channelsTexts),
       },
       // COM-006 FR .5: one route for the list and a conversation, so choosing a row keeps the page (and its list) alive.
       {

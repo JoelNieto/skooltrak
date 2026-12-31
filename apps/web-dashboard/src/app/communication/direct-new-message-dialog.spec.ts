@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import Auth from '../auth/auth';
+import { provideI18n } from '../core/i18n/i18n';
 import { CommunicationApi } from './communication-api';
 import { DirectNewMessageDialog, NewMessageDrafts } from './direct-new-message-dialog';
 
@@ -114,6 +115,7 @@ describe('DirectNewMessageDialog (COM-006-S05)', () => {
     await TestBed.configureTestingModule({
       imports: [Host],
       providers: [
+        provideI18n(),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: CommunicationApi, useValue: api },

@@ -1,32 +1,18 @@
 import {
-  CHANNEL_SCOPE_LABELS,
   ChannelPostStats,
   ChannelReach,
   ChannelScopeKey,
   ChannelSummary,
   LanguageFormats,
 } from '@/shared';
+import type { ChannelsT } from './i18n/channels.texts';
 
-/** COM-005 BR .5: the list's groups, closest to the classroom first. */
-export const CHANNEL_GROUPS: { scope: ChannelScopeKey; title: string }[] = [
-  { scope: 'CLASS_GROUP', title: 'Grupos' },
-  { scope: 'COURSE', title: 'Cursos' },
-  { scope: 'ASSIGNMENT', title: 'Preguntas de asignaciones' },
-  { scope: 'STUDY_PLAN', title: 'Planes de estudio' },
-  { scope: 'SCHOOL', title: 'Escuela' },
-  { scope: 'ORGANIZATION', title: 'Organización' },
-];
+/** COM-005 BR .5: the list's groups, closest to the classroom first. Each is titled `group.<scope>`. */
+export const CHANNEL_GROUPS: ChannelScopeKey[] = ['CLASS_GROUP', 'COURSE', 'ASSIGNMENT', 'STUDY_PLAN', 'SCHOOL', 'ORGANIZATION'];
 
 /** COM-005 FR .11: the segmented filter. `toAnswer` and `unconfirmed` are for managers. */
 export const CHANNEL_FILTERS = ['all', 'toAnswer', 'unconfirmed', 'archived'] as const;
 export type ChannelFilter = (typeof CHANNEL_FILTERS)[number];
-
-export const CHANNEL_FILTER_LABELS: Record<ChannelFilter, string> = {
-  all: 'Todos',
-  toAnswer: 'Por responder',
-  unconfirmed: 'Falta confirmar',
-  archived: 'Archivados',
-};
 
 export function isChannelFilter(value: unknown): value is ChannelFilter {
   return typeof value === 'string' && (CHANNEL_FILTERS as readonly string[]).includes(value);
@@ -65,19 +51,20 @@ export function matchesSearch(c: ChannelSummary, term: string): boolean {
 }
 
 /** FR .10: channels by level in the BR .5 order, newest post first inside each; empty groups left out. */
-export function groupChannels(channels: ChannelSummary[]): { scope: ChannelScopeKey; title: string; items: ChannelSummary[] }[] {
-  return CHANNEL_GROUPS.map((g) => ({
-    ...g,
+export function groupChannels(channels: ChannelSummary[], t: ChannelsT): { scope: ChannelScopeKey; title: string; items: ChannelSummary[] }[] {
+  return CHANNEL_GROUPS.map((scope) => ({
+    scope,
+    title: t(`group.${scope}`),
     items: channels
-      .filter((c) => c.scope === g.scope)
+      .filter((c) => c.scope === scope)
       .sort((a, b) => (b.lastPostAt ?? '').localeCompare(a.lastPostAt ?? '') || a.name.localeCompare(b.name, 'es')),
   })).filter((g) => g.items.length);
 }
 
 /** FR .12: who the channel reaches. */
-export function audienceText(c: Pick<ChannelSummary, 'audienceStudents' | 'audienceParents'>): string {
-  if (c.audienceStudents && c.audienceParents) return 'Estudiantes y acudientes';
-  return c.audienceParents ? 'Acudientes' : 'Estudiantes';
+export function audienceText(c: Pick<ChannelSummary, 'audienceStudents' | 'audienceParents'>, t: ChannelsT): string {
+  if (c.audienceStudents && c.audienceParents) return t('audience.both');
+  return c.audienceParents ? t('audience.parents') : t('audience.students');
 }
 
 /**
@@ -85,23 +72,26 @@ export function audienceText(c: Pick<ChannelSummary, 'audienceStudents' | 'audie
  * BR .5): none is "Solo avisos"; one or both name themselves, then whether the reply is seen by the
  * whole channel or only by its teachers.
  */
-export function replyRuleText(c: Pick<ChannelSummary, 'audienceStudents' | 'audienceParents' | 'studentsCanReply' | 'parentsCanReply' | 'replyVisibility'>): string {
+export function replyRuleText(
+  c: Pick<ChannelSummary, 'audienceStudents' | 'audienceParents' | 'studentsCanReply' | 'parentsCanReply' | 'replyVisibility'>,
+  t: ChannelsT,
+): string {
   const students = c.audienceStudents && c.studentsCanReply;
   const parents = c.audienceParents && c.parentsCanReply;
-  if (!students && !parents) return 'Solo avisos';
-  const who = students && parents ? 'todos' : parents ? 'acudientes' : 'estudiantes';
-  return `Responden ${who}, ${c.replyVisibility === 'PRIVATE' ? 'en privado' : 'en público'}`;
+  if (!students && !parents) return t('replyRule.none');
+  const who = students && parents ? 'all' : parents ? 'parents' : 'students';
+  return t(`replyRule.${who}${c.replyVisibility === 'PRIVATE' ? 'Private' : 'Public'}`);
 }
 
 /**
  * FR .12, BR .5: "Grupo · 6.° A · Estudiantes y acudientes · Responden acudientes, en privado". The
  * school's name follows the level when `withSchool` (the caller has channels in several organizations).
  */
-export function metaText(c: ChannelSummary, withSchool: boolean): string {
-  const parts = [CHANNEL_SCOPE_LABELS[c.scope], c.targetName];
+export function metaText(c: ChannelSummary, withSchool: boolean, t: ChannelsT): string {
+  const parts = [t(`scope.${c.scope}`), c.targetName];
   // A school's own channel already names it as its target.
   if (withSchool && c.schoolName && c.scope !== 'SCHOOL') parts.push(c.schoolName);
-  parts.push(audienceText(c), replyRuleText(c));
+  parts.push(audienceText(c, t), replyRuleText(c, t));
   return parts.join(' · ');
 }
 
@@ -114,17 +104,31 @@ export function whenText(iso: string | null, formats: LanguageFormats, now = new
 }
 
 /** FR .12: "Cierra el 15 dic", for assignment channels still open. */
-export function closesText(c: ChannelSummary, formats: LanguageFormats): string | null {
-  return c.scope === 'ASSIGNMENT' && !c.archived && c.closesAt ? `Cierra el ${formats.dayMonth(c.closesAt)}` : null;
+export function closesText(c: ChannelSummary, formats: LanguageFormats, t: ChannelsT): string | null {
+  return c.scope === 'ASSIGNMENT' && !c.archived && c.closesAt ? t('closesOn', { date: formats.dayMonth(c.closesAt) }) : null;
+}
+
+const studentsText = (count: number, t: ChannelsT) => t(count === 1 ? 'count.studentsOne' : 'count.studentsMany', { count });
+const parentsText = (count: number, t: ChannelsT) => t(count === 1 ? 'count.parentsOne' : 'count.parentsMany', { count });
+
+function reachParts(reach: ChannelReach, t: ChannelsT): string[] {
+  const parts: string[] = [];
+  if (reach.students !== null) parts.push(studentsText(reach.students, t));
+  if (reach.parents !== null) parts.push(parentsText(reach.parents, t));
+  return parts;
 }
 
 /** FR .15: "31 estudiantes · 54 acudientes" for managers; a side the channel doesn't address is left out. */
-export function reachChip(reach: ChannelReach | null | undefined): string | null {
+export function reachChip(reach: ChannelReach | null | undefined, t: ChannelsT): string | null {
+  return reach ? reachParts(reach, t).join(' · ') || null : null;
+}
+
+/** BR .4: "Llega a 31 estudiantes y 54 acudientes"; `reachText` of `@/shared` in the reader's language. */
+export function reachSentence(reach: ChannelReach | null | undefined, t: ChannelsT): string | null {
   if (!reach) return null;
-  const parts: string[] = [];
-  if (reach.students !== null) parts.push(`${reach.students} ${reach.students === 1 ? 'estudiante' : 'estudiantes'}`);
-  if (reach.parents !== null) parts.push(`${reach.parents} ${reach.parents === 1 ? 'acudiente' : 'acudientes'}`);
-  return parts.length ? parts.join(' · ') : null;
+  const [first, second] = reachParts(reach, t);
+  if (!first) return null;
+  return second ? t('reach.both', { students: first, parents: second }) : t('reach.one', { people: first });
 }
 
 /** FR .16: members who haven't confirmed (the post asks for it) or haven't read it. */
@@ -132,7 +136,7 @@ export const missingCount = (stats: ChannelPostStats, requiresConfirmation: bool
   Math.max(0, stats.audience - (requiresConfirmation ? stats.confirmed : stats.read));
 
 /** FR .16: "4 conversaciones" (PRIVATE) or "3 respuestas" (PUBLIC), for the managers' replies button. */
-export function managerRepliesLabel(visibility: 'PRIVATE' | 'PUBLIC', conversations: number, replies: number): string {
-  if (visibility === 'PRIVATE') return conversations === 1 ? '1 conversación' : `${conversations} conversaciones`;
-  return replies === 1 ? '1 respuesta' : `${replies} respuestas`;
+export function managerRepliesLabel(visibility: 'PRIVATE' | 'PUBLIC', conversations: number, replies: number, t: ChannelsT): string {
+  if (visibility === 'PRIVATE') return t(conversations === 1 ? 'count.conversationsOne' : 'count.conversationsMany', { count: conversations });
+  return t(replies === 1 ? 'count.repliesOne' : 'count.repliesMany', { count: replies });
 }

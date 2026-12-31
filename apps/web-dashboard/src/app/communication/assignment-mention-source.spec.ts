@@ -4,7 +4,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import Auth from '../auth/auth';
-import { injectAssignmentMentions, MENTION_DEBOUNCE_MS, MENTION_EMPTY, MENTION_HINT } from './assignment-mention-source';
+import { provideI18n } from '../core/i18n/i18n';
+import { injectAssignmentMentions, MENTION_DEBOUNCE_MS } from './assignment-mention-source';
 
 const ROWS: MentionableAssignment[] = [
   { id: 'a1', key: 'MAT7-12', title: 'Guía 4: fracciones', courseId: 'c1', courseName: 'Matemáticas 7°', dueDate: '2026-03-10T00:00:00.000Z' },
@@ -20,6 +21,7 @@ describe('AssignmentMentionSource', () => {
     canView.set(true);
     TestBed.configureTestingModule({
       providers: [
+        provideI18n(),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: Auth, useValue: { hasPermission: (p: string) => p === 'VIEW_ASSIGNMENTS' && canView() } },
@@ -32,7 +34,7 @@ describe('AssignmentMentionSource', () => {
 
   it('has no source (no list, no hint) without VIEW_ASSIGNMENTS', () => {
     const mentions = build();
-    expect(mentions()?.hint).toBe(MENTION_HINT);
+    expect(mentions()?.hint).toBe('Escribe # para mencionar una asignación');
     canView.set(false);
     expect(mentions()).toBeNull();
   });
@@ -40,7 +42,7 @@ describe('AssignmentMentionSource', () => {
   it('waits 200 ms, sends the query with the context, and maps rows to options', () => {
     const http = TestBed.inject(HttpTestingController);
     const source = build()()!;
-    expect(source.emptyText).toBe(MENTION_EMPTY);
+    expect(source.emptyText).toBe('Sin asignaciones que coincidan');
     source.search('gu');
     expect(source.loading()).toBe(true);
     vi.advanceTimersByTime(MENTION_DEBOUNCE_MS - 1);

@@ -1,15 +1,10 @@
+import { errorText } from '@/auth/errors';
 import { noMentions } from './test-mentions';
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 
-import {
-  ADMINS_ONLY,
-  ALREADY_RESOLVED,
-  CONVERSATION_NOT_FOUND,
-  DirectService,
-  REPORT_NOT_FOUND,
-} from './direct.service';
+import { DirectService } from './direct.service';
 
 /**
  * COM-003-S04: reported direct conversations (FR .20, BR .14). Conversation D1 in org-1 is between
@@ -121,16 +116,14 @@ describe('Reported direct conversations (COM-003-S04)', () => {
       { conversationId: 'D1', reportedById: 'u-teacher', reason: 'Revisar, por favor' },
     ]);
     // BR .9: its existence isn't revealed to anyone else.
-    await expect(service.report(stranger, 'D1', { reason: 'x' })).rejects.toThrow(
-      new NotFoundException(CONVERSATION_NOT_FOUND),
-    );
+    await expect(service.report(stranger, 'D1', { reason: 'x' })).rejects.toMatchObject({ status: 404, message: errorText('communication.conversationNotFound') });
     await expect(service.report(parent, 'D1', { reason: '   ' })).rejects.toThrow(BadRequestException);
   });
 
   it('lets only admins list and review reports @BR-COM-003.14', async () => {
     const { service } = setup({ openReport: true });
-    await expect(service.reports(teacher)).rejects.toThrow(new ForbiddenException(ADMINS_ONLY));
-    await expect(service.review(parent, 'D1')).rejects.toThrow(new ForbiddenException(ADMINS_ONLY));
+    await expect(service.reports(teacher)).rejects.toMatchObject({ status: 403, message: errorText('communication.reportAdminsOnly') });
+    await expect(service.review(parent, 'D1')).rejects.toMatchObject({ status: 403, message: errorText('communication.reportAdminsOnly') });
     await expect(service.reports(admin)).resolves.toEqual([
       expect.objectContaining({ id: 'R1', reason: 'Tono inapropiado' }),
     ]);
@@ -166,11 +159,9 @@ describe('Reported direct conversations (COM-003-S04)', () => {
   });
 
   it("never opens an unreported conversation, nor another organization's @BR-COM-003.9 @BR-COM-003.14", async () => {
-    await expect(setup({ openReport: false }).service.review(admin, 'D1')).rejects.toThrow(
-      new NotFoundException(CONVERSATION_NOT_FOUND),
-    );
+    await expect(setup({ openReport: false }).service.review(admin, 'D1')).rejects.toMatchObject({ status: 404, message: errorText('communication.conversationNotFound') });
     const { service, accesses } = setup({ openReport: true });
-    await expect(service.review(otherOrgAdmin, 'D1')).rejects.toThrow(new NotFoundException(CONVERSATION_NOT_FOUND));
+    await expect(service.review(otherOrgAdmin, 'D1')).rejects.toMatchObject({ status: 404, message: errorText('communication.conversationNotFound') });
     expect(accesses).toEqual([]);
   });
 
@@ -185,10 +176,8 @@ describe('Reported direct conversations (COM-003-S04)', () => {
     );
     await expect(
       setup({ report: { id: 'R1', resolvedAt: new Date() } }).service.resolve(admin, 'R1', { resolution: 'x' }),
-    ).rejects.toThrow(new BadRequestException(ALREADY_RESOLVED));
-    await expect(setup().service.resolve(otherOrgAdmin, 'R1', { resolution: 'x' })).rejects.toThrow(
-      new NotFoundException(REPORT_NOT_FOUND),
-    );
+    ).rejects.toMatchObject({ status: 400, message: errorText('communication.reportResolved') });
+    await expect(setup().service.resolve(otherOrgAdmin, 'R1', { resolution: 'x' })).rejects.toMatchObject({ status: 404, message: errorText('communication.reportNotFound') });
   });
 
   it('tells participants their conversation is reported @FR-COM-003.20', async () => {

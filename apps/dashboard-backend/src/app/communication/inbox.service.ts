@@ -1,4 +1,5 @@
 import { AuthUserContext, OnboardingStep, sendUserInvitation } from '@/auth';
+import { apiError } from '@/auth/errors';
 import {
   InboxConversationDetail,
   InboxConversationSummary,
@@ -23,26 +24,12 @@ import { randomBytes, randomUUID } from 'crypto';
 import { AssignmentMentionsService, MENTION_SELECT, mentionsCreate } from '../assignments/assignment-mentions';
 import { PrismaService } from '../prisma.service';
 import { PushService } from '../push/push.service';
-import { EMAIL_IN_OTHER_ORGANIZATION } from '../teachers/teachers.service';
-import { isAdminRole, NO_STUDENTS_DIRECT, requireUser, roleOf } from './communication-access';
-import { EMPTY_MESSAGE, reopenInbox } from './direct.service';
+import { isAdminRole, requireUser, roleOf } from './communication-access';
+import { reopenInbox } from './direct.service';
 import { awaitsAnswer, openInboxRows } from './inbox-attention';
 import { ensureInboxCategories } from './inbox-categories.service';
 
-export const INBOX_CONVERSATION_NOT_FOUND = 'Conversación no encontrada';
-export const SCHOOL_NOT_FOUND = 'Escuela no encontrada';
-export const INBOX_ADMINS_ONLY = 'Solo los administradores eligen quién atiende la bandeja';
-export const NOT_AN_INBOX_USER = 'La persona no tiene permiso para atender la bandeja de la escuela';
 export const INBOX_PERMISSION = 'COMMUNICATION_INBOX';
-export const EMAIL_HAS_OTHER_ROLE = 'Ese correo ya tiene una cuenta con otro rol';
-export { EMAIL_IN_OTHER_ORGANIZATION };
-export const ALREADY_TAKEN = 'Otra persona ya tomó esta conversación';
-export const ONLY_ASSIGNEE = 'Solo quien atiende la conversación o un administrador puede reasignarla';
-export const NOT_A_HANDLER = 'La persona no atiende la bandeja de esta escuela';
-export const CATEGORY_ONLY_OPEN = 'Solo se cambia la categoría de una conversación abierta';
-export const CATEGORY_NOT_IN_SCHOOL = 'Elige una categoría activa de esta escuela';
-export const ONLY_ASSIGNEE_RESOLVES =
-  'Solo quien atiende la conversación o un administrador puede marcarla como resuelta';
 /** COM-004-S08: the seeded role of school office staff. */
 export const STAFF_ROLE = 'STAFF';
 
@@ -229,7 +216,7 @@ export class InboxService {
     const me = this.requireInboxUser(user);
     const conversation = await this.accessible(me, conversationId);
     const text = body.trim();
-    if (!text) throw new BadRequestException(EMPTY_MESSAGE);
+    if (!text) throw new BadRequestException(apiError('communication.emptyMessage'));
     const now = new Date();
     // ACA-003 BR .6, .9: resolved as the author in the inbox's school, stored with the message.
     const mentioned = await this.mentions.resolveForAuthor(user, text, conversation.schoolId);
@@ -278,14 +265,14 @@ export class InboxService {
 
     if (current) {
       if (!me.admin && current !== me.userId) {
-        throw target === me.userId ? new ConflictException(ALREADY_TAKEN) : new ForbiddenException(ONLY_ASSIGNEE);
+        throw target === me.userId ? new ConflictException(apiError('communication.alreadyTaken')) : new ForbiddenException(apiError('communication.assigneeOnly'));
       }
     } else if (target !== me.userId && !me.admin) {
       // Unassigned: a handler takes it for themselves; only admins hand it to someone else.
-      throw new ForbiddenException(ONLY_ASSIGNEE);
+      throw new ForbiddenException(apiError('communication.assigneeOnly'));
     }
     if (!(await this.handlesSchool(target, me.organizationId, conversation.schoolId))) {
-      throw new BadRequestException(NOT_A_HANDLER);
+      throw new BadRequestException(apiError('communication.notSchoolHandler'));
     }
 
     // Optimistic: only if nobody changed the assignee since we read it.
@@ -293,7 +280,7 @@ export class InboxService {
       where: { id: conversationId, assigneeUserId: current },
       data: { assigneeUserId: target },
     });
-    if (!updated.count) throw new ConflictException(ALREADY_TAKEN);
+    if (!updated.count) throw new ConflictException(apiError('communication.alreadyTaken'));
     await this.prisma.directInboxEvent.create({
       data: { conversationId, type: 'ASSIGNED', actorId: me.userId, assigneeUserId: target },
     });
@@ -307,7 +294,7 @@ export class InboxService {
     const me = this.requireInboxUser(user);
     const conversation = await this.accessible(me, conversationId);
     if (conversation.status === 'RESOLVED') return this.get(user, conversationId);
-    if (!me.admin && conversation.assigneeUserId !== me.userId) throw new ForbiddenException(ONLY_ASSIGNEE_RESOLVES);
+    if (!me.admin && conversation.assigneeUserId !== me.userId) throw new ForbiddenException(apiError('communication.assigneeResolvesOnly'));
     const updated = await this.prisma.directConversation.updateMany({
       where: { id: conversationId, status: 'OPEN' },
       data: { status: 'RESOLVED', resolvedAt: new Date(), resolvedById: me.userId },
@@ -332,7 +319,7 @@ export class InboxService {
   async categoryOptions(user: AuthUserContext | undefined, schoolId: string): Promise<InboxCategoryOption[]> {
     const me = this.requireInboxUser(user);
     const school = await this.prisma.school.count({ where: { AND: [{ id: schoolId }, this.handledSchoolWhere(me)] } });
-    if (!school) throw new NotFoundException(SCHOOL_NOT_FOUND);
+    if (!school) throw new NotFoundException(apiError('access.schoolNotFound'));
     await ensureInboxCategories(this.prisma, schoolId);
     return this.prisma.schoolInboxCategory.findMany({
       where: { schoolId },
@@ -352,12 +339,12 @@ export class InboxService {
   ): Promise<InboxConversationDetail> {
     const me = this.requireInboxUser(user);
     const conversation = await this.accessible(me, conversationId);
-    if (conversation.status !== 'OPEN') throw new BadRequestException(CATEGORY_ONLY_OPEN);
+    if (conversation.status !== 'OPEN') throw new BadRequestException(apiError('communication.categoryOnlyOpen'));
     if (conversation.categoryId === categoryId) return this.get(user, conversationId);
     const category = await this.prisma.schoolInboxCategory.count({
       where: { id: categoryId, schoolId: conversation.schoolId ?? '', active: true },
     });
-    if (!category) throw new BadRequestException(CATEGORY_NOT_IN_SCHOOL);
+    if (!category) throw new BadRequestException(apiError('communication.categoryNotInSchool'));
     await this.prisma.directConversation.update({ where: { id: conversationId }, data: { categoryId } });
     await this.prisma.directInboxEvent.create({
       data: { conversationId, type: 'CATEGORY_CHANGED', actorId: me.userId, categoryId },
@@ -369,7 +356,7 @@ export class InboxService {
   async assignees(user: AuthUserContext | undefined, schoolId: string): Promise<InboxHandler[]> {
     const me = this.requireInboxUser(user);
     const school = await this.prisma.school.count({ where: { AND: [{ id: schoolId }, this.handledSchoolWhere(me)] } });
-    if (!school) throw new NotFoundException(SCHOOL_NOT_FOUND);
+    if (!school) throw new NotFoundException(apiError('access.schoolNotFound'));
     const rows = await this.prisma.schoolInboxHandler.findMany({
       where: { schoolId },
       orderBy: { createdAt: 'asc' },
@@ -439,7 +426,7 @@ export class InboxService {
     const email = input.email.trim().toLowerCase();
     const firstName = input.firstName.trim();
     const lastName = input.lastName.trim();
-    if (!firstName || !lastName) throw new BadRequestException('Indica el nombre y el apellido');
+    if (!firstName || !lastName) throw new BadRequestException(apiError('communication.fullNameRequired'));
 
     const existing = await this.prisma.user.findUnique({
       where: { email },
@@ -447,10 +434,10 @@ export class InboxService {
     });
     if (existing) {
       if (existing.organizationId && existing.organizationId !== admin.organizationId) {
-        throw new ConflictException(EMAIL_IN_OTHER_ORGANIZATION);
+        throw new ConflictException(apiError('communication.emailInOtherOrganization'));
       }
       if (existing.organizationId !== admin.organizationId || existing.role?.name !== STAFF_ROLE) {
-        throw new ConflictException(EMAIL_HAS_OTHER_ROLE);
+        throw new ConflictException(apiError('communication.emailHasOtherRole'));
       }
       return this.addHandler(user, schoolId, existing.id);
     }
@@ -533,7 +520,7 @@ export class InboxService {
     const eligible = await this.prisma.user.count({
       where: { id: userId, ...this.inboxUserWhere(admin.organizationId) },
     });
-    if (!eligible) throw new BadRequestException(NOT_AN_INBOX_USER);
+    if (!eligible) throw new BadRequestException(apiError('communication.notInboxUser'));
     await this.prisma.schoolInboxHandler.upsert({
       where: { schoolId_userId: { schoolId, userId } },
       update: {},
@@ -620,8 +607,8 @@ export class InboxService {
   private requireInboxUser(user: AuthUserContext | undefined): InboxCaller {
     const me = requireUser(user);
     const role = roleOf(me);
-    if (role === 'STUDENT' || role === 'PARENT') throw new ForbiddenException(NO_STUDENTS_DIRECT);
-    if (!me.organizationId) throw new ForbiddenException(INBOX_ADMINS_ONLY);
+    if (role === 'STUDENT' || role === 'PARENT') throw new ForbiddenException(apiError('communication.noStudentsDirect'));
+    if (!me.organizationId) throw new ForbiddenException(apiError('communication.handlersAdminsOnly'));
     return { userId: me.userId, organizationId: me.organizationId, admin: isAdminRole(role) };
   }
 
@@ -642,7 +629,7 @@ export class InboxService {
       where: { AND: [{ id }, this.accessWhere(me)] },
       include: INBOX_INCLUDE,
     });
-    if (!conversation) throw new NotFoundException(INBOX_CONVERSATION_NOT_FOUND);
+    if (!conversation) throw new NotFoundException(apiError('communication.conversationNotFound'));
     return conversation;
   }
 
@@ -660,9 +647,9 @@ export class InboxService {
 
   private async requireAdminOfSchool(user: AuthUserContext | undefined, schoolId: string) {
     const me = requireUser(user);
-    if (!isAdminRole(roleOf(me)) || !me.organizationId) throw new ForbiddenException(INBOX_ADMINS_ONLY);
+    if (!isAdminRole(roleOf(me)) || !me.organizationId) throw new ForbiddenException(apiError('communication.handlersAdminsOnly'));
     const school = await this.prisma.school.count({ where: { id: schoolId, organizationId: me.organizationId } });
-    if (!school) throw new NotFoundException(SCHOOL_NOT_FOUND);
+    if (!school) throw new NotFoundException(apiError('access.schoolNotFound'));
     return { userId: me.userId, organizationId: me.organizationId };
   }
 

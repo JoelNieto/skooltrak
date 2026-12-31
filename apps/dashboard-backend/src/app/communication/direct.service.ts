@@ -1,4 +1,5 @@
-import { AuthUserContext } from '@/auth';
+import { AuthUserContext, Language } from '@/auth';
+import { apiError, requestLanguage } from '@/auth/errors';
 import {
   CommPerson,
   DirectConversationDetail,
@@ -12,8 +13,6 @@ import {
   ParentInboxStatusKey,
   personName,
   preview,
-  SCHOOL_STAFF,
-  SCHOOL_STAFF_NAME,
 } from '@/shared';
 import { Prisma } from '@generated/prisma';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
@@ -22,46 +21,13 @@ import { PrismaService } from '../prisma.service';
 import { notifyDirectMessage, notifyInBackground } from '../notifications/parent-notifications';
 import { PushService } from '../push/push.service';
 import { DirectAvatarsService, EMPTY_FACES, FaceBook } from './direct-avatars';
-import {
-  isAdminRole,
-  NO_STUDENTS_DIRECT,
-  parentChildWhere,
-  reachableStudentWhere,
-  requireStaff,
-  requireUser,
-  roleOf,
-  taughtByWhere,
-} from './communication-access';
-import { normalizeOfficeHours, OFFICE_HOURS_LENGTH } from './office-hours';
+import { isAdminRole, parentChildWhere, reachableStudentWhere, requireStaff, requireUser, roleOf, taughtByWhere } from './communication-access';
+import { normalizeOfficeHours } from './office-hours';
 import { ensureInboxCategories } from './inbox-categories.service';
-import { clipLabel, guardianLabel, pairKey, TeacherPair, teacherLabels } from './direct-labels';
+import { clipLabel, guardianLabel, pairKey, schoolStaffPerson, TeacherPair, teacherLabels } from './direct-labels';
 import { ACTIVE_ENROLLMENT } from '../courses/course-roster';
-import {
-  ReportDirectInput,
-  ResolveDirectReportInput,
-  SendDirectMessageInput,
-  StartDirectInput,
-  StartInboxInput,
-  StartTeacherDirectInput,
-} from './dto/communication.input';
+import { ReportDirectInput, ResolveDirectReportInput, SendDirectMessageInput, StartDirectInput, StartInboxInput, StartTeacherDirectInput } from './dto/communication.input';
 
-export const CONVERSATION_NOT_FOUND = 'Conversación no encontrada';
-export const PARENT_NOT_REACHABLE = 'Solo puedes escribir a acudientes de tus estudiantes';
-export const PARENT_NOT_LINKED = 'El acudiente no está vinculado a ese estudiante';
-export const ADMINS_ONLY = 'Solo los administradores revisan conversaciones reportadas';
-export const REPORT_NOT_FOUND = 'Reporte no encontrado';
-export const ALREADY_RESOLVED = 'Este reporte ya fue resuelto';
-export const PARENTS_ONLY = 'Solo los acudientes escriben a los docentes desde aquí';
-export const STUDENT_NOT_FOUND = 'Estudiante no encontrado';
-export const TEACHER_NOT_REACHABLE = 'Solo puedes escribir a los docentes de tu acudido';
-export const CONVERSATION_CLOSED = 'Esta conversación está cerrada';
-export const EMPTY_MESSAGE = 'El mensaje no puede estar vacío';
-export const INBOX_UNAVAILABLE = 'Esta escuela aún no recibe mensajes de acudientes';
-export const SUBJECT_LENGTH = 'El asunto debe tener entre 3 y 120 caracteres';
-export const CATEGORY_REQUIRED = 'Elige una categoría';
-export const TEACHER_NOT_ACCEPTING = 'Este docente no recibe mensajes nuevos de acudientes';
-export const TEACHERS_ONLY = 'Solo los docentes tienen estas preferencias';
-export { OFFICE_HOURS_LENGTH };
 
 const PERSON = { select: { id: true, name: true, firstName: true, lastName: true } } as const;
 const MAX_CONVERSATIONS = 100;
@@ -117,8 +83,10 @@ function inboxStatusFor(c: { kind: string; status: string; assigneeUserId: strin
  * The staff side of a conversation, for admins reviewing a report: the member of staff, or for a
  * school inbox conversation (no single staff participant) the school's inbox.
  */
-const staffSide = (c: { staffUser: Parameters<typeof who>[0]; school?: { name: string } | null }) =>
-  who(c.staffUser) ?? { id: SCHOOL_STAFF.id, name: c.school ? `${SCHOOL_STAFF_NAME} · ${c.school.name}` : SCHOOL_STAFF_NAME };
+const staffSide = (c: { staffUser: Parameters<typeof who>[0]; school?: { name: string } | null }, language: Language) => {
+  const { id, name } = schoolStaffPerson(language);
+  return who(c.staffUser) ?? { id, name: c.school ? `${name} · ${c.school.name}` : name };
+};
 
 /**
  * COM-003 direct messages: one-to-one between staff and a parent. Staff start them, parents reply,
@@ -136,7 +104,7 @@ export class DirectService {
   ) {}
 
   /** FR .14: the caller's conversations, latest activity first. */
-  async list(user: AuthUserContext | undefined): Promise<DirectConversationSummary[]> {
+  async list(user: AuthUserContext | undefined, acceptLanguage?: string): Promise<DirectConversationSummary[]> {
     const me = this.requireDirectUser(user);
     const rows = await this.prisma.directConversation.findMany({
       where: { OR: [{ staffUserId: me.userId }, { parentUserId: me.userId }], messages: { some: {} } },
@@ -155,8 +123,9 @@ export class DirectService {
       schools: rows.flatMap((c) => (c.school ? [c.school] : [])),
     });
     // COM-006 BR .5: the labels in a constant number of queries, not one set per row.
-    const labels = await this.labelsFor(me.userId, rows);
-    return rows.map((c, i) => this.summary(c, me.userId, unread[i], book, labels.get(c.id) ?? null));
+    const language = await this.language(me, acceptLanguage);
+    const labels = await this.labelsFor(me.userId, rows, language);
+    return rows.map((c, i) => this.summary(c, me.userId, unread[i], book, labels.get(c.id) ?? null, language));
   }
 
   /** FR .15. */
@@ -273,9 +242,13 @@ export class DirectService {
    * conversation about that child, or reopens the existing one with the same teacher, parent and
    * child (including one the teacher started).
    */
-  async startWithTeacher(user: AuthUserContext | undefined, input: StartTeacherDirectInput): Promise<DirectConversationDetail> {
+  async startWithTeacher(
+    user: AuthUserContext | undefined,
+    input: StartTeacherDirectInput,
+    acceptLanguage?: string,
+  ): Promise<DirectConversationDetail> {
     const parent = this.requireParent(user);
-    if (!input.body?.trim()) throw new BadRequestException(EMPTY_MESSAGE);
+    if (!input.body?.trim()) throw new BadRequestException(apiError('communication.emptyMessage'));
     const student = await this.parentChild(parent.userId, input.studentId);
     const teacher = await this.prisma.teacher.findFirst({
       where: { userId: input.teacherUserId, organizationId: student.organizationId },
@@ -283,7 +256,7 @@ export class DirectService {
     });
     const taught =
       !!teacher && (await this.prisma.student.count({ where: { AND: [{ id: student.id }, taughtByWhere(teacher.id)] } })) > 0;
-    if (!taught) throw new ForbiddenException(TEACHER_NOT_REACHABLE);
+    if (!taught) throw new ForbiddenException(apiError('communication.teacherNotReachable'));
 
     const key = {
       organizationId: student.organizationId,
@@ -297,13 +270,13 @@ export class DirectService {
     });
     // BR .12: opted out, the teacher gets no NEW conversations; one that already has messages goes on.
     if (teacher?.acceptsParentMessages === false && !existing?._count?.messages) {
-      throw new ForbiddenException(TEACHER_NOT_ACCEPTING);
+      throw new ForbiddenException(apiError('communication.teacherNotAccepting'));
     }
     const id =
       existing?.id ??
       (await this.prisma.directConversation.create({ data: { ...key, startedById: parent.userId }, select: { id: true } })).id;
     await this.send(user, id, { body: input.body });
-    return this.get(user, id);
+    return this.get(user, id, acceptLanguage);
   }
 
   // ── Teacher preferences (COM-004-S07) ───────────────────────────────────
@@ -339,7 +312,7 @@ export class DirectService {
             select: { id: true, acceptsParentMessages: true, officeHours: true },
           })
         : null;
-    if (!teacher) throw new ForbiddenException(TEACHERS_ONLY);
+    if (!teacher) throw new ForbiddenException(apiError('communication.teachersOnly'));
     return teacher;
   }
 
@@ -373,20 +346,24 @@ export class DirectService {
    * COM-004 FR .7, BR .4, .5: a parent writes to *Personal de la escuela* about a child. Every
    * message starts a new conversation, so each question is followed up on its own.
    */
-  async startInbox(user: AuthUserContext | undefined, input: StartInboxInput): Promise<DirectConversationDetail> {
+  async startInbox(
+    user: AuthUserContext | undefined,
+    input: StartInboxInput,
+    acceptLanguage?: string,
+  ): Promise<DirectConversationDetail> {
     const parent = this.requireParent(user);
     const subject = input.subject?.trim() ?? '';
-    if (subject.length < 3 || subject.length > 120) throw new BadRequestException(SUBJECT_LENGTH);
-    if (!input.body?.trim()) throw new BadRequestException(EMPTY_MESSAGE);
+    if (subject.length < 3 || subject.length > 120) throw new BadRequestException(apiError('communication.subjectLength', { min: 3, max: 120 }));
+    if (!input.body?.trim()) throw new BadRequestException(apiError('communication.emptyMessage'));
     const student = await this.parentChild(parent.userId, input.studentId);
     const handlers = await this.prisma.schoolInboxHandler.count({ where: { schoolId: student.schoolId } });
-    if (!handlers) throw new ForbiddenException(INBOX_UNAVAILABLE);
+    if (!handlers) throw new ForbiddenException(apiError('communication.inboxUnavailable'));
     // BR .13: an active category of the child's school.
     const category = await this.prisma.schoolInboxCategory.findFirst({
       where: { id: input.categoryId, schoolId: student.schoolId, active: true },
       select: { id: true, defaultAssigneeUserId: true },
     });
-    if (!category) throw new BadRequestException(CATEGORY_REQUIRED);
+    if (!category) throw new BadRequestException(apiError('communication.categoryRequired'));
     // BR .13: the category's default assignee gets it, while they still handle the school.
     const assigneeUserId =
       category.defaultAssigneeUserId &&
@@ -416,13 +393,17 @@ export class DirectService {
     }
     await this.send(user, id, { body: input.body });
     console.log(`[Direct] inbox conversation ${id} started in school ${student.schoolId}`);
-    return this.get(user, id);
+    return this.get(user, id, acceptLanguage);
   }
 
   /** FR .12: start or reopen the conversation with a parent (about a child). */
-  async start(user: AuthUserContext | undefined, input: StartDirectInput): Promise<DirectConversationDetail> {
+  async start(
+    user: AuthUserContext | undefined,
+    input: StartDirectInput,
+    acceptLanguage?: string,
+  ): Promise<DirectConversationDetail> {
     const staff = await requireStaff(this.prisma, user);
-    if (input.parentUserId === staff.userId) throw new BadRequestException('No puedes escribirte a ti mismo');
+    if (input.parentUserId === staff.userId) throw new BadRequestException(apiError('communication.ownRecipient'));
     const reachable = reachableStudentWhere(staff);
 
     if (input.studentId) {
@@ -430,15 +411,15 @@ export class DirectService {
         where: { id: input.studentId, organizationId: staff.organizationId },
         select: { id: true, parents: { where: { userId: input.parentUserId }, select: { id: true } } },
       });
-      if (!student) throw new NotFoundException('Estudiante no encontrado');
-      if (!student.parents.length) throw new BadRequestException(PARENT_NOT_LINKED);
+      if (!student) throw new NotFoundException(apiError('auth.studentNotFound'));
+      if (!student.parents.length) throw new BadRequestException(apiError('communication.guardianNotLinked'));
       const inReach = await this.prisma.student.count({ where: { AND: [{ id: student.id }, reachable] } });
-      if (!inReach) throw new ForbiddenException(PARENT_NOT_REACHABLE);
+      if (!inReach) throw new ForbiddenException(apiError('communication.guardianNotReachable'));
     } else {
       const parent = await this.prisma.parent.count({
         where: { userId: input.parentUserId, organizationId: staff.organizationId, students: { some: reachable } },
       });
-      if (!parent) throw new ForbiddenException(PARENT_NOT_REACHABLE);
+      if (!parent) throw new ForbiddenException(apiError('communication.guardianNotReachable'));
     }
 
     const studentId = input.studentId ?? null;
@@ -461,14 +442,19 @@ export class DirectService {
         })
       ).id;
     if (input.body?.trim()) await this.send(user, id, { body: input.body });
-    return this.get(user, id);
+    return this.get(user, id, acceptLanguage);
   }
 
   /** FR .13: the conversation with its messages; opening it marks it read for the caller's side. */
-  async get(user: AuthUserContext | undefined, conversationId: string): Promise<DirectConversationDetail> {
+  async get(
+    user: AuthUserContext | undefined,
+    conversationId: string,
+    acceptLanguage?: string,
+  ): Promise<DirectConversationDetail> {
     const me = this.requireDirectUser(user);
     const conversation = await this.participantConversation(me.userId, conversationId);
     const side = conversation.staffUserId === me.userId ? 'STAFF' : 'PARENT';
+    const language = await this.language(me, acceptLanguage);
     // COM-004 BR .14: in a school inbox conversation the parent never sees who answered.
     const anonymise = conversation.kind === 'SCHOOL_INBOX';
     const now = new Date();
@@ -508,14 +494,14 @@ export class DirectService {
             })
             .then((t) => t?.officeHours ?? null)
         : Promise.resolve(null),
-      this.labelsFor(me.userId, [conversation]),
+      this.labelsFor(me.userId, [conversation], language),
       // COM-006 FR .7: the real count; `messages` is capped.
       this.prisma.directMessage.count({ where: { conversationId } }),
       this.startedBy(conversation, me.userId, side),
       this.studentCourses(me, conversation, side),
     ]);
     return {
-      ...this.summary(conversation, me.userId, 0, book, labels.get(conversation.id) ?? null),
+      ...this.summary(conversation, me.userId, 0, book, labels.get(conversation.id) ?? null, language),
       side,
       reported: openReports > 0,
       open,
@@ -528,7 +514,7 @@ export class DirectService {
         id: m.id,
         body: m.body,
         mine: m.senderId === me.userId,
-        sender: anonymise && m.senderId !== me.userId ? SCHOOL_STAFF : m.sender ? this.person(m.sender, book) : null,
+        sender: anonymise && m.senderId !== me.userId ? schoolStaffPerson(language) : m.sender ? this.person(m.sender, book) : null,
         createdAt: m.createdAt.toISOString(),
         readByCounterpart: m.senderId === me.userId && !!otherReadAt && otherReadAt >= m.createdAt,
         mentions: mentioned.get(m.id) ?? [],
@@ -545,8 +531,8 @@ export class DirectService {
     const me = this.requireDirectUser(user);
     const conversation = await this.participantConversation(me.userId, conversationId);
     const body = input.body.trim();
-    if (!body) throw new BadRequestException(EMPTY_MESSAGE);
-    if (!(await this.isOpen(conversation))) throw new ForbiddenException(CONVERSATION_CLOSED);
+    if (!body) throw new BadRequestException(apiError('communication.emptyMessage'));
+    if (!(await this.isOpen(conversation))) throw new ForbiddenException(apiError('communication.conversationClosed'));
     const now = new Date();
     // ACA-003 BR .6, .9: resolved as the author, stored in the same transaction as the message. The
     // school context is the inbox's school, or the school of the child the conversation is about.
@@ -577,22 +563,27 @@ export class DirectService {
   // ── Reports (COM-003-S04) ───────────────────────────────────────────────
 
   /** FR .20, BR .14: either participant reports the conversation. Anyone else gets 404 (BR .9). */
-  async report(user: AuthUserContext | undefined, conversationId: string, input: ReportDirectInput): Promise<DirectReport> {
+  async report(
+    user: AuthUserContext | undefined,
+    conversationId: string,
+    input: ReportDirectInput,
+    acceptLanguage?: string,
+  ): Promise<DirectReport> {
     const me = this.requireDirectUser(user);
     await this.participantConversation(me.userId, conversationId);
     const reason = input.reason.trim();
-    if (!reason) throw new BadRequestException('Indica el motivo del reporte');
+    if (!reason) throw new BadRequestException(apiError('communication.reportReasonRequired'));
     const row = await this.prisma.directConversationReport.create({
       data: { conversationId, reportedById: me.userId, reason },
       include: REPORT_INCLUDE,
     });
     // §8: ids only, never the reason or the messages.
     console.log(`[Direct] conversation ${conversationId} reported by user ${me.userId} (report ${row.id})`);
-    return this.toReport(row);
+    return this.toReport(row, await this.language(me, acceptLanguage));
   }
 
   /** FR .20: the organization's reports, open ones first, for its admins. */
-  async reports(user: AuthUserContext | undefined): Promise<DirectReport[]> {
+  async reports(user: AuthUserContext | undefined, acceptLanguage?: string): Promise<DirectReport[]> {
     const admin = this.requireAdmin(user);
     const rows = await this.prisma.directConversationReport.findMany({
       where: { conversation: { organizationId: admin.organizationId } },
@@ -600,7 +591,8 @@ export class DirectService {
       take: MAX_REPORTS,
       include: REPORT_INCLUDE,
     });
-    return rows.map((r) => this.toReport(r));
+    const language = await this.language(user, acceptLanguage);
+    return rows.map((r) => this.toReport(r, language));
   }
 
   /**
@@ -608,13 +600,13 @@ export class DirectService {
    * has an open report (404 otherwise, so BR .9 holds for every other conversation). Every opening is
    * logged; nothing is marked read for the participants.
    */
-  async review(user: AuthUserContext | undefined, conversationId: string): Promise<DirectReview> {
+  async review(user: AuthUserContext | undefined, conversationId: string, acceptLanguage?: string): Promise<DirectReview> {
     const admin = this.requireAdmin(user);
     const conversation = await this.prisma.directConversation.findFirst({
       where: { id: conversationId, organizationId: admin.organizationId, reports: { some: { resolvedAt: null } } },
       include: PARTIES,
     });
-    if (!conversation) throw new NotFoundException(CONVERSATION_NOT_FOUND);
+    if (!conversation) throw new NotFoundException(apiError('communication.conversationNotFound'));
     await this.prisma.directConversationAccess.create({ data: { conversationId, adminUserId: admin.userId } });
     console.log(`[Direct] reported conversation ${conversationId} opened by admin ${admin.userId}`);
 
@@ -638,9 +630,10 @@ export class DirectService {
       }),
     ]);
     const mentioned = await this.mentions.forReader(user, messages);
+    const language = await this.language(user, acceptLanguage);
     return {
       conversationId,
-      staff: staffSide(conversation),
+      staff: staffSide(conversation, language),
       parent: who(conversation.parentUser) as { id: string; name: string },
       student: studentOf(conversation.student),
       messages: messages.map((m) => ({
@@ -650,44 +643,54 @@ export class DirectService {
         createdAt: m.createdAt.toISOString(),
         mentions: mentioned.get(m.id) ?? [],
       })),
-      reports: reports.map((r) => this.toReport(r)),
+      reports: reports.map((r) => this.toReport(r, language)),
       accesses: accesses.map((a) => ({ admin: who(a.adminUser) as { id: string; name: string }, accessedAt: a.accessedAt.toISOString() })),
     };
   }
 
   /** FR .20: an admin resolves a report with a note. Once resolved it stays resolved (400). */
-  async resolve(user: AuthUserContext | undefined, reportId: string, input: ResolveDirectReportInput): Promise<DirectReport> {
+  async resolve(
+    user: AuthUserContext | undefined,
+    reportId: string,
+    input: ResolveDirectReportInput,
+    acceptLanguage?: string,
+  ): Promise<DirectReport> {
     const admin = this.requireAdmin(user);
     const report = await this.prisma.directConversationReport.findFirst({
       where: { id: reportId, conversation: { organizationId: admin.organizationId } },
       select: { id: true, resolvedAt: true },
     });
-    if (!report) throw new NotFoundException(REPORT_NOT_FOUND);
-    if (report.resolvedAt) throw new BadRequestException(ALREADY_RESOLVED);
+    if (!report) throw new NotFoundException(apiError('communication.reportNotFound'));
+    if (report.resolvedAt) throw new BadRequestException(apiError('communication.reportResolved'));
     const resolution = input.resolution.trim();
-    if (!resolution) throw new BadRequestException('Indica cómo se resolvió el reporte');
+    if (!resolution) throw new BadRequestException(apiError('communication.resolutionRequired'));
     const row = await this.prisma.directConversationReport.update({
       where: { id: reportId },
       data: { resolvedAt: new Date(), resolvedById: admin.userId, resolution },
       include: REPORT_INCLUDE,
     });
-    return this.toReport(row);
+    return this.toReport(row, await this.language(user, acceptLanguage));
   }
 
   // ── Internals ───────────────────────────────────────────────────────────
 
+  /** BR-LOC-001.11: what the API writes here is in the language of the request. */
+  private language(user: AuthUserContext | undefined, acceptLanguage: string | undefined): Promise<Language> {
+    return requestLanguage({ headers: { 'accept-language': acceptLanguage }, user }, () => this.prisma);
+  }
+
   /** BR .14: only the organization's admins review reported conversations. */
   private requireAdmin(user: AuthUserContext | undefined): { userId: string; organizationId: string } {
     const me = requireUser(user);
-    if (!isAdminRole(roleOf(me)) || !me.organizationId) throw new ForbiddenException(ADMINS_ONLY);
+    if (!isAdminRole(roleOf(me)) || !me.organizationId) throw new ForbiddenException(apiError('communication.reportAdminsOnly'));
     return { userId: me.userId, organizationId: me.organizationId };
   }
 
-  private toReport(r: ReportRow): DirectReport {
+  private toReport(r: ReportRow, language: Language): DirectReport {
     return {
       id: r.id,
       conversationId: r.conversationId,
-      staff: staffSide(r.conversation),
+      staff: staffSide(r.conversation, language),
       parent: who(r.conversation.parentUser) as { id: string; name: string },
       student: studentOf(r.conversation.student),
       reportedBy: who(r.reportedBy) as { id: string; name: string },
@@ -702,7 +705,7 @@ export class DirectService {
   /** COM-004 BR .2: only parents write to teachers this way (students get BR .7's message). */
   private requireParent(user: AuthUserContext | undefined): AuthUserContext {
     const me = this.requireDirectUser(user);
-    if (roleOf(me) !== 'PARENT') throw new ForbiddenException(PARENTS_ONLY);
+    if (roleOf(me) !== 'PARENT') throw new ForbiddenException(apiError('communication.guardiansOnly'));
     return me;
   }
 
@@ -712,7 +715,7 @@ export class DirectService {
       where: { AND: [{ id: studentId }, parentChildWhere(parentUserId)] },
       select: { id: true, organizationId: true, classGroupId: true, schoolId: true },
     });
-    if (!student) throw new NotFoundException(STUDENT_NOT_FOUND);
+    if (!student) throw new NotFoundException(apiError('auth.studentNotFound'));
     return student;
   }
 
@@ -756,7 +759,7 @@ export class DirectService {
   /** BR .7: students never reach direct messages, whatever their role was granted. */
   private requireDirectUser(user: AuthUserContext | undefined) {
     const me = requireUser(user);
-    if (roleOf(me) === 'STUDENT') throw new ForbiddenException(NO_STUDENTS_DIRECT);
+    if (roleOf(me) === 'STUDENT') throw new ForbiddenException(apiError('communication.noStudentsDirect'));
     return me;
   }
 
@@ -766,7 +769,7 @@ export class DirectService {
       where: { id, OR: [{ staffUserId: userId }, { parentUserId: userId }] },
       include: CONVERSATION_INCLUDE,
     });
-    if (!conversation) throw new NotFoundException(CONVERSATION_NOT_FOUND);
+    if (!conversation) throw new NotFoundException(apiError('communication.conversationNotFound'));
     return conversation;
   }
 
@@ -852,22 +855,29 @@ export class DirectService {
    * Staff see "Acudiente · {escuela}"; a parent sees the category of an inbox conversation, or what the
    * teacher is to the child.
    */
-  private async labelsFor(userId: string, rows: ConversationRow[]): Promise<Map<string, string | null>> {
+  private async labelsFor(userId: string, rows: ConversationRow[], language: Language): Promise<Map<string, string | null>> {
     const labels = new Map<string, string | null>();
     const pairs: Array<TeacherPair & { id: string }> = [];
     for (const c of rows) {
-      if (c.staffUserId === userId) labels.set(c.id, guardianLabel(c.student?.school?.name));
+      if (c.staffUserId === userId) labels.set(c.id, guardianLabel(c.student?.school?.name, language));
       else if (c.kind === 'SCHOOL_INBOX') labels.set(c.id, c.category?.name ? clipLabel(c.category.name) : null);
       else if (c.staffUserId && c.student) {
         pairs.push({ id: c.id, teacherUserId: c.staffUserId, organizationId: c.organizationId, studentId: c.student.id, group: c.student.classGroup ?? null });
       } else labels.set(c.id, null);
     }
-    const byPair = await teacherLabels(this.prisma, pairs);
+    const byPair = await teacherLabels(this.prisma, pairs, language);
     for (const p of pairs) labels.set(p.id, byPair.get(pairKey(p)) ?? null);
     return labels;
   }
 
-  private summary(c: ConversationRow, userId: string, unread: number, book: FaceBook, counterpartLabel: string | null): DirectConversationSummary {
+  private summary(
+    c: ConversationRow,
+    userId: string,
+    unread: number,
+    book: FaceBook,
+    counterpartLabel: string | null,
+    language: Language,
+  ): DirectConversationSummary {
     const counterpart = this.counterpartOf(c, userId);
     const last = c.messages[0];
     return {
@@ -875,7 +885,7 @@ export class DirectService {
       kind: c.kind,
       organizationId: c.organizationId,
       // COM-004 BR .14: a parent's inbox conversation is with the school, never with a person.
-      counterpart: counterpart ? this.person(counterpart, book) : SCHOOL_STAFF,
+      counterpart: counterpart ? this.person(counterpart, book) : schoolStaffPerson(language),
       subject: c.subject,
       inboxStatus: inboxStatusFor(c),
       category: c.category?.name ?? null,

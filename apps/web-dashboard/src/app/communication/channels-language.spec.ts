@@ -215,6 +215,16 @@ describe('Channels in English and Spanish (LOC-001-S12)', () => {
     });
   });
 
+  it('says "View" for a single reply waiting', async () => {
+    await speakEnglish();
+    await render(Channels, {
+      [`${API}/channels`]: [summary()],
+      [`${API}/channels/attention`]: { ...attention, toAnswer: { ...attention.toAnswer, total: 1 } },
+    });
+    shows('| View |');
+    expect(screen()).not.toContain('View all');
+  });
+
   describe('a channel', () => {
     const answers = { [`${API}/channels/c1`]: detail(), [`${API}/channels`]: [summary()] };
 
@@ -241,6 +251,17 @@ describe('Channels in English and Spanish (LOC-001-S12)', () => {
       await render(Channel, { ...answers, [`${API}/channels/c1`]: member }, { id: 'c1' });
       shows('Ana Pérez asks you to confirm you’ve read this.', 'Confirm you’ve read it', 'Your conversation with Ana Pérez (2)');
       inEnglish();
+    });
+
+    it('says the other channels could not be listed, and retries', async () => {
+      await speakEnglish();
+      await render(Channel, { ...answers, [`${API}/channels`]: new Failure() }, { id: 'c1' });
+      shows('Couldn’t load the channels', 'Try again');
+      inEnglish();
+      click('Try again');
+      await serve(fixture, answers);
+      expect(screen()).not.toContain('Couldn’t load the channels');
+      shows('Sexto A');
     });
 
     it('asks in English before deleting a post', async () => {
@@ -397,6 +418,13 @@ describe('Channels in English and Spanish (LOC-001-S12)', () => {
       await speakEnglish();
       await serve(fixture, {});
       shows('Ana Pérez · Channel manager', 'Private conversation with Rosa · only Rosa and the channel’s teachers see it');
+      inEnglish();
+    });
+
+    it('says there are no replies yet, in English', async () => {
+      await speakEnglish();
+      await render(ChannelReplies, { [REPLIES]: [] }, inputs);
+      shows('No replies yet.');
       inEnglish();
     });
 

@@ -32,6 +32,8 @@ const assignmentsTexts = () => import('./assignments/i18n/assignments.texts').th
 const quizzesTexts = () => import('./quizzes/i18n/quizzes.texts').then((m) => m.QUIZZES_TEXTS);
 const onboardingTexts = () => import('./onboarding/i18n/onboarding.texts').then((m) => m.ONBOARDING_TEXTS);
 const channelsTexts = () => import('./communication/i18n/channels.texts').then((m) => m.CHANNELS_TEXTS);
+const directTexts = () => import('./communication/i18n/direct.texts').then((m) => m.DIRECT_TEXTS);
+const inboxTexts = () => import('./communication/i18n/inbox.texts').then((m) => m.INBOX_TEXTS);
 const noticesTexts = () => import('./communication/i18n/notices.texts').then((m) => m.NOTICES_TEXTS);
 
 export const DASHBOARD_ROUTES: Route[] = [
@@ -234,6 +236,7 @@ export const DASHBOARD_ROUTES: Route[] = [
         path: 'home',
         canMatch: [staffGuard],
         loadComponent: () => import('./communication/inbox'),
+        ...withTexts(inboxTexts),
       },
       {
         path: 'courses',
@@ -491,28 +494,38 @@ export const DASHBOARD_ROUTES: Route[] = [
         matcher: directMatcher,
         canActivate: [permissionGuard('COMMUNICATION_DIRECT')],
         loadComponent: () => import('./communication/direct'),
+        data: translatedTitle('communication.titles.direct'),
+        ...withTexts(directTexts),
       },
       // COM-004 FR .9: the school inbox (Personal de la escuela), for its handlers.
       {
         path: 'communication/inbox',
         canActivate: [permissionGuard('COMMUNICATION_INBOX')],
         loadComponent: () => import('./communication/inbox'),
+        data: translatedTitle('communication.titles.inbox'),
+        ...withTexts(inboxTexts),
       },
       {
         path: 'communication/inbox/:id',
         canActivate: [permissionGuard('COMMUNICATION_INBOX')],
         loadComponent: () => import('./communication/inbox'),
+        data: translatedTitle('communication.titles.inbox'),
+        ...withTexts(inboxTexts),
       },
       // COM-003 FR .20, BR .14: reported conversations, read-only, for admins.
       {
         path: 'communication/direct-reports',
         canMatch: [adminGuard],
         loadComponent: () => import('./communication/direct-reports'),
+        data: translatedTitle('communication.titles.directReports'),
+        ...withTexts(directTexts),
       },
       {
         path: 'communication/direct-reports/:id',
         canMatch: [adminGuard],
         loadComponent: () => import('./communication/direct-reports'),
+        data: translatedTitle('communication.titles.directReports'),
+        ...withTexts(directTexts),
       },
       {
         path: 'teacher/reports',

@@ -51,7 +51,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
             }
           </ul>
           <button type="button" class="mt-3 text-sm font-semibold text-primary hover:underline" (click)="viewAll.emit()">
-            {{ t('attention.viewAll', { total: a.toAnswer.total }) }}
+            {{ a.toAnswer.total === 1 ? t('attention.viewAllOne') : t('attention.viewAll', { total: a.toAnswer.total }) }}
           </button>
         </section>
       }

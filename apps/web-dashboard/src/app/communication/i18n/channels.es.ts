@@ -111,6 +111,7 @@ export const channelsEs = {
     loading: 'Cargando pendientes',
     toAnswer: 'Esperan tu respuesta',
     viewAll: 'Ver las {{ total }}',
+    viewAllOne: 'Ver',
     unconfirmed: 'Falta confirmar',
     reminder: 'Quien no confirme recibe un recordatorio por correo a las 24 horas.',
   },

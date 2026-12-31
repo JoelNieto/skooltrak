@@ -124,6 +124,12 @@ const REFRESH_MS = 30_000;
               <ui-icon name="chevron-left" />
               {{ t('detail.allChannels') }}
             </a>
+            @if (channels.error()) {
+              <div class="flex flex-wrap items-center gap-2 px-4 py-3">
+                <p class="text-sm text-error" role="alert">{{ railErrorLine() }}</p>
+                <button uiButton variant="ghost" size="sm" type="button" (click)="channels.reload()">{{ t('retry') }}</button>
+              </div>
+            }
             <ul class="flex flex-col gap-0.5 p-2">
               @for (r of rail(); track r.id) {
                 <li>
@@ -469,6 +475,11 @@ export default class Channel {
   readonly channels = httpResource<ChannelSummary[]>(
     () => (this.embedded() ? undefined : '/api/v1/communication/channels'),
     { defaultValue: [] },
+  );
+  protected readonly railErrorLine = loadErrorText(
+    () => this.channels.error(),
+    this.#i18n.language,
+    () => this.t('list.loadError'),
   );
   readonly rail = computed(() => {
     const list = this.channels.hasValue() ? this.channels.value() : [];

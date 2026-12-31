@@ -13,13 +13,18 @@ import {
   Toast,
   UiInput,
 } from '#/ui';
-import { DirectReport, DirectReview } from '@/shared';
+import { DirectReport, DirectReview, SCHOOL_STAFF } from '@/shared';
 import { httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { errorMessage } from './channel-form';
+import { I18n } from '../core/i18n/i18n';
+import { loadErrorText } from '../core/load-error-text';
+import { actionErrorText, isRefusal } from './action-error';
 import { CommunicationApi } from './communication-api';
+import { DIRECT_TEXTS } from './i18n/direct.texts';
+import { onLanguageChange } from './on-language-change';
+import { storedReasonText } from './report-reasons';
 
 const API = '/api/v1/communication';
 
@@ -50,26 +55,26 @@ const API = '/api/v1/communication';
   template: `
     <lib-page-header
       [breadcrumbs]="[
-        { label: 'Inicio', link: '/' },
-        { label: 'Mensajes directos', link: '/communication/direct' },
-        { label: 'Conversaciones reportadas' },
+        { label: t('home'), link: '/' },
+        { label: t('directMessages'), link: '/communication/direct' },
+        { label: t('reports.title') },
       ]"
-      title="Conversaciones reportadas"
-      subtitle="Solo lectura. Cada vez que abres una conversación reportada queda registrado."
+      [title]="t('reports.title')"
+      [subtitle]="t('reports.subtitle')"
     />
 
     <div class="grid gap-4 md:grid-cols-[minmax(18rem,24rem)_minmax(0,1fr)]">
-      <section uiCard aria-label="Reportes">
+      <section uiCard [attr.aria-label]="t('reports.list')">
         <div uiCardBody class="p-0">
           @if (reports.isLoading() && !reports.hasValue()) {
             <div class="flex justify-center py-8"><span uiSpinner></span></div>
           } @else if (reports.error()) {
             <div uiAlert tone="danger" role="alert" class="m-3">
-              <span>No se pudieron cargar los reportes.</span>
-              <button uiButton variant="ghost" size="sm" type="button" (click)="reports.reload()">Reintentar</button>
+              <span>{{ t('reports.loadError') }}</span>
+              <button uiButton variant="ghost" size="sm" type="button" (click)="reports.reload()">{{ t('retry') }}</button>
             </div>
           } @else {
-            <ul class="flex flex-col" aria-label="Reportes">
+            <ul class="flex flex-col" [attr.aria-label]="t('reports.list')">
               @for (r of reports.hasValue() ? reports.value() : []; track r.id) {
                 <li class="border-t border-line first:border-t-0">
                   <a
@@ -80,23 +85,23 @@ const API = '/api/v1/communication';
                     <span class="flex items-center justify-between gap-2">
                       <span class="truncate font-medium text-ink-strong">{{ r.staff.name }} · {{ r.parent.name }}</span>
                       @if (r.resolvedAt) {
-                        <span uiBadge size="sm">Resuelto</span>
+                        <span uiBadge size="sm">{{ t('reports.resolved') }}</span>
                       } @else {
-                        <span uiBadge tone="warning" size="sm">Abierto</span>
+                        <span uiBadge tone="warning" size="sm">{{ t('reports.open') }}</span>
                       }
                     </span>
                     @if (r.student) {
-                      <span class="block text-xs text-ink-muted">Sobre {{ r.student.name }}</span>
+                      <span class="block text-xs text-ink-muted">{{ t('about', { name: r.student.name }) }}</span>
                     }
-                    <span class="block truncate text-sm text-ink">{{ r.reason }}</span>
+                    <span class="block truncate text-sm text-ink">{{ reasonOf(r) }}</span>
                     <span class="block text-xs text-ink-muted">
-                      Reportó {{ r.reportedBy.name }} · {{ r.createdAt | appDate: 'dateTime' }}
+                      {{ t('reports.reportedBy', { name: r.reportedBy.name }) }} · {{ r.createdAt | appDate: 'dateTime' }}
                     </span>
                   </a>
                 </li>
               } @empty {
                 <li class="p-4">
-                  <lib-empty-state title="No hay conversaciones reportadas" icon="flag" />
+                  <lib-empty-state [title]="t('reports.none')" icon="flag" />
                 </li>
               }
             </ul>
@@ -104,37 +109,39 @@ const API = '/api/v1/communication';
         </div>
       </section>
 
-      <section uiCard aria-label="Conversación reportada">
+      <section uiCard [attr.aria-label]="t('reports.conversation')">
         <div uiCardBody>
           @if (!id()) {
             <lib-empty-state
-              title="Elige un reporte"
-              description="La conversación se abre en solo lectura y el acceso queda registrado."
+              [title]="t('reports.choose')"
+              [description]="t('reports.chooseHint')"
               icon="flag"
             />
           } @else if (review.isLoading() && !review.hasValue()) {
             <div class="flex justify-center py-8"><span uiSpinner></span></div>
           } @else if (review.error()) {
             <lib-empty-state
-              title="Conversación no disponible"
-              description="Solo se pueden revisar conversaciones con un reporte abierto."
+              [title]="refused() ? t('thread.unavailable') : t('thread.loadError')"
+              [description]="refused() ? t('reports.onlyOpen') : loadErrorLine()"
               icon="circle-alert"
               color="warning"
+              [actionLabel]="refused() ? undefined : t('retry')"
+              (action)="review.reload()"
             />
           } @else if (review.hasValue()) {
             @let c = review.value();
             <header class="mb-3">
-              <h2 class="text-lg font-semibold text-ink-strong">{{ c.staff.name }} · {{ c.parent.name }}</h2>
+              <h2 class="text-lg font-semibold text-ink-strong">{{ staffName(c) }} · {{ c.parent.name }}</h2>
               @if (c.student) {
-                <p class="text-sm text-ink-muted">Sobre {{ c.student.name }}</p>
+                <p class="text-sm text-ink-muted">{{ t('about', { name: c.student.name }) }}</p>
               }
             </header>
             <div uiAlert tone="info" class="mb-4">
               <ui-icon name="eye" />
-              <span>Solo lectura: no puedes escribir en esta conversación. Este acceso quedó registrado.</span>
+              <span>{{ t('reports.readOnly') }}</span>
             </div>
 
-            <section aria-label="Mensajes" class="mb-6 grid gap-2">
+            <section [attr.aria-label]="t('reports.messages')" class="mb-6 grid gap-2">
               @for (m of c.messages; track m.id) {
                 <lib-message-bubble
                   [body]="m.body"
@@ -144,36 +151,36 @@ const API = '/api/v1/communication';
                   [mine]="m.sender?.id === c.staff.id"
                 />
               } @empty {
-                <p class="text-sm text-ink-muted">Sin mensajes.</p>
+                <p class="text-sm text-ink-muted">{{ t('reports.noMessages') }}</p>
               }
             </section>
 
             <section aria-labelledby="reports-title" class="mb-6">
-              <h3 id="reports-title" class="mb-2 text-sm font-semibold text-ink-strong">Reportes</h3>
+              <h3 id="reports-title" class="mb-2 text-sm font-semibold text-ink-strong">{{ t('reports.list') }}</h3>
               <ul class="grid gap-3">
                 @for (r of c.reports; track r.id) {
                   <li class="rounded-box border border-line p-3">
-                    <p class="text-sm text-ink-strong">{{ r.reason }}</p>
+                    <p class="text-sm text-ink-strong">{{ reasonOf(r) }}</p>
                     <p class="text-xs text-ink-muted">
                       {{ r.reportedBy.name }} · {{ r.createdAt | appDate: 'dateTime' }}
                     </p>
                     @if (r.resolvedAt) {
                       <p class="mt-2 text-sm text-ink">
-                        <span uiBadge size="sm">Resuelto</span>
+                        <span uiBadge size="sm">{{ t('reports.resolved') }}</span>
                         {{ r.resolution }} — {{ r.resolvedBy?.name }}, {{ r.resolvedAt | appDate: 'dateTime' }}
                       </p>
                     } @else {
                       <form
                         class="mt-2 grid gap-2"
                         (submit)="resolve($event, r)"
-                        [attr.aria-label]="'Resolver el reporte de ' + r.reportedBy.name"
+                        [attr.aria-label]="t('reports.resolveLabel', { name: r.reportedBy.name })"
                       >
                         <textarea
                           uiInput
                           rows="2"
                           [name]="'resolution-' + r.id"
-                          aria-label="Cómo se resolvió"
-                          placeholder="¿Cómo se resolvió?"
+                          [attr.aria-label]="t('reports.resolutionLabel')"
+                          [placeholder]="t('reports.resolutionPlaceholder')"
                           [ngModel]="resolutions()[r.id] ?? ''"
                           (ngModelChange)="setResolution(r.id, $event)"
                         ></textarea>
@@ -185,7 +192,7 @@ const API = '/api/v1/communication';
                             type="submit"
                             [disabled]="!(resolutions()[r.id] ?? '').trim() || resolving() === r.id"
                           >
-                            Resolver reporte
+                            {{ t('reports.resolve') }}
                           </button>
                         </div>
                       </form>
@@ -196,7 +203,7 @@ const API = '/api/v1/communication';
             </section>
 
             <section aria-labelledby="access-title">
-              <h3 id="access-title" class="mb-2 text-sm font-semibold text-ink-strong">Accesos registrados</h3>
+              <h3 id="access-title" class="mb-2 text-sm font-semibold text-ink-strong">{{ t('reports.accesses') }}</h3>
               <ul class="grid gap-1 text-sm text-ink-muted">
                 @for (a of c.accesses; track $index) {
                   <li>{{ a.admin.name }} · {{ a.accessedAt | appDate: 'dateTime' }}</li>
@@ -212,6 +219,8 @@ const API = '/api/v1/communication';
 export default class DirectReports {
   #api = inject(CommunicationApi);
   #toast = inject(Toast);
+  #i18n = inject(I18n);
+  protected readonly t = this.#i18n.area(DIRECT_TEXTS);
 
   /** Route param: the reported conversation open on the right. */
   readonly id = input<string>();
@@ -224,6 +233,30 @@ export default class DirectReports {
   readonly resolutions = signal<Record<string, string>>({});
   readonly resolving = signal<string | null>(null);
 
+  /** A refusal means there is no open report to review; anything else is a load that failed. */
+  protected readonly refused = computed(() => isRefusal(this.review.error()));
+  protected readonly loadErrorLine = loadErrorText(
+    () => this.review.error(),
+    this.#i18n.language,
+    () => this.t('checkConnection'),
+  );
+
+  constructor() {
+    // The API writes "School staff" in the reader's language. Only the list is asked again: reading the
+    // conversation would record another access.
+    onLanguageChange(() => this.reports.reload());
+  }
+
+  protected reasonOf(report: DirectReport): string {
+    return storedReasonText(report.reason, this.t);
+  }
+
+  /** The school inbox's side of a review takes its name from the list, which follows the language. */
+  protected staffName(review: DirectReview): string {
+    if (review.staff.id !== SCHOOL_STAFF.id || !this.reports.hasValue()) return review.staff.name;
+    return this.reports.value().find((r) => r.conversationId === review.conversationId)?.staff.name ?? review.staff.name;
+  }
+
   setResolution(reportId: string, value: string) {
     this.resolutions.update((r) => ({ ...r, [reportId]: value }));
   }
@@ -235,11 +268,11 @@ export default class DirectReports {
     this.resolving.set(report.id);
     try {
       await this.#api.resolveDirectReport(report.id, resolution);
-      this.#toast.showSuccess('Reporte resuelto');
+      this.#toast.showSuccess(this.t('reports.resolvedToast'));
       this.reports.reload();
       this.review.reload();
     } catch (e) {
-      this.#toast.showError(errorMessage(e));
+      this.#toast.showError(actionErrorText(e, this.#i18n));
     } finally {
       this.resolving.set(null);
     }

@@ -111,6 +111,7 @@ export const channelsEn: typeof channelsEs = {
     loading: 'Loading what’s waiting',
     toAnswer: 'Waiting for your reply',
     viewAll: 'View all ({{ total }})',
+    viewAllOne: 'View',
     unconfirmed: 'Awaiting confirmation',
     reminder: 'Anyone who doesn’t confirm gets an email reminder after 24 hours.',
   },

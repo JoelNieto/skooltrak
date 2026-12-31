@@ -45,7 +45,7 @@ import { CHANNELS_TEXTS } from './i18n/channels.texts';
                 [mine]="r.author?.id === me()"
               />
             } @empty {
-              <p class="text-sm text-ink-muted">Sin respuestas todavía.</p>
+              <p class="text-sm text-ink-muted">{{ t('replies.none') }}</p>
             }
           </div>
           @if (canReply() && (visibility() === 'PUBLIC' || !manager() || thread.member)) {
@@ -67,7 +67,7 @@ import { CHANNELS_TEXTS } from './i18n/channels.texts';
         </div>
       } @empty {
         @if (!canReply()) {
-          <p class="text-sm text-ink-muted">Sin respuestas todavía.</p>
+          <p class="text-sm text-ink-muted">{{ t('replies.none') }}</p>
         }
       }
       @if (showStarter()) {

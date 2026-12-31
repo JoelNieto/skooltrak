@@ -27,21 +27,19 @@ import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { shownError, ShownError } from '../core/api-error-message';
 import { I18n } from '../core/i18n/i18n';
-import { errorMessage } from './channel-form';
+import { loadErrorText } from '../core/load-error-text';
+import { actionError, actionErrorText, isRefusal } from './action-error';
 import { injectAssignmentMentions } from './assignment-mention-source';
 import { CommunicationApi } from './communication-api';
+import { INBOX_TEXTS, InboxT } from './i18n/inbox.texts';
 
 const API = '/api/v1/communication/inbox';
 const REFRESH_MS = 15_000;
 
 /** COM-004 FR .9: the list filters. The first three show open conversations; *Resueltas* the rest. */
-const FILTERS: { key: InboxFilterKey; label: string }[] = [
-  { key: 'ALL', label: 'Todas' },
-  { key: 'UNASSIGNED', label: 'Sin asignar' },
-  { key: 'MINE', label: 'Asignadas a mí' },
-  { key: 'RESOLVED', label: 'Resueltas' },
-];
+const FILTERS: InboxFilterKey[] = ['ALL', 'UNASSIGNED', 'MINE', 'RESOLVED'];
 
 /** A message or an assignment change, in the order they happened. */
 type TimelineItem =
@@ -49,20 +47,26 @@ type TimelineItem =
   | { kind: 'event'; at: string; event: InboxEvent };
 
 /** COM-004 FR .10, .12: how staff read an assignment or status change in the conversation. */
-export function eventText(e: InboxEvent, parentId?: string): string {
+export function eventText(e: InboxEvent, t: InboxT, parentId?: string): string {
   const actor = e.actor?.name;
-  const assignee = e.assignee?.name ?? 'alguien';
-  if (e.type === 'RESOLVED') return `${actor ?? 'Alguien'} marcó la conversación como resuelta`;
-  if (e.type === 'REOPENED') {
-    return e.actor && e.actor.id === parentId
-      ? `${e.actor.name} escribió de nuevo y la conversación se reabrió`
-      : `${actor ?? 'Alguien'} reabrió la conversación`;
+  const assignee = e.assignee?.name;
+  switch (e.type) {
+    case 'RESOLVED':
+      return actor ? t('event.resolved', { actor }) : t('event.resolvedUnknown');
+    case 'REOPENED':
+      if (e.actor && e.actor.id === parentId) return t('event.reopenedByParent', { actor: e.actor.name });
+      return actor ? t('event.reopened', { actor }) : t('event.reopenedUnknown');
+    case 'UNASSIGNED':
+      return assignee ? t('event.unassigned', { assignee }) : t('event.unassignedUnknown');
+    case 'CATEGORY_CHANGED': {
+      const category = e.category?.name ?? '—';
+      return actor ? t('event.categoryChanged', { actor, category }) : t('event.categoryChangedUnknown', { category });
+    }
+    default:
+      if (!actor) return assignee ? t('event.autoAssigned', { assignee }) : t('event.autoAssignedUnknown');
+      if (e.actor?.id === e.assignee?.id) return t('event.took', { actor });
+      return assignee ? t('event.assigned', { actor, assignee }) : t('event.assignedUnknown', { actor });
   }
-  if (e.type === 'UNASSIGNED') return `${assignee} dejó de atender la bandeja; la conversación quedó sin asignar`;
-  if (e.type === 'CATEGORY_CHANGED') return `${actor ?? 'Alguien'} cambió la categoría a ${e.category?.name ?? '—'}`;
-  if (!actor) return `Asignada automáticamente por categoría a ${assignee}`;
-  if (e.actor?.id === e.assignee?.id) return `${actor} tomó la conversación`;
-  return `${actor} asignó la conversación a ${assignee}`;
 }
 
 /**
@@ -93,62 +97,73 @@ export function eventText(e: InboxEvent, parentId?: string): string {
   ],
   template: `
     <lib-page-header
-      [breadcrumbs]="[{ label: 'Inicio', link: '/' }, { label: 'Bandeja de la escuela' }]"
-      title="Bandeja de la escuela"
-      subtitle="Preguntas generales de los acudientes. Ellos ven tus respuestas como «Personal de la escuela»."
+      [breadcrumbs]="[{ label: t('home'), link: '/' }, { label: t('title') }]"
+      [title]="t('title')"
+      [subtitle]="t('subtitle')"
     />
 
     <div class="flex flex-col md:flex-row gap-4 md:h-[calc(100vh-12rem)]">
       <aside
         class="md:w-96 shrink-0 border border-line rounded-lg flex flex-col bg-surface-1 min-h-0"
-        aria-label="Conversaciones de la bandeja"
+        [attr.aria-label]="t('list.label')"
       >
         <div class="p-2 grid gap-2 border-b border-line">
-          <div class="flex flex-wrap gap-1" role="group" aria-label="Filtro">
-            @for (f of filters; track f.key) {
+          <div class="flex flex-wrap gap-1" role="group" [attr.aria-label]="t('list.filterLabel')">
+            @for (f of filters; track f) {
               <button
                 uiButton
                 size="sm"
                 type="button"
-                [variant]="filter() === f.key ? 'primary' : 'ghost'"
-                [attr.aria-pressed]="filter() === f.key"
-                (click)="filter.set(f.key)"
+                [variant]="filter() === f ? 'primary' : 'ghost'"
+                [attr.aria-pressed]="filter() === f"
+                (click)="filter.set(f)"
               >
-                {{ f.label }}
+                {{ filterLabel(f) }}
               </button>
             }
           </div>
           <input
             uiInput
             type="search"
-            aria-label="Buscar por acudiente, estudiante o asunto"
-            placeholder="Buscar por acudiente, estudiante o asunto…"
+            [attr.aria-label]="t('list.searchLabel')"
+            [placeholder]="t('list.searchPlaceholder')"
             [ngModel]="query()"
             (ngModelChange)="query.set($event)"
           />
-          @if ((schools.value() ?? []).length > 1) {
-            <select uiSelect aria-label="Escuela" [ngModel]="schoolId()" (ngModelChange)="schoolId.set($event)">
-              <option value="">Todas las escuelas</option>
-              @for (s of schools.value() ?? []; track s.id) {
+          @if (schoolList().length > 1) {
+            <select uiSelect [attr.aria-label]="t('list.school')" [ngModel]="schoolId()" (ngModelChange)="schoolId.set($event)">
+              <option value="">{{ t('list.allSchools') }}</option>
+              @for (s of schoolList(); track s.id) {
                 <option [value]="s.id">{{ s.name }}</option>
               }
             </select>
           }
           <!-- COM-004 FR .9: categories belong to a school, so the filter needs one. -->
           @if (filterSchoolId()) {
-            <select uiSelect aria-label="Categoría" [ngModel]="categoryId()" (ngModelChange)="categoryId.set($event)">
-              <option value="">Todas las categorías</option>
-              @for (k of filterCategories.value() ?? []; track k.id) {
-                <option [value]="k.id">{{ k.name }}{{ k.active ? '' : ' (inactiva)' }}</option>
+            <select uiSelect [attr.aria-label]="t('list.category')" [ngModel]="categoryId()" (ngModelChange)="categoryId.set($event)">
+              <option value="">{{ t('list.allCategories') }}</option>
+              @for (k of filterCategoryList(); track k.id) {
+                <option [value]="k.id">{{ k.active ? k.name : t('list.inactive', { name: k.name }) }}</option>
               }
             </select>
           }
         </div>
         @if (list.isLoading() && !list.hasValue()) {
           <div class="flex justify-center py-8"><span uiSpinner></span></div>
+        } @else if (list.error()) {
+          <div class="p-2">
+            <lib-empty-state
+              [title]="t('list.loadError')"
+              [description]="listErrorLine()"
+              icon="circle-alert"
+              color="warning"
+              [actionLabel]="t('retry')"
+              (action)="list.reload()"
+            />
+          </div>
         } @else {
           <ul class="flex-1 overflow-y-auto p-2 grid content-start gap-1">
-            @for (c of list.value() ?? []; track c.id) {
+            @for (c of rows(); track c.id) {
               <li>
                 <a
                   [routerLink]="['/communication/inbox', c.id]"
@@ -170,30 +185,30 @@ export function eventText(e: InboxEvent, parentId?: string): string {
                     <span class="block text-xs text-ink-muted truncate">{{ c.lastMessagePreview }}</span>
                     <span class="flex items-center gap-1 text-xs text-ink-muted mt-1">
                       @if (c.status === 'RESOLVED') {
-                        <span uiBadge tone="success" size="sm">Resuelta</span>
+                        <span uiBadge tone="success" size="sm">{{ t('thread.resolved') }}</span>
                       }
                       @if (c.assignee) {
                         <ui-icon name="user" /> {{ c.assignee.name }}
                       } @else {
-                        <span uiBadge tone="warning" size="sm">Sin asignar</span>
+                        <span uiBadge tone="warning" size="sm">{{ t('thread.unassigned') }}</span>
                       }
                     </span>
                   </span>
                   <span class="flex flex-col items-end gap-1 shrink-0">
                     <span class="text-[11px] text-ink-muted">{{ c.lastMessageAt | appDate: 'dateTime' }}</span>
                     @if (c.unread > 0) {
-                      <span uiBadge tone="new" size="sm" [attr.aria-label]="c.unread + ' sin leer'">{{
+                      <span uiBadge tone="new" size="sm" [attr.aria-label]="t('list.unread', { count: c.unread })">{{
                         c.unread
                       }}</span>
                     }
                     @if (c.awaitingAnswer) {
-                      <span uiBadge tone="warning" size="sm">Por responder</span>
+                      <span uiBadge tone="warning" size="sm">{{ t('list.toAnswer') }}</span>
                     }
                   </span>
                 </a>
               </li>
             } @empty {
-              <li class="text-center text-sm text-ink-muted py-6">No hay mensajes en la bandeja.</li>
+              <li class="text-center text-sm text-ink-muted py-6">{{ t('list.none') }}</li>
             }
           </ul>
         }
@@ -205,16 +220,23 @@ export function eventText(e: InboxEvent, parentId?: string): string {
             <div class="flex justify-center py-12"><span uiSpinner></span></div>
           } @else if (conversation.error()) {
             <div class="p-4">
-              <lib-empty-state title="Conversación no disponible" icon="circle-alert" color="warning" />
+              <lib-empty-state
+                [title]="refused() ? t('thread.unavailable') : t('thread.loadError')"
+                [description]="refused() ? undefined : loadErrorLine()"
+                icon="circle-alert"
+                color="warning"
+                [actionLabel]="t('retry')"
+                (action)="conversation.reload()"
+              />
             </div>
-          } @else if (conversation.value(); as c) {
+          } @else if (current(); as c) {
             <header class="p-3 border-b border-line grid gap-2">
               <div>
                 <h2 class="font-semibold text-ink-strong">{{ c.subject }}</h2>
                 <p class="text-sm text-ink-muted">
                   {{ c.parent.name }}
                   @if (c.student) {
-                    · Sobre {{ c.student.name }}
+                    · {{ t('thread.about', { name: c.student.name }) }}
                   }
                   · {{ c.school.name }}
                 </p>
@@ -222,17 +244,17 @@ export function eventText(e: InboxEvent, parentId?: string): string {
               <!-- COM-004 FR .12: the category, and moving it while open. -->
               <div class="flex flex-wrap items-center gap-2" data-testid="inbox-category">
                 <span class="text-sm text-ink-muted flex items-center gap-1">
-                  <ui-icon name="tag" /> {{ c.category?.name ?? 'Sin categoría' }}
+                  <ui-icon name="tag" /> {{ c.category?.name ?? t('thread.noCategory') }}
                 </span>
                 @if (c.canChangeCategory && moveOptions().length) {
                   <select
                     uiSelect
-                    aria-label="Cambiar categoría"
+                    [attr.aria-label]="t('thread.changeCategory')"
                     [ngModel]="''"
                     (ngModelChange)="changeCategory($event)"
                     [disabled]="assigning()"
                   >
-                    <option value="" disabled>Cambiar categoría…</option>
+                    <option value="" disabled>{{ t('thread.changeCategoryOption') }}</option>
                     @for (k of moveOptions(); track k.id) {
                       <option [value]="k.id">{{ k.name }}</option>
                     }
@@ -242,25 +264,25 @@ export function eventText(e: InboxEvent, parentId?: string): string {
               <!-- COM-004 FR .10: who follows it up. -->
               <div class="flex flex-wrap items-center gap-2" data-testid="inbox-assignment">
                 @if (c.assignee) {
-                  <span class="text-sm text-ink-strong">Asignada a {{ c.assignee.name }}</span>
+                  <span class="text-sm text-ink-strong">{{ t('thread.assignedTo', { name: c.assignee.name }) }}</span>
                 } @else {
-                  <span uiBadge tone="warning" size="sm">Sin asignar</span>
+                  <span uiBadge tone="warning" size="sm">{{ t('thread.unassigned') }}</span>
                 }
                 @if (c.canTake) {
                   <button uiButton variant="primary" size="sm" type="button" [disabled]="assigning()" (click)="take()">
-                    <ui-icon name="user-plus" /> Tomar
+                    <ui-icon name="user-plus" /> {{ t('thread.take') }}
                   </button>
                 }
                 @if (c.canReassign && reassignOptions().length) {
-                  <form class="flex items-center gap-1" (submit)="reassign($event)" aria-label="Reasignar">
+                  <form class="flex items-center gap-1" (submit)="reassign($event)" [attr.aria-label]="t('thread.reassignForm')">
                     <select
                       uiSelect
                       name="assignee"
-                      aria-label="Reasignar a"
+                      [attr.aria-label]="t('thread.reassignTo')"
                       [ngModel]="reassignTo()"
                       (ngModelChange)="reassignTo.set($event)"
                     >
-                      <option value="" disabled>Reasignar a…</option>
+                      <option value="" disabled>{{ t('thread.reassignOption') }}</option>
                       @for (h of reassignOptions(); track h.userId) {
                         <option [value]="h.userId">{{ h.name }}</option>
                       }
@@ -272,7 +294,7 @@ export function eventText(e: InboxEvent, parentId?: string): string {
                       type="submit"
                       [disabled]="!reassignTo() || assigning()"
                     >
-                      Reasignar
+                      {{ t('thread.reassign') }}
                     </button>
                   </form>
                 }
@@ -286,7 +308,7 @@ export function eventText(e: InboxEvent, parentId?: string): string {
                     [disabled]="assigning()"
                     (click)="resolve()"
                   >
-                    <ui-icon name="circle-check" /> Marcar como resuelta
+                    <ui-icon name="circle-check" /> {{ t('thread.resolve') }}
                   </button>
                 }
               </div>
@@ -298,7 +320,7 @@ export function eventText(e: InboxEvent, parentId?: string): string {
                   data-testid="inbox-resolved"
                 >
                   <span>
-                    Resuelta{{ c.resolvedBy ? ' por ' + c.resolvedBy.name : '' }}
+                    {{ c.resolvedBy ? t('thread.resolvedBy', { name: c.resolvedBy.name }) : t('thread.resolved') }}
                     @if (c.resolvedAt) {
                       · {{ c.resolvedAt | appDate: 'dateTime' }}
                     }
@@ -312,7 +334,7 @@ export function eventText(e: InboxEvent, parentId?: string): string {
                       [disabled]="assigning()"
                       (click)="reopen()"
                     >
-                      <ui-icon name="undo-2" /> Reabrir
+                      <ui-icon name="undo-2" /> {{ t('thread.reopen') }}
                     </button>
                   }
                 </div>
@@ -330,18 +352,18 @@ export function eventText(e: InboxEvent, parentId?: string): string {
                   />
                 } @else {
                   <p class="text-center text-xs text-ink-muted py-1" data-testid="inbox-event">
-                    {{ eventText(item.event, c.parent.id) }} · {{ item.event.createdAt | appDate: 'dateTime' }}
+                    {{ lineOf(item.event, c.parent.id) }} · {{ item.event.createdAt | appDate: 'dateTime' }}
                   </p>
                 }
               }
             </lib-thread-scroll-pane>
             <p class="px-3 pt-2 text-xs text-ink-muted flex items-center gap-1">
-              <ui-icon name="eye-off" /> El acudiente verá tu respuesta como «Personal de la escuela».
+              <ui-icon name="eye-off" /> {{ t('thread.replyNote') }}
             </p>
             <lib-composer
               size="reply"
               class="block"
-              [label]="t('ui.composer.placeholder')"
+              [label]="ui('ui.composer.placeholder')"
               [maxLength]="5000"
               [mentions]="mentions()"
               [busy]="sending()"
@@ -353,8 +375,8 @@ export function eventText(e: InboxEvent, parentId?: string): string {
         } @else {
           <div class="p-4">
             <lib-empty-state
-              title="Elige una conversación"
-              description="Aquí llegan las preguntas generales de los acudientes."
+              [title]="t('thread.choose')"
+              [description]="t('thread.chooseHint')"
               icon="inbox"
             />
           </div>
@@ -364,7 +386,10 @@ export function eventText(e: InboxEvent, parentId?: string): string {
   `,
 })
 export default class Inbox {
-  protected readonly t = inject(I18n).t;
+  readonly #i18n = inject(I18n);
+  protected readonly t = this.#i18n.area(INBOX_TEXTS);
+  protected readonly ui = this.#i18n.t;
+  protected readonly filterLabel = (f: InboxFilterKey) => this.t(`filter.${f}`);
   #api = inject(CommunicationApi);
   #toast = inject(Toast);
 
@@ -372,7 +397,7 @@ export default class Inbox {
   readonly id = input<string>();
 
   readonly filters = FILTERS;
-  readonly eventText = eventText;
+  protected readonly lineOf = (e: InboxEvent, parentId: string) => eventText(e, this.t, parentId);
   readonly filter = signal<InboxFilterKey>('ALL');
   readonly query = signal('');
   readonly schoolId = signal('');
@@ -380,7 +405,11 @@ export default class Inbox {
   readonly sending = signal(false);
   /** The reply box: cleared only after the server saved; a failure keeps the draft and shows here. */
   readonly replyDraft = signal('');
-  readonly sendError = signal<string | null>(null);
+  readonly #sendFailure = signal<ShownError | null>(null);
+  readonly sendError = computed(() => {
+    const failure = this.#sendFailure();
+    return failure ? shownError(failure, this.#i18n) : null;
+  });
   readonly assigning = signal(false);
   readonly reassignTo = signal('');
 
@@ -401,10 +430,26 @@ export default class Inbox {
     const id = this.id();
     return id ? `${API}/${id}` : undefined;
   });
-  /** FR .10: the school's handlers, to reassign to. */
+  /** `value()` throws once a load has failed, so everything reads through `hasValue()`. */
+  protected readonly schoolList = computed(() => (this.schools.hasValue() ? this.schools.value() : []));
+  protected readonly rows = computed(() => (this.list.hasValue() ? this.list.value() : []));
+  protected readonly filterCategoryList = computed(() => (this.filterCategories.hasValue() ? this.filterCategories.value() : []));
+  protected readonly current = computed(() => (this.conversation.hasValue() ? this.conversation.value() : undefined));
+  /** Refused or not there: said without telling which. Anything else is a load that failed. */
+  protected readonly refused = computed(() => isRefusal(this.conversation.error()));
+  protected readonly loadErrorLine = loadErrorText(
+    () => this.conversation.error(),
+    this.#i18n.language,
+    () => this.t('checkConnection'),
+  );
+  protected readonly listErrorLine = loadErrorText(
+    () => this.list.error(),
+    this.#i18n.language,
+    () => this.t('checkConnection'),
+  );
   /** COM-004 FR .9: the chosen school, or the only one the caller handles. */
   readonly filterSchoolId = computed(() => {
-    const schools = this.schools.value() ?? [];
+    const schools = this.schoolList();
     return this.schoolId() || (schools.length === 1 ? schools[0].id : '');
   });
   readonly filterCategories = httpResource<InboxCategoryOption[]>(
@@ -417,30 +462,31 @@ export default class Inbox {
   /** FR .12: the conversation's school's other active categories. */
   readonly conversationCategories = httpResource<InboxCategoryOption[]>(
     () => {
-      const c = this.conversation.value();
+      const c = this.current();
       return c?.canChangeCategory ? { url: `${API}/categories`, params: { schoolId: c.school.id } } : undefined;
     },
     { defaultValue: [] },
   );
   readonly moveOptions = computed(() => {
-    const current = this.conversation.value()?.category?.id;
-    return (this.conversationCategories.value() ?? []).filter((k) => k.active && k.id !== current);
+    const current = this.current()?.category?.id;
+    return (this.conversationCategories.hasValue() ? this.conversationCategories.value() : []).filter((k) => k.active && k.id !== current);
   });
 
+  /** FR .10: the school's handlers, to reassign to. */
   readonly assignees = httpResource<InboxHandler[]>(
     () => {
-      const c = this.conversation.value();
+      const c = this.current();
       return c?.canReassign ? { url: `${API}/handlers`, params: { schoolId: c.school.id } } : undefined;
     },
     { defaultValue: [] },
   );
   readonly reassignOptions = computed(() => {
-    const current = this.conversation.value()?.assignee?.id;
-    return (this.assignees.value() ?? []).filter((h) => h.userId !== current);
+    const current = this.current()?.assignee?.id;
+    return (this.assignees.hasValue() ? this.assignees.value() : []).filter((h) => h.userId !== current);
   });
 
   readonly timeline = computed<TimelineItem[]>(() => {
-    const c = this.conversation.value();
+    const c = this.current();
     if (!c) return [];
     const items: TimelineItem[] = [
       ...c.messages.map((message) => ({ kind: 'message' as const, at: message.createdAt, message })),
@@ -451,12 +497,12 @@ export default class Inbox {
 
   /** ACA-003 FR .8, BR .11: `#` suggestions, ranked by the conversation's school and child. */
   protected readonly mentions = injectAssignmentMentions(() => {
-    const c = this.conversation.value();
+    const c = this.current();
     return { schoolId: c?.school.id, studentId: c?.student?.id };
   });
 
   readonly lastIsStaff = computed(() => {
-    const messages = this.conversation.value()?.messages ?? [];
+    const messages = this.current()?.messages ?? [];
     return !!messages.length && !messages[messages.length - 1].fromParent;
   });
 
@@ -480,7 +526,7 @@ export default class Inbox {
 
   /** FR .10: the caller takes the conversation. */
   take() {
-    return this.#assign(undefined, 'Conversación tomada');
+    return this.#assign(undefined, 'toast.taken');
   }
 
   /** FR .10: the assignee or an admin hands it to another handler. */
@@ -488,40 +534,40 @@ export default class Inbox {
     event.preventDefault();
     const to = this.reassignTo();
     if (!to) return;
-    return this.#assign(to, 'Conversación reasignada');
+    return this.#assign(to, 'toast.reassigned');
   }
 
-  /** FR .12: the assignee or an admin marks it resolved. */
   /** FR .12: any handler moves the open conversation to another category. */
   changeCategory(categoryId: string) {
     if (!categoryId) return;
-    return this.#change((id) => this.#api.changeInboxCategory(id, categoryId), 'Categoría cambiada');
+    return this.#change((id) => this.#api.changeInboxCategory(id, categoryId), 'toast.categoryChanged');
   }
 
+  /** FR .12: the assignee or an admin marks it resolved. */
   resolve() {
-    return this.#change((id) => this.#api.resolveInbox(id), 'Conversación resuelta');
+    return this.#change((id) => this.#api.resolveInbox(id), 'toast.resolved');
   }
 
   /** FR .12: any handler reopens it. */
   reopen() {
-    return this.#change((id) => this.#api.reopenInbox(id), 'Conversación reabierta');
+    return this.#change((id) => this.#api.reopenInbox(id), 'toast.reopened');
   }
 
-  #assign(assigneeUserId: string | undefined, success: string) {
+  #assign(assigneeUserId: string | undefined, success: Parameters<InboxT>[0]) {
     return this.#change((id) => this.#api.assignInbox(id, assigneeUserId), success);
   }
 
-  async #change(action: (id: string) => Promise<unknown>, success: string) {
+  async #change(action: (id: string) => Promise<unknown>, success: Parameters<InboxT>[0]) {
     const id = this.id();
     if (!id) return;
     this.assigning.set(true);
     try {
       await action(id);
-      this.#toast.showSuccess(success);
+      this.#toast.showSuccess(this.t(success));
       this.reassignTo.set('');
     } catch (e) {
       // 409: someone else took it first; the reload below shows who.
-      this.#toast.showError(errorMessage(e));
+      this.#toast.showError(actionErrorText(e, this.#i18n));
     } finally {
       this.assigning.set(false);
       this.conversation.reload();
@@ -533,14 +579,15 @@ export default class Inbox {
     const id = this.id();
     if (!id) return;
     this.sending.set(true);
-    this.sendError.set(null);
+    this.#sendFailure.set(null);
+    const language = this.#i18n.language();
     try {
       await this.#api.sendInbox(id, body);
       this.replyDraft.set('');
       this.conversation.reload();
       this.list.reload();
     } catch (e) {
-      this.sendError.set(errorMessage(e));
+      this.#sendFailure.set(actionError(e, language));
     } finally {
       this.sending.set(false);
     }

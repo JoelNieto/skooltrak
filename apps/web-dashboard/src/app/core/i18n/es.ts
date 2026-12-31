@@ -421,6 +421,9 @@ export const es = {
       editChannel: 'Editar canal',
       members: 'Miembros',
       channel: 'Canal',
+      direct: 'Mensajes directos',
+      inbox: 'Bandeja de la escuela',
+      directReports: 'Conversaciones reportadas',
     },
     somethingWrong: 'Algo salió mal. Inténtalo de nuevo.',
     mentions: {

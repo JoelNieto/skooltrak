@@ -570,6 +570,9 @@ export const en: Translation = {
       editChannel: 'Edit channel',
       members: 'Members',
       channel: 'Channel',
+      direct: 'Direct messages',
+      inbox: 'School inbox',
+      directReports: 'Reported conversations',
     },
     somethingWrong: 'Something went wrong. Please try again.',
     mentions: {

@@ -1,5 +1,6 @@
 import { StatusTone } from '#/ui';
 import { isoDayIn } from '../core/formatting';
+import { financeEs } from './i18n/finance.es';
 
 /** Responses of `/api/v1/finance/*` (dashboard-backend finance/entities/finance.entity.ts). */
 
@@ -62,7 +63,10 @@ export interface ChargeGroup {
   charges: FinanceCharge[];
 }
 
-export function groupCharges(account: FinanceAccountDetail, options: { hideCancelled?: boolean } = {}): ChargeGroup[] {
+export function groupCharges(
+  account: FinanceAccountDetail,
+  options: { hideCancelled?: boolean; otherTitle?: string } = {},
+): ChargeGroup[] {
   const charges = options.hideCancelled ? account.charges.filter((c) => c.status !== 'CANCELLED') : account.charges;
   const groups: ChargeGroup[] = account.students.map((s) => ({
     key: s.id,
@@ -72,17 +76,9 @@ export function groupCharges(account: FinanceAccountDetail, options: { hideCance
   // Charges of a student who has since left the account, and account-level ones (store orders).
   const known = new Set(account.students.map((s) => s.id));
   const store = charges.filter((c) => !c.studentId || !known.has(c.studentId));
-  if (store.length) groups.push({ key: 'account', title: 'Tienda y otros', charges: store });
+  if (store.length) groups.push({ key: 'account', title: options.otherTitle ?? financeEs.otherCharges, charges: store });
   return groups.filter((g) => g.charges.length > 0);
 }
-
-const STATUS_LABEL: Record<ChargeStatus, string> = {
-  PENDING: 'Pendiente',
-  PARTIAL: 'Pagado en parte',
-  OVERDUE: 'Vencido',
-  PAID: 'Pagado',
-  CANCELLED: 'Cancelado',
-};
 
 const STATUS_TONE: Record<ChargeStatus, StatusTone> = {
   PENDING: 'neutral',
@@ -92,8 +88,9 @@ const STATUS_TONE: Record<ChargeStatus, StatusTone> = {
   CANCELLED: 'neutral',
 };
 
+/** In Spanish, for the staff screens; a translated screen reads `status.<status>` of the finance texts. */
 export function statusLabel(status: ChargeStatus): string {
-  return STATUS_LABEL[status];
+  return financeEs.status[status];
 }
 
 export function statusTone(status: ChargeStatus): StatusTone {
@@ -216,12 +213,8 @@ export interface PaymentReceipt extends FinancePayment {
   refundRef: string | null;
 }
 
-export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
-  CARD: 'Tarjeta',
-  BANK_TRANSFER: 'Transferencia / ACH',
-  YAPPY: 'Yappy',
-  CREDIT: 'Saldo a favor',
-};
+/** In Spanish, for the staff screens; a translated screen reads `method.<method>`. */
+export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = financeEs.method;
 
 /**
  * Suggested allocation of a payment (FR-FIN-001.14): open charges, oldest due first, each up to

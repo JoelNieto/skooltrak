@@ -563,6 +563,10 @@ export const en: Translation = {
     markReadFailed: 'Couldn’t mark the notification as read',
     markAllReadFailed: 'Couldn’t mark the notifications as read',
   },
+  financeTitles: {
+    pay: 'Pay',
+    receipt: 'Receipt',
+  },
   communication: {
     titles: {
       channels: 'Channels',

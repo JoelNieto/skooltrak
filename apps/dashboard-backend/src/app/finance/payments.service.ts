@@ -1,4 +1,5 @@
-import { AuthUserContext } from '@/auth';
+import { AuthUserContext, Language } from '@/auth';
+import { apiError, errorText, requestLanguage } from '@/auth/errors';
 import { PaymentMethod, PaymentStatus, Prisma } from '@generated/prisma';
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { CLOCK, Clock, schoolLocalTime } from '../home/home-time';
@@ -7,7 +8,8 @@ import { PrismaService } from '../prisma.service';
 import { accountNumber, cents, fromCents, outstandingCents } from './charge-status';
 import { RegisterPaymentInput } from './dto/payments.input';
 import { FinancePaymentList, FinancePaymentSummary, PaymentReceipt } from './entities/payments.entity';
-import { ACCOUNT_DENIED, FINANCE_DENIED, isFinanceStaff } from './finance-access';
+import { familyName } from './family-name';
+import { isFinanceStaff } from './finance-access';
 import { AllocationError, planAllocation, receiptNumber } from './payment-allocation';
 import { PAYMENT_PROVIDER, PaymentProvider } from './payment-provider';
 import { syncStoreOrderPayment } from './store-charges';
@@ -16,10 +18,10 @@ export const REFERENCE_TAKEN = 'Referencia ya registrada';
 export const REFERENCE_REQUIRED = 'La referencia es obligatoria';
 export const RECEIVED_AT_FUTURE = 'La fecha de recepción no puede ser futura';
 export const RECEIVED_AT_INVALID = 'La fecha de recepción no es válida';
-export const VOID_REASON_REQUIRED = 'Indica el motivo de la anulación';
-export const PAYMENT_ALREADY_VOIDED = 'El pago ya está anulado';
-export const PAYMENT_NOT_COMPLETED = 'Solo se anulan pagos completados';
-export const PAYMENT_CREDIT_USED = 'El saldo a favor de este pago ya fue usado';
+export const VOID_REASON_REQUIRED = errorText('finance.voidReasonRequired');
+export const PAYMENT_ALREADY_VOIDED = errorText('finance.paymentAlreadyVoided');
+export const PAYMENT_NOT_COMPLETED = errorText('finance.paymentNotCompleted');
+export const PAYMENT_CREDIT_USED = errorText('finance.paymentCreditUsed');
 
 const PAGE_SIZE = 25;
 
@@ -57,13 +59,13 @@ const SUMMARY_SELECT = {
 
 type SummaryRow = Prisma.PaymentGetPayload<{ select: typeof SUMMARY_SELECT }>;
 
-/** "Familia González Ríos" from the account's first student, like the accounts list. */
-export function familyName(account: AccountNameRow): string {
+/** The account's family name, from its first student like the accounts list. */
+function accountName(account: AccountNameRow, language: Language): string {
   const first = account.students[0]?.student;
-  return first ? `Familia ${[first.fatherName, first.motherName].filter(Boolean).join(' ')}` : accountNumber(account.number);
+  return first ? familyName(first, language) : accountNumber(account.number);
 }
 
-function toSummary(row: SummaryRow): FinancePaymentSummary {
+function toSummary(row: SummaryRow, language: Language): FinancePaymentSummary {
   return {
     id: row.id,
     receiptNumber: row.receiptNumber == null ? null : receiptNumber(row.receiptNumber),
@@ -73,7 +75,7 @@ function toSummary(row: SummaryRow): FinancePaymentSummary {
     receivedAt: row.receivedAt.toISOString().slice(0, 10),
     reference: row.reference,
     creditAmount: fromCents(row.creditEntries.reduce((sum, c) => sum + cents(c.amount), 0)),
-    account: { id: row.account.id, number: accountNumber(row.account.number), name: familyName(row.account) },
+    account: { id: row.account.id, number: accountNumber(row.account.number), name: accountName(row.account, language) },
   };
 }
 
@@ -94,17 +96,22 @@ export class PaymentsService {
   /** The account's school, for the controller's access check (404 when it doesn't exist). */
   async accountSchool(accountId: string): Promise<string> {
     const account = await this.prisma.familyAccount.findUnique({ where: { id: accountId }, select: { schoolId: true } });
-    if (!account) throw new NotFoundException('Cuenta no encontrada');
+    if (!account) throw new NotFoundException(apiError('finance.accountNotFound'));
     return account.schoolId;
   }
 
   /** FR-FIN-001.14. The caller must already be a finance manager of the account's school. */
-  async register(user: AuthUserContext | undefined, organizationId: string, input: RegisterPaymentInput): Promise<PaymentReceipt> {
+  async register(
+    user: AuthUserContext | undefined,
+    organizationId: string,
+    input: RegisterPaymentInput,
+    acceptLanguage?: string,
+  ): Promise<PaymentReceipt> {
     const account = await this.prisma.familyAccount.findUnique({
       where: { id: input.accountId },
       select: { id: true, schoolId: true, organizationId: true, school: { select: { timezone: true } } },
     });
-    if (!account || account.organizationId !== organizationId) throw new NotFoundException('Cuenta no encontrada');
+    if (!account || account.organizationId !== organizationId) throw new NotFoundException(apiError('finance.accountNotFound'));
 
     const reference = input.reference.trim();
     if (!reference) throw new BadRequestException(REFERENCE_REQUIRED);
@@ -210,13 +217,13 @@ export class PaymentsService {
       });
       return payment.id;
     });
-    return this.receipt(user, paymentId);
+    return this.receipt(user, paymentId, acceptLanguage);
   }
 
   /** The payment's school, for the controller's access check (404 when it doesn't exist). */
   async paymentSchool(paymentId: string): Promise<string> {
     const payment = await this.prisma.payment.findUnique({ where: { id: paymentId }, select: { schoolId: true } });
-    if (!payment) throw new NotFoundException('Pago no encontrado');
+    if (!payment) throw new NotFoundException(apiError('finance.paymentNotFound'));
     return payment.schoolId;
   }
 
@@ -227,11 +234,17 @@ export class PaymentsService {
    * row, the charges and the account, in the order payments use. The caller must be a finance
    * manager of the payment's school.
    */
-  async voidPayment(user: AuthUserContext | undefined, organizationId: string, paymentId: string, reasonInput: string): Promise<PaymentReceipt> {
+  async voidPayment(
+    user: AuthUserContext | undefined,
+    organizationId: string,
+    paymentId: string,
+    reasonInput: string,
+    acceptLanguage?: string,
+  ): Promise<PaymentReceipt> {
     const reason = (reasonInput ?? '').trim();
-    if (!reason) throw new BadRequestException(VOID_REASON_REQUIRED);
+    if (!reason) throw new BadRequestException(apiError('finance.voidReasonRequired'));
     const found = await this.prisma.payment.findUnique({ where: { id: paymentId }, select: { schoolId: true, organizationId: true } });
-    if (!found || found.organizationId !== organizationId) throw new NotFoundException('Pago no encontrado');
+    if (!found || found.organizationId !== organizationId) throw new NotFoundException(apiError('finance.paymentNotFound'));
     const { schoolId } = found;
 
     await this.prisma.$transaction(async (tx) => {
@@ -252,8 +265,8 @@ export class PaymentsService {
           creditEntries: { select: { amount: true } },
         },
       });
-      if (payment.status === PaymentStatus.VOIDED) throw new ConflictException(PAYMENT_ALREADY_VOIDED);
-      if (payment.status !== PaymentStatus.COMPLETED) throw new BadRequestException(PAYMENT_NOT_COMPLETED);
+      if (payment.status === PaymentStatus.VOIDED) throw new ConflictException(apiError('finance.paymentAlreadyVoided'));
+      if (payment.status !== PaymentStatus.COMPLETED) throw new BadRequestException(apiError('finance.paymentNotCompleted'));
 
       const chargeIds = [...new Set(payment.allocations.map((a) => a.chargeId))];
       if (chargeIds.length) await tx.$queryRaw`SELECT "id" FROM "charges" WHERE "id" IN (${Prisma.join(chargeIds)}) FOR UPDATE`;
@@ -262,7 +275,7 @@ export class PaymentsService {
 
       // Saldo a favor this payment still holds; it must still be on the account (BR-FIN-001.17).
       const credit = payment.creditEntries.reduce((sum, c) => sum + cents(c.amount), 0);
-      if (credit > 0 && cents(account.creditBalance) < credit) throw new ConflictException(PAYMENT_CREDIT_USED);
+      if (credit > 0 && cents(account.creditBalance) < credit) throw new ConflictException(apiError('finance.paymentCreditUsed'));
 
       const now = this.clock.now();
       if (payment.allocations.length) {
@@ -310,11 +323,11 @@ export class PaymentsService {
         },
       });
     });
-    return this.receipt(user, paymentId);
+    return this.receipt(user, paymentId, acceptLanguage);
   }
 
   /** FR-FIN-001.15: finance staff of the payment's organization, or a guardian of its account. */
-  async receipt(user: AuthUserContext | undefined, paymentId: string): Promise<PaymentReceipt> {
+  async receipt(user: AuthUserContext | undefined, paymentId: string, acceptLanguage?: string): Promise<PaymentReceipt> {
     const row = await this.prisma.payment.findUnique({
       where: { id: paymentId },
       select: {
@@ -357,14 +370,14 @@ export class PaymentsService {
         },
       },
     });
-    if (!row) throw new NotFoundException('Pago no encontrado');
+    if (!row) throw new NotFoundException(apiError('finance.paymentNotFound'));
     const guardians = new Map<string, { name: string; userId: string | null }>();
     for (const l of row.account.students)
       for (const p of l.student.parents) guardians.set(p.id, { name: `${p.firstName} ${p.fatherName}`.trim(), userId: p.userId });
     if (isFinanceStaff(user)) {
-      if (user?.organizationId !== row.organizationId) throw new ForbiddenException(FINANCE_DENIED);
+      if (user?.organizationId !== row.organizationId) throw new ForbiddenException(apiError('finance.denied'));
     } else if (!user?.userId || ![...guardians.values()].some((g) => g.userId === user.userId)) {
-      throw new ForbiddenException(ACCOUNT_DENIED);
+      throw new ForbiddenException(apiError('finance.accountDenied'));
     }
 
     const [createdBy, voidedBy] = await Promise.all(
@@ -386,7 +399,7 @@ export class PaymentsService {
         amount: fromCents(cents(a.amount)),
       }));
     return {
-      ...toSummary(row),
+      ...toSummary(row, await this.language(user, acceptLanguage)),
       school: row.school,
       payers: [...guardians.values()].map((g) => g.name),
       note: row.note,
@@ -406,6 +419,8 @@ export class PaymentsService {
   async list(
     schoolId: string,
     filters: ListOrderQuery & { method?: PaymentMethod; from?: string; to?: string; page?: number; take?: number },
+    user?: AuthUserContext,
+    acceptLanguage?: string,
   ): Promise<FinancePaymentList> {
     const day = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(`${d}T00:00:00.000Z`) : undefined);
     const from = day(filters.from);
@@ -432,17 +447,25 @@ export class PaymentsService {
       }),
       this.prisma.payment.count({ where }),
     ]);
-    return { items: rows.map(toSummary), total, page, take, currencyCode: school.currencyCode };
+    const language = await this.language(user, acceptLanguage);
+    return { items: rows.map((row) => toSummary(row, language)), total, page, take, currencyCode: school.currencyCode };
   }
 
+  private language(user: AuthUserContext | undefined, acceptLanguage: string | undefined): Promise<Language> {
+    return requestLanguage({ headers: { 'accept-language': acceptLanguage }, user }, () => this.prisma);
+  }
 }
 
 /** An account's payments, newest first (account detail, Estado de cuenta). */
-export async function accountPayments(prisma: PrismaService, accountId: string): Promise<FinancePaymentSummary[]> {
+export async function accountPayments(
+  prisma: PrismaService,
+  accountId: string,
+  language: Language,
+): Promise<FinancePaymentSummary[]> {
   const rows = await prisma.payment.findMany({
     where: { accountId, status: { in: [PaymentStatus.COMPLETED, PaymentStatus.VOIDED] } },
     select: SUMMARY_SELECT,
     orderBy: [{ receivedAt: 'desc' }, { receiptNumber: 'desc' }],
   });
-  return rows.map(toSummary);
+  return rows.map((row) => toSummary(row, language));
 }

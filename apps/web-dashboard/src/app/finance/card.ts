@@ -5,7 +5,14 @@
 
 export type CardBrand = 'visa' | 'mastercard' | 'amex' | 'other';
 
-export const CARD_BRAND_LABEL: Record<CardBrand, string> = { visa: 'Visa', mastercard: 'Mastercard', amex: 'American Express', other: 'Tarjeta' };
+/** Proper names, the same in every language; an unknown brand is named by the screen. */
+export const CARD_BRAND_LABEL: Record<Exclude<CardBrand, 'other'>, string> = { visa: 'Visa', mastercard: 'Mastercard', amex: 'American Express' };
+
+/** The brand as it is written; `other` is the screen's own word for an unknown one. */
+export function cardBrandName(brand: string, other: string): string {
+  if (brand === 'other') return other;
+  return (CARD_BRAND_LABEL as Record<string, string>)[brand] ?? brand;
+}
 
 /** Digits only. */
 export function cardDigits(value: string): string {
@@ -65,7 +72,7 @@ export function expired(exp: { month: number; year: number }, today: string): bo
 
 /** The test cards shown in "Modo de prueba" (BR-FIN-001.12). */
 export const TEST_CARDS = [
-  { number: '4242 4242 4242 4242', outcome: 'Aprobada' },
-  { number: '4000 0000 0000 0002', outcome: 'Rechazada' },
-  { number: '4000 0000 0000 9995', outcome: 'Fondos insuficientes' },
-];
+  { number: '4242 4242 4242 4242', outcome: 'approved' },
+  { number: '4000 0000 0000 0002', outcome: 'declined' },
+  { number: '4000 0000 0000 9995', outcome: 'insufficientFunds' },
+] as const;

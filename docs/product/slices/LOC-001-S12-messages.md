@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [LOC-001](../frd/LOC-001-interface-language.md) |
 | **Implements** | FR-LOC-001.7, .9 (these screens and the module behind them) · BR-LOC-001.4, .7, .8, .10, .11 |
-| **Status** | In review |
+| **Status** | Done |
 | **Branch** | `claude/keen-mccarthy-thhrud` |
 | **Estimate** | 3 days |
 

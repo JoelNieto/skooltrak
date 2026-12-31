@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [LOC-001](../frd/LOC-001-interface-language.md) |
 | **Implements** | FR-LOC-001.7, .9, .13 (these screens and the API behind them) · BR-LOC-001.7, .8, .10, .11 |
-| **Status** | In review |
+| **Status** | Done |
 | **Estimate** | 4 days |
 
 ## User-visible outcome

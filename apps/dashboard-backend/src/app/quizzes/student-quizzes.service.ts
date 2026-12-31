@@ -1,7 +1,7 @@
 import type { AuthUserContext } from '@/auth';
 import { apiError } from '@/auth/errors';
 import { requireText } from '@/auth/pick-fields';
-import { cleanRichText, QuizQuestionKind } from '@/shared';
+import { cleanRichText, hasWrittenQuestion, QuizQuestionKind } from '@/shared';
 import { Prisma } from '@generated/prisma';
 import {
   BadRequestException,
@@ -21,9 +21,12 @@ import {
   StudentQuizDetail,
   StudentQuizItem,
   StudentQuizList,
+  StudentQuizResult,
+  StudentQuizReviewQuestion,
   StudentQuizStatus,
 } from './entities/student-quiz.entity';
 import { handIn, handInExpired, isOutOfTime, lockAttempt, shareQuiz } from './quiz-attempts.sql';
+import { gradeAttempt, gradePending, settle } from './quiz-grading';
 
 const PAST_LIMIT = 100;
 
@@ -32,16 +35,20 @@ const TRANSACTION = { maxWait: 10_000, timeout: 10_000 };
 
 const IN_ORDER = [{ position: 'asc' as const }, { id: 'asc' as const }];
 
-/** No query here selects whether an option is correct (BR-ACA-004.11). */
-const header = (studentId: string, classGroupId: string | null) =>
+/**
+ * No query here selects whether an option is correct (BR-ACA-004.11); only the review does, once BR .14
+ * allows it.
+ */
+const header = (studentId: string) =>
   ({
     id: true,
     title: true,
     timeLimitMinutes: true,
     course: { select: { id: true, name: true } },
-    questions: { select: { points: true } },
-    // A student with no group matches no schedule.
-    schedules: { where: { classGroupId: classGroupId ?? '' }, select: { opensAt: true, closesAt: true } },
+    showAnswers: true,
+    questions: { select: { points: true, type: true } },
+    // All of them: the right answers wait until the quiz has closed for every group.
+    schedules: { select: { classGroupId: true, opensAt: true, closesAt: true } },
     attempts: {
       where: { studentId },
       orderBy: { number: 'desc' },
@@ -52,7 +59,8 @@ const header = (studentId: string, classGroupId: string | null) =>
         deadlineAt: true,
         submittedAt: true,
         autoSubmitted: true,
-        schedule: { select: { opensAt: true, closesAt: true } },
+        score: true,
+        schedule: { select: { opensAt: true, closesAt: true, resultsPublishedAt: true } },
         _count: { select: { answers: true } },
       },
     },
@@ -69,10 +77,30 @@ interface Me {
 
 const isUniqueViolation = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002';
 
+/**
+ * What a student reads of a handed-in quiz (FR .17, BR .13, .14). The score needs, with written questions,
+ * the group's results published. The right answers need the score, too, and that no group can still
+ * answer: each has closed, the seconds of grace included.
+ */
+function resultOf(
+  { showAnswers, questions, schedules }: Header,
+  attempt: Header['attempts'][number],
+  now: Date,
+): StudentQuizResult {
+  const scored =
+    attempt.score !== null && (!hasWrittenQuestion(questions) || !!attempt.schedule.resultsPublishedAt);
+  const closed = schedules.every((schedule) => isOutOfTime(schedule.closesAt, now));
+  let answers: StudentQuizResult['answers'] = 'NEVER';
+  if (showAnswers) answers = scored && closed ? 'SHOWN' : 'LATER';
+  return scored ? { status: 'SCORED', score: Number(attempt.score), answers } : { status: 'WAITING', answers };
+}
+
 /** The times of an attempt are those of the group it was started in, wherever the student is now. */
-function itemOf({ id, title, timeLimitMinutes, course, questions, schedules, attempts }: Header, now: Date): StudentQuizItem {
+function itemOf(quiz: Header, classGroupId: string | null, now: Date): StudentQuizItem {
+  const { id, title, timeLimitMinutes, course, questions, schedules, attempts } = quiz;
   const [attempt] = attempts;
-  const { opensAt, closesAt } = attempt?.schedule ?? schedules[0];
+  const { opensAt, closesAt } =
+    attempt?.schedule ?? (schedules.find((s) => s.classGroupId === classGroupId) as Header['schedules'][number]);
   let status: StudentQuizStatus;
   if (attempt) status = attempt.submittedAt ? 'HANDED_IN' : 'IN_PROGRESS';
   else if (now < opensAt) status = 'UPCOMING';
@@ -97,6 +125,7 @@ function itemOf({ id, title, timeLimitMinutes, course, questions, schedules, att
         answeredCount: attempt._count.answers,
       },
     }),
+    ...(attempt?.submittedAt && { result: resultOf(quiz, attempt, now) }),
   };
 }
 
@@ -114,12 +143,9 @@ export class StudentQuizzesService {
   async findAll(user: AuthUserContext | undefined): Promise<StudentQuizList> {
     const me = await this.me(user);
     const now = this.clock.now();
-    await handInExpired(this.prisma, now, { studentId: me.id });
-    const quizzes = await this.prisma.quiz.findMany({
-      where: this.mine(me),
-      select: header(me.id, me.classGroupId),
-    });
-    const items = quizzes.map((quiz) => itemOf(quiz, now));
+    await settle(this.prisma, now, { studentId: me.id });
+    const quizzes = await this.prisma.quiz.findMany({ where: this.mine(me), select: header(me.id) });
+    const items = quizzes.map((quiz) => itemOf(quiz, me.classGroupId, now));
     const by = (key: 'opensAt' | 'closesAt', of: StudentQuizStatus[]) =>
       items
         .filter((item) => of.includes(item.status))
@@ -138,7 +164,7 @@ export class StudentQuizzesService {
   async findOne(user: AuthUserContext | undefined, id: string): Promise<StudentQuizDetail> {
     const me = await this.me(user);
     const now = this.clock.now();
-    await handInExpired(this.prisma, now, { studentId: me.id });
+    await settle(this.prisma, now, { studentId: me.id });
     return this.view(me, requireText(id, 'id'), now);
   }
 
@@ -146,7 +172,7 @@ export class StudentQuizzesService {
   async start(user: AuthUserContext | undefined, id: string): Promise<StudentQuizDetail> {
     const me = await this.me(user);
     const quizId = requireText(id, 'id');
-    await handInExpired(this.prisma, this.clock.now(), { studentId: me.id });
+    await settle(this.prisma, this.clock.now(), { studentId: me.id });
     try {
       await this.prisma.$transaction(async (tx) => {
         const [locked] = await shareQuiz(tx, quizId, me.organizationId);
@@ -216,11 +242,12 @@ export class StudentQuizzesService {
       const answeredCount = await tx.quizAnswer.count({ where: { attemptId: id } });
       return { now, savedAt: now, deadlineAt: attempt.deadlineAt, answeredCount };
     }, TRANSACTION);
+    if (result === 'work.quizTimeUp') await gradePending(this.prisma, this.clock.now(), { id });
     if (typeof result === 'string') throw new ConflictException(apiError(result));
     return result;
   }
 
-  /** Hands the attempt in; handing it in again changes nothing. */
+  /** Hands the attempt in and grades it, both or neither; handing it in again changes nothing. */
   async submit(user: AuthUserContext | undefined, attemptId: string): Promise<StudentQuizDetail> {
     const me = await this.me(user);
     const id = requireText(attemptId, 'id');
@@ -230,8 +257,47 @@ export class StudentQuizzesService {
     });
     if (!attempt) throw new NotFoundException(apiError('work.quizNotFound'));
     const now = this.clock.now();
-    await handIn(this.prisma, id, now);
+    await this.prisma.$transaction(async (tx) => {
+      await handIn(tx, id, now);
+      await gradeAttempt(tx, id, now);
+    }, TRANSACTION);
     return this.view(me, attempt.quizId, now);
+  }
+
+  /** The graded quiz with its answer key. Call it only when BR .14 allows (`result.answers`). */
+  private async review(quizId: string, attemptId: string): Promise<StudentQuizReviewQuestion[]> {
+    const [questions, answers] = await Promise.all([
+      this.prisma.quizQuestion.findMany({
+        where: { quizId },
+        orderBy: IN_ORDER,
+        select: {
+          id: true,
+          type: true,
+          question: true,
+          points: true,
+          options: { orderBy: IN_ORDER, select: { id: true, option: true, isCorrect: true } },
+        },
+      }),
+      this.prisma.quizAnswer.findMany({
+        where: { attemptId },
+        select: { questionId: true, text: true, points: true, options: { select: { id: true } } },
+      }),
+    ]);
+    const given = new Map(answers.map((a) => [a.questionId, a]));
+    return questions.map((q) => {
+      const answer = given.get(q.id);
+      const chosen = new Set(answer?.options.map((o) => o.id));
+      return {
+        id: q.id,
+        type: q.type as QuizQuestionKind,
+        text: cleanRichText(q.question),
+        points: Number(q.points ?? 0),
+        earned: Number(answer?.points ?? 0),
+        optionIds: q.options.map((o) => o.id).filter((option) => chosen.has(option)),
+        answerText: answer?.text ?? null,
+        options: q.options.map((o) => ({ id: o.id, text: o.option, isCorrect: o.isCorrect })),
+      };
+    });
   }
 
   private async write(
@@ -295,17 +361,20 @@ export class StudentQuizzesService {
   private async view(me: Me, id: string, now: Date): Promise<StudentQuizDetail> {
     const quiz = await this.prisma.quiz.findFirst({
       where: { id, ...this.mine(me) },
-      select: { ...header(me.id, me.classGroupId), details: true, oneAtATime: true },
+      select: { ...header(me.id), details: true, oneAtATime: true },
     });
     if (!quiz) throw new NotFoundException(apiError('work.quizNotFound'));
     const { details, oneAtATime, ...rest } = quiz;
-    const item = itemOf(rest, now);
+    const item = itemOf(rest, me.classGroupId, now);
     const detail: StudentQuizDetail = {
       now,
       timezone: this.timezone(me, now),
       ...item,
       ...(item.status !== 'UPCOMING' && { details: cleanRichText(details) }),
     };
+    if (item.result?.answers === 'SHOWN' && item.attempt) {
+      return { ...detail, review: await this.review(id, item.attempt.id) };
+    }
     if (item.status !== 'IN_PROGRESS' || !item.attempt) return detail;
 
     const [questions, answers] = await Promise.all([

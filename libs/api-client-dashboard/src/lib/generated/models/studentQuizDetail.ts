@@ -10,6 +10,8 @@ import type { StudentQuizAttempt } from './studentQuizAttempt';
 import type { StudentQuizCourse } from './studentQuizCourse';
 import type { StudentQuizDetailStatus } from './studentQuizDetailStatus';
 import type { StudentQuizQuestion } from './studentQuizQuestion';
+import type { StudentQuizResult } from './studentQuizResult';
+import type { StudentQuizReviewQuestion } from './studentQuizReviewQuestion';
 
 export interface StudentQuizDetail {
   id: string;
@@ -24,6 +26,8 @@ export interface StudentQuizDetail {
   status: StudentQuizDetailStatus;
   /** Once started */
   attempt?: StudentQuizAttempt;
+  /** Once handed in */
+  result?: StudentQuizResult;
   /** The server’s time */
   now: string;
   /** The school’s IANA timezone */
@@ -36,4 +40,6 @@ export interface StudentQuizDetail {
   questions?: StudentQuizQuestion[];
   /** Only with an attempt in progress */
   answers?: StudentQuizAnswer[];
+  /** The graded quiz, only when `result.answers` is `SHOWN` */
+  review?: StudentQuizReviewQuestion[];
 }

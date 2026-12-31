@@ -1,9 +1,12 @@
 import { PrismaClient } from '@generated/prisma';
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, Logger } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Client } from 'pg';
 import { QuizDeadlinesService } from './quiz-deadlines.service';
 import { assertNoQuizAttempts } from './quiz-delete-guard';
+import { gradePending } from './quiz-grading';
+import { QuizResultsService } from './quiz-results.service';
+import { QUIZ_STATES, quizState, quizStateWhere } from './quiz-state';
 import { admin, session } from './quiz-store.fake';
 import { QuizzesService } from './quizzes.service';
 import { StudentQuizzesService } from './student-quizzes.service';
@@ -11,7 +14,7 @@ import { StudentQuizzesService } from './student-quizzes.service';
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 
 /**
- * The races of an attempt against a real Postgres (BR-ACA-004.8, .9). Runs only when
+ * The grading of an attempt (BR-ACA-004.10) and its races against a real Postgres (BR-ACA-004.8, .9, .13). Runs only when
  * QUIZ_ATTEMPTS_TEST_DATABASE_URL points at a migrated database whose name contains "e2e" or "test";
  * skipped otherwise. It writes its own school and removes it.
  */
@@ -39,9 +42,12 @@ describeDb('quiz attempts against Postgres', () => {
   let students: StudentQuizzesService;
   let teacher: QuizzesService;
   let job: QuizDeadlinesService;
+  let results: QuizResultsService;
+  let courseId: string;
+  const group = `${tag}-group`;
 
   const user = (n: number) => session(`${tag}-u${n}`, 'STUDENT', org);
-  const staff = { ...admin, organizationId: org };
+  const staff = { ...admin, userId: `${tag}-admin`, organizationId: org };
   const attempts = () => prisma.quizAttempt.findMany({ where: { quizId }, include: { answers: true } });
 
   beforeAll(async () => {
@@ -52,6 +58,7 @@ describeDb('quiz attempts against Postgres', () => {
     students = new StudentQuizzesService(prisma as never, clock);
     teacher = new QuizzesService(prisma as never, clock);
     job = new QuizDeadlinesService(prisma as never, clock);
+    results = new QuizResultsService(prisma as never, clock);
 
     await prisma.organization.create({ data: { id: org, name: tag, description: '' } });
     const school = await prisma.school.create({
@@ -88,8 +95,12 @@ describeDb('quiz attempts against Postgres', () => {
         studyPlanId: plan.id,
       },
     });
-    const group = await prisma.classGroup.create({
-      data: { ...at, id: `${tag}-group`, organizationId: org, name: '7 A', studyPlanId: plan.id, active: true },
+    courseId = course.id;
+    await prisma.user.create({
+      data: { id: staff.userId, email: `${tag}@e2e.test`, firstName: 'Ana', lastName: 'Ríos', password: 'x' },
+    });
+    const classGroup = await prisma.classGroup.create({
+      data: { ...at, id: group, organizationId: org, name: '7 A', studyPlanId: plan.id, active: true },
     });
     const household = await prisma.household.create({ data: { organizationId: org, name: tag } });
     for (let n = 0; n < STUDENTS; n++) {
@@ -101,7 +112,7 @@ describeDb('quiz attempts against Postgres', () => {
           ...at,
           userId: `${tag}-u${n}`,
           organizationId: org,
-          classGroupId: group.id,
+          classGroupId: classGroup.id,
           householdId: household.id,
           firstName: 'E',
           fatherName: 'E',
@@ -132,7 +143,7 @@ describeDb('quiz attempts against Postgres', () => {
   });
 
   afterAll(async () => {
-    await prisma.quizAttempt.deleteMany({ where: { quizId } });
+    await prisma.quizAttempt.deleteMany({ where: { quiz: { organizationId: org } } });
     await prisma.quiz.deleteMany({ where: { organizationId: org } });
     await prisma.student.deleteMany({ where: { organizationId: org } });
     await prisma.course.deleteMany({ where: { organizationId: org } });
@@ -326,5 +337,277 @@ describeDb('quiz attempts against Postgres', () => {
     const [first, second] = await queued(next, () => job.handInOutOfTime(), () => students.submit(user(0), next));
     expect([first.value, second.error]).toEqual([1, undefined]);
     expect((await attempts())[0]).toMatchObject({ submittedAt: CLOSES, autoSubmitted: true });
+  });
+
+  describe('grading (ACA-004-S05)', () => {
+    const graded = `${tag}-graded`;
+    /** Each question is worth 2: the ids of its options, the correct ones first. */
+    const QUESTIONS = [
+      { key: 'single', type: 'SINGLE_CHOICE', options: 3, correct: 1 },
+      { key: 'many', type: 'MULTIPLE_CHOICE', options: 4, correct: 2 },
+      { key: 'tf', type: 'TRUE_FALSE', options: 2, correct: 1 },
+      { key: 'text', type: 'TEXT', options: 0, correct: 0 },
+    ] as const;
+    const question = (key: string) => `${graded}-${key}`;
+    const option = (key: string, n: number) => `${graded}-${key}-${n}`;
+    const attemptOf = (quiz: string, n = 0) =>
+      prisma.quizAttempt.findFirstOrThrow({
+        where: { quizId: quiz, studentId: ids[n] },
+        include: { answers: { orderBy: { questionId: 'asc' } } },
+      });
+    const score = async (n = 0) => {
+      const { score, gradedAt } = await attemptOf(graded, n);
+      return [score === null ? null : Number(score), gradedAt];
+    };
+    let ids: string[];
+
+    /** Student `n`, with these answers and not handed in. */
+    const answer = async (n: number, answers: Record<string, { optionIds?: string[]; text?: string }>) => {
+      const id = (await students.start(user(n), graded)).attempt?.id as string;
+      for (const [key, { optionIds, text }] of Object.entries(answers)) {
+        await students.saveAnswer(user(n), id, question(key), {
+          ...(optionIds && { optionIds }),
+          ...(text !== undefined && { text }),
+        });
+      }
+      return id;
+    };
+    const right = { single: { optionIds: [option('single', 0)] } };
+    const closed = () => (now = new Date(CLOSES.getTime() + 60_000));
+
+    beforeAll(async () => {
+      ids = await Promise.all(
+        Array.from({ length: STUDENTS }, (_, n) =>
+          prisma.student.findFirstOrThrow({ where: { userId: `${tag}-u${n}` }, select: { id: true } }).then((s) => s.id),
+        ),
+      );
+      await prisma.quiz.create({ data: { id: graded, title: graded, organizationId: org, courseId } });
+      for (const [position, { key, type, options, correct }] of QUESTIONS.entries()) {
+        await prisma.quizQuestion.create({
+          data: {
+            id: question(key),
+            quizId: graded,
+            type,
+            question: '<p>a</p>',
+            points: 2,
+            position,
+            options: {
+              create: Array.from({ length: options }, (_, n) => ({
+                id: option(key, n),
+                option: `${n}`,
+                isCorrect: n < correct,
+                position: n,
+              })),
+            },
+          },
+        });
+      }
+    });
+
+    beforeEach(async () => {
+      await prisma.quizAttempt.deleteMany({ where: { quizId: graded } });
+      await prisma.quizSchedule.deleteMany({ where: { quizId: graded } });
+      await prisma.quizSchedule.create({ data: { quizId: graded, classGroupId: group, opensAt: OPENS, closesAt: CLOSES } });
+    });
+
+    it.each([
+      ['single', 'the correct option', { optionIds: [0] }, 2],
+      ['single', 'a wrong one', { optionIds: [1] }, 0],
+      ['tf', 'the correct one', { optionIds: [0] }, 2],
+      ['tf', 'the wrong one', { optionIds: [1] }, 0],
+      ['many', 'exactly the correct ones', { optionIds: [1, 0] }, 2],
+      ['many', 'only one of them', { optionIds: [0] }, 0],
+      ['many', 'them and a wrong one', { optionIds: [0, 1, 2] }, 0],
+      ['many', 'one right and one wrong', { optionIds: [0, 2] }, 0],
+      ['many', 'every option', { optionIds: [0, 1, 2, 3] }, 0],
+      ['many', 'the wrong ones', { optionIds: [2, 3] }, 0],
+      ['text', 'a written answer, which waits', { text: 'porque sí' }, null],
+    ])('%s: %s', async (key, _name, given: { optionIds?: number[]; text?: string }, points) => {
+      const id = await answer(0, {
+        [key]: { optionIds: given.optionIds?.map((n) => option(key, n)), text: given.text },
+      });
+      await students.submit(user(0), id);
+      const attempt = await attemptOf(graded);
+      expect(attempt.answers.map((a) => (a.points === null ? null : Number(a.points)))).toEqual([points]);
+      expect(await score()).toEqual([points, now]);
+    });
+
+    it('sums what there is: nothing for the unanswered, and nothing to wait for in a blank written one', async () => {
+      await students.submit(user(0), await answer(0, {}));
+      expect(await score()).toEqual([0, START]);
+      const id = await answer(1, { ...right, tf: { optionIds: [option('tf', 0)] } });
+      // No screen leaves a blank answer, and one that is there gives 0.
+      await prisma.quizAnswer.create({ data: { attemptId: id, questionId: question('text'), text: ' \n\t ' } });
+      await students.submit(user(1), id);
+      expect(await score(1)).toEqual([4, START]);
+    });
+
+    it('grades once: the same hand-in, job or read again changes nothing', async () => {
+      const id = await answer(0, right);
+      await students.submit(user(0), id);
+      now = new Date(START.getTime() + 60_000);
+      await students.submit(user(0), id);
+      await job.handInOutOfTime();
+      await students.findOne(user(0), graded);
+      expect(await score()).toEqual([2, START]);
+    });
+
+    it('grades what was handed in before there was grading', async () => {
+      const id = await answer(0, right);
+      await prisma.quizAttempt.update({ where: { id }, data: { submittedAt: START } });
+      await job.handInOutOfTime();
+      expect(await score()).toEqual([2, START]);
+    });
+
+    it('grades once when the student hands in while the job runs, either first', async () => {
+      const past = new Date(CLOSES.getTime() + 60_000);
+      for (const jobFirst of [false, true]) {
+        await prisma.quizAttempt.deleteMany({ where: { quizId: graded } });
+        now = START;
+        const id = await answer(0, right);
+        now = past;
+        const run = () => job.handInOutOfTime();
+        const hand = () => students.submit(user(0), id);
+        const [first, second] = await queued<unknown, unknown>(id, jobFirst ? run : hand, jobFirst ? hand : run);
+        expect([first.error, second.error]).toEqual([undefined, undefined]);
+        expect(await score()).toEqual([2, past]);
+      }
+    });
+
+    it('grades once with two jobs at the same time', async () => {
+      const id = await answer(0, right);
+      await prisma.quizAttempt.update({ where: { id }, data: { submittedAt: START } });
+      const [first, second] = await queued(id, () => job.handInOutOfTime(), () => job.handInOutOfTime());
+      expect([first.error, second.error]).toEqual([undefined, undefined]);
+      expect(await score()).toEqual([2, START]);
+    });
+
+    it('hands in and grades the others when one can’t be graded, and it later', async () => {
+      const broken = await answer(0, right);
+      await answer(1, right);
+      await prisma.$executeRawUnsafe(`CREATE FUNCTION aca_s05_fail() RETURNS trigger LANGUAGE plpgsql AS
+        $$ BEGIN IF NEW."attemptId" = '${broken}' THEN RAISE EXCEPTION 'broken'; END IF; RETURN NEW; END $$`);
+      await prisma.$executeRawUnsafe(
+        'CREATE TRIGGER aca_s05_fail BEFORE UPDATE ON quiz_answers FOR EACH ROW EXECUTE FUNCTION aca_s05_fail()',
+      );
+      closed();
+      const log = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      try {
+        expect(await job.handInOutOfTime()).toBe(2);
+        expect(await score(0)).toEqual([null, null]);
+        expect(await score(1)).toEqual([2, now]);
+        expect(log.mock.calls.flat()).toEqual([expect.stringContaining(`Grading attempt ${broken} failed`)]);
+      } finally {
+        await prisma.$executeRawUnsafe('DROP TRIGGER aca_s05_fail ON quiz_answers');
+        await prisma.$executeRawUnsafe('DROP FUNCTION aca_s05_fail()');
+        log.mockRestore();
+      }
+      await gradePending(prisma, now);
+      expect(await score(0)).toEqual([2, now]);
+    });
+
+    it('lets 40 students hand in at the same second', async () => {
+      const started = await Promise.all(Array.from({ length: STUDENTS }, (_, n) => answer(n, right)));
+      const durations: number[] = [];
+      await Promise.all(
+        started.map(async (id, n) => {
+          const from = performance.now();
+          await students.submit(user(n), id);
+          durations.push(performance.now() - from);
+        }),
+      );
+      durations.sort((a, b) => a - b);
+      expect(durations[Math.floor(durations.length * 0.95)]).toBeLessThan(2_000);
+      const rows = await prisma.quizAttempt.findMany({ where: { quizId: graded } });
+      expect(rows.map((a) => Number(a.score))).toEqual(Array(STUDENTS).fill(2));
+    }, 60_000);
+
+    it('gives the results of a group, and publishes them', async () => {
+      await students.submit(user(0), await answer(0, { ...right, text: { text: ' ' } }));
+      closed();
+      const page = await results.results(staff, graded);
+      expect(page).toMatchObject({
+        totalPoints: 8,
+        average: 2,
+        totals: { students: STUDENTS, handedIn: 1, notStarted: STUDENTS - 1 },
+        publish: { canPublish: true },
+      });
+      expect(page.questions.map((q) => q.correctShare)).toEqual([1, 0, 0, 0]);
+      const published = await results.publish(staff, graded, group);
+      expect(published.publish).toMatchObject({ published: true, publishedAt: now, publishedBy: 'Ana Ríos' });
+      expect((await students.findOne(user(0), graded)).review?.[0]).toMatchObject({ earned: 2 });
+    });
+
+    it('makes publishing wait for the teacher’s new closing time, and refuse', async () => {
+      closed();
+      await holder.query('BEGIN');
+      await holder.query('UPDATE quizzes SET "updatedAt" = now() WHERE id = $1', [graded]);
+      const publish = settled(results.publish(staff, graded, group));
+      await waiting(1);
+      await holder.query(`UPDATE quiz_schedules SET "closesAt" = '2027-01-11 00:00:00' WHERE "quizId" = $1`, [graded]);
+      await holder.query('COMMIT');
+      expect((await publish).error?.message).toContain('todavía no ha cerrado');
+    });
+
+    it('makes a new closing time wait for publishing, and find the group published', async () => {
+      closed();
+      await holder.query('BEGIN');
+      // What publishing does first, and then what it writes.
+      await holder.query('UPDATE quizzes SET "updatedAt" = now() WHERE id = $1', [graded]);
+      await holder.query(`UPDATE quiz_schedules SET "resultsPublishedAt" = now() WHERE "quizId" = $1`, [graded]);
+      const move = settled(
+        teacher.schedule(staff, graded, { classGroupIds: [group], opensAt: '2027-01-10T08:00', closesAt: '2027-01-12T12:00' }),
+      );
+      await waiting(1);
+      await holder.query('COMMIT');
+      expect((await move).error?.message).toContain('ya están publicados');
+    });
+
+    it('filters by state as the state is worked out', async () => {
+      const times = [
+        [OPENS, CLOSES],
+        [CLOSES, new Date('2027-01-10T18:00:00Z')],
+        [new Date('2027-01-10T18:00:00Z'), new Date('2027-01-10T20:00:00Z')],
+      ];
+      const each = times.flatMap(([opensAt, closesAt]) =>
+        [null, START].map((resultsPublishedAt) => ({ opensAt, closesAt, resultsPublishedAt })),
+      );
+      const second = await prisma.classGroup.findUniqueOrThrow({ where: { id: group } });
+      const other = await prisma.classGroup.create({
+        data: { ...second, id: `${group}-b`, name: '7 B', createdAt: undefined, updatedAt: undefined },
+      });
+      const mixes = [[], ...each.map((a) => [a]), ...each.flatMap((a) => each.map((b) => [a, b]))];
+      now = new Date('2027-01-10T16:00:00Z');
+      const expected: [string, string][] = [];
+      for (const written of [false, true]) {
+        for (const [n, mix] of mixes.entries()) {
+          const id = `${tag}-mix-${written}-${n}`;
+          await prisma.quiz.create({
+            data: {
+              id,
+              title: id,
+              organizationId: org,
+              courseId,
+              questions: {
+                create: { type: written ? 'TEXT' : 'SINGLE_CHOICE', question: 'a', points: 1, position: 0 },
+              },
+              schedules: {
+                create: mix.map((schedule, i) => ({ ...schedule, classGroupId: i ? other.id : group })),
+              },
+            },
+          });
+          expected.push([id, quizState(mix, written, now)]);
+        }
+      }
+      const found = new Map<string, string[]>();
+      for (const state of QUIZ_STATES) {
+        const quizzes = await prisma.quiz.findMany({
+          where: { id: { startsWith: `${tag}-mix-` }, AND: [quizStateWhere(state, now)] },
+          select: { id: true },
+        });
+        for (const { id } of quizzes) found.set(id, [...(found.get(id) ?? []), state]);
+      }
+      expect(expected.map(([id]) => [id, found.get(id)])).toEqual(expected.map(([id, state]) => [id, [state]]));
+    }, 60_000);
   });
 });

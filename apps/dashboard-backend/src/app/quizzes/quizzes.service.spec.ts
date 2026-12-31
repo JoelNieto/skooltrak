@@ -463,6 +463,7 @@ describe('QuizzesService', () => {
         closesAt: new Date('2027-01-12T14:00:00Z'),
         state: 'SCHEDULED',
         started: false,
+        published: false,
       });
       expect(scheduleOf(saved, 'GB')).toEqual(scheduleOf(saved, 'GA'));
       expect((await service.findAll(ana, {} as never)).data[0].state).toBe('SCHEDULED');
@@ -496,6 +497,11 @@ describe('QuizzesService', () => {
       });
       const ids = async (state: string) => (await service.findAll(ana, { state } as never)).data.map((q) => q.id);
       expect(await ids('OPEN')).toEqual([quiz.id]);
+      // With no written question there is nothing to publish.
+      expect(await ids('PUBLISHED')).toEqual(['past']);
+      expect(await ids('CLOSED')).toEqual([]);
+      store.seedQuestion({ id: 'w', quizId: 'past', type: 'TEXT', question: '<p>a</p>', points: 1, position: 0 });
+      expect(await ids('PUBLISHED')).toEqual([]);
       expect(await ids('CLOSED')).toEqual(['past']);
       expect(await ids('SCHEDULED')).toEqual([]);
       expect(await ids('DRAFT')).toEqual([]);

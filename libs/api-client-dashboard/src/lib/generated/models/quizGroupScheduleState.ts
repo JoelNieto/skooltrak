@@ -13,4 +13,5 @@ export const QuizGroupScheduleState = {
   SCHEDULED: 'SCHEDULED',
   OPEN: 'OPEN',
   CLOSED: 'CLOSED',
+  PUBLISHED: 'PUBLISHED',
 } as const;

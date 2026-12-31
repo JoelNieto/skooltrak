@@ -9,6 +9,7 @@ export const quizzesEn: typeof quizzesEs = {
     SCHEDULED: 'Scheduled',
     OPEN: 'Open',
     CLOSED: 'Closed',
+    PUBLISHED: 'Published',
   },
   tabs: {
     label: 'Quiz sections',
@@ -90,6 +91,7 @@ export const quizzesEn: typeof quizzesEs = {
       SCHEDULED: 'Scheduled',
       OPEN: 'Open',
       CLOSED: 'Closed',
+      PUBLISHED: 'Published',
     },
     allCourses: 'All courses',
     courseChip: 'Course: {{ name }}',

@@ -1,0 +1,242 @@
+/** What the staff read of the results of a quiz (ACA-004 FR .15). Never sent to a student. */
+import {
+  QUIZ_PUBLISH_REASONS,
+  QUIZ_QUESTION_TYPES,
+  QUIZ_STUDENT_PROGRESS,
+  QuizPublishReason,
+  QuizQuestionKind,
+  QuizStudentProgress,
+} from '@/shared';
+import { ApiProperty } from '@nestjs/swagger';
+import { QUIZ_STATES, QuizScheduleState } from '../quiz-state';
+import { QuizOptionView } from './quiz.entity';
+
+const SCHEDULE_STATES = QUIZ_STATES.filter((state) => state !== 'DRAFT');
+
+export class QuizResultsGroup {
+  @ApiProperty()
+  id: string;
+
+  @ApiProperty()
+  name: string;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  opensAt: Date;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  closesAt: Date;
+
+  @ApiProperty({ enum: SCHEDULE_STATES })
+  state: QuizScheduleState;
+
+  @ApiProperty({ description: 'The group’s results are out' })
+  published: boolean;
+}
+
+export class QuizResultsTotals {
+  @ApiProperty({ type: 'integer' })
+  students: number;
+
+  @ApiProperty({ type: 'integer' })
+  handedIn: number;
+
+  @ApiProperty({ type: 'integer', description: 'Taking it now' })
+  inProgress: number;
+
+  @ApiProperty({ type: 'integer', description: 'Without an attempt, whether there is still time or not' })
+  notStarted: number;
+
+  @ApiProperty({ type: 'integer', description: 'Written answers that wait to be graded' })
+  leftToGrade: number;
+}
+
+class QuizResultsPerson {
+  @ApiProperty()
+  firstName: string;
+
+  @ApiProperty()
+  fatherName: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  motherName: string | null;
+}
+
+export class QuizResultsStudent extends QuizResultsPerson {
+  @ApiProperty()
+  studentId: string;
+
+  @ApiProperty({ enum: QUIZ_STUDENT_PROGRESS })
+  status: QuizStudentProgress;
+
+  @ApiProperty({ type: String, nullable: true })
+  attemptId: string | null;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  startedAt: Date | null;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  submittedAt: Date | null;
+
+  @ApiProperty({ description: 'Handed in because the time ran out' })
+  autoSubmitted: boolean;
+
+  @ApiProperty({ type: 'integer' })
+  answeredCount: number;
+
+  @ApiProperty({ type: Number, nullable: true, description: 'Null until handed in and fully graded' })
+  score: number | null;
+
+  @ApiProperty({ type: 'integer' })
+  leftToGrade: number;
+}
+
+export class QuizResultsQuestion {
+  @ApiProperty()
+  id: string;
+
+  @ApiProperty({ type: 'integer', description: 'Its place in the quiz, from 1' })
+  number: number;
+
+  @ApiProperty({ enum: QUIZ_QUESTION_TYPES })
+  type: QuizQuestionKind;
+
+  @ApiProperty({ description: 'Text with format' })
+  text: string;
+
+  @ApiProperty()
+  points: number;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'From 0 to 1, over the attempts handed in: the share of right answers, or the average of the points of a written question, once graded. Null with nothing to count',
+  })
+  correctShare: number | null;
+
+  @ApiProperty({ type: 'integer', description: 'Attempts handed in that answered it' })
+  answered: number;
+}
+
+export class QuizResultsPublishing {
+  @ApiProperty()
+  published: boolean;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  publishedAt: Date | null;
+
+  @ApiProperty({ type: String, nullable: true, description: 'The name of who published' })
+  publishedBy: string | null;
+
+  @ApiProperty()
+  canPublish: boolean;
+
+  @ApiProperty({ enum: QUIZ_PUBLISH_REASONS, isArray: true, description: 'Why it can’t be published' })
+  reasons: QuizPublishReason[];
+}
+
+export class QuizResults {
+  @ApiProperty({ type: () => [QuizResultsGroup], description: 'The scheduled groups, by name' })
+  groups: QuizResultsGroup[];
+
+  @ApiProperty({ type: String, nullable: true, description: 'The group of these results; null with none scheduled' })
+  classGroupId: string | null;
+
+  @ApiProperty({ description: 'The quiz has a written question, so its results are published by hand' })
+  hasWritten: boolean;
+
+  @ApiProperty()
+  totalPoints: number;
+
+  @ApiProperty({ type: () => QuizResultsTotals })
+  totals: QuizResultsTotals;
+
+  @ApiProperty({ type: Number, nullable: true, description: 'In points, of the attempts handed in with a score' })
+  average: number | null;
+
+  @ApiProperty({ type: () => [QuizResultsStudent], description: 'By surname' })
+  students: QuizResultsStudent[];
+
+  @ApiProperty({ type: () => [QuizResultsQuestion] })
+  questions: QuizResultsQuestion[];
+
+  @ApiProperty({ type: () => QuizResultsPublishing })
+  publish: QuizResultsPublishing;
+}
+
+export class QuizAttemptStudent extends QuizResultsPerson {
+  @ApiProperty()
+  id: string;
+}
+
+export class QuizAttemptGroup {
+  @ApiProperty()
+  id: string;
+
+  @ApiProperty()
+  name: string;
+}
+
+export class QuizAttemptQuestion {
+  @ApiProperty()
+  id: string;
+
+  @ApiProperty({ type: 'integer' })
+  number: number;
+
+  @ApiProperty({ enum: QUIZ_QUESTION_TYPES })
+  type: QuizQuestionKind;
+
+  @ApiProperty({ description: 'Text with format' })
+  text: string;
+
+  @ApiProperty()
+  points: number;
+
+  @ApiProperty({ type: Number, nullable: true, description: 'Null while a written answer waits to be graded' })
+  earned: number | null;
+
+  @ApiProperty()
+  answered: boolean;
+
+  @ApiProperty({ type: [String], description: 'The options the student chose' })
+  optionIds: string[];
+
+  @ApiProperty({ type: String, nullable: true, description: 'The student’s written answer' })
+  answerText: string | null;
+
+  @ApiProperty({ type: () => [QuizOptionView] })
+  options: QuizOptionView[];
+}
+
+export class QuizAttemptDetail {
+  @ApiProperty()
+  id: string;
+
+  @ApiProperty({ type: () => QuizAttemptStudent })
+  student: QuizAttemptStudent;
+
+  @ApiProperty({ type: () => QuizAttemptGroup, description: 'The group whose schedule it was started in' })
+  classGroup: QuizAttemptGroup;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  startedAt: Date;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  submittedAt: Date;
+
+  @ApiProperty()
+  autoSubmitted: boolean;
+
+  @ApiProperty({ type: Number, nullable: true })
+  score: number | null;
+
+  @ApiProperty()
+  totalPoints: number;
+
+  @ApiProperty({ type: 'integer' })
+  leftToGrade: number;
+
+  @ApiProperty({ type: () => [QuizAttemptQuestion] })
+  questions: QuizAttemptQuestion[];
+}

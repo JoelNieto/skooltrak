@@ -1,8 +1,15 @@
 /**
- * What a student's page receives (BR-ACA-004.11). Apart from the staff's types on purpose: nothing
- * here can carry the answer key.
+ * What a student's page receives (BR-ACA-004.11). Apart from the staff's types on purpose: only
+ * `review` carries the answer key, and it is sent when BR .14 allows it.
  */
-import { QUIZ_QUESTION_TYPES, QuizQuestionKind } from '@/shared';
+import {
+  QUIZ_ANSWERS_VISIBILITY,
+  QUIZ_QUESTION_TYPES,
+  QUIZ_RESULT_STATUSES,
+  QuizAnswersVisibility,
+  QuizQuestionKind,
+  QuizResultStatus,
+} from '@/shared';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export const STUDENT_QUIZ_STATUSES = ['UPCOMING', 'OPEN', 'IN_PROGRESS', 'HANDED_IN', 'MISSED'] as const;
@@ -36,6 +43,21 @@ export class StudentQuizAttempt {
   answeredCount: number;
 }
 
+export class StudentQuizResult {
+  @ApiProperty({ enum: QUIZ_RESULT_STATUSES, description: '`WAITING`: the teacher hasn’t published the results' })
+  status: QuizResultStatus;
+
+  @ApiPropertyOptional({ description: 'The total, in points; only when `SCORED`' })
+  score?: number;
+
+  @ApiProperty({
+    enum: QUIZ_ANSWERS_VISIBILITY,
+    description:
+      'The right answers: `SHOWN` in `review`; `LATER`, once the results are out and the quiz has closed for every group; `NEVER`, the teacher turned them off',
+  })
+  answers: QuizAnswersVisibility;
+}
+
 export class StudentQuizItem {
   @ApiProperty()
   id: string;
@@ -66,6 +88,9 @@ export class StudentQuizItem {
 
   @ApiPropertyOptional({ type: () => StudentQuizAttempt, description: 'Once started' })
   attempt?: StudentQuizAttempt;
+
+  @ApiPropertyOptional({ type: () => StudentQuizResult, description: 'Once handed in' })
+  result?: StudentQuizResult;
 }
 
 export class StudentQuizList {
@@ -118,6 +143,37 @@ export class StudentQuizAnswer {
   text: string | null;
 }
 
+export class StudentQuizReviewOption extends StudentQuizOption {
+  @ApiProperty()
+  isCorrect: boolean;
+}
+
+export class StudentQuizReviewQuestion {
+  @ApiProperty()
+  id: string;
+
+  @ApiProperty({ enum: QUIZ_QUESTION_TYPES })
+  type: QuizQuestionKind;
+
+  @ApiProperty({ description: 'Text with format' })
+  text: string;
+
+  @ApiProperty({ description: 'What the question is worth' })
+  points: number;
+
+  @ApiProperty({ description: 'The points the student got' })
+  earned: number;
+
+  @ApiProperty({ type: [String], description: 'The options the student chose' })
+  optionIds: string[];
+
+  @ApiProperty({ type: String, nullable: true, description: 'The student’s written answer' })
+  answerText: string | null;
+
+  @ApiProperty({ type: () => [StudentQuizReviewOption] })
+  options: StudentQuizReviewOption[];
+}
+
 export class StudentQuizDetail extends StudentQuizItem {
   @ApiProperty({ type: String, format: 'date-time', description: 'The server’s time' })
   now: Date;
@@ -136,6 +192,12 @@ export class StudentQuizDetail extends StudentQuizItem {
 
   @ApiPropertyOptional({ type: () => [StudentQuizAnswer], description: 'Only with an attempt in progress' })
   answers?: StudentQuizAnswer[];
+
+  @ApiPropertyOptional({
+    type: () => [StudentQuizReviewQuestion],
+    description: 'The graded quiz, only when `result.answers` is `SHOWN`',
+  })
+  review?: StudentQuizReviewQuestion[];
 }
 
 export class StudentQuizAnswerSaved {

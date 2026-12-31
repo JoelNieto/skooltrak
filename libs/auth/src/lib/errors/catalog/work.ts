@@ -99,6 +99,31 @@ export const WORK_ERRORS = {
   },
   quizAnswerOneOption: { es: 'Esta pregunta admite una sola opción', en: 'This question takes only one option' },
   quizAnswerText: { es: 'Solo una respuesta escrita lleva texto', en: 'Only a written answer takes text' },
+  quizAttemptInProgress: {
+    es: 'El estudiante todavía está respondiendo; verás sus respuestas cuando entregue',
+    en: 'The student is still answering. You’ll see their answers once they hand it in',
+  },
+  quizResultsNotClosed: {
+    es: 'El grupo todavía no ha cerrado; publica los resultados cuando cierre',
+    en: 'This group hasn’t closed yet. Publish the results once it does',
+  },
+  quizLeftToGrade: { es: 'Faltan respuestas por calificar', en: 'Some answers still need grading' },
+  quizNothingToPublish: {
+    es: 'Un quiz sin preguntas escritas no necesita publicarse',
+    en: 'A quiz with no written questions doesn’t need publishing',
+  },
+  quizPublishedTimes: {
+    es: 'Los resultados de este grupo ya están publicados; no puedes cambiar su horario',
+    en: 'This group’s results are published, so you can’t change its times',
+  },
+  quizPublishedRemove: {
+    es: 'Los resultados de este grupo ya están publicados; no puedes quitar su horario',
+    en: 'This group’s results are published, so you can’t remove its schedule',
+  },
+  quizUnpublishAdmin: {
+    es: 'Solo un administrador puede retirar los resultados publicados',
+    en: 'Only an administrator can take back published results',
+  },
   courseAttendanceDenied: {
     es: 'No tienes acceso a la asistencia de este curso',
     en: 'You don’t have access to this course’s attendance',

@@ -8,6 +8,7 @@ export const quizzesEs = {
     SCHEDULED: 'Programado',
     OPEN: 'Abierto',
     CLOSED: 'Cerrado',
+    PUBLISHED: 'Publicado',
   },
   tabs: {
     label: 'Secciones del quiz',
@@ -89,6 +90,7 @@ export const quizzesEs = {
       SCHEDULED: 'Programados',
       OPEN: 'Abiertos',
       CLOSED: 'Cerrados',
+      PUBLISHED: 'Publicados',
     },
     allCourses: 'Todos los cursos',
     courseChip: 'Curso: {{ name }}',

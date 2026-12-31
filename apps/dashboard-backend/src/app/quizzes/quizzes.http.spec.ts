@@ -12,6 +12,7 @@ import { AddressInfo } from 'node:net';
 import { PrismaService as AuthPrismaService } from '../../../../../libs/auth/src/lib/prisma.service';
 import { PrismaService } from '../prisma.service';
 import { useQuizBodyLimit } from './quiz-body-limit';
+import { QuizResultsService } from './quiz-results.service';
 import { quizStore } from './quiz-store.fake';
 import { QuizzesController } from './quizzes.controller';
 import { QuizzesService } from './quizzes.service';
@@ -74,6 +75,7 @@ describe('/v1/quizzes over HTTP (ACA-004-S01)', () => {
       controllers: [QuizzesController],
       providers: [
         QuizzesService,
+        QuizResultsService,
         { provide: PrismaService, useValue: store.prisma },
         { provide: APP_FILTER, useClass: ApiExceptionFilter },
       ],
@@ -129,7 +131,7 @@ describe('/v1/quizzes over HTTP (ACA-004-S01)', () => {
   });
 
   it('refuses whoever can’t manage quizzes, on every endpoint', async () => {
-    for (const [method, path] of [['GET', ''], ['GET', '/x'], ['POST', ''], ['POST', '/x/copy'], ['PATCH', '/x'], ['DELETE', '/x'], ['PUT', '/x/schedules'], ['DELETE', '/x/schedules/GA']]) {
+    for (const [method, path] of [['GET', ''], ['GET', '/x'], ['POST', ''], ['POST', '/x/copy'], ['PATCH', '/x'], ['DELETE', '/x'], ['PUT', '/x/schedules'], ['DELETE', '/x/schedules/GA'], ['GET', '/x/results'], ['GET', '/x/attempts/y'], ['POST', '/x/schedules/GA/publish'], ['DELETE', '/x/schedules/GA/publish']]) {
       const body = method === 'POST' || method === 'PATCH' || method === 'PUT' ? { title: 'Q', courseId: 'C1' } : undefined;
       expect([method, path, (await call(method, path, body, { user: 'u-student' })).status]).toEqual([method, path, 403]);
     }
@@ -252,7 +254,8 @@ describe('/v1/quizzes over HTTP (ACA-004-S01)', () => {
         { id, state: 'SCHEDULED' },
       ]);
       expect((await call('GET', '?state=OPEN&search=Programado')).body.data).toEqual([]);
-      expect((await call('GET', '?state=PUBLISHED')).status).toBe(400);
+      expect((await call('GET', '?state=PUBLISHED')).body.data).toEqual([]);
+      expect((await call('GET', '?state=ARCHIVED')).status).toBe(400);
       expect(await call('DELETE', `/${id}/schedules/GA`)).toMatchObject({ status: 200 });
       expect((await call('DELETE', `/${id}/schedules/GA`, undefined, { language: 'en' })).body.message).toBe(
         'This group has no schedule for this quiz',
@@ -304,6 +307,79 @@ describe('/v1/quizzes over HTTP (ACA-004-S01)', () => {
         expect(refused.status).toBe(400);
         expect(refused.body.message).toContain('El tiempo límite va de 1 a 600 minutos, sin decimales');
       }
+    });
+  });
+
+  describe('results (ACA-004-S05)', () => {
+    const NOT_FOUND = { status: 404, body: { message: 'Quiz not found' } };
+    let id: string;
+
+    beforeAll(async () => {
+      const written = { type: 'TEXT', question: '<p>a</p>', points: 2 };
+      const created = await call('POST', '', { ...base, title: 'Resultados', questions: [question, written] });
+      id = created.body.id;
+      store.seedSchedule({
+        quizId: id,
+        classGroupId: 'GA',
+        opensAt: new Date('2020-01-01T00:00:00Z'),
+        closesAt: new Date('2020-01-02T00:00:00Z'),
+      });
+      store.seedAttempt({ quizId: id, submittedAt: new Date('2020-01-01T12:00:00Z'), deadlineAt: new Date('2020-01-02T00:00:00Z') });
+    });
+
+    it('reads a group’s results and one attempt', async () => {
+      expect(await call('GET', `/${id}/results`)).toMatchObject({
+        status: 200,
+        body: { classGroupId: 'GA', hasWritten: true, totalPoints: 3, totals: { handedIn: 1 }, average: 0 },
+      });
+      const { students } = (await call('GET', `/${id}/results?classGroupId=GA`)).body;
+      expect(await call('GET', `/${id}/attempts/${students[0].attemptId}`)).toMatchObject({
+        status: 200,
+        body: { score: 0, questions: [{ options: [{ isCorrect: true }, { isCorrect: false }] }, { answered: false }] },
+      });
+      expect((await call('GET', `/${id}/results?classGroupId=GB`)).status).toBe(404);
+    });
+
+    it('publishes, refuses taking it back to a teacher and locks the times', async () => {
+      expect(await call('POST', `/${id}/schedules/GA/publish`)).toMatchObject({
+        status: 200,
+        body: { publish: { published: true } },
+      });
+      const path = `/${id}/schedules/GA/publish`;
+      expect(await call('DELETE', path)).toMatchObject({
+        status: 403,
+        body: { message: 'Solo un administrador puede retirar los resultados publicados' },
+      });
+      expect((await call('DELETE', path, undefined, { language: 'en' })).body.message).toBe(
+        'Only an administrator can take back published results',
+      );
+      const times = { classGroupIds: ['GA'], opensAt: '2027-01-12T08:00', closesAt: '2099-01-12T09:00' };
+      expect(await call('PUT', `/${id}/schedules`, times, { language: 'en' })).toMatchObject({
+        status: 409,
+        body: { message: 'This group’s results are published, so you can’t change its times' },
+      });
+      expect(await call('DELETE', `/${id}/schedules/GA`, undefined, { language: 'en' })).toMatchObject({
+        status: 409,
+        body: { message: 'This group’s results are published, so you can’t remove its schedule' },
+      });
+      expect((await call('GET', '?state=PUBLISHED&search=Resultados')).body.data).toMatchObject([{ id }]);
+    });
+
+    it('finds no quiz for another teacher', async () => {
+      for (const [method, path] of [
+        ['GET', 'results'],
+        ['GET', 'attempts/x'],
+        ['POST', 'schedules/GA/publish'],
+        ['DELETE', 'schedules/GA/publish'],
+      ]) {
+        expect(await call(method, `/${id}/${path}`, undefined, { user: 'u-beto', language: 'en' })).toMatchObject(NOT_FOUND);
+      }
+    });
+
+    it('saves the choice of showing the right answers, and only a yes or no', async () => {
+      expect((await call('PATCH', `/${id}`, { showAnswers: false })).body.showAnswers).toBe(false);
+      expect((await call('PATCH', `/${id}`, { showAnswers: 'no' })).status).toBe(400);
+      expect((await call('PATCH', `/${id}`, { showAnswers: null })).status).toBe(400);
     });
   });
 });

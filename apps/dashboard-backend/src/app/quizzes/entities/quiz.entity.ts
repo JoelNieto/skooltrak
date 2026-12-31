@@ -103,6 +103,12 @@ export class QuizGroupSchedule {
 
   @ApiProperty({ description: 'A student of the group has started the quiz' })
   started: boolean;
+
+  @ApiProperty({
+    description:
+      'The group’s results are out: published by a teacher for a quiz with written questions, or else the group has closed',
+  })
+  published: boolean;
 }
 
 export class QuizGroup {
@@ -146,6 +152,9 @@ export class QuizDetail {
 
   @ApiProperty({ description: 'Students see one question at a time instead of all on one page' })
   oneAtATime: boolean;
+
+  @ApiProperty({ description: 'Whether students are shown the right answers once they may see them' })
+  showAnswers: boolean;
 
   @ApiProperty({ description: 'The school’s IANA timezone, in which the schedules are read and written' })
   timezone: string;

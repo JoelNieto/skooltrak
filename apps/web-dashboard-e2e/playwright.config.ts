@@ -106,15 +106,25 @@ export default defineConfig({
       dependencies: ['after-void'],
       testMatch: /\/mobile\/.*\.after\.spec\.ts$/,
     },
+    // COM-006: these four share Tomás's conversation with Paula about Ana. One file at a time: direct-avatars
+    // opens it, which marks it read while direct-list counts what is unread. `after` follows this project.
+    {
+      name: 'after-direct',
+      workers: 1,
+      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['chromium'],
+      testMatch: /direct(-avatars|-list|-reports)?\.after\.spec\.ts$/,
+      testIgnore: [/\/mobile\//],
+    },
     // Specs that add organization-wide data (e.g. ACA-001-S11 imports a student) run once every other
     // spec has finished, so the counts those specs assert (active students, group sizes) stay stable.
     // Name them `*.after.spec.ts`. Playwright skips this project when `chromium` has failures.
     {
       name: 'after',
       use: { ...devices['Desktop Chrome'] },
-      dependencies: ['chromium'],
+      dependencies: ['after-direct'],
       testMatch: /\.after\.spec\.ts$/,
-      testIgnore: [/\/mobile\//, /assignment-(channels|keys|mentions|suggestions)\.after\.spec\.ts$/, /(formatted-text|post-composer|reply-composer|channels-list|attention-panel|channel-page|family-channel-posts|admin-channel-posts|channel-members|forms-editor)\.after\.spec\.ts$/, /finance-(payments|checkout|void)\.after\.spec\.ts$/, /store-(managers|orders|summary|products|editor|photos|template|storefront|cart|child|board|print|family|owed|digital|digital-cancel)\.after\.spec\.ts$/],
+      testIgnore: [/\/mobile\//, /direct(-avatars|-list|-reports)?\.after\.spec\.ts$/, /assignment-(channels|keys|mentions|suggestions)\.after\.spec\.ts$/, /(formatted-text|post-composer|reply-composer|channels-list|attention-panel|channel-page|family-channel-posts|admin-channel-posts|channel-members|forms-editor)\.after\.spec\.ts$/, /finance-(payments|checkout|void)\.after\.spec\.ts$/, /store-(managers|orders|summary|products|editor|photos|template|storefront|cart|child|board|print|family|owed|digital|digital-cancel)\.after\.spec\.ts$/],
     },
     // STO-001-S03 adds managers to "Colegio E2E" and a parent order there, so it runs once `after` is done:
     // `store-activation.after.spec.ts` (STO-001-S02, in `after`) renames, pauses and resets the same store, and

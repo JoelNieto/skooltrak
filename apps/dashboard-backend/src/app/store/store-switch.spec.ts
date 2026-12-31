@@ -10,6 +10,7 @@ jest.mock('@/api-contracts', () => ({ FetchDataQueryDto: class {} }));
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 jest.mock('../schools/schools.service', () => ({ SchoolsService: class {} }));
 
+import { apiError } from '@/auth/errors';
 import { ConflictException, ExecutionContext, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { PermissionsGuard } from '@/auth';
@@ -282,7 +283,7 @@ describe('Store status changes (BR-STO-001.1)', () => {
   ])('%s to %s answers 409 "Cambio de estado no permitido."', async (schoolId, target) => {
     const { service } = manage(admin);
     await expect(service.changeStatus(schoolId, { status: target as Status })).rejects.toThrow(
-      new ConflictException('Cambio de estado no permitido.'),
+      new ConflictException(apiError('store.transitionDenied')),
     );
   });
 });
@@ -315,7 +316,7 @@ describe('Who may use the Tiendas endpoints (FR-STO-001.1)', () => {
 });
 
 describe('Buyer endpoints follow the store status (BR-STO-001.2)', () => {
-  const unavailable = new NotFoundException('Tienda no disponible.');
+  const unavailable = new NotFoundException(apiError('store.unavailable'));
 
   it.each(['SCH-OFF', 'SCH-DRAFT'])('catalog of %s answers 404 to a guardian', async (schoolId) => {
     const { service } = shop(parent);
@@ -352,7 +353,7 @@ describe('Buyer endpoints follow the store status (BR-STO-001.2)', () => {
     const { service } = shop(parent);
     await expect(service.storeCategories('SCH-PAUSED')).resolves.toEqual([{ id: 'C1' }]);
     await expect(service.myCart('SCH-PAUSED')).resolves.toEqual([]);
-    const paused = new ConflictException('La tienda está en pausa.');
+    const paused = new ConflictException(apiError('store.paused'));
     await expect(service.addToCart({ variantId: 'V-PAUSED', quantity: 1 } as never)).rejects.toThrow(paused);
     await expect(service.checkout({ schoolId: 'SCH-PAUSED' } as never)).rejects.toThrow(paused);
   });
@@ -389,7 +390,7 @@ describe('Store directory and link lookup (BR-STO-001.3)', () => {
 
   it.each(['apagada', 'borrador', 'otra', 'no-existe'])('the link "%s" answers 404 to a guardian', async (slug) => {
     const { service } = directory(parent);
-    await expect(service.schoolBySlug(slug)).rejects.toThrow(new NotFoundException('Tienda no disponible.'));
+    await expect(service.schoolBySlug(slug)).rejects.toThrow(new NotFoundException(apiError('store.unavailable')));
   });
 
   it("a draft store is found by an admin, but another organization's link is not", async () => {

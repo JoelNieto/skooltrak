@@ -18,7 +18,7 @@ import { Router } from '@angular/router';
 import { of } from 'rxjs';
 import { StoreApiService, StoreOrderDetail } from '../store-api.service';
 import {
-  deliveryText,
+  adminDeliveryText,
   forwardLabelFor,
   ORDER_STATUS_LABEL,
   ORDER_STATUS_TONE,
@@ -259,9 +259,9 @@ export class StoreOrderPanel {
   /** The shared delivery text; a pickup order adds the place and hours (STO-001-S17). */
   protected deliveryLabel(o: StoreOrderDetail): string {
     if (o.deliveryMethod === 'CLASSROOM' || o.deliveryMethod === 'DIGITAL')
-      return deliveryText(o, this.formats.language());
+      return adminDeliveryText(o, this.formats.language());
     const place = [o.pickup?.location, o.pickup?.hours].filter((p): p is string => !!p?.trim());
-    return [deliveryText(o, this.formats.language()), ...place].join(' · ');
+    return [adminDeliveryText(o, this.formats.language()), ...place].join(' · ');
   }
 
   /** The child and their group; "Para sí" for a teacher's or staff member's own order, "—" for a pre-S08 one. */

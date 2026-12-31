@@ -279,7 +279,7 @@ describe('family finances in the reader’s language (LOC-001-S13)', () => {
       [{ chargeId: 'cancelado', amount: 100 }],
       409,
       'Uno de los cargos fue cancelado',
-      'One of the charges was cancelled',
+      'One of the charges was canceled',
     ],
     [
       [{ chargeId: 'marzo', amount: 0.5 }],

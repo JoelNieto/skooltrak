@@ -11,6 +11,7 @@ jest.mock('@/api-contracts', () => ({ FetchDataQueryDto: class {} }));
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 jest.mock('../schools/schools.service', () => ({ SchoolsService: class {}, RESERVED_SLUGS: new Set(['manage']) }));
 
+import { apiError } from '@/auth/errors';
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { StoreService } from './store.service';
 
@@ -402,7 +403,7 @@ describe('Stats', () => {
     await expect(setup(sofia).service.productStats('P-B')).rejects.toThrow(ForbiddenException);
     await expect(setup(otherAdmin).service.productStats('P-POLO')).rejects.toThrow(NotFoundException);
     await expect(setup().service.productStats('P-NOPE')).rejects.toThrow(
-      new NotFoundException('Producto no encontrado.'),
+      new NotFoundException(apiError('store.productNotFound')),
     );
     await expect(setup(sofia).service.productStats('P-POLO')).resolves.toMatchObject({ totalStock: 5 });
   });

@@ -1,8 +1,12 @@
+import { provideI18n } from '../core/i18n/i18n';
+import { provideI18n } from '../core/i18n/i18n';
 import { TestBed } from '@angular/core/testing';
 import { StoreTickets } from './store-tickets';
 
 /** STO-001-S10 BR .17: each code under its item, text only. */
 describe('StoreTickets (STO-001-S10)', () => {
+  beforeEach(() => TestBed.configureTestingModule({ providers: [provideI18n()] }));
+
   function render(items: unknown) {
     const fixture = TestBed.createComponent(StoreTickets);
     fixture.componentRef.setInput('items', items);

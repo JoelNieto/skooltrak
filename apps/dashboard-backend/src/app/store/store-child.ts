@@ -1,13 +1,8 @@
+import { apiError } from '@/auth/errors';
 import { $Enums } from '@generated/prisma';
 import { BadRequestException } from '@nestjs/common';
 import type { PrismaService } from '../prisma.service';
 import type { StoreCaller } from './store-access';
-
-/** STO-001-S08 BR .12: a child the guardian can't buy for in this store. */
-export const STORE_NOT_YOUR_CHILD = 'Ese estudiante no está vinculado a tu cuenta en esta escuela.';
-/** STO-001-S08 BR .13: teachers and staff buy "Para mí", always for pickup. */
-export const STORE_NO_DELIVERY_FOR_ME = 'No hay una forma de entrega disponible para ti.';
-export const noDeliveryFor = (name: string) => `No hay una forma de entrega disponible para ${name}.`;
 
 export type BuyableChild = {
   id: string;
@@ -53,11 +48,11 @@ export async function assertBuyerFor(
   studentId: string | null | undefined,
 ): Promise<BuyableChild | null> {
   if (!studentId) {
-    if (!canBuyForSelf(user)) throw new BadRequestException(STORE_NOT_YOUR_CHILD);
+    if (!canBuyForSelf(user)) throw new BadRequestException(apiError('store.notYourChild'));
     return null;
   }
   const child = (await buyableChildren(prisma, user.userId, schoolId)).find((c) => c.id === studentId);
-  if (!child) throw new BadRequestException(STORE_NOT_YOUR_CHILD);
+  if (!child) throw new BadRequestException(apiError('store.notYourChild'));
   return child;
 }
 
@@ -76,7 +71,3 @@ export function childDeliveryMethods(
 export function selfDeliveryMethods(settings: DeliverySettings): $Enums.StoreDeliveryMethod[] {
   return settings.pickupEnabled ? ['PICKUP'] : [];
 }
-
-/** STO-001-S09 BR .14: why the family account isn't offered: the first child of the cart with no account in this school. */
-export const noFamilyAccountFor = (name: string) =>
-  `Cuenta familiar no está disponible: ${name} no tiene cuenta en este colegio.`;

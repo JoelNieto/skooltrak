@@ -1,26 +1,14 @@
+import { apiError } from '@/auth/errors';
 import { $Enums } from '@generated/prisma';
 import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { PrismaService } from '../prisma.service';
 
-/** BR-STO-001.2 / .3: what a buyer gets for a store that isn't open to them. */
-export const STORE_UNAVAILABLE = 'Tienda no disponible.';
-export const STORE_PAUSED = 'La tienda está en pausa.';
-export const STORE_TRANSITION_DENIED = 'Cambio de estado no permitido.';
-export const STORE_SCHOOL_DENIED = 'Escuela no encontrada o sin acceso.';
 /** STO-001-S03 BR .1 / .8. */
-export const STORE_NOT_MANAGER = 'No eres encargado de esta tienda.';
 export const STORE_ADMINS_ONLY_SWITCH = 'Solo la administración puede encender o apagar la tienda.';
 export const STORE_ADMINS_ONLY_MANAGERS = 'Solo la administración puede cambiar los encargados.';
 /** STO-001-S06 FR .14. */
 export const STORE_ADMINS_ONLY_TEMPLATE = 'Solo la administración puede usar la plantilla.';
-/** STO-001-S07 BR .12. */
-export const STORE_STUDENTS_CANT_BUY = 'Los estudiantes no pueden comprar en la tienda.';
-export const STORE_REOPEN_NOT_PAUSED = 'La tienda no está en pausa.';
-export const STORE_ORDER_NOT_PAYABLE = 'Este pedido no se puede pagar.';
 export const STORE_MANAGER_ROLES = ['STAFF', 'TEACHER'];
-/** STO-001-S16 BR .14 / .10. */
-export const STORE_NO_PAYMENT_METHOD = 'No hay un método de pago disponible para ti en esta tienda.';
-export const STORE_ORDER_IN_PREPARATION = 'El pedido ya está en preparación.';
 
 /** Orders that still need work from the school (BR-STO-001.2: they outlive a store that is switched off). */
 export const OPEN_ORDER_STATUSES: $Enums.StoreOrderStatus[] = ['PENDING', 'CONFIRMED', 'PROCESSING', 'READY'];
@@ -56,7 +44,7 @@ export function isStudentCaller(user: StoreCaller | undefined): boolean {
 
 /** STO-001-S07 BR .12: students browse but never buy (403). */
 export function assertCanBuy(user: StoreCaller | undefined): void {
-  if (isStudentCaller(user)) throw new ForbiddenException(STORE_STUDENTS_CANT_BUY);
+  if (isStudentCaller(user)) throw new ForbiddenException(apiError('store.studentsCantBuy'));
 }
 
 /** STO-001-S09 BR .14: guardians (and only they) can charge an order to a family account. */
@@ -113,12 +101,12 @@ export async function assertCanOperate(
   user: StoreCaller | undefined,
   schoolId: string,
 ): Promise<void> {
-  if (!user?.organizationId) throw new ForbiddenException('Organización requerida.');
+  if (!user?.organizationId) throw new ForbiddenException(apiError('store.organizationRequired'));
   const school = await prisma.school.count({ where: { id: schoolId, organizationId: user.organizationId } });
-  if (!school) throw new ForbiddenException(STORE_SCHOOL_DENIED);
+  if (!school) throw new ForbiddenException(apiError('store.schoolDenied'));
   if (isStoreAdmin(user)) return;
   if (user.permissions?.includes('OPERATE_STORE') && (await isStoreManagerOf(prisma, user, schoolId))) return;
-  throw new ForbiddenException(STORE_NOT_MANAGER);
+  throw new ForbiddenException(apiError('store.notManager'));
 }
 
 /** Store statuses a caller may see: OPEN and PAUSED for everyone, plus DRAFT for admins (BR-STO-001.3). */
@@ -135,12 +123,12 @@ export async function storeStatusInOrg(
   user: StoreCaller | undefined,
   schoolId: string,
 ): Promise<$Enums.StoreStatus> {
-  if (!user?.organizationId) throw new ForbiddenException('Organización requerida.');
+  if (!user?.organizationId) throw new ForbiddenException(apiError('store.organizationRequired'));
   const school = await prisma.school.findFirst({
     where: { id: schoolId, organizationId: user.organizationId },
     select: { storeSettings: { select: { status: true, reopensAt: true } } },
   });
-  if (!school) throw new ForbiddenException(STORE_SCHOOL_DENIED);
+  if (!school) throw new ForbiddenException(apiError('store.schoolDenied'));
   return effectiveStoreStatus(school.storeSettings);
 }
 
@@ -160,10 +148,10 @@ export async function assertStoreAvailable(
     !canPreviewStore(user) &&
     !(await isStoreManagerOf(prisma, user, schoolId))
   ) {
-    throw new NotFoundException(STORE_UNAVAILABLE);
+    throw new NotFoundException(apiError('store.unavailable'));
   }
   if (options.write && status === 'PAUSED') {
-    throw new ConflictException(STORE_PAUSED);
+    throw new ConflictException(apiError('store.paused'));
   }
   return status;
 }

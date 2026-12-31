@@ -1,7 +1,12 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Params, Router, Routes } from '@angular/router';
 import { catchError, map, of } from 'rxjs';
+import { withTexts } from '../core/i18n/with-texts';
+import { translatedTitle } from '../core/title.strategy';
 import { StoreApiService } from './store-api.service';
+
+/** LOC-001-S14: the buyer's texts, downloaded before a store screen opens. */
+export const storeTexts = () => import('./i18n/store.texts').then((m) => m.STORE_TEXTS);
 
 /**
  * Sends a legacy `/store/:schoolSlug/admin/*` link to the store's back office. The school comes from the
@@ -28,14 +33,32 @@ export const STORE_ROUTES: Routes = [
   {
     path: '',
     loadComponent: () => import('./pages/store-layout'),
+    ...withTexts(storeTexts),
     children: [
-      { path: '', pathMatch: 'full', loadComponent: () => import('./pages/catalog') },
-      { path: 'product/:id', loadComponent: () => import('./pages/product-detail') },
-      { path: 'cart', loadComponent: () => import('./pages/cart-page') },
-      { path: 'checkout', loadComponent: () => import('./pages/checkout') },
-      { path: 'order-confirmation', loadComponent: () => import('./pages/order-confirmation') },
-      { path: 'orders', loadComponent: () => import('./pages/orders-list') },
-      { path: 'orders/:id', loadComponent: () => import('./pages/order-detail') },
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () => import('./pages/catalog'),
+        data: translatedTitle('storeTitles.catalog'),
+      },
+      {
+        path: 'product/:id',
+        loadComponent: () => import('./pages/product-detail'),
+        data: translatedTitle('storeTitles.product'),
+      },
+      { path: 'cart', loadComponent: () => import('./pages/cart-page'), data: translatedTitle('storeTitles.cart') },
+      { path: 'checkout', loadComponent: () => import('./pages/checkout'), data: translatedTitle('storeTitles.checkout') },
+      {
+        path: 'order-confirmation',
+        loadComponent: () => import('./pages/order-confirmation'),
+        data: translatedTitle('storeTitles.confirmation'),
+      },
+      { path: 'orders', loadComponent: () => import('./pages/orders-list'), data: translatedTitle('storeTitles.orders') },
+      {
+        path: 'orders/:id',
+        loadComponent: () => import('./pages/order-detail'),
+        data: translatedTitle('storeTitles.order'),
+      },
       {
         path: 'admin',
         // STO-001-S14: the old admin shell is gone; every page under it redirects to the store's back office.

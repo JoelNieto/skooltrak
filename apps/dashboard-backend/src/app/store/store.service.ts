@@ -1,3 +1,5 @@
+import { apiError, ErrorKey, ErrorParams, errorText, requestLanguage } from '@/auth/errors';
+import type { LanguageRequest } from '@/auth/errors';
 import { $Enums, Prisma } from '@generated/prisma';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional, Scope, ServiceUnavailableException } from '@nestjs/common';
 import { REQUEST } from '@nestjs/core';
@@ -33,11 +35,6 @@ import {
   isGuardianCaller,
   OPEN_ORDER_STATUSES,
   paymentMethodsFor,
-  STORE_NO_PAYMENT_METHOD,
-  STORE_ORDER_NOT_PAYABLE,
-  STORE_REOPEN_NOT_PAUSED,
-  STORE_SCHOOL_DENIED,
-  STORE_TRANSITION_DENIED,
   StoreCaller,
 } from './store-access';
 import { PHOTO_KEY_PREFIX, PHOTO_STORAGE_UNAVAILABLE, StoreProductPhotoStorage } from './store-product-photo-storage';
@@ -60,17 +57,12 @@ import {
   buyableChildren,
   canBuyForSelf,
   childDeliveryMethods,
-  noDeliveryFor,
-  noFamilyAccountFor,
   selfDeliveryMethods,
-  STORE_NO_DELIVERY_FOR_ME,
-  STORE_NOT_YOUR_CHILD,
 } from './store-child';
 import { isBuyable, visibleProductWhere } from './store-visibility';
 import {
   assertEventOpen,
   checkDigitalShape,
-  DIGITAL_PAYMENT_METHOD,
   DIGITAL_TYPE_LOCKED,
   isDigital,
   issueTickets,
@@ -100,8 +92,14 @@ const cartInclude = {
 const NOTE_MAX = 300;
 
 const PRICE_FIRST = 'Pon un precio antes de mostrar el producto.';
-const NOT_AVAILABLE = 'Producto no disponible.';
 const NAME_REQUIRED = 'Escribe el nombre del producto.';
+
+/** Why the family account can't be used, as an error key: said as a refusal, or as data at checkout. */
+type Reason = { key: ErrorKey; params?: ErrorParams };
+
+/** BR .13: nobody can deliver to this child, or (`null`) to the caller. */
+const noDelivery = (child: { firstName: string } | null | undefined) =>
+  child ? apiError('store.noDeliveryFor', { name: child.firstName }) : apiError('store.noDeliveryForMe');
 
 type SizeInput = { id?: string; label: string; stock?: number; stockDelta?: number; sortOrder?: number };
 type CheckedSize = Omit<SizeInput, 'sortOrder'> & { sortOrder: number };
@@ -245,7 +243,7 @@ export class StoreService {
   private get orgId(): string {
     const id = this.ctx.organizationId;
     if (!id) {
-      throw new ForbiddenException('Organización requerida.');
+      throw new ForbiddenException(apiError('store.organizationRequired'));
     }
     return id;
   }
@@ -259,7 +257,7 @@ export class StoreService {
       include: productInclude,
     });
     if (!product) {
-      throw new NotFoundException('Producto no encontrado.');
+      throw new NotFoundException(apiError('store.productNotFound'));
     }
     return product;
   }
@@ -433,7 +431,7 @@ export class StoreService {
       where: { id: input.id, school: { organizationId: this.orgId } },
       include: { variants: { orderBy: variantOrder } },
     });
-    if (!existing) throw new NotFoundException('Producto no encontrado.');
+    if (!existing) throw new NotFoundException(apiError('store.productNotFound'));
     await this.operate(existing.schoolId);
     if (input.name !== undefined && !input.name.trim()) throw new BadRequestException(NAME_REQUIRED);
     if (input.categoryId !== undefined && input.categoryId !== null) {
@@ -559,7 +557,7 @@ export class StoreService {
         variants: { select: { stock: true } },
       },
     });
-    if (!product) throw new NotFoundException('Producto no encontrado.');
+    if (!product) throw new NotFoundException(apiError('store.productNotFound'));
     await this.operate(product.schoolId);
     const { yearStart } = schoolStoreRange(new Date(), product.school.timezone);
     const [sold, open] = await Promise.all([
@@ -592,7 +590,7 @@ export class StoreService {
     const existing = await this.prisma.storeProduct.findFirst({
       where: { id, school: { organizationId: this.orgId } },
     });
-    if (!existing) throw new NotFoundException('Producto no encontrado.');
+    if (!existing) throw new NotFoundException(apiError('store.productNotFound'));
     await this.operate(existing.schoolId);
     const orders = await this.prisma.storeOrderItem.count({ where: { productId: id } });
     if (orders > 0) {
@@ -645,7 +643,7 @@ export class StoreService {
       where: { id, school: { organizationId: this.orgId } },
       include: productInclude,
     });
-    if (!product) throw new NotFoundException('Producto no encontrado.');
+    if (!product) throw new NotFoundException(apiError('store.productNotFound'));
     return product;
   }
 
@@ -676,10 +674,10 @@ export class StoreService {
       include: { product: { include: productInclude } },
     });
     if (!variant) {
-      throw new NotFoundException('Variante no encontrada.');
+      throw new NotFoundException(apiError('store.sizeNotFound'));
     }
     if (!isBuyable(variant.product)) {
-      throw new ConflictException(NOT_AVAILABLE);
+      throw new ConflictException(apiError('store.productUnavailable'));
     }
     await this.assertAvailable(variant.product.schoolId, true);
     // STO-001-S10 BR .17: no tickets for an event that has passed.
@@ -696,7 +694,7 @@ export class StoreService {
     // Stock counts every one of the user's lines for the size, whoever they are for.
     const inCart = lines.reduce((sum, l) => sum + l.quantity, 0);
     if (inCart + input.quantity > variant.stock) {
-      throw new ConflictException(`Stock insuficiente para: ${variant.product.name} (${variant.label})`);
+      throw new ConflictException(apiError('store.stockShort', { item: `${variant.product.name} (${variant.label})` }));
     }
     const line = existing
       ? await this.prisma.storeCartItem.update({
@@ -722,11 +720,11 @@ export class StoreService {
       where: { id: input.cartItemId, userId },
       include: { variant: { include: { product: true } } },
     });
-    if (!row) throw new NotFoundException('Ítem no encontrado.');
+    if (!row) throw new NotFoundException(apiError('store.cartItemNotFound'));
     const product = await this.ensureProductInOrg(row.variant.productId);
     await this.assertAvailable(row.variant.product.schoolId, true);
     if (!isBuyable(product)) {
-      throw new ConflictException(NOT_AVAILABLE);
+      throw new ConflictException(apiError('store.productUnavailable'));
     }
     const target = input.studentId === undefined ? row.studentId : input.studentId;
     if (input.studentId !== undefined) await assertBuyerFor(this.prisma, this.ctx, product.schoolId, target);
@@ -738,7 +736,7 @@ export class StoreService {
     const quantity = (input.quantity ?? row.quantity) + (merge?.quantity ?? 0);
     const others = lines.filter((l) => l.id !== row.id && l.id !== merge?.id).reduce((sum, l) => sum + l.quantity, 0);
     if (others + quantity > row.variant.stock) {
-      throw new ConflictException(`Stock insuficiente para: ${product.name} (${row.variant.label})`);
+      throw new ConflictException(apiError('store.stockShort', { item: `${product.name} (${row.variant.label})` }));
     }
     const line = await this.prisma.$transaction(async (tx) => {
       if (merge) await tx.storeCartItem.delete({ where: { id: merge.id } });
@@ -757,7 +755,7 @@ export class StoreService {
       where: { id: cartItemId, userId },
       include: { variant: { select: { product: { select: { schoolId: true } } } } },
     });
-    if (!row) throw new NotFoundException('Ítem no encontrado.');
+    if (!row) throw new NotFoundException(apiError('store.cartItemNotFound'));
     await this.assertAvailable(row.variant.product.schoolId);
     await this.prisma.storeCartItem.delete({ where: { id: cartItemId } });
     return true;
@@ -778,14 +776,14 @@ export class StoreService {
   private async reopenSchool(schoolId: string) {
     assertCanBuy(this.ctx);
     const inOrg = await this.prisma.school.count({ where: { id: schoolId, organizationId: this.orgId } });
-    if (!inOrg) throw new NotFoundException(STORE_SCHOOL_DENIED);
+    if (!inOrg) throw new NotFoundException(apiError('store.schoolDenied'));
     return assertStoreAvailable(this.prisma, this.ctx, schoolId);
   }
 
   /** Asks to be told when the paused store opens. Twice keeps one subscription; only while paused (409). */
   async subscribeReopen(schoolId: string) {
     const status = await this.reopenSchool(schoolId);
-    if (status !== 'PAUSED') throw new ConflictException(STORE_REOPEN_NOT_PAUSED);
+    if (status !== 'PAUSED') throw new ConflictException(apiError('store.notPaused'));
     const userId = this.ctx.userId;
     await this.prisma.storeReopenSubscription.upsert({
       where: { schoolId_userId: { schoolId, userId } },
@@ -837,7 +835,7 @@ export class StoreService {
    */
   private async offeredMethods(schoolId: string, settings: Awaited<ReturnType<StoreService['checkoutSettings']>>) {
     let family = false;
-    let familyUnavailable: string | null = null;
+    let familyUnavailable: Reason | null = null;
     let accounts = new Map<string, string>();
     // STO-001-S10: a cart with any digital line can't be paid at pickup.
     const hasDigital = (
@@ -857,7 +855,9 @@ export class StoreService {
       if (missing.length) {
         const children = await buyableChildren(this.prisma, this.ctx.userId, schoolId);
         const child = children.find((c) => c.id === missing[0]);
-        familyUnavailable = noFamilyAccountFor(child ? `${child.firstName} ${child.fatherName}`.trim() : 'Un estudiante');
+        familyUnavailable = child
+          ? { key: 'store.noFamilyAccountFor', params: { name: `${child.firstName} ${child.fatherName}`.trim() } }
+          : { key: 'store.noFamilyAccountStudent' };
       } else {
         family = true;
       }
@@ -874,7 +874,7 @@ export class StoreService {
    * BR .14 / BR .12 / BR .13: the payment methods, the children the caller can buy for (the chips) and the delivery
    * each one is offered.
    */
-  async checkoutOptions(schoolId: string) {
+  async checkoutOptions(schoolId: string, acceptLanguage?: string) {
     assertCanBuy(this.ctx);
     await this.assertAvailable(schoolId);
     const settings = await this.checkoutSettings(schoolId);
@@ -883,7 +883,7 @@ export class StoreService {
     return {
       methods: offered.methods,
       hasDigital: offered.hasDigital,
-      familyAccountUnavailable: offered.familyUnavailable,
+      familyAccountUnavailable: await this.reasonText(offered.familyUnavailable, acceptLanguage),
       children: children.map((c) => ({
         id: c.id,
         firstName: c.firstName,
@@ -895,6 +895,14 @@ export class StoreService {
       pickupLocation: settings.pickupEnabled ? settings.pickupLocation : null,
       pickupHours: settings.pickupEnabled ? settings.pickupHours : null,
     };
+  }
+
+  /** BR-LOC-001.11: a reason sent as data, in the request's language. */
+  private async reasonText(reason: Reason | null, acceptLanguage: string | undefined): Promise<string | null> {
+    if (!reason) return null;
+    const user = this.request.user as LanguageRequest['user'];
+    const language = await requestLanguage({ headers: { 'accept-language': acceptLanguage }, user }, () => this.prisma);
+    return errorText(reason.key, reason.params, language);
   }
 
   /**
@@ -911,14 +919,12 @@ export class StoreService {
     if (!paymentMethod || !offered.methods.includes(paymentMethod)) {
       throw new ConflictException(
         paymentMethod === 'FAMILY_ACCOUNT' && offered.familyUnavailable
-          ? offered.familyUnavailable
-          : offered.hasDigital
-            ? DIGITAL_PAYMENT_METHOD
-            : STORE_NO_PAYMENT_METHOD,
+          ? apiError(offered.familyUnavailable.key, offered.familyUnavailable.params)
+          : apiError(offered.hasDigital ? 'store.digitalPayment' : 'store.noPaymentMethod'),
       );
     }
     const notes = (input.notes ?? '').trim();
-    if (notes.length > NOTE_MAX) throw new BadRequestException(`La nota admite hasta ${NOTE_MAX} caracteres.`);
+    if (notes.length > NOTE_MAX) throw new BadRequestException(apiError('store.noteTooLong', { max: NOTE_MAX }));
     const userId = this.ctx.userId;
     const items = await this.prisma.storeCartItem.findMany({
       where: { userId, variant: { product: { schoolId: input.schoolId } } },
@@ -926,13 +932,13 @@ export class StoreService {
       orderBy: { createdAt: 'asc' },
     });
     if (!items.length) {
-      throw new ForbiddenException('El carrito está vacío.');
+      throw new ForbiddenException(apiError('store.cartEmpty'));
     }
     // BR .12 again: a child can change between adding to the cart and paying.
     const children = new Map((await buyableChildren(this.prisma, userId, input.schoolId)).map((c) => [c.id, c]));
     for (const line of items) {
       if (line.studentId ? !children.has(line.studentId) : !canBuyForSelf(this.ctx)) {
-        throw new BadRequestException(STORE_NOT_YOUR_CHILD);
+        throw new BadRequestException(apiError('store.notYourChild'));
       }
     }
     // STO-001-S10 BR .17: a line for an event that has passed (added earlier) blocks the checkout.
@@ -942,7 +948,7 @@ export class StoreService {
     for (const line of items) wanted.set(line.variantId, (wanted.get(line.variantId) ?? 0) + line.quantity);
     for (const line of items) {
       if (!isBuyable(line.variant.product) || (wanted.get(line.variantId) ?? 0) > line.variant.stock) {
-        throw new ConflictException(`Stock insuficiente para: ${line.variant.product.name} (${line.variant.label})`);
+        throw new ConflictException(apiError('store.stockShort', { item: `${line.variant.product.name} (${line.variant.label})` }));
       }
     }
     // BR .16 / S10 BR .16: one physical and one digital order per child (and "Para mí"): children by first name,
@@ -968,7 +974,7 @@ export class StoreService {
     for (const d of input.deliveries ?? []) {
       const key = d.studentId ?? null;
       if (chosen.has(key) || !physical.has(key)) {
-        throw new BadRequestException('La entrega no corresponde a ningún pedido del carrito.');
+        throw new BadRequestException(apiError('store.deliveryMismatch'));
       }
       chosen.set(key, d.method);
     }
@@ -982,10 +988,10 @@ export class StoreService {
       }
       const offered = child ? childDeliveryMethods(settings, child) : selfDeliveryMethods(settings);
       const method = chosen.get(key);
-      if (!offered.length) throw new ConflictException(child ? noDeliveryFor(child.firstName) : STORE_NO_DELIVERY_FOR_ME);
-      if (!method) throw new BadRequestException('Elige cómo recibir cada pedido.');
+      if (!offered.length) throw new ConflictException(noDelivery(child));
+      if (!method) throw new BadRequestException(apiError('store.deliveryRequired'));
       if (!offered.includes(method as $Enums.StoreDeliveryMethod)) {
-        throw new ConflictException(child ? noDeliveryFor(child.firstName) : STORE_NO_DELIVERY_FOR_ME);
+        throw new ConflictException(noDelivery(child));
       }
       return { studentId: key, lines: group.lines, deliveryMethod: method as $Enums.StoreDeliveryMethod, classGroupName };
     });
@@ -1050,7 +1056,7 @@ export class StoreService {
           const order = created[created.length - 1];
           const child = plan.studentId ? children.get(plan.studentId) : null;
           const accountId = plan.studentId ? offered.accounts.get(plan.studentId) : null;
-          if (!child || !accountId) throw new ConflictException(STORE_NO_PAYMENT_METHOD);
+          if (!child || !accountId) throw new ConflictException(apiError('store.noPaymentMethod'));
           await createStoreCharge(tx, {
             organizationId: family.organizationId,
             schoolId: family.id,
@@ -1172,7 +1178,7 @@ export class StoreService {
   async processPayment(input: ProcessStorePaymentInput) {
     assertCanBuy(this.ctx);
     const ids = [...new Set(input.orderIds ?? [])];
-    if (!ids.length) throw new BadRequestException('Elige los pedidos a pagar.');
+    if (!ids.length) throw new BadRequestException(apiError('store.ordersRequired'));
     const found = await this.prisma.storeOrder.findMany({
       where: {
         id: { in: ids },
@@ -1180,10 +1186,10 @@ export class StoreService {
       },
       include: { items: true },
     });
-    if (found.length !== ids.length) throw new NotFoundException('Pedido no encontrado.');
+    if (found.length !== ids.length) throw new NotFoundException(apiError('store.orderNotFound'));
     for (const order of found) {
       if (order.userId !== this.ctx.userId) {
-        throw new ForbiddenException('No autorizado.');
+        throw new ForbiddenException(apiError('store.notAllowed'));
       }
     }
     for (const schoolId of new Set(found.map((o) => o.schoolId))) await this.assertAvailable(schoolId);
@@ -1195,7 +1201,7 @@ export class StoreService {
         order.status === 'CANCELLED' ||
         order.status === 'DELIVERED'
       ) {
-        throw new ConflictException(STORE_ORDER_NOT_PAYABLE);
+        throw new ConflictException(apiError('store.orderNotPayable'));
       }
     }
     const success = input.simulateSuccess !== false;
@@ -1252,7 +1258,7 @@ export class StoreService {
       },
       include: orderInclude,
     });
-    if (!order) throw new NotFoundException('Pedido no encontrado.');
+    if (!order) throw new NotFoundException(apiError('store.orderNotFound'));
     const own = order.userId === this.ctx.userId;
     if (!own) await this.operate(order.schoolId);
     const ownPurchase = !own && !order.studentId && !(await this.isGuardian(order.userId));
@@ -1455,7 +1461,7 @@ export class StoreService {
         school: { select: { timezone: true } },
       },
     });
-    if (!order) throw new NotFoundException('Pedido no encontrado.');
+    if (!order) throw new NotFoundException(apiError('store.orderNotFound'));
     await this.operate(order.schoolId);
     const transition = resolveTransition({ ...order, eventAt: ticketEventAt(order.items) }, input.status, {
       now: new Date(),
@@ -1470,7 +1476,7 @@ export class StoreService {
         where: { id: order.id, status: order.status },
         data: transition.patch,
       });
-      if (count === 0) throw new ConflictException(STORE_TRANSITION_DENIED);
+      if (count === 0) throw new ConflictException(apiError('store.transitionDenied'));
       const result = { voided: 0, credited: 0 };
       if (transition.kind === 'cancel') {
         await moveStock(tx, 'give', order.items);
@@ -1514,7 +1520,7 @@ export class StoreService {
       where: { id, school: { organizationId: this.orgId } },
       include: { items: true },
     });
-    if (!order || order.userId !== this.ctx.userId) throw new NotFoundException('Pedido no encontrado.');
+    if (!order || order.userId !== this.ctx.userId) throw new NotFoundException(apiError('store.orderNotFound'));
     const transition = resolveBuyerCancel(order, { now: new Date(), userId: this.ctx.userId });
     await this.prisma.$transaction(async (tx) => {
       // A manager moving the order at the same time wins: the guard still finds the status that was read.
@@ -1522,7 +1528,7 @@ export class StoreService {
         where: { id: order.id, status: order.status },
         data: transition.patch,
       });
-      if (count === 0) throw new ConflictException(STORE_TRANSITION_DENIED);
+      if (count === 0) throw new ConflictException(apiError('store.transitionDenied'));
       await moveStock(tx, 'give', order.items);
       if (order.paymentMethod === 'FAMILY_ACCOUNT') {
         await cancelChargeOfOrder(tx, order.id, CHARGE_CANCEL_REASON_BUYER, this.ctx.userId);

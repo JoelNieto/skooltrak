@@ -1,3 +1,4 @@
+import { Language, resolveLanguage } from '@/auth';
 import { Prisma } from '@generated/prisma';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
@@ -6,9 +7,17 @@ import { PrismaService } from '../prisma.service';
 export const CLOSE_AFTER_DAYS = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** FR-COM-003.17: the pinned opening post. The backfill migration writes the same text. */
-export function assignmentQuestionsPost(title: string): string {
-  return `Preguntas sobre «${title}». Pregunten aquí; todos ven las respuestas.`;
+const QUESTIONS_POST: Record<Language, (title: string) => string> = {
+  es: (title) => `Preguntas sobre «${title}». Pregunten aquí; todos ven las respuestas.`,
+  en: (title) => `Questions about “${title}”. Ask here; everyone can see the answers.`,
+};
+
+/**
+ * FR-COM-003.17: the pinned opening post. BR-LOC-001.4: many people read it, so it is written in the
+ * organization's default language and stays as written. The backfill migration wrote the Spanish text.
+ */
+export function assignmentQuestionsPost(title: string, language: Language): string {
+  return QUESTIONS_POST[language](title);
 }
 
 /** BR-COM-003.11: the latest date + 3 days, or null when the assignment has no dates (never closes). */
@@ -38,13 +47,14 @@ export class AssignmentChannelsService {
         title: true,
         schoolId: true,
         courseId: true,
-        course: { select: { organizationId: true } },
+        course: { select: { organizationId: true, organization: { select: { defaultLanguage: true } } } },
         teacher: { select: { userId: true } },
         dates: { select: { date: true } },
       },
     });
     if (!assignment) return null;
     const authorId = assignment.teacher?.userId ?? null;
+    const language = resolveLanguage(null, assignment.course.organization.defaultLanguage);
     try {
       const channel = await this.prisma.$transaction(async (tx) => {
         const created = await tx.channel.create({
@@ -66,7 +76,7 @@ export class AssignmentChannelsService {
           select: { id: true },
         });
         await tx.channelPost.create({
-          data: { channelId: created.id, authorId, body: assignmentQuestionsPost(assignment.title), pinned: true },
+          data: { channelId: created.id, authorId, body: assignmentQuestionsPost(assignment.title, language), pinned: true },
         });
         return created;
       });

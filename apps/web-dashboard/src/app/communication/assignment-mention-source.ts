@@ -5,12 +5,11 @@ import { computed, inject, signal, Signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { catchError, map, of, startWith, Subject, switchMap, timer } from 'rxjs';
 import Auth from '../auth/auth';
+import { I18n, TranslationKey } from '../core/i18n/i18n';
 
 const URL = '/api/v1/assignments/mentionable';
 /** ACA-003 FR .8: wait for a pause in typing before asking the API. */
 export const MENTION_DEBOUNCE_MS = 200;
-export const MENTION_HINT = 'Escribe # para mencionar una asignación';
-export const MENTION_EMPTY = 'Sin asignaciones que coincidan';
 
 /** One `MentionOption` per assignment: the key is what gets inserted into the text. */
 export function toMentionOption(a: MentionableAssignment): MentionOption {
@@ -23,8 +22,6 @@ export function toMentionOption(a: MentionableAssignment): MentionOption {
  * only re-ranks on the server (BR .11). A failed request reads as "nothing matches".
  */
 export class AssignmentMentionSource implements MentionSource {
-  readonly hint = MENTION_HINT;
-  readonly emptyText = MENTION_EMPTY;
   readonly loading = signal(false);
   readonly options: Signal<readonly MentionOption[]>;
 
@@ -33,6 +30,7 @@ export class AssignmentMentionSource implements MentionSource {
   constructor(
     http: HttpClient,
     private readonly context: () => MentionContext,
+    private readonly t: (key: TranslationKey) => string,
   ) {
     this.options = toSignal(
       this.#queries.pipe(
@@ -60,6 +58,15 @@ export class AssignmentMentionSource implements MentionSource {
     );
   }
 
+  /** Read on screen, so they follow a language switch. */
+  get hint(): string {
+    return this.t('communication.mentions.hint');
+  }
+
+  get emptyText(): string {
+    return this.t('communication.mentions.empty');
+  }
+
   search(query: string | null): void {
     this.loading.set(query !== null);
     this.#queries.next(query);
@@ -73,6 +80,6 @@ export class AssignmentMentionSource implements MentionSource {
  */
 export function injectAssignmentMentions(context: () => MentionContext = () => ({})): Signal<MentionSource | null> {
   const auth = inject(Auth);
-  const source = new AssignmentMentionSource(inject(HttpClient), context);
+  const source = new AssignmentMentionSource(inject(HttpClient), context, inject(I18n).t);
   return computed(() => (auth.hasPermission('VIEW_ASSIGNMENTS') ? source : null));
 }

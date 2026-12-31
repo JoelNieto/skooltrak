@@ -18,9 +18,9 @@ import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import Auth from '../auth/auth';
+import { I18n } from '../core/i18n/i18n';
 import { ChannelsAttention } from './channels-attention';
 import {
-  CHANNEL_FILTER_LABELS,
   ChannelFilter,
   closesText,
   filterCounts,
@@ -33,6 +33,7 @@ import {
   spansOrganizations,
   whenText,
 } from './channels-model';
+import { CHANNELS_TEXTS } from './i18n/channels.texts';
 
 /**
  * COM-005 FR .10–.12: the caller's channels grouped by level, with search, the segmented filter and
@@ -60,43 +61,39 @@ import {
   ],
   template: `
     <lib-page-header
-      [breadcrumbs]="[{ label: 'Inicio', link: '/' }, { label: 'Canales' }]"
-      title="Canales"
-      [subtitle]="
-        canCreate()
-          ? 'Avisos para tus cursos y grupos. Mira quién los leyó y responde lo pendiente.'
-          : 'Avisos de tu escuela, tus grupos y tus cursos.'
-      "
-      [actionLabel]="canCreate() ? 'Nuevo canal' : undefined"
+      [breadcrumbs]="[{ label: t('home'), link: '/' }, { label: t('channels') }]"
+      [title]="t('channels')"
+      [subtitle]="canCreate() ? t('list.managerSubtitle') : t('list.memberSubtitle')"
+      [actionLabel]="canCreate() ? t('newChannel') : undefined"
       actionIcon="plus"
       (action)="create()"
     />
 
     @if (channels.error()) {
       <lib-empty-state
-        title="No se pudieron cargar los canales"
-        description="Revisa tu conexión e inténtalo de nuevo."
+        [title]="t('list.loadError')"
+        [description]="t('checkConnection')"
         icon="circle-alert"
         color="warning"
-        actionLabel="Reintentar"
+        [actionLabel]="t('retry')"
         (action)="channels.reload()"
       />
     } @else if (!channels.isLoading() && !all().length) {
       <lib-empty-state
-        title="Aún no hay canales"
-        [description]="canCreate() ? 'Crea el primero para tu curso o grupo.' : 'Cuando tu escuela publique avisos, aparecerán aquí.'"
+        [title]="t('list.none')"
+        [description]="canCreate() ? t('list.noneManagerHint') : t('list.noneMemberHint')"
         icon="megaphone"
-        [actionLabel]="canCreate() ? 'Nuevo canal' : undefined"
+        [actionLabel]="canCreate() ? t('newChannel') : undefined"
         (action)="create()"
       />
     } @else {
       <div class="mb-4 flex flex-wrap items-center gap-3">
-        <ui-table-search [query]="query" placeholder="Buscar canal, grupo o curso" label="Buscar canal" class="min-w-64 flex-1 sm:max-w-sm" />
+        <ui-table-search [query]="query" [placeholder]="t('list.searchPlaceholder')" [label]="t('list.searchLabel')" class="min-w-64 flex-1 sm:max-w-sm" />
         <div uiTabs>
-          <div uiTabList variant="pill" [selectedTab]="filter()" (selectedTabChange)="setFilter($event)" aria-label="Filtrar canales">
+          <div uiTabList variant="pill" [selectedTab]="filter()" (selectedTabChange)="setFilter($event)" [attr.aria-label]="t('list.filterLabel')">
             @for (f of filters(); track f) {
               <button uiTab [value]="f">
-                {{ filterLabels[f] }}
+                {{ filterLabel(f) }}
                 @if (!channels.isLoading()) {
                   <span uiTabCount [tone]="f === 'toAnswer' && counts()[f] > 0 ? 'new' : 'neutral'">{{ counts()[f] }}</span>
                 }
@@ -107,9 +104,9 @@ import {
       </div>
 
       <div class="flex flex-col gap-6 lg:flex-row lg:items-start">
-        <div role="group" aria-label="Lista de canales" class="flex min-w-0 flex-1 flex-col gap-6" [attr.aria-busy]="channels.isLoading()">
+        <div role="group" [attr.aria-label]="t('list.listLabel')" class="flex min-w-0 flex-1 flex-col gap-6" [attr.aria-busy]="channels.isLoading()">
           @if (channels.isLoading()) {
-            <section class="overflow-hidden rounded-xl border border-line bg-surface-1" aria-label="Cargando canales">
+            <section class="overflow-hidden rounded-xl border border-line bg-surface-1" [attr.aria-label]="t('list.loading')">
               <ul class="divide-y divide-line">
                 @for (n of [1, 2, 3, 4]; track n) {
                   <li class="flex items-start gap-4 px-5 py-4">
@@ -126,11 +123,11 @@ import {
           } @else if (!groups().length) {
             @if (query.term(); as q) {
               <lib-empty-state
-                [title]="'Ningún canal coincide con «' + q + '»'"
-                description="Prueba con otro nombre, grupo o curso."
+                [title]="t('list.noMatch', { term: q })"
+                [description]="t('list.noMatchHint')"
                 icon="search-x"
                 color="neutral"
-                actionLabel="Limpiar búsqueda"
+                [actionLabel]="t('clearSearch')"
                 (action)="query.search.set('')"
               />
             } @else {
@@ -141,7 +138,7 @@ import {
               <section class="overflow-hidden rounded-xl border border-line bg-surface-1" [attr.aria-labelledby]="'group-' + group.scope">
                 <header class="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
                   <h2 [id]="'group-' + group.scope" class="type-heading-md text-ink-strong">{{ group.title }}</h2>
-                  <span class="text-sm text-ink-muted">{{ group.items.length === 1 ? '1 canal' : group.items.length + ' canales' }}</span>
+                  <span class="text-sm text-ink-muted">{{ t(group.items.length === 1 ? 'count.channelsOne' : 'count.channelsMany', { count: group.items.length }) }}</span>
                 </header>
                 <ul class="divide-y divide-line">
                   @for (c of group.items; track c.id) {
@@ -159,7 +156,7 @@ import {
                               <span class="rounded-full bg-action-subtle px-2 py-0.5 font-mono text-xs text-primary">{{ c.assignmentKey }}</span>
                             }
                             @if (c.role === 'MEMBER' && c.unread > 0) {
-                              <span uiBadge tone="new" size="sm">{{ c.unread }} sin leer</span>
+                              <span uiBadge tone="new" size="sm">{{ t('count.unread', { count: c.unread }) }}</span>
                             }
                             @if (c.archived) {
                               <span uiBadge size="sm">{{ closedLabel(c) }}</span>
@@ -170,7 +167,7 @@ import {
                             @if (lastAuthor(c); as author) {
                               <span class="text-ink-muted">{{ author }}:</span>
                             }
-                            {{ c.lastPostPreview ?? 'Sin publicaciones todavía' }}
+                            {{ c.lastPostPreview ?? t('list.noPosts') }}
                           </span>
                         </span>
 
@@ -182,21 +179,21 @@ import {
                             <!-- COM-003 FR .19: managers see what waits for their answer. -->
                             <span class="inline-flex items-center gap-1.5 text-[13px] font-semibold text-new-text">
                               <span class="size-2 rounded-full bg-new" aria-hidden="true"></span>
-                              {{ c.toAnswer }} por responder
+                              {{ t('count.toAnswer', { count: c.toAnswer }) }}
                             </span>
                           }
                           @if (c.role === 'MANAGER' && filter() === 'unconfirmed' && c.unconfirmedPosts > 0) {
                             <span class="text-[13px] text-ink-muted">
-                              {{ c.unconfirmedPosts === 1 ? '1 aviso sin confirmar' : c.unconfirmedPosts + ' avisos sin confirmar' }}
+                              {{ t(c.unconfirmedPosts === 1 ? 'count.unconfirmedOne' : 'count.unconfirmedMany', { count: c.unconfirmedPosts }) }}
                             </span>
                           }
                           @if (c.role === 'MANAGER' && c.lastPost; as last) {
                             @if (last.stats.audience > 0) {
                               <span class="flex w-full min-w-40 flex-col gap-1 sm:w-full">
                                 <span class="text-xs text-ink-muted">
-                                  Leído {{ last.stats.read }} de {{ last.stats.audience }}
+                                  {{ t('receipt.readOf', { count: last.stats.read, total: last.stats.audience }) }}
                                   @if (last.requiresConfirmation) {
-                                    · <span class="text-success">Confirmado {{ last.stats.confirmed }}</span>
+                                    · <span class="text-success">{{ t('receipt.confirmedCount', { count: last.stats.confirmed }) }}</span>
                                   }
                                 </span>
                                 <ui-meter [value]="last.stats.read" [max]="last.stats.audience" [label]="meterLabel(last)" [showLabel]="false" tone="action" />
@@ -217,7 +214,7 @@ import {
         </div>
         @if (showAttention()) {
           <!-- FR .13: below the list under 1024 px, beside it from there. -->
-          <aside class="w-full lg:w-80 lg:shrink-0" aria-label="Por atender">
+          <aside class="w-full lg:w-80 lg:shrink-0" [attr.aria-label]="t('list.attention')">
             <app-channels-attention
               [data]="attentionData()"
               [loading]="attentionLoading()"
@@ -230,6 +227,7 @@ import {
   `,
 })
 export default class Channels {
+  protected readonly t = inject(I18n).area(CHANNELS_TEXTS);
   protected readonly formats = inject(Formats);
   #auth = inject(Auth);
   #router = inject(Router);
@@ -254,8 +252,6 @@ export default class Channels {
     debounce: 150,
     url: true,
   });
-  readonly filterLabels = CHANNEL_FILTER_LABELS;
-
   /** FR .11: *Por responder* and *Falta confirmar* are for people who manage at least one channel. */
   readonly manager = computed(() => managesAny(this.all()));
   readonly filters = computed<ChannelFilter[]>(() => (this.manager() ? ['all', 'toAnswer', 'unconfirmed', 'archived'] : ['all', 'archived']));
@@ -268,32 +264,10 @@ export default class Channels {
   readonly withSchool = computed(() => spansOrganizations(this.all()));
 
   readonly visible = computed(() => this.all().filter((c) => inFilter(c, this.filter()) && matchesSearch(c, this.query.term())));
-  readonly groups = computed(() => groupChannels(this.visible()));
+  readonly groups = computed(() => groupChannels(this.visible(), this.t));
 
-  readonly emptyTitle = computed(() => {
-    switch (this.filter()) {
-      case 'toAnswer':
-        return 'Nada por responder';
-      case 'unconfirmed':
-        return 'Todo confirmado';
-      case 'archived':
-        return 'No hay canales archivados';
-      default:
-        return 'No hay canales activos';
-    }
-  });
-  readonly emptyHint = computed(() => {
-    switch (this.filter()) {
-      case 'toAnswer':
-        return 'Ya contestaste todas las respuestas de tus canales.';
-      case 'unconfirmed':
-        return 'Todos los avisos recientes que piden confirmación están confirmados.';
-      case 'archived':
-        return 'Los canales archivados y los que ya cerraron aparecen aquí.';
-      default:
-        return 'Los canales archivados o cerrados están en «Archivados».';
-    }
-  });
+  readonly emptyTitle = computed(() => this.t(`empty.${this.filter()}`));
+  readonly emptyHint = computed(() => this.t(`empty.${this.filter()}Hint`));
 
   constructor() {
     // The panel follows the list: when the list reloads, so does it.
@@ -307,12 +281,16 @@ export default class Channels {
     });
   }
 
+  protected filterLabel(filter: ChannelFilter) {
+    return this.t(`filter.${filter}`);
+  }
+
   setFilter(value: string | undefined) {
     this.query.filters.filter.set(isChannelFilter(value) ? value : 'all');
   }
 
   meta(c: ChannelSummary) {
-    return metaText(c, this.withSchool());
+    return metaText(c, this.withSchool(), this.t);
   }
 
   when(iso: string | null) {
@@ -320,23 +298,25 @@ export default class Channels {
   }
 
   closes(c: ChannelSummary) {
-    return closesText(c, this.formats.current());
+    return closesText(c, this.formats.current(), this.t);
   }
 
   /** "Tú" for the caller's own post; the author's name for others. */
   lastAuthor(c: ChannelSummary): string | null {
     const author = c.lastPostAuthor;
     if (!author) return null;
-    return author.id === this.#auth.meId() ? 'Tú' : author.name;
+    return author.id === this.#auth.meId() ? this.t('you') : author.name;
   }
 
   closedLabel(c: ChannelSummary) {
-    return c.scope === 'ASSIGNMENT' && c.closesAt && new Date(c.closesAt) <= new Date() ? 'Cerrado' : 'Archivado';
+    return c.scope === 'ASSIGNMENT' && c.closesAt && new Date(c.closesAt) <= new Date() ? this.t('closed') : this.t('archived');
   }
 
   meterLabel(last: ChannelLastPost) {
-    const read = `Leído ${last.stats.read} de ${last.stats.audience}`;
-    return last.requiresConfirmation ? `${read} · Confirmado ${last.stats.confirmed}` : read;
+    const { read, audience: total, confirmed } = last.stats;
+    return last.requiresConfirmation
+      ? this.t('receipt.readAndConfirmed', { read, total, confirmed })
+      : this.t('receipt.readOf', { count: read, total });
   }
 
   create() {

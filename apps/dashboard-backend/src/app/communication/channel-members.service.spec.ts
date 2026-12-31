@@ -1,9 +1,9 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { errorText } from '@/auth/errors';
 import { noMentions } from './test-mentions';
 
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 
-import { CHANNEL_NOT_FOUND, ChannelsService, MEMBERS_DENIED } from './channels.service';
+import { ChannelsService } from './channels.service';
 
 /** COM-005-S10: the members page (FR .22, BR .4). Org-1, group G1: 3 students with an account, 1 without; 2 parents with an account. */
 const user = (userId: string, role: string, organizationId = 'org-1') => ({ userId, role, organizationId }) as never;
@@ -123,13 +123,11 @@ describe('ChannelsService.members (COM-005-S10)', () => {
 
   it('refuses a member @FR-COM-005.22', async () => {
     const { service } = setup({ manages: false });
-    await expect(service.members(parent, 'CH1')).rejects.toThrow(new ForbiddenException(MEMBERS_DENIED));
+    await expect(service.members(parent, 'CH1')).rejects.toMatchObject({ status: 403, message: errorText('communication.membersDenied') });
   });
 
   it('answers 404 to another organization @FR-COM-005.22', async () => {
     const { service } = setup({ manages: false });
-    await expect(service.members(user('u-admin2', 'ORG_ADMIN', 'org-2'), 'CH1')).rejects.toThrow(
-      new NotFoundException(CHANNEL_NOT_FOUND),
-    );
+    await expect(service.members(user('u-admin2', 'ORG_ADMIN', 'org-2'), 'CH1')).rejects.toMatchObject({ status: 404, message: errorText('communication.channelNotFound') });
   });
 });

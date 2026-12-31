@@ -1,5 +1,7 @@
 import { DirectConversationSummary, DirectMessage, SCHOOL_STAFF } from '@/shared';
 import { counterpartFace, crestFace, personFace, studentChip, studentFace, threadRuns } from './direct-faces';
+import { directEs } from './i18n/direct.es';
+import type { DirectT } from './i18n/direct.texts';
 
 const school = { id: 'S1', name: 'Colegio San Agustín', logoUrl: 'https://cdn/logo.png', primaryColor: '#0000ff' };
 const msg = (id: string, mine: boolean): DirectMessage => ({
@@ -10,6 +12,9 @@ const msg = (id: string, mine: boolean): DirectMessage => ({
   createdAt: '2026-12-01T10:00:00Z',
   readByCounterpart: false,
 });
+
+const t: DirectT = (key, params) =>
+  (directEs[key as 'about' | 'aboutGroup'] as string).replace(/\{\{ (\w+) \}\}/g, (_, name) => String(params?.[name]));
 
 describe('direct faces', () => {
   it('draws a person from their photo and colour token, else initials on a stable token (FR .1, BR .8)', () => {
@@ -37,8 +42,8 @@ describe('direct faces', () => {
 
   it("draws the student's corner avatar and the header chip @FR-COM-006.2", () => {
     expect(studentFace({ id: 'st-1', name: 'Sofía Herrera', imageUrl: null, color: 'hsl(100, 70%, 70%)' })).toMatchObject({ name: 'Sofía Herrera', src: undefined, color: 'rose' });
-    expect(studentChip({ name: 'Sofía Herrera', group: '6.° A' })).toBe('Sobre Sofía Herrera · 6.° A');
-    expect(studentChip({ name: 'Sofía Herrera', group: null })).toBe('Sobre Sofía Herrera');
+    expect(studentChip({ name: 'Sofía Herrera', group: '6.° A' }, t)).toBe('Sobre Sofía Herrera · 6.° A');
+    expect(studentChip({ name: 'Sofía Herrera', group: null }, t)).toBe('Sobre Sofía Herrera');
   });
 
   it("marks the first message of each run of the other side's; own messages none @FR-COM-006.1", () => {

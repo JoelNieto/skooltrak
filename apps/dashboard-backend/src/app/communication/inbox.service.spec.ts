@@ -1,5 +1,5 @@
+import { errorText } from '@/auth/errors';
 import { noMentions } from './test-mentions';
-import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 const sendUserInvitation = jest.fn();
@@ -8,23 +8,7 @@ jest.mock('@/auth', () => ({
   sendUserInvitation: (...args: unknown[]) => sendUserInvitation(...args),
 }));
 
-import { NO_STUDENTS_DIRECT } from './communication-access';
-import { EMPTY_MESSAGE } from './direct.service';
-import {
-  ALREADY_TAKEN,
-  CATEGORY_NOT_IN_SCHOOL,
-  CATEGORY_ONLY_OPEN,
-  ONLY_ASSIGNEE_RESOLVES,
-  EMAIL_HAS_OTHER_ROLE,
-  EMAIL_IN_OTHER_ORGANIZATION,
-  INBOX_ADMINS_ONLY,
-  INBOX_CONVERSATION_NOT_FOUND,
-  InboxService,
-  NOT_A_HANDLER,
-  NOT_AN_INBOX_USER,
-  ONLY_ASSIGNEE,
-  SCHOOL_NOT_FOUND,
-} from './inbox.service';
+import { InboxService } from './inbox.service';
 
 /**
  * COM-004-S02, staff side of the school inbox. Sofía (u-staff, STAFF) handles school S1 of org-1.
@@ -306,18 +290,16 @@ describe('InboxService (COM-004-S02)', () => {
 
   it("hides other schools' conversations with 404 @BR-COM-004.6", async () => {
     const { service } = setup();
-    await expect(service.get(sofia, 'I2')).rejects.toThrow(new NotFoundException(INBOX_CONVERSATION_NOT_FOUND));
-    await expect(service.send(sofia, 'I2', 'Hola')).rejects.toThrow(
-      new NotFoundException(INBOX_CONVERSATION_NOT_FOUND),
-    );
-    await expect(service.get(teacher, 'I1')).rejects.toThrow(new NotFoundException(INBOX_CONVERSATION_NOT_FOUND));
-    await expect(service.get(foreignAdmin, 'I1')).rejects.toThrow(new NotFoundException(INBOX_CONVERSATION_NOT_FOUND));
+    await expect(service.get(sofia, 'I2')).rejects.toMatchObject({ status: 404, message: errorText('communication.conversationNotFound') });
+    await expect(service.send(sofia, 'I2', 'Hola')).rejects.toMatchObject({ status: 404, message: errorText('communication.conversationNotFound') });
+    await expect(service.get(teacher, 'I1')).rejects.toMatchObject({ status: 404, message: errorText('communication.conversationNotFound') });
+    await expect(service.get(foreignAdmin, 'I1')).rejects.toMatchObject({ status: 404, message: errorText('communication.conversationNotFound') });
   });
 
   it('never serves parents or students @BR-COM-004.6 @BR-COM-003.7', async () => {
     const { service } = setup();
-    await expect(service.list(parent)).rejects.toThrow(new ForbiddenException(NO_STUDENTS_DIRECT));
-    await expect(service.get(student, 'I1')).rejects.toThrow(new ForbiddenException(NO_STUDENTS_DIRECT));
+    await expect(service.list(parent)).rejects.toMatchObject({ status: 403, message: errorText('communication.noStudentsDirect') });
+    await expect(service.get(student, 'I1')).rejects.toMatchObject({ status: 403, message: errorText('communication.noStudentsDirect') });
   });
 
   it('shows staff the real authors and marks the conversation read @FR-COM-004.9 @BR-COM-004.14', async () => {
@@ -367,19 +349,19 @@ describe('InboxService (COM-004-S02)', () => {
       const { service, handlers } = setup();
       handlers.push({ schoolId: 'S1', userId: 'u-staff2' });
       await service.assign(sofia, 'I1');
-      await expect(service.assign(sofia2, 'I1')).rejects.toThrow(new ConflictException(ALREADY_TAKEN));
+      await expect(service.assign(sofia2, 'I1')).rejects.toMatchObject({ status: 409, message: errorText('communication.alreadyTaken') });
     });
 
     it('lets only the assignee or an admin reassign, to a handler of the school @BR-COM-004.7', async () => {
       const { service, handlers, events } = setup();
       handlers.push({ schoolId: 'S1', userId: 'u-staff2' });
       // Unassigned: a handler can't hand it to someone else; an admin can.
-      await expect(service.assign(sofia, 'I1', 'u-staff2')).rejects.toThrow(new ForbiddenException(ONLY_ASSIGNEE));
+      await expect(service.assign(sofia, 'I1', 'u-staff2')).rejects.toMatchObject({ status: 403, message: errorText('communication.assigneeOnly') });
       await service.assign(admin, 'I1', 'u-staff2');
       // Assigned to u-staff2: Sofía can't reassign it.
-      await expect(service.assign(sofia, 'I1', 'u-admin')).rejects.toThrow(new ForbiddenException(ONLY_ASSIGNEE));
+      await expect(service.assign(sofia, 'I1', 'u-admin')).rejects.toMatchObject({ status: 403, message: errorText('communication.assigneeOnly') });
       // The assignee passes it on; only to someone who handles the school.
-      await expect(service.assign(sofia2, 'I1', 'u-teacher')).rejects.toThrow(new BadRequestException(NOT_A_HANDLER));
+      await expect(service.assign(sofia2, 'I1', 'u-teacher')).rejects.toMatchObject({ status: 400, message: errorText('communication.notSchoolHandler') });
       const detail = await service.assign(sofia2, 'I1', 'u-staff');
       expect(detail.assignee?.id).toBe('u-staff');
       expect(events.map((e) => [e['actorId'], e['assigneeUserId']])).toEqual([
@@ -391,7 +373,7 @@ describe('InboxService (COM-004-S02)', () => {
     it('lists the handlers of a school the caller handles @FR-COM-004.10', async () => {
       const { service } = setup();
       expect((await service.assignees(sofia, 'S1')).map((h) => h.userId)).toEqual(['u-staff']);
-      await expect(service.assignees(sofia, 'S2')).rejects.toThrow(new NotFoundException(SCHOOL_NOT_FOUND));
+      await expect(service.assignees(sofia, 'S2')).rejects.toMatchObject({ status: 404, message: errorText('access.schoolNotFound') });
     });
 
     it('assigns an unassigned conversation to whoever answers it @BR-COM-004.8', async () => {
@@ -437,28 +419,22 @@ describe('InboxService (COM-004-S02)', () => {
         { conversationId: 'I1', type: 'CATEGORY_CHANGED', actorId: 'u-staff', categoryId: 'K2' },
       ]);
       for (const categoryId of ['K3', 'K9', 'nope']) {
-        await expect(service.changeCategory(sofia, 'I1', categoryId)).rejects.toThrow(
-          new BadRequestException(CATEGORY_NOT_IN_SCHOOL),
-        );
+        await expect(service.changeCategory(sofia, 'I1', categoryId)).rejects.toMatchObject({ status: 400, message: errorText('communication.categoryNotInSchool') });
       }
-      await expect(service.changeCategory(sofia, 'I2', 'K9')).rejects.toThrow(
-        new NotFoundException(INBOX_CONVERSATION_NOT_FOUND),
-      );
+      await expect(service.changeCategory(sofia, 'I2', 'K9')).rejects.toMatchObject({ status: 404, message: errorText('communication.conversationNotFound') });
     });
 
     it('keeps a resolved conversation in its category @FR-COM-004.12', async () => {
       const { service } = setup();
       await service.assign(sofia, 'I1');
       await service.resolve(sofia, 'I1');
-      await expect(service.changeCategory(sofia, 'I1', 'K2')).rejects.toThrow(
-        new BadRequestException(CATEGORY_ONLY_OPEN),
-      );
+      await expect(service.changeCategory(sofia, 'I1', 'K2')).rejects.toMatchObject({ status: 400, message: errorText('communication.categoryOnlyOpen') });
     });
 
     it('lists the categories of a school the caller handles @FR-COM-004.9', async () => {
       const { service } = setup();
       expect((await service.categoryOptions(sofia, 'S1')).map((c) => c.id)).toEqual(['K1', 'K2', 'K3']);
-      await expect(service.categoryOptions(sofia, 'S2')).rejects.toThrow(new NotFoundException(SCHOOL_NOT_FOUND));
+      await expect(service.categoryOptions(sofia, 'S2')).rejects.toMatchObject({ status: 404, message: errorText('access.schoolNotFound') });
     });
 
     it("stops a removed handler from getting a category's new conversations @BR-COM-004.13", async () => {
@@ -533,9 +509,9 @@ describe('InboxService (COM-004-S02)', () => {
       const { service, handlers } = setup();
       handlers.push({ schoolId: 'S1', userId: 'u-staff2' });
       const sofia2 = user('u-staff2', 'STAFF');
-      await expect(service.resolve(sofia, 'I1')).rejects.toThrow(new ForbiddenException(ONLY_ASSIGNEE_RESOLVES));
+      await expect(service.resolve(sofia, 'I1')).rejects.toMatchObject({ status: 403, message: errorText('communication.assigneeResolvesOnly') });
       await service.assign(sofia, 'I1');
-      await expect(service.resolve(sofia2, 'I1')).rejects.toThrow(new ForbiddenException(ONLY_ASSIGNEE_RESOLVES));
+      await expect(service.resolve(sofia2, 'I1')).rejects.toMatchObject({ status: 403, message: errorText('communication.assigneeResolvesOnly') });
       await expect(service.resolve(admin, 'I1')).resolves.toMatchObject({
         status: 'RESOLVED',
         resolvedBy: { id: 'u-admin' },
@@ -567,7 +543,7 @@ describe('InboxService (COM-004-S02)', () => {
     expect(sent).toEqual([
       expect.objectContaining({ conversationId: 'I1', senderId: 'u-staff', body: 'Se lo enviamos mañana.' }),
     ]);
-    await expect(service.send(sofia, 'I1', '   ')).rejects.toThrow(new BadRequestException(EMPTY_MESSAGE));
+    await expect(service.send(sofia, 'I1', '   ')).rejects.toMatchObject({ status: 400, message: errorText('communication.emptyMessage') });
   });
 
   describe('mentions (ACA-003-S02)', () => {
@@ -610,9 +586,7 @@ describe('InboxService (COM-004-S02)', () => {
 
     it('only adds users whose role grants the inbox, from the same organization @FR-COM-004.15', async () => {
       const { service, prisma } = setup();
-      await expect(service.addHandler(admin, 'S1', 'u-teacher')).rejects.toThrow(
-        new BadRequestException(NOT_AN_INBOX_USER),
-      );
+      await expect(service.addHandler(admin, 'S1', 'u-teacher')).rejects.toMatchObject({ status: 400, message: errorText('communication.notInboxUser') });
       const { where } = prisma.user.count.mock.calls[0][0];
       expect(where.role).toEqual({
         name: { notIn: ['ORG_ADMIN', 'ADMIN', 'SYSADMIN'] },
@@ -622,11 +596,9 @@ describe('InboxService (COM-004-S02)', () => {
 
     it('is for admins of the school only @FR-COM-004.15', async () => {
       const { service } = setup();
-      await expect(service.handlers(sofia, 'S1')).rejects.toThrow(new ForbiddenException(INBOX_ADMINS_ONLY));
-      await expect(service.addHandler(teacher, 'S1', 'u-staff2')).rejects.toThrow(
-        new ForbiddenException(INBOX_ADMINS_ONLY),
-      );
-      await expect(service.handlers(foreignAdmin, 'S1')).rejects.toThrow(new NotFoundException(SCHOOL_NOT_FOUND));
+      await expect(service.handlers(sofia, 'S1')).rejects.toMatchObject({ status: 403, message: errorText('communication.handlersAdminsOnly') });
+      await expect(service.addHandler(teacher, 'S1', 'u-staff2')).rejects.toMatchObject({ status: 403, message: errorText('communication.handlersAdminsOnly') });
+      await expect(service.handlers(foreignAdmin, 'S1')).rejects.toMatchObject({ status: 404, message: errorText('access.schoolNotFound') });
     });
   });
 
@@ -677,24 +649,16 @@ describe('InboxService (COM-004-S02)', () => {
 
     it('never takes over another account @BR-COM-004.15', async () => {
       const { service, created } = setup();
-      await expect(service.inviteStaff(admin, 'S1', { ...invite, email: 'luis@colegio.test' })).rejects.toThrow(
-        new ConflictException(EMAIL_HAS_OTHER_ROLE),
-      );
-      await expect(service.inviteStaff(admin, 'S1', { ...invite, email: 'nueva@gmail.test' })).rejects.toThrow(
-        new ConflictException(EMAIL_HAS_OTHER_ROLE),
-      );
-      await expect(service.inviteStaff(admin, 'S1', { ...invite, email: 'otra@colegio.test' })).rejects.toThrow(
-        new ConflictException(EMAIL_IN_OTHER_ORGANIZATION),
-      );
+      await expect(service.inviteStaff(admin, 'S1', { ...invite, email: 'luis@colegio.test' })).rejects.toMatchObject({ status: 409, message: errorText('communication.emailHasOtherRole') });
+      await expect(service.inviteStaff(admin, 'S1', { ...invite, email: 'nueva@gmail.test' })).rejects.toMatchObject({ status: 409, message: errorText('communication.emailHasOtherRole') });
+      await expect(service.inviteStaff(admin, 'S1', { ...invite, email: 'otra@colegio.test' })).rejects.toMatchObject({ status: 409, message: errorText('communication.emailInOtherOrganization') });
       expect(created).toEqual([]);
     });
 
     it('is for admins of the school only @FR-COM-004.17', async () => {
       const { service, created } = setup();
-      await expect(service.inviteStaff(sofia, 'S1', invite)).rejects.toThrow(new ForbiddenException(INBOX_ADMINS_ONLY));
-      await expect(service.inviteStaff(foreignAdmin, 'S1', invite)).rejects.toThrow(
-        new NotFoundException(SCHOOL_NOT_FOUND),
-      );
+      await expect(service.inviteStaff(sofia, 'S1', invite)).rejects.toMatchObject({ status: 403, message: errorText('communication.handlersAdminsOnly') });
+      await expect(service.inviteStaff(foreignAdmin, 'S1', invite)).rejects.toMatchObject({ status: 404, message: errorText('access.schoolNotFound') });
       expect(created).toEqual([]);
     });
   });

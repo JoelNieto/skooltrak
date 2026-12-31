@@ -2,8 +2,12 @@ import { Alert, Button, OptionGroup, OptionRow, Sheet, SheetFooter, Toast, UiFie
 import { composeReason, OTHER_REASON, REPORT_REASONS, REPORT_TEXT_MAX } from '@/shared';
 import { Component, computed, inject, input, model, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { errorMessage } from './channel-form';
+import { shownError, ShownError } from '../core/api-error-message';
+import { I18n } from '../core/i18n/i18n';
+import { actionError } from './action-error';
 import { CommunicationApi } from './communication-api';
+import { DIRECT_TEXTS } from './i18n/direct.texts';
+import { reasonText } from './report-reasons';
 
 /**
  * COM-006 FR .8: *Reportar conversación* as a dialog (`ui-sheet`): "¿Qué pasó?", an optional "Cuéntanos
@@ -14,17 +18,17 @@ import { CommunicationApi } from './communication-api';
   selector: 'app-direct-report',
   imports: [Alert, Button, FormsModule, OptionGroup, OptionRow, Sheet, SheetFooter, UiField, UiInput],
   template: `
-    <ui-sheet title="Reportar conversación" size="fit" [(open)]="open" (closed)="onClosed()">
+    <ui-sheet [title]="t('reportConversation')" size="fit" [(open)]="open" (closed)="onClosed()">
       <form id="direct-report-form" class="grid gap-4 px-4 pb-4" (submit)="send($event)">
         <div class="-mx-4 grid">
-          <p id="direct-report-what" class="px-4 pb-1 text-sm font-medium text-ink-strong">¿Qué pasó?</p>
+          <p id="direct-report-what" class="px-4 pb-1 text-sm font-medium text-ink-strong">{{ t('report.what') }}</p>
           <div uiOptionGroup aria-labelledby="direct-report-what">
             @for (r of reasons; track r) {
-              <ui-option-row mode="radio" [title]="r" [selected]="reason() === r" (click)="reason.set(r)" />
+              <ui-option-row mode="radio" [title]="reasonLabel(r)" [selected]="reason() === r" (click)="reason.set(r)" />
             }
           </div>
         </div>
-        <ui-field label="Cuéntanos más" [optional]="!needsText()" [required]="needsText()" [hint]="textHint()">
+        <ui-field [label]="t('report.more')" [optional]="!needsText()" [required]="needsText()" [hint]="textHint()">
           <textarea
             uiInput
             rows="3"
@@ -35,16 +39,16 @@ import { CommunicationApi } from './communication-api';
           ></textarea>
         </ui-field>
         <p class="text-sm text-ink-muted">
-          La administración podrá leer esta conversación mientras revisa el reporte. Queda registrado quién la abre.
+          {{ t('report.notice') }}
         </p>
         @if (error(); as message) {
           <div uiAlert tone="danger" role="alert" data-testid="report-error">{{ message }}</div>
         }
       </form>
       <div uiSheetFooter class="flex justify-end gap-2">
-        <button uiButton variant="ghost" type="button" (click)="open.set(false)">Cancelar</button>
+        <button uiButton variant="ghost" type="button" (click)="open.set(false)">{{ t('cancel') }}</button>
         <button uiButton variant="danger" type="submit" form="direct-report-form" data-testid="report-send" [disabled]="!valid() || sending()">
-          Enviar reporte
+          {{ t('report.send') }}
         </button>
       </div>
     </ui-sheet>
@@ -53,6 +57,8 @@ import { CommunicationApi } from './communication-api';
 export class DirectReportDialog {
   readonly #api = inject(CommunicationApi);
   readonly #toast = inject(Toast);
+  readonly #i18n = inject(I18n);
+  protected readonly t = this.#i18n.area(DIRECT_TEXTS);
 
   readonly conversationId = input.required<string>();
   readonly open = model(false);
@@ -62,11 +68,16 @@ export class DirectReportDialog {
   readonly closed = output<void>();
 
   protected readonly reasons = REPORT_REASONS;
+  protected readonly reasonLabel = (r: (typeof REPORT_REASONS)[number]) => reasonText(r, this.t);
   protected readonly textMax = REPORT_TEXT_MAX;
-  readonly reason = signal<string | null>(null);
+  readonly reason = signal<(typeof REPORT_REASONS)[number] | null>(null);
   readonly text = signal('');
   readonly sending = signal(false);
-  readonly error = signal<string | null>(null);
+  readonly #failure = signal<ShownError | null>(null);
+  readonly error = computed(() => {
+    const failure = this.#failure();
+    return failure ? shownError(failure, this.#i18n) : null;
+  });
 
   protected readonly needsText = computed(() => this.reason() === OTHER_REASON);
   protected readonly textHint = computed(() => `${this.text().length}/${REPORT_TEXT_MAX}`);
@@ -80,7 +91,7 @@ export class DirectReportDialog {
   protected onClosed(): void {
     this.reason.set(null);
     this.text.set('');
-    this.error.set(null);
+    this.#failure.set(null);
     this.closed.emit();
   }
 
@@ -89,14 +100,15 @@ export class DirectReportDialog {
     const reason = this.reason();
     if (!reason || !this.valid() || this.sending()) return;
     this.sending.set(true);
-    this.error.set(null);
+    this.#failure.set(null);
+    const language = this.#i18n.language();
     try {
       await this.#api.reportDirect(this.conversationId(), composeReason(reason, this.text()));
-      this.#toast.showSuccess('Conversación reportada');
+      this.#toast.showSuccess(this.t('report.sent'));
       this.open.set(false);
       this.reported.emit();
     } catch (e) {
-      this.error.set(errorMessage(e));
+      this.#failure.set(actionError(e, language));
     } finally {
       this.sending.set(false);
     }

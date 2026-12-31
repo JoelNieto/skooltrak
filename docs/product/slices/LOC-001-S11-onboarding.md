@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [LOC-001](../frd/LOC-001-interface-language.md) |
 | **Implements** | FR-LOC-001.7, .9 (these screens and the calls behind them) · FR-LOC-001.1 (part: people without a school) · BR-LOC-001.2, .6, .8, .10 |
-| **Status** | In review |
+| **Status** | Done (merged 2026-12-31, #289) |
 | **Branch** | `claude/keen-mccarthy-thhrud` |
 | **Estimate** | 2 days |
 

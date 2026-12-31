@@ -9,4 +9,4 @@ export async function speakEnglish(): Promise<void> {
 }
 
 /** A key shown in place of its text. */
-export const RAW_KEY = /\b(student|assignments|quizzes|nav|onboarding)\.[a-zA-Z]/;
+export const RAW_KEY = /\b(student|assignments|quizzes|nav|onboarding|channels|direct|inbox)\.[a-zA-Z]/;

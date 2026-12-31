@@ -1,4 +1,5 @@
-import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { errorText } from '@/auth/errors';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 
 // The `@/auth` barrel pulls in better-auth's ESM build, which this Jest setup can't parse. Serve
@@ -20,7 +21,7 @@ import { join } from 'path';
 import { OMITTED_BY_DEFAULT } from '../prisma.service';
 import { PERMISSIONS_KEY } from '@/auth';
 import { TeachersController } from './teachers.controller';
-import { EMAIL_IN_OTHER_ORGANIZATION, TeachersService } from './teachers.service';
+import { TeachersService } from './teachers.service';
 
 /**
  * The teachers API stays in the caller's organization, never takes over another organization's
@@ -111,9 +112,7 @@ describe('Teacher access', () => {
       },
     };
     const service = new TeachersService(db as never, {} as never);
-    await expect(service.create({ email: 'admin@org2.test', organizationId: 'org-1' } as never)).rejects.toThrow(
-      new ConflictException(EMAIL_IN_OTHER_ORGANIZATION),
-    );
+    await expect(service.create({ email: 'admin@org2.test', organizationId: 'org-1' } as never)).rejects.toMatchObject({ status: 409, message: errorText('communication.emailInOtherOrganization') });
     expect(db.user.update).not.toHaveBeenCalled();
   });
 

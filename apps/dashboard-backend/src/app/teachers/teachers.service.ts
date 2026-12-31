@@ -52,9 +52,9 @@ import { UpdateTeacherInput } from './dto/update-teacher.input';
 import { UpdateTeacherEducationInput } from './dto/update-teacher-education.input';
 import { UpdateTeacherPrivateInput } from './dto/update-teacher-private.input';
 import { listOrderBy, ListSorts } from '../list-order';
+import { apiError } from '@/auth/errors';
 import { pickFields } from '@/auth/pick-fields';
 
-export const EMAIL_IN_OTHER_ORGANIZATION = 'Ese correo ya pertenece a una cuenta de otra organización';
 export const TEACHER_ORG_DENIED = 'El docente no pertenece a tu organización';
 export const TEACHER_NO_ACCESS = 'No tienes acceso a este docente.';
 export const NO_OWN_TEACHER = 'No tienes un perfil docente.';
@@ -189,7 +189,7 @@ export class TeachersService {
     // An account of another organization is never taken over (its role, organization and password
     // would all change).
     if (existingUser?.organizationId && existingUser.organizationId !== createTeacherInput.organizationId) {
-      throw new ConflictException(EMAIL_IN_OTHER_ORGANIZATION);
+      throw new ConflictException(apiError('communication.emailInOtherOrganization'));
     }
 
     let userId: string;

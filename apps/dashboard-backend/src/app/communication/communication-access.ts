@@ -1,13 +1,11 @@
 import { AuthUserContext } from '@/auth';
+import { apiError, ErrorKey } from '@/auth/errors';
 import { EnrollmentStatus, Prisma } from '@generated/prisma';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { ACTIVE_ENROLLMENT } from '../courses/course-roster';
 import { PrismaService } from '../prisma.service';
 import { teacherClassGroupWhere } from '../teachers/teacher-scope';
 
-export const NOT_AUTHENTICATED = 'Not authenticated';
-export const STAFF_ONLY = 'Solo el personal de la escuela y los docentes pueden iniciar comunicaciones';
-export const NO_STUDENTS_DIRECT = 'Los estudiantes no tienen acceso a los mensajes directos';
 
 const ADMIN_ROLES = new Set(['ORG_ADMIN', 'ADMIN', 'SYSADMIN']);
 const FAMILY_ROLES = new Set(['PARENT', 'STUDENT']);
@@ -30,7 +28,7 @@ export function roleOf(user: AuthUserContext | undefined): string {
 }
 
 export function requireUser(user: AuthUserContext | undefined): AuthUserContext {
-  if (!user?.userId) throw new ForbiddenException(NOT_AUTHENTICATED);
+  if (!user?.userId) throw new ForbiddenException(apiError('access.notAuthenticated'));
   return user;
 }
 
@@ -43,7 +41,7 @@ export function isStaffRole(user: AuthUserContext | undefined): boolean {
 /** BR .1: parents and students never start communications. Throws 403. */
 export async function requireStaff(prisma: PrismaService, user: AuthUserContext | undefined): Promise<StaffCaller> {
   requireUser(user);
-  if (!isStaffRole(user)) throw new ForbiddenException(STAFF_ONLY);
+  if (!isStaffRole(user)) throw new ForbiddenException(apiError('communication.staffOnly'));
   return (await staffCaller(prisma, user)) as StaffCaller;
 }
 
@@ -118,19 +116,17 @@ export function parentChildWhere(parentUserId: string): Prisma.StudentWhereInput
   return { enrollmentStatus: EnrollmentStatus.ACTIVE, parents: { some: { userId: parentUserId } } };
 }
 
-export const SCHOOL_ADMINS_ONLY = 'Solo los administradores configuran la bandeja de la escuela';
-export const SCHOOL_NOT_FOUND = 'Escuela no encontrada';
 
 /** COM-004: an admin of the organization the school belongs to (403 for anyone else, 404 for another organization's school). */
 export async function requireSchoolAdmin(
   prisma: PrismaService,
   user: AuthUserContext | undefined,
   schoolId: string,
-  forbidden = SCHOOL_ADMINS_ONLY,
+  forbidden: ErrorKey = 'communication.schoolAdminsOnly',
 ): Promise<{ userId: string; organizationId: string }> {
   const me = requireUser(user);
-  if (!isAdminRole(roleOf(me)) || !me.organizationId) throw new ForbiddenException(forbidden);
+  if (!isAdminRole(roleOf(me)) || !me.organizationId) throw new ForbiddenException(apiError(forbidden));
   const school = await prisma.school.count({ where: { id: schoolId, organizationId: me.organizationId } });
-  if (!school) throw new NotFoundException(SCHOOL_NOT_FOUND);
+  if (!school) throw new NotFoundException(apiError('access.schoolNotFound'));
   return { userId: me.userId, organizationId: me.organizationId };
 }

@@ -131,7 +131,7 @@ describe('ChannelReceipts', () => {
   async function setup(inputs: { requiresConfirmation: boolean; missingOnly?: boolean }) {
     await TestBed.configureTestingModule({
       imports: [ChannelReceipts],
-      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: CommunicationApi, useValue: api }],
+      providers: [provideI18n(), provideHttpClient(), provideHttpClientTesting(), { provide: CommunicationApi, useValue: api }],
     }).compileComponents();
     const fixture = TestBed.createComponent(ChannelReceipts);
     fixture.componentRef.setInput('channelId', 'c1');

@@ -415,6 +415,21 @@ export const es = {
     markAllReadFailed: 'No se pudieron marcar las notificaciones como leídas',
   },
   communication: {
+    titles: {
+      channels: 'Canales',
+      newChannel: 'Nuevo canal',
+      editChannel: 'Editar canal',
+      members: 'Miembros',
+      channel: 'Canal',
+      direct: 'Mensajes directos',
+      inbox: 'Bandeja de la escuela',
+      directReports: 'Conversaciones reportadas',
+    },
+    somethingWrong: 'Algo salió mal. Inténtalo de nuevo.',
+    mentions: {
+      hint: 'Escribe # para mencionar una asignación',
+      empty: 'Sin asignaciones que coincidan',
+    },
     composer: {
       announcement: 'Escribe un aviso para {{ name }}…',
       replyTo: 'Responder a {{ name }}…',

@@ -37,10 +37,14 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ParentContext } from '../parent/parent-context.service';
+import { shownError, ShownError } from '../core/api-error-message';
+import { I18n } from '../core/i18n/i18n';
+import { loadErrorText } from '../core/load-error-text';
+import { actionError, isRefusal } from './action-error';
 import { injectAssignmentMentions } from './assignment-mention-source';
-import { errorMessage } from './channel-form';
 import { CommunicationApi } from './communication-api';
 import { crestFace, personFace, studentFace } from './direct-faces';
+import { DIRECT_TEXTS } from './i18n/direct.texts';
 
 /** `GET /api/v1/home/parent/children` (HOM-001 FR .18): the parent's linked children. */
 type ParentChildren = { defaultStudentId: string | null; children: { studentId: string; name: string }[] };
@@ -66,11 +70,6 @@ export function draftKey(pick: NewRecipient, childId: string | null): string {
   if (pick.kind === 'teacher') return `teacher:${pick.userId}:${childId ?? ''}`;
   if (pick.kind === 'school') return `school:${pick.schoolId}:${childId ?? ''}`;
   return `guardian:${pick.userId}:${pick.studentId}`;
-}
-
-/** *Consejero/a de …* first, then the courses the teacher teaches the child. */
-function teaches(t: DirectTeacher): string {
-  return [t.homeroomOf ? `Consejero/a de ${t.homeroomOf}` : null, ...t.courses].filter(Boolean).join(' · ');
 }
 
 /**
@@ -104,7 +103,7 @@ function teaches(t: DirectTeacher): string {
     UiInput,
   ],
   template: `
-    <ui-sheet title="Nuevo mensaje" size="fit" width="wide" [(open)]="open" (closed)="onClosed()">
+    <ui-sheet [title]="t('newMessage')" size="fit" width="wide" [(open)]="open" (closed)="onClosed()">
       @if (open()) {
         <form
           id="direct-new-message-form"
@@ -116,7 +115,7 @@ function teaches(t: DirectTeacher): string {
             @if (children().length > 1) {
               <ui-step-disclosure
                 [number]="1"
-                title="¿Sobre quién?"
+                [title]="t('compose.aboutWhom')"
                 [state]="stateOf('child')"
                 [summary]="childName()"
                 (toggled)="go('child')"
@@ -124,7 +123,7 @@ function teaches(t: DirectTeacher): string {
                 @if (childId(); as selected) {
                   <ui-avatar uiStepLead [name]="childName() ?? ''" [color]="childAvatar(selected)" [size]="20" />
                 }
-                <div role="group" aria-label="Acudido" class="flex flex-wrap gap-2">
+                <div role="group" [attr.aria-label]="t('compose.child')" class="flex flex-wrap gap-2">
                   @for (ch of children(); track ch.studentId; let i = $index) {
                     <button
                       uiChip
@@ -146,7 +145,7 @@ function teaches(t: DirectTeacher): string {
             }
             <ui-step-disclosure
               [number]="toNumber()"
-              title="¿A quién?"
+              [title]="t('compose.toWhom')"
               [state]="stateOf('to')"
               [summary]="recipientName()"
               (toggled)="go('to')"
@@ -163,20 +162,36 @@ function teaches(t: DirectTeacher): string {
               }
               @if (childrenRes.isLoading() || teachers.isLoading() || inboxSchools.isLoading()) {
                 <div class="flex justify-center py-4"><span uiSpinner size="sm"></span></div>
+              } @else if (childrenRes.error()) {
+                <ng-container
+                  [ngTemplateOutlet]="loadFailed"
+                  [ngTemplateOutletContext]="{ line: childrenError(), retry: reloadChildren }"
+                />
               } @else if (!childId()) {
-                <p class="text-sm text-ink-muted">No tienes acudidos vinculados.</p>
+                <p class="text-sm text-ink-muted">{{ t('compose.noChildren') }}</p>
+              } @else if (teachersRefused()) {
+                <p class="text-sm text-ink-muted">{{ t('compose.teachersRefused') }}</p>
               } @else if (teachers.error()) {
-                <p class="text-sm text-ink-muted">No puedes escribir a los docentes de este acudido.</p>
+                <ng-container
+                  [ngTemplateOutlet]="loadFailed"
+                  [ngTemplateOutletContext]="{ line: teachersError(), retry: reloadTeachers }"
+                />
               } @else {
+                @if (inboxSchools.error()) {
+                  <ng-container
+                    [ngTemplateOutlet]="loadFailed"
+                    [ngTemplateOutletContext]="{ line: schoolsError(), retry: reloadSchools }"
+                  />
+                }
                 <!-- COM-004 FR .7: the school's inbox, for general questions (BR .4: only once it has a handler). -->
-                @if (inboxSchools.value()?.length) {
-                  <p id="new-message-school" class="pb-1 text-xs font-semibold text-ink-muted">Escuela</p>
+                @if (schools().length) {
+                  <p id="new-message-school" class="pb-1 text-xs font-semibold text-ink-muted">{{ t('compose.school') }}</p>
                   <div uiOptionGroup aria-labelledby="new-message-school" class="-mx-4">
-                    @for (sch of inboxSchools.value(); track sch.id) {
+                    @for (sch of schools(); track sch.id) {
                       <ui-option-row
                         mode="radio"
-                        [title]="'Personal de la escuela · ' + sch.name"
-                        subtitle="Pagos, documentos, horarios, transporte…"
+                        [title]="t('compose.schoolStaffOf', { school: sch.name })"
+                        [subtitle]="t('compose.schoolTopics')"
                         [selected]="isSchool(sch.id)"
                         (click)="pickSchool(sch)"
                       >
@@ -197,32 +212,32 @@ function teaches(t: DirectTeacher): string {
                   {{ teachersHeading() }}
                 </p>
                 <div uiOptionGroup aria-labelledby="new-message-teachers" class="-mx-4">
-                  @for (t of teachers.value() ?? []; track t.userId) {
+                  @for (tc of teacherList(); track tc.userId) {
                     <ui-option-row
                       mode="radio"
-                      [title]="t.name"
-                      [subtitle]="teachesOf(t)"
-                      [detail]="t.officeHours ? 'Atiende: ' + t.officeHours : undefined"
-                      [selected]="isTeacher(t.userId)"
-                      (click)="pickTeacher(t)"
+                      [title]="tc.name"
+                      [subtitle]="teachesOf(tc)"
+                      [detail]="tc.officeHours ? t('compose.attendsDetail', { hours: tc.officeHours }) : undefined"
+                      [selected]="isTeacher(tc.userId)"
+                      (click)="pickTeacher(tc)"
                     >
                       <ui-avatar
                         uiOptionLead
-                        [name]="t.name"
-                        [src]="t.imageUrl ?? undefined"
-                        [color]="teacherColor(t)"
+                        [name]="tc.name"
+                        [src]="tc.imageUrl ?? undefined"
+                        [color]="teacherColor(tc)"
                         [size]="44"
                       />
                     </ui-option-row>
                   } @empty {
-                    <p class="px-4 text-sm text-ink-muted">Este acudido aún no tiene docentes con cuenta.</p>
+                    <p class="px-4 text-sm text-ink-muted">{{ t('compose.noTeachers') }}</p>
                   }
                 </div>
               }
             </ui-step-disclosure>
             <ui-step-disclosure
               [number]="messageNumber()"
-              title="Mensaje"
+              [title]="t('compose.message')"
               [state]="stateOf('message')"
               (toggled)="go('message')"
             >
@@ -231,7 +246,7 @@ function teaches(t: DirectTeacher): string {
           } @else {
             <ui-step-disclosure
               [number]="1"
-              title="¿A quién?"
+              [title]="t('compose.toWhom')"
               [state]="stateOf('to')"
               [summary]="recipientName()"
               (toggled)="go('to')"
@@ -250,8 +265,8 @@ function teaches(t: DirectTeacher): string {
                 uiInput
                 type="search"
                 class="w-full"
-                aria-label="Buscar estudiante o acudiente"
-                placeholder="Buscar estudiante o acudiente…"
+                [attr.aria-label]="t('compose.searchLabel')"
+                [placeholder]="t('compose.searchPlaceholder')"
                 autocomplete="off"
                 [ngModel]="query()"
                 (ngModelChange)="query.set($event)"
@@ -259,9 +274,16 @@ function teaches(t: DirectTeacher): string {
               />
               @if (recipients.isLoading()) {
                 <div class="flex justify-center py-4"><span uiSpinner size="sm"></span></div>
+              } @else if (recipients.error()) {
+                <div class="mt-2">
+                  <ng-container
+                    [ngTemplateOutlet]="loadFailed"
+                    [ngTemplateOutletContext]="{ line: recipientsError(), retry: reloadRecipients }"
+                  />
+                </div>
               } @else {
                 <ul class="mt-2 grid gap-2">
-                  @for (r of recipients.value() ?? []; track r.student.id) {
+                  @for (r of recipientList(); track r.student.id) {
                     <li class="rounded-lg border border-line py-2">
                       <div class="flex items-center gap-2 px-4 pb-1">
                         @let sf = studentOf(r);
@@ -291,12 +313,12 @@ function teaches(t: DirectTeacher): string {
                       </div>
                     </li>
                   } @empty {
-                    <li class="text-sm text-ink-muted">No hay acudientes con cuenta que coincidan.</li>
+                    <li class="text-sm text-ink-muted">{{ t('compose.noGuardians') }}</li>
                   }
                 </ul>
               }
             </ui-step-disclosure>
-            <ui-step-disclosure [number]="2" title="Mensaje" [state]="stateOf('message')" (toggled)="go('message')">
+            <ui-step-disclosure [number]="2" [title]="t('compose.message')" [state]="stateOf('message')" (toggled)="go('message')">
               <ng-container [ngTemplateOutlet]="messageFields" />
             </ui-step-disclosure>
           }
@@ -310,7 +332,7 @@ function teaches(t: DirectTeacher): string {
           <p class="text-sm text-ink-muted" data-testid="new-message-note">{{ note }}</p>
         }
         <div class="flex justify-end gap-2">
-          <button uiButton variant="ghost" type="button" (click)="open.set(false)">Cancelar</button>
+          <button uiButton variant="ghost" type="button" (click)="open.set(false)">{{ t('cancel') }}</button>
           <button
             uiButton
             variant="primary"
@@ -320,7 +342,7 @@ function teaches(t: DirectTeacher): string {
             [loading]="sending()"
             [disabled]="!canSend() || sending()"
           >
-            <ui-icon name="send" /> Enviar
+            <ui-icon name="send" /> {{ t('compose.send') }}
           </button>
         </div>
       </div>
@@ -330,7 +352,7 @@ function teaches(t: DirectTeacher): string {
       <div class="grid gap-2">
         @if (pick()?.kind === 'school') {
           <!-- COM-004 FR .7: the category is required. -->
-          <p id="new-message-category" class="text-sm font-medium text-ink-strong">Categoría</p>
+          <p id="new-message-category" class="text-sm font-medium text-ink-strong">{{ t('compose.category') }}</p>
           <div uiOptionGroup aria-labelledby="new-message-category" class="flex flex-wrap gap-2">
             @for (k of schoolCategories(); track k.id) {
               <button uiChip radio size="sm" [pressed]="categoryId() === k.id" (click)="categoryId.set(k.id)">
@@ -341,8 +363,8 @@ function teaches(t: DirectTeacher): string {
           <input
             uiInput
             name="subject"
-            aria-label="Asunto"
-            placeholder="Asunto (por ejemplo: Certificado de notas)"
+            [attr.aria-label]="t('compose.subject')"
+            [placeholder]="t('compose.subjectPlaceholder')"
             maxlength="120"
             [ngModel]="subject()"
             (ngModelChange)="subject.set($event)"
@@ -350,7 +372,7 @@ function teaches(t: DirectTeacher): string {
         }
         @if (teacherHours(); as hours) {
           <p class="flex items-center gap-1 text-sm text-ink-muted" data-testid="new-message-hours">
-            <ui-icon name="clock" /> Atiende {{ hours }}
+            <ui-icon name="clock" /> {{ t('compose.attends', { hours }) }}
           </p>
         }
         <textarea
@@ -358,8 +380,8 @@ function teaches(t: DirectTeacher): string {
           uiInput
           rows="5"
           name="body"
-          aria-label="Mensaje"
-          placeholder="Escribe tu mensaje…"
+          [attr.aria-label]="t('compose.message')"
+          [placeholder]="t('compose.bodyPlaceholder')"
           [uiMentionTrigger]="mentions()"
           [ngModel]="draft()"
           (ngModelChange)="draft.set($event)"
@@ -369,12 +391,21 @@ function teaches(t: DirectTeacher): string {
         }
       </div>
     </ng-template>
+
+    <ng-template #loadFailed let-line="line" let-retry="retry">
+      <div class="flex flex-wrap items-center gap-2">
+        <p class="text-sm text-error" role="alert">{{ line }}</p>
+        <button uiButton variant="ghost" size="sm" type="button" (click)="retry()">{{ t('retry') }}</button>
+      </div>
+    </ng-template>
   `,
 })
 export class DirectNewMessageDialog {
   readonly #api = inject(CommunicationApi);
   readonly #ctx = inject(ParentContext);
   readonly #injector = inject(Injector);
+  readonly #i18n = inject(I18n);
+  protected readonly t = this.#i18n.area(DIRECT_TEXTS);
 
   readonly open = model(false);
   /** Parents write to teachers and the school; staff to guardians. */
@@ -385,7 +416,11 @@ export class DirectNewMessageDialog {
   readonly sent = output<string>();
 
   protected readonly bodyField = viewChild<ElementRef<HTMLTextAreaElement>>('body');
-  protected readonly teachesOf = teaches;
+  /** *Consejero/a de …* first, then the courses the teacher teaches the child. */
+  protected teachesOf(teacher: DirectTeacher): string {
+    const homeroom = teacher.homeroomOf ? this.t('compose.homeroomOf', { group: teacher.homeroomOf }) : null;
+    return [homeroom, ...teacher.courses].filter(Boolean).join(' · ');
+  }
   protected readonly crestOf = (s: DirectInboxSchool) => crestFace(s);
   protected readonly guardianFace = personFace;
   protected readonly studentOf = (r: DirectRecipient) => studentFace(r.student);
@@ -394,7 +429,15 @@ export class DirectNewMessageDialog {
   readonly childrenRes = httpResource<ParentChildren>(() =>
     this.role() === 'parent' && this.open() ? '/api/v1/home/parent/children' : undefined,
   );
-  readonly children = computed(() => this.childrenRes.value()?.children ?? []);
+  /** `value()` throws once a load has failed, so everything reads through `hasValue()`. */
+  readonly #childrenData = computed(() => (this.childrenRes.hasValue() ? this.childrenRes.value() : undefined));
+  readonly children = computed(() => this.#childrenData()?.children ?? []);
+  protected readonly childrenError = loadErrorText(
+    () => this.childrenRes.error(),
+    this.#i18n.language,
+    () => this.t('compose.childrenError'),
+  );
+  protected readonly reloadChildren = () => this.childrenRes.reload();
   readonly #chosenChild = signal<string | null>(null);
   /** The chosen child, else the shared switcher's child, else the parent home's default. */
   readonly childId = computed(() => {
@@ -404,7 +447,7 @@ export class DirectNewMessageDialog {
     if (has(chosen)) return chosen;
     const ctx = this.#ctx.selectedChild()?.studentId;
     if (has(ctx)) return ctx as string;
-    return this.childrenRes.value()?.defaultStudentId ?? list[0]?.studentId ?? null;
+    return this.#childrenData()?.defaultStudentId ?? list[0]?.studentId ?? null;
   });
   protected readonly childName = computed(
     () => this.children().find((c) => c.studentId === this.childId())?.name ?? null,
@@ -426,11 +469,26 @@ export class DirectNewMessageDialog {
     },
     loader: ({ params }): Promise<DirectInboxSchool[]> => this.#api.inboxSchools(params.studentId),
   });
+  protected readonly teacherList = computed(() => (this.teachers.hasValue() ? this.teachers.value() : []) ?? []);
+  protected readonly schools = computed(() => (this.inboxSchools.hasValue() ? this.inboxSchools.value() : []) ?? []);
+  protected readonly teachersRefused = computed(() => isRefusal(this.teachers.error()));
+  protected readonly teachersError = loadErrorText(
+    () => this.teachers.error(),
+    this.#i18n.language,
+    () => this.t('compose.teachersError'),
+  );
+  protected readonly schoolsError = loadErrorText(
+    () => this.inboxSchools.error(),
+    this.#i18n.language,
+    () => this.t('compose.schoolError'),
+  );
+  protected readonly reloadTeachers = () => this.teachers.reload();
+  protected readonly reloadSchools = () => this.inboxSchools.reload();
   /** COM-004 FR .7: the school's active categories; the parent picks one. */
-  readonly schoolCategories = computed(() => this.inboxSchools.value()?.[0]?.categories ?? []);
+  readonly schoolCategories = computed(() => this.schools()[0]?.categories ?? []);
   protected readonly teachersHeading = computed(() => {
-    const group = (this.teachers.value() ?? []).find((t) => t.homeroomOf)?.homeroomOf;
-    return group ? `Docentes de ${group}` : 'Docentes';
+    const group = this.teacherList().find((t) => t.homeroomOf)?.homeroomOf;
+    return group ? this.t('compose.teachersOfGroup', { group }) : this.t('compose.teachers');
   });
 
   // ── What staff chose ──
@@ -443,6 +501,13 @@ export class DirectNewMessageDialog {
       return this.#api.recipients(params.q);
     },
   });
+  protected readonly recipientList = computed(() => (this.recipients.hasValue() ? this.recipients.value() : []) ?? []);
+  protected readonly recipientsError = loadErrorText(
+    () => this.recipients.error(),
+    this.#i18n.language,
+    () => this.t('compose.searchError'),
+  );
+  protected readonly reloadRecipients = () => this.recipients.reload();
   /** The guardian's student, for the summary and the mentions. */
   readonly #staffStudent = signal<DirectRecipient | null>(null);
   readonly #staffGuardian = signal<{ id: string; name: string; face: ReturnType<typeof personFace> } | null>(null);
@@ -455,21 +520,25 @@ export class DirectNewMessageDialog {
   readonly subject = signal('');
   readonly categoryId = signal('');
   readonly sending = signal(false);
-  readonly error = signal<string | null>(null);
+  readonly #failure = signal<ShownError | null>(null);
+  readonly error = computed(() => {
+    const failure = this.#failure();
+    return failure ? shownError(failure, this.#i18n) : null;
+  });
   readonly step = signal<StepKey>('to');
 
   protected readonly mentions = injectAssignmentMentions(() => ({
     studentId: this.role() === 'parent' ? this.childId() : this.#staffStudent()?.student.id,
-    schoolId: this.role() === 'parent' ? this.inboxSchools.value()?.[0]?.id : undefined,
+    schoolId: this.role() === 'parent' ? this.schools()[0]?.id : undefined,
   }));
 
   readonly #selectedTeacher = computed(() => {
     const p = this.pick();
-    return p?.kind === 'teacher' ? ((this.teachers.value() ?? []).find((t) => t.userId === p.userId) ?? null) : null;
+    return p?.kind === 'teacher' ? (this.teacherList().find((t) => t.userId === p.userId) ?? null) : null;
   });
   readonly #selectedSchool = computed(() => {
     const p = this.pick();
-    return p?.kind === 'school' ? ((this.inboxSchools.value() ?? []).find((s) => s.id === p.schoolId) ?? null) : null;
+    return p?.kind === 'school' ? (this.schools().find((s) => s.id === p.schoolId) ?? null) : null;
   });
   protected readonly teacherHours = computed(() => this.#selectedTeacher()?.officeHours ?? null);
 
@@ -479,7 +548,7 @@ export class DirectNewMessageDialog {
     if (p.kind === 'teacher') return this.#selectedTeacher()?.name ?? null;
     if (p.kind === 'school') {
       const school = this.#selectedSchool();
-      return school ? `Personal de la escuela · ${school.name}` : null;
+      return school ? this.t('compose.schoolStaffOf', { school: school.name }) : null;
     }
     const g = this.#staffGuardian();
     const s = this.#staffStudent();
@@ -542,10 +611,9 @@ export class DirectNewMessageDialog {
   protected readonly footerNote = computed(() => {
     const p = this.pick();
     if (!p) return null;
-    if (p.kind === 'school') return 'Te responde el personal de la escuela, sin nombre propio.';
-    if (p.kind === 'teacher')
-      return `Si ya hablaste con este docente sobre ${this.childName()}, se abre esa conversación.`;
-    return `Si ya hablaste con este acudiente sobre ${this.#staffStudent()?.student.name}, se abre esa conversación.`;
+    if (p.kind === 'school') return this.t('compose.noteSchool');
+    if (p.kind === 'teacher') return this.t('compose.noteTeacher', { name: this.childName() ?? '' });
+    return this.t('compose.noteGuardian', { name: this.#staffStudent()?.student.name ?? '' });
   });
 
   constructor() {
@@ -567,7 +635,7 @@ export class DirectNewMessageDialog {
     this.draft.set('');
     this.subject.set('');
     this.categoryId.set('');
-    this.error.set(null);
+    this.#failure.set(null);
     this.query.set('');
     this.#chosenChild.set(null);
     this.#childConfirmed.set(false);
@@ -648,7 +716,7 @@ export class DirectNewMessageDialog {
     }
     this.pick.set(next);
     this.#pickKey = key;
-    this.error.set(null);
+    this.#failure.set(null);
     this.step.set('message');
     afterNextRender(() => this.bodyField()?.nativeElement.focus(), { injector: this.#injector });
   }
@@ -679,7 +747,8 @@ export class DirectNewMessageDialog {
     const body = this.draft().trim();
     const studentId = this.childId();
     this.sending.set(true);
-    this.error.set(null);
+    this.#failure.set(null);
+    const language = this.#i18n.language();
     try {
       let conversation;
       if (p.kind === 'school') {
@@ -696,7 +765,7 @@ export class DirectNewMessageDialog {
       this.open.set(false);
       this.sent.emit(conversation.id);
     } catch (e) {
-      this.error.set(errorMessage(e));
+      this.#failure.set(actionError(e, language));
     } finally {
       this.sending.set(false);
     }

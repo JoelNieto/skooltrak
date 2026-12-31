@@ -1,10 +1,9 @@
+import { errorText } from '@/auth/errors';
 import { noMentions } from './test-mentions';
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 
-import { NO_STUDENTS_DIRECT, STAFF_ONLY } from './communication-access';
-import { CONVERSATION_NOT_FOUND, DirectService, PARENT_NOT_LINKED, PARENT_NOT_REACHABLE } from './direct.service';
+import { DirectService } from './direct.service';
 
 /**
  * COM-003 direct messages. Teacher T1 (u-teacher) reaches student st-1, whose parent is u-parent.
@@ -85,22 +84,20 @@ function setup(opts: { existing?: boolean } = {}) {
 describe('DirectService (COM-003)', () => {
   it('is never available to students @BR-COM-003.7', async () => {
     const { service } = setup();
-    await expect(service.list(student)).rejects.toThrow(new ForbiddenException(NO_STUDENTS_DIRECT));
-    await expect(service.get(student, 'D1')).rejects.toThrow(new ForbiddenException(NO_STUDENTS_DIRECT));
+    await expect(service.list(student)).rejects.toMatchObject({ status: 403, message: errorText('communication.noStudentsDirect') });
+    await expect(service.get(student, 'D1')).rejects.toMatchObject({ status: 403, message: errorText('communication.noStudentsDirect') });
     await expect(service.unreadCount(student)).resolves.toBe(0);
   });
 
   it('only lets staff start a conversation @BR-COM-003.1', async () => {
     const { service } = setup();
-    await expect(service.start(parent, { parentUserId: 'u-parent' })).rejects.toThrow(new ForbiddenException(STAFF_ONLY));
-    await expect(service.start(student, { parentUserId: 'u-parent' })).rejects.toThrow(new ForbiddenException(STAFF_ONLY));
+    await expect(service.start(parent, { parentUserId: 'u-parent' })).rejects.toMatchObject({ status: 403, message: errorText('communication.staffOnly') });
+    await expect(service.start(student, { parentUserId: 'u-parent' })).rejects.toMatchObject({ status: 403, message: errorText('communication.staffOnly') });
   });
 
   it("limits teachers to their students' parents; admins reach the organization @BR-COM-003.8", async () => {
     const { service, created } = setup();
-    await expect(service.start(teacher, { parentUserId: 'u-parent', studentId: 'st-9' })).rejects.toThrow(
-      new ForbiddenException(PARENT_NOT_REACHABLE),
-    );
+    await expect(service.start(teacher, { parentUserId: 'u-parent', studentId: 'st-9' })).rejects.toMatchObject({ status: 403, message: errorText('communication.guardianNotReachable') });
     await service.start(teacher, { parentUserId: 'u-parent', studentId: 'st-1' });
     await service.start(admin, { parentUserId: 'u-parent', studentId: 'st-9' });
     expect(created).toEqual([
@@ -112,9 +109,7 @@ describe('DirectService (COM-003)', () => {
   it('requires the parent to be linked to the child @BR-COM-003.8', async () => {
     const { service, prisma } = setup();
     prisma.student.findFirst.mockResolvedValueOnce({ id: 'st-1', parents: [] } as never);
-    await expect(service.start(teacher, { parentUserId: 'u-other', studentId: 'st-1' })).rejects.toThrow(
-      new BadRequestException(PARENT_NOT_LINKED),
-    );
+    await expect(service.start(teacher, { parentUserId: 'u-other', studentId: 'st-1' })).rejects.toMatchObject({ status: 400, message: errorText('communication.guardianNotLinked') });
   });
 
   it('reopens the existing conversation instead of creating another @FR-COM-003.12', async () => {
@@ -138,10 +133,8 @@ describe('DirectService (COM-003)', () => {
   it('shows a conversation only to its two participants @BR-COM-003.9', async () => {
     const { service } = setup();
     await expect(service.get(parent, 'D1')).resolves.toEqual(expect.objectContaining({ side: 'PARENT' }));
-    await expect(service.get(user('u-other-parent', 'PARENT'), 'D1')).rejects.toThrow(
-      new NotFoundException(CONVERSATION_NOT_FOUND),
-    );
-    await expect(service.send(admin, 'D1', { body: 'Hola' })).rejects.toThrow(new NotFoundException(CONVERSATION_NOT_FOUND));
+    await expect(service.get(user('u-other-parent', 'PARENT'), 'D1')).rejects.toMatchObject({ status: 404, message: errorText('communication.conversationNotFound') });
+    await expect(service.send(admin, 'D1', { body: 'Hola' })).rejects.toMatchObject({ status: 404, message: errorText('communication.conversationNotFound') });
   });
 
   it('lets the parent reply @FR-COM-003.13', async () => {

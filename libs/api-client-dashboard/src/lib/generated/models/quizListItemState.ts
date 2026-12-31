@@ -11,4 +11,7 @@ export type QuizListItemState = typeof QuizListItemState[keyof typeof QuizListIt
 
 export const QuizListItemState = {
   DRAFT: 'DRAFT',
+  SCHEDULED: 'SCHEDULED',
+  OPEN: 'OPEN',
+  CLOSED: 'CLOSED',
 } as const;

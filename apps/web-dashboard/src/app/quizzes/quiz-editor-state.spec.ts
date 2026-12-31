@@ -38,6 +38,10 @@ const detail: QuizDetail = {
   title: 'Fracciones',
   details: '<p>Repaso</p>',
   course: { id: 'c1', name: 'Mate' },
+  timeLimitMinutes: null,
+  timezone: 'America/Panama',
+  started: false,
+  groups: [],
   state: 'DRAFT',
   updatedAt: '2026-12-30T00:00:00Z',
   questions: [

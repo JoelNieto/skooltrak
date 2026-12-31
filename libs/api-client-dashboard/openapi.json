@@ -10864,6 +10864,20 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "state",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "SCHEDULED",
+                "OPEN",
+                "CLOSED"
+              ]
+            }
           }
         ],
         "responses": {
@@ -11079,6 +11093,96 @@
           }
         ],
         "summary": "Copy a quiz, as a draft, to a course (FR-ACA-004.5)",
+        "tags": [
+          "quizzes"
+        ]
+      }
+    },
+    "/api/v1/quizzes/{id}/schedules": {
+      "put": {
+        "operationId": "QuizzesController_schedule",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleQuizInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Schedule one or more class groups of the course (FR-ACA-004.6, .7)",
+        "tags": [
+          "quizzes"
+        ]
+      }
+    },
+    "/api/v1/quizzes/{id}/schedules/{classGroupId}": {
+      "delete": {
+        "operationId": "QuizzesController_unschedule",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "classGroupId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a group’s schedule (FR-ACA-004.7)",
         "tags": [
           "quizzes"
         ]
@@ -18029,7 +18133,10 @@
           "state": {
             "type": "string",
             "enum": [
-              "DRAFT"
+              "DRAFT",
+              "SCHEDULED",
+              "OPEN",
+              "CLOSED"
             ]
           },
           "updatedAt": {
@@ -18154,6 +18261,67 @@
           "options"
         ]
       },
+      "QuizGroupSchedule": {
+        "type": "object",
+        "properties": {
+          "opensAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closesAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "OPEN",
+              "CLOSED"
+            ]
+          },
+          "started": {
+            "type": "boolean",
+            "description": "A student of the group has started the quiz"
+          }
+        },
+        "required": [
+          "opensAt",
+          "closesAt",
+          "state",
+          "started"
+        ]
+      },
+      "QuizGroup": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "inCourse": {
+            "type": "boolean",
+            "description": "False for a scheduled group that is no longer in the course’s study plan"
+          },
+          "schedule": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/QuizGroupSchedule"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "inCourse",
+          "schedule"
+        ]
+      },
       "QuizDetail": {
         "type": "object",
         "properties": {
@@ -18173,7 +18341,10 @@
           "state": {
             "type": "string",
             "enum": [
-              "DRAFT"
+              "DRAFT",
+              "SCHEDULED",
+              "OPEN",
+              "CLOSED"
             ]
           },
           "updatedAt": {
@@ -18185,6 +18356,25 @@
             "items": {
               "$ref": "#/components/schemas/QuizQuestionView"
             }
+          },
+          "timeLimitMinutes": {
+            "type": "integer",
+            "nullable": true
+          },
+          "timezone": {
+            "type": "string",
+            "description": "The school’s IANA timezone, in which the schedules are read and written"
+          },
+          "started": {
+            "type": "boolean",
+            "description": "A student has started the quiz: the questions and time limit are locked"
+          },
+          "groups": {
+            "description": "The course’s class groups, by name",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuizGroup"
+            }
           }
         },
         "required": [
@@ -18194,7 +18384,11 @@
           "course",
           "state",
           "updatedAt",
-          "questions"
+          "questions",
+          "timeLimitMinutes",
+          "timezone",
+          "started",
+          "groups"
         ]
       },
       "QuizOptionInput": {
@@ -18265,6 +18459,13 @@
             "type": "string",
             "description": "Instructions, as text with format"
           },
+          "timeLimitMinutes": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 600,
+            "description": "Minutes to answer; null for no limit"
+          },
           "questions": {
             "description": "The whole list, in order",
             "type": "array",
@@ -18310,6 +18511,13 @@
             "type": "string",
             "description": "Instructions, as text with format"
           },
+          "timeLimitMinutes": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 600,
+            "description": "Minutes to answer; null for no limit"
+          },
           "questions": {
             "description": "The whole list, in order",
             "type": "array",
@@ -18326,6 +18534,35 @@
             "type": "string"
           }
         }
+      },
+      "ScheduleQuizInput": {
+        "type": "object",
+        "properties": {
+          "classGroupIds": {
+            "minItems": 1,
+            "maxItems": 100,
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "opensAt": {
+            "type": "string",
+            "example": "2027-01-12T08:00",
+            "description": "School-local, `YYYY-MM-DDTHH:mm`"
+          },
+          "closesAt": {
+            "type": "string",
+            "example": "2027-01-12T09:00",
+            "description": "School-local, `YYYY-MM-DDTHH:mm`"
+          }
+        },
+        "required": [
+          "classGroupIds",
+          "opensAt",
+          "closesAt"
+        ]
       },
       "QuizRemoved": {
         "type": "object",

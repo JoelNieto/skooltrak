@@ -1029,6 +1029,9 @@ async function seedEnglishStudent(
   const classGroup = await prisma.classGroup.create({
     data: { name: fx.group, organizationId, schoolId, studyPlanId: studyPlan.id, active: true },
   });
+  await prisma.classGroup.create({
+    data: { name: fx.otherGroup, organizationId, schoolId, studyPlanId: studyPlan.id, active: true },
+  });
   const household = await prisma.household.create({
     data: { organizationId, name: `Familia ${fx.lastName}`, address: 'Calle 4', phone: '000-0000' },
   });

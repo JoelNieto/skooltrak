@@ -2,16 +2,25 @@ import { PaginatedResponseDto } from '@/api-contracts';
 import type { AuthUserContext } from '@/auth';
 import { apiError } from '@/auth/errors';
 import { requireText } from '@/auth/pick-fields';
-import { cleanRichText, QuizQuestionKind } from '@/shared';
+import { cleanRichText, quizIssues, QuizQuestionKind } from '@/shared';
 import { Prisma } from '@generated/prisma';
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
+import { CLOCK, Clock, localInstant, schoolLocalTime, systemClock } from '../home/home-time';
 import { listOrderBy, ListSorts } from '../list-order';
 import { staffCourseScope } from '../org-scope';
 import { PrismaService } from '../prisma.service';
 import { QuizListQueryDto } from './dto/quiz-list-query.dto';
-import { CopyQuizInput, CreateQuizInput, UpdateQuizInput } from './dto/quiz.input';
+import { CopyQuizInput, CreateQuizInput, ScheduleQuizInput, UpdateQuizInput } from './dto/quiz.input';
 import { QuizDetail, QuizListPage, QuizRemoved } from './entities/quiz.entity';
 import { hasChanges, NewQuestion, QuestionChanges, questionChanges } from './quiz-questions';
+import { quizState, quizStateWhere, scheduleState } from './quiz-state';
 
 const SORTS = {
   title: (d) => ({ title: d }),
@@ -23,8 +32,14 @@ const SORTS = {
 const IN_ORDER = [{ position: 'asc' as const }, { id: 'asc' as const }];
 
 const WITH_QUESTIONS = {
-  course: { select: { id: true, name: true, teacherId: true } },
+  course: {
+    select: { id: true, name: true, teacherId: true, studyPlanId: true, school: { select: { timezone: true } } },
+  },
   questions: { orderBy: IN_ORDER, include: { options: { orderBy: IN_ORDER } } },
+  schedules: {
+    select: { classGroupId: true, opensAt: true, closesAt: true, classGroup: { select: { name: true } } },
+  },
+  quizSubmissions: { select: { classGroupId: true }, distinct: ['classGroupId'] },
   _count: { select: { quizSubmissions: true } },
 } satisfies Prisma.QuizInclude;
 
@@ -32,6 +47,24 @@ type LoadedQuiz = Prisma.QuizGetPayload<{ include: typeof WITH_QUESTIONS }>;
 
 /** A full quiz (100 questions of 10 options) takes many statements. */
 const SAVE_TIMEOUT_MS = 30_000;
+
+/** What the quiz still needs before it can be scheduled (BR .2). */
+const issuesOf = (quiz: LoadedQuiz) =>
+  quizIssues({
+    title: quiz.title,
+    questions: quiz.questions.map((q) => ({
+      type: q.type as QuizQuestionKind,
+      question: q.question,
+      points: q.points === null ? null : Number(q.points),
+      options: q.options,
+    })),
+  });
+
+/** `YYYY-MM-DDTHH:mm` on the school's clock. */
+const onSchoolClock = (instant: Date, timezone: string) => {
+  const { date, time } = schoolLocalTime(instant, timezone);
+  return `${date}T${time}`;
+};
 
 const nested = ({ options, ...question }: NewQuestion) => ({ ...question, options: { create: options } });
 
@@ -41,11 +74,15 @@ const nested = ({ options, ...question }: NewQuestion) => ({ ...question, option
  */
 @Injectable()
 export class QuizzesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() @Inject(CLOCK) private readonly clock: Clock = systemClock,
+  ) {}
 
   async findAll(user: AuthUserContext | undefined, query: QuizListQueryDto): Promise<QuizListPage> {
     const scope = await staffCourseScope(this.prisma, user);
-    const { page = 1, pageSize = 10, courseId, schoolId } = query;
+    const { page = 1, pageSize = 10, courseId, schoolId, state } = query;
+    const now = this.clock.now();
     const search = query.search?.split('\u0000').join('').trim();
     const contains = { contains: search, mode: 'insensitive' as const };
     const where: Prisma.QuizWhereInput = {
@@ -53,6 +90,7 @@ export class QuizzesService {
       course: { ...scope, ...(schoolId && { schoolId }) },
       ...(courseId && { courseId }),
       ...(search && { OR: [{ title: contains }, { course: { name: contains } }] }),
+      ...(state && { AND: [quizStateWhere(state, now)] }),
     };
     const [rows, total] = await Promise.all([
       this.prisma.quiz.findMany({
@@ -66,21 +104,22 @@ export class QuizzesService {
           updatedAt: true,
           course: { select: { id: true, name: true } },
           questions: { select: { points: true } },
+          schedules: { select: { opensAt: true, closesAt: true } },
         },
       }),
       this.prisma.quiz.count({ where }),
     ]);
-    const data = rows.map(({ questions, ...quiz }) => ({
+    const data = rows.map(({ questions, schedules, ...quiz }) => ({
       ...quiz,
       questionCount: questions.length,
       totalPoints: questions.reduce((sum, q) => sum + Number(q.points ?? 0), 0),
-      state: 'DRAFT' as const,
+      state: quizState(schedules, now),
     }));
     return new PaginatedResponseDto(data, total, page, pageSize);
   }
 
   async findOne(user: AuthUserContext | undefined, id: string): Promise<QuizDetail> {
-    return this.view(await this.load(this.prisma, await this.scoped(user, id)));
+    return this.view(this.prisma, await this.load(this.prisma, await this.scoped(user, id)));
   }
 
   async create(user: AuthUserContext | undefined, input: CreateQuizInput): Promise<QuizDetail> {
@@ -90,6 +129,7 @@ export class QuizzesService {
       data: {
         title: input.title,
         details: cleanRichText(input.details),
+        ...(input.timeLimitMinutes != null && { timeLimitMinutes: input.timeLimitMinutes }),
         organization: { connect: { id: course.organizationId } },
         course: { connect: { id: course.id } },
         ...(course.teacherId && { teacher: { connect: { id: course.teacherId } } }),
@@ -100,7 +140,7 @@ export class QuizzesService {
     return this.findOne(user, id);
   }
 
-  /** A new draft with the details and questions of one of the caller's quizzes, in one of their courses. */
+  /** A new draft with the details, time limit and questions of one of the caller's quizzes, in one of their courses. */
   async copy(user: AuthUserContext | undefined, id: string, input: CopyQuizInput): Promise<QuizDetail> {
     const source = await this.load(this.prisma, await this.scoped(user, id));
     // Without their ids, so `create` writes them as new ones.
@@ -110,39 +150,107 @@ export class QuizzesService {
       points: q.points === null ? null : Number(q.points),
       options: q.options.map(({ option, isCorrect }) => ({ option, isCorrect })),
     }));
-    return this.create(user, { title: input.title, courseId: input.courseId, details: source.details, questions });
+    const { details, timeLimitMinutes } = source;
+    return this.create(user, { title: input.title, courseId: input.courseId, details, timeLimitMinutes, questions });
   }
 
   async update(user: AuthUserContext | undefined, id: string, input: UpdateQuizInput): Promise<QuizDetail> {
-    const where = await this.scoped(user, id);
-    return this.prisma.$transaction(
-      async (tx) => {
-        // Writing first holds the quiz's row, so two saves of one quiz go one after the other.
-        const { count } = await tx.quiz.updateMany({ where, data: { updatedAt: new Date() } });
-        if (!count) throw new NotFoundException(apiError('work.quizNotFound'));
-        const quiz = await this.load(tx, where);
-        const course =
-          input.courseId !== undefined && input.courseId !== quiz.courseId
-            ? await this.staffCourse(user, input.courseId)
-            : { id: quiz.courseId, teacherId: quiz.course.teacherId };
-        const changes = input.questions && questionChanges(quiz.questions, input.questions);
-        if (changes && hasChanges(changes)) {
-          if (quiz._count.quizSubmissions) throw new ConflictException(apiError('work.quizAnsweredChange'));
-          await this.write(tx, quiz.id, changes);
+    return this.holding(user, id, async (tx, quiz) => {
+      const moving = input.courseId !== undefined && input.courseId !== quiz.courseId;
+      const course = moving
+        ? await this.staffCourse(user, input.courseId as string)
+        : { id: quiz.courseId, teacherId: quiz.course.teacherId };
+      const scheduled = quiz.schedules.length > 0;
+      if (moving && scheduled) throw new ConflictException(apiError('work.quizScheduledCourse'));
+      const started = quiz._count.quizSubmissions > 0;
+      const limit = input.timeLimitMinutes;
+      if (started && limit !== undefined && limit !== quiz.timeLimitMinutes) {
+        throw new ConflictException(apiError('work.quizStartedTimeLimit'));
+      }
+      const changes = input.questions && questionChanges(quiz.questions, input.questions);
+      if (changes && hasChanges(changes)) {
+        if (started) throw new ConflictException(apiError('work.quizAnsweredChange'));
+        await this.write(tx, quiz.id, changes);
+      }
+      await tx.quiz.update({
+        where: { id: quiz.id },
+        data: {
+          ...(input.title !== undefined && { title: input.title }),
+          ...(input.details !== undefined && { details: cleanRichText(input.details) }),
+          ...(limit !== undefined && { timeLimitMinutes: limit }),
+          course: { connect: { id: course.id } },
+          teacher: course.teacherId ? { connect: { id: course.teacherId } } : { disconnect: true },
+        },
+      });
+      const saved = await this.load(tx, { id: quiz.id });
+      if (scheduled) {
+        // Thrown after writing: the transaction takes it all back.
+        const issues = issuesOf(saved);
+        if (issues.length) {
+          throw new BadRequestException({ ...apiError('work.quizScheduledIncomplete'), issues });
         }
-        await tx.quiz.update({
-          where: { id: quiz.id },
-          data: {
-            ...(input.title !== undefined && { title: input.title }),
-            ...(input.details !== undefined && { details: cleanRichText(input.details) }),
-            course: { connect: { id: course.id } },
-            teacher: course.teacherId ? { connect: { id: course.teacherId } } : { disconnect: true },
-          },
+      }
+      return this.view(tx, saved);
+    });
+  }
+
+  /** Creates or changes the schedules of the groups sent, all or none; the others stay (FR .6, .7). */
+  async schedule(user: AuthUserContext | undefined, id: string, input: ScheduleQuizInput): Promise<QuizDetail> {
+    return this.holding(user, id, async (tx, quiz) => {
+      const issues = issuesOf(quiz);
+      if (issues.length) throw new BadRequestException({ ...apiError('work.quizIncomplete'), issues });
+      const { timezone } = quiz.course.school;
+      const typed = { opensAt: localInstant(input.opensAt, timezone), closesAt: localInstant(input.closesAt, timezone) };
+      if (!typed.opensAt || !typed.closesAt) throw new BadRequestException(apiError('work.quizBadTime'));
+      const groups = await tx.classGroup.count({
+        where: {
+          id: { in: input.classGroupIds },
+          organizationId: quiz.organizationId,
+          studyPlanId: quiz.course.studyPlanId,
+        },
+      });
+      if (groups !== input.classGroupIds.length) {
+        throw new BadRequestException(apiError('work.quizGroupNotInCourse'));
+      }
+
+      const now = this.clock.now();
+      const started = new Set(quiz.quizSubmissions.map((s) => s.classGroupId));
+      const rows = input.classGroupIds.map((classGroupId) => {
+        const current = quiz.schedules.find((s) => s.classGroupId === classGroupId);
+        // The stored instant stays when its time on the school's clock is sent back.
+        const [opensAt, closesAt] = (['opensAt', 'closesAt'] as const).map((key) =>
+          current && onSchoolClock(current[key], timezone) === input[key] ? current[key] : (typed[key] as Date),
+        );
+        if (closesAt <= opensAt) throw new BadRequestException(apiError('work.quizClosesBeforeOpens'));
+        if (closesAt <= now) throw new BadRequestException(apiError('work.quizClosesPast'));
+        if (current && started.has(classGroupId) && opensAt.getTime() !== current.opensAt.getTime()) {
+          throw new ConflictException(apiError('work.quizStartedOpening'));
+        }
+        return { classGroupId, opensAt, closesAt };
+      });
+      for (const { classGroupId, opensAt, closesAt } of rows) {
+        await tx.quizSchedule.upsert({
+          where: { quizId_classGroupId: { quizId: quiz.id, classGroupId } },
+          create: { quizId: quiz.id, classGroupId, opensAt, closesAt },
+          update: { opensAt, closesAt },
         });
-        return this.view(await this.load(tx, { id: quiz.id }));
-      },
-      { timeout: SAVE_TIMEOUT_MS },
-    );
+      }
+      return this.view(tx, await this.load(tx, { id: quiz.id }));
+    });
+  }
+
+  async unschedule(user: AuthUserContext | undefined, id: string, classGroupId: string): Promise<QuizDetail> {
+    const group = requireText(classGroupId, 'classGroupId');
+    return this.holding(user, id, async (tx, quiz) => {
+      if (!quiz.schedules.some((s) => s.classGroupId === group)) {
+        throw new NotFoundException(apiError('work.quizScheduleNotFound'));
+      }
+      if (quiz.quizSubmissions.some((s) => s.classGroupId === group)) {
+        throw new ConflictException(apiError('work.quizStartedRemove'));
+      }
+      await tx.quizSchedule.deleteMany({ where: { quizId: quiz.id, classGroupId: group } });
+      return this.view(tx, await this.load(tx, { id: quiz.id }));
+    });
   }
 
   async remove(user: AuthUserContext | undefined, id: string): Promise<QuizRemoved> {
@@ -160,6 +268,26 @@ export class QuizzesService {
   private async scoped(user: AuthUserContext | undefined, id: string): Promise<Prisma.QuizWhereInput> {
     const scope = await staffCourseScope(this.prisma, user);
     return { id: requireText(id, 'id'), organizationId: scope.organizationId, course: scope };
+  }
+
+  /**
+   * A transaction on one of the caller's quizzes. Writing first holds the quiz's row, so saves and
+   * schedules of one quiz go one after the other, and each reads what the one before left.
+   */
+  private async holding<T>(
+    user: AuthUserContext | undefined,
+    id: string,
+    work: (tx: Prisma.TransactionClient, quiz: LoadedQuiz) => Promise<T>,
+  ): Promise<T> {
+    const where = await this.scoped(user, id);
+    return this.prisma.$transaction(
+      async (tx) => {
+        const { count } = await tx.quiz.updateMany({ where, data: { updatedAt: new Date() } });
+        if (!count) throw new NotFoundException(apiError('work.quizNotFound'));
+        return work(tx, await this.load(tx, where));
+      },
+      { timeout: SAVE_TIMEOUT_MS },
+    );
   }
 
   /** A course the caller may put a quiz in; 404 whether or not it exists. */
@@ -193,15 +321,48 @@ export class QuizzesService {
     }
   }
 
-  private view(quiz: LoadedQuiz): QuizDetail {
+  private async view(db: Prisma.TransactionClient, quiz: LoadedQuiz): Promise<QuizDetail> {
+    const now = this.clock.now();
+    const planned = await db.classGroup.findMany({
+      where: { organizationId: quiz.organizationId, studyPlanId: quiz.course.studyPlanId },
+      select: { id: true, name: true },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    });
+    const inCourse = new Set(planned.map((g) => g.id));
+    const moved = quiz.schedules
+      .filter((s) => !inCourse.has(s.classGroupId))
+      .map((s) => ({ id: s.classGroupId, name: s.classGroup.name }));
+    const started = new Set(quiz.quizSubmissions.map((s) => s.classGroupId));
+    const groups = [...planned, ...moved]
+      .sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true }))
+      .map(({ id, name }) => {
+        const schedule = quiz.schedules.find((s) => s.classGroupId === id);
+        return {
+          id,
+          name,
+          inCourse: inCourse.has(id),
+          schedule: schedule
+            ? {
+                opensAt: schedule.opensAt,
+                closesAt: schedule.closesAt,
+                state: scheduleState(schedule, now),
+                started: started.has(id),
+              }
+            : null,
+        };
+      });
     return {
       id: quiz.id,
       title: quiz.title,
       // Every answer has the same formats, whenever the text was saved.
       details: cleanRichText(quiz.details),
       course: { id: quiz.course.id, name: quiz.course.name },
-      state: 'DRAFT',
+      state: quizState(quiz.schedules, now),
       updatedAt: quiz.updatedAt,
+      timeLimitMinutes: quiz.timeLimitMinutes,
+      timezone: schoolLocalTime(now, quiz.course.school.timezone).timezone,
+      started: quiz._count.quizSubmissions > 0,
+      groups,
       questions: quiz.questions.map((q) => ({
         id: q.id,
         type: q.type as QuizQuestionKind,

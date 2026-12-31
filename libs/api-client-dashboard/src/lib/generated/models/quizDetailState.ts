@@ -11,4 +11,7 @@ export type QuizDetailState = typeof QuizDetailState[keyof typeof QuizDetailStat
 
 export const QuizDetailState = {
   DRAFT: 'DRAFT',
+  SCHEDULED: 'SCHEDULED',
+  OPEN: 'OPEN',
+  CLOSED: 'CLOSED',
 } as const;

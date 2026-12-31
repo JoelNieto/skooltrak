@@ -1,6 +1,6 @@
-import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
-import { data, E2E_PASSWORD, personas, storageStatePath } from '../support/fixtures';
-import { MIN_TAP_TARGET } from '../support/tap-target';
+import { APIRequestContext, expect, Page, test } from '@playwright/test';
+import { data, personas, storageStatePath } from '../support/fixtures';
+import { bearer, cleanUp, courseId, fits, rowOf, signIn, tappable } from './quiz-helpers';
 
 /**
  * ACA-004-S01 — a teacher writes a quiz. ACA-004-S02 — they reorder, preview and copy it.
@@ -58,36 +58,6 @@ const AUTHORS: Record<Language, { email: string; course: string }> = {
   en: { email: english.teacher.email, course: english.course.name },
 };
 
-async function bearer(request: APIRequestContext, email: string) {
-  const login = await request.post('/api/v1/auth/login', { data: { email, password: E2E_PASSWORD } });
-  expect(login.ok()).toBeTruthy();
-  const { accessToken } = (await login.json()) as { accessToken: string };
-  return accessToken;
-}
-
-async function signIn(page: Page, request: APIRequestContext, email: string) {
-  const token = await bearer(request, email);
-  await page.goto('/login');
-  await page.evaluate((value) => localStorage.setItem('access_token', value), token);
-}
-
-/** Deletes the quizzes a test left behind. */
-async function cleanUp(request: APIRequestContext, email: string, title: string) {
-  const headers = { Authorization: `Bearer ${await bearer(request, email)}` };
-  const list = await request.get('/api/v1/quizzes', { headers, params: { search: title, pageSize: 50 } });
-  for (const quiz of ((await list.json()) as { data: { id: string }[] }).data) {
-    await request.delete(`/api/v1/quizzes/${quiz.id}`, { headers });
-  }
-}
-
-async function courseId(request: APIRequestContext, email: string, name: string) {
-  const headers = { Authorization: `Bearer ${await bearer(request, email)}` };
-  const list = await request.get('/api/v1/courses', { headers, params: { search: name, pageSize: 10 } });
-  const found = ((await list.json()) as { data: { id: string; name: string }[] }).data.find((c) => c.name === name);
-  expect(found, `course "${name}" not seeded`).toBeTruthy();
-  return found?.id as string;
-}
-
 async function createQuiz(request: APIRequestContext, email: string, course: string, title: string) {
   const id = await courseId(request, email, course);
   const headers = { Authorization: `Bearer ${await bearer(request, email)}` };
@@ -95,21 +65,6 @@ async function createQuiz(request: APIRequestContext, email: string, course: str
   expect(response.ok()).toBeTruthy();
 }
 
-const noSidewaysScroll = async (page: Page) =>
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-
-/** `main` scrolls, not the document, so its own width is checked too. */
-const fits = async (page: Page) => {
-  await noSidewaysScroll(page);
-  expect(await page.locator('main').evaluate((m) => m.scrollWidth - m.clientWidth)).toBeLessThanOrEqual(0);
-};
-
-const tappable = async (target: Locator) => {
-  const box = await target.boundingBox();
-  expect(box?.height).toBeGreaterThanOrEqual(MIN_TAP_TARGET);
-};
-
-const rowOf = (page: Page, title: string) => page.getByTestId('quiz-row').filter({ hasText: title });
 const saveButton = (page: Page, language: Language) =>
   page.getByRole('button', { name: TEXTS[language].save, exact: true });
 

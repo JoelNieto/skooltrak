@@ -429,4 +429,224 @@ describe('QuizzesService', () => {
       expect((await list({ pageSize: 2 }, admin)).meta).toMatchObject({ total: 3, totalPages: 2, hasNextPage: true });
     });
   });
+
+  describe('scheduling (FR-ACA-004.6, .7)', () => {
+    // 2027-01-10 12:00 in Panama.
+    const now = new Date('2027-01-10T17:00:00.000Z');
+    const times = { opensAt: '2027-01-12T08:00', closesAt: '2027-01-12T09:00' };
+    let quiz: QuizDetail;
+
+    beforeEach(async () => {
+      service = new QuizzesService(store.prisma, { now: () => now });
+      quiz = await create();
+      store.writes.length = 0;
+    });
+
+    const schedule = (classGroupIds: string[], change: object = {}, user = ana) =>
+      service.schedule(user, quiz.id, { classGroupIds, ...times, ...change });
+    const scheduleOf = (detail: QuizDetail, id: string) => detail.groups.find((g) => g.id === id)?.schedule;
+    const stored = () => store.rows().schedules.map((s) => [s.classGroupId, s.opensAt.toISOString(), s.closesAt.toISOString()]);
+    const row = () => store.rows().quizzes.find((q) => q.id === quiz.id) as { submissions: number; startedGroups: string[] };
+    const start = (classGroupId: string) => Object.assign(row(), { submissions: 1, startedGroups: [classGroupId] });
+
+    it('lists the course’s groups by name, none scheduled', () => {
+      expect(quiz).toMatchObject({ state: 'DRAFT', timezone: 'America/Panama', timeLimitMinutes: null, started: false });
+      expect(quiz.groups).toEqual([
+        { id: 'GA', name: '7° A', inCourse: true, schedule: null },
+        { id: 'GB', name: '7° B', inCourse: true, schedule: null },
+      ]);
+    });
+
+    it('schedules several groups with the school’s clock', async () => {
+      const saved = await schedule(['GB', 'GA']);
+      expect(saved.state).toBe('SCHEDULED');
+      expect(scheduleOf(saved, 'GA')).toEqual({
+        opensAt: new Date('2027-01-12T13:00:00Z'),
+        closesAt: new Date('2027-01-12T14:00:00Z'),
+        state: 'SCHEDULED',
+        started: false,
+      });
+      expect(scheduleOf(saved, 'GB')).toEqual(scheduleOf(saved, 'GA'));
+      expect((await service.findAll(ana, {} as never)).data[0].state).toBe('SCHEDULED');
+    });
+
+    it('changes one group and leaves the others, then removes one', async () => {
+      await schedule(['GA', 'GB']);
+      await schedule(['GB'], { closesAt: '2027-01-12T10:00' });
+      expect(stored()).toEqual([
+        ['GA', '2027-01-12T13:00:00.000Z', '2027-01-12T14:00:00.000Z'],
+        ['GB', '2027-01-12T13:00:00.000Z', '2027-01-12T15:00:00.000Z'],
+      ]);
+      const left = await service.unschedule(ana, quiz.id, 'GA');
+      expect(scheduleOf(left, 'GA')).toBeNull();
+      expect(left.state).toBe('SCHEDULED');
+      expect((await service.unschedule(ana, quiz.id, 'GB')).state).toBe('DRAFT');
+      await expect(service.unschedule(ana, quiz.id, 'GB')).rejects.toMatchObject(
+        notFound('Este grupo no tiene un horario para este quiz'),
+      );
+    });
+
+    it('opens at once with an opening in the past, and filters by state', async () => {
+      const open = await schedule(['GA'], { opensAt: '2027-01-09T08:00' });
+      expect(open.state).toBe('OPEN');
+      store.seed({ id: 'past' });
+      store.seedSchedule({
+        quizId: 'past',
+        classGroupId: 'GA',
+        opensAt: new Date('2027-01-01T00:00:00Z'),
+        closesAt: new Date('2027-01-02T00:00:00Z'),
+      });
+      const ids = async (state: string) => (await service.findAll(ana, { state } as never)).data.map((q) => q.id);
+      expect(await ids('OPEN')).toEqual([quiz.id]);
+      expect(await ids('CLOSED')).toEqual(['past']);
+      expect(await ids('SCHEDULED')).toEqual([]);
+      expect(await ids('DRAFT')).toEqual([]);
+    });
+
+    it.each([
+      ['the closing equal to the opening', { closesAt: '2027-01-12T08:00' }, 'El cierre debe ser después de la apertura'],
+      ['the closing before the opening', { closesAt: '2027-01-12T07:00' }, 'El cierre debe ser después de la apertura'],
+      ['a closing that is past', { opensAt: '2027-01-01T08:00', closesAt: '2027-01-02T08:00' }, 'El cierre debe ser en el futuro'],
+      ['a closing that is now', { opensAt: '2027-01-10T08:00', closesAt: '2027-01-10T12:00' }, 'El cierre debe ser en el futuro'],
+      ['an impossible date', { opensAt: '2027-02-30T08:00' }, 'La fecha u hora no es válida'],
+      ['a time with a zone', { closesAt: '2027-01-12T09:00Z' }, 'La fecha u hora no es válida'],
+    ])('refuses %s', async (_name, change, message) => {
+      await expect(schedule(['GA'], change)).rejects.toThrow(new BadRequestException(message));
+      expect(store.writes).toEqual([]);
+    });
+
+    it.each([
+      ['a group of another plan', 'GX'],
+      ['another organization’s group', 'GZ'],
+      ['a group that doesn’t exist', 'G-none'],
+    ])('refuses %s, writing nothing for the others', async (_name, group) => {
+      await expect(schedule(['GA', group])).rejects.toThrow(new BadRequestException('Un grupo elegido no es de este curso'));
+      expect(store.writes).toEqual([]);
+      expect(stored()).toEqual([]);
+    });
+
+    it.each([
+      ['a teacher of another course', beto],
+      ['an administrator of another organization', otherAdmin],
+      ['a student', student],
+      ['a guardian', guardian],
+    ])('answers %s as if there were no quiz', async (_name, user) => {
+      await schedule(['GA']);
+      store.writes.length = 0;
+      for (const call of [() => schedule(['GB'], {}, user), () => service.unschedule(user, quiz.id, 'GA')]) {
+        await expect(call()).rejects.toMatchObject(notFound('Quiz no encontrado'));
+      }
+      expect(store.writes).toEqual([]);
+      expect(stored()).toHaveLength(1);
+    });
+
+    it('refuses an incomplete quiz, saying what is missing', async () => {
+      await service.update(ana, quiz.id, { questions: [{ ...sent(quiz)[0], points: null }] });
+      store.writes.length = 0;
+      await expect(schedule(['GA'])).rejects.toMatchObject({
+        status: 400,
+        response: {
+          message: 'Completa el quiz antes de programarlo',
+          issues: [{ code: 'NO_POINTS', question: 0 }],
+        },
+      });
+      expect(store.writes).toEqual([]);
+    });
+
+    it('keeps a scheduled quiz complete and in its course', async () => {
+      store.rows().courses[1].teacherId = 't-ana';
+      await schedule(['GA']);
+      const before = copy(store.rows());
+      const broken = sent(quiz);
+      broken[0].options![1].isCorrect = false;
+      for (const input of [{ questions: broken }, { questions: [] }, { title: 'Otro', questions: broken }]) {
+        await expect(service.update(ana, quiz.id, input)).rejects.toMatchObject({
+          status: 400,
+          response: { message: 'Este quiz está programado; no se puede guardar incompleto' },
+        });
+        expect(store.rows()).toEqual(before);
+      }
+      await expect(service.update(ana, quiz.id, { courseId: 'C2' })).rejects.toThrow(
+        new ConflictException('Este quiz está programado; quita los horarios para cambiar el curso'),
+      );
+      // The same course, a complete change and, without a schedule, anything.
+      await service.update(ana, quiz.id, { courseId: 'C1', title: 'Otro' });
+      await service.unschedule(ana, quiz.id, 'GA');
+      expect((await service.update(ana, quiz.id, { questions: [] })).questions).toEqual([]);
+      expect((await service.update(ana, quiz.id, { courseId: 'C2' })).course.id).toBe('C2');
+    });
+
+    it('lists a scheduled group that left the plan, which can only be removed', async () => {
+      await schedule(['GA']);
+      (store.rows().classGroups.find((g) => g.id === 'GA') as { studyPlanId: string }).studyPlanId = 'P2';
+      const detail = await service.findOne(ana, quiz.id);
+      expect(detail.groups.map((g) => [g.id, g.inCourse, !!g.schedule])).toEqual([
+        ['GA', false, true],
+        ['GB', true, false],
+      ]);
+      await expect(schedule(['GA'])).rejects.toThrow(BadRequestException);
+      expect((await service.unschedule(ana, quiz.id, 'GA')).groups.map((g) => g.id)).toEqual(['GB']);
+    });
+
+    it('saves and clears the time limit, and a copy takes it without the schedules', async () => {
+      await schedule(['GA']);
+      expect((await service.update(ana, quiz.id, { timeLimitMinutes: 45 })).timeLimitMinutes).toBe(45);
+      expect((await service.update(ana, quiz.id, { title: 'x' })).timeLimitMinutes).toBe(45);
+      const made = await service.copy(ana, quiz.id, { title: 'Copia', courseId: 'C1' });
+      expect(made).toMatchObject({ timeLimitMinutes: 45, state: 'DRAFT' });
+      expect(made.groups.every((g) => !g.schedule)).toBe(true);
+      expect((await service.update(ana, quiz.id, { timeLimitMinutes: null })).timeLimitMinutes).toBeNull();
+    });
+
+    it('locks what a started group depends on, and leaves the other groups free (BR .5)', async () => {
+      await service.update(ana, quiz.id, { timeLimitMinutes: 30 });
+      await schedule(['GA', 'GB'], { opensAt: '2027-01-09T08:00' });
+      start('GA');
+      store.writes.length = 0;
+
+      for (const timeLimitMinutes of [45, null]) {
+        await expect(service.update(ana, quiz.id, { timeLimitMinutes })).rejects.toThrow(
+          new ConflictException('Un estudiante ya comenzó este quiz; ya no puedes cambiar el tiempo límite'),
+        );
+      }
+      await expect(service.unschedule(ana, quiz.id, 'GA')).rejects.toThrow(
+        new ConflictException('Un estudiante de este grupo ya comenzó; no puedes quitar su horario'),
+      );
+      // Both at once: the started one refuses the change of both.
+      await expect(schedule(['GB', 'GA'])).rejects.toThrow(
+        new ConflictException('Un estudiante de este grupo ya comenzó; no puedes cambiar la apertura'),
+      );
+      await expect(schedule(['GA'], { opensAt: '2027-01-09T08:00', closesAt: '2027-01-10T11:00' })).rejects.toThrow(
+        new BadRequestException('El cierre debe ser en el futuro'),
+      );
+      expect(store.writes).toEqual([]);
+
+      // The same limit isn't a change, its closing can move, and the other group can do anything.
+      expect((await service.update(ana, quiz.id, { timeLimitMinutes: 30, title: 'y' })).title).toBe('y');
+      const later = await schedule(['GA'], { opensAt: '2027-01-09T08:00', closesAt: '2027-01-13T09:00' });
+      expect(scheduleOf(later, 'GA')).toMatchObject({ started: true, closesAt: new Date('2027-01-13T14:00:00Z') });
+      expect(scheduleOf(later, 'GB')).toMatchObject({ started: false });
+      expect(later).toMatchObject({ started: true, state: 'OPEN' });
+      await schedule(['GB']);
+      expect((await service.unschedule(ana, quiz.id, 'GB')).state).toBe('OPEN');
+    });
+
+    it('keeps the stored instant when its time on the school’s clock is sent back', async () => {
+      // 01:30 happens twice in New York that day; this is the second time.
+      const second = new Date('2027-11-07T06:30:00.000Z');
+      store.seed({ id: 'ny', courseId: 'C2' });
+      store.seedQuestion({ id: 'qn', quizId: 'ny', type: 'TEXT', question: '<p>a</p>', points: 1, position: 0 });
+      store.seedSchedule({ quizId: 'ny', classGroupId: 'GX', opensAt: second, closesAt: new Date('2027-11-08T00:00:00Z') });
+      const ny = store.rows().quizzes.find((q) => q.id === 'ny') as { submissions: number; startedGroups: string[] };
+      Object.assign(ny, { submissions: 1, startedGroups: ['GX'] });
+      await service.schedule(beto, 'ny', { classGroupIds: ['GX'], opensAt: '2027-11-07T01:30', closesAt: '2027-11-09T08:00' });
+      expect(store.rows().schedules.find((s) => s.quizId === 'ny')?.opensAt).toEqual(second);
+    });
+
+    it('deletes a scheduled quiz nobody has started, with its schedules', async () => {
+      await schedule(['GA']);
+      await service.remove(ana, quiz.id);
+      expect(store.rows().schedules).toEqual([]);
+    });
+  });
 });

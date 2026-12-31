@@ -1,11 +1,12 @@
 import { FetchDataQueryDto } from '@/api-contracts';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString } from 'class-validator';
+import { IsIn, IsOptional, IsString } from 'class-validator';
+import { QUIZ_STATES, QuizState } from '../quiz-state';
 
 export const QUIZ_SORT_KEYS = ['title', 'course', 'questions', 'updatedAt'] as const;
 
 /**
- * Query of `GET /quizzes`: search (title or course name), `courseId`, `schoolId` and the order.
+ * Query of `GET /quizzes`: search (title or course name), `courseId`, `schoolId`, `state` and the order.
  * Without an order: the last saved first.
  */
 export class QuizListQueryDto extends FetchDataQueryDto {
@@ -13,4 +14,9 @@ export class QuizListQueryDto extends FetchDataQueryDto {
   @IsOptional()
   @IsString()
   override orderBy?: string = undefined;
+
+  @ApiPropertyOptional({ enum: QUIZ_STATES })
+  @IsOptional()
+  @IsIn([...QUIZ_STATES])
+  state?: QuizState;
 }

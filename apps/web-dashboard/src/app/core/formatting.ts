@@ -14,6 +14,28 @@ export function isoDayIn(date: Date, timeZone?: string): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
 }
 
+/**
+ * What a `datetime-local` field holds (`YYYY-MM-DDTHH:mm`) for an instant on the clock of a time zone.
+ * A value to compare or send, never text shown to a person. The other way round is the API's job.
+ */
+export function wallClockIn(date: Date, timeZone: string): string {
+  // eslint-disable-next-line no-restricted-syntax -- an ISO key, not a date shown to a person
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? '00';
+  return `${isoDayIn(date, timeZone)}T${part('hour')}:${part('minute')}`;
+}
+
+/** The time zone the reader's computer is set to. */
+export function readerTimeZone(): string {
+  // eslint-disable-next-line no-restricted-syntax -- reads a setting, formats nothing
+  return new Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
 export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** Ends a sentence with one period: a Spanish time already ends in one ("9:00 a. m."). */

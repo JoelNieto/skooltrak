@@ -22,6 +22,7 @@ jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 const PEOPLE = {
   'u-ana': ['TEACHER', ['MANAGE_QUIZZES', 'VIEW_QUIZZES']],
   'u-student': ['STUDENT', ['VIEW_QUIZZES']],
+  'u-beto': ['TEACHER', ['MANAGE_QUIZZES', 'VIEW_QUIZZES']],
 } as const;
 
 const authPrisma = {
@@ -128,8 +129,8 @@ describe('/v1/quizzes over HTTP (ACA-004-S01)', () => {
   });
 
   it('refuses whoever can’t manage quizzes, on every endpoint', async () => {
-    for (const [method, path] of [['GET', ''], ['GET', '/x'], ['POST', ''], ['POST', '/x/copy'], ['PATCH', '/x'], ['DELETE', '/x']]) {
-      const body = method === 'POST' || method === 'PATCH' ? { title: 'Q', courseId: 'C1' } : undefined;
+    for (const [method, path] of [['GET', ''], ['GET', '/x'], ['POST', ''], ['POST', '/x/copy'], ['PATCH', '/x'], ['DELETE', '/x'], ['PUT', '/x/schedules'], ['DELETE', '/x/schedules/GA']]) {
+      const body = method === 'POST' || method === 'PATCH' || method === 'PUT' ? { title: 'Q', courseId: 'C1' } : undefined;
       expect([method, path, (await call(method, path, body, { user: 'u-student' })).status]).toEqual([method, path, 403]);
     }
   });
@@ -225,5 +226,84 @@ describe('/v1/quizzes over HTTP (ACA-004-S01)', () => {
     expect(created.body.questions).toHaveLength(100);
     expect((await call('PATCH', `/${created.body.id}`, { questions: created.body.questions })).status).toBe(200);
     expect((await call('POST', '', { ...base, details: 'a'.repeat(2_100_000) })).status).toBe(413);
+  });
+
+  describe('schedules (ACA-004-S03)', () => {
+    const times = { classGroupIds: ['GA', 'GB'], opensAt: '2099-01-12T08:00', closesAt: '2099-01-12T09:00' };
+    const make = async (change: object = {}) =>
+      (await call('POST', '', { ...base, questions: [question], ...change })).body.id as string;
+
+    it('schedules, filters by state and removes', async () => {
+      const id = await make({ title: 'Programado', timeLimitMinutes: 20 });
+      const made = await call('PUT', `/${id}/schedules`, times);
+      expect(made).toMatchObject({
+        status: 200,
+        body: {
+          state: 'SCHEDULED',
+          timezone: 'America/Panama',
+          timeLimitMinutes: 20,
+          groups: [
+            { id: 'GA', name: '7° A', schedule: { opensAt: '2099-01-12T13:00:00.000Z', state: 'SCHEDULED' } },
+            { id: 'GB', name: '7° B', schedule: { closesAt: '2099-01-12T14:00:00.000Z', started: false } },
+          ],
+        },
+      });
+      expect((await call('GET', '?state=SCHEDULED&search=Programado')).body.data).toMatchObject([
+        { id, state: 'SCHEDULED' },
+      ]);
+      expect((await call('GET', '?state=OPEN&search=Programado')).body.data).toEqual([]);
+      expect((await call('GET', '?state=PUBLISHED')).status).toBe(400);
+      expect(await call('DELETE', `/${id}/schedules/GA`)).toMatchObject({ status: 200 });
+      expect((await call('DELETE', `/${id}/schedules/GA`, undefined, { language: 'en' })).body.message).toBe(
+        'This group has no schedule for this quiz',
+      );
+    });
+
+    it('refuses another teacher and another organization’s group', async () => {
+      const id = await make();
+      expect(await call('PUT', `/${id}/schedules`, times, { user: 'u-beto' })).toMatchObject({
+        status: 404,
+        body: { message: 'Quiz no encontrado' },
+      });
+      for (const group of ['GZ', 'GX', 'none']) {
+        expect(await call('PUT', `/${id}/schedules`, { ...times, classGroupIds: [group] })).toMatchObject({
+          status: 400,
+          body: { message: 'Un grupo elegido no es de este curso' },
+        });
+      }
+    });
+
+    it('lists what an incomplete quiz needs, in the caller’s language', async () => {
+      const id = await make({ questions: [] });
+      expect(await call('PUT', `/${id}/schedules`, times, { language: 'en' })).toMatchObject({
+        status: 400,
+        body: { message: 'Complete the quiz before scheduling it', issues: [{ code: 'NO_QUESTIONS' }] },
+      });
+    });
+
+    const groups = ['Elige entre 1 y 100 grupos, sin repetir', 'Choose between 1 and 100 groups, without repeating any'];
+    it.each([
+      [{ classGroupIds: [] }, ...groups],
+      [{ classGroupIds: ['GA', 'GA'] }, ...groups],
+      [{ classGroupIds: Array.from({ length: 101 }, (_, i) => `g${i}`) }, ...groups],
+      [{ classGroupIds: 'GA' }, ...groups],
+      [{ classGroupIds: [1] }, ...groups],
+      [{ opensAt: 5 }, 'opensAt debe ser un texto', 'opensAt must be text'],
+      [{ closesAt: undefined }, 'closesAt debe ser un texto', 'closesAt must be text'],
+    ] as [object, string, string][])('refuses body %# in both languages', async (change, es, en) => {
+      const inSpanish = await call('PUT', '/x/schedules', { ...times, ...change });
+      expect(inSpanish.status).toBe(400);
+      expect(inSpanish.body.message).toContain(es);
+      expect((await call('PUT', '/x/schedules', { ...times, ...change }, { language: 'en' })).body.message).toContain(en);
+    });
+
+    it.each([0, 601, 1.5, '30'])('refuses %p as a time limit, on create and on save', async (timeLimitMinutes) => {
+      const id = await make();
+      for (const [method, path] of [['POST', ''], ['PATCH', `/${id}`]]) {
+        const refused = await call(method, path, { ...base, timeLimitMinutes });
+        expect(refused.status).toBe(400);
+        expect(refused.body.message).toContain('El tiempo límite va de 1 a 600 minutos, sin decimales');
+      }
+    });
   });
 });

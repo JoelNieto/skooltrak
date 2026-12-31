@@ -1,5 +1,4 @@
 import {
-  Badge,
   Breadcrumbs,
   Button,
   Card,
@@ -14,6 +13,11 @@ import {
   UiInput,
   UiRowAction,
   UiRowActions,
+  UiTab,
+  UiTabContent,
+  UiTabList,
+  UiTabPanel,
+  UiTabs,
 } from '#/ui';
 import { Location } from '@angular/common';
 import { HttpClient, HttpErrorResponse, httpResource } from '@angular/common/http';
@@ -31,12 +35,21 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { applyEach, form, FormField, validate } from '@angular/forms/signals';
+import { applyEach, disabled, form, FormField, validate } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
-import type { QuizCourseRef, QuizDetail } from '@/api-client-dashboard';
-import { cleanRichText, isQuizPoints, QUIZ_LIMITS, quizQuestionIssues, QuizQuestionIssue, QuizQuestionKind } from '@/shared';
+import type { QuizCourseRef, QuizDetail, QuizGroup } from '@/api-client-dashboard';
+import {
+  cleanRichText,
+  isQuizPoints,
+  isQuizTimeLimit,
+  QUIZ_LIMITS,
+  quizQuestionIssues,
+  QuizQuestionIssue,
+  QuizQuestionKind,
+} from '@/shared';
 import { firstValueFrom, from, Observable } from 'rxjs';
 import { apiErrorMessage } from '../core/api-error-message';
+import { wallClockIn } from '../core/formatting';
 import { I18n } from '../core/i18n/i18n';
 import { loadErrorText } from '../core/load-error-text';
 import { mediaQuery } from '../core/media-query';
@@ -65,15 +78,20 @@ import {
 import { quizCopier } from './quiz-copy';
 import { QuizPreview } from './quiz-preview';
 import { focusMoved, QuizQuestionForm } from './quiz-question-form';
+import { quizScheduler } from './quiz-schedule';
+import { MissingItem, missingItems, nextWindow } from './quiz-schedule-state';
+import { QuizScheduleTab } from './quiz-schedule-tab';
+import { QuizStateBadge } from './quiz-state-badge';
 
 /** The address of a quiz not saved yet. */
 const NEW = 'new';
 
-/** Writing a quiz, new or saved (FR-ACA-004.2, .3). */
+type Tab = 'questions' | 'schedule';
+
+/** Writing a quiz, new or saved (FR-ACA-004.2, .3), and scheduling it (FR .6, .7). */
 @Component({
   selector: 'app-quiz-editor',
   imports: [
-    Badge,
     Breadcrumbs,
     Button,
     Card,
@@ -83,12 +101,19 @@ const NEW = 'new';
     QuizCourseCombobox,
     QuizPreview,
     QuizQuestionForm,
+    QuizScheduleTab,
+    QuizStateBadge,
     RouterLink,
     Skeleton,
     TextEditor,
     UiField,
     UiInput,
     UiRowActions,
+    UiTab,
+    UiTabContent,
+    UiTabList,
+    UiTabPanel,
+    UiTabs,
   ],
   host: { class: 'block', '(window:beforeunload)': 'onBeforeUnload($event)' },
   template: `
@@ -115,7 +140,7 @@ const NEW = 'new';
       <p class="sr-only" aria-live="polite" data-testid="quiz-announcement">{{ announcement() }}</p>
       <div class="mb-3 flex flex-wrap items-center gap-2">
         <h1 class="min-w-0 text-2xl font-semibold [overflow-wrap:anywhere]">{{ heading() }}</h1>
-        <span uiBadge>{{ t('draft') }}</span>
+        <app-quiz-state-badge [state]="detail()?.state ?? 'DRAFT'" />
       </div>
 
       <div
@@ -146,19 +171,46 @@ const NEW = 'new';
         </div>
       </div>
 
+      <div uiTabs class="flex flex-col gap-4">
+      <div
+        uiTabList
+        variant="line"
+        class="[&_button]:min-h-11"
+        [selectedTab]="activeTab()"
+        (selectedTabChange)="selectTab($event)"
+        [attr.aria-label]="t('tabs.label')"
+      >
+        <button uiTab value="questions">{{ t('tabs.questions') }}</button>
+        <button uiTab value="schedule">{{ t('tabs.schedule') }}</button>
+      </div>
+
+      <!-- Both panels are always rendered, outside their templates: the draft, the open question and the
+           fields have somewhere to be while the other tab shows. -->
+      <div uiTabPanel value="questions">
+        <ng-template uiTabContent />
       <section uiCard class="mb-4">
         <div uiCardBody class="flex flex-col gap-4">
           <h2 class="text-lg font-semibold">{{ t('editor.details') }}</h2>
           <ui-field [label]="t('editor.name')" [field]="quizForm.title" required>
             <input uiInput type="text" class="w-full max-sm:h-11" data-field="title" [formField]="quizForm.title" />
           </ui-field>
-          <ui-field [label]="t('editor.course')" [field]="quizForm.courseId" required>
-            <app-quiz-course-combobox
-              data-field="course"
-              [course]="course()"
-              [formField]="quizForm.courseId"
-              (only)="chooseOnlyCourse($event)"
-            />
+          <ui-field
+            [label]="t('editor.course')"
+            [field]="quizForm.courseId"
+            [hint]="scheduled() ? t('schedule.courseLocked') : undefined"
+            required
+          >
+            <!-- A scheduled quiz keeps its course (BR .4): its name, to read. -->
+            @if (scheduled()) {
+              <input uiInput type="text" class="w-full max-sm:h-11" data-field="course" readonly [value]="courseName()" />
+            } @else {
+              <app-quiz-course-combobox
+                data-field="course"
+                [course]="course()"
+                [formField]="quizForm.courseId"
+                (only)="chooseOnlyCourse($event)"
+              />
+            }
           </ui-field>
           <div class="flex flex-col gap-1.5">
             <span class="text-sm font-semibold text-ink-strong">
@@ -287,11 +339,28 @@ const NEW = 'new';
         }
       </section>
       </div>
+
+      <div uiTabPanel value="schedule">
+        <ng-template uiTabContent />
+        <app-quiz-schedule-tab
+          [quiz]="detail()"
+          [timeLimit]="quizForm.timeLimitMinutes"
+          [missing]="missing()"
+          [courseChanged]="courseChanged()"
+          [saving]="saving()"
+          (save)="save()"
+          (schedule)="openScheduler($event)"
+          (remove)="unschedule($event)"
+          (fix)="fix($event)"
+        />
+      </div>
+      </div>
+      </div>
     } @else if (quiz.error()) {
       <div class="flex flex-col items-start gap-3 py-6" role="alert">
         <p class="text-lg font-semibold">{{ errorText() }}</p>
         <div class="flex flex-wrap gap-2">
-          @if (!missing()) {
+          @if (!notFound()) {
             <button uiButton type="button" class="max-sm:min-h-11" (click)="quiz.reload()">
               <ui-icon name="refresh-cw" /> {{ t('editor.retry') }}
             </button>
@@ -313,6 +382,8 @@ export default class QuizEditor implements QuizLeaveGuarded {
   readonly id = input.required<string>();
   /** `?preview=true`: the address of the preview, so that the browser's Back returns to writing. */
   readonly preview = input<string>();
+  /** `?tab=schedule`: in the address, so that a reload and the browser's Back keep the place. */
+  readonly tab = input<string>();
 
   readonly #http = inject(HttpClient);
   readonly #router = inject(Router);
@@ -328,6 +399,7 @@ export default class QuizEditor implements QuizLeaveGuarded {
   private readonly questionForm = viewChild(QuizQuestionForm);
   private readonly courseField = viewChild(QuizCourseCombobox);
   private readonly previewPage = viewChild(QuizPreview);
+  readonly #scheduler = quizScheduler();
   readonly #location = inject(Location);
   readonly #copy = quizCopier();
   /** Below Tailwind's `sm` the preview is in the bar's menu, not a button. */
@@ -346,7 +418,9 @@ export default class QuizEditor implements QuizLeaveGuarded {
   #pendingAddress: { id: string; holding: string } | null = null;
   #saveInFlight: Promise<void> | null = null;
 
-  protected readonly courseName = computed(() => this.courseField()?.selectedName() ?? '');
+  protected readonly courseName = computed(() =>
+    this.scheduled() ? (this.detail()?.course.name ?? '') : (this.courseField()?.selectedName() ?? ''),
+  );
   protected readonly instructions = computed(() => cleanRichText(this.model().details));
   protected readonly paper = computed(() => toPaper(this.model()));
 
@@ -359,6 +433,18 @@ export default class QuizEditor implements QuizLeaveGuarded {
   /** Questions that have been left or saved: only they say what they are missing. */
   readonly #reviewed = signal<ReadonlySet<string>>(new Set());
   protected readonly saving = signal(false);
+  /** The quiz as the server last answered it: its state, groups and locks. The draft is apart. */
+  protected readonly detail = signal<QuizDetail | null>(null);
+  protected readonly scheduled = computed(() => !!this.detail()?.groups.some((group) => group.schedule));
+  protected readonly activeTab = computed((): Tab => (this.tab() === 'schedule' ? 'schedule' : 'questions'));
+  /** Where each tab was scrolled to when it was left. */
+  #tabScroll: Partial<Record<Tab, number>> = {};
+  #shownTab: Tab | null = null;
+  protected readonly missing = computed(() => missingItems(this.model()));
+  protected readonly courseChanged = computed(() => {
+    const saved = this.detail();
+    return !!saved && this.model().courseId !== saved.course.id;
+  });
   protected readonly ready = signal(false);
   /** The address whose content is on the page. */
   #holding = '';
@@ -375,11 +461,11 @@ export default class QuizEditor implements QuizLeaveGuarded {
     const id = this.id();
     return id === NEW || id === this.#created() ? undefined : `/api/v1/quizzes/${id}`;
   });
-  protected readonly missing = computed(() => (this.quiz.error() as HttpErrorResponse | undefined)?.status === 404);
+  protected readonly notFound = computed(() => (this.quiz.error() as HttpErrorResponse | undefined)?.status === 404);
   protected readonly errorText = loadErrorText(
     () => this.quiz.error(),
     this.#i18n.language,
-    () => this.t(this.missing() ? 'editor.notFound' : 'editor.loadFailed'),
+    () => this.t(this.notFound() ? 'editor.notFound' : 'editor.loadFailed'),
   );
 
   protected readonly quizForm = form(this.model, (path) => {
@@ -392,6 +478,12 @@ export default class QuizEditor implements QuizLeaveGuarded {
     });
     validate(path.courseId, ({ value }) =>
       value() ? undefined : { kind: 'required', message: this.t('editor.courseRequired') },
+    );
+    disabled(path.timeLimitMinutes, () => !!this.detail()?.started);
+    validate(path.timeLimitMinutes, ({ value }) =>
+      value() === null || isQuizTimeLimit(value())
+        ? undefined
+        : { kind: 'timeLimit', message: this.t('schedule.timeLimitInvalid', { max: QUIZ_LIMITS.maxTimeLimit }) },
     );
     applyEach(path.questions, (question) => {
       validate(question.points, ({ value }) =>
@@ -444,6 +536,11 @@ export default class QuizEditor implements QuizLeaveGuarded {
       untracked(() => this.#load(quiz));
     });
     effect(() => {
+      const tab = this.activeTab();
+      const ready = this.ready();
+      untracked(() => ready && this.#showTab(tab));
+    });
+    effect(() => {
       const on = this.previewing();
       untracked(() => this.#showPreview(on));
     });
@@ -467,6 +564,10 @@ export default class QuizEditor implements QuizLeaveGuarded {
     this.#openedPreview = false;
     this.#wasPreviewing = false;
     this.#scroll = 0;
+    this.#scheduler.close();
+    this.detail.set(null);
+    this.#tabScroll = {};
+    this.#shownTab = null;
     if (id !== NEW) return;
     if (this.preview() === 'true') {
       this.#stalePreview.set(true);
@@ -482,6 +583,7 @@ export default class QuizEditor implements QuizLeaveGuarded {
     const draft = fromDetail(quiz);
     this.savedId.set(quiz.id);
     this.course.set(quiz.course);
+    this.detail.set(quiz);
     this.#hold(draft, null, new Set(draft.questions.map((q) => q.key)));
   }
 
@@ -594,9 +696,13 @@ export default class QuizEditor implements QuizLeaveGuarded {
   }
 
   protected announceMove(text: 'question.moved' | 'question.optionMoved', number: number, position: number): void {
+    this.#announce(() => this.t(text, { number, position }));
+  }
+
+  #announce(text: () => string): void {
     // Emptied first: a live region says nothing when the same words are written again.
     this.announcement.set('');
-    this.#afterRender(() => this.announcement.set(this.t(text, { number, position })));
+    this.#afterRender(() => this.announcement.set(text()));
   }
 
   #duplicate(key: string, index: number): void {
@@ -615,13 +721,128 @@ export default class QuizEditor implements QuizLeaveGuarded {
   protected openPreview(): void {
     this.#scroll = this.#scroller()?.scrollTop ?? 0;
     this.#openedPreview = true;
-    void this.#router.navigate(['/quizzes', this.id()], { queryParams: { preview: true } });
+    void this.#router.navigate(['/quizzes', this.id()], {
+      queryParams: { ...this.#tabParams(this.activeTab()), preview: true },
+    });
   }
 
   protected closePreview(): void {
     if (this.#openedPreview) this.#location.back();
     // Reloaded on the preview: there is no earlier entry of this page to go back to.
-    else void this.#router.navigate(['/quizzes', this.id()], { replaceUrl: true });
+    else {
+      void this.#router.navigate(['/quizzes', this.id()], {
+        queryParams: this.#tabParams(this.activeTab()),
+        replaceUrl: true,
+      });
+    }
+  }
+
+  protected selectTab(tab: string | undefined): void {
+    const next: Tab = tab === 'schedule' ? 'schedule' : 'questions';
+    if (next !== this.activeTab()) void this.#goToTab(next);
+  }
+
+  #tabParams(tab: Tab): { tab?: Tab } {
+    return tab === 'schedule' ? { tab } : {};
+  }
+
+  async #goToTab(tab: Tab): Promise<void> {
+    if (tab === this.activeTab()) return;
+    // Read before the tab list hides the panel, which may shorten the page.
+    this.#tabScroll[this.activeTab()] = this.#scroller()?.scrollTop ?? 0;
+    this.#shownTab = null;
+    await this.#router.navigate(['/quizzes', this.id()], { queryParams: this.#tabParams(tab) });
+  }
+
+  /** Back to where the tab was, also when the browser's Back changes it. */
+  #showTab(tab: Tab): void {
+    if (this.#shownTab && this.#shownTab !== tab) this.#tabScroll[this.#shownTab] = this.#scroller()?.scrollTop ?? 0;
+    this.#shownTab = tab;
+    const top = this.#tabScroll[tab];
+    if (top === undefined) return;
+    this.#afterRender(() => {
+      const scroller = this.#scroller();
+      if (scroller) scroller.scrollTop = top;
+    });
+  }
+
+  /** To what stops the quiz from being scheduled, in the questions tab. */
+  protected async fix({ key, codes }: MissingItem): Promise<void> {
+    if (key) this.#reviewed.update((seen) => new Set([...seen, key]));
+    await this.#goToTab('questions');
+    if (key) return this.open(key);
+    this.#focusField(codes.includes('NO_TITLE') ? '[data-field="title"]' : '[data-add-question]');
+  }
+
+  /** From the main button (`null`) or from one group's row. */
+  protected openScheduler(group: QuizGroup | null): void {
+    const saved = this.detail();
+    // What can't be saved can't be scheduled.
+    if (!saved || (this.dirty() && !this.#checkFields())) return;
+    const holding = this.#holding;
+    const groups = saved.groups.filter((each) => each.inCourse);
+    const current = group?.schedule;
+    const times = current
+      ? {
+          opensAt: wallClockIn(new Date(current.opensAt), saved.timezone),
+          closesAt: wallClockIn(new Date(current.closesAt), saved.timezone),
+        }
+      : nextWindow(new Date(), saved.timezone);
+    this.#scheduler.open(
+      {
+        quizId: saved.id,
+        groups: groups.map(({ id, name }) => ({ id, name })),
+        selected: group ? [group.id] : groups.filter((each) => !each.schedule).map((each) => each.id),
+        fixed: !!group,
+        ...times,
+        timezone: saved.timezone,
+        openingLocked: !!current?.started,
+        dirty: this.dirty,
+        save: () => this.#saveUnsaved(),
+      },
+      (quiz) => {
+        this.#toast.showSuccess(this.t('dialog.done'));
+        if (this.#holding !== holding) return;
+        this.detail.set(quiz);
+        this.#announce(() => this.t('dialog.done'));
+        this.#focusSchedule(group?.id ?? 'all');
+      },
+    );
+  }
+
+  protected async unschedule(group: QuizGroup): Promise<void> {
+    const confirmed = await firstValueFrom(
+      this.#confirmation.confirm({
+        title: this.t('schedule.removeTitle'),
+        message: this.t('schedule.removeConfirm', { group: group.name }),
+        confirmText: this.t('schedule.remove'),
+      }),
+    );
+    if (!confirmed) return;
+    const holding = this.#holding;
+    try {
+      const quiz = await firstValueFrom(
+        this.#http.delete<QuizDetail>(`/api/v1/quizzes/${this.savedId()}/schedules/${group.id}`),
+      );
+      this.#toast.showSuccess(this.t('schedule.removed'));
+      if (this.#holding !== holding) return;
+      this.detail.set(quiz);
+      this.#announce(() => this.t('schedule.removed'));
+      this.#focusSchedule(group.id);
+    } catch (error) {
+      this.#toast.showError(apiErrorMessage(error, this.t('schedule.removeFailed')));
+    }
+  }
+
+  /** The group's button, or the main one when the group has none now. */
+  #focusSchedule(target: string): void {
+    this.#afterRender(() => {
+      const host = this.#host.nativeElement;
+      (
+        host.querySelector<HTMLElement>(`[data-schedule="${target}"]`) ??
+        host.querySelector<HTMLElement>('[data-schedule]')
+      )?.focus();
+    });
   }
 
   /** Focus and scroll on the way in and out of the preview. */
@@ -660,12 +881,14 @@ export default class QuizEditor implements QuizLeaveGuarded {
       courseId,
       course: this.course(),
       dirty: this.dirty,
-      save: async () => {
-        // A save already on its way goes first; what it didn't take is saved after it.
-        await this.#saveInFlight?.catch(() => undefined);
-        if (this.dirty()) await this.#persist();
-      },
+      save: () => this.#saveUnsaved(),
     });
+  }
+
+  /** For a dialog that needs the quiz saved. A save already on its way goes first. */
+  async #saveUnsaved(): Promise<void> {
+    await this.#saveInFlight?.catch(() => undefined);
+    if (this.dirty()) await this.#persist();
   }
 
   protected async removeQuestion(question: QuestionDraft, index: number): Promise<void> {
@@ -708,7 +931,15 @@ export default class QuizEditor implements QuizLeaveGuarded {
 
   /** Writes the draft as it is now. Rejects when the API does. */
   #persist(): Promise<void> {
-    const write = this.#write().finally(() => {
+    const write = this.#write()
+      .catch((error: unknown) => {
+        // The API lists what a scheduled quiz would be missing: every question says so.
+        if (error instanceof HttpErrorResponse && error.error?.issues) {
+          this.#reviewed.set(new Set(this.model().questions.map((q) => q.key)));
+        }
+        throw error;
+      })
+      .finally(() => {
       this.saving.set(false);
       this.#saveInFlight = null;
     });
@@ -735,6 +966,7 @@ export default class QuizEditor implements QuizLeaveGuarded {
     this.#baseline.set(applyIds(sent, ids));
     this.#reviewed.update((seen) => new Set([...seen, ...sent.questions.map((q) => q.key)]));
     this.course.set(saved.course);
+    this.detail.set(saved);
     this.savedId.set(saved.id);
     this.#toast.showSuccess(this.t('editor.saved'));
     if (!id) await this.#moveTo(saved.id, holding);
@@ -752,11 +984,20 @@ export default class QuizEditor implements QuizLeaveGuarded {
     }
     this.#holding = id;
     this.#created.set(id);
-    await this.#router.navigate(['/quizzes', id], { replaceUrl: true });
+    await this.#router.navigate(['/quizzes', id], { queryParams: this.#tabParams(this.activeTab()), replaceUrl: true });
   }
 
-  /** To the first field that stops the save, opening its question if it is in one. */
+  /** To the first field that stops the save, in its tab, opening its question if it is in one. */
   #focusInvalid(): void {
+    const questionsFine = this.quizForm.title().valid() && this.quizForm.courseId().valid() && this.quizForm.questions().valid();
+    if (questionsFine && this.quizForm.timeLimitMinutes().invalid()) {
+      void this.#goToTab('schedule').then(() => this.#focusField('[data-field="time-limit"]'));
+      return;
+    }
+    void this.#goToTab('questions').then(() => this.#focusQuestions());
+  }
+
+  #focusQuestions(): void {
     if (this.quizForm.title().invalid()) return this.#focusField('[data-field="title"]');
     if (this.quizForm.courseId().invalid()) return this.#focusField('[data-field="course"] input');
     for (const [i, question] of this.model().questions.entries()) {

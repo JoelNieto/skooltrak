@@ -17,7 +17,22 @@ export const QUIZ_LIMITS = {
   pointsStep: 0.5,
   titleLength: 200,
   optionLength: 500,
+  minTimeLimit: 1,
+  /** Minutes. */
+  maxTimeLimit: 600,
+  /** Class groups scheduled at once. */
+  scheduleGroups: 100,
 } as const;
+
+/** A whole number of minutes, 1 to 600 (FR .6). */
+export function isQuizTimeLimit(minutes: unknown): minutes is number {
+  return (
+    typeof minutes === 'number' &&
+    Number.isInteger(minutes) &&
+    minutes >= QUIZ_LIMITS.minTimeLimit &&
+    minutes <= QUIZ_LIMITS.maxTimeLimit
+  );
+}
 
 /** 0.5 to 100, in steps of 0.5 (BR .3). */
 export function isQuizPoints(points: unknown): points is number {

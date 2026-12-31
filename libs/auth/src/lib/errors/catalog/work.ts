@@ -48,6 +48,38 @@ export const WORK_ERRORS = {
     es: 'Una pregunta de verdadero o falso solo tiene esas dos opciones',
     en: 'A true or false question only has those two options',
   },
+  quizIncomplete: {
+    es: 'Completa el quiz antes de programarlo',
+    en: 'Complete the quiz before scheduling it',
+  },
+  quizScheduledIncomplete: {
+    es: 'Este quiz está programado; no se puede guardar incompleto',
+    en: 'This quiz is scheduled, so it can’t be saved incomplete',
+  },
+  quizScheduledCourse: {
+    es: 'Este quiz está programado; quita los horarios para cambiar el curso',
+    en: 'This quiz is scheduled. Remove its schedules to change the course',
+  },
+  quizBadTime: { es: 'La fecha u hora no es válida', en: 'The date or time isn’t valid' },
+  quizClosesBeforeOpens: {
+    es: 'El cierre debe ser después de la apertura',
+    en: 'The closing time must be after the opening time',
+  },
+  quizClosesPast: { es: 'El cierre debe ser en el futuro', en: 'The closing time must be in the future' },
+  quizGroupNotInCourse: { es: 'Un grupo elegido no es de este curso', en: 'A chosen group isn’t part of this course' },
+  quizScheduleNotFound: { es: 'Este grupo no tiene un horario para este quiz', en: 'This group has no schedule for this quiz' },
+  quizStartedTimeLimit: {
+    es: 'Un estudiante ya comenzó este quiz; ya no puedes cambiar el tiempo límite',
+    en: 'A student has already started this quiz, so you can’t change the time limit',
+  },
+  quizStartedRemove: {
+    es: 'Un estudiante de este grupo ya comenzó; no puedes quitar su horario',
+    en: 'A student in this group has already started, so you can’t remove its schedule',
+  },
+  quizStartedOpening: {
+    es: 'Un estudiante de este grupo ya comenzó; no puedes cambiar la apertura',
+    en: 'A student in this group has already started, so you can’t change the opening time',
+  },
   courseAttendanceDenied: {
     es: 'No tienes acceso a la asistencia de este curso',
     en: 'You don’t have access to this course’s attendance',

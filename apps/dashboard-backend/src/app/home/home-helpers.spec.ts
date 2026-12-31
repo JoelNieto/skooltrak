@@ -2,7 +2,7 @@ import { AttendanceStatus, WeekDay } from '@generated/prisma';
 import { attendanceRate } from './home-attendance';
 import { averageKey, gradeBand, weightedAverages } from './home-grades';
 import { pickCurrentPeriod, pickPreviousPeriod } from './home-period';
-import { daysBetween, localMidnight, schoolLocalTime } from './home-time';
+import { daysBetween, localInstant, localMidnight, schoolLocalTime } from './home-time';
 
 describe('HOM-001 helpers', () => {
   describe('schoolLocalTime (BR-HOM-001.4)', () => {
@@ -36,6 +36,49 @@ describe('HOM-001 helpers', () => {
 
       expect(local.timezone).toBe('UTC');
       expect(local.date).toBe('2026-11-17');
+    });
+  });
+
+  describe('localInstant', () => {
+    const utc = (local: string, zone: string | null) => localInstant(local, zone)?.toISOString() ?? null;
+
+    it('reads a time on the school’s clock', () => {
+      expect(utc('2027-01-12T08:00', 'America/Panama')).toBe('2027-01-12T13:00:00.000Z');
+      expect(utc('2027-01-12T08:00', 'UTC')).toBe('2027-01-12T08:00:00.000Z');
+      expect(utc('2027-01-12T00:00', 'Asia/Tokyo')).toBe('2027-01-11T15:00:00.000Z');
+      expect(utc('2027-01-12T08:00', 'Mars/Olympus')).toBe('2027-01-12T08:00:00.000Z');
+      expect(utc('2027-01-12T08:00', null)).toBe('2027-01-12T08:00:00.000Z');
+    });
+
+    it.each([
+      // New York springs forward on 2027-03-14 at 02:00: 02:00 to 02:59 don't exist.
+      ['2027-03-14T01:59', '2027-03-14T06:59:00.000Z'],
+      ['2027-03-14T02:00', '2027-03-14T07:00:00.000Z'],
+      ['2027-03-14T02:30', '2027-03-14T07:30:00.000Z'],
+      ['2027-03-14T03:00', '2027-03-14T07:00:00.000Z'],
+      ['2027-03-14T12:00', '2027-03-14T16:00:00.000Z'],
+      // And falls back on 2027-11-07 at 02:00: 01:00 to 01:59 happen twice, the first one counts.
+      ['2027-11-07T00:59', '2027-11-07T04:59:00.000Z'],
+      ['2027-11-07T01:30', '2027-11-07T05:30:00.000Z'],
+      ['2027-11-07T02:00', '2027-11-07T07:00:00.000Z'],
+      ['2027-11-07T12:00', '2027-11-07T17:00:00.000Z'],
+    ])('keeps %s right around a change of the clocks in New York', (local, instant) => {
+      expect(utc(local, 'America/New_York')).toBe(instant);
+    });
+
+    it.each([
+      '',
+      '2027-01-12',
+      '2027-01-12 08:00',
+      '2027-01-12T08:00:00',
+      '2027-01-12T08:00Z',
+      '2027-02-29T08:00',
+      '2027-13-01T08:00',
+      '2027-01-12T24:00',
+      '2027-01-12T08:60',
+      'mañana',
+    ])('refuses “%s”', (local) => {
+      expect(localInstant(local, 'America/Panama')).toBeNull();
     });
   });
 

@@ -1,8 +1,8 @@
 import { AuthenticatedRequest, BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { QuizListQueryDto } from './dto/quiz-list-query.dto';
-import { CopyQuizInput, CreateQuizInput, UpdateQuizInput } from './dto/quiz.input';
+import { CopyQuizInput, CreateQuizInput, ScheduleQuizInput, UpdateQuizInput } from './dto/quiz.input';
 import { QuizDetail, QuizListPage, QuizRemoved } from './entities/quiz.entity';
 import { QuizzesService } from './quizzes.service';
 
@@ -55,6 +55,28 @@ export class QuizzesController {
     @Body() input: UpdateQuizInput,
   ): Promise<QuizDetail> {
     return this.quizzesService.update(req.user, id, input);
+  }
+
+  @Put(':id/schedules')
+  @ApiOperation({ summary: 'Schedule one or more class groups of the course (FR-ACA-004.6, .7)' })
+  @ApiOkResponse({ type: QuizDetail })
+  schedule(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() input: ScheduleQuizInput,
+  ): Promise<QuizDetail> {
+    return this.quizzesService.schedule(req.user, id, input);
+  }
+
+  @Delete(':id/schedules/:classGroupId')
+  @ApiOperation({ summary: 'Remove a group’s schedule (FR-ACA-004.7)' })
+  @ApiOkResponse({ type: QuizDetail })
+  unschedule(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Param('classGroupId') classGroupId: string,
+  ): Promise<QuizDetail> {
+    return this.quizzesService.unschedule(req.user, id, classGroupId);
   }
 
   @Delete(':id')

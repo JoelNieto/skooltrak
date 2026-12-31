@@ -183,6 +183,8 @@ export const quizzesEs = {
     of: '{{ count }} de {{ total }}',
     average: 'Promedio',
     noData: 'Sin datos',
+    oneGraded: '{{ count }} de {{ total }} calificado',
+    manyGraded: '{{ count }} de {{ total }} calificados',
     students: 'Estudiantes',
     noStudents: 'Este grupo no tiene estudiantes en el curso.',
     name: 'Nombre',

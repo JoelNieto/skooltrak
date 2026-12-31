@@ -110,7 +110,7 @@ export class QuizResultsQuestion {
     type: Number,
     nullable: true,
     description:
-      'From 0 to 1, over the attempts handed in: the share of right answers, or the average of the points of a written question, once graded. Null with nothing to count',
+      'From 0 to 1, over the attempts handed in: the share of right answers, or the average of the points of a written question. Null with nothing to count, and while any answer to the question waits to be graded',
   })
   correctShare: number | null;
 

@@ -118,14 +118,18 @@ export class QuizResultsService {
     const questions = quiz.questions.map((q, index) => {
       const points = Number(q.points ?? 0);
       const given = graded.flatMap((a) => a.answers.filter((answer) => answer.questionId === q.id));
-      const counted = graded.length - given.filter((answer) => answer.points === null).length;
+      // With one answer waiting, the blank ones alone would read as everyone's result.
+      const waiting = given.some((answer) => answer.points === null);
       return {
         id: q.id,
         number: index + 1,
         type: q.type as QuizQuestionKind,
         text: cleanRichText(q.question),
         points,
-        correctShare: counted && points ? sum(given.map((a) => Number(a.points ?? 0))) / (points * counted) : null,
+        correctShare:
+          !waiting && graded.length && points
+            ? sum(given.map((a) => Number(a.points ?? 0))) / (points * graded.length)
+            : null,
         answered: handedIn.filter((a) => a.answers.some((answer) => answer.questionId === q.id)).length,
       };
     });

@@ -41,6 +41,7 @@ const TEXTS = {
     quizSaved: 'Quiz guardado',
     of: (n: number, total: number) => `${n} de ${total}`,
     notStarted: 'Sin empezar',
+    toBeGraded: 'Por calificar',
     correct: (percent: string) => `${percent} correctas`,
     notClosed: 'El grupo aún no ha cerrado',
     publish: 'Publicar resultados',
@@ -74,6 +75,7 @@ const TEXTS = {
     quizSaved: 'Quiz saved',
     of: (n: number, total: number) => `${n} of ${total}`,
     notStarted: 'Not started',
+    toBeGraded: 'To be graded',
     correct: (percent: string) => `${percent} correct`,
     notClosed: 'The group hasn’t closed yet',
     publish: 'Publish results',
@@ -282,6 +284,8 @@ for (const language of ['es', 'en'] as const) {
         const questions = page.getByTestId('results-question');
         await expect(questions.nth(0)).toContainText(t.correct('100%'));
         await expect(questions.nth(1)).toContainText(t.correct('0%'));
+        // Its one answer waits to be graded.
+        await expect(questions.nth(3)).toContainText(t.toBeGraded);
         await expect(page.getByTestId('results-publishing').getByRole('button', { name: t.publish })).toBeDisabled();
         if (phone) {
           await fits(page);

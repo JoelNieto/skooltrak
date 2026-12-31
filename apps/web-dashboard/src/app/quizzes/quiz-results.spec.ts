@@ -327,6 +327,37 @@ describe('A quiz’s results @FR-ACA-004.15 @FR-ACA-004.17', () => {
       ]);
     });
 
+    const average = () => all('[data-testid="results-summary"] dl > div')[3].textContent?.replace(/\s+/g, ' ').trim();
+
+    it.each([
+      [1, '1 de 3 calificado'],
+      [2, '2 de 3 calificados'],
+    ])('says how many the average counts while some have no score (%i)', async (scored, note) => {
+      const students = [1, 2, 3].map((n) =>
+        student(`s${n}`, `Ana ${n}`, 'HANDED_IN', { score: n <= scored ? 7.5 : null }),
+      );
+      await open();
+      await answer(results({ students, totals: { ...results().totals, handedIn: 3 } }));
+      expect(average()).toBe(`Promedio7.5 / 10 · 75%${note}`);
+    });
+
+    it('says nothing under an average that counts them all', async () => {
+      await open();
+      await answer(
+        results({
+          students: [student('s1', 'Ana', 'HANDED_IN', { score: 7.5 })],
+          totals: { ...results().totals, handedIn: 1 },
+        }),
+      );
+      expect(element().querySelector('[data-testid="results-graded"]')).toBeNull();
+    });
+
+    it('waits for an average while nothing handed in has a score', async () => {
+      await open();
+      await answer(results({ average: null }));
+      expect(average()).toBe('PromedioPor calificar');
+    });
+
     it('has no data without attempts', async () => {
       await open();
       await answer(
@@ -338,6 +369,7 @@ describe('A quiz’s results @FR-ACA-004.15 @FR-ACA-004.17', () => {
         }),
       );
       shows('Sin datos', 'Este grupo no tiene estudiantes en el curso.');
+      expect(average()).toBe('PromedioSin datos');
       expect(all('progress')).toHaveLength(0);
     });
   });

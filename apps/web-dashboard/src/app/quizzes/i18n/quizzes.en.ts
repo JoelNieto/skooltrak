@@ -182,6 +182,8 @@ export const quizzesEn: typeof quizzesEs = {
     of: '{{ count }} of {{ total }}',
     average: 'Average',
     noData: 'No data',
+    oneGraded: '{{ count }} of {{ total }} graded',
+    manyGraded: '{{ count }} of {{ total }} graded',
     students: 'Students',
     noStudents: 'This group has no students in the course.',
     name: 'Name',

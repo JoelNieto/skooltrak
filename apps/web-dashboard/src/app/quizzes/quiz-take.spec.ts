@@ -489,6 +489,7 @@ describe('Taking a quiz @FR-ACA-004.9 @FR-ACA-004.10 @FR-ACA-004.11 @FR-ACA-004.
       await open(done({ status: 'SCORED', score: 1.5, answers: 'LATER' }));
       expect(score()?.replace(/\u00a0/g, ' ')).toBe('Tu puntaje1.5 / 275%');
       shows('Verás las respuestas correctas cuando el quiz cierre para todos los grupos');
+      shows('Tu docente verá tus respuestas.');
       expect(questions_()).toHaveLength(0);
     });
 
@@ -520,6 +521,7 @@ describe('Taking a quiz @FR-ACA-004.9 @FR-ACA-004.10 @FR-ACA-004.11 @FR-ACA-004.
       expect(questions_()).toHaveLength(2);
       shows('Correcta', 'Tu respuesta', 'Respuesta correcta', 'Puntos: 1 / 1', 'Sin responder', 'Puntos: 0 / 1');
       expect(text()).not.toContain('Verás las respuestas correctas');
+      expect(text()).not.toContain('Tu docente verá tus respuestas.');
     });
 
     it('reads in English', async () => {

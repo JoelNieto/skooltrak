@@ -320,6 +320,24 @@ describe('quiz scores and results (ACA-004-S05)', () => {
       expect(await names('GB')).toEqual(['s-beto']);
     });
 
+    it('has no result for a question while a written answer to it waits, blank ones or not', async () => {
+      seed({ written: true, groups: ['GA'] });
+      await handIn({ one: { optionIds: ['one-0'] }, text: { text: 'Porque sí' } });
+      // Another one of the group hands in with the written question left blank.
+      store.rows().enrollments[2].excluded = false;
+      const eva = session('u-exempt', 'STUDENT');
+      const { attempt } = await students.start(eva, 'quiz');
+      await students.submit(eva, attempt?.id as string);
+
+      const page = await results.results(ana, 'quiz');
+      expect(page.totals).toMatchObject({ handedIn: 2, leftToGrade: 1 });
+      expect(page.questions.map((q) => [q.number, q.correctShare, q.answered])).toEqual([
+        [1, 0.5, 1],
+        [2, 0, 0],
+        [3, null, 1],
+      ]);
+    });
+
     it('has nothing to count without attempts, and nothing to show without a schedule', async () => {
       seed();
       const empty = await results.results(ana, 'quiz');

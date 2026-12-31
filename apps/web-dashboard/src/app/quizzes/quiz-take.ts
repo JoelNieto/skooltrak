@@ -90,7 +90,9 @@ const MINUTE = 60_000;
                 {{ t(quiz.attempt?.autoSubmitted ? 'take.lost' : 'take.elsewhere') }}
               </div>
             }
-            <p>{{ t('take.teacherSees') }}</p>
+            @if (!quiz.review) {
+              <p>{{ t('take.teacherSees') }}</p>
+            }
             @for (question of review(); track question.id) {
               <app-quiz-graded-question [question]="question" own />
             }

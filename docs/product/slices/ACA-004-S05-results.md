@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [ACA-004](../frd/ACA-004-quizzes.md) |
 | **Implements** | FR-ACA-004.8 (the result), .13, .15, .17; BR-ACA-004.1 (*Publicado*), .10, .11, .13, .14, .19 |
-| **Status** | In progress |
+| **Status** | In review |
 | **Branch** | `claude/admiring-johnson-a4bscg` |
 | **Estimate** | 3 days |
 
@@ -63,7 +63,7 @@ Then the results answer "Quiz no encontrado" or are refused
 - **Score** is the sum of the points of every question. It stays empty while a written answer waits to be graded. A blank written answer gives 0 and waits for nobody (BR .10).
 - **Written answers are graded in S06.** Until then, a quiz with written answers can only be published when nobody wrote in them.
 - **"With written answers"** means that the quiz has a written question, whether or not this student answered it.
-- **The average** counts the attempts handed in that already have a score. The share of right answers per question counts the attempts handed in; for a written question it is the average of its points, once graded.
+- **The average** counts the attempts handed in that already have a score. The share of right answers per question counts the attempts handed in; for a written question it is the average of its points, once none is waiting to be graded. While some attempts have no score yet, the average says how many it counts.
 - **Who is in a group's results:** the students of the group enrolled in the course, plus anyone who started the quiz with that group's schedule and has since moved.
 - **Published results lock the group's times.** To change them, an administrator takes the results back first. With no written answers there is nothing to publish, and closing times can still change: if a closed quiz is opened again, the right answers are hidden again, and the teacher is told that students may have seen them.
 - **Showing the right answers** is chosen in *Programación*, on unless the teacher turns it off, and can change at any time.
@@ -77,11 +77,11 @@ Then the results answer "Quiz no encontrado" or are refused
 - Nothing is removed.
 
 ## Layers touched
-- [ ] Prisma migration, with its tests on a real PostgreSQL
-- [ ] Nest: `GET /api/v1/quizzes/:id/results?classGroupId=`, `GET /api/v1/quizzes/:id/attempts/:attemptId`, `POST` and `DELETE /api/v1/quizzes/:id/schedules/:classGroupId/publish`, `showAnswers`, the *Publicado* state in the list and its filter; the score and the right answers in `GET /api/v1/me/quizzes` and `/:id`; the job
-- [ ] OpenAPI → `bun run openapi`
-- [ ] Angular: the *Resultados* tab, one attempt, publishing, the choice in *Programación*; the student's score, waiting and review
-- [ ] Tests: Nest unit and http, web unit, Playwright tagged `@FR-ACA-004.13`, `.15` and `.17`, in Spanish and English, at 390 px and desktop
+- [x] Prisma migration, with its tests on a real PostgreSQL
+- [x] Nest: `GET /api/v1/quizzes/:id/results?classGroupId=`, `GET /api/v1/quizzes/:id/attempts/:attemptId`, `POST` and `DELETE /api/v1/quizzes/:id/schedules/:classGroupId/publish`, `showAnswers`, the *Publicado* state in the list and its filter; the score and the right answers in `GET /api/v1/me/quizzes` and `/:id`; the job
+- [x] OpenAPI → `bun run openapi`
+- [x] Angular: the *Resultados* tab, one attempt, publishing, the choice in *Programación*; the student's score, waiting and review
+- [x] Tests: Nest unit and http, web unit, Playwright tagged `@FR-ACA-004.13`, `.15` and `.17`, in Spanish and English, at 390 px and desktop
 
 ## Out of scope for this slice
 - Grading written answers, changing a score and correcting the answer key (S06).
@@ -89,7 +89,7 @@ Then the results answer "Quiz no encontrado" or are refused
 - Exporting the results.
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test)
-- [ ] Every screen looked at in both languages, at 390 px and desktop width
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Cross-tenant / wrong-role access refused (test)
+- [x] Every screen looked at in both languages, at 390 px and desktop width
+- [x] FRD slice table + `capabilities.md` updated

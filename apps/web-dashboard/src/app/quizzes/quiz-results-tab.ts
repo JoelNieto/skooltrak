@@ -113,6 +113,9 @@ const PROGRESS_LOOK: Record<QuizStudentProgress, { tone: BadgeTone; icon: UiIcon
               <div class="rounded-lg border border-line bg-surface-1 p-3">
                 <dt class="text-sm text-ink-muted">{{ figure.label }}</dt>
                 <dd class="text-lg font-semibold">{{ figure.value }}</dd>
+                @if (figure.note) {
+                  <dd class="text-sm text-ink-muted" data-testid="results-graded">{{ figure.note }}</dd>
+                }
               </div>
             }
           </dl>
@@ -353,19 +356,29 @@ export class QuizResultsTab {
     const formats = this.#formats.current();
     const number = (value: number) => formats.number(value);
     const closed = this.group()?.state === 'CLOSED' || this.group()?.state === 'PUBLISHED';
+    // The average counts only the attempts that have a score: says so while some don't.
+    const scored = data.students.filter((s) => s.status === 'HANDED_IN' && s.score !== null).length;
+    const partly = average !== null && scored < totals.handedIn;
     return [
       {
         label: this.t('results.handedIn'),
         value: this.t('results.of', { count: number(totals.handedIn), total: number(totals.students) }),
+        note: '',
       },
-      { label: this.t('progress.IN_PROGRESS'), value: number(totals.inProgress) },
-      { label: this.t(closed ? 'progress.MISSED' : 'progress.NOT_STARTED'), value: number(totals.notStarted) },
+      { label: this.t('progress.IN_PROGRESS'), value: number(totals.inProgress), note: '' },
+      { label: this.t(closed ? 'progress.MISSED' : 'progress.NOT_STARTED'), value: number(totals.notStarted), note: '' },
       {
         label: this.t('results.average'),
         value:
           average === null
-            ? this.t('results.noData')
+            ? this.t(totals.handedIn ? 'results.waiting' : 'results.noData')
             : `${scoreText(formats, average, totalPoints)} · ${scorePercent(formats, average, totalPoints)}`,
+        note: partly
+          ? this.t(scored === 1 ? 'results.oneGraded' : 'results.manyGraded', {
+              count: number(scored),
+              total: number(totals.handedIn),
+            })
+          : '',
       },
     ];
   });

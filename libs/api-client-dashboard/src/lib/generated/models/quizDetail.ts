@@ -21,9 +21,11 @@ export interface QuizDetail {
   questions: QuizQuestionView[];
   /** @nullable */
   timeLimitMinutes: number | null;
+  /** Students see one question at a time instead of all on one page */
+  oneAtATime: boolean;
   /** The school’s IANA timezone, in which the schedules are read and written */
   timezone: string;
-  /** A student has started the quiz: the questions and time limit are locked */
+  /** A student has started the quiz: the questions, time limit and `oneAtATime` are locked */
   started: boolean;
   /** The course’s class groups, by name */
   groups: QuizGroup[];

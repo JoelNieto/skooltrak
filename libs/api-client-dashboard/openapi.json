@@ -11188,6 +11188,195 @@
         ]
       }
     },
+    "/api/v1/me/quizzes": {
+      "get": {
+        "operationId": "StudentQuizzesController_findAll",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentQuizList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "My quizzes: open, upcoming and past (FR-ACA-004.8)",
+        "tags": [
+          "my-quizzes"
+        ]
+      }
+    },
+    "/api/v1/me/quizzes/{id}": {
+      "get": {
+        "operationId": "StudentQuizzesController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentQuizDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "One of my quizzes, before, during and after (FR-ACA-004.9)",
+        "tags": [
+          "my-quizzes"
+        ]
+      }
+    },
+    "/api/v1/me/quizzes/{id}/attempt": {
+      "post": {
+        "operationId": "StudentQuizzesController_start",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentQuizDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Start a quiz, or go on with it (FR-ACA-004.9, .10)",
+        "tags": [
+          "my-quizzes"
+        ]
+      }
+    },
+    "/api/v1/me/quiz-attempts/{id}/answers/{questionId}": {
+      "put": {
+        "operationId": "StudentQuizzesController_saveAnswer",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "questionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveQuizAnswerInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentQuizAnswerSaved"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Save the answer to one question (FR-ACA-004.10)",
+        "tags": [
+          "my-quizzes"
+        ]
+      }
+    },
+    "/api/v1/me/quiz-attempts/{id}/submit": {
+      "post": {
+        "operationId": "StudentQuizzesController_submit",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentQuizDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Hand a quiz in (FR-ACA-004.12)",
+        "tags": [
+          "my-quizzes"
+        ]
+      }
+    },
     "/api/v1/grade-metrics": {
       "get": {
         "operationId": "GradeMetricsController_findAll",
@@ -18361,13 +18550,17 @@
             "type": "integer",
             "nullable": true
           },
+          "oneAtATime": {
+            "type": "boolean",
+            "description": "Students see one question at a time instead of all on one page"
+          },
           "timezone": {
             "type": "string",
             "description": "The school’s IANA timezone, in which the schedules are read and written"
           },
           "started": {
             "type": "boolean",
-            "description": "A student has started the quiz: the questions and time limit are locked"
+            "description": "A student has started the quiz: the questions, time limit and `oneAtATime` are locked"
           },
           "groups": {
             "description": "The course’s class groups, by name",
@@ -18386,6 +18579,7 @@
           "updatedAt",
           "questions",
           "timeLimitMinutes",
+          "oneAtATime",
           "timezone",
           "started",
           "groups"
@@ -18466,6 +18660,10 @@
             "maximum": 600,
             "description": "Minutes to answer; null for no limit"
           },
+          "oneAtATime": {
+            "type": "boolean",
+            "description": "Students see one question at a time instead of all on one page"
+          },
           "questions": {
             "description": "The whole list, in order",
             "type": "array",
@@ -18517,6 +18715,10 @@
             "minimum": 1,
             "maximum": 600,
             "description": "Minutes to answer; null for no limit"
+          },
+          "oneAtATime": {
+            "type": "boolean",
+            "description": "Students see one question at a time instead of all on one page"
           },
           "questions": {
             "description": "The whole list, in order",
@@ -18573,6 +18775,360 @@
         },
         "required": [
           "id"
+        ]
+      },
+      "StudentQuizCourse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "StudentQuizAttempt": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deadlineAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "autoSubmitted": {
+            "type": "boolean",
+            "description": "Handed in because the time ran out"
+          },
+          "answeredCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "startedAt",
+          "deadlineAt",
+          "submittedAt",
+          "autoSubmitted",
+          "answeredCount"
+        ]
+      },
+      "StudentQuizItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "course": {
+            "$ref": "#/components/schemas/StudentQuizCourse"
+          },
+          "opensAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closesAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "questionCount": {
+            "type": "integer"
+          },
+          "totalPoints": {
+            "type": "number"
+          },
+          "timeLimitMinutes": {
+            "type": "integer",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "UPCOMING",
+              "OPEN",
+              "IN_PROGRESS",
+              "HANDED_IN",
+              "MISSED"
+            ]
+          },
+          "attempt": {
+            "description": "Once started",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StudentQuizAttempt"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "course",
+          "opensAt",
+          "closesAt",
+          "questionCount",
+          "totalPoints",
+          "timeLimitMinutes",
+          "status"
+        ]
+      },
+      "StudentQuizList": {
+        "type": "object",
+        "properties": {
+          "now": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The server’s time"
+          },
+          "timezone": {
+            "type": "string",
+            "description": "The school’s IANA timezone"
+          },
+          "data": {
+            "description": "Open and in progress by closing, then upcoming by opening, then the last 100 past ones",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudentQuizItem"
+            }
+          }
+        },
+        "required": [
+          "now",
+          "timezone",
+          "data"
+        ]
+      },
+      "StudentQuizOption": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string",
+            "description": "Plain text; `TRUE` or `FALSE` in a true or false question"
+          }
+        },
+        "required": [
+          "id",
+          "text"
+        ]
+      },
+      "StudentQuizQuestion": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "SINGLE_CHOICE",
+              "MULTIPLE_CHOICE",
+              "TRUE_FALSE",
+              "TEXT"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "description": "Text with format"
+          },
+          "points": {
+            "type": "number",
+            "description": "What the question is worth"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudentQuizOption"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "text",
+          "points",
+          "options"
+        ]
+      },
+      "StudentQuizAnswer": {
+        "type": "object",
+        "properties": {
+          "questionId": {
+            "type": "string"
+          },
+          "optionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "text": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "questionId",
+          "optionIds",
+          "text"
+        ]
+      },
+      "StudentQuizDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "course": {
+            "$ref": "#/components/schemas/StudentQuizCourse"
+          },
+          "opensAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closesAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "questionCount": {
+            "type": "integer"
+          },
+          "totalPoints": {
+            "type": "number"
+          },
+          "timeLimitMinutes": {
+            "type": "integer",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "UPCOMING",
+              "OPEN",
+              "IN_PROGRESS",
+              "HANDED_IN",
+              "MISSED"
+            ]
+          },
+          "attempt": {
+            "description": "Once started",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StudentQuizAttempt"
+              }
+            ]
+          },
+          "now": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The server’s time"
+          },
+          "timezone": {
+            "type": "string",
+            "description": "The school’s IANA timezone"
+          },
+          "details": {
+            "type": "string",
+            "description": "Instructions, as text with format; once the quiz has opened"
+          },
+          "oneAtATime": {
+            "type": "boolean",
+            "description": "Only with an attempt in progress"
+          },
+          "questions": {
+            "description": "Only with an attempt in progress",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudentQuizQuestion"
+            }
+          },
+          "answers": {
+            "description": "Only with an attempt in progress",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudentQuizAnswer"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "course",
+          "opensAt",
+          "closesAt",
+          "questionCount",
+          "totalPoints",
+          "timeLimitMinutes",
+          "status",
+          "now",
+          "timezone"
+        ]
+      },
+      "SaveQuizAnswerInput": {
+        "type": "object",
+        "properties": {
+          "optionIds": {
+            "maxItems": 10,
+            "description": "For a closed question",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 10000,
+            "description": "Plain text, for a written answer"
+          }
+        }
+      },
+      "StudentQuizAnswerSaved": {
+        "type": "object",
+        "properties": {
+          "now": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The server’s time"
+          },
+          "savedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deadlineAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "answeredCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "now",
+          "savedAt",
+          "deadlineAt",
+          "answeredCount"
         ]
       },
       "CreatePeriodInput": {

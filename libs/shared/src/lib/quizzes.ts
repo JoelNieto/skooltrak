@@ -22,6 +22,8 @@ export const QUIZ_LIMITS = {
   maxTimeLimit: 600,
   /** Class groups scheduled at once. */
   scheduleGroups: 100,
+  /** A student’s written answer. */
+  answerLength: 10_000,
 } as const;
 
 /** A whole number of minutes, 1 to 600 (FR .6). */

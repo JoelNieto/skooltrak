@@ -80,6 +80,21 @@ export const WORK_ERRORS = {
     es: 'Un estudiante de este grupo ya comenzó; no puedes cambiar la apertura',
     en: 'A student in this group has already started, so you can’t change the opening time',
   },
+  quizStartedOneAtATime: {
+    es: 'Un estudiante ya comenzó este quiz; ya no puedes cambiar cómo se muestran las preguntas',
+    en: 'A student has already started this quiz, so you can’t change how the questions are shown',
+  },
+  quizNotOpenYet: { es: 'Este quiz todavía no abre', en: 'This quiz isn’t open yet' },
+  quizClosed: { es: 'Este quiz ya cerró', en: 'This quiz has closed' },
+  quizHandedIn: { es: 'Ya entregaste este quiz', en: 'You’ve already handed in this quiz' },
+  quizTimeUp: { es: 'Se acabó el tiempo', en: 'Time is up' },
+  quizAnswerQuestion: { es: 'Esta pregunta no es de este quiz', en: 'This question isn’t part of this quiz' },
+  quizAnswerOption: {
+    es: 'Una opción está repetida o no es de esta pregunta',
+    en: 'An option is repeated or isn’t part of this question',
+  },
+  quizAnswerOneOption: { es: 'Esta pregunta admite una sola opción', en: 'This question takes only one option' },
+  quizAnswerText: { es: 'Solo una respuesta escrita lleva texto', en: 'Only a written answer takes text' },
   courseAttendanceDenied: {
     es: 'No tienes acceso a la asistencia de este curso',
     en: 'You don’t have access to this course’s attendance',

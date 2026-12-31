@@ -357,18 +357,18 @@ model School {
 /// A grading period. Global (schoolId null) periods are the platform default for a year; a school
 /// that uses its own calendar (e.g. an American Aug–Jun year) owns its periods for that year instead.
 model Period {
-  id               String            @id @default(cuid())
+  id               String                @id @default(cuid())
   name             String
-  shortName        String            @default("")
+  shortName        String                @default("")
   /// School year label (e.g. 2026 for Aug 2026 – Jun 2027); dates may cross calendar years.
   year             Int
   startDate        DateTime
   endDate          DateTime
-  school           School?           @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  school           School?               @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   /// Null: global period. Set: one school's own period, which replaces the global ones for its year.
   schoolId         String?
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
   grades           Grade[]
   habitEvaluations HabitEvaluation[]
   closures         SchoolPeriodClosure[]
@@ -561,7 +561,6 @@ model ClassGroup {
   studyPlanId        String
   assignmentDates    AssignmentDate[]
   quizSchedules      QuizSchedule[]
-  quizSubmissions    QuizSubmission[]
   weeklySchedules    ClassGroupWeeklySchedule[]
   fileShares         FileShareClassGroup[]
   attendanceSessions AttendanceSession[]
@@ -617,7 +616,7 @@ model Student {
   parents                   Parent[]
   createdAt                 DateTime                   @default(now())
   updatedAt                 DateTime                   @updatedAt
-  quizSubmissions           QuizSubmission[]
+  quizAttempts              QuizAttempt[]
   studentGrades             StudentGrade[]
   notifications             Notification[]
   attendanceRecords         AttendanceRecord[]
@@ -936,65 +935,68 @@ model AssignmentDate {
 }
 
 model Quiz {
-  id              String           @id @default(cuid())
-  title           String
-  details         String           @default("")
+  id               String         @id @default(cuid())
+  title            String
+  details          String         @default("")
   /// ACA-004 FR .6: minutes to answer, for every group; empty for no limit.
   timeLimitMinutes Int?
-  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  organizationId  String
-  course          Course           @relation(fields: [courseId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  courseId        String
-  teacher         Teacher?         @relation(fields: [teacherId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  teacherId       String?
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
-  questions       QuizQuestion[]
-  schedules       QuizSchedule[]
-  quizSubmissions QuizSubmission[]
+  /// ACA-004 FR .23: the students see one question at a time instead of all on one page.
+  oneAtATime       Boolean        @default(false)
+  organization     Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  organizationId   String
+  course           Course         @relation(fields: [courseId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  courseId         String
+  teacher          Teacher?       @relation(fields: [teacherId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  teacherId        String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  questions        QuizQuestion[]
+  schedules        QuizSchedule[]
+  attempts         QuizAttempt[]
 
   @@map("quizzes")
 }
 
 model QuizQuestion {
-  id                  String                   @id @default(cuid())
-  question            String
-  quiz                Quiz                     @relation(fields: [quizId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  quizId              String
-  position            Int
+  id       String               @id @default(cuid())
+  question String
+  quiz     Quiz                 @relation(fields: [quizId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  quizId   String
+  position Int
   /// ACA-004 BR .3: 0.5 to 100 in steps of 0.5; empty while the teacher hasn't set it.
-  points              Decimal?                 @db.Decimal(5, 1)
-  type                QuizQuestionType
-  options             QuizQuestionOption[]
-  submissionQuestions QuizSubmissionQuestion[]
+  points   Decimal?             @db.Decimal(5, 1)
+  type     QuizQuestionType
+  options  QuizQuestionOption[]
+  answers  QuizAnswer[]
 
   @@index([quizId, position])
   @@map("quiz_questions")
 }
 
 model QuizQuestionOption {
-  id                  String                   @id @default(cuid())
-  option              String
-  question            QuizQuestion             @relation(fields: [questionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  questionId          String
-  position            Int
-  isCorrect           Boolean
-  submissionQuestions QuizSubmissionQuestion[]
+  id         String       @id @default(cuid())
+  option     String
+  question   QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  questionId String
+  position   Int
+  isCorrect  Boolean
+  answers    QuizAnswer[]
 
   @@index([questionId, position])
   @@map("quiz_question_options")
 }
 
 model QuizSchedule {
-  id           String     @id @default(cuid())
-  quiz         Quiz       @relation(fields: [quizId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  id           String        @id @default(cuid())
+  quiz         Quiz          @relation(fields: [quizId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   quizId       String
-  classGroup   ClassGroup @relation(fields: [classGroupId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  classGroup   ClassGroup    @relation(fields: [classGroupId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   classGroupId String
   opensAt      DateTime
   closesAt     DateTime
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  attempts     QuizAttempt[]
 
   @@unique([quizId, classGroupId])
   @@map("quiz_schedules")
@@ -1020,35 +1022,46 @@ model ClassGroupWeeklySchedule {
   @@map("class_group_weekly_schedules")
 }
 
-model QuizSubmission {
-  id                  String                   @id @default(cuid())
-  quiz                Quiz                     @relation(fields: [quizId], references: [id])
-  quizId              String
-  student             Student                  @relation(fields: [studentId], references: [id])
-  studentId           String
-  classGroup          ClassGroup               @relation(fields: [classGroupId], references: [id])
-  classGroupId        String
-  submissionQuestions QuizSubmissionQuestion[]
-  score               Decimal
-  createdAt           DateTime                 @default(now())
-  updatedAt           DateTime                 @updatedAt
+/// ACA-004 BR .9: a student taking a quiz. Out of time, it counts as handed in at its deadline (BR .8).
+model QuizAttempt {
+  id            String       @id @default(cuid())
+  quiz          Quiz         @relation(fields: [quizId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  quizId        String
+  schedule      QuizSchedule @relation(fields: [scheduleId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  scheduleId    String
+  student       Student      @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  studentId     String
+  number        Int          @default(1)
+  startedAt     DateTime
+  deadlineAt    DateTime
+  submittedAt   DateTime?
+  autoSubmitted Boolean      @default(false)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  answers       QuizAnswer[]
 
-  @@map("quiz_submissions")
+  @@unique([quizId, studentId, number])
+  @@index([submittedAt, deadlineAt])
+  @@index([scheduleId])
+  @@index([studentId])
+  @@map("quiz_attempts")
 }
 
-model QuizSubmissionQuestion {
-  id               String               @id @default(cuid())
-  quizSubmission   QuizSubmission       @relation(fields: [quizSubmissionId], references: [id])
-  quizSubmissionId String
-  quizQuestion     QuizQuestion         @relation(fields: [quizQuestionId], references: [id])
-  quizQuestionId   String
-  answer           String
-  options          QuizQuestionOption[]
-  isCorrect        Boolean
-  score            Decimal
-  comment          String?
+/// What a student answered to one question; a question without one is unanswered.
+model QuizAnswer {
+  id         String               @id @default(cuid())
+  attempt    QuizAttempt          @relation(fields: [attemptId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  attemptId  String
+  question   QuizQuestion         @relation(fields: [questionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  questionId String
+  /// Plain text, for a written answer.
+  text       String?
+  options    QuizQuestionOption[]
+  createdAt  DateTime             @default(now())
+  updatedAt  DateTime             @updatedAt
 
-  @@map("quiz_submission_questions")
+  @@unique([attemptId, questionId])
+  @@map("quiz_answers")
 }
 
 model GradeMetric {

@@ -1,6 +1,6 @@
 import { Avatar, Badge, Button, Icon, Formats } from '#/ui';
 import { dateText, DirectConversationDetail, pluralEs } from '@/shared';
-import { Component, computed, DestroyRef, inject, input, output, signal, Signal } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { counterpartFace, isSchoolStaff, studentChip, studentFace } from './direct-faces';
 
 /** FR .7: the panel remembers whether it was open, per user. */
@@ -24,18 +24,6 @@ export function writeDetailsOpen(userId: string | null | undefined, open: boolea
   } catch {
     // Storage unavailable: the choice lasts for this visit only.
   }
-}
-
-/** A `matchMedia` query as a signal. Call it in an injection context. */
-export function mediaQuery(query: string): Signal<boolean> {
-  const mq = typeof window !== 'undefined' ? window.matchMedia?.(query) : undefined;
-  const matches = signal(mq?.matches ?? false);
-  if (mq) {
-    const onChange = (e: MediaQueryListEvent) => matches.set(e.matches);
-    mq.addEventListener('change', onChange);
-    inject(DestroyRef).onDestroy(() => mq.removeEventListener('change', onChange));
-  }
-  return matches.asReadonly();
 }
 
 /**

@@ -84,6 +84,22 @@ function editorRoute(): Route {
 }
 
 describe('Quiz editor @FR-ACA-004.2 @FR-ACA-004.3', () => {
+  // jsdom has no modal <dialog>: a stand-in for the copy dialog.
+  beforeAll(() => {
+    const proto = HTMLDialogElement.prototype;
+    proto.showModal = function (this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    };
+    proto.close = function (this: HTMLDialogElement) {
+      this.removeAttribute('open');
+    };
+    // Nor layout: the text editor measures where its cursor is when it takes the focus.
+    const rect = { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 };
+    for (const proto of [Text.prototype, Range.prototype] as unknown as Record<string, unknown>[]) {
+      proto['getClientRects'] = () => [rect];
+      proto['getBoundingClientRect'] = () => rect;
+    }
+  });
   let harness: RouterTestingHarness;
   let http: HttpTestingController;
   let confirmed = true;
@@ -127,6 +143,13 @@ describe('Quiz editor @FR-ACA-004.2 @FR-ACA-004.3', () => {
     await settle();
   };
   const rows = () => all('[data-testid="quiz-question"]');
+  /** Opens an actions menu and returns its entries. */
+  const menu = async (name: string) => {
+    await click(button(name));
+    return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+  };
+  const choose = async (name: string, item: string) =>
+    click((await menu(name)).find((i) => i.textContent?.trim() === item) as HTMLElement);
   /** Tiptap keeps its editor on the editable element. */
   const editorOf = (element: Element) =>
     (element as unknown as { editor: { commands: { setTextSelection(at: number): void } } }).editor;
@@ -472,7 +495,7 @@ describe('Quiz editor @FR-ACA-004.2 @FR-ACA-004.3', () => {
 
   it('deletes an empty question at once and asks about one with content', async () => {
     await open('/quizzes/new');
-    await click(button('Eliminar pregunta'));
+    await choose('Acciones para la pregunta 1', 'Eliminar pregunta');
     expect(confirm).not.toHaveBeenCalled();
     expect(rows().filter((r) => r.querySelector('button'))).toHaveLength(0);
     shows('Este quiz aún no tiene preguntas.');
@@ -480,7 +503,7 @@ describe('Quiz editor @FR-ACA-004.2 @FR-ACA-004.3', () => {
     await click(button('Agregar pregunta'));
     await type(option(1), 'algo');
     confirmed = false;
-    await click(button('Eliminar pregunta'));
+    await choose('Acciones para la pregunta 1', 'Eliminar pregunta');
     expect(confirm).toHaveBeenCalled();
     expect(option(1).value).toBe('algo');
   });
@@ -663,5 +686,345 @@ describe('Quiz editor @FR-ACA-004.2 @FR-ACA-004.3', () => {
     expect(q('[contenteditable][aria-label="Instructions"]')).not.toBeNull();
     expect(spanishLeft(text(), differing(quizzesEs, quizzesEn))).toEqual([]);
     expect(text()).not.toMatch(RAW_KEY);
+  });
+
+  /** Three questions, told apart by their points. */
+  const threeQuestions = {
+    ...stored,
+    questions: [1, 2, 3].map((n) => ({
+      ...stored.questions[0],
+      id: `p${n}`,
+      question: `<p>Número ${n}</p>`,
+      points: n,
+      options: stored.questions[0].options.map((o) => ({ ...o, id: `${o.id}${n}` })),
+    })),
+  };
+  const order = () => rows().map((r) => r.textContent?.match(/(\d) puntos?/)?.[1]);
+  const said = () => q('[data-testid="quiz-announcement"]').textContent?.trim();
+  const active = () => document.activeElement?.getAttribute('aria-label');
+  const attached = async (run: () => Promise<void>) => {
+    document.body.appendChild(harness.fixture.nativeElement);
+    try {
+      await run();
+    } finally {
+      harness.fixture.nativeElement.remove();
+    }
+  };
+
+  it('moves a question with its buttons, keeping it open, focused and announced', async () => {
+    await open('/quizzes/q9', oneCourse, threeQuestions);
+    await attached(async () => {
+      await click(header(3));
+      expect(button('Bajar la pregunta 3').disabled).toBe(true);
+      expect(button('Subir la pregunta 1').disabled).toBe(true);
+
+      button('Subir la pregunta 3').focus();
+      await click(button('Subir la pregunta 3'));
+      expect(order()).toEqual(['1', '3', '2']);
+      expect(header(2).getAttribute('aria-expanded')).toBe('true');
+      expect(said()).toBe('Pregunta 3 movida a la posición 2');
+      expect(active()).toBe('Subir la pregunta 2');
+      expect(option(1).value).toBe('3/4');
+
+      // At the top that button has nothing left to do: the other one takes the focus.
+      await click(button('Subir la pregunta 2'));
+      expect(order()).toEqual(['3', '1', '2']);
+      expect(active()).toBe('Bajar la pregunta 1');
+    });
+    await save();
+    const patch = sent('PATCH', `${QUIZZES}/q9`);
+    expect((patch.request.body as Body).questions.map((each) => each.id)).toEqual(['p3', 'p1', 'p2']);
+  });
+
+  it('moves a question from its menu, with what does nothing disabled', async () => {
+    await open('/quizzes/q9', oneCourse, threeQuestions);
+    await attached(async () => {
+      const entries = await menu('Acciones para la pregunta 1');
+      expect(entries.map((e) => e.textContent?.trim())).toEqual([
+        'Subir',
+        'Bajar',
+        'Mover al inicio',
+        'Mover al final',
+        'Duplicar',
+        'Eliminar pregunta',
+      ]);
+      expect(entries.map((e) => e.getAttribute('aria-disabled') === 'true')).toEqual([
+        true,
+        false,
+        true,
+        false,
+        false,
+        false,
+      ]);
+      await click(entries[3]);
+      expect(order()).toEqual(['2', '3', '1']);
+      expect(said()).toBe('Pregunta 1 movida a la posición 3');
+      expect(active()).toBe('Acciones para la pregunta 3');
+      await choose('Acciones para la pregunta 3', 'Mover al inicio');
+      expect(order()).toEqual(['1', '2', '3']);
+    });
+    expect(q('[data-testid="quiz-save-state"]').textContent).toContain('Todo guardado');
+  });
+
+  it('moves an option with its mark, and what is typed after goes to the right one', async () => {
+    await open('/quizzes/q9');
+    await attached(async () => {
+      await click(header(1));
+      expect(button('Subir la opción 1').disabled).toBe(true);
+      expect(button('Bajar la opción 2').disabled).toBe(true);
+
+      await click(button('Bajar la opción 1'));
+      expect([option(1).value, option(2).value]).toEqual(['2/6', '3/4']);
+      expect(checked()).toEqual([false, true]);
+      expect(said()).toBe('Opción 1 movida a la posición 2');
+      expect(active()).toBe('Subir la opción 2');
+      await type(option(2), '6/8');
+
+      // The menu a phone has instead of the buttons.
+      await choose('Acciones para la opción 2', 'Subir');
+      expect([option(1).value, option(2).value]).toEqual(['6/8', '2/6']);
+      expect(checked()).toEqual([true, false]);
+      expect(active()).toBe('Acciones para la opción 1');
+    });
+    await save();
+    expect((sent('PATCH', `${QUIZZES}/q9`).request.body as Body).questions[0].options).toEqual([
+      { id: 'a', option: '6/8', isCorrect: true },
+      { id: 'b', option: '2/6', isCorrect: false },
+    ]);
+  });
+
+  it('gives true or false no actions on its options', async () => {
+    await open('/quizzes/new');
+    await select('TRUE_FALSE');
+    expect(button('Acciones para la opción 1')).toBeUndefined();
+    expect(button('Subir la opción 1')).toBeUndefined();
+  });
+
+  it('duplicates a question: next, open, with its text focused, and independent', async () => {
+    await open('/quizzes/q9', oneCourse, threeQuestions);
+    await attached(async () => {
+      await choose('Acciones para la pregunta 1', 'Duplicar');
+      expect(order()).toEqual(['1', '1', '2', '3']);
+      expect(header(2).getAttribute('aria-expanded')).toBe('true');
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Texto de la pregunta 2');
+      expect(checked()).toEqual([true, false]);
+      await type(option(1), 'otra');
+      await click(header(1));
+      expect(option(1).value).toBe('3/4');
+    });
+    await save();
+    const { questions } = sent('PATCH', `${QUIZZES}/q9`).request.body as Body;
+    expect(questions[1]).toMatchObject({ type: 'SINGLE_CHOICE', question: '<p>Número 1</p>', points: 1 });
+    expect(questions[1].id).toBeUndefined();
+    expect(questions[1].options).toEqual([
+      { option: 'otra', isCorrect: true },
+      { option: '2/6', isCorrect: false },
+    ]);
+  });
+
+  it('cannot duplicate at 100 questions', async () => {
+    const many = { ...stored, questions: Array.from({ length: 100 }, (_, i) => ({ ...stored.questions[0], id: `p${i}` })) };
+    await open('/quizzes/q9', oneCourse, many);
+    const duplicate = (await menu('Acciones para la pregunta 1')).find((e) => e.textContent?.trim() === 'Duplicar');
+    expect(duplicate?.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  const paper = () => all('[data-testid="paper-question"]');
+  const goBack = async () => {
+    await click(button('Volver a editar'));
+    await settle();
+  };
+  const listenToHistory = () => TestBed.inject(Router).setUpLocationChangeListener();
+
+  it('previews the draft as it is, without the key, keeping and sending nothing @FR-ACA-004.4', async () => {
+    await open('/quizzes/q9');
+    listenToHistory();
+    await attached(async () => {
+      await type(title(), 'Sin guardar');
+      await click(button('Vista previa'));
+
+      expect(url()).toBe('/quizzes/q9?preview=true');
+      expect(confirm).not.toHaveBeenCalled();
+      const page = q('app-quiz-preview');
+      expect(document.activeElement).toBe(page.querySelector('h1'));
+      expect(screenText(page)).toContain('Vista previa: así verán el quiz tus estudiantes.');
+      expect(screenText(page)).toContain('Sin guardar');
+      expect(screenText(page)).toContain('Mate 7');
+      expect(screenText(page)).toContain('Repaso');
+      expect(screenText(page)).toContain('1 pregunta · 2 puntos');
+      expect(title().closest('[hidden]')).not.toBeNull();
+      const radios = () => [...paper()[0].querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+      expect(radios().map((r) => r.checked)).toEqual([false, false]);
+      await click(radios()[1]);
+      expect(radios().map((r) => r.checked)).toEqual([false, true]);
+
+      await goBack();
+      expect(url()).toBe('/quizzes/q9');
+      expect(q('app-quiz-preview')).toBeNull();
+      expect(title().closest('[hidden]')).toBeNull();
+      expect(title().value).toBe('Sin guardar');
+      expect(document.activeElement).toBe(button('Vista previa'));
+
+      await click(button('Vista previa'));
+      expect(radios().map((r) => r.checked)).toEqual([false, false]);
+    });
+    http.expectNone((r) => r.url.startsWith(QUIZZES));
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it('shows what is missing in the preview, and says when there are no questions', async () => {
+    await open('/quizzes/new');
+    await click(button('Vista previa'));
+    expect(screenText(paper()[0])).toContain('Sin texto');
+    expect(screenText(paper()[0])).toContain('Opción vacía');
+    listenToHistory();
+    await goBack();
+    await choose('Acciones para la pregunta 1', 'Eliminar pregunta');
+    await click(button('Vista previa'));
+    expect(screenText(q('app-quiz-preview'))).toContain('Este quiz aún no tiene preguntas.');
+  });
+
+  it('shows the preview on reloading a saved quiz, and leaves it without history', async () => {
+    await open('/quizzes/q9?preview=true');
+    expect(paper()).toHaveLength(1);
+    await goBack();
+    expect(url()).toBe('/quizzes/q9');
+    expect(q('app-quiz-preview')).toBeNull();
+  });
+
+  it('shows the editor on reloading a new quiz on its preview', async () => {
+    await open('/quizzes/new?preview=true');
+    expect(url()).toBe('/quizzes/new');
+    expect(q('app-quiz-preview')).toBeNull();
+    expect(title().closest('[hidden]')).toBeNull();
+    await click(button('Vista previa'));
+    expect(paper()).toHaveLength(1);
+  });
+
+  it('gives the new quiz its address once a preview opened during its first save is closed', async () => {
+    const post = await newQuizBeingSaved();
+    listenToHistory();
+    await click(button('Vista previa'));
+    post.flush(answerTo(post.request.body as Body));
+    await settle();
+    expect(url()).toBe('/quizzes/new?preview=true');
+    expect(paper()).toHaveLength(1);
+
+    await goBack();
+    await settle();
+    expect(url()).toBe('/quizzes/q1');
+    expect(option(1).value).toBe('mientras tanto');
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it('keeps the preview in the bar’s menu on a phone, also before the first save', async () => {
+    const matchMedia = window.matchMedia;
+    window.matchMedia = (query: string) => ({ ...matchMedia(query), matches: query.includes('max-width') });
+    try {
+      await open('/quizzes/new');
+      expect(button('Vista previa')).toBeUndefined();
+      const entries = await menu('Más acciones');
+      expect(entries.map((e) => e.textContent?.trim())).toEqual(['Vista previa']);
+      await click(entries[0]);
+      expect(url()).toBe('/quizzes/new?preview=true');
+    } finally {
+      window.matchMedia = matchMedia;
+    }
+  });
+
+  describe('copying @FR-ACA-004.5', () => {
+    const dialog = () => document.querySelector('app-quiz-copy-dialog') as HTMLElement;
+    const inDialog = <T extends Element = HTMLElement>(selector: string) => dialog().querySelector<T>(selector) as T;
+    const submit = () => inDialog<HTMLButtonElement>('button[type="submit"]');
+    const COPY = `${QUIZZES}/q9/copy`;
+    const copied = { ...stored, id: 'z1', title: 'Copia de Fracciones', course: { id: 'c2', name: 'Mate 7' } };
+    const flushDialogCourses = async () => {
+      for (const request of http.match((r) => r.url === '/api/v1/courses')) request.flush(twoCourses);
+      await settle();
+    };
+    const openCopy = async () => {
+      await choose('Más acciones', 'Copiar');
+      await flushDialogCourses();
+    };
+    const arriveAtCopy = async () => {
+      await settle();
+      expect(url()).toBe('/quizzes/z1');
+      http.expectOne(`${QUIZZES}/z1`).flush(copied);
+      await settle();
+    };
+
+    afterEach(() => document.querySelectorAll('lib-modal').forEach((m) => m.remove()));
+
+    it('copies a saved quiz and opens the copy with a clean page', async () => {
+      await open('/quizzes/q9');
+      await click(header(1));
+      await openCopy();
+
+      expect(inDialog<HTMLInputElement>('input[data-field="copy-title"]').value).toBe('Copia de Fracciones');
+      expect(inDialog<HTMLInputElement>('app-quiz-course-combobox input').value).toContain('Mate 7');
+      expect(submit().textContent?.trim()).toBe('Copiar quiz');
+
+      await click(submit());
+      await click(submit());
+      const post = sent('POST', COPY);
+      expect(post.request.body).toEqual({ title: 'Copia de Fracciones', courseId: 'c1' });
+      post.flush(copied);
+      await arriveAtCopy();
+
+      expect(toast.showSuccess).toHaveBeenCalledWith('Quiz copiado');
+      expect(dialog()).toBeNull();
+      expect(title().value).toBe('Copia de Fracciones');
+      expect(header(1).getAttribute('aria-expanded')).toBe('false');
+      expect(q('app-quiz-preview')).toBeNull();
+      expect(q<HTMLInputElement>('[data-field="course"] input').value).toContain('Mate 7');
+      expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it('saves unsaved changes first, and keeps what was typed when either fails', async () => {
+      await open('/quizzes/q9');
+      await type(title(), 'Otro');
+      await openCopy();
+      expect(submit().textContent?.trim()).toBe('Guardar y copiar');
+      await type(inDialog<HTMLInputElement>('input[data-field="copy-title"]'), 'Mi copia');
+
+      await click(submit());
+      http.expectNone(COPY);
+      sent('PATCH', `${QUIZZES}/q9`).flush({ message: 'No se guardó' }, { status: 409, statusText: 'x' });
+      await settle();
+      expect(dialog().textContent).toContain('No se guardó');
+      expect(inDialog<HTMLInputElement>('input[data-field="copy-title"]').value).toBe('Mi copia');
+      http.expectNone(COPY);
+
+      await click(submit());
+      const patch = sent('PATCH', `${QUIZZES}/q9`);
+      patch.flush(answerTo(patch.request.body as Body, 'q9'));
+      await settle();
+      sent('POST', COPY).flush(null, { status: 500, statusText: 'x' });
+      await settle();
+      expect(dialog().textContent).toContain('No se pudo copiar el quiz');
+      expect(submit().textContent?.trim()).toBe('Copiar quiz');
+
+      await click(submit());
+      http.expectNone(`${QUIZZES}/q9`);
+      sent('POST', COPY).flush(copied);
+      await arriveAtCopy();
+      expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it('does not open over a field that stops the save, and focuses it', async () => {
+      await open('/quizzes/q9');
+      await attached(async () => {
+        await type(title(), '');
+        await choose('Más acciones', 'Copiar');
+        expect(dialog()).toBeNull();
+        expect(document.activeElement).toBe(title());
+      });
+      http.expectNone((r) => r.url.startsWith(QUIZZES));
+    });
+
+    it('is not offered before the first save', async () => {
+      await open('/quizzes/new');
+      expect(button('Más acciones')).toBeUndefined();
+    });
   });
 });

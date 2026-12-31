@@ -1,6 +1,6 @@
 import { validationMessage } from '@/auth/errors';
 import { isQuizPoints, QUIZ_LIMITS, QUIZ_QUESTION_TYPES, QuizQuestionKind } from '@/shared';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, PickType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -131,3 +131,6 @@ export class UpdateQuizInput extends QuizContentInput {
   @IsNotEmpty(validationMessage('validation.quizCourse'))
   courseId?: string;
 }
+
+/** Where a copy goes and what it is called; the rest comes from the quiz copied. */
+export class CopyQuizInput extends PickType(CreateQuizInput, ['title', 'courseId']) {}

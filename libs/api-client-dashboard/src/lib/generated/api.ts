@@ -64,6 +64,7 @@ import type {
   CommunicationControllerRepliesParams,
   CommunicationControllerTargetsParams,
   CopyCoursesInput,
+  CopyQuizInput,
   CourseAppearanceInput,
   CoursesControllerCountParams,
   CoursesControllerFacetsParams,
@@ -11000,6 +11001,47 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
 
     return this.http.delete<TData>(
       `/api/v1/quizzes/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Copy a quiz, as a draft, to a course (FR-ACA-004.5)
+ */
+ quizzesControllerCopy<TData = QuizDetail>(id: string,
+    copyQuizInput: CopyQuizInput, options?: HttpClientBodyOptions): Observable<TData>;
+ quizzesControllerCopy<TData = QuizDetail>(id: string,
+    copyQuizInput: CopyQuizInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ quizzesControllerCopy<TData = QuizDetail>(id: string,
+    copyQuizInput: CopyQuizInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  quizzesControllerCopy<TData = QuizDetail>(
+    id: string,
+    copyQuizInput: CopyQuizInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/quizzes/${id}/copy`,
+      copyQuizInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/quizzes/${id}/copy`,
+      copyQuizInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/quizzes/${id}/copy`,
+      copyQuizInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

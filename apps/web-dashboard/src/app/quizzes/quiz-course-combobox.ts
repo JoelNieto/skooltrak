@@ -64,7 +64,7 @@ export class QuizCourseCombobox {
   /** Every course seen: what was picked stays listed when the search changes. Same label, same object. */
   readonly #known = linkedSignal<
     { school: string | undefined; rows: CourseOption[] | undefined; saved: QuizCourseRef | null },
-    ReadonlyMap<string, ComboboxOption>
+    ReadonlyMap<string, ComboboxOption & { name: string }>
   >({
     source: () => ({
       school: this.#store.currentSchoolId(),
@@ -73,11 +73,11 @@ export class QuizCourseCombobox {
     }),
     computation: ({ school, rows, saved }, previous) => {
       const known = new Map(previous && previous.source.school === school ? previous.value : []);
-      const add = (id: string, label: string) => {
-        if (known.get(id)?.label !== label) known.set(id, { value: id, label });
+      const add = (id: string, name: string, label: string) => {
+        if (known.get(id)?.label !== label) known.set(id, { value: id, label, name });
       };
-      if (saved && !known.has(saved.id)) add(saved.id, saved.name);
-      for (const course of rows ?? []) add(course.id, courseLabel(course));
+      if (saved && !known.has(saved.id)) add(saved.id, saved.name, saved.name);
+      for (const course of rows ?? []) add(course.id, course.name, courseLabel(course));
       return known;
     },
   });
@@ -85,6 +85,9 @@ export class QuizCourseCombobox {
   protected readonly options = computed(() =>
     [...this.#known().values()].sort((a, b) => a.label.localeCompare(b.label)),
   );
+
+  /** The chosen course's name, without its study plan. */
+  readonly selectedName = computed(() => this.#known().get(this.value())?.name ?? '');
 
   constructor() {
     effect((onCleanup) => {

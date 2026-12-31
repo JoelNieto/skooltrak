@@ -2,7 +2,7 @@ import { AuthenticatedRequest, BetterAuthGuard, Perm, PermissionsGuard, RequireP
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { QuizListQueryDto } from './dto/quiz-list-query.dto';
-import { CreateQuizInput, UpdateQuizInput } from './dto/quiz.input';
+import { CopyQuizInput, CreateQuizInput, UpdateQuizInput } from './dto/quiz.input';
 import { QuizDetail, QuizListPage, QuizRemoved } from './entities/quiz.entity';
 import { QuizzesService } from './quizzes.service';
 
@@ -37,6 +37,13 @@ export class QuizzesController {
   @ApiCreatedResponse({ type: QuizDetail })
   create(@Req() req: AuthenticatedRequest, @Body() input: CreateQuizInput): Promise<QuizDetail> {
     return this.quizzesService.create(req.user, input);
+  }
+
+  @Post(':id/copy')
+  @ApiOperation({ summary: 'Copy a quiz, as a draft, to a course (FR-ACA-004.5)' })
+  @ApiCreatedResponse({ type: QuizDetail })
+  copy(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() input: CopyQuizInput): Promise<QuizDetail> {
+    return this.quizzesService.copy(req.user, id, input);
   }
 
   @Patch(':id')

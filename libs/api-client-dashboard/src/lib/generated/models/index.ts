@@ -52,6 +52,7 @@ export * from './communicationControllerRepliesParams';
 export * from './communicationControllerTargetsParams';
 export * from './communicationControllerTargetsScope';
 export * from './copyCoursesInput';
+export * from './copyQuizInput';
 export * from './courseAppearanceInput';
 export * from './coursesControllerCountNeeds';
 export * from './coursesControllerCountOrderDirection';

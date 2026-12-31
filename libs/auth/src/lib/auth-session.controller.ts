@@ -251,8 +251,8 @@ export class AuthSessionController {
   @Post('resend-invitation')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Resend invitation email for pending user' })
-  async resendInvitation(@Body() body: EmailInput) {
-    return this.authService.resendUserInvitation(body.email);
+  async resendInvitation(@Req() req: AuthenticatedRequest, @Body() body: EmailInput) {
+    return this.authService.resendUserInvitation(body.email, req.user);
   }
 
   @Get('available-schools')

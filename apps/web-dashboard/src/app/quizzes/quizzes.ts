@@ -44,6 +44,7 @@ import { quizCopier } from './quiz-copy';
 import { CourseOption, courseLabel } from './quiz-course-combobox';
 import { QUIZ_STATES } from './quiz-schedule-state';
 import { QuizStateBadge } from './quiz-state-badge';
+import { StudentQuizzes } from './student-quizzes';
 
 /** The sorts of the list, each with the direction it starts in on a phone, where the headers are hidden. */
 const SORTS = [
@@ -64,6 +65,7 @@ const SORTS = [
     PageHeader,
     QuizStateBadge,
     RouterLink,
+    StudentQuizzes,
     UiField,
     UiFilterChip,
     UiFilterMenu,
@@ -85,7 +87,11 @@ const SORTS = [
     @if (!canManage()) {
       <ui-breadcrumbs [items]="[{ label: t('home'), link: '/' }, { label: t('title') }]" />
       <h1 class="mb-4 text-2xl font-semibold">{{ t('title') }}</h1>
-      <lib-empty-state icon="list-checks" [title]="t('list.empty')" />
+      @if (isStudent()) {
+        <app-student-quizzes />
+      } @else {
+        <lib-empty-state icon="list-checks" [title]="t('list.empty')" />
+      }
     } @else {
       <lib-page-header
         [title]="t('title')"
@@ -229,6 +235,7 @@ export default class Quizzes {
   protected readonly sorts = SORTS;
   readonly #copy = quizCopier();
 
+  protected readonly isStudent = computed(() => this.#auth.isStudent());
   protected readonly canManage = computed(() => this.#auth.hasPermission('MANAGE_QUIZZES'));
 
   protected readonly query = tableQuery({

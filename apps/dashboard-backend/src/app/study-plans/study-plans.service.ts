@@ -15,6 +15,7 @@ import { DuplicateStudyPlanInput } from './dto/duplicate-study-plan.input';
 import { UpdateStudyPlanInput } from './dto/update-study-plan.input';
 import { settingsScalars } from './plan-settings-writes';
 import { listOrderBy, ListSorts } from '../list-order';
+import { assertNoQuizAttempts } from '../quizzes/quiz-delete-guard';
 
 export const PLAN_NAME_TAKEN = 'Ya existe un plan de estudio con ese nombre en la escuela';
 export const COPY_SAME_PLAN = 'Elige un plan de origen distinto';
@@ -252,7 +253,8 @@ export class StudyPlansService {
     );
   }
 
-  remove(id: string) {
+  async remove(id: string) {
+    await assertNoQuizAttempts(this.prisma, 'studyPlan', id);
     return this.prisma.studyPlan.delete({ where: { id } });
   }
 

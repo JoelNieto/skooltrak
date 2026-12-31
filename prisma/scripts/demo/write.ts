@@ -49,8 +49,8 @@ export async function removeDemo(prisma: PrismaClient, log: (line: string) => vo
     async (tx) => {
       // Children of RESTRICT foreign keys go first; the organization's cascade removes the rest.
       const school = { schoolId: { in: (await tx.school.findMany({ where: { organizationId: org.id }, select: { id: true } })).map((s) => s.id) } };
-      await tx.quizSubmissionQuestion.deleteMany({ where: { quizSubmission: { quiz: { organizationId: org.id } } } });
-      await tx.quizSubmission.deleteMany({ where: { quiz: { organizationId: org.id } } });
+      // Their answers go with them.
+      await tx.quizAttempt.deleteMany({ where: { quiz: { organizationId: org.id } } });
       await tx.attendanceSession.deleteMany({ where: { organizationId: org.id } });
       await tx.directConversation.deleteMany({ where: { organizationId: org.id } });
       await tx.creditEntry.deleteMany({ where: { account: school } });

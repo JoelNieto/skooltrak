@@ -61,13 +61,20 @@ const SCREENS: { name: string; title: string; open: (page: Page) => Promise<void
   {
     name: 'quizzes',
     title: 'Quizzes',
-    // ACA-004-S01: until students can take quizzes (S04) theirs is empty, even with a draft in their course.
+    // ACA-004-S04: their own list. The quizzes specs schedule some for them while this runs, so it shows as
+    // many as the API answers; the draft of their course is never one.
     open: async (page) => {
+      const mine = page.waitForResponse((r) => r.url().endsWith('/api/v1/me/quizzes'));
       await page.goto('/quizzes');
+      const { data: quizzes } = (await (await mine).json()) as { data: { title: string }[] };
       await expect(heading(page, 'Quizzes')).toBeVisible();
-      await expect(page.getByText('You don’t have any quizzes yet')).toBeVisible();
+      await expect(page.getByTestId('student-quiz')).toHaveCount(quizzes.length);
+      if (!quizzes.length) await expect(page.getByText('You don’t have any quizzes yet')).toBeVisible();
+      expect(quizzes.map((quiz) => quiz.title)).not.toContain(student.quiz.title);
       await expect(page.getByText(student.quiz.title)).toHaveCount(0);
       await expect(page.getByRole('searchbox')).toHaveCount(0);
+      // The menu is off screen on a phone, but its entry is there.
+      await expect(page.locator('#sidebar').getByRole('link', { name: 'Quizzes' })).toHaveCount(1);
     },
   },
   {

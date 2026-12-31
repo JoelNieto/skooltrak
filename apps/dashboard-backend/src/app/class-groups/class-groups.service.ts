@@ -6,6 +6,7 @@ import { CreateClassGroupInput } from './dto/create-class-group.input';
 import { UpdateClassGroupInput } from './dto/update-class-group.input';
 import { listOrderBy, ListSorts } from '../list-order';
 import { pickFields } from '@/auth/pick-fields';
+import { assertNoQuizAttempts } from '../quizzes/quiz-delete-guard';
 
 /** The columns the list sorts by (the table's uiSortHeader keys). */
 const CLASS_GROUP_SORTS = {
@@ -217,7 +218,8 @@ export class ClassGroupsService {
     });
   }
 
-  remove(id: string) {
+  async remove(id: string) {
+    await assertNoQuizAttempts(this.prisma, 'classGroup', id);
     return this.prisma.classGroup.delete({ where: { id } });
   }
 }

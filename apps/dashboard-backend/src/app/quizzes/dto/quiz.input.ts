@@ -117,6 +117,11 @@ class QuizContentInput {
   @TimeLimit()
   timeLimitMinutes?: number | null;
 
+  @ApiPropertyOptional({ description: 'Students see one question at a time instead of all on one page' })
+  @Sent()
+  @IsBoolean()
+  oneAtATime?: boolean;
+
   @ApiPropertyOptional({ type: () => [QuizQuestionInput], description: 'The whole list, in order' })
   @Sent()
   @IsArray()

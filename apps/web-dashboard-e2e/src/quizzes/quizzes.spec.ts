@@ -332,18 +332,36 @@ test.describe('a teacher with two courses', () => {
 test.describe('a student', () => {
   test.use({ storageState: storageStatePath('student') });
 
-  test('reads that there are no quizzes yet @FR-ACA-004.1 @BR-ACA-004.19', async ({ page }) => {
+  test('has Quizzes in the menu, with theirs and none of the teacher’s @FR-ACA-004.8 @BR-ACA-004.19', async ({
+    page,
+  }) => {
     const calls: string[] = [];
     page.on('request', (r) => {
       if (r.url().includes('/api/v1/quizzes')) calls.push(r.url());
     });
-    await page.goto('/quizzes');
+    await page.goto('/home');
+    const menu = page.getByRole('navigation', { name: 'Menú principal' });
+    const mine = page.waitForResponse((r) => r.url().endsWith('/api/v1/me/quizzes'));
+    await menu.getByRole('link', { name: 'Quizzes' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Quizzes' })).toBeVisible();
-    await expect(page.getByText('Aún no tienes quizzes')).toBeVisible();
+    expect((await mine).ok()).toBeTruthy();
+    // A draft of their course's teacher is not theirs to see.
+    await expect(page.getByText(data.quizzes.teacherOwn.title)).toHaveCount(0);
     await expect(page.getByRole('searchbox')).toHaveCount(0);
     await expect(page.getByRole('table')).toHaveCount(0);
-    await expect(page.getByRole('navigation', { name: 'Menú principal' }).getByRole('link', { name: 'Quizzes' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Nuevo quiz' })).toHaveCount(0);
     expect(calls).toEqual([]);
+  });
+});
+
+/** No quiz is ever scheduled for this student's group. */
+test.describe('a student with no quizzes', () => {
+  test.use({ storageState: storageStatePath('outsider') });
+
+  test('reads that there are none yet @FR-ACA-004.8', async ({ page }) => {
+    await page.goto('/quizzes');
+    await expect(page.getByText('Aún no tienes quizzes')).toBeVisible();
+    await expect(page.getByText('Aquí aparecen los quizzes cuando tu docente los programa.')).toBeVisible();
   });
 });
 

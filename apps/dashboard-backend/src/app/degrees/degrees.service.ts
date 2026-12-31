@@ -1,6 +1,7 @@
 import { Prisma } from '@generated/prisma';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
+import { assertNoQuizAttempts } from '../quizzes/quiz-delete-guard';
 import { settingsScalars } from '../study-plans/plan-settings-writes';
 import { CreateDegreeInput } from './dto/create-degree.input';
 import { UpdateDegreeInput } from './dto/update-degree.input';
@@ -82,7 +83,8 @@ export class DegreesService {
     });
   }
 
-  remove(id: string) {
+  async remove(id: string) {
+    await assertNoQuizAttempts(this.prisma, 'degree', id);
     return this.prisma.degree.delete({ where: { id } });
   }
 }

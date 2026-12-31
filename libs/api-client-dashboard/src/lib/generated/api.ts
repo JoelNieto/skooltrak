@@ -200,6 +200,7 @@ import type {
   RosterAddInput,
   SaveCellsInput,
   SaveHabitEvaluationInput,
+  SaveQuizAnswerInput,
   ScheduleQuizInput,
   SchoolHabitMetric,
   SchoolHabitMetrics,
@@ -248,6 +249,9 @@ import type {
   StudentHealthInput,
   StudentHealthRecord,
   StudentPhotoUrlsInput,
+  StudentQuizAnswerSaved,
+  StudentQuizDetail,
+  StudentQuizList,
   StudentsControllerActivityParams,
   StudentsControllerFindAllParams,
   StudentsControllerFindManyStudentsCountParams,
@@ -11122,6 +11126,187 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
 
     return this.http.delete<TData>(
       `/api/v1/quizzes/${id}/schedules/${classGroupId}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary My quizzes: open, upcoming and past (FR-ACA-004.8)
+ */
+ studentQuizzesControllerFindAll<TData = StudentQuizList>( options?: HttpClientBodyOptions): Observable<TData>;
+ studentQuizzesControllerFindAll<TData = StudentQuizList>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ studentQuizzesControllerFindAll<TData = StudentQuizList>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  studentQuizzesControllerFindAll<TData = StudentQuizList>(
+     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/me/quizzes`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/me/quizzes`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/me/quizzes`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary One of my quizzes, before, during and after (FR-ACA-004.9)
+ */
+ studentQuizzesControllerFindOne<TData = StudentQuizDetail>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ studentQuizzesControllerFindOne<TData = StudentQuizDetail>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ studentQuizzesControllerFindOne<TData = StudentQuizDetail>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  studentQuizzesControllerFindOne<TData = StudentQuizDetail>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/me/quizzes/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/me/quizzes/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/me/quizzes/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Start a quiz, or go on with it (FR-ACA-004.9, .10)
+ */
+ studentQuizzesControllerStart<TData = StudentQuizDetail>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ studentQuizzesControllerStart<TData = StudentQuizDetail>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ studentQuizzesControllerStart<TData = StudentQuizDetail>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  studentQuizzesControllerStart<TData = StudentQuizDetail>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/me/quizzes/${id}/attempt`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/me/quizzes/${id}/attempt`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/me/quizzes/${id}/attempt`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Save the answer to one question (FR-ACA-004.10)
+ */
+ studentQuizzesControllerSaveAnswer<TData = StudentQuizAnswerSaved>(id: string,
+    questionId: string,
+    saveQuizAnswerInput: SaveQuizAnswerInput, options?: HttpClientBodyOptions): Observable<TData>;
+ studentQuizzesControllerSaveAnswer<TData = StudentQuizAnswerSaved>(id: string,
+    questionId: string,
+    saveQuizAnswerInput: SaveQuizAnswerInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ studentQuizzesControllerSaveAnswer<TData = StudentQuizAnswerSaved>(id: string,
+    questionId: string,
+    saveQuizAnswerInput: SaveQuizAnswerInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  studentQuizzesControllerSaveAnswer<TData = StudentQuizAnswerSaved>(
+    id: string,
+    questionId: string,
+    saveQuizAnswerInput: SaveQuizAnswerInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(
+      `/api/v1/me/quiz-attempts/${id}/answers/${questionId}`,
+      saveQuizAnswerInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(
+      `/api/v1/me/quiz-attempts/${id}/answers/${questionId}`,
+      saveQuizAnswerInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.put<TData>(
+      `/api/v1/me/quiz-attempts/${id}/answers/${questionId}`,
+      saveQuizAnswerInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Hand a quiz in (FR-ACA-004.12)
+ */
+ studentQuizzesControllerSubmit<TData = StudentQuizDetail>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ studentQuizzesControllerSubmit<TData = StudentQuizDetail>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ studentQuizzesControllerSubmit<TData = StudentQuizDetail>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  studentQuizzesControllerSubmit<TData = StudentQuizDetail>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/me/quiz-attempts/${id}/submit`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/me/quiz-attempts/${id}/submit`,undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/me/quiz-attempts/${id}/submit`,undefined,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

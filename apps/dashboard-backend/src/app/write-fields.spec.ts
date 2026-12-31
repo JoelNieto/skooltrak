@@ -332,14 +332,14 @@ describe("writes take only the record's own fields", () => {
         ...stored,
         course: { id: 'c-1', name: 'C', teacherId: 't-1', school: { timezone: 'UTC' } },
         schedules: [],
-        quizSubmissions: [],
-        _count: { quizSubmissions: 0 },
+        attempts: [],
+        _count: { attempts: 0 },
       },
       'classGroup.findMany': [],
     });
     const service = new QuizzesService(prisma);
     const admin = { userId: 'u-a', role: 'ORG_ADMIN', organizationId: 'org-1', permissions: [] };
-    const extra = { ...EXTRA, teacherId: 't-x', schedules: { create: {} }, quizSubmissions: { deleteMany: {} } };
+    const extra = { ...EXTRA, teacherId: 't-x', schedules: { create: {} }, attempts: { deleteMany: {} } };
     const fields = { title: 'Q', details: 'd', timeLimitMinutes: 30 };
     const relations = { course: { connect: { id: 'c-1' } }, teacher: { connect: { id: 't-1' } } };
 
@@ -370,8 +370,8 @@ describe("writes take only the record's own fields", () => {
         course: { id: 'c-1', name: 'C', teacherId: 't-1', studyPlanId: 'p-1', school: { timezone: 'UTC' } },
         questions: [question],
         schedules: [],
-        quizSubmissions: [],
-        _count: { quizSubmissions: 0 },
+        attempts: [],
+        _count: { attempts: 0 },
       },
       'classGroup.count': 1,
       'classGroup.findMany': [],

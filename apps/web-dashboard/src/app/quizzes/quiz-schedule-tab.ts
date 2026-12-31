@@ -1,4 +1,4 @@
-import { Alert, Button, Card, CardBody, EmptyState, Icon, UiField, UiInput } from '#/ui';
+import { Alert, Button, Card, CardBody, EmptyState, Icon, UiField, UiInput, UiRadio } from '#/ui';
 import { Component, computed, inject, input, output } from '@angular/core';
 import { FieldTree, FormField } from '@angular/forms/signals';
 import type { QuizDetail, QuizGroup } from '@/api-client-dashboard';
@@ -12,7 +12,20 @@ import { QuizWindow } from './quiz-window';
 /** The *Programación* tab: the time limit and each group's schedule (FR-ACA-004.6, .7). */
 @Component({
   selector: 'app-quiz-schedule-tab',
-  imports: [Alert, Button, Card, CardBody, EmptyState, FormField, Icon, QuizStateBadge, QuizWindow, UiField, UiInput],
+  imports: [
+    Alert,
+    Button,
+    Card,
+    CardBody,
+    EmptyState,
+    FormField,
+    Icon,
+    QuizStateBadge,
+    QuizWindow,
+    UiField,
+    UiInput,
+    UiRadio,
+  ],
   host: { class: 'flex flex-col gap-4' },
   template: `
     @if (!quiz()) {
@@ -33,7 +46,7 @@ import { QuizWindow } from './quiz-window';
       </section>
     } @else {
       <section uiCard>
-        <div uiCardBody>
+        <div uiCardBody class="flex flex-col gap-4">
           <ui-field
             class="max-w-xs"
             [label]="t('schedule.timeLimit')"
@@ -51,6 +64,25 @@ import { QuizWindow } from './quiz-window';
               [formField]="timeLimit()"
             />
           </ui-field>
+          <fieldset class="flex flex-col gap-1" [disabled]="quiz()!.started" data-testid="quiz-layout">
+            <legend class="mb-1 text-sm font-semibold text-ink-strong">{{ t('schedule.layout') }}</legend>
+            @for (choice of layouts; track choice.value) {
+              <label class="flex min-h-11 cursor-pointer items-center gap-3">
+                <input
+                  type="radio"
+                  uiRadio
+                  class="shrink-0 not-checked:[--input-color:var(--ui-line-control)]!"
+                  name="quiz-layout"
+                  [checked]="oneAtATime()().value() === choice.value"
+                  (change)="oneAtATime()().value.set(choice.value)"
+                />
+                {{ t(choice.label) }}
+              </label>
+            }
+            @if (quiz()!.started) {
+              <p class="text-sm text-ink-muted">{{ t('schedule.layoutLocked') }}</p>
+            }
+          </fieldset>
         </div>
       </section>
 
@@ -176,6 +208,8 @@ export class QuizScheduleTab {
   /** The quiz as the server has it; null until the first save. */
   readonly quiz = input.required<QuizDetail | null>();
   readonly timeLimit = input.required<FieldTree<number | null>>();
+  /** FR-ACA-004.23. */
+  readonly oneAtATime = input.required<FieldTree<boolean>>();
   readonly missing = input.required<MissingItem[]>();
   /** The draft is of another course than the saved one, whose groups these are. */
   readonly courseChanged = input(false);
@@ -188,6 +222,10 @@ export class QuizScheduleTab {
   readonly fix = output<MissingItem>();
 
   protected readonly t = inject(I18n).area(QUIZZES_TEXTS);
+  protected readonly layouts = [
+    { value: false, label: 'schedule.allAtOnce' },
+    { value: true, label: 'schedule.oneAtATime' },
+  ] as const;
 
   protected readonly elsewhere = computed(() => {
     const zone = this.quiz()?.timezone;

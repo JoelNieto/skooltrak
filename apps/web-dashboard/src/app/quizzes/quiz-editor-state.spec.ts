@@ -39,6 +39,8 @@ const detail: QuizDetail = {
   details: '<p>Repaso</p>',
   course: { id: 'c1', name: 'Mate' },
   timeLimitMinutes: null,
+  oneAtATime: false,
+  oneAtATime: false,
   timezone: 'America/Panama',
   started: false,
   groups: [],

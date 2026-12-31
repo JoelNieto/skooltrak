@@ -49,8 +49,8 @@ export const TABLES = [
   'quizQuestion',
   'quizQuestionOption',
   'quizSchedule',
-  'quizSubmission',
-  'quizSubmissionQuestion',
+  'quizAttempt',
+  'quizAnswer',
   'channel',
   'channelPost',
   'channelReply',
@@ -83,7 +83,7 @@ export type Table = (typeof TABLES)[number];
 export type Row = Record<string, unknown>;
 
 /** Implicit many-to-many join tables, written with raw SQL: [A id, B id]. */
-export const JOIN_TABLES = ['_ParentToStudent', '_SubjectToTeacher', '_QuizQuestionOptionToQuizSubmissionQuestion'] as const;
+export const JOIN_TABLES = ['_ParentToStudent', '_SubjectToTeacher', '_QuizAnswerToQuizQuestionOption'] as const;
 export type JoinTable = (typeof JOIN_TABLES)[number];
 
 export interface DemoUser {

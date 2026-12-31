@@ -111,6 +111,8 @@ describe('Organization default language (LOC-001-S02)', () => {
     expect(request.request.method).toBe('PATCH');
     expect(request.request.body).toEqual({ defaultLanguage: 'en' });
     request.flush({ defaultLanguage: 'en', followers: 1 });
+    // The English texts are a dynamic import, which takes as long as it takes.
+    await vi.waitFor(() => expect(i18n.language()).toBe('en'), { timeout: 4000 });
     await settle();
 
     expect(user()).toEqual({ language: null, organizationLanguage: 'en', effectiveLanguage: 'en' });

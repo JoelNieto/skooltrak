@@ -132,6 +132,7 @@ type Tab = 'questions' | 'schedule';
           [instructions]="instructions()"
           [totals]="totals()"
           [questions]="paper()"
+          [oneAtATime]="model().oneAtATime"
           (back)="closePreview()"
         />
       }
@@ -345,6 +346,7 @@ type Tab = 'questions' | 'schedule';
           <app-quiz-schedule-tab
             [quiz]="detail()"
             [timeLimit]="quizForm.timeLimitMinutes"
+            [oneAtATime]="quizForm.oneAtATime"
             [missing]="missing()"
             [courseChanged]="courseChanged()"
             [saving]="saving()"

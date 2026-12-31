@@ -16,6 +16,7 @@ import { CLOCK, Clock, localInstant, schoolLocalTime, systemClock } from '../hom
 import { listOrderBy, ListSorts } from '../list-order';
 import { staffCourseScope } from '../org-scope';
 import { PrismaService } from '../prisma.service';
+import { handInExpired, moveDeadlines } from './quiz-attempts.sql';
 import { QuizListQueryDto } from './dto/quiz-list-query.dto';
 import { CopyQuizInput, CreateQuizInput, ScheduleQuizInput, UpdateQuizInput } from './dto/quiz.input';
 import { QuizDetail, QuizListPage, QuizRemoved } from './entities/quiz.entity';
@@ -37,10 +38,10 @@ const WITH_QUESTIONS = {
   },
   questions: { orderBy: IN_ORDER, include: { options: { orderBy: IN_ORDER } } },
   schedules: {
-    select: { classGroupId: true, opensAt: true, closesAt: true, classGroup: { select: { name: true } } },
+    select: { id: true, classGroupId: true, opensAt: true, closesAt: true, classGroup: { select: { name: true } } },
   },
-  quizSubmissions: { select: { classGroupId: true }, distinct: ['classGroupId'] },
-  _count: { select: { quizSubmissions: true } },
+  attempts: { select: { scheduleId: true }, distinct: ['scheduleId'] },
+  _count: { select: { attempts: true } },
 } satisfies Prisma.QuizInclude;
 
 type LoadedQuiz = Prisma.QuizGetPayload<{ include: typeof WITH_QUESTIONS }>;
@@ -64,6 +65,12 @@ const issuesOf = (quiz: LoadedQuiz) =>
 const onSchoolClock = (instant: Date, timezone: string) => {
   const { date, time } = schoolLocalTime(instant, timezone);
   return `${date}T${time}`;
+};
+
+/** The class groups in which somebody has started the quiz. */
+const startedGroups = (quiz: LoadedQuiz) => {
+  const schedules = new Set(quiz.attempts.map((a) => a.scheduleId));
+  return new Set(quiz.schedules.filter((s) => schedules.has(s.id)).map((s) => s.classGroupId));
 };
 
 const nested = ({ options, ...question }: NewQuestion) => ({ ...question, options: { create: options } });
@@ -130,6 +137,7 @@ export class QuizzesService {
         title: input.title,
         details: cleanRichText(input.details),
         ...(input.timeLimitMinutes != null && { timeLimitMinutes: input.timeLimitMinutes }),
+        ...(input.oneAtATime !== undefined && { oneAtATime: input.oneAtATime }),
         organization: { connect: { id: course.organizationId } },
         course: { connect: { id: course.id } },
         ...(course.teacherId && { teacher: { connect: { id: course.teacherId } } }),
@@ -140,7 +148,7 @@ export class QuizzesService {
     return this.findOne(user, id);
   }
 
-  /** A new draft with the details, time limit and questions of one of the caller's quizzes, in one of their courses. */
+  /** A new draft with the details, time limit, way of showing and questions of one of the caller's quizzes, in one of their courses. */
   async copy(user: AuthUserContext | undefined, id: string, input: CopyQuizInput): Promise<QuizDetail> {
     const source = await this.load(this.prisma, await this.scoped(user, id));
     // Without their ids, so `create` writes them as new ones.
@@ -150,8 +158,9 @@ export class QuizzesService {
       points: q.points === null ? null : Number(q.points),
       options: q.options.map(({ option, isCorrect }) => ({ option, isCorrect })),
     }));
-    const { details, timeLimitMinutes } = source;
-    return this.create(user, { title: input.title, courseId: input.courseId, details, timeLimitMinutes, questions });
+    const { details, timeLimitMinutes, oneAtATime } = source;
+    const { title, courseId } = input;
+    return this.create(user, { title, courseId, details, timeLimitMinutes, oneAtATime, questions });
   }
 
   async update(user: AuthUserContext | undefined, id: string, input: UpdateQuizInput): Promise<QuizDetail> {
@@ -162,10 +171,14 @@ export class QuizzesService {
         : { id: quiz.courseId, teacherId: quiz.course.teacherId };
       const scheduled = quiz.schedules.length > 0;
       if (moving && scheduled) throw new ConflictException(apiError('work.quizScheduledCourse'));
-      const started = quiz._count.quizSubmissions > 0;
+      const started = quiz._count.attempts > 0;
       const limit = input.timeLimitMinutes;
       if (started && limit !== undefined && limit !== quiz.timeLimitMinutes) {
         throw new ConflictException(apiError('work.quizStartedTimeLimit'));
+      }
+      const { oneAtATime } = input;
+      if (started && oneAtATime !== undefined && oneAtATime !== quiz.oneAtATime) {
+        throw new ConflictException(apiError('work.quizStartedOneAtATime'));
       }
       const changes = input.questions && questionChanges(quiz.questions, input.questions);
       if (changes && hasChanges(changes)) {
@@ -178,6 +191,7 @@ export class QuizzesService {
           ...(input.title !== undefined && { title: input.title }),
           ...(input.details !== undefined && { details: cleanRichText(input.details) }),
           ...(limit !== undefined && { timeLimitMinutes: limit }),
+          ...(oneAtATime !== undefined && { oneAtATime }),
           course: { connect: { id: course.id } },
           teacher: course.teacherId ? { connect: { id: course.teacherId } } : { disconnect: true },
         },
@@ -214,7 +228,7 @@ export class QuizzesService {
       }
 
       const now = this.clock.now();
-      const started = new Set(quiz.quizSubmissions.map((s) => s.classGroupId));
+      const started = startedGroups(quiz);
       const rows = input.classGroupIds.map((classGroupId) => {
         const current = quiz.schedules.find((s) => s.classGroupId === classGroupId);
         // The stored instant stays when its time on the school's clock is sent back.
@@ -234,6 +248,12 @@ export class QuizzesService {
           create: { quizId: quiz.id, classGroupId, opensAt, closesAt },
           update: { opensAt, closesAt },
         });
+        const current = quiz.schedules.find((s) => s.classGroupId === classGroupId);
+        if (current && started.has(classGroupId) && closesAt.getTime() !== current.closesAt.getTime()) {
+          // Those already out of time are handed in first, so a later closing doesn't bring them back.
+          await handInExpired(tx, now, { scheduleId: current.id });
+          await moveDeadlines(tx, { scheduleId: current.id, limit: quiz.timeLimitMinutes, closesAt, now });
+        }
       }
       return this.view(tx, await this.load(tx, { id: quiz.id }));
     });
@@ -245,7 +265,7 @@ export class QuizzesService {
       if (!quiz.schedules.some((s) => s.classGroupId === group)) {
         throw new NotFoundException(apiError('work.quizScheduleNotFound'));
       }
-      if (quiz.quizSubmissions.some((s) => s.classGroupId === group)) {
+      if (startedGroups(quiz).has(group)) {
         throw new ConflictException(apiError('work.quizStartedRemove'));
       }
       await tx.quizSchedule.deleteMany({ where: { quizId: quiz.id, classGroupId: group } });
@@ -254,14 +274,11 @@ export class QuizzesService {
   }
 
   async remove(user: AuthUserContext | undefined, id: string): Promise<QuizRemoved> {
-    const quiz = await this.prisma.quiz.findFirst({
-      where: await this.scoped(user, id),
-      select: { id: true, _count: { select: { quizSubmissions: true } } },
+    return this.holding(user, id, async (tx, quiz) => {
+      if (quiz._count.attempts) throw new ConflictException(apiError('work.quizAnsweredDelete'));
+      await tx.quiz.delete({ where: { id: quiz.id } });
+      return { id: quiz.id };
     });
-    if (!quiz) throw new NotFoundException(apiError('work.quizNotFound'));
-    if (quiz._count.quizSubmissions) throw new ConflictException(apiError('work.quizAnsweredDelete'));
-    await this.prisma.quiz.delete({ where: { id: quiz.id } });
-    return { id: quiz.id };
   }
 
   /** The filter that finds this quiz only if it is the caller's to work on. */
@@ -272,7 +289,8 @@ export class QuizzesService {
 
   /**
    * A transaction on one of the caller's quizzes. Writing first holds the quiz's row, so saves and
-   * schedules of one quiz go one after the other, and each reads what the one before left.
+   * schedules of one quiz go one after the other, and each reads what the one before left. A student
+   * starting the quiz shares that row, so a start never crosses one of these writes.
    */
   private async holding<T>(
     user: AuthUserContext | undefined,
@@ -332,7 +350,7 @@ export class QuizzesService {
     const moved = quiz.schedules
       .filter((s) => !inCourse.has(s.classGroupId))
       .map((s) => ({ id: s.classGroupId, name: s.classGroup.name }));
-    const started = new Set(quiz.quizSubmissions.map((s) => s.classGroupId));
+    const started = startedGroups(quiz);
     const groups = [...planned, ...moved]
       .sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true }))
       .map(({ id, name }) => {
@@ -360,8 +378,9 @@ export class QuizzesService {
       state: quizState(quiz.schedules, now),
       updatedAt: quiz.updatedAt,
       timeLimitMinutes: quiz.timeLimitMinutes,
+      oneAtATime: quiz.oneAtATime,
       timezone: schoolLocalTime(now, quiz.course.school.timezone).timezone,
-      started: quiz._count.quizSubmissions > 0,
+      started: quiz._count.attempts > 0,
       groups,
       questions: quiz.questions.map((q) => ({
         id: q.id,

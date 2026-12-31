@@ -121,3 +121,40 @@ describe('Quizzes in the menu (ACA-004)', () => {
     expect(pagesWith(['VIEW_ASSIGNMENTS', 'VIEW_QUIZZES'])).not.toContain('Quizzes');
   });
 });
+
+describe('the menu’s Quizzes @FR-ACA-004.8', () => {
+  const labels = (role: 'student' | 'parent' | 'teacher', permissions: string[]) => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideI18n(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: Auth,
+          useValue: {
+            user: signal({ id: 'u1' }),
+            hasPermission: (p: string) => permissions.includes(p),
+            isAdmin: () => false,
+            isStudent: () => role === 'student',
+            isParent: () => role === 'parent',
+            isTeacher: () => role === 'teacher',
+          },
+        },
+        { provide: CommunicationApi, useValue: { unread: { hasValue: () => false, value: () => undefined } } },
+        { provide: NotificationsBadge, useValue: { unread: { hasValue: () => false, value: () => 0 } } },
+      ],
+    });
+    return TestBed.inject(NavPages)
+      .pages()
+      .map((page) => page.label);
+  };
+
+  it.each([
+    ['student', ['VIEW_QUIZZES'], true],
+    ['teacher', ['VIEW_QUIZZES', 'MANAGE_QUIZZES'], true],
+    ['parent', ['VIEW_QUIZZES'], false],
+    ['student', [], false],
+  ] as const)('for a %s with %j: %s', (role, permissions, shown) => {
+    expect(labels(role, [...permissions]).includes('Quizzes')).toBe(shown);
+  });
+});

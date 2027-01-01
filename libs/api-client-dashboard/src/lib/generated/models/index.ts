@@ -352,6 +352,7 @@ export * from './studentQuizReviewOption';
 export * from './studentQuizReviewQuestion';
 export * from './studentQuizReviewQuestionType';
 export * from './studentQuizWrittenAnswer';
+export * from './studentQuizzesControllerFindAllParams';
 export * from './studentsControllerActivityOrderDirection';
 export * from './studentsControllerActivityParams';
 export * from './studentsControllerFindAllOrderDirection';

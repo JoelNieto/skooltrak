@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import { CLOCK, Clock, localInstant, schoolLocalTime, systemClock } from '../home/home-time';
 import { listOrderBy, ListSorts } from '../list-order';
+import { notifyQuizScheduled } from '../notifications/quiz-notifications';
 import { staffCourseScope } from '../org-scope';
 import { PrismaService } from '../prisma.service';
 import { handInExpired, moveDeadlines } from './quiz-attempts.sql';
@@ -264,13 +265,19 @@ export class QuizzesService {
         }
         return { classGroupId, opensAt, closesAt };
       });
+      // The groups to tell: new ones, and those with other times.
+      const news: { id: string; classGroupId: string; opensAt: Date; closesAt: Date }[] = [];
       for (const { classGroupId, opensAt, closesAt } of rows) {
-        await tx.quizSchedule.upsert({
+        const { id: scheduleId } = await tx.quizSchedule.upsert({
           where: { quizId_classGroupId: { quizId: quiz.id, classGroupId } },
           create: { quizId: quiz.id, classGroupId, opensAt, closesAt },
           update: { opensAt, closesAt },
+          select: { id: true },
         });
         const current = quiz.schedules.find((s) => s.classGroupId === classGroupId);
+        if (current?.opensAt.getTime() !== opensAt.getTime() || current.closesAt.getTime() !== closesAt.getTime()) {
+          news.push({ id: scheduleId, classGroupId, opensAt, closesAt });
+        }
         if (current && started.has(classGroupId) && closesAt.getTime() !== current.closesAt.getTime()) {
           // Those already out of time are handed in first, so a later closing doesn't bring them back.
           await handInExpired(tx, now, { scheduleId: current.id });
@@ -278,6 +285,8 @@ export class QuizzesService {
           await moveDeadlines(tx, { scheduleId: current.id, limit: quiz.timeLimitMinutes, closesAt, now });
         }
       }
+      // After the loop, so who was just handed in out of time isn't told.
+      await notifyQuizScheduled(tx, quiz, news, schoolLocalTime(now, timezone).timezone);
       return this.view(tx, await this.load(tx, { id: quiz.id }));
     });
     for (const scheduleId of moved) await gradePending(this.prisma, this.clock.now(), { scheduleId });

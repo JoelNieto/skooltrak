@@ -235,7 +235,7 @@ export const DASHBOARD_ROUTES: Route[] = [
         canMatch: [studentGuard],
         loadComponent: () => import('./student-home'),
         data: translatedTitle('nav.home'),
-        ...withTexts(studentTexts, noticesTexts),
+        ...withTexts(studentTexts, noticesTexts, quizzesTexts),
       },
       {
         path: 'home',
@@ -263,8 +263,8 @@ export const DASHBOARD_ROUTES: Route[] = [
         canActivate: [permissionGuard('VIEW_COURSES')],
         canDeactivate: [unsavedChangesGuard],
         loadComponent: () => import('./courses/course'),
-        // Its Canales tab embeds a channel.
-        ...withTexts(channelsTexts),
+        // Its Canales tab embeds a channel, and its Quizzes tab lists quizzes.
+        ...withTexts(channelsTexts, quizzesTexts),
       },
       {
         path: 'financial-module',

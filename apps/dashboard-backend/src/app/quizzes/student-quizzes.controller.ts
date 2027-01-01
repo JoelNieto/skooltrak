@@ -1,6 +1,7 @@
 import { AuthenticatedRequest, BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
-import { Body, Controller, Get, HttpCode, Param, Post, Put, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { StudentQuizQueryDto } from './dto/student-quiz-query.dto';
 import { SaveQuizAnswerInput } from './dto/student-quiz.input';
 import { StudentQuizAnswerSaved, StudentQuizDetail, StudentQuizList } from './entities/student-quiz.entity';
 import { StudentQuizzesService } from './student-quizzes.service';
@@ -17,8 +18,8 @@ export class StudentQuizzesController {
   @Get('quizzes')
   @ApiOperation({ summary: 'My quizzes: open, upcoming and past (FR-ACA-004.8)' })
   @ApiOkResponse({ type: StudentQuizList })
-  findAll(@Req() req: AuthenticatedRequest): Promise<StudentQuizList> {
-    return this.quizzes.findAll(req.user);
+  findAll(@Req() req: AuthenticatedRequest, @Query() query: StudentQuizQueryDto): Promise<StudentQuizList> {
+    return this.quizzes.findAll(req.user, query.soon === 'true');
   }
 
   @Get('quizzes/:id')

@@ -3,10 +3,11 @@ import { studentEs } from './students/i18n/student.es';
 import { noticesEn } from './communication/i18n/notices.en';
 import { noticesEs } from './communication/i18n/notices.es';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
+import Auth from './auth/auth';
 import { provideI18n } from './core/i18n/i18n';
 import { languageInterceptor } from './core/language.interceptor';
 import StudentHome from './student-home';
@@ -19,6 +20,24 @@ const TODAY = '/api/v1/home/student/today';
 const WORK = '/api/v1/home/student/work';
 const PROGRESS = '/api/v1/home/student/progress';
 const POSTS = '/api/v1/communication/channels/recent';
+const QUIZZES = '/api/v1/me/quizzes';
+const quizzes = {
+  now: '2026-12-29T13:10:00Z',
+  timezone: 'America/Panama',
+  data: [
+    {
+      id: 'q1',
+      title: 'Quiz de fracciones',
+      course: { id: 'c1', name: 'Mate 7' },
+      opensAt: '2026-12-29T13:00:00Z',
+      closesAt: '2026-12-30T15:00:00Z',
+      questionCount: 2,
+      totalPoints: 2,
+      timeLimitMinutes: null,
+      status: 'OPEN',
+    },
+  ],
+};
 
 const slot = (id: string, over: object = {}) => ({
   id,
@@ -122,10 +141,18 @@ const nothing = {
 describe('StudentHome', () => {
   let fixture: ComponentFixture<StudentHome>;
   const text = () => screenText(fixture.nativeElement);
+  let permissions: string[] = [];
 
   const render = async (over: Record<string, unknown> = {}) => {
     fixture = TestBed.createComponent(StudentHome);
-    await serve(fixture, { [TODAY]: today, [WORK]: work, [PROGRESS]: progress, [POSTS]: [], ...over });
+    await serve(fixture, {
+      [TODAY]: today,
+      [WORK]: work,
+      [PROGRESS]: progress,
+      [POSTS]: [],
+      [QUIZZES]: quizzes,
+      ...over,
+    });
   };
 
   const shows = (...expected: string[]) => {
@@ -133,6 +160,7 @@ describe('StudentHome', () => {
   };
 
   beforeEach(() => {
+    permissions = [];
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-29T13:10:00Z'));
     TestBed.configureTestingModule({
@@ -141,6 +169,7 @@ describe('StudentHome', () => {
         provideRouter([]),
         provideHttpClient(withInterceptors([languageInterceptor])),
         provideHttpClientTesting(),
+        { provide: Auth, useValue: { hasPermission: (p: string) => permissions.includes(p) } },
       ],
     });
   });
@@ -201,6 +230,23 @@ describe('StudentHome', () => {
     );
     expect(text()).toMatch(/Mate 7 · \| venció lun, 28 dic, 10:00\sa\.\sm\./);
     expect(text()).toMatch(/vence mié, 30 dic, 10:00\sa\.\sm\./);
+  });
+
+  it('has the quizzes before the work, for who takes them @FR-ACA-004.21', async () => {
+    permissions = ['VIEW_QUIZZES'];
+    await render();
+
+    const ids = [...(fixture.nativeElement as Element).querySelectorAll('h2')].map((h) => h.id);
+    expect(ids.indexOf('home-quizzes-title')).toBeGreaterThan(-1);
+    expect(ids.indexOf('home-quizzes-title')).toBeLessThan(ids.indexOf('work-title'));
+    shows('Quizzes', 'Quiz de fracciones', 'Comenzar');
+  });
+
+  it('asks for no quizzes without VIEW_QUIZZES @FR-ACA-004.21', async () => {
+    await render();
+
+    expect((fixture.nativeElement as Element).querySelector('app-home-quizzes')).toBeNull();
+    TestBed.inject(HttpTestingController).expectNone((r) => r.url.startsWith(QUIZZES));
   });
 
   it('sends "Ver todas" to the assignments', async () => {

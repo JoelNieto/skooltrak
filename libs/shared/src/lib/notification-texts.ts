@@ -39,6 +39,9 @@ export type NotificationParams = {
   STORE_TICKETS_VOIDED: { order: string; products: string[]; reason: string; refund: NotificationRefund };
   STORE_ORDER_CANCELLED: { order: string; reason: string };
   STORE_REOPENED: { store: string };
+  /** `opensAt` and `closesAt` are instants, read on the school's clock (`timeZone`). */
+  QUIZ_SCHEDULED: { title: string; course: string; opensAt: string; closesAt: string; timeZone: string };
+  QUIZ_RESULTS: { title: string; course: string };
 };
 
 export type NotificationType = keyof NotificationParams;
@@ -61,6 +64,17 @@ const num = (v: unknown) => Number.isFinite(v);
 const texts = (v: unknown) => Array.isArray(v) && v.every(text);
 const oneOf = (v: unknown, keys: string[]) => keys.includes(v as string);
 const instant = (v: unknown) => typeof v === 'string' && !Number.isNaN(Date.parse(v));
+const zone = (v: unknown) => {
+  if (typeof v !== 'string' || !v) return false;
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: v });
+    return true;
+  } catch {
+    return false;
+  }
+};
+/** A time such as "8:00 a. m." already ends the sentence. */
+const ended = (sentence: string) => (sentence.endsWith('.') ? sentence : `${sentence}.`);
 const money = (v: Record<string, unknown>) => num(v['amount']) && textOrNull(v['currencyCode']);
 
 /** Grades keep their point and one decimal in both languages. */
@@ -309,6 +323,34 @@ export const NOTIFICATION_TEXTS: { [T in NotificationType]: Entry<NotificationPa
     valid: (p) => text(p['store']),
     es: (p) => ({ title: `La tienda ${p.store} ya abrió`, message: 'Ya puedes hacer tu pedido.' }),
     en: (p) => ({ title: `${p.store} is open again`, message: 'You can place your order now.' }),
+  },
+  QUIZ_SCHEDULED: {
+    valid: (p) => text(p['title']) && text(p['course']) && instant(p['opensAt']) && instant(p['closesAt']) && zone(p['timeZone']),
+    es: (p, f) => {
+      const when = (value: string) => f.weekdayDateTime(value, { timeZone: p.timeZone });
+      return {
+        title: `Nuevo quiz: «${p.title}»`,
+        message: ended(`${p.course}. Abre ${when(p.opensAt)} y cierra ${when(p.closesAt)}`),
+      };
+    },
+    en: (p, f) => {
+      const when = (value: string) => f.weekdayDateTime(value, { timeZone: p.timeZone });
+      return {
+        title: `New quiz: “${p.title}”`,
+        message: ended(`${p.course}. Opens ${when(p.opensAt)} and closes ${when(p.closesAt)}`),
+      };
+    },
+  },
+  QUIZ_RESULTS: {
+    valid: (p) => text(p['title']) && text(p['course']),
+    es: (p) => ({
+      title: `Resultados de «${p.title}»`,
+      message: `${p.course}. Tu docente publicó los resultados: ya puedes ver tu puntaje.`,
+    }),
+    en: (p) => ({
+      title: `Results for “${p.title}”`,
+      message: `${p.course}. Your teacher published the results. You can see your score now.`,
+    }),
   },
 };
 

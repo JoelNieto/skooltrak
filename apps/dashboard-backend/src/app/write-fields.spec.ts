@@ -375,6 +375,8 @@ describe("writes take only the record's own fields", () => {
       },
       'classGroup.count': 1,
       'classGroup.findMany': [],
+      'quizSchedule.upsert': { id: 'sch-1' },
+      'student.findMany': [],
     });
     const service = new QuizzesService(prisma, { now: () => new Date('2027-01-01T00:00:00Z') });
     const admin = { userId: 'u-a', role: 'ORG_ADMIN', organizationId: 'org-1', permissions: [] };
@@ -392,6 +394,7 @@ describe("writes take only the record's own fields", () => {
       where: { quizId_classGroupId: { quizId: 'q-1', classGroupId: 'g-1' } },
       create: { quizId: 'q-1', classGroupId: 'g-1', ...times },
       update: times,
+      select: { id: true },
     });
   });
 

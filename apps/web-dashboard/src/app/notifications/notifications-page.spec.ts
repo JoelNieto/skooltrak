@@ -3,7 +3,7 @@ import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { vi } from 'vitest';
 import { I18n, Language, provideI18n } from '../core/i18n/i18n';
 import { languageInterceptor } from '../core/language.interceptor';
@@ -149,5 +149,86 @@ describe('NotificationsPage (LOC-001-S06)', () => {
     http.expectOne(`${LIST}/n1/read`).flush('', { status: 500, statusText: 'Error' });
     await settle();
     expect(showError).toHaveBeenLastCalledWith('Couldn’t mark the notification as read');
+  });
+
+  describe('a quiz notification @FR-ACA-004.21', () => {
+    const LINK = '/quizzes/q1/take?org=o1';
+    const quiz = (change: object = {}) => ({
+      ...item('n1', false, 'Nuevo quiz'),
+      type: 'QUIZ_SCHEDULED',
+      link: LINK,
+      ...change,
+    });
+    const row = () => el().querySelector('ul[aria-label] > li > *') as HTMLElement;
+    let navigate: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    });
+
+    const opened = () => navigate.mock.calls.map(([url]: unknown[]) => String(url));
+
+    it.each(['QUIZ_SCHEDULED', 'QUIZ_RESULTS'])('is a link: %s marks it read and goes to the quiz', async (type) => {
+      await answer([quiz({ type })], 1);
+      expect(row().tagName).toBe('A');
+      expect(row().getAttribute('href')).toBe(LINK);
+      expect(row().getAttribute('aria-label')).toBe('Sin leer: Nuevo quiz');
+
+      row().click();
+      // The quiz opens without waiting for the server.
+      expect(opened()).toEqual([LINK]);
+      http.expectOne(`${LIST}/n1/read`).flush({ updated: 1 });
+      await settle();
+      expect(TestBed.inject(NotificationsBadge).refresh).toHaveBeenCalled();
+    });
+
+    it('goes there also when marking fails', async () => {
+      await answer([quiz()], 1);
+      row().click();
+      http.expectOne(`${LIST}/n1/read`).flush('', { status: 500, statusText: 'Error' });
+      await settle();
+
+      expect(opened()).toEqual([LINK]);
+      expect(showError).toHaveBeenLastCalledWith('No se pudo marcar la notificación como leída');
+    });
+
+    it('goes there when already read, marking nothing', async () => {
+      await answer([quiz({ read: true })], 0);
+      row().click();
+
+      expect(opened()).toEqual([LINK]);
+      http.expectNone(`${LIST}/n1/read`);
+    });
+
+    it('is marked read when opened in another tab with the middle button', async () => {
+      await answer([quiz()], 1);
+      row().dispatchEvent(new MouseEvent('auxclick', { button: 1, bubbles: true }));
+
+      http.expectOne(`${LIST}/n1/read`).flush({ updated: 1 });
+    });
+
+    it('leaves the other buttons of the mouse alone', async () => {
+      await answer([quiz()], 1);
+      const press = new MouseEvent('auxclick', { button: 2, bubbles: true, cancelable: true });
+      row().dispatchEvent(press);
+
+      expect(press.defaultPrevented).toBe(false);
+      http.expectNone(`${LIST}/n1/read`);
+    });
+
+    it.each([
+      ['another type', { type: 'GRADE_PUBLISHED' }],
+      ['no link', { link: null }],
+      ['an address elsewhere', { link: 'https://example.com/quizzes' }],
+      ['a protocol-relative address', { link: '//example.com/quizzes' }],
+      ['a backslash address', { link: '/\\example.com' }],
+    ])('stays a button with %s', async (_, change) => {
+      await answer([quiz(change)], 1);
+      expect(row().tagName).toBe('BUTTON');
+
+      row().click();
+      http.expectOne(`${LIST}/n1/read`).flush({ updated: 1 });
+      expect(opened()).toEqual([]);
+    });
   });
 });

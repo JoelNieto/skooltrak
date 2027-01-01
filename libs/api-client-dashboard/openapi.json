@@ -11696,7 +11696,17 @@
     "/api/v1/me/quizzes": {
       "get": {
         "operationId": "StudentQuizzesController_findAll",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "soon",
+            "required": false,
+            "in": "query",
+            "description": "Only those open, in progress, or opening within 7 days (the home)",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",

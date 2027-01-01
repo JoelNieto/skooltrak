@@ -87,6 +87,20 @@ export interface FakeAnswer {
   gradedById?: string | null;
   comment?: string | null;
 }
+export interface FakeNotification {
+  id: string;
+  recipientId: string;
+  type: string;
+  title: string;
+  message: string;
+  params: Record<string, string>;
+  read: boolean;
+  relatedId?: string | null;
+  quizScheduleId: string;
+  organizationId: string;
+  studentId?: string | null;
+  link: string;
+}
 export interface FakeRevision {
   id: string;
   answerId: string;
@@ -250,6 +264,7 @@ export function quizStore() {
     columns: [] as FakeColumn[],
     scores: [] as FakeScore[],
     scoreRevisions: [] as Record<string, unknown>[],
+    notifications: [] as FakeNotification[],
     inactive: [] as string[],
   };
   /** Each change to a score moves its version. */
@@ -288,6 +303,13 @@ export function quizStore() {
     resultsPublishedBy: s.resultsPublishedById ? (users[s.resultsPublishedById] ?? null) : null,
     classGroup: { name: data.classGroups.find((g) => g.id === s.classGroupId)?.name },
   });
+  /** Their notifications go with them, as the database's key does. */
+  const dropSchedules = (dropped: (s: FakeSchedule) => boolean) => {
+    const gone = data.schedules.filter(dropped);
+    const ids = gone.map(scheduleId);
+    data.schedules = data.schedules.filter((s) => !gone.includes(s));
+    data.notifications = data.notifications.filter((n) => !ids.includes(n.quizScheduleId));
+  };
   const userOf = (id: string | null | undefined) => (id ? (users[id] ?? null) : null);
   const answerRow = (answer: FakeAnswer) => ({
     ...answer,
@@ -709,7 +731,7 @@ export function quizStore() {
         wrote('quiz.delete');
         removeQuestions(data.questions.filter((q) => q.quizId === where.id).map((q) => q.id));
         data.quizzes = data.quizzes.filter((q) => q.id !== where.id);
-        data.schedules = data.schedules.filter((s) => s.quizId !== where.id);
+        dropSchedules((s) => s.quizId === where.id);
         // SetNull.
         for (const column of data.columns.filter((c) => c.quizId === where.id)) column.quizId = null;
       },
@@ -734,10 +756,21 @@ export function quizStore() {
         const found = data.schedules.find((s) => matches(s, where.quizId_classGroupId));
         if (found) Object.assign(found, update);
         else data.schedules.push({ ...create });
+        return { id: scheduleId(found ?? create) };
       },
       deleteMany: async ({ where }: any) => {
         wrote('quizSchedule.deleteMany');
-        data.schedules = data.schedules.filter((s) => !matches(s, where));
+        dropSchedules((s) => matches(s, where));
+      },
+    },
+    notification: {
+      createMany: async ({ data: input }: any) => {
+        wrote('notification.createMany');
+        for (const row of input) data.notifications.push({ id: `n${++next}`, read: false, ...copy(row) });
+      },
+      deleteMany: async ({ where }: any) => {
+        wrote('notification.deleteMany');
+        data.notifications = data.notifications.filter((n) => !matches(n, where));
       },
     },
     quizQuestion: {

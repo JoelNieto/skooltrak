@@ -264,6 +264,7 @@ import type {
   StudentQuizAnswerSaved,
   StudentQuizDetail,
   StudentQuizList,
+  StudentQuizzesControllerFindAllParams,
   StudentsControllerActivityParams,
   StudentsControllerFindAllParams,
   StudentsControllerFindManyStudentsCountParams,
@@ -11588,34 +11589,36 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
 /**
  * @summary My quizzes: open, upcoming and past (FR-ACA-004.8)
  */
- studentQuizzesControllerFindAll<TData = StudentQuizList>( options?: HttpClientBodyOptions): Observable<TData>;
- studentQuizzesControllerFindAll<TData = StudentQuizList>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- studentQuizzesControllerFindAll<TData = StudentQuizList>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+ studentQuizzesControllerFindAll<TData = StudentQuizList>(params?: StudentQuizzesControllerFindAllParams, options?: HttpClientBodyOptions): Observable<TData>;
+ studentQuizzesControllerFindAll<TData = StudentQuizList>(params?: StudentQuizzesControllerFindAllParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ studentQuizzesControllerFindAll<TData = StudentQuizList>(params?: StudentQuizzesControllerFindAllParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   studentQuizzesControllerFindAll<TData = StudentQuizList>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    params?: StudentQuizzesControllerFindAllParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
     if (options?.observe === 'events') {
       return this.http.get<TData>(
       `/api/v1/me/quizzes`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
+        params: filteredParams,}
     );
     }
 
     if (options?.observe === 'response') {
       return this.http.get<TData>(
       `/api/v1/me/quizzes`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
+        params: filteredParams,}
     );
     }
 
     return this.http.get<TData>(
       `/api/v1/me/quizzes`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
-      }
+        params: filteredParams,}
     );
   }
 

@@ -14,6 +14,7 @@ import {
 import { enrolledIn } from '../courses/course-roster';
 import { isAdminUser } from '../grades/admin-role';
 import { CLOCK, Clock, systemClock } from '../home/home-time';
+import { notifyQuizResults, QUIZ_NOTIFICATION, removeQuizNotifications } from '../notifications/quiz-notifications';
 import { staffCourseScope } from '../org-scope';
 import { PrismaService } from '../prisma.service';
 import { QuizAttemptDetail, QuizResults, QuizResultsStudent } from './entities/quiz-results.entity';
@@ -26,8 +27,10 @@ export const IN_ORDER = [{ position: 'asc' as const }, { id: 'asc' as const }];
 
 const QUIZ = {
   id: true,
+  title: true,
   organizationId: true,
   courseId: true,
+  course: { select: { name: true } },
   questions: { orderBy: IN_ORDER, select: { id: true, type: true, question: true, points: true } },
   schedules: {
     select: {
@@ -356,6 +359,7 @@ export class QuizResultsService {
         where: { id: scheduleId },
         data: { resultsPublishedAt: now, resultsPublishedById: user?.userId },
       });
+      await notifyQuizResults(tx, quiz, scheduleId);
     });
     return this.results(user, id, classGroupId);
   }
@@ -370,6 +374,7 @@ export class QuizResultsService {
         where: { id: schedule.id },
         data: { resultsPublishedAt: null, resultsPublishedById: null },
       });
+      await removeQuizNotifications(tx, QUIZ_NOTIFICATION.RESULTS, [schedule.id]);
     });
     return this.results(user, id, classGroupId);
   }

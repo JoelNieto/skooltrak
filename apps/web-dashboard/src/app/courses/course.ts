@@ -52,6 +52,7 @@ import {
 } from './course-channels';
 import Channel from '../communication/channel';
 import { CourseWork, WORK_TYPES } from './course-work';
+import { CourseQuizzes } from '../quizzes/course-quizzes';
 import { CommunicationApi } from '../communication/communication-api';
 import type { ChannelSummary } from '@/shared';
 
@@ -106,6 +107,7 @@ type CourseVm = {
     CourseAttendance,
     CourseFiles,
     CourseGradeBuckets,
+    CourseQuizzes,
     GradebookGrid,
     CourseGradesSummaryView,
     CourseParticipantsList,
@@ -237,12 +239,13 @@ type CourseVm = {
               </div>
             </div>
             <!-- FR-ACA-001.11: the section tabs close the header, as in the design. -->
+            <!-- Below sm a label wraps under its icon, which needs more than the tab's fixed height. -->
             <div
               uiTabList
               variant="line"
               [(selectedTab)]="tab"
               aria-label="Secciones del curso"
-              class="border-t border-line px-4 md:px-6"
+              class="border-t border-line px-4 max-sm:[&_button]:h-auto max-sm:[&_button]:min-h-16 max-sm:[&_button]:content-center max-sm:[&_button]:py-2 md:px-6"
             >
               @if (family()) {
                 <!-- FR-ACA-001.11: Resumen · Asignaciones · Calificaciones · Participantes · Recursos -->
@@ -252,10 +255,12 @@ type CourseVm = {
                 </button>
                 <button uiTab value="work">
                   <ui-icon name="clipboard-list" class="text-xl" />
-                  Asignaciones
-                  @if (work.value()?.pending) {
-                    <span uiBadge size="sm" tone="warning">{{ work.value()?.pending }} pendientes</span>
-                  }
+                  <span class="inline-flex items-center gap-1.5">
+                    Asignaciones
+                    @if (work.value()?.pending) {
+                      <span uiBadge size="sm" tone="warning">{{ work.value()?.pending }} pendientes</span>
+                    }
+                  </span>
                 </button>
                 <button uiTab value="grades">
                   <ui-icon name="star" class="text-xl" />
@@ -265,18 +270,22 @@ type CourseVm = {
                   <!-- FR-ACA-001.21 -->
                   <button uiTab value="channels">
                     <ui-icon name="message-circle" class="text-xl" />
-                    Canales
-                    @if (channelsUnread()) {
-                      <span uiBadge tone="new" size="sm">{{ newCount(channelsUnread()) }}</span>
-                    }
+                    <span class="inline-flex items-center gap-1.5">
+                      Canales
+                      @if (channelsUnread()) {
+                        <span uiBadge tone="new" size="sm">{{ newCount(channelsUnread()) }}</span>
+                      }
+                    </span>
                   </button>
                 }
                 <button uiTab value="participants">
                   <ui-icon name="users" class="text-xl" />
-                  Participantes
-                  @if (participants.value()?.count) {
-                    <span class="text-xs text-ink-muted">· {{ participants.value()?.count }}</span>
-                  }
+                  <span class="inline-flex items-center gap-1.5">
+                    Participantes
+                    @if (participants.value()?.count) {
+                      <span class="text-xs text-ink-muted">· {{ participants.value()?.count }}</span>
+                    }
+                  </span>
                 </button>
                 <button uiTab value="files">
                   <ui-icon name="folder-heart" class="text-xl" />
@@ -305,24 +314,34 @@ type CourseVm = {
                   <!-- FR-ACA-001.27: managers post, see receipts and answer here. -->
                   <button uiTab value="channels">
                     <ui-icon name="message-circle" class="text-xl" />
-                    Canales
-                    @if (channelsToAnswer()) {
-                      <!-- FR-ACA-001.28 -->
-                      <span uiBadge tone="new" size="sm">{{ channelsToAnswer() }} por responder</span>
-                    }
+                    <span class="inline-flex items-center gap-1.5">
+                      Canales
+                      @if (channelsToAnswer()) {
+                        <!-- FR-ACA-001.28 -->
+                        <span uiBadge tone="new" size="sm">{{ channelsToAnswer() }} por responder</span>
+                      }
+                    </span>
                   </button>
                 }
                 <button uiTab value="participants">
                   <ui-icon name="users" class="text-xl" />
-                  Participantes
-                  @if (participants.value()?.count) {
-                    <span class="text-xs text-ink-muted">· {{ participants.value()?.count }}</span>
-                  }
+                  <span class="inline-flex items-center gap-1.5">
+                    Participantes
+                    @if (participants.value()?.count) {
+                      <span class="text-xs text-ink-muted">· {{ participants.value()?.count }}</span>
+                    }
+                  </span>
                 </button>
                 <button uiTab value="files">
                   <ui-icon name="folder-heart" class="text-xl" />
                   Archivos
                 </button>
+                @if (quizzes()) {
+                  <button uiTab value="quizzes">
+                    <ui-icon name="list-checks" class="text-xl" />
+                    Quizzes
+                  </button>
+                }
                 @if (auth.isTeacher() || auth.isAdmin()) {
                   <button uiTab value="weights">
                     <ui-icon name="scale" class="text-xl" />
@@ -528,6 +547,12 @@ type CourseVm = {
           <div uiTabPanel uiCard value="files" class="p-6">
             <ng-template uiTabContent><app-course-files [courseId]="id()" [readOnly]="homeroom()" /></ng-template>
           </div>
+          @if (quizzes()) {
+            <!-- No card: the table is one. -->
+            <div uiTabPanel value="quizzes">
+              <ng-template uiTabContent><app-course-quizzes [courseId]="id()" /></ng-template>
+            </div>
+          }
           @if (staff()) {
             <div uiTabPanel uiCard value="weights" class="p-6">
               <ng-template uiTabContent><app-course-grade-buckets [courseId]="id()" /></ng-template>
@@ -544,7 +569,7 @@ export default class Course {
   public id = input.required<string>();
   /** FR-ACA-001.26: `?canal=<id>`, the channel open in the Canales tab. */
   readonly canal = input<string>();
-  /** `?section=weights`: a link to where the course's grade categories are. */
+  /** `?section=weights` or `quizzes`: a link to one of the staff's tabs. */
   readonly section = input<string>();
   public auth = inject(Auth);
   private modal = inject(Modal);
@@ -577,16 +602,19 @@ export default class Course {
     if (viewer?.kind === 'HOMEROOM') return this.homeroomStudentId();
     return viewer?.kind === 'PARENT' ? (viewer.student?.id ?? null) : null;
   });
+  /** FR-ACA-004.20: the course's quizzes, for who manages them. */
+  protected readonly quizzes = computed(() => this.staff() && this.auth.hasPermission('MANAGE_QUIZZES'));
+  /** The tab the address asks for, when the viewer has it. */
+  readonly #linked = computed(() => {
+    const section = this.section();
+    if (section === 'weights') return this.family() ? null : section;
+    return section === 'quizzes' && this.quizzes() ? section : null;
+  });
   /** Selected section; the tab list and panels follow it. Families start on Resumen. */
-  readonly tab = linkedSignal<{ family: boolean; canal: boolean; weights: boolean }, string>({
-    source: () => ({
-      family: this.family(),
-      canal: !!this.canal() && this.showChannels(),
-      weights: this.section() === 'weights' && !this.family(),
-    }),
+  readonly tab = linkedSignal<{ family: boolean; canal: boolean; linked: string | null }, string>({
+    source: () => ({ family: this.family(), canal: !!this.canal() && this.showChannels(), linked: this.#linked() }),
     // FR-ACA-001.26, .27: a `?canal=` link opens on the Canales tab.
-    computation: ({ family, canal, weights }) =>
-      canal ? 'channels' : weights ? 'weights' : family ? 'overview' : 'grades',
+    computation: ({ family, canal, linked }) => (canal ? 'channels' : (linked ?? (family ? 'overview' : 'grades'))),
   });
 
   protected readonly forbidden = computed(() => {

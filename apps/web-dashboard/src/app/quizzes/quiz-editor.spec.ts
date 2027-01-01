@@ -1193,4 +1193,53 @@ describe('Quiz editor @FR-ACA-004.2 @FR-ACA-004.3', () => {
       document.documentElement.lang = 'es';
     });
   });
+
+  describe('asked for from a course, `?course=` @FR-ACA-004.20', () => {
+    const COURSE = '/api/v1/courses/c2';
+    const asked = (change: object = {}) => ({
+      id: 'c2',
+      name: 'Mate 7',
+      schoolId: 's1',
+      viewer: { kind: 'STAFF' },
+      ...change,
+    });
+    const chosen = () => q<HTMLInputElement>('[data-field="course"] input').value;
+    const openFor = async (answer: object, status = 200) => {
+      await open('/quizzes/new?course=c2', twoCourses);
+      http.expectOne(COURSE).flush(answer, { status, statusText: 'x' });
+      await settle();
+    };
+
+    it('starts with that course chosen, which is not a change of the teacher’s', async () => {
+      await openFor(asked());
+
+      expect(chosen()).toBe('Mate 7 · 8°');
+      expect(q('[data-testid="quiz-save-state"]').textContent?.trim()).toBe('');
+      await TestBed.inject(Router).navigateByUrl('/quizzes');
+      expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it('saves the quiz in it, and the address drops the question', async () => {
+      await openFor(asked());
+      await type(title(), 'Fracciones');
+      await save();
+
+      const post = sent('POST');
+      expect((post.request.body as Body).courseId).toBe('c2');
+      post.flush(answerTo(post.request.body as Body));
+      await settle();
+      expect(TestBed.inject(Router).url).toBe('/quizzes/q1');
+    });
+
+    it.each([
+      ['an unknown course', { message: 'no' }, 403],
+      ['one the person only looks at', asked({ viewer: { kind: 'HOMEROOM' } }), 200],
+      ['one of another school', asked({ schoolId: 's2' }), 200],
+    ])('ignores %s', async (_, answer, status) => {
+      await openFor(answer, status);
+
+      expect(chosen()).toBe('');
+      expect(q('[data-testid="quiz-save-state"]').textContent?.trim()).toBe('');
+    });
+  });
 });

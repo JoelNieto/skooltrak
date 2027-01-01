@@ -4,12 +4,12 @@
 |---|---|
 | **FRD** | [ACA-004](../frd/ACA-004-quizzes.md) |
 | **Implements** | FR-ACA-004.18, .19; BR-ACA-004.15, .16, .17, .18, .19 |
-| **Status** | In progress |
+| **Status** | In review |
 | **Branch** | `claude/admiring-johnson-a4bscg` |
 | **Estimate** | 3 days |
 
 ## User-visible outcome
-"As a teacher I mark a quiz as counting for the grade. When a group's results are out, I send the scores to the gradebook and they arrive as grades in a draft column. If a score changes later, I see which cells would change and send them again."
+"As a teacher I mark a quiz as counting toward the grade. When a group's results are out, I send the scores to the gradebook and they arrive as grades in a draft column. If a score changes later, I see which cells would change and send them again."
 
 ## Acceptance criteria
 ```gherkin
@@ -49,7 +49,7 @@ Then they get "Quiz no encontrado" or are refused
 ```
 
 ## Decisions
-- **Where it is marked:** *Programación*, in a card of its own that saves by itself, at any time, also after the quiz closed. Counting for the grade needs a category of the course and a period. The period proposed is the one that contains the latest closing date, in the school's timezone; with none, the teacher chooses.
+- **Where it is marked:** *Programación*, in a card of its own that saves by itself, at any time, also after the quiz closed. Counting toward the grade needs a category of the course and a period. The period proposed is the one that contains the latest closing date, in the school's timezone; with none, the teacher chooses.
 - **Who:** whoever manages the quiz and also has the permission for grades. Without it, the card and the sending don't show.
 - **Where it is sent:** *Resultados*, one action for the whole quiz: *Enviar al libro de calificaciones*. It takes every group whose results are out and says which ones are still missing.
 - **"Published"** for a quiz with no written questions means that the group has closed (BR .13).
@@ -61,7 +61,7 @@ Then they get "Quiz no encontrado" or are refused
 - **No longer in the course:** a student who left it gets no grade; the list says how many.
 - **Deleting the column** in the gradebook keeps the quiz; sending again makes a new one. **Deleting a quiz** (only without attempts) keeps the column.
 - **Results taken back** by an administrator leave the cells already sent; that group isn't sent again until it is published.
-- **Copying a quiz,** or changing its course, starts without counting for the grade.
+- **Copying a quiz,** or changing its course, starts without counting toward the grade.
 - **Notifications** stay as they are: publishing the column tells the families, as today.
 
 ## Data
@@ -70,20 +70,20 @@ Then they get "Quiz no encontrado" or are refused
 - Nothing is removed.
 
 ## Layers touched
-- [ ] Prisma migration, with its tests on a real PostgreSQL
-- [ ] `libs/shared`: from points to a grade
-- [ ] Nest: `GET`, `PATCH` (the settings) and `POST` (send) `/api/v1/quizzes/:id/gradebook`; the column in the gradebook tells its quiz
-- [ ] OpenAPI → `bun run openapi`
-- [ ] Angular: the settings, sending and sending again, links between the quiz and its column in the gradebook
-- [ ] Tests: Nest unit and http, races on PostgreSQL, web unit, Playwright tagged `@FR-ACA-004.18` and `.19`, in Spanish and English, at 390 px and desktop
+- [x] Prisma migration, with its tests on a real PostgreSQL
+- [x] `libs/shared`: from points to a grade
+- [x] Nest: `GET`, `PATCH` (the settings) and `POST` (send) `/api/v1/quizzes/:id/gradebook`; the column in the gradebook tells its quiz
+- [x] OpenAPI → `bun run openapi`
+- [x] Angular: the settings, sending and sending again, links between the quiz and its column in the gradebook
+- [x] Tests: Nest unit and http, races on PostgreSQL, web unit, Playwright tagged `@FR-ACA-004.18` and `.19`, in Spanish and English, at 390 px and desktop
 
 ## Out of scope for this slice
 - The homes and notifications (S08), another chance (S09).
 - Changing how the gradebook publishes or tells the families.
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Wrong role or another school refused (test)
-- [ ] Every screen looked at in both languages, at 390 px and desktop width
-- [ ] ASM-001 §9 no longer lists quizzes as out of scope
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Wrong role or another school refused (test)
+- [x] Every screen looked at in both languages, at 390 px and desktop width
+- [x] ASM-001 §9 no longer lists quizzes as out of scope
+- [x] FRD slice table + `capabilities.md` updated

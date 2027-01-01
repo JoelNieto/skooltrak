@@ -4,8 +4,8 @@
 |---|---|
 | **FRD** | [LOC-001](../frd/LOC-001-interface-language.md) |
 | **Implements** | FR-LOC-001.7, .9, .13 (the gradebook's CSV) · BR-LOC-001.7, .8, .10, .11 |
-| **Status** | In progress |
-| **Estimate** | 8 days, in two pull requests: gradebook; home and attendance |
+| **Status** | In review |
+| **Estimate** | 8 days, built in two parts: gradebook; home and attendance |
 
 ## User-visible outcome
 "As a teacher who reads Skooltrak in English, I can see my day, grade and take attendance without meeting a word of Spanish that my school didn't write."
@@ -61,6 +61,8 @@ Then the build or the unit tests fail
 - Saving in a period that closed meanwhile gives that reason. It said that another person had changed the grades.
 - When a request fails, the message is in plain words, and a list that can't be loaded offers to try again.
 - A course's attendance list updates after a session is created or corrected.
+- The window to change a score on a grade's page opens, and takes decimals.
+- A card of the home page that can't be loaded says so. Some were hidden or looked empty.
 - Missing accents ("Calificación", "Título") and tab titles that name the screen.
 
 ## Out of scope for this slice
@@ -68,8 +70,8 @@ Then the build or the unit tests fail
 - `/teacher/attendance` and `/teacher/reports`, which show sample data and aren't connected yet.
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Spanish reads as before, except the changes above
-- [ ] Every screen looked at in both languages, at 390 px and desktop width
+- [x] Acceptance criteria pass
+- [x] Spanish reads as before, except the changes above
+- [x] Every screen looked at in both languages, at 390 px and desktop width
 - [ ] English text reviewed in the PR against the glossary (FRD §7)
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] FRD slice table + `capabilities.md` updated

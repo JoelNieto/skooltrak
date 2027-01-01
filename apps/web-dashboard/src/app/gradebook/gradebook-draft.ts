@@ -21,6 +21,8 @@ export const isValidReason = (reason: string | null | undefined) => {
   return length >= 3 && length <= 300;
 };
 export const COMMENT_MAX = 500;
+/** BR-ASM-001.8: a save refused for lack of a reason, by a column the screen still had as a draft. */
+export const PUBLISHED_WHILE_TYPING = 'Se publicó una calificación mientras escribías. Guarda de nuevo e indica el motivo del cambio.';
 export type Edits = Record<string, CellEdit>;
 
 export const cellKey = (gradeId: string, studentId: string) => `${gradeId}|${studentId}`;

@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Ready (2026-12-30) |
+| **Status** | Shipped (S01–S09 on `main`, 2027-01-01) |
 | **Context** | ACA — Academics (see [capabilities](../capabilities.md#aca-academics)); scores can go to the ASM gradebook |
 | **Owner** | — |
-| **Last updated** | 2026-12-30 |
+| **Last updated** | 2027-01-01 |
 | **Related** | [ASM-001](ASM-001-teacher-gradebook.md) (columns, publishing, revisions) · [ASM-002](ASM-002-period-and-year-closure.md) (closed periods) · [HOM-001](HOM-001-persona-home-dashboards.md) FR .8, .15 and Q12 (quizzes on the homes, waiting for scheduling) · [MOB-007](MOB-007-student-mobile-experience.md) BR .7 (the app opens the web) · [ACA-003](ACA-003-assignment-keys-and-mentions.md) Q5 (keys for quizzes, deferred) · [LOC-001](LOC-001-interface-language.md) S16 (teacher screens in English: the quiz form leaves that slice, because this FRD replaces it) · code replaced: `apps/web-dashboard/src/app/quizzes/`, `apps/dashboard-backend/src/app/quizzes/` |
 
 ## 1. Problem & outcome
@@ -188,4 +188,4 @@ Every slice ships its texts in Spanish and English and its tests tagged `@FR-ACA
 | [ACA-004-S06](../slices/ACA-004-S06-grade-answers.md) | Teacher: grade written answers, change a score, correct the answer key | .14 .16 | Done (#299) |
 | [ACA-004-S07](../slices/ACA-004-S07-gradebook.md) | Scores to the gradebook, and sending again | .18 .19 | Done (#300) |
 | [ACA-004-S08](../slices/ACA-004-S08-homes-notifications.md) | Homes, *Pendientes*, course tab and notifications | .20 .21 | Done (#301) |
-| [ACA-004-S09](../slices/ACA-004-S09-another-chance.md) | Another chance or more time for one student | .22 | In review |
+| [ACA-004-S09](../slices/ACA-004-S09-another-chance.md) | Another chance or more time for one student | .22 | Done (#302) |

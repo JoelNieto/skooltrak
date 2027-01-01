@@ -271,7 +271,7 @@ describe('ASM-001-S01 — grade endpoints are scoped (BR-ASM-001.13)', () => {
     it('grades their own course', async () => {
       const { studentGradesCtrl, studentGradesService, gradesCtrl, gradesService } = build();
       await studentGradesCtrl.update(TEACHER as never, { id: 'SG1', score: 4 } as never);
-      expect(studentGradesService.update).toHaveBeenCalledWith('SG1', { id: 'SG1', score: 4 }, true, 'u-teacher');
+      expect(studentGradesService.update).toHaveBeenCalledWith('SG1', { id: 'SG1', score: 4 }, TEACHER.user);
       await gradesCtrl.update(TEACHER as never, { id: 'GR2', published: true } as never);
       expect(gradesService.update).toHaveBeenCalled();
     });
@@ -465,7 +465,7 @@ describe('ASM-002-S01 — every teacher write path is locked in a period in revi
     expect(gradesService.update).toHaveBeenCalled();
     expect(gradesService.remove).toHaveBeenCalled();
     expect(studentGradesService.update).toHaveBeenCalled();
-    expect(studentGradesService.remove).toHaveBeenCalled();
+    expect(studentGradesService.remove).toHaveBeenCalledWith('SG-rev', ADMIN.user);
   });
 
   it("answers 403, not 409, to another organization's admin and to another teacher @BR-ASM-002.13", async () => {

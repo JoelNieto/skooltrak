@@ -47,6 +47,7 @@ import {
   CellEdit,
   Edits,
   matchesStudent,
+  PUBLISHED_WHILE_TYPING,
   readBackup,
   savedText,
   viewKey,
@@ -817,7 +818,7 @@ export default class GradebookGrid {
       this.history.reload();
       return true;
     } catch (error) {
-      this.handleSaveError(error, draft.key);
+      this.handleSaveError(error, draft.key, book);
       return false;
     }
   }
@@ -869,7 +870,7 @@ export default class GradebookGrid {
     if (view && view.changed + view.invalid > 0) event.preventDefault();
   }
 
-  private handleSaveError(error: unknown, key: string): void {
+  private handleSaveError(error: unknown, key: string, sent: Gradebook): void {
     const body = error instanceof HttpErrorResponse ? (error.error as SaveRefusal | null) : null;
     if (error instanceof HttpErrorResponse && error.status === 409) {
       // BR .7: keep the teacher's values, take the new `updatedAt` so a deliberate re-save goes through,
@@ -890,6 +891,14 @@ export default class GradebookGrid {
       return;
     }
     if (error instanceof HttpErrorResponse && error.status === 400 && body?.message) {
+      // Only the missing reason repeats the refusal's text on its cells, in whatever language it comes.
+      const drafts = new Set(sent.buckets.flatMap((b) => b.columns).filter((c) => !c.published).map((c) => c.id));
+      if (body.cells?.some((c) => c.reason === body.message && drafts.has(c.gradeId))) {
+        // The edits stay; with the book read again, the next save asks for the reason.
+        this.saveState.set({ kind: 'error', message: PUBLISHED_WHILE_TYPING });
+        this.gradebook.reload();
+        return;
+      }
       const reasons = (body.cells ?? []).map((c) => c.reason).filter(Boolean);
       this.saveState.set({ kind: 'error', message: reasons.length ? `${body.message}: ${[...new Set(reasons)].join(', ')}.` : `${body.message}.` });
       return;

@@ -231,4 +231,8 @@ export const WORK_ERRORS = {
     es: 'No puedes ver la asistencia de este estudiante',
     en: 'You can’t view this student’s attendance',
   },
+  publishedScoreNotDeletable: {
+    es: 'Esta nota está publicada: no se puede eliminar. Cámbiala e indica el motivo',
+    en: 'This score is published, so it can’t be deleted. Change it and give a reason',
+  },
 } satisfies ErrorNamespace;

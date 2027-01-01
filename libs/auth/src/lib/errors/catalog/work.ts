@@ -4,6 +4,22 @@ import type { ErrorNamespace } from './types';
 export const WORK_ERRORS = {
   assignmentsDenied: { es: 'No tienes acceso a estas asignaciones', en: 'You don’t have access to these assignments' },
   assignmentNotFound: { es: 'Asignación no encontrada', en: 'Assignment not found' },
+  assignmentWriteDenied: {
+    es: 'Solo puedes gestionar las asignaciones de tus propios cursos',
+    en: 'You can only manage the assignments of your own courses',
+  },
+  assignmentMoveDenied: {
+    es: 'No se puede mover una asignación a otro curso o escuela',
+    en: 'An assignment can’t be moved to another course or school',
+  },
+  assignmentGroupMismatch: {
+    es: 'El grupo no pertenece a la escuela del curso',
+    en: 'The group isn’t part of the course’s school',
+  },
+  assignmentTeacherMismatch: {
+    es: 'El docente no pertenece a la organización del curso',
+    en: 'The teacher isn’t part of the course’s organization',
+  },
   handInStudentsOnly: {
     es: 'Solo los estudiantes pueden entregar asignaciones',
     en: 'Only students can hand in assignments',

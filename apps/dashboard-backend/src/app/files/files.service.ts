@@ -667,7 +667,7 @@ export class FilesService {
           select: { id: true },
         });
         if (!user) {
-          throw new ForbiddenException('User target not found in organization.');
+          throw new ForbiddenException(apiError('files.shareUserNotFound'));
         }
         return;
       }
@@ -677,7 +677,7 @@ export class FilesService {
           select: { id: true },
         });
         if (!school) {
-          throw new ForbiddenException('School target not found in organization.');
+          throw new ForbiddenException(apiError('files.shareSchoolNotFound'));
         }
         return;
       }
@@ -687,7 +687,7 @@ export class FilesService {
           select: { id: true },
         });
         if (!classGroup) {
-          throw new ForbiddenException('Class group target not found in organization.');
+          throw new ForbiddenException(apiError('files.shareGroupNotFound'));
         }
         return;
       }

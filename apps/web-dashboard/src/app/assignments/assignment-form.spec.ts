@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Toast } from '#/ui';
+import { provideI18n } from '../core/i18n/i18n';
 import Store from '../core/store';
 import AssignmentForm from './assignment-form';
 
@@ -12,6 +13,7 @@ async function setup() {
   TestBed.configureTestingModule({
     imports: [AssignmentForm],
     providers: [
+      provideI18n(),
       provideHttpClient(),
       provideHttpClientTesting(),
       { provide: Toast, useValue: { showError: vi.fn(), showSuccess: vi.fn() } },

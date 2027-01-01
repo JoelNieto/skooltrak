@@ -494,6 +494,10 @@ export const data = {
     /** LOC-001-S16: on the course page, a file shared with the course and a course channel with no posts. */
     file: 'Guía Verde.pdf',
     channel: 'Avisos Verdes',
+    /** LOC-001-S16: Nora's hand-in of `assignment`, a file the admin shared with the teacher, and a closed quiz she answered. */
+    submissionFile: 'Bitácora de Nora.pdf',
+    sharedFile: 'Reglamento Verde.pdf',
+    quiz: { title: 'Quiz Verde', question: '¿Qué hoja es compuesta?', options: ['La del rosal', 'La del mango'] },
     /** Scores in the published and the draft column; `EX` is excused. Scale 1 to 5, pass mark 3. */
     students: [
       { firstName: 'Nora', lastName: 'Verde', documentId: '8-100-001', scores: [4.8, 4.5] },

@@ -18,7 +18,9 @@ import { Router, RouterLink } from '@angular/router';
 import type { QuizDetail, QuizGradebook, QuizGradebookCell, SendQuizGradesInput } from '@/api-client-dashboard';
 import { QUIZ_LIMITS } from '@/shared';
 import { firstValueFrom } from 'rxjs';
-import { apiErrorMessage, ShownError, shownError } from '../core/api-error-message';
+import { ShownError, shownError } from '../core/api-error-message';
+import { loadErrorText } from '../core/load-error-text';
+import { refusalText } from '../gradebook/refusal-text';
 import { oneDecimal } from '../core/formatting';
 import { I18n } from '../core/i18n/i18n';
 import { QUIZZES_TEXTS } from './i18n/quizzes.texts';
@@ -231,7 +233,11 @@ export default class QuizGradebookPage {
   #reading = 0;
   #destroyed = false;
 
-  protected readonly loadError = computed(() => apiErrorMessage(this.failure(), this.t('gradebook.loadFailed')));
+  protected readonly loadError = loadErrorText(
+    () => this.failure(),
+    this.#i18n.language,
+    () => this.t('gradebook.loadFailed'),
+  );
   protected readonly sendError = computed(() => {
     const failure = this.#sendFailure();
     return failure ? shownError(failure, this.#i18n, this.t) : '';
@@ -411,7 +417,7 @@ export default class QuizGradebookPage {
     if (!changed) {
       this.#sendFailure.set({
         key: 'gradebook.sendFailed',
-        apiText: error.error?.message,
+        apiText: refusalText(error, ''),
         language: this.#i18n.language(),
       });
       if (error.status !== 400 && error.status !== 409) return;

@@ -29,6 +29,9 @@ import { Component, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { fileSize } from '../core/formatting';
+import { I18n } from '../core/i18n/i18n';
+import { refusalText } from '../gradebook/refusal-text';
+import { ASSIGNMENTS_TEXTS } from './i18n/assignments.texts';
 
 type SubmissionFilter = '' | 'submitted' | 'pending' | 'unreviewed';
 
@@ -62,19 +65,19 @@ type SubmissionFilter = '' | 'submitted' | 'pending' | 'unreviewed';
         <div class="flex items-center justify-between mb-4">
           <div class="stats shadow">
             <div class="stat py-2 px-4">
-              <div class="stat-title text-xs">Entregados</div>
+              <div class="stat-title text-xs">{{ t('review.submitted') }}</div>
               <div class="stat-value text-lg text-success">
                 {{ getSubmittedCount(students) }}
               </div>
             </div>
             <div class="stat py-2 px-4">
-              <div class="stat-title text-xs">Pendientes</div>
+              <div class="stat-title text-xs">{{ t('review.pending') }}</div>
               <div class="stat-value text-lg text-warning">
                 {{ getPendingCount(students) }}
               </div>
             </div>
             <div class="stat py-2 px-4">
-              <div class="stat-title text-xs">Total</div>
+              <div class="stat-title text-xs">{{ t('review.total') }}</div>
               <div class="stat-value text-lg">{{ students.length }}</div>
             </div>
           </div>
@@ -82,37 +85,37 @@ type SubmissionFilter = '' | 'submitted' | 'pending' | 'unreviewed';
       }
 
       <ui-table-panel>
-        <ui-table-toolbar label="Filtrar entregas">
-          <ui-table-search [query]="query" placeholder="Buscar estudiante" />
+        <ui-table-toolbar [label]="t('review.filter')">
+          <ui-table-search [query]="query" [placeholder]="t('review.search')" />
           <ui-filter-menu [activeCount]="query.activeFilters()" (clear)="query.clearFilters()">
-            <ui-field label="Estado">
+            <ui-field [label]="t('review.status')">
               <select uiSelect [(ngModel)]="query.filters.status">
-                <option value="">Todos</option>
-                <option value="submitted">Entregados</option>
-                <option value="pending">Pendientes</option>
-                <option value="unreviewed">Entregados sin revisar</option>
+                <option value="">{{ t('review.statuses.all') }}</option>
+                <option value="submitted">{{ t('review.statuses.submitted') }}</option>
+                <option value="pending">{{ t('review.statuses.pending') }}</option>
+                <option value="unreviewed">{{ t('review.statuses.unreviewed') }}</option>
               </select>
             </ui-field>
           </ui-filter-menu>
-          <ui-table-count [total]="view.total()" one="estudiante" other="estudiantes" />
+          <ui-table-count [total]="view.total()" [one]="t('review.one')" [other]="t('review.many')" />
           @if (query.activeFilters()) {
             <ng-container uiToolbarChips>
               <ui-filter-chip
-                [label]="'Estado: ' + statusLabel[query.filters.status()]"
+                [label]="t('review.statusChip', { name: t(statusKey()) })"
                 (remove)="query.filters.status.set('')"
               />
-              <button uiButton variant="ghost" size="sm" type="button" (click)="query.clear()">Limpiar filtros</button>
+              <button uiButton variant="ghost" size="sm" type="button" (click)="query.clear()">{{ t('review.clearFilters') }}</button>
             </ng-container>
           }
         </ui-table-toolbar>
         <table uiTable [(sort)]="query.sort" [attr.aria-busy]="studentsResource.isLoading()">
           <thead>
             <tr>
-              <th uiSortHeader="name">Estudiante</th>
-              <th uiSortHeader="status">Estado</th>
-              <th uiSortHeader="submittedAt">Fecha de entrega</th>
-              <th>Archivo</th>
-              <th><span class="sr-only">Acciones</span></th>
+              <th uiSortHeader="name">{{ t('review.student') }}</th>
+              <th uiSortHeader="status">{{ t('review.status') }}</th>
+              <th uiSortHeader="submittedAt">{{ t('review.submittedAt') }}</th>
+              <th>{{ t('review.file') }}</th>
+              <th><span class="sr-only">{{ t('review.actions') }}</span></th>
             </tr>
           </thead>
           @switch (studentsList.phase()) {
@@ -124,7 +127,7 @@ type SubmissionFilter = '' | 'submitted' | 'pending' | 'unreviewed';
                 <tr
                   uiTableError
                   [columns]="5"
-                  title="No se pudieron cargar las entregas"
+                  [title]="t('review.loadFailed')"
                   (retry)="studentsResource.reload()"
                 ></tr>
               </tbody>
@@ -143,13 +146,13 @@ type SubmissionFilter = '' | 'submitted' | 'pending' | 'unreviewed';
                     <td>
                       @if (submission) {
                         <div class="flex flex-wrap gap-x-4 gap-y-1">
-                          <span uiStatus tone="success">Entregado</span>
+                          <span uiStatus tone="success">{{ t('review.done') }}</span>
                           @if (submission.reviewedAt) {
-                            <span uiStatus tone="info">Revisada</span>
+                            <span uiStatus tone="info">{{ t('review.reviewed') }}</span>
                           }
                         </div>
                       } @else {
-                        <span uiStatus tone="warning">Pendiente</span>
+                        <span uiStatus tone="warning">{{ t('review.notDone') }}</span>
                       }
                     </td>
                     <td class="text-ink-muted text-sm">
@@ -191,7 +194,7 @@ type SubmissionFilter = '' | 'submitted' | 'pending' | 'unreviewed';
                             [disabled]="reviewingId() === submission.id"
                             (click)="toggleReviewed(submission)"
                           >
-                            {{ submission.reviewedAt ? 'Quitar revisión' : 'Marcar revisada' }}
+                            {{ submission.reviewedAt ? t('review.unmark') : t('review.mark') }}
                           </button>
                         }
                         @let fileId = submission?.file?.id;
@@ -206,7 +209,7 @@ type SubmissionFilter = '' | 'submitted' | 'pending' | 'unreviewed';
                           >
                             @if (!(downloadingFileId() === fileId)) {
                               <ui-icon name="download" />
-                              <span class="sr-only">Descargar {{ submission?.file?.name }}</span>
+                              <span class="sr-only">{{ t('review.download', { file: submission.file.name }) }}</span>
                             }
                           </button>
                         }
@@ -217,7 +220,7 @@ type SubmissionFilter = '' | 'submitted' | 'pending' | 'unreviewed';
                   @if (query.filtered()) {
                     <tr uiTableNoResults [columns]="5" (clear)="query.clear()"></tr>
                   } @else {
-                    <tr uiTableEmpty [columns]="5" icon="users" title="No hay estudiantes inscritos en este curso"></tr>
+                    <tr uiTableEmpty [columns]="5" icon="users" [title]="t('review.empty')"></tr>
                   }
                 }
               </tbody>
@@ -235,6 +238,7 @@ export default class AssignmentSubmissionsList {
 
   private http = inject(HttpClient);
   private toast = inject(Toast);
+  protected readonly t = inject(I18n).area(ASSIGNMENTS_TEXTS);
 
   downloadingFileId = signal<string | null>(null);
   reviewingId = signal<string | null>(null);
@@ -263,12 +267,9 @@ export default class AssignmentSubmissionsList {
     pageSize: 50,
     filters: { status: '' as SubmissionFilter },
   });
-  protected readonly statusLabel: Record<SubmissionFilter, string> = {
-    '': 'Todos',
-    submitted: 'Entregados',
-    pending: 'Pendientes',
-    unreviewed: 'Entregados sin revisar',
-  };
+  protected statusKey() {
+    return `review.statuses.${this.query.filters.status() || 'all'}` as const;
+  }
   protected readonly view = clientRows(this.studentsList.rows, this.query, {
     search: (s) => [s.firstName, s.fatherName, s.motherName ?? ''],
     sort: {
@@ -294,6 +295,7 @@ export default class AssignmentSubmissionsList {
 
   /** BR-HOM-001.17: the course's teacher marks a submission reviewed (feeds "Entregas por revisar"). */
   async toggleReviewed(submission: { id: string; reviewedAt?: string | null }) {
+    if (this.reviewingId() === submission.id) return;
     this.reviewingId.set(submission.id);
     try {
       await firstValueFrom(
@@ -301,8 +303,7 @@ export default class AssignmentSubmissionsList {
       );
       this.studentsResource.reload();
     } catch (error) {
-      const message = (error as { error?: { message?: string } })?.error?.message;
-      this.toast.showError(message || 'No se pudo actualizar la revisión.');
+      this.toast.showError(refusalText(error, this.t('review.reviewFailed')));
     } finally {
       this.reviewingId.set(null);
     }
@@ -327,8 +328,7 @@ export default class AssignmentSubmissionsList {
         window.open(url, '_blank');
       }
     } catch (error) {
-      console.error(error);
-      this.toast.showError('Error al descargar el archivo.');
+      this.toast.showError(refusalText(error, this.t('review.downloadFailed')));
     } finally {
       this.downloadingFileId.set(null);
     }

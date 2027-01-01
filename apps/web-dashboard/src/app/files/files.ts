@@ -35,7 +35,10 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { toFetchQueryRecord } from '../core/fetch-query-params';
 import { PaginatedResponse } from '../core/pagination-meta';
 import FileShareForm from './file-share-form';
+import { FILES_TEXTS } from './i18n/files.texts';
 import { fileSize } from '../core/formatting';
+import { I18n } from '../core/i18n/i18n';
+import { refusalText } from '../gradebook/refusal-text';
 
 type UserInfo = {
   id: string;
@@ -88,34 +91,34 @@ type FileItem = {
   ],
   template: `
     <lib-page-header
-      [breadcrumbs]="[{ label: 'Inicio', link: '/' }, { label: 'Archivos' }]"
-      title="Archivos"
-      subtitle="Archivos compartidos conmigo"
+      [breadcrumbs]="[{ label: t('home'), link: '/' }, { label: t('title') }]"
+      [title]="t('title')"
+      [subtitle]="t('subtitle')"
     />
 
     <div uiTabs class="mt-4 flex flex-col gap-4">
-      <div uiTabList [(selectedTab)]="tab" aria-label="Archivos">
-        <button uiTab value="compartidos-conmigo">Compartidos conmigo</button>
-        <button uiTab value="mis-archivos">Mis archivos</button>
+      <div uiTabList [(selectedTab)]="tab" [attr.aria-label]="t('title')">
+        <button uiTab value="compartidos-conmigo">{{ t('tabs.shared') }}</button>
+        <button uiTab value="mis-archivos">{{ t('tabs.owned') }}</button>
       </div>
       <div uiTabPanel value="compartidos-conmigo">
         <ng-template uiTabContent>
           <ui-table-panel>
-            <ui-table-toolbar label="Filtrar archivos compartidos conmigo">
-              <ui-table-search [query]="sharedQuery" placeholder="Buscar por nombre" />
-              <ui-table-count [total]="sharedTotal()" one="archivo" other="archivos" />
+            <ui-table-toolbar [label]="t('filterShared')">
+              <ui-table-search [query]="sharedQuery" [placeholder]="t('search')" />
+              <ui-table-count [total]="sharedTotal()" [one]="t('one')" [other]="t('many')" />
             </ui-table-toolbar>
             <table uiTable [(sort)]="sharedQuery.sort" [attr.aria-busy]="sharedFilesResource.isLoading()">
               <thead>
                 <tr>
-                  <th uiSortHeader="name">Nombre</th>
-                  <th>Propietario</th>
-                  <th>Curso</th>
-                  <th uiSortHeader="mimeType">Tipo</th>
-                  <th uiSortHeader="size" uiNum>Tamaño</th>
-                  <th>Acceso</th>
-                  <th uiSortHeader="updatedAt">Actualizado</th>
-                  <th class="w-12"><span class="sr-only">Acciones</span></th>
+                  <th uiSortHeader="name">{{ t('name') }}</th>
+                  <th>{{ t('owner') }}</th>
+                  <th>{{ t('course') }}</th>
+                  <th uiSortHeader="mimeType">{{ t('type') }}</th>
+                  <th uiSortHeader="size" uiNum>{{ t('size') }}</th>
+                  <th>{{ t('access') }}</th>
+                  <th uiSortHeader="updatedAt">{{ t('updated') }}</th>
+                  <th class="w-12"><span class="sr-only">{{ t('actions') }}</span></th>
                 </tr>
               </thead>
               @switch (sharedFilesList.phase()) {
@@ -148,7 +151,7 @@ type FileItem = {
                         <td>
                           @if (file.access) {
                             <span uiStatus [tone]="file.access === 'EDIT' ? 'success' : 'info'">
-                              {{ file.access === 'EDIT' ? 'Editar' : 'Ver' }}
+                              {{ t(file.access === 'EDIT' ? 'permission.EDIT' : 'permission.VIEW') }}
                             </span>
                           } @else {
                             <span class="text-ink-muted">-</span>
@@ -159,8 +162,8 @@ type FileItem = {
                         </td>
                         <td>
                           <ui-row-actions
-                            [actions]="sharedActions"
-                            [label]="'Acciones para ' + file.name"
+                            [actions]="sharedActions()"
+                            [label]="t('actionsFor', { name: file.name })"
                             (action)="onRowAction($event, file)"
                           />
                         </td>
@@ -173,8 +176,8 @@ type FileItem = {
                           uiTableEmpty
                           [columns]="8"
                           icon="folder-open"
-                          title="Aún no te han compartido archivos"
-                          description="Los archivos que otros compartan contigo aparecerán aquí."
+                          [title]="t('emptyShared')"
+                          [description]="t('emptySharedText')"
                         ></tr>
                       }
                     }
@@ -189,19 +192,19 @@ type FileItem = {
       <div uiTabPanel value="mis-archivos">
         <ng-template uiTabContent>
           <ui-table-panel>
-            <ui-table-toolbar label="Filtrar mis archivos">
-              <ui-table-search [query]="ownedQuery" placeholder="Buscar por nombre" />
-              <ui-table-count [total]="ownedTotal()" one="archivo" other="archivos" />
+            <ui-table-toolbar [label]="t('filterOwned')">
+              <ui-table-search [query]="ownedQuery" [placeholder]="t('search')" />
+              <ui-table-count [total]="ownedTotal()" [one]="t('one')" [other]="t('many')" />
             </ui-table-toolbar>
             <table uiTable [(sort)]="ownedQuery.sort" [attr.aria-busy]="ownedFilesResource.isLoading()">
               <thead>
                 <tr>
-                  <th uiSortHeader="name">Nombre</th>
-                  <th>Curso</th>
-                  <th uiSortHeader="mimeType">Tipo</th>
-                  <th uiSortHeader="size" uiNum>Tamaño</th>
-                  <th uiSortHeader="updatedAt">Actualizado</th>
-                  <th class="w-12"><span class="sr-only">Acciones</span></th>
+                  <th uiSortHeader="name">{{ t('name') }}</th>
+                  <th>{{ t('course') }}</th>
+                  <th uiSortHeader="mimeType">{{ t('type') }}</th>
+                  <th uiSortHeader="size" uiNum>{{ t('size') }}</th>
+                  <th uiSortHeader="updatedAt">{{ t('updated') }}</th>
+                  <th class="w-12"><span class="sr-only">{{ t('actions') }}</span></th>
                 </tr>
               </thead>
               @switch (ownedFilesList.phase()) {
@@ -226,8 +229,8 @@ type FileItem = {
                         </td>
                         <td>
                           <ui-row-actions
-                            [actions]="ownedActions"
-                            [label]="'Acciones para ' + file.name"
+                            [actions]="ownedActions()"
+                            [label]="t('actionsFor', { name: file.name })"
                             (action)="onRowAction($event, file)"
                           />
                         </td>
@@ -236,7 +239,7 @@ type FileItem = {
                       @if (ownedQuery.filtered()) {
                         <tr uiTableNoResults [columns]="6" (clear)="ownedQuery.clear()"></tr>
                       } @else {
-                        <tr uiTableEmpty [columns]="6" icon="folder" title="Aún no has subido archivos"></tr>
+                        <tr uiTableEmpty [columns]="6" icon="folder" [title]="t('emptyOwned')"></tr>
                       }
                     }
                   </tbody>
@@ -257,6 +260,7 @@ export default class FilesPage {
   #http = inject(HttpClient);
   #toast = inject(Toast);
   #modal = inject(Modal);
+  protected readonly t = inject(I18n).area(FILES_TEXTS);
   /** Each tab is its own list: its own search, sort and page. Newest first. */
   protected readonly sharedQuery = tableQuery({ sort: { active: 'updatedAt', direction: 'desc' } });
   protected readonly ownedQuery = tableQuery({ sort: { active: 'updatedAt', direction: 'desc' } });
@@ -278,14 +282,14 @@ export default class FilesPage {
   protected readonly ownedTotal = computed(() => this.ownedFilesList.rows()?.meta.total ?? 0);
 
   /** The actions in each row's menu (ui-row-actions). */
-  protected readonly sharedActions: UiRowAction[] = [
-    { id: 'open', label: 'Abrir', icon: 'external-link' },
-    { id: 'download', label: 'Descargar', icon: 'download' },
-  ];
-  protected readonly ownedActions: UiRowAction[] = [
-    ...this.sharedActions,
-    { id: 'share', label: 'Compartir', icon: 'share-2' },
-  ];
+  protected readonly sharedActions = computed<UiRowAction[]>(() => [
+    { id: 'open', label: this.t('open'), icon: 'external-link' },
+    { id: 'download', label: this.t('download'), icon: 'download' },
+  ]);
+  protected readonly ownedActions = computed<UiRowAction[]>(() => [
+    ...this.sharedActions(),
+    { id: 'share', label: this.t('share'), icon: 'share-2' },
+  ]);
 
   protected onRowAction(action: string, file: FileItem): void {
     switch (action) {
@@ -309,8 +313,8 @@ export default class FilesPage {
           window.open(url, '_blank');
         }
       },
-      error: () => {
-        this.#toast.showError('Error al abrir el archivo');
+      error: (error: unknown) => {
+        this.#toast.showError(refusalText(error, this.t('openFailed')));
       },
     });
   }
@@ -326,8 +330,8 @@ export default class FilesPage {
           link.click();
         }
       },
-      error: () => {
-        this.#toast.showError('Error al descargar el archivo');
+      error: (error: unknown) => {
+        this.#toast.showError(refusalText(error, this.t('downloadFailed')));
       },
     });
   }
@@ -356,7 +360,7 @@ export default class FilesPage {
 
     this.#modal
       .open(FileShareForm, {
-        title: 'Compartir archivo',
+        title: () => this.t('shareForm.title'),
         size: 'medium',
         data: { fileId: file.id, shareTargets },
       })

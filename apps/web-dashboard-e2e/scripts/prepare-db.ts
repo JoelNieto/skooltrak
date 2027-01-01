@@ -2004,7 +2004,7 @@ async function seedEnglishGradebook(
     });
     return user.id;
   };
-  await account(fx.admin);
+  const adminUserId = await account(fx.admin);
   const teacherUserId = await account(fx.teacher);
   const teacher = await prisma.teacher.create({
     data: {
@@ -2125,7 +2125,7 @@ async function seedEnglishGradebook(
       })),
     ),
   });
-  await prisma.assignment.create({
+  const handedIn = await prisma.assignment.create({
     data: {
       key: fx.assignment.key,
       keyNumber: 1,
@@ -2141,6 +2141,66 @@ async function seedEnglishGradebook(
     },
   });
   await prisma.assignmentKeySequence.create({ data: { schoolId, prefix: 'BOTV', last: 1 } });
+  // LOC-001-S16: a submission to review, a file shared with the teacher, and a quiz with a handed-in attempt.
+  const pdf = (name: string, ownerId: string) => ({
+    organizationId,
+    ownerId,
+    name,
+    mimeType: 'application/pdf',
+    size: 2048,
+    storageKey: `e2e/${course.id}/${randomUUID()}.pdf`,
+  });
+  const submitted = await prisma.file.create({ data: pdf(fx.submissionFile, adminUserId) });
+  await prisma.assignmentSubmission.create({
+    data: { assignmentId: handedIn.id, studentId: students[0].id, fileId: submitted.id },
+  });
+  await prisma.file.create({
+    data: { ...pdf(fx.sharedFile, adminUserId), sharesUsers: { create: { userId: teacherUserId, permission: 'VIEW' } } },
+  });
+  const quiz = await prisma.quiz.create({
+    data: {
+      title: fx.quiz.title,
+      organizationId,
+      courseId: course.id,
+      teacherId: teacher.id,
+      questions: {
+        create: {
+          type: 'SINGLE_CHOICE',
+          question: `<p>${fx.quiz.question}</p>`,
+          points: 10,
+          position: 0,
+          options: { create: fx.quiz.options.map((option, position) => ({ option, position, isCorrect: position === 0 })) },
+        },
+      },
+    },
+    include: { questions: { include: { options: true } } },
+  });
+  const [question] = quiz.questions;
+  const opensAt = new Date(now - 3 * day);
+  const closesAt = new Date(now - 2 * day);
+  const schedule = await prisma.quizSchedule.create({
+    data: { quizId: quiz.id, classGroupId: group.id, opensAt, closesAt },
+  });
+  await prisma.quizAttempt.create({
+    data: {
+      quizId: quiz.id,
+      scheduleId: schedule.id,
+      studentId: students[0].id,
+      startedAt: opensAt,
+      deadlineAt: closesAt,
+      submittedAt: new Date(opensAt.getTime() + 600_000),
+      score: 10,
+      gradedAt: new Date(opensAt.getTime() + 600_000),
+      answers: {
+        create: {
+          questionId: question.id,
+          points: 10,
+          gradedAt: new Date(opensAt.getTime() + 600_000),
+          options: { connect: question.options.filter((o) => o.isCorrect).map((o) => ({ id: o.id })) },
+        },
+      },
+    },
+  });
   // LOC-001-S16: the course page's Files and Channels tabs.
   await prisma.file.create({
     data: {

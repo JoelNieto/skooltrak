@@ -773,6 +773,22 @@ describe('A quiz’s results @FR-ACA-004.15 @FR-ACA-004.17', () => {
       expect(asked()).toHaveLength(0);
     });
 
+    it('writes a refusal again in our words after a language switch, with what was typed kept', async () => {
+      await show(group(CLOSED_AT, [student('s1', 'Ana', 'MISSED')]));
+      await click(actions(0)[0]);
+      await type('closes', '2099-12-02T10:00');
+      await type('reason', 'Enferma');
+      await submit();
+      post().flush({ message: 'Este estudiante no está en este grupo' }, { status: 404, statusText: 'x' });
+      await settle();
+      await speakEnglish();
+      await settle();
+      expect(modal()).toContain('Couldn’t save');
+      expect(modal()).not.toContain('Este estudiante no está en este grupo');
+      expect(field('reason').value).toBe('Enferma');
+      expect(field('closes').value).toBe('2099-12-02T10:00');
+    });
+
     it('reads in English', async () => {
       await speakEnglish();
       await show(

@@ -249,7 +249,7 @@ export default class QuizAttempt {
       },
     };
     const ref = this.#modal.open<QuizGradedAnswer | false, QuizScoreDialog>(QuizScoreDialog, {
-      title: this.t('change.title', { number: question.number }),
+      title: () => this.t('change.title', { number: question.number }),
       size: 'small',
       data,
       injector: this.#injector,

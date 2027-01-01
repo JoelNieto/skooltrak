@@ -1,11 +1,15 @@
-import { Button, Icon, ModalFooter, TextEditor, Toast, UiChoice, UiField, UiInput, UiSelect, UiToggle } from '#/ui';
+import { Alert, Button, Icon, ModalFooter, TextEditor, Toast, UiChoice, UiField, UiInput, UiSelect, UiToggle } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { afterRenderEffect, Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { applyEach, form, FormField, required } from '@angular/forms/signals';
 import { addDays, format, setHours, setMinutes } from 'date-fns';
 import { firstValueFrom } from 'rxjs';
+import { I18n } from '../core/i18n/i18n';
+import { loaded } from '../core/loaded';
 import Store from '../core/store';
+import { refusalText } from '../gradebook/refusal-text';
 import { ASSIGNMENT_TYPE_OPTIONS, AssignmentType } from './assignment-meta';
+import { ASSIGNMENTS_TEXTS } from './i18n/assignments.texts';
 
 const NO_GROUPS: { id: string; name: string }[] = [];
 
@@ -22,12 +26,19 @@ interface AssignmentFormData {
 
 @Component({
   selector: 'app-assignment-form',
-  imports: [UiChoice, UiField, UiInput, UiSelect, UiToggle, Button, Icon, TextEditor, FormField, ModalFooter],
+  imports: [Alert, UiChoice, UiField, UiInput, UiSelect, UiToggle, Button, Icon, TextEditor, FormField, ModalFooter],
   template: `<form class="flex flex-col gap-6" (submit)="onSubmit($event)" novalidate>
+    @if (loadFailed()) {
+      <div uiAlert tone="danger" role="alert">
+        <span>{{ t('form.loadFailed') }}</span>
+        <button uiButton variant="ghost" size="sm" type="button" (click)="reload()">{{ t('retry') }}</button>
+      </div>
+    }
+
     <!-- 1. What kind of work -->
     <fieldset class="flex flex-col gap-3">
       <legend class="mb-3 text-sm font-semibold text-ink-strong">
-        Tipo de asignación <span class="text-error" aria-hidden="true">*</span>
+        {{ t('form.type') }} <span class="text-error" aria-hidden="true">*</span>
       </legend>
       <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
         @for (option of types; track option.value) {
@@ -53,8 +64,8 @@ interface AssignmentFormData {
               <ui-icon [name]="option.icon" />
             </span>
             <span class="flex min-w-0 flex-col">
-              <span class="font-semibold text-ink-strong">{{ option.label }}</span>
-              <span class="truncate text-xs text-ink-muted">{{ option.hint }}</span>
+              <span class="font-semibold text-ink-strong">{{ typeName(option.value) }}</span>
+              <span class="text-xs text-ink-muted">{{ t(hintKey(option.value)) }}</span>
             </span>
           </label>
         }
@@ -63,21 +74,21 @@ interface AssignmentFormData {
 
     <!-- 2. The basics -->
     <div class="grid gap-4 md:grid-cols-2">
-      <ui-field label="Titulo" [field]="form.title" class="md:col-span-2">
-        <input uiInput type="text" placeholder="Ej.: Lectura del capítulo 3" [formField]="form.title" />
+      <ui-field [label]="t('form.title')" [field]="form.title" class="md:col-span-2">
+        <input uiInput type="text" [placeholder]="t('form.titlePlaceholder')" [formField]="form.title" />
       </ui-field>
-      <ui-field label="Curso" [field]="form.courseId">
+      <ui-field [label]="t('form.course')" [field]="form.courseId">
         <select uiSelect [formField]="form.courseId">
-          <option disabled value="">Seleccionar curso</option>
-          @for (course of courses.value(); track course.id) {
+          <option disabled value="">{{ t('form.chooseCourse') }}</option>
+          @for (course of courseOptions(); track course.id) {
             <option [value]="course.id">{{ course.name }}</option>
           }
         </select>
       </ui-field>
-      <ui-field label="Profesor" [field]="form.teacherId">
+      <ui-field [label]="t('form.teacher')" [field]="form.teacherId">
         <select uiSelect [formField]="form.teacherId">
-          <option disabled value="">Seleccionar profesor</option>
-          @for (teacher of teachers.value(); track teacher.id) {
+          <option disabled value="">{{ t('form.chooseTeacher') }}</option>
+          @for (teacher of teacherOptions(); track teacher.id) {
             <option [value]="teacher.id">{{ teacher.name }}</option>
           }
         </select>
@@ -85,8 +96,8 @@ interface AssignmentFormData {
     </div>
 
     <!-- 3. Instructions -->
-    <ui-field label="Instrucciones" optional hint="Explica qué deben hacer, materiales y criterios de evaluación.">
-      <lib-text-editor [formField]="form.details" [bordered]="true" placeholder="Instrucciones para los estudiantes" />
+    <ui-field [label]="t('form.instructions')" optional [hint]="t('form.instructionsHint')">
+      <lib-text-editor [formField]="form.details" [bordered]="true" [placeholder]="t('form.instructionsPlaceholder')" />
     </ui-field>
 
     <!-- 4. Due dates -->
@@ -94,18 +105,18 @@ interface AssignmentFormData {
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <ui-icon name="calendar-clock" class="text-ink-muted" />
-          <h3 id="due-title" class="font-semibold text-ink-strong">Fecha de entrega</h3>
+          <h3 id="due-title" class="font-semibold text-ink-strong">{{ t('form.dueDate') }}</h3>
         </div>
         @if (groups().length > 1) {
           <button uiButton variant="ghost" size="sm" type="button" (click)="applyFirstDateToAll()">
             <ui-icon name="copy" />
-            Usar la misma fecha para todos
+            {{ t('form.sameDate') }}
           </button>
         }
       </div>
 
       @if (groups().length) {
-        <p class="text-sm text-ink-muted">Cada grupo del curso puede tener su propia fecha.</p>
+        <p class="text-sm text-ink-muted">{{ t('form.perGroup') }}</p>
         <ul class="flex flex-col divide-y divide-line">
           @for (group of form.groupDates; let i = $index; track i) {
             <li class="flex flex-col gap-2 py-2.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
@@ -125,9 +136,9 @@ interface AssignmentFormData {
         </ul>
       } @else {
         <ui-field
-          label="Fecha y hora"
+          [label]="t('form.dateTime')"
           [field]="form.date"
-          [hint]="form.courseId().value() ? 'Este curso no tiene grupos; la fecha aplica a todos.' : 'Elige un curso para fijar una fecha por grupo.'"
+          [hint]="dateHint()"
         >
           <input uiInput type="datetime-local" class="sm:max-w-64" [formField]="form.date" />
         </ui-field>
@@ -142,8 +153,8 @@ interface AssignmentFormData {
       [class.border-line]="!form.requireSubmission().value()"
     >
       <ui-choice
-        label="Recibir entregas en línea"
-        hint="Los estudiantes suben un archivo desde la asignación y tú revisas las entregas en un solo lugar."
+        [label]="t('form.online')"
+        [hint]="t('form.onlineHint')"
         [field]="form.requireSubmission"
       >
         <input uiToggle type="checkbox" [formField]="form.requireSubmission" />
@@ -151,10 +162,10 @@ interface AssignmentFormData {
     </div>
 
     <div uiModalFooter class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-      <button uiButton variant="ghost" type="button" (click)="closeModal.emit()">Cancelar</button>
-      <button uiButton variant="primary" type="submit" [loading]="saving()" [disabled]="saving()">
+      <button uiButton variant="ghost" type="button" (click)="closeModal.emit()">{{ t('form.cancel') }}</button>
+      <button uiButton variant="primary" type="submit" [loading]="saving()" [disabled]="saving() || !groupsReady()">
         <ui-icon name="send" />
-        Publicar asignación
+        {{ t('form.publish') }}
       </button>
     </div>
   </form>`,
@@ -165,6 +176,8 @@ export default class AssignmentForm {
   private http = inject(HttpClient);
   private store = inject(Store);
   private toast = inject(Toast);
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.area(ASSIGNMENTS_TEXTS);
 
   public saving = signal(false);
   public types = ASSIGNMENT_TYPE_OPTIONS;
@@ -181,13 +194,42 @@ export default class AssignmentForm {
     return `/api/v1/class-groups/by-course/${courseId}`;
   });
 
-  public groups = computed(() => (this.form.courseId().value() ? (this.courseGroups.value() ?? NO_GROUPS) : NO_GROUPS));
+  public groups = computed(() =>
+    this.form.courseId().value() ? (loaded(this.courseGroups) ?? NO_GROUPS) : NO_GROUPS,
+  );
 
   public teachers = httpResource<{ id: string; name: string }[]>(() => {
     const organizationId = this.store.currentOrganizationId();
     if (!organizationId) return undefined;
     return `/api/v1/teachers/by-organization/${organizationId}`;
   });
+
+  protected readonly courseOptions = computed(() => loaded(this.courses) ?? []);
+  protected readonly teacherOptions = computed(() => loaded(this.teachers) ?? []);
+  protected readonly loadFailed = computed(
+    () => !!(this.courses.error() || this.teachers.error() || this.courseGroups.error()),
+  );
+  /** Without the course's groups an assignment would be published with no date for each. */
+  protected readonly groupsReady = computed(() => !this.courseGroups.isLoading() && !this.courseGroups.error());
+  /** Nothing is said about the course's groups until they are read. */
+  protected readonly dateHint = computed(() => {
+    if (!this.groupsReady()) return '';
+    return this.t(this.form.courseId().value() ? 'form.noGroups' : 'form.pickCourse');
+  });
+
+  protected typeName(type: AssignmentType): string {
+    return this.t(type === 'NEW' ? 'form.other' : `type.${type}`);
+  }
+
+  protected hintKey(type: AssignmentType) {
+    return `form.hint.${type}` as const;
+  }
+
+  protected reload() {
+    for (const resource of [this.courses, this.teachers, this.courseGroups]) {
+      if (resource.error()) resource.reload();
+    }
+  }
 
   private defaultDate = format(addDays(setMinutes(setHours(new Date(), 8), 0), 1), "yyyy-MM-dd'T'HH:mm");
 
@@ -203,13 +245,13 @@ export default class AssignmentForm {
   });
 
   form = form(this.assignmentModel, (model) => {
-    required(model.title, { message: 'El titulo es requerido' });
-    required(model.type, { message: 'El tipo es requerido' });
-    required(model.date, { message: 'La fecha es requerida' });
-    required(model.teacherId, { message: 'El profesor es requerido' });
-    required(model.courseId, { message: 'El curso es requerido' });
+    required(model.title, { message: () => this.t('form.titleRequired') });
+    required(model.type, { message: () => this.t('form.typeRequired') });
+    required(model.date, { message: () => this.t('form.dateRequired') });
+    required(model.teacherId, { message: () => this.t('form.teacherRequired') });
+    required(model.courseId, { message: () => this.t('form.courseRequired') });
     applyEach(model.groupDates, (groupDate) => {
-      required(groupDate.date, { message: 'La fecha es requerida' });
+      required(groupDate.date, { message: () => this.t('form.dateRequired') });
     });
   });
 
@@ -217,10 +259,17 @@ export default class AssignmentForm {
     // One date per group of the chosen course; none when the course has no groups.
     effect(() => {
       const groups = this.groups();
-      this.assignmentModel.update((model) => ({
-        ...model,
-        groupDates: groups.map((group) => ({ classGroupId: group.id, date: model.date || this.defaultDate })),
-      }));
+      this.assignmentModel.update((model) => {
+        // A date already chosen for a group stays when the list of groups is read again.
+        const chosen = new Map(model.groupDates.map((gd) => [gd.classGroupId, gd.date]));
+        return {
+          ...model,
+          groupDates: groups.map((group) => ({
+            classGroupId: group.id,
+            date: chosen.get(group.id) || model.date || this.defaultDate,
+          })),
+        };
+      });
     });
     afterRenderEffect(() => {
       if (this.data()?.courseId) {
@@ -242,10 +291,10 @@ export default class AssignmentForm {
 
   async onSubmit(event?: Event) {
     event?.preventDefault();
-    if (this.saving()) return;
+    if (this.saving() || !this.groupsReady()) return;
     if (this.form().invalid()) {
       this.form().markAsTouched();
-      this.toast.showError('Revisa los campos marcados');
+      this.toast.showError(this.t('form.invalid'));
       return;
     }
 
@@ -273,10 +322,10 @@ export default class AssignmentForm {
           groupDates,
         }),
       );
-      this.toast.showSuccess('Asignación publicada');
+      this.toast.showSuccess(this.t('form.published'));
       this.closeModal.emit();
-    } catch {
-      this.toast.showError('No se pudo crear la asignación');
+    } catch (error) {
+      this.toast.showError(refusalText(error, this.t('form.failed')));
     } finally {
       this.saving.set(false);
     }

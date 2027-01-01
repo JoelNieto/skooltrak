@@ -19,7 +19,7 @@ export function assertValidTimezone(timezone: string | undefined | null) {
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: timezone });
   } catch {
-    throw new BadRequestException('Zona horaria inválida');
+    throw new BadRequestException(apiError('common.timezoneInvalid'));
   }
 }
 
@@ -176,7 +176,7 @@ export class SchoolsService {
     const { organizationId } = req.user as { organizationId: string };
 
     if (!organizationId) {
-      throw new ForbiddenException('Organization context is required.');
+      throw new ForbiddenException(apiError('access.organizationRequired'));
     }
 
     // Verify school belongs to organization
@@ -186,7 +186,7 @@ export class SchoolsService {
     });
 
     if (!school) {
-      throw new ForbiddenException('School not found in organization.');
+      throw new ForbiddenException(apiError('access.schoolNotFound'));
     }
 
     // Determine file extension from mime type

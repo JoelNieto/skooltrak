@@ -16,7 +16,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { AssignmentAccessService, groupFilter, MOVE_DENIED } from './assignment-access.service';
+import { AssignmentAccessService, groupFilter } from './assignment-access.service';
 import { AssignmentMentionsService } from './assignment-mentions';
 import { AssignmentsService } from './assignments.service';
 import { CreateAssignmentInput } from './dto/create-assignment.input';
@@ -184,7 +184,7 @@ export class AssignmentsController {
       (updateAssignmentInput.courseId && updateAssignmentInput.courseId !== existing.courseId) ||
       (updateAssignmentInput.schoolId && updateAssignmentInput.schoolId !== existing.schoolId)
     ) {
-      throw new BadRequestException(MOVE_DENIED);
+      throw new BadRequestException(apiError('work.assignmentMoveDenied'));
     }
     await this.access.assertInputFits(course, updateAssignmentInput);
     return this.assignmentsService.update(existing.id, updateAssignmentInput);

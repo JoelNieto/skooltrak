@@ -31,6 +31,7 @@ const courseTexts = () => import('./courses/i18n/course.texts').then((m) => m.CO
 const scheduleTexts = () => import('./schedule/i18n/schedule.texts').then((m) => m.SCHEDULE_TEXTS);
 const studentTexts = () => import('./students/i18n/student.texts').then((m) => m.STUDENT_TEXTS);
 const assignmentsTexts = () => import('./assignments/i18n/assignments.texts').then((m) => m.ASSIGNMENTS_TEXTS);
+const filesTexts = () => import('./files/i18n/files.texts').then((m) => m.FILES_TEXTS);
 const quizzesTexts = () => import('./quizzes/i18n/quizzes.texts').then((m) => m.QUIZZES_TEXTS);
 const onboardingTexts = () => import('./onboarding/i18n/onboarding.texts').then((m) => m.ONBOARDING_TEXTS);
 const channelsTexts = () => import('./communication/i18n/channels.texts').then((m) => m.CHANNELS_TEXTS);
@@ -392,6 +393,8 @@ export const DASHBOARD_ROUTES: Route[] = [
         path: 'files',
         canActivate: [permissionGuard('VIEW_FILES')],
         loadComponent: () => import('./files/files'),
+        data: translatedTitle('nav.files'),
+        ...withTexts(filesTexts),
       },
       {
         path: 'students',

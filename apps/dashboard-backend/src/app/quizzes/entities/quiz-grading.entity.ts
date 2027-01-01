@@ -70,6 +70,9 @@ export class QuizToGradeAnswer {
 
   @ApiProperty({ description: 'To send back when grading it' })
   version: string;
+
+  @ApiProperty({ description: 'The student can see their score: changing points needs a reason' })
+  reasonRequired: boolean;
 }
 
 export class QuizToGrade {
@@ -78,9 +81,6 @@ export class QuizToGrade {
 
   @ApiProperty({ type: String, nullable: true, description: 'The group of these answers; null with none scheduled' })
   classGroupId: string | null;
-
-  @ApiProperty({ description: 'The group’s students can see their scores: changing points needs a reason' })
-  reasonRequired: boolean;
 
   @ApiProperty({ type: 'integer', description: 'Written answers of the group that wait to be graded' })
   leftToGrade: number;

@@ -15,6 +15,13 @@ const SCHEDULED = {
   timeZone: 'America/Panama',
 };
 
+const OWN_TIMES = {
+  title: 'Fracciones',
+  course: 'Matemáticas 7',
+  closesAt: '2027-01-11T20:30:00.000Z',
+  timeZone: 'America/Panama',
+};
+
 const CASES: Case[] = [
   {
     type: 'QUIZ_SCHEDULED',
@@ -29,6 +36,39 @@ const CASES: Case[] = [
     params: { title: 'Fracciones', course: 'Matemáticas 7' },
     es: ['Resultados de «Fracciones»', 'Matemáticas 7. Tu docente publicó los resultados: ya puedes ver tu puntaje.'],
     en: ['Results for “Fracciones”', 'Matemáticas 7. Your teacher published the results. You can see your score now.'],
+  },
+  {
+    type: 'QUIZ_MORE_TIME',
+    variant: 'with a time limit',
+    params: { ...OWN_TIMES, minutes: 30 },
+    es: [
+      'Más tiempo para «Fracciones»',
+      'Matemáticas 7. Puedes entregarlo hasta lun, 11 ene, 3:30\u00a0p.\u00a0m. Tienes 30 minutos desde que comienzas.',
+    ],
+    en: [
+      'More time for “Fracciones”',
+      'Matemáticas 7. You can hand it in until Mon, Jan 11, 3:30\u00a0PM. You have 30 minutes once you start.',
+    ],
+  },
+  {
+    type: 'QUIZ_MORE_TIME',
+    variant: 'without one',
+    params: { ...OWN_TIMES, minutes: null },
+    es: ['Más tiempo para «Fracciones»', 'Matemáticas 7. Puedes entregarlo hasta lun, 11 ene, 3:30\u00a0p.\u00a0m.'],
+    en: ['More time for “Fracciones”', 'Matemáticas 7. You can hand it in until Mon, Jan 11, 3:30\u00a0PM.'],
+  },
+  {
+    type: 'QUIZ_NEW_CHANCE',
+    variant: 'of one minute',
+    params: { ...OWN_TIMES, minutes: 1 },
+    es: [
+      'Otra oportunidad: «Fracciones»',
+      'Matemáticas 7. Puedes presentarlo de nuevo hasta lun, 11 ene, 3:30\u00a0p.\u00a0m. Tienes 1 minuto desde que comienzas.',
+    ],
+    en: [
+      'Another chance: “Fracciones”',
+      'Matemáticas 7. You can take it again until Mon, Jan 11, 3:30\u00a0PM. You have 1 minute once you start.',
+    ],
   },
   {
     type: 'JOIN_REQUEST',
@@ -315,7 +355,7 @@ const stored = { title: 'Guardado', message: 'Texto guardado' };
 describe('notification texts (LOC-001-S06)', () => {
   it('@BR-LOC-001.9 covers every type, each with both languages', () => {
     const types = Object.keys(NOTIFICATION_TEXTS);
-    expect(types).toHaveLength(22);
+    expect(types).toHaveLength(24);
     expect([...new Set(CASES.map((c) => c.type))].sort()).toEqual([...types].sort());
     for (const type of types as NotificationType[]) {
       expect([type, typeof NOTIFICATION_TEXTS[type].es, typeof NOTIFICATION_TEXTS[type].en]).toEqual([type, 'function', 'function']);
@@ -382,6 +422,8 @@ describe('notification texts (LOC-001-S06)', () => {
       ['a time zone that doesn’t exist', 'QUIZ_SCHEDULED', { ...SCHEDULED, timeZone: 'Mars/Base' }],
       ['an empty time zone', 'QUIZ_SCHEDULED', { ...SCHEDULED, timeZone: '' }],
       ['no course', 'QUIZ_RESULTS', { title: 'Fracciones' }],
+      ['minutes that aren’t a number', 'QUIZ_MORE_TIME', { ...OWN_TIMES, minutes: '10' }],
+      ['no closing of their own', 'QUIZ_NEW_CHANCE', { ...OWN_TIMES, closesAt: undefined, minutes: null }],
       ['an unknown delivery', 'STORE_ORDER_READY', { order: 'T-1', delivery: 'DRONE' }],
     ])('for %s', (_, type, params) => {
       expect(read(type, params)).toEqual(stored);

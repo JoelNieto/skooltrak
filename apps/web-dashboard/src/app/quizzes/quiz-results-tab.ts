@@ -15,15 +15,23 @@ import {
   UiIconName,
   UiTable,
 } from '#/ui';
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpClient, HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import type {
-  QuizDetail,
-  QuizResults,
-  QuizResultsQuestion,
-  QuizResultsStudent,
-} from '@/api-client-dashboard';
+import type { QuizDetail, QuizResults, QuizResultsQuestion, QuizResultsStudent } from '@/api-client-dashboard';
 import type { QuizPublishReason, QuizStudentProgress } from '@/shared';
 import { firstValueFrom } from 'rxjs';
 import Auth from '../auth/auth';
@@ -32,11 +40,14 @@ import { I18n } from '../core/i18n/i18n';
 import { loadErrorText } from '../core/load-error-text';
 import { keptValue } from '../core/loaded';
 import { QUIZZES_TEXTS } from './i18n/quizzes.texts';
+import { actionTitle, ExtensionAction, extensionAction, groupOf } from './quiz-extension';
+import { QuizExtensionFlow } from './quiz-extension-flow';
 import { QuizGradebookCard } from './quiz-gradebook-card';
 import { plainText } from './quiz-editor-state';
 import { differsFromReader } from './quiz-schedule-state';
 import { scorePercent, scoreText } from './quiz-score';
 import { QuizStateBadge } from './quiz-state-badge';
+import { QuizStudentNotes } from './quiz-student-notes';
 
 const PROGRESS_LOOK: Record<QuizStudentProgress, { tone: BadgeTone; icon: UiIconName }> = {
   HANDED_IN: { tone: 'success', icon: 'circle-check' },
@@ -57,13 +68,16 @@ const PROGRESS_LOOK: Record<QuizStudentProgress, { tone: BadgeTone; icon: UiIcon
     EmptyState,
     Icon,
     Meter,
+    NgTemplateOutlet,
     QuizGradebookCard,
     QuizStateBadge,
+    QuizStudentNotes,
     RouterLink,
     Skeleton,
     UiTable,
   ],
   host: { class: 'flex flex-col gap-4', '(document:visibilitychange)': 'onVisibility()' },
+  providers: [QuizExtensionFlow],
   template: `
     <p class="sr-only" aria-live="polite" data-testid="results-announcement">{{ announcement() }}</p>
     @if (!scheduled()) {
@@ -204,7 +218,9 @@ const PROGRESS_LOOK: Record<QuizStudentProgress, { tone: BadgeTone; icon: UiIcon
           <app-quiz-gradebook-card
             [quizId]="quiz()!.id"
             [courseId]="quiz()!.course.id"
-            [secondary]="!!data.totals.leftToGrade || (data.hasWritten && !data.publish.published && data.publish.canPublish)"
+            [secondary]="
+              !!data.totals.leftToGrade || (data.hasWritten && !data.publish.published && data.publish.canPublish)
+            "
             [version]="gradebookVersion()"
             (schedule)="schedule.emit()"
           />
@@ -221,10 +237,14 @@ const PROGRESS_LOOK: Record<QuizStudentProgress, { tone: BadgeTone; icon: UiIcon
                     <th class="max-sm:hidden">{{ t('results.status') }}</th>
                     <th class="max-sm:hidden">{{ t('results.submitted') }}</th>
                     <th class="max-sm:hidden">{{ t('results.score') }}</th>
+                    <th class="max-sm:hidden">
+                      <span class="sr-only">{{ t('list.actions') }}</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
-                  @for (student of data.students; track student.studentId) {
+                  @for (row of rows(); track row.student.studentId) {
+                    @let student = row.student;
                     <tr
                       data-testid="results-student"
                       [class]="opens(student) ? 'cursor-pointer hover:bg-surface-2' : ''"
@@ -256,6 +276,14 @@ const PROGRESS_LOOK: Record<QuizStudentProgress, { tone: BadgeTone; icon: UiIcon
                           @if (scoreOf(student); as score) {
                             <span class="font-medium">{{ score }}</span>
                           }
+                          <app-quiz-student-notes
+                            [student]="student"
+                            [quizId]="quiz()!.id"
+                            [groupClosesAt]="groupClosesAt()"
+                            [timeZone]="data.timezone"
+                            [totalPoints]="data.totalPoints"
+                          />
+                          <ng-container *ngTemplateOutlet="extend; context: { $implicit: row }" />
                         </div>
                       </td>
                       <td class="max-sm:hidden">
@@ -263,6 +291,14 @@ const PROGRESS_LOOK: Record<QuizStudentProgress, { tone: BadgeTone; icon: UiIcon
                           <ui-icon [name]="look[student.status].icon" class="text-sm" />
                           {{ statusText(student.status) }}
                         </span>
+                        <app-quiz-student-notes
+                          class="mt-1"
+                          [student]="student"
+                          [quizId]="quiz()!.id"
+                          [groupClosesAt]="groupClosesAt()"
+                          [timeZone]="data.timezone"
+                          [totalPoints]="data.totalPoints"
+                        />
                       </td>
                       <td class="max-sm:hidden">
                         @if (student.submittedAt) {
@@ -275,11 +311,36 @@ const PROGRESS_LOOK: Record<QuizStudentProgress, { tone: BadgeTone; icon: UiIcon
                         }
                       </td>
                       <td class="max-sm:hidden">{{ scoreOf(student) || '—' }}</td>
+                      <td class="text-right max-sm:hidden">
+                        <ng-container *ngTemplateOutlet="extend; context: { $implicit: row }" />
+                      </td>
                     </tr>
                   }
                 </tbody>
               </table>
             </div>
+            <ng-template #extend let-row>
+              @if (row.action) {
+                <button
+                  uiButton
+                  type="button"
+                  class="min-h-11 text-ink-strong"
+                  [attr.data-extend]="row.student.studentId"
+                  [attr.aria-label]="row.label"
+                  (click)="giveTime(row.student.studentId)"
+                >
+                  {{
+                    t(
+                      row.action.change
+                        ? 'extension.change'
+                        : row.action.kind === 'time'
+                          ? 'extension.time'
+                          : 'extension.chance'
+                    )
+                  }}
+                </button>
+              }
+            </ng-template>
           } @else {
             <p class="text-ink-muted">{{ t('results.noStudents') }}</p>
           }
@@ -347,6 +408,9 @@ export class QuizResultsTab {
   readonly #formats = inject(Formats);
   readonly #auth = inject(Auth);
   readonly #i18n = inject(I18n);
+  readonly #extensions = inject(QuizExtensionFlow);
+  readonly #injector = inject(Injector);
+  readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly t = this.#i18n.area(QUIZZES_TEXTS);
   protected readonly look = PROGRESS_LOOK;
   protected readonly busy = signal(false);
@@ -391,6 +455,20 @@ export class QuizResultsTab {
     return !!zone && differsFromReader(zone);
   });
 
+  protected readonly groupClosesAt = computed(() => {
+    const data = this.shown();
+    return (data && groupOf(data)?.closesAt) ?? '';
+  });
+  protected readonly rows = computed(() => {
+    const now = Date.now();
+    const closesAt = this.groupClosesAt();
+    return (this.shown()?.students ?? []).map((student) => {
+      const action: ExtensionAction | null = extensionAction(student, closesAt, now);
+      const name = `${student.firstName} ${student.fatherName}`;
+      return { student, action, label: action ? this.t(actionTitle(action), { name }) : '' };
+    });
+  });
+
   /** Some student handed in a written question with a row: there is something to read again. */
   protected readonly answeredWritten = computed(
     () => !!this.shown()?.questions.some((q) => q.type === 'TEXT' && q.answered),
@@ -413,7 +491,12 @@ export class QuizResultsTab {
         note: '',
       },
       { label: this.t('progress.IN_PROGRESS'), value: number(totals.inProgress), note: '' },
-      { label: this.t(closed ? 'progress.MISSED' : 'progress.NOT_STARTED'), value: number(totals.notStarted), note: '' },
+      {
+        label: this.t(closed ? 'progress.MISSED' : 'progress.NOT_STARTED'),
+        // Once closed, who has a chance ahead hasn't missed it.
+        value: number(closed ? data.students.filter((s) => s.status === 'MISSED').length : totals.notStarted),
+        note: '',
+      },
       {
         label: this.t('results.average'),
         value:
@@ -472,7 +555,7 @@ export class QuizResultsTab {
 
   /** The whole row of a handed-in attempt opens it; its link does so by itself. */
   protected openRow(event: Event, student: QuizResultsStudent): void {
-    if (!this.opens(student) || (event.target as HTMLElement).closest('a')) return;
+    if (!this.opens(student) || (event.target as HTMLElement).closest('a, button')) return;
     void this.#router.navigate(['/quizzes', this.quiz()?.id, 'attempts', student.attemptId]);
   }
 
@@ -486,6 +569,41 @@ export class QuizResultsTab {
     const formats = this.#formats.current();
     const total = this.shown()?.totalPoints ?? 0;
     return `${scoreText(formats, score, total)} · ${scorePercent(formats, score, total)}`;
+  }
+
+  protected giveTime(studentId: string): void {
+    const quiz = this.quiz();
+    const results = this.shown();
+    if (!quiz || !results) return;
+    this.announcement.set('');
+    this.#extensions.open({
+      quizId: quiz.id,
+      studentId,
+      results,
+      showAnswers: quiz.showAnswers,
+      updated: (fresh) => {
+        // Another group may be on screen by now.
+        if (this.selected() === fresh.classGroupId) this.results.set(fresh);
+      },
+      saved: (message) => {
+        this.announcement.set(message);
+        this.gradebookVersion.update((v) => v + 1);
+      },
+      closed: () => this.#focusAction(studentId),
+    });
+  }
+
+  /** The row has its button twice, one per width: the one on screen. */
+  #focusAction(studentId: string): void {
+    afterNextRender(
+      () => {
+        const buttons = [...this.#host.nativeElement.querySelectorAll<HTMLElement>('[data-extend]')].filter(
+          (button) => button.dataset['extend'] === studentId,
+        );
+        (buttons.find((b) => b.checkVisibility?.() ?? true) ?? buttons[0])?.focus();
+      },
+      { injector: this.#injector },
+    );
   }
 
   protected refresh(): void {
@@ -559,7 +677,8 @@ export class QuizResultsTab {
       return this.t('publish.notClosed', { when: closes ? this.date(closes) : '' });
     }
     if (reason === 'IN_PROGRESS') {
-      const count = totals?.inProgress ?? 0;
+      // Who has more time than the group isn't waited for.
+      const count = this.shown()?.publish.answering ?? 0;
       return this.t(count === 1 ? 'publish.stillOne' : 'publish.stillMany', { count });
     }
     if (reason === 'LEFT_TO_GRADE') {

@@ -68,6 +68,12 @@ const student = (id: string, firstName: string, status: string, change: object =
   answeredCount: 1,
   score: null as number | null,
   leftToGrade: 0,
+  enrolled: true,
+  attemptNumber: status === 'HANDED_IN' || status === 'IN_PROGRESS' ? 1 : 0,
+  nextNumber: status === 'HANDED_IN' ? 2 : 1,
+  closesAt: status === 'MISSED' ? '2026-12-01T14:00:00.000Z' : '2099-12-01T14:00:00.000Z',
+  extension: null as object | null,
+  earlier: [] as object[],
   ...change,
 });
 
@@ -92,6 +98,9 @@ const results = (change: object = {}, group = 'ga') => ({
   ],
   classGroupId: group,
   hasWritten: true,
+  timeLimitMinutes: null as number | null,
+  timezone: 'America/Panama',
+  rightAnswersOut: false,
   totalPoints: 10,
   totals: { students: 4, handedIn: 2, inProgress: 0, notStarted: 2, leftToGrade: 0 },
   average: 7.5,
@@ -422,7 +431,12 @@ describe('A quiz’s results @FR-ACA-004.15 @FR-ACA-004.17', () => {
       await answer(
         results({
           totals: { students: 4, handedIn: 2, inProgress: 2, notStarted: 0, leftToGrade: 1 },
-          publish: { ...results().publish, canPublish: false, reasons: ['NOT_CLOSED', 'IN_PROGRESS', 'LEFT_TO_GRADE'] },
+          publish: {
+            ...results().publish,
+            answering: 2,
+            canPublish: false,
+            reasons: ['NOT_CLOSED', 'IN_PROGRESS', 'LEFT_TO_GRADE'],
+          },
         }),
       );
       expect(publishing()).toContain('El grupo aún no ha cerrado: cierra');
@@ -481,7 +495,7 @@ describe('A quiz’s results @FR-ACA-004.15 @FR-ACA-004.17', () => {
     });
 
     it.each([
-      [true, 'Las respuestas correctas se muestran cuando el quiz cierra para todos los grupos.'],
+      [true, 'Las respuestas correctas se muestran cuando el quiz cierra para todos.'],
       [false, 'Las respuestas correctas no se muestran.'],
     ])('has no step without written answers (answers shown: %s)', async (showAnswers, sentence) => {
       await open(quiz({ showAnswers }));
@@ -489,6 +503,293 @@ describe('A quiz’s results @FR-ACA-004.15 @FR-ACA-004.17', () => {
       expect(publishing()).toContain('cada estudiante ve su puntaje al entregar');
       expect(publishing()).toContain(sentence);
       expect(button('Publicar resultados')).toBeUndefined();
+    });
+  });
+
+  describe('another chance or more time @FR-ACA-004.22', () => {
+    const CLOSED_AT = '2026-12-01T14:00:00.000Z';
+    const AHEAD = '2099-12-01T14:00:00.000Z';
+    const EXTENSIONS = `${QUIZ}/extensions`;
+    const extension = (change: object = {}) => ({
+      id: 'x1',
+      number: 1,
+      closesAt: AHEAD,
+      extraMinutes: 0,
+      reason: 'Estaba enferma',
+      author: 'Ana Ríos',
+      updatedAt: '2026-12-02T15:00:00.000Z',
+      used: false,
+      ...change,
+    });
+    const group = (closesAt: string, students: object[], change: object = {}) => {
+      const [ga, gb] = results().groups;
+      return results({ groups: [{ ...ga, closesAt }, gb], students, ...change });
+    };
+    const row = (n: number) => rows()[n];
+    const text_ = (node: Element) => node.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    const actions = (n: number) => [...row(n).querySelectorAll<HTMLButtonElement>('[data-extend]')];
+    const dialog = () => document.querySelector('app-quiz-extension-dialog') as HTMLElement;
+    const modal = () => text_(document.querySelector('lib-modal') as Element);
+    const field = (name: string) => dialog().querySelector(`[data-field="${name}"]`) as HTMLInputElement;
+    const type = async (name: string, value: string) => {
+      field(name).value = value;
+      field(name).dispatchEvent(new Event('input'));
+      await settle();
+    };
+    const inDialog = (name: string) =>
+      [...dialog().querySelectorAll<HTMLButtonElement>('button')].find(
+        (b) => b.textContent?.trim() === name,
+      ) as HTMLButtonElement;
+    const submit = async () => {
+      (dialog().querySelector('form') as HTMLFormElement).requestSubmit();
+      await settle();
+    };
+    const post = () => http.expectOne({ method: 'POST', url: EXTENSIONS });
+    const show = async (value: object) => {
+      await open();
+      await answer(value);
+    };
+
+    it('offers each student one action by how they are, and none to who left', async () => {
+      await show(
+        group(AHEAD, [
+          student('s1', 'Ana', 'NOT_STARTED'),
+          student('s2', 'Beto', 'IN_PROGRESS'),
+          student('s3', 'Carla', 'HANDED_IN'),
+          student('s4', 'Dani', 'MISSED'),
+          student('s5', 'Eli', 'HANDED_IN', { enrolled: false }),
+          student('s6', 'Fer', 'IN_PROGRESS', { enrolled: false }),
+          student('s7', 'Gil', 'NOT_STARTED', { extension: extension({ extraMinutes: 5 }) }),
+        ]),
+      );
+      // Once in its column and once under the status, one of them on screen.
+      expect(rows().map((_, n) => [...new Set(actions(n).map(text_))])).toEqual([
+        ['Dar más tiempo'],
+        ['Dar más tiempo'],
+        ['Dar otra oportunidad'],
+        ['Dar otra oportunidad'],
+        [],
+        ['Dar más tiempo'],
+        ['Cambiar'],
+      ]);
+      expect(actions(2)[0].getAttribute('aria-label')).toBe('Dar otra oportunidad a Carla Pérez');
+      expect(actions(6)[0].getAttribute('aria-label')).toBe('Cambiar el tiempo de Gil Pérez');
+    });
+
+    it('says under the status what was given, the attempt and the earlier ones', async () => {
+      await show(
+        group(CLOSED_AT, [
+          student('s1', 'Ana', 'IN_PROGRESS', {
+            extension: extension({ used: true, extraMinutes: 10 }),
+          }),
+          student('s2', 'Beto', 'HANDED_IN', { extension: extension({ number: 2, extraMinutes: 1 }) }),
+          student('s3', 'Carla', 'MISSED', { extension: extension({ closesAt: '2026-12-03T14:00:00.000Z' }) }),
+          student('s4', 'Dani', 'HANDED_IN', {
+            attemptNumber: 3,
+            nextNumber: 4,
+            earlier: [
+              { attemptId: 'b2', number: 2, submittedAt: CLOSED_AT, score: 7.5 },
+              { attemptId: 'b1', number: 1, submittedAt: CLOSED_AT, score: null },
+            ],
+          }),
+        ]),
+      );
+      const notes = (n: number) =>
+        [...row(n).querySelectorAll('td:nth-child(2) [data-testid="results-note"]')].map(text_);
+      expect(notes(0)).toEqual([expect.stringContaining('Más tiempo: hasta'), '+10 minutos']);
+      expect(notes(1)).toEqual([expect.stringContaining('Otra oportunidad hasta'), '+1 minuto']);
+      expect(notes(2)).toEqual(['No usó la otra oportunidad']);
+      expect(notes(3)).toEqual(['Intento 3']);
+      const links = [...row(3).querySelectorAll('td:nth-child(2) a')];
+      expect(links.map(text_)).toEqual(['Intento 2: 7.5 / 10', 'Intento 1: sin puntaje']);
+      expect(links[0].getAttribute('href')).toBe('/quizzes/q9/attempts/b2');
+    });
+
+    it('counts as missed only who has no chance ahead, once the group has closed', async () => {
+      await show(
+        group(CLOSED_AT, [
+          student('s1', 'Ana', 'MISSED'),
+          student('s2', 'Beto', 'NOT_STARTED', { extension: extension() }),
+        ]),
+      );
+      expect(text_(all('[data-testid="results-summary"] dl > div')[2])).toBe('No presentado1');
+    });
+
+    it('doesn’t open the attempt when the button is pressed', async () => {
+      await show(group(AHEAD, [student('s1', 'Ana', 'HANDED_IN')]));
+      await click(actions(0)[0]);
+      expect(url()).toBe('/quizzes/q9');
+      expect(dialog()).not.toBeNull();
+    });
+
+    it('asks for the closing once the group has closed, and for a reason', async () => {
+      await show(group(CLOSED_AT, [student('s1', 'Ana', 'MISSED')]));
+      await click(actions(0)[0]);
+      expect(modal()).toContain('Dar otra oportunidad a Ana Pérez');
+      expect(modal()).toContain('El grupo cerró');
+      expect(modal()).toContain('Solo lo ve el personal del colegio, no el estudiante.');
+      expect(field('minutes')).toBeNull();
+      await submit();
+      expect(modal()).toContain('Escribe cuándo cierra para este estudiante');
+      expect(modal()).toContain('Escribe el motivo, entre 3 y 300 caracteres');
+      await type('closes', '2026-01-01T10:00');
+      expect(modal()).toContain('El cierre debe ser en el futuro');
+      http.expectNone(EXTENSIONS);
+
+      await type('closes', '2099-12-02T10:00');
+      await type('reason', '  Estaba enferma ');
+      await submit();
+      const request = post();
+      expect(request.request.body).toEqual({
+        classGroupId: 'ga',
+        studentId: 's1',
+        number: 1,
+        closesAt: '2099-12-02T10:00',
+        extraMinutes: 0,
+        reason: 'Estaba enferma',
+      });
+      request.flush(group(CLOSED_AT, [student('s1', 'Ana', 'NOT_STARTED', { extension: extension() })]));
+      await settle();
+      expect(dialog()).toBeNull();
+      expect(toast.showSuccess).toHaveBeenCalledWith('Otra oportunidad guardada');
+      expect(element().querySelector('[data-testid="results-announcement"]')?.textContent).toBe(
+        'Otra oportunidad guardada',
+      );
+      expect(text_(actions(0)[0])).toBe('Cambiar');
+      expect(document.activeElement).toBe(actions(0)[0]);
+    });
+
+    it('won’t give more time that gives nothing, and says the student’s own limit', async () => {
+      await show(group(AHEAD, [student('s1', 'Ana', 'NOT_STARTED')], { timeLimitMinutes: 20 }));
+      await click(actions(0)[0]);
+      expect(modal()).toContain('Déjalo vacío para que cierre con su grupo.');
+      expect(modal()).toContain('El límite es de 20 minutos; tendrá 20.');
+      await type('reason', 'Lee despacio');
+      await submit();
+      expect(modal()).toContain('Elige un cierre o minutos extra');
+      http.expectNone(EXTENSIONS);
+
+      await type('closes', '2099-11-01T10:00');
+      expect(modal()).toContain('El cierre no puede ser antes que el del grupo');
+      await type('closes', '');
+      for (const wrong of ['601', '2.5', '-1']) {
+        await type('minutes', wrong);
+        await submit();
+        expect(modal()).toContain('De 0 a 600 minutos, sin decimales');
+      }
+      await type('minutes', '10');
+      expect(modal()).toContain('El límite es de 20 minutos; tendrá 30.');
+      expect(modal()).not.toContain('Elige un cierre o minutos extra');
+      await submit();
+      const request = post();
+      expect(request.request.body).toMatchObject({ closesAt: null, extraMinutes: 10 });
+      request.flush(group(AHEAD, [student('s1', 'Ana', 'NOT_STARTED')], { timeLimitMinutes: 20 }));
+      await settle();
+      expect(toast.showSuccess).toHaveBeenCalledWith('Más tiempo guardado');
+    });
+
+    it.each([
+      [false, true, 'Nadie verá las respuestas correctas hasta que pase este cierre.'],
+      [true, true, 'Los estudiantes ya pudieron ver las respuestas correctas de este quiz.'],
+      [false, false, ''],
+    ])('warns of a new attempt and of the right answers (out: %s, shown: %s)', async (out, shown, warning) => {
+      await open(quiz({ showAnswers: shown }));
+      await answer(group(CLOSED_AT, [student('s1', 'Ana', 'HANDED_IN')], { rightAnswersOut: out }));
+      await click(actions(0)[0]);
+      expect(modal()).toContain('El intento nuevo cuenta en lugar del anterior desde que lo comience');
+      expect(modal()).toContain('Empieza sin respuestas.');
+      const said = dialog().querySelector('[data-testid="extension-answers"]');
+      expect(said ? text_(said) : '').toBe(warning);
+    });
+
+    it('is filled with what was given, says by whom, and takes it back after asking', async () => {
+      await show(
+        group(CLOSED_AT, [student('s1', 'Ana', 'NOT_STARTED', { extension: extension({ extraMinutes: 5 }) })], {
+          timeLimitMinutes: 20,
+        }),
+      );
+      await click(actions(0)[0]);
+      expect(field('closes').value).toBe('2099-12-01T09:00');
+      expect(field('minutes').value).toBe('5');
+      expect(field('reason').value).toBe('Estaba enferma');
+      expect(modal()).toContain('Lo dio Ana Ríos el');
+      expect(modal()).toContain('Cambiar la oportunidad de Ana Pérez');
+
+      await click(inDialog('Quitar'));
+      expect(modal()).toContain('¿Quitar esta oportunidad? El estudiante ya no podrá usarla.');
+      expect(inDialog('Guardar')).toBeUndefined();
+      await click(inDialog('No quitar'));
+      expect(inDialog('Guardar')).toBeDefined();
+      await click(inDialog('Quitar'));
+      await click(inDialog('Quitar'));
+      http
+        .expectOne({ method: 'DELETE', url: `${EXTENSIONS}/x1` })
+        .flush(group(CLOSED_AT, [student('s1', 'Ana', 'MISSED')]));
+      await settle();
+      expect(dialog()).toBeNull();
+      expect(toast.showSuccess).toHaveBeenCalledWith('Oportunidad quitada');
+      expect(text_(actions(0)[0])).toBe('Dar otra oportunidad');
+    });
+
+    it('can’t take back what was started', async () => {
+      await show(group(AHEAD, [student('s1', 'Ana', 'IN_PROGRESS', { extension: extension({ used: true }) })]));
+      await click(actions(0)[0]);
+      expect(inDialog('Quitar')).toBeUndefined();
+    });
+
+    it('goes on with how the student is when they started or handed in meanwhile, keeping the reason', async () => {
+      await show(group(AHEAD, [student('s1', 'Ana', 'IN_PROGRESS')], { timeLimitMinutes: 20 }));
+      await click(actions(0)[0]);
+      expect(modal()).toContain('Dar más tiempo a Ana Pérez');
+      await type('minutes', '10');
+      await type('reason', 'Se fue la luz');
+      await submit();
+      post().flush(
+        { code: 'QUIZ_EXTENSION_CHANGED', message: 'El estudiante ya entregó' },
+        { status: 409, statusText: 'Conflict' },
+      );
+      await settle();
+      const request = await answer(group(AHEAD, [student('s1', 'Ana', 'HANDED_IN')]));
+      expect(request.params.get('classGroupId')).toBe('ga');
+      expect(modal()).toContain('El estudiante ya entregó');
+      expect(modal()).toContain('Dar otra oportunidad a Ana Pérez');
+      expect(modal()).toContain('El intento nuevo cuenta');
+      expect(field('minutes')).toBeNull();
+      expect(field('reason').value).toBe('Se fue la luz');
+      await type('closes', '2099-12-02T10:00');
+      await submit();
+      expect(post().request.body).toMatchObject({ number: 2, extraMinutes: 0, reason: 'Se fue la luz' });
+    });
+
+    it('shows any other refusal in the dialog', async () => {
+      await show(group(CLOSED_AT, [student('s1', 'Ana', 'MISSED')]));
+      await click(actions(0)[0]);
+      await type('closes', '2099-12-02T10:00');
+      await type('reason', 'Enferma');
+      await submit();
+      post().flush({ message: 'Este estudiante no está en este grupo' }, { status: 404, statusText: 'x' });
+      await settle();
+      expect(modal()).toContain('Este estudiante no está en este grupo');
+      expect(asked()).toHaveLength(0);
+    });
+
+    it('reads in English', async () => {
+      await speakEnglish();
+      await show(
+        group(
+          CLOSED_AT,
+          [student('s1', 'Ana', 'HANDED_IN', { attemptNumber: 2, nextNumber: 3, extension: extension({ number: 3 }) })],
+          { timeLimitMinutes: 20 },
+        ),
+      );
+      expect(text_(row(0))).toContain('Another chance until');
+      await click(actions(0)[0]);
+      expect(modal()).toContain('Change the chance for Ana Pérez');
+      expect(modal()).toContain('Extra minutes');
+      expect(modal()).toContain('The limit is 20 minutes; they’ll have 20.');
+      const screen = `${text_(row(0))} | ${screenText(dialog())}`.replace(/Estaba enferma|Ana Pérez|Ana Ríos/g, '');
+      expect(screen).not.toMatch(RAW_KEY);
+      expect(spanishLeft(screen, differing(quizzesEs.extension, quizzesEn.extension))).toEqual([]);
     });
   });
 
@@ -580,7 +881,13 @@ describe('A quiz’s results @FR-ACA-004.15 @FR-ACA-004.17', () => {
       gradedAt: '2026-12-30T14:27:00.000Z',
       gradedBy: 'Tina Cronos',
       history: [
-        { previous: 2, points: 1.5, reason: 'Faltó un paso', author: 'Tina Cronos', createdAt: '2026-12-30T14:27:00.000Z' },
+        {
+          previous: 2,
+          points: 1.5,
+          reason: 'Faltó un paso',
+          author: 'Tina Cronos',
+          createdAt: '2026-12-30T14:27:00.000Z',
+        },
         { previous: null, points: 2, reason: null, author: null, createdAt: '2026-12-29T14:00:00.000Z' },
       ],
     };
@@ -601,7 +908,13 @@ describe('A quiz’s results @FR-ACA-004.15 @FR-ACA-004.17', () => {
 
     it('shows who set points by hand, the comment and the history', async () => {
       await openAttempt(attempt({ questions: [question('uno', 1, byHand)] }));
-      shows('Puntos puestos por Tina Cronos', '9:27', 'Historial de cambios', '2 → 1.5 puntos', 'Por calificar → 2 puntos');
+      shows(
+        'Puntos puestos por Tina Cronos',
+        '9:27',
+        'Historial de cambios',
+        '2 → 1.5 puntos',
+        'Por calificar → 2 puntos',
+      );
       shows('Motivo: Faltó un paso', 'Comentario para el estudiante', 'Casi');
       expect(graded(0).querySelector('details')?.open).toBe(false);
     });
@@ -674,6 +987,25 @@ describe('A quiz’s results @FR-ACA-004.15 @FR-ACA-004.17', () => {
       await openAttempt({ message }, status);
       shows(message, 'Volver a los resultados');
       expect(!!button('Reintentar')).toBe(retry);
+    });
+
+    it.each([
+      [1, false],
+      [2, true],
+    ])('says which attempt it is from the second on (%i) @FR-ACA-004.22', async (number, said) => {
+      await openAttempt(attempt({ number, superseded: false }));
+      expect(text().includes(`Intento ${number}`)).toBe(said);
+    });
+
+    it('can be read but not graded once a later one replaced it @FR-ACA-004.22', async () => {
+      await openAttempt(attempt({ number: 1, superseded: true, leftToGrade: 0, score: null }));
+      shows(
+        'Intento 1',
+        'Este intento ya no cuenta: el estudiante comenzó otro después. Se conserva para consulta.',
+        'Sin puntaje',
+      );
+      expect(text()).not.toContain('Por calificar');
+      expect(element().querySelector('[data-change]')).toBeNull();
     });
 
     it('reads in English', async () => {

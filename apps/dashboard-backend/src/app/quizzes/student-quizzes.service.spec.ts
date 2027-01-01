@@ -174,6 +174,8 @@ describe('StudentQuizzesService (ACA-004-S04)', () => {
         totalPoints: 8,
         timeLimitMinutes: null,
         status: 'OPEN',
+        extended: false,
+        newChance: false,
       });
     });
 
@@ -223,7 +225,21 @@ describe('StudentQuizzesService (ACA-004-S04)', () => {
       now = after(OPENS, -1);
       const upcoming = await service.findOne(sara, 'quiz');
       expect(Object.keys(upcoming).sort()).toEqual(
-        ['closesAt', 'course', 'id', 'now', 'opensAt', 'questionCount', 'status', 'timeLimitMinutes', 'timezone', 'title', 'totalPoints'],
+        [
+          'closesAt',
+          'course',
+          'extended',
+          'id',
+          'newChance',
+          'now',
+          'opensAt',
+          'questionCount',
+          'status',
+          'timeLimitMinutes',
+          'timezone',
+          'title',
+          'totalPoints',
+        ],
       );
       now = OPENS;
       const open = await service.findOne(sara, 'quiz');

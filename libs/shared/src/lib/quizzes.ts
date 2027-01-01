@@ -26,7 +26,9 @@ export const QUIZ_LIMITS = {
   answerLength: 10_000,
   /** A teacher’s comment on an answer. */
   commentLength: 1000,
-  /** Why a score that a student can see is changed (BR .12). */
+  /** Added to the time limit for one student (FR .22). */
+  maxExtraMinutes: 600,
+  /** Why a score that a student can see is changed (BR .12), or a student is given their own times. */
   minReasonLength: 3,
   maxReasonLength: 300,
 } as const;

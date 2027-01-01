@@ -480,7 +480,10 @@ export class TeacherHomeService {
     const [waiting, unscheduled, first] = await Promise.all([
       this.prisma.quizAnswer.groupBy({
         by: ['questionId'],
-        where: { points: null, attempt: { submittedAt: { not: null }, gradedAt: { not: null }, quiz: where } },
+        where: {
+          points: null,
+          attempt: { submittedAt: { not: null }, gradedAt: { not: null }, supersededAt: null, quiz: where },
+        },
         _count: { _all: true },
       }),
       this.prisma.quiz.count({ where: unscheduledWhere }),

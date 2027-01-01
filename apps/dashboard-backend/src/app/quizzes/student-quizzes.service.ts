@@ -12,7 +12,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import { enrolledCourses } from '../courses/course-roster';
+import { ACTIVE_ENROLLMENT, enrolledCourses } from '../courses/course-roster';
 import { CLOCK, Clock, schoolLocalTime, systemClock } from '../home/home-time';
 import { PrismaService } from '../prisma.service';
 import { SaveQuizAnswerInput } from './dto/student-quiz.input';
@@ -27,6 +27,16 @@ import {
   StudentQuizWrittenAnswer,
 } from './entities/student-quiz.entity';
 import { handIn, handInExpired, isOutOfTime, lockAttempt, shareQuiz } from './quiz-attempts.sql';
+import {
+  deadlineOf,
+  isClosedForEveryone,
+  isExtended,
+  nextNumber,
+  openExtension,
+  ownClosing,
+  ownLimit,
+  pendingExtension,
+} from './quiz-extensions';
 import { gradeAttempt, gradePending, settle } from './quiz-grading';
 import { studentSeesScore } from './quiz-state';
 
@@ -48,7 +58,26 @@ const header = (studentId: string) =>
     id: true,
     title: true,
     timeLimitMinutes: true,
-    course: { select: { id: true, name: true } },
+    course: {
+      select: {
+        id: true,
+        name: true,
+        // Their own, to know whether another chance still holds for them.
+        enrollments: { where: { ...ACTIVE_ENROLLMENT, studentId }, select: { studentId: true } },
+      },
+    },
+    // All of them: the right answers wait for every student's own closing (BR .14). Only the caller's are
+    // read any further, and nothing of another's leaves the API.
+    extensions: {
+      select: {
+        studentId: true,
+        scheduleId: true,
+        number: true,
+        closesAt: true,
+        extraMinutes: true,
+        schedule: { select: { opensAt: true, closesAt: true } },
+      },
+    },
     showAnswers: true,
     questions: { select: { points: true, type: true } },
     // All of them: the right answers wait until the quiz has closed for every group.
@@ -59,6 +88,8 @@ const header = (studentId: string) =>
       take: 1,
       select: {
         id: true,
+        scheduleId: true,
+        number: true,
         startedAt: true,
         deadlineAt: true,
         submittedAt: true,
@@ -84,48 +115,68 @@ const isUniqueViolation = (e: unknown) => e instanceof Prisma.PrismaClientKnownR
 const isScored = (questions: Header['questions'], attempt: Header['attempts'][number]) =>
   attempt.score !== null && studentSeesScore(hasWrittenQuestion(questions), attempt, attempt.schedule);
 
-/** BR .14: the score is out and no group can still answer, the seconds of grace included. */
+/** BR .14: the score is out and nobody can still answer, by a group's closing or by their own. */
 const isReleased = (
-  { questions, schedules }: Pick<Header, 'questions' | 'schedules'>,
+  { questions, schedules, extensions }: Pick<Header, 'questions' | 'schedules' | 'extensions'>,
   attempt: Header['attempts'][number],
   now: Date,
-) => isScored(questions, attempt) && schedules.every((schedule) => isOutOfTime(schedule.closesAt, now));
+) => isScored(questions, attempt) && isClosedForEveryone(schedules, extensions, now);
 
 /**
  * What a student reads of a handed-in quiz (FR .17, BR .13, .14). The score needs, with written questions,
  * the group's results published. The right answers need what `isReleased` says, too.
  */
 function resultOf(
-  { showAnswers, questions, schedules }: Header,
+  { showAnswers, questions, schedules, extensions }: Header,
   attempt: Header['attempts'][number],
   now: Date,
 ): StudentQuizResult {
   const scored = isScored(questions, attempt);
   let answers: StudentQuizResult['answers'] = 'NEVER';
-  if (showAnswers) answers = isReleased({ questions, schedules }, attempt, now) ? 'SHOWN' : 'LATER';
+  if (showAnswers) answers = isReleased({ questions, schedules, extensions }, attempt, now) ? 'SHOWN' : 'LATER';
   return scored ? { status: 'SCORED', score: Number(attempt.score), answers } : { status: 'WAITING', answers };
 }
 
-/** The times of an attempt are those of the group it was started in, wherever the student is now. */
-function itemOf(quiz: Header, classGroupId: string | null, now: Date): StudentQuizItem {
+/**
+ * The quiz as it stands for one student (FR .22). The times of an attempt are those of the group it was
+ * started in, wherever the student is now, and an extension not used yet brings its own group's. Their own
+ * closing and limit are the ones said.
+ */
+function itemOf(quiz: Header, { id: studentId, classGroupId }: Me, now: Date): StudentQuizItem {
   const { id, title, timeLimitMinutes, course, questions, schedules, attempts } = quiz;
-  const [attempt] = attempts;
-  const { opensAt, closesAt } =
-    attempt?.schedule ?? (schedules.find((s) => s.classGroupId === classGroupId) as Header['schedules'][number]);
+  const [latest] = attempts;
+  const own = quiz.extensions.filter((x) => x.studentId === studentId);
+  const answering = !!latest && !latest.submittedAt;
+  // More time or another chance that waits to be started; only for who is still in the course.
+  const pending =
+    !answering && course.enrollments.length ? pendingExtension(own, nextNumber(latest), now) : undefined;
+  // The attempt these times are of: none while one waits to be started.
+  const attempt = pending ? undefined : latest;
+  // An attempt takes only what was given on its own schedule: not what was left in a group they came from.
+  const extension = pending ?? own.find((x) => x.number === attempt?.number && x.scheduleId === attempt.scheduleId);
+  const schedule = (pending?.schedule ??
+    attempt?.schedule ??
+    schedules.find((s) => s.classGroupId === classGroupId)) as Header['schedules'][number];
+  const { opensAt } = schedule;
+  const closesAt = ownClosing(schedule.closesAt, extension);
   let status: StudentQuizStatus;
   if (attempt) status = attempt.submittedAt ? 'HANDED_IN' : 'IN_PROGRESS';
   else if (now < opensAt) status = 'UPCOMING';
   else status = now < closesAt ? 'OPEN' : 'MISSED';
+  const number = attempt?.number ?? nextNumber(latest);
   return {
     id,
     title,
-    course,
+    course: { id: course.id, name: course.name },
     opensAt,
     closesAt,
     questionCount: questions.length,
     totalPoints: questions.reduce((sum, q) => sum + Number(q.points ?? 0), 0),
-    timeLimitMinutes,
+    timeLimitMinutes: ownLimit(timeLimitMinutes, extension),
     status,
+    extended: isExtended(timeLimitMinutes, schedule.closesAt, extension),
+    newChance: number > 1 && (status === 'OPEN' || status === 'IN_PROGRESS'),
+    ...(pending && latest && { previousScore: isScored(questions, latest) ? Number(latest.score) : null }),
     ...(attempt && {
       attempt: {
         id: attempt.id,
@@ -141,8 +192,9 @@ function itemOf(quiz: Header, classGroupId: string | null, now: Date): StudentQu
 }
 
 /**
- * A student's own quizzes (ACA-004): those scheduled for their group in a course they are enrolled
- * in, and those they have started. Anything else answers as a quiz that doesn't exist (BR .19).
+ * A student's own quizzes (ACA-004): those scheduled for their group, or given to them alone, in a course
+ * they are enrolled in, and those they have started. Anything else answers as a quiz that doesn't exist
+ * (BR .19).
  */
 @Injectable()
 export class StudentQuizzesService {
@@ -156,9 +208,11 @@ export class StudentQuizzesService {
     const me = await this.me(user);
     const now = this.clock.now();
     await settle(this.prisma, now, { studentId: me.id });
-    const where = soon ? this.soon(me, now) : this.mine(me);
+    const where = soon ? this.soon(me, now) : this.mine(me, now);
     const quizzes = await this.prisma.quiz.findMany({ where, select: header(me.id) });
-    const items = quizzes.map((quiz) => itemOf(quiz, me.classGroupId, now));
+    let items = quizzes.map((quiz) => itemOf(quiz, me, now));
+    // The filter also finds who was given their own times and has already handed in.
+    if (soon) items = items.filter((item) => ['OPEN', 'IN_PROGRESS', 'UPCOMING'].includes(item.status));
     const by = (key: 'opensAt' | 'closesAt', of: StudentQuizStatus[]) =>
       items
         .filter((item) => of.includes(item.status))
@@ -181,7 +235,7 @@ export class StudentQuizzesService {
     return this.view(me, requireText(id, 'id'), now);
   }
 
-  /** Starts the quiz, or goes on with the attempt there is (BR .7, .9). */
+  /** Starts the quiz, or another attempt they were given, or goes on with the one there is (BR .7, .9). */
   async start(user: AuthUserContext | undefined, id: string): Promise<StudentQuizDetail> {
     const me = await this.me(user);
     const quizId = requireText(id, 'id');
@@ -193,10 +247,10 @@ export class StudentQuizzesService {
         const current = await tx.quizAttempt.findFirst({
           where: { quizId, studentId: me.id },
           orderBy: { number: 'desc' },
-          select: { submittedAt: true },
+          select: { number: true, submittedAt: true },
         });
-        if (current?.submittedAt) throw new ConflictException(apiError('work.quizHandedIn'));
-        if (current) return;
+        if (current && !current.submittedAt) return;
+        const number = nextNumber(current);
 
         const quiz = await tx.quiz.findFirst({
           where: { id: quizId, course: enrolledCourses({ id: me.id }) },
@@ -206,20 +260,34 @@ export class StudentQuizzesService {
               where: { classGroupId: me.classGroupId ?? '' },
               select: { id: true, opensAt: true, closesAt: true },
             },
+            extensions: {
+              where: { studentId: me.id, number },
+              select: {
+                number: true,
+                closesAt: true,
+                extraMinutes: true,
+                schedule: { select: { id: true, opensAt: true, closesAt: true } },
+              },
+            },
           },
         });
-        const schedule = quiz?.schedules[0];
-        if (!quiz || !schedule) throw new NotFoundException(apiError('work.quizNotFound'));
         const now = this.clock.now();
+        const extension = quiz ? pendingExtension(quiz.extensions, number, now) : undefined;
+        if (current && !extension) throw new ConflictException(apiError('work.quizHandedIn'));
+        const schedule = extension?.schedule ?? quiz?.schedules[0];
+        if (!quiz || !schedule) throw new NotFoundException(apiError('work.quizNotFound'));
         if (now < schedule.opensAt) throw new ConflictException(apiError('work.quizNotOpenYet'));
-        if (now >= schedule.closesAt) throw new ConflictException(apiError('work.quizClosed'));
-        const limit = quiz.timeLimitMinutes;
-        const deadlineAt =
-          limit === null
-            ? schedule.closesAt
-            : new Date(Math.min(now.getTime() + limit * 60_000, schedule.closesAt.getTime()));
+        if (now >= ownClosing(schedule.closesAt, extension)) throw new ConflictException(apiError('work.quizClosed'));
+        const deadlineAt = deadlineOf(now, quiz.timeLimitMinutes, schedule.closesAt, extension);
+        // From now on the new attempt is the one that counts (BR .9).
+        if (current) {
+          await tx.quizAttempt.updateMany({
+            where: { quizId, studentId: me.id, supersededAt: null },
+            data: { supersededAt: now },
+          });
+        }
         await tx.quizAttempt.create({
-          data: { quizId, scheduleId: schedule.id, studentId: me.id, startedAt: now, deadlineAt },
+          data: { quizId, scheduleId: schedule.id, studentId: me.id, number, startedAt: now, deadlineAt },
           select: { id: true },
         });
       }, TRANSACTION);
@@ -396,14 +464,21 @@ export class StudentQuizzesService {
     return student;
   }
 
-  private mine({ id, organizationId, classGroupId }: Me): Prisma.QuizWhereInput {
-    const scheduled = { schedules: { some: { classGroupId: classGroupId ?? '' } }, course: enrolledCourses({ id }) };
-    return { organizationId, OR: [scheduled, { attempts: { some: { studentId: id } } }] };
+  private mine({ id, organizationId, classGroupId }: Me, now: Date): Prisma.QuizWhereInput {
+    const course = enrolledCourses({ id });
+    const scheduled = { schedules: { some: { classGroupId: classGroupId ?? '' } }, course };
+    // Their own times on another group's schedule, after moving.
+    const given = { extensions: { some: { studentId: id, ...openExtension(now) } }, course };
+    return { organizationId, OR: [scheduled, given, { attempts: { some: { studentId: id } } }] };
   }
 
-  /** Of `mine`: those started and not handed in, and those not started that are open or open soon. */
+  /**
+   * Of `mine`: those started and not handed in, those not started that are open or open soon, and those
+   * with more time or another chance whose closing is ahead.
+   */
   private soon({ id, organizationId, classGroupId }: Me, now: Date): Prisma.QuizWhereInput {
-    const ahead = { opensAt: { lte: new Date(now.getTime() + SOON_MS) }, closesAt: { gt: now } };
+    const opening = { opensAt: { lte: new Date(now.getTime() + SOON_MS) } };
+    const ahead = { ...opening, closesAt: { gt: now } };
     return {
       organizationId,
       OR: [
@@ -413,6 +488,10 @@ export class StudentQuizzesService {
           attempts: { none: { studentId: id } },
         },
         { attempts: { some: { studentId: id, submittedAt: null } } },
+        {
+          extensions: { some: { studentId: id, ...openExtension(now), schedule: opening } },
+          course: enrolledCourses({ id }),
+        },
       ],
     };
   }
@@ -424,12 +503,12 @@ export class StudentQuizzesService {
   /** The quiz as the student may see it now: the questions only while they are answering. */
   private async view(me: Me, id: string, now: Date): Promise<StudentQuizDetail> {
     const quiz = await this.prisma.quiz.findFirst({
-      where: { id, ...this.mine(me) },
+      where: { id, ...this.mine(me, now) },
       select: { ...header(me.id), details: true, oneAtATime: true },
     });
     if (!quiz) throw new NotFoundException(apiError('work.quizNotFound'));
     const { details, oneAtATime, ...rest } = quiz;
-    const item = itemOf(rest, me.classGroupId, now);
+    const item = itemOf(rest, me, now);
     const detail: StudentQuizDetail = {
       now,
       timezone: this.timezone(me, now),

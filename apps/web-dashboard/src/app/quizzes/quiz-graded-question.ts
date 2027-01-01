@@ -19,6 +19,8 @@ export interface GradedQuestion {
   answerText: string | null;
   /** The teacher's comment. */
   comment?: string | null;
+  /** Of an attempt that a later one replaced: what wasn't graded won't be. */
+  ungradable?: boolean;
   options: readonly { id: string; text: string; isCorrect: boolean }[];
 }
 
@@ -126,13 +128,14 @@ export class QuizGradedQuestion {
 
   /** A graded written answer has its points and no verdict. */
   protected readonly verdict = computed((): Verdict | null => {
-    const { type, earned, points, optionIds } = this.question();
+    const { type, earned, points, optionIds, ungradable } = this.question();
+    const waiting = ungradable ? null : 'waiting';
     if (type === 'TEXT') {
       if (!this.written()) return 'unanswered';
-      return earned === null ? 'waiting' : null;
+      return earned === null ? waiting : null;
     }
     if (!optionIds.length) return 'unanswered';
-    if (earned === null) return 'waiting';
+    if (earned === null) return waiting;
     if (earned >= points) return 'right';
     return earned > 0 ? 'partial' : 'wrong';
   });

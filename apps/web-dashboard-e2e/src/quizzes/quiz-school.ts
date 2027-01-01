@@ -158,12 +158,16 @@ export const headersOf = async (request: APIRequestContext, email: string) => ({
   Authorization: `Bearer ${await bearer(request, email)}`,
 });
 
-/** A quiz of 20 points, open unless said otherwise: one choice and one written answer of 10 each. */
+/**
+ * A quiz of 20 points, open unless said otherwise: one choice and one written answer of 10 each. Without the
+ * written one it is of 10, and scores show at once.
+ */
 export async function makeQuiz(
   request: APIRequestContext,
   school: School,
   title: string,
   times: { opensAt: string; closesAt: string } | null = { opensAt: '2020-01-12T08:00', closesAt: '2099-01-12T09:00' },
+  { written = true, timeLimitMinutes = null as number | null } = {},
 ) {
   const headers = await headersOf(request, school.teacher);
   const options = ['Dos', 'Tres'].map((option, i) => ({ option, isCorrect: i === 0 }));
@@ -172,10 +176,10 @@ export async function makeQuiz(
     data: {
       title,
       courseId: school.courseId,
-      timeLimitMinutes: null,
+      timeLimitMinutes,
       questions: [
         { type: 'SINGLE_CHOICE', question: '<p>¿Cuánto es 1 + 1?</p>', points: 10, options },
-        { type: 'TEXT', question: '<p>Explica por qué.</p>', points: 10, options: [] },
+        ...(written ? [{ type: 'TEXT', question: '<p>Explica por qué.</p>', points: 10, options: [] }] : []),
       ],
     },
   });

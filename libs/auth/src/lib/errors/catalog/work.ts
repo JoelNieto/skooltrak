@@ -182,6 +182,47 @@ export const WORK_ERRORS = {
     es: 'Esta pregunta admite una sola opción correcta',
     en: 'This question takes only one correct option',
   },
+  quizExtensionChanged: {
+    es: 'El estudiante comenzó o entregó mientras tanto; revisa antes de guardar',
+    en: 'The student started or handed in meanwhile. Check before saving',
+  },
+  quizExtensionStudent: { es: 'Este estudiante no está en este grupo', en: 'This student isn’t in this group' },
+  quizExtensionNotEnrolled: {
+    es: 'Este estudiante ya no está en el curso',
+    en: 'This student is no longer in the course',
+  },
+  quizExtensionBeforeGroup: {
+    es: 'El cierre no puede ser antes del cierre del grupo',
+    en: 'The closing time can’t be before the group’s',
+  },
+  quizExtensionNeedsClosing: {
+    es: 'El grupo ya cerró; elige un cierre para el estudiante',
+    en: 'The group has closed. Choose a closing time for the student',
+  },
+  quizExtensionNoLimit: {
+    es: 'Este quiz no tiene tiempo límite; no hay minutos que añadir',
+    en: 'This quiz has no time limit, so there are no minutes to add',
+  },
+  quizExtensionEmpty: {
+    es: 'Elige un cierre o minutos extra',
+    en: 'Choose a closing time or extra minutes',
+  },
+  quizExtensionShorter: {
+    es: 'El estudiante quedaría con menos tiempo del que tiene',
+    en: 'The student would have less time than they have now',
+  },
+  quizExtensionNotFound: {
+    es: 'Este tiempo extra ya no existe',
+    en: 'This extra time no longer exists',
+  },
+  quizExtensionUsed: {
+    es: 'El estudiante ya comenzó ese intento; ya no puedes quitarlo',
+    en: 'The student has already started that attempt, so you can’t take it back',
+  },
+  quizAttemptSuperseded: {
+    es: 'Un intento posterior reemplazó a este; ya no se califica',
+    en: 'A later attempt replaced this one, so it can’t be graded anymore',
+  },
   courseAttendanceDenied: {
     es: 'No tienes acceso a la asistencia de este curso',
     en: 'You don’t have access to this course’s attendance',

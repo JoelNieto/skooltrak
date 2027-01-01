@@ -281,6 +281,7 @@ describe('quiz scores and results (ACA-004-S05)', () => {
       ]);
       expect(page.publish).toEqual({
         published: false,
+        answering: 1,
         publishedAt: null,
         publishedBy: null,
         canPublish: false,
@@ -414,6 +415,7 @@ describe('quiz scores and results (ACA-004-S05)', () => {
       const first = await results.publish(ana, 'quiz', 'GA');
       expect(first.publish).toEqual({
         published: true,
+        answering: 0,
         publishedAt: now,
         publishedBy: 'Ana Ríos',
         canPublish: false,

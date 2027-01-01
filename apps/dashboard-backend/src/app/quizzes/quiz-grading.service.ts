@@ -17,6 +17,7 @@ import { PrismaService } from '../prisma.service';
 import { GradeQuizAnswerInput, QuizKeyInput } from './dto/quiz-grading.input';
 import { QuizGradedAnswer, QuizKeyEffect, QuizToGrade } from './entities/quiz-grading.entity';
 import { lockQuiz } from './quiz-attempts.sql';
+import { notifyQuizResult } from '../notifications/quiz-notifications';
 import { gradeAttempt, keyEffect, regradeQuestion, rescore, settle } from './quiz-grading';
 import {
   byName,
@@ -27,9 +28,10 @@ import {
   scheduleOf,
   scopedQuiz,
   StaffQuiz,
+  StaffSchedule,
   studentsOf,
 } from './quiz-results.service';
-import { scoresAreOut, studentSeesScore } from './quiz-state';
+import { studentSeesScore } from './quiz-state';
 import { answerVersion, wasAnswered } from './quiz-version';
 
 const TRANSACTION = { maxWait: 10_000, timeout: 30_000 };
@@ -49,11 +51,14 @@ function reasonFor(reason: string | null | undefined, required: boolean): string
   return text || null;
 }
 
-/** The written answers of a group that wait, of handed-in attempts that are graded. */
+/** Of a group, the graded attempts that count: not those a later one replaced. */
+const counted = (scheduleId: string) => ({ scheduleId, gradedAt: { not: null }, supersededAt: null });
+
+/** Their written answers that wait. */
 const waiting = (scheduleId: string): Prisma.QuizAnswerWhereInput => ({
   points: null,
   question: { type: 'TEXT' },
-  attempt: { scheduleId, gradedAt: { not: null } },
+  attempt: counted(scheduleId),
 });
 
 /**
@@ -84,9 +89,10 @@ export class QuizGradingService {
     let students: Awaited<ReturnType<typeof studentsOf>> = [];
     let answers: Awaited<ReturnType<QuizGradingService['writtenAnswers']>> = [];
     if (schedule) {
-      await settle(this.prisma, this.clock.now(), { scheduleId: schedule.id });
+      const now = this.clock.now();
+      await settle(this.prisma, now, { scheduleId: schedule.id });
       [students, answers] = await Promise.all([
-        studentsOf(this.prisma, quiz, schedule),
+        studentsOf(this.prisma, quiz, schedule, now),
         this.writtenAnswers(schedule.id),
       ]);
     }
@@ -107,7 +113,6 @@ export class QuizGradingService {
     return {
       groups: schedules.map((s) => ({ id: s.classGroupId, name: s.classGroup.name })),
       classGroupId: schedule?.classGroupId ?? null,
-      reasonRequired: !!schedule && scoresAreOut(hasWrittenQuestion(quiz.questions), schedule),
       leftToGrade: questions.reduce((total, q) => total + q.leftToGrade, 0),
       questions,
       questionId: chosen,
@@ -126,6 +131,11 @@ export class QuizGradingService {
             gradedAt: answer.gradedAt,
             gradedBy: fullName(answer.gradedBy),
             version: answerVersion(points, answer.comment),
+            reasonRequired: studentSeesScore(
+              hasWrittenQuestion(quiz.questions),
+              attempt,
+              schedule as StaffSchedule,
+            ),
           },
         ];
       }),
@@ -158,7 +168,7 @@ export class QuizGradingService {
             attemptId: true,
             text: true,
             options: { select: { id: true } },
-            attempt: { select: { submittedAt: true, gradedAt: true, score: true } },
+            attempt: { select: { submittedAt: true, gradedAt: true, score: true, supersededAt: true } },
           },
         });
       let answer = await read();
@@ -166,6 +176,7 @@ export class QuizGradingService {
       const now = this.clock.now();
       const { attemptId, questionId } = answer;
       if (!answer.attempt.submittedAt) throw new ConflictException(apiError('work.quizAttemptInProgress'));
+      if (answer.attempt.supersededAt) throw new ConflictException(apiError('work.quizAttemptSuperseded'));
       // Handed in a moment ago: its closed questions first, or grading it later would undo this.
       if (!answer.attempt.gradedAt) {
         await gradeAttempt(tx, attemptId, now);
@@ -208,6 +219,8 @@ export class QuizGradingService {
           await rescore(tx, { attemptId }, now);
           const attempt = await tx.quizAttempt.findFirst({ where: { id: attemptId }, select: { score: true } });
           score = numberOrNull(attempt?.score ?? null);
+          // The first score of a late attempt in a published group.
+          if (answer.attempt.score === null && score !== null) await notifyQuizResult(tx, attemptId);
         }
       }
 
@@ -283,7 +296,7 @@ export class QuizGradingService {
 
   private writtenAnswers(scheduleId: string) {
     return this.prisma.quizAnswer.findMany({
-      where: { question: { type: 'TEXT' }, attempt: { scheduleId, gradedAt: { not: null } } },
+      where: { question: { type: 'TEXT' }, attempt: counted(scheduleId) },
       select: {
         id: true,
         attemptId: true,

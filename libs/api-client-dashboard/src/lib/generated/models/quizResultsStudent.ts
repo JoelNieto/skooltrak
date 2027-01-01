@@ -5,6 +5,8 @@
  * REST API for dashboard, shell, and store clients
  * OpenAPI spec version: 1.0
  */
+import type { QuizResultsEarlierAttempt } from './quizResultsEarlierAttempt';
+import type { QuizResultsExtension } from './quizResultsExtension';
 import type { QuizResultsStudentStatus } from './quizResultsStudentStatus';
 
 export interface QuizResultsStudent {
@@ -13,7 +15,22 @@ export interface QuizResultsStudent {
   /** @nullable */
   motherName: string | null;
   studentId: string;
+  /** Still in the course; if not, and not answering, they can’t be given more time or another chance */
+  enrolled: boolean;
   status: QuizResultsStudentStatus;
+  /** Of the latest attempt, the one that counts; 0 with none */
+  attemptNumber: number;
+  /** The attempt that more time given now would be for */
+  nextNumber: number;
+  /** When the quiz closes for this student: the later of the group’s closing and their own */
+  closesAt: string;
+  /**
+     * The one for `nextNumber`, or else for the latest attempt
+     * @nullable
+     */
+  extension: QuizResultsExtension | null;
+  /** The attempts a later one replaced, latest first */
+  earlier: QuizResultsEarlierAttempt[];
   /** @nullable */
   attemptId: string | null;
   /** @nullable */

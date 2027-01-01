@@ -15,12 +15,25 @@ export interface StudentQuizItem {
   title: string;
   course: StudentQuizCourse;
   opensAt: string;
+  /** The student’s own */
   closesAt: string;
   questionCount: number;
   totalPoints: number;
-  /** @nullable */
+  /**
+     * The student’s own
+     * @nullable
+     */
   timeLimitMinutes: number | null;
   status: StudentQuizItemStatus;
+  /** The student’s closing or time limit isn’t that of the group */
+  extended: boolean;
+  /** Open or in progress for another attempt, which counts in place of the one before */
+  newChance: boolean;
+  /**
+     * Only when open again after an attempt: its score in points, which counts until the new one starts; null while it can’t be seen
+     * @nullable
+     */
+  previousScore?: number | null;
   /** Once started */
   attempt?: StudentQuizAttempt;
   /** Once handed in */

@@ -36,15 +36,24 @@ export function handIn(db: Db, id: string, now: Date) {
     WHERE "id" = ${id} AND "submittedAt" IS NULL`;
 }
 
-/** The group's closing time moved: the attempts still in progress end at the earliest of it and their limit. */
+/**
+ * The group's closing time moved: the attempts still in progress end at the earliest of their limit and
+ * their closing, each with its extension (`deadlineOf` of `quiz-extensions.ts`).
+ */
 export function moveDeadlines(
   db: Db,
   { scheduleId, limit, closesAt, now }: { scheduleId: string; limit: number | null; closesAt: Date; now: Date },
 ) {
-  // `LEAST` passes over the empty value that no limit gives.
-  return db.$executeRaw`UPDATE "quiz_attempts"
-    SET "deadlineAt" = LEAST("startedAt" + make_interval(mins => ${limit}::int), ${closesAt}), "updatedAt" = ${now}
-    WHERE "scheduleId" = ${scheduleId} AND "submittedAt" IS NULL`;
+  // `LEAST` passes over the empty value that no limit gives, and `GREATEST` over that of no own closing.
+  const own = (column: Prisma.Sql) => Prisma.sql`(SELECT x.${column} FROM "quiz_extensions" x
+    WHERE x."quizId" = t."quizId" AND x."studentId" = t."studentId" AND x."number" = t."number"
+      AND x."scheduleId" = t."scheduleId")`;
+  return db.$executeRaw`UPDATE "quiz_attempts" t
+    SET "deadlineAt" = LEAST(
+      t."startedAt" + make_interval(mins => ${limit}::int + COALESCE(${own(Prisma.sql`"extraMinutes"`)}, 0)),
+      GREATEST(${closesAt}, ${own(Prisma.sql`"closesAt"`)})
+    ), "updatedAt" = ${now}
+    WHERE t."scheduleId" = ${scheduleId} AND t."submittedAt" IS NULL`;
 }
 
 /**
@@ -71,6 +80,12 @@ export function shareQuizOfAttempt(db: Db, attemptId: string) {
 export function lockQuiz(db: Db, id: string, organizationId: string) {
   return db.$queryRaw<{ id: string }[]>`SELECT "id" FROM "quizzes"
     WHERE "id" = ${id} AND "organizationId" = ${organizationId} FOR NO KEY UPDATE`;
+}
+
+/** Holds the student's attempts of a quiz, so that an extension doesn't cross saving or handing in. */
+export function lockAttemptsOf(db: Db, quizId: string, studentId: string) {
+  return db.$queryRaw<{ id: string }[]>`SELECT "id" FROM "quiz_attempts"
+    WHERE "quizId" = ${quizId} AND "studentId" = ${studentId} ORDER BY "id" FOR UPDATE`;
 }
 
 export interface LockedAttempt {

@@ -148,6 +148,7 @@ describe('Class group and quiz access', () => {
       new QuizResultsService(store.prisma),
       new QuizGradingService(store.prisma),
       {} as never,
+      {} as never,
     );
     const as = (user: unknown) => ({ user }) as never;
     return { store, controller, as };

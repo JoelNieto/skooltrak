@@ -35,6 +35,7 @@ const answer = (id: string, firstName: string, points: number | null = null, cha
   gradedAt: points === null ? null : '2026-12-30T14:27:00.000Z',
   gradedBy: points === null ? null : 'Tina Cronos',
   version: `v-${id}`,
+  reasonRequired: false,
   ...change,
 });
 
@@ -50,13 +51,15 @@ const question = (id: string, number: number, answers: number, leftToGrade: numb
 const page = (change: object = {}) => ({
   groups: [{ id: 'ga', name: '7°S' }],
   classGroupId: 'ga',
-  reasonRequired: false,
   leftToGrade: 3,
   questions: [question('p4', 4, 3, 2), question('p5', 5, 1, 1)],
   questionId: 'p4',
   answers: [answer('a1', 'Ana'), answer('a2', 'Beto', 1, { comment: 'Bien' }), answer('a3', 'Carla')],
   ...change,
 });
+
+/** The page once the students can see their scores. */
+const seenPage = () => page({ answers: page().answers.map((a) => ({ ...a, reasonRequired: true })) });
 
 const graded = (id: string, points: number, question: number, group: number, change: object = {}) => ({
   id,
@@ -339,7 +342,7 @@ describe('Grading written answers @FR-ACA-004.14 @FR-ACA-004.16', () => {
   });
 
   it('asks for a reason only once the score is seen and the points change', async () => {
-    await open(page({ reasonRequired: true }), '/quizzes/q9/grade?group=ga&question=p4&student=s-a2');
+    await open(seenPage(), '/quizzes/q9/grade?group=ga&question=p4&student=s-a2');
     await type('comment', 'Otra cosa');
     expect(field('reason')).toBeNull();
     await type('points', '2');
@@ -418,7 +421,7 @@ describe('Grading written answers @FR-ACA-004.14 @FR-ACA-004.16', () => {
   });
 
   it('reads in English', async () => {
-    await open(page({ reasonRequired: true }), '/quizzes/q9/grade?group=ga&question=p4&student=s-a2');
+    await open(seenPage(), '/quizzes/q9/grade?group=ga&question=p4&student=s-a2');
     await type('points', '2');
     await speakEnglish();
     await settle();

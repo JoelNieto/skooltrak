@@ -33,9 +33,11 @@ describeDb('quiz attempts against Postgres', () => {
   const quizId = `${tag}-quiz`;
   const questionId = `${tag}-question`;
   const STUDENTS = 40;
-  const OPENS = new Date('2027-01-10T13:00:00.000Z');
-  const CLOSES = new Date('2027-01-10T15:00:00.000Z');
-  const START = new Date('2027-01-10T14:00:00.000Z');
+  // A year before the other specs' dates: the job this file runs hands in over the whole table, so its clock
+  // must stay behind their deadlines, and they run beside it on the same database.
+  const OPENS = new Date('2026-01-10T13:00:00.000Z');
+  const CLOSES = new Date('2026-01-10T15:00:00.000Z');
+  const START = new Date('2026-01-10T14:00:00.000Z');
   let now = START;
   const clock = { now: () => now };
 
@@ -224,7 +226,7 @@ describeDb('quiz attempts against Postgres', () => {
   it('writes and reads the times as instants, whatever the session’s clock', async () => {
     await prisma.quiz.update({ where: { id: quizId }, data: { timeLimitMinutes: 30 } });
     const { attempt } = await students.start(user(0), quizId);
-    const deadline = new Date('2027-01-10T14:30:00.000Z');
+    const deadline = new Date('2026-01-10T14:30:00.000Z');
     expect(attempt).toMatchObject({ startedAt: START, deadlineAt: deadline });
     now = new Date(deadline.getTime() + 10_000);
     await expect(students.saveAnswer(user(0), attempt?.id as string, questionId, { text: 'a' })).resolves.toMatchObject({
@@ -240,21 +242,21 @@ describeDb('quiz attempts against Postgres', () => {
     const other = (await students.start(user(1), quizId)).attempt;
     // The school is in Panama: 09:20 there is 14:20 UTC, and 12:00 is 17:00.
     const closing = (closesAt: string) =>
-      teacher.schedule(staff, quizId, { classGroupIds: [`${tag}-group`], opensAt: '2027-01-10T08:00', closesAt });
+      teacher.schedule(staff, quizId, { classGroupIds: [`${tag}-group`], opensAt: '2026-01-10T08:00', closesAt });
     const deadlineOf = async () =>
       (await prisma.quizAttempt.findUniqueOrThrow({ where: { id: other?.id } })).deadlineAt;
-    await closing('2027-01-10T09:20');
-    expect(await deadlineOf()).toEqual(new Date('2027-01-10T14:20:00.000Z'));
-    await closing('2027-01-10T12:00');
+    await closing('2026-01-10T09:20');
+    expect(await deadlineOf()).toEqual(new Date('2026-01-10T14:20:00.000Z'));
+    await closing('2026-01-10T12:00');
     expect(await deadlineOf()).toEqual(deadline);
     await prisma.quizAttempt.deleteMany({ where: { quizId } });
     await prisma.quiz.update({ where: { id: quizId }, data: { timeLimitMinutes: null } });
     const free = (await students.start(user(2), quizId)).attempt;
-    await closing('2027-01-10T13:00');
+    await closing('2026-01-10T13:00');
     expect((await prisma.quizAttempt.findUniqueOrThrow({ where: { id: free?.id } })).deadlineAt).toEqual(
-      new Date('2027-01-10T18:00:00.000Z'),
+      new Date('2026-01-10T18:00:00.000Z'),
     );
-    now = new Date('2027-01-10T14:00:00.000Z');
+    now = new Date('2026-01-10T14:00:00.000Z');
     expect((await students.submit(user(2), free?.id as string)).attempt).toMatchObject({
       submittedAt: now,
       autoSubmitted: false,
@@ -270,7 +272,7 @@ describeDb('quiz attempts against Postgres', () => {
     expect(await attempts()).toHaveLength(0);
     await holder.query('UPDATE quiz_schedules SET "closesAt" = $2 WHERE "quizId" = $1', [
       quizId,
-      '2027-01-10 14:00:00',
+      '2026-01-10 14:00:00',
     ]);
     await holder.query('COMMIT');
     expect((await start).error?.message).toBe('Este quiz ya cerró');
@@ -548,7 +550,7 @@ describeDb('quiz attempts against Postgres', () => {
       await holder.query('UPDATE quizzes SET "updatedAt" = now() WHERE id = $1', [graded]);
       const publish = settled(results.publish(staff, graded, group));
       await waiting(1);
-      await holder.query(`UPDATE quiz_schedules SET "closesAt" = '2027-01-11 00:00:00' WHERE "quizId" = $1`, [graded]);
+      await holder.query(`UPDATE quiz_schedules SET "closesAt" = '2026-01-11 00:00:00' WHERE "quizId" = $1`, [graded]);
       await holder.query('COMMIT');
       expect((await publish).error?.message).toContain('todavía no ha cerrado');
     });
@@ -560,7 +562,7 @@ describeDb('quiz attempts against Postgres', () => {
       await holder.query('UPDATE quizzes SET "updatedAt" = now() WHERE id = $1', [graded]);
       await holder.query(`UPDATE quiz_schedules SET "resultsPublishedAt" = now() WHERE "quizId" = $1`, [graded]);
       const move = settled(
-        teacher.schedule(staff, graded, { classGroupIds: [group], opensAt: '2027-01-10T08:00', closesAt: '2027-01-12T12:00' }),
+        teacher.schedule(staff, graded, { classGroupIds: [group], opensAt: '2026-01-10T08:00', closesAt: '2026-01-12T12:00' }),
       );
       await waiting(1);
       await holder.query('COMMIT');
@@ -570,8 +572,8 @@ describeDb('quiz attempts against Postgres', () => {
     it('filters by state as the state is worked out', async () => {
       const times = [
         [OPENS, CLOSES],
-        [CLOSES, new Date('2027-01-10T18:00:00Z')],
-        [new Date('2027-01-10T18:00:00Z'), new Date('2027-01-10T20:00:00Z')],
+        [CLOSES, new Date('2026-01-10T18:00:00Z')],
+        [new Date('2026-01-10T18:00:00Z'), new Date('2026-01-10T20:00:00Z')],
       ];
       const each = times.flatMap(([opensAt, closesAt]) =>
         [null, START].map((resultsPublishedAt) => ({ opensAt, closesAt, resultsPublishedAt })),
@@ -581,7 +583,7 @@ describeDb('quiz attempts against Postgres', () => {
         data: { ...second, id: `${group}-b`, name: '7 B', createdAt: undefined, updatedAt: undefined },
       });
       const mixes = [[], ...each.map((a) => [a]), ...each.flatMap((a) => each.map((b) => [a, b]))];
-      now = new Date('2027-01-10T16:00:00Z');
+      now = new Date('2026-01-10T16:00:00Z');
       const expected: [string, string][] = [];
       for (const written of [false, true]) {
         for (const [n, mix] of mixes.entries()) {

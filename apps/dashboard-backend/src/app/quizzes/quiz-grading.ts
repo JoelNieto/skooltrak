@@ -4,6 +4,7 @@
  */
 import { Logger } from '@nestjs/common';
 import { Prisma } from '@generated/prisma';
+import { notifyQuizResult } from '../notifications/quiz-notifications';
 import { handInExpired, shareQuizOfAttempt } from './quiz-attempts.sql';
 
 const BATCH = 200;
@@ -43,10 +44,17 @@ const STORED_KEY = Prisma.sql`o."isCorrect"`;
  * the second finds it graded and changes nothing. A closed question gives all its points only when the
  * chosen options are exactly the correct ones; a blank written answer gives 0; an unanswered question
  * has no row, and adds nothing to the score.
+ * In a published group, a score that comes out this way is told to the student (FR .22).
  * Call it in a transaction that already shares or holds the quiz's row: the statement has to be a later
  * one, so that it reads the answer key that the last holder of the row left.
  */
-export function gradeAttempt(db: Db, id: string, now: Date) {
+export async function gradeAttempt(tx: Prisma.TransactionClient, id: string, now: Date): Promise<number> {
+  const graded = await markAttempt(tx, id, now);
+  if (graded) await notifyQuizResult(tx, id);
+  return graded;
+}
+
+function markAttempt(db: Db, id: string, now: Date) {
   return db.$executeRaw`WITH due AS (
       SELECT "id" FROM "quiz_attempts"
       WHERE "id" = ${id} AND "submittedAt" IS NOT NULL AND "gradedAt" IS NULL
@@ -76,7 +84,10 @@ export interface KeyEffect {
   seen: number;
 }
 
-/** What grading a closed question again with these correct options would do to the graded attempts. */
+/**
+ * What grading a closed question again with these correct options would do to the graded attempts that
+ * count: one that a later attempt replaced is graded again too, and left out here.
+ */
 export async function keyEffect(
   db: Pick<Prisma.TransactionClient, '$queryRaw'>,
   questionId: string,
@@ -89,10 +100,10 @@ export async function keyEffect(
       (COUNT(*) FILTER (WHERE a."gradedAt" IS NULL AND k."points" < a."points"))::int AS "down",
       (COUNT(*) FILTER (WHERE a."gradedAt" IS NOT NULL))::int AS "keptByHand",
       (COUNT(*) FILTER (WHERE a."gradedAt" IS NULL AND k."points" <> a."points"
-        AND t."submittedAt" IS NOT NULL
+        AND t."submittedAt" IS NOT NULL AND t."score" IS NOT NULL
         AND (NOT ${hasWritten}::boolean OR s."resultsPublishedAt" IS NOT NULL)))::int AS "seen"
     FROM "quiz_answers" a
-    JOIN "quiz_attempts" t ON t."id" = a."attemptId" AND t."gradedAt" IS NOT NULL
+    JOIN "quiz_attempts" t ON t."id" = a."attemptId" AND t."gradedAt" IS NOT NULL AND t."supersededAt" IS NULL
     JOIN "quiz_schedules" s ON s."id" = t."scheduleId"
     JOIN "quiz_questions" q ON q."id" = a."questionId"
     CROSS JOIN LATERAL (SELECT CASE WHEN ${exactly(key)} THEN COALESCE(q."points", 0) ELSE 0 END AS "points") k

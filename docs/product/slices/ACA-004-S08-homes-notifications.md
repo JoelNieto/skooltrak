@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [ACA-004](../frd/ACA-004-quizzes.md) |
 | **Implements** | FR-ACA-004.20, .21; FR-HOM-001.15 and the quiz rows of FR-HOM-001.8 |
-| **Status** | In review |
+| **Status** | Done (#301) |
 | **Branch** | `claude/admiring-johnson-a4bscg` |
 | **Estimate** | 3 days |
 

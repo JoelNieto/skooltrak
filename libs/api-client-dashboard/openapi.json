@@ -11387,6 +11387,96 @@
         ]
       }
     },
+    "/api/v1/quizzes/{id}/extensions": {
+      "post": {
+        "operationId": "QuizzesController_extend",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuizExtensionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizResults"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Give a student more time or another chance, or change it (FR-ACA-004.22)",
+        "tags": [
+          "quizzes"
+        ]
+      }
+    },
+    "/api/v1/quizzes/{id}/extensions/{extensionId}": {
+      "delete": {
+        "operationId": "QuizzesController_takeBack",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "extensionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizResults"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take back one whose attempt wasn’t started (FR-ACA-004.22)",
+        "tags": [
+          "quizzes"
+        ]
+      }
+    },
     "/api/v1/quizzes/{id}/gradebook": {
       "get": {
         "operationId": "QuizzesController_gradebook",
@@ -19183,6 +19273,78 @@
           "leftToGrade"
         ]
       },
+      "QuizResultsExtension": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer",
+            "description": "The attempt it is for"
+          },
+          "closesAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Null to close with the group"
+          },
+          "extraMinutes": {
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string",
+            "nullable": true,
+            "description": "The name of who gave it last"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "used": {
+            "type": "boolean",
+            "description": "Its attempt was started: it can’t be taken back"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "closesAt",
+          "extraMinutes",
+          "reason",
+          "author",
+          "updatedAt",
+          "used"
+        ]
+      },
+      "QuizResultsEarlierAttempt": {
+        "type": "object",
+        "properties": {
+          "attemptId": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer"
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "score": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "attemptId",
+          "number",
+          "submittedAt",
+          "score"
+        ]
+      },
       "QuizResultsStudent": {
         "type": "object",
         "properties": {
@@ -19199,6 +19361,10 @@
           "studentId": {
             "type": "string"
           },
+          "enrolled": {
+            "type": "boolean",
+            "description": "Still in the course; if not, and not answering, they can’t be given more time or another chance"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -19207,6 +19373,36 @@
               "HANDED_IN",
               "MISSED"
             ]
+          },
+          "attemptNumber": {
+            "type": "integer",
+            "description": "Of the latest attempt, the one that counts; 0 with none"
+          },
+          "nextNumber": {
+            "type": "integer",
+            "description": "The attempt that more time given now would be for"
+          },
+          "closesAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the quiz closes for this student: the later of the group’s closing and their own"
+          },
+          "extension": {
+            "nullable": true,
+            "description": "The one for `nextNumber`, or else for the latest attempt",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/QuizResultsExtension"
+              }
+            ]
+          },
+          "earlier": {
+            "description": "The attempts a later one replaced, latest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuizResultsEarlierAttempt"
+            }
           },
           "attemptId": {
             "type": "string",
@@ -19243,7 +19439,13 @@
           "fatherName",
           "motherName",
           "studentId",
+          "enrolled",
           "status",
+          "attemptNumber",
+          "nextNumber",
+          "closesAt",
+          "extension",
+          "earlier",
           "attemptId",
           "startedAt",
           "submittedAt",
@@ -19330,6 +19532,10 @@
                 "LEFT_TO_GRADE"
               ]
             }
+          },
+          "answering": {
+            "type": "integer",
+            "description": "Still taking it within the group’s time: `IN_PROGRESS`. Who has more time isn’t among them"
           }
         },
         "required": [
@@ -19337,7 +19543,8 @@
           "publishedAt",
           "publishedBy",
           "canPublish",
-          "reasons"
+          "reasons",
+          "answering"
         ]
       },
       "QuizResults": {
@@ -19358,6 +19565,19 @@
           "hasWritten": {
             "type": "boolean",
             "description": "The quiz has a written question, so its results are published by hand"
+          },
+          "timeLimitMinutes": {
+            "type": "integer",
+            "nullable": true,
+            "description": "The quiz’s, without anyone’s extra minutes"
+          },
+          "timezone": {
+            "type": "string",
+            "description": "The school’s IANA timezone"
+          },
+          "rightAnswersOut": {
+            "type": "boolean",
+            "description": "Students of a published group can be reading the right answers, or could before a later chance (BR .14)"
           },
           "totalPoints": {
             "type": "number"
@@ -19391,6 +19611,9 @@
           "groups",
           "classGroupId",
           "hasWritten",
+          "timeLimitMinutes",
+          "timezone",
+          "rightAnswersOut",
           "totalPoints",
           "totals",
           "average",
@@ -19585,6 +19808,13 @@
           "id": {
             "type": "string"
           },
+          "number": {
+            "type": "integer"
+          },
+          "superseded": {
+            "type": "boolean",
+            "description": "A later attempt replaced it: it can be read, not graded"
+          },
           "student": {
             "$ref": "#/components/schemas/QuizAttemptStudent"
           },
@@ -19630,6 +19860,8 @@
         },
         "required": [
           "id",
+          "number",
+          "superseded",
           "student",
           "classGroup",
           "startedAt",
@@ -19756,6 +19988,10 @@
           "version": {
             "type": "string",
             "description": "To send back when grading it"
+          },
+          "reasonRequired": {
+            "type": "boolean",
+            "description": "The student can see their score: changing points needs a reason"
           }
         },
         "required": [
@@ -19767,7 +20003,8 @@
           "comment",
           "gradedAt",
           "gradedBy",
-          "version"
+          "version",
+          "reasonRequired"
         ]
       },
       "QuizToGrade": {
@@ -19784,10 +20021,6 @@
             "type": "string",
             "nullable": true,
             "description": "The group of these answers; null with none scheduled"
-          },
-          "reasonRequired": {
-            "type": "boolean",
-            "description": "The group’s students can see their scores: changing points needs a reason"
           },
           "leftToGrade": {
             "type": "integer",
@@ -19816,7 +20049,6 @@
         "required": [
           "groups",
           "classGroupId",
-          "reasonRequired",
           "leftToGrade",
           "questions",
           "questionId",
@@ -19874,6 +20106,48 @@
           "down",
           "keptByHand",
           "reasonRequired"
+        ]
+      },
+      "QuizExtensionInput": {
+        "type": "object",
+        "properties": {
+          "classGroupId": {
+            "type": "string",
+            "description": "The group under which the results list the student"
+          },
+          "studentId": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The attempt it is for, as the teacher saw it: `nextNumber` of the results"
+          },
+          "closesAt": {
+            "type": "string",
+            "nullable": true,
+            "example": "2027-01-13T09:00",
+            "description": "The student’s own closing, school-local `YYYY-MM-DDTHH:mm`; null to close with the group"
+          },
+          "extraMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 600
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 300,
+            "description": "For the staff; the student never reads it"
+          }
+        },
+        "required": [
+          "classGroupId",
+          "studentId",
+          "number",
+          "closesAt",
+          "extraMinutes",
+          "reason"
         ]
       },
       "QuizGradebookRef": {
@@ -20609,7 +20883,7 @@
               "LATER",
               "NEVER"
             ],
-            "description": "The right answers: `SHOWN` in `review`; `LATER`, once the results are out and the quiz has closed for every group; `NEVER`, the teacher turned them off"
+            "description": "The right answers: `SHOWN` in `review`; `LATER`, once the results are out and the quiz has closed for every group and for every student with their own closing; `NEVER`, the teacher turned them off"
           }
         },
         "required": [
@@ -20635,7 +20909,8 @@
           },
           "closesAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "The student’s own"
           },
           "questionCount": {
             "type": "integer"
@@ -20645,7 +20920,8 @@
           },
           "timeLimitMinutes": {
             "type": "integer",
-            "nullable": true
+            "nullable": true,
+            "description": "The student’s own"
           },
           "status": {
             "type": "string",
@@ -20656,6 +20932,19 @@
               "HANDED_IN",
               "MISSED"
             ]
+          },
+          "extended": {
+            "type": "boolean",
+            "description": "The student’s closing or time limit isn’t that of the group"
+          },
+          "newChance": {
+            "type": "boolean",
+            "description": "Open or in progress for another attempt, which counts in place of the one before"
+          },
+          "previousScore": {
+            "type": "number",
+            "nullable": true,
+            "description": "Only when open again after an attempt: its score in points, which counts until the new one starts; null while it can’t be seen"
           },
           "attempt": {
             "description": "Once started",
@@ -20683,7 +20972,9 @@
           "questionCount",
           "totalPoints",
           "timeLimitMinutes",
-          "status"
+          "status",
+          "extended",
+          "newChance"
         ]
       },
       "StudentQuizList": {
@@ -20933,7 +21224,8 @@
           },
           "closesAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "The student’s own"
           },
           "questionCount": {
             "type": "integer"
@@ -20943,7 +21235,8 @@
           },
           "timeLimitMinutes": {
             "type": "integer",
-            "nullable": true
+            "nullable": true,
+            "description": "The student’s own"
           },
           "status": {
             "type": "string",
@@ -20954,6 +21247,19 @@
               "HANDED_IN",
               "MISSED"
             ]
+          },
+          "extended": {
+            "type": "boolean",
+            "description": "The student’s closing or time limit isn’t that of the group"
+          },
+          "newChance": {
+            "type": "boolean",
+            "description": "Open or in progress for another attempt, which counts in place of the one before"
+          },
+          "previousScore": {
+            "type": "number",
+            "nullable": true,
+            "description": "Only when open again after an attempt: its score in points, which counts until the new one starts; null while it can’t be seen"
           },
           "attempt": {
             "description": "Once started",
@@ -21027,6 +21333,8 @@
           "totalPoints",
           "timeLimitMinutes",
           "status",
+          "extended",
+          "newChance",
           "now",
           "timezone"
         ]

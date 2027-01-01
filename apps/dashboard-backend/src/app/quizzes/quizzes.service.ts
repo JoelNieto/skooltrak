@@ -71,7 +71,7 @@ const issuesOf = (quiz: LoadedQuiz) =>
   });
 
 /** `YYYY-MM-DDTHH:mm` on the school's clock. */
-const onSchoolClock = (instant: Date, timezone: string) => {
+export const onSchoolClock = (instant: Date, timezone: string) => {
   const { date, time } = schoolLocalTime(instant, timezone);
   return `${date}T${time}`;
 };
@@ -286,7 +286,7 @@ export class QuizzesService {
         }
       }
       // After the loop, so who was just handed in out of time isn't told.
-      await notifyQuizScheduled(tx, quiz, news, schoolLocalTime(now, timezone).timezone);
+      await notifyQuizScheduled(tx, quiz, news, { now, timeZone: schoolLocalTime(now, timezone).timezone });
       return this.view(tx, await this.load(tx, { id: quiz.id }));
     });
     for (const scheduleId of moved) await gradePending(this.prisma, this.clock.now(), { scheduleId });

@@ -90,6 +90,7 @@ model User {
   publishedQuizResults   QuizSchedule[]
   gradedQuizAnswers      QuizAnswer[]               @relation("QuizAnswerGradedBy")
   quizScoreRevisions     QuizScoreRevision[]        @relation("QuizScoreRevisionAuthor")
+  quizExtensions         QuizExtension[]            @relation("QuizExtensionAuthor")
   parents                Parent[]
   filesOwned             File[]
   fileShares             FileShareUser[]
@@ -621,6 +622,7 @@ model Student {
   createdAt                 DateTime                   @default(now())
   updatedAt                 DateTime                   @updatedAt
   quizAttempts              QuizAttempt[]
+  quizExtensions            QuizExtension[]
   studentGrades             StudentGrade[]
   notifications             Notification[]
   attendanceRecords         AttendanceRecord[]
@@ -967,6 +969,7 @@ model Quiz {
   questions        QuizQuestion[]
   schedules        QuizSchedule[]
   attempts         QuizAttempt[]
+  extensions       QuizExtension[]
 
   @@index([bucketId])
   @@index([periodId])
@@ -1017,6 +1020,7 @@ model QuizSchedule {
   createdAt            DateTime      @default(now())
   updatedAt            DateTime      @updatedAt
   attempts             QuizAttempt[]
+  extensions           QuizExtension[]
   notifications        Notification[]
 
   @@unique([quizId, classGroupId])
@@ -1061,6 +1065,8 @@ model QuizAttempt {
   score         Decimal?     @db.Decimal(6, 1)
   /// When the closed questions were graded.
   gradedAt      DateTime?
+  /// ACA-004 FR .22: set when a later attempt starts; from then on that one counts.
+  supersededAt  DateTime?
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
   answers       QuizAnswer[]
@@ -1071,6 +1077,34 @@ model QuizAttempt {
   @@index([scheduleId])
   @@index([studentId])
   @@map("quiz_attempts")
+}
+
+/// ACA-004 FR .22, BR .9: more time or another chance for one student.
+model QuizExtension {
+  id           String       @id @default(cuid())
+  quiz         Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  quizId       String
+  schedule     QuizSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  scheduleId   String
+  student      Student      @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  studentId    String
+  /// The attempt it is for: the one with this number, whether it exists yet or not.
+  number       Int
+  /// The student's own closing time; empty to close with the group.
+  closesAt     DateTime?
+  /// Added to the quiz's time limit.
+  extraMinutes Int          @default(0)
+  /// For the staff only: it may be about the student's health.
+  reason       String
+  author       User?        @relation("QuizExtensionAuthor", fields: [authorId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  authorId     String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@unique([quizId, studentId, number])
+  @@index([scheduleId])
+  @@index([studentId])
+  @@map("quiz_extensions")
 }
 
 /// What a student answered to one question; a question without one is unanswered.

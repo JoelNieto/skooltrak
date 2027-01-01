@@ -53,7 +53,7 @@ export class StudentQuizResult {
   @ApiProperty({
     enum: QUIZ_ANSWERS_VISIBILITY,
     description:
-      'The right answers: `SHOWN` in `review`; `LATER`, once the results are out and the quiz has closed for every group; `NEVER`, the teacher turned them off',
+      'The right answers: `SHOWN` in `review`; `LATER`, once the results are out and the quiz has closed for every group and for every student with their own closing; `NEVER`, the teacher turned them off',
   })
   answers: QuizAnswersVisibility;
 }
@@ -71,7 +71,7 @@ export class StudentQuizItem {
   @ApiProperty({ type: String, format: 'date-time' })
   opensAt: Date;
 
-  @ApiProperty({ type: String, format: 'date-time' })
+  @ApiProperty({ type: String, format: 'date-time', description: 'The student’s own' })
   closesAt: Date;
 
   @ApiProperty({ type: 'integer' })
@@ -80,11 +80,25 @@ export class StudentQuizItem {
   @ApiProperty()
   totalPoints: number;
 
-  @ApiProperty({ type: 'integer', nullable: true })
+  @ApiProperty({ type: 'integer', nullable: true, description: 'The student’s own' })
   timeLimitMinutes: number | null;
 
   @ApiProperty({ enum: STUDENT_QUIZ_STATUSES })
   status: StudentQuizStatus;
+
+  @ApiProperty({ description: 'The student’s closing or time limit isn’t that of the group' })
+  extended: boolean;
+
+  @ApiProperty({ description: 'Open or in progress for another attempt, which counts in place of the one before' })
+  newChance: boolean;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description:
+      'Only when open again after an attempt: its score in points, which counts until the new one starts; null while it can’t be seen',
+  })
+  previousScore?: number | null;
 
   @ApiPropertyOptional({ type: () => StudentQuizAttempt, description: 'Once started' })
   attempt?: StudentQuizAttempt;

@@ -32,4 +32,6 @@ export interface QuizToGradeAnswer {
   gradedBy: string | null;
   /** To send back when grading it */
   version: string;
+  /** The student can see their score: changing points needs a reason */
+  reasonRequired: boolean;
 }

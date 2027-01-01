@@ -9,6 +9,8 @@ import { CreateSchoolInput } from './dto/create-school.input';
 import { SchoolLogoUploadInput } from './dto/school-logo-upload.input';
 import { UpdateSchoolInput } from './dto/update-school.input';
 import { pickFields, requireText } from '@/auth/pick-fields';
+import { apiError } from '@/auth/errors';
+import { isIssuedKey } from '../issued-upload-key';
 import { assertNoQuizAttempts } from '../quizzes/quiz-delete-guard';
 
 /** Rejects anything that isn't an IANA timezone the runtime knows (BR-HOM-001.4). */
@@ -20,6 +22,9 @@ export function assertValidTimezone(timezone: string | undefined | null) {
     throw new BadRequestException('Zona horaria inválida');
   }
 }
+
+/** The file name of a logo upload, under `schools/{id}/` (`createLogoUploadUrl`). */
+const LOGO_NAME = /^logo-\d+\.(png|jpg|gif|webp)$/;
 
 /** Link segments a school can't take: `/store/manage` is the Tiendas page (STO-001), beside `/store/:schoolSlug`. */
 export const RESERVED_SLUGS: ReadonlySet<string> = new Set(['manage']);
@@ -106,6 +111,10 @@ export class SchoolsService {
     const { organizationId } = req.user as { organizationId: string };
     const { slug: inputSlug, ...rest } = pickFields(createSchoolInput, SCHOOL_FIELDS);
     assertValidTimezone(rest.timezone);
+    // A logo is uploaded for a school that exists, so a new one starts without it.
+    if (rest.logo !== undefined && rest.logo !== '') {
+      throw new BadRequestException(apiError('common.fileKeyInvalid'));
+    }
     const slug =
       (inputSlug?.trim() && !RESERVED_SLUGS.has(inputSlug.trim().toLowerCase()) ? inputSlug.trim() : '') ||
       (await this.ensureUniqueSlug(rest.shortName || rest.name));
@@ -142,6 +151,10 @@ export class SchoolsService {
   async update(id: string, updateSchoolInput: UpdateSchoolInput) {
     const { slug, ...data } = pickFields(updateSchoolInput, [...SCHOOL_FIELDS, 'gradeGraceDays']);
     assertValidTimezone(data.timezone);
+    // Empty clears the logo.
+    if (data.logo !== undefined && data.logo !== '') {
+      await this.assertLogoKey(requireText(id, 'id'), data.logo);
+    }
     const nextData = { ...data } as Record<string, unknown>;
     if (slug !== undefined && slug !== null) {
       const trimmed = slug.trim();
@@ -216,11 +229,22 @@ export class SchoolsService {
     return { downloadUrl };
   }
 
-  updateLogo(id: string, logo: string) {
+  async updateLogo(id: string, logo: string) {
+    const key = requireText(logo, 'logo');
+    await this.assertLogoKey(id, key);
     return this.prisma.school.update({
       where: { id },
-      data: { logo: requireText(logo, 'logo') },
+      data: { logo: key },
     });
+  }
+
+  /** 400 unless `logo` is the key issued for this school's upload, or the one it already has. */
+  private async assertLogoKey(schoolId: string, logo: unknown) {
+    if (isIssuedKey(`schools/${schoolId}/`, LOGO_NAME, logo)) return;
+    const school = await this.prisma.school.findUnique({ where: { id: schoolId }, select: { logo: true } });
+    if (school?.logo !== logo) {
+      throw new BadRequestException(apiError('common.fileKeyInvalid'));
+    }
   }
 
   async getLogoUrl(storageKey: string): Promise<string | null> {

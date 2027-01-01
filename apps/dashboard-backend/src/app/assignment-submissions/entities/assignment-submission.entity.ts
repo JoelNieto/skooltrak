@@ -5,9 +5,12 @@ import { Student } from '../../students/entities/student.entity';
 
 export class AssignmentSubmission
   implements
-    Prisma.AssignmentSubmissionGetPayload<{
-      include: { assignment: true; student: true; file: true };
-    }>
+    Omit<
+      Prisma.AssignmentSubmissionGetPayload<{
+        include: { assignment: true; student: true; file: true };
+      }>,
+      'file'
+    >
 {
     id: string;
 

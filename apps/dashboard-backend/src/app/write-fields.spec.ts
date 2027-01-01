@@ -119,7 +119,7 @@ const CASES: {
   {
     name: 'files.create',
     write: 'file.create',
-    fields: { name: 'a.pdf', mimeType: 'application/pdf', size: 1, storageKey: 'courses/c-1/a.pdf' },
+    fields: { name: 'a.pdf', mimeType: 'application/pdf', size: 1, storageKey: 'courses/c-1/u-1/2026-11-16T14-00-00-000Z-a.pdf' },
     added: { ownerId: 'u-1', organizationId: 'org-1' },
     run: (prisma, body) => new FilesService(prisma, config, request).create(body),
   },
@@ -164,7 +164,7 @@ const CASES: {
     fields: {
       name: 'N',
       shortName: 'n',
-      logo: 'k',
+      logo: 'schools/sc-1/logo-1700000000000.png',
       address: 'a',
       city: 'c',
       state: 's',

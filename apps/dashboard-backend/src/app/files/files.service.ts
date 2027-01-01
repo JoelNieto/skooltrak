@@ -1,11 +1,12 @@
 import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { $Enums, Prisma } from '@generated/prisma';
-import { ForbiddenException, Inject, Injectable, Logger, Scope } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Inject, Injectable, Logger, Scope } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { REQUEST } from '@nestjs/core';
 import { Request } from 'express';
 import { ACTIVE_ENROLLMENT } from '../courses/course-roster';
+import { isIssuedKey, TIMESTAMPED_NAME, timestampedKey } from '../issued-upload-key';
 import { listOrderBy, ListSorts } from '../list-order';
 import { PrismaService } from '../prisma.service';
 import { CreateFileInput } from './dto/create-file.input';
@@ -43,6 +44,13 @@ const FILE_SORTS = {
   size: (d) => ({ size: d }),
   updatedAt: (d) => ({ updatedAt: d }),
 } satisfies ListSorts<Prisma.FileOrderByWithRelationInput>;
+
+/** A file as responses show it: without its storage key. */
+function withoutStorageKey<T extends { storageKey: string }>(file: T): Omit<T, 'storageKey'> {
+  const shown: Omit<T, 'storageKey'> & { storageKey?: string } = { ...file };
+  delete shown.storageKey;
+  return shown;
+}
 
 /** A share request's own fields; the file and the target must be named. */
 function shareFields<T extends RemoveShareInput, K extends keyof T & string = never>(body: T, extra: K[] = []) {
@@ -92,20 +100,20 @@ export class FilesService {
     return this.storageClient;
   }
 
-  create(createFileInput: CreateFileInput) {
+  async create(createFileInput: CreateFileInput) {
     const { userId, organizationId } = this.getUserContext();
     if (!organizationId) {
       throw new ForbiddenException(apiError('access.organizationRequired'));
     }
 
-    return this.prisma.file.create({
-      data: {
-        ...pickFields(createFileInput, ['name', 'mimeType', 'size', 'storageKey']),
-        ownerId: userId,
-        organizationId,
-      },
+    const data = pickFields(createFileInput, ['name', 'mimeType', 'size', 'storageKey']);
+    await this.assertIssuedKey(data.storageKey, userId, organizationId);
+
+    const file = await this.prisma.file.create({
+      data: { ...data, ownerId: userId, organizationId },
       include: this.fileInclude,
     });
+    return withoutStorageKey(file);
   }
 
   async findAccessible(query: FetchDataQueryDto) {
@@ -160,7 +168,7 @@ export class FilesService {
 
     return new PaginatedResponseDto(
       files.map((file) => ({
-        ...file,
+        ...withoutStorageKey(file),
         access: this.resolvePermission(file, userId, accessContext),
       })),
       total,
@@ -198,7 +206,7 @@ export class FilesService {
 
     return new PaginatedResponseDto(
       files.map((file) => ({
-        ...file,
+        ...withoutStorageKey(file),
         access: $Enums.FilePermission.EDIT,
       })),
       total,
@@ -260,7 +268,7 @@ export class FilesService {
 
     return new PaginatedResponseDto(
       files.map((file) => ({
-        ...file,
+        ...withoutStorageKey(file),
         access: this.resolvePermission(file, userId, accessContext),
       })),
       total,
@@ -325,7 +333,7 @@ export class FilesService {
 
     return new PaginatedResponseDto(
       files.map((file) => ({
-        ...file,
+        ...withoutStorageKey(file),
         access: this.resolvePermission(file, userId, accessContext),
       })),
       total,
@@ -335,7 +343,7 @@ export class FilesService {
   }
 
   async createUploadUrl(input: CreateFileUploadInput) {
-    const { organizationId } = this.getUserContext();
+    const { userId, organizationId } = this.getUserContext();
     if (!organizationId) {
       throw new ForbiddenException(apiError('access.organizationRequired'));
     }
@@ -349,7 +357,7 @@ export class FilesService {
       throw new ForbiddenException(apiError('courses.notInOrganization'));
     }
 
-    const storageKey = this.buildStorageKey(input.courseId, input.fileName);
+    const storageKey = this.buildStorageKey(input.courseId, userId, input.fileName);
     const command = new PutObjectCommand({
       Bucket: this.storage.bucket,
       Key: storageKey,
@@ -403,7 +411,7 @@ export class FilesService {
       throw new ForbiddenException(apiError('work.fileDenied'));
     }
 
-    return { ...file, access };
+    return { ...withoutStorageKey(file), access };
   }
 
   async share(body: ShareFileInput) {
@@ -474,17 +482,30 @@ export class FilesService {
     return value;
   }
 
-  private buildStorageKey(courseId: string, fileName: string) {
-    const safeName = fileName.replace(/\s+/g, '_').replace(/[^a-zA-Z0-9._-]/g, '');
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    return `courses/${courseId}/${timestamp}-${safeName}`;
+  private buildStorageKey(courseId: string, userId: string, fileName: string) {
+    return timestampedKey(`courses/${courseId}/${userId}/`, fileName);
+  }
+
+  /** The key issued to this caller for a course of their organization (`buildStorageKey`). */
+  private async assertIssuedKey(key: unknown, userId: string, organizationId: string) {
+    const courseId = typeof key === 'string' ? key.split('/')[1] : undefined;
+    if (!courseId || !isIssuedKey(`courses/${courseId}/${userId}/`, TIMESTAMPED_NAME, key)) {
+      throw new BadRequestException("The file isn't valid. Upload it again.");
+    }
+    const course = await this.prisma.course.findFirst({
+      where: { id: courseId, organizationId },
+      select: { id: true },
+    });
+    if (!course) {
+      throw new ForbiddenException('Course not found in organization.');
+    }
   }
 
   private async loadFileWithAccess(fileId: string, organizationId: string) {
     const { userId } = this.getUserContext();
     const accessContext = await this.getAccessContext(userId);
     const file = await this.getFileOrThrow(fileId, organizationId);
-    return { ...file, access: this.resolvePermission(file, userId, accessContext) };
+    return { ...withoutStorageKey(file), access: this.resolvePermission(file, userId, accessContext) };
   }
 
   private async getFileOrThrow(id: string, organizationId: string) {

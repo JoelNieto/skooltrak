@@ -4,6 +4,7 @@ import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Prisma } from '@generated/prisma';
 import {
+  BadRequestException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -16,6 +17,7 @@ import { ConfigService } from '@nestjs/config';
 import { Request } from 'express';
 import { AssignmentAccessService } from '../assignments/assignment-access.service';
 import { ACTIVE_ENROLLMENT, enrolledIn } from '../courses/course-roster';
+import { isIssuedKey, TIMESTAMPED_NAME, timestampedKey } from '../issued-upload-key';
 import { PrismaService } from '../prisma.service';
 import {
   CreateAssignmentSubmissionInput,
@@ -157,6 +159,11 @@ export class AssignmentSubmissionsService {
 
     if (assignment.course.enrollments.length === 0) {
       throw new ForbiddenException(apiError('work.notEnrolled'));
+    }
+
+    const prefix = this.storageKeyPrefix(input.assignmentId, student.id);
+    if (!isIssuedKey(prefix, TIMESTAMPED_NAME, input.storageKey)) {
+      throw new BadRequestException(apiError('common.fileKeyInvalid'));
     }
 
     // Check if student already has a submission, if so, delete it first
@@ -428,11 +435,12 @@ export class AssignmentSubmissionsService {
     return value;
   }
 
+  /** Where a student's uploads for an assignment go. */
+  private storageKeyPrefix(assignmentId: string, studentId: string) {
+    return `assignments/${assignmentId}/${studentId}/`;
+  }
+
   private buildStorageKey(assignmentId: string, studentId: string, fileName: string) {
-    const safeName = fileName
-      .replace(/\s+/g, '_')
-      .replace(/[^a-zA-Z0-9._-]/g, '');
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    return `assignments/${assignmentId}/${studentId}/${timestamp}-${safeName}`;
+    return timestampedKey(this.storageKeyPrefix(assignmentId, studentId), fileName);
   }
 }

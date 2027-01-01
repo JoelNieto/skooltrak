@@ -181,4 +181,27 @@ describe('A student’s quizzes @FR-ACA-004.8', () => {
     expect(result('gone')).toBeUndefined();
     expect(card('gone').textContent).toContain('No presentado');
   });
+
+  const own = (id: string) => card(id).querySelector('app-student-quiz-own')?.textContent?.replace(/\s+/g, ' ').trim();
+
+  it('says which can be taken again, with the score until then, or has more time @FR-ACA-004.22', async () => {
+    await open([
+      item('again', 'OPEN', { newChance: true, extended: true, previousScore: 1.5 }),
+      item('hidden', 'OPEN', { newChance: true, previousScore: null }),
+      item('more', 'UPCOMING', { extended: true }),
+      item('done', 'HANDED_IN', { extended: true, attempt: attempt({ submittedAt: at(-30) }) }),
+      item('plain', 'OPEN'),
+    ]);
+    expect(own('again')).toBe('Otra oportunidad Puntaje anterior: 1.5 / 2.5');
+    expect(own('hidden')).toBe('Otra oportunidad');
+    expect(own('more')).toBe('Tienes más tiempo');
+    expect(own('done')).toBe('');
+    expect(own('plain')).toBe('');
+    expect(card('again').querySelector('app-student-quiz-own ui-icon')).not.toBeNull();
+
+    await speakEnglish();
+    await settle();
+    expect(own('again')).toBe('Another chance Previous score: 1.5 / 2.5');
+    expect(own('more')).toBe('You have more time');
+  });
 });

@@ -4,11 +4,12 @@ import { RouterLink } from '@angular/router';
 import { I18n } from '../core/i18n/i18n';
 import { QUIZZES_TEXTS } from './i18n/quizzes.texts';
 import { studentQuizList } from './student-quiz-list';
+import { StudentQuizOwn } from './student-quiz-own';
 
 /** FR-ACA-004.21: on the student's home, what is open now or opens soon. Nothing when there is none. */
 @Component({
   selector: 'app-home-quizzes',
-  imports: [Alert, Button, Card, CardBody, Icon, RouterLink],
+  imports: [Alert, Button, Card, CardBody, Icon, RouterLink, StudentQuizOwn],
   host: { class: 'block' },
   template: `
     @if (items().length || failed()) {
@@ -47,6 +48,7 @@ import { studentQuizList } from './student-quiz-list';
                     <p class="text-xs text-ink-muted [overflow-wrap:anywhere]">
                       {{ quiz.course.name }} · {{ source.when(quiz) }}
                     </p>
+                    <app-student-quiz-own [quiz]="quiz" />
                     @if (source.timeLeft(quiz); as left) {
                       <p class="mt-0.5 flex items-center gap-1 text-xs font-medium">
                         <ui-icon name="timer" class="text-base" /> {{ left }}

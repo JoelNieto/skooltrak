@@ -46,8 +46,16 @@ import type { SavedScore } from './quiz-score-editor';
         <h1 class="text-2xl font-semibold [overflow-wrap:anywhere]">
           {{ attempt.student.firstName }} {{ attempt.student.fatherName }}
         </h1>
-        <p class="text-ink-muted [overflow-wrap:anywhere]">{{ attempt.classGroup.name }}</p>
+        <p class="text-ink-muted [overflow-wrap:anywhere]">
+          {{ attempt.classGroup.name }}
+          @if (attempt.number > 1 || attempt.superseded) {
+            · <span class="whitespace-nowrap">{{ attemptName() }}</span>
+          }
+        </p>
       </div>
+      @if (attempt.superseded) {
+        <div uiAlert tone="info" data-testid="attempt-superseded">{{ t('attempt.superseded') }}</div>
+      }
       <div class="flex flex-col gap-1" data-testid="attempt-facts">
         <p>{{ t('student.handedIn', { when: submitted() }) }}</p>
         <p class="font-semibold" data-testid="attempt-score">{{ score() }}</p>
@@ -138,9 +146,7 @@ export default class QuizAttempt {
     const zone = this.timeZone();
     return !!zone && differsFromReader(zone);
   });
-  protected readonly notFound = computed(
-    () => (this.attempt.error() as HttpErrorResponse | undefined)?.status === 404,
-  );
+  protected readonly notFound = computed(() => (this.attempt.error() as HttpErrorResponse | undefined)?.status === 404);
   protected readonly errorText = loadErrorText(
     () => this.attempt.error(),
     this.#i18n.language,
@@ -155,19 +161,26 @@ export default class QuizAttempt {
     if (!attempt) return '';
     return this.#formats.current().weekdayDateTime(attempt.submittedAt, { timeZone: this.timeZone() });
   });
+  protected readonly attemptName = computed(() => {
+    const number = this.#formats.current().number(loaded(this.attempt)?.number ?? 1);
+    return this.t('extension.attempt', { number });
+  });
   protected readonly score = computed(() => {
     const attempt = loaded(this.attempt);
     if (!attempt) return '';
     const { score, totalPoints, leftToGrade } = attempt;
     if (score === null) {
+      // One that was replaced isn't waiting for anything.
+      if (attempt.superseded) return this.t('attempt.noScore');
       if (!leftToGrade) return this.t('results.waiting');
       return this.t(leftToGrade === 1 ? 'results.oneWaiting' : 'results.manyWaiting', { count: leftToGrade });
     }
     const formats = this.#formats.current();
     return `${this.t('results.score')}: ${scoreText(formats, score, totalPoints)} · ${scorePercent(formats, score, totalPoints)}`;
   });
-  protected readonly questions = computed(() =>
-    (loaded(this.attempt)?.questions ?? []).map((question) => {
+  protected readonly questions = computed(() => {
+    const superseded = loaded(this.attempt)?.superseded ?? false;
+    return (loaded(this.attempt)?.questions ?? []).map((question) => {
       const { number, type, earned } = question;
       const grading = type === 'TEXT' && earned === null;
       return {
@@ -175,15 +188,16 @@ export default class QuizAttempt {
         view: {
           ...question,
           options: question.options.map(({ id, option, isCorrect }) => ({ id, text: option, isCorrect })),
+          ungradable: superseded,
         } satisfies GradedQuestion,
         byHand: this.#byHand(question),
         history: question.history.map((change) => this.#change(change)),
         // Without an answer there is nothing to grade.
-        action: question.answerId ? this.t(grading ? 'change.grade' : 'change.action') : '',
+        action: question.answerId && !superseded ? this.t(grading ? 'change.grade' : 'change.action') : '',
         actionLabel: this.t(grading ? 'change.gradeFor' : 'change.actionFor', { number }),
       };
-    }),
-  );
+    });
+  });
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.#dismiss?.());

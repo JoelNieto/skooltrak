@@ -479,7 +479,7 @@ describe('Scheduling a quiz @FR-ACA-004.6 @FR-ACA-004.7', () => {
       await open(quiz({ started: true }));
       expect(box().checked).toBe(true);
       expect(box().disabled).toBe(false);
-      expect(text()).toContain('Los estudiantes las ven cuando el quiz cierra para todos los grupos.');
+      expect(text()).toContain('Los estudiantes las ven cuando el quiz cierra para todos.');
       await click(box());
       await click(button('Guardar'));
       const request = http.expectOne({ method: 'PATCH', url: QUIZ });
@@ -488,7 +488,7 @@ describe('Scheduling a quiz @FR-ACA-004.6 @FR-ACA-004.7', () => {
 
     it('also waits for publishing with written answers', async () => {
       await open(quiz({ questions: [{ ...question, type: 'TEXT', options: [] }] }));
-      expect(text()).toContain('cuando se publican sus resultados y el quiz cierra para todos los grupos');
+      expect(text()).toContain('cuando se publican sus resultados y el quiz cierra para todos');
     });
   });
 

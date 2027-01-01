@@ -168,7 +168,7 @@ describe('NotificationsPage (LOC-001-S06)', () => {
 
     const opened = () => navigate.mock.calls.map(([url]: unknown[]) => String(url));
 
-    it.each(['QUIZ_SCHEDULED', 'QUIZ_RESULTS'])('is a link: %s marks it read and goes to the quiz', async (type) => {
+    it.each(['QUIZ_SCHEDULED', 'QUIZ_RESULTS', 'QUIZ_MORE_TIME', 'QUIZ_NEW_CHANCE'])('is a link: %s marks it read and goes to the quiz', async (type) => {
       await answer([quiz({ type })], 1);
       expect(row().tagName).toBe('A');
       expect(row().getAttribute('href')).toBe(LINK);

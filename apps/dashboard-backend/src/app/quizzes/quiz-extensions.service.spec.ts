@@ -548,6 +548,30 @@ describe('another chance or more time for one student (ACA-004-S09) @FR-ACA-004.
       expect((await results.results(ana, 'quiz')).rightAnswersOut).toBe(true);
     });
 
+    it('doesn’t say written answers were out for a chance given before their first publication', async () => {
+      seed({ written: true });
+      await take('right', bruno, 'Porque sí');
+      closed();
+      // Closed for everyone, but nobody could read them yet.
+      await give();
+      const [answer] = (await grading.toGrade(ana, 'quiz', 'GB')).answers;
+      await grading.grade(ana, answer.id, { points: 2, version: answer.version });
+      expect((await results.publish(ana, 'quiz', 'GB')).rightAnswersOut).toBe(false);
+      now = after(TOMORROW_AT, 60_000);
+      expect((await results.results(ana, 'quiz')).rightAnswersOut).toBe(true);
+    });
+
+    it('says written answers were out for a chance given after their publication', async () => {
+      seed({ written: true });
+      await take('right', bruno, 'Porque sí');
+      closed();
+      const [answer] = (await grading.toGrade(ana, 'quiz', 'GB')).answers;
+      await grading.grade(ana, answer.id, { points: 2, version: answer.version });
+      await results.publish(ana, 'quiz', 'GB');
+      now = after(now, 60_000);
+      expect((await give()).rightAnswersOut).toBe(true);
+    });
+
     it('never puts a reason, or another student’s times, in what a student reads', async () => {
       seed({ limit: 20 });
       await give({ reason: 'Estaba enferma' });

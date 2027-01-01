@@ -7,11 +7,12 @@ import { QUIZZES_TEXTS } from './i18n/quizzes.texts';
 import { differsFromReader } from './quiz-schedule-state';
 import { scoreText } from './quiz-score';
 import { studentQuizList } from './student-quiz-list';
+import { StudentQuizOwn } from './student-quiz-own';
 
 /** FR-ACA-004.8: the quizzes a student has, open, upcoming and past. */
 @Component({
   selector: 'app-student-quizzes',
-  imports: [Button, Card, CardBody, EmptyState, Icon, RouterLink, Skeleton],
+  imports: [Button, Card, CardBody, EmptyState, Icon, RouterLink, Skeleton, StudentQuizOwn],
   host: { class: 'flex flex-col gap-6' },
   template: `
     @if (list(); as list) {
@@ -37,6 +38,7 @@ import { studentQuizList } from './student-quiz-list';
                     <p class="text-sm text-ink-muted [overflow-wrap:anywhere]">{{ quiz.course.name }}</p>
                     <p class="text-sm text-ink-muted">{{ facts(quiz) }}</p>
                     <p class="text-sm font-medium">{{ when(quiz) }}</p>
+                    <app-student-quiz-own [quiz]="quiz" />
                     @if (result(quiz); as result) {
                       <p class="text-sm font-semibold" data-testid="student-quiz-result">{{ result }}</p>
                     }

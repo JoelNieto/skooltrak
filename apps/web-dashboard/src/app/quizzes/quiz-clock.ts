@@ -36,6 +36,15 @@ export class QuizClock {
     if (due === 1) this.#announced.add(5);
     return due;
   }
+
+  /** More time was given: a warning that no longer applies is said again when it does. True if one was. */
+  rearm(remaining: number): boolean {
+    let forgot = false;
+    for (const minutes of this.#announced) {
+      if (remaining > minutes * MINUTE) forgot = this.#announced.delete(minutes) || forgot;
+    }
+    return forgot;
+  }
 }
 
 /** Which of the two warnings applies to what is left. */

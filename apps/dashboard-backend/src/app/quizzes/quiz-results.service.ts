@@ -264,6 +264,9 @@ export class QuizResultsService {
       ({ quizAttempts: [a] }) => a && !a.submittedAt && a.deadlineAt <= (schedule as StaffSchedule).closesAt,
     );
     const lastClosing = Math.max(...quiz.schedules.map((s) => s.closesAt.getTime()));
+    // Since when they could be read: with written questions, not before the first publication either.
+    const publications = quiz.schedules.flatMap((s) => s.resultsPublishedAt?.getTime() ?? []);
+    const readableSince = written ? Math.max(lastClosing, Math.min(...publications)) : lastClosing;
     const reasons: QuizPublishReason[] = [];
     if (schedule && !written) reasons.push('NO_WRITTEN');
     else if (schedule && !published) {
@@ -289,10 +292,10 @@ export class QuizResultsService {
       // BR .14: whoever could read them may have passed them on.
       rightAnswersOut:
         quiz.showAnswers &&
-        // A chance given after every group closed hides them again, but doesn't take back what was read.
+        // A chance given once they could be read hides them again, but doesn't take back what was read.
         isClosedForEveryone(
           quiz.schedules,
-          quiz.extensions.filter((x) => x.createdAt.getTime() <= lastClosing),
+          quiz.extensions.filter((x) => x.createdAt.getTime() <= readableSince),
           now,
         ) &&
         quiz.schedules.some((s) => resultsArePublished(s, written, now)),

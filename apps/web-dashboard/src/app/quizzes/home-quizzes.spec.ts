@@ -143,4 +143,15 @@ describe('The quizzes on a student’s home @FR-ACA-004.21', () => {
       vi.useRealTimers();
     }
   });
+
+  it('says on the home which can be taken again or has more time @FR-ACA-004.22', async () => {
+    await open([
+      item('again', 'OPEN', { newChance: true, previousScore: 1 }),
+      item('more', 'OPEN', { extended: true }),
+    ]);
+    const [again, more] = rows();
+    expect(again.textContent).toContain('Otra oportunidad');
+    expect(again.textContent).toContain('Puntaje anterior: 1 / 2');
+    expect(more.textContent).toContain('Tienes más tiempo');
+  });
 });

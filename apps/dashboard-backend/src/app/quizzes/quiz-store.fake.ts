@@ -15,6 +15,28 @@ export interface FakeQuiz {
   timeLimitMinutes: number | null;
   oneAtATime: boolean;
   showAnswers: boolean;
+  counts?: boolean;
+  bucketId?: string | null;
+  periodId?: string | null;
+}
+export interface FakeColumn {
+  id: string;
+  title: string;
+  courseId: string;
+  bucketId: string;
+  periodId: string;
+  date: Date;
+  published: boolean;
+  quizId: string | null;
+}
+export interface FakeScore {
+  id: string;
+  gradeId: string;
+  studentId: string;
+  score: number | null;
+  excused: boolean;
+  comments: string | null;
+  updatedAt: Date;
 }
 export interface FakeSchedule {
   /** `<quiz>-<group>` when not given. */
@@ -98,6 +120,29 @@ const teachers = [
   { id: 't-beto', userId: 'u-beto', organizationId: 'org-1' },
   { id: 't-nora', userId: 'u-nora', organizationId: 'org-2' },
 ];
+
+// C1's categories and C2's one; the periods every school shares, of which the second is over.
+const buckets = () => [
+  { id: 'B-daily', name: 'Apreciación', courseId: 'C1' },
+  { id: 'B-exams', name: 'Exámenes', courseId: 'C1' },
+  { id: 'B-other', name: 'Ciencias', courseId: 'C2' },
+];
+const period = (id: string, name: string, year: number, startDate: string, endDate: string) => ({
+  id,
+  name,
+  shortName: id,
+  year,
+  schoolId: null as string | null,
+  startDate: new Date(`${startDate}T00:00:00Z`),
+  endDate: new Date(`${endDate}T00:00:00Z`),
+});
+const periods = () => [
+  period('T0', 'Trimestre 0', 2027, '2026-09-01', '2026-12-18'),
+  period('T1', 'Trimestre 1', 2027, '2027-01-04', '2027-04-02'),
+  period('T2', 'Trimestre 2', 2027, '2027-04-05', '2027-07-02'),
+  period('T-old', 'Trimestre 1', 2026, '2026-01-05', '2026-04-03'),
+];
+const DEFAULT_SCALE = { minimum: 1, maximum: 5 };
 
 // Students of org 1 at SCH1, and one of org 2. `s-exempt` is excluded from C1; `s-out` has no enrollment.
 const students = () => [
@@ -196,7 +241,20 @@ export function quizStore() {
     attempts: [] as FakeAttempt[],
     answers: [] as FakeAnswer[],
     revisions: [] as FakeRevision[],
+    buckets: buckets(),
+    periods: periods(),
+    /** The periods SCH1 closed. */
+    closedPeriods: [] as string[],
+    /** The grade scale of every plan; null for none. */
+    scale: DEFAULT_SCALE as typeof DEFAULT_SCALE | null,
+    columns: [] as FakeColumn[],
+    scores: [] as FakeScore[],
+    scoreRevisions: [] as Record<string, unknown>[],
+    inactive: [] as string[],
   };
+  /** Each change to a score moves its version. */
+  let clockTick = 0;
+  const stamp = () => new Date(Date.UTC(2027, 0, 1) + ++clockTick * 1000);
   /** The `select` of every query that had one. */
   const selects: unknown[] = [];
   let next = 0;
@@ -214,7 +272,8 @@ export function quizStore() {
     return (
       course && {
         ...course,
-        school: { timezone: TIMEZONES[course.schoolId] },
+        school: { timezone: TIMEZONES[course.schoolId], currentYear: 2027, gradeGraceDays: 5 },
+        studyPlan: { gradeMetric: data.scale, degree: { gradeMetric: null } },
         enrollments: data.enrollments
           .filter((e) => e.courseId === id)
           .map((e) => ({ ...e, student: { id: e.studentId } })),
@@ -263,6 +322,7 @@ export function quizStore() {
   };
   const studentRow = (student: ReturnType<typeof students>[number]) => ({
     ...student,
+    enrollmentStatus: data.inactive.includes(student.id) ? 'WITHDRAWN' : 'ACTIVE',
     courseEnrollments: data.enrollments.filter((e) => e.studentId === student.id),
     quizAttempts: data.attempts.filter((a) => a.studentId === student.id).map(attemptRow),
   });
@@ -324,6 +384,19 @@ export function quizStore() {
   /** The statements of `quiz-attempts.sql.ts` and `quiz-grading.ts`, told apart by their text. */
   const raw = (strings: TemplateStringsArray, ...parts: unknown[]) => {
     const { sql, values } = Prisma.sql(strings, ...(parts as never[])) as { sql: string; values: any[] };
+    if (sql.includes('FROM "grades"')) {
+      return data.columns.filter((c) => c.quizId === values[0]).map((c) => ({ id: c.id }));
+    }
+    // The rows of the cells to write: nothing to hold in memory.
+    if (sql.includes('FROM "student_grades"')) return [];
+    if (sql.includes('UPDATE "student_grades"')) {
+      for (let i = 0; i < values.length; i += 5) {
+        const [id, score, excused, setComment, comments] = values.slice(i, i + 5);
+        const row = data.scores.find((each) => each.id === id) as FakeScore;
+        Object.assign(row, { score, excused, updatedAt: stamp(), ...(setComment && { comments }) });
+      }
+      return values.length / 5;
+    }
     const open = data.attempts.filter((a) => a.submittedAt === null);
     if (sql.includes('WITH due')) return grade(values[0], values[1]);
     if (sql.includes('FOR SHARE OF q')) return [];
@@ -425,7 +498,7 @@ export function quizStore() {
       },
       findMany: async ({ where, select, orderBy }: any) => {
         selects.push(select);
-        const keys = (orderBy as object[]).map((order) => Object.keys(order)[0]);
+        const keys = ((orderBy ?? []) as object[]).map((order) => Object.keys(order)[0]);
         return data.students
           .map(studentRow)
           .filter((s) => matches(s, where))
@@ -508,7 +581,66 @@ export function quizStore() {
       },
     },
     teacher: { findFirst: async ({ where }: { where: Where }) => teachers.find((t) => matches(t, where)) ?? null },
-    course: { findFirst: async ({ where }: { where: Where }) => data.courses.find((c) => matches(c, where)) ?? null },
+    course: {
+      findFirst: async ({ where }: { where: Where }) => data.courses.find((c) => matches(c, where)) ?? null,
+      findUnique: async ({ where }: { where: Where }) => data.courses.find((c) => matches(c, where)) ?? null,
+    },
+    gradeBucket: {
+      findMany: async ({ where, select }: any) =>
+        data.buckets.filter((b) => matches(b, where)).map((b) => project(b, select)),
+      count: async ({ where }: { where: Where }) => data.buckets.filter((b) => matches(b, where)).length,
+    },
+    period: {
+      findMany: async ({ where }: { where: Where }) => copy(data.periods.filter((p) => matches(p, where))),
+      findUnique: async ({ where }: { where: Where }) => copy(data.periods.find((p) => matches(p, where)) ?? null),
+    },
+    school: { findUnique: async () => ({ timezone: 'America/Panama', gradeGraceDays: 5 }) },
+    schoolPeriodClosure: {
+      findMany: async () => data.closedPeriods.map((periodId) => ({ periodId })),
+      findUnique: async ({ where }: any) =>
+        data.closedPeriods.includes(where.schoolId_periodId.periodId) ? { id: 'closure' } : null,
+    },
+    grade: {
+      findUnique: async ({ where }: any) => {
+        // The homeroom alerts, which look a column up by its id, find nothing here.
+        const column = where.quizId && data.columns.find((c) => c.quizId === where.quizId);
+        if (!column) return null;
+        const named = (list: { id: string; name: string }[], id: string) => list.find((each) => each.id === id);
+        return copy({
+          ...column,
+          bucket: named(data.buckets, column.bucketId),
+          period: named(data.periods, column.periodId),
+          studentGrades: data.scores.filter((row) => row.gradeId === column.id),
+        });
+      },
+      create: async ({ data: input }: any) => {
+        wrote('grade.create');
+        const { studentGrades, ...column } = input;
+        const id = `g${++next}`;
+        data.columns.push({ id, published: false, ...column });
+        for (const row of studentGrades.createMany.data) {
+          data.scores.push({ id: `sg${++next}`, gradeId: id, excused: false, comments: null, updatedAt: stamp(), ...row });
+        }
+        return { id };
+      },
+      updateMany: async ({ where, data: input }: any) => {
+        wrote('grade.updateMany');
+        for (const column of data.columns.filter((c) => matches(c, where))) Object.assign(column, input);
+      },
+    },
+    studentGrade: {
+      findMany: async ({ where }: { where: Where }) => copy(data.scores.filter((row) => matches(row, where))),
+      createMany: async ({ data: input }: any) => {
+        wrote('studentGrade.createMany');
+        for (const row of input) data.scores.push({ id: `sg${++next}`, updatedAt: stamp(), ...row });
+      },
+    },
+    studentGradeRevision: {
+      createMany: async ({ data: input }: any) => {
+        wrote('studentGradeRevision.createMany');
+        data.scoreRevisions.push(...input);
+      },
+    },
     quiz: {
       findFirst: async ({ where, select }: any) => {
         if (select) selects.push(select);
@@ -516,6 +648,7 @@ export function quizStore() {
         if (!quiz) return null;
         return select ? project(quiz, select) : copy(quiz);
       },
+      findUniqueOrThrow: async ({ where, select }: any) => project(found(where)[0], select),
       findMany: async ({ where, select, orderBy = [], skip = 0, take }: any) => {
         selects.push(select);
         const value = (quiz: any, order: any): any => {
@@ -549,6 +682,9 @@ export function quizStore() {
           timeLimitMinutes: input.timeLimitMinutes ?? null,
           oneAtATime: input.oneAtATime ?? false,
           showAnswers: input.showAnswers ?? true,
+          counts: false,
+          bucketId: null,
+          periodId: null,
         });
         for (const question of input.questions.create) addQuestion(id, question);
         return { id };
@@ -560,11 +696,12 @@ export function quizStore() {
       },
       update: async ({ where, data: input }: any) => {
         wrote('quiz.update');
-        const { course, teacher, ...fields } = input;
+        const { course, teacher, bucket, period, ...fields } = input;
         const quiz = data.quizzes.find((q) => q.id === where.id) as FakeQuiz;
         Object.assign(quiz, fields, {
-          courseId: course.connect.id,
-          teacherId: teacher.connect?.id ?? null,
+          ...(course && { courseId: course.connect.id, teacherId: teacher.connect?.id ?? null }),
+          ...(bucket?.disconnect && { bucketId: null }),
+          ...(period?.disconnect && { periodId: null }),
         });
         return quiz;
       },
@@ -573,6 +710,8 @@ export function quizStore() {
         removeQuestions(data.questions.filter((q) => q.quizId === where.id).map((q) => q.id));
         data.quizzes = data.quizzes.filter((q) => q.id !== where.id);
         data.schedules = data.schedules.filter((s) => s.quizId !== where.id);
+        // SetNull.
+        for (const column of data.columns.filter((c) => c.quizId === where.id)) column.quizId = null;
       },
     },
     classGroup: {
@@ -678,6 +817,9 @@ export function quizStore() {
         timeLimitMinutes: null,
         oneAtATime: false,
         showAnswers: true,
+        counts: false,
+        bucketId: null,
+        periodId: null,
         ...quiz,
       });
     },

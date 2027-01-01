@@ -251,12 +251,15 @@ export class GradesService {
   }
 }
 
-/** Two columns linked to one assignment at once: the unique index refuses the second (BR-ASM-001.11). */
+/**
+ * Two columns linked to one assignment at once: the unique index refuses the second (BR-ASM-001.11).
+ * A column's quiz has a unique index too (ACA-004 BR .16), which is not this case.
+ */
 async function uniqueLink<T>(write: () => Promise<T>): Promise<T> {
   try {
     return await write();
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002' && !JSON.stringify(error.meta ?? {}).includes('quizId')) {
       throw new ConflictException(ASSIGNMENT_TAKEN);
     }
     throw error;

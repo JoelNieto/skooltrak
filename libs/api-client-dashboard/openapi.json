@@ -11387,6 +11387,130 @@
         ]
       }
     },
+    "/api/v1/quizzes/{id}/gradebook": {
+      "get": {
+        "operationId": "QuizzesController_gradebook",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizGradebook"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "What sending the scores to the gradebook would change (FR-ACA-004.18, .19)",
+        "tags": [
+          "quizzes"
+        ]
+      },
+      "patch": {
+        "operationId": "QuizzesController_gradebookSettings",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuizGradebookSettingsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizGradebook"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Whether the quiz counts, with its category and period (FR-ACA-004.18)",
+        "tags": [
+          "quizzes"
+        ]
+      },
+      "post": {
+        "operationId": "QuizzesController_sendGrades",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendQuizGradesInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizGradebook"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send the chosen scores to the quiz’s column (FR-ACA-004.18, .19; BR .17)",
+        "tags": [
+          "quizzes"
+        ]
+      }
+    },
     "/api/v1/quizzes/{id}/copy": {
       "post": {
         "operationId": "QuizzesController_copy",
@@ -19740,6 +19864,366 @@
           "down",
           "keptByHand",
           "reasonRequired"
+        ]
+      },
+      "QuizGradebookRef": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "QuizGradebookPeriod": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "writable": {
+            "type": "boolean",
+            "description": "The caller may change its grades today"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "writable"
+        ]
+      },
+      "QuizGradebookColumn": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "published": {
+            "type": "boolean"
+          },
+          "bucket": {
+            "$ref": "#/components/schemas/QuizGradebookRef"
+          },
+          "period": {
+            "$ref": "#/components/schemas/QuizGradebookRef"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "published",
+          "bucket",
+          "period"
+        ]
+      },
+      "QuizGradebookScale": {
+        "type": "object",
+        "properties": {
+          "minimum": {
+            "type": "number"
+          },
+          "maximum": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "minimum",
+          "maximum"
+        ]
+      },
+      "QuizGradebookGroup": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "published": {
+            "type": "boolean",
+            "description": "The group’s results are out"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "published"
+        ]
+      },
+      "QuizGradebookCurrent": {
+        "type": "object",
+        "properties": {
+          "score": {
+            "type": "number",
+            "nullable": true
+          },
+          "excused": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "score",
+          "excused"
+        ]
+      },
+      "QuizGradebookCell": {
+        "type": "object",
+        "properties": {
+          "studentId": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "fatherName": {
+            "type": "string"
+          },
+          "motherName": {
+            "type": "string",
+            "nullable": true
+          },
+          "classGroupId": {
+            "type": "string",
+            "description": "The group the student took the quiz with"
+          },
+          "points": {
+            "type": "number"
+          },
+          "grade": {
+            "type": "number",
+            "description": "The grade to be sent"
+          },
+          "current": {
+            "nullable": true,
+            "description": "What the cell has now",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/QuizGradebookCurrent"
+              }
+            ]
+          },
+          "version": {
+            "type": "string",
+            "nullable": true,
+            "description": "To be sent back as read"
+          },
+          "change": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "REPLACES",
+              "SAME"
+            ]
+          }
+        },
+        "required": [
+          "studentId",
+          "firstName",
+          "fatherName",
+          "motherName",
+          "classGroupId",
+          "points",
+          "grade",
+          "current",
+          "version",
+          "change"
+        ]
+      },
+      "QuizGradebook": {
+        "type": "object",
+        "properties": {
+          "counts": {
+            "type": "boolean"
+          },
+          "bucketId": {
+            "type": "string",
+            "nullable": true
+          },
+          "periodId": {
+            "type": "string",
+            "nullable": true
+          },
+          "buckets": {
+            "description": "The course’s categories",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuizGradebookRef"
+            }
+          },
+          "periods": {
+            "description": "The periods of the school’s current year",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuizGradebookPeriod"
+            }
+          },
+          "proposedPeriodId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The period that contains the latest closing date"
+          },
+          "column": {
+            "nullable": true,
+            "description": "The column the quiz filled",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/QuizGradebookColumn"
+              }
+            ]
+          },
+          "scale": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/QuizGradebookScale"
+              }
+            ]
+          },
+          "totalPoints": {
+            "type": "number"
+          },
+          "groups": {
+            "description": "The scheduled groups",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuizGradebookGroup"
+            }
+          },
+          "canSend": {
+            "type": "boolean",
+            "description": "Nothing stands in the way of sending"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "NOT_COUNTING",
+                "NO_CATEGORY",
+                "NO_PERIOD",
+                "NO_SCALE",
+                "PERIOD_CLOSED",
+                "PERIOD_LOCKED",
+                "NOTHING_PUBLISHED",
+                "NO_SCORES"
+              ]
+            }
+          },
+          "reasonRequired": {
+            "type": "boolean",
+            "description": "The column is published, so changing its cells asks for a reason"
+          },
+          "cells": {
+            "description": "By name; only of published groups",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuizGradebookCell"
+            }
+          },
+          "notTaken": {
+            "type": "integer",
+            "description": "Students of published groups with no handed-in attempt"
+          },
+          "notEnrolled": {
+            "type": "integer",
+            "description": "With a score, but no longer in the course"
+          }
+        },
+        "required": [
+          "counts",
+          "bucketId",
+          "periodId",
+          "buckets",
+          "periods",
+          "proposedPeriodId",
+          "column",
+          "scale",
+          "totalPoints",
+          "groups",
+          "canSend",
+          "reasons",
+          "reasonRequired",
+          "cells",
+          "notTaken",
+          "notEnrolled"
+        ]
+      },
+      "QuizGradebookSettingsInput": {
+        "type": "object",
+        "properties": {
+          "counts": {
+            "type": "boolean"
+          },
+          "bucketId": {
+            "type": "string",
+            "nullable": true,
+            "description": "A category of the course; with `counts`"
+          },
+          "periodId": {
+            "type": "string",
+            "nullable": true,
+            "description": "A period of the school; with `counts`"
+          }
+        },
+        "required": [
+          "counts"
+        ]
+      },
+      "SendQuizCellInput": {
+        "type": "object",
+        "properties": {
+          "studentId": {
+            "type": "string"
+          },
+          "grade": {
+            "type": "number"
+          },
+          "version": {
+            "type": "string",
+            "nullable": true,
+            "description": "The `version` of the cell as read"
+          }
+        },
+        "required": [
+          "studentId",
+          "grade",
+          "version"
+        ]
+      },
+      "SendQuizGradesInput": {
+        "type": "object",
+        "properties": {
+          "cells": {
+            "minItems": 1,
+            "maxItems": 1000,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SendQuizCellInput"
+            }
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why published grades change (ASM-001 BR .8), 3 to 300 characters"
+          }
+        },
+        "required": [
+          "cells"
         ]
       },
       "QuizOptionInput": {

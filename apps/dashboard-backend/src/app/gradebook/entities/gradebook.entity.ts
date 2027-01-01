@@ -58,9 +58,16 @@ export class GradebookColumn {
   publishedAt: string | null;
   /** The assignment this column grades (BR-ASM-001.11). */
   assignment: GradebookAssignmentRef | null;
+  /** The quiz this column takes its scores from (ACA-004 BR .16). */
+  quiz: GradebookQuizRef | null;
 }
 
 export class GradebookAssignmentRef {
+  id: string;
+  title: string;
+}
+
+export class GradebookQuizRef {
   id: string;
   title: string;
 }

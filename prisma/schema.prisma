@@ -376,6 +376,7 @@ model Period {
   habitEvaluations HabitEvaluation[]
   closures         SchoolPeriodClosure[]
   closureEvents    PeriodClosureEvent[]
+  quizzes          Quiz[]
 
   @@index([year, name])
   @@index([year, shortName])
@@ -947,6 +948,14 @@ model Quiz {
   oneAtATime       Boolean        @default(false)
   /// ACA-004 BR .14: whether students are shown the right answers once they may see them.
   showAnswers      Boolean        @default(true)
+  /// ACA-004 FR .18: whether the scores go to the gradebook, and in which category and period.
+  counts           Boolean        @default(false)
+  bucket           GradeBucket?   @relation(fields: [bucketId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  bucketId         String?
+  period           Period?        @relation(fields: [periodId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  periodId         String?
+  /// The gradebook column this quiz filled (BR .16).
+  grade            Grade?
   organization     Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   organizationId   String
   course           Course         @relation(fields: [courseId], references: [id], onDelete: Cascade, onUpdate: Cascade)
@@ -959,6 +968,8 @@ model Quiz {
   schedules        QuizSchedule[]
   attempts         QuizAttempt[]
 
+  @@index([bucketId])
+  @@index([periodId])
   @@map("quizzes")
 }
 
@@ -1129,6 +1140,7 @@ model GradeBucket {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   grades    Grade[]
+  quizzes   Quiz[]
 
   @@map("grade_buckets")
 }
@@ -1152,6 +1164,10 @@ model Grade {
   /// The assignment this column grades (BR-ASM-001.11): same course, at most one column per assignment.
   assignmentId  String?        @unique
   assignment    Assignment?    @relation(fields: [assignmentId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  /// The quiz this column takes its scores from (ACA-004 BR .16): at most one column per quiz, and a column
+  /// has an assignment or a quiz, never both (a CHECK constraint, which the Prisma schema can't express).
+  quizId        String?        @unique
+  quiz          Quiz?          @relation(fields: [quizId], references: [id], onDelete: SetNull, onUpdate: Cascade)
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
   studentGrades StudentGrade[]

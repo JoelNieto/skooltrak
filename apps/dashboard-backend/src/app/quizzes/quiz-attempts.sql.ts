@@ -85,3 +85,11 @@ export function lockAttempt(db: Db, id: string, studentId: string) {
   return db.$queryRaw<LockedAttempt[]>`SELECT "quizId", "deadlineAt", "submittedAt", "autoSubmitted"
     FROM "quiz_attempts" WHERE "id" = ${id} AND "studentId" = ${studentId} FOR UPDATE`;
 }
+
+/**
+ * Holds the quiz's gradebook column, if it has one, so that publishing it waits and what is read of it
+ * stays. It comes after the quiz's row and before the scores; a save of scores doesn't wait for it.
+ */
+export function lockColumn(db: Db, quizId: string) {
+  return db.$queryRaw<{ id: string }[]>`SELECT "id" FROM "grades" WHERE "quizId" = ${quizId} FOR NO KEY UPDATE`;
+}

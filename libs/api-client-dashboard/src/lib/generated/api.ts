@@ -184,6 +184,8 @@ import type {
   PublishGradesInput,
   QuizAttemptDetail,
   QuizDetail,
+  QuizGradebook,
+  QuizGradebookSettingsInput,
   QuizGradedAnswer,
   QuizKeyEffect,
   QuizKeyInput,
@@ -219,6 +221,7 @@ import type {
   SchoolPeriodsYearInput,
   SchoolsControllerGetSchoolLogoDownloadUrlParams,
   SendDirectMessageInput,
+  SendQuizGradesInput,
   SetPhotoInput,
   SetStoreEnabledInput,
   ShareFileInput,
@@ -11299,6 +11302,122 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
 
     return this.http.delete<TData>(
       `/api/v1/quizzes/${id}/schedules/${classGroupId}/publish`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary What sending the scores to the gradebook would change (FR-ACA-004.18, .19)
+ */
+ quizzesControllerGradebook<TData = QuizGradebook>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ quizzesControllerGradebook<TData = QuizGradebook>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ quizzesControllerGradebook<TData = QuizGradebook>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  quizzesControllerGradebook<TData = QuizGradebook>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/quizzes/${id}/gradebook`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/quizzes/${id}/gradebook`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/quizzes/${id}/gradebook`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Whether the quiz counts, with its category and period (FR-ACA-004.18)
+ */
+ quizzesControllerGradebookSettings<TData = QuizGradebook>(id: string,
+    quizGradebookSettingsInput: QuizGradebookSettingsInput, options?: HttpClientBodyOptions): Observable<TData>;
+ quizzesControllerGradebookSettings<TData = QuizGradebook>(id: string,
+    quizGradebookSettingsInput: QuizGradebookSettingsInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ quizzesControllerGradebookSettings<TData = QuizGradebook>(id: string,
+    quizGradebookSettingsInput: QuizGradebookSettingsInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  quizzesControllerGradebookSettings<TData = QuizGradebook>(
+    id: string,
+    quizGradebookSettingsInput: QuizGradebookSettingsInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.patch<TData>(
+      `/api/v1/quizzes/${id}/gradebook`,
+      quizGradebookSettingsInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.patch<TData>(
+      `/api/v1/quizzes/${id}/gradebook`,
+      quizGradebookSettingsInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.patch<TData>(
+      `/api/v1/quizzes/${id}/gradebook`,
+      quizGradebookSettingsInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Send the chosen scores to the quiz’s column (FR-ACA-004.18, .19; BR .17)
+ */
+ quizzesControllerSendGrades<TData = QuizGradebook>(id: string,
+    sendQuizGradesInput: SendQuizGradesInput, options?: HttpClientBodyOptions): Observable<TData>;
+ quizzesControllerSendGrades<TData = QuizGradebook>(id: string,
+    sendQuizGradesInput: SendQuizGradesInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ quizzesControllerSendGrades<TData = QuizGradebook>(id: string,
+    sendQuizGradesInput: SendQuizGradesInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  quizzesControllerSendGrades<TData = QuizGradebook>(
+    id: string,
+    sendQuizGradesInput: SendQuizGradesInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/quizzes/${id}/gradebook`,
+      sendQuizGradesInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/quizzes/${id}/gradebook`,
+      sendQuizGradesInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/quizzes/${id}/gradebook`,
+      sendQuizGradesInput,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

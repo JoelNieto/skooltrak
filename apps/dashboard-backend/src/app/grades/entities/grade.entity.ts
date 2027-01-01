@@ -25,6 +25,8 @@ export class Grade
     publishedAt: Date | null;
     publishedById: string | null;
     assignmentId: string | null;
+    /** The quiz the column takes its scores from (ACA-004 BR .16); the server sets it. */
+    quizId: string | null;
     createdAt: Date;
     updatedAt: Date;
 

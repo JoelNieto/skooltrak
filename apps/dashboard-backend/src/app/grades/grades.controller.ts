@@ -3,6 +3,7 @@ import { apiError } from '@/auth/errors';
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Delete,
   ForbiddenException,
@@ -101,6 +102,10 @@ export class GradesController {
       await this.access.assertPeriodWritable(req.user, updateGradeInput.periodId, existing.courseId);
     }
     this.access.assertCanChangePublished(req.user, existing.published, updateGradeInput.published);
+    // ACA-004 BR .16: a column comes from a quiz or from an assignment, never both.
+    if (updateGradeInput.assignmentId && existing.quizId) {
+      throw new ConflictException(apiError('work.quizColumnNoAssignment'));
+    }
     const link = updateGradeInput.assignmentId
       ? await this.access.assertAssignmentLinkable(updateGradeInput.assignmentId, existing.courseId, existing.id)
       : null;

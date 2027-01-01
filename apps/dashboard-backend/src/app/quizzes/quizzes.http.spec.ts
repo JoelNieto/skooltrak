@@ -10,9 +10,11 @@ import { AddressInfo } from 'node:net';
 // Deep import on purpose: the `@/auth` barrel does not export the service being replaced.
 // eslint-disable-next-line @nx/enforce-module-boundaries
 import { PrismaService as AuthPrismaService } from '../../../../../libs/auth/src/lib/prisma.service';
+import { GradeAccessService } from '../grades/grade-access.service';
 import { PrismaService } from '../prisma.service';
 import { QuizAnswersController } from './quiz-answers.controller';
 import { useQuizBodyLimit } from './quiz-body-limit';
+import { QuizGradebookService } from './quiz-gradebook.service';
 import { QuizGradingService } from './quiz-grading.service';
 import { QuizResultsService } from './quiz-results.service';
 import { quizStore } from './quiz-store.fake';
@@ -79,6 +81,8 @@ describe('/v1/quizzes over HTTP (ACA-004-S01)', () => {
         QuizzesService,
         QuizResultsService,
         QuizGradingService,
+        QuizGradebookService,
+        GradeAccessService,
         { provide: PrismaService, useValue: store.prisma },
         { provide: APP_FILTER, useClass: ApiExceptionFilter },
       ],
